@@ -94,8 +94,8 @@ function bmp(g, W, H) {
   return buf;
 }
 async function thermoPicture() {
-  const { screen } = await import('../../cdhub/staff/modules/temperature/test/synth.mjs');
-  const s = screen({ max: '18.9', min: '12.5', now: '16.2', seed: 5, slant: 0.1, glare: 40, range: true });   // inside the pretend room's 10-20 C limit
+  const { common } = await import('../../cdhub/staff/modules/temperature/test/synth.mjs');   // the owner's unit layout
+  const s = common({ max: '18.9', min: '12.5', now: '16.2', seed: 5, slant: 0 });   // inside the pretend room's 10-20 C limit
   return bmp(s.g, s.W, s.H);
 }
 const ON = [{ rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-11-16', to_date: '' }];
@@ -145,7 +145,7 @@ test('setting on: the frame the live camera read is kept with the reading @regre
         // a portrait camera frame with the thermometer screen in the middle, as a person holds it inside the guide
         const c = document.createElement('canvas'); c.width = 720; c.height = 960;
         const g = c.getContext('2d');
-        const draw = () => { g.fillStyle = '#333'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 144, 345, 432, 270); };   // inside the 2.2:1 guide (88% wide, centred)
+        const draw = () => { g.fillStyle = '#333'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 168, 354, 384, 252); };   // inside the 2.2:1 guide (88% wide, centred)
         draw(); setInterval(draw, 50);
         ok(c.captureStream(20));
       };
