@@ -26,6 +26,14 @@ async function setup(page) {
       if (b.table && !TABLES[b.table]) return route.fulfill({ headers: CORS, json: { ok: false, code: 'NOT_ALLOWED', message: 'off' } });
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: TABLES[b.table] || [], tables: TABLES, role: ROLE.v } } });
     }
+    // a list save (add_many): each item is answered as its own single save, in the order sent
+    if (b.action === 'add_many') {
+      const items = b.items.map((it) => {
+        sent.push({ table: it.table, fields: it.fields, request_id: it.request_id, action: 'add' });
+        return { request_id: it.request_id, ok: true, result: { status: 'saved', id: 'rdg-' + sent.length } };
+      });
+      return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'many', items } } });
+    }
     sent.push(b);
     // like the save script: an unusual temperature is "save anyway?" unless confirm_unusual is yes
     if (b.fields && parseFloat(b.fields.max_c) > 60 && b.fields.confirm_unusual !== 'yes') {

@@ -298,7 +298,7 @@ test.describe('The Round: the buttons under the list', () => {
 test.describe('The Round: scan and move', () => {
   const scan = async (page, tag) => { await page.goto('cdhub/staff/#mv/' + tag); };
 
-  test('a room sign opens the room: its dogs, the flap buttons (OK and FAIL), and Temperature for this room', async ({ page }) => {
+  test('a room sign opens the room: its dogs, the flap buttons (OK and FAIL), and Temperature for this room @live', async ({ page }) => {
     const { script, errors } = await round(page);
     await scan(page, 'ROOMAAAB');
     await expect(page.getByRole('heading', { name: 'Room 2', exact: true })).toBeVisible();
