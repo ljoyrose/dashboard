@@ -39,7 +39,7 @@ async function setup(page, o) {
 }
 
 test.describe('Codes vault page', () => {
-  test('first use: the password is set twice, the warning is plain, and only sealed hex is sent', async ({ page }) => {
+  test('first use: the password is set twice, the warning is plain, and only sealed hex is sent @live', async ({ page }) => {
     const posts = await setup(page, { vault: [] });
     await page.goto('cdhub/staff/vault/');
     await expect(page.locator('#screen')).toContainText('Forgotten password = every code is reset');
@@ -81,7 +81,7 @@ test.describe('Codes vault page', () => {
     expect(posts.filter((p) => p.includes(PW) || p.includes(CODE))).toEqual([]);
   });
 
-  test('add an existing code: checked by the script first, a wrong one is never kept, the right one is kept sealed', async ({ page }) => {
+  test('add an existing code: checked by the script first, a wrong one is never kept, the right one is kept sealed @live', async ({ page }) => {
     const rows = await sealed(page);
     const posts = await setup(page, { vault: rows });
     await page.goto('cdhub/staff/vault/');

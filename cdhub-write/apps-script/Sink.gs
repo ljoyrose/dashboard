@@ -283,13 +283,13 @@ function sinkSpecFor_(req, who) {
   }
   if ((req.action === 'add_site' || req.action === 'add_session') && spec.key !== 'check_log') throw err_('BAD_REQUEST', 'A whole-site tap only applies to staff checks.');
   var permAction = (req.action === 'add_site' || req.action === 'add_session') ? 'add' : req.action;
-  if (!spec.perms[permAction] || spec.perms[permAction].indexOf(who.role) < 0) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask Lisa.');
+  if (!spec.perms[permAction] || spec.perms[permAction].indexOf(who.role) < 0) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask ' + ownerName_() + '.');
   return spec;
 }
 
 /**
  * MANY ADDS IN ONE REQUEST (OV12 20 Nov 2026: a round of 36 readings was 36 requests, each paying sign-in, the room-moves
- * pass and its own wait for the lock). {action:'add_many', code, items:[{request_id, table, fields}]}: signed in once,
+ * pass and its own wait for the lock). {action:'add_many', code, items:[{request_id, table, fields, action?}]}: signed in once,
  * one lock, each item checked and saved exactly as a single add (its own repeat checks, its own request id, remembered
  * for 6 hours like a single save, so any later resend of one item gets its first answer). One item refused does not stop
  * the rest. Returns {items:[{request_id, ok, result} or {request_id, ok:false, code, message, fields}]} in the order sent.
@@ -352,9 +352,21 @@ function sinkHandleMany_(req, now, nowMs) {
       try {
         var known = cache.get('rid:' + rid);
         if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
-        var one = { v: 1, request_id: rid, action: 'add', table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
-        if (it.values && typeof it.values === 'object') one.values = it.values;   // a check's form answers go with their item (22 Nov 2026)
+        // 29 Nov 2026 (the owner's daily records import, one whole-site save per row at 17-37 s each): an item may be a
+        // whole-site tap (add_site) too. It is checked and written exactly as a single add_site, on its own (never staged),
+        // after any rows already accepted in this list, and it keeps its own request id.
+        var act = it.action === 'add_site' ? 'add_site' : 'add';
+        var one = { v: 1, request_id: rid, action: act, table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
+        if (act === 'add' && it.values && typeof it.values === 'object') one.values = it.values;   // a check's form answers go with their item (22 Nov 2026)
         var spec = sinkSpecFor_(one, who);
+        if (act === 'add_site') {
+          if (held.defer.length) flushStaged_();
+          var rs = sinkSiteProcess_(spec, one, who, now, nowMs);
+          cache.put('rid:' + rid, JSON.stringify(rs), BLD.LIMITS.REQUEST_CACHE_SEC);
+          out[i] = { request_id: rid, ok: true, result: rs };
+          held.read = null; held.extra = [];   // the log moved: the next item reads it again
+          return;
+        }
         var stage = one.action === 'add' && !one.values && !spec.qrKind;
         if (held.defer.length && (!stage || !sameRead_(spec, one))) flushStaged_();
         var n0 = held.defer.length;
@@ -464,7 +476,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   if (!session) {
     read = appendRead_(spec, { action: 'add', fields: fields }, nowMs);
     if (!sameHeader_(read.target.header, spec.columns)) {
-      throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. Lisa needs to check the file header.');
+      throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
     }
     pool = dupRows_(read);
     fillIds_(read, ids);
@@ -601,7 +613,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   }
   timing_(fast ? (tailOnly ? 'read_tail' : 'read_fast') : 'read', Date.now() - tRead);
   if (!sameHeader_(target.header, spec.columns)) {
-    throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. Lisa needs to check the file header.');
+    throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
   var all = target.tail && !tailOnly ? fastRecords_(target) : target.records;   // every row (only the checked columns after a fast read), or the last rows in full
   var tLook = Date.now();
@@ -774,7 +786,7 @@ function formAnswers_(req, clean, tenant, today, needPending, errors) {
   if (!answers.length) return null;
   var read = store_read_(TABLES.check_value.file, true);
   if (!sameHeader_(read.header, TABLES.check_value.columns)) {
-    throw err_('HEADER_MISMATCH', TABLES.check_value.file + ' does not have the columns the save system expects, so nothing was saved. Lisa needs to check the file header.');
+    throw err_('HEADER_MISMATCH', TABLES.check_value.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
   return { read: read, answers: answers };
 }
