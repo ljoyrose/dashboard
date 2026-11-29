@@ -65,3 +65,24 @@ test('all four: staff cannot add, and each is refused while its switch is off', 
   assert.equal(as(off, 'owner', 'inspection', f).ok, false);
   assert.equal(as(off, 'owner', 'credential', { label: 'x' }).ok, false);
 });
+
+test('finding close later: a correction row sets closed_on and points at the open finding; both rows are kept @regression', () => {
+  const e = env();
+  const insp = ok(as(e, 'owner', 'inspection', { kind: 'external', authority: 'Council A', inspection_date: '2026-10-01' }));
+  const open = { inspection_id: insp, raised_on: '2026-10-01', wording_as_given: 'Invented wording', due_on: '2026-11-01' };
+  const f = ok(as(e, 'owner', 'finding', open));
+  // the hub sends a close as an add with corrects_id; no reason is asked
+  const c = ok(as(e, 'owner', 'finding', Object.assign({}, open, { closed_on: '2026-10-20', notes: 'Put right', corrects_id: f })));
+  assert.notEqual(c, f);
+  const rows = e.text('BLD-finding.csv').trim().split(/\r?\n/);
+  assert.equal(rows.length, 3, 'the open row and its close row are both kept');
+  const row = lastRow(e, 'BLD-finding.csv');
+  assert.equal(row.corrects_id, f);
+  assert.equal(row.closed_on, '2026-10-20');
+  assert.equal(row.notes, 'Put right');
+  // the same open row cannot be closed twice; a close before it was raised is refused; staff cannot close
+  bad(as(e, 'owner', 'finding', Object.assign({}, open, { closed_on: '2026-10-21', corrects_id: f })), 'corrects_id');
+  const g = ok(as(e, 'owner', 'finding', Object.assign({}, open, { wording_as_given: 'Second invented wording' })));
+  bad(as(e, 'owner', 'finding', Object.assign({}, open, { wording_as_given: 'Second invented wording', closed_on: '2026-09-01', corrects_id: g })), 'closed_on');
+  assert.equal(as(e, 'staff', 'finding', Object.assign({}, open, { closed_on: '2026-10-21', corrects_id: g })).ok, false);
+});

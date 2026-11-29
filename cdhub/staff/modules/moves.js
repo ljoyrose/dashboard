@@ -41,6 +41,7 @@
     return function () { stopCam(); };
     function show(v) {
       stopCam();
+      var EP = window.BLDEvidencePhoto; if (EP && EP.useRows) EP.useRows((v[7] && v[7].rows) || [], c.today);   // proof spots follow file.types / file.max_bytes
       var d = v[0], tags = v[1], capacity = v[2].rows, access = v[3].rows, litters = v[4].rows, settings = v[5].rows;
       if (!d.ok && (d.code === 'NETWORK' || d.code === 'TIMEOUT')) { loadFail(host, h, function () { open(host, c); }); return; }
       // size from the latest weight (the owner, 12 Nov 2026), the same rule as the dog cards. Until the save script lets

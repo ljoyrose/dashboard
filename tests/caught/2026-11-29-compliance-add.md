@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Inspections, findings, licences and renewals could only be shown on Compliance, not added, so a report or certificate had nowhere to go | "Compliance add inspection, then finding: one row each" and "Compliance add requirement, then renewal: one row each" (tests/mocked/cdhub-compliance-add.spec.js) |
