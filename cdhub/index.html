@@ -5692,7 +5692,10 @@ document.addEventListener('change',function(ev){
    ROUND_HELD[hk]=res.photo;
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
-   if(!res.read){ msg.textContent='The photo could not be read. Type min and max: the photo is kept with the reading.'; if(mn) mn.focus(); return; }
+   if(!res.read){ msg.textContent='The photo could not be read. Type min and max: the photo is kept with the reading.';
+    /* 29 Nov 2026: which step of the reader failed, for support (numbers and reasons only, no picture) */
+    if(res.why){ var wd=document.createElement('details'); wd.setAttribute('data-rread-why',''); wd.innerHTML='<summary>Why it was not read</summary>'; var wp=document.createElement('p'); wp.className='mut'; wp.textContent=res.why; wd.appendChild(wp); msg.appendChild(wd); if(window.console) console.info('Round photo not read: '+res.why); }
+    if(mn) mn.focus(); return; }
    if(mn) mn.value=res.read.min; if(mx) mx.value=res.read.max;
    msg.textContent='Photo read min '+res.read.min+', max '+res.read.max+'. Check them against the photo. ';
    var save=document.createElement('button'); save.type='button'; save.className='btn'; save.textContent='Save'; save.setAttribute('data-rread-save','');
