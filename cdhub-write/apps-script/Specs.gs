@@ -1092,7 +1092,8 @@ var TABLES = {
       if (row.to_date && row.effective_from && !errors.to_date && !errors.effective_from && row.to_date < row.effective_from) {
         errors.to_date = 'The end date cannot be before the start date.';
       }
-      if (row.rule_key && !/^[a-z][a-z0-9_.\-]{1,99}$/.test(row.rule_key)) errors.rule_key = 'Use lower-case letters, numbers, dots, dashes and underscores, e.g. size_from_kg.medium.';
+      // A role inside the key is in capitals (nav.home.OWNER.<card>, nav.tab.OWNER.*, nav.first.OWNER.*): allowed after the first letter.
+      if (row.rule_key && !/^[a-z][A-Za-z0-9_.\-]{1,99}$/.test(row.rule_key)) errors.rule_key = 'Start with a lower-case letter; then letters, numbers, dots, dashes and underscores, e.g. size_from_kg.medium or nav.tab.OWNER.round.';
       var lim = BREEDING_RULE_LIMITS_[row.rule_key];
       if (lim && row.value !== '' && !errors.value) {
         if (!/^\d{1,3}$/.test(row.value)) errors.value = 'Use a whole number from 0 to 999.';
