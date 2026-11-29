@@ -78,7 +78,7 @@ test('staff cannot read any past temperature entry, not even their own, with the
   assert.equal(read(env, { table: 'area_reading', code: env.codes.owner }).result.count, 1);   // the owner sees it
 });
 
-test('a staff code can no longer send a correction (there is no entry for staff to point at); an OWNER code still can', () => {
+test('a staff code can no longer send a correction (there is no entry for staff to point at); an OWNER code still can, and it saves at once (29 Nov 2026)', () => {
   const env = standardEnv();
   const ok = save(env, req(env));
   const fields = { area_id: 'area-t1', min_c: '20', max_c: '21' };
@@ -86,8 +86,9 @@ test('a staff code can no longer send a correction (there is no entry for staff 
   assert.equal(staff.code, 'NOT_ALLOWED');
   const before = lines(env.text('BLD-_pending.csv')).length;
   const owner = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: ok.result.id, reason: 'typed it wrong', fields }));
-  assert.equal(owner.result.status, 'queued');
-  assert.equal(lines(env.text('BLD-_pending.csv')).length, before + 1);
+  assert.equal(owner.result.status, 'saved');   // owner decision 29 Nov 2026: an owner correction is written at once, never queued
+  assert.equal(owner.result.corrects_id, ok.result.id);
+  assert.ok(!rows(env, 'BLD-_pending.csv').some((e) => e.event === 'queued' && e.corrects_id === ok.result.id));
 });
 
 // ================================================================== STEP 2: per-person overrides

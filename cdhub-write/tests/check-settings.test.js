@@ -217,6 +217,55 @@ test('a whole-site tap keeps time_given on its rows: one line, per dog, and a se
   assert.equal(rows[2].covered_ids, 'sub-test-b');
 });
 
+// Owner decision 29 Nov 2026 (save audit): an owner correction saves at once; staff cannot correct; a row is corrected once.
+const logAs = (env, code, fields, action) => save(env, req(env, { code, table: 'check_log', action: action || 'add', fields }));
+
+test('owner Present Correct, one row per dog: the correction saves at once and points at the row it corrects @regression', () => {
+  // The hub sends fields.corrects_id on a plain add; check_log had no such input, so every owner correction was INVALID.
+  const env = env0();
+  const id = addType(env, 'round.presence', { label: 'Present', target: 'dog' });
+  const first = logAs(env, env.codes.owner, { check_type_id: id, subject_id: 'sub-test-a', item: 'present', outcome: 'recorded', how_recorded: 'tapped' });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const fix = logAs(env, env.codes.owner, { check_type_id: id, subject_id: 'sub-test-a', item: 'not here', outcome: 'recorded', how_recorded: 'tapped', corrects_id: first.result.id });
+  assert.equal(fix.ok, true, JSON.stringify(fix));
+  assert.equal(fix.result.status, 'saved');
+  const rows = recs(env, 'BLD-check_log.csv');
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1].corrects_id, first.result.id);
+  assert.equal(rows[1].item, 'not here');
+  assert.equal(recs(env, 'BLD-_pending.csv').filter((e) => e.event === 'queued').length, 0);
+});
+
+test('owner Present Correct on a session row: the new session row keeps corrects_id and saves at once @regression', () => {
+  // add_session rebuilt its fields and dropped corrects_id, so the old session row still counted.
+  const env = env0();
+  const id = addType(env, 'round_presence', { label: 'Present', target: 'none', site_scope: 'per_dog', not_in_areas: 'none', every_days: '1' });
+  const first = site(env, { check_type_id: id, outcome: 'recorded', dog_ids: 'sub-test-b' }, 'add_session');
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const fix = save(env, req(env, { code: env.codes.owner, table: 'check_log', action: 'add_session', fields: { check_type_id: id, outcome: 'recorded', dog_ids: 'sub-test-b', exceptions: 'sub-test-b:not_here', corrects_id: first.result.id } }));
+  assert.equal(fix.ok, true, JSON.stringify(fix));
+  assert.equal(fix.result.status, 'saved');
+  const rows = recs(env, 'BLD-check_log.csv');
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1].corrects_id, first.result.id);
+  assert.equal(rows[1].exceptions, 'sub-test-b:not_here');
+});
+
+test('a staff code cannot correct a job row, and a row already corrected cannot be corrected again @regression', () => {
+  const env = env0();
+  const id = addType(env, 'round.presence', { label: 'Present', target: 'dog' });
+  const first = logAs(env, env.codes.staff, { check_type_id: id, subject_id: 'sub-test-a', item: 'present', outcome: 'recorded' });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const staff = logAs(env, env.codes.staff, { check_type_id: id, subject_id: 'sub-test-a', item: 'not here', outcome: 'recorded', corrects_id: first.result.id });
+  assert.equal(staff.code, 'NOT_ALLOWED');
+  const fix = logAs(env, env.codes.owner, { check_type_id: id, subject_id: 'sub-test-a', item: 'not here', outcome: 'recorded', corrects_id: first.result.id });
+  assert.equal(fix.ok, true, JSON.stringify(fix));
+  const again = logAs(env, env.codes.owner, { check_type_id: id, subject_id: 'sub-test-a', item: 'present', outcome: 'recorded', corrects_id: first.result.id });
+  assert.equal(again.ok, false);
+  assert.match(again.fields.corrects_id, /already has a correction/);
+  assert.equal(recs(env, 'BLD-check_log.csv').length, 2);
+});
+
 // the owner 29 Nov 2026: the daily records import sent one whole-site save per row (17-37 s each live). add_many now
 // carries add_site items: each is checked and written exactly as a single add_site (per-dog rows or one round row), keeps
 // its own request id, and one refused item does not stop the rest. Before, add_many turned every item into a plain add.

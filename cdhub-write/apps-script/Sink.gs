@@ -282,6 +282,15 @@ function sinkSpecFor_(req, who) {
     throw err_('CORRECT_NOT_SUPPORTED', 'This list has no way to point at an earlier row. Fix a wrong room by moving the dog again.');
   }
   if ((req.action === 'add_site' || req.action === 'add_session') && spec.key !== 'check_log') throw err_('BAD_REQUEST', 'A whole-site tap only applies to staff checks.');
+  // 29 Nov 2026 (save audit, owner decision): the hub sends a correction as fields.corrects_id on an add or add_session.
+  // It is a correction: the correct permission applies (OWNER only) and the row it points at is checked like any correction.
+  var fc = req.fields && typeof req.fields === 'object' ? String(req.fields.corrects_id || '').trim() : '';
+  if (fc && (req.action === 'add' || req.action === 'add_session') && spec.ownerCorrectDirect) {
+    delete req.fields.corrects_id; req.corrects_id = fc;
+    if (req.action === 'add') req.action = 'correct'; else req.correctSession = true;
+  }
+  var permAction = req.correctSession ? 'correct' : (req.action === 'add_site' || req.action === 'add_session') ? 'add' : req.action;
+  if (!spec.perms[permAction] || spec.perms[permAction].indexOf(who.role) < 0) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask Lisa.');
   var permAction = (req.action === 'add_site' || req.action === 'add_session') ? 'add' : req.action;
   if (!spec.perms[permAction] || spec.perms[permAction].indexOf(who.role) < 0) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask ' + ownerName_() + '.');
   return spec;
@@ -452,6 +461,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   if (f.confirm_unusual) fields.confirm_unusual = f.confirm_unusual;   // Import (PR #770) sends this for a date 7 days or older; it is not a column
   ['time_given', 'note_for_id', 'litter_id', 'item_id'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null && f[k] !== '') fields[k] = f[k]; });   // 29 Nov 2026: were dropped here; validated like any check_log field
   if (room || (session && f.area_id)) fields.area_id = f.area_id;
+  if (req.correctSession && !session) throw err_('BAD_REQUEST', 'Only a whole-site session row can be corrected this way. Correct each dog on its own.');
   if (!session && scope !== 'per_dog') { req.fields = fields; req.action = 'add'; return sinkProcess_(spec, req, who, now, nowMs); }
 
   var lookups = store_lookups_(spec, tenant, req.fields);
@@ -503,7 +513,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     fields.exceptions = exRaw;
     fields.outcome = fields.outcome || 'recorded';
     fields.subject_id = '';
-    req.fields = fields; req.action = 'add';
+    req.fields = fields; req.action = req.correctSession ? 'correct' : 'add';
     var one = sinkProcess_(spec, req, who, now, nowMs);
     one.saved = 1; one.covered = covered.length; one.covered_ids = fields.covered_ids; one.exceptions = fields.exceptions || ''; one.left_out = left; one.session = true;
     return one;
@@ -625,7 +635,9 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   }
 
   var pendingRead = null, pendState = {};
-  var needPending = req.action === 'correct' || spec.alwaysPending || modeFor_(spec) !== 'direct';
+  // 29 Nov 2026 (owner): an OWNER correction saves at once. Script property OWNER_CORRECT_DIRECT = false sends it to approval again.
+  var ownerDirect = req.action === 'correct' && !!spec.ownerCorrectDirect && who.role === 'OWNER' && String(prop_('OWNER_CORRECT_DIRECT') || '').toLowerCase() !== 'false';
+  var needPending = (req.action === 'correct' && !ownerDirect) || spec.alwaysPending || modeFor_(spec) !== 'direct';
   if (needPending) { pendingRead = loadPending_(); pendState = pendingState_(pendingRead.records); }
   var waiting = waitingRows_(pendState, spec);
   if (spec.checkAgainst && req.action === 'add') spec.checkAgainst(v.clean, target.records.concat(waiting), errors);
@@ -644,7 +656,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
         errors.corrects_id = 'That row already has a correction saved or waiting. Correct the newer one instead.';
       }
     }
-    if (reason.length < 3 || reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason)) {
+    if (!(spec.correctReasonOptional && reason === '') && (reason.length < 3 || reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason))) {
       errors.reason = 'Say briefly why it needs correcting (3 to 500 characters, one line).';
     }
   }
@@ -703,12 +715,18 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
       store_append_(spec.file, spec.columns, written, target);
     } catch (e) { logWriteFailure_(e, spec, rowId, who.who, now); throw e; }
     timing_('write', Date.now() - tWrite);
+    var original = '';
+    if (ownerDirect && spec.deleteOnCorrect) {
+      original = deleteCorrected_(spec, { corrects_id: correctsId }, row, tenant,
+        { pending_id: '', target_file: spec.file, kind: 'correction', row_id: rowId, corrects_id: correctsId, note: reason }, who.who, now);
+    }
     // 15 Nov 2026 (print job, Addendum 2): a new item's QR code in the same save, when the owner's qr.on_add rule says yes.
     // Only a first row: a correction row (corrects_id) is the same item and keeps its code.
     var qr = spec.qrKind && req.action === 'add' && !row.corrects_id ? qrOnAdd_(spec.qrKind, rowId, spec.qrSub ? String(row[spec.qrSub] || '') : '', who, now) : null;
     var out = { status: 'saved', table: spec.key, file: spec.file, id: rowId, at: row.taken_at || row.confirmed_at || row.moved_in || '', who: who.who };  // who: the tick on the item says who did it (Lisa: every save shows a tick)
     if (form) out.answers = form.answers.length;
     if (qr) out.qr = qr.qr;
+    if (ownerDirect) { out.corrects_id = correctsId; if (original) out.original = original; }
     return out;
   }
 
@@ -886,8 +904,38 @@ function sinkDecide_(pendingId, decision, note, adminEmail) {
       }
     }
     appendPendingEvent_(merge_(base, { event_id: newId_('evt', now), event: 'applied', at: londonIso_(now), by: adminEmail, role: 'OWNER', note: note, result: alreadyThere ? 'already present' : 'written' }));
-    return { status: 'applied', pending_id: pendingId, id: row.id, file: spec.file };
+    var out = { status: 'applied', pending_id: pendingId, id: row.id, file: spec.file };
+    if (q.kind === 'correction' && spec.deleteOnCorrect) out.original = deleteCorrected_(spec, q, row, tenant, base, adminEmail, now);
+    return out;
   });
+}
+
+/**
+ * Owner 27 Nov 2026: a temperature correction replaces the reading it corrects, so once the correction is APPROVED and
+ * WRITTEN, the original row is deleted. Safeguards: the table is read again and the correction row must be in it (so a
+ * failed append never deletes anything); only the one row whose id is corrects_id AND whose tenant is this kennel goes;
+ * a copy of that row is put in the approvals log first (event original_copy, payload_json); store_deleteRow_ keeps every
+ * other row byte-identical and restores on a bad read-back. A failed delete is logged and the correction stays saved:
+ * the pages already show the correction in its place. Returns 'deleted' | 'not found' | 'failed'.
+ */
+function deleteCorrected_(spec, q, row, tenant, base, by, now) {
+  var ev = function (event, extra) {
+    try { appendPendingEvent_(merge_(base, merge_({ event_id: newId_('evt', now), event: event, at: londonIso_(now), by: by, role: 'OWNER' }, extra || {}))); } catch (e) { /* the log is best effort here */ }
+  };
+  var read;
+  try { read = store_read_(spec.file, true); } catch (e) { ev('original_delete_failed', { note: e.userMessage || String(e), result: 'not deleted' }); return 'failed'; }
+  if (!read.records.some(function (r) { return r.id === row.id && r.tenant_id === tenant; })) {
+    ev('original_delete_failed', { note: 'The correction is not in ' + spec.file + ', so the original was kept.', result: 'not deleted' });
+    return 'failed';
+  }
+  var idx = -1;
+  read.records.forEach(function (r, i) { if (idx < 0 && r.id === q.corrects_id && r.tenant_id === tenant) idx = i; });
+  if (idx < 0) { ev('original_not_found', { note: 'No row ' + q.corrects_id + ' for this kennel in ' + spec.file + '.', result: 'nothing deleted' }); return 'not found'; }
+  ev('original_copy', { payload_json: JSON.stringify(read.records[idx]), note: 'Copy of the corrected reading, kept before it is deleted.', result: 'copied' });
+  try { store_deleteRow_(spec.file, spec.columns, idx, read); }
+  catch (e) { ev('original_delete_failed', { note: e.userMessage || String(e), result: e.restored === false ? 'RESTORE NOT CONFIRMED' : 'not deleted' }); return 'failed'; }
+  ev('original_deleted', { result: 'deleted' });
+  return 'deleted';
 }
 
 function merge_(a, b) {
