@@ -88,12 +88,13 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     await boxes.last().uncheck();   // a dog it does not apply to is left out
     await many.locator('input[name="on"]').fill('2026-08-13');
     await many.locator('select[name="outcome"]').selectOption('ok');
+    await many.locator('input[name="note"]').fill('Mentally fit to breed');
     await many.getByRole('button', { name: 'Save for the ticked dogs' }).click();
     await expect(many.locator('[data-bb-many-msg]')).toHaveText(`Saved ${n - 1} of ${n - 1}.`);
     const saves = sent.filter((b) => b.table === 'check_log');
     expect(saves).toHaveLength(n - 1);
     expect(new Set(saves.map((b) => b.fields.subject_id)).size).toBe(n - 1);
-    for (const b of saves) expect(b.fields).toMatchObject({ check_type_id: 'cty-plan-test', happened_at: '2026-08-13', outcome: 'ok' });
+    for (const b of saves) expect(b.fields).toMatchObject({ check_type_id: 'cty-plan-test', happened_at: '2026-08-13', outcome: 'ok', note: 'Mentally fit to breed' });
     await many.getByRole('button', { name: 'Back' }).click();
     await expect(page.locator('[data-bb-many-screen]')).toHaveCount(0);
   });
@@ -107,11 +108,12 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     const n = await many.locator('input[name="dog"]').count();
     await many.locator('input[name="on"]').fill('2026-08-13');
     await many.locator('select[name="answer"]').selectOption('tolerant');
+    await many.locator('input[name="note"]').fill('Vet statement');
     await many.getByRole('button', { name: 'Save for the ticked dogs' }).click();
     await expect(many.locator('[data-bb-many-msg]')).toHaveText(`Saved ${n} of ${n}.`);
     let saves = sent.filter((b) => b.table === 'fit_to_breed');
     expect(saves).toHaveLength(n);
-    for (const b of saves) expect(b.fields).toMatchObject({ assessed_on: '2026-08-13', handling_finding: 'tolerant' });
+    for (const b of saves) expect(b.fields).toMatchObject({ assessed_on: '2026-08-13', handling_finding: 'tolerant', notes: 'Vet statement' });
     await many.getByRole('button', { name: 'Back' }).click();
     const again = page.locator('[data-bb-edit-screen]');
     await again.locator('select[name="answer"]').selectOption('some_concern');

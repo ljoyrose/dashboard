@@ -704,6 +704,7 @@
     return '<form class="card" data-bb-result="1" data-bb-ftb-field="' + esc(target.field) + '" data-bb-subject="' + esc(r.subject_id) + '">'
       + '<label class="bb-lab">Date of the vet check<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '"></label>'
       + answerControl(v, crit.id, line && t(line.answer_then))
+      + '<label class="bb-lab">Note<input type="text" name="note" autocomplete="off"></label>'
       + '<button type="submit" class="bb-f">Save result</button>';
   }
   /* Same result for many dogs (the owner 29 Nov 2026: all 27 dogs' vet check on one day): every enrolled dog the check
@@ -719,8 +720,8 @@
     var dogs = manyDogs(c, critId), label = t(crit.label) || 'Result';
     var result = target.kind === 'check'
       ? '<label class="bb-lab">Result<select name="outcome" required>' + CHECK_OUTCOMES.map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'
-        + '<label class="bb-lab">Note (needed for Concern or Not done)<input type="text" name="note" autocomplete="off"></label>'
-      : answerControl(v, critId, '');
+        + '<label class="bb-lab">Note, saved on every dog (needed for Concern or Not done)<input type="text" name="note" autocomplete="off"></label>'
+      : answerControl(v, critId, '') + '<label class="bb-lab">Note (saved on every dog)<input type="text" name="note" autocomplete="off"></label>';
     return '<section class="bb-edit" data-bb-many-screen="' + esc(critId) + '" aria-label="' + esc('Same result for many dogs: ' + label) + '">'
       + '<button type="button" class="bb-f" data-bb-many-back="1">Back</button>'
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
@@ -1410,6 +1411,7 @@
     var on = t(f.on && f.on.value), answer = t(f.answer && f.answer.value), field = f.getAttribute('data-bb-ftb-field');
     if (!on || !answer) { say('Pick the date and the result.', true); return; }
     var fields = { subject_id: f.getAttribute('data-bb-subject'), assessed_on: on }; fields[field] = answer;
+    var fnote = t(f.note && f.note.value); if (fnote) fields.notes = fnote;
     var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
     say('Saving…');
     Promise.resolve(v.saveFtb(fields)).then(function () { state.edit = ''; state.editPushed = false; refresh(); },
@@ -1437,7 +1439,7 @@
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');
       var fields;
       if (target.kind === 'check') fields = { check_type_id: target.ctype, subject_id: ids[i], happened_at: on, outcome: outcome, note: note, how_recorded: 'typed' };
-      else { fields = { subject_id: ids[i], assessed_on: on }; fields[target.field] = answer; }
+      else { fields = { subject_id: ids[i], assessed_on: on }; fields[target.field] = answer; if (note) fields.notes = note; }
       Promise.resolve(target.kind === 'check' ? v.saveCheck(fields) : v.saveFtb(fields)).then(function () { done++; one(i + 1); },
         function (err) { failed.push((names[ids[i]] || ids[i]) + ' (' + ((err && err.message) || 'not saved') + ')'); one(i + 1); });
     }
