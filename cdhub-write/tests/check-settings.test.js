@@ -216,3 +216,32 @@ test('a whole-site tap keeps time_given on its rows: one line, per dog, and a se
   assert.deepEqual(rows.map((x) => x.time_given), ['false', 'false', 'false']);
   assert.equal(rows[2].covered_ids, 'sub-test-b');
 });
+
+// the owner 29 Nov 2026: the daily records import sent one whole-site save per row (17-37 s each live). add_many now
+// carries add_site items: each is checked and written exactly as a single add_site (per-dog rows or one round row), keeps
+// its own request id, and one refused item does not stop the rest. Before, add_many turned every item into a plain add.
+test('add_many carries add_site items: a per-dog job writes a row per dog, a round job one session row; a bad item alone is refused; a resend writes nothing twice @regression', () => {
+  const env = env0();
+  const walk = addType(env, 'walk', { label: 'Walk', target: 'none', site_scope: 'per_dog', not_in_areas: 'none', every_days: '1' });
+  const health = addType(env, 'health_check_all', { label: 'Health check: all dogs', target: 'none', site_scope: 'per_dog', not_in_areas: 'none', every_days: '1' });
+  const items = [
+    { request_id: 'r-site-item-01', table: 'check_log', action: 'add_site', fields: { check_type_id: walk, outcome: 'ok', dog_ids: 'sub-test-a|sub-test-b' } },
+    { request_id: 'r-site-item-02', table: 'check_log', action: 'add_site', fields: { check_type_id: walk, outcome: 'ok' } },   // no dogs: refused
+    { request_id: 'r-site-item-03', table: 'check_log', action: 'add_site', fields: { check_type_id: health, outcome: 'ok', dog_ids: 'sub-test-a|sub-test-b' } }
+  ];
+  const r = save(env, { v: 1, request_id: 'r-batch-site01', code: env.codes.staff, action: 'add_many', items });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const out = r.result.items;
+  assert.deepEqual(Array.from(out, (x) => x.request_id), ['r-site-item-01', 'r-site-item-02', 'r-site-item-03']);
+  assert.deepEqual(Array.from(out, (x) => x.ok), [true, false, true]);
+  assert.equal(out[0].result.saved, 2);
+  assert.equal(out[2].result.session, true);
+  let rows = recs(env, 'BLD-check_log.csv');
+  assert.deepEqual(rows.map((x) => x.subject_id), ['sub-test-a', 'sub-test-b', '']);
+  assert.equal(rows[2].covered_ids, 'sub-test-a|sub-test-b');
+  // the same list sent again (a lost answer): saved items get their first answers, nothing is written twice
+  const again = save(env, { v: 1, request_id: 'r-batch-site02', code: env.codes.staff, action: 'add_many', items });
+  assert.equal(again.result.items[0].result.repeat, true);
+  rows = recs(env, 'BLD-check_log.csv');
+  assert.equal(rows.length, 3);
+});
