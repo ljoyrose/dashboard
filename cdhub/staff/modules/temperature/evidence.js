@@ -88,8 +88,9 @@
     return video && video.videoWidth ? P.toJpeg(video, video.videoWidth, video.videoHeight) : '';
   }
   /** Read MAX and MIN off a still picture: the whole picture, then centred crops (the thermometer may be small in it). */
-  function readStill(img, R) {
+  function readStill(img, R, out) {
     var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+    out = out || {}; out.why = [];
     var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = null;
     [[0, 0, 1, 1], [0.1, 0.1, 0.8, 0.8], [0.2, 0.2, 0.6, 0.6], [0.1, 0.25, 0.8, 0.5]].some(function (b) {
       var sw = W0 * b[2], sh = H0 * b[3], W = 480, H = Math.max(40, Math.round(W * sh / sw));
@@ -100,6 +101,7 @@
       // a still has no live frames to agree: readThermoGray needs the same pair at several small tilts (never a guess)
       var r = R.readThermoGray ? R.readThermoGray(gray, W, H) : null;
       if (r && r.max !== null) got = { max: r.max, min: r.min };
+      else if (r) out.why.push('crop ' + b.join(',') + ': ' + (r.debug || r.reason));   // which step failed, for support
       return !!got;
     });
     c.width = 0; c.height = 0;
@@ -125,9 +127,9 @@
     rd.onload = function () {
       img.onload = function () {
         img.onload = img.onerror = null;
-        var photo = helper().toJpeg(img, img.naturalWidth, img.naturalHeight), read = R ? readStill(img, R) : null;
+        var out = {}, iw = img.naturalWidth, ih = img.naturalHeight, photo = helper().toJpeg(img, iw, ih), read = R ? readStill(img, R, out) : null;
         img.src = '';
-        onPicked({ photo: photo, read: read });
+        onPicked({ photo: photo, read: read, why: read ? '' : 'photo ' + iw + 'x' + ih + ' || ' + (out.why || []).join(' || ') });
       };
       img.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
       img.src = rd.result;

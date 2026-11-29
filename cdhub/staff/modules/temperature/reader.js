@@ -110,7 +110,7 @@
 
   /** Stack blobs that sit one above another into glyphs (a 1 is two separate bars), then group glyphs that
    *  share height into lines; return the line whose glyphs are tallest. */
-  function tallestLine(list) {
+  function tallestLine(list, all) {
     var glyphs = list.map(function (o) { return { x0: o.x0, x1: o.x1, y0: o.y0, y1: o.y1, items: [o] }; });
     function xov(A, B) { return Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0) + 1; }
     function yov(A, B) { return Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0) + 1; }
@@ -121,7 +121,7 @@
         for (var i = 0; i < arr.length && !again; i++) for (var j = i + 1; j < arr.length && !again; j++) {
           if (test(arr[i], arr[j])) {
             var A = arr[i], B = arr[j];
-            A.items = A.items.concat(B.items); A.x0 = Math.min(A.x0, B.x0); A.x1 = Math.max(A.x1, B.x1); A.y0 = Math.min(A.y0, B.y0); A.y1 = Math.max(A.y1, B.y1);
+            A.items = A.items.concat(B.items); A.top = Math.max(A.top || 0, B.top || 0); A.x0 = Math.min(A.x0, B.x0); A.x1 = Math.max(A.x1, B.x1); A.y0 = Math.min(A.y0, B.y0); A.y1 = Math.max(A.y1, B.y1);
             arr.splice(j, 1); again = true;
           }
         }
@@ -130,13 +130,19 @@
     }
     join(glyphs, function (A, B) {
       var gap = Math.max(A.y0, B.y0) - Math.min(A.y1, B.y1);
+      // a small word over a digit (MAX, MIN: short AND narrow next to it) is a label, not part of the digit; a digit's
+      // own top bar is short but nearly as wide as the digit (29 Nov 2026, a real photo)
+      var S = (A.y1 - A.y0) < (B.y1 - B.y0) ? A : B, T = S === A ? B : A;
+      if ((S.y1 - S.y0 + 1) < 0.3 * (T.y1 - T.y0 + 1) && (S.x1 - S.x0 + 1) < 0.4 * (T.x1 - T.x0 + 1)) return false;
       return xov(A, B) >= 0.5 * Math.min(A.x1 - A.x0 + 1, B.x1 - B.x0 + 1) && gap < 0.35 * Math.max(A.y1 - A.y0 + 1, B.y1 - B.y0 + 1);
     });
+    // each stacked glyph's own height (a 0 or 1 is two bars, one glyph), kept as the line's top when lines join
+    glyphs.forEach(function (G) { G.top = G.y1 - G.y0 + 1; });
     var lines = join(glyphs, function (A, B) { return yov(A, B) > 0.3 * Math.min(A.y1 - A.y0 + 1, B.y1 - B.y0 + 1); });
-    // the line's height is set by its tallest glyph, so a label lying across two lines cannot win
-    lines.forEach(function (L) { L.top = 0; L.items.forEach(function (o) { L.top = Math.max(L.top, o.y1 - o.y0 + 1); }); });
-    lines.sort(function (a, b) { return (b.y1 - b.y0) - (a.y1 - a.y0); });
-    return lines[0] || null;
+    // 29 Nov 2026 (a real photo failed): the line's height is set by its tallest glyph, so small marks bridging two
+    // lines (a MAX word, a C sign) cannot make a short line win over the big digits; equal tops go to the taller extent
+    lines.sort(function (a, b) { return (b.top - a.top) || ((b.y1 - b.y0) - (a.y1 - a.y0)); });
+    return all ? lines : (lines[0] || null);
   }
 
   /** The slant at which the strokes stand straightest (columns most concentrated). */
@@ -244,6 +250,7 @@
     var cut = cutOff.filter(function (o) {
       var oh = o.y1 - o.y0 + 1, ov = Math.min(o.y1, line.y1) - Math.max(o.y0, line.y0) + 1;
       if (oh > 0.9 * h || (o.x1 - o.x0) > 0.6 * w) return false;    // the screen's frame, not a digit
+      if (oh < 0.2 * H) return false;                                // a sliver of a C sign or label, too short for a digit
       if (o.x0 === 0 && ov > 0.5 * Math.min(oh, H)) return o.x1 >= lx0 - 0.6 * H;            // a leading digit cut at the left
       if (o.y0 === 0 || o.y1 === h - 1) return o.x1 >= lx0 && o.x0 <= lx1 && ov > 0.5 * oh;    // a digit cut at the top or bottom
       return false;
@@ -368,8 +375,23 @@
       if (best) return;
       var bin = binarise(c.g, c.w, c.h, inv);
       if (bin.contrast < 8) return;
-      var L = tallestLine(blobs(bin.b, c.w, c.h, null));
-      if (L && (L.y1 - L.y0 + 1) >= 0.3 * win.h && L.x0 < 0.4 * c.w) best = (L.x1 + 2) / win.w;
+      // the tallest line that starts in the left part: a MAX word stacked on a MAX digit can stand taller than the big
+      // value, but it starts on the right (29 Nov 2026, a real photo)
+      var L = tallestLine(blobs(bin.b, c.w, c.h, null), true).filter(function (x) { return x.top >= 0.3 * win.h && x.x0 < 0.4 * c.w; })[0];
+      if (!L) return;
+      // 29 Nov 2026: only ink inside the big digits' own height band counts; a C sign beside the big value can join the
+      // line to the MAX digits, whose top is well above the band, and those must stay in the MAX box
+      // the band is the height of the ink in the left part, where only the big value is
+      var by0 = Infinity, by1 = -1, tol, x1 = 0;
+      L.items.forEach(function (o) { if (o.x1 < 0.4 * c.w) { by0 = Math.min(by0, o.y0); by1 = Math.max(by1, o.y1); } });
+      var bh = by1 - by0 + 1; tol = 0.1 * bh;
+      // walk right from the big digits: a digit-sized piece within a digit gap carries on; a small mark (C sign, dot)
+      // only counts touching the last piece, so a MIN or MAX word level with the big value does not stretch it
+      L.items.filter(function (o) { return o.y0 >= by0 - tol && o.y1 <= by1 + tol; }).sort(function (p, q) { return p.x0 - q.x0; }).forEach(function (o) {
+        var big = (o.y1 - o.y0 + 1) >= 0.2 * bh;
+        if (o.x1 < 0.4 * c.w || o.x0 <= x1 + (big ? 1.0 : 0.15) * bh) x1 = Math.max(x1, o.x1);   // a 1 sits at the right of its place
+      });
+      best = (x1 + 2) / win.w;
     });
     return best;
   }
@@ -472,7 +494,25 @@
       var p = best.split('|');
       return { max: p[0], min: p[1], confidence: Math.round(Math.min(1, 2 * sure[best]) * 100) / 100 };
     }
-    return { max: null, min: null, confidence: 0, reason: second ? 'two different readings: type the numbers' : best ? 'not read clearly enough: type the numbers' : ((first && first.reason) || 'not read') };
+    return { max: null, min: null, confidence: 0, reason: second ? 'two different readings: type the numbers' : best ? 'not read clearly enough: type the numbers' : ((first && first.reason) || 'not read'),
+      debug: whyNot(gray, W, H, count) };
+  }
+
+  /**
+   * 29 Nov 2026 (a real photo failed with no clue why): which step failed, as one line of text for support. Each layout
+   * at tilt 0: the window found, where the big value ends, and MAX / MIN read or the reason; then the pairs read at the
+   * other tilts and how often. Numbers and reasons only, never pixels.
+   */
+  function whyNot(gray, W, H, count) {
+    var win = findWindow(gray, W, H), parts = ['img ' + W + 'x' + H + ' win ' + [win.x, win.y, win.w, win.h].join(',')];
+    LAYOUTS.forEach(function (L, i) {
+      var r = readDisplay(gray, W, H, L), left = L.besideBig ? bigRight(gray, W, H, L.window ? win : { x: 0, y: 0, w: W, h: H }) : 0;
+      function one(x) { return x.ok ? x.value : (x.reason || 'not read'); }
+      parts.push('L' + i + (L.besideBig ? ' big ends ' + left.toFixed(2) : '') + ': MAX ' + one(r.max) + ' / MIN ' + one(r.min) + (r.ok ? '' : r.max.ok && r.min.ok ? ' (' + r.reason + ')' : ''));
+    });
+    var tally = Object.keys(count || {}).map(function (k) { return k + ' x' + count[k]; });
+    parts.push('tilts: ' + (tally.length ? tally.join(', ') : 'none read') + ' (need ' + STILL_NEED + ')');
+    return parts.join(' | ');
   }
 
   /**
