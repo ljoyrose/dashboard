@@ -3632,8 +3632,12 @@ document.addEventListener('toggle',function(e){
   loadGalleryThumb(img);
  });
 },true);
+/* The message goes to the dog's card on the screen now, found by its id: a redraw during a save replaces the card, and the
+   old one (where the input was) is no longer shown (29 Nov 2026). */
+function photoCardOf(dog){ return dog?document.querySelector('#rows article.dc[data-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"]'):null; }
 function photoMsg(inp,text){
- var card=inp&&inp.closest?inp.closest('article'):null;
+ var dog=inp&&inp.getAttribute?(inp.getAttribute('data-dog-photo')||inp.getAttribute('data-photo-remove')||''):'';
+ var card=photoCardOf(dog)||(inp&&inp.closest?inp.closest('article'):null);
  var m=card&&card.querySelector('[data-photo-msg]');
  if(m) m.textContent=text||'';
 }
@@ -3825,16 +3829,27 @@ async function photoSave(inp,getSrc,was){
   photoMsg(inp,'Saving the photo…');
   var pb={v:1,request_id:sinkRid(),code:g.code||'',action:'dog_photo',fields:{subject_id:id,mime:pic.mime,image_base64:pic.b64}};
   if(g.google) pb.google_token=g.google;
-  var res=await fetch(g.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(pb)});
-  var j;
-  try{ j=await res.json(); }catch(e){ j={ok:false,message:'The save script did not answer. Nothing was saved.'}; }
+  /* the same 2½-minute limit as every other save: a request that never answers no longer leaves Take and Upload locked (29 Nov 2026) */
+  var j=await sinkFetchNow(pb,g.url);
   if(sinkGoogleRefused(j,g)){ SINK_GOOGLE_NO=true; photoBusy(inp,false); photoMsg(inp,'This Google account is not an owner. Add the photo again and enter your staff code.'); return; }
   if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok&&g.code) keepStaffCode(g.code);
   if(!j.ok||!j.result||!j.result.file_id){ photoBusy(inp,false); photoMsg(inp,j.message||'The photo was not saved.'); return; }
   var d=CD._byId[id]; if(d) d.photo=j.result.file_id;
+  photoBusy(inp,false);
   drawDogs();
+  photoMsg(inp,'\u2713 Photo saved');
  }catch(e){ photoBusy(inp,false); photoMsg(inp,(e&&e.message)||'The photo was not saved.'); }
 }
+document.addEventListener('click',async function(ev){
+ var b=ev.target&&ev.target.closest?ev.target.closest('[data-photo-remove]'):null; if(!b) return;
+ var dog=b.getAttribute('data-photo-remove'), d=CD._byId[dog]; if(!d) return;
+ var ph=dogPhotos(d), pic=cardPhotoId(d,ph);
+ var fid=ph.main&&dogPhotoId(ph.main.drive_file_id)===pic?ph.main.id:'';
+ closePhotoMenus(); b.disabled=true; photoMsg(b,'Removing the photo\u2026');
+ try{ await clearCardPhoto(dog,fid); }catch(e){}
+ drawDogs();
+ photoMsg(b,cardPhotoId(d,dogPhotos(d))?'The photo was not removed. Try again.':'Photo removed');
+});
 async function uploadDogPhoto(inp){
  var file=inp.files&&inp.files[0];
  inp.value='';
@@ -4048,6 +4063,9 @@ function drawDogs(){
     +'<label class="btn" data-photo-upload>Upload'
       +'<input type="file" accept="image/*" class="sr" aria-label="Upload a photo" data-dog-photo="'+esc(d.id)+'" data-photo-src="upload">'
     +'</label>'
+    /* Remove (29 Nov 2026: a card photo added by Upload had no way off it). Nothing is deleted: the photo cell is emptied
+       and any main or gallery link to that file is ended; the file stays in Drive. */
+    +(pic?'<button type="button" class="btn quiet" data-photo-remove="'+esc(d.id)+'">Remove</button>':'')
     +(ph.main&&pic?'<div class="dogphoto-turn" data-turn-file="'+esc(ph.main.id)+'">'
       +'<button type="button" class="btn quiet" data-turn="-1" aria-label="Turn left">\u21ba</button>'
       +'<button type="button" class="btn quiet" data-turn="1" aria-label="Turn right">\u21bb</button>'

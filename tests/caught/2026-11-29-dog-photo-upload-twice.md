@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Live check: after one card photo upload, Take and Upload looked locked until a refresh; a second upload is now tested without a reload | "a second upload on the same card works without a refresh" (tests/mocked/cdhub-dog-photos.spec.js) |
