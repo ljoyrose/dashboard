@@ -54,6 +54,7 @@ var TABLES = {
     // Owner 27 Nov 2026: once a correction is approved and written, the reading it corrects is deleted (copy kept in the
     // approvals log). See deleteCorrected_ in Sink.gs.
     deleteOnCorrect: true,
+    ownerCorrectDirect: true,   // 29 Nov 2026 (owner): an OWNER correction is written at once (then the original is deleted, above); others queue
     ownerEditable: true,
     alwaysPending: false,
     defaultMode: 'direct',   // Lisa 16 Oct: temperature readings go straight in; corrections always wait
@@ -506,6 +507,8 @@ var TABLES = {
       { name: 'items', file: 'BLD-items.csv', idCol: 'id', valCol: 'kind_key' }                 // 14 Nov 2026 (ITEMS): an item test names the item
     ],
     perms: { add: ['OWNER', 'STAFF'], correct: ['OWNER'] },
+    ownerCorrectDirect: true,      // 29 Nov 2026 (owner): an OWNER correction (action correct, or corrects_id on add / add_session) is written at once
+    correctReasonOptional: true,   // the hub's Present Correct asks no reason; the new row points at the old one, both are kept
     alwaysPending: false,
     defaultMode: 'direct',
     input: {
