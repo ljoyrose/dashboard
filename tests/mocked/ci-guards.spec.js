@@ -23,6 +23,12 @@ const SAME_SUITE = /npx playwright test \$\{\{ matrix\.projects \}\} --shard=\$\
 const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
 
 test.describe('Learning loop is mechanical @ci-guard', () => {
+  // 29 Nov 2026: a spec that sets allowedConsole to a plain array AND pushes to it shares one array across its tests;
+  // the second test then got a single pattern and crashed (staff-temps-speed, only when two tests shared a worker).
+  test('no spec both sets allowedConsole to a shared array and pushes to it @regression', () => {
+    const bad = specFiles().filter((f) => { const t = read(f); return /test\.use\(\{\s*allowedConsole:\s*\[/.test(t) && /allowedConsole\.push\(/.test(t); });
+    expect(bad).toEqual([]);
+  });
   const caught = () => Caught.allRows(REPO);   // the legacy TESTS.md table plus one row per file in tests/caught/ (29 Nov 2026)
 
   test('every test named in "Caught after merge" really exists', () => {

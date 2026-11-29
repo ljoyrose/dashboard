@@ -5,7 +5,10 @@
 // Fake code and fake save address only.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404/] });
+// A fresh list for every test (29 Nov 2026): a plain array here is shared by all the tests in this file, so a test that
+// pushes to it grows it for the next one, and Playwright then reads [a, b, c] as [value, options] and hands the next
+// test a single pattern ("allowedConsole.push is not a function"). It failed whenever two such tests shared a worker.
+test.use({ allowedConsole: async ({}, use) => use([/404/]) });
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
