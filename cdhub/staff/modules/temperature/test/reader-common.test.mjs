@@ -42,6 +42,15 @@ test('glare and tilt: a still picture turned up to 8 degrees with a bright patch
   assert.ok(read >= 4, `only ${read} of 5 read`);
 });
 
+test('a turned screen never gives a wrong number: one wrong segment must repeat at two tilts to count @regression', () => {
+  // seen in review: 30.7 at -3 degrees read 30.8, and -2.4 at 9 degrees read 2.4, both at a single tilt
+  for (const [max, min, tilt, i] of [['30.7', '11.1', -3, 4], ['12.0', '-2.4', 9, 6], ['12.0', '-2.4', -9, 6]]) {
+    const s = common({ max, min, now: ['20.2', '18.1', '25.0', '9.9'][i % 4], seed: i + 3, slant: [0, 0.08, 0.15][i % 3], tilt });
+    const r = R.readFrame(s.g, s.W, s.H);
+    if (r.ok) { assert.equal(r.max.value, max, `MAX at ${tilt}`); assert.equal(r.min.value, (+min).toFixed(1), `MIN at ${tilt}`); }
+  }
+});
+
 test('a dim room: a darker screen with less contrast is still read, or not read, never wrong', () => {
   const s = common({ max: '22.3', min: '15.8', seed: 7, lcd: 120, ink: 55 });
   const r = R.readFrame(s.g, s.W, s.H);

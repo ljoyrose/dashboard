@@ -416,15 +416,22 @@
     return out;
   }
 
-  /** One live camera frame: square on first, then a few small tilts. The Steady check across frames still applies. */
-  var FRAME_TILTS = [0, -5, 5];
+  /**
+   * One live camera frame. A slightly turned screen can make one wrong segment (a 7 read as 8, a lost minus sign) the
+   * same way every frame, so Steady alone cannot catch it: a pair only counts when two different small tilts of the
+   * same frame read it the same. Then Steady still needs 3 frames in a row.
+   */
+  var FRAME_TILTS = [0, -2, 2, -4, 4, -7, 7];
   function readFrame(gray, W, H) {
-    var first = null;
+    var seen = {}, first = null;
     for (var i = 0; i < FRAME_TILTS.length; i++) {
       var r = readDisplay(rotate(gray, W, H, FRAME_TILTS[i]), W, H);
-      if (r.ok) { r.tilt = FRAME_TILTS[i]; return r; }
-      first = first || r;
+      if (!r.ok) { first = first || r; continue; }
+      var key = r.max.value + '|' + r.min.value;
+      if (seen[key]) { r.tilt = FRAME_TILTS[i]; return r; }
+      seen[key] = 1; first = first || r;
     }
+    if (first && first.ok) return { ok: false, max: first.max, min: first.min, window: first.window, reason: 'a digit could not be read' };
     return first;
   }
 
