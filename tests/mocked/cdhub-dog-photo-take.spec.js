@@ -134,6 +134,7 @@ test.describe('CD Hub dog card photo: Take photo on a laptop camera', () => {
     await dlg.locator('[data-crop-use]').click();
     await expect.poll(() => photos(bodies).length).toBe(1);
     expect(chooser, 'no file picker on a laptop: the page camera opens instead').toBe(false);
+    await expect.poll(() => bodies.some((b) => b.action === 'link_add'), 'the gallery link follows the saved picture').toBe(true);
     expect(bodies.find((b) => b.action === 'link_add').fields.from_id).toBe('sub-x2');
     expect(photos(bodies)[0].fields.data_base64.length).toBeLessThanOrEqual(350000);
     expect(await jpegSize(page, photos(bodies)[0].fields.data_base64)).toEqual([800, 800]);

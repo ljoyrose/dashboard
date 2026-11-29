@@ -1042,6 +1042,7 @@
     var LISTS = ['area', 'subject', 'occupancy', 'subject_status', 'requirement', 'temperature_band', 'thermometer', 'area_link', 'breeding_rule'];
     (c.limit || function (p) { return p; })(Promise.all([c.data(), c.readOptional('temperature_band'), readSince(recentFrom), c.readOptional('thermometer'), c.readOptional('area_link'), c.readOptional('breeding_rule')]), host, function () { openStaff(host, c); }).then(function (v) {
       var d = v[0];
+      var EP = window.BLDEvidencePhoto; if (EP && EP.useRows) EP.useRows((v[5] && v[5].rows) || [], c.today);   // proof spots follow file.types / file.max_bytes
       if (!d.ok) { host.textContent = ''; host.appendChild(say(d.message, 'bad')); return; }
       var dob = {}; (d.raw.subject || []).forEach(function (s) { dob[s.id] = s.dob || ''; });
       var dogs = (d.dogs || []).map(function (x) { return { id: x.id, areaId: x.areaId, away: x.away, dob: dob[x.id] || '' }; });

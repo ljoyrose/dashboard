@@ -37,6 +37,23 @@ async function openMore(page) { await dog(page).locator('details[data-k="more"] 
 test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
   // the owner 29 Nov 2026: "take image as well as upload ... for all items needing verification". A vaccination or a
   // medicine given had no way to add the card, label or vet's note (a pasted link only, or nothing).
+  // the owner 29 Nov 2026: the kinds of file allowed come from the Settings row file.types, never from code. Before
+  // this, the vaccination and medicine offers ignored it and only ever offered photos and PDFs.
+  test('the vaccination proof offer follows the Settings row file.types: Word allowed there is offered here @regression @live', async ({ page, guard }) => {
+    const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    put(guard.world, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from', ['r1,t,file.types,image/jpeg|application/pdf|' + DOCX + ',2026-01-01']));
+    await open(page, guard);
+    await saves(page, (b) => ({ ok: true, result: { status: 'saved', id: b.action === 'vaccination' ? 'v-new' : 'x-1' } }));
+    await page.evaluate(() => go('dogs/sub-x1'));
+    await openMore(page);
+    const f = dog(page).locator('form[data-vax-form]');
+    await f.locator('input[name=on]').fill('2026-02-01');
+    await f.locator('input[name=product]').fill('Pretend L4');
+    await f.locator('button[type=submit]').click();
+    const vax = dog(page).locator('[data-proof-for="vaccination"]');
+    await expect(vax.getByRole('button', { name: 'Choose photo or file' })).toBeVisible();
+    expect(await vax.locator('input[type=file]').getAttribute('accept')).toContain('.docx');
+  });
   test('a vaccination and a medicine given each offer proof after the save: Take photo and Choose photo or PDF, joined to the row @regression @live', async ({ page, guard }) => {
     put(guard.world, 'BLD-dispense.csv', csv('id,subject_id,given_on,product,dose_volume,route,note', []));
     await open(page, guard);

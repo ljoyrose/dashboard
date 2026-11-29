@@ -65,7 +65,20 @@ test('evidence.js sends only through the save script (file_add, then link_add) a
     ]) assert.equal(re.test(text), false, `${f} ${why}: ${text.match(re)?.[0]}`);
   }
   assert.match(helper, /act\('file_add'/);
-  // the link role defaults to evidence; a caller may name another (Breed Better certificates, 29 Nov 2026)
+  // the link role defaults to evidence; a caller may name another (a dog document passes document; Breed Better certificates)
   assert.match(helper, /linkAdd\(\{ from_table: o\.fromTable, from_id: id, role: o\.role \|\| 'evidence'/);
   assert.match(src, /fromTable: o\.fromTable \|\| 'area_reading'/);
+});
+
+// the owner 29 Nov 2026: what may be chosen comes from Settings rows, never from code
+test('fileRules reads file.types and file.max_bytes in force on the day; no row gives no limit from code', async () => {
+  const P = (await import('../../../lib/evidence-photo.js')).default;
+  const rows = [
+    { rule_key: 'file.types', value: 'image/jpeg | application/PDF', effective_from: '2026-01-01' },
+    { rule_key: 'file.types', value: 'image/png', effective_from: '2026-12-01' },
+    { rule_key: 'file.max_bytes', value: '10485760', effective_from: '2026-01-01' }];
+  assert.deepEqual(P.fileRules(rows, '2026-11-29'), { types: ['image/jpeg', 'application/pdf'], maxBytes: 10485760 });
+  assert.deepEqual(P.fileRules(rows, '2026-12-02').types, ['image/png']);
+  assert.deepEqual(P.fileRules([], '2026-11-29'), { types: null, maxBytes: 0 });
+  assert.deepEqual(P.fileRules([{ rule_key: 'file.max_bytes', value: 'lots', effective_from: '2026-01-01' }], '2026-11-29').maxBytes, 0);
 });

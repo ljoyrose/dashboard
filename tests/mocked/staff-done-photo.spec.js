@@ -196,3 +196,28 @@ test('every staff proof spot offers Take photo and Choose photo or PDF: a Done, 
   expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
   expect(sent[2].fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-1', role: 'evidence', to_table: 'files' });
 });
+
+// the owner 29 Nov 2026: what may be chosen and how big comes from Settings rows (file.types, file.max_bytes), never
+// from code. Before this, every staff proof spot offered only photos and PDFs up to a fixed size.
+test('a staff proof spot follows the Settings file rows: a Word file is offered and kept, a file over file.max_bytes is refused @regression @live', async ({ page }) => {
+  const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const rules = [
+    { rule_key: 'file.types', value: 'image/jpeg|application/pdf|' + DOCX, effective_from: '2026-01-01' },
+    { rule_key: 'file.max_bytes', value: '60', effective_from: '2026-01-01' }];
+  const sent = await setup(page, { tables: { breeding_rule: rules } });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  const box = page.locator('[data-job="groom"] [data-ev-photo]');
+  await expect(box.getByRole('button', { name: 'Choose photo or file' })).toBeVisible();
+  const accept = await box.locator('input[type=file]').getAttribute('accept');
+  expect(accept).toContain(DOCX);
+  expect(accept).toContain('.docx');
+  // over the owner's limit: refused on the phone, nothing sent
+  await box.locator('input[type=file]').setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n' + 'x'.repeat(200) + '\n%%EOF\n') });
+  await expect(box).toContainText('too large');
+  expect(sent.map((b) => b.action)).toEqual(['add']);
+  // a small Word file: kept as it is
+  await box.locator('input[type=file]').setInputFiles({ name: 'note.docx', mimeType: DOCX, buffer: Buffer.from('PK pretend word file') });
+  await expect(box.getByText('✓ Photo kept with the record.')).toBeVisible();
+  expect(sent.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'upload', mime: DOCX });
+});

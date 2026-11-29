@@ -1,0 +1,1 @@
+| 29 Nov 2026 | A dog's documents (pedigree, health and fit-to-breed certificates) could only be read on the dog card, never added | "a document can be added on the dog card: choose the type, then Take photo or Choose photo or PDF; it joins the dog with the type as its role @regression @live" (tests/mocked/cdhub-dog-documents.spec.js) |
