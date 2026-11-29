@@ -3163,7 +3163,7 @@ function friendsHtml(d){
    return '<span data-friend="'+esc(r.id)+'"><a href="#/dogs/'+esc(oid)+'">'+esc(o&&o.name||oid)+'</a> <button type="button" class="cb" data-friend-end="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">End</button></span>'; }).join(' '):'<span class="mut">none</span>')+'</div>'; }).join('');
  return '<details class="dcs friends" data-k="friends" data-dog="'+esc(d.id)+'"'+(FRIEND_OPEN[d.id]?' open':'')+'><summary><span class="dcs-label" data-k="friends-n">BFFs / Frienemies'+(n?' ('+n+')':'')+'</span></summary><div class="dcs-bd">'
   +lists
-  +'<div class="dcs-row"><label>Dog<select data-friend-pick="'+esc(d.id)+'"><option value="">Choose a dog</option></select></label></div>'
+  +'<div class="dcs-row frow"><label>Dog <select data-friend-pick="'+esc(d.id)+'"><option value="">Choose a dog</option></select></label></div>'
   +'<div class="dcs-row">'+FRIEND_KINDS.map(function(k){ return '<button type="button" class="btn" data-friend-add="'+k[0]+'" data-dog="'+esc(d.id)+'">'+esc(k[2])+'</button>'; }).join(' ')+'</div>'
   +'<p class="mut" data-friend-msg role="status"></p></div></details>';
 }
