@@ -39,7 +39,7 @@ const tables = {
   qr_tag: [], breeding_rule: RULES
 };
 
-test('Areas and dogs print lists each room\'s dogs with chip and size, and the space check @regression @live', async ({ page }) => {
+test('Areas and dogs print lists the dogs in each room with chip and size, and the space check @regression @live', async ({ page }) => {
   const writes = [];
   await page.route(SCRIPT, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [], version: 'test' } });
