@@ -327,6 +327,26 @@ test.describe('The Round: scan and move', () => {
     expect(errors).toEqual([]);
   });
 
+  // the owner 29 Nov 2026: proof wherever it is needed. A dog recorded as sold, gone to family or died had no way to add
+  // the sale contract, transfer paper or vet's note.
+  test('a dog taken out for good (sold) is offered proof: Take photo or Choose photo or PDF, joined to the dog as evidence; Off-site is not @regression @live', async ({ page }) => {
+    const { script } = await round(page);
+    await scan(page, 'DOGAAAAD');                                          // Dog A04
+    await expect(page.getByRole('heading', { name: 'Dog A04' })).toBeVisible();
+    await page.getByText('Take this dog out of its room').click();
+    await page.getByLabel('Why is this dog leaving').selectOption('sold');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const offer = page.locator('[data-leaving-proof] [data-ev-photo]');
+    await expect(offer).toContainText('A photo or PDF of the sale contract or receipt, or skip.');
+    await expect(offer.getByRole('button', { name: 'Take photo' })).toBeVisible();
+    await expect(offer.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+    await offer.locator('input[type=file]').setInputFiles({ name: 'sale.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await expect(offer).toContainText('Photo kept with the record');
+    const fa = script.sent.find((b) => b.action === 'file_add'), la = script.sent.find((b) => b.action === 'link_add');
+    expect(fa.fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'leaving-sold.pdf' });
+    expect(la.fields).toMatchObject({ from_table: 'subjects', from_id: 'sub-a04', role: 'evidence', to_table: 'files' });
+  });
+
   test('a dog card after a room sign moves the dog there: OK says moved, FAIL says not saved', async ({ page }) => {
     // Room 2 has a space here: Dog A12 is taken out of the invented rows before the page reads them
     const { script, errors } = await round(page, { tables: (t) => { t.occupancy = t.occupancy.filter((r) => r.subject_id !== 'sub-a12'); } });
@@ -356,6 +376,7 @@ test.describe('The Round: scan and move', () => {
     await expect(page.locator('details .msg')).toHaveClass(/(^|\s)good(\s|$)/);   // a landed save: the green line with the tick, who and when
     await expect(page.locator('details .msg')).toContainText('✓');
     expect(script.sent.filter((b) => b.table === 'occupancy_out')).toHaveLength(1);
+    await expect(page.locator('[data-leaving-proof] [data-ev-photo]')).toHaveCount(0);   // Off-site: no proof is asked for
     // Finished this room ends the filling and goes Home
     await page.goto('cdhub/staff/#scan');
     await expect(page.getByRole('heading', { name: 'Filling Room 2' })).toBeVisible();

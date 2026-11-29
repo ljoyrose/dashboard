@@ -526,6 +526,23 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(ex).toEqual([dogs[0] + ':not_here:At the vet', dogs[1] + ':not_here:Out on a walk with staff'].sort());
   });
 
+  test('Present row time is the first tap of the round, not when the row is sent @regression', async ({ page, guard }) => {
+    await open(page, guard);
+    const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
+    await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
+    const before = await page.evaluate(() => Date.now());
+    await page.locator('button[data-here]').first().click();
+    const afterTap = await page.evaluate(() => Date.now());
+    await page.waitForTimeout(1500);                                   // the round goes on before the row is sent
+    const beforeSend = await page.evaluate(() => Date.now());
+    await page.evaluate(() => go('areas'));
+    await expect.poll(() => bodies.length).toBe(1);
+    const at = Date.parse(bodies[0].fields.happened_at);
+    expect(at).toBeGreaterThanOrEqual(before);
+    expect(at).toBeLessThanOrEqual(afterTap);
+    expect(at).toBeLessThan(beforeSend);
+  });
+
   test('Present once a day: eight taps in a round make ONE row for the whole site, sent when the round is left; a later round writes nothing @regression @live', async ({ page, guard }) => {
     await open(page, guard);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));

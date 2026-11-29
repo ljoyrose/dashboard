@@ -28,6 +28,7 @@
  *   offer(host, o) -> stop()          draws the offer into host. o: send (a sender: {fileAdd(fields), linkAdd(fields)},
  *       each resolving {ok, id, message}), fromTable, fromIds (array of record ids), day (YYYY-MM-DD), past (an earlier
  *       record: kept for the words only; Take photo still shows), name (file name), source, and optional words: title, hint, kept, notKept(reason), cls.
+ *       Optional role (29 Nov 2026, Breed Better certificates): the link role, default evidence.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -176,7 +177,7 @@
         return ids.reduce(function (p, id) {
           return p.then(function () {
             if (linked[id]) return null;
-            return o.send.linkAdd({ from_table: o.fromTable, from_id: id, role: 'evidence', to_table: 'files', to_id: fileId, from_date: o.day }).then(function (x) {
+            return o.send.linkAdd({ from_table: o.fromTable, from_id: id, role: o.role || 'evidence', to_table: 'files', to_id: fileId, from_date: o.day }).then(function (x) {
               if (!x || !x.ok) throw x;
               linked[id] = true;
             });
