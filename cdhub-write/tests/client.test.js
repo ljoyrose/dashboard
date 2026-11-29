@@ -1424,3 +1424,30 @@ test('outbox: a big photo with no answer is not kept and says it was not saved; 
   assert.equal(r.kept, false);
   assert.match(r.message, /not saved/);
 });
+
+// 29 Nov 2026 (after #864): the send on hide sent every kept entry under 23 h old, but the script remembers a request id
+// for 6 h at most (Apps Script cache limit). An older entry that may already have saved was sent blind on every hide
+// and could save twice. Entries 6 h old or more now wait for the normal send, which checks the records first.
+test('outbox: the send on hide leaves an entry 6 h old or more for the checked normal send @regression', async () => {
+  const local = memStore(), posts = [];
+  const now = Date.now(), at = (h) => new Date(now - h * 3600000).toISOString();
+  const body = (rid) => ({ v: 1, request_id: rid, table: 'area_reading', action: 'add', fields: { area_id: 'area-a', min_c: '12.0', max_c: '15.0' } });
+  local.setItem('bld.outbox', JSON.stringify([
+    { id: 'r-hide-new01', body: body('r-hide-new01'), at: at(1) },
+    { id: 'r-hide-old01', body: body('r-hide-old01'), at: at(7), unsure: true },
+  ]));
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) };
+    posts.push({ keepalive: !!init.keepalive, rid: JSON.parse(init.body).request_id });
+    throw new TypeError('Load failed');
+  };
+  const ev = () => { const h = {}; return { addEventListener: (n, fn) => { (h[n] = h[n] || []).push(fn); }, fire: (n) => (h[n] || []).forEach((fn) => fn()) }; };
+  const doc = Object.assign(ev(), { hidden: false }), win = ev();
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, document: doc, window: win });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  posts.length = 0;
+  doc.hidden = true; doc.fire('visibilitychange');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(posts.filter((p) => p.keepalive).map((p) => p.rid), ['r-hide-new01']);
+  assert.equal(s.outbox.count(), 2, 'both stay kept');
+});
