@@ -308,9 +308,11 @@
     return '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>';
   }
   function hubDog(v, id) { return (v.dogs && v.dogs[id]) || null; }
+  /** The dog card's own photo (v.photoFor: the open main link, else the old photo cell unless that file ended); the old cell only without it. */
+  function picOf(v, d) { if (!d) return ''; return v.photoFor ? v.photoFor(d) : (v.photoId ? v.photoId(d.photo) : ''); }
   /** The animal's photo in a circle, or a plain circle when there is none. The hub loads the picture. */
   function photo(v, r) {
-    var d = hubDog(v, r.subject_id), pic = d && v.photoId ? v.photoId(d.photo) : '';
+    var d = hubDog(v, r.subject_id), pic = picOf(v, d);
     return '<span class="bb-ph">' + ring(r) + '<span class="bb-pic">' + (pic ? '<img class="dogphoto off" alt="" data-photo-id="' + v.esc(pic) + '" referrerpolicy="no-referrer">' : '') + '</span></span>';
   }
   /** "3 yrs 7 mths" on the given day. */
@@ -516,7 +518,7 @@
 
   /** The animal's details from the hub, folded. Only what the hub holds is shown. */
   function infoHtml(v, r) {
-    var esc = v.esc, d = hubDog(v, r.subject_id) || {}, pic = v.photoId ? v.photoId(d.photo) : '';
+    var esc = v.esc, d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     var chips = [t(d.sex), age(r.dob, v.today), r.dob ? 'Born ' + day(r.dob) : '', d.colour && t(d.colour.name), t(d.pat),
       t(d.chip) ? 'Chip ...' + t(d.chip).slice(-4) : '', d.littersAsDam && d.littersAsDam.length ? d.littersAsDam.length + (d.littersAsDam.length === 1 ? ' litter' : ' litters') : '',
       t(d.state)].filter(Boolean);
