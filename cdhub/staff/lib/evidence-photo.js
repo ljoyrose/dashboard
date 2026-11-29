@@ -107,8 +107,26 @@
     var st = document.createElement('style'); st.id = 'ev-photo-css'; st.textContent = CSS; document.head.appendChild(st);
   }
 
+  /* The owner's file rules for the whole page (29 Nov 2026: "Settings rows, never code"). A page sets them once with
+     useRules(fn), fn() -> {types, maxBytes}; every offer on that page then uses them, unless the caller passes its own. */
+  var pageRules = null;
+  function useRules(fn) { pageRules = typeof fn === 'function' ? fn : null; }
+  /** The same from a page's breeding_rule rows; today() gives the day the rules are read for. */
+  function useRows(rows, today) { useRules(function () { return fileRules(rows || [], typeof today === 'function' ? today() : String(today || '')); }); }
+  /** file.types (pipes of MIME types) and file.max_bytes from rule rows, in force on `day`. No row: null / 0. */
+  function fileRules(rules, day) {
+    var ty = inForce(rules, 'file.types', day), mb = inForce(rules, 'file.max_bytes', day);
+    var list = ty ? String(ty.value || '').split('|').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean) : [];
+    var n = mb ? parseInt(String(mb.value || ''), 10) : 0;
+    return { types: list.length ? list : null, maxBytes: n > 0 ? n : 0 };
+  }
+
   function offer(host, o) {
     style();
+    if (pageRules && o.types === undefined && o.maxBytes === undefined) {
+      var pr = {}; try { pr = pageRules() || {}; } catch (e) { pr = {}; }
+      o = Object.assign({}, o, { types: pr.types || null, maxBytes: pr.maxBytes || 0 });
+    }
     var stream = null, busy = false, fileId = '', linked = {};
     var ids = (o.fromIds || []).filter(Boolean);
     var notKept = o.notKept || function (why) { return 'Photo not kept: ' + (why || 'something went wrong.') + ' The record is saved. Try again or skip.'; };
@@ -219,5 +237,5 @@
     return stop;
   }
 
-  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer };
+  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer, useRules: useRules, useRows: useRows, fileRules: fileRules };
 }));
