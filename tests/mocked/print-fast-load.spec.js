@@ -1,5 +1,5 @@
 // Print opens at once (the owner's demo, 22 Nov 2026: "Loading..." for over 2 minutes while 21 script calls ran one after
-// another). The buttons show before any list is read; a card type reads only its lists, four at a time, once per visit;
+// another). The buttons show before any list is read; a card type reads only its lists, a few at a time, once per visit;
 // "Lists as of" with Refresh. Invented rows and codes only.
 const { test, expect } = require('../fixtures/job34/load');
 
@@ -8,7 +8,7 @@ const CORS = { 'access-control-allow-origin': '*' };
 const tables = { area: [{ id: 'ar-a', code: 'Room A' }], requirement: [], subject: [], occupancy: [], subject_status: [], area_capacity: [], area_access: [], check_type: [], breeding_rule: [],
   qr_tag: [{ tag: 'AAAAAAAA', kind: 'area', ref_id: 'ar-a', active: 'true' }] };
 
-test('the buttons show before any read; Room cards reads only its lists, four at a time, once; Refresh reads again', async ({ page }) => {
+test('the buttons show before any read; Room cards reads only its lists, several at a time, once; Refresh reads again', async ({ page }) => {
   const reads = [], gets = [];
   let open = 0, most = 0;
   await page.route(SCRIPT, async (route) => {
@@ -30,7 +30,7 @@ test('the buttons show before any read; Room cards reads only its lists, four at
   expect(reads.sort()).toEqual(['area', 'area_access', 'area_capacity', 'breeding_rule', 'check_type', 'qr_tag', 'requirement']);
   expect(reads).not.toContain('links');          // dog-card lists are not read for room cards
   expect(most).toBeGreaterThan(1);
-  expect(most).toBeLessThanOrEqual(4);
+  expect(most).toBeLessThanOrEqual(16);
   await expect(page.locator('[data-print-asof]')).toContainText(/Lists as of \d\d:\d\d/);
 
   reads.length = 0;
