@@ -243,7 +243,7 @@ test.describe('CD Hub dog photos', () => {
     const two = card(page, 'Pretend Two');
     await two.locator('input[data-dog-photo][data-photo-src="upload"]').setInputFiles(png);
     await page.locator('[data-crop-use]').click();
-    await expect(two.locator('[data-photo-msg]')).toHaveText('Dog photos are not set up yet.');
+    await expect(two.locator('[data-photo-msg]')).toHaveText('Not sent yet, will retry');   // the save is kept on the phone and retried
     await expect(two.locator('img.dogphoto')).toHaveCount(0);
     await expect(two.locator('[data-paw]')).toBeVisible();
     await expect(two.locator('.nm')).toHaveText('Pretend Two');
