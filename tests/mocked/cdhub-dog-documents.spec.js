@@ -127,6 +127,39 @@ test.describe('CD Hub dog card documents', () => {
     expect(sent.filter((b) => b.action === 'link_add').map((b) => [b.fields.role, b.fields.source])).toEqual([['document', 'doc_type:pedigree'], ['document', 'doc_type:pedigree']]);
   });
 
+  // the owner 29 Nov 2026 (06:24): Word and Excel files are allowed in file.types; Choose file takes them as they are
+  test('a Word document allowed in Settings is chosen and kept as it is; the camera stays photos only', async ({ page, guard }) => {
+    const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const w = guard.world;
+    put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS);
+    put(w, 'BLD-files.csv', FILES); put(w, 'BLD-links.csv', LINKS); put(w, 'BLD-doc_type.csv', DOCTYPE);
+    put(w, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from,effective_to', [
+      'brl-1,t,link_kind.document,Document,2026-01-01,', `brl-3,t,file.types,image/jpeg|application/pdf|${DOCX},2026-01-01,`, 'brl-4,t,file.max_bytes,10485760,2026-01-01,']));
+    await HUBS.cdhub.open(page, guard);
+    const SINK = 'https://script.google.com/macros/s/PRETEND-SINK/exec';
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    const sent = [];
+    await page.route(SINK, async (route) => {
+      const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: b.action === 'file_add' ? 'fil-w' : 'lnk-w' } }) });
+    });
+    await page.evaluate(() => go('dogs/sub-x1'));
+    const card = page.locator('#rows article.dc');
+    await card.locator('[data-k="more"] > summary').click();
+    const docs = card.locator('[data-k="docs"]');
+    await docs.locator('summary').click();
+    await docs.locator('select[data-doc-type]').selectOption('pedigree');
+    const offer = docs.locator('[data-doc-add-host] [data-ev-photo]');
+    await expect(offer.getByRole('button', { name: 'Choose photo or file' })).toBeVisible();
+    await expect(offer.getByRole('button', { name: 'Take photo' })).toBeVisible();   // the live camera: a photo only
+    const accept = await offer.locator('input[type=file]').getAttribute('accept');
+    expect(accept).toContain(DOCX); expect(accept).toContain('.docx');
+    await offer.locator('input[type=file]').setInputFiles({ name: 'pedigree.docx', mimeType: DOCX, buffer: Buffer.from('PK pretend docx bytes') });
+    await expect(offer).toContainText('Kept with the dog');
+    expect(sent[0].fields).toMatchObject({ kind: 'upload', mime: DOCX, name: 'pedigree.docx' });
+    expect(sent[0].fields.data_base64).toBe(Buffer.from('PK pretend docx bytes').toString('base64'));
+  });
+
   test('when Settings say only staff may add documents, the owner page says so and offers no picker', async ({ page, guard }) => {
     const w = guard.world;
     put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS); put(w, 'BLD-doc_type.csv', DOCTYPE);
