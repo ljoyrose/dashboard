@@ -13,7 +13,7 @@ const TYPE_H = 'id,tenant_id,type_key,label,target,active,effective_from,source,
 const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded';
 const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
-test('Compliance opens with a calendar per daily job; yesterday done is green; Done today saves one whole-site record and turns today green', async ({ page, guard }) => {
+test('Compliance opens with a calendar per daily job; yesterday done is green; Done today saves one whole-site record and turns today green @live', async ({ page, guard }) => {
   const today = london(new Date()), yest = london(new Date(Date.now() - 86400000));
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
     'j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line',

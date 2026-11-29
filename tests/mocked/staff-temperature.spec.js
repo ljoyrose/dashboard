@@ -34,6 +34,14 @@ async function setup(page) {
       if (b.table && !TABLES[b.table]) return route.fulfill({ headers: CORS, json: { ok: false, code: 'NOT_ALLOWED', message: 'off' } });
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: TABLES[b.table] || [], tables: TABLES, role: ROLE.v } } });
     }
+    // a list save (add_many): each item is answered as its own single save, in the order sent
+    if (b.action === 'add_many') {
+      const items = b.items.map((it) => {
+        sent.push({ table: it.table, fields: it.fields, request_id: it.request_id, action: 'add' });
+        return { request_id: it.request_id, ok: true, result: { status: 'saved', id: 'rdg-' + sent.length } };
+      });
+      return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'many', items } } });
+    }
     sent.push(b);
     // STAFF PR 458: an unusual temperature is a warning the script gives; confirm_unusual = yes saves it
     if (b.fields && parseFloat(b.fields.max_c) > 60 && b.fields.confirm_unusual !== 'yes') {
@@ -268,7 +276,7 @@ test('Report and Import show for an owner code only; a staff code sees the round
 });
 
 // Found by the click-crawl, 13 Nov 2026: Sensor CSV threw "thermos is not defined", so the owner got a title and nothing else.
-test('Sensor CSV opens for an owner: room picker and file box; a sensor file is read and saved one day at a time @regression', async ({ page }) => {
+test('Sensor CSV opens for an owner: room picker and file box; a sensor file is read and saved one day at a time @regression @live', async ({ page }) => {
   const sent = await setup(page);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
