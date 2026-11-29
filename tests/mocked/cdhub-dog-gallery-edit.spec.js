@@ -224,3 +224,37 @@ test('Photos: a refused gallery link says the photo is saved but not shown yet; 
   await expect(gal.locator('> summary')).toHaveText('Photos (3)');
   await expect(pick).toBeEnabled();
 });
+
+// 29 Nov 2026: a photo save that got no answer said "Kept on this phone: do not type it again", but a photo is too big to
+// keep (hubKeep skips anything over 60,000 characters), so it was lost while the page said it was safe.
+test('a photo with no answer says Not saved and too big to keep; nothing is left in the phone box @regression @live', async ({ page, guard }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  await setUp(page, guard, today);
+  await page.unroute(/^https:\/\/script\.google\.com\/macros\//);
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html>pretend no answer</html>' }));
+  const big = await page.evaluate(() => sinkSend({ action: 'file_add', fields: { kind: 'photo', mime: 'image/jpeg', data_base64: 'A'.repeat(200000), name: 'p.jpg', taken_on: '2026-11-29' } }));
+  expect(big).toMatchObject({ ok: false, kept: false });
+  expect(big.message).toContain('too big to keep on this phone');
+  expect(big.message).not.toMatch(/Kept on this phone|will retry/);
+  expect(await page.evaluate((r) => sinkMsg(r), big)).toMatch(/^Not saved: no answer .*too big to keep/);
+  const box = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]'));
+  expect(box.filter((x) => x.body && x.body.action === 'file_add')).toEqual([]);
+  // a small save with no answer is still kept and says so
+  const small = await page.evaluate(() => sinkSend({ action: 'link_end', fields: { id: 'l9', to_date: '2026-11-29', reason: 'Removed' } }));
+  expect(small).toMatchObject({ ok: false, kept: true });
+});
+
+test('Photos: Choose photo with no answer says Not saved once, too big to keep', async ({ page, guard }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const { gal } = await setUp(page, guard, today);
+  await driveBytes(page);
+  await page.unroute(/^https:\/\/script\.google\.com\/macros\//);
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html>pretend no answer</html>' }));
+  const big = await bigPhoto(page, 4000, 3000);
+  await gal.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles(big.file);
+  await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
+  const msg = page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] [data-gal-msg]');
+  await expect(msg).toContainText('too big to keep on this phone');
+  expect((await msg.textContent()).match(/Not saved/g)).toHaveLength(1);
+  await expect(msg).not.toContainText(/Kept on this phone|will retry/);
+});
