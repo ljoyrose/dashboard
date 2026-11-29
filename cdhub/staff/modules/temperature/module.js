@@ -590,40 +590,63 @@
    * A Govee export -> one row per London day: {day, min, max, samples}. Finds the time column and the temperature
    * column by name; Fahrenheit is turned into C. {ok, days, unit} or {ok:false, message}.
    */
-  function parseGovee(text) {
-    // the owner 29 Nov 2026 (a large file crashed Chrome): walked line by line, kept as one row per day while reading,
-    // never as a list of every line
-    var t = String(text || '').replace(/^\uFEFF/, ''), pos = 0, len = t.length;
-    function nextLine() {
-      while (pos < len) {
-        var e = t.indexOf('\n', pos); if (e < 0) e = len;
-        var l = t.slice(pos, e); pos = e + 1;
-        if (l.charAt(l.length - 1) === '\r') l = l.slice(0, -1);
-        if (l.trim()) return l;
+  function parseGovee(text) { var g = goveeReader(); g.push(String(text || '')); return g.end(); }
+  /**
+   * The same reading, a piece at a time (the owner 29 Nov 2026: a large file crashed Chrome). push(text) takes any piece
+   * of the file; only one row per day is kept, never the lines. end() gives the result. A line with no quotes is split
+   * plainly, so a year at one sample a minute is not hundreds of thousands of small lists.
+   */
+  function goveeReader() {
+    var rest = '', head = null, ti = -1, ci = -1, fahr = false, days = {}, bad = 0, lines = 0, fail = null, first = true;
+    function cells(l) { return l.indexOf('"') < 0 ? l.split(',') : splitCsvLine(l); }
+    function line(l) {
+      if (l.charAt(l.length - 1) === '\r') l = l.slice(0, -1);
+      if (!l.trim() || fail) return;
+      if (!head) {
+        head = splitCsvLine(l).map(function (x) { return x.toLowerCase(); });
+        ti = head.findIndex(function (x) { return /time|date/.test(x); }); ci = head.findIndex(function (x) { return /temp/.test(x); });
+        if (ti < 0 || ci < 0) fail = 'Not a sensor export: no time or temperature column.';
+        fahr = ci >= 0 && /°f|\(f\)|fahrenheit|_f\b/.test(head[ci]);
+        return;
       }
-      return null;
-    }
-    var first = nextLine();
-    if (first === null) return { ok: false, message: 'That file has no readings.' };
-    var head = splitCsvLine(first).map(function (s) { return s.toLowerCase(); });
-    var ti = head.findIndex(function (s) { return /time|date/.test(s); }), ci = head.findIndex(function (s) { return /temp/.test(s); });
-    if (ti < 0 || ci < 0) return { ok: false, message: 'Not a sensor export: no time or temperature column.' };
-    var fahr = /°f|\(f\)|fahrenheit|_f\b/.test(head[ci]);
-    var days = {}, bad = 0, lines = 0, line;
-    while ((line = nextLine()) !== null) {
       lines++;
-      var c = splitCsvLine(line), tm = c[ti], v = parseFloat(c[ci]);
-      var d = Date.parse(String(tm).replace(' ', 'T'));
-      if (!tm || isNaN(v) || isNaN(d)) { bad++; continue; }
+      var c = cells(l), tm = String(c[ti] == null ? '' : c[ti]).trim(), v = parseFloat(c[ci]);
+      var d = Date.parse(tm.replace(' ', 'T'));
+      if (!tm || isNaN(v) || isNaN(d)) { bad++; return; }
       if (fahr) v = (v - 32) * 5 / 9;
       var day = /^\d{4}-\d{2}-\d{2}/.test(tm) ? tm.slice(0, 10) : londonParts(new Date(d)).date;
       var x = days[day] || (days[day] = { day: day, min: v, max: v, samples: 0 });
       if (v < x.min) x.min = v; if (v > x.max) x.max = v; x.samples++;
     }
-    if (!lines) return { ok: false, message: 'That file has no readings.' };
-    var list = Object.keys(days).sort().map(function (k) { var x = days[k]; return { day: x.day, min: x.min.toFixed(1), max: x.max.toFixed(1), samples: x.samples }; });
-    if (!list.length) return { ok: false, message: 'No readings could be read from that file.' };
-    return { ok: true, days: list, unit: fahr ? 'F' : 'C', skipped: bad };
+    return {
+      push: function (piece) {
+        var t = rest + piece, pos = 0, e;
+        if (first) { t = t.replace(/^\uFEFF/, ''); first = false; }
+        while ((e = t.indexOf('\n', pos)) >= 0) { line(t.slice(pos, e)); pos = e + 1; }
+        rest = t.slice(pos);
+      },
+      end: function () {
+        if (rest) { line(rest); rest = ''; }
+        if (fail) return { ok: false, message: fail };
+        if (!head || !lines) return { ok: false, message: 'That file has no readings.' };
+        var list = Object.keys(days).sort().map(function (k) { var x = days[k]; return { day: x.day, min: x.min.toFixed(1), max: x.max.toFixed(1), samples: x.samples }; });
+        if (!list.length) return { ok: false, message: 'No readings could be read from that file.' };
+        return { ok: true, days: list, unit: fahr ? 'F' : 'C', skipped: bad };
+      }
+    };
+  }
+  /** Read a chosen file a piece at a time when the browser can (File.stream), else as one text. */
+  function readGoveeFile(f) {
+    var g = goveeReader();
+    if (!f.stream || typeof TextDecoder === 'undefined') return f.text().then(function (t) { g.push(t); return g.end(); });
+    var rd = f.stream().getReader(), dec = new TextDecoder('utf-8');
+    return (function pump() {
+      return rd.read().then(function (r) {
+        if (r.done) { g.push(dec.decode()); return g.end(); }
+        g.push(dec.decode(r.value, { stream: true }));
+        return pump();
+      });
+    }());
   }
 
   function importer(host, c, areas) {
@@ -645,8 +668,7 @@
       if (!f) return;
       if (!/\.csv$/i.test(f.name) || (f.type && !/csv|text|excel/.test(f.type))) { setMsg(msg, 'Choose a .csv file.', 'bad'); file.value = ''; return; }
       if (f.size > 20 * 1024 * 1024) { setMsg(msg, 'That file is too big (20 MB at most).', 'bad'); return; }
-      f.text().then(function (t) {
-        var r = parseGovee(t);
+      readGoveeFile(f).then(function (r) {
         if (!r.ok) { setMsg(msg, r.message, 'bad'); return; }
         parsed = r;
         setMsg(msg, r.days.length + ' days' + (r.unit === 'F' ? ' (changed from F to C)' : '') + (r.skipped ? ', ' + r.skipped + ' lines skipped' : '') + '.', 'good');

@@ -104,3 +104,52 @@ test('a large sensor file (50,000 lines): one row per day, a short preview, save
   expect(net.lists).toEqual([25, 25, 25, 25, 5]);
   expect(net.sent[0].fields).toMatchObject({ area_id: 'area-a', day: '2026-08-01', source: 'govee' });
 });
+
+// OVERSEER 13 acceptance (29 Nov 2026): a 12-month Govee export at real density (one sample a minute, 525,600 lines) reads
+// on a phone-sized Chrome without crashing; time and memory are measured (Chrome's own counters, CPU slowed 4x like a
+// phone). The file is built in the page as a Blob (outside the page's memory, like a file picked on a phone), so the
+// numbers are what the import itself uses.
+test('a 12-month sensor file at one sample a minute reads on a phone-sized screen; time and memory measured @regression', async ({ page }) => {
+  test.setTimeout(240000);
+  await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  const size = await page.evaluate(() => {
+    const parts = ['Timestamp for sample frequency every 1 min min,Temperature_Celsius,Relative_Humidity\n'], start = Date.parse('2025-11-01T00:00:00Z');
+    let chunk = '';
+    for (let i = 0; i < 525600; i++) {
+      chunk += new Date(start + i * 60000).toISOString().replace('T', ' ').slice(0, 19) + ',' + (12 + (i % 70) / 10).toFixed(1) + ',55.0\n';
+      if (chunk.length > 1e6) { parts.push(new Blob([chunk])); chunk = ''; }
+    }
+    parts.push(chunk);
+    window.__govee = new File(parts, 'sensor.csv', { type: 'text/csv' });
+    return window.__govee.size;
+  });
+  expect(size).toBeLessThan(20 * 1024 * 1024);   // under the screen's 20 MB file limit
+  await cdp.send('HeapProfiler.enable');
+  await cdp.send('HeapProfiler.collectGarbage');
+  const heap = async () => { const m = (await cdp.send('Performance.getMetrics')).metrics; return m.find((x) => x.name === 'JSHeapUsedSize').value; };
+  const before = await heap();
+  let peak = before;
+  const poll = setInterval(() => { heap().then((v) => { if (v > peak) peak = v; }, () => {}); }, 100);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const t0 = Date.now();
+  await page.evaluate(() => {
+    const inp = document.querySelector('input[type=file][aria-label="File to import"]'), dt = new DataTransfer();
+    dt.items.add(window.__govee); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.getByText('365 days.')).toBeVisible({ timeout: 180000 });
+  const ms = Date.now() - t0;
+  clearInterval(poll);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await cdp.send('HeapProfiler.collectGarbage');
+  const after = await heap();
+  console.log('12-month Govee on phone: ' + (size / 1e6).toFixed(1) + ' MB file, ' + ms + ' ms (CPU 4x slower), JS heap ' + Math.round(before / 1e6) + ' MB before, peak ' + Math.round(peak / 1e6) + ' MB, ' + Math.round(after / 1e6) + ' MB kept after');
+  expect(await page.locator('.tg-tab tbody tr').count()).toBe(50);
+  expect(peak - before).toBeLessThan(120e6);   // read a piece at a time: never the whole file and its lines at once
+  expect(after - before).toBeLessThan(10e6);   // only one row per day is kept
+  expect(ms).toBeLessThan(60000);
+});
