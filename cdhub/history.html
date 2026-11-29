@@ -62,6 +62,7 @@ header .btn{color:var(--frame-ink);background:transparent;border-color:var(--fra
 .rdate{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .rdate label{font-size:var(--fs-small);color:var(--muted)}
 .rdate input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:36px}
+.rep-miss input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:40px}
 .rtiles{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .rtile{flex:1 1 168px;max-width:280px;min-height:44px;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:var(--ink)}
 .rtile .rn{font-size:var(--fs-small);font-weight:600}
@@ -918,6 +919,12 @@ function buildReport(){
     +'<label for="repUnit">Rooms</label><select id="repUnit" onchange="repSet(null,this.value)">'+uopts+'</select>'
     +'<button type="button" class="btn" id="repPdf" onclick="repPrint()">Save as PDF</button>'
     +'<p class="rep-say" id="repSay" role="status" aria-live="polite"></p></div>'
+    +'<details class="rep-miss" data-miss><summary>Missing slots, to fill in and import</summary>'
+    +'<p class="sub">Every slot that needed a reading and has none, as a file for Import readings on the staff Temps page (min and max blank).</p>'
+    +'<div class="rep-ctl"><label for="missFrom">From</label><input type="date" id="missFrom" value="'+esc(TODAY_STR.slice(0,8)+'01')+'" max="'+esc(TODAY_STR)+'" onchange="missCount()">'
+    +'<label for="missTo">To</label><input type="date" id="missTo" value="'+esc(TODAY_STR)+'" max="'+esc(TODAY_STR)+'" onchange="missCount()">'
+    +'<button type="button" class="btn" id="missCsv" onclick="missDownload()">Download missing slots</button></div>'
+    +'<p class="rep-say" id="missSay" role="status" aria-live="polite"></p></details>'
     +'<div class="rep-out" id="repOut"><h2 class="rep-h">'+esc(title)+'</h2>'
     +'<p class="rep-why">Each reading is judged by the limit rows in force that day. On a day a room held puppies under four weeks, the room is judged on the adult row and the bed spot on the puppy row.</p>'
     +(list.length?'<p class="rep-sum rep-all">'+list.length+(list.length===1?' room':' rooms')+' · '+t.read+' readings · '+t.out+' outside the limit · '+t.warm+' cooling actions</p>'
@@ -929,6 +936,49 @@ function repSet(month,unit){
   if(month){ var p=month.split('-'); REP.y=+p[0]; REP.m=+p[1]; }
   if(unit) REP.u=unit;
   el('view-r').innerHTML=buildReport();
+}
+/* MISSING SLOTS (the owner 29 Nov 2026: "need the backlog filled in"). Every slot that needed a reading and has none,
+   by the same rules as every view on this page (neededOn; a room marked empty all day is covered; today's slots still
+   due are left out), as a file in the Import readings format with min and max blank, to fill in from paper or a sensor
+   and import on the staff Temps page. Made from the rows this page has read; nothing is sent anywhere. */
+function missDayAfter(d){ var t=new Date(d+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()+1); return t.toISOString().slice(0,10); }
+function missingSlots(from,to){
+  var out=[];
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)) return out;
+  for(var d=from; d<=to&&d<=TODAY_STR; d=missDayAfter(d)){
+    var ar=AREA_DAYS[d]||{};
+    dayRooms(d).forEach(function(x){
+      ['am','pm'].forEach(function(s){
+        var r=ar[x.aid]&&ar[x.aid][s];
+        if(r&&(hasVal(r.min)||hasVal(r.max)||r.empty)) return;
+        if(!neededOn(x.aid,d)||roomEmptyOn(unitArea(x.aid),d)) return;
+        if(d===TODAY_STR&&(s==='pm'||new Date().getHours()<12)) return;   /* still due today */
+        out.push({day:d,u:x.aid,slot:s});
+      });
+    });
+  }
+  return out;
+}
+function missCsv(list){
+  var q=function(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  return 'date,room,thermometer,slot,min,max,room_empty,note\r\n'+list.map(function(m){
+    var aid=unitArea(m.u), t=unitThermo(m.u);
+    return [m.day,q(String(AREA_NAMES[aid]||aid)),q(t?(t.name||t.id):''),m.slot==='am'?'overnight':'day','','','',''].join(',');
+  }).join('\r\n')+(list.length?'\r\n':'');
+}
+function missCount(){
+  var f=(el('missFrom')||{}).value||'', t=(el('missTo')||{}).value||'', list=missingSlots(f,t), say=el('missSay');
+  var rooms={}; list.forEach(function(m){ rooms[m.u]=1; });
+  if(say) say.textContent=list.length?list.length+' slot'+(list.length===1?'':'s')+' with no reading, in '+Object.keys(rooms).length+' room'+(Object.keys(rooms).length===1?'':'s')+'.':'No slot without a reading in those days.';
+  return list;
+}
+function missDownload(){
+  var list=missCount(); if(!list.length) return;
+  var f=el('missFrom').value, t=el('missTo').value;
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([missCsv(list)],{type:'text/csv'}));
+  a.download='temperature-missing-slots-'+f+'-to-'+t+'.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000);
 }
 /* Save as PDF: the browser's print, with only the report on the page and its name as the file name. */
 function repPrint(){
