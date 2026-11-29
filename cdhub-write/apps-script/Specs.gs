@@ -525,7 +525,7 @@ var TABLES = {
       litter_id:     { type: 'ref', lookup: 'litter' },                             // 12 Nov 2026: a litter job (check_type target litter)
       note_for_id:   { type: 'text' },                                              // 13 Nov 2026: the check_log row a note is added to (checked in checkRow)
       item_id:       { type: 'ref', lookup: 'items' },                              // 14 Nov 2026 (ITEMS): the item an item test is on (check_type target item)
-      time_given:    { type: 'enum', values: ['false'] },                          // 14 Nov 2026 (SOPJOBS S7): 'false' = the time is the owner's default (job.paper_default_time), not one written down; blank = given. Owner/admin-only (no staff visibility row)
+      time_given:    { type: 'enum', values: ['false'], match: /^part:[a-z0-9_]{1,40}$/ },   // 14 Nov 2026 (SOPJOBS S7); 29 Nov 2026: or part:<code>, the part of the day staff Earlier picked. 'false' = the time is the owner's default (job.paper_default_time), not one written down; blank = given. Owner/admin-only (no staff visibility row)
       covered_ids:  { type: 'idlist', lookup: 'subject' },                       // one session row: the dogs this tap covered (up to 500). Blank on a per-dog row.
       exceptions:   { type: 'text', max: 8000 }                                 // dogId:not_here|dogId:concern:words|dogId:note:words. Those dogs are not covered.
     },
