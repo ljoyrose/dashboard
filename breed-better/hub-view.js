@@ -647,6 +647,26 @@
       + (unverified ? '<span class="bb-prove">' + esc(toProve(r, l)) + '</span>' : '') + '</div>';
   }
 
+  /* A check whose evidence is the job log (evidence_source BLD-check_log, first match pair check_type_id=...) is saved from
+     here as one check_log row: that check type, this dog, the day, and an outcome the save script accepts. The evidence_match
+     text is the scoring rule's matcher, never shown (the owner 29 Nov 2026: no internal codes on the page). */
+  var CHECK_OUTCOMES = [['ok', 'Yes / OK'], ['concern', 'Concern'], ['not_done', 'Not done']];
+  function checkTypeOf(crit) {
+    if (t(crit.evidence_source).replace(/\.csv$/, '') !== 'BLD-check_log') return '';
+    var m = /^\s*check_type_id\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
+    return m ? t(m[1]) : '';
+  }
+  function checkForm(v, r, ctype, line) {
+    var esc = v.esc, had = line && t(line.answer_then);
+    return '<form class="card" data-bb-result="1" data-bb-ctype="' + esc(ctype) + '" data-bb-subject="' + esc(r.subject_id) + '">'
+      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + '<label class="bb-lab">Result<select name="outcome" required>' + CHECK_OUTCOMES.map(function (o) {
+        return '<option value="' + o[0] + '"' + (had === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('') + '</select></label>'
+      + '<label class="bb-lab">Note (needed for Concern or Not done)<input type="text" name="note" autocomplete="off"></label>'
+      + '<button type="submit" class="bb-f">Save result</button>';
+  }
+
   /** Add or edit one check's result. Replaces the dog page until Back. */
   function editHtml(v, r, criterionId) {
     var esc = v.esc;
@@ -656,7 +676,7 @@
     var label = (line && line.label_then) || (crit && t(crit.label)) || 'Result';
     var answer = crit ? t(crit.answer_field) : '';
     var date = crit ? t(crit.date_field) : '';
-    var match = crit ? t(crit.evidence_match) : '';
+    var ctype = crit ? checkTypeOf(crit) : '';
     var have = line && t(line.answer_then);
     var title = (have ? 'Edit' : 'Add') + ' result';
     var ansLabel = answer ? answer.replace(/_/g, ' ') : 'Result';
@@ -664,11 +684,11 @@
     return '<section class="bb-edit" data-bb-edit-screen="' + esc(criterionId) + '" aria-label="' + esc(title + ': ' + label) + '">'
       + '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button>'
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
-      + '<p class="bb-pts">' + esc(title) + ' for ' + esc(r.name) + (match ? '. ' + esc(match) : '') + '</p>'
-      + '<form class="card" data-bb-result="1">'
+      + '<p class="bb-pts">' + esc(title) + ' for ' + esc(r.name) + '</p>'
+      + (ctype ? checkForm(v, r, ctype, line) : '<form class="card" data-bb-result="1">'
       + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '"></label>' : '')
       + (answer ? '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(line && line.answer_then || '') + '" autocomplete="off"></label>' : '')
-      + '<button type="submit" class="bb-f">Save result</button>'
+      + '<button type="submit" class="bb-f">Save result</button>')
       + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form></section>';
   }
 
@@ -1523,8 +1543,20 @@
       var f = e.target;
       if (!f || !f.getAttribute || !f.hasAttribute('data-bb-result')) return;
       e.preventDefault();
-      var msg = f.querySelector('[data-bb-edit-msg]');
-      if (msg) msg.textContent = 'The result is entered here. It is saved when this check\'s table is on the save script.';
+      var msg = f.querySelector('[data-bb-edit-msg]'), v = last, ctype = f.getAttribute('data-bb-ctype');
+      function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
+      if (!ctype || !v || !v.saveCheck || !(v.canWrite && v.canWrite())) {
+        say(ctype ? 'Saving needs the save address on this phone.' : 'Saving this check from here is not set up yet. Record it where the result is kept.', true);
+        return;
+      }
+      var on = t(f.on && f.on.value), outcome = t(f.outcome && f.outcome.value), note = t(f.note && f.note.value);
+      if (!on) { say('Pick the date.', true); return; }
+      if (outcome !== 'ok' && !note) { say('Add a note: say briefly what the concern is or why it was not done.', true); return; }
+      var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      say('Saving\u2026');
+      Promise.resolve(v.saveCheck({ check_type_id: ctype, subject_id: f.getAttribute('data-bb-subject'), happened_at: on, outcome: outcome, note: note, how_recorded: 'typed' }))
+        .then(function () { state.edit = ''; state.editPushed = false; refresh(); },
+          function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); });
     }, true);
     window.addEventListener('popstate', backToCard);
     window.addEventListener('hashchange', backToCard);
