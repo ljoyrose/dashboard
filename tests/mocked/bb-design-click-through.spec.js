@@ -132,10 +132,15 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await openBB(page);
       await expect(page.locator('nav.house-tabs > [data-go="breed"], nav.house-tabs > a[data-nav="breed"]')).toHaveCount(0);
       await expect(page.locator('nav.house-tabs')).not.toContainText('Calendar');
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const last = await page.locator('#bbList .bb-dog').last().boundingBox();
-      const bar = await page.locator('#bbRoot nav.bb-tabs').boundingBox();
-      expect(last.y + last.height).toBeLessThanOrEqual(bar.y + 1);
+      // 29 Nov 2026: the list draws after the heading, so scrolling at once could happen on a short page with no rows yet
+      // (the last row then sat below the bar, about 1 run in 3). Wait for every row, then scroll and measure until settled.
+      await expect(page.locator('#bbList .bb-dog')).toHaveCount(3);
+      await expect.poll(async () => {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        const last = await page.locator('#bbList .bb-dog').last().boundingBox();
+        const bar = await page.locator('#bbRoot nav.bb-tabs').boundingBox();
+        return last.y + last.height - bar.y;
+      }, { message: 'the last row ends above the Breed Better bar' }).toBeLessThanOrEqual(1);
     });
 
     test('Score tab with no dog chosen opens the first in the list; then the last dog viewed; prev and next walk the list', async ({ page }) => {
