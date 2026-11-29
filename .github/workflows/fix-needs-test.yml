@@ -34,16 +34,16 @@ jobs:
             echo "Not a bug fix. Nothing to check."; exit 0
           fi
           files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')
-          if echo "$files" | grep -q '^tests/'; then
+          if echo "$files" | grep -v '^tests/caught/' | grep -q '^tests/'; then   # a Caught after merge entry alone is not a test
             echo "Looks like a bug fix and it changes tests under tests/. Good."
             echo "### ✅ Bug fix, and tests changed" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "::warning title=Bug fix without a test::This looks like a bug fix but changes nothing under tests/. Add a test that fails without the fix, tag it @regression, and add a line to the 'Caught after merge' list in TESTS.md. If a test really is not possible, say why in the PR."
+            echo "::warning title=Bug fix without a test::This looks like a bug fix but changes nothing under tests/. Add a test that fails without the fix, tag it @regression, and add one file to tests/caught/ (see tests/caught/README.md). If a test really is not possible, say why in the PR."
             {
               echo "### ⚠️ Bug fix without a test"
               echo ""
               echo "This pull request looks like a bug fix, but it changes nothing under \`tests/\`."
-              echo "Add a test that fails without the fix and passes with it, put \`@regression\` in its title, and add one line to **Caught after merge** in TESTS.md."
+              echo "Add a test that fails without the fix and passes with it, put \`@regression\` in its title, and add one file to \`tests/caught/\` (one **Caught after merge** row, see \`tests/caught/README.md\`)."
               echo "If a test is genuinely not possible, say why in the pull request. This is a warning, not a block."
             } >> "$GITHUB_STEP_SUMMARY"
           fi

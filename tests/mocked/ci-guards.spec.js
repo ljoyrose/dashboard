@@ -8,6 +8,7 @@ const { execFileSync } = require('child_process');
 const { test, expect } = require('@playwright/test');
 const { evaluate, REQUIRED_JOB, PRIVACY_JOB } = require('../support/check-protection');
 const { BREAKS } = require('../teeth/breaks');
+const Caught = require('../support/caught');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
@@ -17,16 +18,12 @@ const allSpecText = () => specFiles().map(read).join('\n');
 // Slowest shard's last measured run, in minutes. Update it when a shard gets slower: the shard timeout must stay at least 2x.
 // 27 Nov 2026, PR #856 (two lanes, 8 shards): crawl 1/4 13.7, rest 2/4 11.6, the rest 3.7-7.7.
 const SLOWEST_SHARD_MIN = 13.7;
+const GAS_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID', 'GAS_DEPLOYMENT_ID', 'GAS_STATUS_URL'];
 const SAME_SUITE = /npx playwright test \$\{\{ matrix\.projects \}\} --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.of \}\}/;
 const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
 
 test.describe('Learning loop is mechanical @ci-guard', () => {
-  const caught = () => {
-    const md = read('TESTS.md');
-    const sec = md.slice(md.indexOf('## Caught after merge'));
-    const end = sec.indexOf('\n## ', 5);
-    return (end > 0 ? sec.slice(0, end) : sec).split('\n').filter((l) => /^\|/.test(l) && !/^\|[-| ]+\|$/.test(l) && !/^\| Date /.test(l));
-  };
+  const caught = () => Caught.allRows(REPO);   // the legacy TESTS.md table plus one row per file in tests/caught/ (29 Nov 2026)
 
   test('every test named in "Caught after merge" really exists', () => {
     const specs = allSpecText();
@@ -34,7 +31,7 @@ test.describe('Learning loop is mechanical @ci-guard', () => {
     caught().forEach((row) => {
       const lastCell = row.split('|').map((c) => c.trim()).filter(Boolean).pop() || '';
       [...lastCell.matchAll(/"([^"]{12,})"/g)].map((m) => m[1].replace(/…|\.\.\.$/g, '').trim()).forEach((frag) => {
-        if (!specs.includes(frag)) missing.push(`TESTS.md names a test starting "${frag}" but no test has that name (renamed or deleted?)`);
+        if (!specs.includes(frag)) missing.push(`A "Caught after merge" entry (TESTS.md or tests/caught/) names a test starting "${frag}" but no test has that name (renamed or deleted?)`);
       });
     });
     expect(caught().length, 'the table should have rows').toBeGreaterThan(0);
@@ -42,17 +39,20 @@ test.describe('Learning loop is mechanical @ci-guard', () => {
   });
 
   test('every @regression test is listed in "Caught after merge"', () => {
-    const table = caught().join('\n');
-    const unlisted = [];
-    specFiles().forEach((f) => {
-      // @regression anywhere in the closing tag list counts ("… @regression @live'" too, 27 Nov 2026).
-      read(f).split('\n').filter((l) => /^\s*test\(/.test(l) && /@regression(?:\s+@[\w-]+)*\s*['"`]\s*,/.test(l)).forEach((l) => {
-        const m = /test\((['"`])(.*?)\s*@regression/.exec(l);
-        const start = (m ? m[2] : l).replace(/\\'/g, "'").slice(0, 40);
-        if (!table.includes(start)) unlisted.push(`${f}: "${start}…" is tagged @regression but is not in the "Caught after merge" table in TESTS.md`);
-      });
-    });
-    expect(unlisted).toEqual([]);
+    const specs = specFiles().map((f) => ({ file: f, text: read(f) }));
+    expect(Caught.unlisted(caught(), specs)).toEqual([]);
+  });
+
+  // 29 Nov 2026: one entry per file, so two pull requests never add a row at the same place in TESTS.md.
+  test('each "Caught after merge" entry is its own file in tests/caught/ with one row, and the guard reads that folder', () => {
+    expect(Caught.badEntries(Caught.entryFiles(REPO))).toEqual([]);
+    expect(Caught.badEntries([{ name: '2026-11-29-two.md', rows: ['| a | b | "c" |', '| d | e | "f" |'] }, { name: 'Notes.md', rows: ['| a | b | "c" |'] }]).length).toBe(2);
+    const spec = [{ file: 'tests/mocked/x.spec.js', text: "  test('a pretend bug that came back once @regression', async () => {" }];
+    expect(Caught.unlisted([], spec)).toHaveLength(1);   // no entry: the guard fails
+    expect(Caught.unlisted(['| 29 Nov 2026 | pretend | "a pretend bug that came back once @regression" |'], spec)).toEqual([]);   // an entry file row: it passes
+    const md = read('TESTS.md');
+    expect(md).toContain('tests/caught/');
+    expect(read('.github/pull_request_template.md')).toContain('tests/caught/');
   });
 
   test('the pull request checklist still asks "Bug fix? Regression test added?"', () => {
@@ -158,7 +158,8 @@ test.describe('Alarm wiring @ci-guard', () => {
     const secrets = [];
     fs.readdirSync(path.join(REPO, '.github', 'workflows')).forEach((f) => {
       // One exception: the privacy guard reads its denylist from the PRIVACY_DENYLIST secret (it can never live in this public repo).
-      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST')) secrets.push(`${f}: uses secrets.${m[1]}`); });
+      // Second: the save-script publish uses exactly its six GAS_ secrets (owner decision 29 Nov 2026), and nothing else.
+      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
     });
     expect(secrets).toEqual([]);
   });
@@ -387,6 +388,34 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
       });
     });
     expect(bad).toEqual([]);
+  });
+});
+
+test.describe('Save script publishes only after the tests, to the same deployment @ci-guard', () => {
+  const wf = () => read('.github/workflows/script-publish.yml');
+  test('it runs only after "Publish site (after tests)" passed on a push to main, or by hand; never on a pull request', () => {
+    const w = wf();
+    expect(w).toMatch(/workflow_run:\s*\n\s*workflows: \['Publish site \(after tests\)'\]/);
+    expect(w).toMatch(/workflow_run\.conclusion == 'success'/);
+    expect(w).not.toMatch(/^\s*pull_request(_target)?:/m);
+    expect(read('.github/workflows/pages.yml')).toMatch(/^name: Publish site \(after tests\)$/m);
+  });
+  test('one publish at a time, never cancelled half way', () => {
+    expect(wf()).toMatch(/concurrency:\s*\n\s*group: script-publish\s*\n\s*cancel-in-progress: false/);
+  });
+  test('the save-script tests run before the publish, and the secret values are masked', () => {
+    const w = wf();
+    expect(w.indexOf('npm ci && npm test')).toBeGreaterThan(0);
+    expect(w.indexOf('npm ci && npm test')).toBeLessThan(w.indexOf('node tools/script-publish/publish.mjs'));
+    expect(w).toMatch(/::add-mask::/);
+    const used = [...new Set([...w.matchAll(/secrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))].sort();
+    expect(used).toEqual(GAS_SECRETS.slice().sort());
+  });
+  test('the publish tool updates the existing deployment and never makes a new one', () => {
+    const t = read('tools/script-publish/publish.mjs');
+    expect(t).toMatch(/base \+ '\/deployments\/' \+ encodeURIComponent\(env\.GAS_DEPLOYMENT_ID\), \{ method: 'PUT'/);
+    expect(t).not.toMatch(/'\/deployments'\s*,\s*\{\s*method:\s*'POST'/);
+    expect(t).not.toMatch(/base \+ '\/deployments',/);
   });
 });
 
