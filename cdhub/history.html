@@ -180,6 +180,8 @@ span.miss{display:inline-block;border:1px solid var(--ljr-3);border-radius:var(-
 .rl:last-child{margin-bottom:0}
 .rl b{font-weight:600}
 .rl .note{display:block;margin-top:2px}
+.evph{display:inline-block;vertical-align:middle;line-height:0}
+.evph img{width:40px;height:40px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
 .oline{font-size:var(--fs-small);font-variant-numeric:tabular-nums;margin:0}
 .rep-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px}
 .rep-ctl label{font-size:var(--fs-small);color:var(--muted)}
@@ -284,6 +286,7 @@ var FIRST_DAY='';   /* the first day any room has a reading: nothing is missed b
 var REQ=[];         /* BLD-requirement rows (room.in_use, reading.temperature); optional until the table is switched on */
 var LINKS=[];      /* BLD-area_link rows: an old room's readings also show for the room it became (the owner 12 Nov 2026); optional */
 var THERMOS=[];     /* BLD-thermometer rows (name, area_id); optional */
+var EVID={};        /* reading id -> Drive file id of the photo kept with it (BLD-links role evidence, area_reading -> files); optional */
 
 /* ---- helpers ---- */
 var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -470,6 +473,7 @@ async function loadAreaData(){
     REQ=await optionalCsv('BLD-requirement.csv');
     THERMOS=await optionalCsv('BLD-thermometer.csv');
     LINKS=await optionalCsv('BLD-area_link.csv');
+    EVID=evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv'));
     await loadDogs();   /* the youngest dog picks an age row (puppies under 4 weeks are judged by their own row) */
     var rf=await findDriveFile('BLD-area_reading.csv');
     if(rf){
@@ -492,14 +496,14 @@ async function loadAreaData(){
         if(!AREA_DAYS[date])AREA_DAYS[date]={};
         var u=unitFor(r.area_id,r.thermometer_id);
         if(!AREA_DAYS[date][u])AREA_DAYS[date][u]={};
-        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:r.mitigation_note||'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim()};   /* by: who took it, for the print */
+        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:r.mitigation_note||'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim(),photo:EVID[r.id]||''};   /* by: who took it, for the print; photo: the kept spot-check photo */
         var was=AREA_DAYS[date][u][slot];
         /* A merged room: two old rooms' readings in one slot. Never averaged: the lowest MIN and highest MAX, so a breach stays visible. */
         /* A reading taken in the room itself wins over linked copies (same rule as Compliance, SOPS 12 Nov). */
         if(was&&!was.from.length&&v.from.length) return;
         if(was&&was.from.length&&v.from.length&&window.BLDAreaLink){
           var w=window.BLDAreaLink.widest(was,v);
-          v={min:w.min===null?'':String(w.min),max:w.max===null?'':String(w.max),note:[was.note,v.note].filter(Boolean).join(' · '),empty:was.empty&&v.empty,from:was.from.concat(v.from.filter(function(f){ return was.from.indexOf(f)<0; })),by:was.by};
+          v={min:w.min===null?'':String(w.min),max:w.max===null?'':String(w.max),note:[was.note,v.note].filter(Boolean).join(' · '),empty:was.empty&&v.empty,from:was.from.concat(v.from.filter(function(f){ return was.from.indexOf(f)<0; })),by:was.by,photo:was.photo||v.photo};
         }
         AREA_DAYS[date][u][slot]=v;
       });
@@ -629,6 +633,7 @@ function openDrill(isoDate){
   var roomsEl=el('d-rooms');
   if(rooms.length){
     el('d-rooms-inner').innerHTML=rooms.map(function(x){ return roomLine(x,true); }).join('');
+    evLoad(el('d-rooms-inner'));
     roomsEl.style.display='';
   }else{
     roomsEl.style.display='none';
@@ -747,8 +752,8 @@ function slotState(t,aid,day,slot){
   if(t&&(hasVal(t.min)||hasVal(t.max))){
     var cls=tempCls(t.min,t.max,day,unitArea(aid),t.spot), k=cls==='ok'?'in':cls==='unknown'?'nolimit':(cls==='swap'||cls==='unread')?'swap':cls==='warm'?'warm':cls==='nospot'?'nospot':'out';
     if(t.empty&&k==='out') k='eout';
-    if(cls==='unread') return {k:k, unread:true, empty:!!t.empty, lo:String(t.min==null?'':t.min).trim(), hi:String(t.max==null?'':t.max).trim(), note:t.note||'', by:t.by||''};
-    return {k:k, why:cls, empty:!!t.empty, lo:dpIndoor(t.min), hi:dpIndoor(t.max), spot:hasVal(t.spot)?dpIndoor(t.spot):'', note:t.note||'', by:t.by||''};
+    if(cls==='unread') return {k:k, unread:true, empty:!!t.empty, lo:String(t.min==null?'':t.min).trim(), hi:String(t.max==null?'':t.max).trim(), note:t.note||'', by:t.by||'', photo:t.photo||''};
+    return {k:k, why:cls, empty:!!t.empty, lo:dpIndoor(t.min), hi:dpIndoor(t.max), spot:hasVal(t.spot)?dpIndoor(t.spot):'', note:t.note||'', by:t.by||'', photo:t.photo||''};
   }
   if(t&&t.empty) return {k:'empty'};
   if(!neededOn(aid,day)) return {k:'none'};
@@ -785,7 +790,34 @@ function indoorDayClass(day){
   if(n.nolimit) return 'nolimit';
   return 'allok';
 }
-function slotHtml(label,s){
+/* 29 Nov 2026: a photo staff kept with a reading (a spot check) shows as a small thumbnail beside it, opening the full photo
+   in Drive. Links: role evidence, from area_reading (reading id) to files (files row id, its drive_file_id); an ended link
+   (to_date) is not shown. */
+function evidenceMap(links,files){
+  var byId={}, out={}, t=function(x){ return String(x==null?'':x).trim(); };
+  files.forEach(function(f){ if(t(f.id)&&t(f.drive_file_id)) byId[t(f.id)]=t(f.drive_file_id); });
+  links.forEach(function(l){
+    if(t(l.role)!=='evidence'||t(l.from_table).replace(/s$/,'')!=='area_reading'||!/^files?$/.test(t(l.to_table))||t(l.to_date)) return;
+    var d=byId[t(l.to_id)]; if(d&&t(l.from_id)) out[t(l.from_id)]=d;
+  });
+  return out;
+}
+function evThumb(label,id){
+  if(!/^[A-Za-z0-9_\-]{10,}$/.test(String(id||''))) return '';
+  return ' <a class="evph" href="https://drive.google.com/file/d/'+esc(id)+'/view" target="_blank" rel="noopener" data-ev-photo="'+esc(id)+'" aria-label="'+esc(label)+' photo kept with the reading, opens the full photo"><img alt="'+esc(label)+' photo" width="40" height="40"></a>';
+}
+/* The thumbnails' bytes come through Drive with the signed-in token (the Shared Drive is private), once per photo. */
+var EV_URL={};
+function evLoad(root){
+  (root||document).querySelectorAll('[data-ev-photo] img:not([src])').forEach(function(img){
+    var id=img.parentNode.getAttribute('data-ev-photo');
+    var p=EV_URL[id]||(EV_URL[id]=fetch(DRIVE_API+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',{headers:{'Authorization':'Bearer '+TOKEN}})
+      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(b){ return URL.createObjectURL(b); }));
+    p.then(function(u){ img.src=u; }).catch(function(){ delete EV_URL[id]; img.replaceWith(document.createTextNode('Photo')); });
+  });
+}
+function slotHtml(label,s){ var h=slotText(label,s); return h&&s.photo?h+evThumb(label,s.photo):h; }
+function slotText(label,s){
   if(s.k==='none') return '';
   if(s.k==='miss') return '<span class="warn miss">'+label+' missed</span>';
   if(s.k==='due') return '<span class="due">'+label+' due</span>';
@@ -901,7 +933,7 @@ function repRoom(R,y,m){
     var spot=[r.am.spot,r.pm.spot].filter(Boolean).join(' / ');
     var note=[r.am.note?(r.pm.note?'AM: ':'')+r.am.note:'',r.pm.note?(r.am.note?'PM: ':'')+r.pm.note:''].filter(Boolean).join(' · ');
     var bad=repBad(r.am)||repBad(r.pm);
-    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+'</td><td>'+esc(note)+'</td></tr>';
+    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo):'')+(r.pm.photo?evThumb('PM',r.pm.photo):'')+'</td><td>'+esc(note)+'</td></tr>';
   }).join('');
   return '<section class="rep-room" data-unit="'+esc(R.u)+'"><h3>'+esc(R.name)+'</h3>'
     +'<p class="rep-sum">'+R.read+' readings · lowest '+(R.lo===null?'–':dpIndoor(R.lo))+' °C · highest '+(R.hi===null?'–':dpIndoor(R.hi))+' °C · '
@@ -935,7 +967,7 @@ function buildReport(){
 function repSet(month,unit){
   if(month){ var p=month.split('-'); REP.y=+p[0]; REP.m=+p[1]; }
   if(unit) REP.u=unit;
-  el('view-r').innerHTML=buildReport();
+  el('view-r').innerHTML=buildReport(); evLoad(el('view-r'));
 }
 /* MISSING SLOTS (the owner 29 Nov 2026: "need the backlog filled in"). Every slot that needed a reading and has none,
    by the same rules as every view on this page (neededOn; a room marked empty all day is covered; today's slots still
@@ -1108,7 +1140,7 @@ function openMonth(m){
 function setRoundDate(dateStr){
   ROUND_DATE=dateStr;
   var v=el('view-d');
-  if(v) v.innerHTML=buildRound(dateStr);
+  if(v){ v.innerHTML=buildRound(dateStr); evLoad(v); }
   closeDrill();
 }
 
@@ -1141,9 +1173,9 @@ function setYear(y){
   el('view-b').innerHTML=buildStrip(y);
   el('view-c').innerHTML=buildMonthCards(y);
   /* the owner 20 Nov 2026: pressing 2025 still showed today on The round. The round moves to the same day in that year. */
-  if(ROUND_DATE&&+ROUND_DATE.slice(0,4)!==y){ ROUND_DATE=sameDayIn(y,ROUND_DATE); var v=el('view-d'); if(v) v.innerHTML=buildRound(ROUND_DATE); }
+  if(ROUND_DATE&&+ROUND_DATE.slice(0,4)!==y){ ROUND_DATE=sameDayIn(y,ROUND_DATE); var v=el('view-d'); if(v){ v.innerHTML=buildRound(ROUND_DATE); evLoad(v); } }
   /* and the report to the same month in that year */
-  if(REP.y!==null&&REP.y!==y){ var mm=ds(y,REP.m,1)>TODAY_STR?+TODAY_STR.slice(5,7)-1:REP.m; REP.y=y; REP.m=mm; var r=el('view-r'); if(r) r.innerHTML=buildReport(); }
+  if(REP.y!==null&&REP.y!==y){ var mm=ds(y,REP.m,1)>TODAY_STR?+TODAY_STR.slice(5,7)-1:REP.m; REP.y=y; REP.m=mm; var r=el('view-r'); if(r){ r.innerHTML=buildReport(); evLoad(r); } }
   closeDrill();
 }
 function legend(){
@@ -1192,6 +1224,7 @@ function renderPage(){
     +'<div id="view-c" class="view">'+buildMonthCards(YEAR)+'</div>'
     +'<div id="view-r" class="view">'+buildReport()+'</div>';
   /* #report (CD Hub's Temps report links, and the staff Temps address) opens the report straight away */
+  evLoad(el('main'));
   if(/^#report\b/.test(location.hash||'')){ var t=el('tabReport'); if(t) setView('r',t); }
 }
 </script>

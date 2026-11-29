@@ -24,6 +24,24 @@ test.describe('Phone: CD Hub print on A4', () => {
     expect(pdf.count).toBeLessThanOrEqual(6);
   });
 
+  test('the Dogs page with play groups: the groups list and its Set members stay off the paper @regression @live', async ({ page, guard }) => {
+    await P.openHub(page, guard, {
+      'BLD-group.csv': P.csv('id,name,kind,sort,from_date', ['grp-1,Play group 1,play,1,2026-01-01', 'grp-2,Play group 2,play,2,2026-01-01']),
+      'BLD-links.csv': P.csv('id,from_table,from_id,role,to_table,to_id,from_date,to_date', Array.from({ length: 8 }, (_, i) => `lnk-${i},subject,sub-${i},member_of,group,grp-${1 + (i % 2)},2026-01-01,`)),
+    });
+    await page.evaluate(() => go('dogs'));
+    const list = page.locator('details.pgroups[data-k="play-groups-list"]');
+    await expect(list.locator('> summary')).toContainText('Play groups (2)');
+    await list.locator('> summary').click();
+    await expect(page.locator('#rows > article.dc').first().locator('[data-k="play-groups"]')).toContainText('Play groups: 1');
+    await page.emulateMedia({ media: 'print' });
+    await expect(list).toBeHidden();
+    await page.emulateMedia({ media: 'screen' });
+    const pdf = await P.printPdf(page, 'phone-cdhub-dogs-play-groups');
+    expect(pdf.boxes.every((b) => P.isA4(b))).toBe(true);
+    expect(pdf.count).toBeLessThanOrEqual(6);
+  });
+
   test('dog cards: Full A4, 2 per A4 and 4 per A4 give 1, 2 and 4 whole cards a page', async ({ page }) => {
     await P.openCards(page);
     for (const per of [1, 2, 4]) {

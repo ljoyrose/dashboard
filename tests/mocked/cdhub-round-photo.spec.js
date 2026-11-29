@@ -101,6 +101,9 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     expect(sent).toHaveLength(0);   // nothing is sent until Save
     await box.getByRole('button', { name: 'Save' }).click();
     const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await expect(offer.getByRole('button', { name: 'Keep photo' })).toBeVisible();
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading']);   // kept only when Keep photo is tapped
+    await offer.getByRole('button', { name: 'Keep photo' }).click();
     await expect(offer).toContainText('Photo kept with the reading');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[0].fields).toMatchObject({ area_id: area, min_c: '11.3', max_c: '13.2' });
@@ -117,9 +120,13 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await btn.click();
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(box.locator('[data-rread-msg]')).toContainText('could not be read. Type min and max: the photo is kept with the reading.');
+    await expect(box.locator('[data-rread-msg]')).toContainText('could not be read. Type min and max: after the save you can keep the photo as a spot check.');
+    // which step failed is there for support (29 Nov 2026): picture size, each layout's result, and the tilts read
+    await expect(box.locator('[data-rread-why] p')).toContainText(/photo 1x1 .*tilts: none read/);
     await typeReading(page);
-    await expect(page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`)).toContainText('Photo kept with the reading');
+    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await offer.getByRole('button', { name: 'Keep photo' }).click();
+    await expect(offer).toContainText('Photo kept with the reading');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
   });
 
@@ -129,4 +136,24 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await expect(page.locator('.tmin[data-slot="am"]').first()).toBeVisible();
     await expect(page.locator('.rphoto')).toHaveCount(0);
   });
+});
+
+// 29 Nov 2026: a real photo of the owner's unit was not read. Its MAX and MIN show the whole degrees and point in medium
+// digits and the tenths half height under the C sign, with tiny MAX / MIN words and a big current value on the left.
+async function kennelPicture(max, min) {   // drawn to that description (synth.mjs kennel), never a real photo
+  const { kennel } = await import('../../cdhub/staff/modules/temperature/test/synth.mjs');
+  const s = kennel({ max, min, now: '20.4', seed: 3 });
+  return bmp(s.g, s.W, s.H);
+}
+test('Round half-tenths unit @regression @live: Choose photo of the unit with half-height tenths under C reads MAX 23.9 and MIN 17.5', async ({ page, guard }) => {
+  await open(page, guard, [RULE]);
+  await page.evaluate(() => go('round', false));
+  const btn = page.locator('.rphoto[data-slot="am"]').first();
+  const area = await btn.getAttribute('data-area');
+  await btn.click();
+  const box = page.locator(`[data-round-read^="${area}|am"]`);
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await kennelPicture('23.9', '17.5') });
+  await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 17.5, max 23.9. Check them against the photo.');
+  await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('23.9');
+  await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('17.5');
 });

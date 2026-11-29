@@ -113,6 +113,9 @@ test('setting on: Choose photo reads MAX and MIN off the picture and keeps that 
   await expect(page.getByText(/Photo read MAX 18\.9, MIN 12\.5\. Check them against the photo\./)).toBeVisible();
   expect(sent).toHaveLength(0);   // nothing is sent before Save
   await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Keep photo' })).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add']);   // nothing kept until Keep photo is tapped (spot checks)
+  await page.getByRole('button', { name: 'Keep photo' }).click();
   await expect(page.getByText('✓ Photo kept with the reading.')).toBeVisible();
   expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
   expect(sent[0].fields).toMatchObject({ max_c: '18.9', min_c: '12.5', read_method: 'photo', camera_value_changed: 'false' });
@@ -126,10 +129,13 @@ test('setting on: a photo that cannot be read opens the boxes and is still kept 
   await page.goto('cdhub/staff/#m/temperature');
   await page.locator('.cards .card').first().click();
   await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-  await expect(page.getByText(/The photo could not be read\. Type the numbers\. The photo is kept with the reading\./)).toBeVisible();
+  await expect(page.getByText(/The photo could not be read\. Type the numbers\. After Save you can keep the photo as a spot check\./)).toBeVisible();
   await page.getByLabel('MAX').fill('18.5');
   await page.getByLabel('MIN').fill('12.0');
   await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Keep photo' })).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add']);   // nothing kept until Keep photo is tapped (spot checks)
+  await page.getByRole('button', { name: 'Keep photo' }).click();
   await expect(page.getByText('✓ Photo kept with the reading.')).toBeVisible();
   expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
   expect(sent[0].fields.read_method).toBe('photo');
@@ -156,8 +162,11 @@ test('setting on: the frame the live camera read is kept with the reading @regre
   await page.locator('.cards .card').first().click();
   await expect(page.getByRole('button', { name: 'Choose photo' })).toBeVisible();
   await page.getByRole('button', { name: 'Read with camera' }).click();
-  await expect(page.getByText(/Camera read MAX 18\.9, MIN 12\.5\..*The photo is kept with the reading\./)).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText(/Camera read MAX 18\.9, MIN 12\.5\..*After Save you can keep the photo as a spot check\./)).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Keep photo' })).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add']);   // nothing kept until Keep photo is tapped (spot checks)
+  await page.getByRole('button', { name: 'Keep photo' }).click();
   await expect(page.getByText('✓ Photo kept with the reading.')).toBeVisible();
   expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
   expect(sent[0].fields).toMatchObject({ read_method: 'camera' });
@@ -170,4 +179,19 @@ test('setting off: no Choose photo, and Read with camera keeps no picture', asyn
   await expect(page.getByRole('button', { name: 'Read with camera' })).toBeVisible();
   await page.waitForTimeout(300);
   await expect(page.getByRole('button', { name: 'Choose photo' })).toHaveCount(0);
+});
+
+test('spot checks: the photo the numbers came from is kept only when Keep photo is tapped; Skip keeps nothing @regression @live', async ({ page }) => {
+  const sent = await setup(page, ON);
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(page.getByLabel('MAX')).toHaveValue('18.9');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Keep the photo for a spot check or skip it, then press CLR on the thermometer.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep photo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('button', { name: 'Keep photo' })).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(sent.map((b) => b.action)).toEqual(['add']);   // the reading only: no picture stored
 });

@@ -646,6 +646,7 @@ html,body{background:#fff!important;color:var(--ljr-8)!important;margin:0!import
 body{padding:10mm!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 *{box-shadow:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top,#nav,#chips,.skip,.next,.boot,.house-fold,.fbar,#sinkcard,#wpanel:empty,.dogphoto-btn,.phmenu,.gal-add,.wedit,.dedit,.dogphoto-msg,[data-dog-edit-host],.dcs-form,.vids,.friends,.whor{display:none!important}
+.pgroups{display:none!important}   /* the Play groups list and its Set members tick list are for the screen; each card keeps its own "Play groups:" line */
 .wrap{padding:0!important;margin:0!important;max-width:none!important}
 #main{max-width:none!important;margin:0!important;padding:0!important}
 #main [data-house-folded]>[data-fold-part]{display:revert!important}
@@ -5608,6 +5609,24 @@ window.addEventListener('online',function(){ if(!hubStop) hubFlush(); });
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&!hubStop) hubFlush(); });
 window.addEventListener('pageshow',function(){ if(!hubStop) hubFlush(); });
+/* SEND ON HIDE (27 Nov 2026): as the page is hidden (phone locked, app in the background), every kept entry is handed
+   to the browser with keepalive, which it delivers even after the page is hidden. Same request id: the script answers a
+   repeat with the first answer. Nothing leaves the box here; the entry is marked "may have saved" and leaves on the next
+   normal send. Small entries only (no photos), under the 64 KB keepalive limit, plain text (no pre-flight). */
+var HUB_HIDE_ONE=8000, HUB_HIDE_ALL=60000;
+function hubSendOnHide(){
+ if(hubStop||!hubCanSend()) return 0;
+ var url=sinkGet(SINK_URL_KEY); if(!SINK_RE.test(url)) return 0;
+ var code=staffCodeNow()||'', g=sinkGoogle(), now=Date.now(), a=hubList(HUB_BOX), total=0, n=0, marked=false;
+ a.forEach(function(x){ if(now-Date.parse(x.at)>=HUB_BOX_AUTO) return;
+  var b=Object.assign({},x.body,{code:code}); if(g) b.google_token=g; var t=JSON.stringify(b);
+  if(t.length>HUB_HIDE_ONE||total+t.length>HUB_HIDE_ALL) return; total+=t.length; n++;
+  if(!x.unsure){ x.unsure=true; marked=true; }
+  try{ fetch(url,{method:'POST',keepalive:true,redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:t}).catch(function(){}); }catch(e){} });
+ if(marked){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} }
+ return n; }
+document.addEventListener('visibilitychange',function(){ if(document.hidden) hubSendOnHide(); });
+window.addEventListener('pagehide',function(){ hubSendOnHide(); });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&!hubStop) hubFlush(); });
 window.addEventListener('load',function(){ hubBoxDraw(); hubRetry(4000); });
 /* Not kept on this phone (a photo, or the phone store is full): it was not saved and will not be sent again by itself. */
@@ -5763,8 +5782,8 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
    photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
-   numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then kept with it
-   (file_add + link_add role evidence). A picture that cannot be read is still kept with the reading typed by hand. */
+   numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
+   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
 var ROUND_HELD={};
 function roundKeepOn(date){ var P=window.BLDEvidencePhoto; return !!(P&&P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)); }
 function roundReadTools(){ return BLDLazy.load(['staff/modules/temperature/reader.js','staff/modules/temperature/evidence.js']).then(function(){ return window.BLDTempEvidence&&window.BLDTempReader?{E:window.BLDTempEvidence,R:window.BLDTempReader}:null; },function(){ return null; }); }
@@ -5792,7 +5811,10 @@ document.addEventListener('change',function(ev){
    ROUND_HELD[hk]=res.photo;
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
-   if(!res.read){ msg.textContent='The photo could not be read. Type min and max: the photo is kept with the reading.'; if(mn) mn.focus(); return; }
+   if(!res.read){ msg.textContent='The photo could not be read. Type min and max: after the save you can keep the photo as a spot check.';
+    /* 29 Nov 2026: which step of the reader failed, for support (numbers and reasons only, no picture) */
+    if(res.why){ var wd=document.createElement('details'); wd.setAttribute('data-rread-why',''); wd.innerHTML='<summary>Why it was not read</summary>'; var wp=document.createElement('p'); wp.className='mut'; wp.textContent=res.why; wd.appendChild(wp); msg.appendChild(wd); if(window.console) console.info('Round photo not read: '+res.why); }
+    if(mn) mn.focus(); return; }
    if(mn) mn.value=res.read.min; if(mx) mx.value=res.read.max;
    msg.textContent='Photo read min '+res.read.min+', max '+res.read.max+'. Check them against the photo. ';
    var save=document.createElement('button'); save.type='button'; save.className='btn'; save.textContent='Save'; save.setAttribute('data-rread-save','');
