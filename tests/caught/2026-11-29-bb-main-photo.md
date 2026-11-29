@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Breed Better list and Information photos used the old photo cell, not the dog card main photo | "the Breed Better list and Information show the dog card main photo, not the old photo cell @regression @live" (tests/mocked/bb-design-click-through.spec.js) |

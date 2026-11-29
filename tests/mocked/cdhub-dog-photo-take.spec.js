@@ -41,6 +41,9 @@ async function centreLevel(page, b64) {
   }), b64);
 }
 
+// A saved photo is now a file_add (the picture) plus a link_add (gallery or main); the picture is the file_add.
+const photos = (all) => all.filter((b) => b.action === 'file_add');
+
 test.describe('CD Hub dog card photo: bigger, edit before save', () => {
   test('the photo on the dog card is at least 120 x 120 on a laptop', async ({ page, guard }) => {
     await openOneDog(page, guard);
@@ -59,7 +62,7 @@ test.describe('CD Hub dog card photo: bigger, edit before save', () => {
     await openOneDog(page, guard);
     const bodies = await recordSaves(page);
     const grey = await greyPhoto(page);
-    const input = page.locator('#rows article.dc input[data-photo-src="upload"]');
+    const input = page.locator('#rows article.dc input[data-dog-photo][data-photo-src="upload"]');
     const dlg = page.locator('.pcrop[role="dialog"]');
 
     // 1: no edit
@@ -67,14 +70,14 @@ test.describe('CD Hub dog card photo: bigger, edit before save', () => {
     await expect(dlg.locator('h3')).toHaveText('Crop and edit the photo');
     await expect(dlg.locator('[data-crop-size]')).toHaveText(/^Saves as 800 × 800, about \d+ KB \(picture was \d+(\.\d)? (KB|MB)\)$/);
     await dlg.locator('[data-crop-use]').click();
-    await expect.poll(() => bodies.length).toBe(1);
+    await expect.poll(() => photos(bodies).length).toBe(1);
 
     // 2: brighter
     await expect(input).toBeEnabled();
     await input.setInputFiles(grey);
     await dlg.locator('[data-crop-bright]').fill('40');
     await dlg.locator('[data-crop-use]').click();
-    await expect.poll(() => bodies.length).toBe(2);
+    await expect.poll(() => photos(bodies).length).toBe(2);
 
     // 3: brighter, then Reset: back to the plain picture
     await expect(input).toBeEnabled();
@@ -85,15 +88,15 @@ test.describe('CD Hub dog card photo: bigger, edit before save', () => {
     await expect(dlg.locator('[data-crop-bright]')).toHaveValue('0');
     await expect(dlg.locator('[data-crop-contrast]')).toHaveValue('0');
     await dlg.locator('[data-crop-use]').click();
-    await expect.poll(() => bodies.length).toBe(3);
+    await expect.poll(() => photos(bodies).length).toBe(3);
 
-    const [plain, bright, reset] = await Promise.all(bodies.map((b) => centreLevel(page, b.fields.image_base64)));
+    const [plain, bright, reset] = await Promise.all(photos(bodies).map((b) => centreLevel(page, b.fields.data_base64)));
     expect(Math.abs(plain - 128)).toBeLessThan(6);
     expect(bright - plain, 'brightness +40 lifts the saved pixels').toBeGreaterThan(80);
     expect(Math.abs(reset - plain)).toBeLessThan(3);
-    for (const b of bodies) {
-      expect(b.fields.image_base64.length).toBeLessThanOrEqual(350000);
-      expect(await jpegSize(page, b.fields.image_base64)).toEqual([800, 800]);
+    for (const b of photos(bodies)) {
+      expect(b.fields.data_base64.length).toBeLessThanOrEqual(350000);
+      expect(await jpegSize(page, b.fields.data_base64)).toEqual([800, 800]);
     }
   });
 
@@ -101,14 +104,14 @@ test.describe('CD Hub dog card photo: bigger, edit before save', () => {
     await openOneDog(page, guard);
     const bodies = await recordSaves(page);
     const big = await bigPhoto(page);
-    await page.locator('#rows article.dc input[data-photo-src="upload"]').setInputFiles(big.file);
+    await page.locator('#rows article.dc input[data-dog-photo][data-photo-src="upload"]').setInputFiles(big.file);
     const dlg = page.locator('.pcrop[role="dialog"]');
     await dlg.locator('[data-crop-contrast]').fill('50');
     await dlg.locator('[data-crop-zoom]').fill('1.5');
     await dlg.locator('[data-crop-use]').click();
-    await expect.poll(() => bodies.length).toBe(1);
-    expect(bodies[0].fields.image_base64.length).toBeLessThanOrEqual(350000);
-    expect(await jpegSize(page, bodies[0].fields.image_base64)).toEqual([800, 800]);
+    await expect.poll(() => photos(bodies).length).toBe(1);
+    expect(photos(bodies)[0].fields.data_base64.length).toBeLessThanOrEqual(350000);
+    expect(await jpegSize(page, photos(bodies)[0].fields.data_base64)).toEqual([800, 800]);
   });
 });
 
@@ -129,11 +132,11 @@ test.describe('CD Hub dog card photo: Take photo on a laptop camera', () => {
     const dlg = page.locator('.pcrop[role="dialog"]:not(.pcam)');
     await expect(dlg.locator('h3')).toHaveText('Crop and edit the photo');
     await dlg.locator('[data-crop-use]').click();
-    await expect.poll(() => bodies.length).toBe(1);
+    await expect.poll(() => photos(bodies).length).toBe(1);
     expect(chooser, 'no file picker on a laptop: the page camera opens instead').toBe(false);
-    expect(bodies[0].fields.subject_id).toBe('sub-x2');
-    expect(bodies[0].fields.image_base64.length).toBeLessThanOrEqual(350000);
-    expect(await jpegSize(page, bodies[0].fields.image_base64)).toEqual([800, 800]);
+    expect(bodies.find((b) => b.action === 'link_add').fields.from_id).toBe('sub-x2');
+    expect(photos(bodies)[0].fields.data_base64.length).toBeLessThanOrEqual(350000);
+    expect(await jpegSize(page, photos(bodies)[0].fields.data_base64)).toEqual([800, 800]);
   });
 
   test('Cancel on the camera closes it, turns the camera off and sends nothing', async ({ page, guard }) => {
@@ -149,7 +152,7 @@ test.describe('CD Hub dog card photo: Take photo on a laptop camera', () => {
     expect(await page.evaluate(() => window.__tracks.length > 0 && window.__tracks.every((t) => t.readyState === 'ended'))).toBe(true);
     await page.waitForTimeout(300);
     expect(bodies.length).toBe(0);
-    await expect(page.locator('#rows article.dc input[data-photo-src="camera"]')).toBeEnabled();
+    await expect(page.locator('#rows article.dc input[data-dog-photo][data-photo-src="camera"]')).toBeEnabled();
   });
 });
 

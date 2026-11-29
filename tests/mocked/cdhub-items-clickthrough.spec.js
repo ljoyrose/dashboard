@@ -279,6 +279,28 @@ test.describe('CD Hub: items, click by click', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(390);
   });
 
+  // the owner 29 Nov 2026: proof wherever it is needed. Archiving an item as "Failed test" had no way to add the proof.
+  test('archiving an item takes optional proof (Take photo or Choose photo or PDF), joined to the archive row as evidence @regression @live', async ({ page, guard }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sent = await open(page, guard);
+    await page.locator('#itmPage .itm-row', { hasText: 'Pretend heater' }).click();
+    await card(page).locator('[data-itm-form="archive"]').click();
+    const f = page.locator('form[data-itm-save="archive"]');
+    await expect(f.locator('input[type="file"][data-src="camera"]')).toHaveAttribute('capture', 'environment');
+    expect(await f.locator('input[type="file"][data-src="upload"]').getAttribute('accept')).toContain('application/pdf');
+    await f.locator('[name="why"]').selectOption('Failed test');
+    const pdf = path.join(os.tmpdir(), 'pretend-failed-test.pdf'); fs.writeFileSync(pdf, PDF);
+    await f.locator('input[type="file"][data-src="upload"]').setInputFiles(pdf);
+    await f.locator('button[type="submit"]').click();
+    await expect(card(page).locator('[role="status"]')).toHaveText('Archived.');
+    expect(sent.map((b) => b.table || b.action)).toEqual(['requirement', 'file_add', 'link_add']);
+    const req = sent[0], la = sent[2];
+    expect(req.fields.source).toBe('Failed test');
+    expect(sent[1].fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', source: 'upload' });
+    expect(la.fields).toMatchObject({ from_table: 'requirement', role: 'evidence', to_table: 'files', to_id: 'fil-new' });
+    expect(la.fields.from_id).toMatch(/^req-new-/);
+  });
+
   // the owner 29 Nov 2026: "take image as well as upload ... currently I can't do this in many places". An input with
   // capture="environment" opens only the camera on many phones, so a gallery photo or a PDF certificate could not be picked.
   test('every proof spot on Items offers Take photo and Choose file (photo or PDF); a chosen PDF saves as an upload @regression @live', async ({ page, guard }) => {
