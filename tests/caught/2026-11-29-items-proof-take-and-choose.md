@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Items photo and test-evidence inputs had capture="environment" on their only input, so phones opened the camera only: no gallery photo and no PDF certificate could be added | "every proof spot on Items offers Take photo and Choose file (photo or PDF); a chosen PDF saves as an upload @regression @live" (tests/mocked/cdhub-items-clickthrough.spec.js) |
