@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The inspector and owner-page links were built from the save address, which opens to anyone, so the owner page said "for the kennel owner" to the owner | "owner page links use the owner page address from Settings" (tests/mocked/cdhub-admin.spec.js) |

@@ -333,7 +333,7 @@ test('More offers Inspector links: the owner page address from the host, or wher
   const on = View.page({ T: tables(), today: '2026-06-09', esc: enc, ownerPage: 'https://script.google.com/macros/s/X/exec?page=approve&section=inspect' });
   assert.match(on, /<a class="bb-dog" href="https:\/\/script\.google\.com\/macros\/s\/X\/exec\?page=approve&amp;section=inspect" target="_blank" rel="noopener"><span class="bb-name">Inspector links/);
   const off = View.page({ T: tables(), today: '2026-06-10', esc });
-  assert.match(off, /Set up saving first/);
+  assert.match(off, /Owner page link not set up yet. Add it in Settings./);   // 29 Nov 2026: the owner page has its own address
   assert.doesNotMatch(View.page({ T: tables(), today: '2026-06-11', esc, ownerPage: 'javascript:x' }), /href="javascript/);
   View.setTab('dogs');
 });

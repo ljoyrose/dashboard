@@ -218,38 +218,45 @@ asOwner('Show QR: a QR drawer that cannot load says so, and Show QR tries again'
 asOwner('Admin always shows a "Script page" link to the owner page', async ({ page }) => {
   await open(page);
   await tabClick(page, '#nav button[data-go="admin"]');
-  await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-fake-address/exec'); go('admin', false); });
+  await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-fake-address/exec'); localStorage.setItem('cdhub.owner.url', 'https://script.google.com/macros/s/SAMPLE-owner-page/exec'); go('admin', false); });
   const link = page.locator('.adm-script a', { hasText: 'Script page' });
   await expect(link).toHaveText('Script page');
-  await expect(link).toHaveAttribute('href', /SAMPLE-fake-address\/exec\?page=approve$/);
+  await expect(link).toHaveAttribute('href', /SAMPLE-owner-page\/exec\?page=approve$/);
 });
 
-// 15 Nov 2026: a code made on the owner page was refused by the hub's save. The owner page link now takes the save
-// address in the same order as the hub's save, so both go to the same script. Invented addresses only.
-asOwner('the owner page link uses the same save address as the hub save', async ({ page }) => {
+// 29 Nov 2026: the owner page opened from the save address said "for the kennel owner" to the owner (the save address is
+// open to anyone, so Google does not say who is looking). The owner page links now use the owner deployment's own address,
+// kept on this phone from Settings; with none they say so, and the save address is refused as the owner address.
+// Invented addresses only.
+asOwner('owner page links use the owner page address from Settings; with none they say so, and the save address is refused @regression @live', async ({ page }) => {
   await open(page);
   await tabClick(page, '#nav button[data-go="admin"]');
-  await page.evaluate(() => {
-    localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-hub-save/exec');
-    localStorage.setItem('bld.scriptUrl', 'https://script.google.com/macros/s/SAMPLE-other/exec');
-    go('admin', false);
-  });
+  await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-hub-save/exec'); localStorage.removeItem('cdhub.owner.url'); go('admin', false); });
+  await expect(page.locator('.adm-script')).toContainText('Owner page link not set up yet. Add it in Settings.');
+  await expect(page.locator('a[href*="page=approve"]')).toHaveCount(0);   // never a link that turns the owner away
+  const box = page.locator('#admOwnerUrl');
+  await box.fill('https://script.google.com/macros/s/SAMPLE-hub-save/exec');
+  await page.locator('[data-owner-url-save]').click();
+  await expect(page.locator('[data-owner-url-msg]')).toContainText('That is the save address');
+  await box.fill('https://example.com/not-a-script');
+  await page.locator('[data-owner-url-save]').click();
+  await expect(page.locator('[data-owner-url-msg]')).toContainText('not a save script address');
+  await box.fill('https://script.google.com/macros/s/SAMPLE-owner-page/exec');
+  await page.locator('[data-owner-url-save]').click();
+  await expect(page.locator('.adm-script a', { hasText: 'Script page' })).toHaveAttribute('href', 'https://script.google.com/macros/s/SAMPLE-owner-page/exec?page=approve');
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.owner.url'))).toBe('https://script.google.com/macros/s/SAMPLE-owner-page/exec');
   await page.locator('[data-adm-open="codes"]').click();
-  const link = page.locator('#adm-codes a.btn[href*="page=approve"]').first();
-  await expect(link).toHaveAttribute('href', /SAMPLE-hub-save\/exec\?page=approve/);
-  await page.evaluate(() => { localStorage.removeItem('cdhub.sink.url'); localStorage.removeItem('bld.scriptUrl'); localStorage.setItem('cdhub.save.url', 'https://script.google.com/macros/s/SAMPLE-from-drive/exec'); go('admin', false); });
-  if (!(await page.locator('#adm-codes').isVisible())) await page.locator('[data-adm-open="codes"]').click();   // the card may still be open
-  await expect(page.locator('#adm-codes a.btn[href*="page=approve"]').first()).toHaveAttribute('href', /SAMPLE-from-drive\/exec/);
+  await expect(page.locator('#adm-codes a.btn[href*="page=approve"]').first()).toHaveAttribute('href', /SAMPLE-owner-page\/exec\?page=approve/);
 });
 
 // the owner 16 Nov 2026: "it says what to do but no link". Add staff opens the owner page with a real button.
 asOwner('Add staff has a Make a code button to the owner page codes section', async ({ page }) => {
   await open(page);
   await tabClick(page, '#nav button[data-go="admin"]');
-  await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-fake-address/exec'); go('admin', false); });
+  await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-fake-address/exec'); localStorage.setItem('cdhub.owner.url', 'https://script.google.com/macros/s/SAMPLE-owner-page/exec'); go('admin', false); });
   await page.locator('[data-adm-open="staff"]').click();
   const link = page.locator('.adm-make a', { hasText: 'Make a code' });
-  await expect(link).toHaveAttribute('href', /SAMPLE-fake-address\/exec\?page=approve&section=codes$/);
+  await expect(link).toHaveAttribute('href', /SAMPLE-owner-page\/exec\?page=approve&section=codes$/);
   await expect(page.locator('#adm-staff')).toContainText('name tag');
 });
 
