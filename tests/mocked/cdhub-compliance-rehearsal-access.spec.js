@@ -38,11 +38,13 @@ test.describe('CD Hub: Compliance rehearsal and access', () => {
     await expect(page.locator('main')).not.toContainText('Pretend practice note');
   });
 
-  test('access: links to the owner page from the save address; says so when none is set', async ({ page, guard }) => {
+  test('access: links to the owner page from its own address; says so when none is set', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
     await expect(page.locator('#accOff')).toBeVisible();
     await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-fake-address/exec'); go('compliance', false); });
-    await expect(page.locator('#accOpen')).toHaveAttribute('href', 'https://script.google.com/macros/s/SAMPLE-fake-address/exec?page=approve');
+    await expect(page.locator('#accOff')).toContainText('Owner page link not set up yet');   // the save address is not the owner page
+    await page.evaluate(() => { localStorage.setItem('cdhub.owner.url', 'https://script.google.com/macros/s/SAMPLE-owner-page/exec'); go('compliance', false); });
+    await expect(page.locator('#accOpen')).toHaveAttribute('href', 'https://script.google.com/macros/s/SAMPLE-owner-page/exec?page=approve');
   });
 });
