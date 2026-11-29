@@ -7,8 +7,12 @@ const shutIn = (t) => t.evaluate((e) => { const m = e.closest('.house-more'); re
 async function tabClick(page, sel, opts) {
   const t = typeof sel === 'string' ? page.locator(sel).first() : sel;
   await t.waitFor({ state: 'attached' });
-  if (await shutIn(t)) await page.locator(MORE).click();
-  await t.click(opts);
+  // The tab bar can be drawn again between the More check and the click (a late read redraws it and shuts More), which left
+  // the click waiting on a hidden item until the test timed out. So check again and retry, a few short tries.
+  for (let i = 0; i < 5; i++) {
+    if (await shutIn(t)) await page.locator(MORE).click();
+    try { await t.click({ ...(opts || {}), timeout: 3000 }); return; } catch (e) { if (i === 4) throw e; }
+  }
 }
 
 /** Presses Tab until `target` has the focus, the way a keyboard user gets there: a view under More is reached by tabbing to More,
