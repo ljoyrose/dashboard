@@ -1307,3 +1307,30 @@ test('submitMany: one add_many request for a list; each item kept until its own 
   assert.ok(rs3.every((r) => r.ok === false && r.kept === true));
   assert.equal(s.outbox.count(), 3);
 });
+
+// 29 Nov 2026: a photo kept in the phone's outbox could fill its storage (the whole box is one stored value), and then
+// nothing new could be kept. Like the CD Hub, an entry over 60,000 characters is not kept, and never claims to be.
+test('outbox: a big photo with no answer is not kept and says it was not saved; a small entry is kept; a full store is not claimed as kept @regression', async () => {
+  const local = memStore();
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) };
+    throw new TypeError('Load failed');
+  };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  const big = await s.act('file_add', { kind: 'photo', mime: 'image/jpeg', data_base64: 'x'.repeat(70000) }, 'r-big-00001');
+  assert.equal(big.ok, false);
+  assert.equal(big.kept, false);
+  assert.match(big.message, /too big to keep on the phone, so it was not saved/);
+  assert.equal(s.outbox.count(), 0);
+  const small = await s.act('link_end', { id: 'lnk-1' }, 'r-small-0001');
+  assert.equal(small.kept, true);
+  assert.equal(s.outbox.count(), 1);
+  // a phone whose storage is full: the entry cannot be written, so it is not claimed as kept
+  const full = memStore(); full.setItem = () => { throw new Error('QuotaExceededError'); };
+  const s2 = BLDSave.create({ fetch: f, localStorage: full, sessionStorage: null });
+  s2.setScriptUrl(GOOD_URL); s2.setCode('ABC');
+  const r = await s2.act('link_end', { id: 'lnk-2' }, 'r-full-00001');
+  assert.equal(r.kept, false);
+  assert.match(r.message, /not saved/);
+});

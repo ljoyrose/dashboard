@@ -1,7 +1,7 @@
 // After a Done the record is saved first; then a photo is offered (Take, Choose, Skip). Pretend rooms, dogs and jobs; fake code, fake save address.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404/] });
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // one pattern: a two-item list reads as [value, options]; the no-signal test cuts one send off
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -110,4 +110,31 @@ test('a whole-site dog job: one photo is linked to every dog saved', async ({ pa
   await expect(fresh.getByText('✓ Photo kept with the record.')).toBeVisible();
   expect(sent.map((b) => b.action)).toEqual(['add_site', 'file_add', 'link_add', 'link_add']);
   expect(sent.slice(2).map((b) => b.fields.from_id)).toEqual(['clg-1', 'clg-2']);
+});
+
+// 29 Nov 2026: a photo with no answer was kept whole in the phone's storage (no size limit), so a few could fill it
+// and stop anything new being kept. Now a photo too big to keep says so, and only the small record waits in the box.
+test('a photo too big to keep on the phone, with no answer, says it was not saved and is not put in the outbox; the record stays done @regression @live', async ({ page }) => {
+  const sent = await setup(page);
+  await page.route(SCRIPT, async (route, req) => {
+    const b = req.method() === 'POST' ? JSON.parse(req.postData() || '{}') : {};
+    if (b.action === 'file_add') return route.abort('internetdisconnected');
+    return route.fallback();
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  const card = page.locator('[data-job="groom"]');
+  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  // a busy, full-size picture: shrunk to 1600 px it is still far over the 60,000-character limit
+  const big = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const x = c.getContext('2d'), d = x.createImageData(1600, 1200);
+    for (let i = 0; i < d.data.length; i++) d.data[i] = (i % 4 === 3) ? 255 : Math.floor(Math.random() * 256);
+    x.putImageData(d, 0, 0); return c.toDataURL('image/png').split(',')[1];
+  });
+  await card.locator('[data-ev-photo] input[type=file]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') });
+  await expect(card.locator('[data-ev-photo]')).toContainText('too big to keep on the phone, so it was not saved');
+  const box = await page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').map((x) => x.body.action));
+  expect(box).not.toContain('file_add');
+  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  expect(sent.map((b) => b.action)).toEqual(['add']);
 });
