@@ -76,7 +76,9 @@ const actions = {
 
 // Saves that are one kind of check_log row but are their own job for the person tapping (the owner's list, 29 Nov 2026).
 const checks = {
-  medicine: 'staff-jobs › Medicine given on a dog scan asks for the medicine and dose'
+  medicine: 'staff-jobs › Medicine given on a dog scan asks for the medicine and dose',
+  room_clean: 'staff-clean-feed › a room scan: Done on Room clean saves one check_log row',
+  feeding: 'staff-clean-feed › a dog scan: Done on Feeding saves one check_log row'
 };
 
 module.exports = { tables, actions, checks };
