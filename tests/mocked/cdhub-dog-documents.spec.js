@@ -84,6 +84,63 @@ test.describe('CD Hub dog card documents', () => {
     expect(sent[1].fields).toMatchObject({ from_table: 'subjects', from_id: 'sub-x1', role: 'document', source: 'doc_type:ofa-hips', to_table: 'files', to_id: 'fil-new' });
   });
 
+  // the owner 29 Nov 2026: who may add and which files come from Settings rows, never fixed in code; any number of
+  // documents per type; an iPhone HEIC must save even where the browser cannot draw it.
+  test('adding documents follows the Settings rows: file types and size, who may add; a HEIC is kept as it is; two of the same type both save @regression', async ({ page, guard }) => {
+    const w = guard.world;
+    put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS);
+    put(w, 'BLD-files.csv', FILES); put(w, 'BLD-links.csv', LINKS); put(w, 'BLD-doc_type.csv', DOCTYPE);
+    put(w, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from,effective_to', [
+      'brl-1,t,link_kind.document,Document,2026-01-01,', 'brl-2,t,link_kind.document.who_may,OWNER,2026-01-01,',
+      'brl-3,t,file.types,image/jpeg|image/heic,2026-01-01,', 'brl-4,t,file.max_bytes,10485760,2026-01-01,']));
+    await HUBS.cdhub.open(page, guard);
+    const SINK = 'https://script.google.com/macros/s/PRETEND-SINK/exec';
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    const sent = [];
+    await page.route(SINK, async (route) => {
+      const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: b.action === 'file_add' ? 'fil-' + sent.length : 'lnk-' + sent.length } }) });
+    });
+    await page.evaluate(() => go('dogs/sub-x1'));
+    const card = page.locator('#rows article.dc');
+    await card.locator('[data-k="more"] > summary').click();
+    const docs = card.locator('[data-k="docs"]');
+    await docs.locator('summary').click();
+    const pick = docs.locator('select[data-doc-type]');
+    await pick.selectOption('pedigree');
+    let offer = docs.locator('[data-doc-add-host] [data-ev-photo]');
+    const accept = await offer.locator('input[type=file]').getAttribute('accept');
+    expect(accept).toContain('image/heic'); expect(accept).not.toContain('application/pdf');   // from file.types
+    await offer.locator('input[type=file]').setInputFiles({ name: 'pedigree.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await expect(offer).toContainText('not allowed (Settings: file types)');
+    expect(sent).toHaveLength(0);
+    // an iPhone photo this browser cannot draw: kept as it is, as HEIC
+    await offer.locator('input[type=file]').setInputFiles({ name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.from('not-really-heic-pretend-bytes') });
+    await expect(offer).toContainText('Kept with the dog');
+    expect(sent[0].fields).toMatchObject({ kind: 'photo', mime: 'image/heic', name: 'pedigree.heic' });
+    // a second document of the same type is a new file and a new link
+    await pick.selectOption('');
+    await pick.selectOption('pedigree');
+    offer = docs.locator('[data-doc-add-host] [data-ev-photo]');
+    await offer.locator('input[type=file]').setInputFiles({ name: 'IMG_0002.HEIC', mimeType: 'image/heic', buffer: Buffer.from('second-pretend-heic') });
+    await expect(offer).toContainText('Kept with the dog');
+    expect(sent.filter((b) => b.action === 'link_add').map((b) => [b.fields.role, b.fields.source])).toEqual([['document', 'doc_type:pedigree'], ['document', 'doc_type:pedigree']]);
+  });
+
+  test('when Settings say only staff may add documents, the owner page says so and offers no picker', async ({ page, guard }) => {
+    const w = guard.world;
+    put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS); put(w, 'BLD-doc_type.csv', DOCTYPE);
+    put(w, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from,effective_to', ['brl-1,t,link_kind.document,Document,2026-01-01,', 'brl-2,t,link_kind.document.who_may,STAFF,2026-01-01,']));
+    await HUBS.cdhub.open(page, guard);
+    await page.evaluate(() => go('dogs/sub-x1'));
+    const card = page.locator('#rows article.dc');
+    await card.locator('[data-k="more"] > summary').click();
+    const docs = card.locator('[data-k="docs"]');
+    await docs.locator('summary').click();
+    await expect(docs.locator('[data-doc-add-off]')).toContainText('not allowed for you');
+    await expect(docs.locator('select[data-doc-type]')).toHaveCount(0);
+  });
+
   test('a document added with the one role lists under its type; with no link_kind.document row the card says adding is not switched on', async ({ page, guard }) => {
     const w = guard.world;
     put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS);

@@ -93,6 +93,7 @@
   function addHtml(v, dogId) {
     var esc = v.esc, types = addTypes(v);
     if (v.docRoleOn === false) return '<p class="mut" data-doc-add-off>Adding a document is not switched on yet: the owner needs the link_kind.document row.</p>';
+    if (v.docMay === false) return '<p class="mut" data-doc-add-off>Adding a document is not allowed for you (Settings: who may add documents).</p>';
     if (!types.length) return '<p class="mut" data-doc-add-none>No document types are set up yet (BLD-doc_type), so a document cannot be added here.</p>';
     return '<div class="dcs-row" data-doc-add="' + esc(dogId) + '"><label>Add a document<select data-doc-type aria-label="Type of document">'
       + '<option value="">Choose the type</option>'
