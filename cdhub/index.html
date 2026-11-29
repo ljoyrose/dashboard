@@ -761,8 +761,9 @@ var WANT=['BLD-check_type.csv','BLD-check_log.csv','BLD-_MANIFEST.csv','BLD-tena
 /* new tables the owner creates when ready: absent is fine (the page that needs one says so), not a read fault */
 WANT.push('BLD-subject_link.csv');
 WANT.push('BLD-links.csv','BLD-files.csv');   /* main photo + gallery : one file store, link rows (decision C); absent until the files exist */   /* BFFs / Fren. links ; absent until the file exists */
+WANT.push('BLD-group.csv');   /* play groups (member_of links point here); absent until the sheet exists */
 WANT.push('BLD-subject_video.csv');   /* external video share links; absent until the sheet exists */
-var OPTIONAL_FILES={'BLD-subject_link.csv':1,'BLD-subject_video.csv':1,'BLD-links.csv':1,'BLD-files.csv':1,'BLD-area_link.csv':1,'BLD-status_label.csv':1,'BLD-inspection.csv':1,'BLD-credential.csv':1,'BLD-credential_version.csv':1,'BLD-thermometer.csv':1,'BLD-requirement.csv':1,'BLD-breeding_rule.csv':1,'BLD-check_type.csv':1,'BLD-check_log.csv':1,'BLD-person.csv':1,'BLD-household.csv':1,'BLD-household_member.csv':1,'BLD-subject_owner.csv':1,'BLD-sale.csv':1,'BLD-match_candidate.csv':1};
+var OPTIONAL_FILES={'BLD-group.csv':1,'BLD-subject_link.csv':1,'BLD-subject_video.csv':1,'BLD-links.csv':1,'BLD-files.csv':1,'BLD-area_link.csv':1,'BLD-status_label.csv':1,'BLD-inspection.csv':1,'BLD-credential.csv':1,'BLD-credential_version.csv':1,'BLD-thermometer.csv':1,'BLD-requirement.csv':1,'BLD-breeding_rule.csv':1,'BLD-check_type.csv':1,'BLD-check_log.csv':1,'BLD-person.csv':1,'BLD-household.csv':1,'BLD-household_member.csv':1,'BLD-subject_owner.csv':1,'BLD-sale.csv':1,'BLD-match_candidate.csv':1};
 /* LATER: tables the first screen does not need (owner speed, 13 Nov 2026). They are read straight after the first
    screen shows; a page that needs them (LATER_PAGES) says it is getting them ready until they land. */
 var LATER={};
@@ -2749,6 +2750,7 @@ function pageDogs(){
      +'<span class="info" tabindex="0" role="button" aria-expanded="false" title="Tap a status to filter, tap All to clear. Collected and deceased are hidden until you tap them.">i</span></div>']]})
  +(miss?'<div class="card acc2"><h4>'+miss+' here carry no sex</h4><p style="margin-bottom:0">A blank sex drops a dog out of the breeding-bitch count silently.'+(missGone?' A further <b>'+missGone+'</b> have no sex but have been collected or have died — nothing to fix there.':'')+'</p></div>':(missGone?'<div class="card acc5"><h4>Every dog still here has a sex recorded</h4><p style="margin-bottom:0">'+missGone+' subjects carry no sex, and <b>all of them have been collected or have died</b>. Nothing to chase.</p></div>':''))
  /* foundation: record media and named people, not held yet */
+  +playGroupsHtml()
   +'<div id="wpanel"></div><div class="grid" id="rows"></div>'
 }
 function ageBand(m){ if(m===null) return '__none'; return isPupM(m)?'p':(isAdultM(m)?'a':''); }
@@ -3144,6 +3146,56 @@ function videoHtml(d){
   +'<label class="vmain"><input type="checkbox" name="main"> Main video</label>'
   +'<button type="submit">Add video</button><p class="mut" data-video-msg role="status"></p></form>'
   +'</div></details>';
+}
+/* Play groups (the owner 29 Nov 2026, from her whiteboard: who plays together). A group is a BLD-group row; a dog is in it
+   through an open BLD-links row, role member_of, subject -> group (the same rows dog jobs read for only_groups). A dog can be
+   in several groups. The card says "Play groups: 2, 6"; the Dogs page lists each group, and the owner's Set members ticks
+   save only the differences (link_add / link_end). Nothing is deleted: a removal ends the link today. */
+var PG={open:'',msg:''};
+function playGroups(){ var day=todayISO();
+ return (T['BLD-group.csv']||[]).filter(function(g){ return g&&g.id&&(!g.kind||String(g.kind).toLowerCase()==='play')&&(!g.from_date||String(g.from_date)<=day)&&(!g.to_date||String(g.to_date)>=day); })
+  .sort(function(a,b){ var x=parseFloat(a.sort), y=parseFloat(b.sort); if(!isNaN(x)&&!isNaN(y)&&x!==y) return x-y; return String(a.name||a.id).localeCompare(String(b.name||b.id),'en',{numeric:true}); }); }
+function groupLinks(gid){ var day=todayISO();
+ return (T['BLD-links.csv']||[]).filter(function(l){ return l&&!l._ended&&l.role==='member_of'&&(l.from_table==='subject'||l.from_table==='subjects')&&l.to_table==='group'&&l.to_id===gid&&(!l.from_date||String(l.from_date)<=day)&&(!l.to_date||String(l.to_date)>=day); }); }
+function groupWord(g){ var n=String(g.name||'').trim(); return n||g.id; }
+function groupShort(g){ var m=/(\d+)\s*$/.exec(groupWord(g)); return m?m[1]:groupWord(g); }
+function dogGroupsLine(d){
+ var gs=playGroups(); if(!gs.length) return '';
+ var mine=gs.filter(function(g){ return groupLinks(g.id).some(function(l){ return l.from_id===d.id; }); });
+ return '<div class="meta" data-k="play-groups"><span class="mut">Play groups:</span> '+(mine.length?mine.map(function(g){ return esc(groupShort(g)); }).join(', '):'<span class="mut">none</span>')+'</div>';
+}
+function pgDogs(){ return (CD.dogs||[]).filter(function(d){ var c=statusOf(d).code; return c!=='CL'&&c!=='DE'; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }); }
+function playGroupsHtml(){
+ var gs=playGroups(); if(!gs.length) return '';
+ var can=SINK_RE.test(sinkGet(SINK_URL_KEY));
+ return '<details class="card dcs pgroups" data-k="play-groups-list"'+(PG.open||PG.msg?' open':'')+'><summary><span class="dcs-label">Play groups ('+gs.length+')</span></summary><div class="dcs-bd">'
+  +gs.map(function(g){ var ids=groupLinks(g.id).map(function(l){ return l.from_id; });
+   var names=ids.map(function(id){ var o=CD._byId&&CD._byId[id]; return '<a href="#/dogs/'+esc(id)+'">'+esc(o&&o.name||id)+'</a>'; });
+   var edit=PG.open===g.id?'<div class="pg-set" data-pg-set="'+esc(g.id)+'">'+pgDogs().map(function(d){ return '<label class="dcs-row"><input type="checkbox" value="'+esc(d.id)+'"'+(ids.indexOf(d.id)>=0?' checked':'')+'> '+esc(d.name||d.id)+'</label>'; }).join('')
+     +'<button type="button" class="btn" data-pg-save="'+esc(g.id)+'">Save members</button> <button type="button" class="btn quiet" data-pg-open="">Cancel</button></div>':'';
+   return '<div class="pg" data-pg="'+esc(g.id)+'"><b>'+esc(groupWord(g))+'</b> <span class="mut">('+ids.length+')</span>: '+(names.length?names.join(', '):'<span class="mut">no dogs yet</span>')
+    +(can&&PG.open!==g.id?' <button type="button" class="cb" data-pg-open="'+esc(g.id)+'">Set members</button>':'')+edit+'</div>'; }).join('')
+  +'<p class="mut" data-pg-msg role="status">'+esc(PG.msg)+'</p></div></details>';
+}
+async function pgSave(gid,box){
+ var want={}; Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'),function(x){ if(x.checked) want[x.value]=1; });
+ var have=groupLinks(gid), had={}, day=todayISO(), links=T['BLD-links.csv']=T['BLD-links.csv']||[], done=0, bad='';
+ have.forEach(function(l){ had[l.from_id]=l; });
+ var adds=Object.keys(want).filter(function(id){ return !had[id]; }), ends=have.filter(function(l){ return !want[l.from_id]; });
+ if(!adds.length&&!ends.length){ PG.open=''; PG.msg='Nothing changed.'; go(SHOWN,false); return; }
+ Array.prototype.forEach.call(box.querySelectorAll('button'),function(b){ b.disabled=true; });
+ var msg=document.querySelector('[data-pg-msg]'); if(msg) msg.textContent='Saving…';
+ for(var i=0;i<adds.length&&!bad;i++){
+  var f={from_table:'subject',from_id:adds[i],role:'member_of',to_table:'group',to_id:gid,from_date:day,source:'CD Hub, Play groups'};
+  var j=await sinkAct('link_add',f);
+  if(j.ok&&j.result&&j.result.status==='saved'){ links.push(Object.assign({id:j.result.id||'',to_date:''},f)); done++; } else bad=(j&&j.message)||'not saved';
+ }
+ for(var k=0;k<ends.length&&!bad;k++){
+  var e=await sinkAct('link_end',{id:ends[k].id,to_date:day,reason:'Removed from play group'});
+  if(e.ok&&e.result&&e.result.status==='saved'){ ends[k].to_date=day; ends[k]._ended=1; done++; } else bad=(e&&e.message)||'not saved';
+ }
+ PG.open=bad?gid:''; PG.msg=bad?'Saved '+done+' of '+(adds.length+ends.length)+'. Not saved: '+bad:'✓ Saved '+done+' change'+(done===1?'':'s')+'.';
+ go(SHOWN,false);
 }
 function galleryHtml(d,ph){
  if(!ph.gallery.length) return '';
@@ -3575,6 +3627,10 @@ document.addEventListener('click',async function(ev){
   if(bb) bb.textContent='Remove selected'+(nb?' ('+nb+')':''); return; }
  var bulk=ev.target&&ev.target.closest?ev.target.closest('[data-gal-bulk]'):null;
  if(bulk){ ev.preventDefault(); galleryBulkRemove(bulk.getAttribute('data-gal-bulk')); return; }
+ var pgb=ev.target&&ev.target.closest?ev.target.closest('[data-pg-open],[data-pg-save]'):null;
+ if(pgb){ ev.preventDefault();
+  if(pgb.hasAttribute('data-pg-open')){ PG.open=pgb.getAttribute('data-pg-open'); PG.msg=''; go(SHOWN,false); return; }
+  await pgSave(pgb.getAttribute('data-pg-save'), pgb.closest('[data-pg-set]')); return; }
  var all=ev.target&&ev.target.closest?ev.target.closest('[data-video-all]'):null;
  if(all){ VIDEO_MORE[all.getAttribute('data-video-all')]=1; var det=all.closest('details'); drawDogs();
   var again=document.querySelector('details.vids[data-dog="'+all.getAttribute('data-video-all')+'"]'); if(again) again.open=true; return; }
@@ -4229,6 +4285,7 @@ function drawDogs(){
         +(CD._moved&&CD._moved.id===d.id?' <span class="mut" data-k="moved" role="status">'+saveHtml(CD._moved.text)+'</span>':'')
       +'</div>'
       +dogLinksHtml(d)
+      +dogGroupsLine(d)
     +'</div>'
   +'</div>'
   +'<p class="mut dogphoto-msg" data-photo-msg role="status"></p>'

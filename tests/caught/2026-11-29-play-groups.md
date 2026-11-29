@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The owner had play groups only on a whiteboard: no way to keep them in the hub or see a dogs groups on its card | "play groups: the dog card names its groups, the Dogs page lists each one, and Set members saves only the changes @regression @live" (tests/mocked/cdhub-play-groups.spec.js) |
