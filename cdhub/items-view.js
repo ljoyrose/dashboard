@@ -446,10 +446,24 @@
   /* Proof on a phone (the owner 29 Nov 2026: "take image as well as upload"): an input with capture opens only the
      camera on many phones, so every proof spot has two: Take photo (camera) and Choose photo or PDF (gallery, files).
      Both are name="file"; the one last chosen is sent, and its data-src says how the file was got. */
+  /* What may be chosen and how big come from the owner's Settings rows file.types and file.max_bytes (29 Nov 2026,
+     "Settings rows, never code"); the page passes them as v.fileRules() -> {types, maxBytes}. No row: photos and PDFs. */
+  var EXT = { 'application/pdf': 'pdf', 'image/heic': 'heic', 'image/heif': 'heif', 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg',
+    'application/msword': 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.ms-excel': 'xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx' };
+  function rulesOf(v) { var r = null; try { r = v && v.fileRules ? v.fileRules() : null; } catch (x) { r = null; } return { types: r && r.types && r.types.length ? r.types : null, maxBytes: r && r.maxBytes > 0 ? r.maxBytes : 0 }; }
+  function mimeOf(file) {
+    if (file.type) return String(file.type).toLowerCase();
+    var end = String(file.name || '').split('.').pop().toLowerCase();
+    return Object.keys(EXT).filter(function (m) { return EXT[m] === end; })[0] || '';
+  }
   function proofPick(v, label) {
+    var r = rulesOf(v), t = r.types;
+    var accept = t ? t.concat(t.map(function (x) { return EXT[x] ? '.' + EXT[x] : ''; }).filter(Boolean)).join(',') : 'image/*,application/pdf';
+    var word = t && t.some(function (x) { return !/^image\/|^application\/pdf$/.test(x); }) ? 'Choose photo or file' : 'Choose photo or PDF';
     return '<fieldset class="itm-proof" data-proof-pick><legend>' + v.esc(label) + '</legend>'
       + '<label class="btn">Take photo<input type="file" name="file" data-src="camera" accept="image/*" capture="environment" class="sr"></label>'
-      + '<label class="btn">Choose photo or PDF<input type="file" name="file" data-src="upload" accept="image/*,application/pdf" class="sr"></label>'
+      + '<label class="btn">' + word + '<input type="file" name="file" data-src="upload" accept="' + v.esc(accept) + '" class="sr"></label>'
       + '<span class="mut" data-proof-name aria-live="polite"></span></fieldset>';
   }
   /** The file to send from a form: the input last chosen, else the first that holds one. */
@@ -460,11 +474,15 @@
     return el ? { el: el, file: el.files[0] } : null;
   }
   /** A photo is shrunk to 1600px JPEG on the device; a PDF goes as it is. Resolves {mime, b64} or null. */
-  function readFile(file) {
+  function readFile(file, rules) {
     if (!file) return Promise.resolve(null);
+    var r = rules || { types: null, maxBytes: 0 }, mime = mimeOf(file);
     var asB64 = function (blob) { return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); }; fr.onerror = no; fr.readAsDataURL(blob); }); };
-    if (file.type === 'application/pdf') return asB64(file).then(function (b) { return { mime: 'application/pdf', b64: b }; });
-    if (!/^image\//.test(file.type)) return Promise.reject(new Error('Choose a photo or a PDF.'));
+    if (r.types && mime && r.types.indexOf(mime) < 0) return Promise.reject(new Error('That kind of file is not allowed (Settings: file types).'));
+    if (r.maxBytes && file.size > r.maxBytes && !/^image\/(jpeg|png|webp)$/.test(mime)) return Promise.reject(new Error('That file is too large (Settings: file size).'));
+    // a PDF, an iPhone HEIC (most browsers cannot draw it; Drive shows it) or an allowed document is kept as it is
+    if (mime === 'application/pdf' || /^image\/hei[cf]$/.test(mime) || (r.types && mime && !/^image\//.test(mime))) return asB64(file).then(function (b) { return { mime: mime, b64: b, raw: true }; });
+    if (!/^image\//.test(mime)) return Promise.reject(new Error(r.types ? 'That kind of file is not allowed (Settings: file types).' : 'Choose a photo or a PDF.'));
     return new Promise(function (ok, no) {
       var img = new Image(), url = URL.createObjectURL(file);
       img.onload = function () {
@@ -502,10 +520,11 @@
       return linkAdd(v, { from_table: fromTable, from_id: fromId, to_table: 'files', to_id: res.id, role: kindKey, from_date: v.today });
     };
     if (!file) return /^https:\/\//.test(d.link) ? v.sinkSend({ action: 'file_add', fields: { kind: 'link', url: d.link, source: 'link' } }).then(join) : Promise.resolve({ ok: false, message: 'A link starts with https://' });
-    return readFile(file).then(function (f) {
-      if (f.b64.length > 1800000) throw new Error('That file is too large. Use a smaller photo or PDF.');
+    var rules = rulesOf(v);
+    return readFile(file, rules).then(function (f) {
+      if (!rules.maxBytes && f.b64.length > 1800000) throw new Error('That file is too large. Use a smaller photo or PDF.');
       S.msg = 'Sending the file…'; v.redraw();
-      return v.sinkSend({ action: 'file_add', fields: { kind: f.mime === 'application/pdf' ? 'upload' : 'photo', mime: f.mime, data_base64: f.b64, name: file.name || '', taken_on: d.on || v.today, source: el.getAttribute('data-src') || 'upload' } });
+      return v.sinkSend({ action: 'file_add', fields: { kind: /^image\//.test(f.mime) ? 'photo' : 'upload', mime: f.mime, data_base64: f.b64, name: file.name || '', taken_on: d.on || v.today, source: el.getAttribute('data-src') || 'upload' } });
     }).then(join);
   }
   function why(r) { if (!r) return 'Not saved.'; if (r instanceof Error) return r.message; if (r.fields) return Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' '); return r.message || 'Not saved.'; }
