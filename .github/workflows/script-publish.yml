@@ -1,0 +1,91 @@
+name: Publish save script (after tests)
+
+# The save script (cdhub-write/apps-script) goes live by itself once the tests pass on main (owner decision 29 Nov 2026:
+# never hand-publish again). It runs after "Publish site (after tests)" finishes GREEN on main (that workflow runs the
+# browser suite on every push to main), runs the save-script unit tests itself, then tools/script-publish/publish.mjs:
+#   upload every .gs / .html / appsscript.json -> make a version (description = the commit) -> point the EXISTING web-app
+#   deployment at it (same address, never a new deployment) -> ?status=1 must say Config.gs VERSION, else the
+#   deployment goes back to the version it had before and this run fails.
+# Nothing to publish (the live script already matches and serves the version) = a green run that changes nothing.
+# Never on a pull request: secrets are used only for main. Secrets (Settings > Secrets and variables > Actions), names only:
+#   GAS_CLIENT_ID, GAS_CLIENT_SECRET, GAS_REFRESH_TOKEN, GAS_SCRIPT_ID, GAS_DEPLOYMENT_ID, GAS_STATUS_URL
+# Until they are set, the run says so in its summary and does nothing. Rollback by hand: Apps Script > Deploy >
+# Manage deployments > edit the web app > the previous version > Deploy.
+on:
+  workflow_run:
+    workflows: ['Publish site (after tests)']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: read and report only, change nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: script-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish save script
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: cdhub-write/package-lock.json
+
+      - name: Hide the secret values from the log
+        env:
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+          GAS_STATUS_URL: ${{ secrets.GAS_STATUS_URL }}
+        run: |
+          for v in "$GAS_SCRIPT_ID" "$GAS_DEPLOYMENT_ID" "$GAS_STATUS_URL"; do [ -n "$v" ] && echo "::add-mask::$v"; done
+          true
+
+      - name: Secrets set yet?
+        id: ready
+        env:
+          A: ${{ secrets.GAS_CLIENT_ID }}
+          B: ${{ secrets.GAS_CLIENT_SECRET }}
+          C: ${{ secrets.GAS_REFRESH_TOKEN }}
+          D: ${{ secrets.GAS_SCRIPT_ID }}
+          E: ${{ secrets.GAS_DEPLOYMENT_ID }}
+          F: ${{ secrets.GAS_STATUS_URL }}
+        run: |
+          if [ -n "$A" ] && [ -n "$B" ] && [ -n "$C" ] && [ -n "$D" ] && [ -n "$E" ] && [ -n "$F" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "### Waiting for the one-time setup: the six GAS_ secrets are not all set, so nothing was published." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save script tests (must pass on this commit)
+        if: steps.ready.outputs.ready == 'true'
+        working-directory: cdhub-write
+        run: npm ci && npm test
+
+      - name: Publish (upload, version, same deployment, status check, roll back on a wrong version)
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          GAS_CLIENT_ID: ${{ secrets.GAS_CLIENT_ID }}
+          GAS_CLIENT_SECRET: ${{ secrets.GAS_CLIENT_SECRET }}
+          GAS_REFRESH_TOKEN: ${{ secrets.GAS_REFRESH_TOKEN }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+          GAS_STATUS_URL: ${{ secrets.GAS_STATUS_URL }}
+          GITHUB_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: node tools/script-publish/publish.mjs ${{ inputs.dry_run && '--dry-run' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"

@@ -2613,7 +2613,7 @@
     var foot = '<div class="source"><span>From the Money Hub shared drive</span><span><a href="money/" target="_blank" rel="opener">Open Money Hub</a></span></div>';
     if (!MC) return '<section class="card slotfin pending">' + head + '<p class="note fail">Money Hub code did not load.</p>' + foot + '</section>';
     if (!d) return '<section class="card slotfin' + cardClass(p) + '" id="moneyTile">' + head + failNote(p) + foot + '</section>';
-    if (d.gate !== 'ok') return '<section class="card slotfin pending" id="moneyTile">' + head + '<p class="note">Lisa only.</p>' + foot + '</section>';
+    if (d.gate !== 'ok') return '<section class="card slotfin pending" id="moneyTile">' + head + '<p class="note">For the owner only.</p>' + foot + '</section>';
     var gbpf = MC.gbp, fd = function (x) { return esc(MC.fmtDate(x, d.today)); };
     function ent(m) {
       var bad = (m.liab && m.liab.overdue.length) || (m.dryState === 'dry' && m.dryDays <= 30);
@@ -3486,7 +3486,7 @@
       '<li>2: you trash them in Canva. Canva Trash keeps them 30 days. Only you empty it.</li><li>The page never calls Canva.</li></ul>' +
       whyFold('canvawhy', 'How the Canva bin works', ['Only ZZ_DELETE_ designs can move. Other ZZ_ names: name needs fixing, never moved.', 'Each design needs a ledger row first (surface canva-main or canva-book), written as an AA_DELETE-LEDGER-ROWS_ slip.',
         'The row keeps the last-modified time and page count. Canva shows no size or checksum, so those two are the check.', 'Move: the page drops one CANVA-BIN-REQUEST_ file. The tidy bot re-reads each design and moves it to ZZ_BIN only if the name, time and pages still match.',
-        'Dry run is on until Lisa switches it off. In a dry run nothing is written.', 'Step 2 links are not checked against Canva docs (UNVERIFIED).']);
+        'Dry run is on until the owner switches it off. In a dry run nothing is written.', 'Step 2 links are not checked against Canva docs (UNVERIFIED).']);
     return html + sourceLine('Canva list', CANVA.folderId ? folderUrl(CANVA.folderId) : 'https://drive.google.com/drive/shared-drives', p) + '</div></details>';
   }
   function binsCard() {
