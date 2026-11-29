@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Do tab: the Item text, which carries Done, Reassign and Snooze, was kept on one line and cut off on screens over 600px | "Do tab on a wide screen: the Item text with its buttons wraps" (tests/mocked/cdhub-work-actions.spec.js) |

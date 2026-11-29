@@ -127,3 +127,14 @@ test('save anyway: an unusual temperature or a time over 7 days ago warns; confi
   r = V(spec, { at: '2019-11-01T10:00:00Z', confirm_unusual: 'yes' }, {}, now, { oldestMs: Date.UTC(2020, 10, 12), keepYears: 6 });
   assert.match(r.errors.at, /older than these records are kept/);
 });
+
+test('owner settings: a role in capitals inside the key saves (nav.home.OWNER.<card>, nav.tab.OWNER.*, nav.first.OWNER.*) @regression', () => {
+  const env = env0();
+  for (const k of ['nav.home.OWNER.temps', 'nav.tab.OWNER.round', 'nav.first.OWNER.main', 'nav.start.STAFF']) {
+    const r = rule(env, { rule_key: k, value: '1', effective_from: '2026-11-29', source: 'CD Hub, Arrange Main' });
+    assert.equal(r.ok, true, k + ': ' + JSON.stringify(r));
+  }
+  assert.deepEqual(recs(env).map((r) => r.rule_key), ['nav.home.OWNER.temps', 'nav.tab.OWNER.round', 'nav.first.OWNER.main', 'nav.start.STAFF']);
+  // still refused: a capital first letter, a space, a symbol
+  for (const k of ['Nav.home.OWNER.x', 'nav home', 'nav.tab.OWNER!']) assert.equal(rule(env, { rule_key: k, value: '1', effective_from: '2026-11-29' }).code, 'INVALID', k);
+});

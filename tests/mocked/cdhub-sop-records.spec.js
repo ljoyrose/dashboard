@@ -137,6 +137,24 @@ test.describe('CD Hub: SOP record and print', () => {
     await expect(page.locator('#soprows')).toHaveCount(0);
   });
 
+  // The first Print records loads the print script, then redraws. The redraw used the decoded name, and a name with a
+  // space failed the address pattern, so the page showed Main under the yearly address (found by cdhub-crawl, 29 Nov 2026).
+  test('Print records on an SOP whose name has a space opens the yearly print, not Main @regression', async ({ page, guard }) => {
+    await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+    await HUBS.cdhub.open(page, guard);
+    await tab(page, 'sops');
+    await page.locator('[data-sop-open="Microchip Audit"]').click();
+    await page.locator('[data-sop-body="Microchip Audit"]').getByRole('link', { name: 'Print records' }).click();
+    await expect(page).toHaveURL(/#\/yearly\/sop-Microchip%20Audit$/);
+    await expect(page.locator('#ypPreview')).toBeVisible();
+    await expect(page.locator('h2').first()).toHaveText('Yearly print');
+    expect(await page.evaluate(() => SHOWN)).toBe('yearly/sop-Microchip%20Audit');
+    // Print / PDF says what it did, like the yearly Print does
+    await page.locator('#ypSopPrint').click();
+    await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
+    await expect(page.locator('#ypSopMsg')).toHaveText(/Save as PDF/);
+  });
+
   test('a check whose SOP name was left blank still shows its record control @regression', async ({ page, guard }) => {
     addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
       't-feed,t,feeding,Feeding,none,true,2020-01-01,,1,,,'
