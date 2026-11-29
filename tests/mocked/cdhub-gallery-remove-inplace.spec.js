@@ -174,7 +174,7 @@ test('removing a photo keeps the scroll position', async ({ page, guard }) => {
   expect(sent[0].action).toBe('link_end');
 });
 
-test('make main still sets the card photo', async ({ page, guard }) => {
+test('make main still sets the card photo @live', async ({ page, guard }) => {
   const sent = await setUp(page, guard, pair());
   const g = gal(page);
   await g.locator('> summary').click();

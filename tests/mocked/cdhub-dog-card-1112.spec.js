@@ -140,7 +140,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(await page.evaluate(() => vaxWords('some_new_thing;rabies'))).toBe('Some new thing, Rabies');
   });
 
-  test('Add vaccination sends one row; Archive moves a row under Archived; Delete forever takes it away; each ticks', async ({ page, guard }) => {
+  test('Add vaccination sends one row; Archive moves a row under Archived; Delete forever takes it away; each ticks @live', async ({ page, guard }) => {
     await open(page, guard);
     const bodies = await saves(page, (b) => ({ ok: true, result: { status: 'saved', id: b.action === 'vaccination' ? 'v-new' : b.fields.id } }));
     await page.evaluate(() => go('dogs/sub-x1'));
@@ -219,7 +219,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(dog(page)).not.toHaveAttribute('data-size', /./);
   });
 
-  test('header: one sex mark (the photo icon), Edit opens the fields and saves only what changed as dog_details', async ({ page, guard }) => {
+  test('header: one sex mark (the photo icon), Edit opens the fields and saves only what changed as dog_details @live', async ({ page, guard }) => {
     put(guard.world, 'BLD-coat_colour.csv', csv('id,name,base_family,swatch_hex,nose_pigment_applies', ['col-a,Pretend Red,red,#aa3322,false']));
     await open(page, guard);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'edited', changed: ['name'] } }));
@@ -381,7 +381,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(line.msg).toContain('never sort the sheet');
   });
 
-  test('Round present saves a check_log row against the owner\'s round.presence row; the tick shows once the save lands; a failed save puts the buttons back (15 Nov)', async ({ page, guard }) => {
+  test('Round present saves a check_log row against the owner\'s round.presence row; the tick shows once the save lands; a failed save puts the buttons back (15 Nov) @live', async ({ page, guard }) => {
     await open(page, guard);
     let fail = false;
     const bodies = await saves(page, () => (fail ? { ok: false, code: 'BUSY_FOR_GOOD', message: 'Pretend failure' } : { ok: true, result: { status: 'saved', id: 'clg-new' } }));

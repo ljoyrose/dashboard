@@ -268,7 +268,7 @@ test('Report and Import show for an owner code only; a staff code sees the round
 });
 
 // Found by the click-crawl, 13 Nov 2026: Sensor CSV threw "thermos is not defined", so the owner got a title and nothing else.
-test('Sensor CSV opens for an owner: room picker and file box; a sensor file is read and saved one day at a time @regression', async ({ page }) => {
+test('Sensor CSV opens for an owner: room picker and file box; a sensor file is read and saved one day at a time @regression @live', async ({ page }) => {
   const sent = await setup(page);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));

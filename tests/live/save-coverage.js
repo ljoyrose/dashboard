@@ -1,0 +1,81 @@
+// Every save the save script accepts, and the one @live test that proves the deployed page sends it (save audit, 29 Nov 2026).
+// The live check runs these tests against the published pages after each deploy, with a pretend save script, so a page
+// change that stops a save shows on the live-site issue the same day. A save with no page path, or one the live script
+// has switched off, says why instead of naming a test; its owner is the session or person who decides it.
+//
+// tests/mocked/ci-guards.spec.js fails when the script gains a table or an action that is not listed here, when a named
+// test does not exist, or when it is not tagged @live. Name a test as "<file> › <start of its title>".
+
+const tables = {
+  area_reading: 'cdhub-round-photo › a saved reading offers a photo; a chosen photo is kept and linked to the reading',
+  guest_reading: 'staff-guest › a guest saves a room reading',
+  sensor_reading: 'staff-temperature › Sensor CSV opens for an owner',
+  thermometer: 'staff-setup-qr › thermometer cards: one per thermometer',
+  requirement: 'cdhub-work-actions › Done saves one dated row, ticks, and the row leaves Waiting on you',
+  area_link: { none: 'no page sends it (owner setup rows only)', owner: 'unowned' },
+  check_type: 'cdhub-sop-records › an SOP with no linked check still records Checked today',
+  check_field: { none: 'no page sends it (owner setup rows only)', owner: 'unowned' },
+  check_value: { none: 'written only inside a check_log save with form answers', owner: 'covered by check_log' },
+  check_log: 'staff-jobs › a dog scan shows that dog\'s jobs, groups them, and one tap saves as scanned',
+  readings: 'cdhub-items-clickthrough › kennel, UK: a PAT with an outside reading',
+  items: 'cdhub-items-clickthrough › add an item with room, start date and photo link',
+  item_kinds: { none: 'no page sends it (owner setup rows only)', owner: 'unowned' },
+  occupancy: 'cdhub-round › a saved move shows the dog in its new room',
+  occupancy_out: 'cdhub-dog-card-room › a pup with no room has Place on its card',
+  area_access: 'cdhub-round › a room sign opens the room: its dogs, the flap buttons',
+  qr_tag: { none: 'made by the Print page while it prints cards with no code; no test drives that yet', owner: 'unowned (save audit follow-up)' },
+  code_vaults: 'code-vault-page › first use: the password is set twice',
+  occupancy_check: 'staff-where-find › All the rest unmoved saves one occupancy_check',
+  check_setting: 'cdhub-admin › Check settings saves times a day and feeding age bands as breeding rules',
+  retention_setting: 'cdhub-admin › How long check records are kept: 7 years saves one retention_setting row',
+  breeding_rule: 'job34-cdhub-views › saving a rule sends ONE breeding_rule row',
+  person: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
+  household: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
+  household_member: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
+  subject_owner: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
+  sale: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' }
+};
+
+// Actions on a table save (Sink.gs) and the dog-card, file, link, visit and score actions (Web.gs doPost). "read" is not a save.
+const actions = {
+  add: 'staff-jobs › a dog scan shows that dog\'s jobs, groups them, and one tap saves as scanned',
+  add_site: 'cdhub-job-calendar › Compliance opens with a calendar per daily job',
+  add_session: 'cdhub-dog-card-1112 › Round present saves a check_log row',
+  add_many: 'cdhub-never-lose › temps first: a kept temperature reading is sent before older kept Present rows',
+  correct: { none: 'no page sends it; corrections are sent as a corrects_id field (see the save audit, Present correction)', owner: 'unowned' },
+  weighing: 'cdhub-dog-card-add-in-place › no weight: Add weight opens inside the card',
+  vaccination: 'cdhub-dog-card-1112 › Add vaccination sends one row',
+  vaccination_void: 'cdhub-dog-card-1112 › Add vaccination sends one row',
+  vaccination_delete: 'cdhub-dog-card-1112 › Add vaccination sends one row',
+  dog_details: 'cdhub-dog-card-1112 › header: one sex mark',
+  subject_video: 'cdhub-dog-videos › Add video:',
+  dog_photo: 'cdhub-dog-photos › a successful upload sends the picture for that dog',
+  file_add: 'cdhub-dog-gallery-edit › gallery: × and ✎ sit on each photo',
+  link_add: 'cdhub-gallery-remove-inplace › make main still sets the card photo',
+  link_end: 'cdhub-gallery-remove-inplace › remove one photo in place',
+  code_check: 'code-vault-page › add an existing code: checked by the script first',
+  delegation_give: 'cdhub-visits › let someone give visits',
+  delegation_end: 'cdhub-visits › only live give_visit rows list',
+  grant_give: 'cdhub-visits › Give a visit by card, now for X hours',
+  grant_end: 'cdhub-visits › End now needs a reason, sends grant_end',
+  grant_type_save: 'cdhub-visits › no types yet: a suggestion fills the form; Save sends a dated row',
+  grant_extend: { none: 'the hub Extend button has no test yet', owner: 'unowned (save audit follow-up)' },
+  score_save: { none: 'switched off live (TABLE_ON_score_assessment) and no test drives Save score yet', owner: 'owner (switch) / save audit follow-up' },
+  card_add: { none: 'no page sends it', owner: 'unowned' },
+  subject_create: { none: 'no page sends it', owner: 'unowned' },
+  subject_link: { none: 'no page sends it', owner: 'unowned' },
+  subject_link_end: { none: 'no page sends it', owner: 'unowned' },
+  record_edit: { none: 'no page sends it; switched off live (RECORD_EDIT_ON)', owner: 'owner (switch)' },
+  record_archive: { none: 'no page sends it; switched off live (RECORD_EDIT_ON)', owner: 'owner (switch)' },
+  record_delete: { none: 'no page sends it; switched off live (RECORD_EDIT_ON)', owner: 'owner (switch)' },
+  grant_open: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' },
+  grant_review: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' },
+  grant_record: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' }
+};
+
+// Saves that are one kind of check_log row but are their own job for the person tapping (the owner's list, 29 Nov 2026).
+const checks = {
+  medicine: 'staff-jobs › Medicine given on a dog scan asks for the medicine and dose'
+};
+
+module.exports = { tables, actions, checks };

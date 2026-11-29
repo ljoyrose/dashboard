@@ -4,7 +4,7 @@
 const { test, expect } = require('../support/test');
 const { tabClick } = require('../support/tabs');
 
-test('no weight: Add weight opens inside the card, no jump; the save ticks and the weight shows at once', async ({ page }) => {
+test('no weight: Add weight opens inside the card, no jump; the save ticks and the weight shows at once @live', async ({ page }) => {
   const sent = [];
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
     sent.push(JSON.parse(route.request().postData() || '{}'));

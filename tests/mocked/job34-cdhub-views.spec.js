@@ -337,7 +337,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await expect(page.locator('#compProblems')).toContainText('Too many litters');
   });
 
-  test('saving a rule sends ONE breeding_rule row; a change dated on or before the last version is refused in the hub', async ({ page, guard }) => {
+  test('saving a rule sends ONE breeding_rule row; a change dated on or before the last version is refused in the hub @live', async ({ page, guard }) => {
     const URL_ = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
     await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) {} }, URL_);
     const sent = [];
