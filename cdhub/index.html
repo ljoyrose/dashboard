@@ -3900,9 +3900,30 @@ function photoBusy(inp,on){
  var card=inp&&inp.closest?inp.closest('article'):null;
  Array.prototype.forEach.call(card?card.querySelectorAll('input[data-dog-photo]'):[inp],function(x){ x.disabled=!!on; });
 }
-/* Upload goes through the save script (the same address and staff code as The round), which puts the file in the
-   Shared Drive folder named by Script Properties and writes that file id into the photo cell. The page never
-   holds the folder id and never changes who can see the file. */
+/* Dog photos are added to the GALLERY (a file row plus a gallery link), never over the main photo. The first photo
+   becomes main only when the card shows no photo at all, so the card and the print keep matching. Upload takes many
+   pictures at once (shrunk, no crop step); one picture, or Take, still opens the crop step. */
+function photoFitB64(canvas){
+ var w=canvas.width, h=canvas.height, s=Math.min(1,1000/Math.max(w,h)), c=document.createElement('canvas');
+ c.width=Math.max(1,Math.round(w*s)); c.height=Math.max(1,Math.round(h*s));
+ var g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(canvas,0,0,c.width,c.height);
+ var b='';
+ for(var q=0.8;q>0.05;q=Math.round((q-0.1)*10)/10){ var u=c.toDataURL('image/jpeg',q); b=u.slice(u.indexOf(',')+1); if(b.length<=PHOTO_MAX_B64) return b; }
+ return b.length<=PHOTO_MAX_B64?b:'';
+}
+async function photoAddGallery(dog,pic,source){
+ var d=CD._byId[dog], day=todayLondon();
+ var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]);
+ var j=await sinkAct('file_add',{kind:'photo',mime:pic.mime,data_base64:pic.b64,name:'dog-photo.jpg',taken_on:day,source:source||'CD Hub, Add photo'});
+ if(!(j.ok&&j.result&&j.result.id)) return {ok:false,message:j&&j.kept?sinkMsg(j):notSavedMsg(j)};
+ var nid=j.result.id;
+ if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'dog-photo.jpg',taken_on:day,set_on:day,created_at:new Date().toISOString()});
+ var role=(d&&cardPhotoId(d,dogPhotos(d)))?'gallery':'main';   /* main only when the card has no photo at all */
+ var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:source||'CD Hub, Add photo'});
+ if(!(k.ok&&k.result&&k.result.status==='saved')) return {ok:false,message:'The photo is saved, but it is not in the gallery yet: '+sinkMsg(k)};
+ links.push({id:k.result.id||'',from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()});
+ return {ok:true,role:role};
+}
 async function photoSave(inp,getSrc,was){
  var id=inp.getAttribute('data-dog-photo')||'';
  if(!TOKEN){ photoMsg(inp,'Sign in to add a photo.'); return; }
@@ -3918,18 +3939,35 @@ async function photoSave(inp,getSrc,was){
   if(!pic){ photoBusy(inp,false); return; }   /* Cancel: nothing is sent */
   if(pic.error){ photoBusy(inp,false); photoMsg(inp,pic.error); return; }
   photoMsg(inp,'Saving the photo…');
-  var pb={v:1,request_id:sinkRid(),code:g.code||'',action:'dog_photo',fields:{subject_id:id,mime:pic.mime,image_base64:pic.b64}};
-  if(g.google) pb.google_token=g.google;
-  /* the same 2½-minute limit as every other save: a request that never answers no longer leaves Take and Upload locked (29 Nov 2026) */
-  var j=await sinkFetchNow(pb,g.url);
-  if(sinkGoogleRefused(j,g)){ SINK_GOOGLE_NO=true; photoBusy(inp,false); photoMsg(inp,'This Google account is not an owner. Add the photo again and enter your staff code.'); return; }
-  if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok&&g.code) keepStaffCode(g.code);
-  if(!j.ok||!j.result||!j.result.file_id){ photoBusy(inp,false); photoMsg(inp,j.message||'The photo was not saved.'); return; }
-  var d=CD._byId[id]; if(d) d.photo=j.result.file_id;
-  photoBusy(inp,false);
+  var r=await photoAddGallery(id,pic,'CD Hub, Add photo');
+  if(!r.ok){ photoBusy(inp,false); photoMsg(inp,r.message||'The photo was not saved.'); return; }
+  photoBusy(inp,false);   /* Take and Upload free again for the next picture */
   drawDogs();
-  photoMsg(inp,'\u2713 Photo saved');
+  var card=document.querySelector('.dc[data-dog="'+id+'"]'), m=card&&card.querySelector('[data-photo-msg]');
+  if(m) m.textContent=r.role==='main'?'✓ Saved as the main photo':'✓ Added to the gallery. The main photo is unchanged';
  }catch(e){ photoBusy(inp,false); photoMsg(inp,(e&&e.message)||'The photo was not saved.'); }
+}
+async function photoSaveMany(inp,files){
+ var id=inp.getAttribute('data-dog-photo')||'';
+ var g=await sinkGate();
+ if(!g.ok){ photoMsg(inp, g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Could not reach the save script. Nothing was saved.'); return; }
+ photoBusy(inp,true);
+ var ok=0, mainSet=false, failed=[];
+ for(var i=0;i<files.length;i++){
+  photoMsg(inp,'Saving '+(i+1)+' of '+files.length+'…');
+  try{
+   if(!photoLooksImage(files[i])) throw new Error('not a picture');
+   var cv=await photoDecode(files[i]), b64=photoFitB64(cv);
+   if(!b64) throw new Error('too large');
+   var r=await photoAddGallery(id,{mime:'image/jpeg',b64:b64},'CD Hub, Add photos');
+   if(!r.ok) throw new Error(r.message||'not saved');
+   ok++; if(r.role==='main') mainSet=true;
+  }catch(e){ failed.push((files[i]&&files[i].name||('photo '+(i+1)))+(e&&e.message?' ('+e.message+')':'')); }
+ }
+ photoBusy(inp,false);
+ drawDogs();
+ var card=document.querySelector('.dc[data-dog="'+id+'"]'), m=card&&card.querySelector('[data-photo-msg]');
+ if(m) m.textContent='✓ '+ok+' of '+files.length+' added to the gallery'+(mainSet?' (the first is the main photo)':'. The main photo is unchanged')+(failed.length?'. Not saved: '+failed.join(', ')+'. Choose those again.':'');
 }
 document.addEventListener('click',async function(ev){
  var b=ev.target&&ev.target.closest?ev.target.closest('[data-photo-remove]'):null; if(!b) return;
@@ -3942,10 +3980,12 @@ document.addEventListener('click',async function(ev){
  photoMsg(b,cardPhotoId(d,dogPhotos(d))?'The photo was not removed. Try again.':'Photo removed');
 });
 async function uploadDogPhoto(inp){
- var file=inp.files&&inp.files[0];
+ var list=Array.prototype.slice.call(inp.files||[]);
  inp.value='';
- if(!file) return;
+ if(!list.length) return;
  if(!TOKEN){ photoMsg(inp,'Sign in to add a photo.'); return; }
+ if(list.length>1) return photoSaveMany(inp,list);
+ var file=list[0];
  if(!photoLooksImage(file)){ photoMsg(inp,'Choose a picture.'); return; }
  return photoSave(inp,function(){ return photoDecode(file); },file.size?photoBytes(file.size):'');
 }
@@ -4154,7 +4194,7 @@ function drawDogs(){
       +'<input type="file" accept="image/*" capture="environment" class="sr" aria-label="Take a photo" data-dog-photo="'+esc(d.id)+'" data-photo-src="camera">'
     +'</label>'
     +'<label class="btn" data-photo-upload>Upload'
-      +'<input type="file" accept="image/*" class="sr" aria-label="Upload a photo" data-dog-photo="'+esc(d.id)+'" data-photo-src="upload">'
+      +'<input type="file" accept="image/*" multiple class="sr" aria-label="Upload a photo" data-dog-photo="'+esc(d.id)+'" data-photo-src="upload">'
     +'</label>'
     /* Remove (29 Nov 2026: a card photo added by Upload had no way off it). Nothing is deleted: the photo cell is emptied
        and any main or gallery link to that file is ended; the file stays in Drive. */
@@ -6767,7 +6807,7 @@ var SECTIONS=[['map','Live feed'],['decide','Decide'],['work','Outstanding'],['s
 function label(id){ for(var i=0;i<SECTIONS.length;i++) if(SECTIONS[i][0]===id) return SECTIONS[i][1]; return id; }
 
 function cntPill(n,cls){ return '<span class="cnt'+(String(n).length>2?' wide':'')+(cls?' '+cls:'')+'">'+(n===0||n==='0'?'':n)+'</span>'; }
-function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,dogs:CD._byId||{},photoId:dogPhotoId,after:loadDogPhotos,ownerPage:SINK_RE.test(u)?u+'?page=approve&section=inspect':'',
+function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:SINK_RE.test(u)?u+'?page=approve&section=inspect':'',
  canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */

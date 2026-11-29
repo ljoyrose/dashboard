@@ -13,7 +13,7 @@ test.describe('CD Hub dog photo: crop, then shrink', () => {
     const bodies = await recordSaves(page);
     const big = await bigPhoto(page);
     expect(big.b64len).toBeGreaterThan(350000);   // the original would have been too large
-    await page.locator('#rows article.dc input[data-photo-src="upload"]').setInputFiles(big.file);
+    await page.locator('#rows article.dc input[data-dog-photo][data-photo-src="upload"]').setInputFiles(big.file);
     const dlg = page.locator('.pcrop[role="dialog"]');
     await expect(dlg).toBeVisible();
     await expect(dlg.locator('h3')).toHaveText('Crop and edit the photo');
@@ -30,14 +30,15 @@ test.describe('CD Hub dog photo: crop, then shrink', () => {
     await dlg.locator('[data-crop-rotate]').click();
     await dlg.locator('[data-crop-use]').click();
     await expect(dlg).toHaveCount(0);
-    await expect.poll(() => bodies.length).toBe(1);
+    await expect.poll(() => bodies.length).toBe(2);
     const f = bodies[0].fields;
-    expect(bodies[0].action).toBe('dog_photo');
-    expect(f.subject_id).toBe('sub-x2');
+    expect(bodies[0].action).toBe('file_add');
+    expect(bodies[1].action).toBe('link_add');
+    expect(bodies[1].fields).toMatchObject({ from_id: 'sub-x2', role: 'main' });   // the card had no photo: the first becomes main
     expect(f.mime).toBe('image/jpeg');
-    expect(f.image_base64.length).toBeLessThanOrEqual(350000);
-    expect(f.image_base64.slice(0, 4)).toBe('/9j/');   // JPEG
-    expect(await jpegSize(page, f.image_base64)).toEqual([800, 800]);
+    expect(f.data_base64.length).toBeLessThanOrEqual(350000);
+    expect(f.data_base64.slice(0, 4)).toBe('/9j/');   // JPEG
+    expect(await jpegSize(page, f.data_base64)).toEqual([800, 800]);
     await expect(page.locator('#rows article.dc img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-new');
   });
 
@@ -45,13 +46,13 @@ test.describe('CD Hub dog photo: crop, then shrink', () => {
     await openOneDog(page, guard);
     const bodies = await recordSaves(page);
     const big = await bigPhoto(page, 1200, 900);
-    await page.locator('#rows article.dc input[data-photo-src="upload"]').setInputFiles(big.file);
+    await page.locator('#rows article.dc input[data-dog-photo][data-photo-src="upload"]').setInputFiles(big.file);
     await page.locator('[data-crop-cancel]').click();
     await expect(page.locator('.pcrop')).toHaveCount(0);
     await page.waitForTimeout(300);
     expect(bodies.length).toBe(0);
     await expect(page.locator('#rows article.dc [data-photo-msg]')).toHaveText('');
-    await expect(page.locator('#rows article.dc input[data-photo-src="upload"]')).toBeEnabled();
+    await expect(page.locator('#rows article.dc input[data-dog-photo][data-photo-src="upload"]')).toBeEnabled();
   });
 
   test('a picture this browser cannot open (HEIC) says so in plain words and sends nothing', async ({ page, guard }) => {
@@ -59,7 +60,7 @@ test.describe('CD Hub dog photo: crop, then shrink', () => {
     const bodies = await recordSaves(page);
     const f = path.join(os.tmpdir(), 'pretend-photo.heic');
     fs.writeFileSync(f, Buffer.from('not really a heic picture'));
-    await page.locator('#rows article.dc input[data-photo-src="upload"]').setInputFiles({ name: 'pretend-photo.heic', mimeType: 'image/heic', buffer: fs.readFileSync(f) });
+    await page.locator('#rows article.dc input[data-dog-photo][data-photo-src="upload"]').setInputFiles({ name: 'pretend-photo.heic', mimeType: 'image/heic', buffer: fs.readFileSync(f) });
     await expect(page.locator('#rows article.dc [data-photo-msg]')).toHaveText('That picture type can\u2019t be read here. Try a screenshot of it.');
     await expect(page.locator('.pcrop')).toHaveCount(0);
     expect(bodies.length).toBe(0);

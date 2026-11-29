@@ -32,8 +32,12 @@ async function openOneDog(page, guard) {
 async function recordSaves(page) {
   const bodies = [];
   await page.route(SINK, async (route) => {
-    bodies.push(JSON.parse(route.request().postData() || '{}'));
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', subject_id: 'sub-x2', file_id: 'drv-photo-new' } }) });
+    const b = JSON.parse(route.request().postData() || '{}');
+    bodies.push(b);
+    const result = b.action === 'file_add' ? { status: 'saved', id: 'fil-new-' + bodies.length, drive_file_id: 'drv-photo-new' }
+      : b.action === 'link_add' ? { status: 'saved', id: 'lnk-new-' + bodies.length }
+      : { status: 'saved', subject_id: 'sub-x2', file_id: 'drv-photo-new' };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result }) });
   });
   return bodies;
 }
