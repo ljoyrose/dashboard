@@ -95,9 +95,11 @@
       var sw = W0 * b[2], sh = H0 * b[3], W = 480, H = Math.max(40, Math.round(W * sh / sw));
       c.width = W; c.height = H;
       g.drawImage(img, W0 * b[0], H0 * b[1], sw, sh, 0, 0, W, H);
-      var r = R.readDisplay(R.toGray(g.getImageData(0, 0, W, H).data, W, H), W, H);
+      var gray = R.toGray(g.getImageData(0, 0, W, H).data, W, H);
       g.clearRect(0, 0, W, H);
-      if (r.ok) got = { max: r.max.value, min: r.min.value };
+      // a still has no live frames to agree: readThermoGray needs the same pair at several small tilts (never a guess)
+      var r = R.readThermoGray ? R.readThermoGray(gray, W, H) : null;
+      if (r && r.max !== null) got = { max: r.max, min: r.min };
       return !!got;
     });
     c.width = 0; c.height = 0;

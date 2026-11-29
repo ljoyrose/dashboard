@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The reader read a wrong number at some tilts (MIN -2.4 as 2.4, 30.7 as 30.8): one angle was trusted. Live frames now need two tilts to agree, still pictures three with no rival pair | the angles that once read wrong now read right or not at all, live and still (cdhub/staff/modules/temperature/test/reader-common.test.mjs) |
