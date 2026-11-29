@@ -132,7 +132,11 @@
     var notKept = o.notKept || function (why) { return 'Photo not kept: ' + (why || 'something went wrong.') + ' The record is saved. Try again or skip.'; };
     var msg = h('p', { class: 'msg', role: 'status' });
     var camBox = h('div');
-    var takeBtn = h('button', { class: 'btn', type: 'button', text: 'Take photo', onclick: startCam });
+    /* a picture already made (the frame the camera read, or the photo it was read from) is offered with Keep photo:
+       the person decides each time; nothing is kept unless they tap it (the owner 29 Nov 2026: spot checks, not every
+       reading, to save storage) */
+    var keepBtn = o.photo ? h('button', { class: 'btn', type: 'button', text: 'Keep photo', 'data-ev-keep': '', onclick: function () { send(o.photo); } }) : null;
+    var takeBtn = h('button', { class: o.photo ? 'btn quiet' : 'btn', type: 'button', text: 'Take photo', onclick: startCam });
     var types = o.types && o.types.length ? o.types.map(function (x) { return String(x).toLowerCase(); }) : null;
     // the allowed types plus their file endings (some phones only match HEIC or Office files by ending)
     var accept = types ? types.concat(types.map(function (x) { return MIME_EXT[x] ? '.' + MIME_EXT[x] : ''; }).filter(Boolean)).join(',') : 'image/*,application/pdf';
@@ -142,7 +146,7 @@
     var box = h('div', { class: 'card ev-photo ' + (o.cls || ''), 'data-ev-photo': '1', 'data-evidence': o.fromTable || '' }, [
       h('div', { class: 'nm', text: o.title || 'Add photo' }),
       o.hint ? h('p', { class: 'sub', text: o.hint }) : null,
-      h('div', { class: 'tg-row ev-row' }, [takeBtn, chooseBtn, skipBtn]),
+      h('div', { class: 'tg-row ev-row' }, [keepBtn, takeBtn, chooseBtn, skipBtn]),
       file, camBox, msg
     ]);
     host.appendChild(box);
@@ -207,7 +211,7 @@
     function send(b64, mime) {
       var pdf = mime === 'application/pdf', raw = !!mime && mime !== 'image/jpeg', pic = !mime || /^image\//.test(mime);
       busy = true; setMsg(msg, 'Keeping photo...');
-      [takeBtn, chooseBtn, skipBtn].forEach(function (b) { b.disabled = true; });
+      [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = true; });
       var first = fileId ? Promise.resolve({ ok: true, id: fileId })
         : o.send.fileAdd({ kind: pic ? 'photo' : 'upload', mime: raw ? mime : 'image/jpeg', data_base64: b64,
           name: raw ? String(o.name || 'photo.jpg').replace(/\.[a-z0-9]+$/i, '') + '.' + (MIME_EXT[mime] || (pdf ? 'pdf' : 'bin')) : (o.name || 'photo.jpg'), taken_on: o.day, source: o.source || 'Done' });
@@ -224,19 +228,16 @@
           });
         }, Promise.resolve());
       }).then(function () {
-        busy = false; [takeBtn, chooseBtn, skipBtn].forEach(function (b) { b.hidden = true; });
+        busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.hidden = true; });
         setMsg(msg, o.kept || '✓ Photo kept with the record.', 'good');
         if (o.onKept) o.onKept(fileId);
       }).catch(function (r) {
-        busy = false; [takeBtn, chooseBtn, skipBtn].forEach(function (b) { b.disabled = false; });
+        busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = false; });
         /* no answer (the save outbox keeps it): the photo is not joined to the record yet, so say so and let the person send it again */
         if (r && r.kept) { setMsg(msg, 'Photo not joined to the record yet: no answer. The record is saved. Try again when there is signal, or skip.', 'warn'); return; }
         setMsg(msg, notKept((r && r.message) || ''), 'bad');
       });
     }
-    /* a picture already made (the frame the camera read, or the photo it was read from: 29 Nov 2026) is kept at once;
-       Take photo and Choose photo stay for a retry if it is refused */
-    if (o.photo) send(o.photo);
     return stop;
   }
 
