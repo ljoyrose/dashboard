@@ -27,8 +27,9 @@
  *   staffSender(save)                 a sender from a BLDSave instance (save.act)
  *   offer(host, o) -> stop()          draws the offer into host. o: send (a sender: {fileAdd(fields), linkAdd(fields)},
  *       each resolving {ok, id, message}), fromTable, fromIds (array of record ids), day (YYYY-MM-DD), past (an earlier
- *       record: kept for the words only; Take photo still shows), name (file name), source, and optional words: title, hint, kept, notKept(reason), cls.
- *       Optional role (29 Nov 2026, Breed Better certificates): the link role, default evidence.
+ *       record: kept for the words only; Take photo still shows), name (file name), source, role (the link's role, default evidence; also used by Breed Better certificates),
+ *       linkSource (the link row's source, e.g. doc_type:<code> for a dog document),
+ *       types (allowed file types, from file.types) and maxBytes (from file.max_bytes), when the page has them, and optional words: title, hint, kept, notKept(reason), cls.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -36,7 +37,12 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var MAX_SIDE = 1600, QUALITY = 0.75, DONE_KEY = 'job.done_photo', PDF_MAX_B64 = 1800000;   // about 1.3 MB of PDF, as on Items
+  var MAX_SIDE = 1600, QUALITY = 0.75, DONE_KEY = 'job.done_photo', PDF_MAX_B64 = 1800000;
+  /* file name endings for the kinds the owner may allow in file.types (a phone sometimes gives no type for Office files) */
+  var MIME_EXT = { 'application/pdf': 'pdf', 'image/heic': 'heic', 'image/heif': 'heif', 'image/png': 'png', 'image/webp': 'webp',
+    'application/msword': 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.ms-excel': 'xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx' };
+  var EXT_MIME = {}; Object.keys(MIME_EXT).forEach(function (m) { EXT_MIME[MIME_EXT[m]] = m; });   // about 1.3 MB of PDF, as on Items
 
   function ymd(v) { var s = String(v == null ? '' : v).slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
 
@@ -109,8 +115,11 @@
     var msg = h('p', { class: 'msg', role: 'status' });
     var camBox = h('div');
     var takeBtn = h('button', { class: 'btn', type: 'button', text: 'Take photo', onclick: startCam });
-    var file = h('input', { type: 'file', accept: 'image/*,application/pdf', hidden: true });   // no capture: the phone offers its gallery and files
-    var chooseBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Choose photo or PDF', onclick: function () { file.click(); } });
+    var types = o.types && o.types.length ? o.types.map(function (x) { return String(x).toLowerCase(); }) : null;
+    // the allowed types plus their file endings (some phones only match HEIC or Office files by ending)
+    var accept = types ? types.concat(types.map(function (x) { return MIME_EXT[x] ? '.' + MIME_EXT[x] : ''; }).filter(Boolean)).join(',') : 'image/*,application/pdf';
+    var file = h('input', { type: 'file', accept: accept, hidden: true });   // no capture: the phone offers its gallery and files
+    var chooseBtn = h('button', { class: 'btn quiet', type: 'button', text: types && types.some(function (x) { return !/^image\/|^application\/pdf$/.test(x); }) ? 'Choose photo or file' : 'Choose photo or PDF', onclick: function () { file.click(); } });
     var skipBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Skip', onclick: function () { stop(); box.remove(); } });
     var box = h('div', { class: 'card ev-photo ' + (o.cls || ''), 'data-ev-photo': '1', 'data-evidence': o.fromTable || '' }, [
       h('div', { class: 'nm', text: o.title || 'Add photo' }),
@@ -140,24 +149,37 @@
         .then(function (s) { stream = s; video.srcObject = s; var p = video.play(); if (p && p.catch) p.catch(function () {}); setMsg(msg, o.camHint || ''); })
         .catch(function () { stop(); setMsg(msg, 'Camera not allowed. Use Choose photo or PDF.', 'warn'); });
     }
+    /* What may be chosen comes from the owner's settings when the page passes them (o.types from file.types,
+       o.maxBytes from file.max_bytes, 29 Nov 2026); the save script checks the same rows. A photo is shrunk to a JPEG;
+       a PDF, or an iPhone HEIC this browser cannot draw, is kept as it is (Drive shows HEIC). */
+    function allowed(mime) { return !types || types.indexOf(String(mime || '').toLowerCase()) >= 0; }
+    function tooBig(f, b64) { return o.maxBytes ? f.size > o.maxBytes : b64.length > PDF_MAX_B64; }
+    function asIs(f, mime, what) {
+      if (!allowed(mime)) { setMsg(msg, 'That kind of file is not allowed (Settings: file types).', 'bad'); return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var b64 = String(rd.result).split(',')[1] || '';
+        if (tooBig(f, b64)) { setMsg(msg, 'That ' + what + ' is too large. Use a smaller one, or take a photo of it.', 'bad'); return; }
+        send(b64, mime);
+      };
+      rd.onerror = function () { setMsg(msg, 'That ' + what + ' could not be read.', 'bad'); };
+      rd.readAsDataURL(f);
+    }
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; file.value = '';
       if (!f || busy) return;
-      var rd = new FileReader();
-      if (f.type === 'application/pdf') {   // a PDF (a certificate, a scanned sheet) is kept as it is
-        rd.onload = function () {
-          var b64 = String(rd.result).split(',')[1] || '';
-          if (b64.length > PDF_MAX_B64) { setMsg(msg, 'That PDF is too large. Use a smaller one, or take a photo of it.', 'bad'); return; }
-          send(b64, 'application/pdf');
-        };
-        rd.onerror = function () { setMsg(msg, 'That PDF could not be read.', 'bad'); };
-        rd.readAsDataURL(f);
-        return;
-      }
-      var img = new Image();
+      var heic = /^image\/hei[cf]$/i.test(f.type) || /\.hei[cf]$/i.test(f.name || '');
+      var mime = String(f.type || EXT_MIME[String((f.name || '').split('.').pop()).toLowerCase()] || '').toLowerCase();
+      if (mime === 'application/pdf') { asIs(f, mime, 'PDF'); return; }   // a certificate, a scanned sheet
+      // any other allowed document (Word, Excel ... from file.types) is kept as it is; only pictures are shrunk
+      if (!heic && mime && !/^image\//.test(mime)) { asIs(f, mime, 'file'); return; }
+      var rd = new FileReader(), img = new Image();
       rd.onload = function () {
         img.onload = function () { img.onload = img.onerror = null; send(toJpeg(img, img.naturalWidth, img.naturalHeight)); img.src = ''; };   // clearing src can fire onerror: detach first
-        img.onerror = function () { setMsg(msg, 'That picture could not be read.', 'bad'); };
+        img.onerror = function () {
+          img.onload = img.onerror = null;
+          if (heic) asIs(f, 'image/heic', 'photo'); else setMsg(msg, 'That picture could not be read.', 'bad');
+        };
         img.src = rd.result;
       };
       rd.readAsDataURL(f);
@@ -165,19 +187,19 @@
 
     /* one file, then one link per record; a retry re-uses the kept file and links only what is still missing */
     function send(b64, mime) {
-      var pdf = mime === 'application/pdf';
+      var pdf = mime === 'application/pdf', raw = !!mime && mime !== 'image/jpeg', pic = !mime || /^image\//.test(mime);
       busy = true; setMsg(msg, 'Keeping photo...');
       [takeBtn, chooseBtn, skipBtn].forEach(function (b) { b.disabled = true; });
       var first = fileId ? Promise.resolve({ ok: true, id: fileId })
-        : o.send.fileAdd({ kind: pdf ? 'upload' : 'photo', mime: pdf ? 'application/pdf' : 'image/jpeg', data_base64: b64,
-          name: pdf ? String(o.name || 'photo.jpg').replace(/\.[a-z0-9]+$/i, '') + '.pdf' : (o.name || 'photo.jpg'), taken_on: o.day, source: o.source || 'Done' });
+        : o.send.fileAdd({ kind: pic ? 'photo' : 'upload', mime: raw ? mime : 'image/jpeg', data_base64: b64,
+          name: raw ? String(o.name || 'photo.jpg').replace(/\.[a-z0-9]+$/i, '') + '.' + (MIME_EXT[mime] || (pdf ? 'pdf' : 'bin')) : (o.name || 'photo.jpg'), taken_on: o.day, source: o.source || 'Done' });
       first.then(function (r) {
         if (!r || !r.ok) throw r;
         fileId = r.id;
         return ids.reduce(function (p, id) {
           return p.then(function () {
             if (linked[id]) return null;
-            return o.send.linkAdd({ from_table: o.fromTable, from_id: id, role: o.role || 'evidence', to_table: 'files', to_id: fileId, from_date: o.day }).then(function (x) {
+            return o.send.linkAdd({ from_table: o.fromTable, from_id: id, role: o.role || 'evidence', to_table: 'files', to_id: fileId, from_date: o.day, source: o.linkSource || undefined }).then(function (x) {
               if (!x || !x.ok) throw x;
               linked[id] = true;
             });

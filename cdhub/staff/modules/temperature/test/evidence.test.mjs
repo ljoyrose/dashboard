@@ -65,7 +65,7 @@ test('evidence.js sends only through the save script (file_add, then link_add) a
     ]) assert.equal(re.test(text), false, `${f} ${why}: ${text.match(re)?.[0]}`);
   }
   assert.match(helper, /act\('file_add'/);
-  // the link role defaults to evidence; a caller may name another (Breed Better certificates, 29 Nov 2026)
+  // the link role defaults to evidence; a caller may name another (a dog document passes document; Breed Better certificates)
   assert.match(helper, /linkAdd\(\{ from_table: o\.fromTable, from_id: id, role: o\.role \|\| 'evidence'/);
   assert.match(src, /fromTable: o\.fromTable \|\| 'area_reading'/);
 });

@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Adding a document used fixed file types and size, ignored who may add, and an iPhone HEIC the browser could not draw was refused | "adding documents follows the Settings rows: file types and size, who may add; a HEIC is kept as it is; two of the same type both save @regression" (tests/mocked/cdhub-dog-documents.spec.js) |
