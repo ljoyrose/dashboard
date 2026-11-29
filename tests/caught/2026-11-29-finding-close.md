@@ -1,0 +1,1 @@
+| 29 Nov 2026 | A finding could be added but never closed, so a put-right finding stayed open on Compliance for good | "Compliance close finding: a correction row with the closed date" (tests/mocked/cdhub-compliance-add.spec.js) |

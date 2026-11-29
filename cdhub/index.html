@@ -6549,7 +6549,7 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
    Private unless its row says disclosable, and is never counted in any figure on this page. */
 function compInspectionsHtml(iso){ var on=hasTable('BLD-inspection.csv');
  var rows=(T['BLD-inspection.csv']||[]).filter(function(r){ var d=isoDay(r.inspection_date); return d&&d<=iso; }).sort(function(a,b){ return a.inspection_date<b.inspection_date?1:-1; });
- var nf=function(id){ return (T['BLD-finding.csv']||[]).filter(function(f){ return f.inspection_id===id&&isoDay(f.raised_on)<=iso; }).length; };
+ var nf=function(id){ return findingsNow().filter(function(f){ return f.inspection_id===id&&isoDay(f.raised_on)<=iso; }).length; };
  var li=function(r,priv){ var n=nf(r.id); return '<li data-insp="'+esc(r.id)+'"><b>'+esc(r.authority||(priv?'Self-check':'Inspection'))+'</b> <span class="dpill">'+esc(dmyShort(r.inspection_date))+'</span>'
   +(priv?' <span class="pill">Private</span>':'')+'<br><span class="mut">'+(r.outcome_summary?esc(r.outcome_summary)+' · ':'')+n+' finding'+(n===1?'':'s')+'</span></li>'; };
  var ext=rows.filter(function(r){ return String(r.kind||'').toLowerCase()!=='internal'; }), int=rows.filter(function(r){ return String(r.kind||'').toLowerCase()==='internal'; });
@@ -6561,11 +6561,14 @@ function compInspectionsHtml(iso){ var on=hasTable('BLD-inspection.csv');
    Recurrence = every finding on the same requirement (outcome_id) raised by that date: "failed N times", with its trail.
    A finding from a PRIVATE internal inspection (BLD-inspection, when that table exists) stays off this list (H-03, H-05);
    level words are the issuer's own (finding_kind), never mapped to a grade here. */
+/* A finding closed later is a correction row (corrects_id, 29 Nov 2026): the newer row replaces the one it points at. */
+function findingsNow(){ var rows=T['BLD-finding.csv']||[], gone={}; rows.forEach(function(r){ if(r.corrects_id) gone[r.corrects_id]=1; });
+ return rows.filter(function(r){ return !gone[r.id]; }); }
 function findingIsPrivate(f){ var i=(T['BLD-inspection.csv']||[]).filter(function(x){ return x.id===f.inspection_id; })[0];
  return !!i&&String(i.kind||'').toLowerCase()==='internal'&&String(i.visibility||'private').toLowerCase()!=='disclosable'; }
 function compFindings(iso){
  var oc={}; (T['BLD-outcome.csv']||[]).forEach(function(o){ oc[o.id]=o.text||o.code||o.id; });
- var all=(T['BLD-finding.csv']||[]).filter(function(f){ var r=isoDay(f.raised_on); return r&&r<=iso&&!findingIsPrivate(f); });
+ var all=findingsNow().filter(function(f){ var r=isoDay(f.raised_on); return r&&r<=iso&&!findingIsPrivate(f); });
  var by={}; all.forEach(function(f){ var k=f.outcome_id||('f:'+f.id); (by[k]=by[k]||[]).push(isoDay(f.raised_on)); });
  Object.keys(by).forEach(function(k){ by[k].sort(); });
  var open=all.filter(function(f){ var c=isoDay(f.closed_on); return !c||c>iso; }).map(function(f){ var k=f.outcome_id||('f:'+f.id), due=isoDay(f.due_on);
@@ -6574,7 +6577,7 @@ function compFindings(iso){
  open.sort(function(a,b){ return (a.late-b.late)||(a.times-b.times)||(a.raised<b.raised?-1:1); });   /* best to worst */
  return {open:open,closed:all.length-open.length,on:(T['BLD-finding.csv']||[]).length>0};
 }
-function compFindingsHtml(iso){ var c=compFindings(iso);
+function compFindingsHtml(iso){ var c=compFindings(iso), closeOn=hasTable('BLD-finding.csv');
  return compFold('compFindings','findings','Findings'+cntPill(c.open.length),
   (c.open.length?'<ul class="ctl" id="findList">'+c.open.map(function(x){
     return '<li data-finding="'+esc(x.id)+'" data-times="'+x.times+'"><b>'+esc(x.label)+'</b>'+(x.level?' <span class="pill w">'+esc(x.level)+'</span>':'')
@@ -6582,9 +6585,9 @@ function compFindingsHtml(iso){ var c=compFindings(iso);
      +(x.due?' · due <span class="dpill'+(x.late?' late':'')+'">'+esc(dmyShort(x.due))+(x.late?' (late)':'')+'</span>':'')+'</span>'
      +(x.words&&x.words!==x.label?'<br><span class="mut">'+esc(x.words)+'</span>':'')
      +(x.done?'<br><span class="mut">Done about it: '+esc(x.done)+'</span>':'')
-     +'<br><span class="mut" data-k="recur">'+(x.times>1?'<b>Found '+x.times+' times</b>: '+x.trail.map(dmyShort).join(', '):'First time')+'</span></li>'; }).join('')+'</ul>'
+     +'<br><span class="mut" data-k="recur">'+(x.times>1?'<b>Found '+x.times+' times</b>: '+x.trail.map(dmyShort).join(', '):'First time')+'</span>'+(closeOn?findCloseHtml(x):'')+'</li>'; }).join('')+'</ul>'
    :'<p class="mut">No open findings'+(c.on?'':' (no finding rows yet)')+'.</p>')
-  +(c.closed?'<p class="mut">'+c.closed+' closed.</p>':'')+(hasTable('BLD-finding.csv')?compFindAddHtml():'')); }
+  +(c.closed?'<p class="mut">'+c.closed+' closed.</p>':'')+(closeOn?'<div id="findClosed" aria-live="polite"></div>'+compFindAddHtml():'')); }
 /* ADD FORMS (29 Nov 2026): an inspection, a finding, a requirement (licence, certificate, service) and a renewal are
    added here as new rows (the save script's inspection, finding, credential and credential_version specs, owner only, each
    off until its switch is on). After a save the shared proof offer (Take photo / Choose photo or PDF / Skip) keeps the
@@ -6619,6 +6622,33 @@ function compCredAddHtml(){ var ar=(CD.allAreas||CD.areas||[]).filter(function(a
    +compSel('area_id','Where',[['','Whole site']].concat(ar.map(function(a){ return [a.id,a.code||a.label||a.id]; })))+compSel('crucial','Crucial',[['no','No'],['yes','Yes']]))
   +(cs.length?compAddBox('credential_version','Add renewal',compSel('credential_id','What',cs.map(function(c){ return [c.id,c.label]; }))
    +compIn('from_date','Starts','date',' value="'+todayISO()+'"')+compIn('to_date','Ends','date')):''); }
+/* Close finding (OVERSEER 13, 29 Nov 2026): the closed date and an optional note, saved as a correction row (the open row's
+   own fields, closed_on set, corrects_id = the open row). Then the proof offer for what was put right. */
+var FIND_KEEP=['inspection_id','declaration_id','outcome_id','authority','raised_on','wording_as_given','finding_kind','tenant_response','action_agreed','due_on','evidence_document_id','notes'];
+function findCloseHtml(x){ var t=todayISO();
+ return '<details class="compadd" data-close="'+esc(x.id)+'"><summary class="btn">Close finding</summary>'
+  +compIn('closed_on','Closed on','date',' min="'+esc(x.raised)+'" max="'+t+'" value="'+t+'"')+compIn('note','Note (optional)')
+  +'<p><button type="button" class="btn" data-close-save>Save</button></p><p class="mut" data-close-msg aria-live="polite"></p></details>'; }
+async function findCloseSave(btn){
+ var box=btn.closest('[data-close]'), id=box.getAttribute('data-close'), msg=box.querySelector('[data-close-msg]');
+ var o=(T['BLD-finding.csv']||[]).filter(function(r){ return r.id===id; })[0]; if(!o) return;
+ var on=String(box.querySelector('[name="closed_on"]').value||''), note=String(box.querySelector('[name="note"]').value||'').trim();
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(on)){ msg.textContent='Choose the date it was closed.'; return; }
+ if(on<isoDay(o.raised_on)){ msg.textContent='It cannot be closed before it was raised.'; return; }
+ var f={}; FIND_KEEP.forEach(function(k){ var v=String(o[k]||'').trim(); if(v) f[k]=v; });
+ f.closed_on=on; if(note) f.notes=note; f.corrects_id=id;
+ btn.disabled=true; msg.textContent=SAVING_MSG;
+ var r=await sinkPost('finding',f); btn.disabled=false;
+ if(r&&r.ok===false&&r.code==='TABLE_OFF'){ msg.textContent='Not switched on yet. Saving findings is turned on in the save script.'; return; }
+ showSave(msg,sinkMsg(r));
+ if(!(r.ok&&r.result&&r.result.status==='saved')) return;
+ var nid=r.result.id||''; (T['BLD-finding.csv']=T['BLD-finding.csv']||[]).push(Object.assign({id:nid},f));
+ CD._built=(CD._built||0)+1; go('compliance',false);
+ var host=document.getElementById('findClosed'); if(!host) return;
+ host.innerHTML='<p data-close-done>'+saveHtml('Closed '+hhmmNow())+' <span class="mut">'+esc(o.wording_as_given||'Finding')+'</span></p><div data-close-proof></div>';
+ var P=window.BLDEvidencePhoto, ph=host.querySelector('[data-close-proof]');
+ if(P&&ph&&nid) P.offer(ph,{send:hubPhotoSender(),fromTable:'finding',fromIds:[nid],day:todayISO(),name:'finding-closed.jpg',source:'Compliance: finding closed',title:'Add proof',hint:'A photo or PDF of what was put right, or skip.'});
+}
 async function compAddSave(k,btn){
  var box=btn.closest('[data-add]'), cfg=COMP_ADD[k], msg=box.querySelector('[data-comp-msg]'), f={};
  Array.prototype.forEach.call(box.querySelectorAll('[name]'),function(el){ var v=String(el.value||'').trim(); if(v) f[el.name]=v; });
@@ -6638,6 +6668,7 @@ async function compAddSave(k,btn){
 }
 function bindCompAdd(){
  Array.prototype.forEach.call(document.querySelectorAll('[data-comp-save]'),function(b){ b.addEventListener('click',function(){ compAddSave(b.getAttribute('data-comp-save'),b); }); });
+ Array.prototype.forEach.call(document.querySelectorAll('[data-close-save]'),function(b){ b.addEventListener('click',function(){ findCloseSave(b); }); });
  Array.prototype.forEach.call(document.querySelectorAll('details.compadd'),function(d){ d.addEventListener('toggle',function(){ if(d.open) COMP.addOpen=d.dataset.add; else if(COMP.addOpen===d.dataset.add) COMP.addOpen=''; }); });
 }
 /* REHEARSAL (mock-up 7 Nov, H-04): a practice inspection that leaves NO trace. Notes live only in this variable while it

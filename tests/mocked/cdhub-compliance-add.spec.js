@@ -7,7 +7,7 @@ const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { standardEnv } = require('../../cdhub-write/tests/harness');
 const SPEC = standardEnv().ctx.TABLES;
 function takes(sent) {
-  sent.filter((b) => b.action === 'add' && SPEC[b.table]).forEach((b) => Object.keys(b.fields).forEach((k) =>
+  sent.filter((b) => b.action === 'add' && SPEC[b.table]).forEach((b) => Object.keys(b.fields).filter((k) => k !== 'corrects_id').forEach((k) =>
     expect(Object.keys(SPEC[b.table].input), `${b.table} takes ${k}`).toContain(k)));
 }
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
@@ -118,6 +118,36 @@ test.describe('CD Hub: Compliance add forms', () => {
     await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
     expect(sent.filter((b) => b.action === 'link_add')[0].fields).toMatchObject({ from_table: 'credential_version', from_id: 'new-2', role: 'evidence' });
     takes(sent);
+  });
+
+  test('Compliance close finding: a correction row with the closed date and note, the open one gone from the list, then proof @regression @live', async ({ page, guard }) => {
+    put(guard.world, 'BLD-inspection.csv', csv(INSP_H, ['in-ext,t,external,Pretend council,2026-11-01,,disclosable,']));
+    put(guard.world, 'BLD-finding.csv', csv(FIND_H, ['f1,t,in-ext,,,Pretend council,2026-11-01,Pretend wording one,Pretend minor,,,2026-12-01,,,',
+      'f2,t,in-ext,,,Pretend council,2026-11-01,Pretend wording two,,,,,,,']));
+    const sent = [];
+    await openWithSave(page, guard, sent);
+    await expect(page.locator('#findList > li')).toHaveCount(2);
+    const box = page.locator('#findList li[data-finding="f1"] details[data-close="f1"]');
+    await box.locator('summary').click();
+    await box.locator('input[name="closed_on"]').fill('2026-10-01');
+    await box.getByRole('button', { name: 'Save' }).click();
+    await expect(box.locator('[data-close-msg]')).toContainText('cannot be closed before it was raised');
+    await box.locator('input[name="closed_on"]').fill('2026-11-20');
+    await box.locator('input[name="note"]').fill('Pretend put right');
+    await box.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('#findClosed [data-close-done]')).toContainText('Closed');
+    const fs = sent.filter((b) => b.table === 'finding');
+    expect(fs).toHaveLength(1);
+    expect(fs[0].fields).toEqual({ inspection_id: 'in-ext', authority: 'Pretend council', raised_on: '2026-11-01', wording_as_given: 'Pretend wording one',
+      finding_kind: 'Pretend minor', due_on: '2026-12-01', closed_on: '2026-11-20', notes: 'Pretend put right', corrects_id: 'f1' });
+    takes(sent);
+    await expect(page.locator('#findList > li')).toHaveCount(1);
+    await expect(page.locator('#findList')).not.toContainText('Pretend wording one');
+    await expect(page.locator('#compFindings')).toContainText('1 closed.');
+    await expect(page.locator('#inspExt li[data-insp="in-ext"]')).toContainText('2 findings');
+    await page.locator('#findClosed input[type="file"]').first().setInputFiles({ name: 'fixed.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% invented test file\n') });
+    await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+    expect(sent.filter((b) => b.action === 'link_add')[0].fields).toMatchObject({ from_table: 'finding', from_id: 'new-1', role: 'evidence' });
   });
 
   test('Compliance add: a table still switched off in the save script says so and keeps nothing', async ({ page, guard }) => {
