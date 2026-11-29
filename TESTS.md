@@ -255,12 +255,13 @@ There is also a small **optional** check of the three live web addresses. It ope
 
 ### Live feature check after deploy
 
-- **What runs:** every test with `@live` in its name (about 12: print page dog, room and thermometer cards, owner sign-in photo, The Round temperature save, temperature, daily checks and medicines registers, QR scan routing, staff Jobs done, gallery remove). Project `live-features` in `playwright.config.js`, only defined when `LIVE_FEATURES=1`.
+- **What runs:** every test with `@live` in its name (about 50: one for every save the script accepts, listed in `tests/live/save-coverage.js`, plus print cards, registers, QR routing and the never-lose checks). Project `live-features` in `playwright.config.js`, only defined when `LIVE_FEATURES=1`.
 - **Where:** `.github/workflows/live-after-deploy.yml`, right after the live-smoke step on `main`. The page files (HTML, JS, CSS) come from the **live site**; Google sign-in, Drive and the save script stay **pretend** (`tests/support/test.js`), so it uses invented data, no credentials, and touches no real record. A test that loads nothing from the live site fails.
 - **What red means:** the deployed site does not do what the merged tests expect. It opens or updates the one `live-site-red` Issue ("cdhub: live feature check failed", with the merged commit and the failed test names). Green closes it. It never blocks a merge.
 - **Which commit:** the job checks out the commit the publish run deployed (`workflow_run.head_sha`), not main HEAD, and names it in the Issue. A hand-started run checks out the branch it was started on.
 - **On your computer:** `LIVE_FEATURES=1 npx playwright test --project=live-features`. `LIVE_URL` points it elsewhere; if the site moves to the root, also set `SITE_BASE=/`.
 - **New feature?** Put `@live` in the title of the test that covers it, if that test opens pages by relative address.
+- **New save?** A new table or action in the save script fails the ci-guard "every save the script accepts has a named @live test" until `tests/live/save-coverage.js` names its `@live` test (or says why there is none, and who owns that).
 
 **Syntax check (27 Nov 2026):** a fast job in `lint.yml` ("Syntax check (fast)", about a minute) parses every `.js`, `.mjs` and `.gs` file and every inline `<script>` in the `.html` pages (`tools/syntax-check/check.mjs`), then loads every Playwright spec without running it (`npx playwright test --list`). A broken merge (a doubled test, an unclosed function) shows here with the file and line, long before the browser shards finish. Locally: `node tools/syntax-check/check.mjs`. Not a required check.
 

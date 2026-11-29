@@ -264,7 +264,7 @@ asOwner('Check settings shows the legal minimum and refuses a shorter keep perio
   await expect(page.locator('#adm-checks [data-ck-msg]')).toContainText('at least 6 years');
 });
 
-asChecks('Check settings saves times a day and feeding age bands as breeding rules', async ({ page }) => {
+asChecks('Check settings saves times a day and feeding age bands as breeding rules @live', async ({ page }) => {
   const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
   const sent = [];
   await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, url);
@@ -302,4 +302,24 @@ asChecks('Check settings saves times a day and feeding age bands as breeding rul
   expect(JSON.stringify(sent[0].fields)).not.toContain('by_age');
   expect(sent[1].fields).toMatchObject({ rule_key: 'job.times_per_day.feeding', value: '2' });
   expect(sent[2].fields).toMatchObject({ rule_key: 'job.times_per_day.feeding.by_age', value: '0-10:4|11-:2' });
+});
+
+// Save audit 29 Nov 2026: retention_setting had no tested save (only the refusal), so the save is checked on the deployed page.
+asChecks('How long check records are kept: 7 years saves one retention_setting row for checks @live', async ({ page }) => {
+  const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
+  const sent = [];
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, url);
+  await page.route(url, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    sent.push(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'row-test-' + sent.length } }) });
+  });
+  await open(page);
+  await tabClick(page, '#nav button[data-go="admin"]');
+  await page.locator('[data-adm-open="checks"]').click();
+  await page.locator('#adm-checks [data-ck-years]').fill('7');
+  await page.locator('#adm-checks [data-ck-keep]').click();
+  await expect(page.locator('#adm-checks [data-ck-msg]').first()).toHaveText('Saved.');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ table: 'retention_setting', fields: { section: 'checks', keep_years: '7' } });
 });
