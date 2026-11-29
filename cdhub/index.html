@@ -2933,7 +2933,7 @@ function litterRow(d){ var x=d.littersAsDam||[]; if(!x.length) return '';
 /* BFFs / Fren. : dated dog-to-dog link rows, words from link_kind.* rule rows (staff/lib/links.js) */
 function dogLinksHtml(d){
  if(typeof BLDLinks==='undefined') return '';
- var g=BLDLinks.forDog(T['BLD-subject_link.csv']||[],T['BLD-breeding_rule.csv']||[],d.id,todayISO());
+ var g=BLDLinks.forDog((T['BLD-subject_link.csv']||[]).filter(function(r){ return !r._ended; }),T['BLD-breeding_rule.csv']||[],d.id,todayISO());
  if(!g.length) return '';
  return '<div class="meta" data-k="links">'+g.map(function(x){
   return '<span data-link="'+esc(x.kind)+'"><span class="mut">'+esc(x.label)+':</span> '+x.ids.map(function(id){ var o=CD._byId&&CD._byId[id];
@@ -3145,6 +3145,26 @@ function videoHtml(d){
   +'<button type="submit">Add video</button><p class="mut" data-video-msg role="status"></p></form>'
   +'</div></details>';
 }
+/* BFFs and frienemies (the owner: "who they like to run with"). Always on the card, even with none: Add BFF / Add frienemy
+   (pick a dog) and End on each. One BLD-subject_link row per pair, read both ways (owner-only saves subject_link /
+   subject_link_end, behind TABLE_ON_subject_link). The words come from the owner's link_kind.bff / link_kind.not_with rows. */
+var FRIEND_KINDS=[['bff','BFFs','Add BFF'],['not_with','Frienemies','Add frienemy']], FRIEND_OPEN={};
+function friendWord(kind,dflt){ var w=dflt; (typeof BLDLinks!=='undefined'?BLDLinks.kinds(T['BLD-breeding_rule.csv']||[],todayISO()):[]).forEach(function(k){ if(k.kind===kind&&k.label) w=k.label; }); return w; }
+function friendRows(id){ var day=todayISO();
+ return (T['BLD-subject_link.csv']||[]).filter(function(r){ return r&&!r._ended&&(r.subject_id===id||r.other_subject_id===id)&&String(r.from_date||'')<=day&&(!r.to_date||String(r.to_date)>=day); }); }
+function friendsHtml(d){
+ var rows=friendRows(d.id), n=0, others=(CD.dogs||[]).filter(function(o){ return o.id!==d.id; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); });
+ var lists=FRIEND_KINDS.map(function(k){ var mine=rows.filter(function(r){ return String(r.kind||'').toLowerCase()===k[0]; }); n+=mine.length;
+  return '<div class="dcs-row" data-friend-kind="'+k[0]+'"><span class="mut">'+esc(friendWord(k[0],k[1]))+':</span> '+(mine.length?mine.map(function(r){
+   var oid=r.subject_id===d.id?r.other_subject_id:r.subject_id, o=CD._byId&&CD._byId[oid];
+   return '<span data-friend="'+esc(r.id)+'"><a href="#/dogs/'+esc(oid)+'">'+esc(o&&o.name||oid)+'</a> <button type="button" class="cb" data-friend-end="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">End</button></span>'; }).join(' '):'<span class="mut">none</span>')+'</div>'; }).join('');
+ return '<details class="dcs friends" data-k="friends" data-dog="'+esc(d.id)+'"'+(FRIEND_OPEN[d.id]?' open':'')+'><summary><span class="dcs-label" data-k="friends-n">BFFs / Frienemies'+(n?' ('+n+')':'')+'</span></summary><div class="dcs-bd">'
+  +lists
+  +'<div class="dcs-row"><label>Dog<select data-friend-pick="'+esc(d.id)+'"><option value="">Choose a dog</option>'+others.map(function(o){ return '<option value="'+esc(o.id)+'">'+esc(o.name||o.id)+'</option>'; }).join('')+'</select></label></div>'
+  +'<div class="dcs-row">'+FRIEND_KINDS.map(function(k){ return '<button type="button" class="btn" data-friend-add="'+k[0]+'" data-dog="'+esc(d.id)+'">'+esc(k[2])+'</button>'; }).join(' ')+'</div>'
+  +'<p class="mut" data-friend-msg role="status"></p></div></details>';
+}
+function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var b=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"] [data-friend-msg]'); if(b&&text) b.textContent=text; }
 function galleryHtml(d,ph){
  if(!ph.gallery.length) return '';
  var mainId=ph.main&&ph.main.id, word=ph.galleryLabel||'Photos', dates=photoDatesOn(todayISO()), photos=ph.gallery.some(function(f){ return f.kind==='photo'; });
@@ -3575,6 +3595,24 @@ document.addEventListener('click',async function(ev){
   if(bb) bb.textContent='Remove selected'+(nb?' ('+nb+')':''); return; }
  var bulk=ev.target&&ev.target.closest?ev.target.closest('[data-gal-bulk]'):null;
  if(bulk){ ev.preventDefault(); galleryBulkRemove(bulk.getAttribute('data-gal-bulk')); return; }
+ var fb=ev.target&&ev.target.closest?ev.target.closest('[data-friend-add],[data-friend-end]'):null;
+ if(fb){ ev.preventDefault();
+  var fdog=fb.getAttribute('data-dog'), fbox=fb.closest('details.friends'), fmsg=fbox&&fbox.querySelector('[data-friend-msg]'), flist=T['BLD-subject_link.csv']=T['BLD-subject_link.csv']||[], fj;
+  if(fb.hasAttribute('data-friend-add')){
+   var fkind=fb.getAttribute('data-friend-add'), fsel=fbox&&fbox.querySelector('[data-friend-pick]'), fother=fsel?fsel.value:'';
+   if(!fother){ if(fmsg) fmsg.textContent='Choose a dog first.'; return; }
+   fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
+   fj=await sinkAct('subject_link',{subject_id:fdog,other_subject_id:fother,kind:fkind});
+   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; if(fmsg) fmsg.textContent='Not saved: '+((fj&&fj.message)||'try again.'); return; }
+   flist.push({id:fj.result.id||'',subject_id:fdog,other_subject_id:fother,kind:fkind,from_date:todayISO(),to_date:''});
+  } else {
+   var fid=fb.getAttribute('data-friend-end');
+   fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
+   fj=await sinkAct('subject_link_end',{id:fid});
+   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; if(fmsg) fmsg.textContent='Not saved: '+((fj&&fj.message)||'try again.'); return; }
+   flist.forEach(function(r){ if(r.id===fid){ r.to_date=fj.result.ended||todayISO(); r._ended=1; } });   /* ends today: gone from the card at once */
+  }
+  friendReopen(fdog,'✓ Saved'); return; }
  var all=ev.target&&ev.target.closest?ev.target.closest('[data-video-all]'):null;
  if(all){ VIDEO_MORE[all.getAttribute('data-video-all')]=1; var det=all.closest('details'); drawDogs();
   var again=document.querySelector('details.vids[data-dog="'+all.getAttribute('data-video-all')+'"]'); if(again) again.open=true; return; }
@@ -4237,6 +4275,7 @@ function drawDogs(){
   +'<div class="dc-sects">'
     +galleryHtml(d,ph)
     +videoHtml(d)
+    +friendsHtml(d)
 
     +'<details class="dcs wtc" data-dog="'+esc(d.id)+'"><summary>'
       +'<svg class="ricon" aria-hidden="true"><use href="#i-scale"/></svg>'
