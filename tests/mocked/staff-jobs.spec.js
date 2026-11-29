@@ -98,7 +98,7 @@ test('no job rows yet: a scan goes to Move dogs as before', async ({ page }) => 
   await expect(page.getByText('Now scan each dog card')).toBeVisible();
 });
 
-test('site code: only what is due, bowls one line, a dog job lists every dog ticked and sends them', async ({ page }) => {
+test('site code: only what is due, bowls one line, a dog job lists every dog ticked and sends them @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/SITETAG2');
   await expect(page.locator('[data-job="toys"]')).toHaveCount(0);
@@ -562,7 +562,7 @@ test('Earlier (late entry) saves the real day and time, ticks the card with that
   await expect(ears.locator('.done-line.good')).toContainText(/\d{1,2} [A-Z][a-z]{2}/);
 });
 
-test('Earlier, owner time choices: part of day, exact, not known and now each save the right time', async ({ page }) => {
+test('Earlier, owner time choices: part of day, exact, not known and now each save the right time @live', async ({ page }) => {
   const R = (k, v) => ({ id: 'r-' + k, rule_key: k, value: v, effective_from: '2026-01-01', to_date: '', source: 'test' });
   const sent = await setup(page, { breeding_rule: [R('job.paper_time_options', 'part|exact|none|now'),
     R('job.day_part.am.label', 'Pretend AM'), R('job.day_part.am.at', '09:00'), R('job.day_part.am.sort', '1'),
