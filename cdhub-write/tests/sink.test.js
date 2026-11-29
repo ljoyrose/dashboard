@@ -341,6 +341,48 @@ test('owner temp correction (29 Nov 2026): saved at once, the original deleted a
   assert.match(noReason.fields.reason, /why it needs correcting/);
 });
 
+test('owner direct correction deletes only its own original; other rows stay byte-identical @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const a = save(env, req(env));
+  const b = save(env, req(env, { fields: { area_id: 'area-t2', min_c: '19.0', max_c: '22.0' } }));
+  const otherLine = lines(env.text('BLD-area_reading.csv')).find((l) => l.startsWith(b.result.id + ','));
+  const c = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: a.result.id, reason: 'wrong digit', fields: { area_id: 'area-t1', min_c: '21.7', max_c: '24.1' } }));
+  assert.equal(c.result.status, 'saved');
+  assert.equal(c.result.original, 'deleted');
+  const ids = Array.from(rows(env, 'BLD-area_reading.csv'), (r) => r.id);
+  assert.ok(!ids.includes(a.result.id));
+  assert.ok(ids.includes(b.result.id) && ids.includes(c.result.id));
+  assert.ok(lines(env.text('BLD-area_reading.csv')).includes(otherLine));
+});
+
+test('owner direct correction whose original belongs to another kennel deletes nothing; the correction stays saved', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const a = save(env, req(env));
+  // the original row moves to another kennel after the target check (the delete step must still refuse it)
+  const f = env.file('BLD-area_reading.csv')[0];
+  const real = env.ctx.store_append_;
+  env.ctx.store_append_ = function () { const r = real.apply(this, arguments); f.content = f.content.replace(a.result.id + ',' + fx.TENANT + ',', a.result.id + ',ten-other,'); return r; };
+  const c = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: a.result.id, reason: 'wrong digit', fields: { area_id: 'area-t1', min_c: '21.7', max_c: '24.1' } }));
+  env.ctx.store_append_ = real;
+  assert.equal(c.result.status, 'saved');
+  assert.equal(c.result.original, 'not found');
+  assert.ok(rows(env, 'BLD-area_reading.csv').some((r) => r.id === a.result.id));
+  assert.ok(rows(env, 'BLD-area_reading.csv').some((r) => r.id === c.result.id));
+  assert.equal(rows(env, 'BLD-_pending.csv').pop().event, 'original_not_found');
+});
+
+test('owner direct correction that fails to save deletes nothing', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const a = save(env, req(env));
+  const before = env.text('BLD-area_reading.csv');
+  env.breakSetContent = 'once'; env.breakTitle = 'BLD-area_reading.csv';
+  const c = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: a.result.id, reason: 'wrong digit', fields: { area_id: 'area-t1', min_c: '21.7', max_c: '24.1' } }));
+  assert.equal(c.ok, false);
+  assert.equal(env.text('BLD-area_reading.csv'), before);
+  const events = Array.from(rows(env, 'BLD-_pending.csv'), (e) => e.event);
+  assert.ok(!events.includes('original_copy') && !events.includes('original_deleted'));
+});
+
 test('a correction needs a real target row and a reason', () => {
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
   const f = { area_id: 'area-t1', min_c: '20', max_c: '21' };
