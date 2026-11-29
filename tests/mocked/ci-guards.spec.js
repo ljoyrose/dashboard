@@ -8,19 +8,22 @@ const { execFileSync } = require('child_process');
 const { test, expect } = require('@playwright/test');
 const { evaluate, REQUIRED_JOB, PRIVACY_JOB } = require('../support/check-protection');
 const { BREAKS } = require('../teeth/breaks');
+const Caught = require('../support/caught');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
 const specFiles = () => ['mocked', 'phone', 'live'].flatMap((d) => fs.readdirSync(path.join(REPO, 'tests', d)).filter((f) => f.endsWith('.spec.js')).map((f) => `tests/${d}/${f}`));
 const allSpecText = () => specFiles().map(read).join('\n');
 
+// Slowest shard's last measured run, in minutes. Update it when a shard gets slower: the shard timeout must stay at least 2x.
+// 27 Nov 2026, PR #856 (two lanes, 8 shards): crawl 1/4 13.7, rest 2/4 11.6, the rest 3.7-7.7.
+const SLOWEST_SHARD_MIN = 13.7;
+const GAS_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID', 'GAS_DEPLOYMENT_ID', 'GAS_STATUS_URL'];
+const SAME_SUITE = /npx playwright test \$\{\{ matrix\.projects \}\} --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.of \}\}/;
+const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
+
 test.describe('Learning loop is mechanical @ci-guard', () => {
-  const caught = () => {
-    const md = read('TESTS.md');
-    const sec = md.slice(md.indexOf('## Caught after merge'));
-    const end = sec.indexOf('\n## ', 5);
-    return (end > 0 ? sec.slice(0, end) : sec).split('\n').filter((l) => /^\|/.test(l) && !/^\|[-| ]+\|$/.test(l) && !/^\| Date /.test(l));
-  };
+  const caught = () => Caught.allRows(REPO);   // the legacy TESTS.md table plus one row per file in tests/caught/ (29 Nov 2026)
 
   test('every test named in "Caught after merge" really exists', () => {
     const specs = allSpecText();
@@ -28,7 +31,7 @@ test.describe('Learning loop is mechanical @ci-guard', () => {
     caught().forEach((row) => {
       const lastCell = row.split('|').map((c) => c.trim()).filter(Boolean).pop() || '';
       [...lastCell.matchAll(/"([^"]{12,})"/g)].map((m) => m[1].replace(/…|\.\.\.$/g, '').trim()).forEach((frag) => {
-        if (!specs.includes(frag)) missing.push(`TESTS.md names a test starting "${frag}" but no test has that name (renamed or deleted?)`);
+        if (!specs.includes(frag)) missing.push(`A "Caught after merge" entry (TESTS.md or tests/caught/) names a test starting "${frag}" but no test has that name (renamed or deleted?)`);
       });
     });
     expect(caught().length, 'the table should have rows').toBeGreaterThan(0);
@@ -36,16 +39,20 @@ test.describe('Learning loop is mechanical @ci-guard', () => {
   });
 
   test('every @regression test is listed in "Caught after merge"', () => {
-    const table = caught().join('\n');
-    const unlisted = [];
-    specFiles().forEach((f) => {
-      read(f).split('\n').filter((l) => /^\s*test\(/.test(l) && /@regression['"`]\s*,/.test(l)).forEach((l) => {
-        const m = /test\((['"`])(.*?)\s*@regression/.exec(l);
-        const start = (m ? m[2] : l).replace(/\\'/g, "'").slice(0, 40);
-        if (!table.includes(start)) unlisted.push(`${f}: "${start}…" is tagged @regression but is not in the "Caught after merge" table in TESTS.md`);
-      });
-    });
-    expect(unlisted).toEqual([]);
+    const specs = specFiles().map((f) => ({ file: f, text: read(f) }));
+    expect(Caught.unlisted(caught(), specs)).toEqual([]);
+  });
+
+  // 29 Nov 2026: one entry per file, so two pull requests never add a row at the same place in TESTS.md.
+  test('each "Caught after merge" entry is its own file in tests/caught/ with one row, and the guard reads that folder', () => {
+    expect(Caught.badEntries(Caught.entryFiles(REPO))).toEqual([]);
+    expect(Caught.badEntries([{ name: '2026-11-29-two.md', rows: ['| a | b | "c" |', '| d | e | "f" |'] }, { name: 'Notes.md', rows: ['| a | b | "c" |'] }]).length).toBe(2);
+    const spec = [{ file: 'tests/mocked/x.spec.js', text: "  test('a pretend bug that came back once @regression', async () => {" }];
+    expect(Caught.unlisted([], spec)).toHaveLength(1);   // no entry: the guard fails
+    expect(Caught.unlisted(['| 29 Nov 2026 | pretend | "a pretend bug that came back once @regression" |'], spec)).toEqual([]);   // an entry file row: it passes
+    const md = read('TESTS.md');
+    expect(md).toContain('tests/caught/');
+    expect(read('.github/pull_request_template.md')).toContain('tests/caught/');
   });
 
   test('the pull request checklist still asks "Bug fix? Regression test added?"', () => {
@@ -107,6 +114,37 @@ test.describe('Alarm wiring @ci-guard', () => {
     expect(evaluate({ protected: true, protection: on }, wf, null).problems).toEqual([]); // could not read: no false alarm
   });
 
+  // 27 Nov 2026: packages.microsoft.com answered 403 in `playwright install-deps` and failed the publish gate (#818 merged
+  // but not published) and the live check. Every browser install goes through tools/ci-local/browser-deps.sh instead.
+  test('no workflow installs the browser libraries without the apt-403 guard (third-party source removed, two tries) @regression', () => {
+    const direct = [];
+    fs.readdirSync(path.join(REPO, '.github', 'workflows')).forEach((f) => {
+      read('.github/workflows/' + f).split('\n').forEach((l, i) => {
+        if (/npx playwright install(-deps| --with-deps)/.test(l)) direct.push(`${f}:${i + 1}: ${l.trim()}`);
+      });
+    });
+    expect(direct, 'use bash tools/ci-local/browser-deps.sh (deps|install) instead').toEqual([]);
+    const sh = read('tools/ci-local/browser-deps.sh');
+    expect(sh).toMatch(/packages\\\.microsoft\\\.com/);
+    expect(sh).toMatch(/for attempt in 1 2; do/);
+    expect(sh).toMatch(/npx playwright install-deps chromium/);
+    expect(sh).toMatch(/npx playwright install --with-deps chromium/);
+    for (const f of ['tests.yml', 'pages.yml', 'live-after-deploy.yml']) expect(read('.github/workflows/' + f), f).toContain('bash tools/ci-local/browser-deps.sh deps');
+    execFileSync('bash', ['-n', path.join(REPO, 'tools/ci-local/browser-deps.sh')]);
+  });
+
+  // 27 Nov 2026: broken "keep both sides" merges (#835, #817, #819) only showed after ~30 minutes of browser shards.
+  test('a fast syntax check runs on every pull request: parse every script file and inline script, and load every spec', () => {
+    const wf = read('.github/workflows/lint.yml');
+    expect(wf).toMatch(/\n  pull_request:/);
+    expect(wf).toMatch(/\n  syntax:\n    name: Syntax check \(fast\)\n    runs-on: [^\n]+\n    timeout-minutes: [1-9]\n/);
+    expect(wf).toContain('run: node tools/syntax-check/check.mjs --selftest');
+    expect(wf).toContain('run: node tools/syntax-check/check.mjs\n');
+    expect(wf).toMatch(/npx playwright test --list --project=mocked --project=phone/);
+    const out = execFileSync('node', ['tools/syntax-check/check.mjs', '--selftest'], { cwd: REPO, encoding: 'utf8' });
+    expect(out).toMatch(/Self-test OK/);
+  });
+
   test('the alarm message is one technical line', () => {
     const out = execFileSync('node', ['tests/support/report-issue.js', '--state', 'red', '--label', 'x', '--results', 'none', '--note', 'drill', '--dry-run'], {
       cwd: REPO, encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '1' },
@@ -120,7 +158,8 @@ test.describe('Alarm wiring @ci-guard', () => {
     const secrets = [];
     fs.readdirSync(path.join(REPO, '.github', 'workflows')).forEach((f) => {
       // One exception: the privacy guard reads its denylist from the PRIVACY_DENYLIST secret (it can never live in this public repo).
-      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST')) secrets.push(`${f}: uses secrets.${m[1]}`); });
+      // Second: the save-script publish uses exactly its six GAS_ secrets (owner decision 29 Nov 2026), and nothing else.
+      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
     });
     expect(secrets).toEqual([]);
   });
@@ -146,30 +185,53 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
   test('the publish job needs the gate job, and the gate runs the same suite as the required check', () => {
     const wf = pages();
     expect(wf).toMatch(/publish:[\s\S]*?needs:\s*gate\n/);
-    expect(wf).toMatch(/npx playwright test --project=mocked --project=phone/);
-    expect(read('.github/workflows/tests.yml')).toMatch(/npx playwright test --project=mocked --project=phone/);
+    // Same suite: both run the same matrix command over the same lane/shard rows (desktop + phone, every spec).
+    expect(wf).toMatch(SAME_SUITE);
+    expect(read('.github/workflows/tests.yml')).toMatch(SAME_SUITE);
+    expect(matrixRows(wf)).toBe(matrixRows(read('.github/workflows/tests.yml')));
+    expect(matrixRows(wf)).not.toBe('');
   });
 
   // 27 Nov 2026: one job ran about 53 of its 60 minutes (#814 was cut off at 60), so the suite runs in shards.
   // Every shard runs the whole mocked+phone command with its own --shard=i/N; one job merges and carries the required name.
-  test('the suite runs in at least 3 shards, each with at least 2x a quarter-suite of time, merged into the one required check', () => {
+  test('the suite runs in at least 3 shards (a crawl lane and a rest lane), each with at least 2x its share of time, merged into the one required check', () => {
     const tests = read('.github/workflows/tests.yml');
-    const shards = (wf, job) => {
-      const m = new RegExp('\\n  ' + job + ':[\\s\\S]*?\\n        shard: \\[([\\d, ]+)\\]').exec(wf);
-      return m ? m[1].split(',').map((x) => Number(x.trim())) : [];
+    // Matrix rows: { lane: rest|crawl, shard: i, of: N, projects: '...' }. Each lane must list shards 1..N with none missing
+    // (a missing one would silently skip tests); together at least 3 shards.
+    const rows = (wf, job) => {
+      const sec = wf.slice(wf.indexOf('\n  ' + job + ':'));
+      return [...sec.slice(0, sec.indexOf('    steps:')).matchAll(/- \{ lane: (\w+), shard: (\d+), of: (\d+), projects: '([^']+)' \}/g)]
+        .map((m) => ({ lane: m[1], shard: Number(m[2]), of: Number(m[3]), projects: m[4] }));
     };
     for (const [wf, job] of [[tests, 'shards'], [pages(), 'gate-shards']]) {
-      const list = shards(wf, job);
+      const list = rows(wf, job);
       expect(list.length, job + ': at least 3 shards').toBeGreaterThanOrEqual(3);
-      expect(list, job + ': shards are 1..N, none missing (a missing one would skip tests)').toEqual(list.map((_, i) => i + 1));
-      expect(wf).toContain('npx playwright test --project=mocked --project=phone --shard=${{ matrix.shard }}/' + list.length);
-      // 53 min in one job on 27 Nov: a shard needs at least 2x its share of that.
+      expect([...new Set(list.map((r) => r.lane))].sort(), job + ': the two lanes').toEqual(['crawl', 'rest']);
+      for (const lane of ['crawl', 'rest']) {
+        const l = list.filter((r) => r.lane === lane);
+        expect(l.map((r) => r.shard), job + ' ' + lane + ': shards 1..N, none missing').toEqual(l.map((_, i) => i + 1));
+        expect(new Set(l.map((r) => r.of)), job + ' ' + lane + ': one N').toEqual(new Set([l.length]));
+      }
+      expect(list.filter((r) => r.lane === 'rest').every((r) => r.projects === '--project=mocked --project=phone'), job + ': rest runs desktop and phone').toBe(true);
+      expect(list.filter((r) => r.lane === 'crawl').every((r) => r.projects === '--project=mocked'), job + ': crawl runs the desktop crawl').toBe(true);
+      expect(wf).toContain('npx playwright test ${{ matrix.projects }} --shard=${{ matrix.shard }}/${{ matrix.of }}');
+      expect(wf).toContain('PW_LANE: ${{ matrix.lane }}');
+      // At least 2x the slowest shard's last measured run, and 2x its share of the 53-minute single-job run.
       const t = Number(new RegExp('\\n  ' + job + ':[\\s\\S]*?\\n    timeout-minutes:\\s*(\\d+)').exec(wf)[1]);
+      expect(t, job + ' timeout vs measured slowest shard').toBeGreaterThanOrEqual(2 * SLOWEST_SHARD_MIN);
       expect(t, job + ' timeout').toBeGreaterThanOrEqual(Math.ceil((2 * 53) / list.length));
     }
+    // The lanes split on one regex, used both ways, so every test is in exactly one lane (unset = everything, for local runs).
+    const cfg = read('playwright.config.js');
+    expect(cfg).toContain("LANE === 'crawl' ? { testMatch: CRAWL } : LANE === 'rest' ? { testIgnore: CRAWL } : {}");
+    expect(cfg).toMatch(/name: 'mocked',\n\s+testDir: '\.\/tests\/mocked',\n\s+\.\.\.laneFilter,/);
     // The required check: the merge job keeps the name, waits for every shard, still reports when one fails, and is red unless all passed.
-    expect(tests).toMatch(/\n  tests:\n    name: Browser tests \(pretend Google and Drive\)\n    needs: shards\n    if: \$\{\{ !cancelled\(\) \}\}/);
+    expect(tests).toMatch(/\n  tests:\n    name: Browser tests \(pretend Google and Drive\)\n    needs: \[shards, unit\]\n    if: \$\{\{ !cancelled\(\) \}\}/);
     expect(tests).toContain('test "${{ needs.shards.result }}" = success');
+    // 27 Nov 2026: the node unit tests are part of the same required check (save script and page helpers, no browser)
+    expect(tests).toContain('test "${{ needs.unit.result }}" = success');
+    expect(tests).toMatch(/\n  unit:\n[\s\S]*?run: npm test\n        working-directory: cdhub-write\n[\s\S]*?run: npm run test:unit\n/);
+    expect(JSON.parse(read('cdhub-write/package.json')).scripts.test).toBe('node --test tests/*.test.js');
     expect(tests).toMatch(/fail-fast: false/);
     expect(pages()).toContain('test "${{ needs.gate-shards.result }}" = success');
   });
@@ -251,7 +313,7 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(read('.github/workflows/tests.yml')).toMatch(/group: tests-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n {2}cancel-in-progress: true/);
     // The publish gate still runs the full suite on every push to main while the repo is public.
     expect(pages()).toMatch(/push:\n\s+branches: \[main\]/);
-    expect(pages()).toMatch(/npx playwright test --project=mocked --project=phone/);
+    expect(pages()).toMatch(SAME_SUITE);
     // Small checks: once per pull request push and on main, not on every branch push as well.
     for (const f of ['gate.yml', 'lint.yml']) {
       expect(on(f), f).toMatch(/\n {2}push:\n {4}branches: \[main\]\n/);
@@ -289,11 +351,26 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     const wf = read('.github/workflows/live-after-deploy.yml');
     expect(wf).toMatch(/npx playwright test --project=live-features/);
     expect(wf).toMatch(/LIVE_FEATURES: '1'/);
-    expect(wf).toMatch(/report-issue\.js --state red --label live-site-red --title "cdhub: live feature check failed" --sha "\$MERGED_SHA" --failed /);
+    expect(wf).toMatch(/report-issue\.js --state red --label live-site-red --title "cdhub: live feature check failed" --sha "\$DEPLOYED_SHA" --failed /);
     expect(read('playwright.config.js')).toMatch(/name: 'live-features'[\s\S]*?grep: \/@live\\b\//);
     const live = fs.readdirSync(path.join(REPO, 'tests', 'mocked')).filter((f) => f.endsWith('.spec.js'))
       .flatMap((f) => [...read('tests/mocked/' + f).matchAll(/^\s*test\((['`])(?:(?!\1).|\\\1)*@live\b/gm)]);
     expect(live.length).toBeGreaterThanOrEqual(8);
+  });
+
+  // 27 Nov 2026 (issue #847): the job checked out main HEAD, newer than the deployed commit after a cancelled publish,
+  // so @live tests ran against older pages and failed. It must check out and report the commit the publish run deployed.
+  test('the live check after deploy tests the deployed commit, reports it, and an apt outage cannot skip the checks @regression', () => {
+    const wf = read('.github/workflows/live-after-deploy.yml');
+    expect(wf).toMatch(/DEPLOYED_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/);
+    expect(wf).toMatch(/uses: actions\/checkout@[0-9a-f]{40} # [^\n]+\n {8}with:\n {10}ref: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/);
+    expect(wf).toContain('test "$(git rev-parse HEAD)" = "$DEPLOYED_SHA"');
+    // Both red paths name the deployed commit.
+    expect(wf.match(/report-issue\.js --state red [^\n]*--sha "\$DEPLOYED_SHA"/g) || []).toHaveLength(2);
+    // Run 728: an apt 403 in install-deps skipped the live-smoke step, so the issue could never close.
+    expect(wf).toMatch(/browser-deps\.sh deps/);
+    expect(wf).toMatch(/continue-on-error: true\n {8}run: bash tools\/ci-local\/browser-deps\.sh deps/);
+    expect(wf).not.toMatch(/summary\.js smoke-results\.json &&/);
   });
 
   test('the live check after deploy listens for the new publish workflow by its exact name', () => {
@@ -312,4 +389,65 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     });
     expect(bad).toEqual([]);
   });
+});
+
+test.describe('Save script publishes only after the tests, to the same deployment @ci-guard', () => {
+  const wf = () => read('.github/workflows/script-publish.yml');
+  test('it runs only after "Publish site (after tests)" passed on a push to main, or by hand; never on a pull request', () => {
+    const w = wf();
+    expect(w).toMatch(/workflow_run:\s*\n\s*workflows: \['Publish site \(after tests\)'\]/);
+    expect(w).toMatch(/workflow_run\.conclusion == 'success'/);
+    expect(w).not.toMatch(/^\s*pull_request(_target)?:/m);
+    expect(read('.github/workflows/pages.yml')).toMatch(/^name: Publish site \(after tests\)$/m);
+  });
+  test('one publish at a time, never cancelled half way', () => {
+    expect(wf()).toMatch(/concurrency:\s*\n\s*group: script-publish\s*\n\s*cancel-in-progress: false/);
+  });
+  test('the save-script tests run before the publish, and the secret values are masked', () => {
+    const w = wf();
+    expect(w.indexOf('npm ci && npm test')).toBeGreaterThan(0);
+    expect(w.indexOf('npm ci && npm test')).toBeLessThan(w.indexOf('node tools/script-publish/publish.mjs'));
+    expect(w).toMatch(/::add-mask::/);
+    const used = [...new Set([...w.matchAll(/secrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))].sort();
+    expect(used).toEqual(GAS_SECRETS.slice().sort());
+  });
+  test('the publish tool updates the existing deployment and never makes a new one', () => {
+    const t = read('tools/script-publish/publish.mjs');
+    expect(t).toMatch(/base \+ '\/deployments\/' \+ encodeURIComponent\(env\.GAS_DEPLOYMENT_ID\), \{ method: 'PUT'/);
+    expect(t).not.toMatch(/'\/deployments'\s*,\s*\{\s*method:\s*'POST'/);
+    expect(t).not.toMatch(/base \+ '\/deployments',/);
+  });
+});
+
+// 29 Nov 2026 (save audit): the owner could not tell which saves worked live. Every table and action the save script accepts
+// is listed in tests/live/save-coverage.js with the @live test that proves the deployed page sends it, or why there is none.
+test('every save the script accepts has a named @live test, or says why not (tests/live/save-coverage.js)', () => {
+  const cover = require('../live/save-coverage');
+  const specs = read('cdhub-write/apps-script/Specs.gs');
+  const tableBlock = specs.slice(specs.indexOf('var TABLES = {'), specs.indexOf('var PROPOSED_TABLES'));
+  const scriptTables = [...tableBlock.matchAll(/^ {2}([a-z_]+): \{$/gm)].map((m) => m[1]);
+  const web = read('cdhub-write/apps-script/Web.gs'), sink = read('cdhub-write/apps-script/Sink.gs');
+  const scriptActions = new Set([...web.matchAll(/action === '([a-z_]+)'/g), ...sink.matchAll(/req\.action [!=]== '([a-z_]+)'/g)].map((m) => m[1]));
+  scriptActions.delete('read');
+  expect(scriptTables.length, 'Specs.gs TABLES was not found').toBeGreaterThan(20);
+  expect(scriptActions.has('add') && scriptActions.has('weighing'), 'Web.gs / Sink.gs actions were not found').toBe(true);
+  expect(scriptTables.filter((t) => !(t in cover.tables)), 'tables the script accepts with no line in save-coverage.js').toEqual([]);
+  expect([...scriptActions].filter((a) => !(a in cover.actions)), 'actions the script accepts with no line in save-coverage.js').toEqual([]);
+  expect(Object.keys(cover.tables).filter((t) => !scriptTables.includes(t)), 'save-coverage.js tables the script no longer has').toEqual([]);
+  expect(Object.keys(cover.actions).filter((a) => !scriptActions.has(a)), 'save-coverage.js actions the script no longer has').toEqual([]);
+
+  const titles = {};   // file -> every test title in it (any test helper: test, plain, asOwner, fresh ...)
+  fs.readdirSync(path.join(REPO, 'tests', 'mocked')).filter((f) => f.endsWith('.spec.js')).forEach((f) => {
+    const s = read('tests/mocked/' + f);
+    titles[f.replace(/\.spec\.js$/, '')] = [...s.matchAll(/\b[A-Za-z_$][\w$]*(?:\.(?:only|skip|fixme))?\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*,\s*async/g)].map((m) => m[2].replace(/\\(.)/g, '$1'));
+  });
+  const problems = [];
+  [['table', cover.tables], ['action', cover.actions], ['check', cover.checks]].forEach(([kind, list]) => Object.entries(list).forEach(([key, v]) => {
+    if (v && typeof v === 'object') { if (!v.none || !v.owner) problems.push(`${kind} ${key}: a line with no test must give none and owner`); return; }
+    const [file, start] = String(v).split(' › ');
+    const hits = (titles[file] || []).filter((t) => t.startsWith(start));
+    if (hits.length !== 1) problems.push(`${kind} ${key}: "${v}" matches ${hits.length} tests`);
+    else if (!/(^|\s)@live\b/.test(hits[0])) problems.push(`${kind} ${key}: "${hits[0]}" is not tagged @live`);
+  }));
+  expect(problems).toEqual([]);
 });

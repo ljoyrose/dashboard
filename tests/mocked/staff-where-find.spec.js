@@ -76,3 +76,33 @@ test('find: no match says so; deleting the text shows every dog again', async ({
   await expect(visible(page)).toHaveCount(3);
   await expect(page.locator('#where-none')).toBeHidden();
 });
+
+// Save audit 29 Nov 2026: BLD-occupancy_check had one row live (17 Nov), so the daily confirm is checked on the deployed page.
+test('All the rest unmoved saves one occupancy_check with every dog in the list and no move @live', async ({ page }) => {
+  const posts = [];
+  await open(page, posts);
+  await page.getByRole('button', { name: /All the rest unmoved/ }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ table: 'occupancy_check', fields: { moved_count: 0 } });
+  expect([].concat(posts[0].fields.dog_ids).sort()).toEqual(['dog-1', 'dog-2', 'dog-3']);
+  await expect(page.getByText('Confirmed 3 dogs unmoved.')).toBeVisible();
+});
+
+/* 29 Nov 2026: where.js drew the list twice (a merge left a second locationConfirm call with no onMoved), so the second
+   list replaced the first and a move made on Where never reached the page's loaded list: Where opened again still showed
+   the old room. */
+test('Where shows each dog once, and a move there is kept when Where opens again @regression @live', async ({ page }) => {
+  const posts = [];
+  await open(page, posts);
+  await expect(page.getByRole('heading', { name: 'Where is everyone?' })).toHaveCount(1);
+  for (const name of ['Dog A-ram', 'Dog B', 'Ram Dog C']) await expect(page.locator('.bs-dog-name', { hasText: new RegExp('^' + name + '$') })).toHaveCount(1);
+  const card = page.locator('[data-dog="dog-1"]');
+  await expect(card.locator('.bs-dog-was')).toHaveText('Last recorded: P1');
+  await card.getByRole('button', { name: 'Moved' }).click();
+  await page.getByLabel('Dog A-ram new room').selectOption({ label: 'P2' });
+  await card.getByRole('button', { name: 'Save move' }).click();
+  await expect.poll(() => posts.filter((b) => b.table === 'occupancy').length).toBe(1);
+  await page.goto('cdhub/staff/#m/rooms');
+  await page.goto('cdhub/staff/#m/where');
+  await expect(page.locator('[data-dog="dog-1"] .bs-dog-was')).toHaveText('Last recorded: P2');
+});

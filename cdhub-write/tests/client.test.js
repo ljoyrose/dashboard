@@ -417,7 +417,7 @@ domTest('Bloodline: pasting a wrong address is refused; a right one turns saving
   assert.ok(!post.url.includes('CODE123456'));
 });
 
-domTest('Bloodline patch: only ADDS lines (two stages, the scripts, one mount call); touches nothing of Lisa\'s page', () => {
+domTest('Bloodline patch: only ADDS lines (two stages, the scripts, one mount call); touches nothing of the owner\'s page', () => {
   const patch = read('wired/bloodline-wiring.patch');
   const body = patch.split('\n').filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
   const removed = body.filter((l) => l.startsWith('-'));
@@ -504,7 +504,7 @@ function scriptFake(over = {}) {
     const b = JSON.parse(init.body);
     if (b.action === 'read') {
       if (st.reads && st.reads[b.table]) return { json: async () => st.reads[b.table] };
-      if (!rd[b.table]) return { json: async () => ({ ok: false, code: 'NOT_ALLOWED', message: 'Lisa has not allowed your role to see this list.' }) };
+      if (!rd[b.table]) return { json: async () => ({ ok: false, code: 'NOT_ALLOWED', message: 'The owner has not allowed your role to see this list.' }) };
       return { json: async () => ({ ok: true, result: { table: b.table, fields: Object.keys(rd[b.table][0] || {}), rows: rd[b.table], count: rd[b.table].length, scope: 'all rows' } }) };
     }
     return { json: async () => st.saveReply };
@@ -542,7 +542,7 @@ test('readMany: area, subject and occupancy are required; subject_status may be 
   const s = mkSave(srv); await s.checkStatus(); s.setCode('C');
   const ok = await s.readMany(['area', 'subject', 'occupancy', 'subject_status']);
   assert.equal(ok.ok, true); assert.deepEqual(ok.tables.subject_status, []);
-  const srv2 = scriptFake({ reads: { occupancy: { ok: false, code: 'NOT_ALLOWED', message: 'Lisa has not allowed your role to see this list.' } } });
+  const srv2 = scriptFake({ reads: { occupancy: { ok: false, code: 'NOT_ALLOWED', message: 'The owner has not allowed your role to see this list.' } } });
   const s2 = mkSave(srv2); await s2.checkStatus(); s2.setCode('C');
   const no = await s2.readMany(['area', 'subject', 'occupancy', 'subject_status']);
   assert.equal(no.ok, false); assert.match(no.message, /not allowed/);
@@ -1217,6 +1217,21 @@ test('a kept entry resent after a lost answer and answered DUPLICATE leaves the 
   assert.equal(s.outbox.refused().length, 0);
 });
 
+test('outbox: kept temperature readings are sent before older kept entries of other kinds (temps first) @regression', async () => {
+  const local = memStore(), posts = [];
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) };
+    posts.push(JSON.parse(init.body).request_id); return { json: async () => ({ ok: true, result: { id: 'x' } }) };
+  };
+  const t0 = Date.now();
+  const item = (id, table, m) => ({ id, at: new Date(t0 - m * 60000).toISOString(), body: { v: 1, request_id: id, table, action: 'add', fields: {} } });
+  local.setItem('bld.outbox', JSON.stringify([item('r-job-0001', 'check_log', 9), item('r-temp-0001', 'area_reading', 5), item('r-job-0002', 'check_log', 4), item('r-temp-0002', 'area_reading', 1)]));
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  assert.equal(await s.outbox.flush(), 0);
+  assert.deepEqual(posts, ['r-temp-0001', 'r-temp-0002', 'r-job-0001', 'r-job-0002']);
+});
+
 test('outbox: kept entries are sent at once when the page is shown again (tab back, phone unlocked, page restored) @regression', async () => {
   const local = memStore(), posts = [];
   let online = false;
@@ -1279,4 +1294,48 @@ test('outbox: as the page is hidden, kept entries are handed to the browser with
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(s.outbox.count(), 0);
   assert.deepEqual(s.outbox.refused(), [], 'the DUPLICATE after a keepalive is saved, never Not saved');
+// the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
+test('submitMany: one add_many request for a list; each item kept until its own answer; old script falls back one by one; no answer keeps all @regression', async () => {
+  const local = memStore(); const posts = []; let mode = 'many'; let release; let gate = null;
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+    const b = JSON.parse(init.body); posts.push(b);
+    if (gate) await gate;
+    if (mode === 'offline') throw new Error('offline');
+    if (b.action === 'add_many') {
+      if (mode === 'old') return { json: async () => ({ ok: false, code: 'BAD_REQUEST', message: 'Unknown action.' }) };
+      return { json: async () => ({ ok: true, result: { status: 'many', items: b.items.map((it, i) => (i === 1 ? { request_id: it.request_id, ok: false, code: 'INVALID', message: 'Say which room.' } : { request_id: it.request_id, ok: true, result: { status: 'saved', id: 'rdg-' + i } })) } }) };
+    }
+    return { json: async () => ({ ok: true, result: { status: 'saved', id: 'one' } }) };
+  };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC'); s.setLookups({ area: [{ id: 'area-t1' }] });
+  await s.checkStatus();
+  const list = ['rq-item-0001', 'rq-item-0002', 'rq-item-0003'].map((id) => ({ fields: { area_id: 'area-t1', min_c: '12.0', max_c: '18.0' }, requestId: id }));
+  // kept on the device while the list is in flight, without the code
+  gate = new Promise((r) => { release = r; });
+  const pending = s.submitMany('area_reading', list);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(s.outbox.count(), 3);
+  assert.ok(!local.m['bld.outbox'].includes('"ABC"'));
+  release(); gate = null;
+  const rs = await pending;
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].action, 'add_many');
+  assert.deepEqual(posts[0].items.map((x) => x.request_id), ['rq-item-0001', 'rq-item-0002', 'rq-item-0003']);
+  assert.deepEqual(rs.map((r) => r.ok), [true, false, true]);
+  assert.equal(rs[1].message, 'Say which room.');
+  assert.equal(s.outbox.count(), 0, 'saved and refused items leave the box');
+  // a script with no list save yet: the same items go one at a time, same ids
+  mode = 'old'; posts.length = 0;
+  const again = list.map((x, i) => ({ fields: x.fields, requestId: 'rq-old-000' + i }));
+  const rs2 = await s.submitMany('area_reading', again);
+  assert.deepEqual(posts.map((b) => b.action), ['add_many', 'add', 'add', 'add']);
+  assert.deepEqual(posts.slice(1).map((b) => b.request_id), ['rq-old-0000', 'rq-old-0001', 'rq-old-0002']);
+  assert.ok(rs2.every((r) => r.ok));
+  // no answer: every item stays kept for a resend
+  mode = 'offline';
+  const rs3 = await s.submitMany('area_reading', list.map((x, i) => ({ fields: x.fields, requestId: 'rq-off-000' + i })));
+  assert.ok(rs3.every((r) => r.ok === false && r.kept === true));
+  assert.equal(s.outbox.count(), 3);
 });
