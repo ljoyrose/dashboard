@@ -289,7 +289,7 @@ function sinkSpecFor_(req, who) {
 
 /**
  * MANY ADDS IN ONE REQUEST (OV12 20 Nov 2026: a round of 36 readings was 36 requests, each paying sign-in, the room-moves
- * pass and its own wait for the lock). {action:'add_many', code, items:[{request_id, table, fields}]}: signed in once,
+ * pass and its own wait for the lock). {action:'add_many', code, items:[{request_id, table, fields, action?}]}: signed in once,
  * one lock, each item checked and saved exactly as a single add (its own repeat checks, its own request id, remembered
  * for 6 hours like a single save, so any later resend of one item gets its first answer). One item refused does not stop
  * the rest. Returns {items:[{request_id, ok, result} or {request_id, ok:false, code, message, fields}]} in the order sent.
@@ -352,9 +352,21 @@ function sinkHandleMany_(req, now, nowMs) {
       try {
         var known = cache.get('rid:' + rid);
         if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
-        var one = { v: 1, request_id: rid, action: 'add', table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
-        if (it.values && typeof it.values === 'object') one.values = it.values;   // a check's form answers go with their item (22 Nov 2026)
+        // 29 Nov 2026 (the owner's daily records import, one whole-site save per row at 17-37 s each): an item may be a
+        // whole-site tap (add_site) too. It is checked and written exactly as a single add_site, on its own (never staged),
+        // after any rows already accepted in this list, and it keeps its own request id.
+        var act = it.action === 'add_site' ? 'add_site' : 'add';
+        var one = { v: 1, request_id: rid, action: act, table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
+        if (act === 'add' && it.values && typeof it.values === 'object') one.values = it.values;   // a check's form answers go with their item (22 Nov 2026)
         var spec = sinkSpecFor_(one, who);
+        if (act === 'add_site') {
+          if (held.defer.length) flushStaged_();
+          var rs = sinkSiteProcess_(spec, one, who, now, nowMs);
+          cache.put('rid:' + rid, JSON.stringify(rs), BLD.LIMITS.REQUEST_CACHE_SEC);
+          out[i] = { request_id: rid, ok: true, result: rs };
+          held.read = null; held.extra = [];   // the log moved: the next item reads it again
+          return;
+        }
         var stage = one.action === 'add' && !one.values && !spec.qrKind;
         if (held.defer.length && (!stage || !sameRead_(spec, one))) flushStaged_();
         var n0 = held.defer.length;

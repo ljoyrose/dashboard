@@ -115,6 +115,25 @@ test.describe('Alarm wiring @ci-guard', () => {
     expect(evaluate({ protected: true, protection: on }, wf, null).problems).toEqual([]); // could not read: no false alarm
   });
 
+  // 27 Nov 2026: packages.microsoft.com answered 403 in `playwright install-deps` and failed the publish gate (#818 merged
+  // but not published) and the live check. Every browser install goes through tools/ci-local/browser-deps.sh instead.
+  test('no workflow installs the browser libraries without the apt-403 guard (third-party source removed, two tries) @regression', () => {
+    const direct = [];
+    fs.readdirSync(path.join(REPO, '.github', 'workflows')).forEach((f) => {
+      read('.github/workflows/' + f).split('\n').forEach((l, i) => {
+        if (/npx playwright install(-deps| --with-deps)/.test(l)) direct.push(`${f}:${i + 1}: ${l.trim()}`);
+      });
+    });
+    expect(direct, 'use bash tools/ci-local/browser-deps.sh (deps|install) instead').toEqual([]);
+    const sh = read('tools/ci-local/browser-deps.sh');
+    expect(sh).toMatch(/packages\\\.microsoft\\\.com/);
+    expect(sh).toMatch(/for attempt in 1 2; do/);
+    expect(sh).toMatch(/npx playwright install-deps chromium/);
+    expect(sh).toMatch(/npx playwright install --with-deps chromium/);
+    for (const f of ['tests.yml', 'pages.yml', 'live-after-deploy.yml']) expect(read('.github/workflows/' + f), f).toContain('bash tools/ci-local/browser-deps.sh deps');
+    execFileSync('bash', ['-n', path.join(REPO, 'tools/ci-local/browser-deps.sh')]);
+  });
+
   // 27 Nov 2026: broken "keep both sides" merges (#835, #817, #819) only showed after ~30 minutes of browser shards.
   test('a fast syntax check runs on every pull request: parse every script file and inline script, and load every spec', () => {
     const wf = read('.github/workflows/lint.yml');
@@ -350,8 +369,8 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     // Both red paths name the deployed commit.
     expect(wf.match(/report-issue\.js --state red [^\n]*--sha "\$DEPLOYED_SHA"/g) || []).toHaveLength(2);
     // Run 728: an apt 403 in install-deps skipped the live-smoke step, so the issue could never close.
-    expect(wf).toMatch(/install-deps chromium/);
-    expect(wf).toMatch(/continue-on-error: true\n {8}run: npx playwright install-deps chromium/);
+    expect(wf).toMatch(/browser-deps\.sh deps/);
+    expect(wf).toMatch(/continue-on-error: true\n {8}run: bash tools\/ci-local\/browser-deps\.sh deps/);
     expect(wf).not.toMatch(/summary\.js smoke-results\.json &&/);
   });
 
@@ -399,4 +418,37 @@ test.describe('Save script publishes only after the tests, to the same deploymen
     expect(t).not.toMatch(/'\/deployments'\s*,\s*\{\s*method:\s*'POST'/);
     expect(t).not.toMatch(/base \+ '\/deployments',/);
   });
+});
+
+// 29 Nov 2026 (save audit): the owner could not tell which saves worked live. Every table and action the save script accepts
+// is listed in tests/live/save-coverage.js with the @live test that proves the deployed page sends it, or why there is none.
+test('every save the script accepts has a named @live test, or says why not (tests/live/save-coverage.js)', () => {
+  const cover = require('../live/save-coverage');
+  const specs = read('cdhub-write/apps-script/Specs.gs');
+  const tableBlock = specs.slice(specs.indexOf('var TABLES = {'), specs.indexOf('var PROPOSED_TABLES'));
+  const scriptTables = [...tableBlock.matchAll(/^ {2}([a-z_]+): \{$/gm)].map((m) => m[1]);
+  const web = read('cdhub-write/apps-script/Web.gs'), sink = read('cdhub-write/apps-script/Sink.gs');
+  const scriptActions = new Set([...web.matchAll(/action === '([a-z_]+)'/g), ...sink.matchAll(/req\.action [!=]== '([a-z_]+)'/g)].map((m) => m[1]));
+  scriptActions.delete('read');
+  expect(scriptTables.length, 'Specs.gs TABLES was not found').toBeGreaterThan(20);
+  expect(scriptActions.has('add') && scriptActions.has('weighing'), 'Web.gs / Sink.gs actions were not found').toBe(true);
+  expect(scriptTables.filter((t) => !(t in cover.tables)), 'tables the script accepts with no line in save-coverage.js').toEqual([]);
+  expect([...scriptActions].filter((a) => !(a in cover.actions)), 'actions the script accepts with no line in save-coverage.js').toEqual([]);
+  expect(Object.keys(cover.tables).filter((t) => !scriptTables.includes(t)), 'save-coverage.js tables the script no longer has').toEqual([]);
+  expect(Object.keys(cover.actions).filter((a) => !scriptActions.has(a)), 'save-coverage.js actions the script no longer has').toEqual([]);
+
+  const titles = {};   // file -> every test title in it (any test helper: test, plain, asOwner, fresh ...)
+  fs.readdirSync(path.join(REPO, 'tests', 'mocked')).filter((f) => f.endsWith('.spec.js')).forEach((f) => {
+    const s = read('tests/mocked/' + f);
+    titles[f.replace(/\.spec\.js$/, '')] = [...s.matchAll(/\b[A-Za-z_$][\w$]*(?:\.(?:only|skip|fixme))?\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*,\s*async/g)].map((m) => m[2].replace(/\\(.)/g, '$1'));
+  });
+  const problems = [];
+  [['table', cover.tables], ['action', cover.actions], ['check', cover.checks]].forEach(([kind, list]) => Object.entries(list).forEach(([key, v]) => {
+    if (v && typeof v === 'object') { if (!v.none || !v.owner) problems.push(`${kind} ${key}: a line with no test must give none and owner`); return; }
+    const [file, start] = String(v).split(' › ');
+    const hits = (titles[file] || []).filter((t) => t.startsWith(start));
+    if (hits.length !== 1) problems.push(`${kind} ${key}: "${v}" matches ${hits.length} tests`);
+    else if (!/(^|\s)@live\b/.test(hits[0])) problems.push(`${kind} ${key}: "${hits[0]}" is not tagged @live`);
+  }));
+  expect(problems).toEqual([]);
 });

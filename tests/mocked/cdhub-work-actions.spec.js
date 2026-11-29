@@ -67,7 +67,7 @@ plain('every waiting row has Done, Reassign and Snooze', async ({ page }) => {
   }
 });
 
-plain('Done saves one dated row, ticks, and the row leaves Waiting on you', async ({ page }) => {
+plain('Done saves one dated row, ticks, and the row leaves Waiting on you @live', async ({ page }) => {
   const sent = await openWork(page);
   await page.locator('#work-W901 [data-wk-done]').click();
   await expect(page.locator('[data-saved="good"]').first()).toContainText(/^Saved \d\d:\d\d\. W901: done\.$/);
