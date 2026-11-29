@@ -1,0 +1,1 @@
+| 29 Nov 2026 | A dog recorded as sold, gone to family or died had no way to add the sale contract, transfer paper or vet's note | "a dog taken out for good (sold) is offered proof: Take photo or Choose photo or PDF, joined to the dog as evidence; Off-site is not @regression @live" (tests/mocked/cdhub-round.spec.js) |
