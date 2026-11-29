@@ -34,7 +34,11 @@ const tables = {
   household_member: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
   subject_owner: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
   sale: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
-  fit_to_breed: { none: 'off until TABLE_ON_fit_to_breed is set; the Breed Better form that sends it (PR 911) adds its @live test', owner: 'owner (script switch)' }
+  fit_to_breed: { none: 'off until TABLE_ON_fit_to_breed is set; the Breed Better form that sends it (PR 911) adds its @live test', owner: 'owner (script switch)' },
+  inspection: { none: 'off until TABLE_ON_inspection is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  finding: { none: 'off until TABLE_ON_finding is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  credential: { none: 'off until TABLE_ON_credential is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  credential_version: { none: 'off until TABLE_ON_credential_version is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' }
 };
 
 // Actions on a table save (Sink.gs) and the dog-card, file, link, visit and score actions (Web.gs doPost). "read" is not a save.

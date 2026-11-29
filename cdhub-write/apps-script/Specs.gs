@@ -1299,6 +1299,135 @@ var TABLES = {
       if (!errors.valid_until && row.valid_until !== '' && !errors.assessed_on && row.valid_until < row.assessed_on) errors.valid_until = 'It cannot run out before the vet check.';
       if (!errors.document_id && row.document_id !== '' && !ID_RE_.test(row.document_id)) errors.document_id = 'That is not a valid id.';
     }
+  },
+
+  // ---------------------------------------------------------------- inspection
+  // 29 Nov 2026 (evidence scope 2): an inspection the owner records (an outside one, or her own internal check), so the
+  // Compliance page's Inspections list can be filled from the hub and its report kept with it (photo or PDF, a link row).
+  // Columns are the live header, column for column. kind and visibility are the words the Compliance page reads.
+  // Owner only; off until TABLE_ON_inspection is set. Rows are only added.
+  inspection: {
+    key: 'inspection',
+    file: 'BLD-inspection.csv',
+    idPrefix: 'insp',
+    columns: ['id', 'tenant_id', 'kind', 'authority', 'inspection_date', 'outcome_summary', 'visibility', 'source'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      kind:            { type: 'enum', values: ['external', 'internal'], required: true },
+      authority:       { type: 'text' },
+      inspection_date: { type: 'date', required: true },
+      outcome_summary: { type: 'text' },
+      visibility:      { type: 'enum', values: ['private', 'disclosable'] },
+      source:          { type: 'text' }
+    },
+    dupKey: ['kind', 'authority', 'inspection_date'], dupTimeCol: null,
+    stamp: function () {},
+    checkRow: function (row, errors) {
+      if (!errors.authority && row.kind === 'external' && row.authority === '') errors.authority = 'Say who inspected, e.g. the council.';
+    }
+  },
+
+  // ---------------------------------------------------------------- finding
+  // 29 Nov 2026 (evidence scope 2): one finding from an inspection, in the inspector's own words (wording_as_given) and
+  // level (finding_kind, never mapped to a grade). Columns are the live header. Owner only; off until TABLE_ON_finding.
+  finding: {
+    key: 'finding',
+    file: 'BLD-finding.csv',
+    idPrefix: 'fnd',
+    columns: ['id', 'tenant_id', 'inspection_id', 'declaration_id', 'outcome_id', 'authority', 'raised_on', 'wording_as_given', 'finding_kind',
+              'tenant_response', 'action_agreed', 'due_on', 'closed_on', 'evidence_document_id', 'notes'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [{ name: 'inspection', file: 'BLD-inspection.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      inspection_id:        { type: 'ref', lookup: 'inspection' },
+      declaration_id:       { type: 'text' },
+      outcome_id:           { type: 'text' },
+      authority:            { type: 'text' },
+      raised_on:            { type: 'date', required: true },
+      wording_as_given:     { type: 'text', required: true },
+      finding_kind:         { type: 'text' },
+      tenant_response:      { type: 'text' },
+      action_agreed:        { type: 'text' },
+      due_on:               { type: 'date' },
+      closed_on:            { type: 'date' },
+      evidence_document_id: { type: 'text' },
+      notes:                { type: 'text' }
+    },
+    dupKey: ['inspection_id', 'raised_on', 'wording_as_given'], dupTimeCol: null,
+    stamp: function () {},
+    checkRow: function (row, errors) {
+      if (!errors.inspection_id && !errors.declaration_id && row.inspection_id === '' && row.declaration_id === '') errors.inspection_id = 'Say which inspection this finding is from.';
+      if (!errors.closed_on && row.closed_on !== '' && !errors.raised_on && row.closed_on < row.raised_on) errors.closed_on = 'It cannot be closed before it was raised.';
+      ['declaration_id', 'outcome_id', 'evidence_document_id'].forEach(function (c) {
+        if (!errors[c] && row[c] !== '' && !ID_RE_.test(row[c])) errors[c] = 'That is not a valid id.';
+      });
+    }
+  },
+
+  // ---------------------------------------------------------------- credential
+  // 29 Nov 2026 (evidence scope 3): a licence or certificate held (the thing), so its renewals have something to belong to.
+  // The live list was empty. Columns are the live header. Owner only; off until TABLE_ON_credential.
+  credential: {
+    key: 'credential',
+    file: 'BLD-credential.csv',
+    idPrefix: 'crd',
+    columns: ['id', 'tenant_id', 'label', 'area_id', 'sop', 'crucial', 'issuer', 'source'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [{ name: 'area', file: 'BLD-area.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      label:   { type: 'text', required: true },
+      area_id: { type: 'ref', lookup: 'area' },
+      sop:     { type: 'text' },
+      crucial: { type: 'enum', values: ['yes', 'no'] },
+      issuer:  { type: 'text' },
+      source:  { type: 'text' }
+    },
+    dupKey: ['label', 'area_id'], dupTimeCol: null,
+    stamp: function () {},
+    checkRow: function () {}
+  },
+
+  // ---------------------------------------------------------------- credential_version
+  // 29 Nov 2026 (evidence scope 3): one dated version (a renewal) of a licence or certificate: in force from_date to
+  // to_date. The certificate itself is joined to this row with a link (photo or PDF). Columns are the live header.
+  // Owner only; off until TABLE_ON_credential_version. Rows are only added; a later version is the one in force.
+  credential_version: {
+    key: 'credential_version',
+    file: 'BLD-credential_version.csv',
+    idPrefix: 'crv',
+    columns: ['id', 'tenant_id', 'credential_id', 'from_date', 'to_date', 'source', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [{ name: 'credential', file: 'BLD-credential.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      credential_id: { type: 'ref', lookup: 'credential', required: true },
+      from_date:     { type: 'date', required: true },
+      to_date:       { type: 'date' },
+      source:        { type: 'text' }
+    },
+    dupKey: ['credential_id', 'from_date', 'to_date'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_by = ctx.whoId || ctx.who; row.set_on = ctx.today || String(ctx.nowIso || '').slice(0, 10); },
+    checkRow: function (row, errors) { checkDates_(row, errors); }
   }
 };
 
