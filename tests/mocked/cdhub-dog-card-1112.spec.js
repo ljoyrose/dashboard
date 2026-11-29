@@ -35,6 +35,51 @@ const dog = (page) => page.locator('#rows article.dc');
 async function openMore(page) { await dog(page).locator('details[data-k="more"] > summary').click(); await dog(page).locator('details.vacc > summary').click(); }
 
 test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
+  // the owner 29 Nov 2026: "take image as well as upload ... for all items needing verification". A vaccination or a
+  // medicine given had no way to add the card, label or vet's note (a pasted link only, or nothing).
+  test('a vaccination and a medicine given each offer proof after the save: Take photo and Choose photo or PDF, joined to the row @regression @live', async ({ page, guard }) => {
+    put(guard.world, 'BLD-dispense.csv', csv('id,subject_id,given_on,product,dose_volume,route,note', []));
+    await open(page, guard);
+    const bodies = await saves(page, (b) => ({ ok: true, result: { status: 'saved', id: b.action === 'vaccination' ? 'v-new' : b.action === 'file_add' ? 'fil-9' : 'lnk-' + Date.now() } }));
+    await page.evaluate(() => go('dogs/sub-x1'));
+    await openMore(page);
+    const f = dog(page).locator('form[data-vax-form]');
+    await f.locator('input[name=on]').fill('2026-02-01');
+    await f.locator('input[name=product]').fill('Pretend L4');
+    await f.locator('button[type=submit]').click();
+    const vax = dog(page).locator('[data-proof-for="vaccination"]');
+    await expect(vax).toContainText('A photo or PDF of the vaccination card, or skip.');
+    await expect(vax.getByRole('button', { name: 'Take photo' })).toBeVisible();
+    await expect(vax.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+    expect(await vax.locator('input[type=file]').getAttribute('accept')).toContain('application/pdf');
+    await vax.locator('input[type=file]').setInputFiles({ name: 'card.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await expect(vax).toContainText('Photo kept with the record');
+    expect(bodies.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'vaccination-card.pdf' });
+    expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'vaccination', from_id: 'v-new', role: 'evidence', to_table: 'files', to_id: 'fil-9' });
+    // a medicine given: the row gets an id so the label photo can be joined to it
+    bodies.length = 0;
+    let written = '';
+    await page.route('https://www.googleapis.com/upload/drive/v3/files/**', async (route) => {
+      written = route.request().postData() || '';
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"x"}' });
+    });
+    await dog(page).locator('details.meds > summary').click();
+    const m = dog(page).locator('details.meds form.dcs-form');
+    await m.locator('input[name=product]').fill('Pretend wormer');
+    await m.locator('button[type=submit]').click();
+    const med = dog(page).locator('[data-proof-for="dispense"]');
+    await expect(med).toContainText('label or the vet');
+    await expect(med.getByRole('button', { name: 'Take photo' })).toBeVisible();
+    await expect(med.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+    await expect(m.locator('button[type=submit]')).toContainText('Saved');
+    const line = written.split(/\r?\n/).filter((l) => l.indexOf('Pretend wormer') >= 0)[0] || '';
+    const id = line.split(',')[0];
+    expect(id).toMatch(/^dsp-[0-9a-f]{24}$/);
+    await med.locator('input[type=file]').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+    await expect(med).toContainText('Photo kept with the record');
+    expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'dispense', from_id: id, role: 'evidence', to_table: 'files' });
+  });
+
   test('weight graph: small line on the card, a labelled graph in the fold and in the weighings panel', async ({ page, guard }) => {
     await open(page, guard);
     await page.evaluate(() => go('dogs/sub-x1'));

@@ -2581,6 +2581,8 @@ async function saveMed(evt,dogId,nameSlug,form){
  btn.textContent='saving…';btn.disabled=true;
  var fields={given_on:form.on.value,product:form.product.value,dose_volume:form.dose.value,
    route:form.route.value,note:form.note.value,subject_id:'sub-'+nameSlug,source:'dashboard'};
+ /* a row id, when the file has the column, so a photo or PDF (label, batch, vet note) can be joined to it (the owner 29 Nov 2026) */
+ var rid='dsp-'+Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)),function(b){return('0'+b.toString(16)).slice(-2);}).join('');
  try{
   var fileId=window._driveIds&&window._driveIds['BLD-dispense.csv'];
   if(!fileId){btn.textContent='no file';btn.disabled=false;return false;}
@@ -2588,6 +2590,7 @@ async function saveMed(evt,dogId,nameSlug,form){
     {headers:{Authorization:'Bearer '+window.TOKEN}}).then(function(r){return r.text();});
   var lines=existing.trimEnd().split('\n');
   var cols=lines[0].split(',').map(function(c){return c.replace(/^"|"$/g,'').trim();});
+  if(cols.indexOf('id')>=0) fields.id=rid;
   function csvVal(v){v=String(v===undefined||v===null?'':v);return(v.indexOf(',')>=0||v.indexOf('"')>=0||v.indexOf('\n')>=0)?'"'+v.replace(/"/g,'""')+'"':v;}
   var row=cols.map(function(c){return csvVal(fields[c]);}).join(',');
   var updated=existing.trimEnd()+'\n'+row;
@@ -2596,7 +2599,8 @@ async function saveMed(evt,dogId,nameSlug,form){
   var body='--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+meta+'\r\n--'+boundary+'\r\nContent-Type: text/csv\r\n\r\n'+updated+'\r\n--'+boundary+'--';
   var res=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=multipart&supportsAllDrives=true',
     {method:'PATCH',headers:{Authorization:'Bearer '+window.TOKEN,'Content-Type':'multipart/related; boundary="'+boundary+'"'},body:body});
-  if(res.ok){btn.innerHTML=saveHtml('Saved '+hhmmNow());btn.disabled=true;}
+  if(res.ok){btn.innerHTML=saveHtml('Saved '+hhmmNow());btn.disabled=true;
+   if(fields.id) hubProofOffer(form,'dispense',fields.id,'medicine.jpg','Medicine given: '+fields.product);}
   else{btn.textContent='Not saved: the medicines list could not be updated';btn.disabled=false;}
  }catch(e){btn.textContent='Not saved: the connection failed';btn.disabled=false;}
  return false;
@@ -3915,7 +3919,9 @@ document.addEventListener('submit',async function(ev){
   if(!vr.ok){ showSave(vmsg,sinkMsg(vr)); return; }
   var vd=CD._byId[vid]; if(vd){ vd.vacc.push({id:(vr.result&&vr.result.id)||'',on:f.on.value,kind:'vaccination',product:String(f.product.value).trim(),covers:covers,vet:String(f.vet.value||'').trim(),card:card,titre:'',protective:'',due:'',dueSrc:''});
    vd.vacc.sort(function(a,b){return a.on<b.on?-1:(a.on>b.on?1:0);}); }
-  drawDogs(); vaxReopen(vid,sinkMsg(vr)); }
+  drawDogs(); vaxReopen(vid,sinkMsg(vr));
+  var vm=document.querySelector('#rows article.dc[data-dog="'+vid+'"] [data-vax-msg]'), vrid=vr.result&&vr.result.id;
+  if(vm&&vrid&&vr.result.status!=='queued') hubProofOffer(vm,'vaccination',vrid,'vaccination-card.jpg','Vaccination: '+String(f.product.value||'').trim()); }
 });
 document.addEventListener('click',async function(ev){
  var eb=ev.target&&ev.target.closest?ev.target.closest('[data-dog-edit],[data-dog-edit-at],[data-dedit-cancel]'):null;
@@ -6170,6 +6176,15 @@ function hubPhotoSender(){
  function norm(j){ return j&&j.ok?{ok:true,id:(j.result||{}).id}:{ok:false,message:(j&&j.message)||'Not saved.'}; }
  return {fileAdd:function(f){ return sinkSend({action:'file_add',fields:f}).then(norm); },
   linkAdd:function(f){ return sinkSend({action:'link_add',fields:f}).then(function(j){ if(j&&j.ok) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(j.result||{}).id||''},f)); return norm(j); }); }};
+}
+/* Proof after a dog-card save (the owner 29 Nov 2026: "take image as well as upload" wherever proof is needed): the shared
+   offer, Take photo / Choose photo or PDF / Skip, placed after `after`, joined to fromTable/id as evidence. Optional. */
+function hubProofOffer(after,fromTable,id,name,source){
+ var P=window.BLDEvidencePhoto; if(!P||!after||!id||!after.parentNode) return;
+ var old=after.parentNode.querySelector('[data-proof-for="'+fromTable+'"]'); if(old) old.remove();
+ var host=document.createElement('div'); host.setAttribute('data-proof-for',fromTable); after.parentNode.insertBefore(host,after.nextSibling);
+ P.offer(host,{send:hubPhotoSender(),fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
+  title:'Add proof',hint:fromTable==='vaccination'?'A photo or PDF of the vaccination card, or skip.':'A photo or PDF of the label or the vet\u2019s note, or skip.'});
 }
 function donePhotoHub(key,res){
  var ids=res&&res.ids&&res.ids.length?res.ids:[res&&res.id];
