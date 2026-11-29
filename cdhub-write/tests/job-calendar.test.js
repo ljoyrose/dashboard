@@ -175,7 +175,7 @@ test('a vet visit stays on the health-check calendar and is not shown on Exercis
   const exercise = { id: 'cty-ex', type_key: 'exercise_all', label: 'Exercise and play: all dogs', target: 'none', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01', not_in_areas: 'iso' };
   const shared = {
     types: types.concat([exercise]),
-    dmy: (s) => s, dogNames: { d1: 'Dezi Pokey' },
+    dmy: (s) => s, dogNames: { d1: 'Dog E' },
     vetVisits: [{ subject_id: 'd1', performed_on: '2026-10-29', start_time: '', kind: 'appointment', status: 'done', reason: 'Two lesions on ear flap, likely tick bite; Isaderm gel' }],
     rules: [
       { rule_key: 'compliance.calendar.health_check_all', value: '1', effective_from: '2026-01-01' },
@@ -185,13 +185,13 @@ test('a vet visit stays on the health-check calendar and is not shown on Exercis
   const exHtml = C.html(Object.assign(base([log('1', 'cty-hc', '2026-11-10', 'd1')]), shared, { calOpen: { key: 'exercise_all', iso: '2026-10-29' } }), '2026-10', false);
   const ex = exHtml.slice(exHtml.indexOf('data-jcal="exercise_all"'));
   assert.doesNotMatch(ex, /data-jcal-vet/);
-  assert.doesNotMatch(ex, /Dezi Pokey/);
+  assert.doesNotMatch(ex, /Dog E/);
   assert.doesNotMatch(ex, /Isaderm/);
   assert.doesNotMatch(ex, /class="jd [^"]*\bvet\b/);
   const hcHtml = C.html(Object.assign(base([log('1', 'cty-hc', '2026-11-10', 'd1')]), shared, { calOpen: { key: 'health_check_all', iso: '2026-10-29' } }), '2026-10', false);
   const hc = hcHtml.slice(hcHtml.indexOf('data-jcal="health_check_all"'), hcHtml.indexOf('data-jcal="exercise_all"'));
   assert.match(hc, /data-jcal-vet/);
-  assert.match(hc, /Dezi Pokey/);
+  assert.match(hc, /Dog E/);
   assert.match(hc, /Isaderm gel/);
 });
 
