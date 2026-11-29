@@ -82,3 +82,92 @@ test('setting on: Skip leaves the reading saved and sends nothing more', async (
   await expect(page.getByText('Photo for the records')).toHaveCount(0);
   expect(sent.map((b) => b.action)).toEqual(['add']);
 });
+
+// The owner 29 Nov 2026: Read with camera kept no photo, and there was no way to read a photo from the phone.
+// With the setting on, Choose photo reads a picture of the thermometer and keeps that picture with the reading; the
+// frame the live camera read is kept the same way. The picture below is a drawn screen (synth.mjs), never a real photo.
+function bmp(g, W, H) {
+  const row = Math.ceil(W * 3 / 4) * 4, buf = Buffer.alloc(54 + row * H);
+  buf.write('BM', 0); buf.writeUInt32LE(buf.length, 2); buf.writeUInt32LE(54, 10); buf.writeUInt32LE(40, 14);
+  buf.writeInt32LE(W, 18); buf.writeInt32LE(H, 22); buf.writeUInt16LE(1, 26); buf.writeUInt16LE(24, 28); buf.writeUInt32LE(row * H, 34);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = g[(H - 1 - y) * W + x], o = 54 + y * row + x * 3; buf[o] = v; buf[o + 1] = v; buf[o + 2] = v; }
+  return buf;
+}
+async function thermoPicture() {
+  const { screen } = await import('../../cdhub/staff/modules/temperature/test/synth.mjs');
+  const s = screen({ max: '18.9', min: '12.5', now: '16.2', seed: 5, slant: 0.1, glare: 40, range: true });   // inside the pretend room's 10-20 C limit
+  return bmp(s.g, s.W, s.H);
+}
+const ON = [{ rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-11-16', to_date: '' }];
+
+test('setting on: Choose photo reads MAX and MIN off the picture and keeps that picture with the reading @regression @live', async ({ page }) => {
+  const sent = await setup(page, ON);
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  const choose = page.getByRole('button', { name: 'Choose photo' });
+  await expect(choose).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read with camera' })).toBeVisible();   // beside it
+  await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(page.getByLabel('MAX')).toHaveValue('18.9');
+  await expect(page.getByLabel('MIN')).toHaveValue('12.5');
+  await expect(page.getByText(/Photo read MAX 18\.9, MIN 12\.5\. Check them against the photo\./)).toBeVisible();
+  expect(sent).toHaveLength(0);   // nothing is sent before Save
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('✓ Photo kept with the reading.')).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[0].fields).toMatchObject({ max_c: '18.9', min_c: '12.5', read_method: 'photo', camera_value_changed: 'false' });
+  expect(sent[1].fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-16' });
+  expect(sent[1].fields.data_base64.length).toBeGreaterThan(1000);
+  expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-1', role: 'evidence', to_id: 'fil-1' });
+});
+
+test('setting on: a photo that cannot be read opens the boxes and is still kept with the typed reading', async ({ page }) => {
+  const sent = await setup(page, ON);
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await expect(page.getByText(/The photo could not be read\. Type the numbers\. The photo is kept with the reading\./)).toBeVisible();
+  await page.getByLabel('MAX').fill('18.5');
+  await page.getByLabel('MIN').fill('12.0');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('✓ Photo kept with the reading.')).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[0].fields.read_method).toBe('photo');
+});
+
+test('setting on: the frame the live camera read is kept with the reading @regression', async ({ page }) => {
+  const sent = await setup(page, ON);
+  const pic = (await thermoPicture()).toString('base64');
+  await page.addInitScript((b64) => {
+    navigator.mediaDevices.getUserMedia = () => new Promise((ok) => {
+      const img = new Image();
+      img.onload = () => {
+        // a portrait camera frame with the thermometer screen in the middle, as a person holds it inside the guide
+        const c = document.createElement('canvas'); c.width = 720; c.height = 960;
+        const g = c.getContext('2d');
+        const draw = () => { g.fillStyle = '#333'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 144, 345, 432, 270); };   // inside the 2.2:1 guide (88% wide, centred)
+        draw(); setInterval(draw, 50);
+        ok(c.captureStream(20));
+      };
+      img.src = 'data:image/bmp;base64,' + b64;
+    });
+  }, pic);
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await expect(page.getByRole('button', { name: 'Choose photo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Read with camera' }).click();
+  await expect(page.getByText(/Camera read MAX 18\.9, MIN 12\.5\..*The photo is kept with the reading\./)).toBeVisible({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('✓ Photo kept with the reading.')).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[0].fields).toMatchObject({ read_method: 'camera' });
+});
+
+test('setting off: no Choose photo, and Read with camera keeps no picture', async ({ page }) => {
+  await setup(page, []);
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await expect(page.getByRole('button', { name: 'Read with camera' })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('button', { name: 'Choose photo' })).toHaveCount(0);
+});

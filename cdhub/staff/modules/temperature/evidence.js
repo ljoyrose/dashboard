@@ -71,7 +71,7 @@
     return P.offer(host, {
       send: P.staffSender(o.save), fromTable: o.fromTable || 'area_reading', fromIds: o.fromIds || [o.readingId], day: o.day, past: o.past,
       name: o.fileName || 'thermometer.jpg', source: o.source || ('Temperature reading' + (o.areaLabel ? ', ' + o.areaLabel : '')), cls: 'tg-evidence',
-      title: o.title || 'Photo for the records',
+      title: o.title || 'Photo for the records', photo: o.photo || '',
       hint: o.sub || (o.past ? 'Add the photo this reading came from.' : 'Photograph the thermometer screen before pressing CLR.'),
       camHint: 'Fit the whole thermometer in view.',
       kept: '\u2713 Photo kept with ' + what + '.',
@@ -79,5 +79,56 @@
     });
   }
 
-  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer };
+  /* ---------------------------------------------------------------- read and keep (the owner 29 Nov 2026)
+     With the setting on, the picture the numbers were read from is the record's photo: the frame the camera read
+     (grab, called by module.js at the moment the read is steady), or a photo chosen from the phone (chooser), which is
+     read here and then kept. The picture is held in memory only until the reading is saved, then offer({photo}) sends it. */
+  function grab(video) {
+    var P = helper();
+    return video && video.videoWidth ? P.toJpeg(video, video.videoWidth, video.videoHeight) : '';
+  }
+  /** Read MAX and MIN off a still picture: the whole picture, then centred crops (the thermometer may be small in it). */
+  function readStill(img, R) {
+    var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+    var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = null;
+    [[0, 0, 1, 1], [0.1, 0.1, 0.8, 0.8], [0.2, 0.2, 0.6, 0.6], [0.1, 0.25, 0.8, 0.5]].some(function (b) {
+      var sw = W0 * b[2], sh = H0 * b[3], W = 480, H = Math.max(40, Math.round(W * sh / sw));
+      c.width = W; c.height = H;
+      g.drawImage(img, W0 * b[0], H0 * b[1], sw, sh, 0, 0, W, H);
+      var r = R.readDisplay(R.toGray(g.getImageData(0, 0, W, H).data, W, H), W, H);
+      g.clearRect(0, 0, W, H);
+      if (r.ok) got = { max: r.max.value, min: r.min.value };
+      return !!got;
+    });
+    c.width = 0; c.height = 0;
+    return got;
+  }
+  /** A "Choose photo" button and its hidden picker. onPicked({photo, read}) or onPicked({error}). */
+  function chooser(R, onPicked) {
+    var input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.hidden = true;   // the phone offers its gallery, not its camera app
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn quiet'; btn.textContent = 'Choose photo';
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0]; input.value = '';
+      if (!f) return;
+      var rd = new FileReader(), img = new Image();
+      rd.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
+      rd.onload = function () {
+        img.onload = function () {
+          img.onload = img.onerror = null;
+          var photo = helper().toJpeg(img, img.naturalWidth, img.naturalHeight), read = R ? readStill(img, R) : null;
+          img.src = '';
+          onPicked({ photo: photo, read: read });
+        };
+        img.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(f);
+    });
+    return { button: btn, input: input };
+  }
+
+  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readStill: readStill };
 }));

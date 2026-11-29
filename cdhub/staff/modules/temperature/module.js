@@ -254,7 +254,7 @@
    * into an in-memory canvas, read, and dropped. Calls done({max, min}) when 3 frames in a row agree, or fail(msg).
    * Returns stop(): turns the camera off and blanks the canvas.
    */
-  function cameraRead(box, R, done, fail, status) {
+  function cameraRead(box, R, done, fail, status, keep) {
     var video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-label': 'Camera view of the thermometer' });
     video.muted = true;
     var guide = h('div', { class: 'tg-guide', 'aria-hidden': 'true' }, [h('span', { class: 'tg-max', text: 'MAX' }), h('span', { class: 'tg-min', text: 'MIN' })]);
@@ -291,7 +291,7 @@
       var r = R.readDisplay(R.toGray(px.data, W, H), W, H);
       px = null; cx.clearRect(0, 0, W, H);                       // the frame is gone; only numbers remain
       var got = steady.feed(r);
-      if (got) { stop(); done(got); return; }
+      if (got) { if (keep) keep(video); stop(); done(got); return; }   // keep: evidence.js takes this frame as the record's photo (setting on only)
       status(r.ok ? 'Reading...' : (WORDS[r.reason] || 'Hold still, square on.'));
       if (Date.now() - started > GIVE_UP_MS) { stop(); fail('The camera could not read it. Type the numbers.'); }
     }
@@ -324,6 +324,7 @@
   }
   function entry(host, o) {
     var stopCam = null, cam = null, stopEv = null;   // cam = {max, min} as the camera read them; stopEv = the keep-photo camera
+    var ev = null, held = '', fromPhoto = false;   // ev = evidence.js while the keep-photo setting is on; held = the picture the numbers came from
     var slot = o.slot || slotNow(), past = !!slot.past, table = o.table || 'area_reading', lim = o.limit || {};
     host.textContent = '';
     host.appendChild(h('h2', { text: o.area.label }));
@@ -338,7 +339,31 @@
     // An earlier reading comes from paper, a photo or an app (e.g. Govee): the thermometer no longer shows that day's numbers.
     // the MAX and MIN boxes are open at once, so a reading is one
     // entry and one Save; the camera stays as a choice, and "Type it" is no longer needed.
-    if (!past) host.appendChild(h('div', { class: 'tg-row' }, [camBtn]));
+    var camRow = h('div', { class: 'tg-row' }, past ? [] : [camBtn]);
+    host.appendChild(camRow);
+    /* Read and keep (the owner 29 Nov 2026): while job.temps_keep_photo is on, the frame the camera read is kept with the
+       reading, and Choose photo reads a photo from the phone and keeps it too. evidence.js does the picture; this file never does. */
+    if (table === 'area_reading' && keepRule(o.rules)) {
+      loadEvidence().then(function (E) {
+        if (!E || !E.on(o.rules, slot.date) || !E.chooser) return;
+        ev = E;
+        loadReader().then(function (R) {
+          var pick = E.chooser(R, function (res) {
+            if (res.error) { setMsg(camMsg, res.error + ' Type the numbers.', 'warn'); form.hidden = false; return; }
+            stopNow(); held = res.photo; fromPhoto = true; form.hidden = false;
+            if (res.read) {
+              cam = res.read; maxIn.value = res.read.max; minIn.value = res.read.min;
+              setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. The photo is kept with the reading.', 'good');
+            } else {
+              cam = null;
+              setMsg(camMsg, 'The photo could not be read. Type the numbers. The photo is kept with the reading.', 'warn'); maxIn.focus();
+            }
+            check();
+          });
+          camRow.appendChild(pick.button); camRow.appendChild(pick.input);
+        });
+      });
+    }
     var emptyIn = h('input', { type: 'checkbox', 'aria-label': 'Room empty' }), emptyMsg = say('');
     if (table === 'area_reading') {
       host.appendChild(h('label', { class: 'tg-empty' }, [emptyIn, h('span', { text: 'Room empty' })]));
@@ -374,12 +399,12 @@
       loadReader().then(function (R) {
         if (!R) { setMsg(camMsg, 'Camera reading is not available. Type the numbers.', 'warn'); form.hidden = false; return; }
         stopCam = cameraRead(camBox, R, function (got) {
-          stopCam = null; cam = got;
+          stopCam = null; cam = got; fromPhoto = false;
           maxIn.value = got.max; minIn.value = got.min; form.hidden = false;
-          setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.', 'good');
+          setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.' + (held ? ' The photo is kept with the reading.' : ''), 'good');
           check();
         }, function (why) { stopCam = null; setMsg(camMsg, why, 'warn'); form.hidden = false; maxIn.focus(); },
-        function (s) { setMsg(camMsg, s); });
+        function (s) { setMsg(camMsg, s); }, ev ? function (video) { held = ev.grab(video); } : null);
       });
     }
     function check() {
@@ -404,7 +429,7 @@
       var f = { area_id: o.area.id, period_start: slot.periodStart };
       if (o.area.thermometerId && table === 'area_reading') f.thermometer_id = o.area.thermometerId;
       // An earlier reading is typed from a photo: saved as 'photo' (the owner 11 Nov 2026), never shown.
-      if (!none) { f.max_c = mx; f.min_c = mn; f.read_method = cam ? 'camera' : past ? 'photo' : 'typed'; }
+      if (!none) { f.max_c = mx; f.min_c = mn; f.read_method = fromPhoto || (!cam && past) ? 'photo' : cam ? 'camera' : 'typed'; }
       if (empty) f.room_empty = 'yes';
       if (cam && !none) f.camera_value_changed = (cam.max !== mx || cam.min !== mn) ? 'true' : 'false';
       if (sp) f.spot_c = sp;
@@ -450,7 +475,8 @@
           loadEvidence().then(function (E) {
             if (!E || !E.on(o.rules, slot.date)) return;
             if (clrHint) clrHint.textContent = 'Take the photo first, then press CLR on the thermometer.';
-            stopEv = E.offer(evBox, { save: o.save, readingId: r.id, day: slot.date, areaLabel: o.area.label, past: past });
+            stopEv = E.offer(evBox, { save: o.save, readingId: r.id, day: slot.date, areaLabel: o.area.label, past: past, photo: held });
+            held = '';
           });
         }
         host.appendChild(h('button', { class: 'btn', type: 'button', text: past || none ? 'Done' : 'CLR pressed', onclick: function () { if (o.onDone) o.onDone(f); } }));

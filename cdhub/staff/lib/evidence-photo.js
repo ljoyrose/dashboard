@@ -194,8 +194,11 @@
         setMsg(msg, notKept((r && r.message) || ''), 'bad');
       });
     }
+    /* a picture already made (the frame the camera read, or the photo it was read from: 29 Nov 2026) is kept at once;
+       Take photo and Choose photo stay for a retry if it is refused */
+    if (o.photo) send(o.photo);
     return stop;
   }
 
-  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer };
+  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer, toJpeg: toJpeg };
 }));
