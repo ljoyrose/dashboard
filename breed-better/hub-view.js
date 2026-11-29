@@ -39,7 +39,7 @@
   /* reasons that mean "the current record is missing": they count as Due on the Calendar */
   var MISSING = { no_record: 1, not_judged: 1, undated: 1, blank_answer: 1 };
   var state = {
-    from: null, unenrol: '', filter: '', dog: '', edit: '', editPushed: false, open: {}, q: '', sort: 'verdict', tab: 'dogs', sex: '', age: '', month: '',
+    from: null, unenrol: '', filter: '', dog: '', edit: '', many: '', editPushed: false, open: {}, q: '', sort: 'verdict', tab: 'dogs', sex: '', age: '', month: '',
     cal: 'due', calDay: '', calc: {}, focus: '', evKind: '', evCheck: ''
   }, last = null, memo = null;
 
@@ -667,6 +667,74 @@
       + '<button type="submit" class="bb-f">Save result</button>';
   }
 
+  /* Where a check's result is saved from Breed Better (29 Nov 2026): the job log (above), or the vet's Fit to Breed form
+     (evidence_source BLD-fit_to_breed, dated assessed_on), one field per check. Anything else is not saved from here. */
+  function saveTarget(crit) {
+    if (!crit) return null;
+    var ctype = checkTypeOf(crit);
+    if (ctype) return { kind: 'check', ctype: ctype };
+    var src = t(crit.evidence_source).replace(/\.csv$/, ''), field = t(crit.answer_field);
+    if (src === 'BLD-fit_to_breed' && field && /^[a-z_]+$/.test(field) && t(crit.date_field) === 'assessed_on') return { kind: 'ftb', field: field };
+    return null;
+  }
+  /* The answers a check scores, read from its rule rows (BLD-score_point answer_match): is:x and in:x|y give words to pick;
+     a range: rule means a number is typed. Nothing about the words is coded here. */
+  function answerChoices(v, critId) {
+    var words = [], numeric = false;
+    function add(w) { w = t(w); if (w && words.indexOf(w) < 0) words.push(w); }
+    (v.T['BLD-score_point.csv'] || []).forEach(function (p) {
+      if (p.criterion_id !== critId) return;
+      var r = t(p.answer_match), m;
+      if ((m = /^is:(.+)$/.exec(r))) add(m[1]);
+      else if ((m = /^in:(.+)$/.exec(r))) m[1].split('|').forEach(add);
+      else if (/^range:/.test(r)) numeric = true;
+    });
+    return { words: words, numeric: numeric || !words.length };
+  }
+  function wordLabel(w) { w = String(w).replace(/_/g, ' '); return w.charAt(0).toUpperCase() + w.slice(1); }
+  function answerControl(v, critId, had) {
+    var esc = v.esc, ch = answerChoices(v, critId);
+    if (ch.numeric) return '<label class="bb-lab">Result<input type="number" name="answer" inputmode="numeric" required value="' + esc(had || '') + '"></label>';
+    return '<label class="bb-lab">Result<select name="answer" required>' + ch.words.map(function (w) {
+      return '<option value="' + esc(w) + '"' + (had === w ? ' selected' : '') + '>' + esc(wordLabel(w)) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  function ftbForm(v, r, crit, target, line) {
+    var esc = v.esc;
+    return '<form class="card" data-bb-result="1" data-bb-ftb-field="' + esc(target.field) + '" data-bb-subject="' + esc(r.subject_id) + '">'
+      + '<label class="bb-lab">Date of the vet check<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '"></label>'
+      + answerControl(v, crit.id, line && t(line.answer_then))
+      + '<button type="submit" class="bb-f">Save result</button>';
+  }
+  /* Same result for many dogs (the owner 29 Nov 2026: all 27 dogs' vet check on one day): every enrolled dog the check
+     applies to, all ticked; one date and one result; saved one dog at a time, each its own row. */
+  var manyMsg = { text: '', bad: false };
+  function manyDogs(c, critId) {
+    return (c.results || []).filter(function (r) { return (r.lines || []).some(function (l) { return l.criterion_id === critId; }); });
+  }
+  function manyHtml(v, c, critId) {
+    var esc = v.esc;
+    var crit = (v.T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.id === critId; })[0], target = saveTarget(crit);
+    if (!crit || !target) return '';
+    var dogs = manyDogs(c, critId), label = t(crit.label) || 'Result';
+    var result = target.kind === 'check'
+      ? '<label class="bb-lab">Result<select name="outcome" required>' + CHECK_OUTCOMES.map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'
+        + '<label class="bb-lab">Note (needed for Concern or Not done)<input type="text" name="note" autocomplete="off"></label>'
+      : answerControl(v, critId, '');
+    return '<section class="bb-edit" data-bb-many-screen="' + esc(critId) + '" aria-label="' + esc('Same result for many dogs: ' + label) + '">'
+      + '<button type="button" class="bb-f" data-bb-many-back="1">Back</button>'
+      + '<h3 class="bb-h">' + esc(label) + '</h3>'
+      + '<p class="bb-pts">Same result for many dogs. Untick any dog it does not apply to. Each dog is saved as its own record.</p>'
+      + '<form class="card" data-bb-many-form="' + esc(critId) + '">'
+      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + result
+      + '<fieldset class="bb-many-dogs"><legend>Dogs (' + dogs.length + ')</legend>' + dogs.map(function (r) {
+        return '<label class="bb-lab bb-chk"><input type="checkbox" name="dog" value="' + esc(r.subject_id) + '" checked> ' + esc(r.name) + '</label>';
+      }).join('') + '</fieldset>'
+      + '<button type="submit" class="bb-f">Save for the ticked dogs</button>'
+      + '<p class="' + (manyMsg.bad ? 'bb-err' : 'bb-pts') + '" data-bb-many-msg role="status">' + esc(manyMsg.text) + '</p></form></section>';
+  }
+
   /** Add or edit one check's result. Replaces the dog page until Back. */
   function editHtml(v, r, criterionId) {
     var esc = v.esc;
@@ -676,7 +744,7 @@
     var label = (line && line.label_then) || (crit && t(crit.label)) || 'Result';
     var answer = crit ? t(crit.answer_field) : '';
     var date = crit ? t(crit.date_field) : '';
-    var ctype = crit ? checkTypeOf(crit) : '';
+    var target = saveTarget(crit), ctype = target && target.kind === 'check' ? target.ctype : '';
     var have = line && t(line.answer_then);
     var title = (have ? 'Edit' : 'Add') + ' result';
     var ansLabel = answer ? answer.replace(/_/g, ' ') : 'Result';
@@ -685,7 +753,8 @@
       + '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button>'
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
       + '<p class="bb-pts">' + esc(title) + ' for ' + esc(r.name) + '</p>'
-      + (ctype ? checkForm(v, r, ctype, line) : '<form class="card" data-bb-result="1">'
+      + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">Same result for many dogs</button></p>' : '')
+      + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1">'
       + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '"></label>' : '')
       + (answer ? '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(line && line.answer_then || '') + '" autocomplete="off"></label>' : '')
       + '<button type="submit" class="bb-f">Save result</button>')
@@ -1000,6 +1069,11 @@
     var err = c.error ? '<div class="card acc2"><p>' + v.esc(c.error) + '</p></div>' : '';
     words = c.words || VERDICT;
     var tab = state.tab, body;
+    if (state.many) {
+      var ms = manyHtml(v, c, state.many);
+      if (ms) return err + ms + tabsHtml(v, c);
+      state.many = '';
+    }
     if (DOG_TABS[tab]) {
       var r = pickDog(c);
       if (r && tab === 'score' && state.edit) {
@@ -1329,6 +1403,46 @@
   function hhmm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   /* un-enrol ends the enrolment yesterday, so today it is already out; an enrolment that began today ends today */
   function endDay(e, today) { var y = addDays(today, -1); return e.from && y < e.from ? today : y; }
+  function ftbSubmit(f) {
+    var v = last, msg = f.querySelector('[data-bb-edit-msg]');
+    function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
+    if (!v || !v.saveFtb || !(v.canWrite && v.canWrite())) { say('Saving needs the save address on this phone.', true); return; }
+    var on = t(f.on && f.on.value), answer = t(f.answer && f.answer.value), field = f.getAttribute('data-bb-ftb-field');
+    if (!on || !answer) { say('Pick the date and the result.', true); return; }
+    var fields = { subject_id: f.getAttribute('data-bb-subject'), assessed_on: on }; fields[field] = answer;
+    var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+    say('Saving…');
+    Promise.resolve(v.saveFtb(fields)).then(function () { state.edit = ''; state.editPushed = false; refresh(); },
+      function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); });
+  }
+  function manySubmit(f) {
+    var v = last, critId = f.getAttribute('data-bb-many-form'), msg = f.querySelector('[data-bb-many-msg]');
+    function say(text, bad) { manyMsg = { text: text, bad: !!bad }; if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
+    var crit = v && (v.T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.id === critId; })[0], target = saveTarget(crit);
+    if (!target || !(v.canWrite && v.canWrite()) || !(target.kind === 'check' ? v.saveCheck : v.saveFtb)) { say('Saving needs the save address on this phone.', true); return; }
+    var on = t(f.on && f.on.value), ids = Array.prototype.filter.call(f.querySelectorAll('input[name=dog]'), function (x) { return x.checked; }).map(function (x) { return x.value; });
+    var outcome = f.outcome ? t(f.outcome.value) : '', note = f.note ? t(f.note.value) : '', answer = f.answer ? t(f.answer.value) : '';
+    if (!on) { say('Pick the date.', true); return; }
+    if (!ids.length) { say('Tick at least one dog.', true); return; }
+    if (target.kind === 'check' && outcome !== 'ok' && !note) { say('Add a note: say briefly what the concern is or why it was not done.', true); return; }
+    if (target.kind === 'ftb' && !answer) { say('Pick the result.', true); return; }
+    var names = {}; (compute(v).results || []).forEach(function (r) { names[r.subject_id] = r.name; });
+    var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+    var done = 0, failed = [];
+    function one(i) {
+      if (i >= ids.length) {
+        say('Saved ' + done + ' of ' + ids.length + '.' + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0);
+        refresh(); return;
+      }
+      say('Saving ' + (i + 1) + ' of ' + ids.length + '…');
+      var fields;
+      if (target.kind === 'check') fields = { check_type_id: target.ctype, subject_id: ids[i], happened_at: on, outcome: outcome, note: note, how_recorded: 'typed' };
+      else { fields = { subject_id: ids[i], assessed_on: on }; fields[target.field] = answer; }
+      Promise.resolve(target.kind === 'check' ? v.saveCheck(fields) : v.saveFtb(fields)).then(function () { done++; one(i + 1); },
+        function (err) { failed.push((names[ids[i]] || ids[i]) + ' (' + ((err && err.message) || 'not saved') + ')'); one(i + 1); });
+    }
+    one(0);
+  }
   function enrolClick(b) {
     var v = last, id;
     if (!v) return false;
@@ -1485,9 +1599,10 @@
       if (eb && !eb.disabled) { e.preventDefault(); e.stopPropagation(); enrolClick(eb); return; }
       var hubGo = e.target.closest && e.target.closest('[data-go]');
       if (hubGo && !hubGo.hasAttribute('data-bb-dog') && !(hubGo.closest && hubGo.closest('#bbRoot'))) state.from = null;   /* left by the hub's own menu */
-      var b = e.target.closest && e.target.closest('[data-bb-dog],[data-bb-return],[data-bb-filter],[data-bb-open],[data-bb-back],[data-bb-tab],[data-bb-sex],[data-bb-age],[data-bb-cal],[data-bb-month],[data-bb-calc],[data-bb-edit],[data-bb-edit-back],[data-bb-sec],[data-bb-day],[data-bb-evkind],[data-bb-step]');
+      var b = e.target.closest && e.target.closest('[data-bb-dog],[data-bb-return],[data-bb-filter],[data-bb-open],[data-bb-back],[data-bb-tab],[data-bb-sex],[data-bb-age],[data-bb-cal],[data-bb-month],[data-bb-calc],[data-bb-edit],[data-bb-edit-back],[data-bb-many],[data-bb-many-back],[data-bb-sec],[data-bb-day],[data-bb-evkind],[data-bb-step]');
       if (!b) return;
       var viaHub = b.hasAttribute('data-go');
+      if (!b.hasAttribute('data-bb-many')) state.many = '';   /* any other button leaves the many-dogs screen */
       /* a dog card's heading: that dog's Score tab, and Back returns to the card (HubNav) */
       if (b.hasAttribute('data-bb-dog')) { cameFrom(b); state.dog = b.getAttribute('data-bb-dog'); state.tab = 'score'; state.edit = ''; return; }
       if (b.hasAttribute('data-bb-return')) {
@@ -1509,6 +1624,12 @@
         state.edit = '';
         state.editPushed = false;
         if (pushed) { history.back(); return; }
+      } else if (b.hasAttribute('data-bb-many')) {
+        e.preventDefault(); e.stopPropagation();
+        state.many = b.getAttribute('data-bb-many'); manyMsg = { text: '', bad: false };
+      } else if (b.hasAttribute('data-bb-many-back')) {
+        e.preventDefault(); e.stopPropagation();
+        state.many = ''; manyMsg = { text: '', bad: false };
       } else if (b.hasAttribute('data-bb-sec')) {
         state.dog = b.getAttribute('data-bb-sec'); state.tab = 'score'; state.edit = '';
         var band = b.getAttribute('data-bb-band-go');
@@ -1541,8 +1662,10 @@
     }, true);
     document.addEventListener('submit', function (e) {
       var f = e.target;
+      if (f && f.hasAttribute && f.hasAttribute('data-bb-many-form')) { e.preventDefault(); manySubmit(f); return; }
       if (!f || !f.getAttribute || !f.hasAttribute('data-bb-result')) return;
       e.preventDefault();
+      if (f.hasAttribute('data-bb-ftb-field')) { ftbSubmit(f); return; }
       var msg = f.querySelector('[data-bb-edit-msg]'), v = last, ctype = f.getAttribute('data-bb-ctype');
       function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
       if (!ctype || !v || !v.saveCheck || !(v.canWrite && v.canWrite())) {
