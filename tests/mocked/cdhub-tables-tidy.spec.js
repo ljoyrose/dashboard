@@ -16,7 +16,7 @@ const setFile = (world, name, content) => {
 };
 const WORK = [
   'id,area,item,status,owner,blocked_on,evidence,note',
-  'W001,sample,Sample item waiting on Lisa,BLOCKED,Lisa,a sample answer,,',
+  'W001,sample,Sample item waiting on the owner,BLOCKED,Owner,a sample answer,,',
   'W002,sample,Sample open item that has a much longer name than the others,OPEN,Claude,,,',
   'W043,ccp,Pretend webinar document corrections,DONE,Claude,,"closed 13/11/26: not CD Hub (pretend webinar)",',
   'W044,other,Pretend other-project item,OPEN,Claude,,closed: not CD Hub,',

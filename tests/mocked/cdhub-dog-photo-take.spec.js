@@ -62,7 +62,7 @@ test.describe('CD Hub dog card photo: bigger, edit before save', () => {
     await openOneDog(page, guard);
     const bodies = await recordSaves(page);
     const grey = await greyPhoto(page);
-    const input = page.locator('#rows article.dc input[data-photo-src="upload"]');
+    const input = page.locator('#rows article.dc input[data-dog-photo][data-photo-src="upload"]');
     const dlg = page.locator('.pcrop[role="dialog"]');
 
     // 1: no edit
@@ -104,7 +104,7 @@ test.describe('CD Hub dog card photo: bigger, edit before save', () => {
     await openOneDog(page, guard);
     const bodies = await recordSaves(page);
     const big = await bigPhoto(page);
-    await page.locator('#rows article.dc input[data-photo-src="upload"]').setInputFiles(big.file);
+    await page.locator('#rows article.dc input[data-dog-photo][data-photo-src="upload"]').setInputFiles(big.file);
     const dlg = page.locator('.pcrop[role="dialog"]');
     await dlg.locator('[data-crop-contrast]').fill('50');
     await dlg.locator('[data-crop-zoom]').fill('1.5');
@@ -152,7 +152,7 @@ test.describe('CD Hub dog card photo: Take photo on a laptop camera', () => {
     expect(await page.evaluate(() => window.__tracks.length > 0 && window.__tracks.every((t) => t.readyState === 'ended'))).toBe(true);
     await page.waitForTimeout(300);
     expect(bodies.length).toBe(0);
-    await expect(page.locator('#rows article.dc input[data-photo-src="camera"]')).toBeEnabled();
+    await expect(page.locator('#rows article.dc input[data-dog-photo][data-photo-src="camera"]')).toBeEnabled();
   });
 });
 

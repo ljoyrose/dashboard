@@ -125,7 +125,7 @@ test.describe('CD Hub dog card: Breed Better section', () => {
     await expect(screen).toBeVisible();
     await expect(screen.locator('h3')).toHaveText('Fit to Breed');
     await expect(screen).toContainText('Add result');
-    await expect(screen.locator('input[name="answer"]')).toBeVisible();
+    await expect(screen.locator('[name="answer"]')).toBeVisible();   // a pick-list when the rule rows name the answers (29 Nov 2026)
     await expect(screen.locator('input[name="on"]')).toHaveAttribute('type', 'date');
     await expect(page.locator('#main h2')).toContainText('Breed Better');
     await expect(page).toHaveURL(/#\/breed$/);

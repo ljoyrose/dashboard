@@ -100,24 +100,41 @@ test.describe('CD Hub: jobs', () => {
     await expect(row).toContainText('Pretend nails');
     await expect(page.locator('#compJobs tr[data-source="Condition X"]')).toBeVisible();
     await expect(page.locator('#compJobs tr[data-source=""]')).toContainText('No source entered');
-    await tab(page, 'dogs');
-    const hist = page.locator('[data-history="sub-test-dog-1"]');
-    await expect(hist).toContainText('4 job records');
-    // job history sits behind More on the dog card (layout A, the owner 12 Nov 2026)
-    await page.locator('#rows article.dc', { has: hist }).locator('details.more > summary').click();
-    await hist.locator('summary').click();
-    await expect(hist).toContainText('opened from tag');
-    await expect(hist).toContainText('pretend note');
-    await expect(hist).toContainText('6 Jan 2026');   // owner date: "2 Mar 2026"
+    // the dog card has no job records (29 Nov 2026); the history words are checked on the shared renderer rooms use
+    const hist = await page.evaluate(() => jobsHist({ subject_id: 'sub-test-dog-1' }));
+    expect(hist).toContain('<b>4</b> job records');
+    expect(hist).toContain('opened from tag');
+    expect(hist).toContain('pretend note');
+    expect(hist).toContain('6 Jan 2026');   // owner date: "2 Mar 2026"
     // the owner 22 Nov 2026: "entered later" words show only when the owner's row display.entered_later is on (none here)
-    await expect(hist).not.toContainText('entered earlier');
-    await expect(hist).not.toContainText('time not given');
-    await expect(hist).toContainText('Pretend morning');   // a part of the day: the owner's label for it
-    await expect(hist).not.toContainText(/verified|attended/i);
+    expect(hist).not.toContain('entered earlier');
+    expect(hist).not.toContain('time not given');
+    expect(hist).toContain('Pretend morning');   // a part of the day: the owner's label for it
+    expect(hist).not.toMatch(/verified|attended/i);
     expect(await page.evaluate(() => BLDJobsView.sopHtml(jobsV(), 'Care Check'))).toContain('Pretend nails');
     expect(await page.evaluate(() => BLDJobsView.sopHtml(jobsV(), 'Nothing here'))).toBe('');
     await tab(page, 'areas');
     await expect(page.locator('[data-history]').first()).toContainText('no job records');
+  });
+
+  // the owner 29 Nov 2026: the dog card's job records list was long and mostly whole-site / all-dogs rows ("Exercise and play:
+  // all dogs", "Present"), so it is gone from the dog card. Vaccinations, medicines and the rest stay. Rooms keep their list.
+  test('the dog card has no job records section @regression @live', async ({ page, guard }) => {
+    addTable(guard.world, 'BLD-check_type.csv', TYPES);
+    addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H + ',time_given', [
+      'l1,t,t1,,sub-test-dog-1,,,ok,2026-01-05T09:00:00Z,,2026-01-05T09:00:00Z,Staff A,,,scanned',
+      'l2,t,t1,,sub-test-dog-1,,,concern,2026-01-06T09:00:00Z,pretend note,2026-01-06T09:00:00Z,Staff A,,,tapped'
+    ]));
+    await HUBS.cdhub.open(page, guard);
+    await tab(page, 'dogs');
+    const card = page.locator('#rows article.dc[data-dog="sub-test-dog-1"]');
+    await expect(card).toBeVisible();
+    await card.locator('details.more > summary').click();
+    await expect(card.locator('[data-history]')).toHaveCount(0);
+    await expect(card).not.toContainText(/job records?/);
+    await expect(card.locator('details.more')).toContainText(/vaccination/i);   // the other sections stay
+    await tab(page, 'areas');
+    await expect(page.locator('[data-history]').first()).toBeVisible();   // rooms keep theirs
   });
 });
 

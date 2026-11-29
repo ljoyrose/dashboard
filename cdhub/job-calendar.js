@@ -337,19 +337,19 @@
     if ((m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/.exec(d))) return pad(m[3].length === 2 ? '20' + m[3] : m[3], m[2], m[1]);
     return '';
   }
+  var PREVIEW_ROWS = 50, PROBLEM_ROWS = 200;
   var IMP_OUTCOME = { '': 'ok', done: 'ok', ok: 'ok', yes: 'ok', concern: 'concern', 'not done': 'not_done', no: 'not_done' };
 
-  /** A day that is already fully done (every dog, or the one line). A part-done day can still be imported. */
-  function dayFullyDone(v, key, iso) {
-    var c = month(v, key, String(iso || '').slice(0, 7));
-    if (!c) return false;
-    var cell = null;
-    (c.cells || []).forEach(function (x) { if (x.iso === iso) cell = x; });
-    return !!(cell && cell.state === 'done');
-  }
   /** Checks every row: [{line, iso, key, label, outcome, note, ok, why}]. Nothing is saved here. */
   function parseImport(v, text) {
-    var types = siteTypes(v), byName = {};
+    var types = siteTypes(v), byName = {}, doneMemo = {};
+    // a day already fully done (every dog, or the one line) is skipped; a part-done day can still be imported.
+    // One month calendar per job and month, not one per row (29 Nov 2026: a file of several months rebuilt it every row)
+    var fullyDone = function (key, iso) {
+      var k = key + '|' + iso.slice(0, 7);
+      if (!doneMemo[k]) { var c = month(v, key, iso.slice(0, 7)), set = {}; ((c && c.cells) || []).forEach(function (x) { if (x.state === 'done') set[x.iso] = 1; }); doneMemo[k] = set; }
+      return !!doneMemo[k][iso];
+    };
     Object.keys(types).forEach(function (k) { byName[k.toLowerCase()] = k; byName[String(types[k].label || '').toLowerCase()] = k; });
     var rows = csvRows(text), out = [], seen = {};
     // The heading row (date, job, ...) may sit under a title line: Numbers puts the table name above it ("daily-records",
@@ -366,7 +366,7 @@
       else if (!key) x.why = 'job not found: use its name as on the calendar';
       else if (!oc) x.why = 'outcome not understood (done, concern or not done)';
       else if (seen[key + '|' + iso]) x.why = 'repeated in this file';
-      else if (oc === 'ok' && dayFullyDone(v, key, iso)) x.why = 'already recorded';
+      else if (oc === 'ok' && fullyDone(key, iso)) x.why = 'already recorded';
       else { x.ok = true; seen[key + '|' + iso] = 1; }
       // Older than 7 days: the save script asks "Save anyway?" for a typed record. Here the owner has seen every date in
       // this list before pressing Import, so Import is that "save anyway" (the owner 22 Nov 2026: 15 of 16 rows were refused).
@@ -384,6 +384,15 @@
     if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, x.iso).map(function (d) { return d.id; }).join('|');
     return f;
   }
+  /** How many rows one imported row writes to the daily records: one, or one per dog for a per-dog job that is not saved
+      as one line for the round (check-rules.js session_row). The owner 29 Nov 2026: a large import made the list too big
+      for the hub to open, so the preview says how many rows it adds before anything is saved. */
+  function rowsAdded(v, x) {
+    var t = siteTypes(v)[x.key]; if (!t || !Due.perDogSite(t)) return 1;
+    var R = typeof self !== 'undefined' ? self.BLDCheckRules : null;
+    if (R && R.effective && R.settingFor && R.effective(t, R.settingFor(v.settings || [], t.type_key, x.iso)).session_row) return 1;
+    return Math.max(1, dogsOn(v, t, x.iso).length);
+  }
   /** A starter file: the heading row and one example row per calendar job (yesterday), to fill in and import. */
   function template(v) {
     var y = new Date(Date.parse(v.today + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10), types = siteTypes(v);
@@ -396,18 +405,23 @@
       + '<div data-jcal-preview></div>';
   }
   function previewHtml(v, rows) {
-    var e = v.esc, good = rows.filter(function (x) { return x.ok; }).length;
+    var e = v.esc, ready = rows.filter(function (x) { return x.ok; }), good = ready.length;
     if (!rows.length) return '<p class="msg warn">No rows found in that file.</p>';
     var word = { ok: 'done', concern: 'concern', not_done: 'not done' };
+    // a bounded preview (29 Nov 2026): the first rows, then the rows with a problem; every row is still checked
+    var shown = rows.slice(0, PREVIEW_ROWS).concat(rows.filter(function (x) { return !x.ok && x.line > PREVIEW_ROWS; }).slice(0, PROBLEM_ROWS));
+    var adds = ready.reduce(function (n, x) { return n + rowsAdded(v, x); }, 0);
     return '<p data-jcal-imp-count><b>' + good + '</b> of ' + rows.length + ' rows ready to import' + (good < rows.length ? '; the others are listed with the reason and will not be saved' : '') + '.</p>'
+      + (good ? '<p data-jcal-imp-size' + (adds > good ? ' class="warn"' : '') + '>Importing adds <b>' + adds + '</b> row' + (adds === 1 ? '' : 's') + ' to the daily records' + (adds > good ? ' (a job recorded per dog adds one row for each dog)' : '') + '.</p>' : '')
       + '<div class="scroll"><table class="jcal-imp-t"><thead><tr><th>Row</th><th>Date</th><th>Job</th><th>Outcome</th><th></th></tr></thead><tbody>'
-      + rows.map(function (x) {
+      + shown.map(function (x) {
         return '<tr data-ok="' + (x.ok ? 1 : 0) + '"><td>' + x.line + '</td><td>' + e(x.iso ? (v.dmy ? v.dmy(x.iso) : x.iso) : x.date) + '</td><td>' + e(x.label || x.job) + '</td><td>'
           + e(word[x.outcome] || '') + '</td><td>' + (x.ok ? (x.old ? 'ready (older than 7 days)' : 'ready') : '<span class="warn">' + e(x.why) + '</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>'
+      + (shown.length < rows.length ? '<p data-jcal-imp-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')
       + '<p>' + (good ? '<button class="btn" type="button" data-jcal-import-go>Import ' + good + ' row' + (good === 1 ? '' : 's') + '</button> ' : '')
       + '<button class="btn quiet" type="button" data-jcal-import-cancel>Cancel</button> <span class="msg" data-jcal-imp-msg role="status"></span></p>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, template: template, importPanel: importPanel, previewHtml: previewHtml };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml };
 }));

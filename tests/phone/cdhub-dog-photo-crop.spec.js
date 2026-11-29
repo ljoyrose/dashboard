@@ -10,12 +10,15 @@ async function touchDrag(page, x, y, dx) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
+// A saved photo is a file_add (the picture) plus a link_add; the picture is the file_add.
+const photos = (all) => all.filter((b) => b.action === 'file_add');
+
 test.describe('Phone: dog photo crop', () => {
   test('fits the screen, drags by touch, and Save photo sends 800 x 800 within 350,000 characters', async ({ page, guard }) => {
     await openOneDog(page, guard);
     const bodies = await recordSaves(page);
     const big = await bigPhoto(page, 2400, 1600);
-    const input = page.locator('#rows article.dc input[data-photo-src="upload"]');
+    const input = page.locator('#rows article.dc input[data-dog-photo][data-photo-src="upload"]');
 
     // first: no drag
     await input.setInputFiles(big.file);
@@ -27,7 +30,7 @@ test.describe('Phone: dog photo crop', () => {
     const use = await dlg.locator('[data-crop-use]').boundingBox();
     expect(use.height).toBeGreaterThanOrEqual(44);
     await dlg.locator('[data-crop-use]').tap();
-    await expect.poll(() => bodies.length).toBe(1);
+    await expect.poll(() => photos(bodies).length).toBe(1);
 
     // second: the same picture dragged sideways by a finger gives a different crop
     await expect(input).toBeEnabled();
@@ -37,13 +40,13 @@ test.describe('Phone: dog photo crop', () => {
     await touchDrag(page, v2.x + v2.width / 2, v2.y + v2.height / 2, -100);
     // click, not tap: the raw touch drag above uses its own DevTools session, which leaves Playwright's tap state behind
     await dlg.locator('[data-crop-use]').click();
-    await expect.poll(() => bodies.length).toBe(2);
+    await expect.poll(() => photos(bodies).length).toBe(2);
 
-    for (const b of bodies) {
-      expect(b.fields.image_base64.length).toBeLessThanOrEqual(350000);
-      expect(await jpegSize(page, b.fields.image_base64)).toEqual([800, 800]);
+    for (const b of photos(bodies)) {
+      expect(b.fields.data_base64.length).toBeLessThanOrEqual(350000);
+      expect(await jpegSize(page, b.fields.data_base64)).toEqual([800, 800]);
     }
-    expect(bodies[1].fields.image_base64).not.toBe(bodies[0].fields.image_base64);
+    expect(photos(bodies)[1].fields.data_base64).not.toBe(photos(bodies)[0].fields.data_base64);
   });
 
   test('on a phone the photo is big, Take photo opens the camera app (capture), and the Dogs page does not scroll sideways', async ({ page, guard }) => {

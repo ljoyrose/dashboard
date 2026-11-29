@@ -69,8 +69,8 @@ test.describe('CD Hub dog photos', () => {
       await expect(c.locator('[data-photo-menu]')).toBeHidden();
       await expect(c.locator('label.dogphoto-btn, [data-photo-edit]')).toHaveCount(0);
       await expect(c.locator('[data-dog-edit]')).toHaveCount(1);
-      const take = c.locator('input[data-photo-src="camera"]');
-      const up = c.locator('input[data-photo-src="upload"]');
+      const take = c.locator('input[data-dog-photo][data-photo-src="camera"]');
+      const up = c.locator('input[data-dog-photo][data-photo-src="upload"]');
       await expect(take).toHaveAttribute('accept', 'image/*');
       await expect(up).toHaveAttribute('accept', 'image/*');
       // Take opens the camera on a phone; Upload has no capture, so it offers the library and files
@@ -81,8 +81,8 @@ test.describe('CD Hub dog photos', () => {
     await expect(shown.locator('[data-photo-open]')).toHaveAccessibleName('Photo of Pretend One');
     await empty.locator('[data-photo-open]').click();
     await expect(empty.locator('[data-photo-menu] label')).toHaveText(['Take', 'Upload']);
-    await expect(empty.locator('input[data-photo-src="camera"]')).toHaveAccessibleName('Take a photo');
-    await expect(empty.locator('input[data-photo-src="upload"]')).toHaveAccessibleName('Upload photos');
+    await expect(empty.locator('input[data-dog-photo][data-photo-src="camera"]')).toHaveAccessibleName('Take a photo');
+    await expect(empty.locator('input[data-dog-photo][data-photo-src="upload"]')).toHaveAccessibleName('Upload a photo');
     const chooser = page.waitForEvent('filechooser');
     await empty.locator('label[data-photo-upload]').click();
     const opened = await chooser;
@@ -97,7 +97,7 @@ test.describe('CD Hub dog photos', () => {
     await photo.focus();
     await page.keyboard.press('Enter');
     await expect(empty.locator('[data-photo-menu]')).toBeVisible();
-    await expect(empty.locator('input[data-photo-src="camera"]')).toBeFocused();
+    await expect(empty.locator('input[data-dog-photo][data-photo-src="camera"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(empty.locator('[data-photo-menu]')).toBeHidden();
     await expect(photo).toBeFocused();
@@ -120,7 +120,7 @@ test.describe('CD Hub dog photos', () => {
     }, SINK);
     const png = path.join(os.tmpdir(), 'pretend-dog-photo.png');
     fs.writeFileSync(png, PNG);
-    await card(page, 'Pretend Two').locator('input[data-photo-src="upload"]').setInputFiles(png);
+    await card(page, 'Pretend Two').locator('input[data-dog-photo][data-photo-src="upload"]').setInputFiles(png);
     await page.locator('[data-crop-use]').click();
     await expect(card(page, 'Pretend Two').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-new');
     expect(bodies.map((x) => x.action)).toEqual(['file_add', 'link_add']);
@@ -130,6 +130,74 @@ test.describe('CD Hub dog photos', () => {
     expect(JSON.stringify(bodies)).not.toContain('FOLDER');
     await expect(card(page, 'Pretend One').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-pretend');
     await expect(card(page, 'Pretend Two').locator('.nm')).toHaveText('Pretend Two');
+  });
+
+  // 29 Nov 2026 (live check): after one good upload, Take and Upload on that card stayed disabled until a refresh, so a
+  // second upload did nothing at all (no picker, no request, no message).
+  test('a second upload on the same card works without a refresh @regression @live', async ({ page, guard }) => {
+    await openDogs(page, guard);
+    const w = guard.world;
+    for (const id of ['drv-photo-new1', 'drv-photo-new2']) { w.file(id, id + '.png', '', { mimeType: 'image/png' }); w.byId(id).thumbnailLink = 'https://example.com/pretend-' + id + '.png'; }
+    const bodies = [];
+    await page.route(SINK, async (route) => {
+      const b = JSON.parse(route.request().postData() || '{}'); bodies.push(b);
+      const nth = bodies.filter((x) => x.action === 'file_add').length;
+      const result = b.action === 'file_add' ? { status: 'saved', id: 'fil-new' + nth, drive_file_id: 'drv-photo-new' + nth } : { status: 'saved', id: 'lnk-new' + bodies.length };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result }) });
+    });
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    const png = path.join(os.tmpdir(), 'pretend-dog-photo.png');
+    fs.writeFileSync(png, PNG);
+    for (const n of [1, 2]) {
+      const up = card(page, 'Pretend Two').locator('input[data-dog-photo][data-photo-src="upload"]');
+      await expect(up).toBeEnabled();
+      await expect(card(page, 'Pretend Two').locator('input[data-dog-photo][data-photo-src="camera"]')).toBeEnabled();
+      await up.setInputFiles(png);
+      await page.locator('[data-crop-use]').click();
+      // the first becomes main (the card had no photo); the second goes to the gallery and the main photo stays
+      await expect(card(page, 'Pretend Two').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-new1');
+      await expect(card(page, 'Pretend Two').locator('[data-photo-msg]')).toContainText(n === 1 ? 'Saved as the main photo' : 'Added to the gallery');
+    }
+    expect(bodies.map((b) => b.action)).toEqual(['file_add', 'link_add', 'file_add', 'link_add']);
+    expect(bodies.filter((b) => b.action === 'link_add').map((b) => b.fields.role)).toEqual(['main', 'gallery']);
+  });
+
+  // 29 Nov 2026: a photo added by Upload sits only in the photo cell (no files row, no link), so it had no way off the card.
+  test('Remove on the photo menu empties the card photo; nothing is deleted @regression @live', async ({ page, guard }) => {
+    await openDogs(page, guard);
+    const bodies = [];
+    await page.route(SINK, async (route) => {
+      bodies.push(JSON.parse(route.request().postData() || '{}'));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', subject_id: 'sub-x1', file_id: '' } }) });
+    });
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    await expect(card(page, 'Pretend Two').locator('[data-photo-remove]')).toHaveCount(0);   // no photo: nothing to remove
+    const one = card(page, 'Pretend One');
+    await one.locator('[data-photo-open]').click();
+    await one.locator('[data-photo-remove]').click();
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0]).toMatchObject({ action: 'dog_photo', fields: { subject_id: 'sub-x1', remove: 'yes' } });
+    await expect(card(page, 'Pretend One').locator('img.dogphoto')).toHaveCount(0);
+    await expect(card(page, 'Pretend One').locator('[data-photo-msg]')).toHaveText('Photo removed');
+    expect(bodies.some((b) => b.action === 'file_delete' || /delete|trash/i.test(JSON.stringify(b)))).toBe(false);
+  });
+
+  test('a save that never answers frees Take and Upload after the time limit and says so @regression', async ({ page, guard }) => {
+    await page.clock.install();
+    await openDogs(page, guard);
+    await page.route(SINK, () => {});   // never answers
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    const png = path.join(os.tmpdir(), 'pretend-dog-photo.png');
+    fs.writeFileSync(png, PNG);
+    const two = card(page, 'Pretend Two');
+    await two.locator('input[data-dog-photo][data-photo-src="upload"]').setInputFiles(png);
+    await page.locator('[data-crop-use]').click();
+    await expect(two.locator('[data-photo-msg]')).toHaveText('Saving the photo…');
+    await expect(two.locator('input[data-dog-photo][data-photo-src="upload"]')).toBeDisabled();
+    await page.clock.fastForward('03:00');
+    await expect(two.locator('[data-photo-msg]')).toContainText(/Not sent yet, will retry|no answer from the save script/i);
+    await expect(two.locator('input[data-dog-photo][data-photo-src="upload"]')).toBeEnabled();
+    await expect(two.locator('input[data-dog-photo][data-photo-src="camera"]')).toBeEnabled();
   });
 
   test('several pictures at once are added to the gallery with no crop step; the main photo is never changed', async ({ page, guard }) => {
@@ -147,7 +215,7 @@ test.describe('CD Hub dog photos', () => {
     fs.writeFileSync(png, PNG);
     const files = [1, 2, 3].map((n) => ({ name: 'pretend-' + n + '.png', mimeType: 'image/png', buffer: fs.readFileSync(png) }));
     // Pretend One already shows a photo: all three go to the gallery, none becomes main
-    await card(page, 'Pretend One').locator('input[data-photo-src="upload"]').setInputFiles(files);
+    await card(page, 'Pretend One').locator('input[data-dog-photo][data-photo-src="upload"]').setInputFiles(files);
     await expect(card(page, 'Pretend One').locator('[data-photo-msg]')).toContainText('3 of 3 added to the gallery');
     await expect(card(page, 'Pretend One').locator('[data-photo-msg]')).toContainText('The main photo is unchanged');
     await expect(page.locator('.pcrop')).toHaveCount(0);
@@ -156,7 +224,7 @@ test.describe('CD Hub dog photos', () => {
     await expect(card(page, 'Pretend One').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-pretend');
     // Pretend Two has no photo: the first becomes main, the rest go to the gallery
     bodies.length = 0;
-    await card(page, 'Pretend Two').locator('input[data-photo-src="upload"]').setInputFiles(files);
+    await card(page, 'Pretend Two').locator('input[data-dog-photo][data-photo-src="upload"]').setInputFiles(files);
     await expect(card(page, 'Pretend Two').locator('[data-photo-msg]')).toContainText('3 of 3 added to the gallery');
     expect(bodies.filter((x) => x.action === 'link_add').map((x) => x.fields.role)).toEqual(['main', 'gallery', 'gallery']);
   });
@@ -173,9 +241,9 @@ test.describe('CD Hub dog photos', () => {
     const png = path.join(os.tmpdir(), 'pretend-dog-photo.png');
     fs.writeFileSync(png, PNG);
     const two = card(page, 'Pretend Two');
-    await two.locator('input[data-photo-src="upload"]').setInputFiles(png);
+    await two.locator('input[data-dog-photo][data-photo-src="upload"]').setInputFiles(png);
     await page.locator('[data-crop-use]').click();
-    await expect(two.locator('[data-photo-msg]')).toHaveText('Not sent yet, will retry');   // the save is kept on the phone and retried
+    await expect(two.locator('[data-photo-msg]')).toHaveText('Dog photos are not set up yet.');
     await expect(two.locator('img.dogphoto')).toHaveCount(0);
     await expect(two.locator('[data-paw]')).toBeVisible();
     await expect(two.locator('.nm')).toHaveText('Pretend Two');
