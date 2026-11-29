@@ -31,7 +31,10 @@ test('the dog card shows BFFs and frienemies even when empty; Add saves one link
   await page.evaluate(() => go('dogs/sub-f3'));
   const empty = page.locator('details[data-k="friends"][data-dog="sub-f3"]');
   await expect(empty.locator('> summary')).toHaveText('BFFs / Frienemies');
+  // closed, the section holds no other dog's name (it once listed every dog on every card)
+  await expect(empty.locator('[data-friend-pick] option')).toHaveCount(1);
   await empty.locator('> summary').click();
+  await expect(empty.locator('[data-friend-pick] option')).not.toHaveCount(1);
   await expect(empty.locator('[data-friend-kind="bff"]')).toContainText('none');
   await expect(empty.getByRole('button', { name: 'Add BFF' })).toBeVisible();
   await expect(empty.getByRole('button', { name: 'Add frienemy' })).toBeVisible();
