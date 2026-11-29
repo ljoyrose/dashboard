@@ -103,7 +103,7 @@ test.describe('CD Hub dog photos', () => {
     await expect(photo).toBeFocused();
   });
 
-  test('a successful upload sends the picture for that dog and the card keeps the new file id', async ({ page, guard }) => {
+  test('a successful upload sends the picture for that dog and the card keeps the new file id @live', async ({ page, guard }) => {
     await openDogs(page, guard);
     const w = guard.world;
     w.file('drv-photo-new', 'new.png', '', { mimeType: 'image/png' });

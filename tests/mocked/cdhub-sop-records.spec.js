@@ -93,7 +93,7 @@ test('Print records for a month keeps that month’s mating and leaves last mont
 test.describe('CD Hub: SOP record and print', () => {
   const URL_ = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
 
-  test('an SOP with no linked check still records Checked today and prints @regression', async ({ page, guard }) => {
+  test('an SOP with no linked check still records Checked today and prints @regression @live', async ({ page, guard }) => {
     await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) { /* private */ } }, URL_);
     await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
     const sent = [];

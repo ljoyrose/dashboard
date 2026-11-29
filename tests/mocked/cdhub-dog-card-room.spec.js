@@ -11,7 +11,7 @@ const setFile = (world, name, content) => {
   else world.file('bld-extra-' + name, name, content, { parents: [IDS.bld], driveId: 'drv-alpha1' });
 };
 
-test('a pup with no room has Place on its card; Off-site and a move save through the save script with a tick', async ({ page, guard }) => {
+test('a pup with no room has Place on its card; Off-site and a move save through the save script with a tick @live', async ({ page, guard }) => {
   setFile(guard.world, 'BLD-area_access.csv', 'id,area_id,access_type\nax-1,area-1,free\nax-2,area-2,free\n');
   setFile(guard.world, 'BLD-area_capacity.csv', 'id,area_id,access_type,size_band,max_dogs,from_date,to_date,basis\n'
     + 'cap-1,area-1,free,small,4,2026-01-01,,invented\ncap-2,area-1,free,medium,3,2026-01-01,,invented\n'
