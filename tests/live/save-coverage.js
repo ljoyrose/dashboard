@@ -23,7 +23,7 @@ const tables = {
   occupancy: 'cdhub-round › a saved move shows the dog in its new room',
   occupancy_out: 'cdhub-dog-card-room › a pup with no room has Place on its card',
   area_access: 'cdhub-round › a room sign opens the room: its dogs, the flap buttons',
-  qr_tag: { none: 'made by the Print page while it prints cards with no code; no test drives that yet', owner: 'unowned (save audit follow-up)' },
+  qr_tag: 'staff-setup-qr › thermometer cards: one per thermometer',   // the Print page saves a code for a card that has none
   code_vaults: 'code-vault-page › first use: the password is set twice',
   occupancy_check: 'staff-where-find › All the rest unmoved saves one occupancy_check',
   check_setting: 'cdhub-admin › Check settings saves times a day and feeding age bands as breeding rules',
@@ -60,7 +60,7 @@ const actions = {
   grant_give: 'cdhub-visits › Give a visit by card, now for X hours',
   grant_end: 'cdhub-visits › End now needs a reason, sends grant_end',
   grant_type_save: 'cdhub-visits › no types yet: a suggestion fills the form; Save sends a dated row',
-  grant_extend: { none: 'the hub Extend button has no test yet', owner: 'unowned (save audit follow-up)' },
+  grant_extend: 'cdhub-visits › Extend needs a reason and a later end, sends grant_extend',
   score_save: { none: 'switched off live (TABLE_ON_score_assessment) and no test drives Save score yet', owner: 'owner (switch) / save audit follow-up' },
   card_add: { none: 'no page sends it', owner: 'unowned' },
   subject_create: { none: 'no page sends it', owner: 'unowned' },
