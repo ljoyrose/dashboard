@@ -137,7 +137,7 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     await expect(cert).toContainText('Certificate kept with the record.');
     const file = sent.filter((b) => b.action === 'file_add');
     expect(file).toHaveLength(1);
-    expect(file[0].fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'hips.pdf' });
+    expect(file[0].fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'certificate.pdf' });
     const link = sent.filter((b) => b.action === 'link_add');
     expect(link).toHaveLength(1);
     expect(link[0].fields).toMatchObject({ from_table: 'health_screen', from_id: 'hs-2', role: 'certificate', to_table: 'files' });

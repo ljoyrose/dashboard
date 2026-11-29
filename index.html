@@ -136,7 +136,7 @@
   }
 
   // ---- Dogs (cdhub/index.html counts + needsToday). Temps: readings are not saved anywhere yet ("Saving off for now"), so "–".
-  var BLD = ['BLD-subject.csv', 'BLD-occupancy.csv', 'BLD-subject_status.csv', 'BLD-mating.csv', 'BLD-WORK.csv'];
+  var BLD = ['BLD-subject.csv', 'BLD-occupancy.csv', 'BLD-subject_status.csv', 'BLD-mating.csv', 'BLD-WORK.csv', 'BLD-breeding_rule.csv'];
   function dogs(io, cfg, now) {
     var C = cfg.cdhub || {};
     if (!C.folderId) return Promise.resolve(none());
@@ -173,7 +173,12 @@
         if (!(day >= 50 && day <= 72)) return;
         needs.push({ hub: 'dogs', kind: day > 63 ? 'late' : day >= 57 ? 'soon' : 'wait', text: names[dam] + ' in whelp: day ' + day, href: 'cdhub/#/today', sort: -day });
       });
-      T[4].filter(function (r) { return r.status === 'BLOCKED' && r.owner === 'Lisa'; }).forEach(function (r) {
+      /* who the owner is: "Owner", or the owner.display_name rule row in force (29 Nov 2026: no name in the page code) */
+      var ownerName = '', ownerFrom = '', iso = TODAY.toISOString().slice(0, 10);
+      (T[5] || []).forEach(function (x) { var f = String(x.effective_from || '').slice(0, 10);
+        if (x.rule_key === 'owner.display_name' && String(x.value || '').trim() && f && f <= iso && (!x.to_date || String(x.to_date) >= iso) && f >= ownerFrom) { ownerFrom = f; ownerName = String(x.value).trim().toLowerCase(); } });
+      function isOwner(w) { w = String(w || '').trim().toLowerCase(); return !!w && (w === 'owner' || w === 'the owner' || w === ownerName); }
+      T[4].filter(function (r) { return r.status === 'BLOCKED' && isOwner(r.owner); }).forEach(function (r) {
         var row = { hub: 'dogs', kind: 'wait', text: r.item || r.id, href: 'cdhub/#/work' }; needs.push(row); todo.push(row);
       });
       return { ok: true, nums: [['Temps', null], ['Unplaced', unplaced], ['Bitches', bitches]], needs: needs, todo: todo, decide: [] };

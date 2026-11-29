@@ -10,7 +10,7 @@
  *
  * With the setting off, this file is never loaded and nothing changes: module.js still keeps no picture.
  * With it on, after a reading is saved the person is offered "Take photo" (the live camera, one still) or
- * "Choose photo" (a picture already on the phone, e.g. for an earlier reading). Skipping is always allowed: the
+ * "Choose photo or PDF" (a picture or PDF already on the phone, e.g. for an earlier reading). Skipping is always allowed: the
  * reading is saved either way. The photo goes through the save script only:
  *   file_add  (kind photo, image/jpeg)  -> stored in the private Shared Drive folder FILES_FOLDER_ID, one BLD-files row
  *   link_add  area_reading/<reading id> -> files/<file id>, role evidence
@@ -62,7 +62,7 @@
   /**
    * Offer to keep a photo for one saved reading.
    * o: save (BLDSave instance: act, linkAdd), readingId, day (YYYY-MM-DD), areaLabel, past (an earlier reading:
-   *    no live thermometer, so only Choose photo)
+   *    no live thermometer: Take photo is for the paper it came from; Choose photo or PDF as well)
    * Returns stop(): turns the camera off if it is open.
    */
   function offer(host, o) {
