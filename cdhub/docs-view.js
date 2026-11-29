@@ -16,6 +16,7 @@
 
   var PHOTO_ROLES = { main: 1, gallery: 1, evidence: 1 };
   var DOG_TABLES = { subjects: 1, subject: 1 };
+  var DOC_ROLE = 'document';   // the one link role for documents added on the card; the type is in source (doc_type:<code>)
 
   /** The file as a Drive link: the row's url when it is https, else its Drive file id. */
   function fileUrl(f) {
@@ -48,6 +49,8 @@
     }
     (v.links || []).forEach(function (k) {
       var role = String(k.role || '').trim();
+      // a document added on the card (29 Nov 2026): role "document", its type in the link's source as doc_type:<code>
+      if (role === DOC_ROLE) { var m = /^doc_type:([A-Za-z0-9._-]+)/.exec(String(k.source || '').trim()); role = m ? m[1] : DOC_ROLE; }
       if (k.to_table !== 'files' || !role || PHOTO_ROLES[role]) return;
       var rec = null;
       if (DOG_TABLES[k.from_table]) { if (k.from_id !== dogId) return; }
@@ -82,12 +85,14 @@
 
   /* Add a document (the owner 29 Nov 2026: "take image as well as upload" wherever proof is needed): pick the type from
      the owner's BLD-doc_type rows, then the page offers Take photo / Choose photo or PDF and joins the file to the dog
-     with the type's code as the link's role, so it lists here like any other document. */
+     with the one role "document" and the type in the link's source (doc_type:<code>), so it lists here with its type's label.
+     Until the owner's link_kind.document row is in force (v.docRoleOn false) it says so instead of offering. */
   function addTypes(v) {
     return (v.docTypes || []).filter(function (t) { return String(t.code || '').trim() && String(t.active || 'true') !== 'false' && !PHOTO_ROLES[String(t.code).trim()]; });
   }
   function addHtml(v, dogId) {
     var esc = v.esc, types = addTypes(v);
+    if (v.docRoleOn === false) return '<p class="mut" data-doc-add-off>Adding a document is not switched on yet: the owner needs the link_kind.document row.</p>';
     if (!types.length) return '<p class="mut" data-doc-add-none>No document types are set up yet (BLD-doc_type), so a document cannot be added here.</p>';
     return '<div class="dcs-row" data-doc-add="' + esc(dogId) + '"><label>Add a document<select data-doc-type aria-label="Type of document">'
       + '<option value="">Choose the type</option>'
@@ -95,5 +100,5 @@
       + '</select></label></div><div data-doc-add-host></div>';
   }
 
-  return { forDog: forDog, html: html, typeLabel: typeLabel, addTypes: addTypes };
+  return { forDog: forDog, html: html, typeLabel: typeLabel, addTypes: addTypes, DOC_ROLE: DOC_ROLE };
 }));

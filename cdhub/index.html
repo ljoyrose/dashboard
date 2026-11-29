@@ -844,15 +844,18 @@ function sopHref(name){ return '#/sops/'+encodeURIComponent(name); }
 function roomLink(id,label){ var on=id&&typeof liveCabins==='function'&&liveCabins().some(function(a){ return a.id===id; });
  return on?'<a href="#/areas/'+esc(id)+'" data-room-link>'+esc(label)+'</a>':esc(label); }
 /* a dog's documents: files linked from the dog, labelled by BLD-doc_type (the owner 17 Nov 2026) */
-function docsRow(d){ return typeof BLDDocsView==='undefined'?'':BLDDocsView.html({links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],docTypes:CD.docTypes||[],records:function(t){ return T['BLD-'+t+'.csv']||T['BLD-'+String(t).replace(/s$/,'')+'.csv']||[]; },recordLabel:function(t,r){ var ct=(T['BLD-check_type.csv']||[]).filter(function(x){ return x.id===r.check_type_id; })[0]; return ct?ct.label:''; },today:todayISO(),esc:esc,dmy:dmy,canAdd:typeof BLDEvidencePhoto!=='undefined'},d.id,'<svg class="ricon" aria-hidden="true"><use href="#i-clipboard"/></svg>'); }
+function docsRow(d){ return typeof BLDDocsView==='undefined'?'':BLDDocsView.html({links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],docTypes:CD.docTypes||[],records:function(t){ return T['BLD-'+t+'.csv']||T['BLD-'+String(t).replace(/s$/,'')+'.csv']||[]; },recordLabel:function(t,r){ var ct=(T['BLD-check_type.csv']||[]).filter(function(x){ return x.id===r.check_type_id; })[0]; return ct?ct.label:''; },today:todayISO(),esc:esc,dmy:dmy,canAdd:typeof BLDEvidencePhoto!=='undefined',docRoleOn:docRoleOn()},d.id,'<svg class="ricon" aria-hidden="true"><use href="#i-clipboard"/></svg>'); }
+/* the owner's link_kind.document row in force today (any value: it names the kind; breedRule reads number rows only) */
+function docRoleOn(){ var t=todayISO(); return (T['BLD-breeding_rule.csv']||[]).some(function(r){ var f=String(r.effective_from||'').slice(0,10), to=String(r.effective_to||r.to_date||'').slice(0,10);
+ return r.rule_key==='link_kind.document'&&(!f||f<=t)&&(!to||to>=t); }); }
 /* Add a document: the chosen type opens the shared offer (Take photo / Choose photo or PDF / Skip); the file joins the dog
-   with the type's code as its role (BLDDocsView). It lists here after the next refresh. */
+   with the role "document" and the type in the link's source, doc_type:<code> (BLDDocsView). It lists after the next refresh. */
 document.addEventListener('change',function(ev){
  var sel=ev.target&&ev.target.closest?ev.target.closest('[data-doc-type]'):null; if(!sel) return;
  var row=sel.closest('[data-doc-add]'), host=row&&row.parentNode.querySelector('[data-doc-add-host]'), P=window.BLDEvidencePhoto; if(!host||!P) return;
  host.textContent=''; var code=sel.value; if(!code) return;
  var label=sel.options[sel.selectedIndex].text;
- P.offer(host,{send:hubPhotoSender(),fromTable:'subjects',fromIds:[row.getAttribute('data-doc-add')],role:code,day:todayLondon(),name:code+'.jpg',source:'Document: '+label,
+ P.offer(host,{send:hubPhotoSender(),fromTable:'subjects',fromIds:[row.getAttribute('data-doc-add')],role:'document',linkSource:'doc_type:'+code,day:todayLondon(),name:code+'.jpg',source:'Document: '+label,
   title:'Add '+label,hint:'A photo or PDF of the document, or skip.',kept:'\u2713 Kept with the dog. It shows in the list after the next refresh.'});
 });
 function jobsHist(t){ return BLDJobsView.historyHtml(jobsV(),t,'<svg class="ricon" aria-hidden="true"><use href="#i-clipboard"/></svg>'); }

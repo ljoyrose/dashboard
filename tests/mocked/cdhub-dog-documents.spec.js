@@ -16,6 +16,7 @@ const LINKS = csv('id,tenant_id,from_table,from_id,role,to_table,to_id,from_date
   'lnk-2,t,subjects,sub-x1,ofa-hips,files,fil-2,2026-01-01,,Pretend,lisa,2026-11-17',
   'lnk-3,t,subjects,sub-x1,gallery,files,fil-3,2026-01-01,,Pretend,lisa,2026-11-17',
 ]);
+const RULE_ON = csv('id,tenant_id,rule_key,value,effective_from,effective_to', ['brl-1,t,link_kind.document,Document,2026-01-01,']);
 const DOCTYPE = csv('id,tenant_id,code,label,owner_kind', ['dt-1,t,pedigree,Pedigree,subject', 'dt-2,t,ofa-hips,OFA Hips certificate,subject']);
 
 function put(world, name, content) {
@@ -53,6 +54,7 @@ test.describe('CD Hub dog card documents', () => {
     const w = guard.world;
     put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS);
     put(w, 'BLD-files.csv', FILES); put(w, 'BLD-links.csv', LINKS); put(w, 'BLD-doc_type.csv', DOCTYPE);
+    put(w, 'BLD-breeding_rule.csv', RULE_ON);
     await HUBS.cdhub.open(page, guard);
     const SINK = 'https://script.google.com/macros/s/PRETEND-SINK/exec';
     await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
@@ -78,6 +80,23 @@ test.describe('CD Hub dog card documents', () => {
     await expect(offer).toContainText('Kept with the dog');
     expect(sent.map((b) => b.action)).toEqual(['file_add', 'link_add']);
     expect(sent[0].fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'ofa-hips.pdf' });
-    expect(sent[1].fields).toMatchObject({ from_table: 'subjects', from_id: 'sub-x1', role: 'ofa-hips', to_table: 'files', to_id: 'fil-new' });
+    // one role for every document; the type sits in the link's source, so the list can read it back
+    expect(sent[1].fields).toMatchObject({ from_table: 'subjects', from_id: 'sub-x1', role: 'document', source: 'doc_type:ofa-hips', to_table: 'files', to_id: 'fil-new' });
+  });
+
+  test('a document added with the one role lists under its type; with no link_kind.document row the card says adding is not switched on', async ({ page, guard }) => {
+    const w = guard.world;
+    put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS);
+    put(w, 'BLD-files.csv', FILES); put(w, 'BLD-doc_type.csv', DOCTYPE);
+    put(w, 'BLD-links.csv', LINKS + 'lnk-9,t,subjects,sub-x1,document,files,fil-1,2026-01-01,,doc_type:ofa-hips,lisa,2026-11-29\r\n');
+    await HUBS.cdhub.open(page, guard);
+    await page.evaluate(() => go('dogs/sub-x1'));
+    const card = page.locator('#rows article.dc');
+    await card.locator('[data-k="more"] > summary').click();
+    const docs = card.locator('[data-k="docs"]');
+    await docs.locator('summary').click();
+    await expect(docs.locator('a[data-doc="ofa-hips"]')).toHaveCount(2);      // the old per-type link and the new one-role link
+    await expect(docs.locator('[data-doc-add-off]')).toContainText('not switched on yet');
+    await expect(docs.locator('select[data-doc-type]')).toHaveCount(0);
   });
 });
