@@ -351,12 +351,50 @@
     (o.weights || []).forEach(function (w) { var p = lastKg[w.subject_id]; if (!p || String(w.performed_on) >= p.on) lastKg[w.subject_id] = { on: String(w.performed_on), kg: w.weight_kg }; });
     return function (id) { var x = subj[id] || {}; return { id: id, size: byWeight ? sizeFromKg((lastKg[id] || {}).kg, cut) : x.size_band, damId: damOf[x.birth_litter_id] || '' }; };
   }
+  /**
+   * The space check for one room (one helper for the print "Areas and dogs" and the staff Where page):
+   * the room's floor m2, the m2 its dogs need by the owner's space rules, and ok / over.
+   * o = { m2: the room's floor area, space: spaceRules(rules, day), access: 'free'|'limited'|'' (blank = the stricter
+   *       of the settings that have space rules, as check()), dogs: [{id, size, damId}] (facts()) }.
+   * As check(): a puppy with its dam in the room is not counted and the dam uses the mum_with_pups figure; every dog
+   * counts as the largest size there. Nothing is guessed: a missing figure gives status 'unknown' and says which.
+   * Returns { floor_m2: number|null, need_m2: number|null, count, size, status: 'ok'|'over'|'unknown', why }.
+   */
+  function spaceNeed(o) {
+    o = o || {};
+    var dogs = o.dogs || [], floor = parseFloat(o.m2), ids = {}, dams = {};
+    floor = floor > 0 ? floor : null;
+    dogs.forEach(function (d) { ids[d.id] = true; });
+    dogs.forEach(function (d) { if (d.damId && ids[d.damId]) dams[d.damId] = true; });
+    var counted = dogs.filter(function (d) { return !(d.damId && ids[d.damId]); });
+    var res = { floor_m2: floor, need_m2: null, count: counted.length, size: '', status: 'unknown', why: '' };
+    if (!counted.length) { res.need_m2 = 0; res.status = 'ok'; return res; }
+    var noSize = counted.filter(function (d) { return !word(d.size); }).length;
+    if (noSize) { res.why = 'size not set for ' + noSize + ' dog' + (noSize === 1 ? '' : 's'); return res; }
+    var big = -1, withPups = false;
+    counted.forEach(function (d) { var i = SIZES.indexOf(word(d.size)); if (i > big) big = i; if (dams[d.id]) withPups = true; });
+    res.size = SIZES[big];
+    if (withPups && counted.length > 1) { res.why = 'no space rule for a mum with pups sharing a room'; return res; }
+    var modes = o.access ? [String(o.access).toLowerCase()] : ['free', 'limited'].filter(function (m) { return o.space && o.space[m]; }), need = null, gap = '';
+    if (!modes.length) { res.why = 'no space rules set'; return res; }
+    modes.forEach(function (m) {
+      var t = o.space && o.space[m], v = null;
+      if (t) v = withPups ? t[res.size + '+pups'] : (t[res.size] && t[res.size][counted.length]);
+      if (v == null || isNaN(v)) { gap = gap || ('no space rule for ' + (withPups ? 'a ' + res.size + ' mum with pups' : counted.length + ' ' + res.size) + (o.access ? ' with ' + m + ' access' : '')); return; }
+      if (need === null || v > need) need = v;
+    });
+    if (gap) { res.why = gap; return res; }
+    res.need_m2 = need;
+    if (floor === null) { res.why = 'room size not set'; return res; }
+    res.status = need <= floor + 1e-9 ? 'ok' : 'over';
+    return res;
+  }
   /** One plain line for a check() result: "Takes 3 small or 2 medium with limited access. 2 of 2 now." */
   function summary(r) {
     var takes = r.alternatives ? 'Takes ' + r.alternatives + (r.access ? ' with ' + r.access + ' access' : '') + '. ' : '';
     if (r.limit === null) return takes + (r.count ? r.count + ' here. ' : '') + r.notes.join(' ');
     return takes + r.count + ' of ' + r.limit + ' now.' + (r.notes.length ? ' ' + r.notes.join(' ') : '');
   }
-  return { check: check, audit: audit, accessOf: accessOf, accessRowCounts: accessRowCounts, accessOn: accessOn, limitsOn: limitsOn, facts: facts, summary: summary, band: band, word: word, sizeCutoffs: sizeCutoffs, sizeFromKg: sizeFromKg, rangeMidKg: rangeMidKg, sizeOf: sizeOf, sizeOverride: sizeOverride, sizeForDog: sizeForDog, sizeLabels: sizeLabels, puppy: puppy, inForce: inForce, freePlaces: freePlaces, spaceRules: spaceRules, deriveRows: deriveRows };
+  return { check: check, audit: audit, accessOf: accessOf, accessRowCounts: accessRowCounts, accessOn: accessOn, limitsOn: limitsOn, facts: facts, summary: summary, band: band, word: word, sizeCutoffs: sizeCutoffs, sizeFromKg: sizeFromKg, rangeMidKg: rangeMidKg, sizeOf: sizeOf, sizeOverride: sizeOverride, sizeForDog: sizeForDog, sizeLabels: sizeLabels, puppy: puppy, inForce: inForce, freePlaces: freePlaces, spaceRules: spaceRules, deriveRows: deriveRows, spaceNeed: spaceNeed };
 
 }));
