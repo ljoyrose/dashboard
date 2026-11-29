@@ -189,6 +189,36 @@ function readRecent_(rd, f) {
   return older ? t : null;
 }
 
+/**
+ * Over the row cap (29 Nov 2026): the job log kept its last 3,000 rows BY SHEET POSITION. Back-filled rows (old dates,
+ * added late) filled that tail, so the real taps from a few days earlier were cut and the staff Jobs page showed a daily
+ * job as 28 days late. For a list with keepLatest, the newest row of each job target comes first (job, dog, room,
+ * litter, item and outcome; for a whole-site session row, each dog it covers), then the rest of the cap is filled with
+ * the newest rows BY DATE (happened_at, else the date column). Never more than the cap. Rows go back in sheet order.
+ */
+function readKeepLatest_(hits, rd, cap) {
+  function when(r) { return String(r.happened_at || r[rd.dateCol] || ''); }   // the day it was done, as the due rules read it (an import's taken_at is the import day)
+  var best = {}, keep = {}, kept = 0;
+  hits.forEach(function (r, i) {
+    var d = when(r), base = [r.check_type_id, r.area_id || '', r.litter_id || '', r.item_id || '', r.outcome || ''].join('|');
+    var keys = String(r.covered_ids || '').trim()
+      ? String(r.covered_ids).split('|').map(function (id) { return 'cov|' + base + '|' + id.trim(); })
+      : [base + '|' + (r.subject_id || '')];
+    keys.forEach(function (k) { var b = best[k]; if (!b || d > b.d || (d === b.d && i > b.i)) best[k] = { i: i, d: d }; });
+  });
+  /* bounded: on a very big site the newest-per-target rows alone could pass the cap, so then only the targets with the
+     newest dates are kept (a target last done long ago drops first), and the payload never goes over the cap */
+  var firsts = [], seen = {};
+  Object.keys(best).forEach(function (k) { var b = best[k]; if (!seen[b.i]) { seen[b.i] = true; firsts.push(b); } });
+  firsts.sort(function (x, y) { return x.d < y.d ? 1 : x.d > y.d ? -1 : y.i - x.i; });
+  firsts.slice(0, cap).forEach(function (b) { keep[b.i] = true; kept++; });
+  var rest = [];
+  hits.forEach(function (r, i) { if (!keep[i]) rest.push({ i: i, d: when(r) }); });
+  rest.sort(function (x, y) { return x.d < y.d ? 1 : x.d > y.d ? -1 : y.i - x.i; });
+  for (var n = 0; n < rest.length && kept < cap; n++, kept++) keep[rest[n].i] = true;
+  return hits.filter(function (r, i) { return keep[i]; });
+}
+
 /** Main entry for a read. Returns {table, fields, rows, ...} or throws err_. */
 function sinkRead_(req) {
   var now = new Date(), nowMs = now.getTime();
@@ -242,7 +272,7 @@ function sinkRead_(req) {
     }
     hits.push(r);
   }
-  if (hits.length > BLD.LIMITS.READ_MAX_ROWS) { truncated = true; hits = hits.slice(hits.length - BLD.LIMITS.READ_MAX_ROWS); }
+  if (hits.length > BLD.LIMITS.READ_MAX_ROWS) { truncated = true; hits = rd.keepLatest ? readKeepLatest_(hits, rd, BLD.LIMITS.READ_MAX_ROWS) : hits.slice(hits.length - BLD.LIMITS.READ_MAX_ROWS); }
   hits.forEach(function (r) {
     var o = {};
     var cellsOff = access.hideCells[r.id] || {};
