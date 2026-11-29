@@ -134,11 +134,20 @@
     try { u = store.getItem('cdhub.sink.url') || store.getItem('bld.scriptUrl') || store.getItem('cdhub.save.url') || ''; } catch (e) { u = ''; }
     return /^https:\/\/script\.google\.com\/(a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(u) ? u : '';
   }
-  /* Inspector links: the owner page section, or the set-up line when this browser has no save address. */
+  /* The owner page's own address (29 Nov 2026): a second deployment of the save script, kept on this phone (Settings). */
+  function ownerAddress() {
+    var u = '';
+    try { u = root.localStorage ? root.localStorage.getItem('cdhub.owner.url') || '' : ''; } catch (e) { u = ''; }
+    return /^https:\/\/script\.google\.com\/(a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(u) ? u : '';
+  }
+  /* Inspector links: the owner page section; with no owner page address, say where to add it; with no save address, set-up. */
   function inspectItem(opts) {
-    var u = saveAddress(), icon = '<svg class="hi" width="20" height="20" aria-hidden="true" focusable="false"><use href="#hi-search"/></svg>';
+    var u = ownerAddress(), icon = '<svg class="hi" width="20" height="20" aria-hidden="true" focusable="false"><use href="#hi-search"/></svg>';
     if (u) {
       return '<a href="' + esc(u + '?page=approve&section=inspect') + '" target="_blank" rel="noopener" data-inspect-links>' + icon + '<span class="htl">Inspector links</span></a>';
+    }
+    if (saveAddress()) {
+      return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> Owner page link not set up yet. <a class="cb" href="' + (opts.links === 'href' ? './index.html#/admin' : '#/admin') + '">Add it in Settings</a></div>';
     }
     var setup = '<a class="cb" href="' + (opts.links === 'href' ? './index.html#/round' : '#/round') + '">Set it up</a>';
     return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> No save address in this browser. ' + setup + '</div>';
