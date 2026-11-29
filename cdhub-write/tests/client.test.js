@@ -1294,6 +1294,8 @@ test('outbox: as the page is hidden, kept entries are handed to the browser with
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(s.outbox.count(), 0);
   assert.deepEqual(s.outbox.refused(), [], 'the DUPLICATE after a keepalive is saved, never Not saved');
+});
+
 // the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
 test('submitMany: one add_many request for a list; each item kept until its own answer; old script falls back one by one; no answer keeps all @regression', async () => {
   const local = memStore(); const posts = []; let mode = 'many'; let release; let gate = null;
