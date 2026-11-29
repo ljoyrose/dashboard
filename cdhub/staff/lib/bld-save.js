@@ -275,7 +275,7 @@
        - A save the script refuses (a check failed) leaves the box and is listed as "Not saved" with the reason.
        - The staff code and any Google token are never kept with an entry: they are added again when it is sent. */
     var OUTBOX_KEY = 'bld.outbox', REFUSED_KEY = 'bld.outbox.refused';
-    var OUTBOX_AUTO_MS = 23 * 3600000;   // inside the script's 6-hour memory of request ids
+    var OUTBOX_AUTO_MS = 23 * 3600000;   // sent again by itself for 23 h; after 6 h (the script's longest memory of request ids) each is checked against the records first (kept-check.js)
     // Answers that mean "not this time" (no signal, script busy or switched off, not set up yet): the entry stays kept
     // and is tried again. No answer at all, or one with no code, counts the same. Every other answer from the script is
     // a refusal (the entry or the code is wrong): it leaves the box and is listed as "Not saved" with the reason.
@@ -371,12 +371,29 @@
         body: JSON.stringify(body)
       })).then(function (r) { return r.json(); }); });
     }
+    /* CHECK BEFORE RESEND (the owner 29 Nov 2026: 62 kept readings "not confirmed"). The script remembers a request id for
+       6 hours at most, so an entry first pressed longer ago may already be saved and a resend would save it twice.
+       kept-check.js looks for it in the records first: found = it leaves the box as saved, nothing is sent; could not
+       check = it stays kept and is not sent this time. */
+    function keptLib() {
+      if (typeof module === 'object' && module.exports) {
+        var tries = ['./kept-check.js', '../../cdhub/staff/lib/kept-check.js'];
+        for (var i = 0; i < tries.length; i++) { try { return require(tries[i]); } catch (e0) { /* the other copy of this file */ } }
+      }
+      var g = typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this);
+      return (g && g.BLDKeptCheck) || null;
+    }
     /** One kept entry, sent with its own request id and the code held now. Never sent twice at once from this page. */
     function sendKept(item) {
       if (inFlight[item.id]) return inFlight[item.id];
-      var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
-      var p = oneAtATime(function () { return postOnce(body); })
-        .then(function (j) { settle(item.id, answerFor(item.id, j), auth); }, function () { markUnsure(item.id); scheduleRetry(60000); });
+      var K = keptLib(), checkFirst = !!(K && K.needsCheck(item, Date.now()));
+      var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }) : Promise.resolve('missing')).then(function (state) {
+        if (state === 'found') { authWait = null; dropEntry(item.id); dropCache(item.body.table); return; }
+        if (state === 'unknown') { scheduleRetry(60000); return; }
+        var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
+        return oneAtATime(function () { return postOnce(body); })
+          .then(function (j) { settle(item.id, answerFor(item.id, j), auth); }, function () { markUnsure(item.id); scheduleRetry(60000); });
+      });
       inFlight[item.id] = p;
       var off = function () { delete inFlight[item.id]; };
       p.then(off, off);

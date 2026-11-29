@@ -73,12 +73,13 @@
     return speciesWord(speciesRows, sub.species, 'young') || t(sub.id);
   }
 
-  /** Assigned or Owner, with the household name read from the household row at run time. */
+  /** "Owner · <home>" (collected) or "Reserved for · <home>" (a puppy reserved for a buyer home; the owner 29 Nov 2026: "Assigned" read
+   *  like a staff assignment), with the household name read from the household row at run time. */
   function householdLine(T, subjectId) {
     var owners = rows(T, 'BLD-subject_owner.csv').filter(function (r) { return r.subject_id === subjectId; });
     var row = owners.filter(function (r) { return r.role === 'owner'; })[0] || owners.filter(function (r) { return r.role === 'assigned'; })[0];
     if (!row) return '';
-    var word = row.role === 'owner' ? 'Owner' : 'Assigned';
+    var word = row.role === 'owner' ? 'Owner' : 'Reserved for';
     var home = rows(T, 'BLD-household.csv').filter(function (h) { return h.id === row.household_id; })[0];
     var name = home ? t(home.household_name || home.name) : '';
     if (!name && home) {

@@ -21,8 +21,8 @@ const open = async (page, id) => {
 
 const WORK = [
   'id,area,item,status,owner,blocked_on,evidence,note',
-  'W001,sample,Sample item waiting on Lisa,BLOCKED,Lisa,a sample answer,,',
-  'W010,medicine,Identify the medicine given in February,BLOCKED,Lisa,,,',
+  'W001,sample,Sample item waiting on the owner,BLOCKED,Owner,a sample answer,,',
+  'W010,medicine,Identify the medicine given in February,BLOCKED,Owner,,,',
 ].join('\n') + '\n';
 const DISPENSE = [
   'id,subject_id,given_on,product,dose_volume,route,ruling_needed,note',
@@ -114,7 +114,7 @@ test.describe('CD Hub: a medicine ask finishes on the record', () => {
   });
 
   test('a February medicine ask with no dispense row is not a button that reopens Outstanding', async ({ page, guard }) => {
-    setFile(guard.world, 'BLD-WORK.csv', 'id,area,item,status,owner,blocked_on,evidence,note\nW010,medicine,Identify medicine given in Feb,BLOCKED,Lisa,,,\n');
+    setFile(guard.world, 'BLD-WORK.csv', 'id,area,item,status,owner,blocked_on,evidence,note\nW010,medicine,Identify medicine given in Feb,BLOCKED,Owner,,,\n');
     setFile(guard.world, 'BLD-dispense.csv', 'id,subject_id,given_on,product,dose_volume,route,ruling_needed,note\n');
     await page.goto('cdhub/');
     await signIn(page);
@@ -131,7 +131,7 @@ test.describe('CD Hub: a medicine ask finishes on the record', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await open(page, 'work');
-    const jump = page.locator('#needsCard .mrow', { hasText: 'Sample item waiting on Lisa' }).locator('button');
+    const jump = page.locator('#needsCard .mrow', { hasText: 'Sample item waiting on the owner' }).locator('button');
     await expect(jump).toHaveAttribute('data-jump', 'work-W001');
     await jump.click();
     await expect(page).toHaveURL(/#\/work$/);

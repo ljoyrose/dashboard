@@ -62,7 +62,8 @@
     dogs: BASE.concat(SITE, ['area_capacity', 'area_access', 'weight', 'links', 'files', 'microchip', 'coat_colour', 'coat_pattern', 'nose_pigment', 'check_type', 'subject_video']),
     litters: BASE.concat(SITE, ['litter', 'coat_colour', 'coat_pattern', 'nose_pigment', 'check_type']),
     thermo: BASE.concat(['thermometer', 'requirement', 'area']),
-    items: BASE.concat(['items', 'item_kinds', 'links', 'files'])   /* item cards (print any item, the owner 15 Nov 2026) */
+    items: BASE.concat(['items', 'item_kinds', 'links', 'files']),   /* item cards (print any item, the owner 15 Nov 2026) */
+    areadogs: BASE.concat(SITE, ['area_capacity', 'area_access', 'weight', 'microchip', 'litter'])   /* Areas and dogs (by cabin), read only */
   };
   /* a save needs the script's status (is saving on?): asked once, only when a code or thermometer is to be saved, never
      before the buttons show (the status call also runs the script's waiting room moves, which can be slow) */
@@ -552,6 +553,49 @@
       h('p', { class: 'foot', text: footer() }),
       h('small', { class: 'tag', text: tag })]);
   }
+  /* Areas and dogs (by cabin), read only (the owner 29 Nov 2026): each room in use in the site's order, its dogs today
+     (name, sex, chip, size), and the space check from the owner's space rules by the one shared helper
+     (staff/lib/capacity.js spaceNeed, also used by the staff Where page). A missing figure says so; nothing is guessed.
+     Dogs off site, or with no room recorded, are listed at the end. No codes are made or saved. */
+  function areasDogs() {
+    var day = BLDNeeds.today(), list = BLDOccupancy.dailyList(T, day), subj = {}, damOf = {}, space = BLDCapacity.spaceRules(T.breeding_rule || [], day);
+    T.subject.forEach(function (s) { subj[s.id] = s; });
+    (T.litter || []).forEach(function (l) { damOf[l.id] = l.dam_subject_id; });
+    var areaRow = {}; T.area.forEach(function (a) { areaRow[a.id] = a; });
+    var byArea = {}, away = [];
+    list.dogs.forEach(function (d) { if (d.known && !d.out && !d.away) (byArea[d.areaId] = byArea[d.areaId] || []).push(d); else away.push(d); });
+    var now = new Date();
+    sheet.className = 'sheet areadogs';
+    sheet.textContent = '';
+    sheet.appendChild(h('header', { class: 'ad-head' }, [h('h2', { text: 'Areas and dogs (by cabin)' }), h('p', { 'data-ad-printed': '', text: 'Printed ' + dmy(day) + ' at ' + hhmm(now.getTime()) })]));
+    function dogRows(ds) {
+      return h('table', { class: 'ad-dogs' }, [h('thead', {}, [h('tr', {}, ['Name', 'Sex', 'Chip', 'Size'].map(function (t) { return h('th', { text: t }); }))]),
+        h('tbody', {}, ds.map(function (d) { var x = subj[d.id] || {}, sz = sizeOfDog(x);
+          return h('tr', { 'data-ad-dog': d.id }, [h('td', { text: x.name || d.label }), h('td', { text: /^f/i.test(x.sex || '') ? 'F' : /^m/i.test(x.sex || '') ? 'M' : '–' }),
+            h('td', { 'data-k': 'chip', text: chipOf(x) || '–' }), h('td', { 'data-k': 'size', text: sz ? sizeWord(sz) : 'size not set' })]); }))]);
+    }
+    var shown = 0;
+    list.areas.forEach(function (a) {
+      var row = areaRow[a.id] || {}, ds = byArea[a.id] || [];
+      if (/^ZZ_/.test(row.code || '') || (!a.dogs && !ds.length)) return;   /* retired, or a place that takes no dogs and has none */
+      shown++;
+      var acc = BLDCapacity.accessOn(T.area_access || [], a.id, day);
+      var c = BLDCapacity.spaceNeed({ m2: row.area_value, unit: row.area_unit_id, space: space, access: acc, dogs: ds.map(function (d) { var x = subj[d.id] || {}; return { id: d.id, size: sizeOfDog(x), damId: damOf[x.birth_litter_id] || '' }; }) });
+      var m2 = function (v) { return v == null ? '' : String(Math.round(v * 100) / 100) + ' m²'; };
+      var verdict = c.status === 'ok' ? 'OK' : c.status === 'over' ? 'Over' : 'Not known: ' + c.why;
+      sheet.appendChild(h('section', { class: 'ad-area', 'data-ad-area': a.id, 'data-status': c.status }, [
+        h('h3', { text: a.label }),
+        h('dl', { class: 'ad-space' }, [
+          h('div', { 'data-k': 'floor' }, [h('dt', { text: 'Floor' }), h('dd', { text: m2(c.floor_m2) || 'room size not set' })]),
+          h('div', { 'data-k': 'need' }, [h('dt', { text: 'Needed' }), h('dd', { text: c.need_m2 != null ? m2(c.need_m2) : 'not known' })]),
+          h('div', { 'data-k': 'access' }, [h('dt', { text: 'Access' }), h('dd', { text: acc ? acc.charAt(0).toUpperCase() + acc.slice(1) : 'Not set' })]),
+          h('div', { 'data-k': 'check' }, [h('dt', { text: 'Space' }), h('dd', { text: verdict })])]),
+        ds.length ? dogRows(ds) : h('p', { class: 'mut', text: 'No dogs.' })]));
+    });
+    sheet.appendChild(h('section', { class: 'ad-area ad-away', 'data-ad-area': 'away' }, [h('h3', { text: 'Off site or no room recorded' }),
+      away.length ? dogRows(away) : h('p', { class: 'mut', text: 'None.' })]));
+    say(shown + ' area' + (shown === 1 ? '' : 's') + ' ready. Use your browser’s Print.', 'good');
+  }
   function beginPrint() { makeGen++; sheet.textContent = ''; }
   function btn(text, fn) { return h('button', { class: 'btn', type: 'button', text: text, onclick: function () { BLDPick.clear(pick); beginPrint(); fn(); } }); }
   /** Draws one person's code as a QR on this screen only: nothing is saved, printed, logged or sent. */
@@ -617,6 +661,7 @@
     function roomItems() { return T.area.filter(function (a) { return BLDOccupancy.inUse(a, BLDNeeds.today(), T.requirement) && !/^ZZ_/.test(a.code || ''); }).map(function (a) { return { id: a.id, label: a.code || a.id, a: a }; }); }
     opts.appendChild(lazy('Whole-site code', 'site', function () { sheet.className = 'sheet per' + per; make('site', [{ id: 'site', label: 'Whole site' }]); }));
     opts.appendChild(lazy('Room cards', 'rooms', function () { sheet.className = 'sheet rooms per' + per; areaFromCopy().then(function () { pickThen('area', roomItems(), roomCard); }); }));
+    opts.appendChild(lazy('Areas and dogs (by cabin)', 'areadogs', function () { areaFromCopy().then(areasDogs); }));
     opts.appendChild(lazy('Dog cards', 'dogs', function () { var m = siteMaps(), onSite = m.onSite, roomOf = m.roomOf; sheet.className = 'sheet dogs per' + per; pickThen('subject', T.subject.filter(function (s) { return onSite[s.id]; }).map(function (s) { return { id: s.id, label: s.name || s.id, room: roomOf[s.id] || '', s: s }; }), dogCard); }));
     var perBox = h('span', { class: 'per', role: 'group', 'aria-label': 'Cards per A4' }, [1, 2, 4].map(function (n) {
       return h('button', { class: 'btn quiet', type: 'button', 'aria-pressed': String(n === per), text: n === 1 ? 'Full A4' : n + ' per A4', onclick: function () {

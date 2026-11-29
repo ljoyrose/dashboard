@@ -1,0 +1,1 @@
+| 29 Nov 2026 | A photo save that got no answer said it was kept on the phone and would retry, but photos are too big to keep, so it was lost | "a photo with no answer says Not saved and too big to keep" (tests/mocked/cdhub-dog-gallery-edit.spec.js) |

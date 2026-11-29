@@ -35,6 +35,51 @@ const dog = (page) => page.locator('#rows article.dc');
 async function openMore(page) { await dog(page).locator('details[data-k="more"] > summary').click(); await dog(page).locator('details.vacc > summary').click(); }
 
 test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
+  // the owner 29 Nov 2026: "take image as well as upload ... for all items needing verification". A vaccination or a
+  // medicine given had no way to add the card, label or vet's note (a pasted link only, or nothing).
+  test('a vaccination and a medicine given each offer proof after the save: Take photo and Choose photo or PDF, joined to the row @regression @live', async ({ page, guard }) => {
+    put(guard.world, 'BLD-dispense.csv', csv('id,subject_id,given_on,product,dose_volume,route,note', []));
+    await open(page, guard);
+    const bodies = await saves(page, (b) => ({ ok: true, result: { status: 'saved', id: b.action === 'vaccination' ? 'v-new' : b.action === 'file_add' ? 'fil-9' : 'lnk-' + Date.now() } }));
+    await page.evaluate(() => go('dogs/sub-x1'));
+    await openMore(page);
+    const f = dog(page).locator('form[data-vax-form]');
+    await f.locator('input[name=on]').fill('2026-02-01');
+    await f.locator('input[name=product]').fill('Pretend L4');
+    await f.locator('button[type=submit]').click();
+    const vax = dog(page).locator('[data-proof-for="vaccination"]');
+    await expect(vax).toContainText('A photo or PDF of the vaccination card, or skip.');
+    await expect(vax.getByRole('button', { name: 'Take photo' })).toBeVisible();
+    await expect(vax.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+    expect(await vax.locator('input[type=file]').getAttribute('accept')).toContain('application/pdf');
+    await vax.locator('input[type=file]').setInputFiles({ name: 'card.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await expect(vax).toContainText('Photo kept with the record');
+    expect(bodies.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'vaccination-card.pdf' });
+    expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'vaccination', from_id: 'v-new', role: 'evidence', to_table: 'files', to_id: 'fil-9' });
+    // a medicine given: the row gets an id so the label photo can be joined to it
+    bodies.length = 0;
+    let written = '';
+    await page.route('https://www.googleapis.com/upload/drive/v3/files/**', async (route) => {
+      written = route.request().postData() || '';
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"x"}' });
+    });
+    await dog(page).locator('details.meds > summary').click();
+    const m = dog(page).locator('details.meds form.dcs-form');
+    await m.locator('input[name=product]').fill('Pretend wormer');
+    await m.locator('button[type=submit]').click();
+    const med = dog(page).locator('[data-proof-for="dispense"]');
+    await expect(med).toContainText('label or the vet');
+    await expect(med.getByRole('button', { name: 'Take photo' })).toBeVisible();
+    await expect(med.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+    await expect(m.locator('button[type=submit]')).toContainText('Saved');
+    const line = written.split(/\r?\n/).filter((l) => l.indexOf('Pretend wormer') >= 0)[0] || '';
+    const id = line.split(',')[0];
+    expect(id).toMatch(/^dsp-[0-9a-f]{24}$/);
+    await med.locator('input[type=file]').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+    await expect(med).toContainText('Photo kept with the record');
+    expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'dispense', from_id: id, role: 'evidence', to_table: 'files' });
+  });
+
   test('weight graph: small line on the card, a labelled graph in the fold and in the weighings panel', async ({ page, guard }) => {
     await open(page, guard);
     await page.evaluate(() => go('dogs/sub-x1'));
@@ -449,6 +494,36 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(bodies[0].fields).toMatchObject({ check_type_id: 'cty-round_presence-1', outcome: 'recorded', corrects_id: 'clg-am' });
     expect(bodies[0].fields.dog_ids).toContain(sid);
     expect(bodies[0].fields.exceptions).toContain(sid + ':not_here');
+  });
+
+  test('Present not here with reasons: each dog its own reason or one for all, in the same one row; All present marks a room in one tap @regression', async ({ page, guard }) => {
+    await open(page, guard);
+    const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
+    await page.evaluate(() => {
+      T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]);
+      const occ = T['BLD-occupancy.csv'] || [], first = (occ.find((o) => o.area_id && !o.moved_out) || {}).area_id;
+      occ.forEach((o) => { if (o.area_id && !o.moved_out && !o.off_site_kind) o.area_id = first; });   // several dogs in one room
+      go('round');
+    });
+    const area = await page.locator('[data-pall]').first().getAttribute('data-pall');
+    const dogs = await page.evaluate((a) => inCabin(a, CD._roundDate || todayISO()), area);
+    expect(dogs.length).toBeGreaterThanOrEqual(2);
+    await page.locator(`button[data-nothere="${dogs[0]}"][data-area="${area}"]`).click();
+    await page.locator(`button[data-nothere="${dogs[1]}"][data-area="${area}"]`).click();
+    await expect(page.locator('[data-present-panel]')).toBeVisible();
+    await page.locator('[data-pwhy-all]').fill('At the vet');
+    await page.locator('[data-pwhy-apply]').click();                                   // one reason for all not here
+    await expect(page.locator(`[data-pwhy="${dogs[1]}"]`)).toHaveValue('At the vet');
+    await page.locator(`[data-pwhy="${dogs[1]}"]`).fill('Out on a walk | with staff'); // then its own reason
+    await page.locator(`[data-pall="${area}"]`).click();                               // the rest of the room present in one tap
+    for (const sid of dogs.slice(2)) await expect(page.locator(`button[data-here="${sid}"][data-area="${area}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(300);
+    expect(bodies).toEqual([]);                                                        // still nothing sent per tap
+    await page.evaluate(() => go('areas'));                                            // the round is left: one row
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0].fields.dog_ids.split('|').sort()).toEqual([...dogs].sort());
+    const ex = bodies[0].fields.exceptions.split('|').sort();
+    expect(ex).toEqual([dogs[0] + ':not_here:At the vet', dogs[1] + ':not_here:Out on a walk with staff'].sort());
   });
 
   test('Present once a day: eight taps in a round make ONE row for the whole site, sent when the round is left; a later round writes nothing @regression @live', async ({ page, guard }) => {

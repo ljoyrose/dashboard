@@ -138,3 +138,61 @@ test('a photo too big to keep on the phone, with no answer, says it was not save
   await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
   expect(sent.map((b) => b.action)).toEqual(['add']);
 });
+
+// the owner 29 Nov 2026: "take image as well as upload ... for all items needing verification; currently I can't do
+// this in many places". Every staff proof spot offers Take photo (camera) and Choose photo or PDF (gallery and files).
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+const offersBoth = async (box) => {
+  await expect(box.getByRole('button', { name: 'Take photo' })).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+  const input = box.locator('input[type=file]');
+  expect(await input.getAttribute('capture')).toBeNull();
+  expect(await input.getAttribute('accept')).toContain('application/pdf');
+};
+
+test('every staff proof spot offers Take photo and Choose photo or PDF: a Done, a problem found, a Report and an Earlier diary page; a chosen PDF is kept as an upload @regression @live', async ({ page }) => {
+  const types = TYPES.concat([J('report', 'Report', 'optional', { note_label: 'What happened?' })]);
+  const sent = await setup(page, { tables: { check_type: types } });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  // a Done: a PDF (e.g. a certificate) is kept as it is
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  const groom = page.locator('[data-job="groom"]');
+  await offersBoth(groom.locator('[data-ev-photo]'));
+  await groom.locator('[data-ev-photo] input[type=file]').setInputFiles({ name: 'certificate.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await expect(groom.getByText('✓ Photo kept with the record.')).toBeVisible();
+  const fa = sent.find((b) => b.action === 'file_add');
+  expect(fa.fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'groom.pdf' });
+  expect(fa.fields.data_base64).toBe(PDF.toString('base64'));
+  // a problem found (Concern) is offered a photo too
+  sent.length = 0;
+  await page.getByRole('button', { name: 'Problem: Ears' }).click();
+  const ears = page.locator('[data-job="ears"]');
+  await ears.getByLabel('Note').fill('Pretend redness');
+  await ears.getByRole('button', { name: 'Concern' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(ears.locator('[data-ev-photo]')).toContainText('A photo of the problem, or skip.');
+  await offersBoth(ears.locator('[data-ev-photo]'));
+  // an Earlier entry: the diary page can be photographed now
+  sent.length = 0;
+  const yesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(Date.now() - 86400000));
+  await page.getByRole('button', { name: 'Earlier: Groom' }).click();
+  await groom.getByLabel('Day done').fill(yesterday);
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  const diary = page.locator('[data-diary-photo] [data-evidence="check_log"]');
+  await expect(diary).toContainText('Diary page: Groom');
+  await offersBoth(diary);
+  // a Report: offered once it is sent
+  sent.length = 0;
+  await page.locator('#tabs').getByRole('button', { name: 'Problem' }).click();
+  await page.getByLabel('What happened?').fill('Pretend incident note');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('✓ Sent')).toBeVisible();
+  const rep = page.locator('[data-report-photo] [data-ev-photo]');
+  await expect(rep).toContainText('A photo of what happened, or skip.');
+  await offersBoth(rep);
+  await rep.locator('input[type=file]').setInputFiles({ name: 'scene.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await expect(rep.getByText('✓ Photo kept with the record.')).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[2].fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-1', role: 'evidence', to_table: 'files' });
+});
