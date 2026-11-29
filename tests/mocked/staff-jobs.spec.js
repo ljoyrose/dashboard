@@ -792,3 +792,51 @@ test('an as-needed job refused as a repeat shows the tick, not only a red line @
   await expect(card.locator('.done-line.good')).toContainText(/Done \d\d:\d\d/);
   await expect(card.locator('.done-note')).toContainText('Already saved a moment ago');
 });
+
+/* One line for all dogs (the owner 29 Nov 2026): Health check: all dogs and Exercise and play: all dogs. Every dog on site
+   starts ticked, one tap saves one whole-site row (the script keeps it as one session row), the tick shows Done with the
+   dog count, and a second tap writes nothing. The pretend script answers as the live one does for a session row. */
+async function oneLineTap(page, key, label) {
+  {
+    const job = J(key, label, 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+    const sent = await setup(page, { check_type: TYPES.concat([job]) });
+    await page.route(SCRIPT, (route) => {
+      const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : null;
+      if (!b || b.action !== 'add_site' || !b.fields || b.fields.check_type_id !== job.id) return route.fallback();
+      sent.push(b);
+      return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', table: 'check_log', id: 'clg-session-1', session: true, saved: 1, covered: 2, covered_ids: b.fields.dog_ids, exceptions: '', left_out: { isolation: 0, no_room: 0, off_site: 0, repeat: 0 } } } });
+    });
+    await page.goto('cdhub/staff/#s/SITETAG2');
+    const card = page.locator(`[data-job="${key}"]`);
+    await expect(card.locator('input[type=checkbox]')).toHaveCount(2);
+    await expect(card.locator('input[type=checkbox]:checked')).toHaveCount(2);   // every dog on site starts ticked
+    await page.getByRole('button', { name: `Yes, done: ${label}` }).click();     // one tap, no dog to tick first
+    await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+    await expect(card.locator('.done-line')).toContainText('2 of 2 dogs');
+    const mine = () => sent.filter((b) => b.fields && b.fields.check_type_id === job.id);
+    expect(mine()).toHaveLength(1);
+    expect(mine()[0]).toMatchObject({ table: 'check_log', action: 'add_site', fields: { dog_ids: 'dog-1|dog-2', how_recorded: 'site_tap' } });
+    await expect(page.getByText('Tick a dog.')).toHaveCount(0);
+    await page.getByRole('button', { name: `Yes, done: ${label}` }).click();     // done today: a second tap writes nothing
+    await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+    expect(mine()).toHaveLength(1);
+  }
+}
+test('Health check all dogs: one tap = one line for every dog on site; the tick shows Done @regression @live', async ({ page }) => {
+  await oneLineTap(page, 'health_check_all', 'Health check: all dogs');
+});
+test('Exercise all dogs: one tap = one line for every dog on site; the tick shows Done @regression @live', async ({ page }) => {
+  await oneLineTap(page, 'exercise_all', 'Exercise and play: all dogs');
+});
+
+test('one line for all dogs: untick a dog left out under Dogs, and only the ticked dogs are sent', async ({ page }) => {
+  const job = J('health_check_all', 'Health check: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+  const sent = await setup(page, { check_type: TYPES.concat([job]) });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="health_check_all"]');
+  await card.getByRole('button', { name: /^Dogs: Health check: all dogs/ }).click();
+  await card.getByRole('checkbox', { name: 'Pretend B' }).uncheck();
+  await page.getByRole('button', { name: 'Yes, done: Health check: all dogs' }).click();
+  await expect.poll(() => sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-health_check_all').length).toBe(1);
+  expect(sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-health_check_all')[0].fields.dog_ids).toBe('dog-1');
+});
