@@ -1294,6 +1294,8 @@ test('outbox: as the page is hidden, kept entries are handed to the browser with
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(s.outbox.count(), 0);
   assert.deepEqual(s.outbox.refused(), [], 'the DUPLICATE after a keepalive is saved, never Not saved');
+});
+
 // the owner 29 Nov 2026: 62 kept readings were "not confirmed". The script remembers a request id for 6 hours at most,
 // so a kept entry older than that is looked up in the records before it is sent again.
 test('outbox: a kept reading older than 6 hours is checked first; found = saved and not sent; missing = sent; no answer = kept, not sent @regression', async () => {
