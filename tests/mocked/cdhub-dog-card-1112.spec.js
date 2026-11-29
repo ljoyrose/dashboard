@@ -526,7 +526,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(ex).toEqual([dogs[0] + ':not_here:At the vet', dogs[1] + ':not_here:Out on a walk with staff'].sort());
   });
 
-  test('Present row time is the first tap of the round, not when the row is sent @regression', async ({ page, guard }) => {
+  test('Present row time is the first tap of the round, not when the row is sent @regression @live', async ({ page, guard }) => {
     await open(page, guard);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
     await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
