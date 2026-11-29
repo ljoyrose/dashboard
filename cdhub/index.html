@@ -4264,7 +4264,7 @@ function openOverMove(fromId, near){
 
 async function applyDogMove(dogId, toId, msgEl){
  if(!toId) return;
- if(msgEl) msgEl.textContent='saving\u2026';
+ if(msgEl) msgEl.textContent=SAVING_MSG;
  var r=await sinkPost('occupancy',{subject_id:dogId,area_id:toId});
  if(!(r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ if(msgEl) showSave(msgEl,sinkMsg(r,'move')); return; }
  var d=CD._byId[dogId], a=(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===toId; })[0];
@@ -4279,7 +4279,7 @@ async function applyDogMove(dogId, toId, msgEl){
  go(page==='dogs'?'dogs':(page==='round'?'round':'areas'), false);
 }
 async function applyDogOff(dogId, msgEl){
- if(msgEl) msgEl.textContent='saving\u2026';
+ if(msgEl) msgEl.textContent=SAVING_MSG;
  var r=await sinkPost('occupancy_out',{subject_id:dogId,off_site_kind:'temporary'});
  if(msgEl) showSave(msgEl,sinkMsg(r,'move'));
  if(!(r.ok&&r.result&&r.result.status==='saved')) return;
@@ -4422,7 +4422,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) pre
 window.addEventListener('pagehide',presentSendAll);
 window.addEventListener('load',function(){ setTimeout(presentSendAll,3000); });
 async function presenceSave(areaId,sid,state,date,pt,m,correctsId){
- if(m) m.textContent='saving\u2026';
+ if(m) m.textContent=SAVING_MSG;
  var at=date===todayISO()?new Date().toISOString():isoAt(date,'12');
  var fields={check_type_id:pt.id,area_id:areaId,subject_id:sid,item:state==='here'?'present':'not here',outcome:'recorded',happened_at:at,how_recorded:'tapped'};
  if(correctsId) fields.corrects_id=correctsId;
@@ -4442,7 +4442,7 @@ async function presenceSave(areaId,sid,state,date,pt,m,correctsId){
 async function accessSave(aid,mode,msgEl){
  if(mode!=='free'&&mode!=='limited'){ if(msgEl) msgEl.textContent=''; return; }
  if(accessOf(aid)===mode){ if(msgEl) msgEl.textContent='Already set.'; return; }
- if(msgEl) msgEl.textContent='saving\u2026';
+ if(msgEl) msgEl.textContent=SAVING_MSG;
  var ar=await sinkPost('area_access',{area_id:aid,access_type:mode});
  if(!(ar.ok&&ar.result&&(ar.result.status==='saved'||ar.result.status==='queued'))){ if(msgEl) showSave(msgEl,sinkMsg(ar)); return; }
  ACCESS[aid]={area_id:aid,access_type:mode,at:(ar.result&&ar.result.at)||new Date().toISOString()};
@@ -5074,7 +5074,7 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
 var sinkWaiting=0, sinkLine=[], sinkSending=[], sinkQ=[], sinkPumping=false, sinkNoMany=false;
 /* 20 Nov 2026: each waiting save's line says "Waiting, N ahead", then "saving..." once it is sent (was "saving..." for minutes). */
-function sinkTell(){ sinkLine.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||sinkSending.indexOf(rid)>=0)?'saving…':'Waiting, '+i+' ahead'; }); }
+function sinkTell(){ sinkLine.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||sinkSending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }
 /* TEMPS FIRST (the owner 28 Nov 2026: "temps are not getting through"): a temperature reading goes ahead of every waiting
    save that is not a temperature (a Present row, a job), behind other temperatures, so a long line never holds one back. */
 function sinkHot(b){ return !!(b&&b.table==='area_reading'); }
@@ -5310,7 +5310,11 @@ async function sinkSend(body){
 async function sinkPost(table,fields,rid){
  return sinkSend({table:table,action:'add',fields:fields,request_id:rid||undefined});
 }
+/* 29 Nov 2026 (save audit: job saves take 9-16 s; the owner re-tapped and got "same entry" refusals): while a save is
+   on its way the line says so and how long it can take; an answer that the entry is already in the records is a save. */
+var SAVING_MSG='Saving\u2026 (can take up to a minute)';
 function sinkMsg(r,kind){
+ if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
  if(r&&r.kept&&r.later) return HUB_PRESENT_LATER;
  if(r&&r.kept&&r.signIn) return 'Not sent yet: sign in again';
  if(r&&r.kept) return 'Not sent yet, will retry';
@@ -5358,7 +5362,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ if(msgEl) msgEl.textContent=slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'; return; }
  if(t.min===''||t.max===''){ if(msgEl) msgEl.textContent='type '+(t.min===''?'min':'max')+' too, then it saves'; return; }
  if(t.busy) return; t.busy=true;
- if(msgEl) msgEl.textContent='saving\u2026';
+ if(msgEl) msgEl.textContent=SAVING_MSG;
  var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
  var rid=sinkRid(); if(msgEl) msgEl.setAttribute('data-rid',rid);   /* a kept reading delivered later updates this line */
  var r=await sinkPost('area_reading',f,rid);
@@ -5393,7 +5397,7 @@ async function roomEmptySave(areaId,slot,msgEl,th){
  if(have.at){ if(msgEl) msgEl.textContent='already saved'; return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
  if(Date.parse(ps)>Date.now()){ if(msgEl) msgEl.textContent=slot==='pm'?'the afternoon can be marked from 12:00':'That time has not arrived yet.'; return; }
- if(msgEl) msgEl.textContent='saving\u2026';
+ if(msgEl) msgEl.textContent=SAVING_MSG;
  var f={area_id:areaId,room_empty:'yes',period_start:ps}; if(th) f.thermometer_id=th;
  var rid=sinkRid(); if(msgEl) msgEl.setAttribute('data-rid',rid);
  var r=await sinkPost('area_reading',f,rid);
@@ -5427,7 +5431,7 @@ async function roundSave(areaId,patch,msgEl,sel){
   var mode=patch.access, back=function(){ if(sel) sel.value=accessOf(areaId)||''; };
   if(mode!=='free'&&mode!=='limited'){ if(msgEl) msgEl.textContent='Choose free access or limited.'; back(); return; }
   if(accessOf(areaId)===mode){ if(msgEl) msgEl.textContent='Already set to '+(mode==='free'?'free access':'limited')+'.'; return; }
-  if(msgEl) msgEl.textContent='saving\u2026';
+  if(msgEl) msgEl.textContent=SAVING_MSG;
   var ar=await sinkPost('area_access',{area_id:areaId,access_type:mode});
   if(!(ar.ok&&ar.result&&(ar.result.status==='saved'||ar.result.status==='queued'))){ if(msgEl) showSave(msgEl,sinkMsg(ar)); back(); return; }
   ACCESS[areaId]={area_id:areaId,access_type:mode,at:(ar.result&&ar.result.at)||new Date().toISOString()};
@@ -5439,7 +5443,7 @@ async function roundSave(areaId,patch,msgEl,sel){
   return;
  }
  if(!patch.add){ if(msgEl) msgEl.textContent='To move a dog, add them to the cabin they moved to.'; return; }
- if(msgEl) msgEl.textContent='saving\u2026';
+ if(msgEl) msgEl.textContent=SAVING_MSG;
  var r=await sinkPost('occupancy',{subject_id:patch.add,area_id:areaId});
  if(msgEl) showSave(msgEl,sinkMsg(r,'move'));
  if(r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued')){ var d=CD._byId[patch.add]; if(d) d.area_id=areaId;
@@ -5741,7 +5745,7 @@ async function sendPlans(memKey, plans, msg){
  var mem=saveMem(memKey, sig), logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), bad='', last=null, added=0;
  for(var i=mem.from;i<plans.length;i++){
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
-  if(msg){ msg.removeAttribute('data-saved'); msg.textContent=plans.length>1?('Saving '+(i+1)+' of '+plans.length+'\u2026'):'saving\u2026'; msg.setAttribute('data-rid', rid); }
+  if(msg){ msg.removeAttribute('data-saved'); msg.textContent=plans.length>1?('Saving '+(i+1)+' of '+plans.length+'\u2026'):SAVING_MSG; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:'check_log',action:plans[i].action,fields:plans[i].fields,request_id:rid});
   last=r;
   if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
@@ -6352,7 +6356,7 @@ function bindCompliance(){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(from)){ msg.textContent='Choose the date it is in force from.'; return; }
   var last=breedRuleRows(key).slice(-1)[0];
   if(last&&last.effective_from>=from){ msg.textContent='This rule already has a version from '+dmy(last.effective_from)+'. A change must start after that date.'; return; }
-  b.disabled=true; msg.textContent='saving…';
+  b.disabled=true; msg.textContent=SAVING_MSG;
   var r=await sinkPost('breeding_rule',{rule_key:key,value:val,effective_from:from,source:src});
   b.disabled=false; showSave(msg,sinkMsg(r));
   if(r.ok&&r.result&&r.result.status==='saved'){
@@ -6609,7 +6613,7 @@ function bindNavMenu(){
   if(posts.some(function(x){ return x[0].indexOf('nav.tab.')===0; })) navPickable().forEach(function(sc){ var k='nav.tab.OWNER.'+sc.id;
    if(!posts.some(function(x){ return x[0]===k; })) posts.push([k,want.tab[sc.id]]); });
   if(!posts.length){ msg.textContent='Nothing changed.'; return; }
-  b.disabled=true; msg.textContent='saving…';
+  b.disabled=true; msg.textContent=SAVING_MSG;
   for(var i=0;i<posts.length;i++){
    var r=await sinkPost('breeding_rule',{rule_key:posts[i][0],value:String(posts[i][1]),effective_from:from,source:src});
    if(!(r.ok&&r.result&&r.result.status==='saved')){ b.disabled=false; showSave(msg,sinkMsg(r)); return; }
