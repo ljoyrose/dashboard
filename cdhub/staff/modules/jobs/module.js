@@ -680,7 +680,7 @@
         var f = { check_type_id: picked().id, outcome: 'recorded', note: text, how_recorded: 'tapped' };
         if (dog.value) f.subject_id = dog.value;
         if (room.value) f.area_id = room.value;
-        rid = rid || c.save.newRequestId(); btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Saving...';
+        rid = rid || c.save.newRequestId(); btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Saving... (can take up to a minute)';
         c.save.submit('check_log', f, { requestId: rid, onTurn: function (n) { msg.textContent = BLDDone.turn(n); } }).then(function (r) {
           btn.disabled = false;
           if (r.ok) { rid = null; note.value = ''; msg.className = 'msg good'; msg.textContent = r.status === 'queued' ? r.message : '✓ Sent'; return; }

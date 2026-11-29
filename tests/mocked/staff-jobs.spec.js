@@ -793,6 +793,24 @@ test('an as-needed job refused as a repeat shows the tick, not only a red line @
   await expect(card.locator('.done-note')).toContainText('Already saved a moment ago');
 });
 
+// Save audit 29 Nov 2026: "Medicine given" is the staff path for a dose (check_log, type_key medicine); BLD-dispense is
+// written only from the owner's dog card. No live row of this kind existed, so the save is checked on the deployed page.
+test('Medicine given on a dog scan asks for the medicine and dose, then saves one check_log row for that dog @live', async ({ page }) => {
+  const med = J('medicine', 'Medicine given', 'dog', { asks_item: 'true', item_label: 'Medicine', asks_amount: 'true', amount_unit: 'dose' });
+  const sent = await setup(page, { check_type: TYPES.concat([med]) });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  expect(sent).toHaveLength(0);
+  const card = page.locator('[data-job="medicine"]');
+  await card.getByLabel('Medicine', { exact: true }).fill('Pretend drops');
+  await card.getByLabel('Amount (dose)').fill('1');
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-medicine', subject_id: 'dog-1', item: 'Pretend drops', amount: '1' } });
+  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+});
+
 /* One line for all dogs (the owner 29 Nov 2026): Health check: all dogs and Exercise and play: all dogs. Every dog on site
    starts ticked, one tap saves one whole-site row (the script keeps it as one session row), the tick shows Done with the
    dog count, and a second tap writes nothing. The pretend script answers as the live one does for a session row. */

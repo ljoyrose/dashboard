@@ -86,7 +86,7 @@ async function driveBytes(page) {
   await page.route(/^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/DRIVE[A-Za-z0-9]+\?alt=media/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(PNG, 'base64') }));
 }
 
-test('gallery: × and ✎ sit on each photo; ✎ saves an edited copy in the old photo\'s place, the original kept', async ({ page, guard }) => {
+test('gallery: × and ✎ sit on each photo; ✎ saves an edited copy in the old photo\'s place, the original kept @live', async ({ page, guard }) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
   const { sent, gal } = await setUp(page, guard, today);
   await driveBytes(page);
