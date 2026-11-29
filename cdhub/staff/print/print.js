@@ -57,7 +57,7 @@
      list), then the rest go together, up to READ_AT_ONCE at a time, so the wait is about the slowest list, not four rounds.
      The coat colour, coat pattern and nose lists are no longer read: no card prints them. The status line names the lists
      still being read; BLDPrintReadMs keeps how long each took (ms), for measuring on the live site. */
-  var T = {}, readAt = 0, readBlock = {}, READ_AT_ONCE = 16;
+  var T = {}, readAt = 0, readBlock = {}, cutShort = {}, READ_AT_ONCE = 16;   // cutShort: a list longer than one read returns
   var readMs = window.BLDPrintReadMs = {};
   var REQUIRED = { area: 1, subject: 1, occupancy: 1, qr_tag: 1 };
   var BASE = ['qr_tag', 'breeding_rule'], SITE = ['area', 'subject', 'occupancy', 'subject_status', 'requirement'];
@@ -80,7 +80,7 @@
     asOf.textContent = '';
     if (!readAt) return;
     asOf.appendChild(document.createTextNode('Lists as of ' + hhmm(readAt) + ' '));
-    asOf.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Refresh', 'data-print-refresh': '', onclick: function () { T = {}; readAt = 0; if (save.dropCache) save.dropCache(); showAsOf(); say('Lists will be read again when you choose a card.'); } }));
+    asOf.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Refresh', 'data-print-refresh': '', onclick: function () { T = {}; cutShort = {}; readAt = 0; if (save.dropCache) save.dropCache(); showAsOf(); say('Lists will be read again when you choose a card.'); } }));
   }
   function need(what) {
     var keys = NEEDS[what].filter(function (k, i, a) { return a.indexOf(k) === i && !(k in T); });
@@ -96,7 +96,7 @@
       var t0 = Date.now(); busy[k] = 1;
       return save.read(k).then(function (r) {
         delete busy[k]; readMs[k] = Date.now() - t0;
-        if (r.ok) { T[k] = r.rows || []; readBlock[k] = ''; }
+        if (r.ok) { T[k] = r.rows || []; readBlock[k] = ''; if (r.truncated) cutShort[k] = true; }
         else if (!REQUIRED[k] && (r.code === 'NOT_ALLOWED' || r.code === 'FILE_MISSING' || r.code === 'FILE_NOT_ALLOWED')) { T[k] = []; readBlock[k] = r.code; }   /* owner-only or not switched on: the card leaves those lines out */
         else fail = fail || r;
         done++; if (!fail) progress();
@@ -322,6 +322,7 @@
     var boxes = root.querySelectorAll('[data-k="photo"]');
     if (!boxes.length) return '';
     if (readBlock.files || readBlock.links) return ' Photos are not shown: this sign-in cannot read photo records (sign in to CD Hub as owner on this address).';
+    if (cutShort.files || cutShort.links) return ' Some photos may be missing: the photo list is longer than one read returns.';
     var n = root.querySelectorAll('[data-k="photo"][data-failed]').length;
     return n ? ' ' + n + ' photo' + (n === 1 ? '' : 's') + ' did not load: sign in to CD Hub on this browser, or the photo is not shared.' : '';
   }

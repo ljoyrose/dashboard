@@ -272,7 +272,10 @@ function sinkRead_(req) {
     }
     hits.push(r);
   }
-  if (hits.length > BLD.LIMITS.READ_MAX_ROWS) { truncated = true; hits = rd.keepLatest ? readKeepLatest_(hits, rd, BLD.LIMITS.READ_MAX_ROWS) : hits.slice(hits.length - BLD.LIMITS.READ_MAX_ROWS); }
+  // 29 Nov 2026: a list joined by id (links -> files) is returned whole up to READ_MAX_JOIN_ROWS: dropping its oldest
+  // rows hid a dog's or an item's old photo, document or placement once the list passed 3,000 rows.
+  var cap = rd.joinList ? BLD.LIMITS.READ_MAX_JOIN_ROWS : BLD.LIMITS.READ_MAX_ROWS;
+  if (hits.length > cap) { truncated = true; hits = rd.keepLatest ? readKeepLatest_(hits, rd, cap) : hits.slice(hits.length - cap); }
   hits.forEach(function (r) {
     var o = {};
     var cellsOff = access.hideCells[r.id] || {};
