@@ -101,6 +101,9 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     expect(sent).toHaveLength(0);   // nothing is sent until Save
     await box.getByRole('button', { name: 'Save' }).click();
     const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await expect(offer.getByRole('button', { name: 'Keep photo' })).toBeVisible();
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading']);   // kept only when Keep photo is tapped
+    await offer.getByRole('button', { name: 'Keep photo' }).click();
     await expect(offer).toContainText('Photo kept with the reading');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[0].fields).toMatchObject({ area_id: area, min_c: '11.3', max_c: '13.2' });
@@ -117,9 +120,11 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await btn.click();
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(box.locator('[data-rread-msg]')).toContainText('could not be read. Type min and max: the photo is kept with the reading.');
+    await expect(box.locator('[data-rread-msg]')).toContainText('could not be read. Type min and max: after the save you can keep the photo as a spot check.');
     await typeReading(page);
-    await expect(page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`)).toContainText('Photo kept with the reading');
+    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await offer.getByRole('button', { name: 'Keep photo' }).click();
+    await expect(offer).toContainText('Photo kept with the reading');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
   });
 
