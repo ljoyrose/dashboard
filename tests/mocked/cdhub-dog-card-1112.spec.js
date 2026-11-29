@@ -451,6 +451,36 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(bodies[0].fields.exceptions).toContain(sid + ':not_here');
   });
 
+  test('Present not here with reasons: each dog its own reason or one for all, in the same one row; All present marks a room in one tap @regression', async ({ page, guard }) => {
+    await open(page, guard);
+    const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
+    await page.evaluate(() => {
+      T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]);
+      const occ = T['BLD-occupancy.csv'] || [], first = (occ.find((o) => o.area_id && !o.moved_out) || {}).area_id;
+      occ.forEach((o) => { if (o.area_id && !o.moved_out && !o.off_site_kind) o.area_id = first; });   // several dogs in one room
+      go('round');
+    });
+    const area = await page.locator('[data-pall]').first().getAttribute('data-pall');
+    const dogs = await page.evaluate((a) => inCabin(a, CD._roundDate || todayISO()), area);
+    expect(dogs.length).toBeGreaterThanOrEqual(2);
+    await page.locator(`button[data-nothere="${dogs[0]}"][data-area="${area}"]`).click();
+    await page.locator(`button[data-nothere="${dogs[1]}"][data-area="${area}"]`).click();
+    await expect(page.locator('[data-present-panel]')).toBeVisible();
+    await page.locator('[data-pwhy-all]').fill('At the vet');
+    await page.locator('[data-pwhy-apply]').click();                                   // one reason for all not here
+    await expect(page.locator(`[data-pwhy="${dogs[1]}"]`)).toHaveValue('At the vet');
+    await page.locator(`[data-pwhy="${dogs[1]}"]`).fill('Out on a walk | with staff'); // then its own reason
+    await page.locator(`[data-pall="${area}"]`).click();                               // the rest of the room present in one tap
+    for (const sid of dogs.slice(2)) await expect(page.locator(`button[data-here="${sid}"][data-area="${area}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(300);
+    expect(bodies).toEqual([]);                                                        // still nothing sent per tap
+    await page.evaluate(() => go('areas'));                                            // the round is left: one row
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0].fields.dog_ids.split('|').sort()).toEqual([...dogs].sort());
+    const ex = bodies[0].fields.exceptions.split('|').sort();
+    expect(ex).toEqual([dogs[0] + ':not_here:At the vet', dogs[1] + ':not_here:Out on a walk with staff'].sort());
+  });
+
   test('Present once a day: eight taps in a round make ONE row for the whole site, sent when the round is left; a later round writes nothing @regression @live', async ({ page, guard }) => {
     await open(page, guard);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));

@@ -413,6 +413,9 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .gal:not([data-select]) .gpick{display:none}
 .gpick[aria-pressed="true"]{background:var(--sel-fill)}
 .gal-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gal-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.gal-add .btn{min-height:44px}
+.gal-add .btn:focus-within{outline:2px solid var(--ink);outline-offset:1px}
 .gal:not([data-select]) .gal-bulk{display:none}
 .gx:focus-visible,.ged:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .gi .gtools{display:flex;gap:4px;flex-wrap:wrap}
@@ -639,7 +642,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 html,body{background:#fff!important;color:var(--ljr-8)!important;margin:0!important}
 body{padding:10mm!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 *{box-shadow:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.top,#nav,#chips,.skip,.next,.boot,.house-fold,.fbar,#sinkcard,#wpanel:empty,.dogphoto-btn,.phmenu,.wedit,.dedit,.dogphoto-msg,[data-dog-edit-host],.dcs-form,.vids,.whor{display:none!important}
+.top,#nav,#chips,.skip,.next,.boot,.house-fold,.fbar,#sinkcard,#wpanel:empty,.dogphoto-btn,.phmenu,.gal-add,.wedit,.dedit,.dogphoto-msg,[data-dog-edit-host],.dcs-form,.vids,.whor{display:none!important}
 .wrap{padding:0!important;margin:0!important;max-width:none!important}
 #main{max-width:none!important;margin:0!important;padding:0!important}
 #main [data-house-folded]>[data-fold-part]{display:revert!important}
@@ -3118,8 +3121,69 @@ function galleryHtml(d,ph){
  return '<details class="dcs gal" data-k="gallery" data-dog="'+esc(d.id)+'"><summary><span class="dcs-label">'+esc(word)+' ('+ph.gallery.length+')</span></summary><div class="dcs-bd">'
   +'<ul class="glist">'+ph.gallery.map(function(f){ return galleryItem(f,mainId,dates); }).join('')+'</ul>'
   +(photos?'<button type="button" class="btn" data-gal-select="'+esc(d.id)+'">Select</button><span class="gal-bulk"><button type="button" class="btn" data-gal-bulk="'+esc(d.id)+'">Remove selected</button></span><button type="button" class="btn" data-photo-sort="'+esc(d.id)+'">Sort photos</button>':'')
+  +'<div class="gal-add">'
+  +'<label class="btn" data-gal-take>Take photo<input type="file" accept="image/*" capture="environment" class="sr" aria-label="Take a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="camera"></label>'
+  +'<label class="btn" data-gal-choose>Choose photo<input type="file" accept="image/*" class="sr" aria-label="Choose a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="upload"></label></div>'
   +'<p class="mut" data-gal-msg role="status">'+esc(GAL_MSG[d.id]||'')+'</p></div></details>';
 }
+/* Take photo / Choose photo inside Photos (the owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, out of
+   sight when Photos is open lower down). The picture is cropped and shrunk as for the card photo (800 x 800 JPEG, at most
+   PHOTO_MAX_B64 base64 characters; the original is never sent), saved as a file, then linked to the dog's gallery.
+   The card photo does not change; Make main does that. */
+function galleryAddBusy(dog,on){
+ var g=galBox(dog); if(!g) return;
+ Array.prototype.forEach.call(g.querySelectorAll('input[data-gal-add]'),function(x){ x.disabled=!!on; });
+}
+function photoTakenOn(file){
+ var day=todayLondon(), t=file&&file.lastModified;
+ if(!t) return day;
+ var on=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(t));
+ return /^\d{4}-\d{2}-\d{2}$/.test(on)&&on<=day?on:day;
+}
+async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
+ var dog=inp.getAttribute('data-gal-add')||'';
+ if(!TOKEN){ gallerySay(dog,'Sign in to add a photo.'); return; }
+ var g=await sinkGate();
+ if(!g.ok){ gallerySay(dog,g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Could not reach the save script. Nothing was saved.'); return; }
+ galleryAddBusy(dog,true);
+ try{
+  var src=await getSrc();
+  if(!src) return;   /* camera closed: nothing is sent */
+  if(src.error){ gallerySay(dog,src.error); return; }
+  var pic=await photoCrop(src,was);
+  if(!pic) return;   /* Cancel: nothing is sent */
+  if(pic.error){ gallerySay(dog,pic.error); return; }
+  gallerySay(dog,'Saving the photo ('+photoKB(pic.b64)+')…');
+  var day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]);
+  var j=await sinkAct('file_add',{kind:'photo',mime:pic.mime,data_base64:pic.b64,name:'dog-photo.jpg',taken_on:takenOn||day,source:'CD Hub, '+how});
+  if(!(j.ok&&j.result&&j.result.id)){ gallerySay(dog,notSavedMsg(j)); return; }
+  var nid=j.result.id;
+  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'dog-photo.jpg',taken_on:takenOn||day,set_on:day,created_at:new Date().toISOString()});
+  var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:'gallery',to_table:'files',to_id:nid,from_date:day,source:'CD Hub, '+how});
+  if(!(k.ok&&k.result&&k.result.status==='saved')){ gallerySay(dog,'The photo is saved, but it is not in Photos yet: '+sinkMsg(k)); return; }
+  links.push({id:k.result.id||'',from_table:'subject',from_id:dog,role:'gallery',to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()});
+  gallerySync(dog);
+  gallerySay(dog,'✓ Photo added');
+ }catch(e){ gallerySay(dog,(e&&e.message)||'The photo was not saved.'); }
+ finally{ galleryAddBusy(dog,false); }
+}
+document.addEventListener('change',function(ev){
+ var inp=ev.target; if(!inp||!inp.matches||!inp.matches('input[data-gal-add]')) return;
+ var file=inp.files&&inp.files[0]; inp.value='';
+ if(!file) return;
+ var dog=inp.getAttribute('data-gal-add')||'';
+ if(!photoLooksImage(file)){ gallerySay(dog,'Choose a picture.'); return; }
+ var cam=inp.getAttribute('data-photo-src')==='camera';
+ galleryAddPhoto(inp,function(){ return photoDecode(file); },cam?todayLondon():photoTakenOn(file),file.size?photoBytes(file.size):'',cam?'Take photo':'Choose photo');
+});
+/* Take photo on a laptop (no touch pointer): the page opens the camera itself, as on the card photo menu. */
+document.addEventListener('click',function(ev){
+ var lb=ev.target&&ev.target.closest?ev.target.closest('label[data-gal-take]'):null; if(!lb) return;
+ var inp=lb.querySelector('input[data-gal-add]'); if(!inp||inp.disabled) return;
+ var touch=window.matchMedia&&window.matchMedia('(pointer: coarse)').matches;
+ if(touch||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return;   /* phone / tablet: the camera app opens */
+ ev.preventDefault(); galleryAddPhoto(inp,photoCamera,todayLondon(),'','Take photo');
+});
 /* Remove / Make main / Put back on a gallery photo. The page's own copy of the link rows is updated so it redraws at once
    with the gallery still open. A photo added today can only end today (an end date cannot be before its start), so the
    end reason marks it removed and photos.js treats it as ended straight away. */
@@ -3553,7 +3617,7 @@ async function photoEdit(dog,fileId,msg){
  if(pic.fileId){ var picked=files.filter(function(x){ return x.id===pic.fileId; })[0]; if(picked) f=picked; }
  say('Saving the edited copy\u2026');
  var j=await sinkAct('file_add',{kind:'photo',mime:pic.mime,data_base64:pic.b64,name:'edited-photo.jpg',taken_on:(f&&String(f.taken_on||'').slice(0,10))||day,source:'Edited copy'+(f?' of '+f.id:'')});
- if(!(j.ok&&j.result&&j.result.id)){ say('Not saved: '+sinkMsg(j)); return; }
+ if(!(j.ok&&j.result&&j.result.id)){ say(notSavedMsg(j)); return; }
  var nid=j.result.id;
  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'edited-photo.jpg',taken_on:(f&&f.taken_on)||day,set_on:day,created_at:new Date().toISOString()});
  var add=async function(role){ var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:'CD Hub, Edited copy'});
@@ -4411,9 +4475,23 @@ function markSeen(areaId, sid, state){
 var PRESENT_IDLE_MS=120000, presentTimer=null;
 function presentKey(date){ return 'cdhub.present.'+date; }
 function presentGet(date){ var d=null; try{ d=JSON.parse(localStorage.getItem(presentKey(date))||'null'); }catch(e){ d=null; }
- d=d&&typeof d==='object'?d:{}; d.seen=d.seen||{}; d.sent=d.sent||{}; d.fix=d.fix||''; return d; }
+ d=d&&typeof d==='object'?d:{}; d.seen=d.seen||{}; d.sent=d.sent||{}; d.why=d.why||{}; d.fix=d.fix||''; return d; }
 function presentPut(date,d){ try{ localStorage.setItem(presentKey(date),JSON.stringify(d)); }catch(e){} }
 function presentWaiting(d){ return Object.keys(d.seen).length; }
+/* Not here, with a reason: each dog marked not here can carry its own reason, or one reason for all of them, kept with
+   the noted taps and sent in the same one row (exceptions "dog:not_here:reason"). All present marks every dog in one
+   room in one tap; nothing is sent per room, the day's one row still goes as above. */
+function presentReason(t){ return String(t||'').replace(/[|\r\n]+/g,' ').replace(/\s+/g,' ').trim().slice(0,200); }
+function presentWhySet(date,sid,text){ var d=presentGet(date); if(d.seen[sid]!=='not') return; d.why[sid]=presentReason(text); presentPut(date,d); }
+function presentWhyBoxes(date){ var d=presentGet(date);
+ document.querySelectorAll('[data-pwhy]').forEach(function(el){ var sid=el.getAttribute('data-pwhy'), on=d.seen[sid]==='not';
+  el.hidden=!on; el.style.display=on?'':'none'; if(on&&document.activeElement!==el) el.value=d.why[sid]||''; });
+ var all=document.querySelector('[data-present-panel]'); if(all){ var n=Object.keys(d.seen).filter(function(id){ return d.seen[id]==='not'; }).length;
+  all.hidden=!n; all.style.display=n?'':'none'; } }
+function presentWhyAll(date,text){ var d=presentGet(date), w=presentReason(text);
+ Object.keys(d.seen).forEach(function(id){ if(d.seen[id]==='not') d.why[id]=w; }); presentPut(date,d); presentWhyBoxes(date); }
+function presentAllHere(areaId){ var date=CD._roundDate||todayISO(), d=presentGet(date);
+ inCabin(areaId,date).forEach(function(sid){ if(d.sent[sid]||d.seen[sid]==='not'||presenceForDog(date,sid)) return; markSeen(areaId,sid,'here'); }); }
 function presentNote(date,areaId,sid,state,fixId,m){
  var d=presentGet(date);
  if(d.sent[sid]&&!fixId){ if(m) m.innerHTML=saveHtml('Done today'); return; }
@@ -4438,9 +4516,9 @@ async function presentSend(date){
  var pt=presenceType(date); if(!pt) return null;
  var here=ids.filter(function(id){ return d.seen[id]==='here'; }), not=ids.filter(function(id){ return d.seen[id]==='not'; });
  var at=date===todayISO()?new Date().toISOString():isoAt(date,'12');
- var fields={check_type_id:pt.id,dog_ids:here.concat(not).join('|'),exceptions:not.map(function(id){ return id+':not_here'; }).join('|'),outcome:'recorded',happened_at:at,how_recorded:'tapped'};
+ var why=d.why||{}, fields={check_type_id:pt.id,dog_ids:here.concat(not).join('|'),exceptions:not.map(function(id){ var w=presentReason(why[id]); return id+':not_here'+(w?':'+w:''); }).join('|'),outcome:'recorded',happened_at:at,how_recorded:'tapped'};
  if(d.fix) fields.corrects_id=d.fix;
- ids.forEach(function(id){ d.sent[id]=1; }); d.seen={}; d.fix=''; presentPut(date,d);   /* handed to the outbox below, which keeps it until saved */
+ ids.forEach(function(id){ d.sent[id]=1; delete d.why[id]; }); d.seen={}; d.fix=''; presentPut(date,d);   /* handed to the outbox below, which keeps it until saved */
  var r=await sinkSend({table:'check_log',action:'add_session',fields:fields});
  if(r.ok&&r.result&&r.result.status==='saved') (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push({id:r.result.id||'',check_type_id:pt.id,area_id:'',covered_ids:here.join('|'),exceptions:fields.exceptions,outcome:'recorded',happened_at:at,taken_at:new Date().toISOString(),how_recorded:'tapped',corrects_id:fields.corrects_id||''});
  var ok=r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued');
@@ -4456,6 +4534,7 @@ async function presentSend(date){
 function presentSendAll(){ var out=[]; try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('cdhub.present.')===0) out.push(k.slice(14)); } }catch(e){}
  out.forEach(function(date){ if(presentWaiting(presentGet(date))) presentSend(date); }); }
 document.addEventListener('visibilitychange',function(){ if(document.hidden) presentSendAll(); });
+document.addEventListener('input',function(e){ var el=e.target; if(el&&el.hasAttribute&&el.hasAttribute('data-pwhy')) presentWhySet(CD._roundDate||todayISO(), el.getAttribute('data-pwhy'), el.value); });
 window.addEventListener('pagehide',presentSendAll);
 window.addEventListener('load',function(){ setTimeout(presentSendAll,3000); });
 async function presenceSave(areaId,sid,state,date,pt,m,correctsId){
@@ -4817,7 +4896,7 @@ function foldAreaReadings(rows){
   var at=String(r.period_start||r.taken_at||''); if(!r.area_id||at.length<10) return;   /* period_start = the slot the Round saved (Nov 2026) */
   var k=roundKey(at.slice(0,10),r.area_id), hr=parseInt(at.slice(11,13),10);
   var cur=ROUND[k]||(ROUND[k]={areaId:r.area_id,date:at.slice(0,10),subjects:null,access:''});
-  var sl=isNaN(hr)||hr<12?'am':'pm', v={min:r.min_c,max:r.max_c,spot:r.spot_c,at:r.taken_at||'',empty:roomEmpty(r)};
+  var sl=isNaN(hr)||hr<12?'am':'pm', v={min:r.min_c,max:r.max_c,spot:r.spot_c,at:r.taken_at||'',empty:roomEmpty(r),id:r.id||''};
   cur['t_'+sl]=v;
   if(r.thermometer_id) cur['t_'+sl+'@'+r.thermometer_id]=v;   /* a room with two thermometers (H5/6) keeps one reading each */
  });
@@ -4903,6 +4982,9 @@ function pageRound(){
  +'<a class="btn" href="./history.html">Temperature history</a>'
  +'<span class="mut" id="rstat">'+(sinkOn()?(function(){ var rows=liveCabins(), n=rows.filter(function(a){ var r=ROUND[roundKey(date,a.id)]||{}; return r.t_am||r.t_pm; }).length; return rows.length+' cabins \u00b7 '+n+' with a temperature'; })():'')+'</span></div>';
  h+=sinkCard();
+ if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Dogs marked not here: give each a reason beside it, or one reason for all of them.</p>'
+  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="One reason for every dog marked not here" placeholder="One reason for all not here">'
+  +'<button type="button" class="btn" data-pwhy-apply>Use for all not here</button></div></div>';
  h+=keptReadings(date);   /* readings for the day: read from BLD-area_reading.csv (blue < 10, green 10-27, red > 27) */
  var unN=unplacedShown==='all'?unplaced.length:Math.min(unplaced.length, Math.max(40, unplacedShown));
  h+='<div class="card '+(unplaced.length?'acc2':'acc5')+'"><h4>'+(unplaced.length?unplaced.length+' '+dogWord(unplaced.length)+' not yet placed':'Every dog on the premises is placed')+'</h4>'
@@ -4937,8 +5019,9 @@ function pageRound(){
         +'<span class="herebtns'+(seen?' on':'')+'">'
         +'<button type="button" class="cb" data-here="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='here')+'">present</button>'
         +'<button type="button" class="cb" data-nothere="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='not')+'">not here</button>'
-        +'</span><span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Correct</button>':'')+'</span></span>'; }).join('')
-     :'<span class="mut">empty</span>')+'</div><div data-move-host="'+esc(aid)+'"></div>'
+        +'</span><input class="inp" type="text" maxlength="200" data-pwhy="'+esc(sid)+'" aria-label="Why not here (optional)" placeholder="Why not here (optional)" hidden style="display:none;max-width:16em">'
+        +'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Correct</button>':'')+'</span></span>'; }).join('')
+     :'<span class="mut">empty</span>')+'</div>'+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut">no date of birth for anyone in here \u2014 no band can be set</div>':'';
        return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
@@ -5324,13 +5407,15 @@ window.addEventListener('pageshow',function(){ if(!hubStop) hubFlush(); });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&!hubStop) hubFlush(); });
 window.addEventListener('load',function(){ hubBoxDraw(); hubRetry(4000); });
 /* Not kept on this phone (a photo, or the phone store is full): it was not saved and will not be sent again by itself. */
-function hubNotKept(o){ return {ok:false,code:o.code||'NETWORK',kept:false,requestId:o.requestId,message:'Not saved: '+(o.message&&!/kept|retry/i.test(o.message)?o.message.replace(/\.$/,'')+'. ':'no answer from the save script. ')+'It is too big to keep on this phone, so nothing will be sent later. Try again.'}; }
+/* "Not saved: <why>", once: a not-kept answer already starts with Not saved. */
+function notSavedMsg(j){ var m=sinkMsg(j); return /^Not saved/.test(m)?m:'Not saved: '+m; }
+function hubNotKept(o){ return {ok:false,code:o.code||'NETWORK',kept:false,requestId:o.requestId,message:(o.why||'no answer from the save script')+', and it is too big to keep on this phone, so nothing will be sent later. Try again.'}; }
 async function sinkSend(body){
  if(DEMO) return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'};
  var g=await sinkGate();
  if(!g.ok&&g.code==='NO_CODE'){   /* no one signed in (the sign-in ended) and no code given: kept, not lost (22 Nov 2026) */
   body.v=1; body.request_id=body.request_id||sinkRid(); delete body.code; delete body.google_token;
-  if(!hubKeep(body)) return hubNotKept({code:'NO_CODE',requestId:body.request_id});
+  if(!hubKeep(body)) return hubNotKept({code:'NO_CODE',requestId:body.request_id,why:'the sign-in has ended'});
   hubRetry(60000);
   return {ok:false,code:'NO_CODE',kept:true,signIn:true,requestId:body.request_id,message:HUB_SIGNIN_MSG}; }
  if(!g.ok) return g;
@@ -5374,7 +5459,7 @@ function hhmmNow(){ return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lon
 var SV_TICK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
     SV_CLOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 function saveHtml(text){ text=String(text||''); if(!text) return '';
- var k=/^(Saved|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
+ var k=/^(Saved|Corrected|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
  if(!k) return esc(text);
  return '<span class="sv-line '+k+'" data-saved="'+k+'"><span class="sv-ic">'+(k==='good'?SV_TICK:k==='wait'?SV_CLOCK:'')+'</span><span>'+esc(text)+'</span></span>'; }
 function showSave(el,text){ if(el) el.innerHTML=saveHtml(text); }
@@ -5402,6 +5487,8 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(msgEl){ msgEl.classList.toggle('swapalert',sw); if(sw) msgEl.setAttribute('role','alert'); else msgEl.removeAttribute('role'); }
  if(sw){ if(msgEl) msgEl.textContent=window.BLDTempPair.message; return; }
  var startH=slot==='am'?'00':'12', ps=isoAt(date,startH);
+ if(have.at&&msgEl) Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
+ if(have.at){ if(msgEl) msgEl.textContent='already saved. Wrong? Tell Lisa \u2014 a saved reading is never changed here'; return; }
  if(have.at){ if(msgEl) msgEl.textContent='already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'; return; }
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ if(msgEl) msgEl.textContent=slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'; return; }
  if(t.min===''||t.max===''){ if(msgEl) msgEl.textContent='type '+(t.min===''?'min':'max')+' too, then it saves'; return; }
@@ -5414,9 +5501,48 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(msgEl) showSave(msgEl,sinkMsg(r));
  if(r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued')){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
-  var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString()};
+  var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
   keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+}
+/* Correct a saved reading (owner only: an owner Google sign-in on this browser). The reading is never edited: a correction
+   row (action correct, corrects_id = the saved row) is sent and waits for approval on the owner page; once approved it
+   replaces the original. Staff keep the line above unchanged. */
+function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
+ if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr')) return;
+ var b=document.createElement('button'); b.type='button'; b.className='btn tcorr'; b.textContent='Correct';
+ b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
+ msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
+}
+function tempCorrectForm(msgEl,areaId,slot,th,have,date){
+ var box=document.createElement('span'); box.className='tcorr-form';
+ var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
+ var mn=mk('tc-min','Corrected lowest',have.min), mx=mk('tc-max','Corrected highest',have.max), why=mk('tc-why','Why it is wrong','');
+ why.placeholder='Why it is wrong';
+ var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send correction';
+ var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
+ [mn,mx,why,go,out].forEach(function(x){ box.appendChild(x); box.appendChild(document.createTextNode(' ')); });
+ msgEl.textContent=''; msgEl.appendChild(box); mn.focus();
+ go.addEventListener('click',async function(){
+  var a=temp1dp(mn.value), z=temp1dp(mx.value), reason=why.value.trim();
+  if(!a.ok||!z.ok||a.val===''||z.val===''){ out.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
+  if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ out.textContent=window.BLDTempPair.message; return; }
+  if(!reason){ out.textContent='Say why it is wrong'; return; }
+  go.disabled=true; out.textContent='sending\u2026';
+  var f={area_id:areaId,min_c:a.val,max_c:z.val,period_start:isoAt(date,slot==='am'?'00':'12')}; if(th) f.thermometer_id=th;
+  var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:have.id,reason:reason,fields:f,request_id:sinkRid()});
+  if(r.ok&&r.result&&r.result.status==='saved'){   /* the owner's own correction saves direct (owner 29 Nov 2026): replace it in place */
+   var multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), thSel=multi&&th?'[data-th="'+th+'"]':'';
+   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''}), nv={min:a.val,max:z.val,at:r.result.at||new Date().toISOString(),id:r.result.id||''};
+   cur['t_'+slot]=nv; if(multi) cur[sk]=nv;
+   keptRow(areaId,f.period_start,th?{min_c:a.val,max_c:z.val,thermometer_id:th,corrects_id:have.id}:{min_c:a.val,max_c:z.val,corrects_id:have.id},r);
+   Array.prototype.forEach.call(document.querySelectorAll('.tmin[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=a.val; });
+   Array.prototype.forEach.call(document.querySelectorAll('.tmax[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=z.val; });
+   showSave(out,'Corrected '+hhmmNow()); roundRefresh(date); return;
+  }
+  showSave(out,sinkMsg(r));
+  if(!(r.ok||r.kept)) go.disabled=false;
+ });
 }
 /* After a save (the owner 12 Nov 2026: "0 with a temperature" and "No readings" right after an H1 reading that HAD saved):
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
@@ -6932,7 +7058,7 @@ function goBody(id,push){
     var msg=document.querySelector('.asave[data-area="'+el.dataset.area+'"]');
     accessSave(el.dataset.area,el.value,msg); }); });
  }
- if(id==='round'){
+ if(id==='round'){ if(typeof presentWhyBoxes==='function') setTimeout(function(){ presentLines(CD._roundDate||todayISO()); presentWhyBoxes(CD._roundDate||todayISO()); },0);
   var dEl=document.getElementById('rdate');
   if(dEl) dEl.addEventListener('change',function(){ CD._roundDate=dEl.value||todayISO(); go('round',false); });
   Array.prototype.forEach.call(document.querySelectorAll('.racc'),function(el){
@@ -7008,7 +7134,7 @@ function goPush(id,sub,full,push,prevShown,leaveY){
 }
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-go]'); if(b){ go(b.dataset.go); focusView(); } });
 document.addEventListener('click',function(e){
- var t=e.target&&e.target.closest&&e.target.closest('[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect]');
+ var t=e.target&&e.target.closest&&e.target.closest('[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pwhy-apply]');
  if(!t) return;
  if(t.hasAttribute('data-move-cancel')){
   var h=t.closest('[data-move-host]'); if(h) h.innerHTML='';
@@ -7022,8 +7148,10 @@ document.addEventListener('click',function(e){
  if(t.hasAttribute('data-move-dog')){ openMovePicker(t.getAttribute('data-from')||'', t.getAttribute('data-move-dog'), t); return; }
  if(t.hasAttribute('data-pcorrect')){ var paid=t.getAttribute('data-area'), psid=t.getAttribute('data-pcorrect'), pdate=CD._roundDate||todayISO(), pk=roundKey(pdate,paid), pcur=ROUND[pk]||(ROUND[pk]={areaId:paid,date:pdate});
   pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Tap present or not here to correct today'; return; }
+ if(t.hasAttribute('data-pall')){ presentAllHere(t.getAttribute('data-pall')); return; }
+ if(t.hasAttribute('data-pwhy-apply')){ var pa=document.querySelector('[data-pwhy-all]'); presentWhyAll(CD._roundDate||todayISO(), pa?pa.value:''); return; }
  if(t.hasAttribute('data-here')){ markSeen(t.getAttribute('data-area'), t.getAttribute('data-here'), 'here'); return; }
- if(t.hasAttribute('data-nothere')){ markSeen(t.getAttribute('data-area'), t.getAttribute('data-nothere'), 'not'); return; }
+ if(t.hasAttribute('data-nothere')){ markSeen(t.getAttribute('data-area'), t.getAttribute('data-nothere'), 'not'); presentWhyBoxes(CD._roundDate||todayISO()); return; }
 });
 document.addEventListener('click',function(e){
  var g=e.target.closest&&e.target.closest('[data-golist],button.ci[data-list]');

@@ -251,3 +251,17 @@ test('paper catch-up (14 Nov 2026): a week of one job for one room is seven reco
   assert.equal(log(env, { check_type_id: id, area_id: 'area-t1', happened_at: '2026-11-10T15:00:00Z', how_recorded: 'paper' }).code, 'DUPLICATE');
   assert.equal(log(env, { check_type_id: id, area_id: 'area-t1', happened_at: '2026-11-08T12:00:00Z', time_given: 'yes', confirm_unusual: 'true' }).code, 'INVALID');
 });
+
+test('a paper entry for a part of the day saves time_given part:<code>; other values are still refused (save audit 29 Nov 2026) @regression', () => {
+  // Staff Jobs > Earlier > "Part of the day" (jobs/module.js) sends time_given 'part:' + code and the hub shows that part's
+  // label (jobs-view.js), but the script accepted only 'false', so every such entry came back INVALID and was never saved.
+  const env = env0();
+  const id = typeId(env, 'paper_part', { target: 'area' });
+  const r = log(env, { check_type_id: id, area_id: 'area-t1', happened_at: '2026-11-10T08:00:00Z', how_recorded: 'paper', time_given: 'part:am', confirm_unusual: 'yes' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(recs(env, 'BLD-check_log.csv').map((x) => x.time_given), ['part:am']);
+  ['part:', 'part:A M', 'part:=1', 'later'].forEach((v, i) => {
+    const bad = log(env, { check_type_id: id, area_id: 'area-t1', happened_at: '2026-11-0' + (i + 1) + 'T08:00:00Z', time_given: v, confirm_unusual: 'yes' });
+    assert.equal(bad.code, 'INVALID', v);
+  });
+});
