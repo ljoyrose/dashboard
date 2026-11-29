@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Medicine given could not hold a batch or lot number, an expiry date or who supplied it | "Medicine given: switched on by later dated rows, batch, expiry and supplied-by are optional and only what is typed is sent @regression @live" (tests/mocked/staff-jobs.spec.js) |

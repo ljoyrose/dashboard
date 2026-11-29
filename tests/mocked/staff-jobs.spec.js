@@ -811,6 +811,42 @@ test('Medicine given on a dog scan asks for the medicine and dose, then saves on
   await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
 });
 
+/* Medicine given, item 18 (the owner 29 Nov 2026): optional Batch or lot no., Expiry date and Supplied by, as form rows
+   (BLD-check_field, type_key medicine), not code. They go in hidden (active=false) and the owner switches each on with a
+   later dated row, so no screen changes until then and an old record keeps the form of its own day. */
+const MED18 = () => J('medicine', 'Medicine given', 'dog', { asks_item: 'true', item_label: 'Product', asks_amount: 'true', amount_unit: 'dose' });
+const MED18F = (field_key, label, kind, sort, active, from) => ({ id: 'cfd-medicine-' + field_key + '-' + from, type_key: 'medicine', field_key, label, kind, required: 'false', sort, active, effective_from: from });
+const MED18_HIDDEN = () => [MED18F('batch', 'Batch or lot no.', 'text', '1', 'false', '2026-01-01'), MED18F('expiry', 'Expiry date', 'date', '2', 'false', '2026-01-01'), MED18F('supplied_by', 'Supplied by', 'text', '3', 'false', '2026-01-01')];
+test('Medicine given: batch, expiry and supplied-by stay hidden while their rows are off, and nothing extra is sent @regression @live', async ({ page }) => {
+  const sent = await setup(page, { check_type: TYPES.concat([MED18()]), check_field: MED18_HIDDEN() });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-job="medicine"]');
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  await expect(card.getByLabel('Product', { exact: true })).toBeVisible();
+  await expect(card.locator('[data-field]')).toHaveCount(0);
+  await card.getByLabel('Product', { exact: true }).fill('Pretend drops');
+  await card.getByLabel('Amount (dose)').fill('1');
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].values).toBeUndefined();
+});
+test('Medicine given: switched on by later dated rows, batch, expiry and supplied-by are optional and only what is typed is sent @regression @live', async ({ page }) => {
+  const on = MED18_HIDDEN().map((r) => Object.assign({}, r, { id: r.id.replace('2026-01-01', '2026-02-01'), active: 'true', effective_from: '2026-02-01' }));
+  const sent = await setup(page, { check_type: TYPES.concat([MED18()]), check_field: MED18_HIDDEN().concat(on) });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-job="medicine"]');
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  await expect(card.locator('[data-field]')).toHaveCount(3);
+  await card.getByLabel('Product', { exact: true }).fill('Pretend drops');
+  await card.getByLabel('Amount (dose)').fill('1');
+  await card.getByLabel('Batch or lot no.').fill('LOT-1');
+  await card.getByLabel('Expiry date').fill('2027-06-30');
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { subject_id: 'dog-1', item: 'Pretend drops', amount: '1' } });
+  expect(sent[0].values).toEqual({ batch: 'LOT-1', expiry: '2027-06-30' });
+});
+
 /* One line for all dogs (the owner 29 Nov 2026): Health check: all dogs and Exercise and play: all dogs. Every dog on site
    starts ticked, one tap saves one whole-site row (the script keeps it as one session row), the tick shows Done with the
    dog count, and a second tap writes nothing. The pretend script answers as the live one does for a session row. */
