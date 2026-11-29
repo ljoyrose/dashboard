@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Dog cards print took about 38 s at "Loading lists 17 of 18": lists went four at a time, and three were read but never printed | "dog cards read only the lists they print, many at once" (tests/mocked/print-dog-load-time.spec.js) |

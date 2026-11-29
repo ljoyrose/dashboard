@@ -51,16 +51,21 @@
   var opts = h('div', { class: 'opts noprint' }), sheet = h('div', { class: 'sheet' }), pick = h('div', { class: 'pick noprint' }), pickBox = h('div', { class: 'noprint' });
   screen.appendChild(opts); screen.appendChild(pickBox); screen.appendChild(pick); screen.appendChild(msg); screen.appendChild(sheet);
   /* Lists, read only when a card type needs them (the owner's demo, 22 Nov 2026: the page sat on "Loading..." for minutes while
-     21 script calls ran one after another). The buttons show at once; each button reads only its lists, four at a time,
-     and keeps them for this visit; "as of" says when, Refresh reads again. Lists marked optional may be off for this code. */
-  var T = {}, readAt = 0, readBlock = {};
+     21 script calls ran one after another). The buttons show at once; each button reads only its lists and keeps them for
+     this visit; "as of" says when, Refresh reads again. Lists marked optional may be off for this code.
+     29 Nov 2026 (dog cards took about 38 s): the first list goes alone (a wrong or ended code costs one try, not one per
+     list), then the rest go together, up to READ_AT_ONCE at a time, so the wait is about the slowest list, not four rounds.
+     The coat colour, coat pattern and nose lists are no longer read: no card prints them. The status line names the lists
+     still being read; BLDPrintReadMs keeps how long each took (ms), for measuring on the live site. */
+  var T = {}, readAt = 0, readBlock = {}, READ_AT_ONCE = 16;
+  var readMs = window.BLDPrintReadMs = {};
   var REQUIRED = { area: 1, subject: 1, occupancy: 1, qr_tag: 1 };
   var BASE = ['qr_tag', 'breeding_rule'], SITE = ['area', 'subject', 'occupancy', 'subject_status', 'requirement'];
   var NEEDS = {
     site: BASE,
     rooms: BASE.concat(['area', 'requirement', 'area_capacity', 'area_access', 'check_type']),
-    dogs: BASE.concat(SITE, ['area_capacity', 'area_access', 'weight', 'links', 'files', 'microchip', 'coat_colour', 'coat_pattern', 'nose_pigment', 'check_type', 'subject_video']),
-    litters: BASE.concat(SITE, ['litter', 'coat_colour', 'coat_pattern', 'nose_pigment', 'check_type']),
+    dogs: BASE.concat(SITE, ['area_capacity', 'area_access', 'weight', 'links', 'files', 'microchip', 'check_type', 'subject_video']),
+    litters: BASE.concat(SITE, ['litter', 'check_type']),
     thermo: BASE.concat(['thermometer', 'requirement', 'area']),
     items: BASE.concat(['items', 'item_kinds', 'links', 'files']),   /* item cards (print any item, the owner 15 Nov 2026) */
     areadogs: BASE.concat(SITE, ['area_capacity', 'area_access', 'weight', 'microchip', 'litter'])   /* Areas and dogs (by cabin), read only */
@@ -81,20 +86,28 @@
     var keys = NEEDS[what].filter(function (k, i, a) { return a.indexOf(k) === i && !(k in T); });
     if (!keys.length) return Promise.resolve(true);
     if (signInGone()) { say(SIGNIN_GONE, 'bad'); return Promise.resolve(false); }
-    var left = keys.slice(), done = 0, fail = null;
+    var left = keys.slice(), done = 0, fail = null, busy = {};
     say('Loading ' + keys.length + ' list' + (keys.length === 1 ? '' : 's') + '...');
-    function worker() {
-      if (!left.length || fail) return Promise.resolve();
-      var k = left.shift();
+    function progress() {
+      var wait = Object.keys(busy);
+      say('Loading lists: ' + done + ' of ' + keys.length + (wait.length && wait.length <= 3 ? ' (still reading ' + wait.join(', ') + ')' : '') + '...');
+    }
+    function readOne(k) {
+      var t0 = Date.now(); busy[k] = 1;
       return save.read(k).then(function (r) {
+        delete busy[k]; readMs[k] = Date.now() - t0;
         if (r.ok) { T[k] = r.rows || []; readBlock[k] = ''; }
         else if (!REQUIRED[k] && (r.code === 'NOT_ALLOWED' || r.code === 'FILE_MISSING' || r.code === 'FILE_NOT_ALLOWED')) { T[k] = []; readBlock[k] = r.code; }   /* owner-only or not switched on: the card leaves those lines out */
         else fail = fail || r;
-        done++; if (!fail) say('Loading lists: ' + done + ' of ' + keys.length + '...');
-        return worker();
+        done++; if (!fail) progress();
       });
     }
-    return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+    function worker() {
+      if (!left.length || fail) return Promise.resolve();
+      return readOne(left.shift()).then(worker);
+    }
+    function workers() { var w = []; for (var i = 0; i < Math.min(READ_AT_ONCE, left.length); i++) w.push(worker()); return Promise.all(w); }
+    return readOne(left.shift()).then(function () { return fail ? null : workers(); }).then(function () {
       if (fail) {
         var said = fail.message || 'Could not load the lists.';
         if ((fail.code === 'NO_CODE' && ownerStart) || signInGone()) said = SIGNIN_GONE;
