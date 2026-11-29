@@ -383,7 +383,7 @@
   function notReady() {
     if (!signedIn) return '<div class="card c-ink now"><h3>Sign in</h3><div><button class="btn main" type="button" data-action="signin"><svg class="icon"><use href="#i-in"/></svg><span>Sign in with Google</span></button></div></div>';
     if (err) return '<div class="card c-risk pending"><h3>Could not read Drive</h3><p class="note">' + esc(err) + '</p><div><button class="btn" type="button" data-action="refresh">Try again</button></div></div>';
-    if (R && R.gate === 'denied') return '<div class="card c-risk"><h3>This page is for Lisa only</h3><p class="note gate-note">Signed in as ' + esc(R.email) + '. Sign out and sign in with Lisa\'s account.</p></div>';
+    if (R && R.gate === 'denied') return '<div class="card c-risk"><h3>This page is for the owner only</h3><p class="note gate-note">Signed in as ' + esc(R.email) + '. Sign out and sign in with Lisa\'s account.</p></div>';
     return '<div class="card pending"><h3>Reading…</h3></div>';
   }
 

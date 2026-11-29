@@ -585,6 +585,70 @@
     }
 
     /**
+     * MANY PLAIN ADDS IN ONE REQUEST (the owner 29 Nov 2026: an import of missed readings sent one row per request, and a
+     * live save takes 17-37 s). list: [{fields, requestId}] for one table, sent as the save script's add_many (it takes up
+     * to 200; screens send about 25 at a time). Every item is checked here and kept on this device first, exactly like a
+     * single save, so nothing is lost: an item with no answer stays kept and is sent again by itself with its own request
+     * id. Resolves (never rejects) to one answer per item, in the order given, shaped like submit's answers. A script
+     * that has no list save yet answers BAD_REQUEST for the whole list: then the same items go one at a time.
+     */
+    function submitMany(tableKey, list, o) {
+      o = o || {}; list = Array.isArray(list) ? list : [];
+      var out = [], spec = TABLES[tableKey];
+      var all = function (a) { return Promise.resolve(list.map(function () { return Object.assign({}, a); })); };
+      if (!spec) return all({ ok: false, code: 'BAD_REQUEST', message: 'Unknown table.' });
+      var b = banner(tableKey);
+      if (!b.canSave) return all({ ok: false, code: 'SAVE_OFF', message: b.text });
+      if (!doFetch) return all({ ok: false, code: 'NETWORK', message: 'This browser cannot send the save.' });
+      var go = [];
+      list.forEach(function (x, i) {
+        var v = validate(tableKey, (x && x.fields) || {});
+        if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
+        go.push({ i: i, body: { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields } });
+      });
+      if (!go.length) return Promise.resolve(out);
+      if (!hasAuth()) {
+        return Promise.all(go.map(function (g) { return keptForSignIn(g.body).then(function (j) { out[g.i] = j; }); })).then(function () { return out; });
+      }
+      var auth = authNow();
+      go.forEach(function (g) { keepEntry(g.body); });
+      var many = { v: 1, request_id: newRequestId(), code: getCode(), action: 'add_many',
+        items: go.map(function (g) { return { request_id: g.body.request_id, table: tableKey, fields: g.body.fields }; }) };
+      var sent = oneAtATime(function () { return busyRetry(function () { return sendWithRenew(many); }); }, o.onTurn);
+      go.forEach(function (g) { inFlight[g.body.request_id] = sent; });
+      var off = function () { go.forEach(function (g) { delete inFlight[g.body.request_id]; }); };
+      sent.then(off, off);
+      return sent.then(function (j) {
+        if (j && j.ok === false && j.code === 'BAD_REQUEST') {
+          // no list save on this script: the same entries (still kept, same ids) go one at a time
+          return go.reduce(function (p, g) { return p.then(function () { return submit(tableKey, g.body.fields, { requestId: g.body.request_id }).then(function (r) { out[g.i] = r; }); }); }, Promise.resolve()).then(function () { return out; });
+        }
+        var by = {};
+        if (j && j.ok && j.result && Array.isArray(j.result.items)) j.result.items.forEach(function (x) { if (x && x.request_id) by[x.request_id] = x; });
+        var anyOk = false;
+        go.forEach(function (g) {
+          var id = g.body.request_id, x = by[id];
+          var one = x ? (x.ok ? { ok: true, result: x.result } : { ok: false, code: x.code, message: x.message, fields: x.fields })
+            : (j && j.ok === false ? j : { ok: false, code: 'NETWORK' });
+          one = answerFor(id, one);
+          if (!settle(id, one, auth) && one && one.ok === false) one = keptAnswer(one);
+          if (one && one.ok) {
+            anyOk = true;
+            var res = Object.assign({}, one.result || {}); res.ok = true; res.requestId = id;
+            res.message = res.status === 'queued' ? 'Sent. It is in the approvals queue until the owner approves it; then it joins the records.' : 'Saved.';
+            out[g.i] = res;
+          } else out[g.i] = { ok: false, code: (one && one.code) || 'UNEXPECTED', kept: !!(one && one.kept), signIn: !!(one && one.signIn), message: (one && one.message) || 'Something went wrong.', fields: one && one.fields, requestId: id };
+        });
+        if (anyOk) dropCache(tableKey);
+        return out;
+      }).catch(function () {
+        go.forEach(function (g) { markUnsure(g.body.request_id); out[g.i] = { ok: false, code: 'NETWORK', kept: true, requestId: g.body.request_id, message: KEPT_MSG }; });
+        scheduleRetry(60000);
+        return out;
+      });
+    }
+
+    /**
      * Send one named save that is not a table row (e.g. link_add, link_end). Same code, same no-double-save reference.
      * Resolves (never rejects): {ok:true, ...result, message:'Saved.'} or {ok:false, code, message, fields}.
      */
@@ -755,7 +819,7 @@
       setLookups: setLookups, lookupSize: lookupSize,
       checkStatus: checkStatus, status: function () { return status; },
       timeZone: function () { return status.timeZone || ''; },
-      banner: banner, validate: validate, submit: submit, newRequestId: newRequestId,
+      banner: banner, validate: validate, submit: submit, submitMany: submitMany, newRequestId: newRequestId,
       outbox: outbox,
       sending: function () { return sending; },
       loadConfigFromDrive: loadConfigFromDrive,
