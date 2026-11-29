@@ -389,3 +389,36 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(bad).toEqual([]);
   });
 });
+
+// 29 Nov 2026 (save audit): the owner could not tell which saves worked live. Every table and action the save script accepts
+// is listed in tests/live/save-coverage.js with the @live test that proves the deployed page sends it, or why there is none.
+test('every save the script accepts has a named @live test, or says why not (tests/live/save-coverage.js)', () => {
+  const cover = require('../live/save-coverage');
+  const specs = read('cdhub-write/apps-script/Specs.gs');
+  const tableBlock = specs.slice(specs.indexOf('var TABLES = {'), specs.indexOf('var PROPOSED_TABLES'));
+  const scriptTables = [...tableBlock.matchAll(/^ {2}([a-z_]+): \{$/gm)].map((m) => m[1]);
+  const web = read('cdhub-write/apps-script/Web.gs'), sink = read('cdhub-write/apps-script/Sink.gs');
+  const scriptActions = new Set([...web.matchAll(/action === '([a-z_]+)'/g), ...sink.matchAll(/req\.action [!=]== '([a-z_]+)'/g)].map((m) => m[1]));
+  scriptActions.delete('read');
+  expect(scriptTables.length, 'Specs.gs TABLES was not found').toBeGreaterThan(20);
+  expect(scriptActions.has('add') && scriptActions.has('weighing'), 'Web.gs / Sink.gs actions were not found').toBe(true);
+  expect(scriptTables.filter((t) => !(t in cover.tables)), 'tables the script accepts with no line in save-coverage.js').toEqual([]);
+  expect([...scriptActions].filter((a) => !(a in cover.actions)), 'actions the script accepts with no line in save-coverage.js').toEqual([]);
+  expect(Object.keys(cover.tables).filter((t) => !scriptTables.includes(t)), 'save-coverage.js tables the script no longer has').toEqual([]);
+  expect(Object.keys(cover.actions).filter((a) => !scriptActions.has(a)), 'save-coverage.js actions the script no longer has').toEqual([]);
+
+  const titles = {};   // file -> every test title in it (any test helper: test, plain, asOwner, fresh ...)
+  fs.readdirSync(path.join(REPO, 'tests', 'mocked')).filter((f) => f.endsWith('.spec.js')).forEach((f) => {
+    const s = read('tests/mocked/' + f);
+    titles[f.replace(/\.spec\.js$/, '')] = [...s.matchAll(/\b[A-Za-z_$][\w$]*(?:\.(?:only|skip|fixme))?\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*,\s*async/g)].map((m) => m[2].replace(/\\(.)/g, '$1'));
+  });
+  const problems = [];
+  [['table', cover.tables], ['action', cover.actions], ['check', cover.checks]].forEach(([kind, list]) => Object.entries(list).forEach(([key, v]) => {
+    if (v && typeof v === 'object') { if (!v.none || !v.owner) problems.push(`${kind} ${key}: a line with no test must give none and owner`); return; }
+    const [file, start] = String(v).split(' › ');
+    const hits = (titles[file] || []).filter((t) => t.startsWith(start));
+    if (hits.length !== 1) problems.push(`${kind} ${key}: "${v}" matches ${hits.length} tests`);
+    else if (!/(^|\s)@live\b/.test(hits[0])) problems.push(`${kind} ${key}: "${hits[0]}" is not tagged @live`);
+  }));
+  expect(problems).toEqual([]);
+});
