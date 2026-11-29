@@ -80,8 +80,8 @@ function validateInput_(spec, fields, lookups, nowMs, opts) {
         else if (/^(false|no|0)$/i.test(v)) clean[name] = 'false';
         else errors[name] = 'Choose yes or no.';
         break;
-      case 'enum':
-        if (def.values.indexOf(v) < 0) errors[name] = 'Not one of: ' + def.values.join(', ') + '.';
+      case 'enum':   // def.match: a fixed pattern that is also allowed (time_given 'part:<code>', 29 Nov 2026)
+        if (def.values.indexOf(v) < 0 && !(def.match && def.match.test(v))) errors[name] = 'Not one of: ' + def.values.join(', ') + '.';
         else clean[name] = v;
         break;
       case 'date':

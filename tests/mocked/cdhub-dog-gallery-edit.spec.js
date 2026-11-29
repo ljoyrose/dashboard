@@ -159,3 +159,102 @@ test('a refused gallery add leaves the old photo in the gallery (17 Nov 2026: 5 
   await expect(gal.locator('[data-gal-msg]')).toContainText('not shown yet');
   await expect(page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] .gi[data-file="fil-2"]')).toHaveCount(1);
 });
+
+// The owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, so with Photos open lower down there was no way
+// to add one. Photos now has Take photo and Choose photo; the picture is shrunk to 800 x 800 before it is sent and joins the gallery.
+const { bigPhoto, jpegSize } = require('../support/dog-photo-world');
+
+test('Photos: Choose photo adds a shrunk 800 x 800 copy to the gallery; the card photo stays; times measured @regression @live', async ({ page, guard }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const { sent, gal } = await setUp(page, guard, today);
+  await driveBytes(page);
+  await expect(gal.locator('label[data-gal-take]')).toBeVisible();
+  await expect(gal.locator('label[data-gal-choose]')).toBeVisible();
+  await expect(gal.locator('input[data-gal-add][data-photo-src="camera"]')).toHaveAttribute('capture', 'environment');
+  const big = await bigPhoto(page, 4000, 3000);   // a busy 12-megapixel phone photo (invented)
+  const t0 = Date.now();
+  await gal.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles(big.file);
+  const dlg = page.locator('.pcrop[role="dialog"]');
+  await expect(dlg.locator('h3')).toHaveText('Crop and edit the photo');
+  const openMs = Date.now() - t0;
+  const t1 = Date.now();
+  await dlg.locator('[data-crop-use]').click();
+  await expect.poll(() => sent.length).toBe(2);
+  const sendMs = Date.now() - t1;
+  console.log(`Choose photo: ${Math.round(big.b64len * 3 / 4 / 1024)} KB picked, crop open ${openMs} ms, sent ${sendMs} ms after Use, ${Math.round(sent[0].fields.data_base64.length * 3 / 4 / 1024)} KB sent`);
+  expect(sent[0]).toMatchObject({ action: 'file_add', fields: { kind: 'photo', mime: 'image/jpeg', taken_on: today, source: 'CD Hub, Choose photo' } });
+  expect(sent[0].fields.data_base64.length).toBeLessThanOrEqual(350000);
+  expect(sent[0].fields.data_base64.length).toBeLessThan(big.b64len / 5);   // far smaller than the picked file
+  expect(await jpegSize(page, sent[0].fields.data_base64)).toEqual([800, 800]);
+  expect(sent[1]).toMatchObject({ action: 'link_add', fields: { role: 'gallery', to_id: 'fil-new', from_id: 'sub-g1', from_date: today } });
+  expect(openMs).toBeLessThan(5000);
+  expect(sendMs).toBeLessThan(3000);
+  const g2 = page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"]');
+  await expect(g2.locator('[data-gal-msg]')).toHaveText('✓ Photo added');
+  await expect(g2.locator('> summary')).toHaveText('Photos (4)');
+  await expect(g2.locator('.gi[data-file="fil-new"]')).toHaveCount(1);
+  await expect(g2.locator('label[data-gal-choose]')).toBeVisible();   // still there for the next one
+  expect(sent.some((b) => b.action === 'dog_photo' || (b.action === 'link_add' && b.fields.role === 'main'))).toBe(false);
+  // a chosen photo keeps the day it was taken; a future clock is today
+  expect(await page.evaluate(() => photoTakenOn({ lastModified: Date.parse('2025-05-05T12:00:00Z') }))).toBe('2025-05-05');
+  expect(await page.evaluate(() => photoTakenOn({ lastModified: Date.now() + 9e9 }))).toBe(today);
+});
+
+test('Photos: a refused gallery link says the photo is saved but not shown yet; Cancel sends nothing', async ({ page, guard }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const { gal } = await setUp(page, guard, today);
+  await driveBytes(page);
+  const sent = [];
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    if (b.action === 'link_add') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'INVALID', message: 'Choose a kind of link on the list.' }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'fil-new', drive_file_id: 'DRIVEeditedNew9' } }) });
+  });
+  const big = await bigPhoto(page, 1200, 900);
+  const pick = gal.locator('input[data-gal-add][data-photo-src="camera"]');
+  await pick.setInputFiles(big.file);
+  await page.locator('.pcrop[role="dialog"] [data-crop-close]').click();
+  await expect(page.locator('.pcrop[role="dialog"]')).toHaveCount(0);
+  expect(sent.length).toBe(0);
+  await pick.setInputFiles(big.file);
+  await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[0].fields.source).toBe('CD Hub, Take photo');
+  await expect(gal.locator('[data-gal-msg]')).toContainText('The photo is saved, but it is not in Photos yet');
+  await expect(gal.locator('> summary')).toHaveText('Photos (3)');
+  await expect(pick).toBeEnabled();
+});
+
+// 29 Nov 2026: a photo save that got no answer said "Kept on this phone: do not type it again", but a photo is too big to
+// keep (hubKeep skips anything over 60,000 characters), so it was lost while the page said it was safe.
+test('a photo with no answer says Not saved and too big to keep; nothing is left in the phone box @regression @live', async ({ page, guard }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  await setUp(page, guard, today);
+  await page.unroute(/^https:\/\/script\.google\.com\/macros\//);
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html>pretend no answer</html>' }));
+  const big = await page.evaluate(() => sinkSend({ action: 'file_add', fields: { kind: 'photo', mime: 'image/jpeg', data_base64: 'A'.repeat(200000), name: 'p.jpg', taken_on: '2026-11-29' } }));
+  expect(big).toMatchObject({ ok: false, kept: false });
+  expect(big.message).toContain('too big to keep on this phone');
+  expect(big.message).not.toMatch(/Kept on this phone|will retry/);
+  expect(await page.evaluate((r) => sinkMsg(r), big)).toMatch(/^Not saved: no answer .*too big to keep/);
+  const box = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]'));
+  expect(box.filter((x) => x.body && x.body.action === 'file_add')).toEqual([]);
+  // a small save with no answer is still kept and says so
+  const small = await page.evaluate(() => sinkSend({ action: 'link_end', fields: { id: 'l9', to_date: '2026-11-29', reason: 'Removed' } }));
+  expect(small).toMatchObject({ ok: false, kept: true });
+});
+
+test('Photos: Choose photo with no answer says Not saved once, too big to keep', async ({ page, guard }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const { gal } = await setUp(page, guard, today);
+  await driveBytes(page);
+  await page.unroute(/^https:\/\/script\.google\.com\/macros\//);
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html>pretend no answer</html>' }));
+  const big = await bigPhoto(page, 4000, 3000);
+  await gal.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles(big.file);
+  await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
+  const msg = page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] [data-gal-msg]');
+  await expect(msg).toContainText('too big to keep on this phone');
+  expect((await msg.textContent()).match(/Not saved/g)).toHaveLength(1);
+  await expect(msg).not.toContainText(/Kept on this phone|will retry/);
+});

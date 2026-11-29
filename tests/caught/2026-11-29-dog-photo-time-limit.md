@@ -1,0 +1,1 @@
+| 29 Nov 2026 | A card photo save had no time limit: a request that never answered left Take and Upload locked with no message | "a save that never answers frees Take and Upload after the time limit" (tests/mocked/cdhub-dog-photos.spec.js) |
