@@ -91,3 +91,40 @@ test('a job log read under the cap returns every row as before', () => {
   assert.deepEqual(Array.from(r.result.rows, (x) => x.id), ['clg-a', 'clg-b']);
   assert.equal(r.result.truncated, false);
 });
+
+test('the newest-per-target rows never pass the cap: on a very big site the most recently done targets are kept @regression', () => {
+  const env = standardEnv({ nowMs: NOW, props: { READ_ENABLED: 'true' } });
+  env.addFile(LOG, fx.headerOnly(LOG_H));
+  ownerReads(env);
+  const sheet = [LOG_H.slice()];
+  // 3,500 different targets (dog x job), each done once; the newest are the last 3,000 by date but not by position
+  for (let i = 0; i < 3500; i++) {
+    const at = iso(NOW - (i % 2 ? i : 3500 + i) * 60000);   // odd ones recent, even ones older, mixed in the sheet
+    sheet.push(row({ id: 'clg-t' + i, check_type_id: 'cty-job' + (i % 35), subject_id: 'sub-big' + Math.floor(i / 35), happened_at: at, taken_at: at }));
+  }
+  const f = env.file(LOG)[0];
+  f.sheet = sheet; f.fmt = {}; f.cfmt = {}; f.maxRows = sheet.length + 10; delete f.content;
+  const r = read(env);
+  assert.equal(r.ok, true, JSON.stringify(r).slice(0, 300));
+  const ids = Array.from(r.result.rows, (x) => x.id);
+  assert.equal(ids.length, 3000, 'the payload stays at the cap');
+  assert.equal(r.result.truncated, true);
+  // every one of the 1,750 recent (odd) targets is in, so only older targets were dropped
+  for (let i = 1; i < 3500; i += 2) assert.ok(ids.includes('clg-t' + i), 'recent target ' + i);
+});
+
+test('health check: all dogs (a second whole-site job) keeps its real taps past a back-fill too @regression', () => {
+  const env = standardEnv({ nowMs: NOW, props: { READ_ENABLED: 'true' } });
+  env.addFile(LOG, fx.headerOnly(LOG_H));
+  ownerReads(env);
+  const sheet = [LOG_H.slice()];
+  const real = iso(NOW - 2 * DAY);
+  DOGS.forEach((d, i) => sheet.push(row({ id: 'clg-hc' + i, check_type_id: 'cty-hc-all', subject_id: d, happened_at: real, taken_at: real })));
+  for (let i = 0; i < 3100; i++) sheet.push(row({ id: 'clg-hcb' + i, check_type_id: 'cty-hc-all', subject_id: DOGS[i % DOGS.length], happened_at: iso(NOW - 50 * DAY + i * 60000) }));
+  const f = env.file(LOG)[0];
+  f.sheet = sheet; f.fmt = {}; f.cfmt = {}; f.maxRows = sheet.length + 10; delete f.content;
+  const r = read(env);
+  assert.equal(r.ok, true, JSON.stringify(r).slice(0, 300));
+  const last = lastDone(Array.from(r.result.rows));
+  DOGS.forEach((d) => assert.equal(last[d], real.slice(0, 10), d));
+});
