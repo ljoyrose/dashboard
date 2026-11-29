@@ -275,7 +275,7 @@
       'too dark or too flat': 'Too dark. Move closer or out of shadow.', 'no digits seen': 'Fit the screen in the frame.',
       'digits too small: move closer': 'Move closer.', 'number runs off the box: move back a little': 'Move back a little.',
       'small tenths digit not seen': 'Hold still, square on.', 'a digit could not be read': 'Hold still, square on. Avoid glare.',
-      'MIN is above MAX': 'Hold still.'
+      'MIN is above MAX': 'Hold still.', 'read at one angle only': 'Hold still, square on.', 'two different readings': 'Hold still, square on. Avoid glare.'
     };
     function frame() {
       if (stopped || video.readyState < 2 || !video.videoWidth) return;
@@ -288,7 +288,7 @@
       canvas.width = W; canvas.height = H;
       cx.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
       var px = cx.getImageData(0, 0, W, H);
-      var r = R.readDisplay(R.toGray(px.data, W, H), W, H);
+      var gray = R.toGray(px.data, W, H), r = R.readFrame ? R.readFrame(gray, W, H) : R.readDisplay(gray, W, H);   // known layouts, two tilts must agree
       px = null; cx.clearRect(0, 0, W, H);                       // the frame is gone; only numbers remain
       var got = steady.feed(r);
       if (got) { if (keep) keep(video); stop(); done(got); return; }   // keep: evidence.js takes this frame as the record's photo (setting on only)

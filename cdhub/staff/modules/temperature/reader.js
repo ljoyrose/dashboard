@@ -318,6 +318,18 @@
    * half height under the C sign. Boxes are fractions of the lit LCD window. tenths 'small' = only that shape counts.
    */
   var LAYOUT = { window: true, tenths: 'small', max: { x: 0.6, y: 0.0, w: 0.4, h: 0.52 }, min: { x: 0.6, y: 0.48, w: 0.4, h: 0.52 } };
+  /**
+   * The common black-framed min/max unit (29 Nov 2026: the owner's thermometer, which the kennel layout above could not
+   * read): a big current reading on the left, MAX small at top right, MIN small at bottom right, every digit the same
+   * height with a decimal point, and a range label such as -50C~+70C printed above the screen. The range label is on the
+   * case, outside the lit window, so findWindow leaves it out; the big current value is left of the boxes.
+   */
+  var COMMON = { window: true, tenths: 'any', besideBig: true, max: { x: 0.52, y: 0.02, w: 0.48, h: 0.47 }, min: { x: 0.52, y: 0.51, w: 0.48, h: 0.47 } };
+  /* Two more boxes for the same unit when the screen sits loose in the frame (the lit-window boxes a little wider, then
+     the whole frame), both starting right of the big current value. */
+  var LAYOUTS = [LAYOUT, COMMON,
+    { window: true, tenths: 'any', besideBig: true, max: { x: 0.55, y: 0.0, w: 0.45, h: 0.52 }, min: { x: 0.55, y: 0.48, w: 0.45, h: 0.52 } },
+    { window: false, tenths: 'any', besideBig: true, max: { x: 0.48, y: 0.02, w: 0.52, h: 0.48 }, min: { x: 0.48, y: 0.5, w: 0.52, h: 0.48 } }];
 
   /** The lit LCD window inside the camera's box: the longest run of bright rows, then of bright columns. */
   function findWindow(gray, W, H) {
@@ -347,32 +359,34 @@
   }
 
   /**
-   * The common black LCD min/max unit (the owner 29 Nov 2026: "-50C~+70C" over the screen, a big current reading on the
-   * left, MAX small at top right, MIN small at bottom right): every digit full height with a decimal point. Tried when the
-   * half-height-tenths layout reads nothing; the second set of boxes allows for the screen sitting loose in the frame.
+   * Where the big current value ends, as a fraction of the window's width (0 if none is seen): the tallest line of ink
+   * in the left 70% of the window, when it is clearly taller than anything on the right.
    */
-  var LAYOUTS = [
-    LAYOUT,
-    { window: true, tenths: 'any', max: { x: 0.55, y: 0.0, w: 0.45, h: 0.52 }, min: { x: 0.55, y: 0.48, w: 0.45, h: 0.52 } },
-    { window: false, tenths: 'any', max: { x: 0.48, y: 0.02, w: 0.52, h: 0.48 }, min: { x: 0.48, y: 0.5, w: 0.52, h: 0.48 } }
-  ];
-
-  function readDisplay(gray, W, H, layout) {
-    if (!layout) {
-      var first = null;
-      for (var i = 0; i < LAYOUTS.length; i++) {
-        var r = readOne(gray, W, H, LAYOUTS[i]);
-        if (r.ok) return r;
-        if (!first) first = r;
-      }
-      return first;
-    }
-    return readOne(gray, W, H, layout);
+  function bigRight(gray, W, H, win) {
+    var c = crop(gray, W, H, { x: win.x, y: win.y, w: win.w * 0.7, h: win.h }), best = 0;
+    [false, true].forEach(function (inv) {
+      if (best) return;
+      var bin = binarise(c.g, c.w, c.h, inv);
+      if (bin.contrast < 8) return;
+      var L = tallestLine(blobs(bin.b, c.w, c.h, null));
+      if (L && (L.y1 - L.y0 + 1) >= 0.3 * win.h && L.x0 < 0.4 * c.w) best = (L.x1 + 2) / win.w;
+    });
+    return best;
   }
 
-  function readOne(gray, W, H, layout) {
+  function readDisplay(gray, W, H, layout) {
+    if (!layout) {   // no layout named: each known one in turn; the first that reads both numbers wins
+      var first = null;
+      for (var li = 0; li < LAYOUTS.length; li++) { var t = readDisplay(gray, W, H, LAYOUTS[li]); if (t.ok) return t; first = first || t; }
+      return first;
+    }
     var win = layout.window ? findWindow(gray, W, H) : { x: 0, y: 0, w: W, h: H };
-    function px(b) { return { x: win.x + b.x * win.w, y: win.y + b.y * win.h, w: b.w * win.w, h: b.h * win.h }; }
+    // the big current value on the left is never part of MAX or MIN: the boxes start just right of it
+    var left = layout.besideBig ? bigRight(gray, W, H, win) : 0;
+    function px(b) {
+      var x0 = Math.max(b.x, Math.min(0.8, left)), x1 = b.x + b.w;
+      return { x: win.x + x0 * win.w, y: win.y + b.y * win.h, w: (x1 - x0) * win.w, h: b.h * win.h };
+    }
     var o = { tenths: layout.tenths || 'any' };
     var mx = readRegion(gray, W, H, px(layout.max), o), mn = readRegion(gray, W, H, px(layout.min), o);
     var both = mx.ok && mn.ok && parseFloat(mn.value) <= parseFloat(mx.value);
@@ -394,5 +408,91 @@
     };
   }
 
-  return { _binarise: binarise, LAYOUTS: LAYOUTS, findWindow: findWindow, toGray: toGray, readRegion: readRegion, readDisplay: readDisplay, readBox: readBox, Steady: Steady, LAYOUT: LAYOUT, PATTERNS: PATTERNS };
+  /** The grey image turned by deg degrees about its centre (nearest pixel; corners filled with the edge's grey). */
+  function rotate(gray, W, H, deg) {
+    if (!deg) return gray;
+    var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), cx = (W - 1) / 2, cy = (H - 1) / 2, out = new Uint8Array(W * H);
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var dx = x - cx, dy = y - cy, sx = Math.round(cx + c * dx + s * dy), sy = Math.round(cy - s * dx + c * dy);
+      if (sx < 0) sx = 0; if (sy < 0) sy = 0; if (sx >= W) sx = W - 1; if (sy >= H) sy = H - 1;
+      out[y * W + x] = gray[sy * W + sx];
+    }
+    return out;
+  }
+
+  /**
+   * One live camera frame: square on and a few small tilts; a pair counts only when two tilts read the same pair (a held
+   * phone repeats the same tilt every frame, so Steady alone cannot catch a minus sign lost at one angle). Steady across
+   * frames still applies on top.
+   */
+  var FRAME_TILTS = [0, -3, 3, -6, 6];
+  function readFrame(gray, W, H) {
+    var seen = {}, first = null, once = null;
+    for (var i = 0; i < FRAME_TILTS.length; i++) {
+      var r = readDisplay(rotate(gray, W, H, FRAME_TILTS[i]), W, H);
+      if (!r.ok) { first = first || r; continue; }
+      var key = r.max.value + '|' + r.min.value;
+      if (seen[key]) { r.tilt = FRAME_TILTS[i]; return r; }
+      seen[key] = true; once = once || r;
+    }
+    if (once) return { ok: false, max: once.max, min: once.min, reason: Object.keys(seen).length > 1 ? 'two different readings' : 'read at one angle only' };
+    return first;
+  }
+
+  /**
+   * One still picture (a gallery photo, CD Hub's Round): grey pixels in, {max, min, confidence} out. With no live
+   * frames to agree, the same pair must be read at two different small tilts before it counts; otherwise max and min
+   * are null and reason says why. confidence 0..1 = how clearly every segment was on or off. Never a guess.
+   */
+  var STILL_TILTS = [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10], STILL_NEED = 3;
+  function readThermoGray(gray, W, H) {
+    // every tilt is read; the pair must come up at 3 tilts and no other pair at 2 (measured 29 Nov 2026 on 336 drawn
+    // screens: needing only 2 agreeing tilts gave 8 wrong pairs, a dot or minus lost the same way at several angles; 3 gave none)
+    var count = {}, sure = {}, first = null;
+    for (var i = 0; i < STILL_TILTS.length; i++) {
+      var r = readDisplay(rotate(gray, W, H, STILL_TILTS[i]), W, H);
+      if (!r.ok) { first = first || r; continue; }
+      var key = r.max.value + '|' + r.min.value;
+      count[key] = (count[key] || 0) + 1;
+      sure[key] = Math.min(sure[key] === undefined ? 1 : sure[key], Math.min(r.max.sure, r.min.sure));
+    }
+    var keys = Object.keys(count).sort(function (a, b) { return count[b] - count[a]; });
+    var best = keys[0], second = keys[1];
+    if (best && count[best] >= STILL_NEED && !(second && count[second] >= 2)) {
+      var p = best.split('|');
+      return { max: p[0], min: p[1], confidence: Math.round(Math.min(1, 2 * sure[best]) * 100) / 100 };
+    }
+    return { max: null, min: null, confidence: 0, reason: second ? 'two different readings: type the numbers' : best ? 'not read clearly enough: type the numbers' : ((first && first.reason) || 'not read') };
+  }
+
+  /**
+   * readThermo(imageOrBlob): the one entry for a picture. Takes a Blob or File (a photo), an <img>, a <canvas>, an
+   * ImageBitmap, ImageData, or {data, width, height} (RGBA) / {gray, width, height}. Resolves {max, min, confidence}
+   * (max and min as text with 1 decimal place, or null with a reason). The picture is drawn on a private canvas, read
+   * as grey numbers and the canvas is blanked: nothing is kept or sent.
+   */
+  var STILL_W = 640;
+  function readThermo(src) {
+    try {
+      if (src && src.gray && src.width) return Promise.resolve(readThermoGray(src.gray, src.width, src.height));
+      if (src && src.data && src.width && !(typeof HTMLCanvasElement !== 'undefined' && src instanceof HTMLCanvasElement)) return Promise.resolve(readThermoGray(toGray(src.data, src.width, src.height), src.width, src.height));
+    } catch (e) { return Promise.resolve({ max: null, min: null, confidence: 0, reason: 'not read' }); }
+    if (typeof document === 'undefined') return Promise.resolve({ max: null, min: null, confidence: 0, reason: 'no picture' });
+    var isBlob = typeof Blob !== 'undefined' && src instanceof Blob;
+    if (isBlob && typeof createImageBitmap !== 'function') return Promise.resolve({ max: null, min: null, confidence: 0, reason: 'this browser cannot open the photo here' });
+    var p = isBlob ? createImageBitmap(src) : Promise.resolve(src);   // decoded in memory only: no file, no link, no upload
+    return p.then(function (img) {
+      var iw = img.naturalWidth || img.videoWidth || img.width, ih = img.naturalHeight || img.videoHeight || img.height;
+      if (!iw || !ih) return { max: null, min: null, confidence: 0, reason: 'no picture' };
+      var W = Math.min(STILL_W, iw), H = Math.max(40, Math.round(W * ih / iw));
+      var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+      cv.width = W; cv.height = H; cx.drawImage(img, 0, 0, W, H);
+      var px = cx.getImageData(0, 0, W, H), g = toGray(px.data, W, H);
+      px = null; cx.clearRect(0, 0, W, H); cv.width = 0; cv.height = 0;       // the picture is gone; only numbers remain
+      if (isBlob && img.close) img.close();
+      return readThermoGray(g, W, H);
+    }).catch(function () { return { max: null, min: null, confidence: 0, reason: 'not read' }; });
+  }
+
+  return { readThermo: readThermo, readThermoGray: readThermoGray, readFrame: readFrame, rotate: rotate, LAYOUTS: LAYOUTS, COMMON: COMMON, _binarise: binarise, findWindow: findWindow, toGray: toGray, readRegion: readRegion, readDisplay: readDisplay, readBox: readBox, Steady: Steady, LAYOUT: LAYOUT, PATTERNS: PATTERNS };
 }));
