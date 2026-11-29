@@ -186,7 +186,7 @@ test.describe('CD Hub: sign-in and reading the BLD tables (mocked)', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await tabClick(page, '#nav button[data-go="work"]');
-    await expect(page.locator('#main')).toContainText('Sample item waiting on Lisa');
+    await expect(page.locator('#main')).toContainText('Sample item waiting on the owner');
     await expect(page.locator('#main')).toContainText('Sample item waiting on Claude');
     await expect(page.locator('#main')).not.toContainText('Sample finished item');   // 17 Nov 2026: the Done list is cleared from view
     await expect(page.locator('[data-work-sum]')).toContainText('done 1');
@@ -567,7 +567,7 @@ test.describe('CD Hub house look', () => {
 
   test('count pills are one fixed box: 30 x 24px for 1 and 2 digits (a 14px number), even with a wider font; 3 digits grow', async ({ page, guard }) => {
     const rows = ['id,area,item,status,owner,blocked_on,evidence,note'];
-    for (let i = 1; i <= 12; i++) rows.push(`W1${i},sample,Invented ask ${i},BLOCKED,Lisa,,,`);
+    for (let i = 1; i <= 12; i++) rows.push(`W1${i},sample,Invented ask ${i},BLOCKED,Owner,,,`);
     setFile(guard.world, 'BLD-WORK.csv', rows.join('\n') + '\n');
     await page.goto('cdhub/');
     await signIn(page);
@@ -646,7 +646,7 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(page.locator('#nav button[data-go="compliance"]')).toHaveAttribute('aria-current', 'page');
     await openTab(page, 'work');
     await expect(page.locator('#needsCard .mrow')).toHaveCount(7);
-    await expect(page.locator('#needsCard')).toContainText('Sample item waiting on Lisa');
+    await expect(page.locator('#needsCard')).toContainText('Sample item waiting on the owner');
     // Rose = late only (the owner's sweep, 3 Nov 2026): the count is rose exactly when one of its rows is late.
     const anyLate = (await page.locator('#needsCard .mrow .ic.late').count()) > 0;
     if (anyLate) await expect(page.locator('#needsCard h3 .cnt')).toHaveClass(/need/); else await expect(page.locator('#needsCard h3 .cnt')).not.toHaveClass(/need/);
@@ -698,7 +698,7 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
 
   test('Main shows 5 and "+N more" opens Do, where Needs you shows 7 and Show all opens the rest', async ({ page, guard }) => {
     const rows = ['id,area,item,status,owner,blocked_on,evidence,note'];
-    for (let i = 1; i <= 6; i++) rows.push(`W2${i},sample,Invented waiting ask ${i},BLOCKED,Lisa,,,`);
+    for (let i = 1; i <= 6; i++) rows.push(`W2${i},sample,Invented waiting ask ${i},BLOCKED,Owner,,,`);
     setFile(guard.world, 'BLD-WORK.csv', rows.join('\n') + '\n');
     await page.goto('cdhub/');
     await signIn(page);
