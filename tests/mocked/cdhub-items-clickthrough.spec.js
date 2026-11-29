@@ -346,6 +346,26 @@ test.describe('CD Hub: items, click by click', () => {
     const small = await page.evaluate(() => Array.from(document.querySelectorAll('#itmCard .itm-proof label.btn')).filter((b) => b.getBoundingClientRect().height < 44).length);
     expect(small).toBe(0);
   });
+  // the owner 29 Nov 2026: the kinds of file and the size come from the Settings rows file.types and file.max_bytes,
+  // never from code. Before this, Items offered only photos and PDFs, with its own fixed size limit.
+  test('Items proof follows the Settings file rows: a Word file allowed there is offered and saved as an upload; one over file.max_bytes is refused @regression @live', async ({ page, guard }) => {
+    const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const sent = await open(page, guard, { before: (w) => addTable(w, 'BLD-breeding_rule.csv', 'id,tenant_id,rule_key,value,effective_from\nr1,t,file.types,image/jpeg|application/pdf|' + DOCX + ',2026-01-01\nr2,t,file.max_bytes,60,2026-01-01\n') });
+    await page.locator('#itmPage .itm-row', { hasText: 'Pretend heater' }).click();
+    await card(page).locator('[data-itm-form="photo"]').click();
+    const f = page.locator('form[data-itm-save="photo"]'), choose = f.locator('input[type="file"][data-src="upload"]');
+    await expect(f.getByText('Choose photo or file', { exact: true })).toBeVisible();
+    expect(await choose.getAttribute('accept')).toContain('.docx');
+    await choose.setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n' + 'x'.repeat(200) + '\n%%EOF\n') });
+    await f.locator('button[type="submit"]').click();
+    await expect(card(page)).toContainText('too large (Settings: file size)');
+    expect(sent.some((b) => b.action === 'file_add')).toBe(false);
+    await choose.setInputFiles({ name: 'note.docx', mimeType: DOCX, buffer: Buffer.from('PK pretend word file') });
+    await f.locator('button[type="submit"]').click();
+    await expect(card(page)).toContainText('Saved.');
+    const fa = sent.find((b) => b.action === 'file_add');
+    expect([fa.fields.kind, fa.fields.mime]).toEqual(['upload', DOCX]);
+  });
   for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'laptop', width: 1280, height: 800 }]) {
     test(size.name + ': Move on an item lists every room in its group, shows where it is now, adds a dated row and ends the old one (18 Nov 2026)', async ({ page, guard }) => {
       await page.setViewportSize({ width: size.width, height: size.height });
