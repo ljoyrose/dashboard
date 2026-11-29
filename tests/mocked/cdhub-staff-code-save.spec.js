@@ -36,6 +36,8 @@ function answer(body) {
     : { ok: false, code: 'NO_CODE', message: 'Enter your staff code.' };
   const who = WHO[body.code];
   if (!who) return { ok: false, code: 'BAD_CODE', message: 'That staff code was not recognised.' };
+  if (body.action === 'file_add') return { ok: true, result: { status: 'saved', id: 'fil-new', drive_file_id: 'drv-photo-new', who, at: '2026-11-13T10:00:00+00:00' } };
+  if (body.action === 'link_add') return { ok: true, result: { status: 'saved', id: 'lnk-new', who, at: '2026-11-13T10:00:00+00:00' } };
   if (body.action === 'dog_photo') return { ok: true, result: { status: 'saved', subject_id: body.fields.subject_id, file_id: 'drv-photo-new', who, at: '2026-11-13T10:00:00+00:00' } };
   return { ok: true, result: { status: 'saved', id: 'occ-new', who, at: '2026-11-13T10:00:00+00:00' } };
 }
@@ -106,15 +108,16 @@ async function roomAndPhoto(page, guard, code, shots) {
   await expect(page.getByRole('dialog', { name: 'Staff code' })).toHaveCount(0);
   const png = path.join(os.tmpdir(), 'pretend-pup-' + code + '.png');
   fs.writeFileSync(png, PNG);
-  await card.locator('input[data-photo-src="upload"]').setInputFiles(png);
+  await card.locator('input[data-dog-photo][data-photo-src="upload"]').setInputFiles(png);
   await page.locator('[data-crop-use]').click();
   await expect(card.locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-new');
   await expect(card.locator('img.dogphoto')).toBeVisible();
-  expect(sent).toHaveLength(2);
-  expect(sent[1].action).toBe('dog_photo');
+  expect(sent).toHaveLength(3);
+  expect(sent[1].action).toBe('file_add');
   expect(sent[1].code).toBe(code);
-  expect(sent[1].fields.subject_id).toBe('sub-test-pup-1');
   expect(sent[1].fields.mime).toBe('image/jpeg');
+  expect(sent[2].action).toBe('link_add');
+  expect(sent[2].fields).toMatchObject({ from_id: 'sub-test-pup-1', role: 'main', to_id: 'fil-new' });   // no photo on the card yet: the first becomes main
   expect(await page.evaluate(() => [
     localStorage.getItem('cdhub.sink.code'),
     localStorage.getItem('bld.device.code'),
