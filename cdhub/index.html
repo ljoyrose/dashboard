@@ -6592,7 +6592,7 @@ function compFindingsHtml(iso){ var c=compFindings(iso);
 var COMP_ADD={
  inspection:{file:'BLD-inspection.csv',word:'inspections',proof:{title:'Add report',hint:'A photo or PDF of the inspection report, or skip.',name:'inspection-report.jpg'},
   check:function(f){ if(!f.inspection_date) return 'Choose the inspection date.'; if(f.kind==='external'&&!f.authority) return 'Say who inspected, e.g. the council.'; if(f.kind!=='internal') delete f.visibility; return ''; }},
- finding:{file:'BLD-finding.csv',word:'findings',proof:{title:'Add proof',hint:'A photo or PDF of what was found or put right, or skip.',name:'finding.jpg'},
+ finding:{file:'BLD-finding.csv',word:'findings',noSource:true,proof:{title:'Add proof',hint:'A photo or PDF of what was found or put right, or skip.',name:'finding.jpg'},
   check:function(f){ if(!f.inspection_id) return 'Choose the inspection it came from.'; if(!f.raised_on) return 'Choose the date it was raised.'; if(!f.wording_as_given) return 'Type the finding as the inspector wrote it.';
    if(f.due_on&&f.due_on<f.raised_on) return 'The due date cannot be before it was raised.'; return ''; }},
  credential:{file:'BLD-credential.csv',word:'requirements',
@@ -6623,7 +6623,7 @@ async function compAddSave(k,btn){
  var box=btn.closest('[data-add]'), cfg=COMP_ADD[k], msg=box.querySelector('[data-comp-msg]'), f={};
  Array.prototype.forEach.call(box.querySelectorAll('[name]'),function(el){ var v=String(el.value||'').trim(); if(v) f[el.name]=v; });
  var bad=cfg.check(f); if(bad){ msg.textContent=bad; return; }
- f.source='CD Hub, Compliance';
+ if(!cfg.noSource) f.source='CD Hub, Compliance';   /* finding has no source column: the script refuses a field it does not take */
  btn.disabled=true; msg.textContent=SAVING_MSG;
  var r=await sinkPost(k,f); btn.disabled=false;
  if(r&&r.ok===false&&r.code==='TABLE_OFF'){ msg.textContent='Not switched on yet. Saving '+cfg.word+' is turned on in the save script.'; return; }

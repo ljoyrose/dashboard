@@ -3,6 +3,13 @@
 const { tabClick } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 
+// Every field a form sends must be one the save script's spec takes: it refuses any other (29 Nov 2026: finding has no source).
+const { standardEnv } = require('../../cdhub-write/tests/harness');
+const SPEC = standardEnv().ctx.TABLES;
+function takes(sent) {
+  sent.filter((b) => b.action === 'add' && SPEC[b.table]).forEach((b) => Object.keys(b.fields).forEach((k) =>
+    expect(Object.keys(SPEC[b.table].input), `${b.table} takes ${k}`).toContain(k)));
+}
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 function put(world, name, content) {
   const f = world.files.find((x) => x.name === name && !x.trashed);
@@ -70,8 +77,9 @@ test.describe('CD Hub: Compliance add forms', () => {
     await expect(page.locator('details[data-add="finding"] [data-comp-msg]')).toContainText('Saved');
     const fs = sent.filter((b) => b.table === 'finding');
     expect(fs).toHaveLength(1);
-    expect(fs[0].fields).toEqual({ inspection_id: 'new-1', raised_on: '2026-11-20', wording_as_given: 'Pretend wording', due_on: '2026-12-20', source: 'CD Hub, Compliance' });
+    expect(fs[0].fields).toEqual({ inspection_id: 'new-1', raised_on: '2026-11-20', wording_as_given: 'Pretend wording', due_on: '2026-12-20' });
     await expect(page.locator('#findList')).toContainText('Pretend wording');
+    takes(sent);
   });
 
   test('Compliance add requirement, then renewal: one row each, and the certificate is kept with the renewal @regression @live', async ({ page, guard }) => {
@@ -109,6 +117,7 @@ test.describe('CD Hub: Compliance add forms', () => {
     await again.locator('input[type="file"]').first().setInputFiles({ name: 'licence.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% invented test file\n') });
     await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
     expect(sent.filter((b) => b.action === 'link_add')[0].fields).toMatchObject({ from_table: 'credential_version', from_id: 'new-2', role: 'evidence' });
+    takes(sent);
   });
 
   test('Compliance add: a table still switched off in the save script says so and keeps nothing', async ({ page, guard }) => {
