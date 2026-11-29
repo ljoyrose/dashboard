@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The medicine-click and Round-control fixes (#459) waited on a manual phone check by the Owner; no live test covered them on the deployed page | "medicine ask at phone width @regression @live: Identify the medicine given in February opens the record" (tests/mocked/cdhub-round-paths.spec.js) |

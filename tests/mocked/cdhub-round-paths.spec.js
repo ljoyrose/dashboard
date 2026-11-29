@@ -140,7 +140,7 @@ test.describe('CD Hub: a medicine ask finishes on the record', () => {
 });
 
 test.describe('CD Hub: The round controls', () => {
-  test('date, saving, flap, move, temperatures and history each finish or explain @regression', async ({ page, guard }) => {
+  test('date, saving, flap, move, temperatures and history each finish or explain @regression @live', async ({ page, guard }) => {
     const errors = [];
     page.on('pageerror', (err) => errors.push(String(err)));
     setFile(guard.world, 'BLD-area_access.csv', 'id,area_id,access_type\nax-1,area-1,free\n');
@@ -261,4 +261,26 @@ test.describe('CD Hub: The round controls', () => {
     await expect(page.locator('h2').first()).toHaveText('The round');
     expect(errors, errors.join('\n')).toEqual([]);
   });
+});
+
+// The owner's phone check for the medicine clicks (#459), as a live test on the deployed page at phone width (29 Nov 2026):
+// the February medicine ask opens that dog's record, and the Work list button goes back to it, never to Outstanding.
+test('medicine ask at phone width @regression @live: Identify the medicine given in February opens the record from Home and from Work', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  setFile(guard.world, 'BLD-WORK.csv', WORK);
+  setFile(guard.world, 'BLD-dispense.csv', DISPENSE);
+  await page.goto('cdhub/');
+  await signIn(page);
+  await page.locator('[data-hm="needs"] .hm-row', { hasText: 'Identify the medicine given in February' }).locator('a').first().click();
+  await expect(page).toHaveURL(/#\/dogs\/feb$/);
+  await expect(page.locator('#medAnswer')).toContainText('Test Dog One');
+  await expect(page.locator('#medAnswer')).toContainText('3 Feb 2026');
+  await open(page, 'work');
+  const more = page.locator('#needsCard [data-needall]');
+  if (await more.count()) await more.click();
+  await page.locator('#needsCard .mrow', { hasText: 'Identify the medicine given in February' }).getByRole('button', { name: /Show the record/ }).click();
+  await expect(page).toHaveURL(/#\/dogs\/feb$/);
+  await expect(page.locator('#medAnswer')).toContainText('Test Dog One');
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(sideways).toBeLessThanOrEqual(1);   // no sideways scroll on a phone
 });

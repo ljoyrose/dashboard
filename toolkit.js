@@ -360,7 +360,10 @@
     if (pre && path !== pre && path.indexOf(pre + '/') !== 0) path = pre + (path.charAt(0) === '/' ? path : '/' + path);
     else if (!pre && (path === '/dashboard' || path.indexOf('/dashboard/') === 0)) path = path.slice('/dashboard'.length) || '/';
     var here = root.location.pathname, dir = here.charAt(here.length - 1) === '/' ? here : here.replace(/[^/]*$/, '');
-    if (path === here || path === dir || path === dir + 'index.html') return u.hash || '#';
+    // only when the link is this very document: from history.html, ./index.html#/round is another page (29 Nov 2026:
+    // on the live host it was cut to #/round, so Back to the round stayed on Temperature history)
+    var home = here === dir || here === dir + 'index.html';
+    if (path === here || (home && (path === dir || path === dir + 'index.html'))) return u.hash || '#';
     return path + u.search + u.hash;
   }
   if (root.document) root.document.addEventListener('click', function (e) {
