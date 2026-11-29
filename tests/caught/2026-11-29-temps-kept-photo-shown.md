@@ -1,0 +1,1 @@
+| 29 Nov 2026 | A photo kept with a temperature reading was saved and linked but no page showed it, so the spot check could not be seen beside its reading | "kept photo @regression @live: a reading with a kept photo shows a thumbnail" (tests/mocked/history-kept-photo.spec.js) |
