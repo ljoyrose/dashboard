@@ -1,0 +1,1 @@
+| 29 Nov 2026 | A Breed Better result had no way to keep its certificate (photo or PDF) with the record, and none was shown on the item | "Breed Better certificate: a PDF is kept with the record the line reads" (tests/mocked/bb-save-result.spec.js) |

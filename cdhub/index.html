@@ -6561,7 +6561,7 @@ function label(id){ for(var i=0;i<SECTIONS.length;i++) if(SECTIONS[i][0]===id) r
 
 function cntPill(n,cls){ return '<span class="cnt'+(String(n).length>2?' wide':'')+(cls?' '+cls:'')+'">'+(n===0||n==='0'?'':n)+'</span>'; }
 function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,dogs:CD._byId||{},photoId:dogPhotoId,after:loadDogPhotos,ownerPage:SINK_RE.test(u)?u+'?page=approve&section=inspect':'',
- canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
+ canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */
 function bbSaved(j){ if(!(j&&j.ok&&j.result&&j.result.status==='saved')) throw new Error(sinkMsg(j||{})); return j.result; }
@@ -6573,6 +6573,18 @@ function bbSaveCheck(f){
 function bbSaveFtb(f){
  return sinkPost('fit_to_breed',f).then(function(j){ var r=bbSaved(j);
   (T['BLD-fit_to_breed.csv']=T['BLD-fit_to_breed.csv']||[]).push(Object.assign({id:r.id},f)); }); }
+/* Breed Better certificates (29 Nov 2026): the files linked to one record (role certificate or evidence, link still open),
+   newest first, each with a Drive View address; and the add offer (shared helper staff/lib/evidence-photo.js, photo or PDF). */
+function bbCertFiles(table,id){ var day=todayISO(), files={};
+ (T['BLD-files.csv']||[]).forEach(function(f){ files[f.id]=f; });
+ return (T['BLD-links.csv']||[]).filter(function(l){ return l.from_table===table&&l.from_id===id&&(l.role==='certificate'||l.role==='evidence')&&l.to_table==='files'&&!(l.to_date&&String(l.to_date).slice(0,10)<=day); })
+  .map(function(l){ var f=files[l.to_id]||{}; return {name:f.name||'',on:String(f.taken_on||l.from_date||'').slice(0,10),url:f.drive_file_id?'https://drive.google.com/file/d/'+encodeURIComponent(f.drive_file_id)+'/view':(f.url||'')}; })
+  .sort(function(a,b){ return a.on<b.on?1:a.on>b.on?-1:0; }); }
+function bbCertOffer(host,table,id,done){ var P=window.BLDEvidencePhoto; if(!P||!host) return;
+ P.offer(host,{send:hubPhotoSender(),fromTable:table,fromIds:[id],day:todayISO(),name:'certificate.jpg',source:'Breed Better certificate',role:'certificate',pdf:true,
+  title:'Add certificate',hint:'A photo of the certificate, or its PDF.',kept:'\u2713 Certificate kept with the record.',onKept:function(fid){
+   (T['BLD-files.csv']=T['BLD-files.csv']||[]).some(function(f){ return f.id===fid; })||T['BLD-files.csv'].push({id:fid,name:'Certificate',taken_on:todayISO()});
+   if(done) setTimeout(done,1200); }}); }
 /* an owner setting: one new dated rule row (a change is a new row from today; old rows stay for the past) */
 function bbSetRule(key,value,from,source){
  return sinkPost('breeding_rule',{rule_key:key,value:value,effective_from:from,source:source}).then(function(j){

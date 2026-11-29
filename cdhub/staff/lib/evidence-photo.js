@@ -27,6 +27,8 @@
  *   offer(host, o) -> stop()          draws the offer into host. o: send (a sender: {fileAdd(fields), linkAdd(fields)},
  *       each resolving {ok, id, message}), fromTable, fromIds (array of record ids), day (YYYY-MM-DD), past (no live
  *       camera), name (file name), source, and optional words: title, hint, kept, notKept(reason), cls.
+ *       Optional (29 Nov 2026, certificates): role (link role, default evidence) and pdf: true, which also offers a PDF
+ *       ("Choose photo or PDF"); a PDF is sent as it is (file_add kind upload, application/pdf), never shrunk.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -107,8 +109,8 @@
     var msg = h('p', { class: 'msg', role: 'status' });
     var camBox = h('div');
     var takeBtn = h('button', { class: 'btn', type: 'button', text: 'Take photo', onclick: startCam });
-    var file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
-    var chooseBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Choose photo', onclick: function () { file.click(); } });
+    var file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' + (o.pdf ? ',application/pdf' : ''), hidden: true });
+    var chooseBtn = h('button', { class: 'btn quiet', type: 'button', text: o.pdf ? 'Choose photo or PDF' : 'Choose photo', onclick: function () { file.click(); } });
     var skipBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Skip', onclick: function () { stop(); box.remove(); } });
     var box = h('div', { class: 'card ev-photo ' + (o.cls || ''), 'data-ev-photo': '1', 'data-evidence': o.fromTable || '' }, [
       h('div', { class: 'nm', text: o.title || 'Add photo' }),
@@ -141,6 +143,13 @@
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; file.value = '';
       if (!f || busy) return;
+      if (o.pdf && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''))) {
+        var pr = new FileReader();
+        pr.onload = function () { var u = String(pr.result || ''); send(u.slice(u.indexOf(',') + 1), 'application/pdf', f.name); };
+        pr.onerror = function () { setMsg(msg, 'That PDF could not be read.', 'bad'); };
+        pr.readAsDataURL(f);
+        return;
+      }
       var img = new Image(), rd = new FileReader();
       rd.onload = function () {
         img.onload = function () { img.onload = img.onerror = null; send(toJpeg(img, img.naturalWidth, img.naturalHeight)); img.src = ''; };   // clearing src can fire onerror: detach first
@@ -151,18 +160,20 @@
     });
 
     /* one file, then one link per record; a retry re-uses the kept file and links only what is still missing */
-    function send(b64) {
-      busy = true; setMsg(msg, 'Keeping photo...');
+    function send(b64, mime, fname) {
+      var pdf = mime === 'application/pdf';
+      busy = true; setMsg(msg, pdf ? 'Keeping PDF...' : 'Keeping photo...');
       [takeBtn, chooseBtn, skipBtn].forEach(function (b) { b.disabled = true; });
       var first = fileId ? Promise.resolve({ ok: true, id: fileId })
-        : o.send.fileAdd({ kind: 'photo', mime: 'image/jpeg', data_base64: b64, name: o.name || 'photo.jpg', taken_on: o.day, source: o.source || 'Done' });
+        : o.send.fileAdd(pdf ? { kind: 'upload', mime: 'application/pdf', data_base64: b64, name: fname || 'document.pdf', taken_on: o.day, source: o.source || 'Done' }
+          : { kind: 'photo', mime: 'image/jpeg', data_base64: b64, name: o.name || 'photo.jpg', taken_on: o.day, source: o.source || 'Done' });
       first.then(function (r) {
         if (!r || !r.ok) throw r;
         fileId = r.id;
         return ids.reduce(function (p, id) {
           return p.then(function () {
             if (linked[id]) return null;
-            return o.send.linkAdd({ from_table: o.fromTable, from_id: id, role: 'evidence', to_table: 'files', to_id: fileId, from_date: o.day }).then(function (x) {
+            return o.send.linkAdd({ from_table: o.fromTable, from_id: id, role: o.role || 'evidence', to_table: 'files', to_id: fileId, from_date: o.day }).then(function (x) {
               if (!x || !x.ok) throw x;
               linked[id] = true;
             });

@@ -736,6 +736,21 @@
       + '<p class="' + (manyMsg.bad ? 'bb-err' : 'bb-pts') + '" data-bb-many-msg role="status">' + esc(manyMsg.text) + '</p></form></section>';
   }
 
+  /* The certificate on the record a line reads (29 Nov 2026: "certificate shown on the item"): the files linked to that
+     record (role certificate or evidence), each with View, and Add certificate (Take photo, Choose photo or PDF). The host
+     page lists and adds the files (v.certFiles, v.certOffer); nothing here when it cannot. */
+  function certHtml(v, line) {
+    var esc = v.esc, table = t(line && line.evidence_table).replace(/^BLD-/, '').replace(/\.csv$/, ''), id = t(line && line.evidence_id);
+    if (!table || !id || !v.certFiles) return '';
+    var files = v.certFiles(table, id) || [];
+    return '<div class="card" data-bb-cert="' + esc(table + ':' + id) + '"><h4 class="bb-h">Certificate</h4>'
+      + (files.length ? '<ul class="bb-certs">' + files.map(function (f) {
+        return '<li>' + esc(f.name || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '') + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
+      }).join('') + '</ul>' : '<p class="mut">No certificate kept with this record yet.</p>')
+      + (v.certOffer && v.canWrite && v.canWrite() ? '<button type="button" class="bb-src" data-bb-cert-add="' + esc(table) + '" data-bb-cert-id="' + esc(id) + '">Add certificate</button><div data-bb-cert-host></div>' : '')
+      + '</div>';
+  }
+
   /** Add or edit one check's result. Replaces the dog page until Back. */
   function editHtml(v, r, criterionId) {
     var esc = v.esc;
@@ -759,7 +774,7 @@
       + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '"></label>' : '')
       + (answer ? '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(line && line.answer_then || '') + '" autocomplete="off"></label>' : '')
       + '<button type="submit" class="bb-f">Save result</button>')
-      + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form></section>';
+      + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line) + '</section>';
   }
 
   /* ---- the five tabs at the bottom (owner's design): Score, Evidence, Dogs, Calendar, More ---- */
@@ -1597,6 +1612,13 @@
     });
     /* capture, so the state is set before the hub's own click handler changes the address and draws the page */
     document.addEventListener('click', function (e) {
+      var cb = e.target.closest && e.target.closest('[data-bb-cert-add]');
+      if (cb && last && last.certOffer) {
+        e.preventDefault(); e.stopPropagation();
+        var hostEl = cb.parentNode.querySelector('[data-bb-cert-host]');
+        if (hostEl && !hostEl.firstChild) { cb.hidden = true; last.certOffer(hostEl, cb.getAttribute('data-bb-cert-add'), cb.getAttribute('data-bb-cert-id'), function () { memo = null; redraw(); }); }
+        return;
+      }
       var eb = e.target.closest && e.target.closest('[data-bb-enrol],[data-bb-unenrol],[data-bb-unenrol-go],[data-bb-unenrol-x],[data-bb-auto],[data-bb-score-save]');
       if (eb && !eb.disabled) { e.preventDefault(); e.stopPropagation(); enrolClick(eb); return; }
       var hubGo = e.target.closest && e.target.closest('[data-go]');
