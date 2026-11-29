@@ -199,6 +199,24 @@ test('a past day uses the setting in force that day, not a later one', () => {
   assert.equal(Rules.keepYears([{ section: 'checks', keep_years: '8', from_date: '2026-01-01' }], '2026-11-25'), 8);
 });
 
+test('a whole-site tap keeps time_given on its rows: one line, per dog, and a session row (save audit 29 Nov 2026) @regression', () => {
+  // sinkSiteProcess_ rebuilt the fields from a fixed list and dropped time_given (and litter_id, note_for_id, item_id), so a
+  // staff Earlier grid row saved with "time not given" showed a real time on the registers.
+  const env = env0();
+  const one = addType(env, 'bowls', { label: 'Bowls', target: 'none', site_scope: 'one_line', every_days: '1' });
+  const walk = addType(env, 'walk', { label: 'Walk', target: 'none', site_scope: 'per_dog', not_in_areas: 'none', every_days: '1' });
+  const ex = addType(env, 'exercise_all', { label: 'Exercise all', target: 'none', site_scope: 'per_dog', not_in_areas: 'none', every_days: '1' });
+  const at = '2026-10-10T12:00:00Z';   // the harness clock is 15 Oct 2026
+  [site(env, { check_type_id: one, outcome: 'ok', happened_at: at, how_recorded: 'bulk', time_given: 'false', confirm_unusual: 'yes' }),
+   site(env, { check_type_id: walk, outcome: 'ok', dog_ids: 'sub-test-b', happened_at: at, how_recorded: 'bulk', time_given: 'false', confirm_unusual: 'yes' }),
+   site(env, { check_type_id: ex, outcome: 'ok', dog_ids: 'sub-test-b', happened_at: at, how_recorded: 'bulk', time_given: 'false', confirm_unusual: 'yes' }, 'add_session')
+  ].forEach((r) => assert.equal(r.ok, true, JSON.stringify(r)));
+  const rows = recs(env, 'BLD-check_log.csv');
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((x) => x.time_given), ['false', 'false', 'false']);
+  assert.equal(rows[2].covered_ids, 'sub-test-b');
+});
+
 // Owner decision 29 Nov 2026 (save audit): an owner correction saves at once; staff cannot correct; a row is corrected once.
 const logAs = (env, code, fields, action) => save(env, req(env, { code, table: 'check_log', action: action || 'add', fields }));
 

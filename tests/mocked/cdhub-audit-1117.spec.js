@@ -34,7 +34,7 @@ test.describe('CD Hub audit 17 Nov 2026', () => {
 
   test('the Main tab counts each waiting item once: its number matches Needs you', async ({ page }) => {
     await open(page, 860);
-    expect(await page.evaluate(() => (CD.work || []).filter((r) => r.status === 'BLOCKED' && r.owner === 'Lisa').length)).toBe(1);   // also one of the needs
+    expect(await page.evaluate(() => (CD.work || []).filter((r) => r.status === 'BLOCKED' && CDWork.isOwner(r.owner, [], '2026-11-29')).length)).toBe(1);   // also one of the needs
     const same = async () => {
       const n = await page.evaluate(() => needsToday().length);
       const tab = await page.locator('#nav .ht[data-section="main"] .n').textContent();
@@ -141,7 +141,7 @@ test.describe('CD Hub audit 17 Nov 2026', () => {
   });
 
   test('narrow tables as cards: no wide-table padding or sticky action cell, and labels in sentence case', async ({ page, guard }) => {
-    setFile(guard.world, 'BLD-WORK.csv', 'id,area,item,status,owner,blocked_on,evidence,note\nW001,sample,Sample item waiting on Lisa,BLOCKED,Lisa,a sample answer,,\n');
+    setFile(guard.world, 'BLD-WORK.csv', 'id,area,item,status,owner,blocked_on,evidence,note\nW001,sample,Sample item waiting on the owner,BLOCKED,Owner,a sample answer,,\n');
     await open(page, 390);
     await tabClick(page, '#nav [data-go="work"]');
     const table = page.locator('#main table.tstack').first();
