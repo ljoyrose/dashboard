@@ -4541,7 +4541,7 @@ function markSeen(areaId, sid, state){
 var PRESENT_IDLE_MS=120000, presentTimer=null;
 function presentKey(date){ return 'cdhub.present.'+date; }
 function presentGet(date){ var d=null; try{ d=JSON.parse(localStorage.getItem(presentKey(date))||'null'); }catch(e){ d=null; }
- d=d&&typeof d==='object'?d:{}; d.seen=d.seen||{}; d.sent=d.sent||{}; d.why=d.why||{}; d.fix=d.fix||''; return d; }
+ d=d&&typeof d==='object'?d:{}; d.seen=d.seen||{}; d.sent=d.sent||{}; d.why=d.why||{}; d.fix=d.fix||''; d.first=d.first||''; return d; }
 function presentPut(date,d){ try{ localStorage.setItem(presentKey(date),JSON.stringify(d)); }catch(e){} }
 function presentWaiting(d){ return Object.keys(d.seen).length; }
 /* Not here, with a reason: each dog marked not here can carry its own reason, or one reason for all of them, kept with
@@ -4567,7 +4567,8 @@ function presentNote(date,areaId,sid,state,fixId,m){
    BLDCheckRules.exceptions(prev).forEach(function(ex){ if(!d.seen[ex.id]) d.seen[ex.id]=ex.kind==='not_here'?'not':'here'; }); }
   else if(prev&&prev.subject_id&&!d.seen[prev.subject_id]) d.seen[prev.subject_id]=prev.item==='not here'?'not':'here';
   d.fix=fixId; }
- d.seen[sid]=state; presentPut(date,d);
+ d.seen[sid]=state; if(!d.first&&date===todayISO()) d.first=new Date().toISOString();   /* the round's time is its first tap, not when the row is sent */
+ presentPut(date,d);
  if(presentTimer) clearTimeout(presentTimer);
  presentTimer=setTimeout(function(){ presentTimer=null; presentSend(date); },PRESENT_IDLE_MS);
  presentLines(date);
@@ -4581,10 +4582,10 @@ async function presentSend(date){
  var d=presentGet(date), ids=Object.keys(d.seen); if(!ids.length) return null;
  var pt=presenceType(date); if(!pt) return null;
  var here=ids.filter(function(id){ return d.seen[id]==='here'; }), not=ids.filter(function(id){ return d.seen[id]==='not'; });
- var at=date===todayISO()?new Date().toISOString():isoAt(date,'12');
+ var at=d.first||(date===todayISO()?new Date().toISOString():isoAt(date,'12'));
  var why=d.why||{}, fields={check_type_id:pt.id,dog_ids:here.concat(not).join('|'),exceptions:not.map(function(id){ var w=presentReason(why[id]); return id+':not_here'+(w?':'+w:''); }).join('|'),outcome:'recorded',happened_at:at,how_recorded:'tapped'};
  if(d.fix) fields.corrects_id=d.fix;
- ids.forEach(function(id){ d.sent[id]=1; delete d.why[id]; }); d.seen={}; d.fix=''; presentPut(date,d);   /* handed to the outbox below, which keeps it until saved */
+ ids.forEach(function(id){ d.sent[id]=1; delete d.why[id]; }); d.seen={}; d.fix=''; d.first=''; presentPut(date,d);   /* handed to the outbox below, which keeps it until saved */
  var r=await sinkSend({table:'check_log',action:'add_session',fields:fields});
  if(r.ok&&r.result&&r.result.status==='saved') (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push({id:r.result.id||'',check_type_id:pt.id,area_id:'',covered_ids:here.join('|'),exceptions:fields.exceptions,outcome:'recorded',happened_at:at,taken_at:new Date().toISOString(),how_recorded:'tapped',corrects_id:fields.corrects_id||''});
  var ok=r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued');
