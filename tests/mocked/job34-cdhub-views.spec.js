@@ -407,7 +407,9 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
 
   test('a refusal from the script is shown in plain words and nothing claims it saved', async ({ page, guard }) => {
     await setUp(page);
-    await sink(page, () => ({ ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.' }));
+    // A DUPLICATE answer means the entry is already in the records, so it shows as saved (cdhub-dog-card-1112 spec);
+    // a real refusal is shown in its own plain words.
+    await sink(page, () => ({ ok: false, code: 'INVALID', message: 'The low reading must be below the high reading.' }));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'round');
     const box = page.locator('.tmin[data-slot="am"]').first();
@@ -415,7 +417,7 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     await box.fill('11'); await box.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12');
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).blur();
-    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toHaveText('Not saved: This looks like the same entry as one already saved.');
+    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toHaveText('Not saved: The low reading must be below the high reading.');
   });
 
   test('adding a dog to a cabin sends one move; a queued move says it is waiting for approval', async ({ page, guard }) => {
