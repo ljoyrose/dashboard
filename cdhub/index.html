@@ -1388,7 +1388,7 @@ function build(){
   /* the owner 17 Nov 2026: items that are not CD Hub work (the CCP webinar, W043) never show here, whatever their status. */
   CD.work=(T['BLD-WORK.csv']||[]).filter(function(r){ return String(r.area||'').trim().toLowerCase()!=='ccp'&&!/\bnot CD Hub\b/i.test(String(r.evidence||'')); });
   /* the owner 19 Nov 2026: Done, Reassign and Snooze are dated BLD-requirement rows on the work row (work-actions.js) */
-  if(typeof CDWork!=='undefined') CD.work=CDWork.apply(CD.work,T['BLD-requirement.csv']||[],todayLondon());
+  if(typeof CDWork!=='undefined') CD.work=CDWork.apply(CD.work,T['BLD-requirement.csv']||[],todayLondon(),T['BLD-breeding_rule.csv']);
 
   CD.matings=(T['BLD-mating.csv']||[]).map(function(r){ return {id:r.id,dam:r.dam_subject_id,
     sire:r.sire_subject_id,on:r.mated_on,no:r.mating_no,method:r.method||'',
@@ -2076,7 +2076,7 @@ function needsToday(){
  closedAudit(date).forEach(function(x){ if(x.dogs) out.push({title:x.label+' is closed but in use',sub:x.message,date:date,tone:'late',go:'compliance',kind:'rule'}); });
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
- (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && r.owner==='Lisa';}).forEach(function(r){
+ (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
   var ask=medAsk(r);
   if(ask){
    var rows=medRows(ask);
@@ -5539,7 +5539,7 @@ function pageWork(){
    +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>#</th><th>area</th><th>item</th><th>'+(g[0]==='DONE'?'evidence':'waiting on')+'</th></tr></thead><tbody>'
    +rows.map(function(r){
      var ask=g[0]==='BLOCKED'?medAsk(r):null, found=ask?medRows(ask):null;
-     var tail=g[0]==='DONE'?(r.evidence||''):g[0]==='SNOOZED'?('Back '+ukDate(r.snooze_until)):(r.owner&&r.owner!=='Lisa'&&r.owner!=='Claude'?'Waiting on '+r.owner:(r.blocked_on||''));   /* the note is already under the item: never twice (20 Nov 2026) */
+     var tail=g[0]==='DONE'?(r.evidence||''):g[0]==='SNOOZED'?('Back '+ukDate(r.snooze_until)):(r.owner&&!CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon())&&r.owner!=='Claude'?'Waiting on '+r.owner:(r.blocked_on||''));   /* the note is already under the item: never twice (20 Nov 2026) */
      var act='';
      if(ask){
       if(!found.length) act='<br><span class="mut">No medicine recorded'+(ask.month?' in '+esc(UKMON[ask.month-1]):'')+'. Nothing to open.</span>';
@@ -6604,7 +6604,7 @@ SECTIONS.push(['money','Money'],['ideas','Ideas']);
 function workV(){ return {esc:esc,dmy:ukDate,saveHtml:saveHtml,today:todayLondon(),rules:T['BLD-breeding_rule.csv']||[],sinkPost:sinkPost,bbSaved:bbSaved,showSave:showSave,
  canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },
  remember:function(row){ (T['BLD-requirement.csv']=T['BLD-requirement.csv']||[]).push(row);
-  CD.work=CDWork.apply((T['BLD-WORK.csv']||[]).filter(function(r){ return String(r.area||'').trim().toLowerCase()!=='ccp'&&!/\bnot CD Hub\b/i.test(String(r.evidence||'')); }),T['BLD-requirement.csv'],todayLondon());
+  CD.work=CDWork.apply((T['BLD-WORK.csv']||[]).filter(function(r){ return String(r.area||'').trim().toLowerCase()!=='ccp'&&!/\bnot CD Hub\b/i.test(String(r.evidence||'')); }),T['BLD-requirement.csv'],todayLondon(),T['BLD-breeding_rule.csv']);
   CD._needs=null; },
  redraw:function(){ go('work',false); },
  donePhoto:function(reqId,workId){ var n=[].slice.call(document.querySelectorAll('[data-wk-note]')).filter(function(x){ return x.getAttribute('data-wk-note')===workId; })[0];
@@ -6686,7 +6686,7 @@ function navHtml(){
    It replaces the "Next: X" buttons that sat at the foot of the page. */
 function chipCounts(){
  var nd=needsToday();
- return {today:nd.length,work:(CD.work||[]).filter(function(r){return r.status==='BLOCKED'&&r.owner==='Lisa';}).length,
+ return {today:nd.length,work:(CD.work||[]).filter(function(r){return r.status==='BLOCKED'&&CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).length,
   decide:nd.filter(function(x){return x.kind==='record';}).length,
   dogs:(CD.dogs||[]).filter(function(d){return !d.off;}).length,areas:(CD.areas||[]).length,litters:(CD.litters||[]).length,
   sops:SOP.rows?SOP.rows.length:null};
@@ -7146,7 +7146,7 @@ render();
         Array.prototype.forEach.call(tr.children, function (td, i) {
           if (td.tagName !== 'TD') return;
           var n = td.textContent.trim().length;
-          if (td.querySelector('button,select,input,textarea')) td.classList.add(i === tr.children.length - 1 ? 'tact' : 'tshort');
+          if (td.querySelector('button,select,input,textarea')) td.classList.add(i === tr.children.length - 1 ? 'tact' : n > 16 ? 'tlong' : 'tshort');   /* text with buttons (the Do tab Item) wraps, never cut off (29 Nov 2026) */
           else if (n <= 16) td.classList.add('tshort');
           else if (n > 40) td.classList.add('tlong');
           if (plain && heads[i]) td.setAttribute('data-label', heads[i].charAt(0).toUpperCase() + heads[i].slice(1));   /* the card's labels in sentence case, like the column names */

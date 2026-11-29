@@ -21,7 +21,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var START = { 'work.reassign.to': 'Lisa|Claude|Staff', 'work.snooze.days': '1|7|30' };
+  var START = { 'work.reassign.to': 'Owner|Claude|Staff', 'work.snooze.days': '1|7|30' };
   var S = { open: '', msg: {} };
 
   function t(x) { return String(x == null ? '' : x).trim(); }
@@ -40,8 +40,25 @@
     return (best ? best.v : START[key]).split('|').map(t).filter(Boolean);
   }
 
-  /** The work rows with their actions applied: status DONE, a new owner, or SNOOZED (with until). Pure. */
-  function apply(work, req, today) {
+  /** Is this work-row owner the business owner? "Owner" or "the owner", or the owner.display_name rule row in force today
+   *  (the owner 29 Nov 2026: the page holds no name; the name lives in that row, as for staff messages). Any letter case. */
+  function isOwner(who, rules, today) {
+    var w = t(who).toLowerCase();
+    if (!w) return false;
+    if (w === 'owner' || w === 'the owner') return true;
+    var best = null;
+    (rules || []).forEach(function (r) {
+      if (r.rule_key !== 'owner.display_name' || !t(r.value)) return;
+      var f = day(r.effective_from || r.from_date), to = day(r.to_date || r.effective_to);
+      if (!f || f > today || (to && to < today)) return;
+      if (!best || f >= best.f) best = { f: f, v: t(r.value).toLowerCase() };
+    });
+    return !!best && best.v === w;
+  }
+
+  /** The work rows with their actions applied: status DONE, a new owner, or SNOOZED (with until). Pure.
+   *  rules (optional): BLD-breeding_rule rows, for who the owner is. */
+  function apply(work, req, today, rules) {
     var acts = {};
     (req || []).forEach(function (r) {
       if (t(r.target_table) !== 'work' || !t(r.target_id) || !/^work\./.test(t(r.need_type))) return;
@@ -61,8 +78,8 @@
         var n = t(r.need_type);
         if (n === 'work.done') { o.status = 'DONE'; o.done_on = day(r.from_date); snooze = ''; }
         else if (n.indexOf('work.owner.') === 0) {
-          o.owner = n.slice(11); o.status = o.owner === 'Lisa' ? 'BLOCKED' : 'OPEN';
-          o.blocked_on = o.owner === 'Lisa' ? (o.blocked_on || 'Waiting on you') : 'Waiting on ' + o.owner;
+          o.owner = n.slice(11); var mine = isOwner(o.owner, rules, today); o.status = mine ? 'BLOCKED' : 'OPEN';
+          o.blocked_on = mine ? (o.blocked_on || 'Waiting on you') : 'Waiting on ' + o.owner;
           snooze = '';
         } else if (n === 'work.snooze') {
           var to = day(r.to_date);
@@ -83,7 +100,7 @@
       + '<button type="button" class="btn" data-wk-open="re:' + id + '" aria-expanded="' + (S.open === 're:' + r.id) + '">Reassign</button> '
       + '<button type="button" class="btn" data-wk-open="sn:' + id + '" aria-expanded="' + (S.open === 'sn:' + r.id) + '">Snooze</button>';
     if (S.open === 're:' + r.id) {
-      h += '<div class="filt">' + setting(v.rules, 'work.reassign.to', v.today).filter(function (w) { return w !== r.owner; }).map(function (w) {
+      h += '<div class="filt">' + setting(v.rules, 'work.reassign.to', v.today).filter(function (w) { return w !== r.owner && !(isOwner(w, v.rules, v.today) && isOwner(r.owner, v.rules, v.today)); }).map(function (w) {
         return '<button type="button" class="btn" data-wk-to="' + v.esc(w) + '" data-wk-id="' + id + '">' + v.esc(w) + '</button>';
       }).join(' ') + ' <button type="button" class="btn" data-wk-open="">Cancel</button></div>';
     }
@@ -140,5 +157,5 @@
     }).join('');
   }
 
-  return { apply: apply, setting: setting, rowActions: rowActions, bind: bind, notes: notes, START: START, _state: S };
+  return { apply: apply, isOwner: isOwner, setting: setting, rowActions: rowActions, bind: bind, notes: notes, START: START, _state: S };
 }));
