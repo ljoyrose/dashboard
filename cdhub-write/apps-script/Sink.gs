@@ -282,6 +282,15 @@ function sinkSpecFor_(req, who) {
     throw err_('CORRECT_NOT_SUPPORTED', 'This list has no way to point at an earlier row. Fix a wrong room by moving the dog again.');
   }
   if ((req.action === 'add_site' || req.action === 'add_session') && spec.key !== 'check_log') throw err_('BAD_REQUEST', 'A whole-site tap only applies to staff checks.');
+  // 29 Nov 2026 (save audit, owner decision): the hub sends a correction as fields.corrects_id on an add or add_session.
+  // It is a correction: the correct permission applies (OWNER only) and the row it points at is checked like any correction.
+  var fc = req.fields && typeof req.fields === 'object' ? String(req.fields.corrects_id || '').trim() : '';
+  if (fc && (req.action === 'add' || req.action === 'add_session') && spec.ownerCorrectDirect) {
+    delete req.fields.corrects_id; req.corrects_id = fc;
+    if (req.action === 'add') req.action = 'correct'; else req.correctSession = true;
+  }
+  var permAction = req.correctSession ? 'correct' : (req.action === 'add_site' || req.action === 'add_session') ? 'add' : req.action;
+  if (!spec.perms[permAction] || spec.perms[permAction].indexOf(who.role) < 0) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask Lisa.');
   var permAction = (req.action === 'add_site' || req.action === 'add_session') ? 'add' : req.action;
   if (!spec.perms[permAction] || spec.perms[permAction].indexOf(who.role) < 0) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask ' + ownerName_() + '.');
   return spec;
@@ -451,6 +460,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   var fields = { check_type_id: f.check_type_id, item: f.item, amount: f.amount, outcome: f.outcome, note: f.note, happened_at: f.happened_at, photo: f.photo, how_recorded: f.how_recorded || ((room && !session) ? '' : 'site_tap') };
   if (f.confirm_unusual) fields.confirm_unusual = f.confirm_unusual;   // Import (PR #770) sends this for a date 7 days or older; it is not a column
   if (room || (session && f.area_id)) fields.area_id = f.area_id;
+  if (req.correctSession && !session) throw err_('BAD_REQUEST', 'Only a whole-site session row can be corrected this way. Correct each dog on its own.');
   if (!session && scope !== 'per_dog') { req.fields = fields; req.action = 'add'; return sinkProcess_(spec, req, who, now, nowMs); }
 
   var lookups = store_lookups_(spec, tenant, req.fields);
@@ -502,7 +512,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     fields.exceptions = exRaw;
     fields.outcome = fields.outcome || 'recorded';
     fields.subject_id = '';
-    req.fields = fields; req.action = 'add';
+    req.fields = fields; req.action = req.correctSession ? 'correct' : 'add';
     var one = sinkProcess_(spec, req, who, now, nowMs);
     one.saved = 1; one.covered = covered.length; one.covered_ids = fields.covered_ids; one.exceptions = fields.exceptions || ''; one.left_out = left; one.session = true;
     return one;
@@ -624,7 +634,9 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   }
 
   var pendingRead = null, pendState = {};
-  var needPending = req.action === 'correct' || spec.alwaysPending || modeFor_(spec) !== 'direct';
+  // 29 Nov 2026 (owner): an OWNER correction saves at once. Script property OWNER_CORRECT_DIRECT = false sends it to approval again.
+  var ownerDirect = req.action === 'correct' && !!spec.ownerCorrectDirect && who.role === 'OWNER' && String(prop_('OWNER_CORRECT_DIRECT') || '').toLowerCase() !== 'false';
+  var needPending = (req.action === 'correct' && !ownerDirect) || spec.alwaysPending || modeFor_(spec) !== 'direct';
   if (needPending) { pendingRead = loadPending_(); pendState = pendingState_(pendingRead.records); }
   var waiting = waitingRows_(pendState, spec);
   if (spec.checkAgainst && req.action === 'add') spec.checkAgainst(v.clean, target.records.concat(waiting), errors);
@@ -643,7 +655,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
         errors.corrects_id = 'That row already has a correction saved or waiting. Correct the newer one instead.';
       }
     }
-    if (reason.length < 3 || reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason)) {
+    if (!(spec.correctReasonOptional && reason === '') && (reason.length < 3 || reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason))) {
       errors.reason = 'Say briefly why it needs correcting (3 to 500 characters, one line).';
     }
   }
@@ -702,12 +714,18 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
       store_append_(spec.file, spec.columns, written, target);
     } catch (e) { logWriteFailure_(e, spec, rowId, who.who, now); throw e; }
     timing_('write', Date.now() - tWrite);
+    var original = '';
+    if (ownerDirect && spec.deleteOnCorrect) {
+      original = deleteCorrected_(spec, { corrects_id: correctsId }, row, tenant,
+        { pending_id: '', target_file: spec.file, kind: 'correction', row_id: rowId, corrects_id: correctsId, note: reason }, who.who, now);
+    }
     // 15 Nov 2026 (print job, Addendum 2): a new item's QR code in the same save, when the owner's qr.on_add rule says yes.
     // Only a first row: a correction row (corrects_id) is the same item and keeps its code.
     var qr = spec.qrKind && req.action === 'add' && !row.corrects_id ? qrOnAdd_(spec.qrKind, rowId, spec.qrSub ? String(row[spec.qrSub] || '') : '', who, now) : null;
     var out = { status: 'saved', table: spec.key, file: spec.file, id: rowId, at: row.taken_at || row.confirmed_at || row.moved_in || '', who: who.who };  // who: the tick on the item says who did it (Lisa: every save shows a tick)
     if (form) out.answers = form.answers.length;
     if (qr) out.qr = qr.qr;
+    if (ownerDirect) { out.corrects_id = correctsId; if (original) out.original = original; }
     return out;
   }
 
