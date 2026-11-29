@@ -139,10 +139,10 @@ test.describe('Money Hub: someone else\'s account on every screen', () => {
     guard.world.email = 'someone.else@example.test';
     await page.goto('money/#/control');
     await signInHeader(page);
-    await expect(page.locator('#view')).toContainText('This page is for Lisa only');
+    await expect(page.locator('#view')).toContainText('This page is for the owner only');
     for (const v of ['now', 'money', 'dates', 'todo', 'accountant', 'control', 'e/TESTCO', 'register/R001']) {
       await hashTo(page, v);
-      await expect(page.locator('#view'), '#/' + v).toContainText('This page is for Lisa only');
+      await expect(page.locator('#view'), '#/' + v).toContainText('This page is for the owner only');
       await expect(page.locator('#view'), '#/' + v).not.toContainText('Sample');
     }
     for (const id of ['nNow', 'nMoney', 'nDates', 'nTodo', 'nAcct', 'nControl']) await expect(page.locator('#' + id), id).toHaveText('');
@@ -265,7 +265,7 @@ test.describe('Money Hub phone: the problem screens fit at 390px', () => {
     guard.world.email = 'someone.else@example.test';
     await page.goto('money/');
     await signInHeader(page);
-    await expect(page.locator('#view')).toContainText('This page is for Lisa only');
+    await expect(page.locator('#view')).toContainText('This page is for the owner only');
     expect(await sideScroll(page), 'Lisa-only card').toBe(false);
   });
 
@@ -274,7 +274,7 @@ test.describe('Money Hub phone: the problem screens fit at 390px', () => {
     guard.world.email = 'someone.else.with.a.very.long.sample.address@example.test';
     await page.goto('money/');
     await signInHeader(page);
-    await expect(page.locator('#view')).toContainText('This page is for Lisa only');
+    await expect(page.locator('#view')).toContainText('This page is for the owner only');
     expect(await sideScroll(page), 'Lisa-only card').toBe(false);
   });
 
