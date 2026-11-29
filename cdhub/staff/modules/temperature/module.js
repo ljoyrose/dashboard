@@ -590,26 +590,63 @@
    * A Govee export -> one row per London day: {day, min, max, samples}. Finds the time column and the temperature
    * column by name; Fahrenheit is turned into C. {ok, days, unit} or {ok:false, message}.
    */
-  function parseGovee(text) {
-    var lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).filter(function (l) { return l.trim(); });
-    if (lines.length < 2) return { ok: false, message: 'That file has no readings.' };
-    var head = splitCsvLine(lines[0]).map(function (s) { return s.toLowerCase(); });
-    var ti = head.findIndex(function (s) { return /time|date/.test(s); }), ci = head.findIndex(function (s) { return /temp/.test(s); });
-    if (ti < 0 || ci < 0) return { ok: false, message: 'Not a sensor export: no time or temperature column.' };
-    var fahr = /°f|\(f\)|fahrenheit|_f\b/.test(head[ci]);
-    var days = {}, bad = 0;
-    for (var i = 1; i < lines.length; i++) {
-      var c = splitCsvLine(lines[i]), t = c[ti], v = parseFloat(c[ci]);
-      var d = Date.parse(String(t).replace(' ', 'T'));
-      if (!t || isNaN(v) || isNaN(d)) { bad++; continue; }
+  function parseGovee(text) { var g = goveeReader(); g.push(String(text || '')); return g.end(); }
+  /**
+   * The same reading, a piece at a time (the owner 29 Nov 2026: a large file crashed Chrome). push(text) takes any piece
+   * of the file; only one row per day is kept, never the lines. end() gives the result. A line with no quotes is split
+   * plainly, so a year at one sample a minute is not hundreds of thousands of small lists.
+   */
+  function goveeReader() {
+    var rest = '', head = null, ti = -1, ci = -1, fahr = false, days = {}, bad = 0, lines = 0, fail = null, first = true;
+    function cells(l) { return l.indexOf('"') < 0 ? l.split(',') : splitCsvLine(l); }
+    function line(l) {
+      if (l.charAt(l.length - 1) === '\r') l = l.slice(0, -1);
+      if (!l.trim() || fail) return;
+      if (!head) {
+        head = splitCsvLine(l).map(function (x) { return x.toLowerCase(); });
+        ti = head.findIndex(function (x) { return /time|date/.test(x); }); ci = head.findIndex(function (x) { return /temp/.test(x); });
+        if (ti < 0 || ci < 0) fail = 'Not a sensor export: no time or temperature column.';
+        fahr = ci >= 0 && /°f|\(f\)|fahrenheit|_f\b/.test(head[ci]);
+        return;
+      }
+      lines++;
+      var c = cells(l), tm = String(c[ti] == null ? '' : c[ti]).trim(), v = parseFloat(c[ci]);
+      var d = Date.parse(tm.replace(' ', 'T'));
+      if (!tm || isNaN(v) || isNaN(d)) { bad++; return; }
       if (fahr) v = (v - 32) * 5 / 9;
-      var day = /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : londonParts(new Date(d)).date;
+      var day = /^\d{4}-\d{2}-\d{2}/.test(tm) ? tm.slice(0, 10) : londonParts(new Date(d)).date;
       var x = days[day] || (days[day] = { day: day, min: v, max: v, samples: 0 });
       if (v < x.min) x.min = v; if (v > x.max) x.max = v; x.samples++;
     }
-    var list = Object.keys(days).sort().map(function (k) { var x = days[k]; return { day: x.day, min: x.min.toFixed(1), max: x.max.toFixed(1), samples: x.samples }; });
-    if (!list.length) return { ok: false, message: 'No readings could be read from that file.' };
-    return { ok: true, days: list, unit: fahr ? 'F' : 'C', skipped: bad };
+    return {
+      push: function (piece) {
+        var t = rest + piece, pos = 0, e;
+        if (first) { t = t.replace(/^\uFEFF/, ''); first = false; }
+        while ((e = t.indexOf('\n', pos)) >= 0) { line(t.slice(pos, e)); pos = e + 1; }
+        rest = t.slice(pos);
+      },
+      end: function () {
+        if (rest) { line(rest); rest = ''; }
+        if (fail) return { ok: false, message: fail };
+        if (!head || !lines) return { ok: false, message: 'That file has no readings.' };
+        var list = Object.keys(days).sort().map(function (k) { var x = days[k]; return { day: x.day, min: x.min.toFixed(1), max: x.max.toFixed(1), samples: x.samples }; });
+        if (!list.length) return { ok: false, message: 'No readings could be read from that file.' };
+        return { ok: true, days: list, unit: fahr ? 'F' : 'C', skipped: bad };
+      }
+    };
+  }
+  /** Read a chosen file a piece at a time when the browser can (File.stream), else as one text. */
+  function readGoveeFile(f) {
+    var g = goveeReader();
+    if (!f.stream || typeof TextDecoder === 'undefined') return f.text().then(function (t) { g.push(t); return g.end(); });
+    var rd = f.stream().getReader(), dec = new TextDecoder('utf-8');
+    return (function pump() {
+      return rd.read().then(function (r) {
+        if (r.done) { g.push(dec.decode()); return g.end(); }
+        g.push(dec.decode(r.value, { stream: true }));
+        return pump();
+      });
+    }());
   }
 
   function importer(host, c, areas) {
@@ -631,14 +668,14 @@
       if (!f) return;
       if (!/\.csv$/i.test(f.name) || (f.type && !/csv|text|excel/.test(f.type))) { setMsg(msg, 'Choose a .csv file.', 'bad'); file.value = ''; return; }
       if (f.size > 20 * 1024 * 1024) { setMsg(msg, 'That file is too big (20 MB at most).', 'bad'); return; }
-      f.text().then(function (t) {
-        var r = parseGovee(t);
+      readGoveeFile(f).then(function (r) {
         if (!r.ok) { setMsg(msg, r.message, 'bad'); return; }
         parsed = r;
         setMsg(msg, r.days.length + ' days' + (r.unit === 'F' ? ' (changed from F to C)' : '') + (r.skipped ? ', ' + r.skipped + ' lines skipped' : '') + '.', 'good');
         var tb = h('tbody');
-        r.days.slice(0, 400).forEach(function (d) { tb.appendChild(h('tr', {}, [h('td', { text: dayWords(d.day) }), h('td', { text: d.min }), h('td', { text: d.max }), h('td', { text: String(d.samples) })])); });
+        r.days.slice(0, PREVIEW_ROWS).forEach(function (d) { tb.appendChild(h('tr', {}, [h('td', { text: dayWords(d.day) }), h('td', { text: d.min }), h('td', { text: d.max }), h('td', { text: String(d.samples) })])); });
         out.appendChild(h('table', { class: 'tg-tab' }, [h('thead', {}, [h('tr', {}, ['Day', 'Low', 'High', 'Samples'].map(function (x) { return h('th', { text: x }); }))]), tb]));
+        if (r.days.length > PREVIEW_ROWS) out.appendChild(h('p', { class: 'sub', text: (r.days.length - PREVIEW_ROWS) + ' more days read and not shown.' }));
         out.appendChild(h('button', { class: 'btn', type: 'button', text: 'Save ' + r.days.length + ' days', onclick: function (e) { saveAll(e.target); } }));
       });
     });
@@ -647,21 +684,48 @@
       var b = c.save.banner('sensor_reading');
       if (!b.canSave) { setMsg(msg, b.text, 'warn'); return; }
       btn.disabled = true;
-      var i = 0, okN = 0, dup = 0, fails = [];
-      (function next() {
-        if (i >= parsed.days.length) { setMsg(msg, okN + ' saved' + (dup ? ', ' + dup + ' already there' : '') + (fails.length ? ', ' + fails.length + ' not saved: ' + fails[0] : '') + '.', fails.length ? 'warn' : 'good'); return; }
-        var d = parsed.days[i];
-        setMsg(msg, 'Saving ' + (i + 1) + ' of ' + parsed.days.length + '...');
-        c.save.submit('sensor_reading', { area_id: room.value, day: d.day, min_c: d.min, max_c: d.max, samples: String(Math.min(d.samples, 999999)), source: 'govee', device_label: label.value.trim() }, { requestId: 'govee-' + d.day + '-' + hash(room.value) })
-          .then(function (r) { if (r.ok) okN++; else if (r.code === 'DUPLICATE') dup++; else fails.push(d.day + ' ' + r.message); i++; next(); });
-      }());
+      var okN = 0, dup = 0, kept = 0, fails = [], done = 0, n = parsed.days.length;
+      sendInBatches(c.save, 'sensor_reading', parsed.days, function (d) {
+        return { fields: { area_id: room.value, day: d.day, min_c: d.min, max_c: d.max, samples: String(Math.min(d.samples, 999999)), source: 'govee', device_label: label.value.trim() }, requestId: 'govee-' + d.day + '-' + hash(room.value) };
+      }, function (d, r) {
+        done++;
+        if (r && r.ok) okN++; else if (r && r.code === 'DUPLICATE') dup++; else if (r && r.kept) kept++; else fails.push(d.day + ' ' + ((r && r.message) || 'no answer'));
+      }, function () { setMsg(msg, 'Sending ' + done + ' of ' + n + '...'); }).then(function () {
+        setMsg(msg, okN + ' saved' + (dup ? ', ' + dup + ' already there' : '') + (kept ? ', ' + kept + ' kept on this device and sent again by itself' : '') + (fails.length ? ', ' + fails.length + ' not saved: ' + fails[0] : '') + '.', fails.length || kept ? 'warn' : 'good');
+      });
     }
   }
 
   /* ------------------------------------------------------------------ readings import (owner) */
   /* the owner 22 Nov 2026: paper or spreadsheet readings into the temperature list. Check every row, show it, save only on
-     the press, one row at a time as the round saves (readings-import.js has the rules). */
-  function readingsImport(host, c, areas, thermos, readings) {
+     the press (readings-import.js has the rules).
+     the owner 29 Nov 2026 ("the size of the file crashed Chrome"): the check drew one table row per line, so 60,000 lines
+     were ~480,000 page elements. Now the screen shows the counts, the first PREVIEW_ROWS rows and up to PROBLEM_ROWS rows
+     with a problem; every row is still checked. Which slots are already filled is read for the file's own days (in
+     WINDOW_DAYS blocks, so no read is cut short at the script's row limit), not only the last two days. Ready rows go
+     SEND_BATCH at a time as one list save, each kept on this device until the script answers. */
+  var PREVIEW_ROWS = 50, PROBLEM_ROWS = 200, SEND_BATCH = 25, WINDOW_DAYS = 21;
+  /** Every saved reading entered from `from` to `to` (London days, entry date), read in blocks. {ok, rows} or {ok:false}. */
+  function filledSince(readWindow, from, to, onStep) {
+    var blocks = [];
+    for (var d = from; d <= to; d = dayShift(d, WINDOW_DAYS)) blocks.push([d, dayShift(d, WINDOW_DAYS - 1) < to ? dayShift(d, WINDOW_DAYS - 1) : to]);
+    var rows = [], n = 0;
+    function one(b) {
+      return readWindow(b[0], b[1]).then(function (r) {
+        if (!r || !r.ok) return false;
+        if (r.truncated && b[0] < b[1]) {   // more rows than one read returns: the block in two halves
+          var mid = dayShift(b[0], Math.floor((Date.parse(b[1]) - Date.parse(b[0])) / 864e5 / 2));
+          return one([b[0], mid]).then(function (a) { return a && one([dayAfter(mid), b[1]]); });
+        }
+        rows = rows.concat(r.rows || []);
+        return true;
+      });
+    }
+    return blocks.reduce(function (p, b) {
+      return p.then(function (ok) { if (!ok) return false; n++; if (onStep) onStep(n, blocks.length); return one(b); });
+    }, Promise.resolve(true)).then(function (ok) { return ok ? { ok: true, rows: rows } : { ok: false }; });
+  }
+  function readingsImport(host, c, areas, thermos, readings, readWindow) {
     host.textContent = '';
     host.appendChild(h('h2', { text: 'Import readings' }));
     host.appendChild(h('p', { class: 'sub help', text: 'Readings from paper or a spreadsheet: one row per room, thermometer and slot. Columns: date, room, thermometer, slot (overnight or day), min, max, room_empty (yes or blank), note. Every row is checked first; nothing is saved until you press Import.' }));
@@ -679,45 +743,75 @@
         out.textContent = ''; setMsg(msg, '');
         var f = file.files && file.files[0]; if (!f) return;
         if (f.size > 5 * 1024 * 1024) { setMsg(msg, 'That file is too big (5 MB at most).', 'bad'); return; }
-        f.text().then(function (t) { show(I, I.parse(base, t)); });
+        setMsg(msg, 'Reading the file...');
+        f.text().then(function (t) {
+          var first = I.parse(Object.assign({}, base, { readings: [] }), t), from = '';
+          first.forEach(function (x) { if (x.ok && (!from || x.iso < from)) from = x.iso; });
+          if (!from || !readWindow) { setMsg(msg, ''); show(I, I.parse(base, t)); return; }
+          // a slot can only be entered on or after its own day: the readings entered since the file's first day cover it
+          filledSince(readWindow, from, p.date, function (n, m) { setMsg(msg, 'Checking which slots are already recorded (' + n + ' of ' + m + ')...'); }).then(function (r) {
+            if (!r.ok) { setMsg(msg, 'Could not check which slots are already recorded, so nothing can be imported yet. Try again in a moment.', 'bad'); return; }
+            setMsg(msg, '');
+            show(I, I.parse(Object.assign({}, base, { readings: readings.concat(r.rows) }), t));
+          });
+        });
       });
     });
     function show(I, rows) {
       out.textContent = '';
       if (!rows.length) { setMsg(msg, 'No rows found in that file.', 'warn'); return; }
-      var ready = rows.filter(function (x) { return x.ok; });
+      var ready = rows.filter(function (x) { return x.ok; }), bad = rows.filter(function (x) { return !x.ok; });
       out.appendChild(h('p', { 'data-timp-count': '', text: ready.length + ' of ' + rows.length + ' rows ready to import' + (ready.length < rows.length ? '; the others show the reason and will not be saved.' : '.') + ' Each is saved as typed; its entry time shows it was entered later.' }));
+      if (bad.length) {
+        var why = {}; bad.forEach(function (x) { why[x.why] = (why[x.why] || 0) + 1; });
+        out.appendChild(h('p', { class: 'sub', 'data-timp-why': '', text: 'Not imported: ' + Object.keys(why).map(function (k) { return k + ' ' + why[k]; }).join(' · ') + '.' }));
+      }
+      // a bounded preview: the first rows, then the rows with a problem not already shown
+      var shown = rows.slice(0, PREVIEW_ROWS), more = bad.filter(function (x) { return x.line > PREVIEW_ROWS; }).slice(0, PROBLEM_ROWS);
+      shown = shown.concat(more);
       var tb = h('tbody');
-      rows.forEach(function (x) {
+      shown.forEach(function (x) {
         var status = x.ok ? (x.warn || (x.past ? 'ready (older than 7 days)' : 'ready')) : x.why;
         tb.appendChild(h('tr', { 'data-ok': x.ok ? '1' : '0', class: x.ok ? '' : 'tg-br' }, [x.line, x.iso ? dayWords(x.iso) : x.date, x.roomCode || x.room, x.thermoName || x.thermometer,
           x.hh ? (x.hh === '00' ? 'Overnight' : 'Day') : x.slot, x.empty && x.minC === '' ? 'Room empty' : (x.min + ' / ' + x.max), status].map(function (v) { return h('td', { text: String(v == null ? '' : v) }); })));
       });
       out.appendChild(h('table', { class: 'tg-tab' }, [h('thead', {}, [h('tr', {}, ['Row', 'Date', 'Room', 'Thermometer', 'Slot', 'Low / high', ''].map(function (x) { return h('th', { text: x }); }))]), tb]));
+      if (shown.length < rows.length) out.appendChild(h('p', { class: 'sub', 'data-timp-more': '', text: (rows.length - shown.length) + ' more rows checked and not shown.' }));
       if (ready.length) out.appendChild(h('button', { class: 'btn', type: 'button', 'data-timp-go': '', text: 'Import ' + ready.length + ' row' + (ready.length === 1 ? '' : 's'), onclick: function (e) { saveAll(I, ready, e.target); } }));
     }
     function saveAll(I, ready, btn) {
       var b = c.save.banner('area_reading');
       if (!b.canSave) { setMsg(msg, b.text, 'warn'); return; }
       btn.disabled = true;
-      var i = 0, okN = 0, dup = 0, fails = [];
-      (function next() {
-        if (i >= ready.length) {
-          setMsg(msg, 'Imported ' + okN + ' of ' + ready.length + '.' + (dup ? ' ' + dup + ' already there.' : '') + (fails.length ? ' Not saved: ' + fails.join('; ') + '.' : ''), fails.length ? 'warn' : 'good');
-          msg.setAttribute('data-timp-done', '');
-          return;
-        }
-        var x = ready[i];
-        setMsg(msg, 'Saving ' + (i + 1) + ' of ' + ready.length + '...');
-        c.save.submit('area_reading', I.fields(x), { requestId: I.requestId(x) }).then(function (r) {
-          if (r && r.ok) { okN++; readings.push({ area_id: x.areaId, thermometer_id: x.thermoId, period_start: x.periodStart }); }
-          else if (r && r.code === 'DUPLICATE') dup++;
-          else fails.push('row ' + x.line + ' (' + ((r && r.message) || 'no answer') + ')');
-          i++; next();
-        });
-      }());
+      var okN = 0, dup = 0, kept = 0, fails = [], done = 0;
+      sendInBatches(c.save, 'area_reading', ready, function (x) { return { fields: I.fields(x), requestId: I.requestId(x) }; }, function (x, r) {
+        done++;
+        if (r && r.ok) { okN++; readings.push({ area_id: x.areaId, thermometer_id: x.thermoId, period_start: x.periodStart }); }
+        else if (r && r.code === 'DUPLICATE') dup++;
+        else if (r && r.kept) kept++;
+        else fails.push('row ' + x.line + ' (' + ((r && r.message) || 'no answer') + ')');
+      }, function () { setMsg(msg, 'Sending ' + done + ' of ' + ready.length + '...'); }).then(function () {
+        setMsg(msg, 'Imported ' + okN + ' of ' + ready.length + '.' + (dup ? ' ' + dup + ' already there.' : '') + (kept ? ' ' + kept + ' kept on this device and sent again by itself.' : '') + (fails.length ? ' Not saved: ' + fails.slice(0, 20).join('; ') + (fails.length > 20 ? '; and ' + (fails.length - 20) + ' more' : '') + '.' : ''), fails.length || kept ? 'warn' : 'good');
+        msg.setAttribute('data-timp-done', '');
+      });
     }
   }
+  /** Send rows SEND_BATCH at a time as one list save (one at a time when this page's save code has no list save).
+      each(row, answer) is told every answer in order; step() before each batch. Resolves when all have answers. */
+  function sendInBatches(save, table, rows, toItem, each, step) {
+    var i = 0;
+    function next() {
+      if (i >= rows.length) return Promise.resolve();
+      var part = rows.slice(i, i + SEND_BATCH); i += part.length;
+      if (step) step();
+      var items = part.map(toItem);
+      var p = typeof save.submitMany === 'function' ? save.submitMany(table, items)
+        : items.reduce(function (q, it) { return q.then(function (a) { return save.submit(table, it.fields, { requestId: it.requestId }).then(function (r) { return a.concat([r]); }); }); }, Promise.resolve([]));
+      return p.then(function (answers) { part.forEach(function (x, k) { each(x, answers[k]); }); return next(); });
+    }
+    return next();
+  }
+
 
   /* ------------------------------------------------------------------ year report (the inspector's annualised record) */
   /* Report choices: one per room; a room with two or more thermometers also gets one per thermometer, by name
@@ -946,7 +1040,7 @@
           mayReport ? h0('button', { class: 'btn quiet', type: 'button', onclick: function () { if (stop) stop(); stop = null; back(); report(sub, c, areas, bands, v[3].ok ? v[3].rows : [], links); } }, [h0('span', { class: 'ic', html: ICON.page }), 'Report']) : null,
           mayImport ? h0('button', { class: 'btn quiet', type: 'button', onclick: function () { if (stop) stop(); stop = null; back(); importer(sub, c, areas.filter(function (a) { return roomInUse(a, slotNow().date, req); })); } }, [h0('span', { class: 'ic', html: ICON.upload }), 'Import']) : null,
           asOf(),
-          mayReadings ? h0('button', { class: 'btn quiet', type: 'button', onclick: function () { if (stop) stop(); stop = null; back(); readingsImport(sub, c, areas, v[3].ok ? v[3].rows : [], (v[2].ok ? v[2].rows : []).slice()); } }, [h0('span', { class: 'ic', html: ICON.upload }), 'Import readings']) : null
+          mayReadings ? h0('button', { class: 'btn quiet', type: 'button', onclick: function () { if (stop) stop(); stop = null; back(); readingsImport(sub, c, areas, v[3].ok ? v[3].rows : [], (v[2].ok ? v[2].rows : []).slice(), function (from, to) { return c.readOptional('area_reading', { from: from, to: to }); }); } }, [h0('span', { class: 'ic', html: ICON.upload }), 'Import readings']) : null
         ].filter(Boolean));
       }
       /* the rooms, dogs and limits are kept for the session: say when they were read, with Refresh (readings are always fresh) */
