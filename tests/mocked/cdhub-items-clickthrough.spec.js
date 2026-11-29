@@ -110,7 +110,7 @@ test.describe('CD Hub: items, click by click', () => {
     expect(text).toContain('Pretend chiller');
   });
 
-  test('kennel, UK: a PAT with an outside reading, a Fail needs a note, certificate PDF, then room, edit and archive', async ({ page, guard }) => {
+  test('kennel, UK: a PAT with an outside reading, a Fail needs a note, certificate PDF, then room, edit and archive @live', async ({ page, guard }) => {
     const sent = await open(page, guard);
     await page.locator('#itmPage .itm-row', { hasText: 'Pretend kettle' }).click();
     await expect(card(page)).toContainText('Overdue');
@@ -219,7 +219,7 @@ test.describe('CD Hub: items, click by click', () => {
     await shot(page, 'cafe-saved');
   });
 
-  test('add an item with room, start date and photo link', async ({ page, guard }) => {
+  test('add an item with room, start date and photo link @live', async ({ page, guard }) => {
     const sent = await open(page, guard);
     await page.locator('[data-itm-form="add"]').click();
     const f = page.locator('form[data-itm-save="add"]');

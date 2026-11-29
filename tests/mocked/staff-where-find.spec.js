@@ -76,3 +76,14 @@ test('find: no match says so; deleting the text shows every dog again', async ({
   await expect(visible(page)).toHaveCount(3);
   await expect(page.locator('#where-none')).toBeHidden();
 });
+
+// Save audit 29 Nov 2026: BLD-occupancy_check had one row live (17 Nov), so the daily confirm is checked on the deployed page.
+test('All the rest unmoved saves one occupancy_check with every dog in the list and no move @live', async ({ page }) => {
+  const posts = [];
+  await open(page, posts);
+  await page.getByRole('button', { name: /All the rest unmoved/ }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ table: 'occupancy_check', fields: { moved_count: 0 } });
+  expect([].concat(posts[0].fields.dog_ids).sort()).toEqual(['dog-1', 'dog-2', 'dog-3']);
+  await expect(page.getByText('Confirmed 3 dogs unmoved.')).toBeVisible();
+});

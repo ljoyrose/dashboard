@@ -83,7 +83,7 @@ test.describe('CD Hub Visits', () => {
     await expect(page.locator('[data-adm-open="visits"] small')).toHaveText('2 here now');
   });
 
-  test('End now needs a reason, sends grant_end, then ticks and leaves the list', async ({ page }) => {
+  test('End now needs a reason, sends grant_end, then ticks and leaves the list @live', async ({ page }) => {
     await open(page);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', ended_at: '2026-11-13T12:00:00+00:00' } }));
     await visits(page);
@@ -96,7 +96,7 @@ test.describe('CD Hub Visits', () => {
     await expect(page.locator('#adm-visits .vis-sec').nth(0)).not.toContainText('Pretend Inspector');
   });
 
-  test('Give a visit by card, now for X hours: type in force today, free cards only, capped by the type', async ({ page }) => {
+  test('Give a visit by card, now for X hours: type in force today, free cards only, capped by the type @live', async ({ page }) => {
     await open(page);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', grant_id: 'il-new' } }));
     await visits(page);
@@ -177,7 +177,7 @@ test.describe('CD Hub Visits', () => {
 });
 
 test.describe('CD Hub Visits: who can give visits', () => {
-  test('only live give_visit rows list, with their limits and who passed it on; ending one ends its children', async ({ page }) => {
+  test('only live give_visit rows list, with their limits and who passed it on; ending one ends its children @live', async ({ page }) => {
     await open(page);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', ended_at: '2026-11-13T12:00:00+00:00' } }));
     await visits(page);
@@ -197,7 +197,7 @@ test.describe('CD Hub Visits: who can give visits', () => {
     await expect(page.locator('#adm-visits .vis-row')).toHaveCount(0);
   });
 
-  test('let someone give visits: limits ticked go to delegation_give; no one can be saved without a person', async ({ page }) => {
+  test('let someone give visits: limits ticked go to delegation_give; no one can be saved without a person @live', async ({ page }) => {
     await open(page);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'dl-new' } }));
     await visits(page);
@@ -217,7 +217,7 @@ test.describe('CD Hub Visits: who can give visits', () => {
 });
 
 test.describe('CD Hub Visits: who gave what', () => {
-  test('per person: what they can give (with the chain back to you) and what they gave; filters; End now from a row', async ({ page }) => {
+  test('per person: what they can give (with the chain back to you) and what they gave; filters; End now from a row @live', async ({ page }) => {
     await open(page);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', ended_at: '2026-11-13T12:00:00+00:00' } }));
     await visits(page);
@@ -243,7 +243,7 @@ test.describe('CD Hub Visits: who gave what', () => {
 });
 
 fresh.describe('CD Hub Visits: first use', () => {
-  fresh('no types yet: a suggestion fills the form; Save sends a dated row with the ticked rights and lists', async ({ page }) => {
+  fresh('no types yet: a suggestion fills the form; Save sends a dated row with the ticked rights and lists @live', async ({ page }) => {
     await open(page);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'vt-new' } }));
     await visits(page);
