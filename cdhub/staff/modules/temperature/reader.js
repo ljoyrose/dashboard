@@ -346,8 +346,31 @@
     return { x: c[0], y: r[0], w: c[1] - c[0], h: r[1] - r[0] };
   }
 
+  /**
+   * The common black LCD min/max unit (the owner 29 Nov 2026: "-50C~+70C" over the screen, a big current reading on the
+   * left, MAX small at top right, MIN small at bottom right): every digit full height with a decimal point. Tried when the
+   * half-height-tenths layout reads nothing; the second set of boxes allows for the screen sitting loose in the frame.
+   */
+  var LAYOUTS = [
+    LAYOUT,
+    { window: true, tenths: 'any', max: { x: 0.55, y: 0.0, w: 0.45, h: 0.52 }, min: { x: 0.55, y: 0.48, w: 0.45, h: 0.52 } },
+    { window: false, tenths: 'any', max: { x: 0.48, y: 0.02, w: 0.52, h: 0.48 }, min: { x: 0.48, y: 0.5, w: 0.52, h: 0.48 } }
+  ];
+
   function readDisplay(gray, W, H, layout) {
-    layout = layout || LAYOUT;
+    if (!layout) {
+      var first = null;
+      for (var i = 0; i < LAYOUTS.length; i++) {
+        var r = readOne(gray, W, H, LAYOUTS[i]);
+        if (r.ok) return r;
+        if (!first) first = r;
+      }
+      return first;
+    }
+    return readOne(gray, W, H, layout);
+  }
+
+  function readOne(gray, W, H, layout) {
     var win = layout.window ? findWindow(gray, W, H) : { x: 0, y: 0, w: W, h: H };
     function px(b) { return { x: win.x + b.x * win.w, y: win.y + b.y * win.h, w: b.w * win.w, h: b.h * win.h }; }
     var o = { tenths: layout.tenths || 'any' };
@@ -371,5 +394,5 @@
     };
   }
 
-  return { _binarise: binarise, findWindow: findWindow, toGray: toGray, readRegion: readRegion, readDisplay: readDisplay, readBox: readBox, Steady: Steady, LAYOUT: LAYOUT, PATTERNS: PATTERNS };
+  return { _binarise: binarise, LAYOUTS: LAYOUTS, findWindow: findWindow, toGray: toGray, readRegion: readRegion, readDisplay: readDisplay, readBox: readBox, Steady: Steady, LAYOUT: LAYOUT, PATTERNS: PATTERNS };
 }));
