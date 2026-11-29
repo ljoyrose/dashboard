@@ -421,22 +421,32 @@
   }
 
   /**
-   * One live camera frame: square on and a few small tilts; a pair counts only when two tilts read the same pair (a held
-   * phone repeats the same tilt every frame, so Steady alone cannot catch a minus sign lost at one angle). Steady across
-   * frames still applies on top.
+   * One live camera frame: square on and small tilts; the pair must be read at 3 tilts and no other pair at 2 (a held
+   * phone repeats the same tilt every frame, so Steady alone cannot catch a dot or minus lost at one angle). Measured
+   * 29 Nov 2026 on 672 drawn screens of the owner's unit (tilt 0/+-3/+-6/+-9, glare, slant, dim): 265 read, 0 wrong;
+   * needing only 2 agreeing tilts gave 4 to 12 wrong. Steady across frames still applies on top.
    */
-  var FRAME_TILTS = [0, -3, 3, -6, 6];
-  function readFrame(gray, W, H) {
-    var seen = {}, first = null, once = null;
-    for (var i = 0; i < FRAME_TILTS.length; i++) {
-      var r = readDisplay(rotate(gray, W, H, FRAME_TILTS[i]), W, H);
-      if (!r.ok) { first = first || r; continue; }
+  var FRAME_TILTS = [0, -2, 2, -4, 4, -7, 7], AGREE = 3;
+  function agreed(gray, W, H, tilts, stopEarly) {
+    var count = {}, first = null, any = false;
+    for (var i = 0; i < tilts.length; i++) {
+      var r = readDisplay(rotate(gray, W, H, tilts[i]), W, H);
+      if (!r.ok) { first = first || r; if (stopEarly && i === 2 && !any) break; continue; }   // nothing at the first three angles: not readable
+      any = true;
       var key = r.max.value + '|' + r.min.value;
-      if (seen[key]) { r.tilt = FRAME_TILTS[i]; return r; }
-      seen[key] = true; once = once || r;
+      count[key] = (count[key] || 0) + 1;
     }
-    if (once) return { ok: false, max: once.max, min: once.min, reason: Object.keys(seen).length > 1 ? 'two different readings' : 'read at one angle only' };
-    return first;
+    var keys = Object.keys(count).sort(function (a, b) { return count[b] - count[a]; });
+    return { count: count, keys: keys, first: first };
+  }
+  function readFrame(gray, W, H) {
+    var a = agreed(gray, W, H, FRAME_TILTS, true), top = a.keys[0], rival = a.keys[1];
+    if (top && a.count[top] >= AGREE && !(rival && a.count[rival] >= 2)) {
+      var p = top.split('|');
+      return { ok: true, max: { ok: true, value: p[0] }, min: { ok: true, value: p[1] }, reason: '' };
+    }
+    if (top) return { ok: false, max: { ok: false }, min: { ok: false }, reason: rival ? 'two different readings' : 'read at one angle only' };
+    return a.first || { ok: false, max: { ok: false }, min: { ok: false }, reason: 'not read' };
   }
 
   /**
@@ -444,7 +454,7 @@
    * frames to agree, the same pair must be read at two different small tilts before it counts; otherwise max and min
    * are null and reason says why. confidence 0..1 = how clearly every segment was on or off. Never a guess.
    */
-  var STILL_TILTS = [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10], STILL_NEED = 3;
+  var STILL_TILTS = [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10], STILL_NEED = AGREE;
   function readThermoGray(gray, W, H) {
     // every tilt is read; the pair must come up at 3 tilts and no other pair at 2 (measured 29 Nov 2026 on 336 drawn
     // screens: needing only 2 agreeing tilts gave 8 wrong pairs, a dot or minus lost the same way at several angles; 3 gave none)
