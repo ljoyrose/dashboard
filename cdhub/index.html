@@ -861,6 +861,8 @@ function docMay(){ var w=ruleText('link_kind.document.who_may'); return w===null
 /* the owner's file rules: file.types (pipes of types) and file.max_bytes; the save script checks them too */
 function fileRules(){ var ty=ruleText('file.types'), mb=parseInt(ruleText('file.max_bytes')||'',10);
  return {types:ty?ty.split('|').map(function(x){ return x.trim().toLowerCase(); }).filter(Boolean):null, maxBytes:mb>0?mb:0}; }
+/* every proof offer on this page (Round, Jobs, vaccination, medicine, Compliance, Breed Better ...) follows the same two rows */
+if(window.BLDEvidencePhoto&&BLDEvidencePhoto.useRules) BLDEvidencePhoto.useRules(fileRules);
 /* Add a document: the chosen type opens the shared offer (Take photo / Choose photo or PDF / Skip); the file joins the dog
    with the role "document" and the type in the link's source, doc_type:<code> (BLDDocsView). It lists after the next refresh. */
 document.addEventListener('change',function(ev){

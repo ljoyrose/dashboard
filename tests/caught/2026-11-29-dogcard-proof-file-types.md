@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The vaccination and medicine proof offers on the dog card ignored the Settings row file.types and only ever offered photos and PDFs | "the vaccination proof offer follows the Settings row file.types: Word allowed there is offered here @regression @live" (tests/mocked/cdhub-dog-card-1112.spec.js) |
