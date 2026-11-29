@@ -227,7 +227,8 @@ function adminRemoveDailyBackup() {
  * Removing a photo only ends its gallery link; the picture stays in Drive. This moves those pictures to the Drive bin
  * (the bin keeps them 30 days; this never empties the bin and never deletes a table row).
  *   adminTrashRemovedPhotos()      DRY RUN: logs how many and the first 25. Changes nothing.
- *   adminTrashRemovedPhotos(true)  moves them to the bin, up to 300 per run (run again for the rest).
+ *   adminTrashRemovedPhotos(true)  renames each ZZ_DELETE_<date>_<name>, then moves it to the bin, up to 300 per run (run again for the rest).
+ * It acts on the picture itself (by its Drive id), never on a copy, and makes no copy.
  * A picture is moved only when EVERY link to it was ended with the reason 'Removed from gallery', no link to it is open,
  * and no dog's photo cell holds it. Anything else (edited copies, near-identical frames, still in use) is left alone.
  */
@@ -263,7 +264,12 @@ function adminTrashRemovedPhotos(confirm) {
   }
   var started = Date.now(), done = 0, failed = [], i;
   for (i = 0; i < list.length && done + failed.length < 300 && Date.now() - started < 270000; i++) {
-    try { DriveApp.getFileById(list[i].drive_file_id).setTrashed(true); done++; }
+    try {
+      /* the house delete protocol: rename ZZ_DELETE_<date>_ first, then bin. If the bin is ever restored from, the file is plainly marked. */
+      var file = DriveApp.getFileById(list[i].drive_file_id), nm = String(file.getName() || '');
+      if (nm.indexOf('ZZ_DELETE_') !== 0) file.setName('ZZ_DELETE_' + Utilities.formatDate(new Date(), BLD.TZ, 'yyyy-MM-dd') + '_' + nm);
+      file.setTrashed(true); done++;
+    }
     catch (e) { failed.push(list[i].id + ': ' + String(e && e.message || e).slice(0, 80)); }
   }
   Logger.log('Moved ' + done + ' removed photos to the Drive bin (kept 30 days). ' + failed.length + ' could not be moved. ' +
