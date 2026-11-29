@@ -453,11 +453,14 @@
        "may have saved" and leaves on the next normal send. Only small entries go (no photos), under the browser's
        64 KB keepalive limit, as plain text like every save (no pre-flight). A keepalive that fails changes nothing. */
     var HIDE_ONE_MAX = 8000, HIDE_ALL_MAX = 60000;
+    // The script remembers a request id for 6 h at most (Apps Script's cache limit), so an older entry sent blind could
+    // save twice. Those wait for the next normal send, which checks the records first (kept-check.js).
+    var HIDE_MAX_AGE_MS = 6 * 3600000;
     function sendOnHide() {
       if (!scriptUrl || !doFetch || !hasAuth() || authWait === authNow()) return 0;
       var now = Date.now(), a = outboxRead(), total = 0, n = 0, marked = false;
       a.forEach(function (x) {
-        if (now - Date.parse(x.at) >= OUTBOX_AUTO_MS) return;
+        if (now - Date.parse(x.at) >= Math.min(OUTBOX_AUTO_MS, HIDE_MAX_AGE_MS)) return;
         var text = JSON.stringify(withGoogle(Object.assign({}, x.body, { code: getCode() })));
         if (text.length > HIDE_ONE_MAX || total + text.length > HIDE_ALL_MAX) return;   // waits for the next normal send
         total += text.length; n++;
