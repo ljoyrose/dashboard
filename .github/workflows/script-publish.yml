@@ -9,6 +9,7 @@ name: Publish save script (after tests)
 # Nothing to publish (the live script already matches and serves the version) = a green run that changes nothing.
 # Never on a pull request: secrets are used only for main. Secrets (Settings > Secrets and variables > Actions), names only:
 #   GAS_CLIENT_ID, GAS_CLIENT_SECRET, GAS_REFRESH_TOKEN, GAS_SCRIPT_ID, GAS_DEPLOYMENT_ID, GAS_STATUS_URL
+#   optional: GAS_OWNER_DEPLOYMENT_ID (the owner page deployment; moved to the same version, or skipped when unset)
 # Until they are set, the run says so in its summary and does nothing. Rollback by hand: Apps Script > Deploy >
 # Manage deployments > edit the web app > the previous version > Deploy.
 on:
@@ -52,8 +53,9 @@ jobs:
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
           GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
           GAS_STATUS_URL: ${{ secrets.GAS_STATUS_URL }}
+          GAS_OWNER_DEPLOYMENT_ID: ${{ secrets.GAS_OWNER_DEPLOYMENT_ID }}
         run: |
-          for v in "$GAS_SCRIPT_ID" "$GAS_DEPLOYMENT_ID" "$GAS_STATUS_URL"; do [ -n "$v" ] && echo "::add-mask::$v"; done
+          for v in "$GAS_SCRIPT_ID" "$GAS_DEPLOYMENT_ID" "$GAS_STATUS_URL" "$GAS_OWNER_DEPLOYMENT_ID"; do [ -n "$v" ] && echo "::add-mask::$v"; done
           true
 
       - name: Secrets set yet?
@@ -87,5 +89,6 @@ jobs:
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
           GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
           GAS_STATUS_URL: ${{ secrets.GAS_STATUS_URL }}
+          GAS_OWNER_DEPLOYMENT_ID: ${{ secrets.GAS_OWNER_DEPLOYMENT_ID }}
           GITHUB_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: node tools/script-publish/publish.mjs ${{ inputs.dry_run && '--dry-run' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
