@@ -354,16 +354,18 @@
   /**
    * The space check for one room (one helper for the print "Areas and dogs" and the staff Where page):
    * the room's floor m2, the m2 its dogs need by the owner's space rules, and ok / over.
-   * o = { m2: the room's floor area, space: spaceRules(rules, day), access: 'free'|'limited'|'' (blank = the stricter
+   * o = { m2: the room's floor area (area_value), unit: its area_unit_id (blank or u-m2 = m2; any other = not read), space: spaceRules(rules, day), access: 'free'|'limited'|'' (blank = the stricter
    *       of the settings that have space rules, as check()), dogs: [{id, size, damId}] (facts()) }.
    * As check(): a puppy with its dam in the room is not counted and the dam uses the mum_with_pups figure; every dog
-   * counts as the largest size there. Nothing is guessed: a missing figure gives status 'unknown' and says which.
+   * counts as the largest size there. It ignores area_capacity: a room can be Over on space while its licence rows
+   * allow the head-count (show check() beside it for that). Nothing is guessed: a missing figure gives status 'unknown' and says which.
    * Returns { floor_m2: number|null, need_m2: number|null, count, size, status: 'ok'|'over'|'unknown', why }.
    */
   function spaceNeed(o) {
     o = o || {};
     var dogs = o.dogs || [], floor = parseFloat(o.m2), ids = {}, dams = {};
-    floor = floor > 0 ? floor : null;
+    var inM2 = !o.unit || o.unit === 'u-m2';   /* a size in another unit is never read as m2 */
+    floor = floor > 0 && inM2 ? floor : null;
     dogs.forEach(function (d) { ids[d.id] = true; });
     dogs.forEach(function (d) { if (d.damId && ids[d.damId]) dams[d.damId] = true; });
     var counted = dogs.filter(function (d) { return !(d.damId && ids[d.damId]); });
@@ -385,7 +387,7 @@
     });
     if (gap) { res.why = gap; return res; }
     res.need_m2 = need;
-    if (floor === null) { res.why = 'room size not set'; return res; }
+    if (floor === null) { res.why = inM2 ? 'room size not set' : 'room size not in m²'; return res; }
     res.status = need <= floor + 1e-9 ? 'ok' : 'over';
     return res;
   }

@@ -580,7 +580,7 @@
       if (/^ZZ_/.test(row.code || '') || (!a.dogs && !ds.length)) return;   /* retired, or a place that takes no dogs and has none */
       shown++;
       var acc = BLDCapacity.accessOn(T.area_access || [], a.id, day);
-      var c = BLDCapacity.spaceNeed({ m2: row.area_value, space: space, access: acc, dogs: ds.map(function (d) { var x = subj[d.id] || {}; return { id: d.id, size: sizeOfDog(x), damId: damOf[x.birth_litter_id] || '' }; }) });
+      var c = BLDCapacity.spaceNeed({ m2: row.area_value, unit: row.area_unit_id, space: space, access: acc, dogs: ds.map(function (d) { var x = subj[d.id] || {}; return { id: d.id, size: sizeOfDog(x), damId: damOf[x.birth_litter_id] || '' }; }) });
       var m2 = function (v) { return v == null ? '' : String(Math.round(v * 100) / 100) + ' m²'; };
       var verdict = c.status === 'ok' ? 'OK' : c.status === 'over' ? 'Over' : 'Not known: ' + c.why;
       sheet.appendChild(h('section', { class: 'ad-area', 'data-ad-area': a.id, 'data-status': c.status }, [

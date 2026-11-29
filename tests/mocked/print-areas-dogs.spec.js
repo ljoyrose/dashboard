@@ -87,6 +87,7 @@ test('the shared space helper: largest size counts for all, pups with their dam 
       mum: n({ m2: 4, access: 'limited', dogs: [{ id: 'm', size: 'medium' }, { id: 'p', size: '', damId: 'm' }] }),
       noRule: n({ m2: 9, access: 'limited', dogs: [{ id: 'a', size: 'large' }] }),
       empty: n({ m2: '', access: 'free', dogs: [] }),
+      otherUnit: n({ m2: 40, unit: 'u-ft2', access: 'limited', dogs: [{ id: 'a', size: 'small' }, { id: 'b', size: 'small' }] }),
       blankAccess: n({ m2: 9, access: '', dogs: [{ id: 'a', size: 'medium' }] })
     };
   }, RULES);
@@ -94,5 +95,6 @@ test('the shared space helper: largest size counts for all, pups with their dam 
   expect(r.mum).toEqual(['over', 5, '']);
   expect(r.noRule).toEqual(['unknown', null, 'no space rule for 1 large with limited access']);
   expect(r.empty).toEqual(['ok', 0, '']);
+  expect(r.otherUnit).toEqual(['unknown', 3.5, 'room size not in m²']);   // a size in another unit is never read as m²
   expect(r.blankAccess).toEqual(['unknown', null, 'no space rule for 1 medium']);   // limited has no 1-medium figure: stricter unknown
 });

@@ -1,0 +1,1 @@
+| 29 Nov 2026 | No print listing each room's dogs with chip, size and the space check | "Areas and dogs print lists each room's dogs with chip and size, and the space check @regression @live" (tests/mocked/print-areas-dogs.spec.js) |
