@@ -65,6 +65,7 @@ test('evidence.js sends only through the save script (file_add, then link_add) a
     ]) assert.equal(re.test(text), false, `${f} ${why}: ${text.match(re)?.[0]}`);
   }
   assert.match(helper, /act\('file_add'/);
-  assert.match(helper, /linkAdd\(\{ from_table: o\.fromTable, from_id: id, role: 'evidence'/);
+  // evidence is the role unless the page names another (a dog document passes role document, 29 Nov 2026)
+  assert.match(helper, /linkAdd\(\{ from_table: o\.fromTable, from_id: id, role: o\.role \|\| 'evidence'/);
   assert.match(src, /fromTable: o\.fromTable \|\| 'area_reading'/);
 });
