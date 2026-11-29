@@ -4,6 +4,10 @@
 // that cannot be read, puts the deployment back on the version it had before and fails.
 // Everything secret comes from the environment (GitHub Actions secrets) and is never printed: GAS_CLIENT_ID,
 // GAS_CLIENT_SECRET, GAS_REFRESH_TOKEN, GAS_SCRIPT_ID, GAS_DEPLOYMENT_ID, GAS_STATUS_URL.
+// Optional GAS_OWNER_DEPLOYMENT_ID (29 Nov 2026): the owner page is a second web-app deployment of the same script (run as
+// the person opening it, only the owner). When set, it is moved to the same version once the status check passes, and
+// read back to confirm; if that fails, BOTH deployments go back to the versions they had and the run fails. Unset: skipped.
+// The owner deployment is private, so ?status=1 cannot be read from it; its version is checked through the API instead.
 // Run: node tools/script-publish/publish.mjs [--dry-run]   (--dry-run changes nothing: it reads and reports only)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 const API = 'https://script.googleapis.com/v1/projects/';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 export const NEEDED = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID', 'GAS_DEPLOYMENT_ID', 'GAS_STATUS_URL'];
+export const OPTIONAL = ['GAS_OWNER_DEPLOYMENT_ID'];
 
 /** The repo's script files as Apps Script API files: .gs = SERVER_JS, .html = HTML, appsscript.json = JSON. */
 export function repoFiles(dir) {
@@ -70,15 +75,29 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   const cfg = dep.deploymentConfig || {}, previous = cfg.versionNumber;
   if (!previous) throw new Error('The deployment has no version number (is GAS_DEPLOYMENT_ID the web-app deployment, not the head?)');
   log('Live deployment is on version ' + previous);
+  const ownerId = env.GAS_OWNER_DEPLOYMENT_ID || '';
+  let owner = null;
+  if (ownerId) {
+    if (ownerId === env.GAS_DEPLOYMENT_ID) throw new Error('GAS_OWNER_DEPLOYMENT_ID is the same as GAS_DEPLOYMENT_ID: it must be the owner page deployment');
+    const od = await call(fetchFn, base + '/deployments/' + encodeURIComponent(ownerId), { headers: auth }, 'Reading the owner page deployment');
+    owner = { id: ownerId, cfg: od.deploymentConfig || {} };
+    owner.previous = owner.cfg.versionNumber;
+    if (!owner.previous) throw new Error('The owner page deployment has no version number (is GAS_OWNER_DEPLOYMENT_ID a web-app deployment?)');
+    log('Owner page deployment is on version ' + owner.previous);
+  } else log('No owner page deployment set (GAS_OWNER_DEPLOYMENT_ID): only the web-app deployment is moved.');
 
   const merged = mergeContent(live.files, repo);
   if (merged.kept.length) log('Kept live files the repo does not have: ' + merged.kept.join(', '));
   const unchanged = sameContent(live.files, repo);
-  if (dryRun) { log('Dry run: ' + (unchanged ? 'nothing to publish' : 'would publish') + '. Nothing was changed.'); return { status: 'dry-run', version: want, previous }; }
+  if (dryRun) {
+    log('Dry run: ' + (unchanged ? 'nothing to publish' : 'would publish') + (owner && owner.previous !== previous ? '; the owner page deployment would be moved to match' : '') + '. Nothing was changed.');
+    return { status: 'dry-run', version: want, previous, ownerPrevious: owner ? owner.previous : undefined };
+  }
 
   let versionNumber = previous;
   if (unchanged && await statusVersion(fetchFn, env.GAS_STATUS_URL, 1, wait) === want) {
     log('The live script already matches the repo and serves VERSION ' + want + ': nothing to publish.');
+    if (owner && owner.previous !== previous) await moveOwner(fetchFn, base, env, json, auth, owner, previous, sha, log, null);
     return { status: 'unchanged', version: want, versionNumber, previous };
   }
   if (unchanged) log('The live files match the repo, but the web app does not serve VERSION ' + want + ' yet: deploying them.');
@@ -87,22 +106,50 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   versionNumber = v.versionNumber;
   if (!versionNumber) throw new Error('Making a version gave no version number');
   log('Made version ' + versionNumber);
-  await point(fetchFn, base, env, json, cfg, versionNumber, sha);
+  await point(fetchFn, base, env.GAS_DEPLOYMENT_ID, env, json, cfg, versionNumber, sha);
   log('Web-app deployment now on version ' + versionNumber + ' (same address)');
 
   const seen = await statusVersion(fetchFn, env.GAS_STATUS_URL, statusTries, wait);
-  if (seen === want) { log('?status=1 says VERSION ' + seen + ': published.'); return { status: 'published', version: want, versionNumber, previous }; }
+  if (seen === want) {
+    log('?status=1 says VERSION ' + seen + ': published.');
+    if (owner) await moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, sha, log, { cfg, previous });
+    return { status: 'published', version: want, versionNumber, previous };
+  }
   log('?status=1 says ' + (seen ? 'VERSION ' + seen : 'nothing readable') + ', expected ' + want + '.');
   if (versionNumber !== previous) {
-    await point(fetchFn, base, env, json, cfg, previous, 'rollback after ' + (sha || ''));
+    await point(fetchFn, base, env.GAS_DEPLOYMENT_ID, env, json, cfg, previous, 'rollback after ' + (sha || ''));
     log('Rolled back: the deployment is on version ' + previous + ' again.');
   }
   throw new Error('Status check failed: expected VERSION ' + want + ', saw ' + (seen || 'nothing'));
 }
 
-async function point(fetchFn, base, env, json, cfg, versionNumber, note) {
+/** Moves one EXISTING deployment (the web app, or the owner page) to a version. Never makes a deployment. */
+async function point(fetchFn, base, depId, env, json, cfg, versionNumber, note, what) {
+  if (depId !== env.GAS_DEPLOYMENT_ID && depId !== env.GAS_OWNER_DEPLOYMENT_ID) throw new Error('Only the two named deployments are ever moved');
   const body = { deploymentConfig: { scriptId: env.GAS_SCRIPT_ID, versionNumber, manifestFileName: cfg.manifestFileName || 'appsscript', description: String(note || '').slice(0, 100) } };
-  await call(fetchFn, base + '/deployments/' + encodeURIComponent(env.GAS_DEPLOYMENT_ID), { method: 'PUT', headers: json, body: JSON.stringify(body) }, 'Updating the web-app deployment');
+  await call(fetchFn, base + '/deployments/' + encodeURIComponent(depId), { method: 'PUT', headers: json, body: JSON.stringify(body) }, 'Updating the ' + (what || 'web-app') + ' deployment');
+}
+
+/**
+ * The owner page deployment to the given version, then read back. On any failure: the owner deployment back on the version
+ * it had, the web-app deployment too when `main` is given (so both stay on the same code), and the run fails.
+ */
+async function moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, sha, log, main) {
+  try {
+    await point(fetchFn, base, owner.id, env, json, owner.cfg, versionNumber, sha, 'owner page');
+    const back = await call(fetchFn, base + '/deployments/' + encodeURIComponent(owner.id), { headers: auth }, 'Reading the owner page deployment');
+    const now = (back.deploymentConfig || {}).versionNumber;
+    if (now !== versionNumber) throw new Error('the owner page deployment says version ' + (now || 'nothing') + ', expected ' + versionNumber);
+    log('Owner page deployment now on version ' + versionNumber + ' (same address)');
+  } catch (e) {
+    log('Owner page deployment not moved: ' + e.message);
+    try { await point(fetchFn, base, owner.id, env, json, owner.cfg, owner.previous, 'rollback after ' + (sha || ''), 'owner page'); log('Owner page deployment back on version ' + owner.previous + '.'); } catch (e2) { log('Could not put the owner page deployment back: ' + e2.message); }
+    if (main && main.previous !== versionNumber) {
+      await point(fetchFn, base, env.GAS_DEPLOYMENT_ID, env, json, main.cfg, main.previous, 'rollback after ' + (sha || ''));
+      log('Rolled back: the web-app deployment is on version ' + main.previous + ' again.');
+    }
+    throw new Error('Owner page deployment failed: ' + e.message);
+  }
 }
 
 /** The version ?status=1 reports, or '' when it cannot be read. Retries: a new version can take a moment to serve. */
