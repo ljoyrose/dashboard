@@ -386,7 +386,7 @@
     }
     if (S.form.indexOf('test:') === 0) h += testForm(v, it, S.form.slice(5));
     else if (S.form === 'move') h += '<form class="itm-form" data-itm-save="move"><p class="mut">Now: ' + e(x.place || 'no room') + (x.placeRow ? ' since ' + e(v.dmy(x.placeRow.from_date)) : '') + '</p><label>Move to<select name="area_id" required>' + areaOptions(v, '', true) + '</select></label><label>From<input type="date" name="from_date" required value="' + e(v.today) + '"></label><div class="itm-btns"><button type="submit" class="btn yes">Save</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
-    else if (S.form === 'archive') h += '<form class="itm-form" data-itm-save="archive"><label>Out of use from<input type="date" name="out_on" required value="' + e(v.today) + '" max="' + e(v.today) + '"></label><label>Why<select name="why"><option>Dead</option><option>Failed test</option><option>Replaced</option><option>Gone</option><option>Other</option></select></label><label>Note<input name="note"></label><div class="itm-btns"><button type="submit" class="btn yes">Archive</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
+    else if (S.form === 'archive') h += '<form class="itm-form" data-itm-save="archive"><label>Out of use from<input type="date" name="out_on" required value="' + e(v.today) + '" max="' + e(v.today) + '"></label><label>Why<select name="why"><option>Dead</option><option>Failed test</option><option>Replaced</option><option>Gone</option><option>Other</option></select></label><label>Note<input name="note"></label>' + proofPick(v, 'Proof (optional): a photo or PDF, e.g. the failed test') + '<div class="itm-btns"><button type="submit" class="btn yes">Archive</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
     else if (S.form === 'edit') h += addForm(v, it);
     // one tap for a photo and its date, any item (the owner 18 Nov 2026); saves the file and its link only, never an item change
     else if (S.form === 'photo') h += '<form class="itm-form" data-itm-save="photo">' + proofPick(v, 'Photo') + '<label>Date taken<input type="date" name="on" required value="' + e(v.today) + '" max="' + e(v.today) + '"></label><div class="itm-btns"><button type="submit" class="btn yes">Save</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
@@ -576,7 +576,13 @@
       var from = (y && y.useRow && y.useRow.from_date) || day(y && y.it.first_at) || toDate;
       if (from > toDate) from = toDate;
       post(v, 'requirement', { need_type: NEED, target_table: 'items', target_id: S.open, from_date: from, to_date: toDate, source: d.why + (d.note ? ': ' + d.note : '') })
-        .then(function (r) { if (!r || !r.ok) return fail(r); done(S.open, 'Archived.'); }, fail);
+        .then(function (r) {
+          if (!r || !r.ok) return fail(r);
+          // proof of why (the owner 29 Nov 2026), joined to the archive row as evidence; the archive stands either way
+          var rid = r.result && r.result.id;
+          if (!rid || !hadFile) return done(S.open, 'Archived.');
+          after([fileAdd(v, form, d, 'requirement', rid, 'evidence')], S.open, function (id, msg) { done(id, msg.replace(/^Saved\./, 'Archived.')); });
+        }, fail);
     } else if (kind === 'test') {
       var key = form.getAttribute('data-key'), ty = typeOn(v.T, key, d.on), values = {}, reads = [];
       if (!ty) return fail({ message: 'That test was not in force on that day.' });
