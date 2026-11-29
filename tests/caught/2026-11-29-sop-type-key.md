@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The SOP file type and format tiles looked like buttons (bordered, tap-sized) but are only a key, so a tap did nothing | "SOP file types and formats read as a key, not buttons" (tests/mocked/cdhub-sops.spec.js) |

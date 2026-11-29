@@ -574,3 +574,14 @@ test('phone width: an open SOP stays on the screen and every target is 44px', as
   const line = await sopBody(page, 'Care Rounds').evaluate((e) => getComputedStyle(e).borderLeftWidth);
   expect(line).toBe('3px');
 });
+
+test('SOP file types and formats read as a key, not buttons: labelled Key, a help line, no border @regression @live', async ({ page }) => {
+  await openSops(page);
+  await expect(page.locator('#soptypes [data-type-code]').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Key: file types' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Key: file formats' })).toBeVisible();
+  await expect(page.locator('#sopkeyhelp')).toContainText('nothing here opens');
+  const tile = page.locator('#soptypes .atype').first();
+  expect(await tile.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('0px');
+  await expect(page.locator('#soptypes button, #sopformats button, #soptypes a, #sopformats a')).toHaveCount(0);
+});

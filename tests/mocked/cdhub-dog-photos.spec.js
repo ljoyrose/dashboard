@@ -131,6 +131,69 @@ test.describe('CD Hub dog photos', () => {
     await expect(card(page, 'Pretend Two').locator('.nm')).toHaveText('Pretend Two');
   });
 
+  // 29 Nov 2026 (live check): after one good upload, Take and Upload on that card stayed disabled until a refresh, so a
+  // second upload did nothing at all (no picker, no request, no message).
+  test('a second upload on the same card works without a refresh @regression @live', async ({ page, guard }) => {
+    await openDogs(page, guard);
+    const w = guard.world;
+    for (const id of ['drv-photo-new1', 'drv-photo-new2']) { w.file(id, id + '.png', '', { mimeType: 'image/png' }); w.byId(id).thumbnailLink = 'https://example.com/pretend-' + id + '.png'; }
+    const bodies = [];
+    await page.route(SINK, async (route) => {
+      bodies.push(JSON.parse(route.request().postData() || '{}'));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', subject_id: 'sub-x2', file_id: 'drv-photo-new' + bodies.length } }) });
+    });
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    const png = path.join(os.tmpdir(), 'pretend-dog-photo.png');
+    fs.writeFileSync(png, PNG);
+    for (const n of [1, 2]) {
+      const up = card(page, 'Pretend Two').locator('input[data-photo-src="upload"]');
+      await expect(up).toBeEnabled();
+      await expect(card(page, 'Pretend Two').locator('input[data-photo-src="camera"]')).toBeEnabled();
+      await up.setInputFiles(png);
+      await page.locator('[data-crop-use]').click();
+      await expect(card(page, 'Pretend Two').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-new' + n);
+    }
+    expect(bodies.map((b) => b.action)).toEqual(['dog_photo', 'dog_photo']);
+  });
+
+  // 29 Nov 2026: a photo added by Upload sits only in the photo cell (no files row, no link), so it had no way off the card.
+  test('Remove on the photo menu empties the card photo; nothing is deleted @regression @live', async ({ page, guard }) => {
+    await openDogs(page, guard);
+    const bodies = [];
+    await page.route(SINK, async (route) => {
+      bodies.push(JSON.parse(route.request().postData() || '{}'));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', subject_id: 'sub-x1', file_id: '' } }) });
+    });
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    await expect(card(page, 'Pretend Two').locator('[data-photo-remove]')).toHaveCount(0);   // no photo: nothing to remove
+    const one = card(page, 'Pretend One');
+    await one.locator('[data-photo-open]').click();
+    await one.locator('[data-photo-remove]').click();
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0]).toMatchObject({ action: 'dog_photo', fields: { subject_id: 'sub-x1', remove: 'yes' } });
+    await expect(card(page, 'Pretend One').locator('img.dogphoto')).toHaveCount(0);
+    await expect(card(page, 'Pretend One').locator('[data-photo-msg]')).toHaveText('Photo removed');
+    expect(bodies.some((b) => b.action === 'file_delete' || /delete|trash/i.test(JSON.stringify(b)))).toBe(false);
+  });
+
+  test('a save that never answers frees Take and Upload after the time limit and says so @regression', async ({ page, guard }) => {
+    await page.clock.install();
+    await openDogs(page, guard);
+    await page.route(SINK, () => {});   // never answers
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    const png = path.join(os.tmpdir(), 'pretend-dog-photo.png');
+    fs.writeFileSync(png, PNG);
+    const two = card(page, 'Pretend Two');
+    await two.locator('input[data-photo-src="upload"]').setInputFiles(png);
+    await page.locator('[data-crop-use]').click();
+    await expect(two.locator('[data-photo-msg]')).toHaveText('Saving the photo…');
+    await expect(two.locator('input[data-photo-src="upload"]')).toBeDisabled();
+    await page.clock.fastForward('03:00');
+    await expect(two.locator('[data-photo-msg]')).toContainText('No answer from the save script');
+    await expect(two.locator('input[data-photo-src="upload"]')).toBeEnabled();
+    await expect(two.locator('input[data-photo-src="camera"]')).toBeEnabled();
+  });
+
   test('a failed upload says so on the card and leaves the card as it was', async ({ page, guard }) => {
     await openDogs(page, guard);
     await page.route(SINK, async (route) => {

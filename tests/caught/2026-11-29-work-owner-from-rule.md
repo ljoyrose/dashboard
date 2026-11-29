@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Who the owner is on Outstanding was a name written into the page code (public repo); it now comes from the owner.display_name rule row | "a row owned by the owner.display_name name waits on you" (tests/mocked/cdhub-work-actions.spec.js) |
