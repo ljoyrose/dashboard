@@ -355,6 +355,8 @@ The check only fails if these get **worse**. When one is fixed, the number in `t
 
 Each line is a bug that got past the tests once, and the test that now stops it. These tests have `@regression` in their name, and every run's summary counts them.
 
+**New entries go in `tests/caught/`, one file each** (29 Nov 2026; see `tests/caught/README.md`), not in this table: two pull requests adding a row here always conflicted. The rows below are the older entries; the ci-guards read both.
+
 | Date | What went wrong | Test that now guards it |
 |---|---|---|
 | 8 Oct 2026 | CD Hub: the Litters page crashed, and occupancy was read from the wrong column (commit `2242bac`) | "joined tables work: cabins show their dogs, litters show dam and sire…" (covers Litters and occupancy; the Animana record choice is **not** yet covered) |

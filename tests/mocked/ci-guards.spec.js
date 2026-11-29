@@ -8,6 +8,7 @@ const { execFileSync } = require('child_process');
 const { test, expect } = require('@playwright/test');
 const { evaluate, REQUIRED_JOB, PRIVACY_JOB } = require('../support/check-protection');
 const { BREAKS } = require('../teeth/breaks');
+const Caught = require('../support/caught');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
@@ -21,12 +22,7 @@ const SAME_SUITE = /npx playwright test \$\{\{ matrix\.projects \}\} --shard=\$\
 const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
 
 test.describe('Learning loop is mechanical @ci-guard', () => {
-  const caught = () => {
-    const md = read('TESTS.md');
-    const sec = md.slice(md.indexOf('## Caught after merge'));
-    const end = sec.indexOf('\n## ', 5);
-    return (end > 0 ? sec.slice(0, end) : sec).split('\n').filter((l) => /^\|/.test(l) && !/^\|[-| ]+\|$/.test(l) && !/^\| Date /.test(l));
-  };
+  const caught = () => Caught.allRows(REPO);   // the legacy TESTS.md table plus one row per file in tests/caught/ (29 Nov 2026)
 
   test('every test named in "Caught after merge" really exists', () => {
     const specs = allSpecText();
@@ -34,7 +30,7 @@ test.describe('Learning loop is mechanical @ci-guard', () => {
     caught().forEach((row) => {
       const lastCell = row.split('|').map((c) => c.trim()).filter(Boolean).pop() || '';
       [...lastCell.matchAll(/"([^"]{12,})"/g)].map((m) => m[1].replace(/…|\.\.\.$/g, '').trim()).forEach((frag) => {
-        if (!specs.includes(frag)) missing.push(`TESTS.md names a test starting "${frag}" but no test has that name (renamed or deleted?)`);
+        if (!specs.includes(frag)) missing.push(`A "Caught after merge" entry (TESTS.md or tests/caught/) names a test starting "${frag}" but no test has that name (renamed or deleted?)`);
       });
     });
     expect(caught().length, 'the table should have rows').toBeGreaterThan(0);
@@ -42,17 +38,20 @@ test.describe('Learning loop is mechanical @ci-guard', () => {
   });
 
   test('every @regression test is listed in "Caught after merge"', () => {
-    const table = caught().join('\n');
-    const unlisted = [];
-    specFiles().forEach((f) => {
-      // @regression anywhere in the closing tag list counts ("… @regression @live'" too, 27 Nov 2026).
-      read(f).split('\n').filter((l) => /^\s*test\(/.test(l) && /@regression(?:\s+@[\w-]+)*\s*['"`]\s*,/.test(l)).forEach((l) => {
-        const m = /test\((['"`])(.*?)\s*@regression/.exec(l);
-        const start = (m ? m[2] : l).replace(/\\'/g, "'").slice(0, 40);
-        if (!table.includes(start)) unlisted.push(`${f}: "${start}…" is tagged @regression but is not in the "Caught after merge" table in TESTS.md`);
-      });
-    });
-    expect(unlisted).toEqual([]);
+    const specs = specFiles().map((f) => ({ file: f, text: read(f) }));
+    expect(Caught.unlisted(caught(), specs)).toEqual([]);
+  });
+
+  // 29 Nov 2026: one entry per file, so two pull requests never add a row at the same place in TESTS.md.
+  test('each "Caught after merge" entry is its own file in tests/caught/ with one row, and the guard reads that folder', () => {
+    expect(Caught.badEntries(Caught.entryFiles(REPO))).toEqual([]);
+    expect(Caught.badEntries([{ name: '2026-11-29-two.md', rows: ['| a | b | "c" |', '| d | e | "f" |'] }, { name: 'Notes.md', rows: ['| a | b | "c" |'] }]).length).toBe(2);
+    const spec = [{ file: 'tests/mocked/x.spec.js', text: "  test('a pretend bug that came back once @regression', async () => {" }];
+    expect(Caught.unlisted([], spec)).toHaveLength(1);   // no entry: the guard fails
+    expect(Caught.unlisted(['| 29 Nov 2026 | pretend | "a pretend bug that came back once @regression" |'], spec)).toEqual([]);   // an entry file row: it passes
+    const md = read('TESTS.md');
+    expect(md).toContain('tests/caught/');
+    expect(read('.github/pull_request_template.md')).toContain('tests/caught/');
   });
 
   test('the pull request checklist still asks "Bug fix? Regression test added?"', () => {
