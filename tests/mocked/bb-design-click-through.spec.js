@@ -394,3 +394,26 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
     });
   });
 }
+
+// The Breed Better list and Information box show the dog card's own photo (the open main link), not the old photo cell.
+const MAIN = 'drv-photo-bb-main', OLD = 'drv-photo-bb-old';
+const photoTest = base.extend({ world: async ({}, use) => {
+  const w = world();
+  w.file(MAIN, 'main.png', '', { mimeType: 'image/png' });
+  w.file(OLD, 'old.png', '', { mimeType: 'image/png' });
+  await use(w);
+} });
+photoTest('the Breed Better list and Information show the dog card main photo, not the old photo cell @regression @live', async ({ page }) => {
+  await openBB(page);
+  await page.evaluate(([main, old]) => {
+    T['BLD-files.csv'] = (T['BLD-files.csv'] || []).concat([{ id: 'fil-pretend-main', kind: 'photo', drive_file_id: main }]);
+    T['BLD-links.csv'] = (T['BLD-links.csv'] || []).concat([{ id: 'lnk-pretend-main', from_table: 'subject', from_id: 'sub-test-dog-1', role: 'main', to_table: 'files', to_id: 'fil-pretend-main', from_date: '2026-01-01' }]);
+    CD._byId['sub-test-dog-1'].photo = old;
+    go(SHOWN, false);
+  }, [MAIN, OLD]);
+  const row = page.locator('#bbList .bb-dog[data-bb-open="sub-test-dog-1"] img[data-photo-id]');
+  await expect(row).toHaveAttribute('data-photo-id', MAIN);
+  await page.goto('cdhub/#/breed/score.sub-test-dog-1');
+  await expect(page.locator('#bbRoot .bb-infobox img[data-photo-id]')).toHaveAttribute('data-photo-id', MAIN);
+  await expect(page.locator('#bbRoot img[data-photo-id="' + OLD + '"]')).toHaveCount(0);
+});
