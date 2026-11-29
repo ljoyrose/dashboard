@@ -229,24 +229,29 @@ function adminRemoveDailyBackup() {
  *   adminTrashRemovedPhotos()      DRY RUN: logs how many and the first 25. Changes nothing.
  *   adminTrashRemovedPhotos(true)  renames each ZZ_DELETE_<date>_<name>, then moves it to the bin, up to 300 per run (run again for the rest).
  * It acts on the picture itself (by its Drive id), never on a copy, and makes no copy.
- * A picture is moved only when EVERY link to it was ended with the reason 'Removed from gallery', no link to it is open,
- * and no dog's photo cell holds it. Anything else (edited copies, near-identical frames, still in use) is left alone.
+ * A picture is moved only when it is an EDITED COPY whose original is still kept as its own file, EVERY link to it was ended
+ * with the reason 'Removed from gallery', no link to it is open, and no dog's photo cell holds it. Imported or uploaded
+ * originals are never moved (they may be the only copy). Anything else (edited copies, near-identical frames, still in use) is left alone.
  */
 var REMOVED_PHOTO_REASON_ = 'Removed from gallery';
 
 /** Pure: the files rows that are safe to bin, from the links, files and subject rows. */
 function removedPhotoCandidates_(links, files, subjects) {
-  var byFile = {}, cell = {}, driveUse = {}, out = [];
+  var byFile = {}, byId = {}, cell = {}, driveUse = {}, out = [];
   (links || []).forEach(function (l) {
     var t = String(l.to_table || '');
     if (t !== 'files' && t !== 'file') return;
     (byFile[l.to_id] = byFile[l.to_id] || []).push(l);
   });
   (subjects || []).forEach(function (r) { var v = String(r[PHOTO_HEADER_] || '').trim(); if (v) cell[v] = true; });
-  (files || []).forEach(function (f) { var d = String(f.drive_file_id || '').trim(); if (d) driveUse[d] = (driveUse[d] || 0) + 1; });
+  (files || []).forEach(function (f) { byId[f.id] = f; var d = String(f.drive_file_id || '').trim(); if (d) driveUse[d] = (driveUse[d] || 0) + 1; });
   (files || []).forEach(function (f) {
     var d = String(f.drive_file_id || '').trim(), ls = byFile[f.id] || [];
     if (!d || cell[d] || driveUse[d] !== 1 || String(f.kind || '') !== 'photo' || !ls.length) return;
+    /* only an EDITED COPY whose original is still a files row with its own Drive file: the original is the copy that stays.
+       A picture with no such original (an imported or uploaded original) may be the only copy, so it is never chosen. */
+    var m = /^Edited copy of (\S+)$/.exec(String(f.source || '').trim()), orig = m ? byId[m[1]] : null;
+    if (!orig || orig.id === f.id || !String(orig.drive_file_id || '').trim() || String(orig.drive_file_id).trim() === d) return;
     var every = ls.every(function (l) { return String(l.to_date || '') && String(l.end_reason || '') === REMOVED_PHOTO_REASON_; });
     if (every) out.push({ id: f.id, drive_file_id: d });
   });
