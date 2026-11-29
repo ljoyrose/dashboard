@@ -373,6 +373,17 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(wf).not.toMatch(/summary\.js smoke-results\.json &&/);
   });
 
+  // 29 Nov 2026: a run triggered by a cancelled publish skips its job but still joined the one shared group, and its
+  // cancel-in-progress cancelled the real check in progress (run 778, the #887 deploy). A run that will skip must sit in
+  // a group of its own: the group uses the job's own run condition, and anything else gets a per-run group.
+  test('a live check that will skip cannot cancel a real one in progress @regression', () => {
+    const wf = read('.github/workflows/live-after-deploy.yml');
+    const cond = /\n {4}if: \$\{\{ (.+) \}\}\n/.exec(wf)[1];
+    const group = /\nconcurrency:\n {2}group: \$\{\{ (.+) \}\}\n/.exec(wf);
+    expect(group, 'the concurrency group is an expression').not.toBeNull();
+    expect(group[1]).toBe(`(${cond}) && 'live-after-deploy' || format('live-after-deploy-skip-{0}', github.run_id)`);
+  });
+
   test('the live check after deploy listens for the new publish workflow by its exact name', () => {
     const name = /^name:\s*(.+)$/m.exec(pages())[1].trim();
     expect(read('.github/workflows/live-after-deploy.yml')).toContain(`'${name}'`);
