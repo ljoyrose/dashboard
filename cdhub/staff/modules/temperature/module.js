@@ -353,10 +353,10 @@
             stopNow(); held = res.photo; fromPhoto = true; form.hidden = false;
             if (res.read) {
               cam = res.read; maxIn.value = res.read.max; minIn.value = res.read.min;
-              setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. The photo is kept with the reading.', 'good');
+              setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. After Save you can keep the photo as a spot check.', 'good');
             } else {
               cam = null;
-              setMsg(camMsg, 'The photo could not be read. Type the numbers. The photo is kept with the reading.', 'warn'); maxIn.focus();
+              setMsg(camMsg, 'The photo could not be read. Type the numbers. After Save you can keep the photo as a spot check.', 'warn'); maxIn.focus();
             }
             check();
           });
@@ -401,7 +401,7 @@
         stopCam = cameraRead(camBox, R, function (got) {
           stopCam = null; cam = got; fromPhoto = false;
           maxIn.value = got.max; minIn.value = got.min; form.hidden = false;
-          setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.' + (held ? ' The photo is kept with the reading.' : ''), 'good');
+          setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.' + (held ? ' After Save you can keep the photo as a spot check.' : ''), 'good');
           check();
         }, function (why) { stopCam = null; setMsg(camMsg, why, 'warn'); form.hidden = false; maxIn.focus(); },
         function (s) { setMsg(camMsg, s); }, ev ? function (video) { held = ev.grab(video); } : null);
@@ -474,7 +474,7 @@
         if (table === 'area_reading' && !none && r.id && r.status !== 'queued' && keepRule(o.rules)) {
           loadEvidence().then(function (E) {
             if (!E || !E.on(o.rules, slot.date)) return;
-            if (clrHint) clrHint.textContent = 'Take the photo first, then press CLR on the thermometer.';
+            if (clrHint) clrHint.textContent = held ? 'Keep the photo for a spot check or skip it, then press CLR on the thermometer.' : 'Take the photo first, then press CLR on the thermometer.';
             stopEv = E.offer(evBox, { save: o.save, readingId: r.id, day: slot.date, areaLabel: o.area.label, past: past, photo: held });
             held = '';
           });

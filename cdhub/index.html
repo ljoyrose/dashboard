@@ -5663,8 +5663,8 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
    photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
-   numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then kept with it
-   (file_add + link_add role evidence). A picture that cannot be read is still kept with the reading typed by hand. */
+   numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
+   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
 var ROUND_HELD={};
 function roundKeepOn(date){ var P=window.BLDEvidencePhoto; return !!(P&&P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)); }
 function roundReadTools(){ return BLDLazy.load(['staff/modules/temperature/reader.js','staff/modules/temperature/evidence.js']).then(function(){ return window.BLDTempEvidence&&window.BLDTempReader?{E:window.BLDTempEvidence,R:window.BLDTempReader}:null; },function(){ return null; }); }
@@ -5692,7 +5692,7 @@ document.addEventListener('change',function(ev){
    ROUND_HELD[hk]=res.photo;
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
-   if(!res.read){ msg.textContent='The photo could not be read. Type min and max: the photo is kept with the reading.'; if(mn) mn.focus(); return; }
+   if(!res.read){ msg.textContent='The photo could not be read. Type min and max: after the save you can keep the photo as a spot check.'; if(mn) mn.focus(); return; }
    if(mn) mn.value=res.read.min; if(mx) mx.value=res.read.max;
    msg.textContent='Photo read min '+res.read.min+', max '+res.read.max+'. Check them against the photo. ';
    var save=document.createElement('button'); save.type='button'; save.className='btn'; save.textContent='Save'; save.setAttribute('data-rread-save','');
