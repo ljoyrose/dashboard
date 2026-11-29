@@ -377,6 +377,9 @@
       if (flushing) return flushing;
       var now = Date.now(), all = outboxRead();
       var due = all.filter(function (x) { return (o && o.old) || now - Date.parse(x.at) < OUTBOX_AUTO_MS; });
+      // temps first (28 Nov 2026): kept temperature readings are sent before any other kept entry, each group oldest first
+      var hot = function (x) { return !!(x.body && x.body.table === 'area_reading'); };
+      due = due.filter(hot).concat(due.filter(function (x) { return !hot(x); }));
       if (!due.length || !scriptUrl || !doFetch) return Promise.resolve(all.length);
       if (!hasAuth() || authWait === authNow()) { quietRenew(); return Promise.resolve(all.length); }
       flushing = due.reduce(function (p, item) { return p.then(function () { return sendKept(item); }); }, Promise.resolve())
@@ -408,6 +411,13 @@
       scheduleRetry(4000);
       if (win.addEventListener) win.addEventListener('online', function () { flush(); });
     }
+    // 27 Nov 2026 (readings reached the script hours late, in bursts at the next app open): a phone that locks or puts
+    // the page in the background stops its timers and may drop a save in flight. When the page is shown again (back to
+    // the tab, phone unlocked, page restored from the back/forward cache) the kept entries are sent at once instead of
+    // waiting for a slowed timer. flush() sends each entry at most once at a time, so this never doubles a save.
+    var wakeDoc = opts.document || (autoOn ? document : null), wakeWin = opts.window || (autoOn ? win : null);
+    if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (!wakeDoc.hidden) flush(); });
+    if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pageshow', function () { flush(); });
     var KEPT_MSG = 'No answer yet. It is kept on this phone and sent again by itself, so do not type it again.';
 
     /** Plain-English state for the banner and for disabling buttons. */
