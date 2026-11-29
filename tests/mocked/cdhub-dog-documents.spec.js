@@ -46,4 +46,38 @@ test.describe('CD Hub dog card documents', () => {
     await expect(docs.locator('a[data-doc="pedigree"]')).toHaveAttribute('href', `https://drive.google.com/file/d/${ID('a')}/view`);
     await expect(docs.locator('a[data-doc="gallery"]')).toHaveCount(0);
   });
+
+  // the owner 29 Nov 2026: "take image as well as upload ... for all items needing verification": a pedigree or a health
+  // certificate could only be read here, never added.
+  test('a document can be added on the dog card: choose the type, then Take photo or Choose photo or PDF; it joins the dog with the type as its role @regression @live', async ({ page, guard }) => {
+    const w = guard.world;
+    put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS);
+    put(w, 'BLD-files.csv', FILES); put(w, 'BLD-links.csv', LINKS); put(w, 'BLD-doc_type.csv', DOCTYPE);
+    await HUBS.cdhub.open(page, guard);
+    const SINK = 'https://script.google.com/macros/s/PRETEND-SINK/exec';
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    const sent = [];
+    await page.route(SINK, async (route) => {
+      const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: b.action === 'file_add' ? 'fil-new' : 'lnk-new' } }) });
+    });
+    await page.evaluate(() => go('dogs/sub-x1'));
+    const card = page.locator('#rows article.dc');
+    await card.locator('[data-k="more"] > summary').click();
+    const docs = card.locator('[data-k="docs"]');
+    await docs.locator('summary').click();
+    const pick = docs.locator('select[data-doc-type]');
+    await expect(pick.locator('option')).toHaveText(['Choose the type', 'Pedigree', 'OFA Hips certificate']);
+    await pick.selectOption('ofa-hips');
+    const offer = docs.locator('[data-doc-add-host] [data-ev-photo]');
+    await expect(offer).toContainText('Add OFA Hips certificate');
+    await expect(offer.getByRole('button', { name: 'Take photo' })).toBeVisible();
+    await expect(offer.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+    expect(await offer.locator('input[type=file]').getAttribute('accept')).toContain('application/pdf');
+    await offer.locator('input[type=file]').setInputFiles({ name: 'hips-2026.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await expect(offer).toContainText('Kept with the dog');
+    expect(sent.map((b) => b.action)).toEqual(['file_add', 'link_add']);
+    expect(sent[0].fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'ofa-hips.pdf' });
+    expect(sent[1].fields).toMatchObject({ from_table: 'subjects', from_id: 'sub-x1', role: 'ofa-hips', to_table: 'files', to_id: 'fil-new' });
+  });
 });
