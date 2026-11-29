@@ -18,6 +18,7 @@ const allSpecText = () => specFiles().map(read).join('\n');
 // Slowest shard's last measured run, in minutes. Update it when a shard gets slower: the shard timeout must stay at least 2x.
 // 27 Nov 2026, PR #856 (two lanes, 8 shards): crawl 1/4 13.7, rest 2/4 11.6, the rest 3.7-7.7.
 const SLOWEST_SHARD_MIN = 13.7;
+const GAS_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID', 'GAS_DEPLOYMENT_ID', 'GAS_STATUS_URL'];
 const SAME_SUITE = /npx playwright test \$\{\{ matrix\.projects \}\} --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.of \}\}/;
 const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
 
@@ -157,7 +158,8 @@ test.describe('Alarm wiring @ci-guard', () => {
     const secrets = [];
     fs.readdirSync(path.join(REPO, '.github', 'workflows')).forEach((f) => {
       // One exception: the privacy guard reads its denylist from the PRIVACY_DENYLIST secret (it can never live in this public repo).
-      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST')) secrets.push(`${f}: uses secrets.${m[1]}`); });
+      // Second: the save-script publish uses exactly its six GAS_ secrets (owner decision 29 Nov 2026), and nothing else.
+      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
     });
     expect(secrets).toEqual([]);
   });
@@ -386,6 +388,34 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
       });
     });
     expect(bad).toEqual([]);
+  });
+});
+
+test.describe('Save script publishes only after the tests, to the same deployment @ci-guard', () => {
+  const wf = () => read('.github/workflows/script-publish.yml');
+  test('it runs only after "Publish site (after tests)" passed on a push to main, or by hand; never on a pull request', () => {
+    const w = wf();
+    expect(w).toMatch(/workflow_run:\s*\n\s*workflows: \['Publish site \(after tests\)'\]/);
+    expect(w).toMatch(/workflow_run\.conclusion == 'success'/);
+    expect(w).not.toMatch(/^\s*pull_request(_target)?:/m);
+    expect(read('.github/workflows/pages.yml')).toMatch(/^name: Publish site \(after tests\)$/m);
+  });
+  test('one publish at a time, never cancelled half way', () => {
+    expect(wf()).toMatch(/concurrency:\s*\n\s*group: script-publish\s*\n\s*cancel-in-progress: false/);
+  });
+  test('the save-script tests run before the publish, and the secret values are masked', () => {
+    const w = wf();
+    expect(w.indexOf('npm ci && npm test')).toBeGreaterThan(0);
+    expect(w.indexOf('npm ci && npm test')).toBeLessThan(w.indexOf('node tools/script-publish/publish.mjs'));
+    expect(w).toMatch(/::add-mask::/);
+    const used = [...new Set([...w.matchAll(/secrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))].sort();
+    expect(used).toEqual(GAS_SECRETS.slice().sort());
+  });
+  test('the publish tool updates the existing deployment and never makes a new one', () => {
+    const t = read('tools/script-publish/publish.mjs');
+    expect(t).toMatch(/base \+ '\/deployments\/' \+ encodeURIComponent\(env\.GAS_DEPLOYMENT_ID\), \{ method: 'PUT'/);
+    expect(t).not.toMatch(/'\/deployments'\s*,\s*\{\s*method:\s*'POST'/);
+    expect(t).not.toMatch(/base \+ '\/deployments',/);
   });
 });
 
