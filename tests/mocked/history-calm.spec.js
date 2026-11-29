@@ -722,6 +722,33 @@ test('Print / PDF: outside-limit lines say who took the reading; a save that arr
   await expect(tbl).not.toContainText(/late/i);
 });
 
+test('a corrected temperature replaces the original on the page and the print; the original is not shown @regression @live', async ({ page, guard }) => {
+  await open(page, guard);
+  // R1 AM on 5 Jan was saved as 9.0-15.0 (outside); a correction saved on 6 Jan, with no period_start, makes it 12.0-15.0
+  const rows = 'id,area_id,taken_at,period_start,min_c,max_c,read_method,taken_by,corrects_id\n'
+    + 'o1,area-r1,2026-01-05T09:00:00Z,2026-01-05T00:00:00+00:00,9.0,15.0,typed,Staff A,\n'
+    + 'o2,area-r2,2026-01-05T09:00:00Z,2026-01-05T00:00:00+00:00,12.0,15.0,typed,Staff A,\n'
+    + 'c1,area-r1,2026-01-06T10:00:00Z,,12.0,15.0,typed,Owner,o1\n';
+  const f = guard.world.files.find((x) => x.name === 'BLD-area_reading.csv'); f.content = rows; f.size = String(rows.length);
+  await page.reload();
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await page.locator('.yr-btn[data-yr="2026"]').click();
+  await openDay(page, '2026-01-05');
+  const r1 = page.locator('#drill .rl', { hasText: 'R1' });
+  await expect(r1).toContainText('AM 12.0–15.0');
+  await expect(r1).not.toContainText('9.0');
+  await page.locator('#drill .dclose').click();
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.locator('[data-rp-open]').click();
+  const panel = page.locator('#rpPanel');
+  await panel.locator('#rpMonth').selectOption('0');
+  await panel.locator('#rpYear').selectOption('2026');
+  await panel.locator('#rpGo').click();
+  const tbl = page.locator('#report [data-rp="table"]');
+  await expect(tbl).not.toContainText('9.0');
+  await expect(tbl.locator('[data-rp-totals]')).toContainText('outside the limit: 0');
+});
+
 // the owner 22 Nov 2026: "print pages for month ... fit on one page nicely for each type, particularly the tick versions".
 // A full month for 30 rooms: the summary is one A4 sheet and the room table is one A4 sheet, checked in a real PDF.
 test('Print / PDF: a 30-room month prints the summary on one page and the room table on one page', async ({ page, guard }, info) => {
@@ -763,4 +790,33 @@ test('Print / PDF: a 30-room month prints the summary on one page and the room t
     const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
     expect(pages, which).toBe(which === 'both' ? 2 : 1);
   }
+});
+
+// the owner 29 Nov 2026 ("need the backlog filled in"): every slot that needed a reading and has none, as a file in the
+// Import readings format, to fill in and import. The count is worked out here from the rows, not by the page.
+test('Report: Download missing slots gives every needed slot with no reading, in the Import readings format, which imports once filled in @regression @live', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.locator('#tabReport').click();
+  await page.locator('[data-miss] summary').click();
+  await page.locator('#missFrom').fill('2026-01-01');
+  await page.locator('#missFrom').dispatchEvent('change');
+  const want = expected();
+  await expect(page.locator('#missSay')).toHaveText(want.miss + ' slots with no reading, in 4 rooms.');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#missCsv').click()]);
+  expect(dl.suggestedFilename()).toBe('temperature-missing-slots-2026-01-01-to-2026-01-12.csv');
+  const text = fs.readFileSync(await dl.path(), 'utf8');
+  const lines = text.trim().split(/\r\n/);
+  expect(lines[0]).toBe('date,room,thermometer,slot,min,max,room_empty,note');
+  expect(lines).toHaveLength(want.miss + 1);
+  expect(lines).toContain('2026-01-07,R3,,day,,,,');          // R3 PM 7 Jan has no reading
+  expect(lines).toContain('2026-01-09,R4,,overnight,,,,');    // R4 still in use on 9 Jan
+  expect(lines.some((l) => l.startsWith('2026-01-11,R4'))).toBe(false);   // retired after 10 Jan: never missing
+  expect(lines.some((l) => l.startsWith('2026-01-12,') && /,day,/.test(l))).toBe(false);   // today's afternoon is still due
+  // the same file, with lowest and highest filled in, is ready to import on the staff Temps page
+  const I = require('../../cdhub/staff/modules/temperature/readings-import.js');
+  const filled = lines.map((l, i) => (i ? l.replace(/,,,,$/, ',12.0,18.0,,') : l)).join('\n');
+  const rows = I.parse({ today: '2026-01-12', nowHour: 20, areas: ['r1', 'r2', 'r3', 'r4'].map((k) => ({ id: 'area-' + k, code: k.toUpperCase() })), thermos: [], readings: [],
+    londonIso: (d, hh) => d + 'T' + hh + ':00:00+00:00' }, filled);
+  expect(rows.filter((x) => !x.ok).map((x) => x.why)).toEqual([]);
+  expect(rows).toHaveLength(want.miss);
 });
