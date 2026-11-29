@@ -500,6 +500,7 @@ Each line is a bug that got past the tests once, and the test that now stops it.
 | 29 Nov 2026 | Staff Where: a merge left a second list draw with no move hook, so it replaced the first and a move made on Where was not kept when Where opened again | "Where shows each dog once, and a move there is kept when Where opens again @regression @live" (tests/mocked/staff-where-find.spec.js) |
 | 29 Nov 2026 | Live save audit: job saves took 9-16 s and the line did not say a save was on its way, so the owner re-tapped and got "same entry" refusals shown as Not saved | "a slow save says it is saving and can take up to a minute, never Not saved; an already-saved answer shows as saved @regression @live" (tests/mocked/cdhub-dog-card-1112.spec.js) |
 | 29 Nov 2026 | Owner request: a dog marked not here had no reason; the owner wanted each dog's own reason or one reason for all, in the day's one Present row | "Present not here with reasons: each dog its own reason or one for all, in the same one row; All present marks a room in one tap @regression" (tests/mocked/cdhub-dog-card-1112.spec.js) |
+| 29 Nov 2026 | Caught after merge (live record check): the day's Present row took its time (happened_at) from when the row was sent, so a round sent later, or after time offline, showed the wrong time | "Present row time is the first tap of the round, not when the row is sent @regression" (tests/mocked/cdhub-dog-card-1112.spec.js) |
 
 **Recipe when a bug is fixed:**
 1. Write a test that **fails** on the broken page and **passes** on the fixed one.
