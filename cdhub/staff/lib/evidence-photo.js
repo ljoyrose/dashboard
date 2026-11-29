@@ -27,7 +27,7 @@
  *   staffSender(save)                 a sender from a BLDSave instance (save.act)
  *   offer(host, o) -> stop()          draws the offer into host. o: send (a sender: {fileAdd(fields), linkAdd(fields)},
  *       each resolving {ok, id, message}), fromTable, fromIds (array of record ids), day (YYYY-MM-DD), past (an earlier
- *       record: kept for the words only; Take photo still shows), name (file name), source, role (the link's role, default evidence),
+ *       record: kept for the words only; Take photo still shows), name (file name), source, role (the link's role, default evidence; also used by Breed Better certificates),
  *       linkSource (the link row's source, e.g. doc_type:<code> for a dog document),
  *       types (allowed file types, from file.types) and maxBytes (from file.max_bytes), when the page has them, and optional words: title, hint, kept, notKept(reason), cls.
  */

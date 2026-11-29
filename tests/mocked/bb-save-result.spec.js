@@ -40,7 +40,9 @@ async function openCheck(page, sent, label = 'Fits the plan') {
   await expect(page.locator('#bbRoot h3')).toContainText('Test Dog Two');
   const band = page.locator('details.bb-band', { hasText: label });
   await band.locator('summary').first().click();
-  await band.locator('.bb-line', { hasText: label }).getByRole('button', { name: 'Open' }).click();
+  const line = band.locator('.bb-line', { hasText: label });
+  if (!(await line.first().isVisible())) await band.locator('details summary', { hasText: 'Show done' }).first().click();   // a line with a result sits under Show done
+  await line.getByRole('button', { name: 'Open' }).click();
   const screen = page.locator('[data-bb-edit-screen]');
   await expect(screen.locator('h3')).toHaveText(label);
   return screen;
@@ -122,5 +124,24 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     saves = sent.filter((b) => b.table === 'fit_to_breed');
     expect(saves).toHaveLength(n + 1);
     expect(saves[n].fields).toMatchObject({ handling_finding: 'some_concern' });
+  });
+
+  test('Breed Better certificate: a PDF is kept with the record the line reads and is listed with View @regression @live', async ({ page }) => {
+    const sent = [];
+    const screen = await openCheck(page, sent, 'Hips grade');
+    const cert = screen.locator('[data-bb-cert]');
+    await expect(cert).toContainText('No certificate kept with this record yet.');
+    await cert.getByRole('button', { name: 'Add certificate' }).click();
+    await expect(cert.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+    await cert.locator('input[type="file"]').setInputFiles({ name: 'hips.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% invented test file\n') });
+    await expect(cert).toContainText('Certificate kept with the record.');
+    const file = sent.filter((b) => b.action === 'file_add');
+    expect(file).toHaveLength(1);
+    expect(file[0].fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'certificate.pdf' });
+    const link = sent.filter((b) => b.action === 'link_add');
+    expect(link).toHaveLength(1);
+    expect(link[0].fields).toMatchObject({ from_table: 'health_screen', from_id: 'hs-2', role: 'certificate', to_table: 'files' });
+    await expect(page.locator('[data-bb-cert]')).toContainText('Certificate');
+    await expect(page.locator('[data-bb-cert] li')).toHaveCount(1);
   });
 });
