@@ -328,13 +328,14 @@
          (one per dog) as evidence. Switch: rule rows job.done_photo(.<type_key>), default on. */
       function donePhoto(job, t, entry, r) {
         var P = window.BLDEvidencePhoto;
-        if (!P || r.status === 'queued' || (entry.outcome !== 'ok' && entry.outcome !== 'recorded')) return;
+        // a problem found (concern) is offered a photo too (the owner 29 Nov 2026: proof wherever it is needed)
+        if (!P || r.status === 'queued' || ['ok', 'recorded', 'concern'].indexOf(entry.outcome) < 0) return;
         var ids = r.ids && r.ids.length ? r.ids : [r.id];
         if (!ids[0] || !P.doneOn(rules, t.type_key, today)) return;
         var card = list.querySelector('[data-job="' + t.type_key + '"]');
         if (!card) return;
         P.offer(card, { send: P.staffSender(c.save), fromTable: 'check_log', fromIds: ids, day: today,
-          name: t.type_key + '.jpg', source: 'Job done: ' + (t.label || t.type_key), title: 'Add photo', hint: 'A photo of the job done, or skip.' });
+          name: t.type_key + '.jpg', source: 'Job done: ' + (t.label || t.type_key), title: 'Add photo', hint: entry.outcome === 'concern' ? 'A photo of the problem, or skip.' : 'A photo of the job done, or skip.' });
       }
       function diaryPhoto(job, ids, day) {
         loadEvidence().then(function (E) {
@@ -672,8 +673,16 @@
       function picked() { return kind ? kinds.filter(function (t) { return t.id === kind.value; })[0] || type : type; }
       var note = h('textarea', { class: 'inp', rows: '4', 'aria-label': type.note_label || 'What happened?', placeholder: type.note_label || 'What happened?' });
       if (kind) kind.addEventListener('change', function () { var t = picked(); note.placeholder = t.note_label || 'What happened?'; note.setAttribute('aria-label', note.placeholder); heading.textContent = t.label || 'Problem'; rid = null; });
-      var msg = h('p', { class: 'msg', role: 'status' }), rid = null;
-      note.addEventListener('input', function () { rid = null; });
+      var msg = h('p', { class: 'msg', role: 'status' }), rid = null, photoHost = h('div', { 'data-report-photo': '1' });
+      note.addEventListener('input', function () { rid = null; photoHost.textContent = ''; });
+      /* after a report is saved, offer a photo or PDF of what happened (the owner 29 Nov 2026); optional, the report stands */
+      function reportPhoto(r, t) {
+        var P = window.BLDEvidencePhoto, ids = r.ids && r.ids.length ? r.ids : [r.id];
+        photoHost.textContent = '';
+        if (!P || r.status === 'queued' || !ids[0]) return;
+        P.offer(photoHost, { send: P.staffSender(c.save), fromTable: 'check_log', fromIds: ids, day: c.today(),
+          name: 'report.jpg', source: 'Report: ' + (t.label || 'problem'), title: 'Add photo', hint: 'A photo of what happened, or skip.' });
+      }
       var btn = h('button', { class: 'btn', type: 'button', text: 'Send', onclick: function () {
         var text = note.value.trim();
         if (!text) { msg.className = 'msg bad'; msg.textContent = 'Say what happened.'; return; }
@@ -681,15 +690,16 @@
         if (dog.value) f.subject_id = dog.value;
         if (room.value) f.area_id = room.value;
         rid = rid || c.save.newRequestId(); btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Saving... (can take up to a minute)';
+        var sentAs = picked();
         c.save.submit('check_log', f, { requestId: rid, onTurn: function (n) { msg.textContent = BLDDone.turn(n); } }).then(function (r) {
           btn.disabled = false;
-          if (r.ok) { rid = null; note.value = ''; msg.className = 'msg good'; msg.textContent = r.status === 'queued' ? r.message : '✓ Sent'; return; }
+          if (r.ok) { rid = null; note.value = ''; msg.className = 'msg good'; msg.textContent = r.status === 'queued' ? r.message : '✓ Sent'; reportPhoto(r, sentAs); return; }
           msg.className = 'msg bad'; msg.textContent = r.message;
           if (r.code !== 'NETWORK') rid = null;
         });
       } });
       var heading = h('h2', { text: type.label || 'Problem' });
-      [heading, kind, dog, room, note, btn, msg].forEach(function (n) { if (n) host.appendChild(n); });
+      [heading, kind, dog, room, note, btn, msg, photoHost].forEach(function (n) { if (n) host.appendChild(n); });
     });
   }
 
