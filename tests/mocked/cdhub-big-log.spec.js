@@ -32,7 +32,7 @@ async function bigLog(page, guard, n, sheetsWork) {
   return calls;
 }
 
-test('a job log too big for Drive\'s CSV export (50,000 rows) is read in blocks through the Sheets API and the hub opens @regression @live', async ({ page, guard, allowedConsole }) => {
+test("a job log too big for Drive's CSV export (50,000 rows) is read in blocks through the Sheets API and the hub opens @regression @live", async ({ page, guard, allowedConsole }) => {
   test.setTimeout(120000);
   allowedConsole.push(/status of 403/);   // Drive's refusal of the export, as on the live site
   const calls = await bigLog(page, guard, 50000, true);
