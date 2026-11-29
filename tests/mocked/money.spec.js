@@ -60,7 +60,7 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
       guard.world.email = 'someone.else@example.test';
       await page.goto('money/');
       await signIn(page);
-      await expect(page.locator('#view')).toContainText('This page is for Lisa only');
+      await expect(page.locator('#view')).toContainText('This page is for the owner only');
       await expect(page.locator('#view')).toContainText('someone.else@example.test');
       await expect(page.locator('#view')).not.toContainText('£');
       await expect(page.locator('#view')).not.toContainText('TESTCO');

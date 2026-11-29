@@ -1261,3 +1261,49 @@ test('outbox: kept entries are sent at once when the page is shown again (tab ba
   assert.deepEqual(posts.map((p) => p.request_id), ['r-wake-0001', 'r-wake-0002', 'r-wake-0003']);
   assert.equal(s.outbox.count(), 0);
 });
+
+// the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
+test('submitMany: one add_many request for a list; each item kept until its own answer; old script falls back one by one; no answer keeps all @regression', async () => {
+  const local = memStore(); const posts = []; let mode = 'many'; let release; let gate = null;
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+    const b = JSON.parse(init.body); posts.push(b);
+    if (gate) await gate;
+    if (mode === 'offline') throw new Error('offline');
+    if (b.action === 'add_many') {
+      if (mode === 'old') return { json: async () => ({ ok: false, code: 'BAD_REQUEST', message: 'Unknown action.' }) };
+      return { json: async () => ({ ok: true, result: { status: 'many', items: b.items.map((it, i) => (i === 1 ? { request_id: it.request_id, ok: false, code: 'INVALID', message: 'Say which room.' } : { request_id: it.request_id, ok: true, result: { status: 'saved', id: 'rdg-' + i } })) } }) };
+    }
+    return { json: async () => ({ ok: true, result: { status: 'saved', id: 'one' } }) };
+  };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC'); s.setLookups({ area: [{ id: 'area-t1' }] });
+  await s.checkStatus();
+  const list = ['rq-item-0001', 'rq-item-0002', 'rq-item-0003'].map((id) => ({ fields: { area_id: 'area-t1', min_c: '12.0', max_c: '18.0' }, requestId: id }));
+  // kept on the device while the list is in flight, without the code
+  gate = new Promise((r) => { release = r; });
+  const pending = s.submitMany('area_reading', list);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(s.outbox.count(), 3);
+  assert.ok(!local.m['bld.outbox'].includes('"ABC"'));
+  release(); gate = null;
+  const rs = await pending;
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].action, 'add_many');
+  assert.deepEqual(posts[0].items.map((x) => x.request_id), ['rq-item-0001', 'rq-item-0002', 'rq-item-0003']);
+  assert.deepEqual(rs.map((r) => r.ok), [true, false, true]);
+  assert.equal(rs[1].message, 'Say which room.');
+  assert.equal(s.outbox.count(), 0, 'saved and refused items leave the box');
+  // a script with no list save yet: the same items go one at a time, same ids
+  mode = 'old'; posts.length = 0;
+  const again = list.map((x, i) => ({ fields: x.fields, requestId: 'rq-old-000' + i }));
+  const rs2 = await s.submitMany('area_reading', again);
+  assert.deepEqual(posts.map((b) => b.action), ['add_many', 'add', 'add', 'add']);
+  assert.deepEqual(posts.slice(1).map((b) => b.request_id), ['rq-old-0000', 'rq-old-0001', 'rq-old-0002']);
+  assert.ok(rs2.every((r) => r.ok));
+  // no answer: every item stays kept for a resend
+  mode = 'offline';
+  const rs3 = await s.submitMany('area_reading', list.map((x, i) => ({ fields: x.fields, requestId: 'rq-off-000' + i })));
+  assert.ok(rs3.every((r) => r.ok === false && r.kept === true));
+  assert.equal(s.outbox.count(), 3);
+});

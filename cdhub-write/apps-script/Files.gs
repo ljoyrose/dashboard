@@ -47,6 +47,20 @@ function fileRule_(key, day) {
   return best ? String(best.value).trim() : '';
 }
 
+/**
+ * The owner's name in staff messages (the owner 29 Nov 2026, option C): rule row owner.display_name in BLD-breeding_rule,
+ * the row in force today. No row, a blank one, or a list that cannot be read: "the owner". The code never holds a name.
+ * Read once per request. OwnerName_() is the same with a capital first letter, for the start of a sentence.
+ */
+var OWNER_NAME_ = null;
+function ownerName_() {
+  if (OWNER_NAME_ === null) {
+    try { OWNER_NAME_ = fileRule_('owner.display_name', todayLondon_(new Date())); } catch (e) { OWNER_NAME_ = ''; }
+  }
+  return OWNER_NAME_ || 'the owner';
+}
+function OwnerName_() { var n = ownerName_(); return n.charAt(0).toUpperCase() + n.slice(1); }
+
 /** file.who_may in force today: roles (STAFF) and/or person:<code id>, pipe separated, added to the owner. Blank = owner only. */
 function fileMayAdd_(who, day) {
   var list = fileRule_('file.who_may', day).split('|').map(function (x) { return x.trim(); }).filter(String);
