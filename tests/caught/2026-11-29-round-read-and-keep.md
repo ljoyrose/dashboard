@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The CD Hub Round had no way to read a reading from a photo or keep that photo with it | "Photo on a reading line: Choose photo reads min and max" (tests/mocked/cdhub-round-photo.spec.js) |
