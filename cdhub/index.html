@@ -6465,9 +6465,12 @@ function ypCtx(R){
   meds:R?function(ym){ var lines=R.build(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO()),{month:ym,dog:regDog,named:medsNamed()});
    return {columns:R.COLUMNS,lines:lines,cell:function(l,k){ return R.cell(l,k); }}; }:null };
 }
+/* The yearly print's own address. YP.sub is held decoded ("sop-Microchip Audit"): it is encoded again, or a name with a space
+   fails the address pattern in goBody and the redraw after the print script loads opens Main. */
+function ypHere(){ return YP.sub?'yearly/'+encodeURIComponent(YP.sub):'yearly'; }
 function pageYearly(){
  if(!window.BLDYearlyPrint){
-  ypLib().then(function(){ if(String(SHOWN||'').split('/')[0]==='yearly') go(YP.sub?'yearly/'+YP.sub:'yearly',false); }, function(){ var m=document.getElementById('main'); if(m&&String(SHOWN||'').split('/')[0]==='yearly') m.innerHTML='<h2>Yearly print</h2><p class="mut">The print could not load. Try again.</p>'; });
+  ypLib().then(function(){ if(String(SHOWN||'').split('/')[0]==='yearly') go(ypHere(),false); }, function(){ var m=document.getElementById('main'); if(m&&String(SHOWN||'').split('/')[0]==='yearly') m.innerHTML='<h2>Yearly print</h2><p class="mut">The print could not load. Try again.</p>'; });
   return '<h2>Yearly print</h2><p class="mut">Getting the print ready\u2026</p>';
  }
  if(!document.getElementById('ypCss')){ var st=document.createElement('style'); st.id='ypCss'; st.textContent=BLDYearlyPrint.CSS; document.head.appendChild(st); }
@@ -6480,8 +6483,9 @@ function pageYearly(){
   var built=ids.length?BLDYearlyPrint.build({period:'month',year:Number(today.slice(0,4)),month:Number(today.slice(5,7))-1,ids:ids,today:today}, ctx):{html:'<p>No records are linked to this SOP yet.</p>'};
   html+='<section class="card" id="ypPreview"><h3>'+esc(sop)+' records</h3>'
    +'<p class="mut">This is the print view for this month. Nothing is sent until you press Print / PDF.</p>'
-   +'<p><button type="button" class="btn" id="ypSopPrint">Print / PDF</button></p>'
-   +'<div id="ypSopPages">'+built.html+'</div></section>';
+   +'<p><button type="button" class="btn" id="ypSopPrint">Print / PDF</button> <span class="mut" id="ypSopMsg" role="status"></span></p>'
+   /* the records table is wider than a phone: it scrolls inside its box, not the whole page sideways */
+   +'<div id="ypSopPages" style="overflow-x:auto">'+built.html+'</div></section>';
  }
  return html;
 }
@@ -6515,7 +6519,7 @@ function ypTick(mode){
 }
 function ypGo(kind){
  var root=document.getElementById('main');
- if(!root||!window.BLDYearlyPrint){ ypSay('Getting the print ready. Press again.'); ypLib().then(function(){ if(String(SHOWN||'').split('/')[0]==='yearly') go(YP.sub?'yearly/'+YP.sub:'yearly',false); }); return; }
+ if(!root||!window.BLDYearlyPrint){ ypSay('Getting the print ready. Press again.'); ypLib().then(function(){ if(String(SHOWN||'').split('/')[0]==='yearly') go(ypHere(),false); }); return; }
  var choice=BLDYearlyPrint.choiceFrom(root); choice.today=todayISO();
  if(!choice.ids.length){ ypSay(kind==='csv'?'Tick at least one record to download.':'Tick at least one record to print.'); return; }
  var ready=choice.ids.indexOf('medicines')>=0?medsLib():Promise.resolve(window.BLDMedsRegister||null);
@@ -6540,6 +6544,7 @@ document.addEventListener('click',function(ev){
   rep.innerHTML=src?src.innerHTML:'';
   if(window.BLDYearlyPrint&&BLDYearlyPrint.fit) BLDYearlyPrint.fit(rep);
   document.body.classList.add('yp-printing');
+  var sm=document.getElementById('ypSopMsg'); if(sm) sm.textContent='Printing. In the print window choose Save as PDF.';   /* said, like the yearly Print */
   window.print();
   return;
  }
