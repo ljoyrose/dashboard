@@ -505,6 +505,41 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
   });
 
+  test('a slow save says it is saving and can take up to a minute, never Not saved; an already-saved answer shows as saved @regression @live', async ({ page, guard }) => {
+    await open(page, guard);
+    let release, dup = false;
+    const gate = new Promise((r) => { release = r; });
+    const bodies = [];
+    await page.route(SINK, async (route) => {
+      const b = JSON.parse(route.request().postData() || '{}'); bodies.push(b);
+      if (!dup) await gate;   // the save script is slow (9-16 s live)
+      const out = dup ? { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.' } : { ok: true, result: { status: 'saved', id: 'ar-new', at: '2026-11-11T09:00:00Z' } };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+    });
+    await page.evaluate(() => go('round'));
+    await page.locator('#rdate').fill('2026-11-11');
+    await page.locator('#rdate').dispatchEvent('change');
+    const min = page.locator('.tmin[data-slot="am"]').first();
+    const area = await min.getAttribute('data-area');
+    const max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
+    await min.fill('11.3'); await min.blur();
+    await max.fill('13.2'); await max.blur();
+    await expect.poll(() => bodies.length).toBe(1);
+    const line = page.locator('.tmp').first();
+    await expect(line).toContainText('Saving\u2026 (can take up to a minute)');
+    await expect(line).not.toContainText('Not saved');
+    release();
+    await expect(line).toContainText(/Saved \d\d:\d\d/);
+    dup = true;   // a reading the records already hold is answered DUPLICATE: it is saved
+    await page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`).fill('12.0');
+    await page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`).blur();
+    await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).fill('14.0');
+    await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).blur();
+    await expect.poll(() => bodies.length).toBe(2);
+    await expect(line).toContainText('Saved (already in the records)');
+    await expect(line).not.toContainText('Not saved');
+  });
+
   test('Round "add a dog": puppies under their litter heading, a whole-litter-with-dam choice, cabin names not codes', async ({ page, guard }) => {
     await open(page, guard);
     await page.evaluate(() => {
