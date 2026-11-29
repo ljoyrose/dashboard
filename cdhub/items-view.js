@@ -454,7 +454,8 @@
   }
   /** The file to send from a form: the input last chosen, else the first that holds one. */
   function chosenFile(form) {
-    var els = Array.prototype.slice.call(form.querySelectorAll('input[type=file][name=file]')).filter(function (x) { return x.files && x.files[0]; });
+    var all = form.querySelectorAll ? form.querySelectorAll('input[type=file][name=file]') : [form.querySelector && form.querySelector('input[type=file][name=file]')];
+    var els = Array.prototype.slice.call(all).filter(function (x) { return x && x.files && x.files[0]; });
     var el = els.filter(function (x) { return x.hasAttribute('data-picked'); })[0] || els[0];
     return el ? { el: el, file: el.files[0] } : null;
   }
