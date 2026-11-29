@@ -80,8 +80,8 @@ function bmp(g, W, H) {
   return buf;
 }
 async function thermoPicture() {   // a drawn screen (synth.mjs), never a real photo
-  const { screen } = await import('../../cdhub/staff/modules/temperature/test/synth.mjs');
-  const s = screen({ max: '13.2', min: '11.3', now: '12.4', seed: 5, slant: 0.1, glare: 40, range: true });
+  const { common } = await import('../../cdhub/staff/modules/temperature/test/synth.mjs');   // the owner's layout: big value left, MAX/MIN small right
+  const s = common({ max: '13.2', min: '11.3', now: '12.4', seed: 5 });
   return bmp(s.g, s.W, s.H);
 }
 test.describe('CD Hub Round: read and keep a photo', () => {
