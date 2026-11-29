@@ -768,3 +768,32 @@ test('Print / PDF: a 30-room month prints the summary on one page and the room t
     expect(pages, which).toBe(which === 'both' ? 2 : 1);
   }
 });
+
+// the owner 29 Nov 2026 ("need the backlog filled in"): every slot that needed a reading and has none, as a file in the
+// Import readings format, to fill in and import. The count is worked out here from the rows, not by the page.
+test('Report: Download missing slots gives every needed slot with no reading, in the Import readings format, which imports once filled in @regression @live', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.locator('#tabReport').click();
+  await page.locator('[data-miss] summary').click();
+  await page.locator('#missFrom').fill('2026-01-01');
+  await page.locator('#missFrom').dispatchEvent('change');
+  const want = expected();
+  await expect(page.locator('#missSay')).toHaveText(want.miss + ' slots with no reading, in 4 rooms.');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#missCsv').click()]);
+  expect(dl.suggestedFilename()).toBe('temperature-missing-slots-2026-01-01-to-2026-01-12.csv');
+  const text = fs.readFileSync(await dl.path(), 'utf8');
+  const lines = text.trim().split(/\r\n/);
+  expect(lines[0]).toBe('date,room,thermometer,slot,min,max,room_empty,note');
+  expect(lines).toHaveLength(want.miss + 1);
+  expect(lines).toContain('2026-01-07,R3,,day,,,,');          // R3 PM 7 Jan has no reading
+  expect(lines).toContain('2026-01-09,R4,,overnight,,,,');    // R4 still in use on 9 Jan
+  expect(lines.some((l) => l.startsWith('2026-01-11,R4'))).toBe(false);   // retired after 10 Jan: never missing
+  expect(lines.some((l) => l.startsWith('2026-01-12,') && /,day,/.test(l))).toBe(false);   // today's afternoon is still due
+  // the same file, with lowest and highest filled in, is ready to import on the staff Temps page
+  const I = require('../../cdhub/staff/modules/temperature/readings-import.js');
+  const filled = lines.map((l, i) => (i ? l.replace(/,,,,$/, ',12.0,18.0,,') : l)).join('\n');
+  const rows = I.parse({ today: '2026-01-12', nowHour: 20, areas: ['r1', 'r2', 'r3', 'r4'].map((k) => ({ id: 'area-' + k, code: k.toUpperCase() })), thermos: [], readings: [],
+    londonIso: (d, hh) => d + 'T' + hh + ':00:00+00:00' }, filled);
+  expect(rows.filter((x) => !x.ok).map((x) => x.why)).toEqual([]);
+  expect(rows).toHaveLength(want.miss);
+});
