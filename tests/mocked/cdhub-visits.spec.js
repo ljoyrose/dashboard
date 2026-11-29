@@ -96,6 +96,25 @@ test.describe('CD Hub Visits', () => {
     await expect(page.locator('#adm-visits .vis-sec').nth(0)).not.toContainText('Pretend Inspector');
   });
 
+  test('Extend needs a reason and a later end, sends grant_extend with the new end, then ticks @live', async ({ page }) => {
+    await open(page);
+    const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'il-live3' } }));
+    await visits(page);
+    await page.locator('[data-vis-ext="il-live"]').click();
+    const f = page.locator('form[data-vis-form="ext"]');
+    await f.locator('[name="d"]').fill('03/01/99');
+    await f.locator('[name="t"]').fill('18:00');
+    await f.locator('button[type="submit"]').click();
+    expect(bodies).toHaveLength(0);                       // no reason: nothing is sent
+    await f.locator('[name="reason"]').fill('Visit running late');
+    await f.locator('button[type="submit"]').click();
+    await expect(page.locator('#adm-visits [role="status"]')).toHaveText('Extended ✓');
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0].action).toBe('grant_extend');
+    expect(bodies[0].fields).toMatchObject({ grant_id: 'il-live', reason: 'Visit running late' });
+    expect(bodies[0].fields.usable_to).toMatch(/^2099-01-03T/);
+  });
+
   test('Give a visit by card, now for X hours: type in force today, free cards only, capped by the type @live', async ({ page }) => {
     await open(page);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', grant_id: 'il-new' } }));

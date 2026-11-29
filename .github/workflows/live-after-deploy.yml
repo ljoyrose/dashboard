@@ -17,8 +17,12 @@ on:
 permissions:
   contents: read
 
+# A run whose publish did not succeed skips its job, but at workflow level it still joins the group: with one shared group
+# it cancelled the real check in progress (29 Nov 2026: run 778, checking the #887 deploy, was cancelled 1 s after skipped
+# run 779 started). Runs that will skip get a group of their own; real checks still share one, and a newer deploy's check
+# replaces an older one.
 concurrency:
-  group: live-after-deploy
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')) && 'live-after-deploy' || format('live-after-deploy-skip-{0}', github.run_id) }}
   cancel-in-progress: true
 
 env:

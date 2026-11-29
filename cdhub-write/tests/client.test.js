@@ -1294,6 +1294,60 @@ test('outbox: as the page is hidden, kept entries are handed to the browser with
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(s.outbox.count(), 0);
   assert.deepEqual(s.outbox.refused(), [], 'the DUPLICATE after a keepalive is saved, never Not saved');
+// the owner 29 Nov 2026: 62 kept readings were "not confirmed". The script remembers a request id for 6 hours at most,
+// so a kept entry older than that is looked up in the records before it is sent again.
+test('outbox: a kept reading older than 6 hours is checked first; found = saved and not sent; missing = sent; no answer = kept, not sent @regression', async () => {
+  const run = async (readReply, ageH) => {
+    const local = memStore(), posts = [];
+    const entry = { id: 'rq-kept-0001', at: new Date(Date.now() - ageH * 3600000).toISOString(),
+      body: { v: 1, request_id: 'rq-kept-0001', table: 'area_reading', action: 'add', fields: { area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-11-11T12:00:00+00:00', min_c: '12.0', max_c: '18.0' } } };
+    local.m['bld.outbox'] = JSON.stringify([entry]);
+    const f = async (url, init = {}) => {
+      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, readEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+      const b = JSON.parse(init.body); posts.push(b);
+      if (b.action === 'read') { if (readReply === 'offline') throw new Error('offline'); return { json: async () => ({ ok: true, result: { rows: readReply, truncated: false } }) }; }
+      return { json: async () => ({ ok: true, result: { status: 'saved', id: 'rdg-new' } }) };
+    };
+    const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+    s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+    await s.outbox.flush({ old: true });
+    return { posts, kept: s.outbox.count() };
+  };
+  const saved = [{ id: 'rdg-1', area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-11-11 12:00', min_c: '12.0', max_c: '18.0' }];
+  // already in the records: it leaves the box as saved, nothing is sent
+  let r = await run(saved, 30);
+  assert.ok(r.posts.length >= 1 && r.posts.every((b) => b.action === 'read'), 'only reads');
+  assert.equal(r.posts[0].table, 'area_reading');
+  assert.equal(r.posts[0].filter.area_id, 'area-t1');
+  assert.equal(r.kept, 0);
+  // not in the records: it is sent once
+  r = await run([], 30);
+  assert.equal(r.posts.filter((b) => b.action === 'add').length, 1);
+  assert.equal(r.kept, 0);
+  // the records could not be read: kept, not sent
+  r = await run('offline', 30);
+  assert.equal(r.posts.filter((b) => b.action === 'add').length, 0);
+  assert.equal(r.kept, 1);
+  // a reading kept for less than 6 hours goes straight away (the script still knows its request id)
+  r = await run(saved, 2);
+  assert.deepEqual(r.posts.map((b) => b.action), ['add']);
+});
+
+test('kept-check: a daily check is found by check type, dog and day; a whole-site tap by any of its dogs; a different slot or day is not found @regression', () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const item = (body, at) => ({ at: at || '2026-11-20T09:00:00Z', body });
+  const read = item({ table: 'area_reading', action: 'add', fields: { area_id: 'area-a', thermometer_id: '', period_start: '2026-11-20T00:00:00+00:00' } });
+  assert.equal(K.found(read, [{ area_id: 'area-a', thermometer_id: 'thm-1', period_start: '2026-11-20 00:00' }]), true);   // older entry named no thermometer
+  assert.equal(K.found(read, [{ area_id: 'area-a', period_start: '2026-11-20 12:00' }]), false);                        // the other slot
+  const plain = item({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-1', subject_id: 'sub-a', happened_at: '2026-11-19T12:00:00Z' } });
+  assert.equal(K.found(plain, [{ check_type_id: 'cty-1', subject_id: 'sub-a', happened_at: '2026-11-19T12:00:00Z' }]), true);
+  assert.equal(K.found(plain, [{ check_type_id: 'cty-1', subject_id: 'sub-b', happened_at: '2026-11-19T12:00:00Z' }]), false);
+  assert.equal(K.found(plain, [{ check_type_id: 'cty-1', subject_id: 'sub-a', happened_at: '2026-11-18T12:00:00Z' }]), false);
+  const site = item({ table: 'check_log', action: 'add_site', fields: { check_type_id: 'cty-2', dog_ids: 'sub-a|sub-b' } });
+  assert.equal(K.found(site, [{ check_type_id: 'cty-2', subject_id: '', covered_ids: 'sub-b', taken_at: '2026-11-20T09:01:00Z' }]), true);
+  assert.equal(K.needsCheck(site, Date.parse('2026-11-20T14:00:00Z')), false);   // 5 hours: the script still knows it
+  assert.equal(K.needsCheck(site, Date.parse('2026-11-20T15:30:00Z')), true);
+  assert.equal(K.needsCheck(item({ table: 'link', action: 'link_end' }), Date.parse('2026-11-25T00:00:00Z')), false);
 });
 
 // the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
@@ -1340,4 +1394,31 @@ test('submitMany: one add_many request for a list; each item kept until its own 
   const rs3 = await s.submitMany('area_reading', list.map((x, i) => ({ fields: x.fields, requestId: 'rq-off-000' + i })));
   assert.ok(rs3.every((r) => r.ok === false && r.kept === true));
   assert.equal(s.outbox.count(), 3);
+});
+
+// 29 Nov 2026: a photo kept in the phone's outbox could fill its storage (the whole box is one stored value), and then
+// nothing new could be kept. Like the CD Hub, an entry over 60,000 characters is not kept, and never claims to be.
+test('outbox: a big photo with no answer is not kept and says it was not saved; a small entry is kept; a full store is not claimed as kept @regression', async () => {
+  const local = memStore();
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) };
+    throw new TypeError('Load failed');
+  };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  const big = await s.act('file_add', { kind: 'photo', mime: 'image/jpeg', data_base64: 'x'.repeat(70000) }, 'r-big-00001');
+  assert.equal(big.ok, false);
+  assert.equal(big.kept, false);
+  assert.match(big.message, /too big to keep on the phone, so it was not saved/);
+  assert.equal(s.outbox.count(), 0);
+  const small = await s.act('link_end', { id: 'lnk-1' }, 'r-small-0001');
+  assert.equal(small.kept, true);
+  assert.equal(s.outbox.count(), 1);
+  // a phone whose storage is full: the entry cannot be written, so it is not claimed as kept
+  const full = memStore(); full.setItem = () => { throw new Error('QuotaExceededError'); };
+  const s2 = BLDSave.create({ fetch: f, localStorage: full, sessionStorage: null });
+  s2.setScriptUrl(GOOD_URL); s2.setCode('ABC');
+  const r = await s2.act('link_end', { id: 'lnk-2' }, 'r-full-00001');
+  assert.equal(r.kept, false);
+  assert.match(r.message, /not saved/);
 });

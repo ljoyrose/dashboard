@@ -275,7 +275,7 @@
        - A save the script refuses (a check failed) leaves the box and is listed as "Not saved" with the reason.
        - The staff code and any Google token are never kept with an entry: they are added again when it is sent. */
     var OUTBOX_KEY = 'bld.outbox', REFUSED_KEY = 'bld.outbox.refused';
-    var OUTBOX_AUTO_MS = 23 * 3600000;   // inside the script's 6-hour memory of request ids
+    var OUTBOX_AUTO_MS = 23 * 3600000;   // sent again by itself for 23 h; after 6 h (the script's longest memory of request ids) each is checked against the records first (kept-check.js)
     // Answers that mean "not this time" (no signal, script busy or switched off, not set up yet): the entry stays kept
     // and is tried again. No answer at all, or one with no code, counts the same. Every other answer from the script is
     // a refusal (the entry or the code is wrong): it leaves the box and is listed as "Not saved" with the reason.
@@ -294,15 +294,25 @@
     function outboxRead() { return jsonList(OUTBOX_KEY); }
     function outboxNotify() { outboxFns.forEach(function (f) { try { f(outboxRead().length, jsonList(REFUSED_KEY)); } catch (e) { /* a screen's listener must not stop saving */ } }); }
     function outboxWrite(a) { put(local, OUTBOX_KEY, a.length ? JSON.stringify(a) : ''); outboxNotify(); }
+    /* 29 Nov 2026: a photo or PDF (file_add) is too big to keep on the phone. The whole box is one localStorage value,
+       so a few kept photos could fill the phone's storage, and then nothing new could be kept at all. Like the CD Hub
+       outbox, an entry over KEEP_MAX is not kept: with no answer it says so plainly instead of claiming it is kept.
+       Resolves true only when the entry is really in the box (a full store is caught, not hidden). */
+    var KEEP_MAX = 60000;
     function keepEntry(body) {
       var b = JSON.parse(JSON.stringify(body)); delete b.code; delete b.google_token;
+      if (JSON.stringify(b).length > KEEP_MAX) return false;
       var all = outboxRead(), was = all.filter(function (x) { return x.id === b.request_id; })[0];
       var a = all.filter(function (x) { return x.id !== b.request_id; });
       var item = { id: b.request_id, body: b, at: new Date().toISOString() };
       if (was && was.unsure) item.unsure = true;
       a.push(item);
       outboxWrite(a);
+      return outboxRead().some(function (x) { return x.id === b.request_id; });
     }
+    var NOT_KEPT_MSG = 'No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.';
+    /** A result that would say "kept" for an entry that is not in the box says it was not saved instead. */
+    function unkept(r) { return r && r.kept ? { ok: false, code: r.code === 'NETWORK' ? 'NOT_KEPT' : r.code, kept: false, requestId: r.requestId, message: NOT_KEPT_MSG } : r; }
     /* SAVED, NOT "NOT SAVED" (OV13 22 Nov 2026: live saves took 19-60 s; the first try saved, its answer never came,
        the resend was answered DUPLICATE and the page said Not saved). A try that got no answer may have saved. When
        an entry sent again after such a try is answered DUPLICATE, its first try saved it: it counts as saved, with a
@@ -349,7 +359,8 @@
     function needsSignIn() { return outboxRead().length > 0 && (!hasAuth() || authWait === authNow()); }
     /** An entry pressed while no one is signed in: kept, not sent, and goes once someone signs in. */
     function keptForSignIn(body) {
-      keepEntry(body); scheduleRetry(60000);
+      if (!keepEntry(body)) return Promise.resolve({ ok: false, code: 'NO_CODE', kept: false, signIn: true, requestId: body.request_id, message: 'Sign in again, then send this again: it is too big to keep on the phone.' });
+      scheduleRetry(60000);
       return Promise.resolve({ ok: false, code: 'NO_CODE', kept: true, signIn: true, requestId: body.request_id, message: SIGNIN_MSG });
     }
     function keptAnswer(j) { return SIGN_IN[j.code] ? { ok: false, code: j.code, kept: true, signIn: true, message: SIGNIN_MSG } : { ok: false, code: j.code, kept: true, message: KEPT_MSG }; }
@@ -360,12 +371,29 @@
         body: JSON.stringify(body)
       })).then(function (r) { return r.json(); }); });
     }
+    /* CHECK BEFORE RESEND (the owner 29 Nov 2026: 62 kept readings "not confirmed"). The script remembers a request id for
+       6 hours at most, so an entry first pressed longer ago may already be saved and a resend would save it twice.
+       kept-check.js looks for it in the records first: found = it leaves the box as saved, nothing is sent; could not
+       check = it stays kept and is not sent this time. */
+    function keptLib() {
+      if (typeof module === 'object' && module.exports) {
+        var tries = ['./kept-check.js', '../../cdhub/staff/lib/kept-check.js'];
+        for (var i = 0; i < tries.length; i++) { try { return require(tries[i]); } catch (e0) { /* the other copy of this file */ } }
+      }
+      var g = typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this);
+      return (g && g.BLDKeptCheck) || null;
+    }
     /** One kept entry, sent with its own request id and the code held now. Never sent twice at once from this page. */
     function sendKept(item) {
       if (inFlight[item.id]) return inFlight[item.id];
-      var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
-      var p = oneAtATime(function () { return postOnce(body); })
-        .then(function (j) { settle(item.id, answerFor(item.id, j), auth); }, function () { markUnsure(item.id); scheduleRetry(60000); });
+      var K = keptLib(), checkFirst = !!(K && K.needsCheck(item, Date.now()));
+      var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }) : Promise.resolve('missing')).then(function (state) {
+        if (state === 'found') { authWait = null; dropEntry(item.id); dropCache(item.body.table); return; }
+        if (state === 'unknown') { scheduleRetry(60000); return; }
+        var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
+        return oneAtATime(function () { return postOnce(body); })
+          .then(function (j) { settle(item.id, answerFor(item.id, j), auth); }, function () { markUnsure(item.id); scheduleRetry(60000); });
+      });
       inFlight[item.id] = p;
       var off = function () { delete inFlight[item.id]; };
       p.then(off, off);
@@ -668,7 +696,7 @@
       var body = withGoogle({ v: 1, request_id: requestId || newRequestId(), code: getCode(), action: action, fields: fields || {} });
       if (!hasAuth()) return keptForSignIn(body);
       var auth = authNow();
-      keepEntry(body);
+      var inBox = keepEntry(body);
       var sent = oneAtATime(function () { return busyRetry(function () { return sendWithRenew(body); }); }, onTurn);
       inFlight[body.request_id] = sent;
       var off = function () { delete inFlight[body.request_id]; };
@@ -677,9 +705,11 @@
         j = answerFor(body.request_id, j);
         if (!settle(body.request_id, j, auth) && j && j.ok === false) j = keptAnswer(j);
         if (j && j.ok) { dropCache(); var res = j.result || {}; res.ok = true; res.requestId = body.request_id; res.message = 'Saved.'; return res; }
-        return { ok: false, code: (j && j.code) || 'UNEXPECTED', kept: !!(j && j.kept), signIn: !!(j && j.signIn), message: (j && j.message) || 'Something went wrong.', fields: j && j.fields, requestId: body.request_id };
+        var out = { ok: false, code: (j && j.code) || 'UNEXPECTED', kept: !!(j && j.kept), signIn: !!(j && j.signIn), message: (j && j.message) || 'Something went wrong.', fields: j && j.fields, requestId: body.request_id };
+        return inBox ? out : unkept(out);
       }).catch(function () {
         markUnsure(body.request_id);
+        if (!inBox) return unkept({ kept: true, code: 'NETWORK', requestId: body.request_id });
         scheduleRetry(60000);
         return { ok: false, code: 'NETWORK', kept: true, requestId: body.request_id, message: KEPT_MSG };
       });

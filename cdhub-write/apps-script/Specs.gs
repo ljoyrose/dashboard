@@ -525,7 +525,7 @@ var TABLES = {
       litter_id:     { type: 'ref', lookup: 'litter' },                             // 12 Nov 2026: a litter job (check_type target litter)
       note_for_id:   { type: 'text' },                                              // 13 Nov 2026: the check_log row a note is added to (checked in checkRow)
       item_id:       { type: 'ref', lookup: 'items' },                              // 14 Nov 2026 (ITEMS): the item an item test is on (check_type target item)
-      time_given:    { type: 'enum', values: ['false'] },                          // 14 Nov 2026 (SOPJOBS S7): 'false' = the time is the owner's default (job.paper_default_time), not one written down; blank = given. Owner/admin-only (no staff visibility row)
+      time_given:    { type: 'enum', values: ['false'], match: /^part:[a-z0-9_]{1,40}$/ },   // 14 Nov 2026 (SOPJOBS S7); 29 Nov 2026: or part:<code>, the part of the day staff Earlier picked. 'false' = the time is the owner's default (job.paper_default_time), not one written down; blank = given. Owner/admin-only (no staff visibility row)
       covered_ids:  { type: 'idlist', lookup: 'subject' },                       // one session row: the dogs this tap covered (up to 500). Blank on a per-dog row.
       exceptions:   { type: 'text', max: 8000 }                                 // dogId:not_here|dogId:concern:words|dogId:note:words. Those dogs are not covered.
     },
@@ -1092,7 +1092,8 @@ var TABLES = {
       if (row.to_date && row.effective_from && !errors.to_date && !errors.effective_from && row.to_date < row.effective_from) {
         errors.to_date = 'The end date cannot be before the start date.';
       }
-      if (row.rule_key && !/^[a-z][a-z0-9_.\-]{1,99}$/.test(row.rule_key)) errors.rule_key = 'Use lower-case letters, numbers, dots, dashes and underscores, e.g. size_from_kg.medium.';
+      // A role inside the key is in capitals (nav.home.OWNER.<card>, nav.tab.OWNER.*, nav.first.OWNER.*): allowed after the first letter.
+      if (row.rule_key && !/^[a-z][A-Za-z0-9_.\-]{1,99}$/.test(row.rule_key)) errors.rule_key = 'Start with a lower-case letter; then letters, numbers, dots, dashes and underscores, e.g. size_from_kg.medium or nav.tab.OWNER.round.';
       var lim = BREEDING_RULE_LIMITS_[row.rule_key];
       if (lim && row.value !== '' && !errors.value) {
         if (!/^\d{1,3}$/.test(row.value)) errors.value = 'Use a whole number from 0 to 999.';
@@ -1251,6 +1252,186 @@ var TABLES = {
     dupKey: ['subject_id', 'person_id', 'deposit_date', 'sold_on'], dupTimeCol: null,
     stamp: function () {},
     checkRow: function () {}
+  },
+
+  // ---------------------------------------------------------------- fit_to_breed
+  // 29 Nov 2026: the vet's Fit to Breed form, one row per dog per vet check, so Breed Better can save what it scores
+  // (clinical exam, conformation, history, body condition, handling). Columns are the live header, column for column.
+  // Finding words are the owner's rule words (BLD-score_point answer_match), so they are kept as lower-case keys, not a
+  // list here. Owner only; off until TABLE_ON_fit_to_breed is set. Rows are only added: a later row for the same dog wins.
+  fit_to_breed: {
+    key: 'fit_to_breed',
+    file: 'BLD-fit_to_breed.csv',
+    idPrefix: 'ftb',
+    columns: ['id', 'tenant_id', 'subject_id', 'assessed_on', 'outcome', 'clinical_finding', 'conformation_meets', 'history_finding', 'bcs',
+              'handling_finding', 'conditions', 'vet_name', 'practice', 'document_id', 'entered_by', 'entered_at', 'notes', 'axis', 'valid_until'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id:         { type: 'ref', lookup: 'subject', required: true },
+      assessed_on:        { type: 'date', required: true },
+      outcome:            { type: 'text' },
+      clinical_finding:   { type: 'text' },
+      conformation_meets: { type: 'number' },
+      history_finding:    { type: 'text' },
+      bcs:                { type: 'number' },
+      handling_finding:   { type: 'text' },
+      conditions:         { type: 'text' },
+      vet_name:           { type: 'text' },
+      practice:           { type: 'text' },
+      document_id:        { type: 'text' },
+      notes:              { type: 'text' },
+      valid_until:        { type: 'date' }
+    },
+    dupKey: ['subject_id', 'assessed_on', 'outcome', 'clinical_finding', 'conformation_meets', 'history_finding', 'bcs', 'handling_finding'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.entered_at = ctx.nowIso; row.entered_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      ['outcome', 'clinical_finding', 'history_finding', 'handling_finding'].forEach(function (c) { checkKindKey_(row, errors, c, 'normal'); });
+      var n = row.conformation_meets;
+      if (!errors.conformation_meets && n !== '' && !(/^\d+$/.test(n) && +n <= 10)) errors.conformation_meets = 'How many of the 10 points are met: a whole number from 0 to 10.';
+      var b = row.bcs;
+      if (!errors.bcs && b !== '' && !(/^\d+$/.test(b) && +b >= 1 && +b <= 9)) errors.bcs = 'Body condition is a whole number from 1 to 9.';
+      if (!errors.valid_until && row.valid_until !== '' && !errors.assessed_on && row.valid_until < row.assessed_on) errors.valid_until = 'It cannot run out before the vet check.';
+      if (!errors.document_id && row.document_id !== '' && !ID_RE_.test(row.document_id)) errors.document_id = 'That is not a valid id.';
+    }
+  },
+
+  // ---------------------------------------------------------------- inspection
+  // 29 Nov 2026 (evidence scope 2): an inspection the owner records (an outside one, or her own internal check), so the
+  // Compliance page's Inspections list can be filled from the hub and its report kept with it (photo or PDF, a link row).
+  // Columns are the live header, column for column. kind and visibility are the words the Compliance page reads.
+  // Owner only; off until TABLE_ON_inspection is set. Rows are only added.
+  inspection: {
+    key: 'inspection',
+    file: 'BLD-inspection.csv',
+    idPrefix: 'insp',
+    columns: ['id', 'tenant_id', 'kind', 'authority', 'inspection_date', 'outcome_summary', 'visibility', 'source'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      kind:            { type: 'enum', values: ['external', 'internal'], required: true },
+      authority:       { type: 'text' },
+      inspection_date: { type: 'date', required: true },
+      outcome_summary: { type: 'text' },
+      visibility:      { type: 'enum', values: ['private', 'disclosable'] },
+      source:          { type: 'text' }
+    },
+    dupKey: ['kind', 'authority', 'inspection_date'], dupTimeCol: null,
+    stamp: function () {},
+    checkRow: function (row, errors) {
+      if (!errors.authority && row.kind === 'external' && row.authority === '') errors.authority = 'Say who inspected, e.g. the council.';
+    }
+  },
+
+  // ---------------------------------------------------------------- finding
+  // 29 Nov 2026 (evidence scope 2): one finding from an inspection, in the inspector's own words (wording_as_given) and
+  // level (finding_kind, never mapped to a grade). Columns are the live header. Owner only; off until TABLE_ON_finding.
+  finding: {
+    key: 'finding',
+    file: 'BLD-finding.csv',
+    idPrefix: 'fnd',
+    columns: ['id', 'tenant_id', 'inspection_id', 'declaration_id', 'outcome_id', 'authority', 'raised_on', 'wording_as_given', 'finding_kind',
+              'tenant_response', 'action_agreed', 'due_on', 'closed_on', 'evidence_document_id', 'notes', 'corrects_id'],
+    // corrects_id: 29 Nov 2026 (OVERSEER 13, finding close-later): the live file needs this one header cell added after notes.
+    proposedColumns: ['corrects_id'],
+    computedColumns: [],
+    lookups: [{ name: 'inspection', file: 'BLD-inspection.csv', idCol: 'id' }],
+    // Closing a finding later is a correction (29 Nov 2026): a new row with closed_on set and corrects_id pointing at the
+    // open one. Owner only, saved at once, no reason asked (the note goes in notes). Both rows are kept; the page reads the newest.
+    perms: { add: ['OWNER'], correct: ['OWNER'] },
+    ownerCorrectDirect: true,
+    correctReasonOptional: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      inspection_id:        { type: 'ref', lookup: 'inspection' },
+      declaration_id:       { type: 'text' },
+      outcome_id:           { type: 'text' },
+      authority:            { type: 'text' },
+      raised_on:            { type: 'date', required: true },
+      wording_as_given:     { type: 'text', required: true },
+      finding_kind:         { type: 'text' },
+      tenant_response:      { type: 'text' },
+      action_agreed:        { type: 'text' },
+      due_on:               { type: 'date' },
+      closed_on:            { type: 'date' },
+      evidence_document_id: { type: 'text' },
+      notes:                { type: 'text' }
+    },
+    dupKey: ['inspection_id', 'raised_on', 'wording_as_given'], dupTimeCol: null,
+    stamp: function () {},
+    checkRow: function (row, errors) {
+      if (!errors.inspection_id && !errors.declaration_id && row.inspection_id === '' && row.declaration_id === '') errors.inspection_id = 'Say which inspection this finding is from.';
+      if (!errors.closed_on && row.closed_on !== '' && !errors.raised_on && row.closed_on < row.raised_on) errors.closed_on = 'It cannot be closed before it was raised.';
+      ['declaration_id', 'outcome_id', 'evidence_document_id'].forEach(function (c) {
+        if (!errors[c] && row[c] !== '' && !ID_RE_.test(row[c])) errors[c] = 'That is not a valid id.';
+      });
+    }
+  },
+
+  // ---------------------------------------------------------------- credential
+  // 29 Nov 2026 (evidence scope 3): a licence or certificate held (the thing), so its renewals have something to belong to.
+  // The live list was empty. Columns are the live header. Owner only; off until TABLE_ON_credential.
+  credential: {
+    key: 'credential',
+    file: 'BLD-credential.csv',
+    idPrefix: 'crd',
+    columns: ['id', 'tenant_id', 'label', 'area_id', 'sop', 'crucial', 'issuer', 'source'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [{ name: 'area', file: 'BLD-area.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      label:   { type: 'text', required: true },
+      area_id: { type: 'ref', lookup: 'area' },
+      sop:     { type: 'text' },
+      crucial: { type: 'enum', values: ['yes', 'no'] },
+      issuer:  { type: 'text' },
+      source:  { type: 'text' }
+    },
+    dupKey: ['label', 'area_id'], dupTimeCol: null,
+    stamp: function () {},
+    checkRow: function () {}
+  },
+
+  // ---------------------------------------------------------------- credential_version
+  // 29 Nov 2026 (evidence scope 3): one dated version (a renewal) of a licence or certificate: in force from_date to
+  // to_date. The certificate itself is joined to this row with a link (photo or PDF). Columns are the live header.
+  // Owner only; off until TABLE_ON_credential_version. Rows are only added; a later version is the one in force.
+  credential_version: {
+    key: 'credential_version',
+    file: 'BLD-credential_version.csv',
+    idPrefix: 'crv',
+    columns: ['id', 'tenant_id', 'credential_id', 'from_date', 'to_date', 'source', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [{ name: 'credential', file: 'BLD-credential.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      credential_id: { type: 'ref', lookup: 'credential', required: true },
+      from_date:     { type: 'date', required: true },
+      to_date:       { type: 'date' },
+      source:        { type: 'text' }
+    },
+    dupKey: ['credential_id', 'from_date', 'to_date'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_by = ctx.whoId || ctx.who; row.set_on = ctx.today || String(ctx.nowIso || '').slice(0, 10); },
+    checkRow: function (row, errors) { checkDates_(row, errors); }
   }
 };
 

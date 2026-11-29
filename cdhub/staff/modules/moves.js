@@ -41,6 +41,7 @@
     return function () { stopCam(); };
     function show(v) {
       stopCam();
+      var EP = window.BLDEvidencePhoto; if (EP && EP.useRows) EP.useRows((v[7] && v[7].rows) || [], c.today);   // proof spots follow file.types / file.max_bytes
       var d = v[0], tags = v[1], capacity = v[2].rows, access = v[3].rows, litters = v[4].rows, settings = v[5].rows;
       if (!d.ok && (d.code === 'NETWORK' || d.code === 'TIMEOUT')) { loadFail(host, h, function () { open(host, c); }); return; }
       // size from the latest weight (the owner, 12 Nov 2026), the same rule as the dog cards. Until the save script lets
@@ -203,15 +204,25 @@
 
       function removeBox(id) {
         var why = h('select', { class: 'inp', 'aria-label': 'Why is this dog leaving' }, [['', 'Choose why'], ['temporary', 'Off-site'], ['sold', 'Sold'], ['owned_by_family', 'Gone to family'], ['deceased', 'Died']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
-        var msg = say('');
+        var msg = say(''), proofHost = h('div', { 'data-leaving-proof': '1' });
         var box = h('details', { class: 'card', style: 'margin-top:14px' }, [h('summary', { text: 'Take this dog out of its room' }), why,
           h('button', { class: 'btn quiet', type: 'button', text: 'Save', onclick: function () {
             if (!why.value) { msg.className = 'msg bad'; msg.textContent = 'Choose why.'; return; }
             msg.className = 'msg'; msg.textContent = 'Saving...';
             c.save.submit('occupancy_out', { subject_id: id, off_site_kind: why.value }, { requestId: c.save.newRequestId(), onTurn: function (n) { msg.textContent = BLDDone.turn(n); } }).then(function (res) {
               msg.className = 'msg ' + (res.ok ? 'good' : 'bad'); msg.textContent = res.ok ? (res.status === 'queued' ? res.message : BLDDone.by(res)) : res.message;
+              if (res.ok && why.value !== 'temporary') leavingProof(why.value);
             });
-          } }), msg]);
+          } }), msg, proofHost]);
+        /* a dog that has left for good (sold, gone to family, died): offer the sale, transfer or vet's paper as proof (the
+           owner 29 Nov 2026). The leaving row waits for the owner, so the file joins the dog itself, role evidence. */
+        function leavingProof(kind) {
+          var P = window.BLDEvidencePhoto; proofHost.textContent = '';
+          if (!P) return;
+          var words = { sold: 'the sale contract or receipt', owned_by_family: 'the transfer paper', deceased: 'the vet\u2019s note' };
+          P.offer(proofHost, { send: P.staffSender(c.save), fromTable: 'subjects', fromIds: [id], day: c.today(), name: 'leaving-' + kind + '.jpg',
+            source: 'Left: ' + kind, title: 'Add proof', hint: 'A photo or PDF of ' + (words[kind] || 'the paper') + ', or skip.' });
+        }
         return box;
       }
 

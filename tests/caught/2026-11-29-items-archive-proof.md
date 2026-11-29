@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Archiving an item (e.g. "Failed test") took a reason and a note only, with no way to add the proof | "archiving an item takes optional proof (Take photo or Choose photo or PDF), joined to the archive row as evidence @regression @live" (tests/mocked/cdhub-items-clickthrough.spec.js) |

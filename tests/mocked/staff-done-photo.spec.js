@@ -1,7 +1,7 @@
 // After a Done the record is saved first; then a photo is offered (Take, Choose, Skip). Pretend rooms, dogs and jobs; fake code, fake save address.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404/] });
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // one pattern: a two-item list reads as [value, options]; the no-signal test cuts one send off
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -110,4 +110,114 @@ test('a whole-site dog job: one photo is linked to every dog saved', async ({ pa
   await expect(fresh.getByText('✓ Photo kept with the record.')).toBeVisible();
   expect(sent.map((b) => b.action)).toEqual(['add_site', 'file_add', 'link_add', 'link_add']);
   expect(sent.slice(2).map((b) => b.fields.from_id)).toEqual(['clg-1', 'clg-2']);
+});
+
+// 29 Nov 2026: a photo with no answer was kept whole in the phone's storage (no size limit), so a few could fill it
+// and stop anything new being kept. Now a photo too big to keep says so, and only the small record waits in the box.
+test('a photo too big to keep on the phone, with no answer, says it was not saved and is not put in the outbox; the record stays done @regression @live', async ({ page }) => {
+  const sent = await setup(page);
+  await page.route(SCRIPT, async (route, req) => {
+    const b = req.method() === 'POST' ? JSON.parse(req.postData() || '{}') : {};
+    if (b.action === 'file_add') return route.abort('internetdisconnected');
+    return route.fallback();
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  const card = page.locator('[data-job="groom"]');
+  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  // a busy, full-size picture: shrunk to 1600 px it is still far over the 60,000-character limit
+  const big = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const x = c.getContext('2d'), d = x.createImageData(1600, 1200);
+    for (let i = 0; i < d.data.length; i++) d.data[i] = (i % 4 === 3) ? 255 : Math.floor(Math.random() * 256);
+    x.putImageData(d, 0, 0); return c.toDataURL('image/png').split(',')[1];
+  });
+  await card.locator('[data-ev-photo] input[type=file]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') });
+  await expect(card.locator('[data-ev-photo]')).toContainText('too big to keep on the phone, so it was not saved');
+  const box = await page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').map((x) => x.body.action));
+  expect(box).not.toContain('file_add');
+  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  expect(sent.map((b) => b.action)).toEqual(['add']);
+});
+
+// the owner 29 Nov 2026: "take image as well as upload ... for all items needing verification; currently I can't do
+// this in many places". Every staff proof spot offers Take photo (camera) and Choose photo or PDF (gallery and files).
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+const offersBoth = async (box) => {
+  await expect(box.getByRole('button', { name: 'Take photo' })).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+  const input = box.locator('input[type=file]');
+  expect(await input.getAttribute('capture')).toBeNull();
+  expect(await input.getAttribute('accept')).toContain('application/pdf');
+};
+
+test('every staff proof spot offers Take photo and Choose photo or PDF: a Done, a problem found, a Report and an Earlier diary page; a chosen PDF is kept as an upload @regression @live', async ({ page }) => {
+  const types = TYPES.concat([J('report', 'Report', 'optional', { note_label: 'What happened?' })]);
+  const sent = await setup(page, { tables: { check_type: types } });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  // a Done: a PDF (e.g. a certificate) is kept as it is
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  const groom = page.locator('[data-job="groom"]');
+  await offersBoth(groom.locator('[data-ev-photo]'));
+  await groom.locator('[data-ev-photo] input[type=file]').setInputFiles({ name: 'certificate.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await expect(groom.getByText('✓ Photo kept with the record.')).toBeVisible();
+  const fa = sent.find((b) => b.action === 'file_add');
+  expect(fa.fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'groom.pdf' });
+  expect(fa.fields.data_base64).toBe(PDF.toString('base64'));
+  // a problem found (Concern) is offered a photo too
+  sent.length = 0;
+  await page.getByRole('button', { name: 'Problem: Ears' }).click();
+  const ears = page.locator('[data-job="ears"]');
+  await ears.getByLabel('Note').fill('Pretend redness');
+  await ears.getByRole('button', { name: 'Concern' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(ears.locator('[data-ev-photo]')).toContainText('A photo of the problem, or skip.');
+  await offersBoth(ears.locator('[data-ev-photo]'));
+  // an Earlier entry: the diary page can be photographed now
+  sent.length = 0;
+  const yesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(Date.now() - 86400000));
+  await page.getByRole('button', { name: 'Earlier: Groom' }).click();
+  await groom.getByLabel('Day done').fill(yesterday);
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  const diary = page.locator('[data-diary-photo] [data-evidence="check_log"]');
+  await expect(diary).toContainText('Diary page: Groom');
+  await offersBoth(diary);
+  // a Report: offered once it is sent
+  sent.length = 0;
+  await page.locator('#tabs').getByRole('button', { name: 'Problem' }).click();
+  await page.getByLabel('What happened?').fill('Pretend incident note');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('✓ Sent')).toBeVisible();
+  const rep = page.locator('[data-report-photo] [data-ev-photo]');
+  await expect(rep).toContainText('A photo of what happened, or skip.');
+  await offersBoth(rep);
+  await rep.locator('input[type=file]').setInputFiles({ name: 'scene.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await expect(rep.getByText('✓ Photo kept with the record.')).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[2].fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-1', role: 'evidence', to_table: 'files' });
+});
+
+// the owner 29 Nov 2026: what may be chosen and how big comes from Settings rows (file.types, file.max_bytes), never
+// from code. Before this, every staff proof spot offered only photos and PDFs up to a fixed size.
+test('a staff proof spot follows the Settings file rows: a Word file is offered and kept, a file over file.max_bytes is refused @regression @live', async ({ page }) => {
+  const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const rules = [
+    { rule_key: 'file.types', value: 'image/jpeg|application/pdf|' + DOCX, effective_from: '2026-01-01' },
+    { rule_key: 'file.max_bytes', value: '60', effective_from: '2026-01-01' }];
+  const sent = await setup(page, { tables: { breeding_rule: rules } });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  const box = page.locator('[data-job="groom"] [data-ev-photo]');
+  await expect(box.getByRole('button', { name: 'Choose photo or file' })).toBeVisible();
+  const accept = await box.locator('input[type=file]').getAttribute('accept');
+  expect(accept).toContain(DOCX);
+  expect(accept).toContain('.docx');
+  // over the owner's limit: refused on the phone, nothing sent
+  await box.locator('input[type=file]').setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n' + 'x'.repeat(200) + '\n%%EOF\n') });
+  await expect(box).toContainText('too large');
+  expect(sent.map((b) => b.action)).toEqual(['add']);
+  // a small Word file: kept as it is
+  await box.locator('input[type=file]').setInputFiles({ name: 'note.docx', mimeType: DOCX, buffer: Buffer.from('PK pretend word file') });
+  await expect(box.getByText('✓ Photo kept with the record.')).toBeVisible();
+  expect(sent.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'upload', mime: DOCX });
 });

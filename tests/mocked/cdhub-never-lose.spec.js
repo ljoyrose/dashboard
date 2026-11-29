@@ -33,6 +33,8 @@ function answer(body) {
     : { ok: false, code: 'NO_CODE', message: 'Enter your staff code.' };
   const who = WHO[body.code];
   if (!who) return { ok: false, code: 'BAD_CODE', message: 'That staff code was not recognised.' };
+  if (body.action === 'file_add') return { ok: true, result: { status: 'saved', id: 'fil-new', drive_file_id: 'drv-photo-new', who, at: '2026-11-13T10:00:00+00:00' } };
+  if (body.action === 'link_add') return { ok: true, result: { status: 'saved', id: 'lnk-new', who, at: '2026-11-13T10:00:00+00:00' } };
   if (body.action === 'dog_photo') return { ok: true, result: { status: 'saved', subject_id: body.fields.subject_id, file_id: 'drv-photo-new', who, at: '2026-11-13T10:00:00+00:00' } };
   return { ok: true, result: { status: 'saved', id: 'occ-new', who, at: '2026-11-13T10:00:00+00:00' } };
 }
@@ -423,4 +425,45 @@ test('temps first: a kept temperature reading is sent before older kept Present 
   expect(adds.slice(1).sort()).toEqual(['cd-pres-a0001', 'cd-pres-b0001']);
   const many = sent.find((b) => b.action === 'add_many');
   if (many) expect(many.items[0].request_id).toBe('cd-temp-a0001');   // a script with the list save gets temps first too
+});
+
+// the owner 29 Nov 2026: 62 kept readings were "not confirmed (over 5 hours)". The script remembers a request id for
+// 6 hours at most, so pressing Send could save some twice. A kept entry first pressed 6 hours or more ago is looked up
+// in the records first: found = saved, nothing sent; missing = sent.
+test('Send on readings not confirmed: each is looked up in the records first; one already saved is not sent again, the missing one is @regression @live', async ({ page }) => {
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    let out;
+    if (body.action === 'read') {
+      // the records already hold the 3A overnight reading (entered when the first try's answer was lost)
+      const rows = [{ id: 'rdg-saved', area_id: 'area-1', thermometer_id: '', period_start: '2026-11-27 00:00', min_c: '12.0', max_c: '18.0', taken_at: '2026-11-27T08:00:00Z' }];
+      out = { ok: true, result: { rows: rows.filter((r) => !body.filter || !body.filter.area_id || r.area_id === body.filter.area_id), truncated: false } };
+    } else if (body.action === 'add_many') {
+      out = { ok: true, result: { status: 'many', items: (body.items || []).map((it) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'rdg-x' } })) } };
+    } else out = { ok: true, result: { status: 'saved', id: 'rdg-one', at: new Date().toISOString() } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    const at = new Date(Date.now() - 30 * 3600000).toISOString();   // first pressed 30 hours ago
+    const mk = (k, area, ps) => ({ id: 'cd-old-' + k + '000001', at, body: { v: 1, request_id: 'cd-old-' + k + '000001', table: 'area_reading', action: 'add', fields: { area_id: area, period_start: ps, min_c: '12.0', max_c: '18.0' } } });
+    localStorage.setItem('cdhub.outbox', JSON.stringify([mk('a', 'area-1', '2026-11-27T00:00:00+00:00'), mk('b', 'area-2', '2026-11-27T00:00:00+00:00')]));
+    hubStopSending();
+    hubBoxDraw();
+  }, SINK);
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-old="2"]')).toContainText('not confirmed');
+  await bar.locator('[data-outbox-send-old]').click();
+  await expect(bar).toBeHidden();
+  const reads = sent.filter((b) => b.action === 'read');
+  expect(reads.length).toBeGreaterThan(0);
+  expect(reads.every((b) => b.table === 'area_reading' && b.filter && b.filter.from && b.filter.to)).toBe(true);
+  // only the reading the records do not hold is sent
+  const adds = sent.filter((b) => b.action === 'add' || b.action === 'add_many').flatMap((b) => (b.items ? b.items : [b]));
+  expect(adds.map((b) => b.fields.area_id)).toEqual(['area-2']);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
 });

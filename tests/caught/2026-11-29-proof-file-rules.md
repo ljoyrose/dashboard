@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Proof spots other than dog documents ignored the Settings rows file.types and file.max_bytes: a Word file allowed there could not be chosen, and the size limit came from code | "a staff proof spot follows the Settings file rows: a Word file is offered and kept, a file over file.max_bytes is refused @regression @live" (tests/mocked/staff-done-photo.spec.js) |

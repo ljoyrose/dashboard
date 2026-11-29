@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Staff Temps "Read with camera" said "The camera could not read it" on the common black-framed min/max unit (decimal point, big current value on the left): the reader knew only the kennel layout with a half-height tenths digit | "Read with camera on the common min/max unit fills MAX 23.9 and MIN 17.5 to check" (tests/mocked/staff-temp-camera-reader.spec.js) |

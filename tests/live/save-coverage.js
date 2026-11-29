@@ -23,7 +23,7 @@ const tables = {
   occupancy: 'cdhub-round › a saved move shows the dog in its new room',
   occupancy_out: 'cdhub-dog-card-room › a pup with no room has Place on its card',
   area_access: 'cdhub-round › a room sign opens the room: its dogs, the flap buttons',
-  qr_tag: { none: 'made by the Print page while it prints cards with no code; no test drives that yet', owner: 'unowned (save audit follow-up)' },
+  qr_tag: 'staff-setup-qr › thermometer cards: one per thermometer',   // the Print page saves a code for a card that has none
   code_vaults: 'code-vault-page › first use: the password is set twice',
   occupancy_check: 'staff-where-find › All the rest unmoved saves one occupancy_check',
   check_setting: 'cdhub-admin › Check settings saves times a day and feeding age bands as breeding rules',
@@ -33,7 +33,12 @@ const tables = {
   household: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
   household_member: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
   subject_owner: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
-  sale: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' }
+  sale: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
+  fit_to_breed: { none: 'off until TABLE_ON_fit_to_breed is set; the Breed Better form that sends it (PR 911) adds its @live test', owner: 'owner (script switch)' },
+  inspection: { none: 'off until TABLE_ON_inspection is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  finding: { none: 'off until TABLE_ON_finding is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  credential: { none: 'off until TABLE_ON_credential is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  credential_version: { none: 'off until TABLE_ON_credential_version is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' }
 };
 
 // Actions on a table save (Sink.gs) and the dog-card, file, link, visit and score actions (Web.gs doPost). "read" is not a save.
@@ -59,7 +64,7 @@ const actions = {
   grant_give: 'cdhub-visits › Give a visit by card, now for X hours',
   grant_end: 'cdhub-visits › End now needs a reason, sends grant_end',
   grant_type_save: 'cdhub-visits › no types yet: a suggestion fills the form; Save sends a dated row',
-  grant_extend: { none: 'the hub Extend button has no test yet', owner: 'unowned (save audit follow-up)' },
+  grant_extend: 'cdhub-visits › Extend needs a reason and a later end, sends grant_extend',
   score_save: { none: 'switched off live (TABLE_ON_score_assessment) and no test drives Save score yet', owner: 'owner (switch) / save audit follow-up' },
   card_add: { none: 'no page sends it', owner: 'unowned' },
   subject_create: { none: 'no page sends it', owner: 'unowned' },
@@ -75,7 +80,9 @@ const actions = {
 
 // Saves that are one kind of check_log row but are their own job for the person tapping (the owner's list, 29 Nov 2026).
 const checks = {
-  medicine: 'staff-jobs › Medicine given on a dog scan asks for the medicine and dose'
+  medicine: 'staff-jobs › Medicine given on a dog scan asks for the medicine and dose',
+  room_clean: 'staff-clean-feed › a room scan: Done on Room clean saves one check_log row',
+  feeding: 'staff-clean-feed › a dog scan: Done on Feeding saves one check_log row'
 };
 
 module.exports = { tables, actions, checks };

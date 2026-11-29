@@ -281,7 +281,9 @@
       '.itm-lim{font-size:var(--fs-small)}.itm-lim.ok{color:var(--ljr-5-icon)}.itm-lim.no{color:var(--ljr-2-icon);font-weight:600}',
       '.itm-tick{color:var(--ljr-5-icon);font-weight:600}.pill.itm-g{border-color:var(--ljr-5-text)}',
       '.itm-row{flex-wrap:wrap}.itm-row>span:nth-child(2){flex:1 1 140px}.itm-row span.mut{flex:1 1 160px}.itm-row .pill{margin-left:auto}',
-      '.itm-form input[type=file]{min-height:44px;padding:6px 0}'
+      '.itm-form input[type=file]{min-height:44px;padding:6px 0}',
+      '.itm-proof{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.itm-proof legend{padding:0;margin-bottom:2px;font-size:var(--fs-small);color:var(--muted)}',
+      '.itm-form .itm-proof label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink);cursor:pointer}.itm-proof label.btn:focus-within{outline:2px solid var(--sel-bd)}'
     ].join('\n');
     document.head.appendChild(st);
   }());
@@ -358,7 +360,7 @@
       + '<label>Make<input name="make" value="' + e(it.make || '') + '"></label><label>Model<input name="model" value="' + e(it.model || '') + '"></label>'
       + '<label>Serial<input name="serial_no" value="' + e(it.serial_no || '') + '"></label>'
       + '<label>Made<input type="date" name="made_on" value="' + e(it.made_on || '') + '"></label><label>Expiry<input type="date" name="expires_on" value="' + e(it.expires_on || '') + '"></label>'
-      + '<label>Photo<input type="file" name="file" accept="image/*" capture="environment"></label>'
+      + proofPick(v, 'Photo')
       + '<label>or a link to it<input name="link" placeholder="https://"></label>'
       + '<label>Note<input name="note" value="' + e(it.note || '') + '"></label>'
       + '<div class="itm-btns"><button type="submit" class="btn yes">Save</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
@@ -384,10 +386,10 @@
     }
     if (S.form.indexOf('test:') === 0) h += testForm(v, it, S.form.slice(5));
     else if (S.form === 'move') h += '<form class="itm-form" data-itm-save="move"><p class="mut">Now: ' + e(x.place || 'no room') + (x.placeRow ? ' since ' + e(v.dmy(x.placeRow.from_date)) : '') + '</p><label>Move to<select name="area_id" required>' + areaOptions(v, '', true) + '</select></label><label>From<input type="date" name="from_date" required value="' + e(v.today) + '"></label><div class="itm-btns"><button type="submit" class="btn yes">Save</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
-    else if (S.form === 'archive') h += '<form class="itm-form" data-itm-save="archive"><label>Out of use from<input type="date" name="out_on" required value="' + e(v.today) + '" max="' + e(v.today) + '"></label><label>Why<select name="why"><option>Dead</option><option>Failed test</option><option>Replaced</option><option>Gone</option><option>Other</option></select></label><label>Note<input name="note"></label><div class="itm-btns"><button type="submit" class="btn yes">Archive</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
+    else if (S.form === 'archive') h += '<form class="itm-form" data-itm-save="archive"><label>Out of use from<input type="date" name="out_on" required value="' + e(v.today) + '" max="' + e(v.today) + '"></label><label>Why<select name="why"><option>Dead</option><option>Failed test</option><option>Replaced</option><option>Gone</option><option>Other</option></select></label><label>Note<input name="note"></label>' + proofPick(v, 'Proof (optional): a photo or PDF, e.g. the failed test') + '<div class="itm-btns"><button type="submit" class="btn yes">Archive</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
     else if (S.form === 'edit') h += addForm(v, it);
     // one tap for a photo and its date, any item (the owner 18 Nov 2026); saves the file and its link only, never an item change
-    else if (S.form === 'photo') h += '<form class="itm-form" data-itm-save="photo"><label>Photo<input type="file" name="file" accept="image/*" capture="environment" required></label><label>Date taken<input type="date" name="on" required value="' + e(v.today) + '" max="' + e(v.today) + '"></label><div class="itm-btns"><button type="submit" class="btn yes">Save</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
+    else if (S.form === 'photo') h += '<form class="itm-form" data-itm-save="photo">' + proofPick(v, 'Photo') + '<label>Date taken<input type="date" name="on" required value="' + e(v.today) + '" max="' + e(v.today) + '"></label><div class="itm-btns"><button type="submit" class="btn yes">Save</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
     if (x.s.lines.length) {
       h += '<h3>Tests</h3><table><thead><tr><th>test</th><th>last</th><th>next</th><th></th></tr></thead><tbody>' + x.s.lines.map(function (l) {
         return '<tr><td>' + e(l.label) + '</td><td>' + e(l.last ? v.dmy(l.last) : '—') + '</td><td>' + e(l.next ? v.dmy(l.next) : '—') + '</td><td>' + pill(l.st) + '</td></tr>';
@@ -421,7 +423,7 @@
       }).join('')
       + '<label>Result<select name="outcome" required><option value="ok">Pass</option><option value="concern">Fail</option></select></label>'
       + '<label>Who tested<input name="by" placeholder="e.g. G A Fire"></label>'
-      + '<label>Evidence: photo or certificate (PDF)<input type="file" name="file" accept="image/*,application/pdf" capture="environment"></label>'
+      + proofPick(v, 'Evidence: photo or certificate (PDF)')
       + '<label>This file is<select name="file_kind"><option value="evidence">A photo</option><option value="certificate">The certificate</option></select></label>'
       + '<label>or a link to it<input name="link" placeholder="https://"></label>'
       + '<label>Note (needed for a Fail)<input name="note"></label>'
@@ -441,12 +443,46 @@
       return r;
     });
   }
+  /* Proof on a phone (the owner 29 Nov 2026: "take image as well as upload"): an input with capture opens only the
+     camera on many phones, so every proof spot has two: Take photo (camera) and Choose photo or PDF (gallery, files).
+     Both are name="file"; the one last chosen is sent, and its data-src says how the file was got. */
+  /* What may be chosen and how big come from the owner's Settings rows file.types and file.max_bytes (29 Nov 2026,
+     "Settings rows, never code"); the page passes them as v.fileRules() -> {types, maxBytes}. No row: photos and PDFs. */
+  var EXT = { 'application/pdf': 'pdf', 'image/heic': 'heic', 'image/heif': 'heif', 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg',
+    'application/msword': 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.ms-excel': 'xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx' };
+  function rulesOf(v) { var r = null; try { r = v && v.fileRules ? v.fileRules() : null; } catch (x) { r = null; } return { types: r && r.types && r.types.length ? r.types : null, maxBytes: r && r.maxBytes > 0 ? r.maxBytes : 0 }; }
+  function mimeOf(file) {
+    if (file.type) return String(file.type).toLowerCase();
+    var end = String(file.name || '').split('.').pop().toLowerCase();
+    return Object.keys(EXT).filter(function (m) { return EXT[m] === end; })[0] || '';
+  }
+  function proofPick(v, label) {
+    var r = rulesOf(v), t = r.types;
+    var accept = t ? t.concat(t.map(function (x) { return EXT[x] ? '.' + EXT[x] : ''; }).filter(Boolean)).join(',') : 'image/*,application/pdf';
+    var word = t && t.some(function (x) { return !/^image\/|^application\/pdf$/.test(x); }) ? 'Choose photo or file' : 'Choose photo or PDF';
+    return '<fieldset class="itm-proof" data-proof-pick><legend>' + v.esc(label) + '</legend>'
+      + '<label class="btn">Take photo<input type="file" name="file" data-src="camera" accept="image/*" capture="environment" class="sr"></label>'
+      + '<label class="btn">' + word + '<input type="file" name="file" data-src="upload" accept="' + v.esc(accept) + '" class="sr"></label>'
+      + '<span class="mut" data-proof-name aria-live="polite"></span></fieldset>';
+  }
+  /** The file to send from a form: the input last chosen, else the first that holds one. */
+  function chosenFile(form) {
+    var all = form.querySelectorAll ? form.querySelectorAll('input[type=file][name=file]') : [form.querySelector && form.querySelector('input[type=file][name=file]')];
+    var els = Array.prototype.slice.call(all).filter(function (x) { return x && x.files && x.files[0]; });
+    var el = els.filter(function (x) { return x.hasAttribute('data-picked'); })[0] || els[0];
+    return el ? { el: el, file: el.files[0] } : null;
+  }
   /** A photo is shrunk to 1600px JPEG on the device; a PDF goes as it is. Resolves {mime, b64} or null. */
-  function readFile(file) {
+  function readFile(file, rules) {
     if (!file) return Promise.resolve(null);
+    var r = rules || { types: null, maxBytes: 0 }, mime = mimeOf(file);
     var asB64 = function (blob) { return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); }; fr.onerror = no; fr.readAsDataURL(blob); }); };
-    if (file.type === 'application/pdf') return asB64(file).then(function (b) { return { mime: 'application/pdf', b64: b }; });
-    if (!/^image\//.test(file.type)) return Promise.reject(new Error('Choose a photo or a PDF.'));
+    if (r.types && mime && r.types.indexOf(mime) < 0) return Promise.reject(new Error('That kind of file is not allowed (Settings: file types).'));
+    if (r.maxBytes && file.size > r.maxBytes && !/^image\/(jpeg|png|webp)$/.test(mime)) return Promise.reject(new Error('That file is too large (Settings: file size).'));
+    // a PDF, an iPhone HEIC (most browsers cannot draw it; Drive shows it) or an allowed document is kept as it is
+    if (mime === 'application/pdf' || /^image\/hei[cf]$/.test(mime) || (r.types && mime && !/^image\//.test(mime))) return asB64(file).then(function (b) { return { mime: mime, b64: b, raw: true }; });
+    if (!/^image\//.test(mime)) return Promise.reject(new Error(r.types ? 'That kind of file is not allowed (Settings: file types).' : 'Choose a photo or a PDF.'));
     return new Promise(function (ok, no) {
       var img = new Image(), url = URL.createObjectURL(file);
       img.onload = function () {
@@ -474,7 +510,7 @@
       file and returns its files id; link_add (STAFF) joins it. Two calls: if the link fails the file waits unlinked and
       sending again re-uses it (same bytes = same id). Resolves null when there is nothing to send. */
   function fileAdd(v, form, d, fromTable, fromId, kindKey) {
-    var el = form.querySelector('input[type=file][name=file]'), file = el && el.files && el.files[0];
+    var pk = chosenFile(form), el = pk && pk.el, file = pk && pk.file;
     if (!file && !d.link) return Promise.resolve(null);
     if (!v.sinkSend) return Promise.resolve({ ok: false, message: 'Saving is not set up on this device.' });
     var join = function (r) {
@@ -484,10 +520,11 @@
       return linkAdd(v, { from_table: fromTable, from_id: fromId, to_table: 'files', to_id: res.id, role: kindKey, from_date: v.today });
     };
     if (!file) return /^https:\/\//.test(d.link) ? v.sinkSend({ action: 'file_add', fields: { kind: 'link', url: d.link, source: 'link' } }).then(join) : Promise.resolve({ ok: false, message: 'A link starts with https://' });
-    return readFile(file).then(function (f) {
-      if (f.b64.length > 1800000) throw new Error('That file is too large. Use a smaller photo or PDF.');
+    var rules = rulesOf(v);
+    return readFile(file, rules).then(function (f) {
+      if (!rules.maxBytes && f.b64.length > 1800000) throw new Error('That file is too large. Use a smaller photo or PDF.');
       S.msg = 'Sending the file…'; v.redraw();
-      return v.sinkSend({ action: 'file_add', fields: { kind: f.mime === 'application/pdf' ? 'upload' : 'photo', mime: f.mime, data_base64: f.b64, name: file.name || '', taken_on: d.on || v.today, source: el.hasAttribute('capture') ? 'camera' : 'upload' } });
+      return v.sinkSend({ action: 'file_add', fields: { kind: /^image\//.test(f.mime) ? 'photo' : 'upload', mime: f.mime, data_base64: f.b64, name: file.name || '', taken_on: d.on || v.today, source: el.getAttribute('data-src') || 'upload' } });
     }).then(join);
   }
   function why(r) { if (!r) return 'Not saved.'; if (r instanceof Error) return r.message; if (r.fields) return Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' '); return r.message || 'Not saved.'; }
@@ -515,7 +552,7 @@
     var kind = form.getAttribute('data-itm-save'), d = {};
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) d[el.name] = t(el.value); });
     var done = function (id, msg) { S.busy = false; S.form = ''; S.msg = msg; if (id) S.ticks[id] = true; v.redraw(); };
-    var hadFile = !!(form.querySelector('input[type=file]') && form.querySelector('input[type=file]').files && form.querySelector('input[type=file]').files.length);
+    var hadFile = !!chosenFile(form);
     // a refused save keeps what was typed (the page redraws from rows, so the answers are put back); a chosen file
     // cannot be put back by a page, so it says so
     var fail = function (r) {
@@ -551,6 +588,7 @@
         done(S.open, 'Saved.');
       }, fail);
     } else if (kind === 'photo') {
+      if (!hadFile) return fail({ message: 'Take a photo or choose one first.' });
       fileAdd(v, form, d, 'items', S.open, 'main').then(function (r) { if (!r || !r.ok) return fail(r); done(S.open, 'Saved.'); }, fail);
     } else if (kind === 'archive') {
       var y = list(v.T, v.today).filter(function (z) { return z.it.id === S.open; })[0];
@@ -558,7 +596,13 @@
       var from = (y && y.useRow && y.useRow.from_date) || day(y && y.it.first_at) || toDate;
       if (from > toDate) from = toDate;
       post(v, 'requirement', { need_type: NEED, target_table: 'items', target_id: S.open, from_date: from, to_date: toDate, source: d.why + (d.note ? ': ' + d.note : '') })
-        .then(function (r) { if (!r || !r.ok) return fail(r); done(S.open, 'Archived.'); }, fail);
+        .then(function (r) {
+          if (!r || !r.ok) return fail(r);
+          // proof of why (the owner 29 Nov 2026), joined to the archive row as evidence; the archive stands either way
+          var rid = r.result && r.result.id;
+          if (!rid || !hadFile) return done(S.open, 'Archived.');
+          after([fileAdd(v, form, d, 'requirement', rid, 'evidence')], S.open, function (id, msg) { done(id, msg.replace(/^Saved\./, 'Archived.')); });
+        }, fail);
     } else if (kind === 'test') {
       var key = form.getAttribute('data-key'), ty = typeOn(v.T, key, d.on), values = {}, reads = [];
       if (!ty) return fail({ message: 'That test was not in force on that day.' });
@@ -669,6 +713,12 @@
     });
     main.addEventListener('change', function (ev) {
       var el = ev.target;
+      var pick = el.closest && el.type === 'file' && el.closest('[data-proof-pick]');
+      if (pick) {   // one file per proof spot: the other input is cleared, and the chosen file is named
+        Array.prototype.forEach.call(pick.querySelectorAll('input[type=file]'), function (x) { if (x !== el) { x.value = ''; x.removeAttribute('data-picked'); } });
+        if (el.files && el.files[0]) el.setAttribute('data-picked', '1'); else el.removeAttribute('data-picked');
+        var nm = pick.querySelector('[data-proof-name]'); if (nm) nm.textContent = el.files && el.files[0] ? 'Chosen: ' + (el.files[0].name || 'photo') : '';
+      }
       if (el.hasAttribute && el.hasAttribute('data-itm-teston')) {
         var f0 = el.form, keep = {};
         if (f0) Array.prototype.forEach.call(f0.elements, function (x) { if (x.name && x.type !== 'file') keep[x.name] = x.value; });

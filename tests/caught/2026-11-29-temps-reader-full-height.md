@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Read with camera never read the common black LCD min/max unit (every digit full height with a decimal point): the default layout only took a half-height tenths digit | the full-height-digit min/max unit is read with the default layout, through glare and tilt, never a wrong number (cdhub/staff/modules/temperature/test/reader.test.mjs) |
