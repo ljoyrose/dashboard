@@ -133,7 +133,7 @@ test.describe('CD Hub: items, click by click', () => {
     await page.locator('[name="by"]').fill('Pretend Testers Ltd');
     await page.locator('[name="file_kind"]').selectOption('certificate');
     const pdf = path.join(os.tmpdir(), 'pretend-cert.pdf'); fs.writeFileSync(pdf, PDF);
-    await page.locator('form[data-itm-save="test"] input[type="file"]').setInputFiles(pdf);
+    await page.locator('form[data-itm-save="test"] input[type="file"][data-src="upload"]').setInputFiles(pdf);
     await page.locator('form[data-itm-save="test"] button[type="submit"]').click();
     await expect(card(page).locator('[role="status"]')).toHaveText('Saved.');
     await expect(card(page).locator('.itm-tick')).toBeVisible();
@@ -262,8 +262,8 @@ test.describe('CD Hub: items, click by click', () => {
     await page.locator('#itmPage .itm-row', { hasText: 'Pretend heater' }).click();
     await card(page).locator('[data-itm-form="photo"]').click();
     const f = page.locator('form[data-itm-save="photo"]');
-    await expect(f.locator('input[type="file"]')).toHaveAttribute('capture', 'environment');
-    await f.locator('input[type="file"]').setInputFiles({ name: 'heater.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+    await expect(f.locator('input[type="file"][data-src="camera"]')).toHaveAttribute('capture', 'environment');
+    await f.locator('input[type="file"][data-src="camera"]').setInputFiles({ name: 'heater.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
     await f.locator('input[name="on"]').fill('2026-11-17');
     await f.locator('button[type="submit"]').click();
     await expect(card(page).locator('.itm-tick')).toBeVisible();
@@ -277,6 +277,52 @@ test.describe('CD Hub: items, click by click', () => {
     await expect(card(page)).toContainText('17 Nov 2026');
     const box = await card(page).locator('[data-itm-form="photo"]').boundingBox();
     expect(box.x + box.width).toBeLessThanOrEqual(390);
+  });
+
+  // the owner 29 Nov 2026: "take image as well as upload ... currently I can't do this in many places". An input with
+  // capture="environment" opens only the camera on many phones, so a gallery photo or a PDF certificate could not be picked.
+  test('every proof spot on Items offers Take photo and Choose file (photo or PDF); a chosen PDF saves as an upload @regression @live', async ({ page, guard }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sent = await open(page, guard);
+    const spots = async (form) => {
+      const f = page.locator(form);
+      const take = f.locator('input[type="file"][data-src="camera"]'), choose = f.locator('input[type="file"][data-src="upload"]');
+      await expect(take).toHaveCount(1);
+      await expect(take).toHaveAttribute('capture', 'environment');
+      await expect(choose).toHaveCount(1);
+      expect(await choose.getAttribute('capture')).toBeNull();      // no capture: the phone offers its gallery and files
+      expect(await choose.getAttribute('accept')).toContain('application/pdf');
+      await expect(f.getByText('Take photo', { exact: true })).toBeVisible();
+      await expect(f.getByText('Choose photo or PDF', { exact: true })).toBeVisible();
+    };
+    await page.locator('#itmPage .itm-row', { hasText: 'Pretend heater' }).click();
+    await card(page).locator('[data-itm-form="photo"]').click();
+    await spots('form[data-itm-save="photo"]');
+    await card(page).locator('[data-itm-form="edit"]').click();
+    await spots('form[data-itm-save="edit"]');
+    await page.locator('form[data-itm-save="edit"] [data-itm-form=""]').click();
+    await card(page).locator('[data-itm-open=""]').click();                       // back to the list
+    await page.locator('#itmPage .itm-row', { hasText: 'Pretend kettle' }).click();
+    await page.locator('[data-itm-form="test:pretend_pat"]').click();
+    await spots('form[data-itm-save="test"]');
+    await page.locator('form[data-itm-save="test"] [data-itm-form=""]').click();
+    await card(page).locator('[data-itm-open=""]').click();
+    // the Photo button: a PDF chosen from files is sent as an upload, from the Choose input
+    await page.locator('#itmPage .itm-row', { hasText: 'Pretend heater' }).click();
+    await card(page).locator('[data-itm-form="photo"]').click();
+    const f = page.locator('form[data-itm-save="photo"]');
+    await f.locator('button[type="submit"]').click();
+    await expect(card(page).locator('[role="status"]')).toHaveText('Take a photo or choose one first.');
+    expect(sent.some((b) => b.action === 'file_add')).toBe(false);
+    const pdf = path.join(os.tmpdir(), 'pretend-heater-cert.pdf'); fs.writeFileSync(pdf, PDF);
+    await f.locator('input[type="file"][data-src="upload"]').setInputFiles(pdf);
+    await expect(f.locator('[data-proof-name]')).toHaveText('Chosen: pretend-heater-cert.pdf');
+    await f.locator('button[type="submit"]').click();
+    await expect(card(page)).toContainText('Saved.');
+    const fa = sent.find((b) => b.action === 'file_add');
+    expect([fa.fields.kind, fa.fields.mime, fa.fields.source]).toEqual(['upload', 'application/pdf', 'upload']);
+    const small = await page.evaluate(() => Array.from(document.querySelectorAll('#itmCard .itm-proof label.btn')).filter((b) => b.getBoundingClientRect().height < 44).length);
+    expect(small).toBe(0);
   });
   for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'laptop', width: 1280, height: 800 }]) {
     test(size.name + ': Move on an item lists every room in its group, shows where it is now, adds a dated row and ends the old one (18 Nov 2026)', async ({ page, guard }) => {
