@@ -82,7 +82,7 @@ test.describe('CD Hub dog photos', () => {
     await empty.locator('[data-photo-open]').click();
     await expect(empty.locator('[data-photo-menu] label')).toHaveText(['Take', 'Upload']);
     await expect(empty.locator('input[data-photo-src="camera"]')).toHaveAccessibleName('Take a photo');
-    await expect(empty.locator('input[data-photo-src="upload"]')).toHaveAccessibleName('Upload a photo');
+    await expect(empty.locator('input[data-photo-src="upload"]')).toHaveAccessibleName('Upload photos');
     const chooser = page.waitForEvent('filechooser');
     await empty.locator('label[data-photo-upload]').click();
     const opened = await chooser;
@@ -108,10 +108,11 @@ test.describe('CD Hub dog photos', () => {
     const w = guard.world;
     w.file('drv-photo-new', 'new.png', '', { mimeType: 'image/png' });
     w.byId('drv-photo-new').thumbnailLink = 'https://example.com/pretend-dog-new.png';
-    let body = null;
+    const bodies = [];
     await page.route(SINK, async (route) => {
-      body = JSON.parse(route.request().postData() || '{}');
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', subject_id: 'sub-x2', file_id: 'drv-photo-new' } }) });
+      const b = JSON.parse(route.request().postData() || '{}'); bodies.push(b);
+      const result = b.action === 'file_add' ? { status: 'saved', id: 'fil-new', drive_file_id: 'drv-photo-new' } : { status: 'saved', id: 'lnk-new' };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result }) });
     });
     await page.evaluate((url) => {
       localStorage.setItem('cdhub.sink.url', url);
@@ -122,13 +123,42 @@ test.describe('CD Hub dog photos', () => {
     await card(page, 'Pretend Two').locator('input[data-photo-src="upload"]').setInputFiles(png);
     await page.locator('[data-crop-use]').click();
     await expect(card(page, 'Pretend Two').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-new');
-    expect(body.action).toBe('dog_photo');
-    expect(body.fields.subject_id).toBe('sub-x2');
-    expect(body.fields.mime).toBe('image/jpeg');
-    expect(body.fields.image_base64.length).toBeGreaterThan(20);
-    expect(JSON.stringify(body)).not.toContain('FOLDER');
+    expect(bodies.map((x) => x.action)).toEqual(['file_add', 'link_add']);
+    expect(bodies[0].fields.mime).toBe('image/jpeg');
+    expect(bodies[0].fields.data_base64.length).toBeGreaterThan(20);
+    expect(bodies[1].fields).toMatchObject({ from_id: 'sub-x2', role: 'main', to_id: 'fil-new' });   // no photo on the card: the first becomes main
+    expect(JSON.stringify(bodies)).not.toContain('FOLDER');
     await expect(card(page, 'Pretend One').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-pretend');
     await expect(card(page, 'Pretend Two').locator('.nm')).toHaveText('Pretend Two');
+  });
+
+  test('several pictures at once are added to the gallery with no crop step; the main photo is never changed', async ({ page, guard }) => {
+    await openDogs(page, guard);
+    guard.world.file('drv-photo-new', 'new.png', '', { mimeType: 'image/png' });
+    guard.world.byId('drv-photo-new').thumbnailLink = 'https://example.com/pretend-dog-new.png';
+    const bodies = [];
+    await page.route(SINK, async (route) => {
+      const b = JSON.parse(route.request().postData() || '{}'); bodies.push(b);
+      const result = b.action === 'file_add' ? { status: 'saved', id: 'fil-new-' + bodies.length, drive_file_id: 'drv-photo-new' } : { status: 'saved', id: 'lnk-new-' + bodies.length };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result }) });
+    });
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    const png = path.join(os.tmpdir(), 'pretend-dog-photo.png');
+    fs.writeFileSync(png, PNG);
+    const files = [1, 2, 3].map((n) => ({ name: 'pretend-' + n + '.png', mimeType: 'image/png', buffer: fs.readFileSync(png) }));
+    // Pretend One already shows a photo: all three go to the gallery, none becomes main
+    await card(page, 'Pretend One').locator('input[data-photo-src="upload"]').setInputFiles(files);
+    await expect(card(page, 'Pretend One').locator('[data-photo-msg]')).toContainText('3 of 3 added to the gallery');
+    await expect(card(page, 'Pretend One').locator('[data-photo-msg]')).toContainText('The main photo is unchanged');
+    await expect(page.locator('.pcrop')).toHaveCount(0);
+    expect(bodies.map((x) => x.action)).toEqual(['file_add', 'link_add', 'file_add', 'link_add', 'file_add', 'link_add']);
+    expect(bodies.filter((x) => x.action === 'link_add').map((x) => x.fields.role)).toEqual(['gallery', 'gallery', 'gallery']);
+    await expect(card(page, 'Pretend One').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-pretend');
+    // Pretend Two has no photo: the first becomes main, the rest go to the gallery
+    bodies.length = 0;
+    await card(page, 'Pretend Two').locator('input[data-photo-src="upload"]').setInputFiles(files);
+    await expect(card(page, 'Pretend Two').locator('[data-photo-msg]')).toContainText('3 of 3 added to the gallery');
+    expect(bodies.filter((x) => x.action === 'link_add').map((x) => x.fields.role)).toEqual(['main', 'gallery', 'gallery']);
   });
 
   test('a failed upload says so on the card and leaves the card as it was', async ({ page, guard }) => {
@@ -145,7 +175,7 @@ test.describe('CD Hub dog photos', () => {
     const two = card(page, 'Pretend Two');
     await two.locator('input[data-photo-src="upload"]').setInputFiles(png);
     await page.locator('[data-crop-use]').click();
-    await expect(two.locator('[data-photo-msg]')).toHaveText('Dog photos are not set up yet.');
+    await expect(two.locator('[data-photo-msg]')).toHaveText('Not sent yet, will retry');   // the save is kept on the phone and retried
     await expect(two.locator('img.dogphoto')).toHaveCount(0);
     await expect(two.locator('[data-paw]')).toBeVisible();
     await expect(two.locator('.nm')).toHaveText('Pretend Two');

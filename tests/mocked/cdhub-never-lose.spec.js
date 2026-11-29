@@ -33,6 +33,8 @@ function answer(body) {
     : { ok: false, code: 'NO_CODE', message: 'Enter your staff code.' };
   const who = WHO[body.code];
   if (!who) return { ok: false, code: 'BAD_CODE', message: 'That staff code was not recognised.' };
+  if (body.action === 'file_add') return { ok: true, result: { status: 'saved', id: 'fil-new', drive_file_id: 'drv-photo-new', who, at: '2026-11-13T10:00:00+00:00' } };
+  if (body.action === 'link_add') return { ok: true, result: { status: 'saved', id: 'lnk-new', who, at: '2026-11-13T10:00:00+00:00' } };
   if (body.action === 'dog_photo') return { ok: true, result: { status: 'saved', subject_id: body.fields.subject_id, file_id: 'drv-photo-new', who, at: '2026-11-13T10:00:00+00:00' } };
   return { ok: true, result: { status: 'saved', id: 'occ-new', who, at: '2026-11-13T10:00:00+00:00' } };
 }

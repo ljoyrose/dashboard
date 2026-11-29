@@ -30,14 +30,15 @@ test.describe('CD Hub dog photo: crop, then shrink', () => {
     await dlg.locator('[data-crop-rotate]').click();
     await dlg.locator('[data-crop-use]').click();
     await expect(dlg).toHaveCount(0);
-    await expect.poll(() => bodies.length).toBe(1);
+    await expect.poll(() => bodies.length).toBe(2);
     const f = bodies[0].fields;
-    expect(bodies[0].action).toBe('dog_photo');
-    expect(f.subject_id).toBe('sub-x2');
+    expect(bodies[0].action).toBe('file_add');
+    expect(bodies[1].action).toBe('link_add');
+    expect(bodies[1].fields).toMatchObject({ from_id: 'sub-x2', role: 'main' });   // the card had no photo: the first becomes main
     expect(f.mime).toBe('image/jpeg');
-    expect(f.image_base64.length).toBeLessThanOrEqual(350000);
-    expect(f.image_base64.slice(0, 4)).toBe('/9j/');   // JPEG
-    expect(await jpegSize(page, f.image_base64)).toEqual([800, 800]);
+    expect(f.data_base64.length).toBeLessThanOrEqual(350000);
+    expect(f.data_base64.slice(0, 4)).toBe('/9j/');   // JPEG
+    expect(await jpegSize(page, f.data_base64)).toEqual([800, 800]);
     await expect(page.locator('#rows article.dc img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-new');
   });
 
