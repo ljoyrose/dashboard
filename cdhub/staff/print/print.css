@@ -184,3 +184,14 @@
 .pick-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.pick-n{margin-right:auto}
 .pick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px 12px}
 .pick-item{display:flex;gap:6px;align-items:center;min-height:32px}
+/* Areas and dogs (by cabin), the owner 29 Nov 2026: A4 portrait, one block per area, a page break only where an area would split */
+.sheet.areadogs{display:block;color:#141413}
+.areadogs .ad-head h2{margin:0 0 2px}.areadogs .ad-head p{margin:0 0 8px;font-size:13px}
+.areadogs .ad-area{border:1px solid #C7C0B4;border-radius:8px;padding:6px 10px;margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}
+.areadogs .ad-area h3{margin:0 0 4px;font-size:16px}
+.areadogs .ad-space{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 4px;font-size:13px}
+.areadogs .ad-space div{display:flex;gap:4px}.areadogs .ad-space dt{font-weight:600}.areadogs .ad-space dd{margin:0}
+.areadogs .ad-area[data-status="over"] [data-k="check"] dd{font-weight:700}
+.areadogs .ad-dogs{width:100%;border-collapse:collapse;font-size:13px}
+.areadogs .ad-dogs th,.areadogs .ad-dogs td{text-align:left;padding:2px 6px;border-top:1px solid #C7C0B4}
+@media print{ .sheet.areadogs{font-size:13px} }   /* A4 portrait: the page rule above */

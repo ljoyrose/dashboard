@@ -1092,7 +1092,8 @@ var TABLES = {
       if (row.to_date && row.effective_from && !errors.to_date && !errors.effective_from && row.to_date < row.effective_from) {
         errors.to_date = 'The end date cannot be before the start date.';
       }
-      if (row.rule_key && !/^[a-z][a-z0-9_.\-]{1,99}$/.test(row.rule_key)) errors.rule_key = 'Use lower-case letters, numbers, dots, dashes and underscores, e.g. size_from_kg.medium.';
+      // A role inside the key is in capitals (nav.home.OWNER.<card>, nav.tab.OWNER.*, nav.first.OWNER.*): allowed after the first letter.
+      if (row.rule_key && !/^[a-z][A-Za-z0-9_.\-]{1,99}$/.test(row.rule_key)) errors.rule_key = 'Start with a lower-case letter; then letters, numbers, dots, dashes and underscores, e.g. size_from_kg.medium or nav.tab.OWNER.round.';
       var lim = BREEDING_RULE_LIMITS_[row.rule_key];
       if (lim && row.value !== '' && !errors.value) {
         if (!/^\d{1,3}$/.test(row.value)) errors.value = 'Use a whole number from 0 to 999.';
@@ -1251,6 +1252,53 @@ var TABLES = {
     dupKey: ['subject_id', 'person_id', 'deposit_date', 'sold_on'], dupTimeCol: null,
     stamp: function () {},
     checkRow: function () {}
+  },
+
+  // ---------------------------------------------------------------- fit_to_breed
+  // 29 Nov 2026: the vet's Fit to Breed form, one row per dog per vet check, so Breed Better can save what it scores
+  // (clinical exam, conformation, history, body condition, handling). Columns are the live header, column for column.
+  // Finding words are the owner's rule words (BLD-score_point answer_match), so they are kept as lower-case keys, not a
+  // list here. Owner only; off until TABLE_ON_fit_to_breed is set. Rows are only added: a later row for the same dog wins.
+  fit_to_breed: {
+    key: 'fit_to_breed',
+    file: 'BLD-fit_to_breed.csv',
+    idPrefix: 'ftb',
+    columns: ['id', 'tenant_id', 'subject_id', 'assessed_on', 'outcome', 'clinical_finding', 'conformation_meets', 'history_finding', 'bcs',
+              'handling_finding', 'conditions', 'vet_name', 'practice', 'document_id', 'entered_by', 'entered_at', 'notes', 'axis', 'valid_until'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id:         { type: 'ref', lookup: 'subject', required: true },
+      assessed_on:        { type: 'date', required: true },
+      outcome:            { type: 'text' },
+      clinical_finding:   { type: 'text' },
+      conformation_meets: { type: 'number' },
+      history_finding:    { type: 'text' },
+      bcs:                { type: 'number' },
+      handling_finding:   { type: 'text' },
+      conditions:         { type: 'text' },
+      vet_name:           { type: 'text' },
+      practice:           { type: 'text' },
+      document_id:        { type: 'text' },
+      notes:              { type: 'text' },
+      valid_until:        { type: 'date' }
+    },
+    dupKey: ['subject_id', 'assessed_on', 'outcome', 'clinical_finding', 'conformation_meets', 'history_finding', 'bcs', 'handling_finding'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.entered_at = ctx.nowIso; row.entered_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      ['outcome', 'clinical_finding', 'history_finding', 'handling_finding'].forEach(function (c) { checkKindKey_(row, errors, c, 'normal'); });
+      var n = row.conformation_meets;
+      if (!errors.conformation_meets && n !== '' && !(/^\d+$/.test(n) && +n <= 10)) errors.conformation_meets = 'How many of the 10 points are met: a whole number from 0 to 10.';
+      var b = row.bcs;
+      if (!errors.bcs && b !== '' && !(/^\d+$/.test(b) && +b >= 1 && +b <= 9)) errors.bcs = 'Body condition is a whole number from 1 to 9.';
+      if (!errors.valid_until && row.valid_until !== '' && !errors.assessed_on && row.valid_until < row.assessed_on) errors.valid_until = 'It cannot run out before the vet check.';
+      if (!errors.document_id && row.document_id !== '' && !ID_RE_.test(row.document_id)) errors.document_id = 'That is not a valid id.';
+    }
   }
 };
 

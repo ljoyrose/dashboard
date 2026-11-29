@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Breed Better "Save result" said the result was entered but saved nothing, and the screen showed the internal check_type_id matcher | "Breed Better Save result: a job-log check saves one check_log row" (tests/mocked/bb-save-result.spec.js) |

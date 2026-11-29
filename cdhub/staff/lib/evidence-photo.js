@@ -3,9 +3,10 @@
  *
  * Used after a Done save (staff Jobs, CD Hub Done today) and by the Temps keep-photo setting.
  *
- * The record is ALWAYS saved first. The photo is optional: Take photo (the live camera, one still), Choose photo (a
- * picture already on the phone) or Skip. It goes through the save script only, in two steps:
- *   file_add  (kind photo, image/jpeg)                   -> the private Shared Drive folder, one BLD-files row
+ * The record is ALWAYS saved first. The photo is optional: Take photo (the live camera, one still), Choose photo or PDF (a
+ * picture or a PDF already on the phone, e.g. a certificate) or Skip. Take photo is offered for an earlier record too
+ * (the owner 29 Nov 2026: "take image as well as upload" everywhere proof is needed; a photo of the paper page is proof). It goes through the save script only, in two steps:
+ *   file_add  (kind photo, image/jpeg; or kind upload, application/pdf, sent as it is) -> the private Shared Drive folder, one BLD-files row
  *   link_add  <from_table>/<record id> -> files/<file id>, role evidence   (one link per record, e.g. per dog)
  * Nothing is written to the phone's camera roll or the page's storage. The picture is shrunk to at most 1600 px.
  * If the photo cannot be kept, the person is told why ("Photo not kept: <reason>") and the record still stands.
@@ -17,7 +18,7 @@
  *
  * What the save script needs (otherwise it refuses and the reason is shown; the record stays saved):
  *   Script Properties FILES_FOLDER_ID, TABLE_ON_files = true, TABLE_ON_links = true;
- *   rule rows file.types (image/jpeg), file.who_may, link_kind.evidence, link_kind.evidence.who_may,
+ *   rule rows file.types (image/jpeg, and application/pdf for PDFs), file.who_may, link_kind.evidence, link_kind.evidence.who_may,
  *   link_kind.evidence.from_tables (must include each from_table used: area_reading, check_log), or no row = any.
  *
  * API (window.BLDEvidencePhoto; module.exports in Node):
@@ -25,8 +26,8 @@
  *   doneOn(rules, typeKey, day)       offer a photo after this job's Done?
  *   staffSender(save)                 a sender from a BLDSave instance (save.act)
  *   offer(host, o) -> stop()          draws the offer into host. o: send (a sender: {fileAdd(fields), linkAdd(fields)},
- *       each resolving {ok, id, message}), fromTable, fromIds (array of record ids), day (YYYY-MM-DD), past (no live
- *       camera), name (file name), source, and optional words: title, hint, kept, notKept(reason), cls.
+ *       each resolving {ok, id, message}), fromTable, fromIds (array of record ids), day (YYYY-MM-DD), past (an earlier
+ *       record: kept for the words only; Take photo still shows), name (file name), source, and optional words: title, hint, kept, notKept(reason), cls.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -34,7 +35,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var MAX_SIDE = 1600, QUALITY = 0.75, DONE_KEY = 'job.done_photo';
+  var MAX_SIDE = 1600, QUALITY = 0.75, DONE_KEY = 'job.done_photo', PDF_MAX_B64 = 1800000;   // about 1.3 MB of PDF, as on Items
 
   function ymd(v) { var s = String(v == null ? '' : v).slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
 
@@ -107,13 +108,13 @@
     var msg = h('p', { class: 'msg', role: 'status' });
     var camBox = h('div');
     var takeBtn = h('button', { class: 'btn', type: 'button', text: 'Take photo', onclick: startCam });
-    var file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
-    var chooseBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Choose photo', onclick: function () { file.click(); } });
+    var file = h('input', { type: 'file', accept: 'image/*,application/pdf', hidden: true });   // no capture: the phone offers its gallery and files
+    var chooseBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Choose photo or PDF', onclick: function () { file.click(); } });
     var skipBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Skip', onclick: function () { stop(); box.remove(); } });
     var box = h('div', { class: 'card ev-photo ' + (o.cls || ''), 'data-ev-photo': '1', 'data-evidence': o.fromTable || '' }, [
       h('div', { class: 'nm', text: o.title || 'Add photo' }),
       o.hint ? h('p', { class: 'sub', text: o.hint }) : null,
-      h('div', { class: 'tg-row ev-row' }, [o.past ? null : takeBtn, chooseBtn, skipBtn].filter(Boolean)),
+      h('div', { class: 'tg-row ev-row' }, [takeBtn, chooseBtn, skipBtn]),
       file, camBox, msg
     ]);
     host.appendChild(box);
@@ -125,7 +126,7 @@
     function startCam() {
       if (busy) return;
       stop();
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setMsg(msg, 'This phone cannot use the camera here. Use Choose photo.', 'warn'); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setMsg(msg, 'This phone cannot use the camera here. Use Choose photo or PDF.', 'warn'); return; }
       var video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-label': 'Camera view for the photo' });
       video.muted = true;
       var snap = h('button', { class: 'btn', type: 'button', text: 'Keep this photo', onclick: function () {
@@ -136,12 +137,23 @@
       camBox.appendChild(h('div', { class: 'tg-cam ev-cam' }, [video])); camBox.appendChild(snap);
       navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } })
         .then(function (s) { stream = s; video.srcObject = s; var p = video.play(); if (p && p.catch) p.catch(function () {}); setMsg(msg, o.camHint || ''); })
-        .catch(function () { stop(); setMsg(msg, 'Camera not allowed. Use Choose photo.', 'warn'); });
+        .catch(function () { stop(); setMsg(msg, 'Camera not allowed. Use Choose photo or PDF.', 'warn'); });
     }
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; file.value = '';
       if (!f || busy) return;
-      var img = new Image(), rd = new FileReader();
+      var rd = new FileReader();
+      if (f.type === 'application/pdf') {   // a PDF (a certificate, a scanned sheet) is kept as it is
+        rd.onload = function () {
+          var b64 = String(rd.result).split(',')[1] || '';
+          if (b64.length > PDF_MAX_B64) { setMsg(msg, 'That PDF is too large. Use a smaller one, or take a photo of it.', 'bad'); return; }
+          send(b64, 'application/pdf');
+        };
+        rd.onerror = function () { setMsg(msg, 'That PDF could not be read.', 'bad'); };
+        rd.readAsDataURL(f);
+        return;
+      }
+      var img = new Image();
       rd.onload = function () {
         img.onload = function () { img.onload = img.onerror = null; send(toJpeg(img, img.naturalWidth, img.naturalHeight)); img.src = ''; };   // clearing src can fire onerror: detach first
         img.onerror = function () { setMsg(msg, 'That picture could not be read.', 'bad'); };
@@ -151,11 +163,13 @@
     });
 
     /* one file, then one link per record; a retry re-uses the kept file and links only what is still missing */
-    function send(b64) {
+    function send(b64, mime) {
+      var pdf = mime === 'application/pdf';
       busy = true; setMsg(msg, 'Keeping photo...');
       [takeBtn, chooseBtn, skipBtn].forEach(function (b) { b.disabled = true; });
       var first = fileId ? Promise.resolve({ ok: true, id: fileId })
-        : o.send.fileAdd({ kind: 'photo', mime: 'image/jpeg', data_base64: b64, name: o.name || 'photo.jpg', taken_on: o.day, source: o.source || 'Done' });
+        : o.send.fileAdd({ kind: pdf ? 'upload' : 'photo', mime: pdf ? 'application/pdf' : 'image/jpeg', data_base64: b64,
+          name: pdf ? String(o.name || 'photo.jpg').replace(/\.[a-z0-9]+$/i, '') + '.pdf' : (o.name || 'photo.jpg'), taken_on: o.day, source: o.source || 'Done' });
       first.then(function (r) {
         if (!r || !r.ok) throw r;
         fileId = r.id;

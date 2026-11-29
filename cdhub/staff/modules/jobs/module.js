@@ -18,6 +18,12 @@
     return 'As needed';
   }
   function isDue(j) { return j.status === 'late' || j.status === 'today' || j.status === 'never'; }
+  /* One line for all dogs (the owner 29 Nov 2026: "I just need one line for Health check: all dogs, so the tick shows; the
+     same with Exercise"). On the site list these jobs start with every dog on site ticked, untick only a dog left out, and
+     one tap saves one whole-site row (the save script keeps it as one session row for the dogs ticked). The same two job
+     keys the save script stores as one session row. Every other whole-site dog job keeps its unticked list. */
+  var ONE_LINE = { health_check_all: 1, exercise_all: 1 };
+  function oneLine(t) { return !!(t && ONE_LINE[t.type_key] && BLDDue.perDogSite(t)); }
   function byRank(a, b) { return (RANK[a.status] - RANK[b.status]) || String(a.label).localeCompare(String(b.label)); }
   /* the owner 18 Nov 2026: daily jobs first (feed, health check), then the less often ones (grooming, ears), as needed last;
      A-Z within the same frequency. The frequency is the owner's every_days on the job row; a group goes by its most frequent job. */
@@ -137,10 +143,20 @@
         return logs.filter(function (l) { return !replaced[l.id] && keyOf[l.check_type_id] === key && BLDDue.londonDate(l.happened_at || l.taken_at) === today; })
           .sort(function (a, b) { return String(b.taken_at).localeCompare(String(a.taken_at)); });
       }
-      /* each dog's newest line today (not "not done"): the dog starts unticked and shows a tick */
+      /* the dogs a whole-site session row (one line for all dogs) covers: covered_ids, less its exceptions */
+      function coveredBy(l) {
+        if (l.subject_id || !String(l.covered_ids || '').trim()) return [];
+        var ex = {};
+        String(l.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) ex[id] = 1; });
+        return String(l.covered_ids).split('|').map(function (x) { return x.trim(); }).filter(function (id) { return id && !ex[id]; });
+      }
+      /* each dog's newest line today (not "not done"): its own row, or a session row that covers it. The dog shows a tick */
       function doneToday(key) {
         var m = {};
-        todays(key).forEach(function (l) { if (l.subject_id && l.outcome !== 'not_done' && l.outcome !== 'note' && l.outcome !== 'part_done' && !m[l.subject_id]) m[l.subject_id] = l; });
+        todays(key).forEach(function (l) {
+          if (l.outcome === 'not_done' || l.outcome === 'note' || l.outcome === 'part_done') return;
+          (l.subject_id ? [l.subject_id] : coveredBy(l)).forEach(function (id) { if (!m[id]) m[id] = l; });
+        });
         return m;
       }
       var kept = {}, paperDone = {};   // paperDone: type_key -> the last row saved from paper on this screen (an earlier day still gets its tick)
@@ -152,7 +168,9 @@
       }
       /* the card's tick: from today's lines, so it shows after a save and when the screen opens again */
       function showDone(card, key, dogIds) {
-        var all = todays(key).filter(function (x) { return dogIds ? dogIds.indexOf(x.subject_id) >= 0 : here(x); });
+        var all = todays(key).filter(function (x) {
+          return dogIds ? dogIds.indexOf(x.subject_id) >= 0 || coveredBy(x).some(function (id) { return dogIds.indexOf(id) >= 0; }) : here(x);
+        });
         var l = all.filter(function (x) { return x.outcome !== 'note'; })[0];
         if (!l && paperDone[key]) { var pd = paperDone[key]; BLDDone.mark(card, { outcome: pd.outcome, at: pd.time_given ? '' : pd.happened_at, who: pd.taken_by, extra: [dmy(BLDDue.londonDate(pd.happened_at)), pd._part].filter(Boolean).join(' '), note: pd.note }); return; }
         if (!l) return;
@@ -269,6 +287,7 @@
         if (noteFor) { /* one plain row: never a whole-site tap, never a second done */ }
         else if (state.ticks) {
           var ticked = state.ticks.filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
+          if (!ticked.length && state.one && Object.keys(doneToday(t.type_key)).length) { showDone(state.card, t.type_key, state.dogIds); return; }   // done today already: a later tap writes nothing
           if (!ticked.length) { stop('Tick a dog.'); return; }
           opts.action = 'add_site'; entry.dog_ids = ticked.join('|');
         } else if (BLDDue.perDogSite(t) && target.subject_id) { opts.action = 'add_site'; entry.dog_ids = target.subject_id; }
@@ -290,7 +309,7 @@
           if (paper) { paperDone[job.type_key] = Object.assign({}, entry, { taken_by: r.who || '', _part: partLabel }); paper.date.value = ''; paper.time.value = ''; paper.refresh(); }
           var at = r.at || new Date().toISOString(), mine = { taken_at: at, taken_by: r.who || '', _queued: r.status === 'queued' ? (r.message || 'Waiting for signal') : '' };
           var dogs = entry.dog_ids ? entry.dog_ids.split('|') : [], real = r.ids && r.ids.length === dogs.length;   // a row id we can point a note at only when the reply gives one per dog
-          logs = logs.concat(r.session ? [Object.assign({}, entry, mine, { id: r.id, covered_ids: entry.dog_ids || '', subject_id: '', exceptions: entry.exceptions || '' })]
+          logs = logs.concat(r.session ? [Object.assign({}, entry, mine, { id: r.id, covered_ids: r.covered_ids != null ? r.covered_ids : (entry.dog_ids || ''), subject_id: '', exceptions: r.exceptions != null ? r.exceptions : (entry.exceptions || '') })]
             : (dogs.length ? dogs.map(function (dog, i) { return Object.assign({}, entry, mine, { id: real ? r.ids[i] : r.id + '-' + i, _noId: !real, subject_id: dog }); })
             : [Object.assign({}, entry, mine, { id: r.id })]));
           // 22 Nov 2026 (the owner: "when you enter with entered after, ensure there is a photo option so we can add the diary"):
@@ -309,13 +328,14 @@
          (one per dog) as evidence. Switch: rule rows job.done_photo(.<type_key>), default on. */
       function donePhoto(job, t, entry, r) {
         var P = window.BLDEvidencePhoto;
-        if (!P || r.status === 'queued' || (entry.outcome !== 'ok' && entry.outcome !== 'recorded')) return;
+        // a problem found (concern) is offered a photo too (the owner 29 Nov 2026: proof wherever it is needed)
+        if (!P || r.status === 'queued' || ['ok', 'recorded', 'concern'].indexOf(entry.outcome) < 0) return;
         var ids = r.ids && r.ids.length ? r.ids : [r.id];
         if (!ids[0] || !P.doneOn(rules, t.type_key, today)) return;
         var card = list.querySelector('[data-job="' + t.type_key + '"]');
         if (!card) return;
         P.offer(card, { send: P.staffSender(c.save), fromTable: 'check_log', fromIds: ids, day: today,
-          name: t.type_key + '.jpg', source: 'Job done: ' + (t.label || t.type_key), title: 'Add photo', hint: 'A photo of the job done, or skip.' });
+          name: t.type_key + '.jpg', source: 'Job done: ' + (t.label || t.type_key), title: 'Add photo', hint: entry.outcome === 'concern' ? 'A photo of the problem, or skip.' : 'A photo of the job done, or skip.' });
       }
       function diaryPhoto(job, ids, day) {
         loadEvidence().then(function (E) {
@@ -357,7 +377,8 @@
 
       function jobCard(job) {
         var t = byKey[job.type_key], a = BLDChecks.askedFields(t), dogJob = BLDDue.perDogSite(t), many = site || dogJob || BLDDue.perDogRoom(t), form = many ? [] : (formOf[t.type_key] || []);
-        var needs = a.item || a.amount || a.noteRequired || form.length > 0 || (dogJob && site);   // a whole-site or per-dog tap has no form: the save script refuses one
+        var one = oneLine(t) && site && !target.subject_id;   // one tap = one line for every dog on site (the owner 29 Nov 2026)
+        var needs = a.item || a.amount || a.noteRequired || form.length > 0 || (dogJob && site && !one);   // a whole-site or per-dog tap has no form: the save script refuses one
         var panel = h('div', { class: 'job-panel', hidden: true }), panelMsg = h('p', { class: 'msg', role: 'status' }), inputs = {}, state = { rid: null, panel: panel };
         state.form = form.map(function (f) { var q = { field: f, input: question(f, function () { state.rid = null; }) }; panel.appendChild(q.input); return q; });
         function input(key, label) { inputs[key] = h('input', { class: 'inp', 'aria-label': label, placeholder: label, oninput: function () { state.rid = null; } }); panel.appendChild(inputs[key]); }
@@ -373,7 +394,8 @@
         }
         if (dogJob && !target.subject_id) {   // the owner 12 Nov: every dog starts unticked; tick dogs one by one, or Select all and untick a dog that needs a comment
           var did = doneToday(t.type_key), dogs = BLDDue.dogsFor(t, target).slice().sort(function (x, y) { return String(labelOf[x.id]).localeCompare(String(labelOf[y.id])); });
-          state.ticks = dogs.map(function (x) { return h('input', { type: 'checkbox', value: x.id, onchange: function () { state.rid = null; } }); });
+          state.ticks = dogs.map(function (x) { return h('input', { type: 'checkbox', value: x.id, checked: one && !did[x.id], onchange: function () { state.rid = null; } }); });
+          state.one = one;
           var all = h('button', { class: 'btn quiet job-all', type: 'button', text: 'Select all', onclick: function () {
             state.ticks.forEach(function (b, i) { if (!did[dogs[i].id]) b.checked = true; }); state.rid = null; if (state.countTicks) state.countTicks();
           } });
@@ -438,6 +460,7 @@
           } })
         ]);
         var kids = roomList ? [head, roomList] : [head];
+        if (one && state.ticks && state.ticks.length) kids.push(h('button', { class: 'job-prob', type: 'button', 'data-one-dogs': '1', text: 'Dogs', 'aria-label': 'Dogs: ' + job.label + ' (untick a dog left out)', onclick: function () { panel.hidden = false; } }));
         if (a.outcome) kids.push(h('button', { class: 'job-prob', type: 'button', text: 'Problem/Note?', 'aria-label': 'Problem: ' + job.label, onclick: function () { panel.hidden = false; problems.hidden = false; } }));
         /* "Earlier" + plus icon (the owner 13/11, AA_BLD-SCHEMA §14): one word for any late entry, from paper, an app or memory */
         kids.push(earlierBtn('job-prob job-paper-btn', 'Earlier: ' + job.label, function () { panel.hidden = false; paperRow.hidden = false; if (a.outcome) problems.hidden = false; }));
@@ -650,8 +673,16 @@
       function picked() { return kind ? kinds.filter(function (t) { return t.id === kind.value; })[0] || type : type; }
       var note = h('textarea', { class: 'inp', rows: '4', 'aria-label': type.note_label || 'What happened?', placeholder: type.note_label || 'What happened?' });
       if (kind) kind.addEventListener('change', function () { var t = picked(); note.placeholder = t.note_label || 'What happened?'; note.setAttribute('aria-label', note.placeholder); heading.textContent = t.label || 'Problem'; rid = null; });
-      var msg = h('p', { class: 'msg', role: 'status' }), rid = null;
-      note.addEventListener('input', function () { rid = null; });
+      var msg = h('p', { class: 'msg', role: 'status' }), rid = null, photoHost = h('div', { 'data-report-photo': '1' });
+      note.addEventListener('input', function () { rid = null; photoHost.textContent = ''; });
+      /* after a report is saved, offer a photo or PDF of what happened (the owner 29 Nov 2026); optional, the report stands */
+      function reportPhoto(r, t) {
+        var P = window.BLDEvidencePhoto, ids = r.ids && r.ids.length ? r.ids : [r.id];
+        photoHost.textContent = '';
+        if (!P || r.status === 'queued' || !ids[0]) return;
+        P.offer(photoHost, { send: P.staffSender(c.save), fromTable: 'check_log', fromIds: ids, day: c.today(),
+          name: 'report.jpg', source: 'Report: ' + (t.label || 'problem'), title: 'Add photo', hint: 'A photo of what happened, or skip.' });
+      }
       var btn = h('button', { class: 'btn', type: 'button', text: 'Send', onclick: function () {
         var text = note.value.trim();
         if (!text) { msg.className = 'msg bad'; msg.textContent = 'Say what happened.'; return; }
@@ -659,15 +690,16 @@
         if (dog.value) f.subject_id = dog.value;
         if (room.value) f.area_id = room.value;
         rid = rid || c.save.newRequestId(); btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Saving... (can take up to a minute)';
+        var sentAs = picked();
         c.save.submit('check_log', f, { requestId: rid, onTurn: function (n) { msg.textContent = BLDDone.turn(n); } }).then(function (r) {
           btn.disabled = false;
-          if (r.ok) { rid = null; note.value = ''; msg.className = 'msg good'; msg.textContent = r.status === 'queued' ? r.message : '✓ Sent'; return; }
+          if (r.ok) { rid = null; note.value = ''; msg.className = 'msg good'; msg.textContent = r.status === 'queued' ? r.message : '✓ Sent'; reportPhoto(r, sentAs); return; }
           msg.className = 'msg bad'; msg.textContent = r.message;
           if (r.code !== 'NETWORK') rid = null;
         });
       } });
       var heading = h('h2', { text: type.label || 'Problem' });
-      [heading, kind, dog, room, note, btn, msg].forEach(function (n) { if (n) host.appendChild(n); });
+      [heading, kind, dog, room, note, btn, msg, photoHost].forEach(function (n) { if (n) host.appendChild(n); });
     });
   }
 
