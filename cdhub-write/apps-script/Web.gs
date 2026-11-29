@@ -37,7 +37,7 @@ function doPost(e) {
     // 27 Nov 2026 (saves such as a gallery link_end took 19-60 s and left no timing): every action answered below,
     // before sinkHandle_, is timed too, under table 'action:<name>' (numbers and the action name only).
     var tEarly = 0;
-    if (req && typeof req === 'object' && typeof req.action === 'string' && SINK_ACTIONS_.indexOf(req.action) < 0) {
+    if (req && typeof req === 'object' && 'string' === typeof req.action && SINK_ACTIONS_.indexOf(req.action) < 0) {
       tEarly = Date.now(); SAVE_TIMING_.table = 'action:' + String(req.action).slice(0, 40);
     }
     try {
