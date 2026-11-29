@@ -1,0 +1,83 @@
+// Owner "Correct" on a saved room reading (the owner 27 Nov 2026: a corrected temperature replaces the original).
+// The saved row is never edited: a correction row (action correct, corrects_id = the saved row) is sent and waits for
+// approval. Invented rooms and readings; the save script is pretend.
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { tabClick } = require('../support/tabs');
+
+const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_correct/exec';
+
+async function openRound(page, guard, sent, signedIn) {
+  await page.addInitScript(([u, c]) => {
+    try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', c); } catch (e) {}
+  }, [SCRIPT, 'test-code-1']);
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
+    let b = {};
+    try { b = JSON.parse(route.request().postData() || '{}'); } catch (e) { b = {}; }
+    if (route.request().method() === 'POST') sent.push(b);
+    const queued = b.action === 'correct';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(queued
+      ? { ok: true, result: { status: 'queued', pending_id: 'pnd-1' } }
+      : { ok: true, result: { status: 'saved', id: 'rd-' + sent.length, at: new Date().toISOString() } }) });
+  });
+  await HUBS.cdhub.open(page, guard);
+  if (!signedIn) await page.evaluate(() => { window.TOKEN = ''; });
+  await tabClick(page, '#nav button[data-go="round"]');
+  const mn = page.locator('.tmin[data-slot="am"]').first();
+  const area = await mn.getAttribute('data-area');
+  return { mn, area, mx: page.locator(`.tmax[data-area="${area}"][data-slot="am"]`), msg: page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`) };
+}
+
+test('owner Correct on a saved reading sends corrects_id and shows it waiting for approval @regression @live', async ({ page, guard }) => {
+  const sent = [];
+  const { mn, mx, msg, area } = await openRound(page, guard, sent, true);
+  await mn.fill('18.0'); await mn.blur();
+  await mx.fill('23.0'); await mx.blur();
+  await expect(msg).toContainText('Saved');
+  const saved = sent.find((b) => b.table === 'area_reading' && b.action === 'add');
+  expect(saved, 'the reading was saved first').toBeTruthy();
+  await mn.fill('19.0'); await mn.blur();
+  await expect(msg).toContainText('already saved. Wrong? Tell');   // the staff wording stays as it was
+  await msg.getByRole('button', { name: 'Correct' }).click();
+  await expect(msg.locator('.tc-min')).toHaveValue('18.0');
+  await msg.locator('.tc-min').fill('17.5');
+  await msg.getByRole('button', { name: 'Send correction' }).click();
+  await expect(msg.locator('.tc-msg')).toHaveText('Say why it is wrong');
+  await msg.locator('.tc-why').fill('misread the dial');
+  await msg.getByRole('button', { name: 'Send correction' }).click();
+  await expect(msg.locator('.tc-msg')).toContainText('waiting for approval');
+  const c = sent.find((b) => b.action === 'correct');
+  expect(c.table).toBe('area_reading');
+  expect(c.corrects_id).toBe('rd-' + (sent.indexOf(saved) + 1));
+  expect(c.reason).toBe('misread the dial');
+  expect(c.fields).toMatchObject({ area_id: area, min_c: '17.5', max_c: '23.0' });
+  expect(c.fields.period_start).toBe(saved.fields.period_start);
+});
+
+test('without an owner sign-in the saved line has no Correct button @regression', async ({ page, guard }) => {
+  const sent = [];
+  const { mn, mx, msg } = await openRound(page, guard, sent, false);
+  await mn.fill('18.0'); await mn.blur();
+  await mx.fill('23.0'); await mx.blur();
+  await expect(msg).toContainText('Saved');
+  await mn.fill('19.0'); await mn.blur();
+  await expect(msg).toContainText('already saved. Wrong? Tell');
+  await expect(msg).toContainText('a saved reading is never changed here');
+  await expect(msg.getByRole('button', { name: 'Correct' })).toHaveCount(0);
+});
+
+test('an approved correction replaces its original in the Round day view @regression', async ({ page, guard }) => {
+  const sent = [];
+  const { area } = await openRound(page, guard, sent, true);
+  await page.evaluate((a) => {
+    const d = CD._roundDate || todayISO(), ps = isoAt(d, '00');
+    const rows = T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).filter((r) => r.area_id !== a);
+    rows.push({ id: 'rd-orig', area_id: a, min_c: '18.0', max_c: '23.0', period_start: ps, taken_at: d + 'T07:00:00Z' });
+    rows.push({ id: 'rd-fix', area_id: a, min_c: '17.5', max_c: '23.0', period_start: ps, taken_at: d + 'T09:00:00Z', corrects_id: 'rd-orig' });
+    showTables();
+  }, area);
+  await tabClick(page, '#nav button[data-go="round"]');
+  await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('17.5');
+  const kept = page.locator('#kept-readings');
+  await expect(kept).toContainText('17.5–23.0');
+  await expect(kept).not.toContainText('18.0–23.0');
+});

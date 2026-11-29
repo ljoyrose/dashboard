@@ -4780,7 +4780,7 @@ function foldAreaReadings(rows){
   var at=String(r.period_start||r.taken_at||''); if(!r.area_id||at.length<10) return;   /* period_start = the slot the Round saved (Nov 2026) */
   var k=roundKey(at.slice(0,10),r.area_id), hr=parseInt(at.slice(11,13),10);
   var cur=ROUND[k]||(ROUND[k]={areaId:r.area_id,date:at.slice(0,10),subjects:null,access:''});
-  var sl=isNaN(hr)||hr<12?'am':'pm', v={min:r.min_c,max:r.max_c,spot:r.spot_c,at:r.taken_at||'',empty:roomEmpty(r)};
+  var sl=isNaN(hr)||hr<12?'am':'pm', v={min:r.min_c,max:r.max_c,spot:r.spot_c,at:r.taken_at||'',empty:roomEmpty(r),id:r.id||''};
   cur['t_'+sl]=v;
   if(r.thermometer_id) cur['t_'+sl+'@'+r.thermometer_id]=v;   /* a room with two thermometers (H5/6) keeps one reading each */
  });
@@ -5354,6 +5354,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(msgEl){ msgEl.classList.toggle('swapalert',sw); if(sw) msgEl.setAttribute('role','alert'); else msgEl.removeAttribute('role'); }
  if(sw){ if(msgEl) msgEl.textContent=window.BLDTempPair.message; return; }
  var startH=slot==='am'?'00':'12', ps=isoAt(date,startH);
+ if(have.at&&msgEl) Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
  if(have.at){ if(msgEl) msgEl.textContent='already saved. Wrong? Tell Lisa \u2014 a saved reading is never changed here'; return; }
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ if(msgEl) msgEl.textContent=slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'; return; }
  if(t.min===''||t.max===''){ if(msgEl) msgEl.textContent='type '+(t.min===''?'min':'max')+' too, then it saves'; return; }
@@ -5366,9 +5367,39 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(msgEl) showSave(msgEl,sinkMsg(r));
  if(r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued')){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
-  var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString()};
+  var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
   keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+}
+/* Correct a saved reading (owner only: an owner Google sign-in on this browser). The reading is never edited: a correction
+   row (action correct, corrects_id = the saved row) is sent and waits for approval on the owner page; once approved it
+   replaces the original. Staff keep the line above unchanged. */
+function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
+ if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr')) return;
+ var b=document.createElement('button'); b.type='button'; b.className='btn tcorr'; b.textContent='Correct';
+ b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
+ msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
+}
+function tempCorrectForm(msgEl,areaId,slot,th,have,date){
+ var box=document.createElement('span'); box.className='tcorr-form';
+ var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
+ var mn=mk('tc-min','Corrected lowest',have.min), mx=mk('tc-max','Corrected highest',have.max), why=mk('tc-why','Why it is wrong','');
+ why.placeholder='Why it is wrong';
+ var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send correction';
+ var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
+ [mn,mx,why,go,out].forEach(function(x){ box.appendChild(x); box.appendChild(document.createTextNode(' ')); });
+ msgEl.textContent=''; msgEl.appendChild(box); mn.focus();
+ go.addEventListener('click',async function(){
+  var a=temp1dp(mn.value), z=temp1dp(mx.value), reason=why.value.trim();
+  if(!a.ok||!z.ok||a.val===''||z.val===''){ out.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
+  if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ out.textContent=window.BLDTempPair.message; return; }
+  if(!reason){ out.textContent='Say why it is wrong'; return; }
+  go.disabled=true; out.textContent='sending\u2026';
+  var f={area_id:areaId,min_c:a.val,max_c:z.val,period_start:isoAt(date,slot==='am'?'00':'12')}; if(th) f.thermometer_id=th;
+  var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:have.id,reason:reason,fields:f,request_id:sinkRid()});
+  showSave(out,sinkMsg(r));
+  if(!(r.ok||r.kept)) go.disabled=false;
+ });
 }
 /* After a save (the owner 12 Nov 2026: "0 with a temperature" and "No readings" right after an H1 reading that HAD saved):
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
