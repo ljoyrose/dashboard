@@ -4411,9 +4411,23 @@ function markSeen(areaId, sid, state){
 var PRESENT_IDLE_MS=120000, presentTimer=null;
 function presentKey(date){ return 'cdhub.present.'+date; }
 function presentGet(date){ var d=null; try{ d=JSON.parse(localStorage.getItem(presentKey(date))||'null'); }catch(e){ d=null; }
- d=d&&typeof d==='object'?d:{}; d.seen=d.seen||{}; d.sent=d.sent||{}; d.fix=d.fix||''; return d; }
+ d=d&&typeof d==='object'?d:{}; d.seen=d.seen||{}; d.sent=d.sent||{}; d.why=d.why||{}; d.fix=d.fix||''; return d; }
 function presentPut(date,d){ try{ localStorage.setItem(presentKey(date),JSON.stringify(d)); }catch(e){} }
 function presentWaiting(d){ return Object.keys(d.seen).length; }
+/* Not here, with a reason: each dog marked not here can carry its own reason, or one reason for all of them, kept with
+   the noted taps and sent in the same one row (exceptions "dog:not_here:reason"). All present marks every dog in one
+   room in one tap; nothing is sent per room, the day's one row still goes as above. */
+function presentReason(t){ return String(t||'').replace(/[|\r\n]+/g,' ').replace(/\s+/g,' ').trim().slice(0,200); }
+function presentWhySet(date,sid,text){ var d=presentGet(date); if(d.seen[sid]!=='not') return; d.why[sid]=presentReason(text); presentPut(date,d); }
+function presentWhyBoxes(date){ var d=presentGet(date);
+ document.querySelectorAll('[data-pwhy]').forEach(function(el){ var sid=el.getAttribute('data-pwhy'), on=d.seen[sid]==='not';
+  el.hidden=!on; el.style.display=on?'':'none'; if(on&&document.activeElement!==el) el.value=d.why[sid]||''; });
+ var all=document.querySelector('[data-present-panel]'); if(all){ var n=Object.keys(d.seen).filter(function(id){ return d.seen[id]==='not'; }).length;
+  all.hidden=!n; all.style.display=n?'':'none'; } }
+function presentWhyAll(date,text){ var d=presentGet(date), w=presentReason(text);
+ Object.keys(d.seen).forEach(function(id){ if(d.seen[id]==='not') d.why[id]=w; }); presentPut(date,d); presentWhyBoxes(date); }
+function presentAllHere(areaId){ var date=CD._roundDate||todayISO(), d=presentGet(date);
+ inCabin(areaId,date).forEach(function(sid){ if(d.sent[sid]||d.seen[sid]==='not'||presenceForDog(date,sid)) return; markSeen(areaId,sid,'here'); }); }
 function presentNote(date,areaId,sid,state,fixId,m){
  var d=presentGet(date);
  if(d.sent[sid]&&!fixId){ if(m) m.innerHTML=saveHtml('Done today'); return; }
@@ -4438,9 +4452,9 @@ async function presentSend(date){
  var pt=presenceType(date); if(!pt) return null;
  var here=ids.filter(function(id){ return d.seen[id]==='here'; }), not=ids.filter(function(id){ return d.seen[id]==='not'; });
  var at=date===todayISO()?new Date().toISOString():isoAt(date,'12');
- var fields={check_type_id:pt.id,dog_ids:here.concat(not).join('|'),exceptions:not.map(function(id){ return id+':not_here'; }).join('|'),outcome:'recorded',happened_at:at,how_recorded:'tapped'};
+ var why=d.why||{}, fields={check_type_id:pt.id,dog_ids:here.concat(not).join('|'),exceptions:not.map(function(id){ var w=presentReason(why[id]); return id+':not_here'+(w?':'+w:''); }).join('|'),outcome:'recorded',happened_at:at,how_recorded:'tapped'};
  if(d.fix) fields.corrects_id=d.fix;
- ids.forEach(function(id){ d.sent[id]=1; }); d.seen={}; d.fix=''; presentPut(date,d);   /* handed to the outbox below, which keeps it until saved */
+ ids.forEach(function(id){ d.sent[id]=1; delete d.why[id]; }); d.seen={}; d.fix=''; presentPut(date,d);   /* handed to the outbox below, which keeps it until saved */
  var r=await sinkSend({table:'check_log',action:'add_session',fields:fields});
  if(r.ok&&r.result&&r.result.status==='saved') (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push({id:r.result.id||'',check_type_id:pt.id,area_id:'',covered_ids:here.join('|'),exceptions:fields.exceptions,outcome:'recorded',happened_at:at,taken_at:new Date().toISOString(),how_recorded:'tapped',corrects_id:fields.corrects_id||''});
  var ok=r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued');
@@ -4456,6 +4470,7 @@ async function presentSend(date){
 function presentSendAll(){ var out=[]; try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('cdhub.present.')===0) out.push(k.slice(14)); } }catch(e){}
  out.forEach(function(date){ if(presentWaiting(presentGet(date))) presentSend(date); }); }
 document.addEventListener('visibilitychange',function(){ if(document.hidden) presentSendAll(); });
+document.addEventListener('input',function(e){ var el=e.target; if(el&&el.hasAttribute&&el.hasAttribute('data-pwhy')) presentWhySet(CD._roundDate||todayISO(), el.getAttribute('data-pwhy'), el.value); });
 window.addEventListener('pagehide',presentSendAll);
 window.addEventListener('load',function(){ setTimeout(presentSendAll,3000); });
 async function presenceSave(areaId,sid,state,date,pt,m,correctsId){
@@ -4903,6 +4918,9 @@ function pageRound(){
  +'<a class="btn" href="./history.html">Temperature history</a>'
  +'<span class="mut" id="rstat">'+(sinkOn()?(function(){ var rows=liveCabins(), n=rows.filter(function(a){ var r=ROUND[roundKey(date,a.id)]||{}; return r.t_am||r.t_pm; }).length; return rows.length+' cabins \u00b7 '+n+' with a temperature'; })():'')+'</span></div>';
  h+=sinkCard();
+ if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Dogs marked not here: give each a reason beside it, or one reason for all of them.</p>'
+  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="One reason for every dog marked not here" placeholder="One reason for all not here">'
+  +'<button type="button" class="btn" data-pwhy-apply>Use for all not here</button></div></div>';
  h+=keptReadings(date);   /* readings for the day: read from BLD-area_reading.csv (blue < 10, green 10-27, red > 27) */
  var unN=unplacedShown==='all'?unplaced.length:Math.min(unplaced.length, Math.max(40, unplacedShown));
  h+='<div class="card '+(unplaced.length?'acc2':'acc5')+'"><h4>'+(unplaced.length?unplaced.length+' '+dogWord(unplaced.length)+' not yet placed':'Every dog on the premises is placed')+'</h4>'
@@ -4937,8 +4955,9 @@ function pageRound(){
         +'<span class="herebtns'+(seen?' on':'')+'">'
         +'<button type="button" class="cb" data-here="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='here')+'">present</button>'
         +'<button type="button" class="cb" data-nothere="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='not')+'">not here</button>'
-        +'</span><span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Correct</button>':'')+'</span></span>'; }).join('')
-     :'<span class="mut">empty</span>')+'</div><div data-move-host="'+esc(aid)+'"></div>'
+        +'</span><input class="inp" type="text" maxlength="200" data-pwhy="'+esc(sid)+'" aria-label="Why not here (optional)" placeholder="Why not here (optional)" hidden style="display:none;max-width:16em">'
+        +'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Correct</button>':'')+'</span></span>'; }).join('')
+     :'<span class="mut">empty</span>')+'</div>'+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut">no date of birth for anyone in here \u2014 no band can be set</div>':'';
        return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
@@ -6966,7 +6985,7 @@ function goBody(id,push){
     var msg=document.querySelector('.asave[data-area="'+el.dataset.area+'"]');
     accessSave(el.dataset.area,el.value,msg); }); });
  }
- if(id==='round'){
+ if(id==='round'){ if(typeof presentWhyBoxes==='function') setTimeout(function(){ presentLines(CD._roundDate||todayISO()); presentWhyBoxes(CD._roundDate||todayISO()); },0);
   var dEl=document.getElementById('rdate');
   if(dEl) dEl.addEventListener('change',function(){ CD._roundDate=dEl.value||todayISO(); go('round',false); });
   Array.prototype.forEach.call(document.querySelectorAll('.racc'),function(el){
@@ -7042,7 +7061,7 @@ function goPush(id,sub,full,push,prevShown,leaveY){
 }
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-go]'); if(b){ go(b.dataset.go); focusView(); } });
 document.addEventListener('click',function(e){
- var t=e.target&&e.target.closest&&e.target.closest('[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect]');
+ var t=e.target&&e.target.closest&&e.target.closest('[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pwhy-apply]');
  if(!t) return;
  if(t.hasAttribute('data-move-cancel')){
   var h=t.closest('[data-move-host]'); if(h) h.innerHTML='';
@@ -7056,8 +7075,10 @@ document.addEventListener('click',function(e){
  if(t.hasAttribute('data-move-dog')){ openMovePicker(t.getAttribute('data-from')||'', t.getAttribute('data-move-dog'), t); return; }
  if(t.hasAttribute('data-pcorrect')){ var paid=t.getAttribute('data-area'), psid=t.getAttribute('data-pcorrect'), pdate=CD._roundDate||todayISO(), pk=roundKey(pdate,paid), pcur=ROUND[pk]||(ROUND[pk]={areaId:paid,date:pdate});
   pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Tap present or not here to correct today'; return; }
+ if(t.hasAttribute('data-pall')){ presentAllHere(t.getAttribute('data-pall')); return; }
+ if(t.hasAttribute('data-pwhy-apply')){ var pa=document.querySelector('[data-pwhy-all]'); presentWhyAll(CD._roundDate||todayISO(), pa?pa.value:''); return; }
  if(t.hasAttribute('data-here')){ markSeen(t.getAttribute('data-area'), t.getAttribute('data-here'), 'here'); return; }
- if(t.hasAttribute('data-nothere')){ markSeen(t.getAttribute('data-area'), t.getAttribute('data-nothere'), 'not'); return; }
+ if(t.hasAttribute('data-nothere')){ markSeen(t.getAttribute('data-area'), t.getAttribute('data-nothere'), 'not'); presentWhyBoxes(CD._roundDate||todayISO()); return; }
 });
 document.addEventListener('click',function(e){
  var g=e.target.closest&&e.target.closest('[data-golist],button.ci[data-list]');
