@@ -23,6 +23,7 @@
 <script src="staff/lib/area-temp-line.js"></script>
 <script src="staff/lib/due.js"></script>
 <script src="staff/lib/show-note.js"></script>
+<script src="staff/lib/kept-check.js"></script>
 <script src="meds-rows.js"></script>
 <script src="check-rules.js"></script>
 <script src="staff/lib/date-words.js"></script>
@@ -5211,6 +5212,9 @@ function hubQuietRenew(){
  if(!auth.requestSilent()){ hubRenewing=false; return false; }
  return true; }
 setInterval(hubQuietRenew,60000);
+/* One read through the save script for the check before a resend: {ok, rows, truncated}. Reads never wait for saves. */
+function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
+ return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
 function hubFlush(o){
  if(hubFlushing) return hubFlushing;
  if(o&&o.ask) hubStop=false;
@@ -5224,6 +5228,16 @@ function hubFlush(o){
   var g=await sinkGate(); if(!g.ok||hubStop) return;
   var auth=hubAuthNow(), jobs=[];
   for(var i=0;i<due.length;i++){ if(hubStop) break; var it=due[i]; if(hubInFlight[it.id]) continue;
+   /* CHECK BEFORE RESEND (the owner 29 Nov 2026): first pressed 6 hours or more ago, the script may have forgotten its
+      request id, so a resend could save it twice. Look in the records first (kept-check.js): found = saved, nothing sent;
+      could not check = kept, not sent this time. */
+   if(window.BLDKeptCheck&&BLDKeptCheck.needsCheck(it,Date.now())){
+    hubInFlight[it.id]=1; var st;
+    try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
+    delete hubInFlight[it.id];
+    if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); continue; }
+    if(st!=='missing'){ hubRetry(60000); continue; }
+   }
    var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
    hubInFlight[it.id]=1; jobs.push({it:it,p:sinkFetch(b,g.url)}); }
   for(var k=0;k<jobs.length;k++){ var job=jobs[k];
