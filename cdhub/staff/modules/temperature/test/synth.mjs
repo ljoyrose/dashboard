@@ -42,3 +42,54 @@ export function screen({ max, min, now = '20.1', W = 480, H = 300, slant = 0.12,
   for (let i = 0; i < g.length; i++) { let v = img[i] + (R() - 0.5) * 2 * noise; if (invert) v = 255 - v; g[i] = Math.max(0, Math.min(255, Math.round(v))); }
   return { g, W, H };
 }
+
+/**
+ * The common black-framed min/max unit (29 Nov 2026): a dark case with a range label such as -50~70 printed above the
+ * lit screen; on the screen a big current reading on the left, MAX small at top right, MIN small at bottom right, all
+ * digits one height with a decimal point, and small MAX / MIN words. tilt turns the whole picture (degrees); glare adds
+ * a bright patch. Drawn pixels only.
+ */
+export function common({ max, min, now = '20.2', W = 560, H = 420, tilt = 0, glare = 0, noise = 8, seed = 1, slant = 0.1, range = true, lcd = 185, ink = 38 }) {
+  const R = rng(seed), img = new Float32Array(W * H).fill(28);              // the black case
+  const sx = Math.round(W * 0.06), sy = Math.round(H * 0.24), sw = Math.round(W * 0.88), sh = Math.round(H * 0.66);
+  const fill = (x0, y0, x1, y1, v, sl = 0, yb = 0) => {
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, Math.ceil(y1)); y++) {
+      const dx = sl * (yb - y);
+      for (let x = Math.max(0, Math.floor(x0 + dx)); x < Math.min(W, Math.ceil(x1 + dx)); x++) img[y * W + x] = v;
+    }
+  };
+  const number = (text, x, y, size, v) => {
+    const k = size / 18, cellW = 10 * k, gap = 3.2 * k, yb = y + size;
+    let cx = x;
+    for (const ch of text) {
+      if (ch === '.') { fill(cx - 0.2 * k, yb - 1.8 * k, cx + 1.6 * k, yb, v); cx += 4.6 * k; continue; }   // the dot has its own narrow place, as on the unit
+      if (ch === '~') { fill(cx, y + size * 0.45, cx + cellW, y + size * 0.55, v); cx += cellW + gap; continue; }
+      const segs = ch === '1' ? 'bc' : (DIGIT[ch] || '');
+      for (const s of segs) { const [a0, b0, a1, b1] = SEG[s]; fill(cx + a0 * k, y + b0 * k, cx + a1 * k, y + b1 * k, v, slant, yb); }
+      cx += cellW + gap;
+    }
+  };
+  if (range) number('-50~70', W * 0.3, H * 0.07, H * 0.09, 200);         // printed on the case, light on black
+  fill(sx, sy, sx + sw, sy + sh, lcd);                                      // the lit screen
+  for (let y = sy; y < sy + sh; y++) for (let x = sx; x < sx + sw; x++) img[y * W + x] += -18 * ((x - sx) / sw);   // uneven light
+  number(now, sx + sw * 0.04, sy + sh * 0.28, sh * 0.42, ink);              // the big current value
+  const wy = (yy) => { for (let i = 0; i < 3; i++) fill(sx + sw * 0.58 + i * 7, yy, sx + sw * 0.58 + i * 7 + 4, yy + 7, ink); };
+  wy(sy + sh * 0.06); wy(sy + sh * 0.56);                                   // the small MAX and MIN words
+  number(max, sx + sw * 0.66, sy + sh * 0.12, sh * 0.25, ink);
+  number(min, sx + sw * 0.66, sy + sh * 0.62, sh * 0.25, ink);
+  if (glare) {                                                             // a bright patch, as from a ceiling light
+    const gx = sx + sw * 0.3, gy = sy + sh * 0.3, rr = sw * 0.18;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.hypot(x - gx, y - gy); if (d < rr) img[y * W + x] += glare * (1 - d / rr); }
+  }
+  let g = new Uint8Array(W * H);
+  for (let i = 0; i < g.length; i++) g[i] = Math.max(0, Math.min(255, Math.round(img[i] + (R() - 0.5) * 2 * noise)));
+  if (tilt) {
+    const a = -tilt * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), cx = (W - 1) / 2, cy = (H - 1) / 2, out = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const px = Math.round(cx + c * (x - cx) + s * (y - cy)), py = Math.round(cy - s * (x - cx) + c * (y - cy));
+      out[y * W + x] = px >= 0 && py >= 0 && px < W && py < H ? g[py * W + px] : 28;
+    }
+    g = out;
+  }
+  return { g, W, H };
+}

@@ -288,7 +288,7 @@
       canvas.width = W; canvas.height = H;
       cx.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
       var px = cx.getImageData(0, 0, W, H);
-      var r = R.readDisplay(R.toGray(px.data, W, H), W, H);
+      var gray = R.toGray(px.data, W, H), r = R.readFrame ? R.readFrame(gray, W, H) : R.readDisplay(gray, W, H);   // known layouts, a little tilt
       px = null; cx.clearRect(0, 0, W, H);                       // the frame is gone; only numbers remain
       var got = steady.feed(r);
       if (got) { stop(); done(got); return; }

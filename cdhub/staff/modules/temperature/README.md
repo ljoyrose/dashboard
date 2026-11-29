@@ -30,6 +30,10 @@ Needed before switching on (otherwise the person is told the photo was not kept)
 
 `reader.js`: seven-segment reader for the kennel's units (MAX top right, MIN bottom right, the tenths digit half height under the C sign). A number is only accepted when 3 frames in a row agree, every segment is clearly on or off, no digit is cut by the frame's edge, and MIN is not above MAX. Anything else is left for the person to type. Never a guess.
 
+Two layouts are known, tried in turn (`LAYOUTS`): the kennel's units above, and the common black-framed min/max unit (29 Nov 2026): a big current reading on the left, MAX small at top right, MIN small at bottom right, every digit the same height with a decimal point, and a range label such as -50°C~+70°C printed on the case above the screen. The range label is outside the lit window, so it is never read; the MAX and MIN boxes start just right of the big current value, so it is never read either. Each live frame is also tried turned 5 degrees either way. The numbers always fill the boxes for the person to check; nothing is saved until Save.
+
+`BLDTempReader.readThermo(picture)` is the one entry for a still picture (a gallery photo, CD Hub's Round): a Blob or File, an `<img>`, a `<canvas>`, an ImageBitmap, ImageData or `{data, width, height}`. It resolves `{max, min, confidence}` (text with 1 decimal place, confidence 0 to 1), or `max` and `min` null with a `reason`. With no live frames to agree, the same pair must be read at two different small tilts (up to 10 degrees) before it counts. The picture is read in memory as grey numbers and the canvas is blanked; the reader keeps and sends nothing (`test/no-image.test.mjs`). Tests use drawn screens only: `test/synth.mjs` `common()`, `test/reader-common.test.mjs`, `tests/mocked/staff-temp-camera-reader.spec.js`.
+
 ## Report and Import (owner) · Earlier (everyone)
 
 - **Earlier** (plus icon; was Add earlier reading): a reading for a past morning or afternoon, from paper, a photo or an app such as Govee.
