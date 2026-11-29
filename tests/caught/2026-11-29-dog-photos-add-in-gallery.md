@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Take and Upload for a dog photo sat only behind a tap on the card picture; with Photos open lower down there was no way to add a photo | "Photos: Choose photo adds a shrunk 800 x 800 copy to the gallery" (tests/mocked/cdhub-dog-gallery-edit.spec.js) |

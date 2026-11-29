@@ -413,6 +413,9 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .gal:not([data-select]) .gpick{display:none}
 .gpick[aria-pressed="true"]{background:var(--sel-fill)}
 .gal-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gal-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.gal-add .btn{min-height:44px}
+.gal-add .btn:focus-within{outline:2px solid var(--ink);outline-offset:1px}
 .gal:not([data-select]) .gal-bulk{display:none}
 .gx:focus-visible,.ged:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .gi .gtools{display:flex;gap:4px;flex-wrap:wrap}
@@ -639,7 +642,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 html,body{background:#fff!important;color:var(--ljr-8)!important;margin:0!important}
 body{padding:10mm!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 *{box-shadow:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.top,#nav,#chips,.skip,.next,.boot,.house-fold,.fbar,#sinkcard,#wpanel:empty,.dogphoto-btn,.phmenu,.wedit,.dedit,.dogphoto-msg,[data-dog-edit-host],.dcs-form,.vids,.whor{display:none!important}
+.top,#nav,#chips,.skip,.next,.boot,.house-fold,.fbar,#sinkcard,#wpanel:empty,.dogphoto-btn,.phmenu,.gal-add,.wedit,.dedit,.dogphoto-msg,[data-dog-edit-host],.dcs-form,.vids,.whor{display:none!important}
 .wrap{padding:0!important;margin:0!important;max-width:none!important}
 #main{max-width:none!important;margin:0!important;padding:0!important}
 #main [data-house-folded]>[data-fold-part]{display:revert!important}
@@ -3118,8 +3121,69 @@ function galleryHtml(d,ph){
  return '<details class="dcs gal" data-k="gallery" data-dog="'+esc(d.id)+'"><summary><span class="dcs-label">'+esc(word)+' ('+ph.gallery.length+')</span></summary><div class="dcs-bd">'
   +'<ul class="glist">'+ph.gallery.map(function(f){ return galleryItem(f,mainId,dates); }).join('')+'</ul>'
   +(photos?'<button type="button" class="btn" data-gal-select="'+esc(d.id)+'">Select</button><span class="gal-bulk"><button type="button" class="btn" data-gal-bulk="'+esc(d.id)+'">Remove selected</button></span><button type="button" class="btn" data-photo-sort="'+esc(d.id)+'">Sort photos</button>':'')
+  +'<div class="gal-add">'
+  +'<label class="btn" data-gal-take>Take photo<input type="file" accept="image/*" capture="environment" class="sr" aria-label="Take a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="camera"></label>'
+  +'<label class="btn" data-gal-choose>Choose photo<input type="file" accept="image/*" class="sr" aria-label="Choose a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="upload"></label></div>'
   +'<p class="mut" data-gal-msg role="status">'+esc(GAL_MSG[d.id]||'')+'</p></div></details>';
 }
+/* Take photo / Choose photo inside Photos (the owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, out of
+   sight when Photos is open lower down). The picture is cropped and shrunk as for the card photo (800 x 800 JPEG, at most
+   PHOTO_MAX_B64 base64 characters; the original is never sent), saved as a file, then linked to the dog's gallery.
+   The card photo does not change; Make main does that. */
+function galleryAddBusy(dog,on){
+ var g=galBox(dog); if(!g) return;
+ Array.prototype.forEach.call(g.querySelectorAll('input[data-gal-add]'),function(x){ x.disabled=!!on; });
+}
+function photoTakenOn(file){
+ var day=todayLondon(), t=file&&file.lastModified;
+ if(!t) return day;
+ var on=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(t));
+ return /^\d{4}-\d{2}-\d{2}$/.test(on)&&on<=day?on:day;
+}
+async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
+ var dog=inp.getAttribute('data-gal-add')||'';
+ if(!TOKEN){ gallerySay(dog,'Sign in to add a photo.'); return; }
+ var g=await sinkGate();
+ if(!g.ok){ gallerySay(dog,g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Could not reach the save script. Nothing was saved.'); return; }
+ galleryAddBusy(dog,true);
+ try{
+  var src=await getSrc();
+  if(!src) return;   /* camera closed: nothing is sent */
+  if(src.error){ gallerySay(dog,src.error); return; }
+  var pic=await photoCrop(src,was);
+  if(!pic) return;   /* Cancel: nothing is sent */
+  if(pic.error){ gallerySay(dog,pic.error); return; }
+  gallerySay(dog,'Saving the photo ('+photoKB(pic.b64)+')…');
+  var day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]);
+  var j=await sinkAct('file_add',{kind:'photo',mime:pic.mime,data_base64:pic.b64,name:'dog-photo.jpg',taken_on:takenOn||day,source:'CD Hub, '+how});
+  if(!(j.ok&&j.result&&j.result.id)){ gallerySay(dog,'Not saved: '+sinkMsg(j)); return; }
+  var nid=j.result.id;
+  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'dog-photo.jpg',taken_on:takenOn||day,set_on:day,created_at:new Date().toISOString()});
+  var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:'gallery',to_table:'files',to_id:nid,from_date:day,source:'CD Hub, '+how});
+  if(!(k.ok&&k.result&&k.result.status==='saved')){ gallerySay(dog,'The photo is saved, but it is not in Photos yet: '+sinkMsg(k)); return; }
+  links.push({id:k.result.id||'',from_table:'subject',from_id:dog,role:'gallery',to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()});
+  gallerySync(dog);
+  gallerySay(dog,'✓ Photo added');
+ }catch(e){ gallerySay(dog,(e&&e.message)||'The photo was not saved.'); }
+ finally{ galleryAddBusy(dog,false); }
+}
+document.addEventListener('change',function(ev){
+ var inp=ev.target; if(!inp||!inp.matches||!inp.matches('input[data-gal-add]')) return;
+ var file=inp.files&&inp.files[0]; inp.value='';
+ if(!file) return;
+ var dog=inp.getAttribute('data-gal-add')||'';
+ if(!photoLooksImage(file)){ gallerySay(dog,'Choose a picture.'); return; }
+ var cam=inp.getAttribute('data-photo-src')==='camera';
+ galleryAddPhoto(inp,function(){ return photoDecode(file); },cam?todayLondon():photoTakenOn(file),file.size?photoBytes(file.size):'',cam?'Take photo':'Choose photo');
+});
+/* Take photo on a laptop (no touch pointer): the page opens the camera itself, as on the card photo menu. */
+document.addEventListener('click',function(ev){
+ var lb=ev.target&&ev.target.closest?ev.target.closest('label[data-gal-take]'):null; if(!lb) return;
+ var inp=lb.querySelector('input[data-gal-add]'); if(!inp||inp.disabled) return;
+ var touch=window.matchMedia&&window.matchMedia('(pointer: coarse)').matches;
+ if(touch||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return;   /* phone / tablet: the camera app opens */
+ ev.preventDefault(); galleryAddPhoto(inp,photoCamera,todayLondon(),'','Take photo');
+});
 /* Remove / Make main / Put back on a gallery photo. The page's own copy of the link rows is updated so it redraws at once
    with the gallery still open. A photo added today can only end today (an end date cannot be before its start), so the
    end reason marks it removed and photos.js treats it as ended straight away. */
