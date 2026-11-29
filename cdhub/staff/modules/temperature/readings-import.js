@@ -10,9 +10,10 @@
  *   min, max    degrees C, at most 1 decimal (a comma decimal is a point); both, or neither with room_empty yes
  *   room_empty  yes, or blank
  *   note        optional; saved as the reading's note (what was done)
- * Every row is checked first and shown with its reason. Nothing is saved until the owner presses "Import N rows", and
- * then one row at a time through the save script, as the round saves. A slot already filled is skipped, so the same
- * file imported twice saves nothing twice. A row a week or more old, or an unusual temperature the owner has seen in
+ * Every row is checked first; the screen shows the counts, the first rows and the rows with a problem, each with its
+ * reason. Nothing is saved until the owner presses "Import N rows", and then 25 rows at a time as one list save through
+ * the save script (the owner 29 Nov 2026: a large file crashed Chrome and each row was its own slow save). A slot
+ * already filled (read for the file's own days) is skipped, so the same file imported twice saves nothing twice. A row a week or more old, or an unusual temperature the owner has seen in
  * the preview, is sent with confirm_unusual yes (the script's "save anyway"; never stored).
  * Pure functions only; module.js draws the screen. Loaded only when the owner opens it.
  */
