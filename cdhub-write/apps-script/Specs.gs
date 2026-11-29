@@ -1341,12 +1341,16 @@ var TABLES = {
     file: 'BLD-finding.csv',
     idPrefix: 'fnd',
     columns: ['id', 'tenant_id', 'inspection_id', 'declaration_id', 'outcome_id', 'authority', 'raised_on', 'wording_as_given', 'finding_kind',
-              'tenant_response', 'action_agreed', 'due_on', 'closed_on', 'evidence_document_id', 'notes'],
-    proposedColumns: [],
+              'tenant_response', 'action_agreed', 'due_on', 'closed_on', 'evidence_document_id', 'notes', 'corrects_id'],
+    // corrects_id: 29 Nov 2026 (OVERSEER 13, finding close-later): the live file needs this one header cell added after notes.
+    proposedColumns: ['corrects_id'],
     computedColumns: [],
     lookups: [{ name: 'inspection', file: 'BLD-inspection.csv', idCol: 'id' }],
-    perms: { add: ['OWNER'], correct: [] },
-    noCorrect: true,
+    // Closing a finding later is a correction (29 Nov 2026): a new row with closed_on set and corrects_id pointing at the
+    // open one. Owner only, saved at once, no reason asked (the note goes in notes). Both rows are kept; the page reads the newest.
+    perms: { add: ['OWNER'], correct: ['OWNER'] },
+    ownerCorrectDirect: true,
+    correctReasonOptional: true,
     alwaysPending: false,
     defaultMode: 'direct',
     input: {
