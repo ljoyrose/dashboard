@@ -43,11 +43,14 @@ test('glare and tilt: a still picture turned up to 8 degrees with a bright patch
 });
 
 test('a dim room: a darker screen with less contrast is still read, or not read, never wrong', () => {
-  const s = common({ max: '22.3', min: '15.8', seed: 7, lcd: 120, ink: 55 });
-  const r = R.readFrame(s.g, s.W, s.H);
-  if (r.max.ok) assert.equal(r.max.value, '22.3');
-  if (r.min.ok) assert.equal(r.min.value, '15.8');
-  assert.equal(r.ok, true, r.reason);
+  // several dim screens: none wrong, and at least one read (each frame must agree at 3 tilts, so a dim one may be declined)
+  let read = 0;
+  for (const seed of [7, 8, 9, 10]) for (const slant of [0, 0.1]) {
+    const s = common({ max: '22.3', min: '15.8', seed, slant, lcd: 120, ink: 55 });
+    const r = R.readFrame(s.g, s.W, s.H);
+    if (r.ok) { assert.deepEqual([r.max.value, r.min.value], ['22.3', '15.8'], 'seed ' + seed); read++; }
+  }
+  assert.ok(read >= 4, `only ${read} of 8 dim screens read`);
 });
 
 test('never a guess: a blank screen, dashes, MIN above MAX or a flat picture give no numbers', async () => {
