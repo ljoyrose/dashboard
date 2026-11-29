@@ -299,3 +299,34 @@ test('Done today on Compliance offers a photo; a chosen one is kept and linked t
   expect(sent.map((b) => b.action)).toEqual(['add_site', 'file_add', 'link_add']);
   expect(sent[2].fields).toMatchObject({ from_table: 'check_log', from_id: 'chk-1', role: 'evidence', to_table: 'files', to_id: 'fil-1' });
 });
+
+// the owner 29 Nov 2026: importing more than a month of daily records crashed the hub (the preview drew every row; a
+// per-dog job adds one row per dog, so the list grew past what the hub can open). The preview is bounded and says how many
+// rows the import adds before anything is saved.
+test('Import: a large daily records file shows a short preview and says how many rows it adds (one per dog for a per-dog job) @regression @live', async ({ page, guard }) => {
+  test.setTimeout(120000);
+  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
+    'j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line',
+    'j2,t,bedding,Pretend bedding changed,none,true,2020-01-01,,1,,,Cleaning,per_dog'
+  ]));
+  addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, []));
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-jcal-import]').click();
+  const lines = ['date,job,outcome,note'];
+  for (let n = 2; n < 302; n++) { lines.push(`${day(n)},food_bowls,done,`); lines.push(`${day(n)},bedding,done,`); }
+  lines.push(`${day(2)},Nothing here,done,`);   // one row with a problem, past the first 50
+  await page.locator('[data-jcal-file]').setInputFiles({ name: 'records.csv', mimeType: 'text/csv', buffer: Buffer.from(lines.join('\n') + '\n') });
+  await expect(page.locator('[data-jcal-imp-count]')).toContainText('600 of 601 rows ready', { timeout: 60000 });
+  // bounded: the first 50 rows and the problem row, never all 601
+  await expect(page.locator('.jcal-imp-t tbody tr')).toHaveCount(51);
+  await expect(page.locator('.jcal-imp-t tbody tr[data-ok="0"]')).toContainText('job not found');
+  await expect(page.locator('[data-jcal-imp-more]')).toHaveText('550 more rows checked and not shown.');
+  // the size line counts the rows written: 300 one-line rows plus one row per dog for each per-dog day
+  const expected = await page.evaluate(() => { const v = jobsV(); return JCAL.rows.filter((x) => x.ok).reduce((n, x) => n + BLDJobCal.rowsAdded(v, x), 0); });
+  expect(expected).toBeGreaterThan(600);
+  await expect(page.locator('[data-jcal-imp-size]')).toHaveText('Importing adds ' + expected + ' rows to the daily records (a job recorded per dog adds one row for each dog).');
+  await expect(page.locator('[data-jcal-imp-size]')).toHaveClass(/warn/);
+});
