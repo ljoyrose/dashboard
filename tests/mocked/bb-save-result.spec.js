@@ -8,8 +8,9 @@ const { buildWorld, IDS } = require('../support/world');
 const { tabClick } = require('../support/tabs');
 
 const BB = path.resolve(__dirname, '..', 'fixtures', 'breed-better');
-const CRIT = 'c-prog,s-test,b-health,prog,Fits the plan,BLD-check_log,subject_id,check_type_id=cty-plan-test,outcome,happened_at,latest,,,unknown,,invented';
-const POINTS = ['pp1,c-prog,in:yes|ok,5,,', 'pp2,c-prog,any,0,,'];
+const CRIT = ['c-prog,s-test,b-health,prog,Fits the plan,BLD-check_log,subject_id,check_type_id=cty-plan-test,outcome,happened_at,latest,,,unknown,,invented',
+  'c-handle,s-test,b-health,handle,Handling,BLD-fit_to_breed,subject_id,,handling_finding,assessed_on,latest,,,unknown,,invented'].join('\n');
+const POINTS = ['pp1,c-prog,in:yes|ok,5,,', 'pp2,c-prog,any,0,,', 'ph1,c-handle,is:tolerant,15,,', 'ph2,c-handle,is:some_concern,5,,', 'ph3,c-handle,any,0,,'];
 function world() {
   const d = buildWorld();
   fs.readdirSync(BB).filter((f) => f.endsWith('.csv')).forEach((f, i) => {
@@ -22,7 +23,7 @@ function world() {
 }
 const test = base.extend({ world: async ({}, use) => use(world()) });
 
-async function openCheck(page, sent) {
+async function openCheck(page, sent, label = 'Fits the plan') {
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saveEnabled: true, readEnabled: true, tables: [] }) });
     sent.push(JSON.parse(route.request().postData() || '{}'));
@@ -37,11 +38,11 @@ async function openCheck(page, sent) {
   await tabClick(page, '#nav button[data-go="dogs"]');
   await page.locator('article.dc', { hasText: 'Test Dog Two' }).locator('section.bb-sec .bb-sechd').click();
   await expect(page.locator('#bbRoot h3')).toContainText('Test Dog Two');
-  const band = page.locator('details.bb-band', { hasText: 'Fits the plan' });
+  const band = page.locator('details.bb-band', { hasText: label });
   await band.locator('summary').first().click();
-  await band.locator('.bb-line', { hasText: 'Fits the plan' }).getByRole('button', { name: 'Open' }).click();
+  await band.locator('.bb-line', { hasText: label }).getByRole('button', { name: 'Open' }).click();
   const screen = page.locator('[data-bb-edit-screen]');
-  await expect(screen.locator('h3')).toHaveText('Fits the plan');
+  await expect(screen.locator('h3')).toHaveText(label);
   return screen;
 }
 
@@ -73,5 +74,53 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     await screen.getByRole('button', { name: 'Save result' }).click();
     await expect(screen.locator('[data-bb-edit-msg]')).toContainText('Add a note');
     expect(sent.filter((b) => b.table === 'check_log')).toHaveLength(0);
+  });
+
+  test('Breed Better same result for many dogs: one date and result, one check_log row per ticked dog @regression @live', async ({ page }) => {
+    const sent = [];
+    const screen = await openCheck(page, sent);
+    await screen.getByRole('button', { name: 'Same result for many dogs' }).click();
+    const many = page.locator('[data-bb-many-screen]');
+    await expect(many.locator('h3')).toHaveText('Fits the plan');
+    const boxes = many.locator('input[name="dog"]');
+    const n = await boxes.count();
+    expect(n).toBeGreaterThan(1);
+    await boxes.last().uncheck();   // a dog it does not apply to is left out
+    await many.locator('input[name="on"]').fill('2026-08-13');
+    await many.locator('select[name="outcome"]').selectOption('ok');
+    await many.locator('input[name="note"]').fill('Mentally fit to breed');
+    await many.getByRole('button', { name: 'Save for the ticked dogs' }).click();
+    await expect(many.locator('[data-bb-many-msg]')).toHaveText(`Saved ${n - 1} of ${n - 1}.`);
+    const saves = sent.filter((b) => b.table === 'check_log');
+    expect(saves).toHaveLength(n - 1);
+    expect(new Set(saves.map((b) => b.fields.subject_id)).size).toBe(n - 1);
+    for (const b of saves) expect(b.fields).toMatchObject({ check_type_id: 'cty-plan-test', happened_at: '2026-08-13', outcome: 'ok', note: 'Mentally fit to breed' });
+    await many.getByRole('button', { name: 'Back' }).click();
+    await expect(page.locator('[data-bb-many-screen]')).toHaveCount(0);
+  });
+
+  test('Breed Better Fit to Breed field: the result words come from the rule rows; many and one save fit_to_breed rows', async ({ page }) => {
+    const sent = [];
+    const screen = await openCheck(page, sent, 'Handling');
+    await expect(screen.locator('select[name="answer"] option')).toHaveText(['Tolerant', 'Some concern']);
+    await screen.getByRole('button', { name: 'Same result for many dogs' }).click();
+    const many = page.locator('[data-bb-many-screen]');
+    const n = await many.locator('input[name="dog"]').count();
+    await many.locator('input[name="on"]').fill('2026-08-13');
+    await many.locator('select[name="answer"]').selectOption('tolerant');
+    await many.locator('input[name="note"]').fill('Vet statement');
+    await many.getByRole('button', { name: 'Save for the ticked dogs' }).click();
+    await expect(many.locator('[data-bb-many-msg]')).toHaveText(`Saved ${n} of ${n}.`);
+    let saves = sent.filter((b) => b.table === 'fit_to_breed');
+    expect(saves).toHaveLength(n);
+    for (const b of saves) expect(b.fields).toMatchObject({ assessed_on: '2026-08-13', handling_finding: 'tolerant', notes: 'Vet statement' });
+    await many.getByRole('button', { name: 'Back' }).click();
+    const again = page.locator('[data-bb-edit-screen]');
+    await again.locator('select[name="answer"]').selectOption('some_concern');
+    await again.getByRole('button', { name: 'Save result' }).click();
+    await expect(page.locator('[data-bb-edit-screen]')).toHaveCount(0);
+    saves = sent.filter((b) => b.table === 'fit_to_breed');
+    expect(saves).toHaveLength(n + 1);
+    expect(saves[n].fields).toMatchObject({ handling_finding: 'some_concern' });
   });
 });
