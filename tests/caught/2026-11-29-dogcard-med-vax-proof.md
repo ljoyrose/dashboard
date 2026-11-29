@@ -1,0 +1,1 @@
+| 29 Nov 2026 | A vaccination could only carry a pasted card link and a medicine given had no way to add proof at all | "a vaccination and a medicine given each offer proof after the save: Take photo and Choose photo or PDF, joined to the row @regression @live" (tests/mocked/cdhub-dog-card-1112.spec.js) |

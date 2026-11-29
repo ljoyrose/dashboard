@@ -10,10 +10,10 @@ const plus = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(
 
 const WORK = [
   'id,raised_on,raised_by,area,item,status,blocked_on,owner,evidence,note',
-  'W901,2026-11-01,Lisa,areas,Pretend screws in a door,BLOCKED,Lisa to fit,Lisa,,',
-  'W902,2026-11-01,Lisa,dogs,Pretend colour ruling,BLOCKED,Lisa to rule,Lisa,,',
-  'W903,2026-11-01,Lisa,health,Pretend grouped checks,OPEN,,Claude,,',
-  'W904,2026-11-01,Lisa,areas,Pretend measured rooms,BLOCKED,Lisa to measure,Lisa,,',
+  'W901,2026-11-01,Owner,areas,Pretend screws in a door,BLOCKED,Owner to fit,Owner,,',
+  'W902,2026-11-01,Owner,dogs,Pretend colour ruling,BLOCKED,Owner to rule,Owner,,',
+  'W903,2026-11-01,Owner,health,Pretend grouped checks,OPEN,,Claude,,',
+  'W904,2026-11-01,Owner,areas,Pretend measured rooms,BLOCKED,Owner to measure,Owner,,',
 ].join('\n') + '\n';
 const REQ_HEAD = 'id,tenant_id,need_type,target_table,target_id,from_date,to_date,source,set_by,set_on';
 
@@ -161,4 +161,33 @@ withRows(null, ['r-np,ten-x,job.done_photo.work,no,2020-01-01,Owner setting,,202
   await expect(page.locator('[data-wk-note="W901"]')).toContainText('W901: done.');
   await expect(page.locator('[data-ev-photo]')).toHaveCount(0);
   expect(sent).toHaveLength(1);
+});
+
+// 29 Nov 2026: the owner's name was written into work-actions.js (a public repo). Who the owner is now comes from the
+// owner.display_name rule row, as for staff messages. The name below is invented.
+const named = base.extend({ world: async ({}, use) => {
+  const d = buildWorld();
+  setTable(d, 'wk-work', 'BLD-WORK.csv', WORK + 'W905,2026-11-01,Pretend Name,areas,Pretend fence post,BLOCKED,To fit,Pretend Name,,\n');
+  const f = d.files.find((x) => x.name === 'BLD-breeding_rule.csv');
+  f.content = f.content.replace(/\n?$/, '\n') + 'r-own,ten-x,owner.display_name,Pretend Name,2020-01-01,Owner setting,,2020-01-01T00:00:00Z,sc-aaaaaa,,\n'; f.size = String(f.content.length);
+  use(d);
+} });
+named('a row owned by the owner.display_name name waits on you; the page holds no name @regression @live', async ({ page }) => {
+  await openWork(page);
+  const row = page.locator('#work-W905');
+  await expect(row.locator('xpath=ancestor::div[@data-find-group]//h4')).toContainText('Waiting on you');
+  await expect(page.locator('[data-work-sum]')).toContainText('Waiting on you 4');
+  await row.locator('[data-wk-open^="re:"]').click();
+  await expect(row.locator('[data-wk-to]')).toHaveText(['Claude', 'Staff']);   // Owner is the same person: not offered
+  expect(await page.evaluate(() => [CDWork.isOwner('OWNER', [], '2026-11-29'), CDWork.isOwner('Pretend Name', [], '2026-11-29'), CDWork.isOwner('Staff', [], '2026-11-29')])).toEqual([true, false, false]);
+  const src = await page.evaluate(() => fetch('work-actions.js').then((r) => r.text()));
+  expect(src).not.toMatch(/Pretend Name/);
+});
+plain('Do tab on a wide screen: the Item text with its buttons wraps and is never cut off @regression', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await openWork(page);
+  const cell = page.locator('#work-W901 td').filter({ hasText: 'Pretend screws in a door' }).first();
+  await expect(cell).toHaveClass(/\btlong\b/);
+  await expect(cell).not.toHaveClass(/\btshort\b/);
+  expect(await cell.evaluate((td) => td.scrollWidth <= td.clientWidth + 1)).toBe(true);
 });

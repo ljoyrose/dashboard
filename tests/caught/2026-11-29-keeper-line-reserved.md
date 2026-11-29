@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The dog card keeper line said "Assigned" for a puppy reserved for a buyer home, which read like a staff assignment | "the dog card keeper line says Reserved for a reserved home and Owner after collection, never Assigned @regression @live" (tests/mocked/cdhub-keeper-line.spec.js) |
