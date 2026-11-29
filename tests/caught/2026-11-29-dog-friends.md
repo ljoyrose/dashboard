@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The dog card showed BFFs and frienemies only when rows existed and had no way to add or end one | "the dog card shows BFFs and frienemies even when empty; Add saves one link for the pair and End ends it @regression @live" (tests/mocked/cdhub-dog-friends.spec.js) |
