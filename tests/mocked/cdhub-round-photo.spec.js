@@ -70,3 +70,63 @@ test.describe('CD Hub Round: photo after a reading', () => {
     await expect(page.locator('[data-round-photo]')).toHaveCount(0);
   });
 });
+
+// The owner 29 Nov 2026: read a reading from a photo on the CD Hub Round too, and keep that photo with it.
+function bmp(g, W, H) {
+  const row = Math.ceil(W * 3 / 4) * 4, buf = Buffer.alloc(54 + row * H);
+  buf.write('BM', 0); buf.writeUInt32LE(buf.length, 2); buf.writeUInt32LE(54, 10); buf.writeUInt32LE(40, 14);
+  buf.writeInt32LE(W, 18); buf.writeInt32LE(H, 22); buf.writeUInt16LE(1, 26); buf.writeUInt16LE(24, 28); buf.writeUInt32LE(row * H, 34);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = g[(H - 1 - y) * W + x], o = 54 + y * row + x * 3; buf[o] = v; buf[o + 1] = v; buf[o + 2] = v; }
+  return buf;
+}
+async function thermoPicture() {   // a drawn screen (synth.mjs), never a real photo
+  const { common } = await import('../../cdhub/staff/modules/temperature/test/synth.mjs');   // the owner's layout: big value left, MAX/MIN small right
+  const s = common({ max: '13.2', min: '11.3', now: '12.4', seed: 5 });
+  return bmp(s.g, s.W, s.H);
+}
+test.describe('CD Hub Round: read and keep a photo', () => {
+  test('Photo on a reading line: Choose photo reads min and max, Save sends the reading, the same photo is kept with it @regression @live', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    await expect(box.getByText('Take photo')).toBeVisible();
+    await expect(box.locator('input[data-rread="take"]')).toHaveAttribute('capture', 'environment');
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+    await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 11.3, max 13.2. Check them against the photo.');
+    await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('11.3');
+    await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('13.2');
+    expect(sent).toHaveLength(0);   // nothing is sent until Save
+    await box.getByRole('button', { name: 'Save' }).click();
+    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await expect(offer).toContainText('Photo kept with the reading');
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    expect(sent[0].fields).toMatchObject({ area_id: area, min_c: '11.3', max_c: '13.2' });
+    expect(sent[1].fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-11' });
+    expect(sent[1].fields.data_base64.length).toBeGreaterThan(1000);
+    expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
+  });
+
+  test('a photo that cannot be read is kept with the reading typed by hand', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await expect(box.locator('[data-rread-msg]')).toContainText('could not be read. Type min and max: the photo is kept with the reading.');
+    await typeReading(page);
+    await expect(page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`)).toContainText('Photo kept with the reading');
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+  });
+
+  test('with no job.temps_keep_photo row there is no Photo button on the Round', async ({ page, guard }) => {
+    await open(page, guard, []);
+    await page.evaluate(() => go('round', false));
+    await expect(page.locator('.tmin[data-slot="am"]').first()).toBeVisible();
+    await expect(page.locator('.rphoto')).toHaveCount(0);
+  });
+});

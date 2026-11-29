@@ -114,23 +114,26 @@
     btn.addEventListener('click', function () { input.click(); });
     input.addEventListener('change', function () {
       var f = input.files && input.files[0]; input.value = '';
-      if (!f) return;
-      var rd = new FileReader(), img = new Image();
-      rd.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
-      rd.onload = function () {
-        img.onload = function () {
-          img.onload = img.onerror = null;
-          var photo = helper().toJpeg(img, img.naturalWidth, img.naturalHeight), read = R ? readStill(img, R) : null;
-          img.src = '';
-          onPicked({ photo: photo, read: read });
-        };
-        img.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
-        img.src = rd.result;
-      };
-      rd.readAsDataURL(f);
+      if (f) readFile(f, R, onPicked);
     });
     return { button: btn, input: input };
   }
+  /** One picked picture: onPicked({photo, read}) (read = {max, min} or null), or onPicked({error}). */
+  function readFile(f, R, onPicked) {
+    var rd = new FileReader(), img = new Image();
+    rd.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
+    rd.onload = function () {
+      img.onload = function () {
+        img.onload = img.onerror = null;
+        var photo = helper().toJpeg(img, img.naturalWidth, img.naturalHeight), read = R ? readStill(img, R) : null;
+        img.src = '';
+        onPicked({ photo: photo, read: read });
+      };
+      img.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  }
 
-  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readStill: readStill };
+  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill };
 }));
