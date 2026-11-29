@@ -172,7 +172,7 @@ const named = base.extend({ world: async ({}, use) => {
   f.content = f.content.replace(/\n?$/, '\n') + 'r-own,ten-x,owner.display_name,Pretend Name,2020-01-01,Owner setting,,2020-01-01T00:00:00Z,sc-aaaaaa,,\n'; f.size = String(f.content.length);
   use(d);
 } });
-named('a row owned by the owner.display_name name waits on you; the page holds no name @regression', async ({ page }) => {
+named('a row owned by the owner.display_name name waits on you; the page holds no name @regression @live', async ({ page }) => {
   await openWork(page);
   const row = page.locator('#work-W905');
   await expect(row.locator('xpath=ancestor::div[@data-find-group]//h4')).toContainText('Waiting on you');
