@@ -1316,6 +1316,8 @@ test('kept-check: a daily check is found by check type, dog and day; a whole-sit
   assert.equal(K.needsCheck(site, Date.parse('2026-11-20T14:00:00Z')), false);   // 5 hours: the script still knows it
   assert.equal(K.needsCheck(site, Date.parse('2026-11-20T15:30:00Z')), true);
   assert.equal(K.needsCheck(item({ table: 'link', action: 'link_end' }), Date.parse('2026-11-25T00:00:00Z')), false);
+});
+
 // the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
 test('submitMany: one add_many request for a list; each item kept until its own answer; old script falls back one by one; no answer keeps all @regression', async () => {
   const local = memStore(); const posts = []; let mode = 'many'; let release; let gate = null;
