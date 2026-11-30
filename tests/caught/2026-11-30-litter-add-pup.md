@@ -1,0 +1,1 @@
+| 30 Nov 2026 | A litter card listed its pups but a new pup could only be added in the Sheet: no Add pup on the card | "Add pup on a litter card: a refused save keeps what was typed" (tests/mocked/cdhub-litter-add-pup.spec.js) |
