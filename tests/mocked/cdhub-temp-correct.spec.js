@@ -37,13 +37,13 @@ test('owner Correct on a saved reading sends corrects_id and shows it waiting fo
   expect(saved, 'the reading was saved first').toBeTruthy();
   await mn.fill('19.0'); await mn.blur();
   await expect(msg).toContainText('already saved. Wrong? Tell');   // the staff wording stays as it was
-  await msg.getByRole('button', { name: 'Correct' }).click();
+  await msg.getByRole('button', { name: 'Amend' }).click();
   await expect(msg.locator('.tc-min')).toHaveValue('18.0');
   await msg.locator('.tc-min').fill('17.5');
-  await msg.getByRole('button', { name: 'Send correction' }).click();
+  await msg.getByRole('button', { name: 'Send amendment' }).click();
   await expect(msg.locator('.tc-msg')).toHaveText('Say why it is wrong');
   await msg.locator('.tc-why').fill('misread the dial');
-  await msg.getByRole('button', { name: 'Send correction' }).click();
+  await msg.getByRole('button', { name: 'Send amendment' }).click();
   await expect(msg.locator('.tc-msg')).toContainText('waiting for approval');
   const c = sent.find((b) => b.action === 'correct');
   expect(c.table).toBe('area_reading');
@@ -60,11 +60,11 @@ test('owner Correct saved direct shows Corrected and replaces the reading in pla
   await mx.fill('23.0'); await mx.blur();
   await expect(msg).toContainText('Saved');
   await mn.fill('19.0'); await mn.blur();
-  await msg.getByRole('button', { name: 'Correct' }).click();
+  await msg.getByRole('button', { name: 'Amend' }).click();
   await msg.locator('.tc-min').fill('17.5');
   await msg.locator('.tc-why').fill('misread the dial');
-  await msg.getByRole('button', { name: 'Send correction' }).click();
-  await expect(msg.locator('.tc-msg')).toContainText('Corrected');
+  await msg.getByRole('button', { name: 'Send amendment' }).click();
+  await expect(msg.locator('.tc-msg')).toContainText('Amended');
   await expect(msg.locator('.tc-msg')).not.toContainText('waiting');
   await expect(mn).toHaveValue('17.5');
   await expect(mx).toHaveValue('23.0');
@@ -86,7 +86,7 @@ test('without an owner sign-in the saved line has no Correct button @regression'
   await mn.fill('19.0'); await mn.blur();
   await expect(msg).toContainText('already saved. Wrong? Tell');
   await expect(msg).toContainText('a saved reading is never changed here');
-  await expect(msg.getByRole('button', { name: 'Correct' })).toHaveCount(0);
+  await expect(msg.getByRole('button', { name: 'Amend' })).toHaveCount(0);
 });
 
 test('an approved correction replaces its original in the Round day view @regression', async ({ page, guard }) => {
@@ -104,4 +104,12 @@ test('an approved correction replaces its original in the Round day view @regres
   const kept = page.locator('#kept-readings');
   await expect(kept).toContainText('17.5–23.0');
   await expect(kept).not.toContainText('18.0–23.0');
+});
+
+test('change buttons say Amend, never Correct (the owner 30 Nov 2026)', async () => {
+  const fs = require('fs'), path = require('path');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'cdhub', 'index.html'), 'utf8');
+  expect(html).not.toMatch(/>Correct<\/button>/);
+  expect(html).not.toMatch(/textContent='(Correct|Correct weight|Save correction|Send correction)'/);
+  expect(html).toContain(">Amend</button>");
 });

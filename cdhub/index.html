@@ -2779,13 +2779,13 @@ function dEditForm(d){
 function liveWeights(rows){ var replaced={}; (rows||[]).forEach(function(r){ if(r.corrects) replaced[r.corrects]=1; });
  return (rows||[]).filter(function(r){ return !r.id||!replaced[r.id]; }); }
 function weighPencil(w){ if(!w||!w.id) return '';
- return '<button type="button" class="cb wedit" data-weigh-edit aria-label="'+esc('Correct the weight on '+dmy(w.on))+'">\u270e</button>'; }
+ return '<button type="button" class="cb wedit" data-weigh-edit aria-label="'+esc('Amend the weight on '+dmy(w.on))+'">\u270e</button>'; }
 function weighFormSet(f,w){ if(!f) return;
  var title=f.querySelector('.wft'), dog=f.getAttribute('data-weigh-form'), name=(CD._byId[dog]&&CD._byId[dog].name)||'';
  var sub=f.querySelector('button[type=submit]'), cancel=f.querySelector('[data-weigh-cancel]');
- if(w){ if(title) title.textContent='Correct weight'; f.setAttribute('aria-label','Correct weight for '+name);
+ if(w){ if(title) title.textContent='Amend weight'; f.setAttribute('aria-label','Amend weight for '+name);
   f.on.value=w.on||''; f.kg.value=w.kg!=null?String(w.kg):''; f.bcs.value=w.bcs||''; f.setAttribute('data-corrects',w.id||'');
-  if(sub) sub.textContent='Save correction'; if(cancel) cancel.hidden=false; }
+  if(sub) sub.textContent='Save amendment'; if(cancel) cancel.hidden=false; }
  else { if(title) title.textContent='Add weight'; f.setAttribute('aria-label','Add weight for '+name);
   f.on.value=todayLondon(); f.kg.value=''; f.bcs.value=''; f.removeAttribute('data-corrects');
   if(sub) sub.textContent='Add weight'; if(cancel) cancel.hidden=true; }
@@ -5217,7 +5217,7 @@ function pageRound(){
         +'<button type="button" class="cb" data-here="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='here')+'">present</button>'
         +'<button type="button" class="cb" data-nothere="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='not')+'">not here</button>'
         +'</span><input class="inp" type="text" maxlength="200" data-pwhy="'+esc(sid)+'" aria-label="Why not here (optional)" placeholder="Why not here (optional)" hidden style="display:none;max-width:16em">'
-        +'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Correct</button>':'')+'</span></span>'; }).join('')
+        +'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Amend</button>':'')+'</span></span>'; }).join('')
      :'<span class="mut">empty</span>')+'</div>'+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut">no date of birth for anyone in here \u2014 no band can be set</div>':'';
@@ -5737,16 +5737,16 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
    replaces the original. Staff keep the line above unchanged. */
 function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
  if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr')) return;
- var b=document.createElement('button'); b.type='button'; b.className='btn tcorr'; b.textContent='Correct';
+ var b=document.createElement('button'); b.type='button'; b.className='btn tcorr'; b.textContent='Amend';  /* the owner 30 Nov: "Amend", not "Correct", on every change button */
  b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
  msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
 }
 function tempCorrectForm(msgEl,areaId,slot,th,have,date){
  var box=document.createElement('span'); box.className='tcorr-form';
  var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
- var mn=mk('tc-min','Corrected lowest',have.min), mx=mk('tc-max','Corrected highest',have.max), why=mk('tc-why','Why it is wrong','');
+ var mn=mk('tc-min','Amended lowest',have.min), mx=mk('tc-max','Amended highest',have.max), why=mk('tc-why','Why it is wrong','');
  why.placeholder='Why it is wrong';
- var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send correction';
+ var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send amendment';
  var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
  [mn,mx,why,go,out].forEach(function(x){ box.appendChild(x); box.appendChild(document.createTextNode(' ')); });
  msgEl.textContent=''; msgEl.appendChild(box); mn.focus();
@@ -5765,7 +5765,7 @@ function tempCorrectForm(msgEl,areaId,slot,th,have,date){
    keptRow(areaId,f.period_start,th?{min_c:a.val,max_c:z.val,thermometer_id:th,corrects_id:have.id}:{min_c:a.val,max_c:z.val,corrects_id:have.id},r);
    Array.prototype.forEach.call(document.querySelectorAll('.tmin[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=a.val; });
    Array.prototype.forEach.call(document.querySelectorAll('.tmax[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=z.val; });
-   showSave(out,'Corrected '+hhmmNow()); roundRefresh(date); return;
+   showSave(out,'Amended '+hhmmNow()); roundRefresh(date); return;
   }
   showSave(out,sinkMsg(r));
   if(!(r.ok||r.kept)) go.disabled=false;
