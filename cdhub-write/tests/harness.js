@@ -108,7 +108,8 @@ function makeEnv(opts = {}) {
     getMimeType: () => (f.sheet ? SHEET_MIME : 'text/csv'),
     moveTo(dest) { f.parent = 'folder'; return this; },
     getSize: () => Buffer.byteLength(f.content, 'utf8'),
-    getBlob: () => ({ getDataAsString: () => f.content }),
+    getBlob: () => ({ getDataAsString: () => f.content, getBytes: () => (f.bytes || Buffer.from(f.content || '')), getContentType: () => f.mime || 'text/csv' }),
+    getThumbnail: () => (f.thumb ? { getBytes: () => f.thumb, getContentType: () => 'image/png' } : null),
     setContent(s) {
       env.writes.push({ title: f.title, old: f.content, next: s });
       const hit = !env.breakTitle || env.breakTitle === f.title;
@@ -225,6 +226,7 @@ function makeEnv(opts = {}) {
         if (!/^[A-Za-z0-9+/]+=*$/.test(str)) throw new Error('bad base64');
         return Buffer.from(str, 'base64');
       },
+      base64Encode: (b) => Buffer.from(b).toString('base64'),
       newBlob(data, mime, name) {
         const bytes = Buffer.from(data);
         return { getName: () => name, getContentType: () => mime, getBytes: () => bytes, getDataAsString: () => bytes.toString('utf8') };
