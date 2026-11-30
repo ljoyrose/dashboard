@@ -463,6 +463,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .dchip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;margin:0 4px 4px 0;border:3px solid var(--sz,var(--press));border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
 .dchip .mut{font-weight:400}
 .movepick{margin-top:8px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.movepick .movehead{margin:0}
 .movepick .mopt{min-height:44px;text-align:left;border:1px solid var(--press);border-radius:12px;background:var(--card);padding:0 10px;font:inherit;cursor:pointer}
 .drow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.herebtns{display:inline-flex;gap:4px;margin-left:4px}
 .herebtns button{min-height:36px}
@@ -4523,10 +4524,12 @@ function spaceCabins(fromId, dogId, date){
 }
 function movePickerHtml(fromId, dogId){
  var d=CD._byId[dogId], rooms=spaceCabins(fromId,dogId), size=d&&d.sizeWord?d.sizeWord:'dog';
+ /* Heading: tapping a dog's name opens this list; without a label it read as a stray section (the owner 30 Nov) */
+ var head='<p class="movehead"><b>Move '+esc((d&&d.name)||dogId)+' to:</b> <span class="mut">rooms with space, tap one, or Close</span></p>';
  /* Off-site: a new occupancy_out row, as on the staff page; only for a dog that is in a cabin now */
  var offBtn=d&&d.room&&!d.off?'<button type="button" class="cb" data-move-off="'+esc(dogId)+'">Off-site</button>':'';
- if(!rooms.length) return '<div class="movepick" data-move-panel><p class="mut">No cabin has space</p>'+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
- return '<div class="movepick" data-move-panel>'+rooms.map(function(x){
+ if(!rooms.length) return '<div class="movepick" data-move-panel>'+head+'<p class="mut">No cabin has space</p>'+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
+ return '<div class="movepick" data-move-panel>'+head+rooms.map(function(x){
   return '<button type="button" class="mopt" data-move-to="'+esc(x.area.id)+'" data-move-dog="'+esc(dogId)+'">'
    +esc(x.area.code)+': '+x.free+' '+esc(x.size||size)+' free</button>';
  }).join('')+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
@@ -4546,6 +4549,8 @@ function moveHost(fromId, near){
 }
 function openMovePicker(fromId, dogId, near){
  var h=moveHost(fromId,near); if(!h) return;
+ /* One move list open at a time: opening one closes any other room's list */
+ Array.prototype.forEach.call(document.querySelectorAll('[data-move-host]'),function(o){ if(o!==h&&o.querySelector('[data-move-panel]')) o.innerHTML=''; });
  h.innerHTML=movePickerHtml(fromId,dogId);
 }
 function openOverMove(fromId, near){
