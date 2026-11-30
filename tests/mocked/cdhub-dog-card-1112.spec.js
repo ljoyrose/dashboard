@@ -148,7 +148,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(dog(page).locator('[data-k="weight"]')).toContainText('9.1 kg');
     const f = dog(page).locator('details.wtc form[data-weigh-form]');
     await rows.first().locator('[data-weigh-edit]').click();
-    await expect(f.locator('.wft')).toHaveText('Correct weight');
+    await expect(f.locator('.wft')).toHaveText('Amend weight');
     await expect(f.locator('input[name=on]')).toHaveValue('2026-03-12');
     await expect(f.locator('input[name=kg]')).toHaveValue('9.1');
     await expect(f.locator('select[name=bcs]')).toHaveValue('6');
