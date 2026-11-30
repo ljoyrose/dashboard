@@ -1,0 +1,1 @@
+| 30 Nov 2026 | The script must send a kept photo to an inspector only when both gates are open and the link shows the photo column; withdraw and amended readings refuse at once | cdhub-write/tests/inspect-photo.test.js: checked but not approved, or approved without the check: refused @regression |
