@@ -3,7 +3,7 @@ name: Privacy guard
 # a phone number or a data path (rules: tools/privacy-guard/privacy_guard.py). The denylist lives ONLY in the
 # repo secret PRIVACY_DENYLIST (one term per line). Findings print file:line + rule, never the term.
 # The job "Privacy guard (public repo)" is a required check on main (see README). Do not rename it.
-# Dependabot PRs cannot read PRIVACY_DENYLIST: for them only (actor and dependabot/ branch), every rule except the terms rule still runs.
+# Dependabot PRs and Dependabot's pushes to dependabot/ branches cannot read PRIVACY_DENYLIST: for them only (actor and dependabot/ branch), every rule except the terms rule still runs.
 # Anyone else with the secret missing still fails closed. Daily and hand-started runs are REPORT-ONLY: counts by rule in the log, never locations, never fail, upload nothing.
 on:
   push:
@@ -61,8 +61,9 @@ jobs:
           MODE: ${{ inputs.mode || 'history' }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          # Dependabot PRs get no repo secrets, only "Dependabot secrets". Only for a Dependabot pull request: scan every OTHER rule.
-          IS_DEPENDABOT: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && startsWith(github.head_ref, 'dependabot/') }}
+          # Dependabot runs get no repo secrets, only "Dependabot secrets". Only for a Dependabot pull request, or Dependabot's own
+          # push to a dependabot/ branch (the push run is also reported on the PR and counts as the required check): scan every OTHER rule.
+          IS_DEPENDABOT: ${{ github.actor == 'dependabot[bot]' && ((github.event_name == 'pull_request' && startsWith(github.head_ref, 'dependabot/')) || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/dependabot/'))) }}
         run: |
           G=tools/privacy-guard/privacy_guard.py
           if [ -z "$PRIVACY_DENYLIST" ]; then
