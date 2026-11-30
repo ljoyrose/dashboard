@@ -159,6 +159,8 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await expect(card).toContainText('in Room D (day pen)');
     await card.getByRole('button', { name: /^Pretend Adult Two.*, move$/ }).click();
     await expect(card.locator('[data-move-panel]')).toBeVisible();
+    // the list says what it is: a dog's name opens "Move <dog> to:" (the owner 30 Nov: it read as a stray section)
+    await expect(card.locator('[data-move-panel] .movehead')).toContainText('Move Pretend Adult Two to:');
     await expect(card.locator('[data-move-panel] [data-move-to="ar-d"]')).toHaveCount(0);   // never offered the day pen
     await expect(page.locator('#kept-readings h3')).toHaveText('Readings');
   });
