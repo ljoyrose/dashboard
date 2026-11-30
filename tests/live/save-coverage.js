@@ -75,7 +75,8 @@ const actions = {
   record_delete: { none: 'no page sends it; switched off live (RECORD_EDIT_ON)', owner: 'owner (switch)' },
   grant_open: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' },
   grant_review: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' },
-  grant_record: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' }
+  grant_record: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' },
+  inspect_photo: { none: 'a read, not a save: the inspector page asks for an approved kept photo (photo gates, 30 Nov 2026)', owner: 'CLOUD EXPORTS' }
 };
 
 // Saves that are one kind of check_log row but are their own job for the person tapping (the owner's list, 29 Nov 2026).
