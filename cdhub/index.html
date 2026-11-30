@@ -25,6 +25,7 @@
 <script src="staff/lib/show-note.js"></script>
 <script src="staff/lib/kept-check.js"></script>
 <script src="meds-rows.js"></script>
+<script src="photo-review.js"></script>
 <script src="check-rules.js"></script>
 <script src="staff/lib/date-words.js"></script>
 <script src="staff/lib/list-sort.js"></script>
@@ -6450,6 +6451,77 @@ function compMedsHtml(){
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+years.map(function(yy){ return '<option value="'+yy+'">'+yy+'</option>'; }).join('')+'</select> '
   +'<button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button></div><p id="medsMsg" class="mut" aria-live="polite"></p>');
 }
+/* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
+   reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
+   ends the approval. The rules live in photo-review.js; the gate kinds are the owner's rule rows link_kind.evidence_checked
+   and link_kind.inspector_view, and the script refuses either save until they exist. */
+function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
+function prWhen(at){ var d=String(at||'').slice(0,10); return d?dmy(d)+(/T(\d{2}):/.test(at)?(+RegExp.$1<12?' AM':' PM'):''):''; }
+function prItem(x,owner){
+ var st={unchecked:'<span class="pill w">Not checked</span>',checked:'<span class="pill">Matches photo</span> <span class="mut">'+esc((x.checked&&x.checked.by)||'')+' '+esc(x.checked?dmy(x.checked.on):'')+'</span>',
+  shown:'<span class="pill ok">Shown to inspector</span> <span class="mut">since '+esc(x.shown?dmy(x.shown.on):'')+(x.shown&&x.shown.by?' · '+esc(x.shown.by):'')+'</span>',
+  amended:'<span class="pill w">Amended</span> <span class="mut">a newer reading replaces this one</span>'}[x.state];
+ var b='';
+ if(owner&&x.state==='unchecked') b='<button type="button" class="btn" data-pr-check>Matches photo</button> <button type="button" class="btn quiet" data-pr-amend>Amend reading</button>';
+ if(owner&&x.state==='checked') b='<button type="button" class="btn" data-pr-show>Show to inspector</button> <button type="button" class="btn quiet" data-pr-amend>Amend reading</button>';
+ if(owner&&x.state==='shown') b='<button type="button" class="btn quiet" data-pr-withdraw>Withdraw</button>';
+ return '<li data-pr-item="'+esc(x.reading+'|'+x.file)+'" data-pr-state="'+x.state+'"><a class="evph" href="https://drive.google.com/file/d/'+esc(x.drive)+'/view" target="_blank" rel="noopener" aria-label="Open the full photo"><img alt="Kept photo" width="56" height="56" data-pr-thumb="'+esc(x.drive)+'"></a> '
+  +'<b>'+esc(x.areaName)+'</b> · '+esc(prWhen(x.at))+' · '+esc((x.min||'–')+'–'+(x.max||'–'))+' °C'+(x.by?' <span class="mut">by '+esc(x.by)+'</span>':'')
+  +'<br>'+st+(b?'<br>'+b:'')+' <span class="msg" role="status" data-pr-msg></span></li>';
+}
+function compPhotosHtml(){
+ var P=window.BLDPhotoReview; if(!P) return '';
+ var list=P.items(prOpts()), su=P.setUp(T['BLD-breeding_rule.csv'],todayISO()), owner=!!sinkGoogle()&&su.ready, n=list.filter(function(x){ return x.state==='unchecked'||x.state==='checked'; }).length;
+ return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),'<p class="mut help">Photos kept with a reading. An inspector sees a photo only after the reading is confirmed as matching it and you approve it. Withdraw stops it showing from then on.</p>'
+  +(su.ready?'':'<p id="prSetup"><span class="pill w">not set up</span> Add the rule rows link_kind.evidence_checked and link_kind.inspector_view (from area_reading to files). Until then no photo can be checked or shown.</p>')
+  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut">No kept photos yet.</p>'));
+}
+function prLinkAdd(x,role){ return sinkSend({action:'link_add',fields:{from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),source:'CD Hub, Temperature photos'},request_id:sinkRid()}).then(function(k){
+ if(!(k&&k.ok&&k.result&&k.result.status==='saved')) return {ok:false,msg:sinkMsg(k||{})};
+ (T['BLD-links.csv']||(T['BLD-links.csv']=[])).push({id:k.result.id||'',from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),to_date:'',set_by:'you',set_on:todayISO()});
+ return {ok:true}; }); }
+function prRedraw(){ var old=document.getElementById('compPhotos'); if(!old) return; var w=document.createElement('div'); w.innerHTML=compPhotosHtml(); var nu=w.firstChild; if(!nu) return; old.parentNode.replaceChild(nu,old); bindPhotoReview(); }
+function prFind(li){ var k=li.getAttribute('data-pr-item'); return window.BLDPhotoReview.items(prOpts()).filter(function(x){ return x.reading+'|'+x.file===k; })[0]; }
+function bindPhotoReview(){
+ var box=document.getElementById('compPhotos'); if(!box||!window.BLDPhotoReview) return;
+ Array.prototype.forEach.call(box.querySelectorAll('img[data-pr-thumb]'),function(img){ photoFull(img.getAttribute('data-pr-thumb')).then(function(u){ if(u) img.src=u; else img.replaceWith(document.createTextNode('Photo')); }); });
+ box.addEventListener('click',async function(e){
+  var b=e.target.closest&&e.target.closest('[data-pr-check],[data-pr-show],[data-pr-withdraw],[data-pr-amend]'); if(!b) return;
+  var li=b.closest('[data-pr-item]'), x=prFind(li), msg=li.querySelector('[data-pr-msg]'); if(!x) return;
+  if(b.hasAttribute('data-pr-amend')){ prAmend(li,x,msg); return; }
+  b.disabled=true; msg.textContent='Saving…';
+  var r;
+  if(b.hasAttribute('data-pr-check')) r=await prLinkAdd(x,'evidence_checked');
+  else if(b.hasAttribute('data-pr-show')) r=await prLinkAdd(x,'inspector_view');
+  else { var k=await sinkSend({action:'link_end',fields:{id:x.shown.id,to_date:todayISO(),reason:'Withdrawn from inspectors'},request_id:sinkRid()});
+   r=k&&k.ok&&k.result&&k.result.status==='saved'?{ok:true}:{ok:false,msg:sinkMsg(k||{})};
+   if(r.ok) (T['BLD-links.csv']||[]).forEach(function(l){ if(l.id===x.shown.id) l.to_date=todayISO(); }); }
+  if(r.ok) prRedraw(); else { msg.textContent=r.msg; b.disabled=false; }
+ });
+}
+/* Amend from the photo: the owner types what the photo shows. A new reading row replaces the old one (corrects_id); the
+   photo is kept with the new reading and marked as matching it, since the amount was typed from the photo itself. */
+function prAmend(li,x,msg){
+ if(li.querySelector('.pr-amend')) return;
+ var f=document.createElement('span'); f.className='pr-amend';
+ f.innerHTML='<input class="pr-min" aria-label="Lowest on the photo" inputmode="decimal" size="5" value="'+esc(x.min)+'"> <input class="pr-max" aria-label="Highest on the photo" inputmode="decimal" size="5" value="'+esc(x.max)+'"> <input class="pr-why" aria-label="Why it is wrong" placeholder="Why it is wrong"> <button type="button" class="btn" data-pr-send>Save amendment</button>';
+ msg.parentNode.insertBefore(f,msg);
+ f.querySelector('[data-pr-send]').addEventListener('click',async function(){
+  var a=temp1dp(f.querySelector('.pr-min').value), z=temp1dp(f.querySelector('.pr-max').value), why=f.querySelector('.pr-why').value.trim(), go=this;
+  if(!a.ok||!z.ok||a.val===''||z.val===''){ msg.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
+  if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ msg.textContent=window.BLDTempPair.message; return; }
+  if(!why){ msg.textContent='Say why it is wrong'; return; }
+  go.disabled=true; msg.textContent='Saving…';
+  var old=(T['BLD-area_reading.csv']||[]).filter(function(r){ return r.id===x.reading; })[0]||{};
+  var fl={area_id:x.area,min_c:a.val,max_c:z.val,period_start:old.period_start||x.at}; if(old.thermometer_id) fl.thermometer_id=old.thermometer_id;
+  var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:x.reading,reason:why,fields:fl,request_id:sinkRid()});
+  if(!(r&&r.ok&&r.result&&r.result.status==='saved')){ msg.textContent=sinkMsg(r||{}); go.disabled=false; return; }
+  var nid=r.result.id||''; (T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[])).push(Object.assign({id:nid,corrects_id:x.reading,taken_at:r.result.at||new Date().toISOString()},fl));
+  var nx={reading:nid,file:x.file}, k1=await prLinkAdd(nx,'evidence'), k2=k1.ok?await prLinkAdd(nx,'evidence_checked'):k1;
+  if(!k2.ok){ msg.textContent='Amended. The photo could not be joined to the new reading: '+k2.msg; return; }
+  prRedraw();
+ });
+}
 function medsLib(){ return window.BLDMedsRegister?Promise.resolve(window.BLDMedsRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='meds-register.js'; s.onload=function(){ ok(window.BLDMedsRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* The name a blank Given by shows: the owner's rule row meds.given_by.default (older key register.given_by_default) in force
    today (latest from-date wins). Read at run time so no name is written in the code (public repo rule). No row: a blank name stays blank. */
@@ -6672,7 +6744,7 @@ function pageCompliance(){
   +(cl.length?'<ul class="ctl" data-k="closed">'+cl.map(function(x){ return '<li data-room="'+esc(x.areaId)+'" data-state="'+(x.dogs?'bad':(x.shut?'shut':'open'))+'">'+(x.dogs?'<span class="pill no">in use</span> ':'')+'<b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'<br><span class="mut">Rule: closed while '+esc(x.whenLabel)+' is in use, from '+esc(dmy(x.from))+(x.src&&hideSource(x.src)?' ('+esc(hideSource(x.src))+')':'')+'</span></li>'; }).join('')+'</ul>':'')
   +'<p><a href="#/areas">Open Areas</a></p>');
  h+=BLDJobsView.complianceHtml(compJobsV(),cntPill);
- h+=compTempsHtml()+compMedsHtml()+compChecksRegHtml();
+ h+=compTempsHtml()+compPhotosHtml()+compMedsHtml()+compChecksRegHtml();
  if(typeof CDItems!=='undefined') h+=CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO());   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
  h+=compRulesHtml(today);
  h+=compFold('compAdd','add','Add a rule or a change',''
@@ -6904,6 +6976,7 @@ function bindCompliance(){
  bindCompAdd();
  bindMeds();
  bindChecksReg();
+ bindPhotoReview();
  var aa=document.getElementById('compAsAt'), at=document.getElementById('compAsAtToday');
  if(aa) aa.addEventListener('change',function(){ var v=aa.value; COMP.asAt=/^\d{4}-\d{2}-\d{2}$/.test(v)?v:''; go('compliance',false); });
  if(at) at.addEventListener('click',function(){ COMP.asAt=''; go('compliance',false); });

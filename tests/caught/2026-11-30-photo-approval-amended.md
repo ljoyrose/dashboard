@@ -1,0 +1,1 @@
+| 30 Nov 2026 | An inspector could have been shown a photo whose reading was later amended, or before the check: the gate rules must hold whatever order rows arrive in | tests/photo-review/photo-review.test.js: an amended reading drops its gates: the old reading is never viewable, the amendment is checked afresh @regression |
