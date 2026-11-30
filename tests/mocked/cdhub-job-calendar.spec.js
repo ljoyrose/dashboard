@@ -12,6 +12,10 @@ const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const TYPE_H = 'id,tenant_id,type_key,label,target,active,effective_from,source,every_days,group,includes,sop,site_scope';
 const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded';
 const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+// n calendar days before today in the UK. Not "now minus n x 24 h": late in the evening (23:00-00:00 UTC) a time in
+// summer time is 1 h ahead, so that moved one day forward and two values of n gave the same date (29 Nov 2026, live
+// check 839: two duplicate import rows were refused, 598 of 601 instead of 600).
+const ukDaysAgo = (n) => { const d = new Date(london(new Date()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 
 test('Compliance opens with a calendar per daily job; yesterday done is green; Done today saves one whole-site record and turns today green @live', async ({ page, guard }) => {
   const today = london(new Date()), yest = london(new Date(Date.now() - 86400000));
@@ -139,7 +143,7 @@ test('Import: a chosen file is checked row by row; Import saves only the ready r
 // the owner 22 Nov 2026: "add a cancel function to the import". Cancel clears the checked file (nothing saved); during an
 // import it reads Stop, and rows not yet sent are not sent.
 test('Import: Cancel clears the file with nothing saved; Stop during an import leaves the unsent rows unsent', async ({ page, guard }) => {
-  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  const day = ukDaysAgo;
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line']));
   addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, []));
   await HUBS.cdhub.open(page, guard);
@@ -305,7 +309,7 @@ test('Done today on Compliance offers a photo; a chosen one is kept and linked t
 // rows the import adds before anything is saved.
 test('Import: a large daily records file shows a short preview and says how many rows it adds (one per dog for a per-dog job) @regression @live', async ({ page, guard }) => {
   test.setTimeout(120000);
-  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  const day = ukDaysAgo;
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
     'j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line',
     'j2,t,bedding,Pretend bedding changed,none,true,2020-01-01,,1,,,Cleaning,per_dog'
