@@ -4922,6 +4922,9 @@ function litterCardHtml(l){
    the values the dog rows already use. What was typed stays in the form until it is saved (LIT_DRAFT), and the line
    under the button says Saving, Saved, Not sent yet or Not saved. */
 var LIT_DRAFT={}, LIT_MSG={};
+/* where the litter list was when a litter was opened: Back or "All litters" returns there (30 Nov 2026, no dead ends) */
+var LIT_Y=null;
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('#lrows a[href^="#/litters/"]'); if(a) LIT_Y=window.scrollY; },true);
 function litUsed(col){ var o=[]; (T['BLD-subject.csv']||[]).forEach(function(r){ var v=String(r[col]||'').trim(); if(v&&o.indexOf(v)<0) o.push(v); }); return o.sort(); }
 function litterAddHtml(l){
  var rows=T['BLD-subject.csv']||[], dr=LIT_DRAFT[l.id]||{}, pupKind='';
@@ -7611,6 +7614,7 @@ function goBody(id,push){
  Array.prototype.forEach.call(document.querySelectorAll('[data-find-in]'),function(b){ findApply(b.getAttribute('data-find-in')); });
  if(window.DashKit&&DashKit.fold&&DashKit.fold.run) DashKit.fold.run();
  window.scrollTo(0,keepY);
+ if(id==='litters'&&!sub&&LIT_Y!=null){ if(push===false){ var ly=LIT_Y; window.scrollTo(0,ly); setTimeout(function(){ if(SHOWN==='litters'&&!/#\/litters\//.test(location.hash)) window.scrollTo(0,ly); },60); } else LIT_Y=null; }   /* back from a litter card: the list where it was */
  var hb=document.getElementById('hubBack'); HubNav.back.sync(hb); setTimeout(function(){ HubNav.back.sync(hb); },0);
 }
 /* History for a move. The wait card calls this too, so Back has one step per move. */
