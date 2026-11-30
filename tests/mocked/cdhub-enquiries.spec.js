@@ -67,8 +67,8 @@ test.describe('CD Hub enquiries', () => {
     await page.locator('a[href="#/dogs/sub-01"]').click();
     await expect(page.locator('#main')).toContainText('Pup One');
     await tabClick(page, '#nav button[data-go="dogs"]');
-    await expect(page.locator('article.dc', { hasText: 'Test Dog One' })).toContainText('Owner');
-    await expect(page.locator('article.dc', { hasText: 'Test Dog One' })).toContainText('Sample Home A');
+    await expect(page.locator('article.dc[data-dog="sub-test-dog-1"]')).toContainText('Owner');
+    await expect(page.locator('article.dc[data-dog="sub-test-dog-1"]')).toContainText('Sample Home A');
     expect(errors, errors.join('\n')).toEqual([]);
   });
 

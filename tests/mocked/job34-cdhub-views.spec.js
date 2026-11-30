@@ -30,7 +30,7 @@ test.describe('CD Hub: Dogs search, Clear filters and the weighings panel', () =
   test('a dog\'s Weight opens its weighings in place (newest first, with the change)', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'dogs');
-    const wt = page.locator('.dc', { hasText: 'Test Dog One' }).locator('details.wtc').first();
+    const wt = page.locator('article.dc[data-dog="sub-test-dog-1"]').locator('details.wtc').first();
     await wt.locator('> summary').click();   // in place on the card (the owner 15 Nov 2026), no panel at the top
     await expect(page.locator('#wpanel')).toBeEmpty();
     const rows = wt.locator('[data-k="wrow"]');

@@ -376,7 +376,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await page.goto('cdhub/');
       await signIn(page);
       await tabClick(page, '#nav button[data-go="dogs"]');
-      const card = page.locator('article.dc', { hasText: 'Test Dog One' });
+      const card = page.locator('article.dc[data-dog="sub-test-dog-1"]');
       await card.locator('section.bb-sec .bb-sechd').click();
       await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog One');
       await expect(page.locator('#bbRoot .bb-vbox')).toContainText('Breed Better verdict');
