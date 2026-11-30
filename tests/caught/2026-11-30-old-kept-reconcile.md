@@ -1,0 +1,1 @@
+| 30 Nov 2026 | Readings kept over 5 hours stayed "not confirmed" on the phone although they were on the sheet; only Send or Remove cleared them | "readings not confirmed are looked up in the records by themselves: one already saved leaves the list, the missing one stays and is not sent @regression @live" (tests/mocked/cdhub-never-lose.spec.js) |
