@@ -4738,6 +4738,14 @@ function presentWhyAll(date,text){ var d=presentGet(date), w=presentReason(text)
  Object.keys(d.seen).forEach(function(id){ if(d.seen[id]==='not') d.why[id]=w; }); presentPut(date,d); presentWhyBoxes(date); }
 function presentAllHere(areaId){ var date=CD._roundDate||todayISO(), d=presentGet(date);
  inCabin(areaId,date).forEach(function(sid){ if(d.sent[sid]||d.seen[sid]==='not'||presenceForDog(date,sid)) return; markSeen(areaId,sid,'here'); }); }
+/* ALL PRESENT, NO MOVES (the owner 30 Nov 2026: "presence and temperatures are different jobs"; presence is one tap).
+   Marks every dog in every cabin present (dogs already saved today, or marked not here, are left as they are) and sends
+   the day's one presence row at once, not after the idle wait. Per-room and per-dog taps stay for the exceptions. */
+async function presentAllSite(){ var date=CD._roundDate||todayISO(), msg=document.querySelector('[data-pall-site-msg]');
+ walkList().forEach(function(c){ presentAllHere(c.area.id); });
+ if(!presentWaiting(presentGet(date))){ if(msg) msg.textContent='Every dog is already marked for today.'; return null; }
+ if(msg) msg.textContent=SAVING_MSG;
+ var r=await presentSend(date); if(msg&&r) showSave(msg,sinkMsg(r)); return r; }
 function presentNote(date,areaId,sid,state,fixId,m){
  var d=presentGet(date);
  if(d.sent[sid]&&!fixId){ if(m) m.innerHTML=saveHtml('Done today'); return; }
@@ -5308,6 +5316,7 @@ function pageRound(){
  +'<a class="btn" href="./history.html">Temperature history</a>'
  +'<span class="mut" id="rstat">'+(sinkOn()?(function(){ var rows=liveCabins(), n=rows.filter(function(a){ var r=ROUND[roundKey(date,a.id)]||{}; return r.t_am||r.t_pm; }).length; return rows.length+' cabins \u00b7 '+n+' with a temperature'; })():'')+'</span></div>';
  h+=sinkCard();
+ if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>All present, no moves</button><span class="mut" data-pall-site-msg role="status"></span></div>';
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Dogs marked not here: give each a reason beside it, or one reason for all of them.</p>'
   +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="One reason for every dog marked not here" placeholder="One reason for all not here">'
   +'<button type="button" class="btn" data-pwhy-apply>Use for all not here</button></div></div>';
@@ -7788,7 +7797,7 @@ function goPush(id,sub,full,push,prevShown,leaveY){
 }
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-go]'); if(b){ go(b.dataset.go); focusView(); } });
 document.addEventListener('click',function(e){
- var t=e.target&&e.target.closest&&e.target.closest('[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pwhy-apply]');
+ var t=e.target&&e.target.closest&&e.target.closest('[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pall-site],[data-pwhy-apply]');
  if(!t) return;
  if(t.hasAttribute('data-move-cancel')){
   var h=t.closest('[data-move-host]'); if(h) h.innerHTML='';
@@ -7802,6 +7811,7 @@ document.addEventListener('click',function(e){
  if(t.hasAttribute('data-move-dog')){ openMovePicker(t.getAttribute('data-from')||'', t.getAttribute('data-move-dog'), t); return; }
  if(t.hasAttribute('data-pcorrect')){ var paid=t.getAttribute('data-area'), psid=t.getAttribute('data-pcorrect'), pdate=CD._roundDate||todayISO(), pk=roundKey(pdate,paid), pcur=ROUND[pk]||(ROUND[pk]={areaId:paid,date:pdate});
   pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Tap present or not here to correct today'; return; }
+ if(t.hasAttribute('data-pall-site')){ t.disabled=true; presentAllSite().then(function(){ t.disabled=false; },function(){ t.disabled=false; }); return; }
  if(t.hasAttribute('data-pall')){ presentAllHere(t.getAttribute('data-pall')); return; }
  if(t.hasAttribute('data-pwhy-apply')){ var pa=document.querySelector('[data-pwhy-all]'); presentWhyAll(CD._roundDate||todayISO(), pa?pa.value:''); return; }
  if(t.hasAttribute('data-here')){ markSeen(t.getAttribute('data-area'), t.getAttribute('data-here'), 'here'); return; }
