@@ -1,0 +1,1 @@
+| 30 Nov 2026 | Presence on the round took a tap per room and the day's row went only after a 2-minute wait or on leaving the page | "All present, no moves: one tap marks every dog in every room and saves one presence row at once @regression @live" (tests/mocked/cdhub-dog-card-1112.spec.js) |
