@@ -1875,7 +1875,7 @@ function compRulesHtml(today){
     +'<td>'+(c?'<b>'+esc(c.value)+'</b> '+esc(L.unit):'<span class="pill w">not set</span>')+'</td><td>'+(c?esc(dmy(c.effective_from)):'\u2014')+'</td></tr>'; }).join('');
   body+='<details class="rgroup" data-rule-group="'+g[0]+'"'+(unset?' open':'')+'><summary><h4>'+esc(g[1])+cntPill(ks.length)+(unset?' <span class="pill w">'+unset+' not set</span>':'')+'</h4></summary>'
    +'<div class="scroll" tabindex="0" role="group" aria-label="'+esc(g[1])+' rules"><table><thead><tr><th>rule</th><th>in force today</th><th>from</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>'; });
- return compFold('compRules','rules','Your rules',body+((T['BLD-breeding_rule.csv']||[]).length?'':'<p class="mut">No rules saved yet.</p>'));
+ return compFold('compRules','rules','Your rules',body+((T['BLD-breeding_rule.csv']||[]).length?'':'<p class="mut" data-rules-empty>No rules saved yet. <a class="cb" href="#/compliance" data-change-window="">Add a rule</a></p>'));
 }
 document.addEventListener('input',function(e){ var box=e.target.closest&&e.target.closest('[data-rules-find]'); if(!box) return;
  var q=(box.querySelector('[data-rules-q]').value||'').trim().toLowerCase(), only=box.querySelector('[data-rules-unset]').checked, card=box.parentNode;
@@ -2006,7 +2006,7 @@ function checks(){
    msg:unset.length? unset.length+' of 3 not set yet: '+unset.join(', ')+'. Set them on Compliance.':'all 3 set; litters and matings are checked against the version in force on their own date'});
 
  var rl=roomAudit(todayISO());
- out.push({k:'room limits',ok:!rl.over.length&&!rl.unknown.length,
+ out.push({k:'room limits',ok:!rl.over.length&&!rl.unknown.length,rooms:rl.over.concat(rl.unknown).map(function(x){ return {id:x.areaId,label:x.label}; }),   /* each room named opens the room */
    msg:rl.over.length? rl.over.length+' room'+(rl.over.length===1?' is':'s are')+' over: '+rl.over.slice(0,5).map(function(x){ return x.label+' ('+x.mix+', takes '+x.alternatives+')'; }).join(', ')+(rl.over.length>5?' \u2026':'')
      :rl.unknown.length? rl.unknown.length+' occupied room'+(rl.unknown.length===1?'':'s')+' cannot be checked: '+rl.unknown.slice(0,5).map(function(x){ return x.label+(x.message?' ('+x.message+')':''); }).join(', ')+(rl.unknown.length>5?' \u2026':'')
      :'every occupied room is within its limit'});
@@ -2182,10 +2182,10 @@ function littersCard(title){
  var pups=litterPups(), n=w.length+recent.length;
  var h='<section class="mcard" id="littersCard" style="--hc:var(--ljr-7-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-baby-carriage"/></svg>'+(title||'Litters')+cntPill(n)+'</h3>';
  h+=w.map(function(x){ var tone=x.day>x.dueDay?'late':(x.day>=x.g.from?'soon':'');
-   return '<div class="mrow"><span class="t">'+esc(x.dog.name)+' in whelp<small>Day '+x.day+' of '+x.g.from+'\u2013'+x.g.to+' \u00b7 working due</small></span>'+dpill(x.due,tone)+'</div>'; }).join('');
+   return '<a class="mrow go" href="#/dogs/'+esc(x.dog.id)+'" data-whelp-dog><span class="t">'+esc(x.dog.name)+' in whelp<small>Day '+x.day+' of '+x.g.from+'\u2013'+x.g.to+' \u00b7 working due</small></span>'+dpill(x.due,tone)+'</a>'; }).join('');   /* the dog opens its card (no dead ends, 1 Dec 2026) */
  h+=recent.map(function(l){ var b=l.dob||l.born_on, d=daysBetween(b,date), p=pups[l.id]||0;
-   return '<div class="mrow"><span class="t">'+esc(litName(l))
-    +'<small>Day '+d+(p?' · '+p+' pup'+(p===1?'':'s')+' linked':'')+'</small></span>'+dpill(b,'')+'</div>'; }).join('');
+   return '<a class="mrow go" href="#/litters/'+esc(l.id)+'" data-litter-open><span class="t">'+esc(litName(l))
+    +'<small>Day '+d+(p?' · '+p+' pup'+(p===1?'':'s')+' linked':'')+'</small></span>'+dpill(b,'')+'</a>'; }).join('');   /* the litter opens its card */
 
  return h+'<div class="mfoot"><span class="mut">'+plural((CD.litters||[]).length,'litter')+' on file</span>'+(navHas('litters')?'<button type="button" class="btn" data-go="litters">Litters</button>':'')+'</div></section>';
 }
@@ -2297,7 +2297,7 @@ function checksCard(){
   +all.map(function(x){
    /* skip: a rule check with no rule set is not run, so it shows a grey dash, never a green tick (17 Nov 2026) */
    return '<div id="'+ckId(x.k)+'" class="mrow ckrow'+(x.wait?' wait':x.skip?' notrun':x.ok?' ok':' bad')+'"'+(x.list?' data-open-row':'')+'><span class="mk'+(x.skip?' notrun':x.ok?'':' bad')+'" aria-hidden="true">'+(x.wait?'\u2026':x.skip?'\u2013':x.ok?'✓':'✗')+'</span>'
-    +'<span class="t">'+esc(CHECKNAME[x.k]||capFirst(x.k))+'<span class="sr">'+(x.wait?' checking':x.skip?' not checked':x.ok?' passes':' fails')+'</span><small>'+esc(x.msg)+'</small>'+(x.fix&&!x.ok?'<small class="help">'+esc(x.fix)+'</small>':'')+'</span>'
+    +'<span class="t">'+esc(CHECKNAME[x.k]||capFirst(x.k))+'<span class="sr">'+(x.wait?' checking':x.skip?' not checked':x.ok?' passes':' fails')+'</span><small>'+esc(x.msg)+'</small>'+(x.fix&&!x.ok?'<small class="help">'+esc(x.fix)+'</small>':'')+(x.rooms&&x.rooms.length&&!x.ok?'<small class="help" data-ck-rooms>Open: '+x.rooms.slice(0,5).map(function(r){ return roomLink(r.id,r.label); }).join(', ')+'</small>':'')+'</span>'
     +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show the dogs: '+esc(CHECKNAME[x.k]||x.k)+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; }).join('')
   +'</section>';
 }
@@ -3161,7 +3161,7 @@ function videoHtml(d){
    +'<button type="button" class="cb" data-video-main="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">Make main</button>'
    +'<button type="button" class="cb" data-video-remove="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">Remove</button></div>'; }
  return '<details class="dcs vids" data-k="videos" data-dog="'+esc(d.id)+'"><summary><span class="dcs-label" data-k="videos-n">Videos'+(v.n?' ('+v.n+')':'')+'</span></summary><div class="dcs-bd">'
-  +(v.main?'<a class="btn" data-k="watch" href="'+esc(v.main.video_url)+'" target="_blank" rel="noopener noreferrer">Watch video</a>'+(v.main.title?' <span class="mut">'+esc(v.main.title)+'</span>':''):'<span class="mut">No video yet</span>')
+  +(v.main?'<a class="btn" data-k="watch" href="'+esc(v.main.video_url)+'" target="_blank" rel="noopener noreferrer">Watch video</a>'+(v.main.title?' <span class="mut">'+esc(v.main.title)+'</span>':''):'<span class="mut" data-k="vempty">No video yet. Add one below.</span>')
   +(rest.length?'<div class="vclips" data-k="vlist">'+shown.map(row).join('')+'</div>':'')
   +(rest.length>VIDEO_SHOW&&!open?'<button type="button" class="btn" data-video-all="'+esc(d.id)+'">Show all ('+rest.length+')</button>':'')
   +'<form class="dcs-form" data-video-form="'+esc(d.id)+'" novalidate><div class="dcs-row">'
@@ -5380,7 +5380,7 @@ function pageRound(){
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut">no date of birth for anyone in here \u2014 no band can be set</div>':'';
        return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
-         +esc(bd.b.band)+' \u2014 youngest: '+esc(bd.dog.name)+', '+ageYM(bd.days)
+         +esc(bd.b.band)+' \u2014 youngest: '+(bd.dog.id?'<a href="#/dogs/'+esc(bd.dog.id)+'" data-youngest>'+esc(bd.dog.name)+'</a>':esc(bd.dog.name))+', '+ageYM(bd.days)
          +'</div>'; })()
    +roundTempHtml(aid,c.cabin,sel,date,k)
    +'<div class="mut">'+(function(){
@@ -6697,7 +6697,7 @@ function compPhotosHtml(){
  var list=P.items(prOpts()), su=P.setUp(T['BLD-breeding_rule.csv'],todayISO()), owner=!!sinkGoogle()&&su.ready, n=list.filter(function(x){ return x.state==='unchecked'||x.state==='checked'; }).length;
  return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),'<p class="mut help">Photos kept with a reading. An inspector sees a photo only after the reading is confirmed as matching it and you approve it. Withdraw stops it showing from then on.</p>'
   +(su.ready?'':'<p id="prSetup"><span class="pill w">not set up</span> The two photo settings (reading matches photo, shown to inspector) are not added yet. Until then no photo can be checked or shown.</p>')
-  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut">No kept photos yet.</p>'));
+  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut" data-pr-empty>No kept photos yet. A photo taken with a reading on The round is kept here. <a class="cb" href="#/round">Open The round</a></p>'));
 }
 function prLinkAdd(x,role){ return sinkSend({action:'link_add',fields:{from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),source:'CD Hub, Temperature photos'},request_id:sinkRid()}).then(function(k){
  if(!(k&&k.ok&&k.result&&k.result.status==='saved')) return {ok:false,msg:sinkMsg(k||{})};
