@@ -5687,7 +5687,7 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
 /* Who would send now, without asking anyone: the Google sign-in or the code this phone holds. */
 /* SAVED UNDER A CODE (the owner 30 Nov 2026: a reading saved as "Emergency" after the Google sign-in ended, unseen). When
    a save on a page that was signed in with Google goes with a staff code instead, the top line names whose code it was. */
-var hubCodeWho=null;
+var hubCodeWho=null, hubCodeWhy='';   /* why the code was used: 'ended' (sign-in ran out) or 'refused' (the script did not accept it as an owner) */
 /* signed in with an owner Google account earlier on this page, and that hour has run out (not a staff member's own Google account) */
 /* 1 Dec 2026: the hub opened fresh after the hour had run out holds no TOKEN (DashAuth.valid() is null), so the line never
    showed and a reading went under "Emergency" again. This device remembers that its Google saves were accepted
@@ -5697,8 +5697,12 @@ function hubGoogleOk(v){ try{ if(v===true) localStorage.setItem(HUB_GOOGLE_OK,'1
 function hubSignInEnded(){ if(SINK_GOOGLE_NO) return false;
  if(TOKEN) return Date.now()>=TOKEN_EXP;
  return !!(window.DashAuth&&DashAuth.expired()&&hubGoogleOk()); }
-function hubNoteWho(j,g){ if(!(j&&j.ok)) return; if(g&&g.google){ hubGoogleOk(true); if(hubCodeWho){ hubCodeWho=null; hubBoxDraw(); } return; }
- if(g&&g.code&&hubSignInEnded()){ hubCodeWho=String((j.result&&j.result.who)||'').trim()||'a staff code'; hubBoxDraw(); } }
+function hubNoteWho(j,g){ if(!(j&&j.ok)) return;
+ /* 1 Dec 2026: a signed-in owner's save went under the remembered staff code and nothing said so. The script now says
+    saved_via 'code' when it used the code although a Google sign-in was sent: the top line names whose code. */
+ if(g&&g.google&&j.result&&j.result.saved_via==='code'){ hubCodeWho=String(j.result.who||'').trim()||'a staff code'; hubCodeWhy='refused'; hubBoxDraw(); return; }
+ if(g&&g.google){ hubGoogleOk(true); if(hubCodeWho){ hubCodeWho=null; hubBoxDraw(); } return; }
+ if(g&&g.code&&hubSignInEnded()){ hubCodeWho=String((j.result&&j.result.who)||'').trim()||'a staff code'; hubCodeWhy='ended'; hubBoxDraw(); } }
 function hubAuthNow(){ return (staffCodeNow()||'')+'|'+(sinkGoogle()||''); }
 function hubCanSend(){ var a=hubAuthNow(); return a!=='|'&&a!==HUB_AUTH_WAIT; }
 function hubList(k){ try{ var a=JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
@@ -5850,7 +5854,8 @@ function hubBoxDraw(){
  if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+'>'+fresh.length+(hubStop?' paused. ':'')+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':'')+'</span>'
   +(fresh.length?'<button type="button" class="btn" data-outbox-send>'+(hubFlushing&&!hubStop?'Sending…':'Send now')+'</button>':'')
   +'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button></div>';
- if(hubCodeWho&&hubSignInEnded()) h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in has ended. Sign in again to save as yourself.</span></div>';
+ if(hubCodeWho&&hubCodeWhy==='refused') h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in was not accepted as the owner. Sign out and in again, or tell the owner.</span></div>';
+ else if(hubCodeWho&&hubSignInEnded()) h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in has ended. Sign in again to save as yourself.</span></div>';
  var later=fresh.filter(function(x){ return x.later; }).length;
  if(later) h+='<div class="hob-row"><span data-outbox-later="'+later+'">'+HUB_PRESENT_LATER+'. Kept on this phone.</span></div>';
  if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). Check the records first.</span><button type="button" class="btn" data-outbox-send-old>Send</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>';

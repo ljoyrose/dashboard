@@ -650,3 +650,20 @@ test('a presence save is answered while a slow round of temperatures is still sa
   await expect.poll(() => page.evaluate(() => window.__temps && window.__temps.every((a) => a.ok))).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
 });
+
+// 1 Dec 2026: the owner was signed in (not expired) and her reading still went under the remembered staff code, with
+// nothing on screen. The script now marks such a save saved_via 'code', and the top line says so.
+test('a save the script put under the staff code although the owner is signed in says so on the top line @regression @live', async ({ page }) => {
+  await page.route(SINK, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rdg-1', at: new Date().toISOString(), who: 'Pretend Cover', saved_via: 'code' } }) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.waitForFunction(() => !!TOKEN && TOKEN_EXP > Date.now());   // signed in, and the sign-in has not ended
+  const r = await page.evaluate(async (url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'pretend-cover-code', google: TOKEN });
+    return sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', room_empty: 'yes', period_start: '2026-12-01T00:00:00+00:00' } });
+  }, SINK);
+  expect(r.ok).toBe(true);
+  await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveText('Saved as Pretend Cover (staff code): your Google sign-in was not accepted as the owner. Sign out and in again, or tell the owner.');
+});

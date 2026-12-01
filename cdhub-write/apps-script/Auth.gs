@@ -116,14 +116,20 @@ function authOwnerGoogle_(token) {
   var hit = cache.get(key);
   if (hit) { var c = JSON.parse(hit); return c.ok ? c.who : null; }
   var who = null, ttl = 300;
+  // 1 Dec 2026 (the owner, signed in, saw her readings saved under the staff code): a check that FAILED (Google busy,
+  // a 429 or 5xx) is not an answer. It used to be kept for 5 minutes as "not the owner", and every save in that time
+  // went under the remembered code. Now only a real answer is kept; a failed check is GOOGLE_UNREACHABLE, never cached.
   var info = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
-  if (info.getResponseCode() === 200) {
+  var infoCode = info.getResponseCode();
+  if (infoCode !== 200 && infoCode !== 400) throw err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.');
+  if (infoCode === 200) {
     var t = JSON.parse(info.getContentText() || '{}'), left = parseInt(t.expires_in, 10);
     if ((t.aud === clientId || t.azp === clientId) && left > 0) {
       ttl = Math.max(1, Math.min(300, left));
       var about = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress%2CdisplayName)',
         { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
-      if (about.getResponseCode() === 200) {
+      if (about.getResponseCode() !== 200) throw err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.');
+      {
         var u = (JSON.parse(about.getContentText() || '{}').user) || {};
         var email = String(u.emailAddress || '').trim().toLowerCase();
         if (email && authOwnerList_().indexOf(email) >= 0) {
@@ -141,15 +147,18 @@ function authOwnerGoogle_(token) {
  * Who is saving? An owner's Google sign-in (google_token) when it checks out, otherwise the staff code as before.
  * @throws err_ GOOGLE_NOT_OWNER when only a Google sign-in was sent and it is not an owner's; otherwise authStaff_'s errors
  */
+var AUTH_VIA_CODE_ = false;   // set when a page sent a Google sign-in but the save went under its staff code
 function authSaver_(req) {
   req = req || {};
   var tok = typeof req.google_token === 'string' ? req.google_token : '';
   if (tok && prop_(BLD.PROP.HUB_CLIENT_ID)) {
     var owner = null;
+    // a failed check never falls back to the code (1 Dec 2026): the page keeps the save and sends it again
     try { owner = authOwnerGoogle_(tok); }
-    catch (e) { if (!req.code) throw err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. Try again, or use your code.'); }
+    catch (e) { throw (e && e.code === 'GOOGLE_UNREACHABLE') ? e : err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.'); }
     if (owner) return owner;
     if (!req.code) throw err_('GOOGLE_NOT_OWNER', 'This Google account is not on the owner list. Enter your staff code. Nothing was saved.');
+    AUTH_VIA_CODE_ = true;   // Google answered "not an owner": the code is used, and the answer says so (saved_via)
   }
   return authStaff_(req.code);
 }

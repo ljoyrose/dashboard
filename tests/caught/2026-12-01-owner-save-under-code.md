@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The owner, signed in with Google, had readings saved under the remembered staff code and nothing on screen said so | "a save the script put under the staff code although the owner is signed in says so on the top line" (tests/mocked/cdhub-never-lose.spec.js) |
