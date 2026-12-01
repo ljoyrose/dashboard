@@ -397,7 +397,7 @@ test('first try saved but its answer was lost: the resend answered DUPLICATE sho
   expect(tries).toBe(2);
 });
 
-test('temps first: a kept temperature reading is sent before older kept Present rows, on a script with no list save @live', async ({ page }) => {
+test('temps never wait for Present rows: a kept temperature reading goes in its own lane, with the first requests, on a script with no list save @live', async ({ page }) => {
   const sent = [];
   await page.route(SINK, async (route) => {
     const body = JSON.parse(route.request().postData() || '{}');
@@ -420,11 +420,11 @@ test('temps first: a kept temperature reading is sent before older kept Present 
   const bar = page.locator('#hub-outbox');
   await bar.locator('[data-outbox-send]').click();
   await expect(bar).toBeHidden();
-  const adds = sent.filter((b) => b.action === 'add').map((b) => b.request_id);
-  expect(adds[0]).toBe('cd-temp-a0001');
-  expect(adds.slice(1).sort()).toEqual(['cd-pres-a0001', 'cd-pres-b0001']);
-  const many = sent.find((b) => b.action === 'add_many');
-  if (many) expect(many.items[0].request_id).toBe('cd-temp-a0001');   // a script with the list save gets temps first too
+  // two lanes (30 Nov 2026): the temperature goes at once in its own lane, never behind the Present rows, and never in their list
+  expect(sent.slice(0, 2).map((b) => b.request_id)).toContain('cd-temp-a0001');
+  const adds = sent.filter((b) => b.action === 'add').map((b) => b.request_id).sort();
+  expect(adds).toEqual(['cd-pres-a0001', 'cd-pres-b0001', 'cd-temp-a0001']);
+  sent.filter((b) => b.action === 'add_many').forEach((m) => expect(m.items.map((it) => it.request_id)).not.toContain('cd-temp-a0001'));
 });
 
 // the owner 29 Nov 2026: 62 kept readings were "not confirmed (over 5 hours)". The script remembers a request id for
@@ -534,5 +534,36 @@ test('a round list save that takes longer than 2½ minutes is still confirmed: l
   release();
   await expect.poll(() => page.evaluate(() => window.__answers && window.__answers.map((a) => a.ok))).toEqual([true, true, true, true, true, true, true, true]);
   expect(sent.filter((b) => b.action === 'add_many').map((b) => b.items.length)).toEqual([6, 2]);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
+
+// The owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save". A presence tap
+// waited behind a whole round of temperatures (temperatures went first). They now go in two lanes: a slow temperature
+// save never holds a presence save back.
+test('a presence save is answered while a slow round of temperatures is still saving: two lanes, neither waits for the other @regression @live', async ({ page }) => {
+  const sent = [];
+  let release;
+  const slow = new Promise((r) => { release = r; });
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    const temps = (body.items || [body]).some((it) => it.table === 'area_reading');
+    if (temps) await slow;   // the script is still writing the round
+    const ok = (it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: (temps ? 'rdg-' : 'clg-') + i, at: '2026-11-30T09:00:00Z' } });
+    const out = body.action === 'add_many' ? { ok: true, result: { status: 'many', items: body.items.map(ok) } } : { ok: true, result: ok(body, 0).result };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) }).catch(() => {});
+  });
+  await page.goto('cdhub/');
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    window.__temps = null; window.__presence = null;
+    Promise.all(['a', 'b', 'c'].map((k) => sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-' + k, min_c: '12.2', max_c: '12.9', period_start: '2026-11-30T00:00:00+00:00' } })))
+      .then((a) => { window.__temps = a; });
+    setTimeout(() => { sinkSend({ table: 'check_log', action: 'add_session', fields: { check_type_id: 'cty-present', covered_ids: 'sub-1|sub-2', outcome: 'ok' } }).then((r) => { window.__presence = r; }); }, 50);
+  }, SINK);
+  await expect.poll(() => page.evaluate(() => window.__presence && window.__presence.ok)).toBe(true);   // presence saved...
+  expect(await page.evaluate(() => window.__temps)).toBeNull();                                         // ...while the temperatures still wait
+  release();
+  await expect.poll(() => page.evaluate(() => window.__temps && window.__temps.every((a) => a.ok))).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
 });
