@@ -73,6 +73,8 @@ test('one done entry marks a multi-per-day day done, including a past day', asyn
   await expect(bowls.locator(`[data-day="${yest}"]`)).not.toHaveAttribute('aria-label', /part done/);
   await expect(water.locator(`[data-day="${yest}"]`)).not.toHaveAttribute('aria-label', /part done/);
   await page.evaluate(() => { window.__sent = []; window.sinkSend = async (b) => { window.__sent.push(b); return { ok: true, result: { status: 'saved', id: 'chk-1', ids: ['chk-1'], at: new Date().toISOString(), who: 'A1' } }; }; });
+  // on the 1st of a month yesterday is on last month's page; Done today is only on this month's page
+  if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.locator('[data-jcal-month]').nth(1).click();
   await bowls.locator('[data-jcal-done="food_bowls"]').click();
   await expect(bowls.locator(`[data-day="${today}"]`)).toHaveClass(/\bdone\b/);
   await expect(bowls.locator(`[data-day="${today}"]`)).not.toHaveAttribute('aria-label', /part done/);
@@ -199,6 +201,8 @@ test('daily records: done, part done and missed look different (not by colour al
     expect((l1 + 0.05) / (l2 + 0.05), scheme + ' cross contrast').toBeGreaterThanOrEqual(4.5);
   }
   // a real missed day in the month carries the class (and so the cross)
+  // early in a month the done day and the missed days are on last month's page
+  if (london(new Date(Date.now() - 3 * 86400000)).slice(0, 7) !== london(new Date()).slice(0, 7)) await page.locator('#jobCals [data-jcal-month]').first().click();
   await expect(page.locator('#jobCals [data-jcal="food_bowls"] .jd.missed').first()).toBeVisible();
   // done days are green, not the grey button fill (the owner: the ticks were grey)
   const doneBg = await page.locator('#jobCals button.jd.done').first().evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -228,6 +232,8 @@ test('copied water bowls ticks show on the calendar and new saves use the origin
   if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.locator('[data-jcal-month]').first().click();
   await expect(bowls.locator(`[data-day="${yest}"]`)).toHaveClass(/\bdone\b/);
   await page.evaluate(() => { window.__sent = []; window.sinkSend = async (b) => { window.__sent.push(b); return { ok: true, result: { status: 'saved', id: 'chk-wb', ids: ['chk-wb'], at: new Date().toISOString(), who: 'Pretend Owner' } }; }; });
+  // on the 1st of a month yesterday is on last month's page; Done today is only on this month's page
+  if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.locator('[data-jcal-month]').nth(1).click();
   await bowls.locator('[data-jcal-done="water_bowls"]').click();
   const sent = await page.evaluate(() => window.__sent);
   expect(sent[0].fields.check_type_id).toBe('cty-water_bowls-1');
