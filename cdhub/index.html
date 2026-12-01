@@ -5705,6 +5705,7 @@ function hubPut(k,a){ var ok=true; try{ if(a.length) localStorage.setItem(k,JSON
    "Not saved", never "kept" (29 Nov 2026: a photo that got no answer said it was kept, and was lost). */
 function hubKeep(body){ var b; try{ b=JSON.parse(JSON.stringify(body)); }catch(e){ return false; } delete b.code; delete b.google_token;
  if(JSON.stringify(b).length>60000) return false;
+ if(/^pq[a-z0-9]+-[fl]$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
  var all=hubList(HUB_BOX), was=all.filter(function(x){ return x.id===b.request_id; })[0], a=all.filter(function(x){ return x.id!==b.request_id; });
  var item={id:b.request_id,body:b,at:new Date().toISOString()}; if(was&&was.unsure) item.unsure=true; a.push(item); return hubPut(HUB_BOX,a); }
 /* SAVED, NOT "NOT SAVED" (OV13 22 Nov 2026: saves took 19-60 s; the first try saved, its answer never came, the resend
@@ -5758,7 +5759,7 @@ function hubDelivered(item,j){
   var kf={}; ['min_c','max_c','room_empty','thermometer_id'].forEach(function(c){ if(f[c]) kf[c]=f[c]; }); keptRow(f.area_id,f.period_start,kf,j);
   try{ roundRefresh(date); }catch(e){}
   var el0=document.querySelector('[data-rid="'+item.id+'"]'); if(el0) showSave(el0,sinkMsg(j));
-  try{ roundPhotoCtlRedraw(f.area_id,slot,th,date); if(el0&&j.result.status==='saved') roundPhoto(f.area_id,slot,th,j,date,el0); }catch(e){}   /* confirmed late: the photo joins it now */
+  try{ roundPhotoCtlRedraw(f.area_id,slot,th,date); if(el0&&j.result.status==='saved') roundPhoto(f.area_id,slot,th,j,date,el0); if(PQ.length) pqRun(); }catch(e){}   /* confirmed late: the photo joins it now */
   return; }
  var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el) showSave(el,sinkMsg(j));
 }
@@ -6048,12 +6049,14 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  if(!P||!id||r.result.status!=='saved'||!msgEl||!P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)) return;
  var row=msgEl.closest('.tmp'); if(!row) return;
  var pk=roundCssKey(areaId+'|'+slot+'|'+(th||''));
+ if(pqFor(areaId,slot,th||'',date)){ pqRun(); return; }   /* a proof photo is already on its way for this slot */
  var hk0=roundKey(date,areaId)+'__'+slot+(th?'@'+th:'');
  if(!ROUND_HELD[hk0]&&document.querySelector('[data-round-read="'+pk+'"][data-proof]')) return;   /* a proof box still waiting for its picture is the one photo block */
  roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
  var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
- P.offer(host,{send:hubPhotoSender(),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'\u2713 Photo kept with the reading.'});
+ P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'\u2713 Photo kept with the reading.',
+  onKept:function(){ if(!pqFor(areaId,slot,th||'',date)) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } }});
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
    photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
@@ -6063,19 +6066,63 @@ var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
+/* PHOTO OUTBOX (the owner 1 Dec 2026: "Saving is more important with photo"). A proof photo for a Round reading is put in
+   this phone's IndexedDB first, then sent: file_add, then link_add evidence to the reading. It is never held in memory
+   only, so an app close or a reload does not lose it; it is retried every minute and when the signal returns, and the
+   line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
+   photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
+   the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
+var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0;
+function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
+ r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
+function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(function(res,rej){ var tx=db.transaction('jobs',mode), q=fn(tx.objectStore('jobs'));
+ tx.oncomplete=function(){ db.close(); res(q&&'result' in q?q.result:undefined); }; tx.onerror=tx.onabort=function(){ db.close(); rej(tx.error); }; }); }); }
+function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
+function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
+function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
+function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
+function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} }
+/* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
+function pqAdd(o){ var j={id:pqId(),at:new Date().toISOString(),area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:'',err:'',file:o.file};
+ PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
+function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
+ PQ_BUSY=(async function(){
+  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j) continue;
+   if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
+   if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
+    if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
+    j.fileId=r.result.id; j.err=''; await pqPut(j); }
+   var lf={from_table:'area_reading',from_id:j.fromId,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
+   var l=await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'});
+   if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); continue; }
+   (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
+   PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
+ })().catch(function(){}).then(function(){ PQ_BUSY=null; if(PQ.length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
+ return PQ_BUSY; }
+function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
+ (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); if(PQ.length) pqRun(); },function(){}); }
+window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
+if(window.indexedDB) pqLoad();
+/* The Round's keep offer sends through the photo outbox too: the file is stored, then sent and linked by pqRun. */
+function roundQueuedSender(area,slot,th,date,fromId){
+ return {fileAdd:function(f){ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:fromId,file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
+  linkAdd:function(){ return Promise.resolve({ok:true}); }};
+}
 function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO();
  return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&l.from_id===id&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
 function roundPhotoCtl(aid,slot,th,date,t){
  if(!roundKeepOn(date)) return '';
  var thA=th?' data-th="'+esc(th)+'"':'', at=' data-area="'+aid+'" data-slot="'+slot+'"'+thA;
- var inner=!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
+ var job=pqFor(aid,slot,th,date);
+ var inner=job?'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):job.mem?' (keep this page open: the phone could not store it)':'')+'</span>'
+  :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
   :roundProofKept(t.id,date)?'<span class="mut" data-photo-kept>\u2713 Photo kept</span>'
   :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){
  var thSel=th?'[data-th="'+th+'"]':'', el=document.querySelector('.tphoto[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); if(!el) return;
  var multi=roundThermos(area,date).length>1, t=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,multi)]||{};
- if(el.querySelector('.rphoto')&&!t.at) return;   /* still saving: the button stays as it is */
+ if(el.querySelector('.rphoto')&&!t.at&&!pqFor(area,slot,th,date)) return;   /* still saving: the button stays as it is */
  el.outerHTML=roundPhotoCtl(area,slot,th,date,t); }
 function roundCssKey(k){ return window.CSS&&CSS.escape?CSS.escape(k):k; }
 function roundPhotoClear(area,slot,th){
@@ -6086,11 +6133,10 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
 /* PROOF, NOT A READ (the owner 1 Dec 2026): once min and max are typed or saved for a slot, Photo keeps the picture as proof
    of that reading. The reader never runs and never says "could not be read". Saved: offered at once with Keep photo, linked
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
-function roundProof(area,slot,th,date,photo,msg){
- var hk=roundKey(date,area)+'__'+slot+(th?'@'+th:''), saved=roundSlotSaved(area,slot,th,date);
- if(!saved){ ROUND_HELD[hk]=photo; if(msg) msg.textContent='Photo held. It is offered to keep with the reading once the reading saves.'; return; }
- var thSel=th?'[data-th="'+th+'"]':'', tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
- ROUND_HELD[hk]=photo; roundPhotoClear(area,slot,th); roundPhoto(area,slot,th,{result:{id:saved.id,status:'saved'}},date,tmsg);
+function roundProof(area,slot,th,date,photo){
+ var saved=roundSlotSaved(area,slot,th,date);
+ roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
+ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
 }
 function roundTyped(area,slot,th){ var thSel=th?'[data-th="'+th+'"]':'', q=function(c){ var i=document.querySelector('.'+c+'[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); return !!(i&&String(i.value).trim()); };
  return q('tmin')&&q('tmax'); }
@@ -6120,7 +6166,7 @@ document.addEventListener('change',function(ev){
  msg.textContent=proof?'Keeping the photo\u2026':'Reading the photo\u2026';
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
-  if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo,msg); }); return; }
+  if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
   t.E.readFile(f,t.R,function(res){
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
    ROUND_HELD[hk]=res.photo;

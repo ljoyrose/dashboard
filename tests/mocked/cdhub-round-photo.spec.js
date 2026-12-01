@@ -161,14 +161,14 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await min.fill('18.8'); await min.blur();
     await max.fill('21.8');   // typed, not yet saved
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(box.locator('[data-rread-msg]')).toContainText('Photo held');
+    const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+    await expect(ctl).toContainText('Photo waiting to send');   // stored on the phone, waiting for the reading
     await expect(page.locator('body')).not.toContainText('could not be read');
     await max.blur();
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await offer.getByRole('button', { name: 'Keep photo' }).click();
-    await expect(offer).toContainText('Photo kept with the reading');
-    await expect(page.locator('[data-round-photo], [data-round-read]')).toHaveCount(1);
+    await expect(ctl).toContainText('\u2713 Photo kept');   // sent and linked by itself once the reading saved: no second tap
+    await expect(page.locator('[data-round-photo], [data-round-read]')).toHaveCount(0);
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
     expect(sent[0].fields).toMatchObject({ area_id: area, min_c: '18.8', max_c: '21.8' });
   });
 
@@ -181,9 +181,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await expect(box).toHaveAttribute('data-proof', '');
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await offer.getByRole('button', { name: 'Keep photo' }).click();
-    await expect(offer).toContainText('Photo kept with the reading');
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo kept');
     await expect(page.locator('body')).not.toContainText('could not be read');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
@@ -219,14 +217,44 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await btn.click();
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(box.locator('[data-rread-msg]')).toContainText('Photo held');
+    const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+    await expect(ctl).toContainText('Photo waiting to send');
     reachable = true;
     await page.evaluate(() => hubFlush());   // what the page does by itself every minute
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await offer.getByRole('button', { name: 'Keep photo' }).click();
-    await expect(offer).toContainText('Photo kept with the reading');
+    await expect(ctl).toContainText('\u2713 Photo kept');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
+  });
+
+  // The owner 1 Dec 2026: "Saving is more important with photo." A proof photo is stored on the phone (IndexedDB) before it is
+  // sent, so closing the app or reloading never loses it; it is sent and linked when the signal returns.
+  test('a proof photo with no signal survives a reload: the line says Photo waiting to send, and it is sent and linked later @regression @live', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
+    const sent = await open(page, guard, [RULE]);
+    const area = await typeReading(page);   // the reading saved (ar-1)
+    let reachable = false;
+    await page.route(SINK, (route) => (reachable ? route.fallback() : route.abort('failed')));
+    await page.evaluate(() => go('round', false));
+    await page.locator(`.tphoto[data-area="${area}"][data-slot="am"] .rphoto`).click();
+    await page.locator(`[data-round-read^="${area}|am"] input[data-rread="choose"]`).setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+    await expect(ctl).toContainText('Photo waiting to send');
+    await page.reload();   // the app closed and opened again
+    await page.waitForFunction(() => LOAD && LOAD.state === 'ok');   // opened with the saved sign-in, the records read
+    await expect(async () => {   // the opening read may draw the page again: set the Round up until it holds
+      await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round'); }, [RULE]);
+      await page.locator('#rdate').fill('2026-11-11');
+      await page.locator('#rdate').dispatchEvent('change');
+      await expect(ctl).toContainText('Photo waiting to send', { timeout: 1000 });
+    }).toPass({ timeout: 15000 });
+    expect(await page.evaluate(() => PQ.length)).toBe(1);
+    reachable = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));   // the signal is back
+    await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    expect(sent[1].fields.data_base64.length).toBeGreaterThan(100);
+    expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
+    expect(await page.evaluate(() => pqTx('readonly', (st) => st.count()))).toBe(0);   // nothing left on the phone
   });
 
   test('on a phone the section chip row scrolls away: only the top bar stays over the card @regression', async ({ page, guard }) => {
