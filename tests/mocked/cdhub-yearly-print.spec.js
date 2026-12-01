@@ -260,25 +260,9 @@ test('select all and select all with entries follow the period counts', async ({
   await expect(box('weight')).toBeChecked();
 });
 
-function pdfPageText(buf) {
-  const zlib = require('zlib');
-  const raw = Buffer.from(buf).toString('latin1');
-  const out = [];
-  const re = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-  let m;
-  while ((m = re.exec(raw))) {
-    let txt;
-    try { txt = zlib.inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1'); } catch (e) { continue; }
-    if (!/Tj/.test(txt)) continue;
-    let s = '', h;
-    const hex = /<([0-9A-Fa-f]+)>/g;
-    while ((h = hex.exec(txt))) {
-      for (let i = 0; i < h[1].length; i += 4) s += String.fromCharCode(parseInt(h[1].slice(i, i + 4), 16) + 0x1d);
-    }
-    if (s.trim()) out.push(s);
-  }
-  return out;
-}
+// Page text through each font's own ToUnicode map (tests/support/pdf-text.js): the old fixed glyph offset garbled the
+// text whenever the default font was not the one it assumed (1 Dec 2026).
+const { pdfPageText } = require('../support/pdf-text');
 
 test('types flow onto the next page only when the page is full @regression', async ({ page }) => {
   const css = YPrint.CSS;
