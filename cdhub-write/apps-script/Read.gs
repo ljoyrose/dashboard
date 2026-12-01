@@ -176,12 +176,15 @@ function readFilter_(f, rd, header) {
  * null and the caller reads the whole table as before. Same shape as store_read_.
  */
 var RECENT_EDGE_ = 20;
+var READ_TAIL_TRIED_ = false;   // set when readRecent_ read the tail but it did not reach back far enough (read timings)
 function readRecent_(rd, f) {
+  READ_TAIL_TRIED_ = false;
   var from = f && typeof f === 'object' && !Array.isArray(f) && f.from ? String(f.from).trim() : '';
   if (!from || !rd.dateCol || !isRealDate_(from)) return null;
   var file = store_findOne_(rd.file);
   if (!file || !store_isSheet_(file)) return null;
   var t = store_readTail_(rd.file, BLD.LIMITS.READ_TAIL_ROWS, []);
+  READ_TAIL_TRIED_ = true;
   if (t.complete) return t;
   var edge = t.records.slice(0, RECENT_EDGE_);
   if (edge.length < RECENT_EDGE_) return null;
@@ -224,10 +227,15 @@ function sinkRead_(req) {
   var now = new Date(), nowMs = now.getTime();
   if (!readEnabled_()) throw err_('READ_OFF', 'Reading from the records is switched off.');
   // a visitor card (Visit.gs) reads like an inspector link, only while its visit is live; a bad code or tag stops here
+  // READ TIMINGS (1 Dec 2026: one live read took 177.8 s and the status page could not say which list or which step).
+  // Each step is timed, with the list's key and how it was read; numbers and the table key only, never data or names.
+  var tStep = Date.now(), step = function (name) { var t = Date.now(); timing_(name, t - tStep); tStep = t; };
   var who = req.t ? visitCardWho_(req.t, now) : authSaver_(req);   // a card tag, or an owner Google sign-in, or a staff code; a bad one stops here
+  step('sign_in');
   if (who.role === ROLE_INSPECTOR) return inspectSinkRead_(req, who, now);   // Inspect.gs: only its own link rows, never this file's rules
 
   var key = typeof req.table === 'string' ? req.table : '';
+  if (SAVE_TIMING_ && Object.prototype.hasOwnProperty.call(READABLE, key)) SAVE_TIMING_.read_table = key;
   if (!Object.prototype.hasOwnProperty.call(READABLE, key)) {
     throw err_('FILE_NOT_ALLOWED', 'That is not a list the system can show you.');
   }
@@ -242,8 +250,12 @@ function sinkRead_(req) {
   var access = readAccess_(readPolicy_(tenant, todayLondon_(now)), rd, audiences);
   if (!access) throw denied;
 
-  var data = readRecent_(rd, req.filter) || store_read_(rd.file, false);
+  step('policy');
+  var data = readRecent_(rd, req.filter), path = data ? 'tail' : (READ_TAIL_TRIED_ ? 'tail_then_full' : 'full');
+  step('read_recent');
+  if (!data) { data = store_read_(rd.file, false); step('read_full'); }
   if (!data) throw err_('FILE_MISSING', 'That list does not exist yet.');
+  if (SAVE_TIMING_) { SAVE_TIMING_.read_path = path; SAVE_TIMING_.rows_read = (data.records || []).length; }
 
   var fields = data.header.filter(function (c) { return access.fields[c] === true && c !== 'tenant_id'; });
   if (!fields.length) throw denied;
@@ -282,6 +294,7 @@ function sinkRead_(req) {
     fields.forEach(function (c) { o[c] = cellsOff[c] ? '' : r[c]; });
     rows.push(o);
   });
+  step('filter');
   return {
     table: key, fields: fields, rows: rows, count: rows.length, truncated: truncated, role: who.role, name: who.who,   // the caller's own role and name (Welcome line, buttons); never anyone else's
     scope: sc.kind === 'all' ? 'all rows' : sc.kind === 'prefix' ? 'the ' + sc.prefixes.join('*, ') + '* rows' : (sc.kind === 'own' ? 'your own rows from the last ' + sc.days + ' days' : 'rows from the last ' + sc.days + ' days'),
