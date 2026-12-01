@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A staff correction sent as a session was refused by a leftover permission line with a fixed name in its message, then checked again against add | a staff correction sent as a session is checked against the correct permission and the refusal names no one in the code (cdhub-write/tests/check-settings.test.js) |

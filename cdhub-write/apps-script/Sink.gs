@@ -289,9 +289,8 @@ function sinkSpecFor_(req, who) {
     delete req.fields.corrects_id; req.corrects_id = fc;
     if (req.action === 'add') req.action = 'correct'; else req.correctSession = true;
   }
+  // One permission check. A correction sent as an add_session (correctSession) needs the correct permission, not add.
   var permAction = req.correctSession ? 'correct' : (req.action === 'add_site' || req.action === 'add_session') ? 'add' : req.action;
-  if (!spec.perms[permAction] || spec.perms[permAction].indexOf(who.role) < 0) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask Lisa.');
-  var permAction = (req.action === 'add_site' || req.action === 'add_session') ? 'add' : req.action;
   if (!spec.perms[permAction] || spec.perms[permAction].indexOf(who.role) < 0) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask ' + ownerName_() + '.');
   return spec;
 }
