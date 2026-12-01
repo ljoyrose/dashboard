@@ -89,3 +89,31 @@ test('recent read: rows out of time order near the edge, or a short table, read 
   const small = sheetEnv([{ id: 'rdg-a', at: now - 40 * DAY }, { id: 'rdg-b', at: now - DAY }]);
   assert.deepEqual(Array.from(read(small, { from: ymd(now - 31 * DAY) }).result.rows).map((x) => x.id), ['rdg-b']);
 });
+
+// 1 Dec 2026: one live read took 177.8 s and ?status=1 could not say which list or which step. A read's timing now
+// carries the list key, how it was read (tail, tail_then_full or full), how many rows, and each step's time.
+test('a read\'s timing names the list, the way it was read, the rows read and each step @regression', () => {
+  const now = standardEnv().nowMs;
+  const old = Array.from({ length: 6000 }, (_, i) => ({ id: 'rdg-old' + i, at: now - 400 * DAY + i * 3600000 }));
+  const recent = Array.from({ length: 40 }, (_, i) => ({ id: 'rdg-new' + i, at: now - 10 * DAY + i * 3600000 }));
+  const env = sheetEnv(old.concat(recent));
+  const count = countCells(env);
+  const post = (filter) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify({ v: 1, action: 'read', code: env.codes.owner, table: 'area_reading', filter }) } }).getContent());
+  const last = () => JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastReadTimings[0];
+  const cells = [];
+  [[{ from: ymd(now - 31 * DAY) }, 'tail'], [{ from: ymd(now - 399 * DAY) }, 'tail_then_full'], [undefined, 'full']].forEach(([f, path]) => {
+    count.cells = 0;
+    assert.equal(post(f).ok, true);
+    const t = last();
+    assert.equal(t.table, 'action:read');
+    assert.equal(t.read_table, 'area_reading');
+    assert.equal(t.read_path, path);
+    assert.equal(t.rows_read, path === 'tail' ? 3000 : 6040);
+    ['sign_in', 'policy', 'read_recent', 'filter'].forEach((k) => assert.equal(typeof t[k], 'number', k));
+    assert.equal(typeof t.read_full === 'number', path !== 'tail');
+    assert.ok(!/rdg-|area-t1|@/.test(JSON.stringify(t)), 'no data in the timing');
+    cells.push(path + ' ' + count.cells);
+  });
+  // cells read on these 6,040 rows (1 Dec 2026): tail 78,024; tail_then_full 235,090; full 157,066
+  assert.equal(cells.length, 3);
+});
