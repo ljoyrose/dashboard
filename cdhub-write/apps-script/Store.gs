@@ -617,7 +617,7 @@ function store_createEmpty_(title, header) {
  * Drive shows it, and never more than 2 minutes late. Returns { records } or null when the file does not exist.
  * A list too big to remember (over about 90 KB) is read every time, as before.
  */
-function store_readSmall_(title) {
+function store_readSmall_(title, keepSec) {
   var file = store_findOne_(title);
   if (!file) return null;
   var cache = null, at = '';
@@ -632,7 +632,7 @@ function store_readSmall_(title) {
   var r = store_readOnce_(title, false);
   if (!r) return null;
   if (cache && at) {
-    try { var text = JSON.stringify({ at: at, records: r.records }); if (text.length < 90000) cache.put(key, text, 120); }
+    try { var text = JSON.stringify({ at: at, records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || 120); }
     catch (e) { /* remembering is only a speed-up */ }
   }
   return { records: r.records };
@@ -691,7 +691,20 @@ function store_lookupHasAll_(set, want) {
 }
 /** A write by this script to a table: its remembered lookup sets are no longer used (the next save reads it again). */
 function store_lookupForget_(title) {
-  try { var c = CacheService.getScriptCache(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600); } catch (e) { /* only a speed-up */ }
+  try {
+    var c = CacheService.getScriptCache(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600);
+    var f = store_findOne_(title); if (f) c.remove('small:' + f.getId());   // and its whole-records copy (settings, small lists)
+  } catch (e) { /* only a speed-up */ }
+}
+/** A settings table (check types, check settings, check fields) for a save (1 Dec 2026: these were read in full on every
+ *  save, 1.5-3 s): through the small-list cache for up to 10 minutes under the file's change time, and cleared at once
+ *  by any write of this script to it. Drive can report a hand edit in the sheet late, so such an edit can take up to 10
+ *  minutes to apply. must: a missing table is said plainly, as before. */
+function store_readSetting_(title, must) {
+  var r = null;
+  try { r = store_readSmall_(title, 600); } catch (e) { r = null; }
+  if (!r && must) return store_readOnce_(title, true);
+  return r;
 }
 /** A lookup's set from the script cache when its file has not changed since: {set} on a hit, else {key, at} to store. */
 function store_lookupCached_(cache, lk, tenantId) {
