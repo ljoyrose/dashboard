@@ -10,12 +10,12 @@ const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome
 const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const day = (n) => { const d = new Date(london(new Date()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 
-async function openGaps(page, guard, logs = [], readings = []) {
+async function openGaps(page, guard, logs = [], readings = [], occupancy = ['sub-a,area-1,Resident,,2024-01-01', 'sub-b,area-2,Resident,,2024-01-01']) {
   const w = guard.world;
   put(w, 'BLD-area.csv', csv('id,code,grouping,group_sort,area_value,m2_confirmed,m2_note', ['area-1,Room 1,cabins,1,12,yes,invented', 'area-2,Room 2,cabins,1,10,yes,invented']));
   put(w, 'BLD-subject.csv', csv('id,name,sex,dob,kind,neuter_status', ['sub-a,Dog A,F,2022-03-01,Adult,entire', 'sub-b,Dog B,M,2021-06-15,Adult,entire']));
   put(w, 'BLD-subject_status.csv', csv('subject_id,state', ['sub-a,active', 'sub-b,active']));
-  put(w, 'BLD-occupancy.csv', csv('subject_id,area_id,classification,off_site_kind,moved_in', ['sub-a,area-1,Resident,,2024-01-01', 'sub-b,area-2,Resident,,2024-01-01']));
+  put(w, 'BLD-occupancy.csv', csv('id,subject_id,area_id,classification,off_site_kind,moved_in,moved_out', occupancy.map((r, i) => `occ-${i + 1},${r},`)));
   put(w, 'BLD-litter.csv', csv('id,dam_subject_id,sire_subject_id,born_on,notes,pairing', ['lit-1,sub-a,sub-b,2026-01-20,invented,Litter 1']));
   put(w, 'BLD-thermometer.csv', csv('id,tenant_id,name,area_id,made_at,made_by', ['thm-1,t,Thermo 1,area-1,,']));
   put(w, 'BLD-check_type.csv', csv(TYPE_H, [
@@ -151,10 +151,59 @@ test('Import missing records, Temperatures: readings go through the readings imp
   ]);
 });
 
-test('Import missing records, Location: the tab is recognised and nothing is imported until the save script can take a backdated move', async ({ page, guard }) => {
+/** The save script's status answer (?status=1, a GET with no code): only its version matters here. Counted, never a save. */
+async function scriptAt(page, version) {
+  const asked = [];
+  await page.evaluate((url) => localStorage.setItem('cdhub.sink.url', url), SINK);
+  await page.route((u) => u.href.startsWith(SINK + '?status=1'), async (route) => {
+    asked.push(route.request().method());
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, version, saveEnabled: true, tables: [] }) });
+  });
+  return asked;
+}
+
+test('Import missing records, Location: past days are saved as closed past stays, a later day as a move, days already covered are skipped @regression @live', async ({ page, guard }) => {
+  // Dog A is in Room 1 from 10 days ago. Dog B was in Room 1 from 60 days ago and is in Room 2 from 30 days ago.
+  const bodies = await openGaps(page, guard, [], [], ['sub-a,area-1,Resident,,' + day(10), 'sub-b,area-1,Resident,,' + day(60), 'sub-b,area-2,Resident,,' + day(30)]);
+  const asked = await scriptAt(page, '1.5.0');
+  await choose(page, 'location.csv', [
+    'date,dog,room,note,last_known_room,dog_id',
+    `${day(12)},Dog A,Room 2,,Room 1,`,
+    `${day(11)},Dog A,Room 2,,Room 1,`,
+    `${day(5)},Dog A,Room 1,,Room 1,`,
+    `${day(3)},Dog A,Room 2,,Room 1,`,
+    `${day(2)},Dog A,Room 2,,Room 1,`,
+    `${day(70)},Nope,Room 1,,,sub-b`,
+    `${day(45)},Dog B,Room 2,,,`,
+    `${day(4)},Dog A,,,,`,
+    `${day(12)},Dog A,Room 1,,,`
+  ].join('\n') + '\n');
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Location');
+  expect(asked).toEqual(['GET']);
+  expect(await counts(page)).toEqual({ ready: 4, have: 2, blank: 1, bad: 2 });
+  await expect(page.locator('[data-gaps-why]')).toContainText('on file in Room 1 that day');
+  await expect(page.locator('[data-gaps-why]')).toContainText('repeated in this file');
+  await expect(page.locator('tr[data-state="have"]').nth(1)).toContainText('covered by row 5 in this file');
+  expect(bodies).toEqual([]);   // nothing saved before the press
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 4, not saved 0.');
+  const s = sent(bodies);
+  expect(s.map((x) => [x.table, x.action])).toEqual(Array(4).fill(['occupancy', 'add']));
+  // oldest first; a past day is closed (moved_out = moved_in) so it never becomes the room; the day after the latest move is a move; no how_recorded (occupancy has no such column)
+  expect(s.map((x) => x.fields)).toEqual([
+    { subject_id: 'sub-b', area_id: 'area-1', moved_in: day(70), moved_out: day(70) },
+    { subject_id: 'sub-a', area_id: 'area-2', moved_in: day(12), moved_out: day(12) },
+    { subject_id: 'sub-a', area_id: 'area-2', moved_in: day(11), moved_out: day(11) },
+    { subject_id: 'sub-a', area_id: 'area-2', moved_in: day(3) }
+  ]);
+});
+
+test('Import missing records, Location: an older save script imports nothing and offers no Import button', async ({ page, guard }) => {
   const bodies = await openGaps(page, guard);
+  const asked = await scriptAt(page, '1.4.0');
   await choose(page, 'location.csv', `date,dog,room,note,last_known_room,dog_id\n${day(2)},Dog A,Room 2,,Room 1,\n`);
   await expect(page.locator('[data-gaps-off]')).toHaveText('Location import needs a save script change; nothing was imported.');
   await expect(page.locator('[data-gaps-go]')).toHaveCount(0);
+  expect(asked).toEqual(['GET']);
   expect(bodies).toEqual([]);
 });
