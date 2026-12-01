@@ -418,6 +418,10 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .gal:not([data-select]) .gpick{display:none}
 .gpick[aria-pressed="true"]{background:var(--sel-fill)}
 .gal-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* a record's main photo as a small tap target that opens its gallery (items) */
+.gthumb{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:48px;height:48px;border-radius:8px;overflow:hidden;background:var(--line);display:block}
+.gthumb img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}.gthumb img.off{visibility:hidden}
+.gthumb:focus-visible{outline:2px solid var(--sel-bd)}.gthumb-add{flex:none;min-height:44px}
 .gal-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .gal-add .btn{min-height:44px}
 .gal-add .btn:focus-within{outline:2px solid var(--ink);outline-offset:1px}
@@ -1650,6 +1654,14 @@ function todayLondon(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'E
 async function sinkAct(action,fields){
  var j=await sinkSend({action:action,fields:fields});
  if(!j.ok&&/^Unknown action/.test(j.message||'')) j.message='The save script has not been updated for this yet. Nothing was saved.';
+ return j;
+}
+/* A file save with no answer (lost signal, or the long wait ran out) may still have saved, and a photo is too big to keep on
+   this phone to send later, so it would sit with no link. It is sent once more: the script finds the same bytes and answers
+   with the same files id (already: true), so the link that follows is still written in the same flow. */
+async function fileAddSure(fields){
+ var j=await sinkAct('file_add',fields);
+ if(j&&!j.ok&&!j.kept&&(j.code==='NETWORK'||j.code==='BAD_ANSWER')) j=await sinkAct('file_add',fields);
  return j;
 }
 function tile(c,n,k,s){ return '<div class="tile '+c+'"><div class="n">'+n+'</div><div class="k">'+k+'</div>'+(s?'<div class="src">'+s+'</div>':'')+'</div>'; }
@@ -3102,7 +3114,17 @@ function loadPhotoImg(img){
   });
 }
 /* Main photo + gallery : files rows owned through dated link rows (staff/lib/photos.js). */
-function dogPhotos(d){ return BLDPhotos.forRecord(T['BLD-links.csv']||[],T['BLD-files.csv']||[],T['BLD-breeding_rule.csv']||[],'subject',d.id,todayISO()); }
+/* One gallery for any record (1 Dec 2026): (table, id), e.g. ('subject', dog id) or ('items', item id). Dog calls leave the
+   table out. GAL_DOG is the dog table name; any other table shows its gallery even when empty (Take / Choose stay reachable),
+   adds a main link with the first photo, and has no Select / Sort / crop marks. */
+var GAL_DOG='subject';
+function galTable(t){ return t||GAL_DOG; }
+function galIsDog(t){ return BLDPhotos.sameTable(galTable(t),GAL_DOG); }
+function galKey(id,t){ return galIsDog(t)?id:galTable(t)+':'+id; }
+function recPhotos(table,id){ return BLDPhotos.forRecord(T['BLD-links.csv']||[],T['BLD-files.csv']||[],T['BLD-breeding_rule.csv']||[],galTable(table),id,todayISO()); }
+function dogPhotos(d){ return recPhotos(GAL_DOG,d.id); }
+/* the file the gallery marks Main: the open main link on a dog; on other records the main, else the latest gallery photo */
+function galMainId(ph,table){ if(galIsDog(table)) return ph.main&&ph.main.id; var m=BLDPhotos.mainOrLatest(ph); return m&&m.id; }
 /* The card shows the open main link. The old photo cell is used only when there is no open main, and never when that file has ended. */
 function cardPhotoId(d,ph){
  var main=ph&&ph.main&&dogPhotoId(ph.main.drive_file_id);
@@ -3128,20 +3150,21 @@ function galleryTools(f,main,ended){
  return ' <span class="gtools"><button type="button" class="cb" data-gal-end="'+esc(f.link_id)+'" aria-label="Remove this from the gallery">\u00d7 Remove</button></span>';
 }
 /* the × and ✎ that sit on a gallery photo (not in the Ended list) */
-function galleryPhotoMarks(f,ended){
+function galleryPhotoMarks(f,ended,lite){
  if(ended||!f.link_id) return '';
+ if(lite) return '<button type="button" class="gx" data-gal-end="'+esc(f.link_id)+'" aria-label="Remove this photo from the gallery" title="Remove">\u00d7</button>';
  return '<button type="button" class="gpick" data-gal-pick="'+esc(f.id)+'" aria-pressed="false" aria-label="Select this photo">\u2713</button>'
   +'<button type="button" class="ged" data-gal-edit="'+esc(f.id)+'" aria-label="Crop or adjust this photo" title="Crop or adjust">\u270e</button>'
   +'<button type="button" class="gx" data-gal-end="'+esc(f.link_id)+'" aria-label="Remove this photo from the gallery" title="Remove">\u00d7</button>';
 }
-function galleryItem(f,mainId,dates,ended){
+function galleryItem(f,mainId,dates,ended,lite){
  var when=dmyShort(String(f.taken_on||f.set_on||f.created_at||'').slice(0,10)), main=mainId&&f.id===mainId;
  var cap=(dates===false?'':'<span class="mut" data-k="photo-date">'+esc(when)+'</span>')+(main?' <span class="pill" data-k="main">Main</span>':'')+galleryTools(f,main,ended);
  if(f.kind==='link'){ var u=BLDPhotos.safeUrl(f.url); if(!u) return '';
   var host=u.replace(/^https?:\/\//i,'').split(/[\/?#]/)[0];
   return '<li class="gi" data-file="'+esc(f.id)+'" data-kind="link"><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(f.name||host)+'</a> '+cap+'</li>'; }
  var id=dogPhotoId(f.drive_file_id); if(!id) return '';
- if(f.kind==='photo') return '<li class="gi" data-file="'+esc(f.id)+'" data-link="'+esc(f.link_id||'')+'" data-kind="photo"><span class="gph"><img class="galph off" alt="" loading="lazy" decoding="async" data-gal-id="'+esc(id)+'" referrerpolicy="no-referrer">'+galleryPhotoMarks(f,ended)+'</span>'+cap+'</li>';
+ if(f.kind==='photo') return '<li class="gi" data-file="'+esc(f.id)+'" data-link="'+esc(f.link_id||'')+'" data-kind="photo"><span class="gph"><img class="galph off" alt="" loading="lazy" decoding="async" data-gal-id="'+esc(id)+'" referrerpolicy="no-referrer">'+galleryPhotoMarks(f,ended,lite)+'</span>'+cap+'</li>';
  return '<li class="gi" data-file="'+esc(f.id)+'" data-kind="upload"><a href="https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view" target="_blank" rel="noopener noreferrer">'+esc(f.name||'File')+'</a> '+cap+'</li>';
 }
 /* Dog video clips (25 Nov 2026). The file stays with the video host; the card stores only the share link. */
@@ -3250,23 +3273,26 @@ async function pgSave(gid,box){
  PG.open=bad?gid:''; PG.msg=bad?'Saved '+done+' of '+(adds.length+ends.length)+'. Not saved: '+bad:'✓ Saved '+done+' change'+(done===1?'':'s')+'.';
  go(SHOWN,false);
 }
-function galleryHtml(d,ph){
- if(!ph.gallery.length) return '';
- var mainId=ph.main&&ph.main.id, word=ph.galleryLabel||'Photos', dates=photoDatesOn(todayISO()), photos=ph.gallery.some(function(f){ return f.kind==='photo'; });
- return '<details class="dcs gal" data-k="gallery" data-dog="'+esc(d.id)+'"><summary><span class="dcs-label">'+esc(word)+' ('+ph.gallery.length+')</span></summary><div class="dcs-bd">'
-  +'<ul class="glist">'+ph.gallery.map(function(f){ return galleryItem(f,mainId,dates); }).join('')+'</ul>'
+/* data-dog holds the record id; data-gal-table names its table (a dog, or e.g. an item). */
+function galleryHtml(d,ph,table,open){
+ var dog=galIsDog(table), tb=galTable(table), lite=!dog;
+ if(!ph.gallery.length&&dog) return '';
+ var mainId=galMainId(ph,tb), word=ph.galleryLabel||'Photos', dates=photoDatesOn(todayISO()), photos=dog&&ph.gallery.some(function(f){ return f.kind==='photo'; });
+ var tAttr=' data-gal-table="'+esc(tb)+'"';
+ return '<details class="dcs gal" data-k="gallery" data-dog="'+esc(d.id)+'"'+tAttr+(open?' open':'')+'><summary><span class="dcs-label">'+esc(word)+' ('+ph.gallery.length+')</span></summary><div class="dcs-bd">'
+  +'<ul class="glist">'+ph.gallery.map(function(f){ return galleryItem(f,mainId,dates,false,lite); }).join('')+'</ul>'
   +(photos?'<button type="button" class="btn" data-gal-select="'+esc(d.id)+'">Select</button><span class="gal-bulk"><button type="button" class="btn" data-gal-bulk="'+esc(d.id)+'">Remove selected</button></span><button type="button" class="btn" data-photo-sort="'+esc(d.id)+'">Sort photos</button>':'')
   +'<div class="gal-add">'
-  +'<label class="btn" data-gal-take>Take photo<input type="file" accept="image/*" capture="environment" class="sr" aria-label="Take a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="camera"></label>'
-  +'<label class="btn" data-gal-choose>Choose photo<input type="file" accept="image/*" class="sr" aria-label="Choose a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="upload"></label></div>'
-  +'<p class="mut" data-gal-msg role="status">'+saveHtml(GAL_MSG[d.id]||'')+'</p></div></details>';
+  +'<label class="btn" data-gal-take>Take photo<input type="file" accept="image/*" capture="environment" class="sr" aria-label="Take a photo for Photos" data-gal-add="'+esc(d.id)+'"'+tAttr+' data-photo-src="camera"></label>'
+  +'<label class="btn" data-gal-choose>Choose photo<input type="file" accept="image/*" class="sr" aria-label="Choose a photo for Photos" data-gal-add="'+esc(d.id)+'"'+tAttr+' data-photo-src="upload"></label></div>'
+  +'<p class="mut" data-gal-msg role="status">'+saveHtml(GAL_MSG[galKey(d.id,tb)]||'')+'</p></div></details>';
 }
 /* Take photo / Choose photo inside Photos (the owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, out of
    sight when Photos is open lower down). The picture is cropped and shrunk as for the card photo (800 x 800 JPEG, at most
    PHOTO_MAX_B64 base64 characters; the original is never sent), saved as a file, then linked to the dog's gallery.
    The card photo does not change; Make main does that. */
-function galleryAddBusy(dog,on){
- var g=galBox(dog); if(!g) return;
+function galleryAddBusy(dog,on,table){
+ var g=galBox(dog,table); if(!g) return;
  Array.prototype.forEach.call(g.querySelectorAll('input[data-gal-add]'),function(x){ x.disabled=!!on; });
 }
 function photoTakenOn(file){
@@ -3276,31 +3302,36 @@ function photoTakenOn(file){
  return /^\d{4}-\d{2}-\d{2}$/.test(on)&&on<=day?on:day;
 }
 async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
- var dog=inp.getAttribute('data-gal-add')||'';
- if(!TOKEN){ gallerySay(dog,'Sign in to add a photo.'); return; }
+ var dog=inp.getAttribute('data-gal-add')||'', tb=galTable(inp.getAttribute('data-gal-table')), say=function(t){ gallerySay(dog,t,tb); };
+ if(!TOKEN){ say('Sign in to add a photo.'); return; }
  var g=await sinkGate();
- if(!g.ok){ gallerySay(dog,g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Could not reach the save script. Nothing was saved.'); return; }
- galleryAddBusy(dog,true);
+ if(!g.ok){ say(g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Could not reach the save script. Nothing was saved.'); return; }
+ galleryAddBusy(dog,true,tb);
  try{
   var src=await getSrc();
   if(!src) return;   /* camera closed: nothing is sent */
-  if(src.error){ gallerySay(dog,src.error); return; }
+  if(src.error){ say(src.error); return; }
   var pic=await photoCrop(src,was);
   if(!pic) return;   /* Cancel: nothing is sent */
-  if(pic.error){ gallerySay(dog,pic.error); return; }
-  gallerySay(dog,'Saving the photo ('+photoKB(pic.b64)+')…');
+  if(pic.error){ say(pic.error); return; }
+  say('Saving the photo ('+photoKB(pic.b64)+')…');
   var day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]);
-  var j=await sinkAct('file_add',{kind:'photo',mime:pic.mime,data_base64:pic.b64,name:'dog-photo.jpg',taken_on:takenOn||day,source:'CD Hub, '+how});
-  if(!(j.ok&&j.result&&j.result.id)){ gallerySay(dog,notSavedMsg(j)); return; }
+  var fname=galIsDog(tb)?'dog-photo.jpg':'photo.jpg';
+  var j=await fileAddSure({kind:'photo',mime:pic.mime,data_base64:pic.b64,name:fname,taken_on:takenOn||day,source:'CD Hub, '+how});
+  if(!(j.ok&&j.result&&j.result.id)){ say(notSavedMsg(j)); return; }
   var nid=j.result.id;
-  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'dog-photo.jpg',taken_on:takenOn||day,set_on:day,created_at:new Date().toISOString()});
-  var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:'gallery',to_table:'files',to_id:nid,from_date:day,source:'CD Hub, '+how});
-  if(!(k.ok&&k.result&&k.result.status==='saved')){ gallerySay(dog,'The photo is saved, but it is not in Photos yet: '+sinkMsg(k)); return; }
-  links.push({id:k.result.id||'',from_table:'subject',from_id:dog,role:'gallery',to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()});
-  gallerySync(dog);
-  gallerySay(dog,'✓ Photo added');
- }catch(e){ gallerySay(dog,(e&&e.message)||'The photo was not saved.'); }
- finally{ galleryAddBusy(dog,false); }
+  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:fname,taken_on:takenOn||day,set_on:day,created_at:new Date().toISOString()});
+  /* off the dog card a record with no open main gets this photo as main in the same flow (the dog card keeps Make main) */
+  var roles=['gallery']; if(!galIsDog(tb)&&!recPhotos(tb,dog).main) roles.push('main');
+  for(var r=0;r<roles.length;r++){
+   var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:roles[r],to_table:'files',to_id:nid,from_date:day,source:'CD Hub, '+how});
+   if(!(k.ok&&k.result&&k.result.status==='saved')){ gallerySync(dog,tb); say('The photo is saved, but it is not in Photos yet: '+sinkMsg(k)); return; }
+   links.push({id:k.result.id||'',from_table:tb,from_id:dog,role:roles[r],to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()});
+  }
+  gallerySync(dog,tb);
+  say('✓ Photo added');
+ }catch(e){ say((e&&e.message)||'The photo was not saved.'); }
+ finally{ galleryAddBusy(dog,false,tb); }
 }
 /* 1 Dec 2026: the change is heard on the input itself (bound when it is tapped), not only on the page. If the cards are
    drawn again while the camera or picker is open, the input is off the page and a page-level listener never hears it. */
@@ -3310,7 +3341,7 @@ function galleryPicked(ev){
  var file=inp.files&&inp.files[0]; inp.value='';
  if(!file) return;
  var dog=inp.getAttribute('data-gal-add')||'';
- if(!photoLooksImage(file)){ gallerySay(dog,'Choose a picture.'); return; }
+ if(!photoLooksImage(file)){ gallerySay(dog,'Choose a picture.',inp.getAttribute('data-gal-table')); return; }
  var cam=inp.getAttribute('data-photo-src')==='camera';
  galleryAddPhoto(inp,function(){ return photoDecode(file); },cam?todayLondon():photoTakenOn(file),file.size?photoBytes(file.size):'',cam?'Take photo':'Choose photo');
 }
@@ -3383,12 +3414,12 @@ function galleryBulkRemove(dog){
  });
 }
 /* Take a removed photo off the dog card: end any other open link to the same file, and clear the old photo cell when it is that file. */
-async function clearCardPhoto(dog, fileRowId){
- var files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=CD._byId[dog]||{}, day=todayLondon();
+async function clearCardPhoto(dog, fileRowId, table){
+ var files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=(galIsDog(table)&&CD._byId[dog])||{}, day=todayLondon();
  var file=fileRowId?files.filter(function(f){ return f.id===fileRowId; })[0]:null;
  var drive=file?dogPhotoId(file.drive_file_id):dogPhotoId(d.photo);
  var more=links.filter(function(l){
-  return l&&(l.from_table==='subject'||l.from_table==='subjects')&&l.from_id===dog&&l.to_table==='files'&&l.to_id===fileRowId&&fileRowId&&!String(l.to_date||'').trim()&&(l.role==='main'||l.role==='gallery');
+  return l&&BLDPhotos.sameTable(l.from_table,galTable(table))&&l.from_id===dog&&l.to_table==='files'&&l.to_id===fileRowId&&fileRowId&&!String(l.to_date||'').trim()&&(l.role==='main'||l.role==='gallery');
  });
  for(var i=0;i<more.length;i++){
   var l=more[i], y=dayMinus(day,1), to=String(l.from_date||'').slice(0,10)<=y?y:day;
@@ -3396,7 +3427,7 @@ async function clearCardPhoto(dog, fileRowId){
   if(j&&j.ok&&j.result&&j.result.status==='saved'){ l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,to,GAL_REMOVED); }
  }
  linkEndsApply();
- if(drive&&dogPhotoId(d.photo)===drive){
+ if(galIsDog(table)&&drive&&dogPhotoId(d.photo)===drive){
   d.photo='';
   var sub=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===dog; })[0];
   if(sub) sub.photo='';
@@ -3559,10 +3590,11 @@ async function photoSortEdit(){
  if(pic.error){ var n2=S.box.querySelector('[data-k="sort-note"]'); if(n2) n2.textContent=pic.error; return; }
  photoSortSaveEdit(pic);
 }
-function galBox(dog){ return document.querySelector('details.gal[data-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"]'); }
-function galleryRetile(li,f,mainId,dates,ended){
+function galBox(dog,table){ var q=function(x){ return window.CSS&&CSS.escape?CSS.escape(x):x; };
+ return document.querySelector('details.gal[data-dog="'+q(dog)+'"]'+(galIsDog(table)?':not([data-gal-table]),details.gal[data-dog="'+q(dog)+'"][data-gal-table="'+q(GAL_DOG)+'"]':'[data-gal-table="'+q(galTable(table))+'"]')); }
+function galleryRetile(li,f,mainId,dates,ended,lite){
  var img=li.querySelector('img.galph'), drive=dogPhotoId(f.drive_file_id);
- var box=document.createElement('div'); box.innerHTML=galleryItem(f,mainId,dates,ended);
+ var box=document.createElement('div'); box.innerHTML=galleryItem(f,mainId,dates,ended,lite);
  var neu=box.firstChild; if(!neu) return li;
  var fresh=neu.querySelector('img.galph');
  if(img&&fresh&&img.getAttribute('data-gal-id')===drive&&img.getAttribute('src')) fresh.replaceWith(img);
@@ -3580,35 +3612,58 @@ function cardPhotoSync(dog,ph){
  var mem=PHOTO_MEM[id]; if(mem&&(mem.thumb||mem.full)){ photoShow(img,mem.thumb||mem.full,id); return; }
  loadGalleryThumb(img);
 }
+/* A record's small main-photo thumbnail off the dog card (items): the main photo (else the latest gallery photo) as a
+   button that opens its gallery, or an "Add photo" button when it has none. data-gal-open names the record. */
+function recThumbHtml(table,id){
+ var tb=galTable(table), m=BLDPhotos.mainOrLatest(recPhotos(tb,id)), drive=m&&dogPhotoId(m.drive_file_id), q=' data-gal-open="'+esc(id)+'" data-gal-table="'+esc(tb)+'"';
+ if(!drive) return '<button type="button" class="btn gthumb-add"'+q+' data-k="add-photo">Add photo</button>';
+ return '<button type="button" class="gthumb"'+q+' data-file="'+esc(m.id)+'" aria-label="Photos"><img class="galph off" alt="" decoding="async" data-gal-id="'+esc(drive)+'" referrerpolicy="no-referrer"></button>';
+}
+/* load the thumbnails and any open gallery's pictures inside a freshly drawn page part */
+function recThumbsLoad(root){
+ Array.prototype.forEach.call((root||document).querySelectorAll('.gthumb img.galph[data-gal-id]:not([data-loaded]),details.gal[open] img.galph[data-gal-id]:not([data-loaded])'),loadGalleryThumb);
+}
+/* after a gallery change: every thumbnail of the record on the page shows the new main photo, in place */
+function recThumbSync(table,id,ph){
+ var tb=galTable(table), q=function(x){ return window.CSS&&CSS.escape?CSS.escape(x):x; };
+ var m=BLDPhotos.mainOrLatest(ph||recPhotos(tb,id)), drive=m&&dogPhotoId(m.drive_file_id);
+ Array.prototype.forEach.call(document.querySelectorAll('[data-gal-open="'+q(id)+'"][data-gal-table="'+q(tb)+'"]'),function(b){
+  var img=b.querySelector('img.galph');
+  if(drive&&img&&img.getAttribute('data-gal-id')===drive) return;
+  var box=document.createElement('div'); box.innerHTML=recThumbHtml(tb,id);
+  var neu=box.firstChild; b.replaceWith(neu); recThumbsLoad(neu.parentNode);
+ });
+}
 /* Remove one gallery photo in place: the tile goes at once, the dog list is not redrawn (the scroll position stays) and an
    empty gallery leaves the card. When it was the main photo the next gallery photo becomes main (link_add main; the script
    ends the old main link); with no next photo the main link ends too and the card shows none. A refused save puts it all
    back and says why. Resolves true when saved. */
-function galleryOpenMains(dog){
- return (T['BLD-links.csv']||[]).filter(function(l){ return l&&(l.from_table==='subject'||l.from_table==='subjects')&&l.from_id===dog&&l.role==='main'&&!String(l.to_date||'').trim(); });
+function galleryOpenMains(dog,table){
+ return (T['BLD-links.csv']||[]).filter(function(l){ return l&&BLDPhotos.sameTable(l.from_table,galTable(table))&&l.from_id===dog&&l.role==='main'&&!String(l.to_date||'').trim(); });
 }
-function gallerySay(dog,text){
- GAL_MSG[dog]=text; var g=galBox(dog); if(g){ g.open=true; var m=g.querySelector('[data-gal-msg]'); if(m) m.innerHTML=saveHtml(text); }
+function gallerySay(dog,text,table){
+ GAL_MSG[galKey(dog,table)]=text; var g=galBox(dog,table); if(g){ g.open=true; var m=g.querySelector('[data-gal-msg]'); if(m) m.innerHTML=saveHtml(text); }
 }
-async function galleryEnd(dog, id){
+async function galleryEnd(dog, id, table){
+ var tb=galTable(table);
  var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), day=todayLondon(), j;
  var row=links.filter(function(l){ return l.id===id; })[0]||{};
- var ph=dogPhotos(CD._byId[dog]||{id:dog});
+ var ph=recPhotos(tb,dog);
  var wasMain=!!(ph.main&&row.to_id&&ph.main.id===row.to_id);
  var next=wasMain?(ph.gallery||[]).filter(function(f){ return f.kind==='photo'&&f.id!==row.to_id&&dogPhotoId(f.drive_file_id); })[0]:null;
  var to=galEndDate(row), wasTo=row.to_date||'', wasWhy=row.end_reason||'';
  var oldMains=[], local='';
  if(row.id&&!String(row.to_date||'').trim()){ row.to_date=to; row.end_reason=GAL_REMOVED; row._local=1; linkEndKeep(id,to,GAL_REMOVED); }
  if(next){
-  galleryOpenMains(dog).forEach(function(l){ oldMains.push(l); l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; });
+  galleryOpenMains(dog,tb).forEach(function(l){ oldMains.push(l); l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; });
   local='local-'+sinkRid();
-  links.push({id:local,from_table:'subject',from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString(),_local:1});
+  links.push({id:local,from_table:tb,from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString(),_local:1});
  }
  function mainBack(){
   var ix=links.findIndex(function(l){ return l.id===local; }); if(local&&ix>=0) links.splice(ix,1);
   oldMains.forEach(function(l){ l.to_date=''; l.end_reason=''; delete l._local; });
  }
- gallerySync(dog);
+ gallerySync(dog,tb);
  j=await sinkAct('link_end',{id:id,to_date:to,reason:GAL_REMOVED});
  if(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')) j={ok:true,result:{status:'saved',id:id,already:true}};
  if(!(j&&j.ok&&j.result&&j.result.status==='saved')){
@@ -3617,23 +3672,23 @@ async function galleryEnd(dog, id){
   if(back){ back.to_date=wasTo; back.end_reason=wasWhy; delete back._local; }
   if(row.id&&row!==back){ row.to_date=wasTo; row.end_reason=wasWhy; }
   mainBack();
-  if(galBox(dog)) gallerySync(dog); else drawDogs();
-  gallerySay(dog,notSavedMsg(j||{}));
+  if(galBox(dog,tb)||!galIsDog(tb)) gallerySync(dog,tb); else drawDogs();
+  gallerySay(dog,notSavedMsg(j||{}),tb);
   return false; }
  if(next){
-  var a=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,source:'CD Hub, Make main'});
-  if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog); gallerySay(dog,notSavedMsg(a||{})); return false; }
+  var a=await sinkAct('link_add',{from_table:tb,from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,source:'CD Hub, Make main'});
+  if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog,tb); gallerySay(dog,notSavedMsg(a||{}),tb); return false; }
   var made=links.filter(function(l){ return l.id===local; })[0]; if(made&&a.result.id) made.id=a.result.id;
  }
- await clearCardPhoto(dog, row.to_id);
- gallerySync(dog);
+ await clearCardPhoto(dog, row.to_id, tb);
+ gallerySync(dog,tb);
  return true;
 }
-function gallerySync(dog){
- var d=CD._byId[dog]||{id:dog}, ph=dogPhotos(d), dates=photoDatesOn(todayISO()), word=ph.galleryLabel||'Photos';
- cardPhotoSync(dog,ph);
- var g=galBox(dog); if(!g) return;
- if(!ph.gallery.length){ g.remove(); return; }
+function gallerySync(dog,table){
+ var tb=galTable(table), isDog=galIsDog(tb), ph=recPhotos(tb,dog), dates=photoDatesOn(todayISO()), word=ph.galleryLabel||'Photos', mainId=galMainId(ph,tb);
+ if(isDog) cardPhotoSync(dog,ph); else recThumbSync(tb,dog,ph);
+ var g=galBox(dog,tb); if(!g) return;
+ if(!ph.gallery.length&&isDog){ g.remove(); return; }
  var label=g.querySelector(':scope > summary .dcs-label'); if(label) label.textContent=word+' ('+ph.gallery.length+')';
  var bd=g.querySelector(':scope > .dcs-bd'); if(!bd) return;
  var open=bd.querySelector(':scope > ul.glist');
@@ -3644,8 +3699,8 @@ function gallerySync(dog){
   list.forEach(function(f){
    if(f.kind!=='photo'&&f.kind!=='link'&&f.kind!=='upload') return;
    var li=pool[f.id];
-   if(li&&f.kind==='photo') li=galleryRetile(li,f,ph.main&&ph.main.id,dates,ended);
-   else if(!li){ var box=document.createElement('div'); box.innerHTML=galleryItem(f,ph.main&&ph.main.id,dates,ended); li=box.firstChild;
+   if(li&&f.kind==='photo') li=galleryRetile(li,f,mainId,dates,ended,!isDog);
+   else if(!li){ var box=document.createElement('div'); box.innerHTML=galleryItem(f,mainId,dates,ended,!isDog); li=box.firstChild;
     var im=li&&li.querySelector('img.galph'); if(im) loadGalleryThumb(im); }
    if(!li) return; pool[f.id]=li; keep[f.id]=1; ul.appendChild(li);
   });
@@ -3749,26 +3804,26 @@ document.addEventListener('click',async function(ev){
   (j.result.rows||[]).forEach(function(row){ list.push(row); });
   drawDogs(); videoReopen(dog,'\u2713 Saved'); return; }
  var b=ev.target&&ev.target.closest?ev.target.closest('[data-gal-end],[data-gal-back],[data-gal-main]'):null; if(!b) return;
- var g=b.closest('details.gal'), dog=g?g.getAttribute('data-dog'):'', msg=g&&g.querySelector('[data-gal-msg]'), day=todayLondon(), j;
+ var g=b.closest('details.gal'), dog=g?g.getAttribute('data-dog'):'', tb=galTable(g&&g.getAttribute('data-gal-table')), gk=galKey(dog,tb), msg=g&&g.querySelector('[data-gal-msg]'), day=todayLondon(), j;
  var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]);
- b.disabled=true; if(msg) msg.textContent='Saving\u2026'; GAL_MSG[dog]='Saving\u2026';
+ b.disabled=true; if(msg) msg.textContent='Saving\u2026'; GAL_MSG[gk]='Saving\u2026';
  if(b.hasAttribute('data-gal-end')){
-  if(!(await galleryEnd(dog, b.getAttribute('data-gal-end')))) return;
+  if(!(await galleryEnd(dog, b.getAttribute('data-gal-end'), tb))) return;
  } else {
   var fid=b.getAttribute('data-gal-back')||b.getAttribute('data-gal-main'), role=b.hasAttribute('data-gal-main')?'main':'gallery';
-  if(role==='main') links.forEach(function(l){ if((l.from_table==='subject'||l.from_table==='subjects')&&l.from_id===dog&&l.role==='main'&&!l.to_date) l.to_date=dayMinus(day,1)<String(l.from_date||'')?day:dayMinus(day,1); });
+  if(role==='main') links.forEach(function(l){ if(BLDPhotos.sameTable(l.from_table,tb)&&l.from_id===dog&&l.role==='main'&&!l.to_date) l.to_date=dayMinus(day,1)<String(l.from_date||'')?day:dayMinus(day,1); });
   var local='local-'+sinkRid();
-  links.push({id:local,from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString(),_local:1});
-  gallerySync(dog);
-  j=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,source:'CD Hub, '+(role==='main'?'Make main':'Put back')});
+  links.push({id:local,from_table:tb,from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString(),_local:1});
+  gallerySync(dog,tb);
+  j=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,source:'CD Hub, '+(role==='main'?'Make main':'Put back')});
   if(!(j&&j.ok&&j.result&&j.result.status==='saved')){
-   var ix=links.findIndex(function(l){ return l.id===local; }); if(ix>=0) links.splice(ix,1); gallerySync(dog);
-   GAL_MSG[dog]=notSavedMsg(j||{}); var mNo=galBox(dog); if(mNo){ mNo.open=true; var mn=mNo.querySelector('[data-gal-msg]'); if(mn) mn.innerHTML=saveHtml(GAL_MSG[dog]); }
+   var ix=links.findIndex(function(l){ return l.id===local; }); if(ix>=0) links.splice(ix,1); gallerySync(dog,tb);
+   gallerySay(dog,notSavedMsg(j||{}),tb);
    return; }
   var patched=links.filter(function(l){ return l.id===local; })[0]; if(patched&&j.result.id) patched.id=j.result.id;
  }
- GAL_MSG[dog]='\u2713 Saved';
- var again=galBox(dog);
+ GAL_MSG[gk]='\u2713 Saved';
+ var again=galBox(dog,tb);
  if(again){ again.open=true; var m2=again.querySelector('[data-gal-msg]'); if(m2) m2.textContent='\u2713 Saved'; }
 });
 /* ✎ Crop or adjust a photo already saved (the owner 17 Nov 2026: "a crop / adjust tool anywhere there is a photo, starting
@@ -3876,7 +3931,7 @@ document.addEventListener('click',async function(ev){
 /* which dogs' Photos are open, so a redraw (a save, or a read landing behind the copy) does not shut them (22 Nov 2026) */
 var GAL_OPEN={};
 document.addEventListener('toggle',function(e){ var el=e.target;
- if(el&&el.matches&&el.matches('details.gal')&&el.isConnected){ var k=el.getAttribute('data-dog'); if(el.open) GAL_OPEN[k]=1; else delete GAL_OPEN[k]; } },true);
+ if(el&&el.matches&&el.matches('details.gal')&&el.isConnected){ var k=galKey(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); if(el.open) GAL_OPEN[k]=1; else delete GAL_OPEN[k]; } },true);
 /* gallery pictures load only when that gallery is opened (one Drive call each) */
 document.addEventListener('toggle',function(e){
  var el=e.target; if(!el||!el.open||!el.querySelectorAll||!el.matches('details.gal,details.gal-ended')) return;
@@ -4494,7 +4549,7 @@ function drawDogs(){
  if(DOGFOCUS) h='<p class="filt" data-focus="dog">'+(list.length?'One dog.':'Dog not found.')+' <a href="#/dogs">All dogs</a></p>'+h;
  var rowsEl=document.getElementById('rows');
  rowsEl.innerHTML=h;
- Array.prototype.forEach.call(rowsEl.querySelectorAll('details.gal'),function(x){ if(GAL_OPEN[x.getAttribute('data-dog')]) x.open=true; });   /* Photos left open stay open through any redraw (22 Nov 2026) */
+ Array.prototype.forEach.call(rowsEl.querySelectorAll('details.gal'),function(x){ if(GAL_OPEN[galKey(x.getAttribute('data-dog'),x.getAttribute('data-gal-table'))]) x.open=true; });   /* Photos left open stay open through any redraw (22 Nov 2026) */
  bindDogPhotos();
  photoLostShow();
  document.getElementById('cnt').textContent=list.length+' of '+CD.dogs.length+(dogN<list.length?' · Showing '+dogN+' of '+list.length:'');
@@ -7607,7 +7662,9 @@ function admV(){return {T:T,today:todayISO(),esc:esc,dmy:dmy,sinkOn:sinkOn,photo
 if(typeof AdminView!=='undefined'){ PAGES.admin=function(){return AdminView.page(admV())+navMenuCard();}; SECTIONS.push(['admin','Settings']);
  PAGES.staff=function(){return AdminView.staffPage(admV());}; SECTIONS.push(['staff','Staff']); }
 /* Items (ITEMS, 14 Nov 2026): the owner's item list, tests, readings, evidence and reports. Sits in Compliance. */
-function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileRules,sinkSend:sinkSend,sinkPost:sinkPost,redraw:function(){ go('items',false); }}; }
+/* photos: the dog card gallery for an item (galleryHtml / recThumbHtml with table 'items'), never a second copy */
+function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileRules,sinkSend:sinkSend,sinkPost:sinkPost,fileAdd:fileAddSure,redraw:function(){ go('items',false); },
+ photos:{thumb:function(id){ return recThumbHtml('items',id); }, gallery:function(id,open){ return galleryHtml({id:id},recPhotos('items',id),'items',open); }, load:recThumbsLoad}}; }
 if(typeof CDItems!=='undefined'){ PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']); }
 /* Money and Ideas: sections the owner named (14 Nov 2026) with nothing in them yet; shown only once the owner switches them on. */
 PAGES.money=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Money</h2><p class="mut">Nothing here yet.</p></section>'; };
@@ -7852,6 +7909,7 @@ function goBody(id,push){
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
  if(id==='work'&&typeof CDWork!=='undefined') CDWork.bind(main,workV());
  if(id==='items'&&typeof CDItems!=='undefined'&&!main.dataset.itmBound){ main.dataset.itmBound='1'; CDItems.bind(main, itmV); }
+ if(id==='items') recThumbsLoad(main);
  if(id==='compliance'&&/^ck-/.test(sub||'')) setTimeout(function(){ var r=document.getElementById(sub); if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'center'}); } },0);
  if(id==='sops'&&sub) setTimeout(function(){ var r=document.querySelector('[data-sop="'+CSS.escape(sub)+'"]'); if(r&&r.scrollIntoView) r.scrollIntoView({block:'start'}); },0);
  if(id==='dogs'){

@@ -84,6 +84,7 @@ test.describe('CD Hub: items', () => {
       ['fl1,t,photo,PRETENDdrivePhotoId000001,,image/jpeg,e01.jpg,1,2026-11-18,,x,o,2026-11-18']));
     addTable(guard.world, 'BLD-links.csv', csv('id,tenant_id,from_table,from_id,role,to_table,to_id,from_date,to_date,source,set_by,set_on,sort,note,created_at,updated_at',
       ['n9,t,items,i2,main,files,fl1,2026-11-18,,x,o,2026-11-18,,,,']));
+    guard.world.file('PRETENDdrivePhotoId000001', 'e01.jpg', '', { mimeType: 'image/jpeg' });   // the list thumbnail reads it
     await HUBS.cdhub.open(page, guard);
     await page.evaluate(() => { location.hash = '#/items'; });
     await expect(page.locator('#itmPage .itm-row')).toHaveCount(2);
