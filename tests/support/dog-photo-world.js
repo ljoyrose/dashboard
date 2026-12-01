@@ -54,7 +54,8 @@ async function bigPhoto(page, w = 3000, h = 2000) {
     g.putImageData(im, 0, 0);
     const u = c.toDataURL('image/jpeg', 0.95); return u.slice(u.indexOf(',') + 1);
   }, [w, h]);
-  const file = path.join(os.tmpdir(), `pretend-big-photo-${w}x${h}.jpg`);
+  // one file per call: tests running side by side must never rewrite a file another is uploading (ERR_UPLOAD_FILE_CHANGED)
+  const file = path.join(os.tmpdir(), `pretend-big-photo-${w}x${h}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`);
   fs.writeFileSync(file, Buffer.from(b64, 'base64'));
   return { file, b64len: b64.length };
 }

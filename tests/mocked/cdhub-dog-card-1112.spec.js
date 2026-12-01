@@ -569,6 +569,25 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(ex).toEqual([dogs[0] + ':not_here:At the vet', dogs[1] + ':not_here:Out on a walk with staff'].sort());
   });
 
+  // the owner 30 Nov 2026: "presence is one tap". All present, no moves marks every dog in every room present and sends
+  // the day's ONE presence row at once (before: a tap per room, and the row went only after a 2-minute wait or on leaving).
+  test('All present, no moves: one tap marks every dog in every room and saves one presence row at once @regression @live', async ({ page, guard }) => {
+    await open(page, guard);
+    const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
+    await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
+    const all = await page.evaluate(() => { const d = CD._roundDate || todayISO(); return walkList().flatMap((c) => inCabin(c.area.id, d)); });
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    await page.locator('[data-pall-site]').click();
+    await expect.poll(() => bodies.length).toBe(1);                                   // sent at once, no 2-minute wait
+    expect(bodies[0].action).toBe('add_session');
+    expect(bodies[0].fields).toMatchObject({ check_type_id: 'cty-round_presence-1', outcome: 'recorded', exceptions: '' });
+    expect(bodies[0].fields.dog_ids.split('|').sort()).toEqual([...new Set(all)].sort());
+    await expect(page.locator('[data-pall-site-msg]')).toContainText('Saved');
+    await page.locator('[data-pall-site]').click();                                   // a second tap sends nothing more
+    await expect(page.locator('[data-pall-site-msg]')).toContainText('already marked');
+    expect(bodies).toHaveLength(1);
+  });
+
   test('Present row time is the first tap of the round, not when the row is sent @regression @live', async ({ page, guard }) => {
     await open(page, guard);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
