@@ -4849,13 +4849,19 @@ function inCabin(aid,date){
 function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
  var young=null; (who||[]).forEach(function(sid){ var d=CD._byId[sid], n=d?ageDays(d.dob,date):null; if(n!==null&&(young===null||n<young)) young=n; });
  var r=BLDAreaTempLine.lineFor(aid,T['BLD-area_reading.csv']||[],T['BLD-thermometer.csv']||[],T['BLD-area_link.csv']||[],T['BLD-temperature_band.csv']||[],date,{youngestDays:young,req:CD.req||[]});
- if(!r.lines.length) return '';
+ if(!r.lines.length) return '<div class="mut" data-temp-none="'+esc(aid)+'" style="margin-top:6px">No thermometer in this room.</div>';   /* never blank (1 Dec 2026) */
  function part(x){ var c=x.state==='out'?'pill no':x.state==='missed'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
  var lim=r.limit&&r.limit.lo!==null?'Limit '+r.limit.lo.toFixed(1)+'\u2013'+r.limit.hi.toFixed(1)+' \u00b0C':(r.limit&&r.limit.source==='by age'?'Limit by age':'');
  return '<div class="tline" data-temp="'+esc(aid)+'" style="margin-top:6px"><b>Temperature</b>'
   +r.lines.map(function(l){ return '<div>'+(l.label?esc(l.label)+' ':'')+part(l.am)+' \u00b7 '+part(l.pm)+'</div>'; }).join('')
   +(lim?'<div class="mut" data-temp-limit>'+lim+'</div>':'')
-  +'<a href="./history.html">Temperature history</a></div>'; }
+  +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="./history.html">Temperature history</a></div></div>'; }
+/* "Add a dog" / "Add reading" on a room (1 Dec 2026, no dead ends): open the round at that room's card, ready to type */
+var ROUND_FOCUS=null;
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a) ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; },true);
+function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
+ card.scrollIntoView({block:'start'});
+ var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
@@ -4915,7 +4921,7 @@ function pageAreas(){
     h+=roomTempLine(a.id,who,date)
      +'<div class="mut" style="margin-top:6px" data-in-here="'+esc(a.id)+'">in here on '+esc(dmyShort(date))+': '
      +(who.length?who.map(function(sid){ return dogMoveChip(CD._byId[sid],a.id,sid); }).join(' ')
-       :'<span class="mut">empty</span>')
+       :'<span class="mut">No dogs in here.</span> <a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="add">Add a dog</a>')
      +(function(){ var r=roomCheck(a.id,who,cur,date);
         return r.status==='over'?' <button type="button" class="pill no" data-over-move="'+esc(a.id)+'">over its limit</button>':''; })()
      +'</div><div data-move-host="'+esc(a.id)+'"></div>';
@@ -7800,6 +7806,7 @@ function goBody(id,push){
  Array.prototype.forEach.call(document.querySelectorAll('[data-find-in]'),function(b){ findApply(b.getAttribute('data-find-in')); });
  if(window.DashKit&&DashKit.fold&&DashKit.fold.run) DashKit.fold.run();
  window.scrollTo(0,keepY);
+ if(id==='round'&&ROUND_FOCUS){ var rf=ROUND_FOCUS; ROUND_FOCUS=null; roundFocus(rf); setTimeout(function(){ if(SHOWN==='round') roundFocus(rf); },80); }   /* again once a second draw (hashchange) has run */
  if(id==='litters'&&!sub&&LIT_Y!=null){ if(push===false){ var ly=LIT_Y; window.scrollTo(0,ly); setTimeout(function(){ if(SHOWN==='litters'&&!/#\/litters\//.test(location.hash)) window.scrollTo(0,ly); },60); } else LIT_Y=null; }   /* back from a litter card: the list where it was */
  var hb=document.getElementById('hubBack'); HubNav.back.sync(hb); setTimeout(function(){ HubNav.back.sync(hb); },0);
 }
