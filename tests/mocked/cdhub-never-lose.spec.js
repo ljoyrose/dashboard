@@ -488,6 +488,33 @@ test('a save that went under a staff code after the Google sign-in ended says wh
   await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveText('Saved as Pretend Cover (staff code): your Google sign-in has ended. Sign in again to save as yourself.');
 });
 
+// 1 Dec 2026: the same, but the hub was opened fresh after the hour had run out (the phone in the morning). The page held
+// no sign-in at all, so the line did not show and a reading went under "Emergency" again.
+async function openExpired(page, googleSaves) {
+  await page.route(SINK, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rdg-1', at: new Date().toISOString(), who: 'Pretend Cover' } }) });
+  });
+  await page.goto('cdhub/');
+  await page.evaluate((g) => {
+    DashAuth.save('pretend-old-token', Date.now() - 60000, SCOPE);   // a sign-in this device had, ended a minute ago
+    if (g) localStorage.setItem('cdhub.google.saves', '1');
+  }, googleSaves);
+  await page.reload();
+  expect(await page.evaluate(() => TOKEN)).toBeNull();
+  return page.evaluate(async (url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'pretend-cover-code' });
+    return sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', room_empty: 'yes', period_start: '2026-11-30T12:00:00+00:00' } });
+  }, SINK);
+}
+test('opened after the Google sign-in ended: a save under a staff code still says whose code on the top line @regression @live', async ({ page }) => {
+  expect((await openExpired(page, true)).ok).toBe(true);
+  await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveText('Saved as Pretend Cover (staff code): your Google sign-in has ended. Sign in again to save as yourself.');
+});
+test('a device whose Google saves were never accepted (a staff member\'s own account) gets no such line after its sign-in ends', async ({ page }) => {
+  expect((await openExpired(page, false)).ok).toBe(true);
+  await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveCount(0);
+});
+
 // The owner 30 Nov 2026: "11 not confirmed (over 5 hours)" stayed on the phone although every reading was on the
 // sheet, and Send or Remove were the only ways out. Now the automatic sends look old entries up in the records (never
 // send them): one found leaves as saved by itself; one not found stays, and nothing is sent without Send.

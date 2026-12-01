@@ -5689,8 +5689,15 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
    a save on a page that was signed in with Google goes with a staff code instead, the top line names whose code it was. */
 var hubCodeWho=null;
 /* signed in with an owner Google account earlier on this page, and that hour has run out (not a staff member's own Google account) */
-function hubSignInEnded(){ return !!TOKEN&&!SINK_GOOGLE_NO&&Date.now()>=TOKEN_EXP; }
-function hubNoteWho(j,g){ if(!(j&&j.ok)) return; if(g&&g.google){ if(hubCodeWho){ hubCodeWho=null; hubBoxDraw(); } return; }
+/* 1 Dec 2026: the hub opened fresh after the hour had run out holds no TOKEN (DashAuth.valid() is null), so the line never
+   showed and a reading went under "Emergency" again. This device remembers that its Google saves were accepted
+   (cdhub.google.saves), so an expired saved sign-in counts too; a staff member's own account is never remembered. */
+var HUB_GOOGLE_OK='cdhub.google.saves';
+function hubGoogleOk(v){ try{ if(v===true) localStorage.setItem(HUB_GOOGLE_OK,'1'); else if(v===false) localStorage.removeItem(HUB_GOOGLE_OK); else return localStorage.getItem(HUB_GOOGLE_OK)==='1'; }catch(e){} return false; }
+function hubSignInEnded(){ if(SINK_GOOGLE_NO) return false;
+ if(TOKEN) return Date.now()>=TOKEN_EXP;
+ return !!(window.DashAuth&&DashAuth.expired()&&hubGoogleOk()); }
+function hubNoteWho(j,g){ if(!(j&&j.ok)) return; if(g&&g.google){ hubGoogleOk(true); if(hubCodeWho){ hubCodeWho=null; hubBoxDraw(); } return; }
  if(g&&g.code&&hubSignInEnded()){ hubCodeWho=String((j.result&&j.result.who)||'').trim()||'a staff code'; hubBoxDraw(); } }
 function hubAuthNow(){ return (staffCodeNow()||'')+'|'+(sinkGoogle()||''); }
 function hubCanSend(){ var a=hubAuthNow(); return a!=='|'&&a!==HUB_AUTH_WAIT; }
@@ -5911,7 +5918,7 @@ async function sinkSend(body){
  hubInFlight[rid]=1;
  try{
   var j=hubAnswer(rid,await sinkFetch(body,g.url)); hubUnsure(rid,j);
-  if(sinkGoogleRefused(j,g)){ SINK_GOOGLE_NO=true; delete hubInFlight[rid]; return sinkSend(body); }   /* not an owner account: ask the code instead */
+  if(sinkGoogleRefused(j,g)){ SINK_GOOGLE_NO=true; hubGoogleOk(false); delete hubInFlight[rid]; return sinkSend(body); }   /* not an owner account: ask the code instead */
   if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok){ if(g.code) keepStaffCode(g.code); keepSaveUrl(g.url); hubNoteWho(j,g); }
   var later0=hubUnknownAction(rid,j);
   var settled=hubSettle(rid,j,(g.code||'')+'|'+(g.google||''));
