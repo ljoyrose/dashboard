@@ -1533,3 +1533,29 @@ test('kept-check: an entry the script answered UNEXPECTED is checked first at an
   assert.equal(K.needsCheck(item(false), now), false);   // one minute old: the script still knows its request id
   assert.equal(K.needsCheck(item(true), now), true);
 });
+
+// GUARD (1 Dec 2026, with #999): when the script cannot check a Google sign-in (GOOGLE_UNREACHABLE) the staff page keeps
+// the save and sends it again with the same request id. It never asks for a code, never says "sign in again", and never
+// lists it as Not saved. This already held when written; the test keeps it that way.
+test('outbox: a save answered GOOGLE_UNREACHABLE is kept and sent again with the same request id, never asking for a code (guard)', async () => {
+  const local = memStore(), posts = [];
+  let first = true;
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, readEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+    const b = JSON.parse(init.body); posts.push(b);
+    if (first) { first = false; return { json: async () => ({ ok: false, code: 'GOOGLE_UNREACHABLE', message: 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.' }) }; }
+    return { json: async () => ({ ok: true, result: { status: 'saved', id: 'rdg-new' } }) };
+  };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setLookups({ area: [{ id: 'area-t1' }], thermometer: [{ id: 'thm-1' }] }); s.setCode('ABC');
+  const r = await s.submit('area_reading', { area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-12-01T00:00:00+00:00', min_c: '12.0', max_c: '18.0' }, { requestId: 'rq-gunreach-01' });
+  assert.equal(r.ok, false);
+  assert.equal(r.kept, true, 'kept on the phone');
+  assert.ok(!r.signIn, 'not "sign in again"');
+  assert.deepEqual(s.outbox.refused(), [], 'never listed as Not saved');
+  assert.equal(s.outbox.needsSignIn(), false, 'no code or sign-in is asked for');
+  await s.outbox.flush();
+  const adds = posts.filter((b) => b.action === 'add');
+  assert.deepEqual(adds.map((b) => b.request_id), ['rq-gunreach-01', 'rq-gunreach-01']);
+  assert.equal(s.outbox.count(), 0);
+});

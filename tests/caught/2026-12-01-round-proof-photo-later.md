@@ -1,0 +1,1 @@
+| 1 Dec 2026 | Once a Round reading was saved and the page drawn again, its line had no Photo button, so a proof photo could not be added to it later | "a reading saved earlier keeps a Photo button: the picture is kept as proof with that reading, never read @regression" (tests/mocked/cdhub-round-photo.spec.js) |

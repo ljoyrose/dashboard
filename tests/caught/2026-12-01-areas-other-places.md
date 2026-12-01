@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The Areas page and its print left out places that are not overnight cabins, such as a corridor and its temperatures | "a corridor shows under Other places on the Areas page with its temperature line, also in print" (tests/mocked/cdhub-areas-other-places.spec.js) |
