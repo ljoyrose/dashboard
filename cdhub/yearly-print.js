@@ -631,6 +631,13 @@
     return base;
   }
 
+  /* An item's main photo beside its row (1 Dec 2026): ctx.itemPhoto(id) gives the Drive id of the chosen main, else the latest
+     gallery photo. The page fills <img data-photo-drive> with its signed-in loader before printing; no photo = empty. */
+  function itemPhoto(ctx, id) {
+    var d = ctx && ctx.itemPhoto && id ? str(ctx.itemPhoto(str(id))) : '';
+    return d ? '<img data-photo-drive="' + e(d) + '" alt="">' : '';
+  }
+
   function itemLines(ctx) {
     var types = {};
     (ctx.types || []).forEach(function (t) { types[str(t.id)] = t; });
@@ -652,6 +659,7 @@
         if (rd) line.note = [line.note, rd].filter(Boolean).join(' ');
         var t = types[str(l.row.check_type_id)];
         if (t && str(t.label)) line.what = [itemName(ctx, l.row.item_id), str(t.label)].filter(Boolean).join(', ');
+        line._photo = itemPhoto(ctx, l.row.item_id);
         return line;
       });
   }
@@ -675,6 +683,10 @@
   function columnsFor(source) {
     if (source.kind === 'meds') return null;   // the medicines register supplies its own
     return LIST5;
+  }
+  /** Printed columns: the item list gets a Photo column first when the page can give item photos (never in the CSV). */
+  function printCols(source, ctx) {
+    return source.id === 'items' && ctx && ctx.itemPhoto ? [['_photo', 'Photo']].concat(LIST5) : columnsFor(source);
   }
 
   /* ---- pages ----------------------------------------------------------- */
@@ -730,13 +742,16 @@
     var colW = (PAGE_W - 50) / Math.max(1, g.days.length);
     var rowH = (BODY_H - 12) / Math.max(1, g.rows.length + 1);
     var fs = Math.max(4.5, Math.min(8, colW * 3.78 / 1.4, rowH * 3.78 / 1.3));
+    // item photos fit inside the row height (at most 12 mm), so they add no pages; under 4 mm they are left out
+    var ph = source.layout === 'items' && ctx && ctx.itemPhoto ? Math.min(12, rowH - 1) : 0;
+    if (ph < 4) ph = 0;
     var h = '<p class="yp-key"><i class="yk tick">' + MARK.tick + '</i> done <i class="yk part">' + MARK.part + '</i> part <i class="yk concern">' + MARK.concern + '</i> concern <i class="yk miss">' + MARK.miss + '</i> missed</p>';
     if (!g.rows.length) return h + '<p>No dogs, rooms or items to list for this month.</p>';
-    h += '<table class="yp-t" style="--fs:' + fs.toFixed(2) + 'px"><thead><tr><th>' + (source.layout === 'dogs' ? 'Dog' : source.layout === 'areas' ? 'Area' : source.layout === 'items' ? 'Item' : '') + '</th>';
+    h += '<table class="yp-t" style="--fs:' + fs.toFixed(2) + 'px' + (ph ? ';--ph:' + ph.toFixed(1) + 'mm' : '') + '"><thead><tr><th>' + (source.layout === 'dogs' ? 'Dog' : source.layout === 'areas' ? 'Area' : source.layout === 'items' ? 'Item' : '') + '</th>';
     g.days.forEach(function (iso) { h += '<th>' + Number(iso.slice(8)) + '</th>'; });
     h += '</tr></thead><tbody>';
     g.rows.forEach(function (row) {
-      h += '<tr><th>' + e(row.name) + '</th>';
+      h += '<tr><th>' + (ph ? '<span class="yp-ph">' + itemPhoto(ctx, row.id) + '</span>' : '') + e(row.name) + '</th>';
       g.days.forEach(function (iso) {
         var mark = (g.marks[row.id] || {})[iso] || '';
         if (counts[mark] != null) counts[mark]++;
@@ -763,6 +778,7 @@
     var h = '<table class="yp-list"><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + e(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>';
     lines.forEach(function (l) {
       h += '<tr>' + cols.map(function (c) {
+        if (c[0] === '_photo') return '<td class="yp-phc">' + (l._photo || '') + '</td>';   // built by itemPhoto, already escaped
         var v = cell ? cell(l, c[0]) : (l[c[0]] || '');
         return '<td>' + e(v) + '</td>';
       }).join('') + '</tr>';
@@ -772,7 +788,7 @@
 
   function showLine(l) {
     var d = l.date && /^\d{4}-\d{2}-\d{2}$/.test(l.date) ? ymd(l.date) : (l.date || '');
-    return { date: d + (l.time ? ' ' + l.time : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', note: l.note || '' };
+    return { date: d + (l.time ? ' ' + l.time : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', note: l.note || '', _photo: l._photo || '' };
   }
   function listPage(source, ym, lines, ctx, cols, cell) {
     var title = monthWords(ym);
@@ -907,13 +923,13 @@
       months.forEach(function (mo) {
         var lines = dated.filter(function (l) { return l.date.slice(0, 7) === mo.ym; });
         lines.sort(function (a, b) { return (a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1; });
-        var one = listPage(source, mo.ym, lines, ctx, columnsFor(source), null);
+        var one = listPage(source, mo.ym, lines, ctx, printCols(source, ctx), null);
         pages.push({ id: source.id, month: mo.ym, layout: 'list', html: one });
         html += one;
       });
       if (undated.length) {
         var u = sheet(source, 'undated', 'list', ctx.kennel, source.label, 'No date on the record',
-          listHtml(columnsFor(source), undated.map(showLine), null)
+          listHtml(printCols(source, ctx), undated.map(showLine), null)
           + '<p class="yp-tot" data-yp-totals>Entries <b>' + undated.length + '</b></p>', ctx.printed);
         pages.push({ id: source.id, month: 'undated', layout: 'list', html: u });
         html += u;
@@ -1139,6 +1155,8 @@
     + '#ypReport .yp-head{display:flex;justify-content:space-between;gap:8px;font-size:13px;border-bottom:1px solid var(--ink);margin-bottom:4px}'
     + '#ypReport .yp-foot{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:8px}'
     + '#ypReport .yp-key{margin:2px 0 4px}#ypReport .yp-tot{margin:4px 0}#ypReport .yp-notes{margin:2px 0 0 14px;padding:0}'
+    + '.yp-ph{display:inline-block;width:var(--ph,0);height:var(--ph,0);vertical-align:middle;margin-right:1mm}.yp-ph img{width:100%;height:100%;object-fit:contain;display:block}'
+    + '.yp-list td.yp-phc{width:14mm}.yp-phc img{width:13mm;height:13mm;object-fit:contain;display:block}'
     + '#ypReport .yp-t,#ypReport .yp-list{width:100%;border-collapse:collapse;table-layout:fixed}'
     + '#ypReport .yp-t th,#ypReport .yp-t td,#ypReport .yp-list th,#ypReport .yp-list td{border:0.5px solid var(--line);padding:0 1px;text-align:center;font-size:var(--fs,7px);line-height:1.2;white-space:nowrap;overflow:hidden}'
     + '#ypReport .yp-list td,#ypReport .yp-list th{text-align:left;white-space:normal;font-size:8px;padding:2px 3px;vertical-align:top}'

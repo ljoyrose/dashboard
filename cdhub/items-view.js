@@ -26,7 +26,7 @@
   var RANK = { ok: 0, none: 1, soon: 2, due: 3, fail: 4, expired: 5 };
   var WORD = { ok: 'In date', none: 'No test set', soon: 'Due soon', due: 'Overdue', fail: 'Failed', expired: 'Expired' };
   var PILL = { ok: 'itm-g', none: '', soon: 'w', due: 'no', fail: 'no', expired: 'no' };
-  var S = { filter: 'all', q: '', open: '', form: '', msg: '', busy: false, ticks: {}, retry: {} };
+  var S = { filter: 'all', q: '', open: '', form: '', msg: '', busy: false, ticks: {}, retry: {}, gal: '' };
 
   function rows(T, f) { return (T && T[f]) || []; }
   function t(x) { return String(x == null ? '' : x).trim(); }
@@ -283,10 +283,17 @@
       '.itm-row{flex-wrap:wrap}.itm-row>span:nth-child(2){flex:1 1 140px}.itm-row span.mut{flex:1 1 160px}.itm-row .pill{margin-left:auto}',
       '.itm-form input[type=file]{min-height:44px;padding:6px 0}',
       '.itm-proof{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.itm-proof legend{padding:0;margin-bottom:2px;font-size:var(--fs-small);color:var(--muted)}',
+      '.itm-li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-left:6px}.itm-li .itm-row{border-bottom:0;flex:1 1 auto;min-width:0}',
+      '.itm-gal{padding:0 10px 8px}.itm-head{display:flex;gap:10px;align-items:center}',
       '.itm-form .itm-proof label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink);cursor:pointer}.itm-proof label.btn:focus-within{outline:2px solid var(--sel-bd)}'
     ].join('\n');
     document.head.appendChild(st);
   }());
+
+  /* Photos (1 Dec 2026): the item's main photo as a small thumbnail that opens its gallery, or "Add photo" with none.
+     Both come from the hub (v.photos: the dog card gallery with table 'items'); without it nothing is drawn. */
+  function thumb(v, id) { return v.photos ? v.photos.thumb(id) : ''; }
+  function gallery(v, id) { return v.photos && S.gal === id ? '<div class="itm-gal">' + v.photos.gallery(id, true) + '</div>' : ''; }
 
   function pill(st) { return '<span class="pill ' + (PILL[st] || '') + '">' + WORD[st] + '</span>'; }
 
@@ -313,9 +320,9 @@
       var xs = byKind[k], bad = xs.filter(function (x) { return RANK[x.s.st] >= RANK.due; }).length;
       h += '<details class="compfold" open><summary><h3>' + e(k) + ' <span class="mut">' + xs.length + '</span>' + (bad ? ' <span class="pill no">' + bad + '</span>' : '') + '</h3></summary>'
         + xs.map(function (x) {
-          return '<button type="button" class="itm-row" data-itm-open="' + e(x.it.id) + '"><b>' + e(x.it.item_no) + '</b><span>' + e(x.it.name) + (x.it.size ? ' · ' + e(x.it.size) : '') + '</span>'
+          return '<div class="itm-li" data-itm="' + e(x.it.id) + '">' + thumb(v, x.it.id) + '<button type="button" class="itm-row" data-itm-open="' + e(x.it.id) + '"><b>' + e(x.it.item_no) + '</b><span>' + e(x.it.name) + (x.it.size ? ' · ' + e(x.it.size) : '') + '</span>'
             + '<span class="mut">' + e(x.place || 'no room') + (x.s.never === true ? ' · never tested' : (x.s.never ? ' · ' + x.s.never.map(e).join(', ') + ' never done' : '') + (x.s.next ? (x.s.next < v.today ? ' · Overdue since ' : ' · next ') + e(v.dmy(x.s.next)) : '')) + '</span>'
-            + (x.archived ? '<span class="pill">Archived</span>' : pill(x.s.st)) + (S.ticks[x.it.id] ? '<span class="itm-tick" aria-label="saved">' + ic('tick') + '</span>' : '') + '</button>';
+            + (x.archived ? '<span class="pill">Archived</span>' : pill(x.s.st)) + (S.ticks[x.it.id] ? '<span class="itm-tick" aria-label="saved">' + ic('tick') + '</span>' : '') + '</button></div>' + gallery(v, x.it.id);
         }).join('') + '</details>';
     });
     if (!shown.length) h += '<p class="mut">None.</p>';
@@ -371,6 +378,7 @@
     if (!x) { S.open = ''; return page(v); }
     var it = x.it, recs = records(v.T, it.id, it.kind_key), pics = filesFor(v.T, 'items', it.id, ['main']);
     var h = '<section class="card" id="itmCard"><p><button type="button" class="btn" data-itm-open="">Items</button></p>'
+      + (v.photos ? '<div class="itm-head">' + thumb(v, it.id) + '</div>' + gallery(v, it.id) : '')
       + '<h2 class="adm-h">' + ic('item', 'c2') + e(it.item_no) + ' ' + e(it.name) + ' ' + (x.archived ? '<span class="pill">Archived</span>' : pill(x.s.st)) + (S.ticks[it.id] ? ' <span class="itm-tick" aria-label="saved">' + ic('tick') + '</span>' : '') + '</h2>'
       + '<p class="mut">' + [x.kind, it.size, it.make, it.model, it.serial_no ? 'serial ' + it.serial_no : ''].filter(Boolean).map(e).join(' · ') + '</p>'
       + '<p>' + ic('place') + ' ' + e(x.place || 'No room') + (x.placeRow ? ' <span class="mut">since ' + e(v.dmy(x.placeRow.from_date)) + '</span>' : '') + '</p>'
@@ -422,7 +430,8 @@
         return '<label>' + e(f.label) + input + '</label>';
       }).join('')
       + '<label>Result<select name="outcome" required><option value="ok">Pass</option><option value="concern">Fail</option></select></label>'
-      + '<label>Who tested<input name="by" placeholder="e.g. G A Fire"></label>'
+      // the owner 1 Dec 2026: the contractor is "GA Fire" (short, no person's name); offered, still free to type another
+      + '<label>Who tested<input name="by" list="itm-by" placeholder="e.g. GA Fire"><datalist id="itm-by"><option value="GA Fire"></option></datalist></label>'
       + proofPick(v, 'Evidence: photo or certificate (PDF)')
       + '<label>This file is<select name="file_kind"><option value="evidence">A photo</option><option value="certificate">The certificate</option></select></label>'
       + '<label>or a link to it<input name="link" placeholder="https://"></label>'
@@ -506,26 +515,44 @@
     });
   }
   function linkAdd(v, f) { return act(v, 'link_add', f, LINKS, function () { return f; }); }
+  /** An item's open main link to a file today, or null. */
+  function mainLink(v, id) {
+    return linksFrom(v.T, 'items', id, ['main'], v.today).filter(function (l) { return tbl(l.to_table) === 'file'; })[0] || null;
+  }
   /** Send the chosen photo or PDF (or the typed link), then join it to a record: file_add (DOGCARD, PR 567) stores the
-      file and returns its files id; link_add (STAFF) joins it. Two calls: if the link fails the file waits unlinked and
-      sending again re-uses it (same bytes = same id). Resolves null when there is nothing to send. */
+      file and returns its files id; link_add (STAFF) joins it. If the link fails the file waits unlinked and sending again
+      re-uses it (same bytes = same id). An item's photo (kindKey main) joins its gallery, and also becomes main when the
+      item has no open main link, in the same flow (1 Dec 2026: a files row saved with no links row showed nowhere).
+      Resolves null when there is nothing to send. */
   function fileAdd(v, form, d, fromTable, fromId, kindKey) {
     var pk = chosenFile(form), el = pk && pk.el, file = pk && pk.file;
     if (!file && !d.link) return Promise.resolve(null);
     if (!v.sinkSend) return Promise.resolve({ ok: false, message: 'Saving is not set up on this device.' });
-    var join = function (r) {
+    var send = v.fileAdd || function (f) { return v.sinkSend({ action: 'file_add', fields: f }); };
+    var join = function (r, kind) {
       if (!r || !r.ok || !r.result || !r.result.id) return r || { ok: false };
       var res = r.result;
-      if (!rows(v.T, 'BLD-files.csv').some(function (f) { return f.id === res.id; })) (v.T['BLD-files.csv'] = v.T['BLD-files.csv'] || []).push({ id: res.id, drive_file_id: res.drive_file_id || '', url: d.link || '', mime: res.mime || (file ? file.type : ''), taken_on: file ? (d.on || v.today) : '' });
-      return linkAdd(v, { from_table: fromTable, from_id: fromId, to_table: 'files', to_id: res.id, role: kindKey, from_date: v.today });
+      if (!rows(v.T, 'BLD-files.csv').some(function (f) { return f.id === res.id; })) (v.T['BLD-files.csv'] = v.T['BLD-files.csv'] || []).push({ id: res.id, kind: kind, drive_file_id: res.drive_file_id || '', url: d.link || '', mime: res.mime || (file ? file.type : ''), taken_on: file ? (d.on || v.today) : '', set_on: v.today, created_at: new Date().toISOString() });
+      var link = function (role) { return { from_table: fromTable, from_id: fromId, to_table: 'files', to_id: res.id, role: role, from_date: v.today }; };
+      // a web link or a PDF keeps its one link as before; a photo goes to the gallery (and main when there is none)
+      var roles = tbl(fromTable) === 'item' && kindKey === 'main' && kind === 'photo' ? ['gallery'].concat(mainLink(v, fromId) ? [] : ['main']) : [kindKey];
+      return roles.reduce(function (p, role) {
+        return p.then(function (prev) {
+          if (prev && !prev.ok) return prev;
+          return linkAdd(v, link(role)).then(function (lr) {
+            return lr && lr.ok ? lr : { ok: false, message: 'The file is saved, but it is not linked yet: ' + why(lr) };
+          });
+        });
+      }, Promise.resolve(null));
     };
-    if (!file) return /^https:\/\//.test(d.link) ? v.sinkSend({ action: 'file_add', fields: { kind: 'link', url: d.link, source: 'link' } }).then(join) : Promise.resolve({ ok: false, message: 'A link starts with https://' });
-    var rules = rulesOf(v);
+    if (!file) return /^https:\/\//.test(d.link) ? send({ kind: 'link', url: d.link, source: 'link' }).then(function (r) { return join(r, 'link'); }) : Promise.resolve({ ok: false, message: 'A link starts with https://' });
+    var rules = rulesOf(v), fkind = '';
     return readFile(file, rules).then(function (f) {
       if (!rules.maxBytes && f.b64.length > 1800000) throw new Error('That file is too large. Use a smaller photo or PDF.');
       S.msg = 'Sending the file…'; v.redraw();
-      return v.sinkSend({ action: 'file_add', fields: { kind: /^image\//.test(f.mime) ? 'photo' : 'upload', mime: f.mime, data_base64: f.b64, name: file.name || '', taken_on: d.on || v.today, source: el.getAttribute('data-src') || 'upload' } });
-    }).then(join);
+      fkind = /^image\//.test(f.mime) ? 'photo' : 'upload';
+      return send({ kind: fkind, mime: f.mime, data_base64: f.b64, name: file.name || '', taken_on: d.on || v.today, source: el.getAttribute('data-src') || 'upload' });
+    }).then(function (r) { return join(r, fkind); });
   }
   function why(r) { if (!r) return 'Not saved.'; if (r instanceof Error) return r.message; if (r.fields) return Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' '); return r.message || 'Not saved.'; }
   /** After the main row saved: run the follow-on saves; the item still gets its tick, any that failed are named. */
@@ -645,14 +672,22 @@
     }
   }
 
-  /** The item's latest main photo for the printed report (18 Nov 2026, the owner: list, photo, type, expiry, then a PDF).
-      A Drive photo prints from Drive's thumbnail, as the print cards do (print.js); a web link prints as given. */
+  /** The item's main photo for the printed report (18 Nov 2026, the owner: list, photo, type, expiry, then a PDF): the hub's
+      rule (chosen main, else the latest gallery photo, v.photos.mainFile). A Drive photo is an <img data-photo-drive>, filled
+      by the shared sign-in loader (staff/lib/photo-load.js) before printing; a web link prints as given. No photo: empty. */
   function photoCell(v, it) {
-    var pics = filesFor(v.T, 'items', it.id, ['main']), p = pics[pics.length - 1], id = p ? p.id : '', raw = p ? '' : t(it.photo);
-    if (!id && /^[A-Za-z0-9_\-]{20,}$/.test(raw)) id = raw;
-    var src = id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w400' : /^https:\/\//.test(raw) ? raw : (p && /^https:\/\//.test(p.href) && !/drive\.google\.com/.test(p.href) ? p.href : '');
-    return src ? '<img class="ph" src="' + v.esc(src) + '" alt="" referrerpolicy="no-referrer">' + (p && p.on ? '<span>' + v.esc(v.dmy(p.on)) + '</span>' : '') : '';
+    var f = v.photos && v.photos.mainFile ? v.photos.mainFile(it.id) : null, id = '', on = '', src = '';
+    if (f) { id = driveOf(f.drive_file_id); on = day(f.taken_on || f.set_on); }
+    if (!id) {
+      var pics = filesFor(v.T, 'items', it.id, ['main']), p = pics[pics.length - 1], raw = p ? '' : t(it.photo);
+      id = p ? p.id : ''; on = on || (p ? p.on : '');
+      if (!id && /^[A-Za-z0-9_\-]{20,}$/.test(raw)) id = raw;
+      if (!id) src = /^https:\/\//.test(raw) ? raw : (p && /^https:\/\//.test(p.href) && !/drive\.google\.com/.test(p.href) ? p.href : '');
+    }
+    var img = id ? '<img class="ph" data-photo-drive="' + v.esc(id) + '" alt="" referrerpolicy="no-referrer">' : src ? '<img class="ph" src="' + v.esc(src) + '" alt="" referrerpolicy="no-referrer">' : '';
+    return img ? img + (on ? '<span>' + v.esc(v.dmy(on)) + '</span>' : '') : '';
   }
+  function driveOf(x) { x = t(x); var m = /\/file\/d\/([A-Za-z0-9_-]+)/.exec(x) || /[?&]id=([A-Za-z0-9_-]+)/.exec(x); return m ? m[1] : (!/^https?:/i.test(x) && /^[A-Za-z0-9_-]{8,}$/.test(x) ? x : ''); }
 
   function report(v, how) {
     var on = v.today;
@@ -674,8 +709,10 @@
             + '<td>' + e(rec ? rec.values.map(function (val) { return val.label + ' ' + val.value + (val.unit ? ' ' + val.unit : '') + (val.inr === false ? ' (outside)' : ''); }).join(', ') : '') + '</td><td>' + (rec ? rec.files.map(function (f) { return '<a href="' + e(f.href) + '">' + e(f.label) + '</a>'; }).join(' ') : '') + '</td></tr>';
         }).join('');
       }).join('') + '</tbody></table>';
-    w.document.write('<!doctype html><meta charset="utf-8"><title>' + (typeof self !== 'undefined' && self.CD_DEMO ? 'DEMO ' : '') + 'Items ' + e(on) + '</title><style>body{font:12px system-ui,sans-serif;margin:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid silver;padding:3px 5px;text-align:left;vertical-align:top}th{background:gainsboro}img.ph{width:90px;height:90px;aspect-ratio:1/1;object-fit:cover;object-position:center;display:block}tr{break-inside:avoid}@media print{a{color:black}}</style>' + body + '<script>setTimeout(function(){print()},300)<\/script>');
+    w.document.write('<!doctype html><meta charset="utf-8"><title>' + (typeof self !== 'undefined' && self.CD_DEMO ? 'DEMO ' : '') + 'Items ' + e(on) + '</title><style>body{font:12px system-ui,sans-serif;margin:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid silver;padding:3px 5px;text-align:left;vertical-align:top}th{background:gainsboro}img.ph{width:13mm;height:13mm;object-fit:contain;object-position:center;display:block}tr{break-inside:avoid}@media print{a{color:black}}</style>' + body + (v.photoLoad ? '' : '<script>setTimeout(function(){print()},300)<\/script>'));
     w.document.close();
+    // photos load with this page's sign-in (the shared loader), then the print opens
+    if (v.photoLoad) v.photoLoad(w.document).then(function () { try { w.focus(); w.print(); } catch (x) { /* window closed */ } });
   }
 
   function bind(main, getV) {
@@ -683,6 +720,8 @@
     var cur = typeof getV === 'function' ? getV : function () { return getV; }, v = cur();
     ['click', 'submit', 'input', 'change'].forEach(function (k) { main.addEventListener(k, function () { v = cur(); }, true); });   // fresh rows each time (the hub swaps its tables on refresh)
     main.addEventListener('click', function (ev) {
+      var gb = ev.target.closest && ev.target.closest('[data-gal-open][data-gal-table="items"]');
+      if (gb && main.contains(gb)) { var gid = gb.getAttribute('data-gal-open'); S.gal = S.gal === gid ? '' : gid; v.redraw(); return; }
       var b = ev.target.closest && ev.target.closest('[data-itm-open],[data-itm-filter],[data-itm-form],[data-itm-report],[data-itm-retry]');
       if (!b || !main.contains(b)) return;
       if (b.hasAttribute('data-itm-open')) { S.open = b.getAttribute('data-itm-open'); S.form = ''; S.msg = ''; }

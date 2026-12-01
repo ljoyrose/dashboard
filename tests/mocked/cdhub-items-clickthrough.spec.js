@@ -47,6 +47,8 @@ function world(w) {
   addTable(w, 'BLD-links.csv', csv(LINK_H, [
     'n1,t,reading_kinds,r1,reading_for_job,check_types,pretend_pat,2020-01-01,,x,o,2026-01-01,,,,',
     'n2,t,reading_kinds,r2,reading_for_job,check_types,pretend_probe,2020-01-01,,x,o,2026-01-01,,,,']));
+  // the pretend saved photo's Drive file, so the item thumbnail can read it after a save
+  w.file('drvfilenewpretend000000001', 'pretend-new.jpg', '', { mimeType: 'image/jpeg' });
 }
 
 async function open(page, guard, opts) {
@@ -189,6 +191,20 @@ test.describe('CD Hub: items, click by click', () => {
     await expect(page.locator('#itmPage .itm-row')).toHaveCount(1);
   });
 
+  // the owner 1 Dec 2026: the fire and PAT contractor is shown as "GA Fire", never a person's name
+  test('Who tested offers the contractor as GA Fire, and choosing it saves the note "by GA Fire" @regression @live', async ({ page, guard }) => {
+    const sent = await open(page, guard);
+    await page.locator('#itmPage .itm-row', { hasText: 'Pretend kettle' }).click();
+    await page.locator('[data-itm-form="test:pretend_pat"]').click();
+    const by = page.locator('form[data-itm-save="test"] [name="by"]');
+    await expect(by).toHaveAttribute('placeholder', 'e.g. GA Fire');
+    await expect(page.locator('#' + await by.getAttribute('list') + ' option')).toHaveAttribute('value', 'GA Fire');
+    await by.fill('GA Fire');
+    await page.locator('form[data-itm-save="test"] button[type="submit"]').click();
+    await expect(card(page).locator('[role="status"]')).toHaveText('Saved.');
+    expect(sent.find((b) => b.table === 'check_log').fields.note).toBe('by GA Fire');
+  });
+
   test('café, Europe: a fridge probe typed with a decimal comma; a failed reading save shows Retry', async ({ page, guard }) => {
     const sent = await open(page, guard, { readingFails: 1 });
     await page.locator('#itmPage .itm-row', { hasText: 'Pretend chiller' }).click();
@@ -271,8 +287,10 @@ test.describe('CD Hub: items, click by click', () => {
     const fa = sent.find((b) => b.action === 'file_add');
     expect(fa.fields.taken_on).toBe('2026-11-17');
     expect(fa.fields.kind).toBe('photo');
-    const la = sent.find((b) => b.action === 'link_add');
-    expect(la.fields).toMatchObject({ from_table: 'items', role: 'main', to_table: 'files', to_id: 'fil-new' });
+    // a photo joins the item's gallery, and becomes main as the item has none (1 Dec 2026)
+    const la = sent.filter((b) => b.action === 'link_add').map((b) => b.fields);
+    expect(la).toEqual([expect.objectContaining({ from_table: 'items', role: 'gallery', to_table: 'files', to_id: 'fil-new' }),
+      expect.objectContaining({ from_table: 'items', role: 'main', to_table: 'files', to_id: 'fil-new' })]);
     expect(sent.some((b) => b.table === 'items')).toBe(false);
     await expect(card(page)).toContainText('17 Nov 2026');
     const box = await card(page).locator('[data-itm-form="photo"]').boundingBox();

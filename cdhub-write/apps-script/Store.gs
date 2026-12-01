@@ -640,10 +640,16 @@ function store_lookups_(spec, tenantId, fields) {
   // job types were read 4 times), and a lookup only one field needs (onlyIfField) is skipped when the save does not
   // send that field (the whole job log was read for every job save, but only a note uses it). Callers that pass no
   // fields (edits) get every lookup, as before.
-  var out = {}, got = {};
+  // 1 Dec 2026 (a whole-site save spent 7.4 s here): the dog list is too big for the whole-records cache (90,000
+  // characters), so it was read in full on every save. Each lookup's own small set (ids, or id -> one column) is now
+  // kept in the script cache for 6 hours, under the file's last change time: a changed file is read again at once.
+  var out = {}, got = {}, cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   for (var i = 0; i < spec.lookups.length; i++) {
     var lk = spec.lookups[i];
     if (lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()) continue;
+    var hit = store_lookupCached_(cache, lk, tenantId);
+    if (hit.set) { out[lk.name] = hit.set; continue; }
     if (!Object.prototype.hasOwnProperty.call(got, lk.file)) got[lk.file] = store_readSmall_(lk.file);
     var r = got[lk.file];
     if (!r) { out[lk.name] = null; continue; }
@@ -652,6 +658,23 @@ function store_lookups_(spec, tenantId, fields) {
       if (!rec.tenant_id || rec.tenant_id === tenantId) set[rec[lk.idCol]] = lk.valCol ? (rec[lk.valCol] || true) : true;   // valCol: keep one column (e.g. a thermometer's area_id)
     });
     out[lk.name] = set;
+    if (cache && hit.key && hit.at) {
+      try { var text = JSON.stringify({ at: hit.at, set: set }); if (text.length < 90000) cache.put(hit.key, text, 21600); }
+      catch (e) { /* remembering is only a speed-up */ }
+    }
   }
   return out;
+}
+/** A lookup's set from the script cache when its file has not changed since: {set} on a hit, else {key, at} to store. */
+function store_lookupCached_(cache, lk, tenantId) {
+  if (!cache) return {};
+  try {
+    var file = store_findOne_(lk.file);
+    if (!file) return {};
+    var at = String(file.getLastUpdated().getTime());
+    var key = 'lk:' + file.getId() + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId;
+    var raw = cache.get(key);
+    if (raw) { var o = JSON.parse(raw); if (o.at === at && o.set) return { set: o.set }; }
+    return { key: key, at: at };
+  } catch (e) { return {}; }
 }
