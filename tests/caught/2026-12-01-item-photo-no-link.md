@@ -1,0 +1,1 @@
+| 1 Dec 2026 | On live, an item photo saved a files row (kind photo, source camera) but no links row, so it showed nowhere; item photos had no gallery and the add flow wrote only one link | "adding an item photo sends file_add, then link_add gallery and link_add main when the item has none" (tests/mocked/cdhub-item-gallery.spec.js) |
