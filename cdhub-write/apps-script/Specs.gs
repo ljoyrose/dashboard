@@ -577,6 +577,52 @@ var TABLES = {
     }
   },
 
+  // ---------------------------------------------------------------- dispense
+  // Medicines given (the dog card's Medicines form). 1 Dec 2026 (owner: "saving is more important"): until now the hub
+  // rewrote the whole file through Drive, with no lock, no outbox and no retry. Now one row is appended here under the
+  // lock like every other save. Columns are the live sheet's. Own switch TABLE_ON_dispense, OFF by default: until the
+  // owner turns it on the hub keeps its old direct write. Twice a day is a real dose pattern, so no content repeat
+  // check (dupKey 'id' never matches); a resend of the same request is answered from the request cache.
+  dispense: {
+    key: 'dispense',
+    file: 'BLD-dispense.csv',
+    idPrefix: 'dsp',
+    columns: ['id', 'tenant_id', 'subject_id', 'given_on', 'product', 'presentation', 'dose_volume', 'weight_band', 'weight_kg_used',
+              'dosage_basis', 'route', 'batch', 'batch_use_by', 'given_by', 'prescriber', 'reason', 'withdrawal_period',
+              'registration_number', 'source', 'ruling_needed', 'note', 'end_reason'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id:          { type: 'ref', lookup: 'subject', required: true },
+      given_on:            { type: 'date', required: true },
+      product:             { type: 'text', required: true },
+      presentation:        { type: 'text' },
+      dose_volume:         { type: 'text', required: true },
+      weight_band:         { type: 'text' },
+      weight_kg_used:      { type: 'text' },
+      dosage_basis:        { type: 'text' },
+      route:               { type: 'text' },
+      batch:               { type: 'text' },
+      batch_use_by:        { type: 'date' },
+      prescriber:          { type: 'text' },
+      reason:              { type: 'text' },
+      withdrawal_period:   { type: 'text' },
+      registration_number: { type: 'text' },
+      source:              { type: 'text' },
+      note:                { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.given_by = ctx.who; },
+    checkRow: function (row, errors) {
+      if (!errors.given_on && row.given_on && row.given_on > todayLondon_(new Date())) errors.given_on = 'That date is in the future.';
+    }
+  },
+
   // ---------------------------------------------------------------- readings
   // 14 Nov 2026 (READINGS = B; TEMPS plan AA_TEMPS_2026-11-14-0033 §1; ITEMS item tests): ONE record for any
   // measured value. What is measured is an owner row (BLD-reading_kinds: label, unit); limits are dated owner rows

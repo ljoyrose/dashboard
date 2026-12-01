@@ -16,6 +16,7 @@ const tables = {
   check_type: 'cdhub-sop-records › an SOP with no linked check still records Checked today',
   check_field: { none: 'no page sends it (owner setup rows only)', owner: 'unowned' },
   check_value: { none: 'written only inside a check_log save with form answers', owner: 'covered by check_log' },
+  dispense: { none: 'the hub sends it from the next PR (medicines save path); until then the hub writes the file directly', owner: 'CDHUB EXPORTS' },
   check_log: 'staff-jobs › a dog scan shows that dog\'s jobs, groups them, and one tap saves as scanned',
   readings: 'cdhub-items-clickthrough › kennel, UK: a PAT with an outside reading',
   items: 'cdhub-items-clickthrough › add an item with room, start date and photo link',
