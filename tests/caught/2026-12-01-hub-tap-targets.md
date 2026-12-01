@@ -1,0 +1,1 @@
+| 1 Dec 2026 | On a phone the On site count (22px) and a room name in an Areas heading (25px) were too small to tap | "hub pages on a phone: every tap target is at least 44px tall" (tests/mocked/cdhub-tap-targets.spec.js) |
