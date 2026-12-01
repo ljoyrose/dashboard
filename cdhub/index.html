@@ -5996,6 +5996,22 @@ function hubFlush(o){
  })().then(function(){ hubFlushing=null; hubBoxDraw(); return hubList(HUB_BOX).length; },function(){ hubFlushing=null; return hubList(HUB_BOX).length; });
  return hubFlushing; }
 /* The line at the top of every page: what this phone still holds to send, and anything the records refused. Fewest words. */
+/* What the entries not confirmed are (1 Dec 2026: 338 waited on an old copy of the hub and nobody could see what they were).
+   Read only: by kind, with the first and last day. Temperatures and daily checks are looked up in the records before
+   any resend; the other kinds are not, so they are listed for a person to check first. */
+var HUB_KIND={area_reading:'temperatures',check_log:'daily checks',occupancy:'room moves',occupancy_out:'dogs off site',weighing:'weights',
+ vaccination:'vaccinations',vaccination_void:'vaccinations removed',dog_details:'dog details',subject_create:'new dogs',dog_photo:'dog photos',
+ file_add:'files',link_add:'photo or file links',link_end:'photo or file links ended',dispense:'medicines'};
+function hubOldKinds(list){
+ var by={}, order=[];
+ list.forEach(function(x){ var b=x.body||{}, k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table||b.action||'other'), d=String(x.at||'').slice(0,10);
+  var o=by[k]; if(!o){ o=by[k]={n:0,from:d,to:d,checked:b.table==='area_reading'||b.table==='check_log'}; order.push(k); }
+  o.n++; if(d&&d<o.from) o.from=d; if(d>o.to) o.to=d; });
+ if(!order.length) return '';
+ return '<details class="hob-row" data-outbox-kinds><summary>What they are</summary><ul>'+order.map(function(k){ var o=by[k];
+  return '<li data-outbox-kind="'+esc(k)+'">'+o.n+' '+esc(k)+' \u00b7 '+esc(dmyShort(o.from))+(o.to!==o.from?' to '+esc(dmyShort(o.to)):'')
+   +(o.checked?' \u00b7 looked up in the records before any resend':' \u00b7 <b>not looked up: check these in the records before Send</b>')+'</li>'; }).join('')+'</ul></details>';
+}
 function hubJob(x){ var f=x.fields||{}; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
 function hubGroups(rf){
  var map={}, order=[];
@@ -6024,6 +6040,7 @@ function hubBoxDraw(){
  var later=fresh.filter(function(x){ return x.later; }).length;
  if(later) h+='<div class="hob-row"><span data-outbox-later="'+later+'">'+HUB_PRESENT_LATER+'. Kept on this phone.</span></div>';
  if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). Check the records first.</span><button type="button" class="btn" data-outbox-send-old>Send</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>';
+ if(old) h+=hubOldKinds(items.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }));
  hubGroups(rf).forEach(function(g){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|');
