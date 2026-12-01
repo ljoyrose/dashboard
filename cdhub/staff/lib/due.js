@@ -112,14 +112,21 @@
     }
     return best;
   }
-  /** On site that day: a placement in force, and a status that is not sold, collected or deceased. No occupancy list = the caller already chose. */
-  function onSite(subject, occupancy, statuses, day) {
+  /** On site that day: a placement in force, and a status that is not sold, collected or deceased. No occupancy list = the caller already chose.
+      site.on_site_from (owner rule, value = a date): from that date a dog with a status in force that is not gone counts as on site
+      even with no room in force that day (room history before rooms were recorded, or after a whelping stay ends). A litter
+      puppy still needs its stay: it is only here while placed (the owner 1 Dec 2026: all 27 adults on site from 9 Apr 2025). */
+  function onSite(subject, occupancy, statuses, day, rules) {
     if (!subject || !subject.id) return false;
     if (!occupancy) return true;
     day = ymd(day);
     var st = statusOn(statuses || [], subject.id, day);
     if (st && GONE_STATE[String(st.state || '').toLowerCase()]) return false;
-    return !!placedOn(occupancy, subject.id, day);
+    if (placedOn(occupancy, subject.id, day)) return true;
+    var from = ymd(ruleValue(rules, 'site.on_site_from', day));
+    if (!st || !from || !day || from > day) return false;
+    if ((subject.birth_litter_id || subject.birthLitter) && isJuvenile(subject, day, rules)) return false;
+    return true;
   }
   function jobToken(job) { return (String(job.type_key || '') + ' ' + String(job.label || '')).toLowerCase().replace(/[_-]+/g, ' '); }
   function occupiedOnly(job) {
@@ -274,7 +281,7 @@
     opts = opts || {};
     day = ymd(day);
     var list = subjects || [];
-    if (opts.occupancy) list = list.filter(function (d) { return onSite(d, opts.occupancy, opts.statuses, day); });
+    if (opts.occupancy) list = list.filter(function (d) { return onSite(d, opts.occupancy, opts.statuses, day, opts.rules); });
     list = list.filter(function (d) { return !d.dob || ymd(d.dob) <= day; });
     list = dogsFor(job, { dogs: list });
     if (perDogSite(job) && excludeJuvenile(opts.rules, job.type_key, day, opts.settings)) list = list.filter(function (d) { return !isJuvenile(d, day, opts.rules); });

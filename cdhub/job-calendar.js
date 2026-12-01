@@ -124,14 +124,21 @@
   function wantsPups(t) {
     return /pup/i.test(String((t && t.type_key) || '') + ' ' + String((t && t.label) || '') + ' ' + String((t && t.only_groups) || ''));
   }
-  /** Dogs a per-dog card counts on one day: on site that day, born, without litter puppies unless the check is for puppies. */
+  /** job.count_pups.<type_key> (owner rule, value on): litter puppies count on that card while on site (the owner 1 Dec 2026:
+      "puppies we check daily"). Dated by effective_from like every rule. */
+  function countsPups(v, t, iso) {
+    var k = String((t && t.type_key) || '');
+    return ['on', 'true', 'yes', '1'].indexOf(String(Due.ruleValue(v.rules || [], 'job.count_pups.' + k, iso)).trim().toLowerCase()) >= 0;
+  }
+  /** Dogs a per-dog card counts on one day: on site that day, born, without litter puppies unless the check is for puppies
+      or the owner's job.count_pups rule says they count. */
   function dogsOn(v, t, iso) {
     iso = iso || v.today;
     var opt = { occupancy: v.occupancy, statuses: v.statuses, rules: v.rules, settings: v.settings };
     var list = v.occupancy
       ? Due.subjectsFor(t, v.subjects || v.dogs || [], iso, opt)
       : Due.dogsFor(t, { dogs: v.dogs || [] }).filter(function (x) { return !x.dob || String(x.dob).slice(0, 10) <= iso; });
-    if (!wantsPups(t)) list = list.filter(function (d) { return !litterPup(d, iso); });
+    if (!wantsPups(t) && !countsPups(v, t, iso)) list = list.filter(function (d) { return !litterPup(d, iso); });
     return list;
   }
 
