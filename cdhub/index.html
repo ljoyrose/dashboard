@@ -2617,15 +2617,18 @@ async function saveArea(dogId,subjectId,areaId,btn){
 async function saveMed(evt,dogId,nameSlug,form){
  evt.preventDefault();
  var btn=form.querySelector('button[type=submit]');
- if(!window.TOKEN){btn.textContent='no auth';return false;}
- btn.textContent='saving…';btn.disabled=true;
+ /* 1 Dec 2026 (no dead ends): the result goes on its own line beside the button, in the hub's words (Saved / Not saved),
+    and the button keeps its label; what was typed stays in the form */
+ var msg=form.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
+ if(!window.TOKEN){showSave(msg,'Not saved: sign in first');return false;}
+ showSave(msg,SAVING_MSG);btn.disabled=true;
  var fields={given_on:form.on.value,product:form.product.value,dose_volume:form.dose.value,
    route:form.route.value,note:form.note.value,subject_id:'sub-'+nameSlug,source:'dashboard'};
  /* a row id, when the file has the column, so a photo or PDF (label, batch, vet note) can be joined to it (the owner 29 Nov 2026) */
  var rid='dsp-'+Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)),function(b){return('0'+b.toString(16)).slice(-2);}).join('');
  try{
   var fileId=window._driveIds&&window._driveIds['BLD-dispense.csv'];
-  if(!fileId){btn.textContent='no file';btn.disabled=false;return false;}
+  if(!fileId){showSave(msg,'Not saved: the medicines list was not found');btn.disabled=false;return false;}
   var existing=await fetch('https://www.googleapis.com/drive/v3/files/'+fileId+'?alt=media&supportsAllDrives=true',
     {headers:{Authorization:'Bearer '+window.TOKEN}}).then(function(r){return r.text();});
   var lines=existing.trimEnd().split('\n');
@@ -2639,10 +2642,10 @@ async function saveMed(evt,dogId,nameSlug,form){
   var body='--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+meta+'\r\n--'+boundary+'\r\nContent-Type: text/csv\r\n\r\n'+updated+'\r\n--'+boundary+'--';
   var res=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=multipart&supportsAllDrives=true',
     {method:'PATCH',headers:{Authorization:'Bearer '+window.TOKEN,'Content-Type':'multipart/related; boundary="'+boundary+'"'},body:body});
-  if(res.ok){btn.innerHTML=saveHtml('Saved '+hhmmNow());btn.disabled=true;
+  if(res.ok){showSave(msg,'Saved '+hhmmNow());btn.disabled=true;
    if(fields.id) hubProofOffer(form,'dispense',fields.id,'medicine.jpg','Medicine given: '+fields.product);}
-  else{btn.textContent='Not saved: the medicines list could not be updated';btn.disabled=false;}
- }catch(e){btn.textContent='Not saved: the connection failed';btn.disabled=false;}
+  else{showSave(msg,'Not saved: the medicines list could not be updated');btn.disabled=false;}
+ }catch(e){showSave(msg,'Not saved: the connection failed');btn.disabled=false;}
  return false;
 }
 

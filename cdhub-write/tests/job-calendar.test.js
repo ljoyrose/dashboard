@@ -103,7 +103,8 @@ test('a vet visit shows on the per-dog calendar day (marker and details), not on
   const html = C.html(v, '2026-11', false);
   const hc = html.slice(html.indexOf('data-jcal="health_check_all"'), html.indexOf('data-jcal="food_bowls"'));
   assert.match(hc, /<button type="button" class="jd missed vet open" data-day="2026-11-12"[^>]*title="2026-11-12: missed · vet: Pretend Dog"/);
-  assert.match(hc, /data-jcal-vet><b>Vet<\/b><\/p><ul><li>Pretend Dog · 10:30 · pretend vaccine<\/li>/);
+  // the dog's name opens its card (1 Dec 2026, no dead ends)
+  assert.match(hc, /data-jcal-vet><b>Vet<\/b><\/p><ul><li><a href="#\/dogs\/d1" data-jcal-dog="d1">Pretend Dog<\/a> · 10:30 · pretend vaccine<\/li>/);
   assert.doesNotMatch(hc, /data-day="2026-11-13"[^>]*vet/);          // booked, not a visit
   assert.doesNotMatch(html.slice(html.indexOf('data-jcal="food_bowls"')), /class="jd [^"]*vet/);   // one-line jobs: no vet marker
   assert.match(html, /vet visit<\/p>/);                                // the key explains the marker
