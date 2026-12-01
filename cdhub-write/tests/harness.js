@@ -166,6 +166,7 @@ function makeEnv(opts = {}) {
       if (!env.google) throw new Error('no network in tests');
       const resp = (code, body) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(body) });
       if (url.indexOf('https://oauth2.googleapis.com/tokeninfo?access_token=') === 0) {
+        if (env.googleBusy) return resp(503, { error: 'backend_error' });   // Google answered, but only "try later"
         const t = env.google.tokens[decodeURIComponent(url.split('=')[1])];
         return t ? resp(200, { aud: t.aud, azp: t.aud, expires_in: String(t.expires_in == null ? 3000 : t.expires_in) }) : resp(400, { error: 'invalid_token' });
       }
