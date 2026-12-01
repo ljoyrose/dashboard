@@ -6495,7 +6495,7 @@ function compPhotosHtml(){
  var P=window.BLDPhotoReview; if(!P) return '';
  var list=P.items(prOpts()), su=P.setUp(T['BLD-breeding_rule.csv'],todayISO()), owner=!!sinkGoogle()&&su.ready, n=list.filter(function(x){ return x.state==='unchecked'||x.state==='checked'; }).length;
  return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),'<p class="mut help">Photos kept with a reading. An inspector sees a photo only after the reading is confirmed as matching it and you approve it. Withdraw stops it showing from then on.</p>'
-  +(su.ready?'':'<p id="prSetup"><span class="pill w">not set up</span> Add the rule rows link_kind.evidence_checked and link_kind.inspector_view (from area_reading to files). Until then no photo can be checked or shown.</p>')
+  +(su.ready?'':'<p id="prSetup"><span class="pill w">not set up</span> The two photo settings (reading matches photo, shown to inspector) are not added yet. Until then no photo can be checked or shown.</p>')
   +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut">No kept photos yet.</p>'));
 }
 function prLinkAdd(x,role){ return sinkSend({action:'link_add',fields:{from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),source:'CD Hub, Temperature photos'},request_id:sinkRid()}).then(function(k){
