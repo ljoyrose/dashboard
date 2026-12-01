@@ -615,7 +615,7 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .dcs-form button{background:var(--ljr-6);color:var(--ljr-6-on);border:none;border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
-.litopen,.litdog,.litback a{display:inline-flex;align-items:center;min-height:44px}
+.litopen,.litdog,.litback a,.dc a.roomlink,.dc a.parentlink{display:inline-flex;align-items:center;min-height:44px}
 .litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}
 .litpups{list-style:none;padding:0;margin:0}.litpups li{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dcs-link{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
@@ -688,7 +688,7 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main[data-view="dogs"] .dc .ph{width:30mm!important;height:auto!important;aspect-ratio:1/1!important}
 #main[data-view="dogs"] .dc .dogphoto-col{width:30mm!important}
 #main[data-view="dogs"] .dc .dc-top{flex-direction:row;align-items:flex-start}
-#main .dc button.cb[data-cabin-move]{border:0!important;padding:0!important;min-height:0!important;height:auto!important;background:none!important;font:inherit;font-weight:600;color:inherit}
+#main .dc a.roomlink{font-weight:600;color:inherit}
 }
 #hub-outbox{margin:8px 12px;padding:10px 12px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);display:grid;gap:8px}#hub-outbox[hidden],#hub-outbox:empty{display:none}#hub-outbox .hob-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#hub-outbox button{min-height:44px}
 </style>
@@ -2932,9 +2932,13 @@ function vaxForm(d){
 /* a pup's birth litter: a link to that litter's card (30 Nov 2026, linked both ways) */
 function birthLitterRow(d){ if(!d.birthLitter||!navHas('litters')) return '';
  var l=(CD.litters||[]).filter(function(x){ return x.id===d.birthLitter; })[0]; if(!l) return '';
+ /* the parents as dog links (1 Dec 2026, no dead ends): before, they were only words inside the litter's name */
+ var by=CD._byId||{}, par=[['Dam',l.dam_subject_id],['Sire',l.sire_subject_id]].filter(function(p){ return p[1]&&by[p[1]]; })
+  .map(function(p){ return p[0]+': <a class="parentlink" href="#/dogs/'+esc(p[1])+'" data-parent="'+esc(p[1])+'">'+esc(shownDogName(by[p[1]]))+'</a>'; });
  return '<div class="dcs litb"><a class="dcs-link" href="#/litters/'+esc(l.id)+'" data-birth-litter="'+esc(l.id)+'">'
   +'<svg class="ricon" aria-hidden="true"><use href="#i-baby-carriage"/></svg>'
-  +'<span class="dcs-label">Born in: '+esc(litName(l))+(litDob(l)?' <span class="mut">\u00b7 '+esc(dmyShort(litDob(l)))+'</span>':'')+'</span></a></div>'; }
+  +'<span class="dcs-label">Born in: '+esc(litName(l))+(litDob(l)?' <span class="mut">\u00b7 '+esc(dmyShort(litDob(l)))+'</span>':'')+'</span></a>'
+  +(par.length?'<p class="dcs-line parents" data-k="parents">'+par.join(' \u00b7 ')+'</p>':'')+'</div>'; }
 /* litters as dam: count, the last one, and a link to the Litters page filtered to this dam */
 function litterRow(d){ var x=d.littersAsDam||[]; if(!x.length) return '';
  var last=''; x.forEach(function(l){ var b=l.born_on||l.dob||''; if(b>last) last=b; });
@@ -4370,7 +4374,9 @@ function drawDogs(){
       +'<div class="meta">'
         /* where the dog is: one icon on the place line (the owner 15 Nov 2026: the old corner badge sat over More and did nothing on a tap) */
         +'<span class="whor" role="img" aria-label="'+esc(who)+'" title="'+esc(who)+'"><svg class="ricon" aria-hidden="true"><use href="#i-'+(away?'user':'home')+'"/></svg></span>'
-        +(d.room&&!away?'<button type="button" class="cb" data-cabin-move="'+esc(d.id)+'" data-from="'+esc(d.room)+'">'+esc(d.where)+'</button>'
+        /* 1 Dec 2026 (no dead ends): the room name opens the room; Move is its own button */
+        +(d.room&&!away?(d.area_id?'<a class="roomlink" href="#/areas/'+esc(d.area_id)+'" data-room-open="'+esc(d.area_id)+'">'+esc(d.where)+'</a>':'<span>'+esc(d.where)+'</span>')
+          +' <button type="button" class="cb quiet" data-cabin-move="'+esc(d.id)+'" data-from="'+esc(d.room)+'" aria-label="'+esc('Move '+(d.name||'this dog'))+'">Move</button>'
           :'<span class="mut">'+esc(d.where||(d.off?'off site':'—'))+'</span>'
            /* no room yet (pups too) or off site: Place opens the same cabin picker (13 Nov 2026) */
            +(st.code==='DE'||st.code==='CL'?'':' <button type="button" class="cb" data-cabin-move="'+esc(d.id)+'" data-from="">Place</button>'))
