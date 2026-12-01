@@ -4936,8 +4936,17 @@ function pageAreas(){
      +'</div><div data-move-host="'+esc(a.id)+'"></div>';
    }
    h+='</div>';}); h+='</div>';});
- return h+'</div>';
+ return h+'</div>'+otherPlacesHtml(all,date);
 }
+/* Areas the hub knows that are not overnight cabins (a corridor, a day pen): listed under the cabins with today's
+   temperature line, on screen and in print (1 Dec 2026, print audit: every area appears). Retired (ZZ_) and fields rows are not. */
+function otherPlacesHtml(cabins,date){ if(AREAFOCUS) return '';
+ var live={}; (cabins||[]).forEach(function(a){ live[a.id]=1; });
+ var rest=areasOn(date).filter(function(a){ return !live[a.id]&&!isFieldsRow(a)&&!/^ZZ_/.test(String(a.code||'')); })
+  .sort(function(x,y){ return String(x.code).localeCompare(String(y.code),'en',{numeric:true}); });
+ if(!rest.length) return '';
+ return '<section class="card" data-other-places><h3>Other places</h3>'+rest.map(function(a){ var dogs=BLDOccupancy.takesDogs(a,date,CD.req||[]);
+  return '<div data-other-place="'+esc(a.id)+'"><h4>'+esc(a.code||a.id)+' <span class="mut" style="font-weight:400">'+(dogs?'day pen':'takes no dogs')+'</span></h4>'+roomTempLine(a.id,[],date)+'</div>'; }).join('')+'</section>'; }
 function pageLitters(){
  /* 17 Nov 2026: the date of birth is dob or born_on (the live sheet uses dob; older copies born_on) and the name is pairing,
     else "Dam × Sire", so a litter never shows "no DOB" or a blank name whichever columns the sheet has. */
