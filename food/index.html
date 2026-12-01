@@ -58,7 +58,8 @@
   .btn.big { width: 100%; justify-content: center; min-height: 44px; }
   .chip { padding: 0 14px; background: var(--surface); display: inline-flex; align-items: center; }
   .more { background: transparent; padding: 0 14px; align-self: flex-start; }
-  @media (hover: hover) { a.tile:hover { background:var(--hov); } }
+  @media (hover: hover) { a.tile:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(a.tile:hover){background:var(--hov)} }
   input:focus { outline: none; }
   a:focus, button:focus { outline: none; }
   :focus-visible { outline: 1px solid var(--ink); outline-offset: -1px; }   /* keyboard focus: 1px ink inside, never the browser blue */

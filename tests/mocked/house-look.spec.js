@@ -65,9 +65,9 @@ async function hoverRule(page, phone) {
       await loc.hover({ timeout: 1500 }).catch(() => {}); await settle(loc);
     }
     if (p.kind === 'neutral' || p.kind === 'meaning') {
-      // the owner (12 Nov 2026): "purple outline on hover/click is a lot". Hover = the pale grey fill, no line; a meaning colour too.
-      if (after.os !== 'none' && after.ow !== '0px' && after.outline !== before.outline) add('hover line', 'hover draws a line: ' + after.outline);
-      if (!near(after.bg, after.hov)) add('hover fill', 'hover is not the pale grey fill: ' + before.bg + ' > ' + after.bg + ' (want ' + after.hov + ')');
+      // The owner (15 Nov 2026; replaces the 12 Nov grey fill): hover = ONE 1px line inside in the section (or meaning) colour, no fill.
+      if (after.os === 'none' || after.ow !== '1px' || after.offset !== '-1px') add('hover line', 'hover is not one 1px line inside: ' + after.outline + ' offset ' + after.offset);
+      if (!near(after.bg, before.bg)) add('hover fill', 'hover changes the fill: ' + before.bg + ' > ' + after.bg);
       if (p.kind === 'meaning' && !near(after.border, before.border)) add('hover line', 'meaning resting line changed on hover: ' + before.border + ' > ' + after.border);
     }
     if (p.kind === 'readonly' && (after.os !== 'none' && after.ow !== '0px') && after.outline !== before.outline) add('read-only hover', after.outline);

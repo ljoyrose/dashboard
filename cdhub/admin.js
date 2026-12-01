@@ -57,7 +57,7 @@ var AdminView = (function () {
       '.adm-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:76px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink)}',
       '.adm-card .ti{width:22px;height:22px}.adm-card span{font-weight:500}.adm-card small{color:var(--muted);font-size:var(--fs-small)}',
       '.adm-card.adm-hero{grid-column:1/-1;min-height:64px}',
-      '#main .adm-card:hover,#main .adm-card.sel{background:var(--hov)}.adm-card.sel{border-color:var(--sel-bd)}',
+      '#main .adm-card:hover{outline:1px solid var(--hov-line);outline-offset:-1px}:root.sel-calm #main .adm-card:hover,#main .adm-card.sel{background:var(--hov)}.adm-card.sel{border-color:var(--sel-bd)}',
       '.adm-card:focus-visible,.adm-cell:focus-visible,.adm-aud:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}',
       '.adm-line{border-left:3px solid var(--ljr-0-icon)}',
       '.adm-line.l2{border-left-color:var(--ljr-2-icon)}.adm-line.l3{border-left-color:var(--ljr-3-icon)}.adm-line.l4{border-left-color:var(--ljr-4-icon)}.adm-line.l5{border-left-color:var(--ljr-5-icon)}.adm-line.l6{border-left-color:var(--ljr-6-icon)}.adm-line.l7{border-left-color:var(--ljr-7-icon)}',
