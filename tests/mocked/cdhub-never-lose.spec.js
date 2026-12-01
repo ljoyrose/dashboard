@@ -487,3 +487,72 @@ test('a save that went under a staff code after the Google sign-in ended says wh
   expect(r.ok).toBe(true);
   await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveText('Saved as Pretend Cover (staff code): your Google sign-in has ended. Sign in again to save as yourself.');
 });
+
+// The owner 30 Nov 2026: "11 not confirmed (over 5 hours)" stayed on the phone although every reading was on the
+// sheet, and Send or Remove were the only ways out. Now the automatic sends look old entries up in the records (never
+// send them): one found leaves as saved by itself; one not found stays, and nothing is sent without Send.
+test('readings not confirmed are looked up in the records by themselves: one already saved leaves the list, the missing one stays and is not sent @regression @live', async ({ page }) => {
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    let out;
+    if (body.action === 'read') {
+      const rows = [{ id: 'rdg-saved', area_id: 'area-1', thermometer_id: '', period_start: '2026-11-27 00:00', min_c: '12.0', max_c: '18.0', taken_at: '2026-11-27T08:00:00Z' }];
+      out = { ok: true, result: { rows: rows.filter((r) => !body.filter || !body.filter.area_id || r.area_id === body.filter.area_id), truncated: false } };
+    } else out = { ok: true, result: { status: 'saved', id: 'rdg-one', at: new Date().toISOString() } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    const at = new Date(Date.now() - 30 * 3600000).toISOString();
+    const mk = (k, area) => ({ id: 'cd-old-' + k + '000001', at, body: { v: 1, request_id: 'cd-old-' + k + '000001', table: 'area_reading', action: 'add', fields: { area_id: area, period_start: '2026-11-27T00:00:00+00:00', min_c: '12.0', max_c: '18.0' } } });
+    localStorage.setItem('cdhub.outbox', JSON.stringify([mk('a', 'area-1'), mk('b', 'area-2')]));
+    STAFF_MEM = 'river-staff-441';   // someone can send without being asked (a staff code held this session)
+    hubOldAt = 0;
+    hubBoxDraw();
+    hubFlush();   // what the page does by itself (every minute, on open, when the signal returns)
+  }, SINK);
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-old="1"]')).toContainText('1 not confirmed');
+  const left = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.body.fields.area_id));
+  expect(left).toEqual(['area-2']);
+  expect(sent.filter((b) => b.action === 'read').length).toBeGreaterThan(0);
+  expect(sent.filter((b) => b.action === 'add' || b.action === 'add_many')).toEqual([]);   
+    });
+// nothing old is ever sent by itself
+// The owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet. The live script writes a list one row
+// at a time (about 8 s a row): a list of 20 took about 3 minutes, the phone gave up at 2½, and every reading in it was
+// kept as "not sent" although it was saved. Lists are now 6 at most and the phone waits longer for a longer list.
+test('a round list save that takes longer than 2½ minutes is still confirmed: lists of 6 at most, and the phone waits for the answer @regression @live', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-30T14:50:00Z') });
+  const sent = [];
+  let release;
+  const slow = new Promise((r) => { release = r; });
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    if (body.action === 'add_many' && sent.filter((b) => b.action === 'add_many').length === 1) await slow;   // the first list: the script is still writing
+    const out = body.action === 'add_many'
+      ? { ok: true, result: { status: 'many', items: body.items.map((it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'rdg-' + i, at: '2026-11-30T14:52:00Z' } })) } }
+      : { ok: true, result: { status: 'saved', id: 'rdg-one', at: '2026-11-30T14:52:00Z' } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) }).catch(() => {});
+  });
+  await page.goto('cdhub/');
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    window.__answers = null;
+    const rooms = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    Promise.all(rooms.map((k) => sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-' + k, min_c: '12.2', max_c: '12.9', period_start: '2026-11-30T12:00:00+00:00' } })))
+      .then((a) => { window.__answers = a; });
+  }, SINK);
+  await expect.poll(() => sent.filter((b) => b.action === 'add_many').length).toBe(1);
+  expect(sent[0].items.length).toBeLessThanOrEqual(6);
+  await page.clock.runFor(170000);   // past the old 2½-minute wait, before the script has answered
+  release();
+  await expect.poll(() => page.evaluate(() => window.__answers && window.__answers.map((a) => a.ok))).toEqual([true, true, true, true, true, true, true, true]);
+  expect(sent.filter((b) => b.action === 'add_many').map((b) => b.items.length)).toEqual([6, 2]);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});

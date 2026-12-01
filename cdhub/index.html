@@ -5390,6 +5390,12 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
 var sinkWaiting=0, sinkLine=[], sinkSending=[], sinkQ=[], sinkPumping=false, sinkNoMany=false;
+/* LIST SAVES THE PHONE OUTLASTS (the owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet). The live
+   script writes a list one row at a time, about 8 s a row, so a list of 20 took about 3 minutes while the phone waited
+   2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
+   SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
+var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
+function sinkWaitMs(body){ return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0); }
 /* 20 Nov 2026: each waiting save's line says "Waiting, N ahead", then "saving..." once it is sent (was "saving..." for minutes). */
 function sinkTell(){ sinkLine.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||sinkSending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }
 /* TEMPS FIRST (the owner 28 Nov 2026: "temps are not getting through"): a temperature reading goes ahead of every waiting
@@ -5404,14 +5410,14 @@ function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'';
  var done=function(){ sinkWaiting--; var i=sinkLine.indexOf(rid); if(i>=0) sinkLine.splice(i,1); sinkTell(); };
  p.then(done,done); sinkPump(); return p; }
 /* One request at a time from this phone. ONE REQUEST FOR A ROUND (OV12 20 Nov 2026): when several plain adds are waiting
-   (a round typed faster than it saves), up to 20 go together as one list save; each keeps its own request id and gets its
+   (a round typed faster than it saves), up to SINK_MANY_MAX (6) go together as one list save; each keeps its own request id and gets its
    own answer. A script that does not know list saves yet (before v24) answers BAD_REQUEST once, and they go one by one. */
 function sinkPump(){ if(sinkPumping) return; sinkPumping=true;
  /* Wait until this turn's saves are all queued (Send now puts the whole outbox on the queue, then one list goes). */
  Promise.resolve().then(sinkDrain); }
 async function sinkDrain(){ try { while(sinkQ.length){
   var first=sinkQ[0], group=[first];
-  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<sinkQ.length&&group.length<20;i++){ var q=sinkQ[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
+  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<sinkQ.length&&group.length<SINK_MANY_MAX;i++){ var q=sinkQ[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
   sinkQ.splice(0,group.length);
   var lead=group.map(function(q){ return q.body.request_id; }); sinkSending=lead; sinkTell();
   if(group.length===1){ var j1; try{ j1=await sinkFetchBusy(first.body,first.url,0); }catch(e){ j1={ok:false,code:'NETWORK'}; } first.res(j1); continue; }
@@ -5432,7 +5438,7 @@ window.addEventListener('beforeunload',function(e){ if(sinkWaiting>0){ e.prevent
 function sinkFetchBusy(body,url,n){ return sinkFetchNow(body,url).then(function(j){
  if(j&&j.ok===false&&j.code==='BUSY'&&n<3) return new Promise(function(r){ setTimeout(r,1500+Math.floor(Math.random()*2500)); }).then(function(){ return sinkFetchBusy(body,url,n+1); });
  return j; }); }
-function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },150000):0;
+function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },sinkWaitMs(body)):0;
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
   .then(function(res){ clearTimeout(tm); return res.json().catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); return {ok:false,code:'NETWORK',message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'Could not reach the save script. Nothing is known to be saved: check your connection and try again.'}; }); }
@@ -5522,7 +5528,7 @@ function hubDelivered(item,j){
   try{ roundRefresh(date); }catch(e){} }
  var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el) showSave(el,sinkMsg(j));
 }
-/* Send every kept entry again, oldest first. They are all queued first, so Send now is one list (up to 20) rather than
+/* Send every kept entry again, oldest first. They are all queued first, so Send now is lists of up to SINK_MANY_MAX (6) rather than
    one request per row. A script that has no list save yet (before v24) still answers once and they go one by one.
    {old:true} also sends those past 5 hours. Resolves to how many are still kept. */
 /* QUIET RENEWAL: a Google sign-in lasts about an hour. While this page is open and the owner saves with Google (no
@@ -5540,17 +5546,33 @@ setInterval(hubQuietRenew,60000);
 /* One read through the save script for the check before a resend: {ok, rows, truncated}. Reads never wait for saves. */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
  return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
+/* OLD ENTRIES CHECKED, NOT SENT (the owner 30 Nov 2026: "11 not confirmed" although every reading was on the sheet). An
+   entry kept over 5 hours is never sent by itself; now, on the automatic sends (at most every 10 minutes), each one that
+   can be looked up (a temperature, a daily check) is looked for in the records. Found = it was saved: it leaves the box
+   as saved. Not found, or could not check = it stays, and only Send (which checks again first) can send it. */
+var HUB_OLD_EVERY=10*60000, hubOldAt=0;
+function hubOldToCheck(now){ return hubList(HUB_BOX).filter(function(x){ var b=x.body||{};
+ return now-Date.parse(x.at)>=HUB_BOX_AUTO&&!hubInFlight[x.id]&&(b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }); }
+async function hubCheckOld(g){
+ if(!window.BLDKeptCheck) return; var now=Date.now(); if(now-hubOldAt<HUB_OLD_EVERY) return; hubOldAt=now;
+ var old=hubOldToCheck(now).slice(0,20);
+ for(var i=0;i<old.length;i++){ if(hubStop) return; var it=old[i]; hubInFlight[it.id]=1; var st;
+  try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
+  delete hubInFlight[it.id];
+  if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); } } }
 function hubFlush(o){
  if(hubFlushing) return hubFlushing;
  if(o&&o.ask) hubStop=false;
  var now=Date.now(), due=hubList(HUB_BOX).filter(function(x){ return (o&&o.old)||now-Date.parse(x.at)<HUB_BOX_AUTO; });
  due=due.filter(function(x){ return sinkHot(x.body); }).concat(due.filter(function(x){ return !sinkHot(x.body); }));   /* temps first, each group oldest first */
- if(!due.length) return Promise.resolve(hubList(HUB_BOX).length);
+ var checkOld=!(o&&o.old)&&!!window.BLDKeptCheck&&now-hubOldAt>=HUB_OLD_EVERY&&hubOldToCheck(now).length>0;
+ if(!due.length&&!checkOld) return Promise.resolve(hubList(HUB_BOX).length);
  hubFlushing=(async function(){
   /* by itself (every minute, on open, signal back): never asks for a code, and waits while no one is signed in */
   if(hubStop) return;
   if(!(o&&o.ask)&&!hubCanSend()){ hubQuietRenew(); return; }
   var g=await sinkGate(); if(!g.ok||hubStop) return;
+  if(checkOld) await hubCheckOld(g);
   var auth=hubAuthNow(), jobs=[];
   for(var i=0;i<due.length;i++){ if(hubStop) break; var it=due[i]; if(hubInFlight[it.id]) continue;
    /* CHECK BEFORE RESEND (the owner 29 Nov 2026): first pressed 6 hours or more ago, the script may have forgotten its
