@@ -1,0 +1,112 @@
+// Medicine courses on the dog card (owner 1 Dec 2026: "start today, give med A twice daily for 7 days"). A course is a plan;
+// each planned dose shows under Due today with Given, Not given (with a reason) and Given late, and saves one dispense row
+// with the course and the slot. Progress counts the slots and a slot past the owner's missed time shows orange. Amend
+// course and Stop early are new course rows. Invented dogs and rows only; pretend save script; clock fixed at 09:30 UK.
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { SINK, csv, put } = require('../support/dog-photo-world');
+
+const SUBJECT = csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A,Female,2021-01-01,Breeding Female,entire']);
+const STATUS = csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active']);
+const COURSE_HEAD = 'id,tenant_id,subject_id,product,dose_volume,route,times,start_on,days,end_on,prescription_id,note,corrects_id,change_reason,end_reason,set_by,set_at';
+const DSP_HEAD = 'id,tenant_id,subject_id,given_on,product,dose_volume,route,given_by,note,end_reason,corrects_id,change_reason,course_id,planned_at,outcome,outcome_reason';
+
+async function open(page, guard, courses, doses) {
+  await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));   // December: UK time is UTC
+  put(guard.world, 'BLD-subject.csv', SUBJECT); put(guard.world, 'BLD-subject_status.csv', STATUS);
+  put(guard.world, 'BLD-med_course.csv', csv(COURSE_HEAD, courses || []));
+  put(guard.world, 'BLD-dispense.csv', csv(DSP_HEAD, doses || []));
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  const st = { bodies: [] };
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    st.bodies.push(b);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: (b.table === 'med_course' ? 'mcr-new' : 'dsp-new') + st.bodies.length } }) });
+  });
+  await page.evaluate(() => go('dogs/sub-x1'));
+  const card = page.locator('#rows article.dc');
+  await card.locator('details.meds > summary').click();
+  return { st, meds: card.locator('details.meds') };
+}
+
+const RUNNING = ['mcr-1,t,sub-x1,Pretend tablet,1 tablet,Oral,08:00|18:00,2026-11-29,7,,,,,,,Staff A,2026-11-29T07:00:00Z'];
+const GIVEN = [
+  'g1,t,sub-x1,2026-11-29,Pretend tablet,1 tablet,Oral,Staff A,,,,,mcr-1,2026-11-29T08:00,given,',
+  'g2,t,sub-x1,2026-11-29,Pretend tablet,1 tablet,Oral,Staff A,,,,,mcr-1,2026-11-29T18:00,given,',
+  'g3,t,sub-x1,2026-11-30,Pretend tablet,1 tablet,Oral,Staff A,,,,,mcr-1,2026-11-30T08:00,not_given,Dog refused'
+];
+
+test('Start a course: twice a day for 7 days saves one plan row, not doses @regression @live', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard);
+  await meds.getByRole('button', { name: 'Start a course' }).click();
+  const f = meds.locator('form.med-cform');
+  await expect(f).toBeVisible();
+  await f.locator('input[name=product]').fill('Pretend tablet');
+  await f.locator('input[name=dose]').fill('1 tablet');
+  await f.locator('select[name=route]').selectOption('Oral');
+  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('14 doses');
+  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('already past');   // today's 08:00 has gone
+  await f.locator('button[type=submit]').click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  const b = st.bodies[0];
+  expect(b.table).toBe('med_course');
+  expect(b.fields).toMatchObject({ subject_id: 'sub-x1', product: 'Pretend tablet', dose_volume: '1 tablet', route: 'Oral', times: '08:00|18:00', start_on: '2026-12-01', days: '7' });
+  await expect(meds.locator('[data-k="med-saved"]')).toContainText('Course started');
+  const c = meds.locator('[data-k="med-course"]');
+  await expect(c.locator('[data-k="med-progress"]')).toContainText('0 of 14 given');
+  await expect(meds.locator('[data-k="med-due"] .med-slot')).toHaveCount(2);   // 08:00 (90 minutes past, not missed yet) and 18:00
+});
+
+test('Due today: Given saves a dose on its slot; Not given needs a reason; progress and missed in orange @regression @live', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard, RUNNING, GIVEN);
+  const c = meds.locator('[data-k="med-course"]');
+  await expect(c.locator('[data-k="med-progress"]')).toContainText('2 of 14 given');
+  await expect(c.locator('[data-k="med-progress"]')).toContainText('2 missed');   // not given on the 30th at 08:00, nothing recorded at 18:00
+  await expect(c.locator('.mq-missed')).toHaveCount(1);                           // today's 08:00 is 90 minutes past: not missed yet
+  await expect(c.locator('.mq-not_given')).toHaveCount(1);
+  const due = meds.locator('[data-k="med-due"] .med-slot');
+  await expect(due).toHaveCount(2);
+  await expect(due.nth(0)).toContainText('Due 08:00');
+  await due.nth(0).getByRole('button', { name: 'Given', exact: true }).click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  expect(st.bodies[0].table).toBe('dispense');
+  expect(st.bodies[0].fields).toMatchObject({ course_id: 'mcr-1', planned_at: '2026-12-01T08:00', outcome: 'given', product: 'Pretend tablet', given_on: '2026-12-01' });
+  await expect(meds.locator('[data-k="med-saved"]')).toContainText('Given');
+  await expect(meds.locator('[data-k="med-course"] [data-k="med-progress"]')).toContainText('3 of 14 given');
+  const left = meds.locator('[data-k="med-due"] .med-slot');
+  await expect(left).toHaveCount(1);
+  await left.getByRole('button', { name: 'Not given' }).click();
+  const f = left.locator('form.med-sform');
+  await f.locator('button[type=submit]').click();
+  expect(st.bodies.length).toBe(1);
+  await f.locator('select[name=why]').selectOption('Dog was sick');
+  await f.locator('button[type=submit]').click();
+  await expect.poll(() => st.bodies.length).toBe(2);
+  expect(st.bodies[1].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog was sick' });
+  await expect(meds.locator('[data-k="med-due"]')).toHaveCount(0);
+});
+
+test('Amend course sends a new row with corrects_id and why; Stop early sends end_reason and takes the doses off Due today @regression', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard, RUNNING, GIVEN);
+  await meds.getByRole('button', { name: 'Amend course' }).click();
+  const f = meds.locator('form.med-cform');
+  await expect(f.locator('input[name=product]')).toHaveValue('Pretend tablet');
+  await f.locator('input[name=days]').fill('10');
+  await f.locator('input[name=why]').fill('vet extended it');
+  await f.getByRole('button', { name: 'Save change' }).click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'mcr-1', change_reason: 'vet extended it', days: '10', times: '08:00|18:00' });
+  await expect(meds.locator('[data-k="med-course"] [data-k="med-progress"]')).toContainText('of 20 given');
+  await meds.getByRole('button', { name: 'Stop early' }).click();
+  const s = meds.locator('form.med-stop');
+  await s.locator('select[name=why]').selectOption('Vet stopped it');
+  await s.getByRole('button', { name: 'Stop course' }).click();
+  await expect.poll(() => st.bodies.length).toBe(2);
+  expect(st.bodies[1].fields).toMatchObject({ corrects_id: 'mcr-new1', end_reason: 'Vet stopped it', end_on: '2026-12-01' });
+  await expect(meds.locator('[data-k="med-due"]')).toHaveCount(0);
+  await expect(meds.locator('[data-k="med-course"]')).toContainText('stopped: Vet stopped it');
+  // the doses given under the course are on the history once each, the not-given one is not a dose
+  await meds.locator('[data-k="med-month"]').filter({ hasText: 'November 2026' }).locator('summary').click();
+  await expect(meds.locator('.med-dose').filter({ hasText: '29 Nov 2026' })).toHaveCount(2);
+  await expect(meds.locator('.med-dose').filter({ hasText: '30 Nov 2026' })).toHaveCount(0);
+});

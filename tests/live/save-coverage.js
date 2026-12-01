@@ -17,6 +17,7 @@ const tables = {
   check_field: { none: 'no page sends it (owner setup rows only)', owner: 'unowned' },
   check_value: { none: 'written only inside a check_log save with form answers', owner: 'covered by check_log' },
   dispense: 'cdhub-meds-save-path › a medicine dose is saved through the save script, not by rewriting the Drive file',
+  med_course: 'cdhub-meds-course › Start a course: twice a day for 7 days saves one plan row, not doses',
   check_log: 'staff-jobs › a dog scan shows that dog\'s jobs, groups them, and one tap saves as scanned',
   readings: 'cdhub-items-clickthrough › kennel, UK: a PAT with an outside reading',
   items: 'cdhub-items-clickthrough › add an item with room, start date and photo link',
