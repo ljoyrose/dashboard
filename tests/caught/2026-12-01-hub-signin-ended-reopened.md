@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The hub opened fresh after the hour-long Google sign-in had ended held no token, so the "saved as a staff code" line from #966 never showed and a reading went under the Emergency code again | "opened after the Google sign-in ended: a save under a staff code still says whose code on the top line @regression @live" (tests/mocked/cdhub-never-lose.spec.js) |
