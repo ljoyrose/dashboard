@@ -466,3 +466,36 @@ test('times a day by age: bands, fallback, litters, mixed ages, bowls', () => {
   const room = D.forTarget([T('feeding', 'either', '1')], [], { area_id: 'area-a', roomDogs: [young, adult] }, day, null, { rules: bands })[0];
   assert.equal(room.times_per_day, 4);
 });
+
+test('site.on_site_from: an active dog with no room in force counts from that date; gone dogs and litter pups do not', () => {
+  const occ = [
+    { subject_id: 'sub-test-a', area_id: '', moved_in: '' },
+    { subject_id: 'sub-test-b', area_id: 'area-w', moved_in: '2025-07-10', moved_out: '2025-09-14' },
+    { subject_id: 'sub-test-p', area_id: 'area-w', moved_in: '2025-07-20', moved_out: '2025-09-14' }
+  ];
+  const statuses = [
+    { subject_id: 'sub-test-a', state: 'Active' },
+    { subject_id: 'sub-test-b', state: 'Active' },
+    { subject_id: 'sub-test-c', state: 'Active' },
+    { subject_id: 'sub-test-c', state: 'Sold', from_date: '2025-06-01' },
+    { subject_id: 'sub-test-p', state: 'Active' }
+  ];
+  const a = { id: 'sub-test-a', dob: '2020-01-01', kind: 'Breeding Female' };
+  const b = { id: 'sub-test-b', dob: '2020-01-01', kind: 'Breeding Female' };
+  const c = { id: 'sub-test-c', dob: '2020-01-01', kind: 'Breeding Female' };
+  const p = { id: 'sub-test-p', dob: '2025-07-20', birth_litter_id: 'lit-x' };
+  const rules = [{ rule_key: 'site.on_site_from', value: '2025-04-09', effective_from: '2025-04-09' }];
+  // no rule: unchanged (room needed)
+  assert.equal(D.onSite(a, occ, statuses, '2025-08-01'), false);
+  assert.equal(D.onSite(b, occ, statuses, '2025-09-20'), false);
+  // rule in force
+  assert.equal(D.onSite(a, occ, statuses, '2025-04-08', rules), false);
+  assert.equal(D.onSite(a, occ, statuses, '2025-04-09', rules), true);
+  assert.equal(D.onSite(b, occ, statuses, '2025-09-20', rules), true);   // after her whelping stay
+  assert.equal(D.onSite(c, occ, statuses, '2025-05-01', rules), true);
+  assert.equal(D.onSite(c, occ, statuses, '2025-06-02', rules), false);  // sold
+  assert.equal(D.onSite(p, occ, statuses, '2025-08-01', rules), true);   // pup in its stay
+  assert.equal(D.onSite(p, occ, statuses, '2025-09-20', rules), false);  // pup after its stay
+  const job = T('health_check_all', 'none', '1', { site_scope: 'per_dog', label: 'Health check' });
+  assert.deepEqual(D.subjectsFor(job, [a, b, c, p], '2025-08-01', { occupancy: occ, statuses, rules }).map((d) => d.id), ['sub-test-a', 'sub-test-b', 'sub-test-p']);   // c sold 1 Jun
+});
