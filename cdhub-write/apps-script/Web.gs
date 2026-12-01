@@ -24,7 +24,7 @@ function errorBody_(ex) {
 
 /** POST = a save request or a read request (JSON body, sent as text/plain so the browser needs no pre-flight). */
 function doPost(e) {
-  SAVE_TIMING_ = {};
+  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {};   // each request checks each table it opens for a filter once (Store.gs)
   try {
     var body = (e && e.postData && e.postData.contents) || '';
     if (body.length > BLD.LIMITS.MAX_PHOTO_CHARS) throw err_('BAD_REQUEST', 'That request was too large.');
@@ -115,6 +115,7 @@ function doGet(e) {
     body.switches = switchesStatus_();
     body.lastSaveTimings = lastTimings_();   // numbers only: how long the last saves' steps took (no data, no names)
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
+    body.sheetWarnings = sheetFilterWarnings_();   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
   }
   try { applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
