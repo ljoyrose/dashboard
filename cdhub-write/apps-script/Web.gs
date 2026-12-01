@@ -114,6 +114,7 @@ function doGet(e) {
     body.sideEffectFree = true;
     body.switches = switchesStatus_();
     body.lastSaveTimings = lastTimings_();   // numbers only: how long the last saves' steps took (no data, no names)
+    body.lastReadTimings = lastTimings_('save:read_timings');   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
     body.sheetWarnings = sheetFilterWarnings_();   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
@@ -129,15 +130,19 @@ var SINK_ACTIONS_ = ['add', 'correct', 'add_site', 'add_session', 'add_many'];
 function lastTiming_(t0) {
   try {
     if (!SAVE_TIMING_ || !SAVE_TIMING_.table) return;
-    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:timings') || '[]');
+    // 1 Dec 2026: ten reads in a row pushed every save out of the one list, so saves and reads keep a list each
+    var key = READ_ONLY_TIMED_.indexOf(SAVE_TIMING_.table) >= 0 ? 'save:read_timings' : 'save:timings';
+    var c = CacheService.getScriptCache(), list = JSON.parse(c.get(key) || '[]');
     var t = {}; for (var k in SAVE_TIMING_) if (Object.prototype.hasOwnProperty.call(SAVE_TIMING_, k)) t[k] = SAVE_TIMING_[k];
     t.total = Date.now() - t0; t.at = Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19);
-    list.unshift(t); c.put('save:timings', JSON.stringify(list.slice(0, 10)), 21600);
+    list.unshift(t); c.put(key, JSON.stringify(list.slice(0, 10)), 21600);
   } catch (e) { /* timings are only a help */ }
 }
-function lastTimings_() {
-  try { return JSON.parse(CacheService.getScriptCache().get('save:timings') || '[]'); } catch (e) { return []; }
+function lastTimings_(key) {
+  try { return JSON.parse(CacheService.getScriptCache().get(key || 'save:timings') || '[]'); } catch (e) { return []; }
 }
+/** Actions that only read: timed in their own list (lastReadTimings), never in place of a save's timing. */
+var READ_ONLY_TIMED_ = ['action:read', 'action:inspect_photo', 'action:code_check'];
 
 /**
  * Report 17 Nov 2026: readings were turned down and nobody could see why. Keep the last 20 refusals for 24 hours in the
