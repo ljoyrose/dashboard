@@ -467,3 +467,23 @@ test('Send on readings not confirmed: each is looked up in the records first; on
   expect(adds.map((b) => b.fields.area_id)).toEqual(['area-2']);
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
 });
+
+// The owner 30 Nov 2026: a reading was saved as "Emergency" after her Google sign-in ended; nothing on screen said so.
+// When a page that was signed in with Google saves with a staff code instead, the top line names whose code it was.
+test('a save that went under a staff code after the Google sign-in ended says whose code on the top line @regression @live', async ({ page }) => {
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rdg-1', at: new Date().toISOString(), who: 'Pretend Cover' } }) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.waitForFunction(() => !!TOKEN && TOKEN_EXP > Date.now());   // the sign-in has finished
+  const r = await page.evaluate(async (url) => {
+    TOKEN_EXP = 1;   // the hour-long Google sign-in has ended; the page still remembers it was signed in
+    auth.requestSilent = () => false;   // and Google cannot renew it quietly (as on the phone)
+    window.sinkGate = async () => ({ ok: true, url, code: 'pretend-cover-code' });
+    return sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', room_empty: 'yes', period_start: '2026-11-30T12:00:00+00:00' } });
+  }, SINK);
+  expect(r.ok).toBe(true);
+  await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveText('Saved as Pretend Cover (staff code): your Google sign-in has ended. Sign in again to save as yourself.');
+});
