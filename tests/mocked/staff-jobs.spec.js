@@ -54,6 +54,34 @@ test('a dog scan shows that dog\'s jobs, groups them, and one tap saves as scann
   await expect(page.locator('[data-job="nails"] .ds')).toHaveText(/^Next \d{1,2} [A-Z][a-z]{2} \d{4}$/);   // date: "2 Mar 2026"
 });
 
+/* Lists kept on the phone (the owner 1 Dec 2026, answer A): rooms, thermometers and tags show at once when the page is
+   opened again, a fresh read still runs every time and replaces the kept copy (a removed tag or retired room drops
+   off), and the staff code is never stored with them. */
+test('room, thermometer and tag lists are kept on the phone: a reopened page shows at once, and a fresh read replaces the copy @regression @live', async ({ page }) => {
+  await setup(page);
+  let slow = false, tagReads = 0;
+  await page.route(SCRIPT, async (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : null;
+    if (!b || b.action !== 'read' || b.table !== 'qr_tag') return route.fallback();
+    tagReads++;
+    if (!slow) return route.fallback();
+    await new Promise((r) => setTimeout(r, 4000));   // a poor signal: the fresh read takes 4 s
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { table: 'qr_tag', fields: ['tag', 'kind', 'ref_id', 'active'], rows: TABLES.qr_tag.filter((t) => t.tag !== 'ROOMTAG2'), count: 2 } } });
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible();
+  const keptCopy = () => page.evaluate(() => localStorage.getItem('bld.lists.v1.qr_tag') || '');
+  await expect.poll(keptCopy).toContain('ROOMTAG2');
+  expect(await keptCopy()).not.toContain('FAKE-CODE-1');
+  slow = true;
+  const before = tagReads;
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible({ timeout: 2500 });   // from the phone copy, before the 4 s read
+  await expect.poll(() => tagReads).toBeGreaterThan(before);   // the fresh read still went out
+  await expect.poll(keptCopy, { timeout: 8000 }).not.toContain('ROOMTAG2');   // and replaced the copy
+  expect(await keptCopy()).toContain('DOG2TAG2');
+});
+
 test('a job that asks for an amount opens its field first; a problem needs a note', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');

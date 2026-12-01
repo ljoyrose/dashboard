@@ -153,7 +153,7 @@
     if (opts.scriptUrl) setScriptUrl(opts.scriptUrl, false);
     else { var saved = get(local, URL_KEY); if (saved) setScriptUrl(saved, false); }
 
-    function setCode(c, keepForTab) { c = String(c || '').trim(); if (c !== inMemoryCode && typeof dropCache === 'function') dropCache(); lastRole = ''; lastName = ''; if (keepForTab !== false) put(session, CODE_KEY, c); inMemoryCode = c; if (c && typeof scheduleRetry === 'function') scheduleRetry(1000); }
+    function setCode(c, keepForTab) { c = String(c || '').trim(); if (c !== inMemoryCode && typeof dropCache === 'function') dropCache(undefined, true); /* the phone copy is tied to the code, so it stays for the same code */ lastRole = ''; lastName = ''; if (keepForTab !== false) put(session, CODE_KEY, c); inMemoryCode = c; if (c && typeof scheduleRetry === 'function') scheduleRetry(1000); }
     var inMemoryCode = get(session, CODE_KEY);
     function getCode() { return inMemoryCode; }
     var googleFn = typeof opts.google === 'function' ? opts.google : (opts.google === false ? function () { return ''; } : ownerToken);
@@ -735,8 +735,34 @@
     var READ_TIMEOUT_MS = opts && typeof opts.readTimeoutMs === 'number' ? opts.readTimeoutMs : 45000;
     var SHORT_MS = 120000, SHORT = { area_reading: 1, check_log: 1, guest_reading: 1, sensor_reading: 1, check_value: 1 };
     var kept = {}, inflight = {};
+    /* 1 Dec 2026 (the owner, answer A): the room, thermometer and tag lists are ALSO kept on the phone, so the first
+       screen after the page was closed shows at once on a poor signal. The phone copy is shown first and a fresh read
+       replaces it on every open, so a retired room drops off at the next open. It is tied to this staff code (a short
+       fingerprint, never the code), is forgotten on a new code, sign out or any save to that list, and is not used
+       after 7 days. Only these three lists; never readings, records or anything about a dog or a person. */
+    var PHONE = { area: 1, thermometer: 1, qr_tag: 1 }, PHONE_PREFIX = 'bld.lists.v1.', PHONE_MAX_MS = 7 * 86400000;
+    function codeTag() {
+      var c = getCode(), h = 5381;
+      if (!c) return 'google';
+      for (var i = 0; i < c.length; i++) h = ((h * 33) ^ c.charCodeAt(i)) >>> 0;
+      return h.toString(36);
+    }
+    function phoneGet(tableKey) {
+      var raw = get(local, PHONE_PREFIX + tableKey), e = null;
+      try { e = raw ? JSON.parse(raw) : null; } catch (x) { e = null; }
+      if (!e || e.tag !== codeTag() || !e.res || !(Date.now() - e.at < PHONE_MAX_MS)) return null;
+      return e;
+    }
+    function phonePut(tableKey, res) {
+      if (!PHONE[tableKey]) return;
+      // the list only: never the staff member's name or role, which ride on the same reply
+      var keep = { ok: true, table: res.table, fields: res.fields, rows: res.rows, count: res.count, scope: res.scope };
+      try { put(local, PHONE_PREFIX + tableKey, JSON.stringify({ tag: codeTag(), at: Date.now(), res: keep })); } catch (x) { /* full: skip */ }
+    }
+    function phoneDrop(tableKey) { Object.keys(PHONE).forEach(function (t) { if (!tableKey || t === tableKey) put(local, PHONE_PREFIX + t, ''); }); }
     function cacheKey(tableKey, filter) { return tableKey + '|' + (filter ? JSON.stringify(filter) : ''); }
-    function dropCache(tableKey) {
+    function dropCache(tableKey, keepPhone) {
+      if (!keepPhone) phoneDrop(tableKey);
       if (!tableKey) { kept = {}; return; }
       Object.keys(kept).forEach(function (k) { if (k.split('|')[0] === tableKey) delete kept[k]; });
     }
@@ -777,13 +803,17 @@
       var k = cacheKey(tableKey, filter), e = kept[k];
       if (e && !(o && o.fresh) && (!SHORT[tableKey] || Date.now() - e.at < SHORT_MS)) return Promise.resolve(e.res);
       if (inflight[k]) return inflight[k];
+      // the phone copy answers at once (and for every screen this session) while the fresh read below replaces it
+      var ph = !filter && PHONE[tableKey] && !(o && o.fresh) ? phoneGet(tableKey) : null;
+      if (ph) kept[k] = { res: Object.assign({}, ph.res, { fromPhone: true }), at: ph.at };
       var p = readOnce(tableKey, filter).then(function (res) {
         delete inflight[k];
-        if (res.ok) kept[k] = { res: res, at: Date.now() };
+        if (res.ok) { kept[k] = { res: res, at: Date.now() }; if (!filter) phonePut(tableKey, res); }
+        else if (res.code !== 'NETWORK' && res.code !== 'TIMEOUT') { phoneDrop(tableKey); if (ph) delete kept[k]; }   // refused (e.g. code no longer allowed): forget the phone copy
         return res;
       });
       inflight[k] = p;
-      return p;
+      return ph ? Promise.resolve(kept[k].res) : p;
     }
 
     /**
