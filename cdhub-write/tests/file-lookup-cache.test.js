@@ -118,3 +118,27 @@ test('a request that cannot be read is listed without failing', () => {
   const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
   assert.equal(st.lastRefusals[0].code, 'BAD_REQUEST');
 });
+
+// 1 Dec 2026 (live: the first save after a quiet evening took 25.6 s, 13.0 s reading the last rows and 8.1 s on lookups,
+// and the timings could not say whether finding files, opening sheets or reading rows took it).
+test('a save says how long finding files and opening sheets took inside its steps, and how many of each @regression', () => {
+  const { req } = require('./harness');
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  ['BLD-area_reading.csv', 'BLD-_pending.csv'].forEach((t) => {          // the live tables are Sheets
+    const f = env.file(t)[0];
+    f.sheet = env.ctx.csvParse_(f.content).filter((r) => !(r.length === 1 && r[0] === ''));
+    f.fmt = {}; f.maxRows = 1000; delete f.content;
+  });
+  const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
+  const a = post(req(env, {}));
+  assert.equal(a.ok, true, JSON.stringify(a));
+  const t = a.result.timing;
+  ['in_find_file', 'in_open_sheet'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' ' + JSON.stringify(t)));
+  assert.ok(t.files_searched >= 1, 'a cold save searches the folder: ' + JSON.stringify(t));
+  assert.ok(t.sheets_opened >= 1, 'and opens the sheet: ' + JSON.stringify(t));
+  const ps = new Date(env.nowMs - 7200000).toISOString().slice(0, 13) + ':00:00+00:00';
+  const b = post(req(env, { fields: { area_id: 'area-t1', min_c: '11.3', max_c: '14.2', period_start: ps } }));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  // files found are remembered; a table that does not exist (here the thermometer and retention lists) is searched for again
+  assert.ok((b.result.timing.files_searched || 0) < t.files_searched, 'a save straight after remembers the files it found: ' + JSON.stringify(b.result.timing));
+});

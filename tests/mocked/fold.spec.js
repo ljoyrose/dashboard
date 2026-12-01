@@ -24,15 +24,20 @@ async function checkFolds(page, where) {
     expect(ids.length, where + ' ' + label + ' controls something').toBeGreaterThan(0);
     const box = b.locator('xpath=ancestor::*[@data-fold-box][1]');
     const row = box.locator(':scope > [data-fold-row]');
-    const shown = async () => box.evaluate((c, list) => list.map((id) => { const e = document.getElementById(id); return !!e && c.contains(e) && e.getClientRects().length > 0; }), ids);
-    expect((await shown()).every((x) => x), where + ' ' + label + ' starts open').toBe(true);
+    // the parts are read from the chevron's aria-controls at the moment of the check: a read landing late redraws the card,
+    // and its parts get new ids (toolkit.js numbers them), so ids read earlier can name parts that are gone
+    // null while the box found was already replaced (detached): the poll then looks again
+    const shown = async () => box.evaluate((c) => { if (!c.isConnected) return null; const fb = c.querySelector(':scope > .house-fold, :scope > * > .house-fold');
+      return (fb && fb.getAttribute('aria-controls') || '').split(/\s+/).filter(Boolean).map((id) => { const e = document.getElementById(id); return !!e && c.contains(e) && e.getClientRects().length > 0; }); });
+    // polled: the box is found again each time, as a read landing late can redraw the card between finding it and reading it
+    await expect.poll(async () => { const v = await shown(); return !!v && v.length > 0 && v.every((x) => x); }, where + ' ' + label + ' starts open').toBe(true);
     await b.click();
     await expect(b).toHaveAttribute('aria-expanded', 'false');
-    expect((await shown()).some((x) => x), where + ' ' + label + ' folded hides its parts').toBe(false);
+    await expect.poll(async () => { const v = await shown(); return !!v && v.length > 0 && !v.some((x) => x); }, where + ' ' + label + ' folded hides its parts').toBe(true);
     await expect(row, where + ' ' + label + ' heading stays').toBeVisible();
     await b.focus(); await page.keyboard.press('Enter');
     await expect(b).toHaveAttribute('aria-expanded', 'true');
-    expect((await shown()).every((x) => x), where + ' ' + label + ' Enter opens').toBe(true);
+    await expect.poll(async () => { const v = await shown(); return !!v && v.length > 0 && v.every((x) => x); }, where + ' ' + label + ' Enter opens').toBe(true);
     await page.keyboard.press('Space');
     await expect(b).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Space');

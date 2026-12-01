@@ -1,0 +1,4 @@
+{
+  "home": 2000,
+  "why": "Home keeps keyboard focus through a late redraw (1 Dec 2026, branch claude/determined-allen-un0iec-homeflake): focusKey/focusBack in index.html, about 1.9 KB."
+}
