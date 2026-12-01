@@ -630,7 +630,13 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   // saved with, so a resend at any age is found and answered as saved (the request cache lasts 6 hours). Without the
   // column the table saves exactly as before.
   var cols = spec.columns;
-  if (spec.requestIdCol && sameHeader_(target.header, spec.columns.concat([spec.requestIdCol]))) cols = spec.columns.concat([spec.requestIdCol]);
+  if (spec.requestIdCol) {
+    // 1 Dec 2026 (medicines build): more optional columns may follow request_id (spec.moreColumns), the header stopping after any one
+    var more = [spec.requestIdCol].concat(spec.moreColumns || []);
+    for (var mc = more.length; mc >= 1; mc--) {
+      if (sameHeader_(target.header, spec.columns.concat(more.slice(0, mc)))) { cols = spec.columns.concat(more.slice(0, mc)); break; }
+    }
+  }
   if (!sameHeader_(target.header, cols)) {
     throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
@@ -642,6 +648,9 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var tVal = Date.now();
   var v = validateInput_(spec, req.fields, lookups, nowMs, late);
   var errors = v.errors;
+  (spec.moreColumns || []).forEach(function (c) {
+    if (v.clean[c] && cols.indexOf(c) < 0 && !errors[c]) errors[c] = spec.file + ' has no ' + c + ' column yet, so this cannot be saved. ' + OwnerName_() + ' needs to add it to the file header.';
+  });
   var today = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
   if (spec.key === 'check_log' && req.action === 'add') {
     var logTypeId = String((req.fields && req.fields.check_type_id) || '');
