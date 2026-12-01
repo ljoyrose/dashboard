@@ -26,11 +26,20 @@
     return /\b(anaesth\w*|sedation|sedative|sedated|euthanas\w*|propofol|medetomidine|dexmedetomidine|butorphanol|buprenorphine|methadone|ketamine|isoflurane|sevoflurane|atipamezole|antisedan|vet procedure)\b/.test(s);
   }
 
-  /** Same dog, same day, same product: one dose. */
-  function doseKey(dog, on, product) {
+  /** Same dog, same day, same product: one dose. A dose given under a course (1 Dec 2026) is one per planned slot, so
+      twice a day is two doses. */
+  function doseKey(dog, on, product, slot) {
     var prod = str(product).toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (!prod) return '';
-    return str(dog) + '|' + str(on).slice(0, 10) + '|' + prod;
+    return str(dog) + '|' + str(on).slice(0, 10) + '|' + prod + (str(slot) ? '|' + str(slot) : '');
+  }
+
+  /** Rows that are not doses on the record: a dose replaced by an Amend or Remove (corrects_id), and a planned course
+      dose that was not given (outcome not_given). The Remove row itself carries end_reason, so doseEnded drops it. */
+  function notDoses(rows) {
+    var gone = {};
+    (rows || []).forEach(function (r) { if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
+    return function (r) { return !!(r && ((r.id && gone[r.id]) || str(r.outcome) === 'not_given')); };
   }
 
   /** A dose row that has been ended: a reason, or a to_date before today. Today still counts. */
@@ -40,5 +49,5 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(to) && /^\d{4}-\d{2}-\d{2}$/.test(day) && to < day;
   }
 
-  return { isMedCheck: isMedCheck, procedureDrug: procedureDrug, doseKey: doseKey, doseEnded: doseEnded };
+  return { isMedCheck: isMedCheck, procedureDrug: procedureDrug, doseKey: doseKey, doseEnded: doseEnded, notDoses: notDoses };
 }));

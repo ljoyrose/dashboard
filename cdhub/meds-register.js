@@ -281,11 +281,13 @@
   function combine(dispense, logs, types, today) {
     var copied = {}, seen = {}, out = [];
     (dispense || []).forEach(function (r) { ids(r.note).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
+    var skip = MedRows.notDoses ? MedRows.notDoses(dispense) : function () { return false; };
     (dispense || []).concat(fromChecks(logs, types, today).filter(function (j) { return !copied[String(j.id).toLowerCase()]; })).forEach(function (r) {
+      if (skip(r)) return;   // replaced by an Amend or Remove, or a course dose not given (1 Dec 2026)
       if (MedRows.doseEnded && MedRows.doseEnded(r, today)) return;
       if (MedRows.procedureDrug && MedRows.procedureDrug(r.product || r.item, r.note)) return;
       var day = str(r.given_at || r.given_on).slice(0, 10);
-      var k = MedRows.doseKey ? MedRows.doseKey(r.subject_id, day, r.product || r.item) : '';
+      var k = MedRows.doseKey ? MedRows.doseKey(r.subject_id, day, r.product || r.item, r.planned_at) : '';
       if (k && seen[k]) return;
       if (k) seen[k] = 1;
       out.push(r);

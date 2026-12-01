@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The Location tab of Import missing records was refused: the save script stamped every room move with today, so past room placements could not be imported | "Import missing records, Location: past days are saved as closed past stays" (tests/mocked/cdhub-gaps-import.spec.js) |

@@ -620,13 +620,28 @@ var TABLES = {
       // columns below on the live sheet; without them an Amend or Remove is refused with the column named.
       corrects_id:         { type: 'text' },
       end_reason:          { type: 'text' },
-      change_reason:       { type: 'text' }
+      change_reason:       { type: 'text' },
+      // 1 Dec 2026 (medicine courses): a dose given under a course names the course (its first row id) and the planned slot
+      // 'YYYY-MM-DDTHH:MM' (UK time). outcome: given, late or not_given; not_given needs outcome_reason.
+      course_id:           { type: 'text' },
+      planned_at:          { type: 'text' },
+      outcome:             { type: 'enum', values: ['given', 'late', 'not_given'] },
+      outcome_reason:      { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
     // Optional columns after the 22 above, in this order: request_id, then corrects_id and change_reason (moreColumns).
     // The live header may stop after any of them; a field whose column is missing is refused, never dropped.
-    moreColumns: ['corrects_id', 'change_reason'],
+    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason'],
     checkAgainst: function (row, records, errors) {
+      if (row.course_id && !ID_RE_.test(row.course_id)) errors.course_id = 'That is not a valid id.';
+      if (row.planned_at && !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(row.planned_at)) errors.planned_at = 'Use the planned time as YYYY-MM-DDTHH:MM.';
+      if ((row.planned_at || row.outcome) && !row.course_id) errors.course_id = 'Say which course this dose belongs to.';
+      if (row.outcome === 'not_given' && String(row.outcome_reason || '').length < 3) errors.outcome_reason = 'Say why it was not given.';
+      if (row.course_id && row.planned_at && !row.corrects_id && !errors.planned_at) {
+        var gone = {};
+        records.forEach(function (r) { if (r.corrects_id) gone[r.corrects_id] = 1; });
+        if (records.some(function (r) { return r.course_id === row.course_id && r.planned_at === row.planned_at && !gone[r.id]; })) errors.planned_at = 'That planned dose is already recorded. Amend it instead.';
+      }
       if (row.end_reason && !row.corrects_id) errors.end_reason = 'Say which dose this removes.';
       if (!row.corrects_id) { if (row.change_reason) errors.change_reason = 'Say which dose this amends.'; return; }
       if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
@@ -642,6 +657,64 @@ var TABLES = {
     stamp: function (row, ctx) { row.given_by = ctx.who; },
     checkRow: function (row, errors) {
       if (!errors.given_on && row.given_on && row.given_on > todayLondon_(new Date())) errors.given_on = 'That date is in the future.';
+    }
+  },
+
+
+  // ---------------------------------------------------------------- med_course
+  // 1 Dec 2026 (owner: "start today, give med A twice daily for 7 days"). A course is a PLAN, not doses: what, how much,
+  // the set times of day (pipe list, UK time), the start date and a number of days or an end date. Each planned dose is
+  // recorded later as a dispense row with course_id and planned_at. A change is a NEW row with corrects_id and
+  // change_reason; a stop early is a NEW row with corrects_id, end_reason and end_on. Nothing is edited or deleted.
+  // NEW file BLD-med_course; own switch TABLE_ON_med_course, OFF by default.
+  med_course: {
+    key: 'med_course',
+    file: 'BLD-med_course.csv',
+    idPrefix: 'mcr',
+    columns: ['id', 'tenant_id', 'subject_id', 'product', 'dose_volume', 'route', 'times', 'start_on', 'days', 'end_on',
+              'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    proposedColumns: ['id', 'tenant_id', 'subject_id', 'product', 'dose_volume', 'route', 'times', 'start_on', 'days', 'end_on',
+              'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    computedColumns: ['set_by', 'set_at'],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id:      { type: 'ref', lookup: 'subject', required: true },
+      product:         { type: 'text', required: true },
+      dose_volume:     { type: 'text', required: true },
+      route:           { type: 'text' },
+      times:           { type: 'text', required: true },
+      start_on:        { type: 'date', required: true },
+      days:            { type: 'count' },
+      end_on:          { type: 'date' },
+      prescription_id: { type: 'text' },
+      note:            { type: 'text' },
+      corrects_id:     { type: 'text' },
+      change_reason:   { type: 'text' },
+      end_reason:      { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
+    checkRow: function (row, errors) {
+      var ts = String(row.times || '').split('|');
+      if (!errors.times && (!ts.length || ts.length > 6 || ts.some(function (t) { return !/^([01]\d|2[0-3]):[0-5]\d$/.test(t); }))) errors.times = 'Give 1 to 6 times of day as HH:MM, e.g. 08:00|18:00.';
+      if (!errors.days && !errors.end_on && !row.days && !row.end_on) errors.days = 'Give a number of days or an end date.';
+      if (!errors.days && row.days && (+row.days < 1 || +row.days > 365)) errors.days = 'A course is 1 to 365 days.';
+      if (!errors.end_on && row.end_on && row.start_on && row.end_on < row.start_on) errors.end_on = 'The end date is before the start.';
+      if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
+    },
+    checkAgainst: function (row, records, errors) {
+      if (row.end_reason && !row.corrects_id) errors.end_reason = 'Say which course this stops.';
+      if (!row.corrects_id) { if (row.change_reason) errors.change_reason = 'Say which course this changes.'; return; }
+      if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
+      var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+      if (!orig) errors.corrects_id = 'That course was not found.';
+      else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That course is for another dog.';
+      else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That course has already been changed. Change the newer one.';
+      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why the course changes.';
     }
   },
 
@@ -827,8 +900,13 @@ var TABLES = {
 
   // ---------------------------------------------------------------- occupancy
   // Where each dog is. LIVE table (BLD-occupancy.csv, header checked 15 Oct). EXISTING column names only.
-  // A move APPENDS a new row (subject_id, area_id, moved_in = today). moved_out is NEVER written and no
-  // existing row is ever edited: the current room is the row with the latest moved_in.
+  // A move APPENDS a new row (subject_id, area_id, moved_in = today). No existing row is ever edited: the current
+  // room is the row with the latest moved_in.
+  // Past stays (1 Dec 2026, Import missing records, Location tab): the OWNER may also send moved_in (and moved_out),
+  // YYYY-MM-DD. Anyone else sending either is refused (OWNER_ONLY_FIELD). A moved_in before the dog's latest moved_in
+  // is a past stay: saved closed (moved_out = moved_in when blank), so it is never the latest row and never changes the
+  // dog's room. A moved_in after the latest is a move as usual (it becomes the room; no moved_out). A stay that would
+  // cover a day another stay of the dog already covers is refused (STAY_OVERLAP). See occupancyDated_.
   // Own switch (TABLE_ON_occupancy), OFF by default. Occupancy moves go straight in for every staff code
   // (12 Nov 2026). MOVES_QUEUE_UNTIL and MODE_occupancy are ignored for moves. Corrections on other tables may still queue.
   // There is no corrects_id column here, so a wrong room is fixed by moving the dog again.
@@ -855,14 +933,18 @@ var TABLES = {
     input: {
       subject_id: { type: 'ref', lookup: 'subject', required: true },
       area_id:    { type: 'ref', lookup: 'area', required: true },
-      classification_note: { type: 'text' }   // the reason given for a move over the room's limit
+      classification_note: { type: 'text' },   // the reason given for a move over the room's limit
+      moved_in:   { type: 'date' },   // OWNER only (ownerOnlyInput): a dated stay; blank = today
+      moved_out:  { type: 'date' }    // OWNER only: the last day of a past stay; needs moved_in
     },
-    // same dog into the same room twice on one day is a repeat tap, not a second move
+    ownerOnlyInput: ['moved_in', 'moved_out'],
+    // same dog into the same room twice on one day is a repeat tap, not a second move (the day is moved_in when sent)
     dupKey: ['subject_id', 'area_id'], dupTimeCol: null, dupDayCol: 'moved_in',
-    stamp: function (row, ctx) { row.moved_in = ctx.today; },
+    stamp: function (row, ctx) { if (!row.moved_in) row.moved_in = ctx.today; },
     checkRow: function () {},
-    checkAgainst: function (clean, records, errors) {
-      if (errors.subject_id || errors.area_id) return;
+    checkAgainst: function (clean, records, errors, ctx) {
+      if (errors.subject_id || errors.area_id || errors.moved_in || errors.moved_out) return;
+      if (clean.moved_in || clean.moved_out) { if (occupancyDated_(clean, records, errors, ctx || {})) return; }
       var cur = occupancyLatest_(records, clean.subject_id);
       if (!cur) return;
       if (permanentlyGone_(cur)) {
@@ -1549,6 +1631,76 @@ function occupancyLatest_(records, subjectId) {
 }
 
 /**
+ * The occupancy row in force for a dog on a day, as the hub reads it (staff/lib/occupancy.js recordOn + rowOn): the
+ * latest moved_in on or before the day (no moved_in ranks lowest; a tie goes to the later row), unless its moved_out is
+ * before the day. Only a known stay counts: a room, an off-site kind, or collected/deceased. A row with none of these
+ * says the room is not known, and a dated stay may be placed over it without changing any other day.
+ */
+function occupancyStayOn_(rows, day) {
+  var best = null, bestKey = '', bestIdx = -1;
+  for (var i = 0; i < rows.length; i++) {
+    var mi = String(rows[i].moved_in || '').slice(0, 10);
+    if (mi && mi > day) continue;
+    if (best === null || mi > bestKey || (mi === bestKey && i >= bestIdx)) { best = rows[i]; bestKey = mi; bestIdx = i; }
+  }
+  if (!best) return null;
+  var mo = String(best.moved_out || '').slice(0, 10);
+  if (mo && mo < day) return null;
+  return (best.area_id || best.off_site_kind || permanentlyGone_(best)) ? best : null;
+}
+
+function nextDay_(iso) {
+  var d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + 1));
+  return d.toISOString().slice(0, 10);
+}
+
+var OCC_STAY_MAX_DAYS_ = 3660;   // one dated past stay: at most about ten years
+
+/**
+ * An OWNER's dated occupancy add (moved_in and/or moved_out sent). Checks it and marks a past stay closed. Returns true
+ * when it is a past stay (the usual "already in that room" and "no longer on site" checks do not apply: it never moves
+ * the dog). Throws STAY_OVERLAP when it would cover a day the dog already has a stay for.
+ */
+function occupancyDated_(clean, records, errors, ctx) {
+  var today = String(ctx.today || ''), mi = clean.moved_in, mo = clean.moved_out;
+  if (!mi) { errors.moved_out = 'A moved-out date needs a moved-in date.'; return true; }
+  if (today && mi > today) { errors.moved_in = 'That date is in the future.'; return true; }
+  if (mo && mo < mi) { errors.moved_out = 'The moved-out date is before the moved-in date.'; return true; }
+  if (mo && today && mo > today) { errors.moved_out = 'That date is in the future.'; return true; }
+  var mine = records.filter(function (r) { return r.subject_id === clean.subject_id; });
+  var latest = occupancyLatest_(mine, clean.subject_id), lastIn = latest ? String(latest.moved_in || '').slice(0, 10) : '';
+  if (latest && !lastIn) { errors.moved_in = 'This dog\'s room on file has no moved-in date, so a dated stay cannot be placed before or after it.'; return true; }
+  var clash = null, day;
+  if (latest && mi < lastIn) {
+    // a past stay: closed, so it is never the latest row and the dog's room stays as it is
+    if (!mo) mo = clean.moved_out = mi;
+    var n = 0;
+    for (day = mi; day <= mo; day = nextDay_(day)) {
+      if (++n > OCC_STAY_MAX_DAYS_) { errors.moved_out = 'A past stay can be at most ' + OCC_STAY_MAX_DAYS_ + ' days.'; return true; }
+      clash = occupancyStayOn_(mine, day);
+      if (clash) throw occupancyClash_(clash, day, clean);
+    }
+    return true;
+  }
+  if (latest && mi === lastIn && mi !== today) { errors.moved_in = 'This dog already has a move on that day, so a dated move cannot be placed there.'; return true; }
+  // the newest stay: a move as usual (it becomes the dog's room), so it has no moved-out date
+  if (mo) { errors.moved_out = 'Only a stay before the dog\'s latest move can have a moved-out date.'; return true; }
+  mine.forEach(function (r) {
+    var rmo = String(r.moved_out || '').slice(0, 10);
+    if (!clash && rmo && rmo >= mi && (r.area_id || r.off_site_kind || permanentlyGone_(r))) clash = r;
+  });
+  if (clash) throw occupancyClash_(clash, mi, clean);
+  return false;
+}
+
+function occupancyClash_(row, day, clean) {
+  var same = row.area_id && row.area_id === clean.area_id;
+  var msg = same ? 'This dog is already recorded in that room on ' + day + '. Nothing was saved.'
+    : 'This dog already has a stay recorded on ' + day + ' (' + (row.area_id || row.off_site_kind || 'off site') + '). Nothing was saved.';
+  return err_('STAY_OVERLAP', msg, { fields: { moved_in: msg } });
+}
+
+/**
  * PROPOSED tables. NOT on the allow-list: the script refuses these files today, whatever switches are set.
  * They are kept here, complete and tested, so a later decision (Q&A slip) is a one-line change:
  * move an entry from PROPOSED_TABLES into TABLES. Until then nothing can write to them.
@@ -1709,6 +1861,8 @@ var PROPOSED_TABLES = {
   },
 
   // ---------------------------------------------------------------- courses (Q5)
+  // SUPERSEDED 1 Dec 2026 (OVERSEER 13, option A): medicine courses are the live table med_course (TABLES, above), with
+  // doses on dispense (course_id, planned_at). Kept here only as the record of the Q5 proposal; do not promote it.
   // A planned run of doses of any type (e.g. a two-shot vaccine course). Steps are counted, dates come from the doses.
   courses: {
     key: 'courses',
@@ -1791,6 +1945,8 @@ var PROPOSED_TABLES = {
   },
 
   // ---------------------------------------------------------------- prescriptions (Q5)
+  // SUPERSEDED 1 Dec 2026 (OVERSEER 13, option A): vet prescriptions become the live table prescription (medicines build
+  // PR 3), linked from med_course and dispense by prescription_id. Kept only as the record of the Q5 proposal; do not promote it.
   prescriptions: {
     key: 'prescriptions',
     file: 'BLD-prescriptions.csv',

@@ -10,8 +10,12 @@
  * Nothing is saved here; the page saves the ready rows on the owner's press. Ids win over names.
  * Reuses: whole-site jobs go through the daily records import (job-calendar.js parseImport / importFields); temperatures
  * through readings-import.js (BLDTempImport parse / fields / requestId). Room, dog and litter jobs and Present are one
- * check_log add each, marked how_recorded import. Location is not imported: a backdated move needs a save script change
- * (Specs.gs occupancy stamps moved_in = the day it is saved, and the newest moved_in is the dog's room).
+ * check_log add each, marked how_recorded import. Location (dog_id or subject_id, room_id or area_id win over the names):
+ * one occupancy add each, only when the save script is version LOCATION_MIN or later (it takes the owner's moved_in /
+ * moved_out); an older script imports nothing. A day the dog's stays already cover in that room is already on file. A
+ * day before the dog's latest move is a past stay (moved_in = moved_out = that day: it never changes the dog's room);
+ * a day after it is a move (moved_in only: it becomes the dog's room). Occupancy has no how_recorded column, so none is
+ * sent. Rows are checked, and saved, oldest first.
  * Loaded only when the owner chooses a file.
  */
 (function (root, factory) {
@@ -24,6 +28,14 @@
   var OUTCOME = { done: 'ok', ok: 'ok', concern: 'concern', 'not done': 'not_done', not_done: 'not_done' };
   var WORD = { ok: 'done', concern: 'concern', not_done: 'not done' };
   var LOCATION_OFF = 'Location import needs a save script change; nothing was imported.';
+  var LOCATION_MIN = '1.5.0';   // the save script version that takes a dated occupancy stay (Specs.gs occupancyDated_)
+  /** Is version a (e.g. '1.5.0') at least b? A blank or unreadable version is not. */
+  function atLeast(a, b) {
+    var x = String(a || '').split('.').map(Number), y = String(b).split('.').map(Number);
+    if (!a || x.some(isNaN)) return false;
+    for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+    return true;
+  }
 
   function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
   function has(a, k) { return a.indexOf(k) >= 0; }
@@ -209,13 +221,75 @@
     return out;
   }
 
+  /* ---- Location: the same reading of the occupancy rows as the hub and the save script. The row in force on a day is
+     the latest moved_in on or before it (no moved_in ranks lowest; a tie goes to the later row) unless its moved_out
+     is before the day; it counts as a stay when it names a room, an off-site kind, or collected / deceased. */
+  function ymd(v) { return String(v == null ? '' : v).slice(0, 10); }
+  function gone(r) {
+    var k = low(r && r.off_site_kind), c = low(r && r.classification);
+    return k === 'sold' || k === 'owned_by_family' || k === 'deceased' || c === 'collected' || c === 'deceased';
+  }
+  function known(r) { return !!(r && (r.area_id || r.off_site_kind || gone(r))); }
+  function stayOn(rows, day) {
+    var best = null, bk = '';
+    rows.forEach(function (r) { var mi = ymd(r.moved_in); if (mi && mi > day) return; if (best === null || mi >= bk) { best = r; bk = mi; } });
+    if (!best || (ymd(best.moved_out) && ymd(best.moved_out) < day)) return null;
+    return known(best) ? best : null;
+  }
+  function latestOf(rows) { var best = null, bk = ''; rows.forEach(function (r) { var mi = ymd(r.moved_in); if (best === null || mi >= bk) { best = r; bk = mi; } }); return best; }
+
+  function locationRows(v, tab) {
+    var F = finders(v), out = [], todo = [];
+    var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
+    var roomName = {}; (v.rooms || []).forEach(function (a) { roomName[a.id] = a.code || a.cabin || a.name || a.id; });
+    var where = function (r) { return r.area_id ? (roomName[r.area_id] || r.area_id) : r.off_site_kind ? 'off site (' + String(r.off_site_kind).replace(/_/g, ' ') + ')' : 'off site'; };
+    tab.rows.forEach(function (r, i) {
+      var dogId = get(r, 'dog_id') || get(r, 'subject_id'), roomId = get(r, 'room_id') || get(r, 'area_id');
+      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'room') || roomId, who: get(r, 'dog') || dogId, word: '', state: 'bad', why: '' };
+      out.push(x);
+      if (!x.date || !(get(r, 'dog') || dogId) || !(get(r, 'room') || roomId)) { x.state = 'blank'; x.why = 'not filled in'; return; }
+      var iso = x.iso = Cal.isoOf(x.date);
+      if (!iso) { x.why = 'date not understood (use 2026-11-17 or 17/11/2026)'; return; }
+      if (iso > v.today) { x.why = 'a future date'; return; }
+      var dog = F.dog(dogId, get(r, 'dog')), room = F.room(roomId, get(r, 'room'));
+      if (dog.why || room.why) { x.why = dog.why || room.why; return; }
+      x.who = dog.hit.name || dog.hit.id; x.what = roomName[room.hit.id] || room.hit.id;
+      todo.push({ x: x, iso: iso, dog: dog.hit.id, room: room.hit.id });
+    });
+    // oldest first, so a later move is judged after the earlier ones in the file (and saved in the same order)
+    todo.sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.x.line - b.x.line; });
+    var sim = (v.occupancy || []).map(function (r) { return { subject_id: r.subject_id, area_id: r.area_id || '', moved_in: ymd(r.moved_in), moved_out: ymd(r.moved_out), off_site_kind: r.off_site_kind || '', classification: r.classification || '' }; });
+    var seen = {}, seq = 0;
+    todo.forEach(function (t) {
+      var x = t.x, key = t.iso + '|' + t.dog;
+      if (seen[key]) { x.why = 'repeated in this file (row ' + seen[key] + ')'; return; }
+      seen[key] = x.line;
+      var mine = sim.filter(function (r) { return r.subject_id === t.dog; }), cur = stayOn(mine, t.iso), last = latestOf(mine), lastIn = last ? last.moved_in : '';
+      if (cur && cur.area_id === t.room) { x.state = 'have'; x.why = cur.line ? 'covered by row ' + cur.line + ' in this file' : 'already on file'; return; }
+      if (last && !lastIn) { x.why = 'the room on file for this dog has no date'; return; }
+      var f = { subject_id: t.dog, area_id: t.room, moved_in: t.iso };
+      if (!last || t.iso > lastIn) {
+        if (gone(last)) { x.why = 'this dog is recorded as no longer on site'; return; }
+        var shut = mine.filter(function (r) { return r.moved_out && r.moved_out >= t.iso && known(r); })[0];
+        if (shut) { x.why = 'on file in ' + where(shut) + ' until ' + shut.moved_out; return; }
+        x.word = 'move';
+      } else if (t.iso < lastIn) {
+        if (cur) { x.why = 'on file in ' + where(cur) + ' that day'; return; }
+        f.moved_out = t.iso; x.word = 'past stay';
+      } else { x.why = 'the dog moved to ' + where(last) + ' that day'; return; }
+      sim.push({ subject_id: t.dog, area_id: t.room, moved_in: t.iso, moved_out: f.moved_out || '', off_site_kind: '', classification: '', line: x.line });
+      x.state = 'ready'; x.table = 'occupancy'; x.action = 'add'; x.fields = f; x.seq = ++seq;
+    });
+    return out;
+  }
+
   /** {kind, name, rows, off, error}. v: the page's jobsV() plus rooms, subjects, litterList, presenceType, presenceOn,
-      tempImport, tempAreas, thermos, readings, isoAt, nowHour. */
+      tempImport, tempAreas, thermos, readings, isoAt, nowHour, occupancy (BLD-occupancy rows), scriptVersion. */
   function plan(v, text) {
     var tab = detect(text);
     if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. Download one tab of the template as CSV: Daily jobs, Non-daily jobs, Presence, Temperatures or Location.' };
     var p = { kind: tab.kind, name: NAMES[tab.kind], rows: [] };
-    if (tab.kind === 'location') { p.off = LOCATION_OFF; return p; }
+    if (tab.kind === 'location') { if (!atLeast(v.scriptVersion, LOCATION_MIN)) p.off = LOCATION_OFF; else p.rows = locationRows(v, tab); return p; }
     if (tab.kind === 'temps' && !v.tempImport) return { kind: tab.kind, name: p.name, rows: [], error: 'The temperature import could not load. Check the connection and try again.' };
     p.rows = tab.kind === 'daily' ? jobRows(v, tab, false) : tab.kind === 'nondaily' ? jobRows(v, tab, true) : tab.kind === 'presence' ? presenceRows(v, tab) : tempRows(v, tab);
     return p;
@@ -238,7 +312,7 @@
       + '<li data-n="blank">Not filled in: <b>' + n.blank + '</b></li><li data-n="bad">Problem: <b>' + n.bad + '</b>' + (why ? ' <span class="mut" data-gaps-why>(' + e(why) + ')</span>' : '') + '</li></ul>'
       + '<div class="scroll"><table class="jcal-imp-t gaps-t"><thead><tr><th>Row</th><th>Date</th><th>What</th><th>Who or where</th><th></th><th></th></tr></thead><tbody>'
       + shown.map(function (x) {
-        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? 'already on file' : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this phone)' : '<span class="warn">' + e(x.why) + '</span>';
+        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this phone)' : '<span class="warn">' + e(x.why) + '</span>';
         return '<tr data-state="' + x.state + '"><td>' + x.line + '</td><td>' + e(x.iso ? (v.dmy ? v.dmy(x.iso) : x.iso) : x.date) + '</td><td>' + e(x.what) + '</td><td>' + e(x.who) + '</td><td>' + e(WORD[OUTCOME[low(x.word)]] || x.word) + '</td><td>' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
       }).join('') + '</tbody></table></div>'
       + (shown.length < rows.length ? '<p data-gaps-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')
@@ -246,5 +320,5 @@
       + '<button class="btn quiet" type="button" data-gaps-cancel>Cancel</button></p>';
   }
 
-  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, LOCATION_OFF: LOCATION_OFF };
+  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
 }));
