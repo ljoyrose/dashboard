@@ -119,3 +119,19 @@ test('who may add is an owner rule row file.who_may: blank = owner only; the own
   assert.equal(post(person, { kind: 'link', url: 'https://example.org/b' }, person.codes.staff).ok, true);
   assert.equal(post(person, { kind: 'link', url: 'https://example.org/c' }, person.codes.owner).ok, true);   // the owner always may
 });
+
+// 1 Dec 2026 (the owner: saving readings and their photo proof comes first): a photo save read the whole files list
+// twice and left no step timings. It now reads the list once and its timing shows each step.
+test('file_add: a photo save reads the files list once and its timing shows each step @regression', () => {
+  const e = env();
+  const reads = [], real = e.ctx.store_read_;
+  e.ctx.store_read_ = (t, m) => { reads.push(t); return real(t, m); };
+  const r = post(e, { kind: 'photo', name: 'proof.png', mime: 'image/png', data_base64: PNG, taken_on: '2026-10-01' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(reads.filter((t) => t === 'BLD-files.csv').length, 1, 'files list reads: ' + JSON.stringify(reads));
+  assert.ok(reads.filter((t) => t === 'BLD-breeding_rule.csv').length <= 1, 'rules read at most once: ' + JSON.stringify(reads));
+  const t = JSON.parse(e.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastSaveTimings[0] || {};
+  assert.equal(t.table, 'action:file_add');
+  ['sign_in', 'lock_wait', 'work', 'files_read', 'drive_create', 'write'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' in ' + JSON.stringify(t)));
+  assert.equal(rows(e).length, 1);
+});
