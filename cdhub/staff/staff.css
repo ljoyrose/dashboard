@@ -9,7 +9,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 :focus-visible{outline:1px solid var(--ink)!important;outline-offset:-1px}
-.screen{max-width:520px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) var(--house-gutter) calc(100px + env(safe-area-inset-bottom,0px))}
+.screen{max-width:520px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) var(--house-gutter) calc(100px + env(safe-area-inset-bottom,0px) + var(--outbox-room,0px))}   /* --outbox-room: space to scroll past the outbox line (lib/outbox-line.js) */
 h1,h2{font-size:var(--fs-head);line-height:1.3;margin:0 0 4px}
 h3{font-size:var(--fs-head);margin:24px 0 12px}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px}

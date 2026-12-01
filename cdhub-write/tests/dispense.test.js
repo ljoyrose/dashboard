@@ -91,3 +91,51 @@ test('without the request_id column nothing changes: 22 columns written, no head
   assert.equal(save(env, req(env, { table: 'dispense', fields: dose() })).ok, true);
   assert.equal(env.rows(FILE)[1].length, 22);
 });
+
+// 1 Dec 2026 (owner, medicines build): Amend and Remove on the dog card are NEW rows pointing at the dose they replace
+// (corrects_id); nothing is edited or deleted. They need the optional columns corrects_id and change_reason after
+// request_id; without them the save is refused with the column named, never written without the pointer.
+function worldWithMore() {
+  const env = standardEnv({ nowMs: NOW, props: { TABLE_ON_dispense: 'true' } });
+  env.addSheet(FILE, [env.ctx.TABLES.dispense.columns.concat(['request_id', 'corrects_id', 'change_reason'])]);
+  return env;
+}
+test('Amend saves a new row pointing at the old dose with why; the old row stays @regression', () => {
+  const env = worldWithMore();
+  const first = save(env, req(env, { table: 'dispense', fields: dose() }));
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const fix = save(env, req(env, { table: 'dispense', fields: dose({ dose_volume: '2 tablets', corrects_id: first.result.id, change_reason: 'wrong dose typed' }) }));
+  assert.equal(fix.ok, true, JSON.stringify(fix));
+  const rows = env.rows(FILE), h = rows[0];
+  assert.equal(rows.length, 3);
+  assert.equal(rows[1][h.indexOf('dose_volume')], '1 tablet');   // kept
+  assert.equal(rows[2][h.indexOf('corrects_id')], first.result.id);
+  assert.equal(rows[2][h.indexOf('change_reason')], 'wrong dose typed');
+  const twice = save(env, req(env, { table: 'dispense', fields: dose({ corrects_id: first.result.id, change_reason: 'again' }) }));
+  assert.equal(twice.ok, false); assert.ok(twice.fields && twice.fields.corrects_id, JSON.stringify(twice));
+});
+test('Remove saves a new row with corrects_id and end_reason; an Amend with no why, or for another dog, is refused', () => {
+  const env = worldWithMore();
+  const first = save(env, req(env, { table: 'dispense', fields: dose() }));
+  const noWhy = save(env, req(env, { table: 'dispense', fields: dose({ corrects_id: first.result.id }) }));
+  assert.equal(noWhy.ok, false); assert.ok(noWhy.fields && noWhy.fields.change_reason, JSON.stringify(noWhy));
+  const other = save(env, req(env, { table: 'dispense', fields: dose({ subject_id: 'sub-test-d', corrects_id: first.result.id, change_reason: 'other dog' }) }));
+  assert.equal(other.ok, false); assert.match(String(other.fields && other.fields.corrects_id), /another dog/);
+  const rm = save(env, req(env, { table: 'dispense', fields: dose({ corrects_id: first.result.id, end_reason: 'Entered twice' }) }));
+  assert.equal(rm.ok, true, JSON.stringify(rm));
+  const rows = env.rows(FILE), h = rows[0];
+  assert.equal(rows.length, 3);
+  assert.equal(rows[2][h.indexOf('end_reason')], 'Entered twice');
+  assert.equal(rows[2][h.indexOf('corrects_id')], first.result.id);
+  const loose = save(env, req(env, { table: 'dispense', fields: dose({ end_reason: 'no pointer' }) }));
+  assert.equal(loose.ok, false); assert.ok(loose.fields && loose.fields.end_reason, JSON.stringify(loose));
+});
+test('without the corrects_id column an Amend is refused with the column named and nothing is written; plain doses still save', () => {
+  const env = worldWithRid();
+  const first = save(env, req(env, { table: 'dispense', fields: dose() }));
+  assert.equal(first.ok, true);
+  const fix = save(env, req(env, { table: 'dispense', fields: dose({ corrects_id: first.result.id, change_reason: 'wrong dose typed' }) }));
+  assert.equal(fix.ok, false);
+  assert.match(fix.fields.corrects_id, /no corrects_id column/);
+  assert.equal(env.rows(FILE).length, 2);
+});

@@ -38,6 +38,8 @@ async function setUp(page, guard, links) {
   for (const id of ['DRIVEitemOld0001', 'DRIVEitemNew0002', 'DRIVEitemNew0001']) {
     w.file(id, id + '.png', '', { mimeType: 'image/png' }); w.byId(id).thumbnailLink = 'https://example.com/pretend-' + id + '.png';
   }
+  // the picture itself (read for Edit): a 4:3 photo, as a phone takes it
+  await page.route(/^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/DRIVEitem[A-Za-z0-9]+\?alt=media/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#c84"/></svg>' }));
   put(w, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by,to_date', [
     'r1,t,link_kind.gallery,Photos,2026-01-01,Pretend,,,,', 'r2,t,link_kind.main,Main photo,2026-01-01,Pretend,,,,', 'r3,t,link_kind.main.max_per_from,1,2026-01-01,Pretend,,,,']));
   await page.setViewportSize({ width: 390, height: 844 });
@@ -85,7 +87,8 @@ test('tapping the thumbnail opens the item gallery: newest first, each dated, th
   await expect(tiles.nth(1).locator('[data-k="photo-date"]')).toHaveText('10 Nov 2026');
   await expect(tiles.nth(1).locator('[data-k="main"]')).toHaveText('Main');
   await expect(tiles.nth(0).locator('[data-gal-main="fil-b"]')).toHaveText('Make main');
-  await expect(g.locator('[data-gal-edit],[data-gal-select],[data-photo-sort]')).toHaveCount(0);   // no crop or Sort off the dog card
+  await expect(g.locator('[data-gal-select],[data-photo-sort]')).toHaveCount(0);   // no Select or Sort off the dog card
+  await expect(tiles.nth(0).locator('[data-gal-edit="fil-b"]')).toHaveCount(1);     // Edit (crop and adjust) on each photo
 });
 
 test('Make main on an item photo sends link_add main and changes the thumbnail @live', async ({ page, guard }) => {
@@ -140,7 +143,78 @@ test('adding an item photo sends file_add, then link_add gallery and link_add ma
   const f = page.locator('form[data-itm-save="photo"]');
   await f.locator('input[type="file"][data-src="camera"]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
   await f.locator('button[type="submit"]').click();
+  await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();   // the crop step opens for an item photo
   await expect(page.locator('#itmCard')).toContainText('Saved.');
   expect(sent.map((b) => b.action)).toEqual(['file_add', 'link_add']);
   expect(sent[1].fields).toMatchObject({ from_table: 'items', from_id: 'itm-a', role: 'gallery', to_id: 'fil-new' });
+});
+
+// Live, 1 Dec 2026: a 4:3 item photo showed as its top-left corner in a square, the row thumbnail was a thin sliver (the
+// house button rule padded it) and there was no Edit.
+test('item photos are centred: a fixed square cover thumbnail on every row and card, the whole photo letterboxed in the gallery @live', async ({ page, guard }) => {
+  await setUp(page, guard, GAL_A.concat([MAIN_A]));
+  const style = (loc) => loc.evaluate((el) => { const c = getComputedStyle(el), r = el.getBoundingClientRect(); return { fit: c.objectFit, pos: c.objectPosition, w: Math.round(r.width), h: Math.round(r.height) }; });
+  const t = await style(thumb(page, 'itm-a').locator('img.galph'));
+  expect(t).toEqual({ fit: 'cover', pos: '50% 50%', w: 48, h: 48 });
+  const box = await thumb(page, 'itm-a').boundingBox(), add = await thumb(page, 'itm-b').boundingBox();
+  expect([Math.round(box.width), Math.round(box.height)]).toEqual([48, 48]);
+  expect([Math.round(add.width), Math.round(add.height)]).toEqual([48, 48]);   // Add photo takes the same slot
+  await thumb(page, 'itm-a').click();
+  const tile = await style(gal(page, 'itm-a').locator('.gi[data-file="fil-b"] img.galph'));
+  expect([tile.fit, tile.pos]).toEqual(['contain', '50% 50%']);
+  await page.locator('#itmPage .itm-row', { hasText: 'Item A' }).click();
+  const c = await style(page.locator('#itmCard [data-gal-open="itm-a"] img.galph'));
+  expect(c).toEqual({ fit: 'cover', pos: '50% 50%', w: 48, h: 48 });
+});
+
+test('Edit on an item photo opens the dog crop dialog; Save sends an edited copy that becomes the shown photo; the original leaves the gallery as on dogs, its file kept @live', async ({ page, guard }) => {
+  const sent = await setUp(page, guard, GAL_A.concat([MAIN_A]));
+  await thumb(page, 'itm-a').click();
+  await gal(page, 'itm-a').locator('.gi[data-file="fil-b"] [data-gal-edit="fil-b"]').click();
+  const dlg = page.locator('.pcrop[role="dialog"]');
+  await expect(dlg.locator('h3')).toHaveText('Crop and edit the photo');
+  for (const k of ['[data-crop-rotate]', '[data-crop-zoom]', '[data-crop-bright]', '[data-crop-contrast]', '[data-crop-use]']) await expect(dlg.locator(k)).toHaveCount(1);
+  await dlg.locator('[data-crop-rotate]').click();
+  await dlg.locator('[data-crop-use]').click();
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(2);
+  expect(sent.map((b) => b.action)).toEqual(['file_add', 'link_add', 'link_end', 'link_add']);   // copy in the gallery first, then the original ends
+  expect(sent[0].fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', name: 'edited-photo.jpg', source: 'Edited copy of fil-b', taken_on: '2026-11-20' });
+  expect(sent[1].fields).toMatchObject({ from_table: 'items', from_id: 'itm-a', role: 'gallery', to_id: 'fil-new' });
+  expect(sent[2].fields).toMatchObject({ id: 'g2', reason: 'Replaced by edited copy' });   // only the link ends
+  expect(sent[3].fields).toMatchObject({ from_table: 'items', from_id: 'itm-a', role: 'main', to_id: 'fil-new' });
+  expect(sent.some((b) => /delete|file_end|file_remove/.test(b.action)), 'the original file is never deleted').toBe(false);
+  await expect(thumb(page, 'itm-a').locator('img.galph')).toHaveAttribute('data-gal-id', 'DRIVEitemNew0001');
+  const g = gal(page, 'itm-a');
+  await expect(g.locator('.gi[data-file="fil-new"] [data-k="main"]')).toHaveText('Main');
+  await expect(g.locator('.gi[data-file="fil-b"]')).toHaveCount(0);              // the original leaves the gallery, as on dogs
+  await expect(g.locator('.gi[data-file="fil-a"]')).toHaveCount(1);              // the other photo is untouched
+  await expect(g.locator('[data-gal-msg]')).toHaveText('✓ Edited copy saved');
+  // the item card offers Edit photo on the shown photo (the edited copy now)
+  await page.locator('#itmPage .itm-row', { hasText: 'Item A' }).click();
+  await expect(page.locator('#itmCard [data-rec-edit="itm-a"]')).toHaveAttribute('data-file', 'fil-new');
+});
+
+test('adding an item photo opens the crop dialog at once; Skip saves the whole photo uncropped @live', async ({ page, guard }) => {
+  const sent = await setUp(page, guard, GAL_A.concat([MAIN_A]));
+  await thumb(page, 'itm-b').click();
+  const g = gal(page, 'itm-b');
+  await g.locator('label[data-gal-choose]').dispatchEvent('click');
+  const big = await bigPhoto(page, 1200, 900);
+  await g.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles(big.file);
+  const dlg = page.locator('.pcrop[role="dialog"]');
+  await expect(dlg.locator('h3')).toHaveText('Crop and edit the photo');
+  await dlg.locator('[data-crop-skip]').click();
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(2);
+  const dims = await page.evaluate((b64) => new Promise((ok) => { const i = new Image(); i.onload = () => ok([i.width, i.height]); i.src = 'data:image/jpeg;base64,' + b64; }), sent[0].fields.data_base64);
+  expect(dims[0] / dims[1]).toBeCloseTo(4 / 3, 1);                                  // not cropped to a square
+  // the item card Photo button opens the same dialog for a photo; Cancel sends nothing
+  sent.length = 0;
+  await page.locator('#itmPage .itm-row', { hasText: 'Item A' }).click();
+  await page.locator('#itmCard [data-itm-form="photo"]').click();
+  await page.locator('form[data-itm-save="photo"] input[type="file"][data-src="upload"]').setInputFiles(big.file);
+  await page.locator('form[data-itm-save="photo"] button[type="submit"]').click();
+  await expect(dlg.locator('[data-crop-skip]')).toBeVisible();
+  await dlg.locator('[data-crop-cancel]').click();
+  await expect(page.locator('#itmCard [role="status"]')).toContainText('Nothing was saved.');
+  expect(sent.some((b) => b.action === 'file_add')).toBe(false);
 });

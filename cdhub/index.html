@@ -129,7 +129,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .card .card{box-shadow:none}
 
 
-.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick),.filt select,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{
+.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{
  font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);
  min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;box-sizing:border-box;line-height:1.2}
 .filt input,.sbox input,.tmp input,#rdate,.frow input{font-weight:400;cursor:text}
@@ -139,7 +139,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .filt select,.fpanel select,.sortsel{padding:0 10px}
 .btn[disabled],#main button[disabled]{cursor:not-allowed;opacity:.6}
 @media (hover:hover){.filt select:hover, .fpanel select:hover, .frow select:hover {background:var(--hov);}
-.btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main button:not(.tile):not(.ttl):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):hover, .sortsel:hover, .mrow.go:hover {background:var(--hov);}}
+.btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main button:not(.tile):not(.ttl):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add):hover, .sortsel:hover, .mrow.go:hover {background:var(--hov);}}
 .sfb[aria-pressed="true"],.fbtn[aria-expanded="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;}
 .sfb[aria-pressed="true"]::after{content:"\2713";margin-left:2px}
 .sv-line{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}.sv-ic{display:inline-flex}.sv-ic svg{width:16px;height:16px}
@@ -155,7 +155,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 .sbox input:is(:focus,:focus-visible){outline:none!important}
 .sbox:focus-within{border-color:var(--ink)}
 /* any touch screen too (17 Nov 2026: the folding phone open is 860px wide) */
-@media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
+@media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
 a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-height:44px;min-width:44px}   /* the On site count and a room name in a heading are 44px to tap (1 Dec 2026) */
 
 
@@ -420,9 +420,13 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .gpick[aria-pressed="true"]{background:var(--sel-fill)}
 .gal-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 /* a record's main photo as a small tap target that opens its gallery (items) */
-.gthumb{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:48px;height:48px;border-radius:8px;overflow:hidden;background:var(--line);display:block}
-.gthumb img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}.gthumb img.off{visibility:hidden}
-.gthumb:focus-visible{outline:2px solid var(--sel-bd)}.gthumb-add{flex:none;min-height:44px}
+.gthumb{all:unset;box-sizing:border-box;cursor:pointer;flex:0 0 48px;width:48px;height:48px;min-width:48px;max-width:48px;min-height:48px;max-height:48px;padding:0;border-radius:8px;overflow:hidden;background:var(--line);display:block;position:relative}
+.gthumb img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center;display:block}.gthumb img.off{visibility:hidden}
+/* a record's gallery off the dog card (items): the whole photo, letterboxed and centred, never a corner */
+details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:contain;object-position:center}
+.gthumb:focus-visible{outline:2px solid var(--sel-bd)}
+/* Add photo fills the same 48px square slot, so every row lines up */
+.gthumb-add{box-sizing:border-box;flex:0 0 48px;width:48px;height:48px;min-height:48px;padding:0 2px;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;font-size:var(--fs-small);line-height:1.1}
 .gal-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .gal-add .btn{min-height:44px}
 .gal-add .btn:focus-within{outline:2px solid var(--ink);outline-offset:1px}
@@ -630,6 +634,24 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .dcs-form button{background:var(--ljr-6);color:var(--ljr-6-on);border:none;border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
+/* dog card medicines (1 Dec 2026): add at the top under a bar that stays in view, then the months */
+.dc:has(details.meds[open]){overflow:clip}   /* hidden makes the card a scroll box and the bar below would not stay in view; clip still rounds the corners */
+.meds [hidden]{display:none!important}
+.meds .med-bar{position:sticky;top:var(--house-head,56px);z-index:3;background:var(--bg);display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.meds .med-form{border-top:0;margin-top:0}
+.meds .med-now{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
+.meds .med-find{display:flex;gap:6px;flex-wrap:wrap}
+.meds .med-find input,.meds .med-find select{flex:1 1 140px;min-width:0;min-height:40px;background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 8px;font-size:var(--fs-small);color:var(--ink)}
+.meds .med-months{display:flex;flex-direction:column;gap:6px}
+.meds .med-mon{border:1px solid var(--line);border-radius:var(--radius)}
+.meds .med-mon>summary{display:flex;justify-content:space-between;gap:8px;padding:0 10px;min-height:40px;align-items:center;cursor:pointer;font-weight:600}
+.meds .med-dose{padding:6px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.meds .med-sub{font-size:.85em}
+.meds .med-acts{display:flex;gap:4px;flex-wrap:wrap}
+.meds .med-acts .cb{min-height:32px}
+.meds .med-rm{color:var(--ljr-2-text)}
+.meds .med-gone b{text-decoration:line-through;color:var(--muted)}
+@media print{.meds .med-bar,.meds .med-form,.meds .med-find,.meds .med-acts{display:none!important}}
 .litopen,.litdog,.litback a,.dc a.roomlink,.dc a.parentlink{display:inline-flex;align-items:center;min-height:44px}
 .dc a.roomlink{padding:0 8px;margin-left:-8px;border-radius:12px;font-weight:600;color:inherit}
 @media (hover:hover){.dc a.roomlink:hover{background:var(--hov)}}
@@ -669,7 +691,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 html,body{background:#fff!important;color:var(--ljr-8)!important;margin:0!important}
 body{padding:10mm!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 *{box-shadow:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.top,#nav,#chips,.skip,.next,.boot,.house-fold,.fbar,#sinkcard,#wpanel:empty,.dogphoto-btn,.phmenu,.gal-add,.wedit,.dedit,.dogphoto-msg,[data-dog-edit-host],.dcs-form,.vids,.friends,.whor{display:none!important}
+.top,#nav,#chips,#hub-outbox,.skip,.next,.boot,.house-fold,.fbar,#sinkcard,#wpanel:empty,.dogphoto-btn,.phmenu,.gal-add,.wedit,.dedit,.dogphoto-msg,[data-dog-edit-host],.dcs-form,.vids,.friends,.whor{display:none!important}
 .pgroups{display:none!important}   /* the Play groups list and its Set members tick list are for the screen; each card keeps its own "Play groups:" line */
 .wrap{padding:0!important;margin:0!important;max-width:none!important}
 #main{max-width:none!important;margin:0!important;padding:0!important}
@@ -709,7 +731,11 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main[data-view="dogs"] .dc .dc-top{flex-direction:row;align-items:flex-start}
 #main .dc a.roomlink{font-weight:600;color:inherit}
 }
-#hub-outbox{margin:8px 12px;padding:10px 12px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);display:grid;gap:8px}#hub-outbox[hidden],#hub-outbox:empty{display:none}#hub-outbox .hob-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#hub-outbox button{min-height:44px}
+/* The outbox line lies over the page just above the bottom tabs (1 Dec 2026). Put at the top of the page it pushed everything
+   down while a save was on its way; browsers without scroll anchoring (Safari) made the page jump on every save. */
+#hub-outbox{position:fixed;z-index:19;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(var(--house-tabs-h) + env(safe-area-inset-bottom,0px) + 8px);
+ max-width:720px;margin:0 auto;max-height:40vh;overflow-y:auto;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);box-shadow:var(--house-shadow);display:grid;gap:8px}
+body:not(:has(#nav:not([hidden]):not(.hidden):not(:empty))) #hub-outbox{bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}#hub-outbox[hidden],#hub-outbox:empty{display:none}#hub-outbox .hob-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#hub-outbox button{min-height:44px}
 </style>
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3 8l4-16l3 8h4"/></symbol><symbol id="i-list-check" viewBox="0 0 24 24"><path d="M3.5 5.5l1.5 1.5l2.5-2.5M3.5 11.5l1.5 1.5l2.5-2.5M3.5 17.5l1.5 1.5l2.5-2.5M11 6h9M11 12h9M11 18h9"/></symbol><symbol id="i-sitemap" viewBox="0 0 24 24"><path d="M3 15h6v6H3zM15 15h6v6h-6zM9 3h6v6H9zM6 15v-1a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1M12 9v3"/></symbol><symbol id="i-calendar-event" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM16 3v4M8 3v4M4 11h16M8 15h2v2H8z"/></symbol><symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M12 19h4.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H12"/></symbol><symbol id="i-paw" viewBox="0 0 24 24"><path d="M14.7 13.5c-1.1-2-1.4-2.5-2.7-2.5s-1.6.5-2.7 2.5c-1.1 2-3 2.1-3 4c0 1.5 1.2 2.5 2.7 2.5c1.2 0 2-.5 3-.5s1.8.5 3 .5c1.5 0 2.7-1 2.7-2.5c0-1.9-1.9-2-3-4z"/><circle cx="5" cy="10" r="1.6"/><circle cx="9" cy="5.5" r="1.6"/><circle cx="15" cy="5.5" r="1.6"/><circle cx="19" cy="10" r="1.6"/></symbol><symbol id="i-building-cottage" viewBox="0 0 24 24"><path d="M3 21h18M4 21V10l8-6l8 6v11M9 21v-6h6v6"/></symbol><symbol id="i-baby-carriage" viewBox="0 0 24 24"><circle cx="8" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M2 5h2.5l1.7 4H20a6 6 0 0 1-6 6H8.7M11 9V3a7 7 0 0 1 7 6"/></symbol><symbol id="i-stethoscope" viewBox="0 0 24 24"><path d="M6 4H5a1 1 0 0 0-1 1v3.5a5.5 5.5 0 0 0 11 0V5a1 1 0 0 0-1-1h-1M8 15a6 6 0 1 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></symbol><symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></symbol><symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4l4 4M6 12h10"/></symbol><symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M5 12H3l9-9l9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol><symbol id="i-thermometer" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 1 0 4 0V5a2 2 0 0 0-4 0zM10 9h4"/></symbol><symbol id="i-adjustments-horizontal" viewBox="0 0 24 24"><circle cx="14" cy="6" r="2"/><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h11M19 18h1"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol><symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2"/></symbol><symbol id="i-female" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="M12 14v7M9 18h6"/></symbol><symbol id="i-male" viewBox="0 0 24 24"><circle cx="10" cy="14" r="5"/><path d="M19 5l-5.5 5.5M19 5h-5M19 5v5"/></symbol><symbol id="i-neuter" viewBox="0 0 24 24"><circle cx="12" cy="10" r="5"/><path d="M12 15v6M9 18h6M4 4l16 16" stroke-linecap="round"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 7V4M12 7V4M15 7V4M9 20v-3M12 20v-3M15 20v-3M4 9h3M4 12h3M4 15h3M17 9h3M17 12h3M17 15h3"/></symbol><symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v1M6 7l-3 7h6l-3-7zM18 7l-3 7h6l-3-7zM3 20h18M12 4a2 2 0 0 0-2 2M12 4a2 2 0 0 1 2 2M6 14c0 1.1-.9 2-2 2s-2-.9-2-2M18 14c0 1.1.9 2 2 2s2-.9 2-2"/></symbol><symbol id="i-pill" viewBox="0 0 24 24"><path d="M4.5 12.5l8-8a4.95 4.95 0 1 1 7 7l-8 8a4.95 4.95 0 1 1-7-7zM12 12l-3.5-3.5"/></symbol></svg>
@@ -1400,7 +1426,14 @@ function build(){
   function doseOn(v){ return String(v||'').slice(0,10); }
   var doseDay=todayLondon();
   function doseEnded(r){ return window.BLDMedRows&&BLDMedRows.doseEnded&&BLDMedRows.doseEnded(r,doseDay); }
+  /* 1 Dec 2026 (owner, medicines build): Amend and Remove are new rows whose corrects_id points at the dose they replace.
+     A replaced dose leaves the list; a Remove row (corrects_id + end_reason) is kept apart so the card can show it struck
+     through with its reason. Nothing is deleted. */
+  var dspGone={}; (T['BLD-dispense.csv']||[]).forEach(function(r){ if(r.corrects_id) dspGone[r.corrects_id]=1; });
+  var DSPX={}; CD.dispenseRemoved=DSPX;
   (T['BLD-dispense.csv']||[]).forEach(function(r){
+    if(r.id&&dspGone[r.id]) return;
+    if(r.corrects_id&&String(r.end_reason||'').trim()){ (DSPX[r.subject_id]=DSPX[r.subject_id]||[]).push({id:r.id,on:doseOn(r.given_on||r.given_at),product:r.product,dose:r.dose_volume,why:String(r.end_reason).trim(),who:String(r.given_by||'').trim()}); return; }
     if(doseEnded(r)) return;
     if(window.BLDMedRows&&BLDMedRows.procedureDrug&&BLDMedRows.procedureDrug(r.product,r.note)) return;
     (String(r.note||'').match(/\b[a-z]{2,5}-(?=[a-z0-9-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*\b/gi)||[]).forEach(function(i){ copiedDose[i.toLowerCase()]=1; });
@@ -1408,7 +1441,8 @@ function build(){
     if(k&&seenDose[k]) return; if(k) seenDose[k]=1;
     (DSP[r.subject_id]=DSP[r.subject_id]||[]).push({on:doseOn(r.given_on||r.given_at),product:r.product,pres:r.presentation,
       dose:r.dose_volume,band:r.weight_band,kg:r.weight_kg_used,basis:r.dosage_basis,route:r.route,
-      reason:r.reason,src:r.source,need:r.ruling_needed,who:String(r.given_by||'').trim(),note:window.BLDShowNote?BLDShowNote.human(r.note):r.note}); });
+      reason:r.reason,src:r.source,need:r.ruling_needed,who:String(r.given_by||'').trim(),note:window.BLDShowNote?BLDShowNote.human(r.note):r.note,
+      id:r.id||'',fix:r.corrects_id||'',batch:r.batch||'',useBy:r.batch_use_by||'',dsp:1}); });
   var medType={}; (T['BLD-check_type.csv']||[]).forEach(function(t){ if(window.BLDMedRows&&BLDMedRows.isMedCheck(t)) medType[t.id]=t; });
   (T['BLD-check_log.csv']||[]).forEach(function(r){
     var t=medType[r.check_type_id]; if(!t) return;
@@ -2676,6 +2710,130 @@ async function saveArea(dogId,subjectId,areaId,btn){
   id:'occ-'+slug, tenant_id:'ten-dynamicdogs', subject_id:subjectId, area_id:areaId, source:'dashboard'
  }));
 }
+/* DOG CARD MEDICINES (owner 1 Dec 2026, "build it"; mockup artifact 6ZWbj8kypuUe3wQWyV4kXR). Lists reach 100+ doses, so:
+   the add form is at the top under a bar that stays in view, a summary comes first, then the history by month (newest
+   first, only the newest month open) with a search and a filter per medicine. Each dose saved here can be amended
+   (a new row with corrects_id and why), removed (a new row with corrects_id and a fixed reason; nothing is deleted)
+   or given proof (photo or PDF through the photo outbox). Doses copied from job records have no Amend: they are
+   changed where they were recorded. */
+var MED_END_REASONS=['Not given: dog refused','Entered on the wrong dog','Entered twice','Wrong medicine entered','Vet stopped it'];
+function medMonthName(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+m[1]:'No date'; }
+function medName(t){ return medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named'); }
+function medDoseHtml(t){
+ var nm=medName(t), sub=[t.dose,t.route].filter(Boolean).map(esc).join(' · ');
+ var extra=(t.batch?'batch '+esc(t.batch):'')+(t.useBy?(t.batch?' · ':'')+'use by '+esc(dmyShort(t.useBy)):'');
+ return '<div class="med-dose" data-k="dose" data-id="'+esc(t.id||'')+'" data-q="'+esc((nm+' '+(t.batch||'')+' '+(t.note||'')).toLowerCase())+'" data-p="'+esc(nm.toLowerCase())+'">'
+  +'<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(nm)+'</b>'+(sub?'<span class="mut">'+sub+'</span>':'')
+   +(t.route?'<span class="pill">'+esc(t.route)+'</span>':'')
+   +(t.fix?'<span class="pill" data-k="amended">Amended</span>':'')
+   +(t.who?'<span class="mut" data-k="given">'+esc(t.who)+'</span>':'')+'</div>'
+  +(extra||t.note?'<div class="mut med-sub">'+extra+(t.note?(extra?' · ':'')+esc(t.note):'')+'</div>':'')
+  +(t.dsp&&t.id?'<div class="med-acts"><button type="button" class="cb" data-med-act="amend">Amend</button><button type="button" class="cb med-rm" data-med-act="remove">Remove</button><button type="button" class="cb" data-med-act="proof">Add proof</button></div>':'')
+ +'</div>';
+}
+function medsBody(d){
+ var all=d.treats||[], gone=(CD.dispenseRemoved||{})[d.id]||[], today=todayLondon(), mon=today.slice(0,7);
+ var thisMonth=all.filter(function(t){ return String(t.on||'').slice(0,7)===mon; }).length;
+ var since=new Date(Date.now()-30*864e5).toISOString().slice(0,10), recent={}, order=[];
+ all.forEach(function(t){ if(String(t.on||'')<since) return; var k=medName(t); if(!recent[k]){ recent[k]=t; order.push(k); } });
+ var h='<div class="med-bar"><button type="button" class="btn med-add" data-med-act="add">+ Add dose</button>'
+  +'<span class="mut" data-k="med-sum">'+(all.length?'Last given '+esc(dmyShort(all[0].on))+' · '+thisMonth+' this month':'Nothing given yet')+'</span></div>';
+ h+='<form class="dcs-form med-form" onsubmit="return saveMed(event,\''+esc(d.id)+'\',\''+esc(d.id.replace(/^sub-/,''))+'\',this)">'
+  +'<div class="dcs-row">'
+   +'<label>Date<input type="date" name="on" value="'+today+'" max="'+today+'"></label>'
+   +'<label style="flex:2">Product<input type="text" name="product" placeholder="e.g. Nexgard" required list="med-names-'+esc(d.id)+'"></label>'
+  +'</div>'
+  +'<datalist id="med-names-'+esc(d.id)+'">'+order.map(function(k){ return '<option value="'+esc(k)+'"></option>'; }).join('')+'</datalist>'
+  +'<div class="dcs-row">'
+   +'<label>Dose<input type="text" name="dose" placeholder="e.g. 1 tablet"></label>'
+   +'<label>Route<select name="route"><option value="">—</option><option>Oral</option><option>Topical</option><option>Injection</option><option>Other</option></select></label>'
+  +'</div>'
+  +'<div class="dcs-row">'
+   +'<label>Batch (optional)<input type="text" name="batch" placeholder="from the box"></label>'
+   +'<label>Use by (optional)<input type="date" name="use_by"></label>'
+  +'</div>'
+  +'<label>Note (optional)<input type="text" name="note" placeholder="e.g. with food"></label>'
+  +'<button type="submit">Add medication</button>'
+ +'</form>';
+ if(order.length) h+='<div class="med-now" data-k="med-recent"><b>Last 30 days</b>'+order.map(function(k){ var t=recent[k];
+   return '<div class="dcs-row"><b>'+esc(k)+'</b>'+(t.dose?'<span class="mut">'+esc(t.dose)+'</span>':'')+'<span class="mut">last '+esc(dmyShort(t.on))+'</span></div>'; }).join('')+'</div>';
+ if(!all.length&&!gone.length) return h+'<span class="mut" data-k="med-empty">No medicines yet. Add the first one above.</span>';
+ var names={}; all.forEach(function(t){ names[medName(t)]=1; });
+ h+='<div class="med-find"><input type="search" placeholder="Find a medicine, batch or note" aria-label="Find in medicines" data-med-q>'
+  +(Object.keys(names).length>1?'<select data-med-p aria-label="Show one medicine"><option value="">All medicines</option>'+Object.keys(names).sort().map(function(n){ return '<option value="'+esc(n.toLowerCase())+'">'+esc(n)+'</option>'; }).join('')+'</select>':'')
+  +'</div>';
+ var groups={}, keys=[];
+ all.forEach(function(t){ var k=String(t.on||'').slice(0,7)||'none'; if(!groups[k]){ groups[k]=[]; keys.push(k); } groups[k].push(t); });
+ h+='<div class="med-months">'+keys.map(function(k,i){
+  return '<details class="med-mon" data-k="med-month"'+(i===0?' open':'')+'><summary><span>'+esc(medMonthName(k))+'</span><span class="mut">'+groups[k].length+' dose'+(groups[k].length!==1?'s':'')+'</span></summary>'
+   +groups[k].map(medDoseHtml).join('')+'</details>'; }).join('')+'</div>';
+ if(gone.length) h+='<details class="med-mon" data-k="med-removed"><summary><span>Removed</span><span class="mut">'+gone.length+'</span></summary>'
+  +gone.map(function(g){ return '<div class="med-dose med-gone"><div class="dcs-row"><span class="mut">'+esc(dmy(g.on))+'</span><b>'+esc(g.product||'Not named')+'</b>'+(g.dose?'<span class="mut">'+esc(g.dose)+'</span>':'')+'</div><div class="mut med-sub">Removed: '+esc(g.why)+(g.who?' · '+esc(g.who):'')+'</div></div>'; }).join('')+'</details>';
+ h+='<p class="mut med-none" data-k="med-nomatch" hidden>No doses match. Clear the search or pick All medicines.</p>';
+ return h;
+}
+/* the search and the medicine filter: rows hide in place; a month with a match opens */
+function medFilter(box){
+ var q=(box.querySelector('[data-med-q]')||{}).value||'', p=(box.querySelector('[data-med-p]')||{}).value||'', any=false;
+ q=q.trim().toLowerCase();
+ box.querySelectorAll('[data-k="med-month"]').forEach(function(m){ var n=0;
+  m.querySelectorAll('.med-dose').forEach(function(r){ var ok=(!q||r.getAttribute('data-q').indexOf(q)>=0)&&(!p||r.getAttribute('data-p')===p); r.hidden=!ok; if(ok) n++; });
+  m.hidden=!n; if(n){ any=true; if(q||p) m.open=true; } });
+ var none=box.querySelector('[data-k="med-nomatch"]'); if(none) none.hidden=any;
+}
+function medFind(dogId,id){ return ((CD._byId[dogId]||{}).treats||[]).filter(function(t){ return t.id===id; })[0]; }
+/* Amend and Remove open a small form under the dose. Both save a NEW row (corrects_id) through the outbox. */
+function medChangeForm(row,dogId,t,kind){
+ var old=row.querySelector('.med-change'); if(old){ old.remove(); if(old.getAttribute('data-kind')===kind) return; }
+ var f=document.createElement('form'); f.className='dcs-form med-change'; f.setAttribute('data-kind',kind);
+ f.setAttribute('aria-label',(kind==='remove'?'Remove ':'Amend ')+medName(t)+' on '+dmy(t.on));
+ f.innerHTML=kind==='remove'
+  ?'<label>Why remove it<select name="why" required><option value="">Pick a reason</option>'+MED_END_REASONS.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label>'
+   +'<p class="mut">The dose stays on the record, marked removed with the reason. Nothing is deleted.</p><button type="submit">Remove dose</button>'
+  :'<div class="dcs-row"><label>Date<input type="date" name="on" value="'+esc(t.on)+'" max="'+todayLondon()+'"></label><label style="flex:2">Product<input type="text" name="product" value="'+esc(t.product||'')+'" required></label></div>'
+   +'<div class="dcs-row"><label>Dose<input type="text" name="dose" value="'+esc(t.dose||'')+'" required></label><label>Route<input type="text" name="route" value="'+esc(t.route||'')+'"></label></div>'
+   +'<div class="dcs-row"><label>Batch<input type="text" name="batch" value="'+esc(t.batch||'')+'"></label><label>Use by<input type="date" name="use_by" value="'+esc(t.useBy||'')+'"></label></div>'
+   +'<label>Why amend it<input type="text" name="why" required minlength="3" placeholder="e.g. wrong dose typed"></label>'
+   +'<p class="mut">Saves a new row; the old one is kept on the record.</p><button type="submit">Save amendment</button>';
+ f.addEventListener('submit',function(e){ e.preventDefault(); saveMedChange(f,dogId,t,kind); });
+ row.appendChild(f); var first=f.querySelector('input,select'); if(first) first.focus();
+}
+async function saveMedChange(f,dogId,t,kind){
+ var btn=f.querySelector('button[type=submit]');
+ var msg=f.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
+ var fields={subject_id:dogId,given_on:t.on,product:t.product||'',dose_volume:t.dose||'',route:t.route||'',batch:t.batch||'',batch_use_by:t.useBy||'',
+  note:t.note||'',source:'dashboard',corrects_id:t.id};
+ if(kind==='remove'){ if(!f.why.value){ showSave(msg,'Not saved: pick a reason'); return; } fields.end_reason=f.why.value; }
+ else{ fields.given_on=f.on.value; fields.product=f.product.value.trim(); fields.dose_volume=f.dose.value.trim(); fields.route=f.route.value.trim();
+  fields.batch=f.batch.value.trim(); fields.batch_use_by=f.use_by.value; fields.change_reason=f.why.value.trim(); }
+ if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
+ if(!SINK_RE.test(sinkGet(SINK_URL_KEY))){ showSave(msg,'Not saved: amending needs the save script on this device'); return; }
+ var rid=f.getAttribute('data-med-rid')||sinkRid(); f.setAttribute('data-med-rid',rid);
+ showSave(msg,SAVING_MSG); btn.disabled=true;
+ var r=await sinkSend({table:'dispense',action:'add',fields:fields,request_id:rid});
+ if(r&&r.ok&&r.result&&r.result.id){
+  var row=Object.assign({id:r.result.id,tenant_id:'',subject_id:dogId},fields); delete row.change_reason;
+  (T['BLD-dispense.csv']||(T['BLD-dispense.csv']=[])).push(row);
+  var d=CD._byId[dogId], at=hhmmNow(), dose=f.closest('.med-dose');
+  if(kind==='remove'){ if(d) d.treats=d.treats.filter(function(x){ return x!==t; });
+   if(dose){ dose.classList.add('med-gone'); dose.innerHTML='<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(medName(t))+'</b></div><div class="mut med-sub" role="status" data-k="med-removed-now">Removed '+esc(at)+': '+esc(fields.end_reason)+'</div>'; } }
+  else{ t.id=r.result.id; t.fix=fields.corrects_id; t.on=fields.given_on; t.product=fields.product; t.dose=fields.dose_volume; t.route=fields.route; t.batch=fields.batch; t.useBy=fields.batch_use_by;
+   if(dose){ dose.outerHTML=medDoseHtml(t).replace('<div class="med-acts">','<div class="mut med-sub" role="status" data-k="med-amended-now">Amended '+esc(at)+'</div><div class="med-acts">'); } }
+  return; }
+ showSave(msg,sinkMsg(r));
+ if(!(r&&r.kept)){ btn.disabled=false; f.removeAttribute('data-med-rid'); }
+}
+document.addEventListener('input',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-q]')) medFilter(box); });
+document.addEventListener('change',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-p]')) medFilter(box); });
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('[data-med-act]'); if(!b) return;
+ var box=b.closest('details.meds'), dogId=box&&box.getAttribute('data-dog'); if(!dogId) return;
+ var act=b.getAttribute('data-med-act');
+ if(act==='add'){ var f=box.querySelector('form.med-form'); if(f){ f.scrollIntoView({block:'start',behavior:'smooth'}); var p=f.querySelector('input[name=product]'); if(p) p.focus({preventScroll:true}); } return; }
+ var row=b.closest('.med-dose'), t=row&&medFind(dogId,row.getAttribute('data-id')); if(!t) return;
+ if(act==='proof'){ var host=row.querySelector('.med-acts'); medProof(host,t.id,{product:medName(t),given_on:t.on}); return; }
+ medChangeForm(row,dogId,t,act);
+});
 async function saveMed(evt,dogId,nameSlug,form){
  evt.preventDefault();
  var btn=form.querySelector('button[type=submit]');
@@ -2684,6 +2842,8 @@ async function saveMed(evt,dogId,nameSlug,form){
  var msg=form.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
  var fields={given_on:form.on.value,product:form.product.value,dose_volume:form.dose.value,
    route:form.route.value,note:form.note.value,subject_id:'sub-'+nameSlug,source:'dashboard'};
+ if(form.batch&&form.batch.value.trim()) fields.batch=form.batch.value.trim();
+ if(form.use_by&&form.use_by.value) fields.batch_use_by=form.use_by.value;
  /* SAME SAVE PATH AS TEMPERATURES (the owner 1 Dec 2026: "saving is more important"). The dose goes to the save script
     through the hub outbox: kept on the phone, sent again with the same request id until answered, one row appended
     under the script's lock. While the script's medicines switch (TABLE_ON_dispense) is off, or the script is older
@@ -3236,7 +3396,8 @@ function galleryTools(f,main,ended){
 /* the × and ✎ that sit on a gallery photo (not in the Ended list) */
 function galleryPhotoMarks(f,ended,lite){
  if(ended||!f.link_id) return '';
- if(lite) return '<button type="button" class="gx" data-gal-end="'+esc(f.link_id)+'" aria-label="Remove this photo from the gallery" title="Remove">\u00d7</button>';
+ if(lite) return '<button type="button" class="ged" data-gal-edit="'+esc(f.id)+'" aria-label="Crop or adjust this photo" title="Crop or adjust">\u270e</button>'
+  +'<button type="button" class="gx" data-gal-end="'+esc(f.link_id)+'" aria-label="Remove this photo from the gallery" title="Remove">\u00d7</button>';
  return '<button type="button" class="gpick" data-gal-pick="'+esc(f.id)+'" aria-pressed="false" aria-label="Select this photo">\u2713</button>'
   +'<button type="button" class="ged" data-gal-edit="'+esc(f.id)+'" aria-label="Crop or adjust this photo" title="Crop or adjust">\u270e</button>'
   +'<button type="button" class="gx" data-gal-end="'+esc(f.link_id)+'" aria-label="Remove this photo from the gallery" title="Remove">\u00d7</button>';
@@ -3399,7 +3560,7 @@ async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
   var src=await getSrc();
   if(!src) return;   /* camera closed: nothing is sent */
   if(src.error){ say(src.error); return; }
-  var pic=await photoCrop(src,was);
+  var pic=await photoCrop(src,was,galIsDog(tb)?{}:{skip:true});
   if(!pic) return;   /* Cancel: nothing is sent */
   if(pic.error){ say(pic.error); return; }
   say('Saving the photo ('+photoKB(pic.b64)+')…');
@@ -3552,7 +3713,7 @@ function linkEndsApply(){
 }
 var PHOTO_SORT=null;
 function galEndDate(row){ var day=todayLondon(), y=dayMinus(day,1); return String((row&&row.from_date)||'').slice(0,10)<=y?y:day; }
-function photoGalleryList(dog){ var ph=dogPhotos(CD._byId[dog]||{id:dog}); return (ph.gallery||[]).filter(function(f){ return f.kind==='photo'&&f.link_id; }); }
+function photoGalleryList(dog,table){ var ph=recPhotos(table,dog); return (ph.gallery||[]).filter(function(f){ return f.kind==='photo'&&f.link_id; }); }
 function photoSortPaint(){
  var S=PHOTO_SORT; if(!S||!S.box) return;
  var n=S.list.length, item=n?S.list[S.i]:null;
@@ -3656,8 +3817,8 @@ async function photoLoadDrive(drive){
  await new Promise(function(ok,no){ img.onload=ok; img.onerror=no; img.src=url; });
  return img;
 }
-function photoTour(dog, fileId){
- var list=photoGalleryList(dog), at=0; list.forEach(function(x,i){ if(x.id===fileId) at=i; });
+function photoTour(dog, fileId, table){
+ var list=photoGalleryList(dog,table), at=0; list.forEach(function(x,i){ if(x.id===fileId) at=i; });
  return {list:list, at:function(){ return at; },
   hasPrev:function(){ return at>0; }, hasNext:function(){ return at<list.length-1; },
   file:function(){ return list[at]||null; },
@@ -3721,6 +3882,7 @@ function recThumbSync(table,id,ph){
   var box=document.createElement('div'); box.innerHTML=recThumbHtml(tb,id);
   var neu=box.firstChild; b.replaceWith(neu); recThumbsLoad(neu.parentNode);
  });
+ if(m) Array.prototype.forEach.call(document.querySelectorAll('[data-rec-edit="'+q(id)+'"][data-gal-table="'+q(tb)+'"]'),function(b){ b.setAttribute('data-file',m.id); });
 }
 /* Remove one gallery photo in place: the tile goes at once, the dog list is not redrawn (the scroll position stays) and an
    empty gallery leaves the card. When it was the main photo the next gallery photo becomes main (link_add main; the script
@@ -3921,10 +4083,11 @@ document.addEventListener('click',async function(ev){
    gallery the old photo's link ends (reason "Replaced by edited copy", so it is in Ended) and the copy takes its place;
    if the photo was the main one, or this is the card's Edit photo, the copy becomes the main photo (link_add main). */
 var GAL_EDITED='Replaced by edited copy';
-async function photoEdit(dog,fileId,msg){
+async function photoEdit(dog,fileId,msg,table){
+ var tb=galTable(table), isDog=galIsDog(tb);
  var say=function(t){ if(msg) msg.textContent=t||''; };
- var ph=dogPhotos(CD._byId[dog]||{id:dog}), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]);
- var f=fileId?files.filter(function(x){ return x.id===fileId; })[0]:ph.main, d=CD._byId[dog]||{};
+ var ph=recPhotos(tb,dog), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]);
+ var f=fileId?files.filter(function(x){ return x.id===fileId; })[0]:(isDog?ph.main:BLDPhotos.mainOrLatest(ph)), d=(isDog&&CD._byId[dog])||{};
  var drive=f?dogPhotoId(f.drive_file_id):dogPhotoId(d.photo), day=todayLondon();
  if(!drive||!TOKEN){ say('This photo cannot be opened here. Sign in again and try.'); return; }
  say('Opening the photo\u2026');
@@ -3937,13 +4100,13 @@ async function photoEdit(dog,fileId,msg){
   await new Promise(function(ok,no){ img.onload=ok; img.onerror=no; img.src=url; });
  }catch(e){ say('The photo could not be opened for editing.'); return; }
  say('');
- var tour=photoTour(dog, f&&f.id);
+ var tour=photoTour(dog, f&&f.id, tb);
  var pic=await photoCrop(img,'',{canDelete:true, tour:tour.list.length?tour:null});
  if(!pic) return;   /* Cancel: nothing is saved */
  if(pic.galleryRemove&&pic.linkId){
-  if(await galleryEnd(dog, pic.linkId)) gallerySay(dog,'\u2713 Removed');
+  if(await galleryEnd(dog, pic.linkId, tb)) gallerySay(dog,'\u2713 Removed',tb);
   return; }
- if(pic.remove){ say('Removing the photo\u2026'); await clearCardPhoto(dog,f&&f.id); gallerySync(dog);
+ if(pic.remove){ say('Removing the photo\u2026'); await clearCardPhoto(dog,f&&f.id,tb); gallerySync(dog,tb); if(!isDog){ say('Photo removed'); return; }
   var gone=document.querySelector('.dc[data-dog="'+dog+'"]'), gm=gone&&gone.querySelector('[data-photo-msg]');
   if(gm) gm.textContent='Photo removed'; return; }
  if(pic.error){ say(pic.error); return; }
@@ -3953,13 +4116,15 @@ async function photoEdit(dog,fileId,msg){
  if(!(j.ok&&j.result&&j.result.id)){ say(notSavedMsg(j)); return; }
  var nid=j.result.id;
  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'edited-photo.jpg',taken_on:(f&&f.taken_on)||day,set_on:day,created_at:new Date().toISOString()});
- var add=async function(role){ var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:'CD Hub, Edited copy'});
+ var add=async function(role){ var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:'CD Hub, Edited copy'});
   if(!(k.ok&&k.result&&k.result.status==='saved')) throw new Error(sinkMsg(k));
-  if(role==='main') links.forEach(function(l){ if((l.from_table==='subject'||l.from_table==='subjects')&&l.from_id===dog&&l.role==='main'&&!l.to_date) l.to_date=dayMinus(day,1)<String(l.from_date||'')?day:dayMinus(day,1); });
-  links.push({id:k.result.id||'',from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()}); };
+  if(role==='main') links.forEach(function(l){ if(BLDPhotos.sameTable(l.from_table,tb)&&l.from_id===dog&&l.role==='main'&&!l.to_date) l.to_date=dayMinus(day,1)<String(l.from_date||'')?day:dayMinus(day,1); });
+  links.push({id:k.result.id||'',from_table:tb,from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()}); };
  var done='\u2713 Edited copy saved';
  try{
-  var gl=f?links.filter(function(l){ return (l.from_table==='subject'||l.from_table==='subjects')&&l.from_id===dog&&l.role==='gallery'&&l.to_id===f.id&&!l.to_date; })[0]:null;
+  /* items as dogs: the copy joins the gallery and the original's gallery link ends (the file is kept); off the dog card the copy
+     always becomes the main photo */
+  { var gl=f?links.filter(function(l){ return BLDPhotos.sameTable(l.from_table,tb)&&l.from_id===dog&&l.role==='gallery'&&l.to_id===f.id&&!l.to_date; })[0]:null;
   /* 17 Nov 2026 (the owner: "edits to photos not saving"): add the copy to the gallery FIRST and only then end the old photo,
      so a refused add never leaves the gallery a photo short (the old order ended 5 photos whose copies could not be added). */
   if(gl){ var y=dayMinus(day,1), to=String(gl.from_date||'').slice(0,10)<=y?y:day;
@@ -3969,9 +4134,11 @@ async function photoEdit(dog,fileId,msg){
    var endedAlready=e&&!e.ok&&e.code==='NOT_ALLOWED'&&/already ended/i.test(e.message||'');
    if(!endedOk&&!endedAlready) throw new Error(sinkMsg(e));
    gl.to_date=to; gl.end_reason=GAL_EDITED; }
-  if(!fileId||(ph.main&&f&&ph.main.id===f.id)) await add('main');
+  else if(!isDog) await add('gallery');
+  if(!isDog||!fileId||(ph.main&&f&&ph.main.id===f.id)) await add('main'); }
  }catch(err){ done='The edited copy is saved, but it is not shown yet: '+((err&&err.message)||'try again.'); }
- gallerySync(dog);
+ gallerySync(dog,tb);
+ if(!isDog){ if(galBox(dog,tb)) gallerySay(dog,done,tb); else say(done); return; }
  var again=galBox(dog); if(again&&fileId) again.open=true;
  var card=document.querySelector('.dc[data-dog="'+dog+'"]'), m=(again&&fileId)?again.querySelector('[data-gal-msg]'):card&&card.querySelector('[data-photo-msg]');
  if(m) m.textContent=done;
@@ -3980,7 +4147,14 @@ document.addEventListener('click',function(ev){
  var b=ev.target&&ev.target.closest?ev.target.closest('[data-gal-edit],[data-photo-edit]'):null; if(!b) return;
  ev.preventDefault();
  if(b.hasAttribute('data-photo-edit')){ var card=b.closest('.dc'); photoEdit(b.getAttribute('data-photo-edit'),'',card&&card.querySelector('[data-photo-msg]')); return; }
- var g=b.closest('details.gal'); photoEdit(g?g.getAttribute('data-dog'):'',b.getAttribute('data-gal-edit'),g&&g.querySelector('[data-gal-msg]'));
+ var g=b.closest('details.gal'); photoEdit(g?g.getAttribute('data-dog'):'',b.getAttribute('data-gal-edit'),g&&g.querySelector('[data-gal-msg]'),g&&g.getAttribute('data-gal-table'));
+});
+/* Edit photo beside a record's thumbnail (items): the same crop and edit step on its main photo */
+document.addEventListener('click',function(ev){
+ var b=ev.target&&ev.target.closest?ev.target.closest('[data-rec-edit]'):null; if(!b) return;
+ ev.preventDefault();
+ var box=b.parentNode;
+ photoEdit(b.getAttribute('data-rec-edit'),b.getAttribute('data-file')||'',box&&box.querySelector('[data-rec-msg]'),b.getAttribute('data-gal-table'));
 });
 /* Dates shown / hidden: saves this person's own row (photos.show_dates.owner) from today. One change a day: the settings
    list keeps one row per key per day, so a second change today is refused with a plain message.
@@ -4094,7 +4268,7 @@ function photoSquareB64(draw){
  for(var q=0.8;q>0.05;q=Math.round((q-0.1)*10)/10){ var u=c.toDataURL('image/jpeg',q); b=u.slice(u.indexOf(',')+1); if(b.length<=PHOTO_MAX_B64) return b; }
  return b.length<=PHOTO_MAX_B64?b:'';
 }
-/* The crop step. Resolves {mime,b64} on Save, null on Cancel. Drag to move, pinch / wheel / slider to zoom, Rotate 90. */
+/* The crop step. Resolves {mime,b64} on Save (and on Skip when opts.skip, uncropped), null on Cancel. Drag to move, pinch / wheel / slider to zoom, Rotate 90. */
 function photoCrop(src,was,opts){
  opts=opts||{};
  return new Promise(function(resolve){
@@ -4113,7 +4287,7 @@ function photoCrop(src,was,opts){
    +'<div class="pcrop-btns">'+(canRemove?'<button type="button" class="btn danger" data-crop-remove>Remove</button>':'')
    +'<button type="button" class="btn" data-crop-rotate>Rotate 90\u00b0</button><button type="button" class="btn" data-crop-reset>Reset</button><span class="pcrop-gap"></span>'
    +(opts.tour?'<button type="button" class="btn" data-crop-prev>Previous</button><button type="button" class="btn" data-crop-next>Next</button>':'')
-   +'<button type="button" class="btn" data-crop-cancel>Cancel</button><button type="button" class="btn yes" data-crop-use>Save</button></div></div>';
+   +'<button type="button" class="btn" data-crop-cancel>Cancel</button>'+(opts.skip?'<button type="button" class="btn" data-crop-skip>Skip</button>':'')+'<button type="button" class="btn yes" data-crop-use>Save</button></div></div>';
   document.body.appendChild(box);
   var view=box.querySelector('[data-crop-view]'), cv=box.querySelector('[data-crop-canvas]'), zoom=box.querySelector('[data-crop-zoom]');
   var bright=box.querySelector('[data-crop-bright]'), contrast=box.querySelector('[data-crop-contrast]'), sizeEl=box.querySelector('[data-crop-size]'), sizeT=0;
@@ -4157,6 +4331,9 @@ function photoCrop(src,was,opts){
   document.addEventListener('keydown',key,true); window.addEventListener('resize',fit);
   box.querySelector('[data-crop-rotate]').addEventListener('click',function(){ rot=(rot+1)%4; fit(); });
   box.querySelector('[data-crop-cancel]').addEventListener('click',function(){ done(null); });
+  /* Skip (opts.skip): the whole picture, shrunk but not cropped or edited */
+  var skipBtn=box.querySelector('[data-crop-skip]');
+  if(skipBtn) skipBtn.addEventListener('click',function(){ var b=photoFitB64(src); done(b?{mime:'image/jpeg',b64:b,skipped:true}:{error:'That picture is too large.'}); });
   var prevBtn=box.querySelector('[data-crop-prev]'), nextBtn=box.querySelector('[data-crop-next]'), remBtn=box.querySelector('[data-crop-remove]');
   if(prevBtn) prevBtn.addEventListener('click',function(){ go(-1); });
   if(nextBtn) nextBtn.addEventListener('click',function(){ go(1); });
@@ -4566,31 +4743,10 @@ function drawDogs(){
       +wForm(d,true)   /* Add weight opens in place (the owner 15 Nov 2026: tapping "no weight" jumped to the top) */
     +'</div></details>'
 
-    +'<details class="dcs meds"><summary>'
+    +'<details class="dcs meds" data-dog="'+esc(d.id)+'"><summary>'
       +'<svg class="ricon" aria-hidden="true"><use href="#i-pill"/></svg>'
       +'<span class="dcs-label" data-k="meds">'+(d.treats.length?'<b>'+d.treats.length+'</b> medication'+(d.treats.length!==1?'s':'')+lastOn(d.treats):'<span class="mut">no medications</span>')+'</span>'
-    +'</summary><div class="dcs-bd">'
-      +d.treats.map(function(t){
-        var medName=medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named');
-        return '<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(medName)+'</b>'
-          +(t.dose?'<span class="mut">'+esc(t.dose)+'</span>':'')
-          +(t.route?'<span class="pill">'+esc(t.route)+'</span>':'')
-          +(t.who?'<span class="mut" data-k="given">'+esc(t.who)+'</span>':'')
-        +'</div>';
-      }).join('')
-      +'<form class="dcs-form" onsubmit="return saveMed(event,\''+esc(d.id)+'\',\''+esc(d.id.replace(/^sub-/,''))+'\',this)">'
-        +'<div class="dcs-row">'
-          +'<label>Date<input type="date" name="on" value="'+todayLondon()+'" max="'+todayLondon()+'"></label>'
-          +'<label style="flex:2">Product<input type="text" name="product" placeholder="e.g. Nexgard" required></label>'
-        +'</div>'
-        +'<div class="dcs-row">'
-          +'<label>Dose<input type="text" name="dose" placeholder="e.g. 1 tablet"></label>'
-          +'<label>Route<select name="route"><option value="">—</option><option>Oral</option><option>Topical</option><option>Injection</option><option>Other</option></select></label>'
-        +'</div>'
-        +'<label>Note (optional)<input type="text" name="note" placeholder="e.g. with food"></label>'
-        +'<button type="submit">Add medication</button>'
-      +'</form>'
-    +'</div></details>'
+    +'</summary><div class="dcs-bd">'+medsBody(d)+'</div></details>'
 
 
     +'<div class="dcs dcs-line" data-k="chip">'
@@ -6029,7 +6185,7 @@ function hubSpan(items){
 }
 function hubBoxDraw(){
  var box=document.getElementById('hub-outbox');
- if(!box){ if(!document.body) return; box=document.createElement('div'); box.id='hub-outbox'; box.setAttribute('role','status'); document.body.insertBefore(box,document.body.firstChild); }
+ if(!box){ if(!document.body) return; box=document.createElement('div'); box.id='hub-outbox'; box.setAttribute('role','status'); box.setAttribute('aria-live','polite'); document.body.insertBefore(box,document.body.firstChild); }
  var items=hubList(HUB_BOX), rf=hubList(HUB_REFUSED), now=Date.now();
  var fresh=items.filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; }), old=items.length-fresh.length, h='', signIn=fresh.length&&!hubCanSend();
  if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+'>'+fresh.length+(hubStop?' paused. ':'')+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':'')+'</span>'
@@ -7193,8 +7349,11 @@ document.addEventListener('click',async function(ev){
  var key=b.getAttribute('data-jcal-done'), v=jobsV(), f=BLDJobCal.doneFields(v,key); if(!f) return;
  b.disabled=true; b.textContent='Saving\u2026';
  var r=await sinkSend({table:'check_log',action:'add_site',fields:f});
- if(r&&r.ok){
-  var res=r.result||{}, at=res.at||new Date().toISOString(), who=res.who||'', ids=f.dog_ids?f.dog_ids.split('|'):[''];
+ /* "Already in the records" (DUPLICATE) is a save: an earlier press got there first (owner 1 Dec 2026: the day stayed
+    unticked and the button came back). Tick the day the same way. */
+ var dup=!!(r&&r.ok===false&&r.code==='DUPLICATE');
+ if(r&&(r.ok||dup)){
+  var res=(r.ok&&r.result)||{}, at=res.at||new Date().toISOString(), who=res.who||'', ids=f.dog_ids?f.dog_ids.split('|'):[''];
   var rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[];
   if(res.session) rows.push({id:res.id||'',check_type_id:f.check_type_id,subject_id:'',covered_ids:res.covered_ids||f.dog_ids||'',exceptions:f.exceptions||'',outcome:f.outcome,how_recorded:'site_tap',taken_at:at,taken_by:who});
   else ids.forEach(function(d,i){ rows.push({id:(res.ids&&res.ids[i])||((res.id||'jcal')+'-'+i),check_type_id:f.check_type_id,subject_id:d,outcome:f.outcome,how_recorded:'site_tap',taken_at:at,taken_by:who}); });
@@ -7777,7 +7936,9 @@ if(typeof AdminView!=='undefined'){ PAGES.admin=function(){return AdminView.page
 /* photos: the dog card gallery for an item (galleryHtml / recThumbHtml with table 'items'), never a second copy */
 function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileRules,sinkSend:sinkSend,sinkPost:sinkPost,fileAdd:fileAddSure,redraw:function(){ go('items',false); },
  photos:{thumb:function(id){ return recThumbHtml('items',id); }, gallery:function(id,open){ return galleryHtml({id:id},recPhotos('items',id),'items',open); }, load:recThumbsLoad,
-  mainFile:function(id){ return BLDPhotos.mainOrLatest(recPhotos('items',id)); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
+  mainFile:function(id){ return BLDPhotos.mainOrLatest(recPhotos('items',id)); },
+  edit:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m&&dogPhotoId(m.drive_file_id)?'<button type="button" class="btn" data-rec-edit="'+esc(id)+'" data-gal-table="items" data-file="'+esc(m.id)+'">Edit photo</button><span class="mut" data-rec-msg aria-live="polite"></span>':''; },
+  crop:function(file){ return photoDecode(file).then(function(src){ return !src||src.error?src:photoCrop(src,file.size?photoBytes(file.size):'',{skip:true}); }); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
 if(typeof CDItems!=='undefined'){ PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']); }
 /* Money and Ideas: sections the owner named (14 Nov 2026) with nothing in them yet; shown only once the owner switches them on. */
 PAGES.money=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Money</h2><p class="mut">Nothing here yet.</p></section>'; };
