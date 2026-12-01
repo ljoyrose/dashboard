@@ -46,7 +46,7 @@ const actions = {
   add: 'staff-jobs › a dog scan shows that dog\'s jobs, groups them, and one tap saves as scanned',
   add_site: 'cdhub-job-calendar › Compliance opens with a calendar per daily job',
   add_session: 'cdhub-dog-card-1112 › Round present saves a check_log row',
-  add_many: 'cdhub-never-lose › temps first: a kept temperature reading is sent before older kept Present rows',
+  add_many: 'cdhub-never-lose › temps never wait for Present rows: a kept temperature reading goes in its own lane',
   correct: { none: 'no page sends it; corrections are sent as a corrects_id field (see the save audit, Present correction)', owner: 'unowned' },
   weighing: 'cdhub-dog-card-add-in-place › no weight: Add weight opens inside the card',
   vaccination: 'cdhub-dog-card-1112 › Add vaccination sends one row',

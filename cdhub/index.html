@@ -5518,37 +5518,38 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
    (the server finished and wrote the row after the phone had said "no answer"). No answer in 150 s = said plainly, may still have saved. */
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
-var sinkWaiting=0, sinkLine=[], sinkSending=[], sinkQ=[], sinkPumping=false, sinkNoMany=false;
+var sinkWaiting=0, sinkNoMany=false;
 /* LIST SAVES THE PHONE OUTLASTS (the owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet). The live
    script writes a list one row at a time, about 8 s a row, so a list of 20 took about 3 minutes while the phone waited
    2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
    SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 function sinkWaitMs(body){ return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0); }
-/* 20 Nov 2026: each waiting save's line says "Waiting, N ahead", then "saving..." once it is sent (was "saving..." for minutes). */
-function sinkTell(){ sinkLine.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||sinkSending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }
-/* TEMPS FIRST (the owner 28 Nov 2026: "temps are not getting through"): a temperature reading goes ahead of every waiting
-   save that is not a temperature (a Present row, a job), behind other temperatures, so a long line never holds one back. */
+/* TWO LANES (the owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save").
+   Temperature readings go in one lane, everything else (a Present row, a job, a move) in the other. Each lane sends one
+   request at a time and waits only for its own, so a slow round of temperatures never holds up a presence tap, nor the
+   reverse. A save that meets the other lane's write is answered BUSY and is sent again by itself (sinkFetchBusy). */
+var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false}};
 function sinkHot(b){ return !!(b&&b.table==='area_reading'); }
-function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'';
- var cold=sinkHot(body)?sinkQ.filter(function(q){ return !sinkHot(q.body); }).map(function(q){ return q.body.request_id; }):[];
- var li=cold.length?sinkLine.indexOf(cold[0]):-1; if(li>=0) sinkLine.splice(li,0,rid); else sinkLine.push(rid); sinkTell();
- var p=new Promise(function(res){ var item={body:body,url:url,res:res}, at=-1;
-  if(sinkHot(body)) for(var i=0;i<sinkQ.length;i++){ if(!sinkHot(sinkQ[i].body)){ at=i; break; } }
-  if(at<0) sinkQ.push(item); else sinkQ.splice(at,0,item); });
- var done=function(){ sinkWaiting--; var i=sinkLine.indexOf(rid); if(i>=0) sinkLine.splice(i,1); sinkTell(); };
- p.then(done,done); sinkPump(); return p; }
-/* One request at a time from this phone. ONE REQUEST FOR A ROUND (OV12 20 Nov 2026): when several plain adds are waiting
+function sinkLaneOf(b){ return sinkHot(b)?SINK_LANES.hot:SINK_LANES.cold; }
+/* 20 Nov 2026: each waiting save's line says "Waiting, N ahead" (in its own lane), then "saving..." once it is sent. */
+function sinkTell(){ [SINK_LANES.hot,SINK_LANES.cold].forEach(function(L){ L.line.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||L.sending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }); }
+function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'', L=sinkLaneOf(body);
+ L.line.push(rid); sinkTell();
+ var p=new Promise(function(res){ L.q.push({body:body,url:url,res:res}); });
+ var done=function(){ sinkWaiting--; var i=L.line.indexOf(rid); if(i>=0) L.line.splice(i,1); sinkTell(); };
+ p.then(done,done); sinkPump(L); return p; }
+/* One request at a time per lane. ONE REQUEST FOR A ROUND (OV12 20 Nov 2026): when several plain adds are waiting in a lane
    (a round typed faster than it saves), up to SINK_MANY_MAX (6) go together as one list save; each keeps its own request id and gets its
    own answer. A script that does not know list saves yet (before v24) answers BAD_REQUEST once, and they go one by one. */
-function sinkPump(){ if(sinkPumping) return; sinkPumping=true;
+function sinkPump(L){ if(L.pumping) return; L.pumping=true;
  /* Wait until this turn's saves are all queued (Send now puts the whole outbox on the queue, then one list goes). */
- Promise.resolve().then(sinkDrain); }
-async function sinkDrain(){ try { while(sinkQ.length){
-  var first=sinkQ[0], group=[first];
-  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<sinkQ.length&&group.length<SINK_MANY_MAX;i++){ var q=sinkQ[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
-  sinkQ.splice(0,group.length);
-  var lead=group.map(function(q){ return q.body.request_id; }); sinkSending=lead; sinkTell();
+ Promise.resolve().then(function(){ return sinkDrain(L); }); }
+async function sinkDrain(L){ try { while(L.q.length){
+  var first=L.q[0], group=[first];
+  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<L.q.length&&group.length<SINK_MANY_MAX;i++){ var q=L.q[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
+  L.q.splice(0,group.length);
+  L.sending=group.map(function(q){ return q.body.request_id; }); sinkTell();
   if(group.length===1){ var j1; try{ j1=await sinkFetchBusy(first.body,first.url,0); }catch(e){ j1={ok:false,code:'NETWORK'}; } first.res(j1); continue; }
   var many={v:1,request_id:sinkRid(),code:first.body.code,action:'add_many',items:group.map(function(q){ var it={request_id:q.body.request_id,table:q.body.table,fields:q.body.fields}; if(q.body.values!=null) it.values=q.body.values; return it; })};   /* form answers go with their item */
   if(first.body.google_token) many.google_token=first.body.google_token;
@@ -5556,10 +5557,10 @@ async function sinkDrain(){ try { while(sinkQ.length){
   if(j&&j.ok&&j.result&&Array.isArray(j.result.items)){
    var by={}; j.result.items.forEach(function(x){ if(x&&x.request_id) by[x.request_id]=x; });
    group.forEach(function(q){ var x=by[q.body.request_id]; q.res(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields,duplicate_of:x.duplicate_of}); });
-  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; sinkQ=group.concat(sinkQ); }   /* a script with no list save yet ('Unknown action'): nothing was saved and nothing is refused; the same entries go one by one */
+  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; L.q=group.concat(L.q); }   /* a script with no list save yet ('Unknown action'): nothing was saved and nothing is refused; the same entries go one by one */
   else group.forEach(function(q){ q.res(j); });
  }
- } finally { sinkSending=[]; sinkPumping=false; if(sinkQ.length) sinkPump(); } }
+ } finally { L.sending=[]; L.pumping=false; if(L.q.length) sinkPump(L); } }
 /* leaving the page while saves wait their turn would drop them (OV12 16 Nov 2026): the browser asks "Leave site?" first */
 window.addEventListener('beforeunload',function(e){ if(sinkWaiting>0){ e.preventDefault(); e.returnValue=''; return ''; } });
 /* Two people saving at once (the owner 16 Nov 2026): BUSY means the script wrote nothing, so the same save (same request id)
