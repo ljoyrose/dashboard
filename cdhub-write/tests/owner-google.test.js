@@ -77,11 +77,35 @@ test('HUB_CLIENT_ID not set: the Google route is off, Google is never asked, cod
   assert.equal(save(env, req(env)).ok, true);
 });
 
-test('Google unreachable: plain message and nothing saved; with a code it falls back to the code', () => {
+// 1 Dec 2026: the owner, signed in, found her readings saved under the remembered staff code. An unanswered Google
+// check no longer falls back to the code: nothing is saved, the page keeps the save and sends it again.
+test('Google unreachable: plain message and nothing saved, with or without a code (never saved under the code) @regression', () => {
   const env = env0(); env.google = null;
-  const r = save(env, noCode(env, { google_token: OWNER_TOKEN }));
-  assert.equal(r.code, 'GOOGLE_UNREACHABLE');
-  assert.equal(save(env, req(env, { google_token: OWNER_TOKEN })).ok, true);
+  const before = env.text('BLD-area_reading.csv');
+  assert.equal(save(env, noCode(env, { google_token: OWNER_TOKEN })).code, 'GOOGLE_UNREACHABLE');
+  assert.equal(save(env, req(env, { google_token: OWNER_TOKEN })).code, 'GOOGLE_UNREACHABLE');
+  assert.equal(env.text('BLD-area_reading.csv'), before);
+});
+
+test('a busy Google answer is not remembered: the next save checks again and goes under the owner @regression', () => {
+  const env = env0();
+  env.googleBusy = true;
+  assert.equal(save(env, req(env, { google_token: OWNER_TOKEN })).code, 'GOOGLE_UNREACHABLE');
+  env.googleBusy = false;
+  const r = save(env, req(env, { google_token: OWNER_TOKEN }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(JSON.stringify(lastRow(env)).includes('Olive Owner'), 'saved under the owner, not the code');
+  assert.equal(r.result.saved_via, undefined);
+});
+
+test('a Google account that is not an owner, with a code: saved under the code and the answer says so (saved_via) @regression', () => {
+  const env = env0();
+  const out = JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(req(env, { google_token: STRANGER_TOKEN })) } }).getContent());
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(out.result.saved_via, 'code');
+  const owner = JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(req(env, { google_token: OWNER_TOKEN, fields: { area_id: 'area-t2', min_c: '20.0', max_c: '22.0' } })) } }).getContent());
+  assert.equal(owner.ok, true, JSON.stringify(owner));
+  assert.equal(owner.result.saved_via, undefined, 'an owner save is not marked');
 });
 
 test('the check is cached briefly: a second save does not ask Google again', () => {
