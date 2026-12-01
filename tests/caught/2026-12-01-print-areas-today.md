@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The Areas and dogs print had no temperatures, checks or notes for today and left out places that take no dogs | "Areas and dogs print shows today: temperatures, room checks, checks and notes per dog, and a corridor" (tests/mocked/print-areas-dogs-today.spec.js) |

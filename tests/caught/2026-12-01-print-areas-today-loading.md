@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The Areas and dogs print could be printed before today's records loaded, with no sign they were missing | "Areas and dogs print: a failed read of the checks says the records are not loaded" (tests/mocked/print-areas-dogs-today.spec.js) |
