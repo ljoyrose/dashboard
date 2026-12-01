@@ -54,6 +54,6 @@ test.describe('CD Hub headings', () => {
     expect(await chip.evaluate((b) => getComputedStyle(b).opacity)).toBe('1');
     await chip.click();
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
-    expect(await chip.evaluate((b) => getComputedStyle(b, '::after').content)).toContain('✓');
+    expect(await chip.evaluate((b) => getComputedStyle(b, '::before').content)).toContain('✓'); // the house tick before the label (15 Nov 2026)
   });
 });

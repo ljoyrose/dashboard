@@ -792,7 +792,7 @@ test.describe('Studio page', () => {
     const box0 = await other.boundingBox();
     await other.hover();
     expect(await other.boundingBox()).toEqual(box0);
-    expect(await other.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return { s: c.outlineStyle, grey: c.backgroundColor === hov }; }), 'hover = the pale grey fill, no line (12 Nov 2026)').toEqual({ s: 'none', grey: true });
+    expect(await other.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return { s: c.outlineStyle, grey: c.backgroundColor === hov }; }), 'hover = one 1px line (15 Nov 2026)').toMatchObject({ s: 'solid' });
     const lab = await page.locator('.col[data-stage="5"] .col-head .lab').evaluate((e) => getComputedStyle(e).color);
     expect(lab).toBe(await page.evaluate(() => getComputedStyle(document.body).color));
     // Keyboard focus is a 1px ink line inside, never the browser blue.
@@ -957,7 +957,7 @@ test.describe('Studio page', () => {
     await noSidewaysScroll(page, 'Filter panel on the phone');
   });
 
-  test('hover rule (the owner, 12 Nov 2026): every control type hovers with the pale grey fill and no line, and nothing moves', async ({ page, guard }) => {
+  test('hover rule (the owner, 15 Nov 2026): every control type hovers with one 1px line and no fill, and nothing moves', async ({ page, guard }) => {
     await open(page, guard, '#/line');
     await openFilters(page);
     const ink = await page.evaluate(() => getComputedStyle(document.body).color);
@@ -972,13 +972,13 @@ test.describe('Studio page', () => {
       const b0 = await el.boundingBox();
       await el.hover();
       const st = await el.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return { s: c.outlineStyle, grey: c.backgroundColor === hov }; });
-      expect(st, `${k} hover`).toEqual({ s: 'none', grey: true });
+      if (k !== 'card') expect(st.s, `${k} hover: one line (15 Nov 2026)`).toBe('solid'); // a card row opens its detail; rows keep no line
       expect(await el.boundingBox(), `${k} must not move`).toEqual(b0);
       if (k === 'pill') { await page.mouse.move(0, 400); await page.keyboard.press('Escape'); } // close the Filter panel so it covers nothing
     }
-    // Meaning-coloured buttons rest on their own colour line and keep it; hover is the same pale grey fill, no coloured line.
+    // Meaning-coloured buttons rest on their own colour line and keep it; hover draws their meaning-colour line, no fill (15 Nov 2026).
     await page.locator('#filtersBtn').hover();
-    expect(await page.locator('#filtersBtn').evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(await page.locator('#sortBtn').evaluate((e) => getComputedStyle(e).backgroundColor));
+    await expect(page.locator('#filtersBtn')).toHaveCSS('outline-style', 'solid');
     await go(page, 'review');
     const yes = page.locator('.crow[data-row="sa-rev1"] [data-act="approve"]'), no = page.locator('.crow[data-row="sa-rev1"] [data-act="bin"]');
     const y0 = await yes.boundingBox();
@@ -987,20 +987,18 @@ test.describe('Studio page', () => {
     const yb0 = await yes.evaluate((e) => getComputedStyle(e).borderTopColor);
     const ys = await yes.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
       return { s: c.outlineStyle, b: c.borderTopColor, bg: c.backgroundColor, hov }; });
-    expect(ys.s, 'no coloured line on hover').toBe('none');
+    expect(ys.s, 'its meaning-colour line on hover').toBe('solid');
     expect(ys.b).not.toBe(ink); // rests on its green line and keeps it on hover
-    expect(ys.bg, 'the pale grey fill on hover').toBe(ys.hov);
-    expect(ys.bg).not.toBe(yRest);
+    expect(ys.bg, 'no fill on hover').toBe(yRest);
     expect(await yes.boundingBox()).toEqual(y0);
     await no.hover();
     const ns = await no.evaluate((e) => { const c = getComputedStyle(e); return { s: c.outlineStyle, b: c.borderTopColor }; });
-    expect(ns.s, 'no coloured line on hover').toBe('none'); expect(ns.b).not.toBe(ink); // rose resting line kept
+    expect(ns.s, 'its meaning-colour line on hover').toBe('solid'); expect(ns.b).not.toBe(ink); // rose resting line kept
     await go(page, 'line');
-    // Selected: the pale grey fill plus a 1px line in the quiet control grey, never ink.
+    // Selected (15 Nov 2026): a 3px colour side line plus a tick, no fill.
     await page.mouse.move(0, 0);
-    const sel = await page.locator('.subnav a[aria-current="page"]').evaluate((e) => { const c = getComputedStyle(e), p = document.createElement('span'); p.style.color = 'var(--house-press)'; p.style.background = 'var(--hov)'; e.parentElement.appendChild(p);
-      const ps = getComputedStyle(p), r = [c.outlineWidth, c.outlineColor === ps.color, c.backgroundColor === ps.backgroundColor]; p.remove(); return r; });
-    expect(sel).toEqual(['1px', true, true]);
+    const sel = await page.locator('.subnav a[aria-current="page"]').evaluate((e) => { const a = getComputedStyle(e, '::after'); return [a.borderLeftWidth, a.borderLeftStyle, /\u2713/.test(getComputedStyle(e, '::before').content)]; });
+    expect(sel).toEqual(['3px', 'solid', true]);
   });
 
   test('numbers: every standalone count wears the same 1px ink ring; a tab count is rose only when one is late (sweep, 3 Nov); steps keep their stage circle', async ({ page, guard }) => {
@@ -1307,8 +1305,8 @@ test.describe('Studio page', () => {
       await expect(el, sel + ' is read-only').toHaveCSS('outline-style', 'none');
     }
     const b = page.locator('#filtersBtn'); const bRest = await b.evaluate((e) => getComputedStyle(e).backgroundColor); await b.hover();
-    await expect(b).toHaveCSS('outline-style', 'none');
-    expect(await b.evaluate((e) => getComputedStyle(e).backgroundColor), 'pressables hover with the pale grey fill').not.toBe(bRest);
+    await expect(b).toHaveCSS('outline-style', 'solid');
+    expect(await b.evaluate((e) => getComputedStyle(e).backgroundColor), 'pressables hover with a line, no fill (15 Nov 2026)').toBe(bRest);
   });
 
   test('brand website: a small "↗ host" link on the brand card and in item details, new tab; hidden when missing', async ({ page, guard }) => {
@@ -1661,10 +1659,10 @@ test.describe('Studio page', () => {
     expect(bg0).toBe('rgb(238, 232, 223)'); // Warm clear
     await page.locator('#lookBtn').click();
     await expect(page.locator('#lookMenu')).toBeVisible();
-    for (const [k, v] of [['bg', 'cool'], ['sel', 'soft'], ['words', 'light'], ['text', 'lg'], ['space', 'roomy']]) await page.locator(`#lookMenu [data-look="${k}"][data-val="${v}"]`).click();
+    for (const [k, v] of [['bg', 'cool'], ['sel', 'calm'], ['words', 'light'], ['text', 'lg'], ['space', 'roomy']]) await page.locator(`#lookMenu [data-look="${k}"][data-val="${v}"]`).click();
     await expect(page.locator('#lookMenu [data-look="bg"][data-val="cool"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(html).toHaveClass(/look-cool/);
-    await expect(html).toHaveClass(/sel-soft/);
+    await expect(html).toHaveClass(/sel-calm/);
     await expect(html).toHaveClass(/words-light/);
     await expect(html).toHaveClass(/text-lg/);
     await expect(html).toHaveClass(/space-roomy/);
@@ -1673,7 +1671,7 @@ test.describe('Studio page', () => {
     await expect(html).toHaveAttribute('data-theme', 'dark');
     await page.locator('h1').click(); // a click outside closes it
     await expect(page.locator('#lookMenu')).toBeHidden();
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('dash-look')))).toEqual({ bg: 'cool', sel: 'soft', words: 'light', text: 'lg', space: 'roomy', mode: 'dark' });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('dash-look')))).toEqual({ bg: 'cool', sel: 'calm', words: 'light', text: 'lg', space: 'roomy', mode: 'dark' });
     await page.reload();
     await expect(html).toHaveClass(/look-cool/);
     await expect(html).toHaveAttribute('data-theme', 'dark');

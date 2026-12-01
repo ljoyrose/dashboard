@@ -42,7 +42,6 @@
   /* Coloured words are the darker set (Look › Coloured words › Lighter swaps it). */
   :root, :root[data-theme] { --ljr-2-text: var(--w2); --ljr-3-text: var(--w3); --ljr-4-text: var(--w4); --ljr-5-text: var(--w5); --ljr-6-text: var(--w6); --ljr-7-text: var(--w7); }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ljr-2-text: var(--w2); --ljr-3-text: var(--w3); --ljr-4-text: var(--w4); --ljr-5-text: var(--w5); --ljr-6-text: var(--w6); --ljr-7-text: var(--w7); } }
-  :root.sel-soft { --sel-bd: var(--house-press); --sel-fill: var(--hov); }   /* grey too (the owner, 12 Nov 2026): no purple on hover or selected */
   html.text-lg body { zoom: 1.12; } html.text-xl body { zoom: 1.25; }
   html.space-roomy body { line-height: 1.75; } html.space-roomy .crow { padding-top: 14px; padding-bottom: 14px; } html.space-roomy .col-list { gap: 16px; }
   * { box-sizing: border-box; }
@@ -65,7 +64,7 @@
   .subnav a { text-decoration: none; font-size: var(--fs-small); font-weight: 600; padding: 7px 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); display: inline-flex; gap: 6px; align-items: center; color: var(--ink); min-height: 44px; box-sizing: border-box; }
   /* Hover rule (the owner, 12 Nov 2026): hover and tap = the pale grey fill, no line; selected = the same fill plus the 1px quiet grey line inside (never purple, never ink). Nothing moves. Keyboard focus keeps the ink line. */
   .subnav a[aria-current="page"], .pill.on, .ch.on, .fbtn.on, .vsw button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--sel-fill); outline: 1px solid var(--sel-bd); outline-offset: -1px; }
-  @media (hover: hover) { .pill:hover, .btn:hover, .ch:hover, .lk:hover, .more:hover, .undo:hover, .fbtn:hover, .subnav a:hover, .vsw button:hover, .seg button:hover, .achip:hover, .ico:hover, a.tag:hover, .chk li button:hover, .room:hover, .col-list .crow:hover { background:var(--hov); } }
+  @media (hover: hover) { .pill:hover, .btn:hover, .ch:hover, .lk:hover, .more:hover, .undo:hover, .fbtn:hover, .subnav a:hover, .vsw button:hover, .seg button:hover, .achip:hover, .ico:hover, a.tag:hover, .chk li button:hover, .room:hover, .col-list .crow:hover { outline: 1px solid var(--hov-line); outline-offset: -1px; } :root.sel-calm :is(.pill, .btn, .ch, .lk, .more, .undo, .fbtn, .subnav a, .vsw button, .seg button, .achip, .ico, a.tag, .chk li button, .room, .col-list .crow):hover { background: var(--hov); } }
   .n:empty { display: none; }
   /* Counts: the house count pill (../house.css, 30 x 22). Studio's counts wear an ink ring; "needs you" counts the rose ring + tint. */
   .cnt, .fbtn .n:not(:empty) { border-color: var(--ink); }
@@ -235,7 +234,8 @@
   :root.look-cool .ch, :root.look-cool .tag, :root.look-cool .fbtn, :root.look-cool .pill { background: var(--chip); }
   /* Hover and selected still show the pale grey fill in the cool look (12 Nov 2026). */
   :root.look-cool :is(.ch, .fbtn, button.pill, a.pill).on { background: var(--sel-fill); }
-  @media (hover: hover) { :root.look-cool :is(.ch, .fbtn, button.pill, a.pill, button.tag, a.tag):hover { background: var(--hov); } }
+  @media (hover: hover) { :root.look-cool :is(.ch, .fbtn, button.pill, a.pill, button.tag, a.tag):hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(:root.look-cool :is(.ch, .fbtn, button.pill, a.pill, button.tag, a.tag):hover){background:var(--hov)} }
   /* Look menu (header palette button). Stored in localStorage 'dash-look' so other hubs can read it. */
   #lookMenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(340px, calc(100vw - 32px)); background: var(--card); border: 1px solid var(--bd); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   #lookMenu .lrow { display: flex; flex-direction: column; gap: 4px; }
@@ -377,7 +377,7 @@
   .btn.yes, .acts .btn.yes { --hmc: var(--house-ok); border-color: var(--hmc); } .btn.no, .acts .btn.no { --hmc: var(--house-risk); border-color: var(--hmc); } /* rest on their own colour line; hover is the grey fill */
   .fbar .sbox { font-weight: 400; }
   @media (max-width: 544px) { .btn, a.pill, button.pill, .ch, .fbtn, .achip, .seg button, .vsw button, .undo, .lk, .ico, .more, .chk li button, button.tag, a.tag, .fbar .sbox { min-height: 44px; } .ico, .lk { min-width: 44px; height: 44px; } }
-  @media (hover: hover) { .btn:hover, a.pill:hover, button.pill:hover, .ch:hover, .fbtn:hover, .achip:hover, .seg button:hover, .vsw button:hover, .undo:hover, .lk:hover, .ico:hover, .more:hover, .chk li button:hover, button.tag:hover, a.tag:hover, .col-list .crow:hover, .subnav a:hover { background:var(--hov); } }
+  @media (hover: hover) { .btn:hover, a.pill:hover, button.pill:hover, .ch:hover, .fbtn:hover, .achip:hover, .seg button:hover, .vsw button:hover, .undo:hover, .lk:hover, .ico:hover, .more:hover, .chk li button:hover, button.tag:hover, a.tag:hover, .subnav a:hover, .col-list .crow:hover { outline: 1px solid var(--hov-line); outline-offset: -1px; } :root.sel-calm :is(.btn, a.pill, button.pill, .ch, .fbtn, .achip, .seg button, .vsw button, .undo, .lk, .ico, .more, .chk li button, button.tag, a.tag, .subnav a, .col-list .crow):hover { background: var(--hov); } }
   /* Meaning-coloured buttons keep their icon colour; hover is the same grey fill as every control (../house.css, 12 Nov 2026). */
   .btn.yes .ti, .acts .btn.yes .ti { color: var(--ljr-5-text); } .btn.no .ti, .acts .btn.no .ti { color: var(--ljr-2-text); }
   .fbtn .n.wide { width: auto; padding: 0 6px; }
@@ -557,16 +557,16 @@
   function money(n) { return '£' + (Math.round((Number(n) || 0) * 100) / 100); }
 
   /* ---------- Look (header palette menu): one JSON in localStorage 'dash-look' so other hubs can read it later ----------
-   * { bg: warm|cool, sel: line|soft, words: dark|light, text: n|lg|xl, space: n|roomy, mode: device|light|dark }.
+   * { bg: warm|cool, sel: side|cline|calm, words: dark|light, text: n|lg|xl, space: n|roomy, mode: device|light|dark }.
    * Classes on <html>; stage colours, brand dots and the red "needs you" never change. */
-  var LOOKS = [['bg', 'Background', [['warm', 'Warm clear'], ['cool', 'Cool clear']]], ['sel', 'Selected', [['line', 'Outline'], ['soft', 'Soft tint']]],
+  var LOOKS = [['bg', 'Background', [['warm', 'Warm clear'], ['cool', 'Cool clear']]], ['sel', 'Selected', [['side', 'Colour side line'], ['cline', 'Colour line'], ['calm', 'Calm']]],
     ['words', 'Coloured words', [['dark', 'Darker'], ['light', 'Lighter']]], ['text', 'Text', [['n', 'Normal'], ['lg', 'Larger'], ['xl', 'Largest']]],
     ['space', 'Spacing', [['n', 'Normal'], ['roomy', 'Roomy']]], ['mode', 'Mode', [['device', 'Device'], ['light', 'Light'], ['dark', 'Dark']]]];
   var look = (function () { try { var o = JSON.parse(localStorage.getItem('dash-look') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
   function lookOf(k) { var l = LOOKS.filter(function (x) { return x[0] === k; })[0]; return l[2].some(function (x) { return x[0] === look[k]; }) ? look[k] : l[2][0][0]; }
   function applyLook() {
     var r = document.documentElement, c = r.classList, t = lookOf('text'), m = lookOf('mode');
-    c.toggle('look-cool', lookOf('bg') === 'cool'); c.toggle('sel-soft', lookOf('sel') === 'soft'); c.toggle('words-light', lookOf('words') === 'light');
+    c.toggle('look-cool', lookOf('bg') === 'cool'); c.toggle('sel-line', lookOf('sel') === 'cline'); c.toggle('sel-calm', lookOf('sel') === 'calm'); c.toggle('words-light', lookOf('words') === 'light');
     c.toggle('text-lg', t === 'lg'); c.toggle('text-xl', t === 'xl'); c.toggle('space-roomy', lookOf('space') === 'roomy');
     if (m === 'device') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', m);
   }

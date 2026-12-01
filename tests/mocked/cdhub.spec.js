@@ -525,13 +525,15 @@ test.describe('CD Hub house look', () => {
           await expect.poll(where, { timeout: 3000 }).not.toEqual([0, 0, 0, 0]);
           before = await where();
         }
+        const restBg = await el.evaluate((e) => getComputedStyle(e).backgroundColor);
         await el.hover();
         const hv = await el.evaluate((e) => { const s = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
           return { os: s.outlineStyle, bw: s.borderTopWidth, bg: s.backgroundColor, hov }; });
         // the owner (12 Nov 2026): "purple outline on hover/click is a lot". Every control, the fold chevron too, hovers with the pale
         // grey fill and no line.
-        expect({ os: hv.os, bw: hv.bw }, `${tab} control ${i}`).toEqual({ os: 'none', bw: '1px' });
-        expect(hv.bg, `${tab} control ${i}: the pale grey fill on hover`).toBe(hv.hov);
+        // The owner (15 Nov 2026; replaces 12 Nov grey): one 1px line inside, no fill.
+        expect({ os: hv.os, bw: hv.bw }, `${tab} control ${i} ${await el.evaluate((e) => e.className)}`).toEqual({ os: 'solid', bw: '1px' });
+        expect(hv.bg, `${tab} control ${i}: no fill on hover`).toBe(restBg);
         expect(await where(), `${tab} control ${i}: nothing moves`).toEqual(before);
         await page.mouse.move(0, 0);
       }

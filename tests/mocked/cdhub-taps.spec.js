@@ -127,8 +127,8 @@ test.describe('CD Hub: every small control answers a tap', () => {
 });
 
 // Found by the hover test on 20 Nov 2026 (JOB CDH-HT.1): the "choose a rule" list on Compliance was the one list on the
-// hub with no hover fill. House rule (the owner, 12 Nov 2026): hover shows the pale grey fill, no line.
-test('Compliance: the "choose a rule" list shows the pale grey fill on hover, and no line', async ({ page }) => {
+// hub with no hover look. House rule (the owner, 15 Nov 2026; replaces the 12 Nov grey fill): hover shows one 1px colour line, no fill.
+test('Compliance: the "choose a rule" list shows the 1px line on hover, and no fill', async ({ page }) => {
   await signIn(page);
   await open(page, 'compliance');
   const list = page.locator('#brKey');
@@ -137,7 +137,8 @@ test('Compliance: the "choose a rule" list shows the pale grey fill on hover, an
   await list.scrollIntoViewIfNeeded();
   await list.hover();
   await expect(list).toHaveCSS('background-color', grey);
-  await expect(list).toHaveCSS('outline-style', 'none');
+  await expect(list).toHaveCSS('outline-style', 'solid');
+  await expect(list).toHaveCSS('outline-width', '1px');
 });
 
 // Found by the click-crawl on 20 Nov 2026 (JOB CDH-HT.1): Sign out pressed while the hub was still reading left an error

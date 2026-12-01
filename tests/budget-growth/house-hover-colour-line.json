@@ -1,0 +1,2 @@
+{"studio": 7000, "home": 7000, "cdhub": 7000, "factory": 7000, "food": 7000, "marketplace": 7000, "money": 7000, "privacy": 7000,
+ "why": "Hover and selected (the owner, 15 Nov 2026), branch claude/hover-colour-line-2: house.css section 5 rewritten (1px section-colour hover line, 3px colour side line + tick for selected, Colour side line / Colour line / Calm looks), section colour variables per data-slot, tokens.css --house-sel-side and --house-sel-tick: about 5.1 KB in house.css and tokens.css, plus up to 1.2 KB of page hover rules split into line + calm fill."}

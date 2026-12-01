@@ -172,17 +172,23 @@ test.describe('Money Hub look: house hover rule (hover = selected; nothing ever 
           expect(await el.locator('.bar').evaluate((e) => getComputedStyle(e).width), where).toBe('40px'); // only the colour bar widens
           continue;
         }
-        expect(got.os, `${where} draws no line on hover`).toBe('none');
-        expect(got.bg, `${where} hover is the pale grey fill (12 Nov 2026)`).toBe(got.want.fill);
-        expect(restBg, `${where} rests without that fill`).not.toBe(got.want.fill);
+        // The owner (15 Nov 2026; replaces 12 Nov grey): one 1px line inside, no fill.
+        if (kind === 'frame') { // the dark frame keeps its own quiet fill, no line
+          expect(got.os, `${where} draws no line on the frame`).toBe('none');
+          expect(got.bg, `${where} the frame's quiet fill`).toBe(got.want.fill);
+          continue;
+        }
+        expect(got.os, `${where} draws one line on hover`).toBe('solid');
+        expect(got.ow, `${where} the hover line is 1px`).toBe('1px');
+        expect(got.bg, `${where} hover adds no fill`).toBe(restBg);
       }
     });
   }
 
-  test('selected: sub-tab = the pale grey fill + a 1px quiet grey line (never ink); the selected bottom tab only widens its colour bar', async ({ page }) => {
+  test('selected: sub-tab = a 3px colour side line + a tick, no fill (15 Nov 2026); the selected bottom tab only widens its colour bar', async ({ page }) => {
     await open(page, 'light');
     await go(page, 'todo');
-    const look = (sel) => page.locator(sel).evaluate((e) => { const cs = getComputedStyle(e); return [cs.outlineStyle, cs.outlineWidth, cs.outlineOffset, cs.outlineColor, cs.backgroundColor]; });
+    const look = (sel) => page.locator(sel).evaluate((e) => { const cs = getComputedStyle(e), a = getComputedStyle(e, '::after'); return [a.borderLeftWidth, a.borderLeftStyle, /\u2713/.test(getComputedStyle(e, '::before').content), cs.backgroundColor]; });
     const sub = await look('.subnav a[aria-current="page"]');
     await page.mouse.move(0, 0); // nothing hovered: the bar must be wide because it is selected
     await settle(page.locator('nav.main a[aria-current="page"]'));
@@ -193,9 +199,9 @@ test.describe('Money Hub look: house hover rule (hover = selected; nothing ever 
     });
     const want = await page.evaluate(() => {
       const p = (prop, val) => { const d = document.createElement('i'); d.style[prop] = val; document.body.appendChild(d); const o = getComputedStyle(d)[prop]; d.remove(); return o; };
-      return [p('color', 'var(--house-press)'), p('backgroundColor', 'var(--hov)')];
+      return [p('backgroundColor', 'var(--card)')];
     });
-    expect(sub).toEqual(['solid', '1px', '-1px', ...want]);
+    expect(sub).toEqual(['3px', 'solid', true, ...want]);
     expect(tab.os).toBe('none');
     expect(tab.bg).toBe(tab.card);
     expect(tab.bar).toBe('40px');

@@ -283,8 +283,9 @@ test.describe('Factory look: hover = the pale grey fill, no line (the owner, 12 
         const b = await look(el);
         a.box = a2.box;
         expect(b.box, `${k} must not move`).toEqual(a.box);
-        expect(b.os, `${k} draws no line on hover`).toBe('none');
-        expect(b.bg, `${k} hover is the pale grey fill`).toBe(b.hov);
+        // The owner (15 Nov 2026; replaces 12 Nov grey): a control hovers with one 1px line inside, no fill; date labels are not controls.
+        if (!/^(late|soon|date)$/.test(k)) expect(b.os, `${k} draws one line on hover`).toBe('solid');
+        expect(b.bg, `${k} hover adds no fill`).toBe(a.bg);
         if (k in meaning) {
           expect(a.bc, `${k} rests on its own colour line`).toBe(a.mc);
           expect(b.bc, `${k} keeps its resting colour line on hover`).toBe(a.bc);
@@ -295,14 +296,14 @@ test.describe('Factory look: hover = the pale grey fill, no line (the owner, 12 
     });
   }
 
-  test('selected = the pale grey fill + a 1px quiet grey line (never ink); keyboard focus is a 1px ink line inside', async ({ page, guard }) => {
+  test('selected = a 3px colour side line + a tick, no fill (15 Nov 2026); keyboard focus is a 1px ink line inside', async ({ page, guard }) => {
     await open(page, guard, '#/do');
     const ink = await page.evaluate(() => getComputedStyle(document.body).color);
     await page.mouse.move(0, 0);
     const on = page.locator('#view [data-fx="app"].on');
-    const sel = await on.evaluate((e) => { const c = getComputedStyle(e), p = document.createElement('span'); p.style.color = 'var(--house-press)'; p.style.background = 'var(--hov)'; e.parentElement.appendChild(p);
-      const ps = getComputedStyle(p), press = ps.color, hov = ps.backgroundColor; p.remove(); return [c.outlineWidth, c.outlineStyle, c.outlineOffset, c.outlineColor === press, c.backgroundColor === hov]; });
-    expect(sel).toEqual(['1px', 'solid', '-1px', true, true]);
+    const sel = await on.evaluate((e) => { const c = getComputedStyle(e), a = getComputedStyle(e, '::after'), t = getComputedStyle(e, '::before'), p = document.createElement('span'); p.style.background = 'var(--card)'; e.parentElement.appendChild(p);
+      const card = getComputedStyle(p).backgroundColor; p.remove(); return [a.borderLeftWidth, a.borderLeftStyle, /\u2713/.test(t.content), c.backgroundColor === card]; });
+    expect(sel).toEqual(['3px', 'solid', true, true]);
     await page.locator('#filtersBtn').focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');

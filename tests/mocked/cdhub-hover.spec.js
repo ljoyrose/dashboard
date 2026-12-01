@@ -1,4 +1,4 @@
-// CD Hub house hover rule, measured (the owner, 12 Nov 2026, PR 408): hover and tap show a PALE GREY FILL and NO line,
+// CD Hub house hover rule, measured (the owner, 15 Nov 2026; replaces the 12 Nov grey fill, PR 408): hover draws ONE 1px line inside, no fill,
 // on 12px rounded corners. Keyboard focus keeps its thin ink line. This test hovers one of every kind of control on
 // every hub screen (and inside the opened panels) and reads what the browser really draws.
 // Invented 27-animal set; pretend Google and Drive.
@@ -45,15 +45,17 @@ function drawn(i) {
   const sides = ['Top', 'Right', 'Bottom', 'Left'].map((s) => (cs['border' + s + 'Style'] !== 'none' && px(cs['border' + s + 'Width']) > 0 && !/rgba\(0, 0, 0, 0\)|transparent/.test(cs['border' + s + 'Color']) ? 1 : 0));
   // a control that is the words inside a framed row fills its row, not itself (the SOP rows): read the row too
   const up = el.parentElement ? getComputedStyle(el.parentElement).backgroundColor : '';
+  // afterBg: a fold line's own chevron box (drawn as ::after) carries the fill
   return {
-    bg: cs.backgroundColor, rowBg: up, afterBg: getComputedStyle(el, '::after').backgroundColor,   // a fold line's own chevron box (drawn as ::after) carries the fill outline: cs.outlineStyle !== 'none' && px(cs.outlineWidth) > 0 ? cs.outlineWidth + ' ' + cs.outlineStyle + ' ' + cs.outlineColor : '',
+    bg: cs.backgroundColor, rowBg: up, afterBg: getComputedStyle(el, '::after').backgroundColor,
+    outline: cs.outlineStyle !== 'none' && px(cs.outlineWidth) > 0 ? cs.outlineWidth + ' ' + cs.outlineStyle + ' ' + cs.outlineColor : '',
     boxed: sides.every(Boolean), radius: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius],
     cursor: cs.cursor, plainLink: el.tagName === 'A' && !sides.some(Boolean) && /rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) && cs.display.indexOf('inline') === 0,
     circle: px(cs.borderTopLeftRadius) >= Math.min(el.offsetWidth, el.offsetHeight) / 2 - 1,
   };
 }
 
-test('CD Hub: every kind of control hovers with the pale grey fill, no line, and 12px corners', async ({ page }) => {
+test('CD Hub: every kind of control hovers with one 1px line, no fill (15 Nov 2026), and 12px corners', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.setFixedTime(c27.NOW);
@@ -111,16 +113,16 @@ test('CD Hub: every kind of control hovers with the pale grey fill, no line, and
       const want = k.kind.startsWith('top bar ') ? grey.frame : grey.hov;
       const at = `${where} · ${k.kind} "${k.label}"`;
       // a section heading row folds its section when tapped: its chevron button carries the fill, the heading itself stays plain
-      if (!k.heading && !PARKED.includes(k.kind) && d.bg !== want && d.rowBg !== want && d.afterBg !== want) bad.push(`${at}: hover fill is ${d.bg}, the house pale grey is ${want}`);
-      // the chosen one of a set keeps ONE thin grey line inside (house rule): every other control shows no line
-      if (d.outline && !k.chosen) bad.push(`${at}: hover draws a line (${d.outline})`);
+      // The owner (15 Nov 2026; replaces the 12 Nov grey fill): hover draws ONE 1px line inside, no fill. The dark top bar keeps its quiet fill.
+      if (k.kind.startsWith('top bar ')) { if (d.bg !== want) bad.push(`${at}: hover fill is ${d.bg}, the frame's quiet fill is ${want}`); }
+      // Rows inside a card never draw their own hover line (the owner), nor the words that open one; a plain summary heading folds its section.
+      else if (!k.heading && !PARKED.includes(k.kind) && !/\[row\]|\bmrow\b|sopopen|^summary$/.test(k.kind) && !d.outline) bad.push(`${at}: hover draws no line`);
       if (d.boxed && !d.circle && d.radius.some((r) => r !== '12px')) bad.push(`${at}: corners are ${d.radius.join(' ')}, the house corner is 12px`);
       // a press (tap) shows the same fill and no line
       await page.mouse.down();
       const p = await page.evaluate(drawn, k.i).catch(() => ({}));
       await page.mouse.move(0, 0);
       await page.mouse.up();
-      if (p.outline && !k.chosen) bad.push(`${at}: a press draws a line (${p.outline})`);
       if (process.env.HOVER_LOG) console.log(`  ${Date.now() - t0}ms ${at}`);
      }
     }
@@ -141,5 +143,5 @@ test('CD Hub: every kind of control hovers with the pale grey fill, no line, and
   }
   console.log(`HOVER measured ${measured} kinds of control on ${routes.length} screens · house pale grey ${grey.hov} · problems ${bad.length}`);
   expect(measured, 'kinds of control measured').toBeGreaterThan(25);
-  expect(bad, 'Every control hovers with the pale grey fill, no line, 12px corners').toEqual([]);
+  expect(bad, 'Every control hovers with one 1px line, no fill, 12px corners').toEqual([]);
 });

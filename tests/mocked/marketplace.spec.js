@@ -1120,14 +1120,16 @@ test.describe('Marketplace house look', () => {
       const before = await el.boundingBox(), rest = await hoverLook(el);
       await el.hover();
       const h = await hoverLook(el);
-      expect(h.style, `${sel}: no line on hover`).toBe('none');
-      expect(h.bg, `${sel}: the pale grey fill on hover`).toBe(h.hov);
+      // The owner (15 Nov 2026; replaces 12 Nov grey): one 1px line inside, no fill.
+      expect(h.style, `${sel}: one line on hover`).toBe('solid');
+      expect(h.bg, `${sel}: no fill on hover`).toBe(rest.bg);
       expect(await el.boundingBox(), `${sel} moved or resized on hover`).toEqual(before);
     }
-    // Selected: the same pale grey fill plus a 1px line in the quiet control grey, never ink.
+    // Selected (15 Nov 2026): a 3px colour side line plus a tick, no fill.
     await page.mouse.move(0, 0);
-    const sel = await hoverLook(page.locator('#view .chip[data-site][aria-pressed="true"]'));
-    expect([sel.style, sel.width, sel.offset, sel.line === sel.press, sel.line === sel.ink, sel.bg === sel.hov]).toEqual(['solid', '1px', '-1px', true, false, true]);
+    const on = page.locator('#view .chip[data-site][aria-pressed="true"]');
+    const sel = await on.evaluate((e) => { const a = getComputedStyle(e, '::after'); return [a.borderLeftWidth, a.borderLeftStyle, /\u2713/.test(getComputedStyle(e, '::before').content)]; });
+    expect(sel).toEqual(['3px', 'solid', true]);
     for (const s of ['#view .cnt', '#view .date', '#view .pid']) {
       const el = page.locator(s).first();
       await el.hover();
@@ -1142,8 +1144,8 @@ test.describe('Marketplace house look', () => {
       const el = page.locator(s), before = await el.boundingBox(), rest = await hoverLook(el);
       await el.hover();
       const h = await hoverLook(el);
-      expect(h.style, `${s}: no coloured line on hover`).toBe('none');
-      expect(h.bg, `${s}: the pale grey fill on hover`).toBe(h.hov);
+      expect(h.style, `${s}: its meaning-colour line on hover (15 Nov 2026)`).toBe('solid');
+      expect(h.bg, `${s}: no fill on hover`).toBe(rest.bg);
       const border = await el.evaluate((e) => getComputedStyle(e).borderTopColor);
       expect(border, `${s}: keeps its resting line`).toBe(h[key]);
       const [r, g] = chan(border);

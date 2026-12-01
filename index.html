@@ -473,7 +473,8 @@
   /* Hover and press: the pale grey fill, no line (the owner, 12 Nov 2026); nothing moves. Keyboard focus: the 1px ink line inside. */
   .hubtile a, .hubtile a:hover, .hubtile a:active, .hubtile a:focus { background: transparent; box-shadow: none; }
   .hubtile a:focus:not(:focus-visible) { outline: none; }
-  @media (hover: hover) { .hubtile a:hover { background:var(--hov); } }
+  @media (hover: hover) { .hubtile a:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(.hubtile a:hover){background:var(--hov)} }
   .hubtile a:active { background:var(--hov); }
   .hubtile a:focus-visible { outline: 1px solid var(--ink); outline-offset: -1px; }
   /* Needs you, Decide and Do rows: the hub's icon and its 3px line down the row. */
@@ -599,7 +600,8 @@
   /* Hover: the pale grey fill, no line. Selected: the same fill plus the 1px quiet grey line inside (the owner, 12 Nov 2026). Never moves. */
   .subnav a[aria-current="page"] { outline: 1px solid var(--sel-bd); outline-offset: -1px; background: var(--sel-fill); border-color: var(--ctl); }
   @media (hover: hover) {
-    .btn:hover, .subnav a:hover, a.keytile:hover, a.card:hover, a.ment:hover { background:var(--hov); }
+    .btn:hover, .subnav a:hover, a.keytile:hover, a.card:hover, a.ment:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(.btn:hover, .subnav a:hover, a.keytile:hover, a.card:hover, a.ment:hover){background:var(--hov)}
     .btn:hover, .subnav a:hover, a.keytile:hover, a.ment:hover { border-color: var(--ctl); }
     a.ment.bad:hover { border-color: var(--ljr-2); }
     a.card[class]:hover { border-color: var(--ctl); }
@@ -636,8 +638,10 @@
   @media (max-width: 600px) { .needhub .nhh { min-height: 44px; } .needs .needhub li[class] { min-height: 44px; box-sizing: border-box; } }
   .needs a.needsmore { align-self: flex-start; display: inline-flex; align-items: center; min-height: 36px; color: var(--ink); font-size: var(--fs-small); text-decoration: underline; text-underline-offset: 2px; }
   @media (max-width: 600px) { .needs a.needsmore { min-height: 44px; } }
-  @media (hover: hover) { .hsplit a.cnt:hover { background:var(--hov); }
-    .hsplit a.cnt.k-risk:hover { background:var(--hov); } }
+  @media (hover: hover) { .hsplit a.cnt:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(.hsplit a.cnt:hover){background:var(--hov)}
+    .hsplit a.cnt.k-risk:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(.hsplit a.cnt.k-risk:hover){background:var(--hov)} }
   .hsplit a.cnt:focus-visible { outline: 1px solid var(--ink); outline-offset: -1px; }
   .nextcard[class] { border-color: var(--ink); background: var(--card); }
   .nextcard .actions { gap: 12px; }
@@ -652,7 +656,8 @@
   @media (hover: hover) { header .btn:hover { background:var(--frame-hov); border-color: var(--ctl); } }
   /* Signed out the sign-in gate hides the header box (and its dark frame), so the one Sign in button sits on the page: page colours. */
   html.dash-locked header .btn, html.dash-locked header .btn.vision { color: var(--ink); background: var(--surface); }
-  @media (hover: hover) { html.dash-locked header .btn:hover { background:var(--hov); } }
+  @media (hover: hover) { html.dash-locked header .btn:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(html.dash-locked header .btn:hover){background:var(--hov)} }
   html.dash-locked body header :focus-visible { outline-color: var(--ink) !important; }
   html body header :focus-visible { outline-color: var(--frame-ink) !important; }
   /* Bottom tabs: ../house.css section 6 (the same bar on every page). Keys see the frame's light ring on the dark bar. */
@@ -666,12 +671,13 @@
   a.ment.bad { --hc: var(--ljr-2); --hl: var(--ljr-2); }
   .subnav a[aria-current="page"] { background: var(--sel-fill); outline: var(--house-line) solid var(--sel-bd); outline-offset: calc(-1 * var(--house-line)); }
   @media (hover: hover) {
-    .btn:hover, .subnav a:hover, a.keytile:hover, a.card:hover, a.ment:hover, details.fold > summary:hover, .index .btn:hover {
-      background:var(--hov); }
-    .btn.danger:hover, .btn.ai:hover, a.ment[class]:hover {
-      background:var(--hov); }
+    .btn:hover, .subnav a:hover, a.keytile:hover, a.card:hover, a.ment:hover, details.fold > summary:hover, .index .btn:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(.btn:hover, .subnav a:hover, a.keytile:hover, a.card:hover, a.ment:hover, details.fold > summary:hover, .index .btn:hover){background:var(--hov)}
+    .btn.danger:hover, .btn.ai:hover, a.ment[class]:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(.btn.danger:hover, .btn.ai:hover, a.ment[class]:hover){background:var(--hov)}
     header .btn:hover { background:var(--frame-hov); }
-    html.dash-locked header .btn:hover { background:var(--hov); }
+    html.dash-locked header .btn:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(html.dash-locked header .btn:hover){background:var(--hov)}
   }
 </style>
 </head>
