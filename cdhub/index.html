@@ -548,6 +548,10 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .hchips{position:sticky;top:var(--house-head,56px);z-index:15;display:flex;flex-wrap:wrap;gap:8px;   /* every view in sight, no sideways scroll (the owner 16 Nov 2026) */
  margin:0;padding:10px 0;background:var(--bg);border-bottom:1px solid var(--line)}
 .hchips::-webkit-scrollbar{display:none}
+/* 1 Dec 2026 (owner's phone, The round): the wrapped chip row stuck under the top bar covered the card being filled in.
+   On a phone it scrolls away with the page; the top bar alone stays, and focus/scroll stops below it. */
+html{scroll-padding-top:calc(var(--house-head,56px) + 64px)}
+@media (max-width:700px){.hchips{position:static}html{scroll-padding-top:calc(var(--house-head,56px) + 12px)}}
 .hchips[hidden]{display:none}
 #main>.hhome{margin-top:var(--house-gap)}
 #itmPage>h2{margin-top:0}   /* the Items card's title sat 24px below the card's top edge, a page heading's space inside a card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line; every other view has a heading's space there */   /* 17 Nov 2026: a section with one view drew an empty sticky strip with its line (Staff, Enquiries, Settings) */
@@ -5352,7 +5356,7 @@ function roundTempHtml(aid,label,sel,date,k){
       return '<span class="sl">'+slot+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
-       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="No dogs in here: no reading needed">Empty</button>'+(roundKeepOn(date)?' <button type="button" class="btn rphoto" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Read it from a photo and keep the photo">Photo</button>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+'</span>'; }).join('')
+       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved')+(t.id&&roundKeepOn(date)?' <button type="button" class="btn rphoto" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Keep a photo of this reading as proof">Photo</button>':''):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="No dogs in here: no reading needed">Empty</button>'+(roundKeepOn(date)?' <button type="button" class="btn rphoto" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Read it from a photo and keep the photo">Photo</button>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+'</span>'; }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
    their own temperature-only cards at the end of the round, so every needed thermometer can be read here. */
@@ -6039,6 +6043,9 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  var P=window.BLDEvidencePhoto, id=r&&r.result&&r.result.id;
  if(!P||!id||r.result.status!=='saved'||!msgEl||!P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)) return;
  var row=msgEl.closest('.tmp'); if(!row) return;
+ var pk=roundCssKey(areaId+'|'+slot+'|'+(th||''));
+ if(document.querySelector('[data-round-read="'+pk+'"][data-proof]')) return;   /* a proof box is open for this slot: it is the one photo block */
+ roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
  var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
  P.offer(host,{send:hubPhotoSender(),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'\u2713 Photo kept with the reading.'});
@@ -6048,16 +6055,37 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
    numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
    Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
 var ROUND_HELD={};
+function roundCssKey(k){ return window.CSS&&CSS.escape?CSS.escape(k):k; }
+function roundPhotoClear(area,slot,th){
+ ['[data-round-read="'+roundCssKey(area+'|'+slot+'|'+(th||''))+'"]','[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'].forEach(function(q){
+  Array.prototype.forEach.call(document.querySelectorAll(q),function(x){ x.remove(); }); }); }
+/* The slot's saved reading (id and at), or null. */
+function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).length>1, x=ROUND[roundKey(date,area)], v=x&&x[tSlotKey(slot,th,multi)]; return v&&v.at&&v.id?v:null; }
+/* PROOF, NOT A READ (the owner 1 Dec 2026): once min and max are typed or saved for a slot, Photo keeps the picture as proof
+   of that reading. The reader never runs and never says "could not be read". Saved: offered at once with Keep photo, linked
+   to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
+function roundProof(area,slot,th,date,photo,msg){
+ var hk=roundKey(date,area)+'__'+slot+(th?'@'+th:''), saved=roundSlotSaved(area,slot,th,date);
+ if(!saved){ ROUND_HELD[hk]=photo; if(msg) msg.textContent='Photo held. It is offered to keep with the reading once the reading saves.'; return; }
+ var thSel=th?'[data-th="'+th+'"]':'', tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
+ ROUND_HELD[hk]=photo; roundPhotoClear(area,slot,th); roundPhoto(area,slot,th,{result:{id:saved.id,status:'saved'}},date,tmsg);
+}
+function roundTyped(area,slot,th){ var thSel=th?'[data-th="'+th+'"]':'', q=function(c){ var i=document.querySelector('.'+c+'[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); return !!(i&&String(i.value).trim()); };
+ return q('tmin')&&q('tmax'); }
 function roundKeepOn(date){ var P=window.BLDEvidencePhoto; return !!(P&&P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)); }
 function roundReadTools(){ return BLDLazy.load(['staff/modules/temperature/reader.js','staff/modules/temperature/evidence.js']).then(function(){ return window.BLDTempEvidence&&window.BLDTempReader?{E:window.BLDTempEvidence,R:window.BLDTempReader}:null; },function(){ return null; }); }
 document.addEventListener('click',function(ev){
  var b=ev.target&&ev.target.closest?ev.target.closest('.rphoto'):null; if(!b) return;
  var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', row=b.closest('.tmp'); if(!row) return;
- var key=area+'|'+slot+'|'+th, old=document.querySelector('[data-round-read="'+(window.CSS&&CSS.escape?CSS.escape(key):key)+'"]'); if(old){ old.remove(); return; }
- var box=document.createElement('div'); box.className='filt rread'; box.setAttribute('data-round-read',key);
+ var key=area+'|'+slot+'|'+th, old=document.querySelector('[data-round-read="'+roundCssKey(key)+'"]'); if(old){ old.remove(); return; }
+ var offer=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(offer){ offer.scrollIntoView({block:'nearest'}); return; }   /* one block per slot */
+ var date=(CD._roundDate||todayISO()), proof=!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
+ var box=document.createElement('div'); box.className='filt rread'; box.setAttribute('data-round-read',key); if(proof) box.setAttribute('data-proof','');
  box.innerHTML='<label class="btn">Take photo<input type="file" accept="image/*" capture="environment" class="sr" data-rread="take"></label>'
   +' <label class="btn">Choose photo<input type="file" accept="image/*" class="sr" data-rread="choose"></label>'
-  +' <span class="msg" role="status" data-rread-msg></span>';
+  +(proof?' <button type="button" class="btn quiet" data-rread-skip>Skip</button>':'')
+  +' <span class="msg" role="status" data-rread-msg>'+(proof?'The photo is kept as proof of the reading typed.':'')+'</span>';
+ var sk=box.querySelector('[data-rread-skip]'); if(sk) sk.addEventListener('click',function(){ box.remove(); });
  row.parentNode.insertBefore(box,row.nextSibling);
 });
 document.addEventListener('change',function(ev){
@@ -6066,9 +6094,11 @@ document.addEventListener('change',function(ev){
  var f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
  var msg=box.querySelector('[data-rread-msg]'), date=(CD._roundDate||todayISO()), multi=roundThermos(area,date).length>1;
  var thSel=th?'[data-th="'+th+'"]':'', hk=roundKey(date,area)+'__'+slot+(th?'@'+th:'');
- msg.textContent='Reading the photo\u2026';
+ var proof=box.hasAttribute('data-proof')||!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
+ msg.textContent=proof?'Keeping the photo\u2026':'Reading the photo\u2026';
  roundReadTools().then(function(t){
-  if(!t){ msg.textContent='The photo reader could not load. Type min and max.'; return; }
+  if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
+  if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo,msg); }); return; }
   t.E.readFile(f,t.R,function(res){
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
    ROUND_HELD[hk]=res.photo;
