@@ -1,0 +1,250 @@
+/*!
+ * BLDGapsImport - "Import missing records" on Compliance. The owner fills a template sheet with five tabs and imports one
+ * tab at a time as CSV. The tab is known by its heading row (in the first 5 rows; a line above it is left out):
+ *   Daily jobs      date, job, room, dog, litter, outcome, note, job_key, room_id, dog_id, litter_id
+ *   Non-daily jobs  done_on (or date), job, room, dog, litter, outcome, note, last_done, due_from, every_days, job_key, target_kind, target_id
+ *   Presence        date, room, dog, present, note, dog_id, room_id
+ *   Temperatures    date, room, thermometer, slot, min, max, room_empty, note, room_id, thermometer_id
+ *   Location        date, dog, room, note, last_known_room, dog_id
+ * Every row is checked and sorted: ready to import, already on file, not filled in, or a problem with the reason.
+ * Nothing is saved here; the page saves the ready rows on the owner's press. Ids win over names.
+ * Reuses: whole-site jobs go through the daily records import (job-calendar.js parseImport / importFields); temperatures
+ * through readings-import.js (BLDTempImport parse / fields / requestId). Room, dog and litter jobs and Present are one
+ * check_log add each, marked how_recorded import. Location is not imported: a backdated move needs a save script change
+ * (Specs.gs occupancy stamps moved_in = the day it is saved, and the newest moved_in is the dog's room).
+ * Loaded only when the owner chooses a file.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./staff/lib/due.js'), require('./job-calendar.js'));
+  else root.BLDGapsImport = factory(root.BLDDue, root.BLDJobCal);
+}(typeof self !== 'undefined' ? self : this, function (Due, Cal) {
+  'use strict';
+  var PREVIEW_ROWS = 50, PROBLEM_ROWS = 200;
+  var NAMES = { daily: 'Daily jobs', nondaily: 'Non-daily jobs', presence: 'Presence', temps: 'Temperatures', location: 'Location' };
+  var OUTCOME = { done: 'ok', ok: 'ok', concern: 'concern', 'not done': 'not_done', not_done: 'not_done' };
+  var WORD = { ok: 'done', concern: 'concern', not_done: 'not done' };
+  var LOCATION_OFF = 'Location import needs a save script change; nothing was imported.';
+
+  function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  function has(a, k) { return a.indexOf(k) >= 0; }
+  function kindOf(h) {
+    if (has(h, 'date') && has(h, 'thermometer') && has(h, 'slot')) return 'temps';
+    if (has(h, 'date') && has(h, 'present') && has(h, 'dog')) return 'presence';
+    // Non-daily jobs: the record date is done_on (date is still read when done_on is missing)
+    if (has(h, 'job') && (has(h, 'done_on') || (has(h, 'date') && (has(h, 'every_days') || has(h, 'due_from') || has(h, 'last_done') || has(h, 'target_kind'))))) return 'nondaily';
+    if (has(h, 'date') && has(h, 'job')) return 'daily';
+    if (has(h, 'date') && has(h, 'dog') && (has(h, 'last_known_room') || has(h, 'room'))) return 'location';
+    return '';
+  }
+  /** The tab: {kind, cols {name: index}, rows (data rows), first (the sheet row number of the first data row)}. */
+  function detect(text) {
+    var rows = Cal.csvRows(text);
+    for (var h = 0; h < Math.min(rows.length, 5); h++) {
+      var names = rows[h].map(low), k = kindOf(names);
+      if (!k) continue;
+      var cols = {}; names.forEach(function (n, i) { if (n && cols[n] == null) cols[n] = i; });
+      return { kind: k, cols: cols, rows: rows.slice(h + 1), first: h + 2 };
+    }
+    return { kind: '', rows: rows };
+  }
+  function daysOld(v, iso) { return (Date.parse(v.today + 'T00:00:00Z') - Date.parse(iso + 'T00:00:00Z')) / 864e5; }
+  function q(s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }
+
+  /* ---- who and where: an id wins over a name; a name that fits two is a problem, never a guess */
+  function finder(list, names) {
+    var byId = {}, byName = {};
+    (list || []).forEach(function (x) {
+      if (x.id) byId[low(x.id)] = x;
+      names(x).forEach(function (n) { n = low(n); if (!n) return; (byName[n] = byName[n] || []).indexOf(x) < 0 && byName[n].push(x); });
+    });
+    return function (id, name) {
+      if (id) return byId[low(id)] ? { hit: byId[low(id)] } : { why: 'id ' + id + ' not found' };
+      if (!name) return {};
+      var m = byName[low(name)] || byId[low(name)] && [byId[low(name)]] || [];
+      return m.length === 1 ? { hit: m[0] } : m.length ? { why: m.length + ' have the name ' + name + ': fill in the id' } : { why: name + ' not found' };
+    };
+  }
+  function finders(v) {
+    return {
+      room: finder(v.rooms, function (a) { return [a.code, a.cabin, a.name]; }),
+      dog: finder(v.subjects, function (d) { return [d.name]; }),
+      litter: finder(v.litterList, function (l) { return [l.name]; })
+    };
+  }
+
+  /* ---- jobs: the job by key or name, then the version in force on the row's own day */
+  function jobIndex(v) {
+    var groups = Due.families(v.types || []), byKey = {}, byLabel = {}, famOf = {};
+    groups.forEach(function (g, i) {
+      g.forEach(function (r) {
+        famOf[r.id] = i;
+        if (r.type_key) byKey[Due.canonKey(r.type_key)] = g;
+        var l = low(r.label); if (l) (byLabel[l] = byLabel[l] || []).indexOf(g) < 0 && byLabel[l].push(g);
+      });
+    });
+    return { famOf: famOf, find: function (key, label, iso) {
+      var g = key ? byKey[Due.canonKey(key)] : null;
+      if (!g && label) { var m = byLabel[low(label)] || byKey[Due.canonKey(label)] && [byKey[Due.canonKey(label)]] || []; if (m.length > 1) return { why: 'two jobs have that name: fill in job_key' }; g = m[0]; }
+      if (!g) return { why: 'job not found: use its name or key' };
+      var t = Due.mainOf(g, iso);
+      return t ? { t: t } : { why: 'that job was not in force on that day' };
+    } };
+  }
+  /** "family|day|room|dog|litter" for every record that stands (not corrected, not a note); a round row counts its dogs. */
+  function onFile(v, famOf) {
+    var replaced = {}, have = {};
+    (v.logs || []).forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
+    (v.logs || []).forEach(function (l) {
+      var f = famOf[l.check_type_id];
+      if (f == null || replaced[l.id] || l.outcome === 'note') return;
+      var d = Due.londonDate(l.happened_at || l.taken_at); if (!d) return;
+      have[[f, d, l.area_id || '', l.subject_id || '', l.litter_id || ''].join('|')] = 1;
+      String(l.covered_ids || '').split('|').forEach(function (id) { id = id.trim(); if (id) { have[[f, d, '', id, ''].join('|')] = 1; have[[f, d, l.area_id || '', id, ''].join('|')] = 1; } });
+    });
+    return have;
+  }
+  var TARGET_KIND = { area: 'room', room: 'room', dog: 'dog', subject: 'dog', litter: 'litter' };
+
+  function jobRows(v, tab, nondaily) {
+    var J = jobIndex(v), F = finders(v), have = onFile(v, J.famOf), out = [], site = [], seen = {};
+    var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
+    tab.rows.forEach(function (r, i) {
+      var x = { line: tab.first + i, date: (nondaily && get(r, 'done_on')) || get(r, 'date'), what: get(r, 'job') || get(r, 'job_key'), who: '', word: get(r, 'outcome'), state: 'bad', why: '' };
+      var ids = { room: get(r, 'room_id'), dog: get(r, 'dog_id'), litter: get(r, 'litter_id') };
+      if (nondaily) { var tk = TARGET_KIND[low(get(r, 'target_kind'))]; if (tk && get(r, 'target_id')) ids[tk] = get(r, 'target_id'); }
+      out.push(x);
+      if (!x.date || !x.word) { x.state = 'blank'; x.why = 'not filled in'; return; }
+      var iso = x.iso = Cal.isoOf(x.date), oc = OUTCOME[low(x.word)], note = get(r, 'note');
+      if (!iso) { x.why = 'date not understood (use 2026-11-17 or 17/11/2026)'; return; }
+      if (iso > v.today) { x.why = 'a future date'; return; }
+      if (!oc) { x.why = 'outcome not understood (done, concern or not done)'; return; }
+      if (oc !== 'ok' && !note) { x.why = 'a concern or not done needs a note'; return; }
+      var j = J.find(get(r, 'job_key'), get(r, 'job'), iso);
+      if (!j.t) { x.why = j.why; return; }
+      var t = j.t; x.what = t.label || t.type_key;
+      var room = F.room(ids.room, get(r, 'room')), dog = F.dog(ids.dog, get(r, 'dog')), lit = F.litter(ids.litter, get(r, 'litter'));
+      var miss = [room, dog, lit].filter(function (p) { return p.why; })[0];
+      if (miss) { x.why = miss.why; return; }
+      if (t.target === 'item') { x.why = 'item tests are not imported here'; return; }
+      if (t.target === 'none') { site.push({ x: x, job: t.type_key, outcome: x.word, note: note }); return; }
+      var f = { check_type_id: t.id, outcome: oc, how_recorded: 'import', happened_at: iso + 'T12:00:00Z' };
+      if (t.target === 'area' || t.target === 'either' || t.target === 'optional') { if (room.hit) f.area_id = room.hit.id; }
+      if (t.target === 'dog' || t.target === 'either' || t.target === 'optional' || Due.perDogRoom(t)) { if (dog.hit) f.subject_id = dog.hit.id; }
+      if (t.target === 'litter' || t.target === 'optional') { if (lit.hit) f.litter_id = lit.hit.id; }
+      if (t.target === 'area' && !f.area_id) { x.why = 'say which room'; return; }
+      if (t.target === 'dog' && !f.subject_id) { x.why = 'say which dog'; return; }
+      if (t.target === 'litter' && !f.litter_id) { x.why = 'say which litter'; return; }
+      if (t.target === 'either' && !f.area_id && !f.subject_id) { x.why = 'say which room or dog'; return; }
+      if (note) f.note = note;
+      if (daysOld(v, iso) >= 7) f.confirm_unusual = 'yes';
+      x.who = [room.hit && (room.hit.code || room.hit.cabin), dog.hit && dog.hit.name, lit.hit && lit.hit.name].filter(Boolean).join(', ');
+      var key = [J.famOf[t.id], iso, f.area_id || '', f.subject_id || '', f.litter_id || ''].join('|');
+      if (have[key]) { x.state = 'have'; x.why = 'already on file'; return; }
+      if (seen[key]) { x.why = 'repeated in this file'; return; }
+      seen[key] = 1; x.state = 'ready'; x.table = 'check_log'; x.action = 'add'; x.fields = f;
+    });
+    // whole-site jobs: the daily records import checks and builds them, as on the calendar
+    if (site.length) {
+      var text = 'date,job,outcome,note\r\n' + site.map(function (s) { return [q(s.x.iso), q(s.job), q(s.outcome), q(s.note)].join(','); }).join('\r\n') + '\r\n';
+      Cal.parseImport(v, text).forEach(function (p, k) {
+        var x = site[k] && site[k].x; if (!x) return;
+        if (p.ok) { var f = Cal.importFields(v, p); if (f) { x.state = 'ready'; x.table = 'check_log'; x.action = 'add_site'; x.fields = f; x.who = 'Whole site'; } else x.why = 'job not found'; }
+        else if (p.why === 'already recorded') { x.state = 'have'; x.why = 'already on file'; }
+        else x.why = p.why;
+      });
+    }
+    return out;
+  }
+
+  function presenceRows(v, tab) {
+    var F = finders(v), out = [], seen = {};
+    var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
+    tab.rows.forEach(function (r, i) {
+      var x = { line: tab.first + i, date: get(r, 'date'), what: 'Present', who: get(r, 'dog'), word: get(r, 'present'), state: 'bad', why: '' };
+      out.push(x);
+      if (!x.date || !x.word) { x.state = 'blank'; x.why = 'not filled in'; return; }
+      var iso = x.iso = Cal.isoOf(x.date), w = low(x.word), note = get(r, 'note');
+      if (!iso) { x.why = 'date not understood (use 2026-11-17 or 17/11/2026)'; return; }
+      if (iso > v.today) { x.why = 'a future date'; return; }
+      if (w !== 'present' && w !== 'not here') { x.why = 'present not understood (present or not here)'; return; }
+      if (w === 'not here' && !note) { x.why = 'not here needs a note'; return; }
+      var dog = F.dog(get(r, 'dog_id'), get(r, 'dog')), room = F.room(get(r, 'room_id'), get(r, 'room'));
+      if (dog.why || room.why) { x.why = dog.why || room.why; return; }
+      if (!dog.hit) { x.why = 'say which dog'; return; }
+      x.who = dog.hit.name || dog.hit.id;
+      var pt = v.presenceType(iso);
+      if (!pt) { x.why = 'Present is not set up for that day'; return; }
+      var f = { check_type_id: pt.id, subject_id: dog.hit.id, item: w, outcome: 'recorded', happened_at: iso + 'T12:00:00Z', how_recorded: 'import' };
+      if (room.hit) f.area_id = room.hit.id;
+      if (note) f.note = note;
+      if (daysOld(v, iso) >= 7) f.confirm_unusual = 'yes';
+      if (v.presenceOn(iso, dog.hit.id)) { x.state = 'have'; x.why = 'already on file'; return; }
+      if (seen[iso + '|' + dog.hit.id]) { x.why = 'repeated in this file'; return; }
+      seen[iso + '|' + dog.hit.id] = 1; x.state = 'ready'; x.table = 'check_log'; x.action = 'add'; x.fields = f;
+    });
+    return out;
+  }
+
+  /** Temperatures: readings-import.js checks each row (slot already read, both or neither, room empty). An id is used as the name. */
+  function tempRows(v, tab) {
+    var I = v.tempImport, out = [], sent = [];
+    var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
+    var lines = ['date,room,thermometer,slot,min,max,room_empty,note'];
+    tab.rows.forEach(function (r, i) {
+      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'thermometer') || 'Room', who: get(r, 'room'), word: get(r, 'slot'), state: 'bad', why: '' };
+      out.push(x);
+      if (!x.date || (!get(r, 'min') && !get(r, 'max') && !get(r, 'room_empty'))) { x.state = 'blank'; x.why = 'not filled in'; return; }
+      sent.push(x);
+      lines.push([get(r, 'date'), get(r, 'room_id') || get(r, 'room'), get(r, 'thermometer_id') || get(r, 'thermometer'), get(r, 'slot'), get(r, 'min'), get(r, 'max'), get(r, 'room_empty'), get(r, 'note')].map(q).join(','));
+    });
+    if (!sent.length) return out;
+    I.parse({ today: v.today, nowHour: v.nowHour, areas: v.tempAreas, thermos: v.thermos, readings: v.readings, londonIso: v.isoAt }, lines.join('\r\n') + '\r\n').forEach(function (p, k) {
+      var x = sent[k]; if (!x) return;
+      x.iso = p.iso; if (p.roomCode) x.who = p.roomCode; if (p.thermoName) x.what = p.thermoName;
+      if (p.hh) x.word = p.hh === '00' ? 'Overnight' : 'Day';
+      if (p.ok) { x.state = 'ready'; x.table = 'area_reading'; x.action = 'add'; x.fields = I.fields(p); x.rid = I.requestId(p); }
+      else if (/^already recorded/.test(p.why)) { x.state = 'have'; x.why = 'already on file'; }
+      else x.why = p.why;
+    });
+    return out;
+  }
+
+  /** {kind, name, rows, off, error}. v: the page's jobsV() plus rooms, subjects, litterList, presenceType, presenceOn,
+      tempImport, tempAreas, thermos, readings, isoAt, nowHour. */
+  function plan(v, text) {
+    var tab = detect(text);
+    if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. Download one tab of the template as CSV: Daily jobs, Non-daily jobs, Presence, Temperatures or Location.' };
+    var p = { kind: tab.kind, name: NAMES[tab.kind], rows: [] };
+    if (tab.kind === 'location') { p.off = LOCATION_OFF; return p; }
+    if (tab.kind === 'temps' && !v.tempImport) return { kind: tab.kind, name: p.name, rows: [], error: 'The temperature import could not load. Check the connection and try again.' };
+    p.rows = tab.kind === 'daily' ? jobRows(v, tab, false) : tab.kind === 'nondaily' ? jobRows(v, tab, true) : tab.kind === 'presence' ? presenceRows(v, tab) : tempRows(v, tab);
+    return p;
+  }
+  function counts(p) {
+    var n = { ready: 0, have: 0, blank: 0, bad: 0, saved: 0, kept: 0 }, why = {};
+    (p.rows || []).forEach(function (x) { n[x.state]++; if (x.state === 'bad') why[x.why] = (why[x.why] || 0) + 1; });
+    n.why = why; return n;
+  }
+  function previewHtml(v, p) {
+    var e = v.esc;
+    if (p.error) return '<p class="msg warn" data-gaps-error>' + e(p.error) + '</p>';
+    if (p.off) return '<p data-gaps-kind="' + p.kind + '">Tab: <b>' + e(p.name) + '</b></p><p class="msg warn" data-gaps-off>' + e(p.off) + '</p>';
+    var n = counts(p), rows = p.rows;
+    if (!rows.length) return '<p class="msg warn" data-gaps-error>No rows found under the heading row.</p>';
+    var shown = rows.slice(0, PREVIEW_ROWS).concat(rows.slice(PREVIEW_ROWS).filter(function (x) { return x.state === 'bad'; }).slice(0, PROBLEM_ROWS));
+    var why = Object.keys(n.why).map(function (k) { return k + ' ' + n.why[k]; }).join(' · ');
+    return '<p data-gaps-kind="' + p.kind + '">Tab: <b>' + e(p.name) + '</b> · ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' checked. Nothing is saved until you press Import.</p>'
+      + '<ul class="gaps-n" data-gaps-counts><li data-n="ready">To import: <b>' + n.ready + '</b></li><li data-n="have">Already on file: <b>' + n.have + '</b></li>'
+      + '<li data-n="blank">Not filled in: <b>' + n.blank + '</b></li><li data-n="bad">Problem: <b>' + n.bad + '</b>' + (why ? ' <span class="mut" data-gaps-why>(' + e(why) + ')</span>' : '') + '</li></ul>'
+      + '<div class="scroll"><table class="jcal-imp-t gaps-t"><thead><tr><th>Row</th><th>Date</th><th>What</th><th>Who or where</th><th></th><th></th></tr></thead><tbody>'
+      + shown.map(function (x) {
+        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? 'already on file' : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this phone)' : '<span class="warn">' + e(x.why) + '</span>';
+        return '<tr data-state="' + x.state + '"><td>' + x.line + '</td><td>' + e(x.iso ? (v.dmy ? v.dmy(x.iso) : x.iso) : x.date) + '</td><td>' + e(x.what) + '</td><td>' + e(x.who) + '</td><td>' + e(WORD[OUTCOME[low(x.word)]] || x.word) + '</td><td>' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
+      }).join('') + '</tbody></table></div>'
+      + (shown.length < rows.length ? '<p data-gaps-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')
+      + '<p class="gaps-go">' + (n.ready ? '<button class="btn" type="button" data-gaps-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')
+      + '<button class="btn quiet" type="button" data-gaps-cancel>Cancel</button></p>';
+  }
+
+  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, LOCATION_OFF: LOCATION_OFF };
+}));

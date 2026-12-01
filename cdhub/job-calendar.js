@@ -536,5 +536,5 @@
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));
