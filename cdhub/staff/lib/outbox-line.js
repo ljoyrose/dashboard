@@ -1,13 +1,21 @@
 /*
  * Never lose an entry (the owner 17 Nov 2026; OV12 20 Nov 2026): the line above a screen that shows what this phone is
  * still holding to send, and anything the records refused.
- *   BLDOutboxLine.mount(save, beforeEl)   save = BLDSave.create(...); the line goes just before beforeEl
+ *   BLDOutboxLine.mount(save, beforeEl, opts)   save = BLDSave.create(...); the line goes just before beforeEl in the page
+ *     opts.above = a fixed bottom bar (the tabs): the line sits just above it; opts.room = the element whose bottom
+ *     padding makes room to scroll past the line (CSS reads --outbox-room). --bottom-cover on the page root says how much of
+ *     the screen bottom the tabs and the line cover, for sticky bottom actions.
+ * The line lies over the page, fixed above the bottom tabs (1 Dec 2026): put in the page, it pushed everything below it down
+ * while a save was on its way, and browsers without scroll anchoring (Safari) made the page jump on every save.
  * Fewest words (staff screens). The phone also sends by itself every minute; "Send now" tries at once.
  * An entry held over 5 hours is not sent by itself: the person checks the records, then sends or removes it.
  */
 (function (root) {
   'use strict';
-  var CSS = '.outbox{margin:8px 16px;padding:10px 12px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);display:grid;gap:8px}'
+  var CSS = '.outbox{position:fixed;z-index:30;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));'
+    + 'bottom:calc(var(--outbox-above,0px) + env(safe-area-inset-bottom,0px) + 8px);max-width:520px;margin:0 auto;max-height:40vh;overflow-y:auto;box-sizing:border-box;'
+    + 'padding:10px 12px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);box-shadow:var(--house-shadow);display:grid;gap:8px}'
+    + '@media print{.outbox{display:none!important}}'
     + '.outbox[hidden]{display:none}.outbox p{margin:0}.outbox .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.outbox button{min-height:44px}';
 
   function el(doc, tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -18,13 +26,28 @@
   }
   function hhmm(at) { return String(at || '').slice(11, 16); }
 
-  function mount(save, beforeEl) {
+  function mount(save, beforeEl, opts) {
+    opts = opts || {};
     if (!save || !save.outbox || !beforeEl || !beforeEl.parentNode) return null;
     var doc = beforeEl.ownerDocument;
     if (!doc.getElementById('outbox-css')) { var st = el(doc, 'style'); st.id = 'outbox-css'; st.textContent = CSS; doc.head.appendChild(st); }
-    var box = el(doc, 'div', 'outbox'); box.id = 'outbox'; box.hidden = true; box.setAttribute('role', 'status');
+    var box = el(doc, 'div', 'outbox'); box.id = 'outbox'; box.hidden = true; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite');
     beforeEl.parentNode.insertBefore(box, beforeEl);
-    var busy = false;
+    var busy = false, room = 0;
+    /* where the line sits and the room under the page: the bar it sits above (its height already holds the safe area, so
+       the line's own safe-area term is taken off again), and the tallest line shown so far, which is never taken back
+       while the page is open, so hiding the line never moves the page */
+    function place() {
+      var bar = opts.above, h = bar && !bar.hidden && bar.offsetHeight ? bar.offsetHeight : 0;
+      box.style.setProperty('--outbox-above', h ? 'calc(' + h + 'px - env(safe-area-inset-bottom, 0px))' : '0px');
+      // --bottom-cover: how much of the screen bottom the tabs and the line cover, so a sticky bottom action sits above both
+      doc.documentElement.style.setProperty('--bottom-cover', (h + (box.hidden ? 0 : box.offsetHeight + 8)) + 'px');
+      if (!box.hidden && opts.room) {
+        var need = box.offsetHeight + 8;
+        if (need > room) { room = need; opts.room.style.setProperty('--outbox-room', room + 'px'); }
+      }
+    }
+    if (opts.above && typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(opts.above);
     function draw() {
       var items = save.outbox.items(), rf = save.outbox.refused();
       var fresh = items.filter(function (x) { return !x.old; }), old = items.filter(function (x) { return x.old; });
@@ -54,6 +77,7 @@
         var ok = btn(doc, 'OK', true, function () { save.outbox.dismissRefused(x.id); });
         var r2 = el(doc, 'div', 'row'); r2.appendChild(p2); r2.appendChild(ok); box.appendChild(r2);
       });
+      place();
     }
     save.outbox.onChange(draw); draw();
     return { draw: draw, el: box };
