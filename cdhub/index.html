@@ -2777,7 +2777,7 @@ function dEditForm(d){
   +'<label>Size<select name="size_override"><option value=""'+(d.sizeFrom!=='override'?' selected':'')+'>from weight</option>'
     +['small','medium','large'].map(function(k){ return '<option value="'+k+'"'+(d.sizeFrom==='override'&&d.sizeWord===k?' selected':'')+'>'+esc(sizeName(k))+'</option>'; }).join('')
     +'</select></label>'
-  +'</div><div class="dcs-row"><button type="submit" class="btn yes">Save details</button><button type="button" class="btn" data-dedit-cancel>Cancel</button></div>'
+  +'</div><div class="dcs-row"><button type="submit" class="btn yes">Save amendment</button><button type="button" class="btn" data-dedit-cancel>Cancel</button></div>'
   +'<p class="mut" data-dedit-msg role="status"></p></form>';
 }
 /* A correction is a new row whose corrects_id points at the old one. The list shows only rows nothing else corrects. */
@@ -4360,7 +4360,7 @@ function drawDogs(){
       +'<div class="nl">'
         +(nEd?'<span class="neu"><svg class="ti" aria-hidden="true"><use href="#i-neuter"/></svg>'+(d.sex==='Female'?'spayed':'neutered')+'</span>':'')
       +'</div>'
-      +'<div class="nmrow"><div class="nm">'+esc(shownDogName(d)||'—')+'</div><button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Edit</button></div>'
+      +'<div class="nmrow"><div class="nm">'+esc(shownDogName(d)||'—')+'</div><button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Amend</button></div>'
       +'<div class="meta">'
         +'<span class="age">'+age+'</span>'
         +(d.dob?'<span class="mut" data-k="dob">· DOB '+esc(dmyShort(d.dob))+'</span>':'')
@@ -4399,7 +4399,7 @@ function drawDogs(){
         return '<div class="dcs-row" data-k="wrow" data-wid="'+esc(ww.id||'')+'" data-on="'+esc(ww.on)+'" data-kg="'+esc(String(ww.kg))+'" data-bcs="'+esc(ww.bcs||'')+'"><span class="mut">'+esc(dmy(ww.on))+'</span><b>'+ww.kg+' kg</b>'
           +'<span class="'+(dl===null?'mut':(dl>0?'up':(dl<0?'dn':'mut')))+'" data-k="wchange">'+(dl===null?'first':(dl>0?'+':'')+dl.toFixed(1))+'</span>'
           +(ww.bcs?'<span class="pill">BCS '+esc(ww.bcs)+'</span>':'')+weighPencil(ww)+'</div>';
-      }).join(''):'<span class="mut">No records</span>')
+      }).join(''):'<span class="mut" data-k="wempty">No weighings yet. Add the first one below.</span>')
       +(d.weights.length>1?'<div class="dcs-row" style="margin-top:4px">'+wGraph(d.weights)+'</div>':'')
       +wForm(d,true)   /* Add weight opens in place (the owner 15 Nov 2026: tapping "no weight" jumped to the top) */
     +'</div></details>'
@@ -4433,7 +4433,7 @@ function drawDogs(){
 
     +'<div class="dcs dcs-line" data-k="chip">'
       +'<svg class="ricon" aria-hidden="true"><use href="#i-chip"/></svg>'
-      +'<span class="dcs-label">'+(d.chip?esc(d.chip):'<button type="button" class="cb" data-dog-edit-at="'+esc(d.id)+'" data-focus="chip_number">no chip recorded</button>')+'</span>'
+      +'<span class="dcs-label">'+(d.chip?esc(d.chip):'<button type="button" class="cb" data-dog-edit-at="'+esc(d.id)+'" data-focus="chip_number">Add chip</button>')+'</span>'
     +'</div>'
 
     /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */

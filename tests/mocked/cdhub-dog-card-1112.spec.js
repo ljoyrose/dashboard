@@ -250,7 +250,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(chips.map((t) => t.replace(/\s*\d+$/, '').trim())).toEqual(expect.arrayContaining(['Bitch', 'Stud']));
     await expect(page.locator('#rows')).not.toContainText(/\bBI\b/);
     await expect(one.locator('[data-k="colour"]')).not.toContainText('Colour');
-    await expect(one.locator('[data-k="chip"]')).toHaveText('no chip recorded');
+    await expect(one.locator('[data-k="chip"]')).toHaveText('Add chip');   // was "no chip recorded": a button says what it does (1 Dec 2026)
     expect(await one.locator('[data-k="chip"]').evaluate((e) => e.tagName)).toBe('DIV');
     for (const t of await page.locator('.sfb.st').allTextContents()) expect(t).not.toMatch(/^[A-Z]{2}[A-Z]/);
   });
