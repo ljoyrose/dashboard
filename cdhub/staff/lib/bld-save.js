@@ -337,8 +337,17 @@
     }
     /** After an answer: saved (or already saved) and refused leave the box; anything else keeps it for another try. */
     function alreadyEnded(j) { return !!(j && !j.ok && j.code === 'NOT_ALLOWED' && /already ended/i.test(j.message || '')); }
+    /* MAY OR MAY NOT HAVE SAVED (1 Dec 2026: a live job save came back UNEXPECTED). It is never refused (the row may be
+       in the records) and never sent again blindly (a second row): it stays kept, and before the next try it is looked
+       up in the records (kept-check.js). Found = saved. */
+    function markCheckFirst(id) {
+      var a = outboxRead(), hit = false;
+      a.forEach(function (x) { if (x.id === id && !x.checkFirst) { x.checkFirst = true; x.unsure = true; hit = true; } });
+      if (hit) put(local, OUTBOX_KEY, JSON.stringify(a));
+    }
     function settle(id, j, auth) {
       if (j && (j.ok || j.code === 'DUPLICATE' || alreadyEnded(j))) { authWait = null; dropEntry(id); return true; }
+      if (j && !j.ok && j.code === 'UNEXPECTED') { markCheckFirst(id); scheduleRetry(60000); return false; }
       if (refused(j)) { refuseEntry(id, j); dropEntry(id); return true; }
       if (j && !j.ok && SIGN_IN[j.code] && auth != null) { authWait = auth; outboxNotify(); }
       scheduleRetry(60000);

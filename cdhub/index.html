@@ -615,7 +615,10 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .dcs-form button{background:var(--ljr-6);color:var(--ljr-6-on);border:none;border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
-.litopen,.litdog,.litback a{display:inline-flex;align-items:center;min-height:44px}
+.litopen,.litdog,.litback a,.dc a.roomlink,.dc a.parentlink{display:inline-flex;align-items:center;min-height:44px}
+.dc a.roomlink{padding:0 8px;margin-left:-8px;border-radius:12px;font-weight:600;color:inherit}
+@media (hover:hover){.dc a.roomlink:hover{background:var(--hov)}}
+@media print{#main .dc [data-cabin-move]{display:none!important}.dc a.roomlink,.dc a.parentlink{min-height:0!important}.dc .parents{display:none!important}}
 .litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}
 .litpups{list-style:none;padding:0;margin:0}.litpups li{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dcs-link{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
@@ -688,7 +691,7 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main[data-view="dogs"] .dc .ph{width:30mm!important;height:auto!important;aspect-ratio:1/1!important}
 #main[data-view="dogs"] .dc .dogphoto-col{width:30mm!important}
 #main[data-view="dogs"] .dc .dc-top{flex-direction:row;align-items:flex-start}
-#main .dc button.cb[data-cabin-move]{border:0!important;padding:0!important;min-height:0!important;height:auto!important;background:none!important;font:inherit;font-weight:600;color:inherit}
+#main .dc a.roomlink{font-weight:600;color:inherit}
 }
 #hub-outbox{margin:8px 12px;padding:10px 12px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);display:grid;gap:8px}#hub-outbox[hidden],#hub-outbox:empty{display:none}#hub-outbox .hob-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#hub-outbox button{min-height:44px}
 </style>
@@ -2777,7 +2780,7 @@ function dEditForm(d){
   +'<label>Size<select name="size_override"><option value=""'+(d.sizeFrom!=='override'?' selected':'')+'>from weight</option>'
     +['small','medium','large'].map(function(k){ return '<option value="'+k+'"'+(d.sizeFrom==='override'&&d.sizeWord===k?' selected':'')+'>'+esc(sizeName(k))+'</option>'; }).join('')
     +'</select></label>'
-  +'</div><div class="dcs-row"><button type="submit" class="btn yes">Save details</button><button type="button" class="btn" data-dedit-cancel>Cancel</button></div>'
+  +'</div><div class="dcs-row"><button type="submit" class="btn yes">Save amendment</button><button type="button" class="btn" data-dedit-cancel>Cancel</button></div>'
   +'<p class="mut" data-dedit-msg role="status"></p></form>';
 }
 /* A correction is a new row whose corrects_id points at the old one. The list shows only rows nothing else corrects. */
@@ -2932,9 +2935,13 @@ function vaxForm(d){
 /* a pup's birth litter: a link to that litter's card (30 Nov 2026, linked both ways) */
 function birthLitterRow(d){ if(!d.birthLitter||!navHas('litters')) return '';
  var l=(CD.litters||[]).filter(function(x){ return x.id===d.birthLitter; })[0]; if(!l) return '';
+ /* the parents as dog links (1 Dec 2026, no dead ends): before, they were only words inside the litter's name */
+ var by=CD._byId||{}, par=[['Dam',l.dam_subject_id],['Sire',l.sire_subject_id]].filter(function(p){ return p[1]&&by[p[1]]; })
+  .map(function(p){ return p[0]+': <a class="parentlink" href="#/dogs/'+esc(p[1])+'" data-parent="'+esc(p[1])+'">'+esc(shownDogName(by[p[1]]))+'</a>'; });
  return '<div class="dcs litb"><a class="dcs-link" href="#/litters/'+esc(l.id)+'" data-birth-litter="'+esc(l.id)+'">'
   +'<svg class="ricon" aria-hidden="true"><use href="#i-baby-carriage"/></svg>'
-  +'<span class="dcs-label">Born in: '+esc(litName(l))+(litDob(l)?' <span class="mut">\u00b7 '+esc(dmyShort(litDob(l)))+'</span>':'')+'</span></a></div>'; }
+  +'<span class="dcs-label">Born in: '+esc(litName(l))+(litDob(l)?' <span class="mut">\u00b7 '+esc(dmyShort(litDob(l)))+'</span>':'')+'</span></a>'
+  +(par.length?'<p class="dcs-line parents" data-k="parents">'+par.join(' \u00b7 ')+'</p>':'')+'</div>'; }
 /* litters as dam: count, the last one, and a link to the Litters page filtered to this dam */
 function litterRow(d){ var x=d.littersAsDam||[]; if(!x.length) return '';
  var last=''; x.forEach(function(l){ var b=l.born_on||l.dob||''; if(b>last) last=b; });
@@ -4360,7 +4367,7 @@ function drawDogs(){
       +'<div class="nl">'
         +(nEd?'<span class="neu"><svg class="ti" aria-hidden="true"><use href="#i-neuter"/></svg>'+(d.sex==='Female'?'spayed':'neutered')+'</span>':'')
       +'</div>'
-      +'<div class="nmrow"><div class="nm">'+esc(shownDogName(d)||'—')+'</div><button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Edit</button></div>'
+      +'<div class="nmrow"><div class="nm">'+esc(shownDogName(d)||'—')+'</div><button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Amend</button></div>'
       +'<div class="meta">'
         +'<span class="age">'+age+'</span>'
         +(d.dob?'<span class="mut" data-k="dob">· DOB '+esc(dmyShort(d.dob))+'</span>':'')
@@ -4370,7 +4377,9 @@ function drawDogs(){
       +'<div class="meta">'
         /* where the dog is: one icon on the place line (the owner 15 Nov 2026: the old corner badge sat over More and did nothing on a tap) */
         +'<span class="whor" role="img" aria-label="'+esc(who)+'" title="'+esc(who)+'"><svg class="ricon" aria-hidden="true"><use href="#i-'+(away?'user':'home')+'"/></svg></span>'
-        +(d.room&&!away?'<button type="button" class="cb" data-cabin-move="'+esc(d.id)+'" data-from="'+esc(d.room)+'">'+esc(d.where)+'</button>'
+        /* 1 Dec 2026 (no dead ends): the room name opens the room; Move is its own button */
+        +(d.room&&!away?(d.area_id?'<a class="roomlink" href="#/areas/'+esc(d.area_id)+'" data-room-open="'+esc(d.area_id)+'">'+esc(d.where)+'</a>':'<span>'+esc(d.where)+'</span>')
+          +' <button type="button" class="cb quiet" data-cabin-move="'+esc(d.id)+'" data-from="'+esc(d.room)+'" aria-label="'+esc('Move '+(d.name||'this dog'))+'">Move</button>'
           :'<span class="mut">'+esc(d.where||(d.off?'off site':'—'))+'</span>'
            /* no room yet (pups too) or off site: Place opens the same cabin picker (13 Nov 2026) */
            +(st.code==='DE'||st.code==='CL'?'':' <button type="button" class="cb" data-cabin-move="'+esc(d.id)+'" data-from="">Place</button>'))
@@ -4399,7 +4408,7 @@ function drawDogs(){
         return '<div class="dcs-row" data-k="wrow" data-wid="'+esc(ww.id||'')+'" data-on="'+esc(ww.on)+'" data-kg="'+esc(String(ww.kg))+'" data-bcs="'+esc(ww.bcs||'')+'"><span class="mut">'+esc(dmy(ww.on))+'</span><b>'+ww.kg+' kg</b>'
           +'<span class="'+(dl===null?'mut':(dl>0?'up':(dl<0?'dn':'mut')))+'" data-k="wchange">'+(dl===null?'first':(dl>0?'+':'')+dl.toFixed(1))+'</span>'
           +(ww.bcs?'<span class="pill">BCS '+esc(ww.bcs)+'</span>':'')+weighPencil(ww)+'</div>';
-      }).join(''):'<span class="mut">No records</span>')
+      }).join(''):'<span class="mut" data-k="wempty">No weighings yet. Add the first one below.</span>')
       +(d.weights.length>1?'<div class="dcs-row" style="margin-top:4px">'+wGraph(d.weights)+'</div>':'')
       +wForm(d,true)   /* Add weight opens in place (the owner 15 Nov 2026: tapping "no weight" jumped to the top) */
     +'</div></details>'
@@ -4433,7 +4442,7 @@ function drawDogs(){
 
     +'<div class="dcs dcs-line" data-k="chip">'
       +'<svg class="ricon" aria-hidden="true"><use href="#i-chip"/></svg>'
-      +'<span class="dcs-label">'+(d.chip?esc(d.chip):'<button type="button" class="cb" data-dog-edit-at="'+esc(d.id)+'" data-focus="chip_number">no chip recorded</button>')+'</span>'
+      +'<span class="dcs-label">'+(d.chip?esc(d.chip):'<button type="button" class="cb" data-dog-edit-at="'+esc(d.id)+'" data-focus="chip_number">Add chip</button>')+'</span>'
     +'</div>'
 
     /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */
@@ -5518,37 +5527,38 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
    (the server finished and wrote the row after the phone had said "no answer"). No answer in 150 s = said plainly, may still have saved. */
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
-var sinkWaiting=0, sinkLine=[], sinkSending=[], sinkQ=[], sinkPumping=false, sinkNoMany=false;
+var sinkWaiting=0, sinkNoMany=false;
 /* LIST SAVES THE PHONE OUTLASTS (the owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet). The live
    script writes a list one row at a time, about 8 s a row, so a list of 20 took about 3 minutes while the phone waited
    2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
    SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 function sinkWaitMs(body){ return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0); }
-/* 20 Nov 2026: each waiting save's line says "Waiting, N ahead", then "saving..." once it is sent (was "saving..." for minutes). */
-function sinkTell(){ sinkLine.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||sinkSending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }
-/* TEMPS FIRST (the owner 28 Nov 2026: "temps are not getting through"): a temperature reading goes ahead of every waiting
-   save that is not a temperature (a Present row, a job), behind other temperatures, so a long line never holds one back. */
+/* TWO LANES (the owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save").
+   Temperature readings go in one lane, everything else (a Present row, a job, a move) in the other. Each lane sends one
+   request at a time and waits only for its own, so a slow round of temperatures never holds up a presence tap, nor the
+   reverse. A save that meets the other lane's write is answered BUSY and is sent again by itself (sinkFetchBusy). */
+var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false}};
 function sinkHot(b){ return !!(b&&b.table==='area_reading'); }
-function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'';
- var cold=sinkHot(body)?sinkQ.filter(function(q){ return !sinkHot(q.body); }).map(function(q){ return q.body.request_id; }):[];
- var li=cold.length?sinkLine.indexOf(cold[0]):-1; if(li>=0) sinkLine.splice(li,0,rid); else sinkLine.push(rid); sinkTell();
- var p=new Promise(function(res){ var item={body:body,url:url,res:res}, at=-1;
-  if(sinkHot(body)) for(var i=0;i<sinkQ.length;i++){ if(!sinkHot(sinkQ[i].body)){ at=i; break; } }
-  if(at<0) sinkQ.push(item); else sinkQ.splice(at,0,item); });
- var done=function(){ sinkWaiting--; var i=sinkLine.indexOf(rid); if(i>=0) sinkLine.splice(i,1); sinkTell(); };
- p.then(done,done); sinkPump(); return p; }
-/* One request at a time from this phone. ONE REQUEST FOR A ROUND (OV12 20 Nov 2026): when several plain adds are waiting
+function sinkLaneOf(b){ return sinkHot(b)?SINK_LANES.hot:SINK_LANES.cold; }
+/* 20 Nov 2026: each waiting save's line says "Waiting, N ahead" (in its own lane), then "saving..." once it is sent. */
+function sinkTell(){ [SINK_LANES.hot,SINK_LANES.cold].forEach(function(L){ L.line.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||L.sending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }); }
+function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'', L=sinkLaneOf(body);
+ L.line.push(rid); sinkTell();
+ var p=new Promise(function(res){ L.q.push({body:body,url:url,res:res}); });
+ var done=function(){ sinkWaiting--; var i=L.line.indexOf(rid); if(i>=0) L.line.splice(i,1); sinkTell(); };
+ p.then(done,done); sinkPump(L); return p; }
+/* One request at a time per lane. ONE REQUEST FOR A ROUND (OV12 20 Nov 2026): when several plain adds are waiting in a lane
    (a round typed faster than it saves), up to SINK_MANY_MAX (6) go together as one list save; each keeps its own request id and gets its
    own answer. A script that does not know list saves yet (before v24) answers BAD_REQUEST once, and they go one by one. */
-function sinkPump(){ if(sinkPumping) return; sinkPumping=true;
+function sinkPump(L){ if(L.pumping) return; L.pumping=true;
  /* Wait until this turn's saves are all queued (Send now puts the whole outbox on the queue, then one list goes). */
- Promise.resolve().then(sinkDrain); }
-async function sinkDrain(){ try { while(sinkQ.length){
-  var first=sinkQ[0], group=[first];
-  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<sinkQ.length&&group.length<SINK_MANY_MAX;i++){ var q=sinkQ[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
-  sinkQ.splice(0,group.length);
-  var lead=group.map(function(q){ return q.body.request_id; }); sinkSending=lead; sinkTell();
+ Promise.resolve().then(function(){ return sinkDrain(L); }); }
+async function sinkDrain(L){ try { while(L.q.length){
+  var first=L.q[0], group=[first];
+  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<L.q.length&&group.length<SINK_MANY_MAX;i++){ var q=L.q[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
+  L.q.splice(0,group.length);
+  L.sending=group.map(function(q){ return q.body.request_id; }); sinkTell();
   if(group.length===1){ var j1; try{ j1=await sinkFetchBusy(first.body,first.url,0); }catch(e){ j1={ok:false,code:'NETWORK'}; } first.res(j1); continue; }
   var many={v:1,request_id:sinkRid(),code:first.body.code,action:'add_many',items:group.map(function(q){ var it={request_id:q.body.request_id,table:q.body.table,fields:q.body.fields}; if(q.body.values!=null) it.values=q.body.values; return it; })};   /* form answers go with their item */
   if(first.body.google_token) many.google_token=first.body.google_token;
@@ -5556,10 +5566,10 @@ async function sinkDrain(){ try { while(sinkQ.length){
   if(j&&j.ok&&j.result&&Array.isArray(j.result.items)){
    var by={}; j.result.items.forEach(function(x){ if(x&&x.request_id) by[x.request_id]=x; });
    group.forEach(function(q){ var x=by[q.body.request_id]; q.res(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields,duplicate_of:x.duplicate_of}); });
-  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; sinkQ=group.concat(sinkQ); }   /* a script with no list save yet ('Unknown action'): nothing was saved and nothing is refused; the same entries go one by one */
+  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; L.q=group.concat(L.q); }   /* a script with no list save yet ('Unknown action'): nothing was saved and nothing is refused; the same entries go one by one */
   else group.forEach(function(q){ q.res(j); });
  }
- } finally { sinkSending=[]; sinkPumping=false; if(sinkQ.length) sinkPump(); } }
+ } finally { L.sending=[]; L.pumping=false; if(L.q.length) sinkPump(L); } }
 /* leaving the page while saves wait their turn would drop them (OV12 16 Nov 2026): the browser asks "Leave site?" first */
 window.addEventListener('beforeunload',function(e){ if(sinkWaiting>0){ e.preventDefault(); e.returnValue=''; return ''; } });
 /* Two people saving at once (the owner 16 Nov 2026): BUSY means the script wrote nothing, so the same save (same request id)
@@ -5607,7 +5617,7 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
        again or enters a code, then goes by itself. It is not sent again with the same sign-in. A wrong staff code is still
        refused and said plainly ("not recognised"). */
     HUB_SIGN_IN={GOOGLE_NOT_OWNER:1,NO_CODE:1}, HUB_AUTH_WAIT=null,
-    HUB_TERMINAL={INVALID:1,BAD_REQUEST:1,NOT_ALLOWED:1,HEADER_MISMATCH:1,FILE_NOT_ALLOWED:1,UNEXPECTED:1},
+    HUB_TERMINAL={INVALID:1,BAD_REQUEST:1,NOT_ALLOWED:1,HEADER_MISMATCH:1,FILE_NOT_ALLOWED:1},
     HUB_SIGNIN_MSG='Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.',
     hubStop=false, hubWhy=false;
 /* Who would send now, without asking anyone: the Google sign-in or the code this phone holds. */
@@ -5655,8 +5665,12 @@ function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/alread
 var HUB_PRESENT_LATER='Present saves after the next script update';
 function hubUnknownAction(id,j){ if(!(j&&!j.ok&&j.code==='BAD_REQUEST'&&/unknown action/i.test(j.message||''))) return false;
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0]; return !!(it&&it.body&&it.body.action==='add_session'); }
+/* MAY OR MAY NOT HAVE SAVED (1 Dec 2026: a live job save came back UNEXPECTED, and the hub listed it as Not saved). It
+   stays kept, is never sent again blindly, and before the next try is looked up in the records (kept-check.js). */
+function hubCheckFirst(id){ var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id&&!x.checkFirst){ x.checkFirst=true; x.unsure=true; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } }
 function hubSettle(id,j,auth){
  if(j&&(j.ok||j.code==='DUPLICATE'||hubAlreadyEnded(j))){ HUB_AUTH_WAIT=null; hubDrop(id); return true; }
+ if(j&&!j.ok&&j.code==='UNEXPECTED'){ hubCheckFirst(id); hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(hubUnknownAction(id,j)){ var a=hubList(HUB_BOX); a.forEach(function(x){ if(x.id===id) x.later=1; }); try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(j&&!j.ok&&hubTerminal(j)){ hubRefuse(id,j); return true; }
  if(j&&!j.ok&&HUB_SIGN_IN[j.code]){ if(auth!=null) HUB_AUTH_WAIT=auth; hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
@@ -5853,6 +5867,7 @@ function sinkMsg(r,kind){
  if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
  if(r&&r.kept&&r.later) return HUB_PRESENT_LATER;
  if(r&&r.kept&&r.signIn) return 'Not sent yet: sign in again';
+ if(r&&r.kept&&r.code==='UNEXPECTED') return 'Not sent yet (not confirmed): the records are checked before it goes again. Do not type it again.';
  if(r&&r.kept) return 'Not sent yet, will retry';
  if(r.ok&&r.result&&r.result.status==='saved') return (kind==='move'?'Moved ':'Saved ')+hhmmNow();
  if(r.ok&&r.result&&r.result.status==='queued') return kind==='move'?'Moved, still waiting. Open Compliance, then Who has access, then the owner page.':'Sent, waiting for approval';

@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A live save answered UNEXPECTED ("may or may not have saved") was listed as Not saved, so it could be typed again and saved twice | "a save answered UNEXPECTED is kept as not confirmed, not refused; the records are checked before it goes again" (tests/mocked/cdhub-never-lose.spec.js) |
