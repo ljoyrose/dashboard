@@ -114,6 +114,9 @@ const CASES = [
   { id: 'check_log', on: ['check_log'], role: 'staff', writes: ['BLD-check_log.csv'], read: 'check_log',
     seed: (env) => { put(env, 'BLD-check_type.csv', lines(H.check_type, [typeRow])); put(env, 'BLD-check_log.csv', lines(H.check_log)); },
     body: () => ({ table: 'check_log', action: 'add', fields: { check_type_id: 'ct-1', area_id: 'area-t1', outcome: 'ok' } }) },
+  { id: 'dispense', on: ['dispense'], role: 'staff', writes: ['BLD-dispense.csv'],
+    seed: (env) => header(env, 'dispense'),
+    body: () => ({ table: 'dispense', action: 'add', fields: { subject_id: 'sub-test-e', given_on: '2026-11-14', product: 'Sample wormer', dose_volume: '1 tablet', route: 'oral', source: 'dashboard' } }) },
   { id: 'readings', on: ['readings'], role: 'staff', writes: ['BLD-readings.csv'],
     seed: (env) => {
       header(env, 'readings');

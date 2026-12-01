@@ -1,0 +1,1 @@
+| 1 Dec 2026 | Medicines given were written by the hub straight to the Drive file (whole file read and rewritten, no lock, no outbox, no retry); the save script had no medicines table | node test in cdhub-write/tests/dispense.test.js: a medicine dose is appended as one row under the lock, stamped with who gave it @regression |
