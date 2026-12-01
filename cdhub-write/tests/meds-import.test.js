@@ -92,9 +92,13 @@ test('on file through doseKey: with 3 arguments, twice a day is counted, not mer
   const T = T0();
   T['BLD-dispense.csv'].push({ id: 'dsp-9', subject_id: 'sub-a', given_on: '2026-03-10', product: 'Pretend tab', dose_volume: '1', planned_at: '2026-03-10T08:00' });
   const csv = 'Date,Dog,Medicine,Dose,Time\n10/03/2026,Dog A,Pretend tab,1,08:00\n10/03/2026,Dog A,Pretend tab,1,20:00\n';
-  assert.equal(MedRows.doseKey.length, 3);
-  assert.deepEqual(run(csv, T).map((i) => i.status), ['on_file', 'new']);   // one on file, the second dose that day is new
   const had = MedRows.doseKey;
+  // the 3-argument doseKey (before course slots): doses on one day are counted, never merged
+  MedRows.doseKey = function (dog, on, product) { return [dog, String(on).slice(0, 10), String(product).toLowerCase()].join('|'); };
+  try { assert.deepEqual(run(csv, T).map((i) => i.status), ['on_file', 'new']); }   // one on file, the second dose that day is new
+  finally { MedRows.doseKey = had; }
+  // the real doseKey in meds-rows.js takes the slot as a 4th argument
+  assert.equal(MedRows.doseKey.length, 4);
   MedRows.doseKey = function (dog, on, product, plannedAt) { return [dog, String(on).slice(0, 10), String(product).toLowerCase(), plannedAt || ''].join('|'); };
   try {
     // the 20:00 row comes first now: the time decides, not the order
