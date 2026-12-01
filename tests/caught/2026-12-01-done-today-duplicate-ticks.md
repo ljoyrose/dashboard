@@ -1,0 +1,1 @@
+| 1 Dec 2026 | Done today: a second press answered already in the records, and the day stayed unticked with the button back, although the record was saved | "Done today: an already-in-the-records answer ticks today like a save" (tests/mocked/cdhub-job-calendar.spec.js) |

@@ -376,7 +376,7 @@ test('Import never holds today up: a tap goes while an imported day is still sav
   expect((await page.evaluate(() => window.__tap)).ok).toBe(true);
 });
 
-test('Done today: an "already in the records" answer ticks today like a save, not a failure @regression', async ({ page, guard }) => {
+test('Done today: an already-in-the-records answer ticks today like a save, not a failure @regression', async ({ page, guard }) => {
   const today = london(new Date());
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
     'j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line'
