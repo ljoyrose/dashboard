@@ -500,7 +500,7 @@ test('readings not confirmed are looked up in the records by themselves: one alr
   const left = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.body.fields.area_id));
   expect(left).toEqual(['area-2']);
   expect(sent.filter((b) => b.action === 'read').length).toBeGreaterThan(0);
-  expect(sent.filter((b) => b.action === 'add' || b.action === 'add_many')).toEqual([]);   
+  expect(sent.filter((b) => b.action === 'add' || b.action === 'add_many')).toEqual([]);
     });
 // nothing old is ever sent by itself
 // The owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet. The live script writes a list one row
