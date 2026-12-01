@@ -80,7 +80,6 @@ for (const [hub, P] of Object.entries(PAGES)) {
       for (const v of P.views) {
         await go(page, v);
         const picks = await page.evaluate(() => {
-          document.querySelectorAll('[data-sw]').forEach((e) => e.removeAttribute('data-sw'));
           const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top >= 60 && r.bottom <= innerHeight - 90 && getComputedStyle(e).visibility !== 'hidden'; };
           const kinds = new Map();
           for (const e of document.querySelectorAll('a[href], button, summary, [role="button"], [tabindex="0"]')) {
@@ -88,15 +87,20 @@ for (const [hub, P] of Object.entries(PAGES)) {
             const k = e.tagName + '.' + [...e.classList].sort().join('.');
             if (!kinds.has(k)) kinds.set(k, e);
           }
-          return [...kinds.values()].slice(0, 8).map((e, i) => { e.setAttribute('data-sw', String(i)); return { sel: '[data-sw="' + i + '"]', what: e.tagName.toLowerCase() + '.' + [...e.classList].slice(0, 3).join('.') + ' "' + (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24) + '"' }; });
+          // Each control is found again by its kind and place (tag and classes, nth of those), not by a mark on the element: a read
+          // landing late redraws the view, a marked element is replaced, and waiting for the mark hung until the 8-minute timeout.
+          return [...kinds.values()].slice(0, 8).map((e) => { const css = e.tagName.toLowerCase() + [...e.classList].map((c) => '.' + CSS.escape(c)).join('');
+            return { css, nth: [...document.querySelectorAll(css)].indexOf(e), what: e.tagName.toLowerCase() + '.' + [...e.classList].slice(0, 3).join('.') + ' "' + (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24) + '"' }; });
         });
         for (const p of picks) {
-          const el = page.locator(p.sel);
+          const el = page.locator(p.css).nth(p.nth);
           if (!(await el.count())) continue;
           // Its box against its parent's, so a row that scrolls sideways into view (a board) is not a move.
-          const read = () => el.evaluate((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(), p = (e.parentElement || e).getBoundingClientRect();
+          // null when the element found was replaced before it was read (a late redraw): read then finds it again
+          const read1 = () => el.evaluate((e) => { if (!e.isConnected) return null; const s = getComputedStyle(e), r = e.getBoundingClientRect(), p = (e.parentElement || e).getBoundingClientRect();
             const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
             return { hov, bg: s.backgroundColor, img: s.backgroundImage, box: [r.x - p.x, r.y - p.y, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(',') }; });
+          const read = async () => { for (let i = 0; i < 50; i++) { const v = await read1(); if (v) return v; } throw new Error(p.what + ' kept being redrawn'); };
           await page.mouse.move(2, 2);
           const rest = await read();
           const check = async (how) => {
