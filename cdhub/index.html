@@ -6671,7 +6671,7 @@ function compMedsHtml(){
   +'<div class="frow"><label for="medsPeriod">Period</label> <select id="medsPeriod" aria-label="Period"><option value="month" selected>One month</option><option value="year">Whole year</option></select></div>'
   +'<div class="frow"><label for="medsMonth">Month</label> <select id="medsMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select> '
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+years.map(function(yy){ return '<option value="'+yy+'">'+yy+'</option>'; }).join('')+'</select> '
-  +'<button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button></div><p id="medsMsg" class="mut" aria-live="polite"></p>');
+  +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
 /* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
    reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
@@ -6761,10 +6761,20 @@ function medsMake(R){ var period=(document.getElementById('medsPeriod')||{}).val
  var ym=(document.getElementById('medsMonth')||{}).value||'';
  var lines=R.build(rows,{month:ym,dog:regDog,named:named});
  return {ym:ym,lines:lines,head:{kennel:kennel,month:ym,printed:printed,named:named}}; }
+/* The register on screen (no dead ends, 1 Dec 2026): one line per dose, the dog opens its card; an empty period says where to add one. */
+function medsListHtml(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
+ if(!x.lines.length) return '<p class="mut" data-meds-empty>No medicines recorded '+(x.period==='year'?'in '+esc(x.year):'this month')+'. A dose is added on the dog\u2019s card.</p><p><a class="cb" href="#/dogs">Open Dogs</a></p>';
+ return '<ul class="ctl" data-meds-lines>'+x.lines.map(function(l){ var d=(CD._byId||{})[l.sid];
+  return '<li data-meds-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time&&!l.noTime?' '+esc(l.time):'')+'</b> '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-meds-dog>'+c(l,'dog')+'</a>':c(l,'dog'))
+   +' \u2014 '+c(l,'product')+', '+c(l,'dose')+(l.given_by?' <span class="mut">by '+esc(l.given_by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
 function bindMeds(){ var p=document.getElementById('medsPrint'), c=document.getElementById('medsCsv'), msg=document.getElementById('medsMsg'); if(!p||!c) return;
  var say=function(t){ if(msg) msg.textContent=t; };
+ var sh=document.getElementById('medsShow'), box=document.getElementById('medsList'), shown=false;
+ var show=function(){ medsLib().then(function(R){ var x=medsMake(R); if(box) box.innerHTML=medsListHtml(R,x); shown=true; say(x.lines.length+' entr'+(x.lines.length===1?'y':'ies')+' shown.'); })
+  .catch(function(){ say('Not shown: the register could not load. Try again.'); }); };
+ if(sh) sh.addEventListener('click',show);
  medsLib().catch(function(){});   /* fetched now, so Print can open its tab inside the press and is not blocked */
- var medsCard=p.closest('#compMeds'); if(medsCard) medsCard.addEventListener('change',function(){ var year=document.getElementById('medsPeriod'), monthSel=document.getElementById('medsMonth'); if(monthSel&&year) monthSel.disabled=year.value==='year'; });
+ var medsCard=p.closest('#compMeds'); if(medsCard) medsCard.addEventListener('change',function(){ var year=document.getElementById('medsPeriod'), monthSel=document.getElementById('medsMonth'); if(monthSel&&year) monthSel.disabled=year.value==='year'; if(shown) show(); });   /* a shown list follows the month picked */
  p.addEventListener('click',function(){ var R=window.BLDMedsRegister;
   if(!R){ say('Getting the register ready. Press Print again.'); medsLib().catch(function(){ say('Not opened: the register could not load. Try again.'); }); return; }
   var x=medsMake(R), html=x.sheets?R.toYearHtml(x.head,x.sheets):R.toHtml(x.head,x.lines);
