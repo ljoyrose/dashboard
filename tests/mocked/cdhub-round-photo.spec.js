@@ -130,6 +130,73 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
   });
 
+  // 1 Dec 2026, from the owner's phone: Photo open on the line, min and max typed and saved, then a picture chosen to keep as
+  // proof. The reader ran, said "could not be read", and the keep-photo offer sat beside it: two photo blocks for one slot.
+  test('Photo open, then the reading typed and saved: one photo block, the keep offer; nothing says could not be read @regression @live', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    await expect(page.locator(`[data-round-read^="${area}|am"]`)).toHaveCount(1);
+    await typeReading(page);
+    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await expect(offer).toContainText('Add photo');
+    await expect(page.locator('[data-round-photo], [data-round-read]')).toHaveCount(1);   // the reader box made way
+    await offer.locator('input[type=file]').first().setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await expect(offer).toContainText('Photo kept');
+    await expect(page.locator('body')).not.toContainText('could not be read');
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
+  });
+
+  test('min and max typed, then a picture chosen in the Photo box: kept as proof, the reader never runs @regression', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    const min = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
+    await min.fill('18.8'); await min.blur();
+    await max.fill('21.8');   // typed, not yet saved
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await expect(box.locator('[data-rread-msg]')).toContainText('Photo held');
+    await expect(page.locator('body')).not.toContainText('could not be read');
+    await max.blur();
+    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await offer.getByRole('button', { name: 'Keep photo' }).click();
+    await expect(offer).toContainText('Photo kept with the reading');
+    await expect(page.locator('[data-round-photo], [data-round-read]')).toHaveCount(1);
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    expect(sent[0].fields).toMatchObject({ area_id: area, min_c: '18.8', max_c: '21.8' });
+  });
+
+  test('a reading saved earlier keeps a Photo button: the picture is kept as proof with that reading, never read @regression', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    const area = await typeReading(page);
+    await page.evaluate(() => go('round', false));   // drawn again later: the keep offer from the save is gone
+    await expect(page.locator('[data-round-photo]')).toHaveCount(0);
+    await page.locator(`.rphoto[data-area="${area}"][data-slot="am"]`).click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    await expect(box).toHaveAttribute('data-proof', '');
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await offer.getByRole('button', { name: 'Keep photo' }).click();
+    await expect(offer).toContainText('Photo kept with the reading');
+    await expect(page.locator('body')).not.toContainText('could not be read');
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
+  });
+
+  test('on a phone the section chip row scrolls away: only the top bar stays over the card @regression', async ({ page, guard }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await open(page, guard, [RULE]);
+    expect(await page.locator('.hchips').first().evaluate((e) => getComputedStyle(e).position)).toBe('static');
+    await page.setViewportSize({ width: 1200, height: 800 });
+    expect(await page.locator('.hchips').first().evaluate((e) => getComputedStyle(e).position)).toBe('sticky');
+  });
+
   test('with no job.temps_keep_photo row there is no Photo button on the Round', async ({ page, guard }) => {
     await open(page, guard, []);
     await page.evaluate(() => go('round', false));

@@ -1,0 +1,1 @@
+| 1 Dec 2026 | With min and max already typed, a picture chosen in the Round's Photo box still went to the reader, so a proof photo could say "could not be read" | "min and max typed, then a picture chosen in the Photo box: kept as proof, the reader never runs @regression" (tests/mocked/cdhub-round-photo.spec.js) |
