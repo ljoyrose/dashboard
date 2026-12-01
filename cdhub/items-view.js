@@ -422,7 +422,8 @@
         return '<label>' + e(f.label) + input + '</label>';
       }).join('')
       + '<label>Result<select name="outcome" required><option value="ok">Pass</option><option value="concern">Fail</option></select></label>'
-      + '<label>Who tested<input name="by" placeholder="e.g. G A Fire"></label>'
+      // the owner 1 Dec 2026: the contractor is "GA Fire" (short, no person's name); offered, still free to type another
+      + '<label>Who tested<input name="by" list="itm-by" placeholder="e.g. GA Fire"><datalist id="itm-by"><option value="GA Fire"></option></datalist></label>'
       + proofPick(v, 'Evidence: photo or certificate (PDF)')
       + '<label>This file is<select name="file_kind"><option value="evidence">A photo</option><option value="certificate">The certificate</option></select></label>'
       + '<label>or a link to it<input name="link" placeholder="https://"></label>'
