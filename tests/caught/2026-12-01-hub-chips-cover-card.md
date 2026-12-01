@@ -1,0 +1,1 @@
+| 1 Dec 2026 | On a phone the wrapped section chip row, sticky under the top bar, covered the Round card being filled in | "on a phone the section chip row scrolls away: only the top bar stays over the card @regression" (tests/mocked/cdhub-round-photo.spec.js) |
