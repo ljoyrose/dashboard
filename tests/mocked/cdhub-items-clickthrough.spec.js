@@ -282,6 +282,7 @@ test.describe('CD Hub: items, click by click', () => {
     await f.locator('input[type="file"][data-src="camera"]').setInputFiles({ name: 'heater.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
     await f.locator('input[name="on"]').fill('2026-11-17');
     await f.locator('button[type="submit"]').click();
+    await page.locator('.pcrop[role="dialog"] [data-crop-skip]').click();   // the crop step opens; Skip keeps the whole photo
     await expect(card(page).locator('.itm-tick')).toBeVisible();
     await expect(card(page)).toContainText('Saved.');
     const fa = sent.find((b) => b.action === 'file_add');

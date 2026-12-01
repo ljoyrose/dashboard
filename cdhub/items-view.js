@@ -378,7 +378,7 @@
     if (!x) { S.open = ''; return page(v); }
     var it = x.it, recs = records(v.T, it.id, it.kind_key), pics = filesFor(v.T, 'items', it.id, ['main']);
     var h = '<section class="card" id="itmCard"><p><button type="button" class="btn" data-itm-open="">Items</button></p>'
-      + (v.photos ? '<div class="itm-head">' + thumb(v, it.id) + '</div>' + gallery(v, it.id) : '')
+      + (v.photos ? '<div class="itm-head">' + thumb(v, it.id) + (v.photos.edit ? v.photos.edit(it.id) : '') + '</div>' + gallery(v, it.id) : '')
       + '<h2 class="adm-h">' + ic('item', 'c2') + e(it.item_no) + ' ' + e(it.name) + ' ' + (x.archived ? '<span class="pill">Archived</span>' : pill(x.s.st)) + (S.ticks[it.id] ? ' <span class="itm-tick" aria-label="saved">' + ic('tick') + '</span>' : '') + '</h2>'
       + '<p class="mut">' + [x.kind, it.size, it.make, it.model, it.serial_no ? 'serial ' + it.serial_no : ''].filter(Boolean).map(e).join(' · ') + '</p>'
       + '<p>' + ic('place') + ' ' + e(x.place || 'No room') + (x.placeRow ? ' <span class="mut">since ' + e(v.dmy(x.placeRow.from_date)) + '</span>' : '') + '</p>'
@@ -547,7 +547,14 @@
     };
     if (!file) return /^https:\/\//.test(d.link) ? send({ kind: 'link', url: d.link, source: 'link' }).then(function (r) { return join(r, 'link'); }) : Promise.resolve({ ok: false, message: 'A link starts with https://' });
     var rules = rulesOf(v), fkind = '';
-    return readFile(file, rules).then(function (f) {
+    // the item's own photo opens the hub's crop and edit step first (Save, or Skip for the whole photo; Cancel sends nothing)
+    var crop = tbl(fromTable) === 'item' && kindKey === 'main' && v.photos && v.photos.crop && /^image\/(jpeg|png|webp|gif)$/.test(mimeOf(file));
+    var got = crop ? v.photos.crop(file).then(function (pic) {
+      if (!pic) throw new Error('Nothing was saved.');
+      if (pic.error) throw new Error(pic.error);
+      return { mime: pic.mime, b64: pic.b64 };
+    }) : readFile(file, rules);
+    return got.then(function (f) {
       if (!rules.maxBytes && f.b64.length > 1800000) throw new Error('That file is too large. Use a smaller photo or PDF.');
       S.msg = 'Sending the file…'; v.redraw();
       fkind = /^image\//.test(f.mime) ? 'photo' : 'upload';
