@@ -283,6 +283,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 .compfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px}.compfold>summary::-webkit-details-marker{display:none}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
+.gaps-n{margin:6px 0;padding-left:18px}.gaps-go{display:flex;flex-wrap:wrap;gap:8px}.gaps-go .btn{min-height:44px}
 .compadd{margin:8px 0}.compadd>summary{display:inline-flex;align-items:center;list-style:none;cursor:pointer}.compadd>summary::-webkit-details-marker{display:none}.compadd[open]>summary{margin-bottom:8px}
 /* 17 Nov 2026: these folds (Compliance, Items, Jobs, Settings) drew a small black triangle while the card beside them has the house
    chevron. The same look here, in CSS: ::after is the 36px (44px phone) box on the control line, ::before the grey chevron in it,
@@ -7361,6 +7362,64 @@ document.addEventListener('click',async function(ev){
   donePhotoHub(key,res);
  } else { b.disabled=false; b.textContent='Done today'; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},''); b.closest('.jcal').appendChild(p); }
 });
+/* Import missing records (Compliance): one tab of the template sheet as CSV. gaps-import.js sorts every row (to import,
+   already on file, not filled in, problem); nothing is saved before the press. Saves go through the outbox in the Import
+   lane (SINK_BULK), up to SINK_MANY_MAX at a time, so plain adds go as one list save. A row not saved stays ready, and the
+   checked file stays, so Import can be pressed again. */
+var GAPS={plan:null,busy:false,stop:false,msg:''};
+function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ ok(window[name]||null); }; s.onerror=function(){ ok(null); }; document.head.appendChild(s); }); }
+function gapsV(){ var v=jobsV();
+ v.rooms=CD.allAreas||[]; v.subjects=CD.dogs||[]; v.litterList=(CD.litters||[]).map(function(l){ return {id:l.id,name:litName(l)}; });
+ v.presenceType=presenceType; v.presenceOn=function(d,sid){ return !!presenceForDog(d,sid); };
+ v.tempImport=window.BLDTempImport||null; v.tempAreas=(CD.allAreas||[]).map(function(a){ return {id:a.id,code:a.code,label:a.cabin}; });
+ v.thermos=T['BLD-thermometer.csv']||[]; v.readings=T['BLD-area_reading.csv']||[]; v.isoAt=isoAt; v.nowHour=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/London'})).getHours();
+ return v; }
+function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
+function gapsCardHtml(){
+ return compFold('compGaps','gaps','Import missing records','<p class="mut help">Fill one tab of the template sheet (Daily jobs, Non-daily jobs, Presence, Temperatures or Location), download that tab as CSV and choose it here. Every row is checked and shown first; nothing is saved until you press Import. Each record is marked imported.</p>'
+  +'<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-gaps-file hidden></label></p>'
+  +'<div data-gaps-preview>'+gapsPreview()+'</div><p class="msg" data-gaps-msg role="status">'+GAPS.msg+'</p>'); }
+function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }
+document.addEventListener('change',function(ev){
+ var inp=ev.target.closest&&ev.target.closest('[data-gaps-file]'); if(!inp||!inp.files||!inp.files[0]||GAPS.busy) return;
+ var f=inp.files[0], m=document.querySelector('[data-gaps-msg]'); GAPS.plan=null; GAPS.msg=''; gapsDraw();
+ if(f.size>5*1024*1024){ if(m) m.textContent='That file is too big (5 MB at most).'; return; }
+ if(m) m.textContent='Reading the file…';
+ Promise.all([gapsLoad('gaps-import.js','BLDGapsImport'),gapsLoad('staff/modules/temperature/readings-import.js','BLDTempImport'),f.text()]).then(function(a){
+  if(m) m.textContent=a[0]?'':'The import could not load. Check the connection and try again.';
+  if(a[0]){ GAPS.plan=a[0].plan(gapsV(),a[2]); gapsDraw(); } });
+});
+document.addEventListener('click',function(ev){
+ var c=ev.target.closest&&ev.target.closest('[data-gaps-cancel]'); if(!c) return;
+ if(GAPS.busy){ GAPS.stop=true; c.disabled=true; c.textContent='Stopping…'; return; }
+ GAPS.plan=null; GAPS.msg=''; gapsDraw();
+ var m=document.querySelector('[data-gaps-msg]'); if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
+ var inp=document.querySelector('[data-gaps-file]'); if(inp) inp.value='';
+});
+document.addEventListener('click',async function(ev){
+ var b=ev.target.closest&&ev.target.closest('[data-gaps-go]'); if(!b||b.disabled||GAPS.busy||!GAPS.plan) return;
+ var ready=GAPS.plan.rows.filter(function(x){ return x.state==='ready'; }), m=document.querySelector('[data-gaps-msg]'), saved=0, kept=0, bad=[];
+ var logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), rd=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
+ GAPS.busy=true; GAPS.stop=false; b.disabled=true;
+ var cx=document.querySelector('[data-gaps-cancel]'); if(cx) cx.textContent='Stop';
+ for(var i=0;i<ready.length&&!GAPS.stop;i+=SINK_MANY_MAX){
+  var part=ready.slice(i,i+SINK_MANY_MAX);
+  if(m) m.textContent='Saving '+(i+1)+(part.length>1?'–'+(i+part.length):'')+' of '+ready.length+'…';
+  await Promise.all(part.map(function(x){ var rid=x.rid||sinkRid(); SINK_BULK[rid]=1;
+   return sinkSend({request_id:rid,table:x.table,action:x.action,fields:Object.assign({},x.fields)}).then(function(r){ delete SINK_BULK[rid];
+    if(r&&(r.ok||r.code==='DUPLICATE')){ saved++; x.state='saved';
+     if(r.ok&&r.result&&r.result.status==='saved'){ if(x.table==='check_log') pushCheckLog(logs,x.fields,r.result); else rd.push(Object.assign({id:r.result.id||'',taken_at:r.result.at||new Date().toISOString()},x.fields)); } }
+    else if(r&&r.kept){ kept++; x.state='kept'; }
+    else bad.push('row '+x.line+' ('+importFailText(r||{})+')');
+   }); }));
+ }
+ var left=ready.length-saved-kept-bad.length;
+ var text=(bad.length?'Not saved '+bad.length+', saved '+saved:kept?'Not sent yet '+kept+' (kept on this phone, sent by itself), saved '+saved:'Saved '+saved+', not saved 0')
+  +(bad.length&&kept?', not sent yet '+kept+' (kept on this phone, sent by itself)':'')+(left?'. Stopped: '+left+' not sent':'')+'.'+(bad.length?' '+bad.slice(0,20).join('; ')+(bad.length>20?'; and '+(bad.length-20)+' more':'')+'.':'');
+ GAPS.busy=false; GAPS.stop=false; GAPS.msg=saveHtml(text); gapsDraw();
+ if(m){ m.innerHTML=GAPS.msg; m.setAttribute('data-gaps-done',''); }
+ var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml();
+});
 /* After Done today, offer a photo (shared helper staff/lib/evidence-photo.js). The record is already saved; the photo
    joins each saved row as evidence. Switch: rule rows job.done_photo(.<type_key>), default on. */
 function hubPhotoSender(){
@@ -7458,7 +7517,7 @@ function pageCompliance(){
   +(past?' <button type="button" class="btn" id="compAsAtToday">Back to today</button>':'')+'</div>'
   +(past?'<p class="mut" id="asAtNote">Showing '+esc(dmy(asAt))+'. Worked out from dated rows as they are now; no verdicts are stored yet, so a row corrected later changes this answer.</p>':'');
  h+=compUrgentHtml(today)+compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt);
- h+=checksCard();
+ h+=checksCard()+gapsCardHtml();
  var pb='';
  if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+' litter'+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
  if(unset.length) pb+='<p><span class="pill w">'+unset.length+' of 3 rules not set</span> '+esc(unset.map(function(b){return b[1].toLowerCase();}).join(', '))+'. Those checks are not run until you set them.</p>';
