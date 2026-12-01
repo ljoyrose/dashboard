@@ -1874,7 +1874,7 @@ function compRulesHtml(today){
     +'<td>'+(c?'<b>'+esc(c.value)+'</b> '+esc(L.unit):'<span class="pill w">not set</span>')+'</td><td>'+(c?esc(dmy(c.effective_from)):'\u2014')+'</td></tr>'; }).join('');
   body+='<details class="rgroup" data-rule-group="'+g[0]+'"'+(unset?' open':'')+'><summary><h4>'+esc(g[1])+cntPill(ks.length)+(unset?' <span class="pill w">'+unset+' not set</span>':'')+'</h4></summary>'
    +'<div class="scroll" tabindex="0" role="group" aria-label="'+esc(g[1])+' rules"><table><thead><tr><th>rule</th><th>in force today</th><th>from</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>'; });
- return compFold('compRules','rules','Your rules',body+((T['BLD-breeding_rule.csv']||[]).length?'':'<p class="mut">No rules saved yet.</p>'));
+ return compFold('compRules','rules','Your rules',body+((T['BLD-breeding_rule.csv']||[]).length?'':'<p class="mut" data-rules-empty>No rules saved yet. <a class="cb" href="#/compliance" data-change-window="">Add a rule</a></p>'));
 }
 document.addEventListener('input',function(e){ var box=e.target.closest&&e.target.closest('[data-rules-find]'); if(!box) return;
  var q=(box.querySelector('[data-rules-q]').value||'').trim().toLowerCase(), only=box.querySelector('[data-rules-unset]').checked, card=box.parentNode;
@@ -3160,7 +3160,7 @@ function videoHtml(d){
    +'<button type="button" class="cb" data-video-main="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">Make main</button>'
    +'<button type="button" class="cb" data-video-remove="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">Remove</button></div>'; }
  return '<details class="dcs vids" data-k="videos" data-dog="'+esc(d.id)+'"><summary><span class="dcs-label" data-k="videos-n">Videos'+(v.n?' ('+v.n+')':'')+'</span></summary><div class="dcs-bd">'
-  +(v.main?'<a class="btn" data-k="watch" href="'+esc(v.main.video_url)+'" target="_blank" rel="noopener noreferrer">Watch video</a>'+(v.main.title?' <span class="mut">'+esc(v.main.title)+'</span>':''):'<span class="mut">No video yet</span>')
+  +(v.main?'<a class="btn" data-k="watch" href="'+esc(v.main.video_url)+'" target="_blank" rel="noopener noreferrer">Watch video</a>'+(v.main.title?' <span class="mut">'+esc(v.main.title)+'</span>':''):'<span class="mut" data-k="vempty">No video yet. Add one below.</span>')
   +(rest.length?'<div class="vclips" data-k="vlist">'+shown.map(row).join('')+'</div>':'')
   +(rest.length>VIDEO_SHOW&&!open?'<button type="button" class="btn" data-video-all="'+esc(d.id)+'">Show all ('+rest.length+')</button>':'')
   +'<form class="dcs-form" data-video-form="'+esc(d.id)+'" novalidate><div class="dcs-row">'
@@ -6696,7 +6696,7 @@ function compPhotosHtml(){
  var list=P.items(prOpts()), su=P.setUp(T['BLD-breeding_rule.csv'],todayISO()), owner=!!sinkGoogle()&&su.ready, n=list.filter(function(x){ return x.state==='unchecked'||x.state==='checked'; }).length;
  return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),'<p class="mut help">Photos kept with a reading. An inspector sees a photo only after the reading is confirmed as matching it and you approve it. Withdraw stops it showing from then on.</p>'
   +(su.ready?'':'<p id="prSetup"><span class="pill w">not set up</span> The two photo settings (reading matches photo, shown to inspector) are not added yet. Until then no photo can be checked or shown.</p>')
-  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut">No kept photos yet.</p>'));
+  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut" data-pr-empty>No kept photos yet. A photo taken with a reading on The round is kept here. <a class="cb" href="#/round">Open The round</a></p>'));
 }
 function prLinkAdd(x,role){ return sinkSend({action:'link_add',fields:{from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),source:'CD Hub, Temperature photos'},request_id:sinkRid()}).then(function(k){
  if(!(k&&k.ok&&k.result&&k.result.status==='saved')) return {ok:false,msg:sinkMsg(k||{})};
