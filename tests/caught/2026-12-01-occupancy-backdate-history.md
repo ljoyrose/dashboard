@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A room move could only be dated today, so a past stay could not be recorded without making it the room of the dog | node test in cdhub-write/tests/occupancy-backdate.test.js: an owner backdated occupancy row saves as history only and the dog keeps its current room @regression |

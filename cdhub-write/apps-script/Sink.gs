@@ -133,7 +133,8 @@ function findDuplicate_(spec, clean, rows, nowMs, today) {
       if (dupDay_(r[spec.dupDateCols[k]]) !== dupDay_(clean[spec.dupDateCols[k]])) same = false;
     }
     if (!same) continue;
-    if (spec.dupDayCol) { if ((r[spec.dupDayCol] || '') === today) return r; continue; }   // same calendar day (London)
+    // same calendar day (London): today, or the day the row itself names (an owner's dated occupancy stay, 1 Dec 2026)
+    if (spec.dupDayCol) { if ((r[spec.dupDayCol] || '') === (clean[spec.dupDayCol] || today)) return r; continue; }
     if (!spec.dupTimeCol) return r;
     var t = Date.parse(r[spec.dupTimeCol]);
     if (!isNaN(t) && Math.abs(nowMs - t) < BLD.LIMITS.DUP_WINDOW_MIN * 60000) return r;
@@ -646,6 +647,14 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var late = ageCap_(spec, tenant, nowMs, req.fields);
   timing_('lookups_rules', Date.now() - tLook);
   var tVal = Date.now();
+  // ownerOnlyInput (1 Dec 2026, occupancy moved_in / moved_out): fields only an OWNER may send. Anyone else is refused
+  // outright, with its own code, rather than having the field quietly ignored.
+  (spec.ownerOnlyInput || []).forEach(function (k) {
+    var f = req.fields && typeof req.fields === 'object' ? req.fields[k] : null;
+    if (who.role !== 'OWNER' && f != null && String(f).trim() !== '') {
+      throw err_('OWNER_ONLY_FIELD', 'Only ' + ownerName_() + ' can send ' + k.replace(/_/g, ' ') + '. Nothing was saved.', { fields: (function (o) { o[k] = 'Only the owner can set this.'; return o; }({})) });
+    }
+  });
   var v = validateInput_(spec, req.fields, lookups, nowMs, late);
   var errors = v.errors;
   (spec.moreColumns || []).forEach(function (c) {
@@ -667,7 +676,9 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   if (needPending) { pendingRead = loadPending_(); pendState = pendingState_(pendingRead.records); }
   timing_('approvals_queue', Date.now() - tPend);
   var waiting = waitingRows_(pendState, spec);
-  if (spec.checkAgainst && req.action === 'add') spec.checkAgainst(v.clean, target.records.concat(waiting), errors);
+  // the rows already accepted earlier in the same list save count too (1 Dec 2026: a dated stay is checked against them)
+  var extra = (held && held.extra) || [];
+  if (spec.checkAgainst && req.action === 'add') spec.checkAgainst(v.clean, target.records.concat(waiting, extra), errors, { role: who.role, today: today });
 
   var correctsId = '', reason = '';
   if (req.action === 'correct') {
@@ -696,7 +707,6 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: errors });
   }
 
-  var extra = (held && held.extra) || [];
   var tDup = Date.now();
   var reqId = String(req.request_id || '');
   if (req.action === 'add' && cols !== spec.columns && reqId) {

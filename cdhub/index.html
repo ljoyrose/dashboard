@@ -7366,12 +7366,20 @@ document.addEventListener('click',async function(ev){
    already on file, not filled in, problem); nothing is saved before the press. Saves go through the outbox in the Import
    lane (SINK_BULK), up to SINK_MANY_MAX at a time, so plain adds go as one list save. A row not saved stays ready, and the
    checked file stays, so Import can be pressed again. */
-var GAPS={plan:null,busy:false,stop:false,msg:''};
+var GAPS={plan:null,busy:false,stop:false,msg:'',version:''};
+/* The save script's version, from its side-effect-free status (?status=1: no code, no data). The Location tab needs the
+   version that takes a dated stay (gaps-import.js LOCATION_MIN); no answer = an older script, so nothing is imported. */
+function gapsScriptVersion(){
+ var ask=function(){ var u=sinkGet(SINK_URL_KEY); if(!SINK_RE.test(u)) return Promise.resolve('');
+  return fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){ return String((j&&j.version)||''); }).catch(function(){ return ''; }); };
+ var wait=new Promise(function(ok){ setTimeout(function(){ ok(''); },15000); });
+ return Promise.race([(SINK_RE.test(sinkGet(SINK_URL_KEY))?Promise.resolve():Promise.resolve(saveUrlLoad()).catch(function(){})).then(ask),wait]); }
 function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ ok(window[name]||null); }; s.onerror=function(){ ok(null); }; document.head.appendChild(s); }); }
 function gapsV(){ var v=jobsV();
  v.rooms=CD.allAreas||[]; v.subjects=CD.dogs||[]; v.litterList=(CD.litters||[]).map(function(l){ return {id:l.id,name:litName(l)}; });
  v.presenceType=presenceType; v.presenceOn=function(d,sid){ return !!presenceForDog(d,sid); };
  v.tempImport=window.BLDTempImport||null; v.tempAreas=(CD.allAreas||[]).map(function(a){ return {id:a.id,code:a.code,label:a.cabin}; });
+ v.occupancy=T['BLD-occupancy.csv']||[]; v.scriptVersion=GAPS.version;
  v.thermos=T['BLD-thermometer.csv']||[]; v.readings=T['BLD-area_reading.csv']||[]; v.isoAt=isoAt; v.nowHour=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/London'})).getHours();
  return v; }
 function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
@@ -7386,6 +7394,9 @@ document.addEventListener('change',function(ev){
  if(f.size>5*1024*1024){ if(m) m.textContent='That file is too big (5 MB at most).'; return; }
  if(m) m.textContent='Reading the file…';
  Promise.all([gapsLoad('gaps-import.js','BLDGapsImport'),gapsLoad('staff/modules/temperature/readings-import.js','BLDTempImport'),f.text()]).then(function(a){
+  if(!a[0]||a[0].detect(a[2]).kind!=='location') return a;
+  return gapsScriptVersion().then(function(ver){ GAPS.version=ver; return a; });   /* Location only: which save script is live */
+ }).then(function(a){
   if(m) m.textContent=a[0]?'':'The import could not load. Check the connection and try again.';
   if(a[0]){ GAPS.plan=a[0].plan(gapsV(),a[2]); gapsDraw(); } });
 });
@@ -7399,7 +7410,8 @@ document.addEventListener('click',function(ev){
 document.addEventListener('click',async function(ev){
  var b=ev.target.closest&&ev.target.closest('[data-gaps-go]'); if(!b||b.disabled||GAPS.busy||!GAPS.plan) return;
  var ready=GAPS.plan.rows.filter(function(x){ return x.state==='ready'; }), m=document.querySelector('[data-gaps-msg]'), saved=0, kept=0, bad=[];
- var logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), rd=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
+ ready.sort(function(a,b){ return (a.seq||0)-(b.seq||0); });   /* Location: oldest first, the order the rows were checked in */
+ var logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), rd=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]), occ=T['BLD-occupancy.csv']||(T['BLD-occupancy.csv']=[]);
  GAPS.busy=true; GAPS.stop=false; b.disabled=true;
  var cx=document.querySelector('[data-gaps-cancel]'); if(cx) cx.textContent='Stop';
  for(var i=0;i<ready.length&&!GAPS.stop;i+=SINK_MANY_MAX){
@@ -7408,7 +7420,10 @@ document.addEventListener('click',async function(ev){
   await Promise.all(part.map(function(x){ var rid=x.rid||sinkRid(); SINK_BULK[rid]=1;
    return sinkSend({request_id:rid,table:x.table,action:x.action,fields:Object.assign({},x.fields)}).then(function(r){ delete SINK_BULK[rid];
     if(r&&(r.ok||r.code==='DUPLICATE')){ saved++; x.state='saved';
-     if(r.ok&&r.result&&r.result.status==='saved'){ if(x.table==='check_log') pushCheckLog(logs,x.fields,r.result); else rd.push(Object.assign({id:r.result.id||'',taken_at:r.result.at||new Date().toISOString()},x.fields)); } }
+     if(r.ok&&r.result&&r.result.status==='saved'){ if(x.table==='check_log') pushCheckLog(logs,x.fields,r.result);
+      else if(x.table==='occupancy'){ occ.push({id:r.result.id||'',subject_id:x.fields.subject_id,area_id:x.fields.area_id,moved_in:x.fields.moved_in,moved_out:x.fields.moved_out||'',classification:'',off_site_kind:''});
+       var d=!x.fields.moved_out&&CD._byId&&CD._byId[x.fields.subject_id]; if(d) d.area_id=x.fields.area_id; }   /* a move is the dog's room now; a past stay changes nothing */
+      else rd.push(Object.assign({id:r.result.id||'',taken_at:r.result.at||new Date().toISOString()},x.fields)); } }
     else if(r&&r.kept){ kept++; x.state='kept'; }
     else bad.push('row '+x.line+' ('+importFailText(r||{})+')');
    }); }));
