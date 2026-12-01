@@ -40,3 +40,15 @@ test('temperature history: a room name opens the room in the hub; a date with no
   const add = page.locator('a[data-add-reading]').first();
   await expect(add).toHaveAttribute('href', './index.html#/round');
 });
+
+test('temperature history: every button, list and date box is at least 44px tall on a phone @regression @live', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, guard);
+  const small = async () => page.evaluate(() => Array.from(document.querySelectorAll('button, select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]), a.btn'))
+    .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44; })
+    .map((el) => (el.className || el.tagName) + ': ' + (el.textContent || el.id || '').trim().slice(0, 30)));
+  for (const name of ['The round', 'Heat map', 'Year strip', 'Month cards', 'Report']) {
+    await page.locator('.tab-row .tab', { hasText: name }).click();
+    expect(await small(), name).toEqual([]);
+  }
+});

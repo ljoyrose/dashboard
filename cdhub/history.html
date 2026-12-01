@@ -42,7 +42,7 @@ a{color:inherit;text-underline-offset:2px}
 .skip:focus{left:8px}
 header.top{background:var(--frame);color:var(--frame-ink);position:sticky;top:0;z-index:20}
 h1,h2,h3,b,strong{font-weight:600}
-.btn{font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;line-height:1.2}
+.btn{font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;line-height:1.2}.btn.house-ib{min-height:0}   /* every tap target is at least 44px; the house header icon keeps the house size (1 Dec 2026) */
 header .btn{color:var(--frame-ink);background:transparent;border-color:var(--frame-line)}
 .rlink{color:inherit;text-decoration:underline;text-underline-offset:2px}.rtile .rlink{display:inline-flex;align-items:center;min-height:44px}   /* a room name opens the room (1 Dec 2026) */
 @media(hover:hover){header .btn:hover{background:var(--frame-hov);}}
@@ -62,8 +62,8 @@ header .btn{color:var(--frame-ink);background:transparent;border-color:var(--fra
 .sec+.sec{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}
 .rdate{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .rdate label{font-size:var(--fs-small);color:var(--muted)}
-.rdate input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:36px}
-.rep-miss input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:40px}
+.rdate input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:44px}
+.rep-miss input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:44px}
 .rtiles{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .rtile{flex:1 1 168px;max-width:280px;min-height:44px;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:var(--ink)}
 .rtile .rn{font-size:var(--fs-small);font-weight:600}
@@ -81,10 +81,10 @@ header .btn{color:var(--frame-ink);background:transparent;border-color:var(--fra
 h2.ph{font-size:var(--fs-head);margin:24px 0 2px}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px}
 .yr-row{display:flex;gap:6px;margin:0 0 12px;align-items:center;flex-wrap:wrap}
-.yr-btn{min-height:40px;font-size:var(--fs-small);font-weight:600;padding:0 12px}
+.yr-btn{min-height:44px;font-size:var(--fs-small);font-weight:600;padding:0 12px}
 .yr-btn.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .tab-row{display:flex;flex-wrap:wrap;gap:2px;background:var(--soft);padding:3px;border-radius:calc(var(--radius) + 3px);width:auto;max-width:100%;margin:0 0 16px}
-.tab{min-height:40px;padding:6px 16px;border:none;background:transparent;border-radius:var(--radius);cursor:pointer;font:600 var(--fs-small)/1 var(--house-font);color:var(--muted)}
+.tab{min-height:44px;padding:6px 16px;border:none;background:transparent;border-radius:var(--radius);cursor:pointer;font:600 var(--fs-small)/1 var(--house-font);color:var(--muted)}
 .tab.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 @media(hover:hover){.tab:not(.on):hover{color:var(--ink)}}
 .view{display:none}.view.on{display:block}
@@ -122,7 +122,7 @@ h2.ph{font-size:var(--fs-head);margin:24px 0 2px}
 .sd.comp-flag{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--ink)}.sd.comp-warn{background:var(--ink)}.sd.comp-ok{background:var(--ljr-5);opacity:.85}.sd.comp-nd{background:var(--soft)}
 /* view mode toggle */
 .vt-wrap{display:flex;gap:2px;background:var(--soft);border-radius:calc(var(--radius) + 2px);padding:2px;width:max-content;margin-bottom:12px}
-.vt-btn{padding:4px 12px;min-height:40px;border:none;background:transparent;border-radius:var(--radius);font:600 var(--fs-small)/1.4 var(--house-font);color:var(--muted);cursor:pointer}
+.vt-btn{padding:4px 12px;min-height:44px;border:none;background:transparent;border-radius:var(--radius);font:600 var(--fs-small)/1.4 var(--house-font);color:var(--muted);cursor:pointer}
 .vt-btn.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 /* compact indoor table in drill panel */
 .itable{width:100%;border-collapse:collapse;font-size:var(--fs-small);margin-top:4px}
@@ -186,8 +186,8 @@ span.miss{display:inline-block;border:1px solid var(--ljr-3);border-radius:var(-
 .oline{font-size:var(--fs-small);font-variant-numeric:tabular-nums;margin:0}
 .rep-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px}
 .rep-ctl label{font-size:var(--fs-small);color:var(--muted)}
-.rep-ctl select{min-height:40px;max-width:100%;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--ink);font:inherit;padding:0 8px}
-.rep-ctl .btn{min-height:40px}
+.rep-ctl select{min-height:44px;max-width:100%;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--ink);font:inherit;padding:0 8px}
+.rep-ctl .btn{min-height:44px}
 .rep-say{flex-basis:100%;margin:0;font-size:var(--fs-small);color:var(--muted)}
 .rep-say:empty{display:none}
 .rep-h{font-size:var(--fs-head);margin:0 0 4px}
@@ -1211,7 +1211,7 @@ function renderPage(){
     +'<div id="legend-wrap">'+legend()+'</div>'
     +'<div class="yr-row">'
     +yearButtons()
-    +'<a class="btn" style="min-height:40px" href="./history-archive.html">Archive</a>'
+    +'<a class="btn" style="min-height:44px" href="./history-archive.html">Archive</a>'
     +'</div>'
     +'<div class="tab-row">'
     +'<button class="tab on" onclick="setView(\'d\',this)">The round</button>'
