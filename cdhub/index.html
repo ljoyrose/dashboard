@@ -616,6 +616,7 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-form button{background:var(--ljr-6);color:var(--ljr-6-on);border:none;border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
 .litopen,.litdog,.litback a{display:inline-flex;align-items:center;min-height:44px}
+.litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}
 .litpups{list-style:none;padding:0;margin:0}.litpups li{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dcs-link{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
 .dcs-link svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -4952,10 +4953,57 @@ function litterCardHtml(l){
   +'<p>Dam: '+dogLink(l.dam_subject_id,'Dam')+' \u00b7 Sire: '+dogLink(l.sire_subject_id,'Sire')+'</p>'
   +'<h4>Pups ('+pups.length+')</h4>'
   +(pups.length?'<ul class="litpups">'+pups.map(function(d){ return '<li><a class="litdog" href="#/dogs/'+esc(d.id)+'" data-lit-pup="'+esc(d.id)+'">'+esc(shownDogName(d))+'</a>'+(d.sex?' <span class="mut">'+esc(d.sex)+'</span>':'')+' <span class="mut">'+esc(statusOf(d).label||'')+'</span></li>'; }).join('')+'</ul>'
-   :'<p class="mut" data-lit-nopups>No pups linked to this litter yet. A pup shows here once its dog record names this litter as its birth litter.</p>')
+   :'<p class="mut" data-lit-nopups>No pups linked to this litter yet. Use Add pup below, or a pup shows here once its dog record names this litter as its birth litter.</p>')
+  +litterAddHtml(l)
   +(l.notes?'<p><b>Notes:</b> '+esc(l.notes)+'</p>':'')
   +'</section>';
 }
+/* Add pup (30 Nov 2026): the save script's owner-only subject_create with this litter as the birth litter. Choices are
+   the values the dog rows already use. What was typed stays in the form until it is saved (LIT_DRAFT), and the line
+   under the button says Saving, Saved, Not sent yet or Not saved. */
+var LIT_DRAFT={}, LIT_MSG={};
+/* where the litter list was when a litter was opened: Back or "All litters" returns there (30 Nov 2026, no dead ends) */
+var LIT_Y=null;
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('#lrows a[href^="#/litters/"]'); if(a) LIT_Y=window.scrollY; },true);
+function litUsed(col){ var o=[]; (T['BLD-subject.csv']||[]).forEach(function(r){ var v=String(r[col]||'').trim(); if(v&&o.indexOf(v)<0) o.push(v); }); return o.sort(); }
+function litterAddHtml(l){
+ var rows=T['BLD-subject.csv']||[], dr=LIT_DRAFT[l.id]||{}, pupKind='';
+ rows.some(function(r){ if(String(r.birth_litter_id||'').trim()&&r.kind){ pupKind=r.kind; return true; } return false; });
+ function opts(list,cur){ return '<option value="">Choose</option>'+list.map(function(v){ return '<option'+(v===cur?' selected':'')+'>'+esc(v)+'</option>'; }).join(''); }
+ var dob=dr.dob!=null?dr.dob:(litDob(l)||'');
+ return '<details class="litadd" data-lit-add="'+esc(l.id)+'"'+(LIT_DRAFT[l.id]||LIT_MSG[l.id]?' open':'')+'><summary>Add pup</summary><div class="litform">'
+  +'<label>Name <input data-f="name" maxlength="80" autocomplete="off" value="'+esc(dr.name||'')+'"></label>'
+  +'<label>Sex <select data-f="sex">'+opts(litUsed('sex'),dr.sex||'')+'</select></label>'
+  +'<label>Kind <select data-f="kind">'+opts(litUsed('kind'),dr.kind!=null?dr.kind:pupKind)+'</select></label>'
+  +'<label>Date of birth <input type="date" data-f="dob" value="'+esc(dob)+'"></label>'
+  +'<button type="button" class="btn" data-lit-add-save="'+esc(l.id)+'">Save pup</button>'
+  +'<p class="litmsg" data-lit-add-msg aria-live="polite">'+saveHtml(LIT_MSG[l.id]||'')+'</p></div></details>';
+}
+function litDraftRead(box){ var o={}; box.querySelectorAll('[data-f]').forEach(function(e){ o[e.getAttribute('data-f')]=e.value; }); return o; }
+async function litterAddSave(btn){
+ var id=btn.getAttribute('data-lit-add-save'), box=btn.closest('[data-lit-add]'), msg=box.querySelector('[data-lit-add-msg]');
+ var l=(CD.litters||[]).filter(function(x){ return x.id===id; })[0]; if(!l) return;
+ var f=litDraftRead(box); LIT_DRAFT[id]=f; delete LIT_MSG[id];
+ box.querySelectorAll('[data-f]').forEach(function(e){ e.removeAttribute('aria-invalid'); });
+ if(!f.name.trim()){ var n=box.querySelector('[data-f="name"]'); n.setAttribute('aria-invalid','true'); showSave(msg,'Not saved: the pup needs a name.'); n.focus(); return; }
+ var dam=(T['BLD-subject.csv']||[]).filter(function(r){ return r.id===l.dam_subject_id; })[0]||(T['BLD-subject.csv']||[])[0]||{};
+ var fields={name:f.name.trim(),sex:f.sex,kind:f.kind,dob:f.dob,species:dam.species||'',breed:dam.breed||'',birth_litter_id:id,host:'CD Hub'};
+ btn.disabled=true; showSave(msg,SAVING_MSG);
+ var j=await sinkAct('subject_create',fields);
+ btn.disabled=false;
+ if(!(j.ok&&j.result&&j.result.status==='saved')){
+  var bad=(j&&j.fields)||(j&&j.details&&j.details.fields)||{};
+  Object.keys(bad).forEach(function(k){ var e=box.querySelector('[data-f="'+k+'"]'); if(e) e.setAttribute('aria-invalid','true'); });
+  showSave(msg,j&&j.kept?sinkMsg(j):notSavedMsg(j)); return; }
+ var nid=j.result.id;
+ (T['BLD-subject.csv']=T['BLD-subject.csv']||[]).push({id:nid,name:fields.name,sex:f.sex,dob:f.dob,kind:f.kind,neuter_status:'entire',species:fields.species,breed:fields.breed,birth_litter_id:id});
+ (T['BLD-subject_status.csv']=T['BLD-subject_status.csv']||[]).push({id:'',subject_id:nid,state:'Active',from_date:todayLondon()});
+ delete LIT_DRAFT[id]; LIT_MSG[id]=sinkMsg(j)+': '+fields.name+' added';
+ build(); CD._pups=null; CD._cnt=null;
+ showLitterCard(id);
+}
+document.addEventListener('click',function(ev){ var b=ev.target&&ev.target.closest?ev.target.closest('[data-lit-add-save]'):null; if(b){ ev.preventDefault(); litterAddSave(b); } });
+document.addEventListener('input',function(ev){ var box=ev.target&&ev.target.closest?ev.target.closest('[data-lit-add]'):null; if(box) LIT_DRAFT[box.getAttribute('data-lit-add')]=litDraftRead(box); });
 function showLitterCard(id){
  var box=document.getElementById('litcard'); if(!box) return false;
  var l=(CD.litters||[]).filter(function(x){ return x.id===id; })[0];
@@ -7719,6 +7767,7 @@ function goBody(id,push){
  Array.prototype.forEach.call(document.querySelectorAll('[data-find-in]'),function(b){ findApply(b.getAttribute('data-find-in')); });
  if(window.DashKit&&DashKit.fold&&DashKit.fold.run) DashKit.fold.run();
  window.scrollTo(0,keepY);
+ if(id==='litters'&&!sub&&LIT_Y!=null){ if(push===false){ var ly=LIT_Y; window.scrollTo(0,ly); setTimeout(function(){ if(SHOWN==='litters'&&!/#\/litters\//.test(location.hash)) window.scrollTo(0,ly); },60); } else LIT_Y=null; }   /* back from a litter card: the list where it was */
  var hb=document.getElementById('hubBack'); HubNav.back.sync(hb); setTimeout(function(){ HubNav.back.sync(hb); },0);
 }
 /* History for a move. The wait card calls this too, so Back has one step per move. */

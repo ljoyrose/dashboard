@@ -67,7 +67,7 @@ const actions = {
   grant_extend: 'cdhub-visits › Extend needs a reason and a later end, sends grant_extend',
   score_save: { none: 'switched off live (TABLE_ON_score_assessment) and no test drives Save score yet', owner: 'owner (switch) / save audit follow-up' },
   card_add: { none: 'no page sends it', owner: 'unowned' },
-  subject_create: { none: 'no page sends it', owner: 'unowned' },
+  subject_create: 'cdhub-litter-add-pup › Add pup on a litter card',
   subject_link: { none: 'no page sends it', owner: 'unowned' },
   subject_link_end: { none: 'no page sends it', owner: 'unowned' },
   record_edit: { none: 'no page sends it; switched off live (RECORD_EDIT_ON)', owner: 'owner (switch)' },
