@@ -502,8 +502,8 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     var clean = {}; for (var k in v.clean) if (Object.prototype.hasOwnProperty.call(v.clean, k)) clean[k] = v.clean[k];
     clean.subject_id = dog;
     if (findDuplicate_(spec, clean, pool, nowMs, today)) { left.repeat++; return; }
-    var rowId = newId_(spec.idPrefix, now);
-    while (ids[rowId]) rowId = newId_(spec.idPrefix, now);
+    var rowId = newId_(spec.idPrefix, read.idsPartial === true);
+    while (ids[rowId]) rowId = newId_(spec.idPrefix, read.idsPartial === true);
     ids[rowId] = true;
     var row = buildRow_(spec, clean, { rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', correctsId: '' });
     made.push(row); rows.push(rowValues_(spec.columns, row));
@@ -546,12 +546,18 @@ function appendRead_(spec, req, nowMs) {
   var fields = req && req.fields;
   var tailWanted = fast && !!spec.dupTimeCol && !lateSlot_(spec, fields, nowMs);
   var tailOnly = tailWanted;
-  var target = fast ? store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, tailOnly ? ['id', spec.dupTimeCol] : fastCols_(spec)) : store_read_(spec.file, true);
-  if (tailOnly && target.tail && !target.complete && windowAboveTail_(spec, target, nowMs)) {
+  // TAIL ONLY (1 Dec 2026: a reading save read every row's id and taken_at, 62,000 cells, 23 s on 31,000 rows). Rows are
+  // appended in taken_at order (the script writes taken_at under the lock), so when the first of the last rows is older
+  // than the repeat window, no row above it can be inside it. New ids are 12 characters, so they are not checked
+  // against every old id. Only when the window reaches the first of the last rows (a very busy half hour) are the
+  // checked columns read for every row, as before.
+  var target = fast ? store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, tailOnly ? [] : fastCols_(spec)) : store_read_(spec.file, true);
+  if (tailOnly && target.tail && !target.complete && windowReachesTail_(spec, target, nowMs)) {
     tailOnly = false;
     target = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, fastCols_(spec));
   }
-  return { target: target, tailOnly: tailOnly, fast: fast, tailWanted: tailWanted, file: spec.file };
+  // idsPartial: not every old id was read, so the new id is the long kind (12 characters)
+  return { target: target, tailOnly: tailOnly, fast: fast, tailWanted: tailWanted, file: spec.file, idsPartial: !!(tailOnly && target.tail && !target.complete) };
 }
 /** Rows a duplicate check must see: the last rows in full, or every row's checked columns when the window sits higher up. */
 function dupRows_(read) {
@@ -582,14 +588,11 @@ function lateSlot_(spec, fields, nowMs) {
   return isNaN(t) || t < nowMs - BLD.LIMITS.PERIOD_MAX_AGE_HOURS * 3600000 + 3600000;
 }
 
-/** Is any row ABOVE the last rows inside the repeat window (as findDuplicate_ measures it)? Then the full check runs. */
-function windowAboveTail_(spec, read, nowMs) {
-  var times = read.full[spec.dupTimeCol] || [], above = read.tailFrom - 2, win = BLD.LIMITS.DUP_WINDOW_MIN * 60000;
-  for (var i = 0; i < above && i < times.length; i++) {
-    var t = Date.parse(times[i]);
-    if (!isNaN(t) && Math.abs(nowMs - t) < win) return true;
-  }
-  return false;
+/** Could a row above the last rows be inside the repeat window? Rows are appended in taken_at order, so only if the
+ *  FIRST of the last rows is itself inside it, or its time cannot be read (then the full check runs, as before). */
+function windowReachesTail_(spec, read, nowMs) {
+  var first = (read.records || [])[0], t = first ? Date.parse(first[spec.dupTimeCol]) : NaN;
+  return isNaN(t) || Math.abs(nowMs - t) < BLD.LIMITS.DUP_WINDOW_MIN * 60000;
 }
 
 /** Every row of a fast read, as records holding only the columns read for every row. */
@@ -692,8 +695,8 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var ids = {};
   fillIds_(read, ids);   // a new id is still checked against every row, including rows above the tail
   extra.forEach(function (r) { if (r && r.id) ids[r.id] = true; });
-  var rowId = newId_(spec.idPrefix, now);
-  while (ids[rowId]) rowId = newId_(spec.idPrefix, now);
+  var rowId = newId_(spec.idPrefix, read.idsPartial === true);
+  while (ids[rowId]) rowId = newId_(spec.idPrefix, read.idsPartial === true);
   timing_('dup_ids', Date.now() - tDup);
 
   var row = buildRow_(spec, v.clean, {

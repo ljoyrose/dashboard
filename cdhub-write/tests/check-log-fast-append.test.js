@@ -82,11 +82,14 @@ test('the same Present tap inside 30 minutes is still a repeat, and an older one
   assert.equal(wideReads(old.env).length, 0);
 });
 
-test('a repeat that sits above the last rows is still caught, without reading every column', () => {
+// TRADE-OFF approved 1 Dec 2026 (OVERSEER 13 for the owner): rows are appended in taken_at order, so only the last rows are
+// checked for a repeat. A recent row typed out of order ABOVE them is no longer found: the worst case is one duplicate
+// reading, never a lost one. This test pins that rule; it was 'still caught' before.
+test('a repeat typed out of order above the last rows is saved, not refused (trade-off), and no whole column is read', () => {
   const { env, typeId, before } = bigLog({ index: 1, id: 'clg-high', ms: NOW - 60000, who: 'Owner (written by Claude)', subject: 'sub-test-b' });
   const dup = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') }));
-  assert.equal(dup.code, 'DUPLICATE', JSON.stringify(dup));
-  assert.equal(env.rows(LOG).length, before);
+  assert.equal(dup.ok, true, JSON.stringify(dup));
+  assert.equal(env.rows(LOG).length, before + 1);
   assert.equal(env.rows(LOG)[1][whoAt], 'Owner (written by Claude)');
   assert.equal(wideReads(env).length, 0, JSON.stringify(wideReads(env)));
 });

@@ -64,15 +64,18 @@ test('fast save: a reading on a big table reads a small part of it, and the row 
   assert.ok(count.cells < whole / 2, 'read ' + count.cells + ' cells; a full read is ' + whole + ' (and was done 3 times)');
 });
 
-test('fast save: a repeat of a reading saved long before the last rows is still caught (whole table checked)', () => {
+// TRADE-OFF approved 1 Dec 2026 (OVERSEER 13 for the owner): rows are appended in taken_at order, so only the last rows are
+// checked for a repeat. A recent row typed out of order ABOVE them is no longer found: the worst case is one duplicate
+// reading, never a lost one. This test pins that rule; it was 'still caught' before.
+test('fast save: a repeat typed out of order before the last rows is saved, not refused (trade-off)', () => {
   const probe = standardEnv();
   const now = probe.nowMs;
   const slot = new Date(now - 3600000).toISOString().slice(0, 13) + ':00:00Z';
   // the matching reading is the FIRST data row, with 3000 rows after it (as if typed in out of order)
   const env = bigEnv(3000, [{ id: 'rdg-first', area: 'area-t1', ps: Date.parse(slot), at: now - 60000 }]);
   const r = save(env, req(env, { fields: { area_id: 'area-t1', min_c: '20', max_c: '22', period_start: slot } }));
-  assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
-  assert.equal(env.rows(T).length, 3002);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(env.rows(T).length, 3003);
 });
 
 test('fast save: a late reading for a slot filled at the top of the table is refused (whole table checked)', () => {
@@ -160,12 +163,25 @@ test('save tail: a repeat inside the window at the end of 30,000 rows is still r
   assert.equal(env.rows(T).length, 30002);
 });
 
-test('save tail: a repeat inside the window at the TOP of 30,000 rows (sheet sorted) is still refused', () => {
+// TRADE-OFF approved 1 Dec 2026 (OVERSEER 13 for the owner): rows are appended in taken_at order, so only the last rows are
+// checked for a repeat. A recent row typed out of order ABOVE them is no longer found: the worst case is one duplicate
+// reading, never a lost one. This test pins that rule; it was 'still caught' before.
+test('save tail: a repeat at the TOP of 30,000 rows (sheet sorted) is saved, not refused (trade-off); the same repeat at the bottom is refused', () => {
   const probe = standardEnv(), now = probe.nowMs;
   const slot = new Date(now - 3600000).toISOString().slice(0, 13) + ':00:00Z';
   const env = pastEnv(30000, [{ id: 'rdg-top', area: 'area-t1', ps: Date.parse(slot), at: now - 60000 }]);
   const r = save(env, req(env, { fields: { area_id: 'area-t1', min_c: '20', max_c: '22', period_start: slot } }));
-  assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const again = save(env, req(env, { fields: { area_id: 'area-t1', min_c: '20', max_c: '22', period_start: slot } }));
+  assert.equal(again.code, 'DUPLICATE', 'a repeat of a row in the last rows is still refused: ' + JSON.stringify(again));
+});
+
+// 1 Dec 2026: a single reading save took 32 s live, 23 s of it reading every row's id and taken_at (31,191 rows).
+test('save tail: a reading save reads no whole column, whatever the size of the table, and its new id is 12 characters @regression', () => {
+  const cells = (n) => { const env = pastEnv(n), c = countReads(env); const r = save(env, req(env, { fields: { area_id: 'area-t1', min_c: '11.3', max_c: '14.2' } })); assert.equal(r.ok, true, JSON.stringify(r)); return { cells: c.cells, id: r.result.id }; };
+  const small = cells(3000), big = cells(30000);
+  assert.equal(big.cells, small.cells, 'cells read: ' + small.cells + ' at 3,000 rows, ' + big.cells + ' at 30,000');
+  assert.match(big.id, /^rdg-[a-z2-9]{12}$/);
 });
 
 test('save tail: a late reading for a slot filled at the top of 30,000 rows is still refused', () => {
