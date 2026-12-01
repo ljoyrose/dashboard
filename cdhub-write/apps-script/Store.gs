@@ -108,7 +108,31 @@ function store_sameTyped_(got, want) {
 
 function store_isSheet_(file) { return !!(file && file.getMimeType && file.getMimeType() === SHEET_MIME_); }
 
-function store_tab_(file) { return SpreadsheetApp.openById(file.getId()).getSheets()[0]; }
+function store_tab_(file) { var sh = SpreadsheetApp.openById(file.getId()).getSheets()[0]; store_noteFilter_(sh, file.getName()); return sh; }
+
+/* A FILTER SLOWS EVERY SAVE (1 Dec 2026: a filter left on the live job log, hiding nearly every row, went with saves of
+ * 27 s to read 200 rows and 27 s to write one). Each table opened is checked once per request (one cheap call); the
+ * tables found with a filter on are kept in the script cache and listed on ?status=1. Nothing is changed in the sheet:
+ * taking a filter off is the owner's choice. Only the table name is kept. */
+var STORE_FILTER_SEEN_ = {};
+function store_noteFilter_(sh, title) {
+  try {
+    if (STORE_FILTER_SEEN_[title] || !sh || typeof sh.getFilter !== 'function') return;
+    STORE_FILTER_SEEN_[title] = true;
+    var on = !!sh.getFilter(), c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:filters') || '[]');
+    var has = list.indexOf(title) >= 0;
+    if (on === has) return;
+    list = on ? list.concat([title]) : list.filter(function (x) { return x !== title; });
+    c.put('save:filters', JSON.stringify(list), 21600);
+  } catch (e) { /* only a help */ }
+}
+function sheetFilterWarnings_() {
+  try {
+    return JSON.parse(CacheService.getScriptCache().get('save:filters') || '[]').map(function (t) {
+      return { file: t, message: t + ' has a filter on: saves are slower. Take the filter off (Data, Remove filter) or use a filter view.' };
+    });
+  } catch (e) { return []; }
+}
 
 /** All rows of the tab as text, cut to the header width. Returns {rows, rowNums, width}. Blank rows are skipped. */
 function store_sheetRows_(sh) {

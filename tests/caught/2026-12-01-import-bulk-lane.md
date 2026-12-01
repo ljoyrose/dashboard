@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A large Daily records import (one past day every 20-70 s on the live script) kept the owner's taps for today waiting: "Nothing is saving" | "Import never holds today up: a tap goes while an imported day is still saving, and the next imported day waits for it" (tests/mocked/cdhub-job-calendar.spec.js) |

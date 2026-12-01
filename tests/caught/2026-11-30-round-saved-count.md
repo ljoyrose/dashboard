@@ -1,0 +1,1 @@
+| 30 Nov 2026 | The round showed "N cabins · n with a temperature" and could not say how many rooms were saved for each slot | "the round says how many rooms are saved this morning and this afternoon, and only counts what the records confirmed @regression @live" (tests/mocked/cdhub-dog-card-1112.spec.js) |

@@ -113,3 +113,23 @@ test('a list of Present taps reads the job log once and appends once, and the se
   assert.equal(adds[0].vals.length, 2);
   assert.ok(adds[0].row > before);
 });
+
+// 1 Dec 2026: a filter left on the live job log (hiding nearly every row) went with saves of 27 s to read and 27 s to
+// write. The script cannot take it off (the owner's choice), but ?status=1 now says which table has one.
+test('a table with a filter on is named on ?status=1 after a save, and drops off once the filter is taken off @regression', () => {
+  const { env, typeId } = bigLog();
+  const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
+  const status = () => JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.deepEqual(status().sheetWarnings, []);
+  env.file(LOG)[0].filter = true;
+  const r = post(req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const w = status().sheetWarnings;
+  assert.equal(w.length, 1);
+  assert.equal(w[0].file, LOG);
+  assert.match(w[0].message, /filter on: saves are slower/);
+  env.file(LOG)[0].filter = false;
+  const r2 = post(req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') }));
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  assert.deepEqual(status().sheetWarnings, []);
+});

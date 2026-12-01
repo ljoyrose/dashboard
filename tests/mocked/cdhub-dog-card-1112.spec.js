@@ -88,7 +88,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(med).toContainText('label or the vet');
     await expect(med.getByRole('button', { name: 'Take photo' })).toBeVisible();
     await expect(med.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
-    await expect(m.locator('button[type=submit]')).toContainText('Saved');
+    await expect(m.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved \d\d:\d\d$/);   // its own line, in the hub's words (1 Dec 2026)
     const line = written.split(/\r?\n/).filter((l) => l.indexOf('Pretend wormer') >= 0)[0] || '';
     const id = line.split(',')[0];
     expect(id).toMatch(/^dsp-[0-9a-f]{24}$/);
@@ -250,7 +250,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(chips.map((t) => t.replace(/\s*\d+$/, '').trim())).toEqual(expect.arrayContaining(['Bitch', 'Stud']));
     await expect(page.locator('#rows')).not.toContainText(/\bBI\b/);
     await expect(one.locator('[data-k="colour"]')).not.toContainText('Colour');
-    await expect(one.locator('[data-k="chip"]')).toHaveText('no chip recorded');
+    await expect(one.locator('[data-k="chip"]')).toHaveText('Add chip');   // was "no chip recorded": a button says what it does (1 Dec 2026)
     expect(await one.locator('[data-k="chip"]').evaluate((e) => e.tagName)).toBe('DIV');
     for (const t of await page.locator('.sfb.st').allTextContents()) expect(t).not.toMatch(/^[A-Z]{2}[A-Z]/);
   });
@@ -335,13 +335,39 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(await page.evaluate(() => licenceBar({ adults: new Array(27), bitches: new Array(25), active: new Array(25), studs: new Array(2) }))).toContain('lbok');
   });
 
+  // the owner 30 Nov 2026: "show a line like 18 of 23 saved". The round's top line counts the rooms the records have
+  // confirmed for each slot; a reading still waiting on the phone is not counted as saved.
+  test('the round says how many rooms are saved this morning and this afternoon, and only counts what the records confirmed @regression @live', async ({ page, guard }) => {
+    await open(page, guard);
+    let answer = { ok: true, result: { status: 'saved', id: 'ar-new', at: '2026-11-11T09:00:00Z' } };
+    const bodies = await saves(page, () => answer);
+    await page.evaluate(() => go('round'));
+    await page.locator('#rdate').fill('2026-11-11');
+    await page.locator('#rdate').dispatchEvent('change');
+    const n = await page.evaluate(() => liveCabins().length);
+    const line = page.locator('#rstat');
+    await expect(line).toHaveText(`Temperatures saved: 0 of ${n} rooms this morning · 0 of ${n} this afternoon`);
+    const mins = page.locator('.tmin[data-slot="am"]');
+    const a1 = await mins.nth(0).getAttribute('data-area'), a2 = await mins.nth(1).getAttribute('data-area');
+    await page.locator(`.tmin[data-area="${a1}"][data-slot="am"]`).fill('11.3'); await page.locator(`.tmin[data-area="${a1}"][data-slot="am"]`).blur();
+    await page.locator(`.tmax[data-area="${a1}"][data-slot="am"]`).fill('13.2'); await page.locator(`.tmax[data-area="${a1}"][data-slot="am"]`).blur();
+    await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms this morning · 0 of ${n} this afternoon`);
+    await page.locator(`.rempty[data-area="${a1}"][data-slot="pm"]`).click();   // an Empty mark counts for its slot
+    await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms this morning · 1 of ${n} this afternoon`);
+    answer = { ok: false, code: 'NETWORK', message: 'Could not reach the save script.' };   // no answer: kept on the phone
+    await page.locator(`.tmin[data-area="${a2}"][data-slot="am"]`).fill('12.0'); await page.locator(`.tmin[data-area="${a2}"][data-slot="am"]`).blur();
+    await page.locator(`.tmax[data-area="${a2}"][data-slot="am"]`).fill('14.0'); await page.locator(`.tmax[data-area="${a2}"][data-slot="am"]`).blur();
+    await expect.poll(() => bodies.length).toBe(3);
+    await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms this morning · 1 of ${n} this afternoon`);   // not counted until confirmed
+  });
+
   test('a saved reading shows at once in the count and Readings; Empty saves room_empty for the slot', async ({ page, guard }) => {
     await open(page, guard);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'ar-new', at: '2026-11-11T09:00:00Z' } }));
     await page.evaluate(() => go('round'));
     await page.locator('#rdate').fill('2026-11-11');
     await page.locator('#rdate').dispatchEvent('change');
-    await expect(page.locator('#rstat')).toContainText('0 with a temperature');
+    await expect(page.locator('#rstat')).toContainText(/Temperatures saved: 0 of \d+ rooms this morning · 0 of \d+ this afternoon/);
     const min = page.locator('.tmin[data-slot="am"]').first();
     const area = await min.getAttribute('data-area');
     await min.fill('11.3'); await min.blur();
@@ -349,7 +375,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await max.fill('13.2'); await max.blur();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ table: 'area_reading', fields: { area_id: area, min_c: '11.3', max_c: '13.2' } });
-    await expect(page.locator('#rstat')).toContainText('1 with a temperature');
+    await expect(page.locator('#rstat')).toContainText(/Temperatures saved: 1 of \d+ rooms this morning · 0 of \d+ this afternoon/);   // the owner 30 Nov: "18 of 23 saved"
     await expect(page.locator('#kept-readings')).toContainText('11.3–13.2');
     const dialogs = []; page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });   // the owner 16 Nov: one tap, no pop-up
     await page.locator(`.rempty[data-area="${area}"][data-slot="pm"]`).click();
@@ -541,6 +567,25 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(bodies[0].fields.dog_ids.split('|').sort()).toEqual([...dogs].sort());
     const ex = bodies[0].fields.exceptions.split('|').sort();
     expect(ex).toEqual([dogs[0] + ':not_here:At the vet', dogs[1] + ':not_here:Out on a walk with staff'].sort());
+  });
+
+  // the owner 30 Nov 2026: "presence is one tap". All present, no moves marks every dog in every room present and sends
+  // the day's ONE presence row at once (before: a tap per room, and the row went only after a 2-minute wait or on leaving).
+  test('All present, no moves: one tap marks every dog in every room and saves one presence row at once @regression @live', async ({ page, guard }) => {
+    await open(page, guard);
+    const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
+    await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
+    const all = await page.evaluate(() => { const d = CD._roundDate || todayISO(); return walkList().flatMap((c) => inCabin(c.area.id, d)); });
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    await page.locator('[data-pall-site]').click();
+    await expect.poll(() => bodies.length).toBe(1);                                   // sent at once, no 2-minute wait
+    expect(bodies[0].action).toBe('add_session');
+    expect(bodies[0].fields).toMatchObject({ check_type_id: 'cty-round_presence-1', outcome: 'recorded', exceptions: '' });
+    expect(bodies[0].fields.dog_ids.split('|').sort()).toEqual([...new Set(all)].sort());
+    await expect(page.locator('[data-pall-site-msg]')).toContainText('Saved');
+    await page.locator('[data-pall-site]').click();                                   // a second tap sends nothing more
+    await expect(page.locator('[data-pall-site-msg]')).toContainText('already marked');
+    expect(bodies).toHaveLength(1);
   });
 
   test('Present row time is the first tap of the round, not when the row is sent @regression @live', async ({ page, guard }) => {

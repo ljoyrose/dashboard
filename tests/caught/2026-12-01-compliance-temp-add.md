@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A missing room temperature on Compliance gave no way to add it | "compliance temperatures: a missing reading offers Add reading on The round for that day and room" (tests/mocked/cdhub-compliance-temp-add.spec.js) |

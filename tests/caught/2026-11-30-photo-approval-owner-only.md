@@ -1,0 +1,1 @@
+| 30 Nov 2026 | Only the Owner may check or approve a kept photo for inspectors; a page without the Owner sign-in must offer no such button | "without an owner sign-in the photos are listed with their state but no button" (tests/mocked/cdhub-photo-review.spec.js) |

@@ -1,0 +1,1 @@
+| 1 Dec 2026 | In a room, a dog's name opened only the move list with no way to its card, and room names on the round were plain text | "a room: a dog in it opens the move list with a link to its card; the round links each room" (tests/mocked/cdhub-areas-links.spec.js) |

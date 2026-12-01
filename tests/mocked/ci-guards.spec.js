@@ -348,6 +348,18 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(run('merge_group', 'refs/heads/gh-readonly-queue/main/pr-1', {})).toBe('browser=true');
   });
 
+  // 1 Dec 2026: deploy-pages looked for the package before GitHub listed it, and a job re-run added a second package of
+  // the same name to the run. One name per attempt, and a wait until it is listed before the deploy.
+  test('publish uses one package name per attempt and waits until it is listed before deploying', () => {
+    const wf = pages();
+    expect(wf).toMatch(/upload-pages-artifact@[0-9a-f]{40}[^\n]*\n\s+with:\n\s+path: _site\n\s+name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+    expect(wf).toMatch(/actions\/runs\/\$\{\{ github\.run_id \}\}\/artifacts\?name=\$NAME/);
+    expect(wf).toMatch(/deploy-pages@[0-9a-f]{40}[^\n]*\n\s+with:\n\s+artifact_name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+    expect(wf.indexOf('Wait until the package is listed')).toBeLessThan(wf.indexOf('id: deployment'));
+    expect(wf).toMatch(/publish:[\s\S]*?needs:\s*gate\n/);   // still gated
+    expect(wf).toMatch(/concurrency:\n\s+group: pages-publish\n\s+cancel-in-progress: false/);   // still one publish at a time, none cancelled
+  });
+
   test('every action in pages.yml is pinned to a full commit id', () => {
     const loose = [...pages().matchAll(/uses:\s*([^\s#]+)/g)].map((x) => x[1]).filter((u) => !/@[0-9a-f]{40}$/.test(u));
     expect(loose).toEqual([]);

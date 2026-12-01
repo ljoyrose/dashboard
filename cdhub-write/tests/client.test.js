@@ -1451,3 +1451,85 @@ test('outbox: the send on hide leaves an entry 6 h old or more for the checked n
   assert.deepEqual(posts.filter((p) => p.keepalive).map((p) => p.rid), ['r-hide-new01']);
   assert.equal(s.outbox.count(), 2, 'both stay kept');
 });
+
+// The owner 1 Dec 2026 (answer A): rooms, thermometers and tags are also kept on the phone, tied to the staff code.
+test('lists kept on the phone: only rooms, thermometers and tags; never the code, name or role; another code, sign out or a refusal forgets them', async () => {
+  const store = {}, ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const srv = scriptFake({ reads: {
+    area: { ok: true, result: { table: 'area', fields: ['id'], rows: [{ id: 'area-1' }], count: 1, role: 'STAFF', name: 'Sam Staff' } },
+    subject: { ok: true, result: { table: 'subject', fields: ['id'], rows: [{ id: 'dog-1' }], count: 1 } }
+  } });
+  const mkPhone = () => BLDSave.create({ fetch: srv.f, localStorage: ls, sessionStorage: null, scriptUrl: GOOD_URL });
+  let s = mkPhone(); await s.checkStatus(); s.setCode('SECRETCODE1');
+  await s.read('area'); await s.read('subject');
+  const kept = store['bld.lists.v1.area'] || '';
+  assert.match(kept, /area-1/);
+  assert.doesNotMatch(kept, /SECRETCODE1|Sam Staff|STAFF/);
+  assert.equal(store['bld.lists.v1.subject'], undefined);   // dogs are never kept on the phone
+  // the page opened again with the same code: the kept copy answers at once, and a fresh read still goes out
+  s = mkPhone(); await s.checkStatus(); s.setCode('SECRETCODE1');
+  const before = srv.posts().filter((b) => b.table === 'area').length;
+  const r = await s.read('area');
+  assert.equal(r.fromPhone, true);
+  assert.deepEqual(r.rows, [{ id: 'area-1' }]);
+  await new Promise((res) => setTimeout(res, 10));
+  assert.equal(srv.posts().filter((b) => b.table === 'area').length, before + 1);
+  // another staff code on the same phone does not get the copy
+  s = mkPhone(); await s.checkStatus(); s.setCode('OTHERCODE2');
+  assert.notEqual((await s.read('area')).fromPhone, true);
+  // a refused read forgets it
+  srv.st.reads.area = { ok: false, code: 'NOT_ALLOWED', message: 'no' };
+  s = mkPhone(); await s.checkStatus(); s.setCode('OTHERCODE2');
+  await s.read('area'); await new Promise((res) => setTimeout(res, 10));
+  assert.equal(store['bld.lists.v1.area'], undefined);
+  // sign out forgets it
+  srv.st.reads.area = { ok: true, result: { table: 'area', fields: ['id'], rows: [{ id: 'area-1' }], count: 1 } };
+  await s.read('area', null, { fresh: true });
+  assert.match(store['bld.lists.v1.area'] || '', /area-1/);
+  s.clearCode();
+  assert.equal(store['bld.lists.v1.area'], undefined);
+});
+
+// 1 Dec 2026: a live job save came back UNEXPECTED ("may or may not have saved") and was listed as Not saved. It is now
+// kept, never sent again blindly: before the next try it is looked up in the records. Found = saved, nothing more sent.
+test('outbox: a save answered UNEXPECTED is kept, not refused, and is looked up in the records before any resend @regression', async () => {
+  const run = async (readRows) => {
+    const local = memStore(), posts = [];
+    let first = true;
+    const f = async (url, init = {}) => {
+      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, readEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+      const b = JSON.parse(init.body); posts.push(b);
+      if (b.action === 'read') return { json: async () => ({ ok: true, result: { rows: readRows, truncated: false } }) };
+      if (first) { first = false; return { json: async () => ({ ok: false, code: 'UNEXPECTED', message: 'Something went wrong. It may or may not have saved.' }) }; }
+      return { json: async () => ({ ok: true, result: { status: 'saved', id: 'rdg-new' } }) };
+    };
+    const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+    s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setLookups({ area: [{ id: 'area-t1' }], thermometer: [{ id: 'thm-1' }] }); s.setCode('ABC');
+    const r = await s.submit('area_reading', { area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-12-01T00:00:00+00:00', min_c: '12.0', max_c: '18.0' }, { requestId: 'rq-unexp-0001' });
+    assert.equal(r.ok, false);
+    assert.equal(r.kept, true, 'kept on the phone, not refused');
+    assert.deepEqual(s.outbox.refused(), [], 'never listed as Not saved');
+    assert.equal(s.outbox.count(), 1);
+    posts.length = 0;
+    await s.outbox.flush();
+    return { posts, kept: s.outbox.count() };
+  };
+  // the first try did save: found in the records, nothing is sent again
+  let r = await run([{ id: 'rdg-1', area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-12-01 00:00', min_c: '12.0', max_c: '18.0' }]);
+  assert.ok(r.posts.length >= 1 && r.posts.every((b) => b.action === 'read'), 'only reads');
+  assert.equal(r.kept, 0);
+  // it did not save: sent once, with the same request id
+  r = await run([]);
+  const adds = r.posts.filter((b) => b.action === 'add');
+  assert.equal(adds.length, 1);
+  assert.equal(adds[0].request_id, 'rq-unexp-0001');
+  assert.equal(r.kept, 0);
+});
+
+test('kept-check: an entry the script answered UNEXPECTED is checked first at any age @regression', () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const now = Date.parse('2026-12-01T10:00:00Z');
+  const item = (checkFirst) => ({ at: '2026-12-01T09:59:00Z', checkFirst, body: { table: 'area_reading', action: 'add', fields: { area_id: 'area-a' } } });
+  assert.equal(K.needsCheck(item(false), now), false);   // one minute old: the script still knows its request id
+  assert.equal(K.needsCheck(item(true), now), true);
+});

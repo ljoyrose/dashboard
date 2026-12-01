@@ -25,6 +25,7 @@
 <script src="staff/lib/show-note.js"></script>
 <script src="staff/lib/kept-check.js"></script>
 <script src="meds-rows.js"></script>
+<script src="photo-review.js"></script>
 <script src="check-rules.js"></script>
 <script src="staff/lib/date-words.js"></script>
 <script src="staff/lib/list-sort.js"></script>
@@ -157,6 +158,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 .sbox:focus-within{border-color:var(--ink)}
 /* any touch screen too (17 Nov 2026: the folding phone open is 860px wide) */
 @media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
+a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-height:44px;min-width:44px}   /* the On site count and a room name in a heading are 44px to tap (1 Dec 2026) */
 
 
 .pill{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--radius);font-size:var(--fs-small);font-weight:600;border:1px solid var(--press);white-space:nowrap;color:var(--ink);background:transparent;vertical-align:middle}
@@ -435,8 +437,8 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .psort-count{margin:0}
 .psort-btns{display:flex;flex-wrap:wrap;gap:8px}.psort-btns .btn{flex:1 1 120px}
 /* photo crop step (12 Nov 2026): white sheet, 12px corners, 1px lines; works by touch */
-.pcrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:12px;background:color-mix(in srgb,var(--ljr-8) 55%,transparent)}
-.pcrop-in{position:relative;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:12px;width:min(420px,100%);display:flex;flex-direction:column;gap:10px;font-family:var(--house-font)}
+.pcrop{position:fixed;inset:0;z-index:1000;display:flex;overflow-y:auto;overscroll-behavior:contain;padding:12px;background:color-mix(in srgb,var(--ljr-8) 55%,transparent)}
+.pcrop-in{position:relative;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:12px;width:min(420px,100%);display:flex;flex-direction:column;gap:10px;font-family:var(--house-font)}
 .pcrop-in h3{margin:0 40px 0 0;font-size:var(--fs-body)}
 .pcrop-x{all:unset;box-sizing:border-box;position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:var(--fs-head);line-height:1;cursor:pointer}
 .pcrop-x:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
@@ -465,7 +467,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 /* size from weight: a full-height 3px line in the size colour (the owner's size_colour.* rows) and a badge on the photo */
 /* 12 Nov 2026: the size colour is the photo's frame (orange, green, blue); no line down the card, no word on the photo */
 .dc.sz .ph{border:3px solid var(--sz,var(--press))}
-.dchip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;margin:0 4px 4px 0;border:3px solid var(--sz,var(--press));border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
+.dchip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;margin:0 4px 4px 0;border:3px solid var(--sz,var(--press));border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
 .dchip .mut{font-weight:400}
 .movepick{margin-top:8px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .movepick .movehead{margin:0}
@@ -621,6 +623,12 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .dcs-form button{background:var(--ljr-6);color:var(--ljr-6-on);border:none;border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
+.litopen,.litdog,.litback a,.dc a.roomlink,.dc a.parentlink{display:inline-flex;align-items:center;min-height:44px}
+.dc a.roomlink{padding:0 8px;margin-left:-8px;border-radius:12px;font-weight:600;color:inherit}
+@media (hover:hover){.dc a.roomlink:hover{background:var(--hov)}}
+@media print{#main .dc [data-cabin-move]{display:none!important}.dc a.roomlink,.dc a.parentlink{min-height:0!important}.dc .parents{display:none!important}}
+.litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}
+.litpups{list-style:none;padding:0;margin:0}.litpups li{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dcs-link{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
 .dcs-link svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dcs-link .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -692,7 +700,7 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main[data-view="dogs"] .dc .ph{width:30mm!important;height:auto!important;aspect-ratio:1/1!important}
 #main[data-view="dogs"] .dc .dogphoto-col{width:30mm!important}
 #main[data-view="dogs"] .dc .dc-top{flex-direction:row;align-items:flex-start}
-#main .dc button.cb[data-cabin-move]{border:0!important;padding:0!important;min-height:0!important;height:auto!important;background:none!important;font:inherit;font-weight:600;color:inherit}
+#main .dc a.roomlink{font-weight:600;color:inherit}
 }
 #hub-outbox{margin:8px 12px;padding:10px 12px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);display:grid;gap:8px}#hub-outbox[hidden],#hub-outbox:empty{display:none}#hub-outbox .hob-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#hub-outbox button{min-height:44px}
 </style>
@@ -849,7 +857,7 @@ function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords
 /* Compliance folds (the owner: foldable sections). State lasts while the page is open. */
 function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords!=='undefined') types=BLDSopRecords.withSop(types);
  var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], req=CD.req||[], subjects=CD.dogs||[];
- var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day); });
+ var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day, T['BLD-breeding_rule.csv']||[]); });
  var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false}; });
  return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null}; }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
@@ -1254,8 +1262,9 @@ function readSet(titles,byTitle,live,slot,prev){
   var got={};
   return readPool(titles, READ_AT_ONCE, function(title){
     var f=byTitle[title][0], st=fileStamp(f);
-    if(BIG_LOG[title]&&st&&READ_MOD[title]===st&&prev&&Array.isArray(prev[title])&&prev[title].length){ got[title]={ok:true,rows:prev[title],kept:true}; return; }
-    if(!BIG_LOG[title]&&st&&READ_MOD[title]===st&&typeof READ_TXT[title]==='string'){ got[title]={ok:true,txt:READ_TXT[title],kept:true}; return; }
+    var fresh=freshNeeded(title)||freshNeeded('*');   /* saved from here lately: Drive's modifiedTime may lag, read it anyway */
+    if(!fresh&&BIG_LOG[title]&&st&&READ_MOD[title]===st&&prev&&Array.isArray(prev[title])&&prev[title].length){ got[title]={ok:true,rows:prev[title],kept:true}; return; }
+    if(!fresh&&!BIG_LOG[title]&&st&&READ_MOD[title]===st&&typeof READ_TXT[title]==='string'){ got[title]={ok:true,txt:READ_TXT[title],kept:true}; return; }
     return bootLimit(readDriveFile(f)).then(function(txt){ got[title]=txt&&typeof txt==='object'&&Array.isArray(txt.rows)?{ok:true,rows:txt.rows,st:st}:{ok:true,txt:txt,st:st}; }, function(e){ got[title]={ok:false,e:e}; });
   },slot).then(function(){
     if(!live()) return null;
@@ -1874,7 +1883,7 @@ function compRulesHtml(today){
     +'<td>'+(c?'<b>'+esc(c.value)+'</b> '+esc(L.unit):'<span class="pill w">not set</span>')+'</td><td>'+(c?esc(dmy(c.effective_from)):'\u2014')+'</td></tr>'; }).join('');
   body+='<details class="rgroup" data-rule-group="'+g[0]+'"'+(unset?' open':'')+'><summary><h4>'+esc(g[1])+cntPill(ks.length)+(unset?' <span class="pill w">'+unset+' not set</span>':'')+'</h4></summary>'
    +'<div class="scroll" tabindex="0" role="group" aria-label="'+esc(g[1])+' rules"><table><thead><tr><th>rule</th><th>in force today</th><th>from</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>'; });
- return compFold('compRules','rules','Your rules',body+((T['BLD-breeding_rule.csv']||[]).length?'':'<p class="mut">No rules saved yet.</p>'));
+ return compFold('compRules','rules','Your rules',body+((T['BLD-breeding_rule.csv']||[]).length?'':'<p class="mut" data-rules-empty>No rules saved yet. <a class="cb" href="#/compliance" data-change-window="">Add a rule</a></p>'));
 }
 document.addEventListener('input',function(e){ var box=e.target.closest&&e.target.closest('[data-rules-find]'); if(!box) return;
  var q=(box.querySelector('[data-rules-q]').value||'').trim().toLowerCase(), only=box.querySelector('[data-rules-unset]').checked, card=box.parentNode;
@@ -2005,7 +2014,7 @@ function checks(){
    msg:unset.length? unset.length+' of 3 not set yet: '+unset.join(', ')+'. Set them on Compliance.':'all 3 set; litters and matings are checked against the version in force on their own date'});
 
  var rl=roomAudit(todayISO());
- out.push({k:'room limits',ok:!rl.over.length&&!rl.unknown.length,
+ out.push({k:'room limits',ok:!rl.over.length&&!rl.unknown.length,rooms:rl.over.concat(rl.unknown).map(function(x){ return {id:x.areaId,label:x.label}; }),   /* each room named opens the room */
    msg:rl.over.length? rl.over.length+' room'+(rl.over.length===1?' is':'s are')+' over: '+rl.over.slice(0,5).map(function(x){ return x.label+' ('+x.mix+', takes '+x.alternatives+')'; }).join(', ')+(rl.over.length>5?' \u2026':'')
      :rl.unknown.length? rl.unknown.length+' occupied room'+(rl.unknown.length===1?'':'s')+' cannot be checked: '+rl.unknown.slice(0,5).map(function(x){ return x.label+(x.message?' ('+x.message+')':''); }).join(', ')+(rl.unknown.length>5?' \u2026':'')
      :'every occupied room is within its limit'});
@@ -2181,10 +2190,10 @@ function littersCard(title){
  var pups=litterPups(), n=w.length+recent.length;
  var h='<section class="mcard" id="littersCard" style="--hc:var(--ljr-7-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-baby-carriage"/></svg>'+(title||'Litters')+cntPill(n)+'</h3>';
  h+=w.map(function(x){ var tone=x.day>x.dueDay?'late':(x.day>=x.g.from?'soon':'');
-   return '<div class="mrow"><span class="t">'+esc(x.dog.name)+' in whelp<small>Day '+x.day+' of '+x.g.from+'\u2013'+x.g.to+' \u00b7 working due</small></span>'+dpill(x.due,tone)+'</div>'; }).join('');
+   return '<a class="mrow go" href="#/dogs/'+esc(x.dog.id)+'" data-whelp-dog><span class="t">'+esc(x.dog.name)+' in whelp<small>Day '+x.day+' of '+x.g.from+'\u2013'+x.g.to+' \u00b7 working due</small></span>'+dpill(x.due,tone)+'</a>'; }).join('');   /* the dog opens its card (no dead ends, 1 Dec 2026) */
  h+=recent.map(function(l){ var b=l.dob||l.born_on, d=daysBetween(b,date), p=pups[l.id]||0;
-   return '<div class="mrow"><span class="t">'+esc(litName(l))
-    +'<small>Day '+d+(p?' · '+p+' pup'+(p===1?'':'s')+' linked':'')+'</small></span>'+dpill(b,'')+'</div>'; }).join('');
+   return '<a class="mrow go" href="#/litters/'+esc(l.id)+'" data-litter-open><span class="t">'+esc(litName(l))
+    +'<small>Day '+d+(p?' · '+p+' pup'+(p===1?'':'s')+' linked':'')+'</small></span>'+dpill(b,'')+'</a>'; }).join('');   /* the litter opens its card */
 
  return h+'<div class="mfoot"><span class="mut">'+plural((CD.litters||[]).length,'litter')+' on file</span>'+(navHas('litters')?'<button type="button" class="btn" data-go="litters">Litters</button>':'')+'</div></section>';
 }
@@ -2296,7 +2305,7 @@ function checksCard(){
   +all.map(function(x){
    /* skip: a rule check with no rule set is not run, so it shows a grey dash, never a green tick (17 Nov 2026) */
    return '<div id="'+ckId(x.k)+'" class="mrow ckrow'+(x.wait?' wait':x.skip?' notrun':x.ok?' ok':' bad')+'"'+(x.list?' data-open-row':'')+'><span class="mk'+(x.skip?' notrun':x.ok?'':' bad')+'" aria-hidden="true">'+(x.wait?'\u2026':x.skip?'\u2013':x.ok?'✓':'✗')+'</span>'
-    +'<span class="t">'+esc(CHECKNAME[x.k]||capFirst(x.k))+'<span class="sr">'+(x.wait?' checking':x.skip?' not checked':x.ok?' passes':' fails')+'</span><small>'+esc(x.msg)+'</small>'+(x.fix&&!x.ok?'<small class="help">'+esc(x.fix)+'</small>':'')+'</span>'
+    +'<span class="t">'+esc(CHECKNAME[x.k]||capFirst(x.k))+'<span class="sr">'+(x.wait?' checking':x.skip?' not checked':x.ok?' passes':' fails')+'</span><small>'+esc(x.msg)+'</small>'+(x.fix&&!x.ok?'<small class="help">'+esc(x.fix)+'</small>':'')+(x.rooms&&x.rooms.length&&!x.ok?'<small class="help" data-ck-rooms>Open: '+x.rooms.slice(0,5).map(function(r){ return roomLink(r.id,r.label); }).join(', ')+'</small>':'')+'</span>'
     +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show the dogs: '+esc(CHECKNAME[x.k]||x.k)+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; }).join('')
   +'</section>';
 }
@@ -2617,15 +2626,18 @@ async function saveArea(dogId,subjectId,areaId,btn){
 async function saveMed(evt,dogId,nameSlug,form){
  evt.preventDefault();
  var btn=form.querySelector('button[type=submit]');
- if(!window.TOKEN){btn.textContent='no auth';return false;}
- btn.textContent='saving…';btn.disabled=true;
+ /* 1 Dec 2026 (no dead ends): the result goes on its own line beside the button, in the hub's words (Saved / Not saved),
+    and the button keeps its label; what was typed stays in the form */
+ var msg=form.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
+ if(!window.TOKEN){showSave(msg,'Not saved: sign in first');return false;}
+ showSave(msg,SAVING_MSG);btn.disabled=true;
  var fields={given_on:form.on.value,product:form.product.value,dose_volume:form.dose.value,
    route:form.route.value,note:form.note.value,subject_id:'sub-'+nameSlug,source:'dashboard'};
  /* a row id, when the file has the column, so a photo or PDF (label, batch, vet note) can be joined to it (the owner 29 Nov 2026) */
  var rid='dsp-'+Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)),function(b){return('0'+b.toString(16)).slice(-2);}).join('');
  try{
   var fileId=window._driveIds&&window._driveIds['BLD-dispense.csv'];
-  if(!fileId){btn.textContent='no file';btn.disabled=false;return false;}
+  if(!fileId){showSave(msg,'Not saved: the medicines list was not found');btn.disabled=false;return false;}
   var existing=await fetch('https://www.googleapis.com/drive/v3/files/'+fileId+'?alt=media&supportsAllDrives=true',
     {headers:{Authorization:'Bearer '+window.TOKEN}}).then(function(r){return r.text();});
   var lines=existing.trimEnd().split('\n');
@@ -2639,10 +2651,10 @@ async function saveMed(evt,dogId,nameSlug,form){
   var body='--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+meta+'\r\n--'+boundary+'\r\nContent-Type: text/csv\r\n\r\n'+updated+'\r\n--'+boundary+'--';
   var res=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=multipart&supportsAllDrives=true',
     {method:'PATCH',headers:{Authorization:'Bearer '+window.TOKEN,'Content-Type':'multipart/related; boundary="'+boundary+'"'},body:body});
-  if(res.ok){btn.innerHTML=saveHtml('Saved '+hhmmNow());btn.disabled=true;
+  if(res.ok){showSave(msg,'Saved '+hhmmNow());btn.disabled=true;
    if(fields.id) hubProofOffer(form,'dispense',fields.id,'medicine.jpg','Medicine given: '+fields.product);}
-  else{btn.textContent='Not saved: the medicines list could not be updated';btn.disabled=false;}
- }catch(e){btn.textContent='Not saved: the connection failed';btn.disabled=false;}
+  else{showSave(msg,'Not saved: the medicines list could not be updated');btn.disabled=false;}
+ }catch(e){showSave(msg,'Not saved: the connection failed');btn.disabled=false;}
  return false;
 }
 
@@ -2780,7 +2792,7 @@ function dEditForm(d){
   +'<label>Size<select name="size_override"><option value=""'+(d.sizeFrom!=='override'?' selected':'')+'>from weight</option>'
     +['small','medium','large'].map(function(k){ return '<option value="'+k+'"'+(d.sizeFrom==='override'&&d.sizeWord===k?' selected':'')+'>'+esc(sizeName(k))+'</option>'; }).join('')
     +'</select></label>'
-  +'</div><div class="dcs-row"><button type="submit" class="btn yes">Save details</button><button type="button" class="btn" data-dedit-cancel>Cancel</button></div>'
+  +'</div><div class="dcs-row"><button type="submit" class="btn yes">Save amendment</button><button type="button" class="btn" data-dedit-cancel>Cancel</button></div>'
   +'<p class="mut" data-dedit-msg role="status"></p></form>';
 }
 /* A correction is a new row whose corrects_id points at the old one. The list shows only rows nothing else corrects. */
@@ -2932,6 +2944,16 @@ function vaxForm(d){
   +'<label>Card link (optional)<input type="url" name="card" placeholder="https://"></label></div>'
   +'<button type="submit">Add vaccination</button></form>'; }
 
+/* a pup's birth litter: a link to that litter's card (30 Nov 2026, linked both ways) */
+function birthLitterRow(d){ if(!d.birthLitter||!navHas('litters')) return '';
+ var l=(CD.litters||[]).filter(function(x){ return x.id===d.birthLitter; })[0]; if(!l) return '';
+ /* the parents as dog links (1 Dec 2026, no dead ends): before, they were only words inside the litter's name */
+ var by=CD._byId||{}, par=[['Dam',l.dam_subject_id],['Sire',l.sire_subject_id]].filter(function(p){ return p[1]&&by[p[1]]; })
+  .map(function(p){ return p[0]+': <a class="parentlink" href="#/dogs/'+esc(p[1])+'" data-parent="'+esc(p[1])+'">'+esc(shownDogName(by[p[1]]))+'</a>'; });
+ return '<div class="dcs litb"><a class="dcs-link" href="#/litters/'+esc(l.id)+'" data-birth-litter="'+esc(l.id)+'">'
+  +'<svg class="ricon" aria-hidden="true"><use href="#i-baby-carriage"/></svg>'
+  +'<span class="dcs-label">Born in: '+esc(litName(l))+(litDob(l)?' <span class="mut">\u00b7 '+esc(dmyShort(litDob(l)))+'</span>':'')+'</span></a>'
+  +(par.length?'<p class="dcs-line parents" data-k="parents">'+par.join(' \u00b7 ')+'</p>':'')+'</div>'; }
 /* litters as dam: count, the last one, and a link to the Litters page filtered to this dam */
 function litterRow(d){ var x=d.littersAsDam||[]; if(!x.length) return '';
  var last=''; x.forEach(function(l){ var b=l.born_on||l.dob||''; if(b>last) last=b; });
@@ -3139,7 +3161,7 @@ function dogVideoList(id){
 }
 function videoReopen(id,text){ var c=document.querySelector('#rows article.dc[data-dog="'+id+'"]'); if(!c) return;
  var w=c.querySelector('details.vids'); if(w) w.open=true;
- var m=w&&w.querySelector('[data-video-msg]'); if(m&&text) m.textContent=text; }
+ var m=w&&w.querySelector('[data-video-msg]'); if(m&&text) m.innerHTML=saveHtml(text); }
 function videoHtml(d){
  var v=dogVideoList(d.id), rest=v.rest, open=!!VIDEO_MORE[d.id], shown=open?rest:rest.slice(0,VIDEO_SHOW);
  function row(r){ var title=r.title||'Video';
@@ -3147,7 +3169,7 @@ function videoHtml(d){
    +'<button type="button" class="cb" data-video-main="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">Make main</button>'
    +'<button type="button" class="cb" data-video-remove="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">Remove</button></div>'; }
  return '<details class="dcs vids" data-k="videos" data-dog="'+esc(d.id)+'"><summary><span class="dcs-label" data-k="videos-n">Videos'+(v.n?' ('+v.n+')':'')+'</span></summary><div class="dcs-bd">'
-  +(v.main?'<a class="btn" data-k="watch" href="'+esc(v.main.video_url)+'" target="_blank" rel="noopener noreferrer">Watch video</a>'+(v.main.title?' <span class="mut">'+esc(v.main.title)+'</span>':''):'<span class="mut">No video yet</span>')
+  +(v.main?'<a class="btn" data-k="watch" href="'+esc(v.main.video_url)+'" target="_blank" rel="noopener noreferrer">Watch video</a>'+(v.main.title?' <span class="mut">'+esc(v.main.title)+'</span>':''):'<span class="mut" data-k="vempty">No video yet. Add one below.</span>')
   +(rest.length?'<div class="vclips" data-k="vlist">'+shown.map(row).join('')+'</div>':'')
   +(rest.length>VIDEO_SHOW&&!open?'<button type="button" class="btn" data-video-all="'+esc(d.id)+'">Show all ('+rest.length+')</button>':'')
   +'<form class="dcs-form" data-video-form="'+esc(d.id)+'" novalidate><div class="dcs-row">'
@@ -3180,7 +3202,7 @@ function friendsHtml(d){
 function friendFill(box){ var sel=box&&box.querySelector('[data-friend-pick]'); if(!sel||sel.options.length>1) return; var id=sel.getAttribute('data-friend-pick');
  (CD.dogs||[]).filter(function(o){ return o.id!==id; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
 document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendFill(t); },true);
-function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.textContent=text; }
+function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.innerHTML=saveHtml(text); }
 /* Play groups (the owner 29 Nov 2026, from her whiteboard: who plays together). A group is a BLD-group row; a dog is in it
    through an open BLD-links row, role member_of, subject -> group (the same rows dog jobs read for only_groups). A dog can be
    in several groups. The card says "Play groups: 2, 6"; the Dogs page lists each group, and the owner's Set members ticks
@@ -3240,7 +3262,7 @@ function galleryHtml(d,ph){
   +'<div class="gal-add">'
   +'<label class="btn" data-gal-take>Take photo<input type="file" accept="image/*" capture="environment" class="sr" aria-label="Take a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="camera"></label>'
   +'<label class="btn" data-gal-choose>Choose photo<input type="file" accept="image/*" class="sr" aria-label="Choose a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="upload"></label></div>'
-  +'<p class="mut" data-gal-msg role="status">'+esc(GAL_MSG[d.id]||'')+'</p></div></details>';
+  +'<p class="mut" data-gal-msg role="status">'+saveHtml(GAL_MSG[d.id]||'')+'</p></div></details>';
 }
 /* Take photo / Choose photo inside Photos (the owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, out of
    sight when Photos is open lower down). The picture is cropped and shrunk as for the card photo (800 x 800 JPEG, at most
@@ -3283,15 +3305,47 @@ async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
  }catch(e){ gallerySay(dog,(e&&e.message)||'The photo was not saved.'); }
  finally{ galleryAddBusy(dog,false); }
 }
-document.addEventListener('change',function(ev){
- var inp=ev.target; if(!inp||!inp.matches||!inp.matches('input[data-gal-add]')) return;
+/* 1 Dec 2026: the change is heard on the input itself (bound when it is tapped), not only on the page. If the cards are
+   drawn again while the camera or picker is open, the input is off the page and a page-level listener never hears it. */
+function galleryPicked(ev){
+ var inp=ev.target; if(!inp||!inp.matches||!inp.matches('input[data-gal-add]')||ev.galDone) return;
+ ev.galDone=true; photoPendingClear();
  var file=inp.files&&inp.files[0]; inp.value='';
  if(!file) return;
  var dog=inp.getAttribute('data-gal-add')||'';
  if(!photoLooksImage(file)){ gallerySay(dog,'Choose a picture.'); return; }
  var cam=inp.getAttribute('data-photo-src')==='camera';
  galleryAddPhoto(inp,function(){ return photoDecode(file); },cam?todayLondon():photoTakenOn(file),file.size?photoBytes(file.size):'',cam?'Take photo':'Choose photo');
-});
+}
+document.addEventListener('change',galleryPicked);
+/* Tapping a photo input: bind the change to the input, and note that a photo is on its way (photoPendingSet). */
+document.addEventListener('click',function(ev){
+ var t=ev.target&&ev.target.closest?ev.target.closest('input[data-gal-add],input[data-dog-photo],label'):null; if(!t) return;
+ var inp=t.matches('input')?t:t.querySelector('input[data-gal-add],input[data-dog-photo]'); if(!inp) return;
+ if(inp.matches('input[data-gal-add]')&&!inp._galBound){ inp._galBound=true; inp.addEventListener('change',galleryPicked); }
+ photoPendingSet(inp.getAttribute('data-gal-add')||inp.getAttribute('data-dog-photo')||'');
+},true);
+/* A photo on its way survives a page reload as a note: if Android closed the page while the camera or picker was open,
+   the reloaded page says so instead of nothing (the owner 1 Dec 2026: "the photo does not save", no message). */
+var PHOTO_PENDING_KEY='cdhub.photo.pending';
+function photoPendingSet(dog){ try{ sessionStorage.setItem(PHOTO_PENDING_KEY,JSON.stringify({dog:dog,at:Date.now()})); }catch(e){} }
+function photoPendingClear(){ try{ sessionStorage.removeItem(PHOTO_PENDING_KEY); }catch(e){} }
+function photoPendingLost(){
+ var p=null; try{ p=JSON.parse(sessionStorage.getItem(PHOTO_PENDING_KEY)||'null'); }catch(e){}
+ photoPendingClear();
+ return p&&p.at&&Date.now()-p.at<15*60000?p:null;
+}
+var PHOTO_LOST=photoPendingLost();   /* read once as the page opens */
+/* back on the page with no photo (picker closed, Cancel): not lost, so the note goes after a few seconds */
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(photoPendingClear,5000); });
+document.addEventListener('cancel',function(ev){ if(ev.target&&ev.target.matches&&ev.target.matches('input[type="file"]')) photoPendingClear(); },true);
+function photoLostShow(){
+ if(!PHOTO_LOST) return;
+ var card=document.querySelector('.dc[data-dog="'+PHOTO_LOST.dog+'"]'), m=card&&card.querySelector('[data-photo-msg]');
+ if(!m) return;
+ m.innerHTML=saveHtml(PHOTO_LOST_MSG); PHOTO_LOST=null;
+}
+var PHOTO_LOST_MSG='Not saved: the phone closed this page while the camera or photo picker was open, so the photo did not arrive. Try Upload and pick the photo, or set the camera to a lower resolution.';
 /* Take photo on a laptop (no touch pointer): the page opens the camera itself, as on the card photo menu. */
 document.addEventListener('click',function(ev){
  var lb=ev.target&&ev.target.closest?ev.target.closest('label[data-gal-take]'):null; if(!lb) return;
@@ -3537,7 +3591,7 @@ function galleryOpenMains(dog){
  return (T['BLD-links.csv']||[]).filter(function(l){ return l&&(l.from_table==='subject'||l.from_table==='subjects')&&l.from_id===dog&&l.role==='main'&&!String(l.to_date||'').trim(); });
 }
 function gallerySay(dog,text){
- GAL_MSG[dog]=text; var g=galBox(dog); if(g){ g.open=true; var m=g.querySelector('[data-gal-msg]'); if(m) m.textContent=text; }
+ GAL_MSG[dog]=text; var g=galBox(dog); if(g){ g.open=true; var m=g.querySelector('[data-gal-msg]'); if(m) m.innerHTML=saveHtml(text); }
 }
 async function galleryEnd(dog, id){
  var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), day=todayLondon(), j;
@@ -3567,11 +3621,11 @@ async function galleryEnd(dog, id){
   if(row.id&&row!==back){ row.to_date=wasTo; row.end_reason=wasWhy; }
   mainBack();
   if(galBox(dog)) gallerySync(dog); else drawDogs();
-  gallerySay(dog,'Not saved: '+((j&&j.message)||'try again.'));
+  gallerySay(dog,notSavedMsg(j||{}));
   return false; }
  if(next){
   var a=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,source:'CD Hub, Make main'});
-  if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog); gallerySay(dog,'Not saved: '+((a&&a.message)||'try again.')); return false; }
+  if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog); gallerySay(dog,notSavedMsg(a||{})); return false; }
   var made=links.filter(function(l){ return l.id===local; })[0]; if(made&&a.result.id) made.id=a.result.id;
  }
  await clearCardPhoto(dog, row.to_id);
@@ -3669,13 +3723,13 @@ document.addEventListener('click',async function(ev){
    if(!fother){ if(fmsg) fmsg.textContent='Choose a dog first.'; return; }
    fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
    fj=await sinkAct('subject_link',{subject_id:fdog,other_subject_id:fother,kind:fkind});
-   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; if(fmsg) fmsg.textContent='Not saved: '+((fj&&fj.message)||'try again.'); return; }
+   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; showSave(fmsg,notSavedMsg(fj||{})); return; }
    flist.push({id:fj.result.id||'',subject_id:fdog,other_subject_id:fother,kind:fkind,from_date:todayISO(),to_date:''});
   } else {
    var fid=fb.getAttribute('data-friend-end');
    fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
    fj=await sinkAct('subject_link_end',{id:fid});
-   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; if(fmsg) fmsg.textContent='Not saved: '+((fj&&fj.message)||'try again.'); return; }
+   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; showSave(fmsg,notSavedMsg(fj||{})); return; }
    flist.forEach(function(r){ if(r.id===fid){ r.to_date=fj.result.ended||todayISO(); r._ended=1; } });   /* ends today: gone from the card at once */
   }
   friendReopen(fdog,'✓ Saved'); return; }
@@ -3693,7 +3747,7 @@ document.addEventListener('click',async function(ev){
   vb.disabled=true; if(msg) msg.textContent='Saving\u2026';
   var fields={subject_id:dog,corrects_id:id}; if(vb.hasAttribute('data-video-remove')) fields.active='no'; else fields.is_main='yes';
   var j=await sinkAct('subject_video',fields);
-  if(!(j.ok&&j.result&&j.result.status==='saved')){ if(msg) msg.textContent='Not saved: '+((j&&j.message)||'try again.'); vb.disabled=false; return; }
+  if(!(j.ok&&j.result&&j.result.status==='saved')){ showSave(msg,notSavedMsg(j||{})); vb.disabled=false; return; }
   var list=T['BLD-subject_video.csv']=T['BLD-subject_video.csv']||[];
   (j.result.rows||[]).forEach(function(row){ list.push(row); });
   drawDogs(); videoReopen(dog,'\u2713 Saved'); return; }
@@ -3712,7 +3766,7 @@ document.addEventListener('click',async function(ev){
   j=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,source:'CD Hub, '+(role==='main'?'Make main':'Put back')});
   if(!(j&&j.ok&&j.result&&j.result.status==='saved')){
    var ix=links.findIndex(function(l){ return l.id===local; }); if(ix>=0) links.splice(ix,1); gallerySync(dog);
-   GAL_MSG[dog]='Not saved: '+((j&&j.message)||'try again.'); var mNo=galBox(dog); if(mNo){ mNo.open=true; var mn=mNo.querySelector('[data-gal-msg]'); if(mn) mn.textContent=GAL_MSG[dog]; }
+   GAL_MSG[dog]=notSavedMsg(j||{}); var mNo=galBox(dog); if(mNo){ mNo.open=true; var mn=mNo.querySelector('[data-gal-msg]'); if(mn) mn.innerHTML=saveHtml(GAL_MSG[dog]); }
    return; }
   var patched=links.filter(function(l){ return l.id===local; })[0]; if(patched&&j.result.id) patched.id=j.result.id;
  }
@@ -3841,12 +3895,12 @@ function photoMsg(inp,text){
  var dog=inp&&inp.getAttribute?(inp.getAttribute('data-dog-photo')||inp.getAttribute('data-photo-remove')||''):'';
  var card=photoCardOf(dog)||(inp&&inp.closest?inp.closest('article'):null);
  var m=card&&card.querySelector('[data-photo-msg]');
- if(m) m.textContent=text||'';
+ if(m) m.innerHTML=saveHtml(text||'');
 }
 /* Dog photo: pick (camera or library), square crop, then always shrink to an 800 x 800 JPEG of at most 350,000 base64
    characters before it is sent (the owner, 12 Nov 2026: phone photos were too large for the save script). The original file is
    never sent. HEIC that this browser cannot open gets a plain message. */
-var PHOTO_OUT=800, PHOTO_MAX_B64=350000, PHOTO_WORK=2048;
+var PHOTO_OUT=800, PHOTO_MAX_B64=350000, PHOTO_WORK=2048, PHOTO_BIG_BYTES=1500000;
 var PHOTO_HEIC_MSG='That picture type can\u2019t be read here. Try a screenshot of it.';
 function photoLooksImage(file){
  if(!file) return false;
@@ -3873,7 +3927,11 @@ function photoDecode(file){
   });
  }
  if(typeof createImageBitmap==='function'){
-  return createImageBitmap(file,{imageOrientation:'from-image'}).then(function(b){ return toCanvas(b,b.width,b.height); },viaImg)
+  /* 1 Dec 2026: a big camera photo (50 MP is about 200 MB once decoded) made Android close and reload the page before
+     anything was sent. A big file is decoded straight to PHOTO_WORK wide, so the full picture is never held. */
+  var full=function(){ return createImageBitmap(file,{imageOrientation:'from-image'}); };
+  var first=(file.size||0)>PHOTO_BIG_BYTES?createImageBitmap(file,{imageOrientation:'from-image',resizeWidth:PHOTO_WORK,resizeQuality:'medium'}).catch(full):full();
+  return first.then(function(b){ return toCanvas(b,b.width,b.height); },viaImg)
    .catch(function(){ throw new Error(PHOTO_HEIC_MSG); });
  }
  return viaImg();
@@ -4091,6 +4149,7 @@ document.addEventListener('click',async function(ev){
  photoMsg(b,cardPhotoId(d,dogPhotos(d))?'The photo was not removed. Try again.':'Photo removed');
 });
 async function uploadDogPhoto(inp){
+ photoPendingClear();
  var list=Array.prototype.slice.call(inp.files||[]);
  inp.value='';
  if(!list.length) return;
@@ -4136,7 +4195,7 @@ document.addEventListener('submit',async function(ev){
   vbtn.disabled=true; vmsg.textContent='Saving\u2026';
   var vr=await sinkAct('subject_video',{subject_id:vid,video_url:vurl,title:vtitle,is_main:f.main.checked?'yes':''});
   vbtn.disabled=false;
-  if(!(vr.ok&&vr.result&&vr.result.status==='saved')){ vmsg.textContent='Not saved: '+((vr&&vr.message)||'try again.'); return; }
+  if(!(vr.ok&&vr.result&&vr.result.status==='saved')){ showSave(vmsg,notSavedMsg(vr||{})); return; }
   var vlist=T['BLD-subject_video.csv']=T['BLD-subject_video.csv']||[];
   (vr.result.rows||[]).forEach(function(row){ vlist.push(row); });
   drawDogs(); videoReopen(vid,'\u2713 Saved'); return; }
@@ -4320,7 +4379,7 @@ function drawDogs(){
       +'<div class="nl">'
         +(nEd?'<span class="neu"><svg class="ti" aria-hidden="true"><use href="#i-neuter"/></svg>'+(d.sex==='Female'?'spayed':'neutered')+'</span>':'')
       +'</div>'
-      +'<div class="nmrow"><div class="nm">'+esc(shownDogName(d)||'—')+'</div><button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Edit</button></div>'
+      +'<div class="nmrow"><div class="nm">'+esc(shownDogName(d)||'—')+'</div><button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Amend</button></div>'
       +'<div class="meta">'
         +'<span class="age">'+age+'</span>'
         +(d.dob?'<span class="mut" data-k="dob">· DOB '+esc(dmyShort(d.dob))+'</span>':'')
@@ -4330,7 +4389,9 @@ function drawDogs(){
       +'<div class="meta">'
         /* where the dog is: one icon on the place line (the owner 15 Nov 2026: the old corner badge sat over More and did nothing on a tap) */
         +'<span class="whor" role="img" aria-label="'+esc(who)+'" title="'+esc(who)+'"><svg class="ricon" aria-hidden="true"><use href="#i-'+(away?'user':'home')+'"/></svg></span>'
-        +(d.room&&!away?'<button type="button" class="cb" data-cabin-move="'+esc(d.id)+'" data-from="'+esc(d.room)+'">'+esc(d.where)+'</button>'
+        /* 1 Dec 2026 (no dead ends): the room name opens the room; Move is its own button */
+        +(d.room&&!away?(d.area_id?'<a class="roomlink" href="#/areas/'+esc(d.area_id)+'" data-room-open="'+esc(d.area_id)+'">'+esc(d.where)+'</a>':'<span>'+esc(d.where)+'</span>')
+          +' <button type="button" class="cb quiet" data-cabin-move="'+esc(d.id)+'" data-from="'+esc(d.room)+'" aria-label="'+esc('Move '+(d.name||'this dog'))+'">Move</button>'
           :'<span class="mut">'+esc(d.where||(d.off?'off site':'—'))+'</span>'
            /* no room yet (pups too) or off site: Place opens the same cabin picker (13 Nov 2026) */
            +(st.code==='DE'||st.code==='CL'?'':' <button type="button" class="cb" data-cabin-move="'+esc(d.id)+'" data-from="">Place</button>'))
@@ -4359,7 +4420,7 @@ function drawDogs(){
         return '<div class="dcs-row" data-k="wrow" data-wid="'+esc(ww.id||'')+'" data-on="'+esc(ww.on)+'" data-kg="'+esc(String(ww.kg))+'" data-bcs="'+esc(ww.bcs||'')+'"><span class="mut">'+esc(dmy(ww.on))+'</span><b>'+ww.kg+' kg</b>'
           +'<span class="'+(dl===null?'mut':(dl>0?'up':(dl<0?'dn':'mut')))+'" data-k="wchange">'+(dl===null?'first':(dl>0?'+':'')+dl.toFixed(1))+'</span>'
           +(ww.bcs?'<span class="pill">BCS '+esc(ww.bcs)+'</span>':'')+weighPencil(ww)+'</div>';
-      }).join(''):'<span class="mut">No records</span>')
+      }).join(''):'<span class="mut" data-k="wempty">No weighings yet. Add the first one below.</span>')
       +(d.weights.length>1?'<div class="dcs-row" style="margin-top:4px">'+wGraph(d.weights)+'</div>':'')
       +wForm(d,true)   /* Add weight opens in place (the owner 15 Nov 2026: tapping "no weight" jumped to the top) */
     +'</div></details>'
@@ -4393,11 +4454,12 @@ function drawDogs(){
 
     +'<div class="dcs dcs-line" data-k="chip">'
       +'<svg class="ricon" aria-hidden="true"><use href="#i-chip"/></svg>'
-      +'<span class="dcs-label">'+(d.chip?esc(d.chip):'<button type="button" class="cb" data-dog-edit-at="'+esc(d.id)+'" data-focus="chip_number">no chip recorded</button>')+'</span>'
+      +'<span class="dcs-label">'+(d.chip?esc(d.chip):'<button type="button" class="cb" data-dog-edit-at="'+esc(d.id)+'" data-focus="chip_number">Add chip</button>')+'</span>'
     +'</div>'
 
     /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */
     +(typeof BLDCheckRules!=='undefined'?BLDCheckRules.dogLine(d,T,esc):'')
+    +birthLitterRow(d)   /* a pup's birth litter, one tap away (not behind More) */
     +'<details class="dcs more" data-k="more"><summary><svg class="ricon" aria-hidden="true"><use href="#i-dots"/></svg><span class="dcs-label">More</span></summary><div class="dc-more">'
     +docsRow(d)
     +(d.findings.length?
@@ -4437,6 +4499,7 @@ function drawDogs(){
  rowsEl.innerHTML=h;
  Array.prototype.forEach.call(rowsEl.querySelectorAll('details.gal'),function(x){ if(GAL_OPEN[x.getAttribute('data-dog')]) x.open=true; });   /* Photos left open stay open through any redraw (22 Nov 2026) */
  bindDogPhotos();
+ photoLostShow();
  document.getElementById('cnt').textContent=list.length+' of '+CD.dogs.length+(dogN<list.length?' · Showing '+dogN+' of '+list.length:'');
  fchips('dogs',['fs','fn','fa','fst','fc','ft']);
  focusMedDog();
@@ -4533,7 +4596,8 @@ function spaceCabins(fromId, dogId, date){
 function movePickerHtml(fromId, dogId){
  var d=CD._byId[dogId], rooms=spaceCabins(fromId,dogId), size=d&&d.sizeWord?d.sizeWord:'dog';
  /* Heading: tapping a dog's name opens this list; without a label it read as a stray section (the owner 30 Nov) */
- var head='<p class="movehead"><b>Move '+esc((d&&d.name)||dogId)+' to:</b> <span class="mut">rooms with space, tap one, or Close</span></p>';
+ var head='<p class="movehead"><b>Move '+esc((d&&d.name)||dogId)+' to:</b> <span class="mut">rooms with space, tap one, or Close</span>'
+  +(d?' <a class="cb" href="#/dogs/'+esc(dogId)+'" data-move-card="'+esc(dogId)+'">Open '+esc(shownDogName(d)||'the dog')+'\u2019s card</a>':'')+'</p>';   /* the dog's card one tap away (1 Dec 2026, no dead ends) */
  /* Off-site: a new occupancy_out row, as on the staff page; only for a dog that is in a cabin now */
  var offBtn=d&&d.room&&!d.off?'<button type="button" class="cb" data-move-off="'+esc(dogId)+'">Off-site</button>':'';
  if(!rooms.length) return '<div class="movepick" data-move-panel>'+head+'<p class="mut">No cabin has space</p>'+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
@@ -4696,6 +4760,14 @@ function presentWhyAll(date,text){ var d=presentGet(date), w=presentReason(text)
  Object.keys(d.seen).forEach(function(id){ if(d.seen[id]==='not') d.why[id]=w; }); presentPut(date,d); presentWhyBoxes(date); }
 function presentAllHere(areaId){ var date=CD._roundDate||todayISO(), d=presentGet(date);
  inCabin(areaId,date).forEach(function(sid){ if(d.sent[sid]||d.seen[sid]==='not'||presenceForDog(date,sid)) return; markSeen(areaId,sid,'here'); }); }
+/* ALL PRESENT, NO MOVES (the owner 30 Nov 2026: "presence and temperatures are different jobs"; presence is one tap).
+   Marks every dog in every cabin present (dogs already saved today, or marked not here, are left as they are) and sends
+   the day's one presence row at once, not after the idle wait. Per-room and per-dog taps stay for the exceptions. */
+async function presentAllSite(){ var date=CD._roundDate||todayISO(), msg=document.querySelector('[data-pall-site-msg]');
+ walkList().forEach(function(c){ presentAllHere(c.area.id); });
+ if(!presentWaiting(presentGet(date))){ if(msg) msg.textContent='Every dog is already marked for today.'; return null; }
+ if(msg) msg.textContent=SAVING_MSG;
+ var r=await presentSend(date); if(msg&&r) showSave(msg,sinkMsg(r)); return r; }
 function presentNote(date,areaId,sid,state,fixId,m){
  var d=presentGet(date);
  if(d.sent[sid]&&!fixId){ if(m) m.innerHTML=saveHtml('Done today'); return; }
@@ -4790,13 +4862,19 @@ function inCabin(aid,date){
 function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
  var young=null; (who||[]).forEach(function(sid){ var d=CD._byId[sid], n=d?ageDays(d.dob,date):null; if(n!==null&&(young===null||n<young)) young=n; });
  var r=BLDAreaTempLine.lineFor(aid,T['BLD-area_reading.csv']||[],T['BLD-thermometer.csv']||[],T['BLD-area_link.csv']||[],T['BLD-temperature_band.csv']||[],date,{youngestDays:young,req:CD.req||[]});
- if(!r.lines.length) return '';
+ if(!r.lines.length) return '<div class="mut" data-temp-none="'+esc(aid)+'" style="margin-top:6px">No thermometer in this room.</div>';   /* never blank (1 Dec 2026) */
  function part(x){ var c=x.state==='out'?'pill no':x.state==='missed'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
  var lim=r.limit&&r.limit.lo!==null?'Limit '+r.limit.lo.toFixed(1)+'\u2013'+r.limit.hi.toFixed(1)+' \u00b0C':(r.limit&&r.limit.source==='by age'?'Limit by age':'');
  return '<div class="tline" data-temp="'+esc(aid)+'" style="margin-top:6px"><b>Temperature</b>'
   +r.lines.map(function(l){ return '<div>'+(l.label?esc(l.label)+' ':'')+part(l.am)+' \u00b7 '+part(l.pm)+'</div>'; }).join('')
   +(lim?'<div class="mut" data-temp-limit>'+lim+'</div>':'')
-  +'<a href="./history.html">Temperature history</a></div>'; }
+  +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="./history.html">Temperature history</a></div></div>'; }
+/* "Add a dog" / "Add reading" on a room (1 Dec 2026, no dead ends): open the round at that room's card, ready to type */
+var ROUND_FOCUS=null;
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
+function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
+ card.scrollIntoView({block:'start'});
+ var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
@@ -4831,7 +4909,7 @@ function pageAreas(){
    var cur=accessOf(a.id), who=inCabin(a.id,date);
    var m2=a.m2;
    h+='<div class="card '+(cur?(who.length?'acc5':''):'acc2')+'" id="room-'+esc(a.id)+'" data-room="'+esc(a.id)+'" data-find>'
-    +'<h4>'+esc(a.code)+' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
+    +'<h4>'+(AREAFOCUS===a.id?esc(a.code):roomLink(a.id,a.code))+' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
     +(cur?' <span class="pill '+(cur==='free'?'i':'w')+'">'+cur+'</span>':' <span class="pill no">flap?</span>')
     +(a.m2ok==='NO'?' <span class="pill w">m\u00b2 unconfirmed</span>':'')+'</h4>'
     +(a.use&&hideSource(a.use)?'<p class="mut" data-use="'+esc(a.id)+'" style="margin:0 0 6px">'+esc(hideSource(a.use))+'</p>':'')
@@ -4856,7 +4934,7 @@ function pageAreas(){
     h+=roomTempLine(a.id,who,date)
      +'<div class="mut" style="margin-top:6px" data-in-here="'+esc(a.id)+'">in here on '+esc(dmyShort(date))+': '
      +(who.length?who.map(function(sid){ return dogMoveChip(CD._byId[sid],a.id,sid); }).join(' ')
-       :'<span class="mut">empty</span>')
+       :'<span class="mut">No dogs in here.</span> <a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="add">Add a dog</a>')
      +(function(){ var r=roomCheck(a.id,who,cur,date);
         return r.status==='over'?' <button type="button" class="pill no" data-over-move="'+esc(a.id)+'">over its limit</button>':''; })()
      +'</div><div data-move-host="'+esc(a.id)+'"></div>';
@@ -4869,6 +4947,8 @@ function pageLitters(){
     else "Dam × Sire", so a litter never shows "no DOB" or a blank name whichever columns the sheet has. */
  var withDob=CD.litters.filter(function(l){return litDob(l);}).length;
  var h='<h2>Litters</h2><p class="sub">'+withDob+' of '+CD.litters.length+' have a date of birth.</p>'
+ +'<div id="litcard"></div>'
+ +(CD.litters.length?'':'<p class="card" data-lit-empty>No litters on file yet. A litter, its dam, sire and pups show here once it is in the litter list.</p>')
  +'<div class="mecards">'+littersCard('Due and new')+'</div>'
  +'<div class="tiles">'+tile('b7',CD.litters.length,CD.litters.length===1?'litter':'litters','')
  +tile('b5',withDob,'born','')+tile('b2',CD.litters.length-withDob,'no date of birth','planned, in progress, or did not take')
@@ -4891,6 +4971,83 @@ function litterPups(){
   if(k && byRaw[k]) out[byRaw[k]]=(out[byRaw[k]]||0)+1; });
  CD._pups=out; return out;
 }
+/* One litter's card (30 Nov 2026, no dead ends): opened from a row, a pup count or a dog card. Dam, sire and every pup
+   link to their dog cards, and each pup's card links back here. "All litters" goes back to the list. */
+function litterPupList(l){
+ var raw=(l.raw_name||'').toLowerCase().replace(/\s+/g,'');
+ return (CD.dogs||[]).filter(function(d){ return d.birthLitter===l.id||(!d.birthLitter&&raw&&(d.descent||'').toLowerCase().replace(/\s+/g,'')===raw); })
+  .sort(function(a,b){ return shownDogName(a)<shownDogName(b)?-1:1; });
+}
+function litterCardHtml(l){
+ var b=litDob(l), pups=litterPupList(l), by=CD._byId||{};
+ function dogLink(id,role){ if(!id) return '<span class="mut">'+role+' not recorded</span>';
+  return by[id]?'<a class="litdog" href="#/dogs/'+esc(id)+'" data-lit-dog="'+esc(id)+'">'+esc(shownDogName(by[id]))+'</a>':'<span>'+esc(nameOf(id))+'</span> <span class="mut">(no dog card)</span>'; }
+ return '<section class="card litcard" data-litter="'+esc(l.id)+'" aria-label="Litter">'
+  +'<p class="litback"><a href="#/litters" data-lit-back>\u2190 All litters</a></p>'
+  +'<h3>'+esc(litName(l))+'</h3>'
+  +'<p>Born: '+(b?esc(dmy(b)):'<span class="pill w">no date of birth</span>')+'</p>'
+  +'<p>Dam: '+dogLink(l.dam_subject_id,'Dam')+' \u00b7 Sire: '+dogLink(l.sire_subject_id,'Sire')+'</p>'
+  +'<h4>Pups ('+pups.length+')</h4>'
+  +(pups.length?'<ul class="litpups">'+pups.map(function(d){ return '<li><a class="litdog" href="#/dogs/'+esc(d.id)+'" data-lit-pup="'+esc(d.id)+'">'+esc(shownDogName(d))+'</a>'+(d.sex?' <span class="mut">'+esc(d.sex)+'</span>':'')+' <span class="mut">'+esc(statusOf(d).label||'')+'</span></li>'; }).join('')+'</ul>'
+   :'<p class="mut" data-lit-nopups>No pups linked to this litter yet. Use Add pup below, or a pup shows here once its dog record names this litter as its birth litter.</p>')
+  +litterAddHtml(l)
+  +(l.notes?'<p><b>Notes:</b> '+esc(l.notes)+'</p>':'')
+  +'</section>';
+}
+/* Add pup (30 Nov 2026): the save script's owner-only subject_create with this litter as the birth litter. Choices are
+   the values the dog rows already use. What was typed stays in the form until it is saved (LIT_DRAFT), and the line
+   under the button says Saving, Saved, Not sent yet or Not saved. */
+var LIT_DRAFT={}, LIT_MSG={};
+/* where the litter list was when a litter was opened: Back or "All litters" returns there (30 Nov 2026, no dead ends) */
+var LIT_Y=null;
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('#lrows a[href^="#/litters/"]'); if(a) LIT_Y=window.scrollY; },true);
+function litUsed(col){ var o=[]; (T['BLD-subject.csv']||[]).forEach(function(r){ var v=String(r[col]||'').trim(); if(v&&o.indexOf(v)<0) o.push(v); }); return o.sort(); }
+function litterAddHtml(l){
+ var rows=T['BLD-subject.csv']||[], dr=LIT_DRAFT[l.id]||{}, pupKind='';
+ rows.some(function(r){ if(String(r.birth_litter_id||'').trim()&&r.kind){ pupKind=r.kind; return true; } return false; });
+ function opts(list,cur){ return '<option value="">Choose</option>'+list.map(function(v){ return '<option'+(v===cur?' selected':'')+'>'+esc(v)+'</option>'; }).join(''); }
+ var dob=dr.dob!=null?dr.dob:(litDob(l)||'');
+ return '<details class="litadd" data-lit-add="'+esc(l.id)+'"'+(LIT_DRAFT[l.id]||LIT_MSG[l.id]?' open':'')+'><summary>Add pup</summary><div class="litform">'
+  +'<label>Name <input data-f="name" maxlength="80" autocomplete="off" value="'+esc(dr.name||'')+'"></label>'
+  +'<label>Sex <select data-f="sex">'+opts(litUsed('sex'),dr.sex||'')+'</select></label>'
+  +'<label>Kind <select data-f="kind">'+opts(litUsed('kind'),dr.kind!=null?dr.kind:pupKind)+'</select></label>'
+  +'<label>Date of birth <input type="date" data-f="dob" value="'+esc(dob)+'"></label>'
+  +'<button type="button" class="btn" data-lit-add-save="'+esc(l.id)+'">Save pup</button>'
+  +'<p class="litmsg" data-lit-add-msg aria-live="polite">'+saveHtml(LIT_MSG[l.id]||'')+'</p></div></details>';
+}
+function litDraftRead(box){ var o={}; box.querySelectorAll('[data-f]').forEach(function(e){ o[e.getAttribute('data-f')]=e.value; }); return o; }
+async function litterAddSave(btn){
+ var id=btn.getAttribute('data-lit-add-save'), box=btn.closest('[data-lit-add]'), msg=box.querySelector('[data-lit-add-msg]');
+ var l=(CD.litters||[]).filter(function(x){ return x.id===id; })[0]; if(!l) return;
+ var f=litDraftRead(box); LIT_DRAFT[id]=f; delete LIT_MSG[id];
+ box.querySelectorAll('[data-f]').forEach(function(e){ e.removeAttribute('aria-invalid'); });
+ if(!f.name.trim()){ var n=box.querySelector('[data-f="name"]'); n.setAttribute('aria-invalid','true'); showSave(msg,'Not saved: the pup needs a name.'); n.focus(); return; }
+ var dam=(T['BLD-subject.csv']||[]).filter(function(r){ return r.id===l.dam_subject_id; })[0]||(T['BLD-subject.csv']||[])[0]||{};
+ var fields={name:f.name.trim(),sex:f.sex,kind:f.kind,dob:f.dob,species:dam.species||'',breed:dam.breed||'',birth_litter_id:id,host:'CD Hub'};
+ btn.disabled=true; showSave(msg,SAVING_MSG);
+ var j=await sinkAct('subject_create',fields);
+ btn.disabled=false;
+ if(!(j.ok&&j.result&&j.result.status==='saved')){
+  var bad=(j&&j.fields)||(j&&j.details&&j.details.fields)||{};
+  Object.keys(bad).forEach(function(k){ var e=box.querySelector('[data-f="'+k+'"]'); if(e) e.setAttribute('aria-invalid','true'); });
+  showSave(msg,j&&j.kept?sinkMsg(j):notSavedMsg(j)); return; }
+ var nid=j.result.id;
+ (T['BLD-subject.csv']=T['BLD-subject.csv']||[]).push({id:nid,name:fields.name,sex:f.sex,dob:f.dob,kind:f.kind,neuter_status:'entire',species:fields.species,breed:fields.breed,birth_litter_id:id});
+ (T['BLD-subject_status.csv']=T['BLD-subject_status.csv']||[]).push({id:'',subject_id:nid,state:'Active',from_date:todayLondon()});
+ delete LIT_DRAFT[id]; LIT_MSG[id]=sinkMsg(j)+': '+fields.name+' added';
+ build(); CD._pups=null; CD._cnt=null;
+ showLitterCard(id);
+}
+document.addEventListener('click',function(ev){ var b=ev.target&&ev.target.closest?ev.target.closest('[data-lit-add-save]'):null; if(b){ ev.preventDefault(); litterAddSave(b); } });
+document.addEventListener('input',function(ev){ var box=ev.target&&ev.target.closest?ev.target.closest('[data-lit-add]'):null; if(box) LIT_DRAFT[box.getAttribute('data-lit-add')]=litDraftRead(box); });
+function showLitterCard(id){
+ var box=document.getElementById('litcard'); if(!box) return false;
+ var l=(CD.litters||[]).filter(function(x){ return x.id===id; })[0];
+ if(!l){ box.innerHTML=''; return false; }
+ box.innerHTML=litterCardHtml(l);
+ if(box.scrollIntoView) box.scrollIntoView({block:'start'});
+ return true;
+}
 function drawLitters(){
  var v=function(i){var e=document.getElementById(i);return e?(e.value||''):'';};
  var q=v('lq').toLowerCase(),ld=v('ld'),ly=v('ly'),lm=v('lm'),lp=v('lp'),lk=v('lk');
@@ -4910,9 +5067,9 @@ function drawLitters(){
  var gapOf={}; litterGaps().forEach(function(x){ gapOf[x.next.id]=x; gapOf[x.prev.id]=gapOf[x.prev.id]||x; });
  document.getElementById('lrows').innerHTML=list.map(function(l){
   var g=gapOf[l.id], b=litDob(l);
-  return '<tr><td><b>'+esc(litName(l))+'</b>'+(g?' <span class="pill w" title="'+esc((g.days===0?'Same date as ':g.days+' days from ')+litName(g.next.id===l.id?g.prev:g.next)+'. Your rule: '+g.months+' months.')+'">too close to another litter — check</span>':'')+'</td>'
+  return '<tr><td><a class="litopen" href="#/litters/'+esc(l.id)+'" data-lit-open="'+esc(l.id)+'"><b>'+esc(litName(l))+'</b></a>'+(g?' <span class="pill w" title="'+esc((g.days===0?'Same date as ':g.days+' days from ')+litName(g.next.id===l.id?g.prev:g.next)+'. Your rule: '+g.months+' months.')+'">too close to another litter — check</span>':'')+'</td>'
    +'<td>'+(b?esc(dmy(b)):'<span class="pill w">no date of birth</span>')+'</td>'
-   +'<td>'+((pups[l.id]||0)?'<b>'+pups[l.id]+'</b>':'<span class="mut">—</span>')+'</td>'
+   +'<td>'+((pups[l.id]||0)?'<a class="litopen" href="#/litters/'+esc(l.id)+'" aria-label="'+pups[l.id]+' pups: open the litter"><b>'+pups[l.id]+'</b></a>':'<span class="mut">—</span>')+'</td>'
    +'<td class="mut">'+esc(l.notes||'')+'</td></tr>';}).join('');
  document.getElementById('lcnt').textContent=list.length+' of '+CD.litters.length;
  fchips('litters',['ld','ly','lm','lp','lk']);
@@ -5071,7 +5228,7 @@ function keptReadings(date){
   +(CD.tempHeaderBad?'<p class="kr late" role="alert" data-hdrbad>Room temperatures sheet out of order: '+esc(CD.tempHeaderBad)+'. Put the heading row back on row 1.</p>':'')
   +(rows.length
     ?'<table class="kt"><thead><tr><th>Room</th><th>Morning</th><th>Evening</th></tr></thead><tbody>'
-      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+esc(x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd)+'</td><td>'+cell(x.pm,bd)+'</td></tr>'; }).join('')
+      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+roomLink(x.a.id,x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd)+'</td><td>'+cell(x.pm,bd)+'</td></tr>'; }).join('')
       +'</tbody></table>'
     :'<p class="mut">No readings for '+esc(dmy(date))+'.</p>')
 +'</section>'; }
@@ -5185,8 +5342,9 @@ function pageRound(){
  +'<div class="filt"><span class="rdate-out"><label class="mut" for="rdate">Date</label><input id="rdate" type="date" value="'+date+'">'
  +roundOutdoorHtml(date)+'</span>'
  +'<a class="btn" href="./history.html">Temperature history</a>'
- +'<span class="mut" id="rstat">'+(sinkOn()?(function(){ var rows=liveCabins(), n=rows.filter(function(a){ var r=ROUND[roundKey(date,a.id)]||{}; return r.t_am||r.t_pm; }).length; return rows.length+' cabins \u00b7 '+n+' with a temperature'; })():'')+'</span></div>';
+ +'<span class="mut" id="rstat" role="status">'+(sinkOn()?roundSavedText(date):'')+'</span></div>';
  h+=sinkCard();
+ if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>All present, no moves</button><span class="mut" data-pall-site-msg role="status"></span></div>';
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Dogs marked not here: give each a reason beside it, or one reason for all of them.</p>'
   +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="One reason for every dog marked not here" placeholder="One reason for all not here">'
   +'<button type="button" class="btn" data-pwhy-apply>Use for all not here</button></div></div>';
@@ -5204,7 +5362,7 @@ function pageRound(){
    var m2=a.m2;
   var roomR=roomCheck(aid,sel,acc,date), over=roomR.status==='over';
   h+='<div class="card '+(over?'acc2':(sel.length?'acc5':''))+'" data-area="'+aid+'">'
-   +'<h4><span class="step">'+c.step+'.</span> '+esc(c.cabin)
+   +'<h4><span class="step">'+c.step+'.</span> '+roomLink(aid,c.cabin)
    +' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
    +(acc?' <span class="pill '+(acc==='free'?'i':'w')+'">'+acc+'</span>':' <span class="pill no">flap?</span>')+'</h4>'
    +'<div class="filt" style="margin-bottom:6px">'
@@ -5230,7 +5388,7 @@ function pageRound(){
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut">no date of birth for anyone in here \u2014 no band can be set</div>':'';
        return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
-         +esc(bd.b.band)+' \u2014 youngest: '+esc(bd.dog.name)+', '+ageYM(bd.days)
+         +esc(bd.b.band)+' \u2014 youngest: '+(bd.dog.id?'<a href="#/dogs/'+esc(bd.dog.id)+'" data-youngest>'+esc(bd.dog.name)+'</a>':esc(bd.dog.name))+', '+ageYM(bd.days)
          +'</div>'; })()
    +roundTempHtml(aid,c.cabin,sel,date,k)
    +'<div class="mut">'+(function(){
@@ -5397,37 +5555,44 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
    (the server finished and wrote the row after the phone had said "no answer"). No answer in 150 s = said plainly, may still have saved. */
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
-var sinkWaiting=0, sinkLine=[], sinkSending=[], sinkQ=[], sinkPumping=false, sinkNoMany=false;
+var sinkWaiting=0, sinkNoMany=false;
 /* LIST SAVES THE PHONE OUTLASTS (the owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet). The live
    script writes a list one row at a time, about 8 s a row, so a list of 20 took about 3 minutes while the phone waited
    2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
    SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 function sinkWaitMs(body){ return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0); }
-/* 20 Nov 2026: each waiting save's line says "Waiting, N ahead", then "saving..." once it is sent (was "saving..." for minutes). */
-function sinkTell(){ sinkLine.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||sinkSending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }
-/* TEMPS FIRST (the owner 28 Nov 2026: "temps are not getting through"): a temperature reading goes ahead of every waiting
-   save that is not a temperature (a Present row, a job), behind other temperatures, so a long line never holds one back. */
+/* TWO LANES (the owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save").
+   Temperature readings go in one lane, everything else (a Present row, a job, a move) in the other. Each lane sends one
+   request at a time and waits only for its own, so a slow round of temperatures never holds up a presence tap, nor the
+   reverse. A save that meets the other lane's write is answered BUSY and is sent again by itself (sinkFetchBusy). */
+var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false},bulk:{q:[],line:[],sending:[],pumping:false}};
+/* IMPORT NEVER HOLDS TODAY UP (1 Dec 2026: a Daily records import of past days, about 20-70 s a day, kept the owner's taps
+   waiting). Saves the Import marks (SINK_BULK, by request id; nothing extra is sent) go in their own lane, and that lane
+   sends only while the other two have nothing waiting or sending. */
+var SINK_BULK={};
 function sinkHot(b){ return !!(b&&b.table==='area_reading'); }
-function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'';
- var cold=sinkHot(body)?sinkQ.filter(function(q){ return !sinkHot(q.body); }).map(function(q){ return q.body.request_id; }):[];
- var li=cold.length?sinkLine.indexOf(cold[0]):-1; if(li>=0) sinkLine.splice(li,0,rid); else sinkLine.push(rid); sinkTell();
- var p=new Promise(function(res){ var item={body:body,url:url,res:res}, at=-1;
-  if(sinkHot(body)) for(var i=0;i<sinkQ.length;i++){ if(!sinkHot(sinkQ[i].body)){ at=i; break; } }
-  if(at<0) sinkQ.push(item); else sinkQ.splice(at,0,item); });
- var done=function(){ sinkWaiting--; var i=sinkLine.indexOf(rid); if(i>=0) sinkLine.splice(i,1); sinkTell(); };
- p.then(done,done); sinkPump(); return p; }
-/* One request at a time from this phone. ONE REQUEST FOR A ROUND (OV12 20 Nov 2026): when several plain adds are waiting
+function sinkLaneOf(b){ return b&&SINK_BULK[b.request_id]?SINK_LANES.bulk:sinkHot(b)?SINK_LANES.hot:SINK_LANES.cold; }
+function sinkTodayBusy(){ return [SINK_LANES.hot,SINK_LANES.cold].some(function(L){ return L.q.length>0||L.sending.length>0; }); }
+/* 20 Nov 2026: each waiting save's line says "Waiting, N ahead" (in its own lane), then "saving..." once it is sent. */
+function sinkTell(){ [SINK_LANES.hot,SINK_LANES.cold,SINK_LANES.bulk].forEach(function(L){ L.line.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||L.sending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }); }
+function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'', L=sinkLaneOf(body);
+ L.line.push(rid); sinkTell();
+ var p=new Promise(function(res){ L.q.push({body:body,url:url,res:res}); });
+ var done=function(){ sinkWaiting--; var i=L.line.indexOf(rid); if(i>=0) L.line.splice(i,1); sinkTell(); };
+ p.then(done,done); sinkPump(L); return p; }
+/* One request at a time per lane. ONE REQUEST FOR A ROUND (OV12 20 Nov 2026): when several plain adds are waiting in a lane
    (a round typed faster than it saves), up to SINK_MANY_MAX (6) go together as one list save; each keeps its own request id and gets its
    own answer. A script that does not know list saves yet (before v24) answers BAD_REQUEST once, and they go one by one. */
-function sinkPump(){ if(sinkPumping) return; sinkPumping=true;
+function sinkPump(L){ if(L.pumping) return; L.pumping=true;
  /* Wait until this turn's saves are all queued (Send now puts the whole outbox on the queue, then one list goes). */
- Promise.resolve().then(sinkDrain); }
-async function sinkDrain(){ try { while(sinkQ.length){
-  var first=sinkQ[0], group=[first];
-  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<sinkQ.length&&group.length<SINK_MANY_MAX;i++){ var q=sinkQ[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
-  sinkQ.splice(0,group.length);
-  var lead=group.map(function(q){ return q.body.request_id; }); sinkSending=lead; sinkTell();
+ Promise.resolve().then(function(){ return sinkDrain(L); }); }
+async function sinkDrain(L){ try { while(L.q.length){
+  if(L===SINK_LANES.bulk){ while(sinkTodayBusy()) await new Promise(function(r){ setTimeout(r,300); }); }   /* today's saves first */
+  var first=L.q[0], group=[first];
+  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<L.q.length&&group.length<SINK_MANY_MAX;i++){ var q=L.q[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
+  L.q.splice(0,group.length);
+  L.sending=group.map(function(q){ return q.body.request_id; }); sinkTell();
   if(group.length===1){ var j1; try{ j1=await sinkFetchBusy(first.body,first.url,0); }catch(e){ j1={ok:false,code:'NETWORK'}; } first.res(j1); continue; }
   var many={v:1,request_id:sinkRid(),code:first.body.code,action:'add_many',items:group.map(function(q){ var it={request_id:q.body.request_id,table:q.body.table,fields:q.body.fields}; if(q.body.values!=null) it.values=q.body.values; return it; })};   /* form answers go with their item */
   if(first.body.google_token) many.google_token=first.body.google_token;
@@ -5435,10 +5600,10 @@ async function sinkDrain(){ try { while(sinkQ.length){
   if(j&&j.ok&&j.result&&Array.isArray(j.result.items)){
    var by={}; j.result.items.forEach(function(x){ if(x&&x.request_id) by[x.request_id]=x; });
    group.forEach(function(q){ var x=by[q.body.request_id]; q.res(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields,duplicate_of:x.duplicate_of}); });
-  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; sinkQ=group.concat(sinkQ); }   /* a script with no list save yet ('Unknown action'): nothing was saved and nothing is refused; the same entries go one by one */
+  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; L.q=group.concat(L.q); }   /* a script with no list save yet ('Unknown action'): nothing was saved and nothing is refused; the same entries go one by one */
   else group.forEach(function(q){ q.res(j); });
  }
- } finally { sinkSending=[]; sinkPumping=false; if(sinkQ.length) sinkPump(); } }
+ } finally { L.sending=[]; L.pumping=false; if(L.q.length) sinkPump(L); } }
 /* leaving the page while saves wait their turn would drop them (OV12 16 Nov 2026): the browser asks "Leave site?" first */
 window.addEventListener('beforeunload',function(e){ if(sinkWaiting>0){ e.preventDefault(); e.returnValue=''; return ''; } });
 /* Two people saving at once (the owner 16 Nov 2026): BUSY means the script wrote nothing, so the same save (same request id)
@@ -5446,9 +5611,28 @@ window.addEventListener('beforeunload',function(e){ if(sinkWaiting>0){ e.prevent
 function sinkFetchBusy(body,url,n){ return sinkFetchNow(body,url).then(function(j){
  if(j&&j.ok===false&&j.code==='BUSY'&&n<3) return new Promise(function(r){ setTimeout(r,1500+Math.floor(Math.random()*2500)); }).then(function(){ return sinkFetchBusy(body,url,n+1); });
  return j; }); }
+/* FRESH AFTER A SAVE (1 Dec 2026: the owner added a pup's photo, refreshed, and it was gone. The photo WAS saved: the
+   script wrote the dog's photo cell at 21:21, but Drive moved that sheet's modifiedTime only at 21:50, and this page reuses
+   its device copy of a sheet whose modifiedTime has not moved). After a save the script accepted, the sheets it writes are
+   read fresh on this device for the next FRESH_MS, whatever their modifiedTime says. Kept in localStorage so a reload keeps it. */
+var FRESH_KEY='cdhub.fresh', FRESH_MS=2*60*60*1000;
+var FRESH_BY_ACTION={dog_photo:['BLD-subject.csv'],dog_details:['BLD-subject.csv'],subject_create:['BLD-subject.csv','BLD-links.csv'],
+ link_add:['BLD-links.csv'],link_end:['BLD-links.csv'],file_add:['BLD-files.csv'],weighing:['BLD-weight.csv'],
+ vaccination:['BLD-vaccination.csv'],vaccination_void:['BLD-vaccination.csv'],vaccination_delete:['BLD-vaccination.csv'],subject_video:['BLD-subject_video.csv']};
+function freshList(){ try{ var o=JSON.parse(localStorage.getItem(FRESH_KEY)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
+function freshNeeded(title){ var t=freshList()[title]; return typeof t==='number'&&Date.now()<t; }
+function freshAfterSave(body){
+ if(!body||body.action==='read') return;
+ var names=body.table&&(!body.action||body.action==='add'||body.action==='correct'||/^add_/.test(body.action))?['BLD-'+body.table+'.csv']:FRESH_BY_ACTION[body.action];
+ if(!names) names=['*'];   // a save not listed here: every sheet is read fresh for a while (safe, only slower)
+ var o=freshList(), until=Date.now()+FRESH_MS, now=Date.now();
+ Object.keys(o).forEach(function(k){ if(!(o[k]>now)) delete o[k]; });
+ names.forEach(function(n){ o[n]=until; });
+ try{ localStorage.setItem(FRESH_KEY,JSON.stringify(o)); }catch(e){}
+}
 function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },sinkWaitMs(body)):0;
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
-  .then(function(res){ clearTimeout(tm); return res.json().catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
+  .then(function(res){ clearTimeout(tm); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); return {ok:false,code:'NETWORK',message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'Could not reach the save script. Nothing is known to be saved: check your connection and try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026: the owner's round showed "Could not reach the save script" for most rooms, yet the
@@ -5467,10 +5651,17 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
        again or enters a code, then goes by itself. It is not sent again with the same sign-in. A wrong staff code is still
        refused and said plainly ("not recognised"). */
     HUB_SIGN_IN={GOOGLE_NOT_OWNER:1,NO_CODE:1}, HUB_AUTH_WAIT=null,
-    HUB_TERMINAL={INVALID:1,BAD_REQUEST:1,NOT_ALLOWED:1,HEADER_MISMATCH:1,FILE_NOT_ALLOWED:1,UNEXPECTED:1},
+    HUB_TERMINAL={INVALID:1,BAD_REQUEST:1,NOT_ALLOWED:1,HEADER_MISMATCH:1,FILE_NOT_ALLOWED:1},
     HUB_SIGNIN_MSG='Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.',
     hubStop=false, hubWhy=false;
 /* Who would send now, without asking anyone: the Google sign-in or the code this phone holds. */
+/* SAVED UNDER A CODE (the owner 30 Nov 2026: a reading saved as "Emergency" after the Google sign-in ended, unseen). When
+   a save on a page that was signed in with Google goes with a staff code instead, the top line names whose code it was. */
+var hubCodeWho=null;
+/* signed in with an owner Google account earlier on this page, and that hour has run out (not a staff member's own Google account) */
+function hubSignInEnded(){ return !!TOKEN&&!SINK_GOOGLE_NO&&Date.now()>=TOKEN_EXP; }
+function hubNoteWho(j,g){ if(!(j&&j.ok)) return; if(g&&g.google){ if(hubCodeWho){ hubCodeWho=null; hubBoxDraw(); } return; }
+ if(g&&g.code&&hubSignInEnded()){ hubCodeWho=String((j.result&&j.result.who)||'').trim()||'a staff code'; hubBoxDraw(); } }
 function hubAuthNow(){ return (staffCodeNow()||'')+'|'+(sinkGoogle()||''); }
 function hubCanSend(){ var a=hubAuthNow(); return a!=='|'&&a!==HUB_AUTH_WAIT; }
 function hubList(k){ try{ var a=JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
@@ -5508,8 +5699,12 @@ function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/alread
 var HUB_PRESENT_LATER='Present saves after the next script update';
 function hubUnknownAction(id,j){ if(!(j&&!j.ok&&j.code==='BAD_REQUEST'&&/unknown action/i.test(j.message||''))) return false;
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0]; return !!(it&&it.body&&it.body.action==='add_session'); }
+/* MAY OR MAY NOT HAVE SAVED (1 Dec 2026: a live job save came back UNEXPECTED, and the hub listed it as Not saved). It
+   stays kept, is never sent again blindly, and before the next try is looked up in the records (kept-check.js). */
+function hubCheckFirst(id){ var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id&&!x.checkFirst){ x.checkFirst=true; x.unsure=true; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } }
 function hubSettle(id,j,auth){
  if(j&&(j.ok||j.code==='DUPLICATE'||hubAlreadyEnded(j))){ HUB_AUTH_WAIT=null; hubDrop(id); return true; }
+ if(j&&!j.ok&&j.code==='UNEXPECTED'){ hubCheckFirst(id); hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(hubUnknownAction(id,j)){ var a=hubList(HUB_BOX); a.forEach(function(x){ if(x.id===id) x.later=1; }); try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(j&&!j.ok&&hubTerminal(j)){ hubRefuse(id,j); return true; }
  if(j&&!j.ok&&HUB_SIGN_IN[j.code]){ if(auth!=null) HUB_AUTH_WAIT=auth; hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
@@ -5589,7 +5784,7 @@ function hubFlush(o){
    var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
    hubInFlight[it.id]=1; jobs.push({it:it,p:sinkFetch(b,g.url)}); }
   for(var k=0;k<jobs.length;k++){ var job=jobs[k];
-   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubSettle(job.it.id,j,auth)&&j&&j.ok) hubDelivered(job.it,j); }
+   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubSettle(job.it.id,j,auth)&&j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } }
    catch(e){ hubRetry(60000); }
    finally{ delete hubInFlight[job.it.id]; } }
  })().then(function(){ hubFlushing=null; hubBoxDraw(); return hubList(HUB_BOX).length; },function(){ hubFlushing=null; return hubList(HUB_BOX).length; });
@@ -5618,6 +5813,7 @@ function hubBoxDraw(){
  if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+'>'+fresh.length+(hubStop?' paused. ':'')+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':'')+'</span>'
   +(fresh.length?'<button type="button" class="btn" data-outbox-send>'+(hubFlushing&&!hubStop?'Sending…':'Send now')+'</button>':'')
   +'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button></div>';
+ if(hubCodeWho&&hubSignInEnded()) h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in has ended. Sign in again to save as yourself.</span></div>';
  var later=fresh.filter(function(x){ return x.later; }).length;
  if(later) h+='<div class="hob-row"><span data-outbox-later="'+later+'">'+HUB_PRESENT_LATER+'. Kept on this phone.</span></div>';
  if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). Check the records first.</span><button type="button" class="btn" data-outbox-send-old>Send</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>';
@@ -5666,7 +5862,8 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 window.addEventListener('load',function(){ hubBoxDraw(); hubRetry(4000); });
 /* Not kept on this phone (a photo, or the phone store is full): it was not saved and will not be sent again by itself. */
 /* "Not saved: <why>", once: a not-kept answer already starts with Not saved. */
-function notSavedMsg(j){ var m=sinkMsg(j); return /^Not saved/.test(m)?m:'Not saved: '+m; }
+/* 1 Dec 2026: a save that is kept to send later, or already saved, is not "Not saved": it keeps its own words (and clock or tick) */
+function notSavedMsg(j){ var m=sinkMsg(j); return /^(Not saved|Not sent yet|Saved|Sent, waiting)/.test(m)||(j&&j.kept)?m:'Not saved: '+m; }
 function hubNotKept(o){ return {ok:false,code:o.code||'NETWORK',kept:false,requestId:o.requestId,message:(o.why||'no answer from the save script')+', and it is too big to keep on this phone, so nothing will be sent later. Try again.'}; }
 async function sinkSend(body){
  if(DEMO) return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'};
@@ -5685,7 +5882,7 @@ async function sinkSend(body){
  try{
   var j=hubAnswer(rid,await sinkFetch(body,g.url)); hubUnsure(rid,j);
   if(sinkGoogleRefused(j,g)){ SINK_GOOGLE_NO=true; delete hubInFlight[rid]; return sinkSend(body); }   /* not an owner account: ask the code instead */
-  if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok){ if(g.code) keepStaffCode(g.code); keepSaveUrl(g.url); }
+  if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok){ if(g.code) keepStaffCode(g.code); keepSaveUrl(g.url); hubNoteWho(j,g); }
   var later0=hubUnknownAction(rid,j);
   var settled=hubSettle(rid,j,(g.code||'')+'|'+(g.google||''));
   if(!settled&&!held) return hubNotKept({code:(j&&j.code)||'NETWORK',requestId:rid,message:j&&j.message});
@@ -5704,6 +5901,7 @@ function sinkMsg(r,kind){
  if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
  if(r&&r.kept&&r.later) return HUB_PRESENT_LATER;
  if(r&&r.kept&&r.signIn) return 'Not sent yet: sign in again';
+ if(r&&r.kept&&r.code==='UNEXPECTED') return 'Not sent yet (not confirmed): the records are checked before it goes again. Do not type it again.';
  if(r&&r.kept) return 'Not sent yet, will retry';
  if(r.ok&&r.result&&r.result.status==='saved') return (kind==='move'?'Moved ':'Saved ')+hhmmNow();
  if(r.ok&&r.result&&r.result.status==='queued') return kind==='move'?'Moved, still waiting. Open Compliance, then Who has access, then the owner page.':'Sent, waiting for approval';
@@ -5864,8 +6062,12 @@ document.addEventListener('change',function(ev){
   });
  });
 });
+/* SAVED, COUNTED (the owner 30 Nov 2026: "show a line like 18 of 23 saved"). Rooms whose reading (or Empty mark) the
+   records have confirmed, for the morning and the afternoon slot. A reading still waiting on the phone is not counted. */
+function roundSavedText(date){ var rows=liveCabins(), n=rows.length, c=function(slot){ return rows.filter(function(a){ var x=ROUND[roundKey(date,a.id)]||{}; return !!x['t_'+slot]; }).length; };
+ return 'Temperatures saved: '+c('am')+' of '+n+' rooms this morning \u00b7 '+c('pm')+' of '+n+' this afternoon'; }
 function roundRefresh(date){
- var st=document.getElementById('rstat'); if(st){ var rows=liveCabins(), n=rows.filter(function(a){ var x=ROUND[roundKey(date,a.id)]||{}; return x.t_am||x.t_pm; }).length; st.textContent=rows.length+' cabins \u00b7 '+n+' with a temperature'; }
+ var st=document.getElementById('rstat'); if(st) st.textContent=roundSavedText(date);
  var kr=document.getElementById('kept-readings'); if(kr) kr.outerHTML=keptReadings(date); }
 /* Empty cabin : one area_reading row with room_empty = yes for that slot. It is the evidence (date,
    slot, who: the save script stamps taken_at and taken_by), needs no temperature, and Compliance counts it as covered. */
@@ -6455,7 +6657,7 @@ function compTempsHtml(){
   +'<li data-k="empty"><span class="pill w">'+c.empty.length+'</span> in an empty room, not counted'+(c.empty.length?'<ul class="ctl">'+c.empty.map(function(x){ return li(x,' \u2014 Room empty'); }).join('')+'</ul>':'')+'</li>'
   +'<li data-k="bad"><span class="pill no">'+c.bad.length+'</span> out of range'+(c.bad.length?'<ul class="ctl">'+c.bad.map(function(x){ return li(x); }).join('')+'</ul>':'')+'</li>'
   +'<li data-k="miss"><span class="pill no">'+c.miss.length+'</span> missing'+(c.on?'':' <span class="mut">(the thermometer list is not switched on yet)</span>')
-   +(c.miss.length?'<ul class="ctl">'+c.miss.map(function(x){ return '<li data-day="'+esc(x.day)+'"><b>'+roomLink(x.area,x.label)+'</b> '+esc(dmyShort(x.day))+' \u2014 '+esc(x.name)+', no reading</li>'; }).join('')+'</ul>':'')+'</li>'
+   +(c.miss.length?'<ul class="ctl">'+c.miss.map(function(x){ return '<li data-day="'+esc(x.day)+'"><b>'+roomLink(x.area,x.label)+'</b> '+esc(dmyShort(x.day))+' \u2014 '+esc(x.name)+', no reading <a class="cb" href="#/round" data-round-focus="'+esc(x.area)+'" data-round-what="temp" data-round-day="'+esc(x.day)+'">Add reading</a></li>'; }).join('')+'</ul>':'')+'</li>'
   +'</ul><p><a href="#/round">Open The round</a> \u00b7 <a href="./history.html">Temperature history</a> \u00b7 <a href="./history.html#report">Month report (PDF)</a></p>');
 }
 /* Medicines register (priority 2, 21 Nov 2026): print or CSV of one month's medicines for an inspector. Read only.
@@ -6478,7 +6680,78 @@ function compMedsHtml(){
   +'<div class="frow"><label for="medsPeriod">Period</label> <select id="medsPeriod" aria-label="Period"><option value="month" selected>One month</option><option value="year">Whole year</option></select></div>'
   +'<div class="frow"><label for="medsMonth">Month</label> <select id="medsMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select> '
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+years.map(function(yy){ return '<option value="'+yy+'">'+yy+'</option>'; }).join('')+'</select> '
-  +'<button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button></div><p id="medsMsg" class="mut" aria-live="polite"></p>');
+  +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
+}
+/* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
+   reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
+   ends the approval. The rules live in photo-review.js; the gate kinds are the owner's rule rows link_kind.evidence_checked
+   and link_kind.inspector_view, and the script refuses either save until they exist. */
+function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
+function prWhen(at){ var d=String(at||'').slice(0,10); return d?dmy(d)+(/T(\d{2}):/.test(at)?(+RegExp.$1<12?' AM':' PM'):''):''; }
+function prItem(x,owner){
+ var st={unchecked:'<span class="pill w">Not checked</span>',checked:'<span class="pill">Matches photo</span> <span class="mut">'+esc((x.checked&&x.checked.by)||'')+' '+esc(x.checked?dmy(x.checked.on):'')+'</span>',
+  shown:'<span class="pill ok">Shown to inspector</span> <span class="mut">since '+esc(x.shown?dmy(x.shown.on):'')+(x.shown&&x.shown.by?' · '+esc(x.shown.by):'')+'</span>',
+  amended:'<span class="pill w">Amended</span> <span class="mut">a newer reading replaces this one</span>'}[x.state];
+ var b='';
+ if(owner&&x.state==='unchecked') b='<button type="button" class="btn" data-pr-check>Matches photo</button> <button type="button" class="btn quiet" data-pr-amend>Amend reading</button>';
+ if(owner&&x.state==='checked') b='<button type="button" class="btn" data-pr-show>Show to inspector</button> <button type="button" class="btn quiet" data-pr-amend>Amend reading</button>';
+ if(owner&&x.state==='shown') b='<button type="button" class="btn quiet" data-pr-withdraw>Withdraw</button>';
+ return '<li data-pr-item="'+esc(x.reading+'|'+x.file)+'" data-pr-state="'+x.state+'"><a class="evph" href="https://drive.google.com/file/d/'+esc(x.drive)+'/view" target="_blank" rel="noopener" aria-label="Open the full photo"><img alt="Kept photo" width="56" height="56" data-pr-thumb="'+esc(x.drive)+'"></a> '
+  +'<b>'+esc(x.areaName)+'</b> · '+esc(prWhen(x.at))+' · '+esc((x.min||'–')+'–'+(x.max||'–'))+' °C'+(x.by?' <span class="mut">by '+esc(x.by)+'</span>':'')
+  +'<br>'+st+(b?'<br>'+b:'')+' <span class="msg" role="status" data-pr-msg></span></li>';
+}
+function compPhotosHtml(){
+ var P=window.BLDPhotoReview; if(!P) return '';
+ var list=P.items(prOpts()), su=P.setUp(T['BLD-breeding_rule.csv'],todayISO()), owner=!!sinkGoogle()&&su.ready, n=list.filter(function(x){ return x.state==='unchecked'||x.state==='checked'; }).length;
+ return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),'<p class="mut help">Photos kept with a reading. An inspector sees a photo only after the reading is confirmed as matching it and you approve it. Withdraw stops it showing from then on.</p>'
+  +(su.ready?'':'<p id="prSetup"><span class="pill w">not set up</span> The two photo settings (reading matches photo, shown to inspector) are not added yet. Until then no photo can be checked or shown.</p>')
+  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut" data-pr-empty>No kept photos yet. A photo taken with a reading on The round is kept here. <a class="cb" href="#/round">Open The round</a></p>'));
+}
+function prLinkAdd(x,role){ return sinkSend({action:'link_add',fields:{from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),source:'CD Hub, Temperature photos'},request_id:sinkRid()}).then(function(k){
+ if(!(k&&k.ok&&k.result&&k.result.status==='saved')) return {ok:false,msg:sinkMsg(k||{})};
+ (T['BLD-links.csv']||(T['BLD-links.csv']=[])).push({id:k.result.id||'',from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),to_date:'',set_by:'you',set_on:todayISO()});
+ return {ok:true}; }); }
+function prRedraw(){ var old=document.getElementById('compPhotos'); if(!old) return; var w=document.createElement('div'); w.innerHTML=compPhotosHtml(); var nu=w.firstChild; if(!nu) return; old.parentNode.replaceChild(nu,old); bindPhotoReview(); }
+function prFind(li){ var k=li.getAttribute('data-pr-item'); return window.BLDPhotoReview.items(prOpts()).filter(function(x){ return x.reading+'|'+x.file===k; })[0]; }
+function bindPhotoReview(){
+ var box=document.getElementById('compPhotos'); if(!box||!window.BLDPhotoReview) return;
+ Array.prototype.forEach.call(box.querySelectorAll('img[data-pr-thumb]'),function(img){ photoFull(img.getAttribute('data-pr-thumb')).then(function(u){ if(u) img.src=u; else img.replaceWith(document.createTextNode('Photo')); }); });
+ box.addEventListener('click',async function(e){
+  var b=e.target.closest&&e.target.closest('[data-pr-check],[data-pr-show],[data-pr-withdraw],[data-pr-amend]'); if(!b) return;
+  var li=b.closest('[data-pr-item]'), x=prFind(li), msg=li.querySelector('[data-pr-msg]'); if(!x) return;
+  if(b.hasAttribute('data-pr-amend')){ prAmend(li,x,msg); return; }
+  b.disabled=true; msg.textContent='Saving…';
+  var r;
+  if(b.hasAttribute('data-pr-check')) r=await prLinkAdd(x,'evidence_checked');
+  else if(b.hasAttribute('data-pr-show')) r=await prLinkAdd(x,'inspector_view');
+  else { var k=await sinkSend({action:'link_end',fields:{id:x.shown.id,to_date:todayISO(),reason:'Withdrawn from inspectors'},request_id:sinkRid()});
+   r=k&&k.ok&&k.result&&k.result.status==='saved'?{ok:true}:{ok:false,msg:sinkMsg(k||{})};
+   if(r.ok) (T['BLD-links.csv']||[]).forEach(function(l){ if(l.id===x.shown.id) l.to_date=todayISO(); }); }
+  if(r.ok) prRedraw(); else { msg.textContent=r.msg; b.disabled=false; }
+ });
+}
+/* Amend from the photo: the owner types what the photo shows. A new reading row replaces the old one (corrects_id); the
+   photo is kept with the new reading and marked as matching it, since the amount was typed from the photo itself. */
+function prAmend(li,x,msg){
+ if(li.querySelector('.pr-amend')) return;
+ var f=document.createElement('span'); f.className='pr-amend';
+ f.innerHTML='<input class="pr-min" aria-label="Lowest on the photo" inputmode="decimal" size="5" value="'+esc(x.min)+'"> <input class="pr-max" aria-label="Highest on the photo" inputmode="decimal" size="5" value="'+esc(x.max)+'"> <input class="pr-why" aria-label="Why it is wrong" placeholder="Why it is wrong"> <button type="button" class="btn" data-pr-send>Save amendment</button>';
+ msg.parentNode.insertBefore(f,msg);
+ f.querySelector('[data-pr-send]').addEventListener('click',async function(){
+  var a=temp1dp(f.querySelector('.pr-min').value), z=temp1dp(f.querySelector('.pr-max').value), why=f.querySelector('.pr-why').value.trim(), go=this;
+  if(!a.ok||!z.ok||a.val===''||z.val===''){ msg.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
+  if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ msg.textContent=window.BLDTempPair.message; return; }
+  if(!why){ msg.textContent='Say why it is wrong'; return; }
+  go.disabled=true; msg.textContent='Saving…';
+  var old=(T['BLD-area_reading.csv']||[]).filter(function(r){ return r.id===x.reading; })[0]||{};
+  var fl={area_id:x.area,min_c:a.val,max_c:z.val,period_start:old.period_start||x.at}; if(old.thermometer_id) fl.thermometer_id=old.thermometer_id;
+  var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:x.reading,reason:why,fields:fl,request_id:sinkRid()});
+  if(!(r&&r.ok&&r.result&&r.result.status==='saved')){ msg.textContent=sinkMsg(r||{}); go.disabled=false; return; }
+  var nid=r.result.id||''; (T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[])).push(Object.assign({id:nid,corrects_id:x.reading,taken_at:r.result.at||new Date().toISOString()},fl));
+  var nx={reading:nid,file:x.file}, k1=await prLinkAdd(nx,'evidence'), k2=k1.ok?await prLinkAdd(nx,'evidence_checked'):k1;
+  if(!k2.ok){ msg.textContent='Amended. The photo could not be joined to the new reading: '+k2.msg; return; }
+  prRedraw();
+ });
 }
 function medsLib(){ return window.BLDMedsRegister?Promise.resolve(window.BLDMedsRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='meds-register.js'; s.onload=function(){ ok(window.BLDMedsRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* The name a blank Given by shows: the owner's rule row meds.given_by.default (older key register.given_by_default) in force
@@ -6497,10 +6770,20 @@ function medsMake(R){ var period=(document.getElementById('medsPeriod')||{}).val
  var ym=(document.getElementById('medsMonth')||{}).value||'';
  var lines=R.build(rows,{month:ym,dog:regDog,named:named});
  return {ym:ym,lines:lines,head:{kennel:kennel,month:ym,printed:printed,named:named}}; }
+/* The register on screen (no dead ends, 1 Dec 2026): one line per dose, the dog opens its card; an empty period says where to add one. */
+function medsListHtml(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
+ if(!x.lines.length) return '<p class="mut" data-meds-empty>No medicines recorded '+(x.period==='year'?'in '+esc(x.year):'this month')+'. A dose is added on the dog\u2019s card.</p><p><a class="cb" href="#/dogs">Open Dogs</a></p>';
+ return '<ul class="ctl" data-meds-lines>'+x.lines.map(function(l){ var d=(CD._byId||{})[l.sid];
+  return '<li data-meds-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time&&!l.noTime?' '+esc(l.time):'')+'</b> '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-meds-dog>'+c(l,'dog')+'</a>':c(l,'dog'))
+   +' \u2014 '+c(l,'product')+', '+c(l,'dose')+(l.given_by?' <span class="mut">by '+esc(l.given_by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
 function bindMeds(){ var p=document.getElementById('medsPrint'), c=document.getElementById('medsCsv'), msg=document.getElementById('medsMsg'); if(!p||!c) return;
  var say=function(t){ if(msg) msg.textContent=t; };
+ var sh=document.getElementById('medsShow'), box=document.getElementById('medsList'), shown=false;
+ var show=function(){ medsLib().then(function(R){ var x=medsMake(R); if(box) box.innerHTML=medsListHtml(R,x); shown=true; say(x.lines.length+' entr'+(x.lines.length===1?'y':'ies')+' shown.'); })
+  .catch(function(){ say('Not shown: the register could not load. Try again.'); }); };
+ if(sh) sh.addEventListener('click',show);
  medsLib().catch(function(){});   /* fetched now, so Print can open its tab inside the press and is not blocked */
- var medsCard=p.closest('#compMeds'); if(medsCard) medsCard.addEventListener('change',function(){ var year=document.getElementById('medsPeriod'), monthSel=document.getElementById('medsMonth'); if(monthSel&&year) monthSel.disabled=year.value==='year'; });
+ var medsCard=p.closest('#compMeds'); if(medsCard) medsCard.addEventListener('change',function(){ var year=document.getElementById('medsPeriod'), monthSel=document.getElementById('medsMonth'); if(monthSel&&year) monthSel.disabled=year.value==='year'; if(shown) show(); });   /* a shown list follows the month picked */
  p.addEventListener('click',function(){ var R=window.BLDMedsRegister;
   if(!R){ say('Getting the register ready. Press Print again.'); medsLib().catch(function(){ say('Not opened: the register could not load. Try again.'); }); return; }
   var x=medsMake(R), html=x.sheets?R.toYearHtml(x.head,x.sheets):R.toHtml(x.head,x.lines);
@@ -6573,7 +6856,8 @@ document.addEventListener('click',async function(ev){
   if(JCAL.stop) break;   /* Stop: the rows not yet sent are not saved; those already saved stay */
   var x=ready[i], f=BLDJobCal.importFields(v,x); if(!f){ bad.push(x.line); continue; }
   if(msg) msg.textContent='Saving '+(i+1)+' of '+ready.length+'…';
-  var r=await sinkSend({table:'check_log',action:'add_site',fields:f});
+  var brid=sinkRid(); SINK_BULK[brid]=1;
+  var r=await sinkSend({request_id:brid,table:'check_log',action:'add_site',fields:f}); delete SINK_BULK[brid];
   if(r&&r.ok){ done++; var res=r.result||{}, ids=f.dog_ids?f.dog_ids.split('|'):[''], rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[];
    if(res.session) rows.push({id:res.id||'',check_type_id:f.check_type_id,subject_id:'',covered_ids:res.covered_ids||f.dog_ids||'',exceptions:f.exceptions||'',outcome:f.outcome,how_recorded:'import',happened_at:f.happened_at,note:f.note||'',taken_at:res.at||new Date().toISOString(),taken_by:res.who||''});
    else ids.forEach(function(d,k){ rows.push({id:(res.ids&&res.ids[k])||((res.id||'imp')+'-'+k),check_type_id:f.check_type_id,subject_id:d,outcome:f.outcome,how_recorded:'import',happened_at:f.happened_at,note:f.note||'',taken_at:res.at||new Date().toISOString(),taken_by:res.who||''}); });
@@ -6650,8 +6934,14 @@ function compChecksRegHtml(){
  return compFold('compChecksReg','checksreg','Checks register','<p class="mut help">One month of check records, for an inspector. Every column is printed; a detail the record does not hold says “not recorded”. A corrected record stays, with its correction on its own line.</p>'
   +'<div class="frow"><label for="ckrMonth">Month</label> <select id="ckrMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select> '
   +'<label for="ckrType">Checks</label> <select id="ckrType"><option value="">All checks</option>'+types.map(function(t){ return '<option value="'+esc(t.id)+'">'+esc(t.label)+'</option>'; }).join('')+'</select></div>'
-  +'<div class="frow"><button type="button" class="btn" id="ckrPrint">Print</button> <button type="button" class="btn" id="ckrYear" data-yp="checks">Print / PDF</button> <button type="button" class="btn" id="ckrCsv">Download CSV</button></div><p id="ckrMsg" class="mut" aria-live="polite"></p>');
+  +'<div class="frow"><button type="button" class="btn" id="ckrShow">Show</button> <button type="button" class="btn" id="ckrPrint">Print</button> <button type="button" class="btn" id="ckrYear" data-yp="checks">Print / PDF</button> <button type="button" class="btn" id="ckrCsv">Download CSV</button></div><p id="ckrMsg" class="mut" aria-live="polite"></p><div id="ckrList"></div>');
 }
+/* The register on screen (no dead ends, 1 Dec 2026): one line per record, the dog opens its card; an empty month says where checks are done. */
+function ckrListHtml(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
+ if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done on the staff phone, or with Done today on the calendars at the top of this page.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
+ return '<ul class="ctl" data-ckr-lines>'+x.lines.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
+  return '<li data-ckr-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time?' '+esc(l.time):'')+'</b> '+c(l,'check')+' \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+c(l,'subject')+'</a>':c(l,'subject'))
+   +': '+c(l,'result')+(l.note?' <span class="mut">'+esc(l.note)+'</span>':'')+(l.by?' <span class="mut">by '+esc(l.by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
 function ckrLib(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='checks-register.js'; s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* Names only, never ids (the owner 23 Nov 2026): a dog, room, litter or item that is not on file says so in words. */
 function ckrSubject(r){ var a=r.area_id&&(CD.allAreas||[]).filter(function(x){ return x.id===r.area_id; })[0], l=r.litter_id&&(CD.litters||[]).filter(function(x){ return x.id===r.litter_id; })[0],
@@ -6663,6 +6953,12 @@ function ckrMake(R){ var ym=(document.getElementById('ckrMonth')||{}).value||'',
  return {ym:ym,lines:lines,head:{kennel:kennelNow(),month:ym,which:tid&&ts?ts.options[ts.selectedIndex].textContent:'All checks',printed:dmy(todayISO())+' '+hhmmNow()}}; }
 function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.getElementById('ckrCsv'), msg=document.getElementById('ckrMsg'); if(!p||!c) return;
  var say=function(t){ if(msg) msg.textContent=t; }, n=function(x){ return x.lines.length+' entr'+(x.lines.length===1?'y':'ies'); };
+ var sh=document.getElementById('ckrShow'), box=document.getElementById('ckrList'), shown=false;
+ var show=function(){ ckrLib().then(function(R){ var x=ckrMake(R); if(box) box.innerHTML=ckrListHtml(R,x); shown=true; say(n(x)+' shown.'); })
+  .catch(function(){ say('Not shown: the register could not load. Try again.'); }); };
+ if(sh) sh.addEventListener('click',show);
+ ['ckrMonth','ckrType'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('change',function(){ if(shown) show(); }); });   /* a shown list follows the month and check picked */
+ if(box) box.addEventListener('click',function(e){ if(e.target.closest('[data-ckr-tocal]')){ var w=document.getElementById('jobCals'); if(w) w.scrollIntoView({block:'start'}); } });
  ckrLib().catch(function(){});
  p.addEventListener('click',function(){ ckrLib().then(function(R){
    if(!document.getElementById('ckrCss')){ var st=document.createElement('style'); st.id='ckrCss'; st.textContent=R.CSS; document.head.appendChild(st); }
@@ -6702,7 +6998,7 @@ function pageCompliance(){
   +(cl.length?'<ul class="ctl" data-k="closed">'+cl.map(function(x){ return '<li data-room="'+esc(x.areaId)+'" data-state="'+(x.dogs?'bad':(x.shut?'shut':'open'))+'">'+(x.dogs?'<span class="pill no">in use</span> ':'')+'<b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'<br><span class="mut">Rule: closed while '+esc(x.whenLabel)+' is in use, from '+esc(dmy(x.from))+(x.src&&hideSource(x.src)?' ('+esc(hideSource(x.src))+')':'')+'</span></li>'; }).join('')+'</ul>':'')
   +'<p><a href="#/areas">Open Areas</a></p>');
  h+=BLDJobsView.complianceHtml(compJobsV(),cntPill);
- h+=compTempsHtml()+compMedsHtml()+compChecksRegHtml();
+ h+=compTempsHtml()+compPhotosHtml()+compMedsHtml()+compChecksRegHtml();
  if(typeof CDItems!=='undefined') h+=CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO());   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
  h+=compRulesHtml(today);
  h+=compFold('compAdd','add','Add a rule or a change',''
@@ -6934,6 +7230,7 @@ function bindCompliance(){
  bindCompAdd();
  bindMeds();
  bindChecksReg();
+ bindPhotoReview();
  var aa=document.getElementById('compAsAt'), at=document.getElementById('compAsAtToday');
  if(aa) aa.addEventListener('change',function(){ var v=aa.value; COMP.asAt=/^\d{4}-\d{2}-\d{2}$/.test(v)?v:''; go('compliance',false); });
  if(at) at.addEventListener('click',function(){ COMP.asAt=''; go('compliance',false); });
@@ -7444,6 +7741,7 @@ function goBody(id,push){
   add('lm',Object.keys(dm).sort(function(x,y){return nameOf(x)<nameOf(y)?-1:1;}),nameOf);
   add('lp',Object.keys(sr).sort(function(x,y){return nameOf(x)<nameOf(y)?-1:1;}),nameOf);
   if(sub&&dm[sub]){ var lmE=document.getElementById('lm'); if(lmE) lmE.value=sub; }   /* opened from a dog card: that dam's litters */
+  else if(sub) showLitterCard(sub);   /* #/litters/<litter id>: that litter's card */
   ['lq','ld','ly','lm','lp','lk','lsort'].forEach(function(i){ var e=document.getElementById(i); if(!e) return; e.addEventListener('input',drawLitters); if(i!=='lq') e.addEventListener('change',drawLitters); });
   document.getElementById('lclr').addEventListener('click',function(){ ['lq','ld','ly','lm','lp','lk'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); drawLitters(); });
   drawLitters();
@@ -7554,6 +7852,8 @@ function goBody(id,push){
  Array.prototype.forEach.call(document.querySelectorAll('[data-find-in]'),function(b){ findApply(b.getAttribute('data-find-in')); });
  if(window.DashKit&&DashKit.fold&&DashKit.fold.run) DashKit.fold.run();
  window.scrollTo(0,keepY);
+ if(id==='round'&&ROUND_FOCUS){ var rf=ROUND_FOCUS; ROUND_FOCUS=null; roundFocus(rf); setTimeout(function(){ if(SHOWN==='round') roundFocus(rf); },80); }   /* again once a second draw (hashchange) has run */
+ if(id==='litters'&&!sub&&LIT_Y!=null){ if(push===false){ var ly=LIT_Y; window.scrollTo(0,ly); setTimeout(function(){ if(SHOWN==='litters'&&!/#\/litters\//.test(location.hash)) window.scrollTo(0,ly); },60); } else LIT_Y=null; }   /* back from a litter card: the list where it was */
  var hb=document.getElementById('hubBack'); HubNav.back.sync(hb); setTimeout(function(){ HubNav.back.sync(hb); },0);
 }
 /* History for a move. The wait card calls this too, so Back has one step per move. */
@@ -7566,7 +7866,7 @@ function goPush(id,sub,full,push,prevShown,leaveY){
 }
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-go]'); if(b){ go(b.dataset.go); focusView(); } });
 document.addEventListener('click',function(e){
- var t=e.target&&e.target.closest&&e.target.closest('[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pwhy-apply]');
+ var t=e.target&&e.target.closest&&e.target.closest('[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pall-site],[data-pwhy-apply]');
  if(!t) return;
  if(t.hasAttribute('data-move-cancel')){
   var h=t.closest('[data-move-host]'); if(h) h.innerHTML='';
@@ -7579,7 +7879,8 @@ document.addEventListener('click',function(e){
  if(t.hasAttribute('data-cabin-move')){ var did=t.getAttribute('data-cabin-move'), d=CD._byId[did]; openMovePicker((d&&d.area_id)||'', did, t); return; }
  if(t.hasAttribute('data-move-dog')){ openMovePicker(t.getAttribute('data-from')||'', t.getAttribute('data-move-dog'), t); return; }
  if(t.hasAttribute('data-pcorrect')){ var paid=t.getAttribute('data-area'), psid=t.getAttribute('data-pcorrect'), pdate=CD._roundDate||todayISO(), pk=roundKey(pdate,paid), pcur=ROUND[pk]||(ROUND[pk]={areaId:paid,date:pdate});
-  pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Tap present or not here to correct today'; return; }
+  pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Tap present or not here to amend today'; return; }
+ if(t.hasAttribute('data-pall-site')){ t.disabled=true; presentAllSite().then(function(){ t.disabled=false; },function(){ t.disabled=false; }); return; }
  if(t.hasAttribute('data-pall')){ presentAllHere(t.getAttribute('data-pall')); return; }
  if(t.hasAttribute('data-pwhy-apply')){ var pa=document.querySelector('[data-pwhy-all]'); presentWhyAll(CD._roundDate||todayISO(), pa?pa.value:''); return; }
  if(t.hasAttribute('data-here')){ markSeen(t.getAttribute('data-area'), t.getAttribute('data-here'), 'here'); return; }

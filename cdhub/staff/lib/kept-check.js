@@ -23,11 +23,12 @@
   function slot(s) { s = str(s); return /^\d{4}-\d{2}-\d{2}[T ]\d{2}/.test(s) ? s.slice(0, 10) + ' ' + s.slice(11, 13) : s; }
   function list(s) { return str(s).split('|').map(str).filter(Boolean); }
 
-  /** A kept temperature reading or daily check, first pressed 6 hours or more ago. */
+  /** A kept temperature reading or daily check, first pressed 6 hours or more ago, or one the script answered UNEXPECTED. */
   function needsCheck(item, now) {
     var b = (item && item.body) || {};
     if (b.table !== 'area_reading' && b.table !== 'check_log') return false;
     if (b.action && b.action !== 'add' && b.action !== 'add_site' && b.action !== 'add_session') return false;
+    if (item.checkFirst) return true;   // the script answered "may or may not have saved" (UNEXPECTED, 1 Dec 2026)
     var at = Date.parse(item.at);
     return !isNaN(at) && (now == null ? Date.now() : now) - at >= CHECK_AFTER_MS;
   }
