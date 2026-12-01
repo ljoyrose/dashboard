@@ -1,0 +1,160 @@
+// Import missing records on Compliance: one tab of the template sheet as CSV. Every row is checked and counted first;
+// nothing is saved before the press; rows already on file are skipped; each save goes through the pretend save script.
+// Invented rows only.
+const { tabClick } = require('../support/tabs');
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { SINK, csv, put } = require('../support/dog-photo-world');
+
+const TYPE_H = 'id,tenant_id,type_key,label,target,active,effective_from,source,every_days,group,includes,sop,site_scope';
+const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded,litter_id';
+const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const day = (n) => { const d = new Date(london(new Date()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+
+async function openGaps(page, guard, logs = [], readings = []) {
+  const w = guard.world;
+  put(w, 'BLD-area.csv', csv('id,code,grouping,group_sort,area_value,m2_confirmed,m2_note', ['area-1,Room 1,cabins,1,12,yes,invented', 'area-2,Room 2,cabins,1,10,yes,invented']));
+  put(w, 'BLD-subject.csv', csv('id,name,sex,dob,kind,neuter_status', ['sub-a,Dog A,F,2022-03-01,Adult,entire', 'sub-b,Dog B,M,2021-06-15,Adult,entire']));
+  put(w, 'BLD-subject_status.csv', csv('subject_id,state', ['sub-a,active', 'sub-b,active']));
+  put(w, 'BLD-occupancy.csv', csv('subject_id,area_id,classification,off_site_kind,moved_in', ['sub-a,area-1,Resident,,2024-01-01', 'sub-b,area-2,Resident,,2024-01-01']));
+  put(w, 'BLD-litter.csv', csv('id,dam_subject_id,sire_subject_id,born_on,notes,pairing', ['lit-1,sub-a,sub-b,2026-01-20,invented,Litter 1']));
+  put(w, 'BLD-thermometer.csv', csv('id,tenant_id,name,area_id,made_at,made_by', ['thm-1,t,Thermo 1,area-1,,']));
+  put(w, 'BLD-check_type.csv', csv(TYPE_H, [
+    'j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line',
+    'j2,t,room_clean,Pretend room cleaned,area,true,2020-01-01,,1,,,Cleaning,',
+    'j3,t,dog_groom,Pretend groom,dog,true,2020-01-01,,7,,,Care,',
+    'j4,t,litter_check,Pretend litter check,litter,true,2020-01-01,,30,,,Care,',
+    'cty-round_presence-1,t,round.presence,Present,dog,true,2020-01-01,,1,,,,'
+  ]));
+  put(w, 'BLD-check_log.csv', csv(LOG_H, logs));
+  put(w, 'BLD-area_reading.csv', csv('id,tenant_id,area_id,thermometer_id,reading_type,min_c,max_c,period_start,taken_at,taken_by,corrects_id', readings));
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await expect(page.locator('#compGaps')).toBeVisible();
+  await page.evaluate((url) => { window.sinkGate = async () => ({ ok: true, url, code: 'pretend-staff-1' }); }, SINK);
+  const bodies = [];
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    bodies.push(b);
+    const one = (rid) => ({ request_id: rid, ok: true, result: { status: 'saved', id: 'new-' + rid, at: new Date().toISOString() } });
+    const body = b.action === 'add_many' ? { ok: true, result: { items: b.items.map((it) => one(it.request_id)) } } : { ok: true, result: one(b.request_id).result };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  return bodies;
+}
+/** Every save the script was asked for, one per row: {table, action, fields}, a list save opened up. */
+const sent = (bodies) => bodies.flatMap((b) => (b.action === 'add_many' ? b.items.map((it) => ({ table: it.table, action: 'add', fields: it.fields, request_id: it.request_id })) : [{ table: b.table, action: b.action, fields: b.fields, request_id: b.request_id }]));
+async function choose(page, name, text) {
+  await page.locator('[data-gaps-file]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+}
+async function counts(page) {
+  const c = page.locator('[data-gaps-counts]');
+  await expect(c).toBeVisible();
+  const n = async (k) => Number(await c.locator(`[data-n="${k}"] b`).textContent());
+  return { ready: await n('ready'), have: await n('have'), blank: await n('blank'), bad: await n('bad') };
+}
+
+test('Import missing records, Daily jobs: room jobs and whole-site jobs are counted, one already on file is skipped, and each save is marked import @regression @live', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard, [`l1,t,j2,area-1,,,,ok,${day(3)}T09:00:00Z,,${day(3)}T09:00:00Z,Staff,,,tapped,`]);
+  await choose(page, 'daily.csv', [
+    'Fill in one row per job and day,,,,,,,,,,',
+    'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id',
+    `${day(2)},Pretend bowls washed,,,,done,,,,,`,
+    `${day(2)},Pretend room cleaned,Room 1,,,done,,,,,`,
+    `${day(3)},Pretend room cleaned,Room 1,,,done,,,,,`,
+    `${day(9)},Anything,Nope,,,concern,Door left open,room_clean,area-2,,`,
+    `${day(2)},Pretend room cleaned,Room 2,,,,,,,,`,
+    `${day(2)},Pretend room cleaned,Room 9,,,done,,,,,`
+  ].join('\n') + '\n');
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Daily jobs');
+  expect(await counts(page)).toEqual({ ready: 3, have: 1, blank: 1, bad: 1 });
+  await expect(page.locator('[data-gaps-why]')).toContainText('Room 9 not found');
+  expect(bodies).toEqual([]);   // nothing saved before the press
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 3, not saved 0.');
+  const s = sent(bodies);
+  expect(s.find((x) => x.action === 'add_site')).toMatchObject({ table: 'check_log', fields: { check_type_id: 'j1', outcome: 'ok', how_recorded: 'import', happened_at: day(2) + 'T12:00:00Z' } });
+  const adds = s.filter((x) => x.action === 'add').map((x) => x.fields).sort((a, b) => a.area_id.localeCompare(b.area_id));
+  expect(adds).toEqual([
+    { check_type_id: 'j2', outcome: 'ok', how_recorded: 'import', happened_at: day(2) + 'T12:00:00Z', area_id: 'area-1' },
+    { check_type_id: 'j2', outcome: 'concern', how_recorded: 'import', happened_at: day(9) + 'T12:00:00Z', area_id: 'area-2', note: 'Door left open', confirm_unusual: 'yes' }
+  ]);
+  expect(s).toHaveLength(3);
+});
+
+test('Import missing records, Non-daily jobs: done_on is the record date, target_kind and target_id name the dog, a blank done_on is not filled in @regression @live', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard, [`l1,t,j3,,sub-a,,,ok,${day(3)}T09:00:00Z,,${day(3)}T09:00:00Z,Staff,,,tapped,`]);
+  await choose(page, 'nondaily.csv', [
+    'done_on,job,room,dog,litter,outcome,note,last_done,due_from,every_days,job_key,target_kind,target_id',
+    `${day(2)},Pretend groom,,Dog A,,done,,${day(40)},${day(33)},7,,dog,sub-b`,
+    `${day(2)},Pretend litter check,,,Litter 1,not done,Vet visit moved,,,30,,,`,
+    `${day(3)},Pretend groom,,Dog A,,done,,,,7,,,`,
+    `,Pretend groom,,Dog B,,done,,,,7,,,`,
+    `${day(2)},Pretend groom,,Dog B,,,,,,7,,,`
+  ].join('\n') + '\n');
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Non-daily jobs');
+  expect(await counts(page)).toEqual({ ready: 2, have: 1, blank: 2, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 2, not saved 0.');
+  const f = sent(bodies).map((x) => { expect(x).toMatchObject({ table: 'check_log', action: 'add' }); return x.fields; }).sort((a, b) => a.check_type_id.localeCompare(b.check_type_id));
+  expect(f).toEqual([
+    { check_type_id: 'j3', outcome: 'ok', how_recorded: 'import', happened_at: day(2) + 'T12:00:00Z', subject_id: 'sub-b' },
+    { check_type_id: 'j4', outcome: 'not_done', how_recorded: 'import', happened_at: day(2) + 'T12:00:00Z', litter_id: 'lit-1', note: 'Vet visit moved' }
+  ]);
+});
+
+test('Import missing records, Presence: present and not here with a note are saved as Present rows, one already recorded is skipped @regression @live', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard, [`l1,t,cty-round_presence-1,area-1,sub-a,present,,recorded,${day(3)}T12:00:00Z,,${day(3)}T12:00:00Z,Staff,,,tapped,`]);
+  await choose(page, 'presence.csv', [
+    'date,room,dog,present,note,dog_id,room_id',
+    `${day(2)},Room 1,Dog A,present,,,`,
+    `${day(2)},,Dog B,not here,At the vet,,area-2`,
+    `${day(3)},Room 1,Dog A,present,,,`,
+    `${day(4)},Room 2,Dog B,not here,,,`,
+    `${day(5)},Room 2,Dog B,,,,`
+  ].join('\n') + '\n');
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Presence');
+  expect(await counts(page)).toEqual({ ready: 2, have: 1, blank: 1, bad: 1 });
+  await expect(page.locator('[data-gaps-why]')).toContainText('not here needs a note');
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 2, not saved 0.');
+  const f = sent(bodies).map((x) => { expect(x).toMatchObject({ table: 'check_log', action: 'add' }); return x.fields; }).sort((a, b) => a.subject_id.localeCompare(b.subject_id));
+  expect(f).toEqual([
+    { check_type_id: 'cty-round_presence-1', subject_id: 'sub-a', item: 'present', outcome: 'recorded', happened_at: day(2) + 'T12:00:00Z', how_recorded: 'import', area_id: 'area-1' },
+    { check_type_id: 'cty-round_presence-1', subject_id: 'sub-b', item: 'not here', outcome: 'recorded', happened_at: day(2) + 'T12:00:00Z', how_recorded: 'import', area_id: 'area-2', note: 'At the vet' }
+  ]);
+});
+
+test('Import missing records, Temperatures: readings go through the readings import, a slot already read is skipped, ids win over names @regression @live', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard, [], [`rdg-1,t,area-1,thm-1,temperature,14.0,19.0,${day(3)}T00:00:00+00:00,${day(3)}T08:00:00Z,Staff,`]);
+  await choose(page, 'temps.csv', [
+    'Temperatures,,,,,,,,,',
+    'date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id',
+    `${day(2)},Room 1,Thermo 1,overnight,15,20,,,,`,
+    `${day(3)},Room 1,Thermo 1,overnight,15,20,,,,`,
+    `${day(2)},Room 1,Thermo 1,day,,,,,,`,
+    `${day(2)},Nope,Nope,day,16.5,22,,Heater on,area-1,thm-1`,
+    `${day(2)},Room 9,,day,16,22,,,,`
+  ].join('\n') + '\n');
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Temperatures');
+  expect(await counts(page)).toEqual({ ready: 2, have: 1, blank: 1, bad: 1 });
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 2, not saved 0.');
+  const ps = await page.evaluate((d) => [isoAt(d, '00'), isoAt(d, '12')], day(2));
+  const s = sent(bodies).sort((a, b) => a.fields.period_start.localeCompare(b.fields.period_start));
+  expect(s.map((x) => [x.table, x.action, x.request_id])).toEqual([
+    ['area_reading', 'add', `rimp-area-1-thm-1-${day(2)}-00`], ['area_reading', 'add', `rimp-area-1-thm-1-${day(2)}-12`]
+  ]);
+  expect(s.map((x) => x.fields)).toEqual([
+    { area_id: 'area-1', period_start: ps[0], read_method: 'typed', thermometer_id: 'thm-1', min_c: '15.0', max_c: '20.0' },
+    { area_id: 'area-1', period_start: ps[1], read_method: 'typed', thermometer_id: 'thm-1', min_c: '16.5', max_c: '22.0', mitigation_note: 'Heater on' }
+  ]);
+});
+
+test('Import missing records, Location: the tab is recognised and nothing is imported until the save script can take a backdated move', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await choose(page, 'location.csv', `date,dog,room,note,last_known_room,dog_id\n${day(2)},Dog A,Room 2,,Room 1,\n`);
+  await expect(page.locator('[data-gaps-off]')).toHaveText('Location import needs a save script change; nothing was imported.');
+  await expect(page.locator('[data-gaps-go]')).toHaveCount(0);
+  expect(bodies).toEqual([]);
+});
