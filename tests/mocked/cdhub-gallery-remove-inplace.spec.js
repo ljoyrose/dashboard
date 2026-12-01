@@ -167,8 +167,17 @@ test('removing a photo keeps the scroll position', async ({ page, guard }) => {
   await page.evaluate(() => { document.body.style.minHeight = '4000px'; window.scrollTo(0, 640); });
   const y = await page.evaluate(() => window.scrollY);
   expect(y).toBeGreaterThan(400);
+  // where the dog card sits on the screen: what the person sees, whatever window.scrollY says
+  const top = () => page.evaluate(() => Math.round(document.querySelector('.dc[data-dog="sub-a"]').getBoundingClientRect().top));
+  const t1 = await top();
   await page.evaluate(() => document.querySelector('.gi[data-file="fil-2"] .gx').click());
   await expect(g.locator('.gi[data-file="fil-2"]')).toHaveCount(0);
+  // While the save is on its way the outbox line opens at the top of the page; the browser's scroll anchoring moves
+  // window.scrollY by its height so the card stays put. The card must not move on screen, then or after the answer.
+  expect(Math.abs((await top()) - t1)).toBeLessThan(40);
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(page.locator('#hub-outbox')).toBeHidden();                           // the save was answered
+  expect(Math.abs((await top()) - t1)).toBeLessThan(40);
   const y2 = await page.evaluate(() => window.scrollY);
   expect(Math.abs(y2 - y)).toBeLessThan(40);
   expect(sent[0].action).toBe('link_end');
