@@ -335,13 +335,39 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(await page.evaluate(() => licenceBar({ adults: new Array(27), bitches: new Array(25), active: new Array(25), studs: new Array(2) }))).toContain('lbok');
   });
 
+  // the owner 30 Nov 2026: "show a line like 18 of 23 saved". The round's top line counts the rooms the records have
+  // confirmed for each slot; a reading still waiting on the phone is not counted as saved.
+  test('the round says how many rooms are saved this morning and this afternoon, and only counts what the records confirmed @regression @live', async ({ page, guard }) => {
+    await open(page, guard);
+    let answer = { ok: true, result: { status: 'saved', id: 'ar-new', at: '2026-11-11T09:00:00Z' } };
+    const bodies = await saves(page, () => answer);
+    await page.evaluate(() => go('round'));
+    await page.locator('#rdate').fill('2026-11-11');
+    await page.locator('#rdate').dispatchEvent('change');
+    const n = await page.evaluate(() => liveCabins().length);
+    const line = page.locator('#rstat');
+    await expect(line).toHaveText(`Temperatures saved: 0 of ${n} rooms this morning · 0 of ${n} this afternoon`);
+    const mins = page.locator('.tmin[data-slot="am"]');
+    const a1 = await mins.nth(0).getAttribute('data-area'), a2 = await mins.nth(1).getAttribute('data-area');
+    await page.locator(`.tmin[data-area="${a1}"][data-slot="am"]`).fill('11.3'); await page.locator(`.tmin[data-area="${a1}"][data-slot="am"]`).blur();
+    await page.locator(`.tmax[data-area="${a1}"][data-slot="am"]`).fill('13.2'); await page.locator(`.tmax[data-area="${a1}"][data-slot="am"]`).blur();
+    await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms this morning · 0 of ${n} this afternoon`);
+    await page.locator(`.rempty[data-area="${a1}"][data-slot="pm"]`).click();   // an Empty mark counts for its slot
+    await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms this morning · 1 of ${n} this afternoon`);
+    answer = { ok: false, code: 'NETWORK', message: 'Could not reach the save script.' };   // no answer: kept on the phone
+    await page.locator(`.tmin[data-area="${a2}"][data-slot="am"]`).fill('12.0'); await page.locator(`.tmin[data-area="${a2}"][data-slot="am"]`).blur();
+    await page.locator(`.tmax[data-area="${a2}"][data-slot="am"]`).fill('14.0'); await page.locator(`.tmax[data-area="${a2}"][data-slot="am"]`).blur();
+    await expect.poll(() => bodies.length).toBe(3);
+    await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms this morning · 1 of ${n} this afternoon`);   // not counted until confirmed
+  });
+
   test('a saved reading shows at once in the count and Readings; Empty saves room_empty for the slot', async ({ page, guard }) => {
     await open(page, guard);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'ar-new', at: '2026-11-11T09:00:00Z' } }));
     await page.evaluate(() => go('round'));
     await page.locator('#rdate').fill('2026-11-11');
     await page.locator('#rdate').dispatchEvent('change');
-    await expect(page.locator('#rstat')).toContainText('0 with a temperature');
+    await expect(page.locator('#rstat')).toContainText(/Temperatures saved: 0 of \d+ rooms this morning · 0 of \d+ this afternoon/);
     const min = page.locator('.tmin[data-slot="am"]').first();
     const area = await min.getAttribute('data-area');
     await min.fill('11.3'); await min.blur();
@@ -349,7 +375,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await max.fill('13.2'); await max.blur();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ table: 'area_reading', fields: { area_id: area, min_c: '11.3', max_c: '13.2' } });
-    await expect(page.locator('#rstat')).toContainText('1 with a temperature');
+    await expect(page.locator('#rstat')).toContainText(/Temperatures saved: 1 of \d+ rooms this morning · 0 of \d+ this afternoon/);   // the owner 30 Nov: "18 of 23 saved"
     await expect(page.locator('#kept-readings')).toContainText('11.3–13.2');
     const dialogs = []; page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });   // the owner 16 Nov: one tap, no pop-up
     await page.locator(`.rempty[data-area="${area}"][data-slot="pm"]`).click();
