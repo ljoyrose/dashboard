@@ -1,0 +1,4 @@
+{
+  "cdhub": 14000,
+  "why": "Item photos (1 Dec 2026): the dog card gallery helpers take (table, id) and draw an item thumbnail and gallery on Items; staff/lib/photo-load.js shares the signed-in Drive photo loader between the print page, the Items report and the yearly print."
+}

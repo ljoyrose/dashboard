@@ -672,14 +672,22 @@
     }
   }
 
-  /** The item's latest main photo for the printed report (18 Nov 2026, the owner: list, photo, type, expiry, then a PDF).
-      A Drive photo prints from Drive's thumbnail, as the print cards do (print.js); a web link prints as given. */
+  /** The item's main photo for the printed report (18 Nov 2026, the owner: list, photo, type, expiry, then a PDF): the hub's
+      rule (chosen main, else the latest gallery photo, v.photos.mainFile). A Drive photo is an <img data-photo-drive>, filled
+      by the shared sign-in loader (staff/lib/photo-load.js) before printing; a web link prints as given. No photo: empty. */
   function photoCell(v, it) {
-    var pics = filesFor(v.T, 'items', it.id, ['main']), p = pics[pics.length - 1], id = p ? p.id : '', raw = p ? '' : t(it.photo);
-    if (!id && /^[A-Za-z0-9_\-]{20,}$/.test(raw)) id = raw;
-    var src = id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w400' : /^https:\/\//.test(raw) ? raw : (p && /^https:\/\//.test(p.href) && !/drive\.google\.com/.test(p.href) ? p.href : '');
-    return src ? '<img class="ph" src="' + v.esc(src) + '" alt="" referrerpolicy="no-referrer">' + (p && p.on ? '<span>' + v.esc(v.dmy(p.on)) + '</span>' : '') : '';
+    var f = v.photos && v.photos.mainFile ? v.photos.mainFile(it.id) : null, id = '', on = '', src = '';
+    if (f) { id = driveOf(f.drive_file_id); on = day(f.taken_on || f.set_on); }
+    if (!id) {
+      var pics = filesFor(v.T, 'items', it.id, ['main']), p = pics[pics.length - 1], raw = p ? '' : t(it.photo);
+      id = p ? p.id : ''; on = on || (p ? p.on : '');
+      if (!id && /^[A-Za-z0-9_\-]{20,}$/.test(raw)) id = raw;
+      if (!id) src = /^https:\/\//.test(raw) ? raw : (p && /^https:\/\//.test(p.href) && !/drive\.google\.com/.test(p.href) ? p.href : '');
+    }
+    var img = id ? '<img class="ph" data-photo-drive="' + v.esc(id) + '" alt="" referrerpolicy="no-referrer">' : src ? '<img class="ph" src="' + v.esc(src) + '" alt="" referrerpolicy="no-referrer">' : '';
+    return img ? img + (on ? '<span>' + v.esc(v.dmy(on)) + '</span>' : '') : '';
   }
+  function driveOf(x) { x = t(x); var m = /\/file\/d\/([A-Za-z0-9_-]+)/.exec(x) || /[?&]id=([A-Za-z0-9_-]+)/.exec(x); return m ? m[1] : (!/^https?:/i.test(x) && /^[A-Za-z0-9_-]{8,}$/.test(x) ? x : ''); }
 
   function report(v, how) {
     var on = v.today;
@@ -701,8 +709,10 @@
             + '<td>' + e(rec ? rec.values.map(function (val) { return val.label + ' ' + val.value + (val.unit ? ' ' + val.unit : '') + (val.inr === false ? ' (outside)' : ''); }).join(', ') : '') + '</td><td>' + (rec ? rec.files.map(function (f) { return '<a href="' + e(f.href) + '">' + e(f.label) + '</a>'; }).join(' ') : '') + '</td></tr>';
         }).join('');
       }).join('') + '</tbody></table>';
-    w.document.write('<!doctype html><meta charset="utf-8"><title>' + (typeof self !== 'undefined' && self.CD_DEMO ? 'DEMO ' : '') + 'Items ' + e(on) + '</title><style>body{font:12px system-ui,sans-serif;margin:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid silver;padding:3px 5px;text-align:left;vertical-align:top}th{background:gainsboro}img.ph{width:90px;height:90px;aspect-ratio:1/1;object-fit:cover;object-position:center;display:block}tr{break-inside:avoid}@media print{a{color:black}}</style>' + body + '<script>setTimeout(function(){print()},300)<\/script>');
+    w.document.write('<!doctype html><meta charset="utf-8"><title>' + (typeof self !== 'undefined' && self.CD_DEMO ? 'DEMO ' : '') + 'Items ' + e(on) + '</title><style>body{font:12px system-ui,sans-serif;margin:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid silver;padding:3px 5px;text-align:left;vertical-align:top}th{background:gainsboro}img.ph{width:13mm;height:13mm;object-fit:contain;object-position:center;display:block}tr{break-inside:avoid}@media print{a{color:black}}</style>' + body + (v.photoLoad ? '' : '<script>setTimeout(function(){print()},300)<\/script>'));
     w.document.close();
+    // photos load with this page's sign-in (the shared loader), then the print opens
+    if (v.photoLoad) v.photoLoad(w.document).then(function () { try { w.focus(); w.print(); } catch (x) { /* window closed */ } });
   }
 
   function bind(main, getV) {

@@ -266,55 +266,16 @@
   /* main photo as main picks it (BLDPhotos.shownPhoto: a removed main falls back to the gallery, an ended file is never shown); a plain web link otherwise */
   function photoRef(s, table) {
     var rec = BLDPhotos.forRecord(T.links || [], T.files || [], T.breeding_rule || [], table || 'subjects', s.id, BLDNeeds.today()), m = rec.main;
-    var id = photoId(BLDPhotos.shownPhoto(rec, s.photo));
+    // an item shows its chosen main, else its latest gallery photo (the hub's Items rule); a dog keeps shownPhoto
+    var latest = BLDPhotos.sameTable(table, 'items') && BLDPhotos.mainOrLatest ? BLDPhotos.mainOrLatest(rec) : null;
+    var id = photoId(latest ? latest.drive_file_id : BLDPhotos.shownPhoto(rec, s.photo));
     var url = BLDPhotos.safeUrl(m && m.url) || BLDPhotos.safeUrl(s.photo);
     if (url && /drive\.google\.com|docs\.google\.com|googleusercontent\.com/i.test(url)) { if (!id && m && url === BLDPhotos.safeUrl(m.url)) id = photoId(url); url = ''; }
     if (id) url = '';
     return { id: id, url: url };
   }
-  /* the owner 22 Nov 2026: no photo on any card. Chrome now blocks Google's cookies on other sites, so the plain Drive thumbnail
-     address (which needs them) fails. With the CD Hub Google sign-in on this browser, the page asks Drive for the photo the
-     way the hub does: the file's thumbnail link with that sign-in, else the picture itself. No sign-in: the plain address. */
-  var DRIVE_FILES = 'https://www.googleapis.com/drive/v3/files/';
-  function driveToken() {
-    try {
-      var saved = window.DashAuth && DashAuth.valid(), scope = window.DASH_CONFIG && DASH_CONFIG.scopes && DASH_CONFIG.scopes.read;
-      return saved && scope && DashAuth.hasScope(saved, scope) ? saved.access_token : '';
-    } catch (e) { return ''; }
-  }
-  function arm(img) { img.removeAttribute('data-loading'); }
-  function showBlob(img, b) {
-    if (!b || !b.size) return Promise.reject(new Error('photo'));
-    if (/^image\//.test(b.type || '')) { img.src = URL.createObjectURL(b); return Promise.resolve(); }
-    return b.slice(0, 12).arrayBuffer().then(function (buf) {
-      var u = new Uint8Array(buf), type = '';
-      if (u[0] === 137 && u[1] === 80) type = 'image/png';
-      else if (u[0] === 255 && u[1] === 216) type = 'image/jpeg';
-      else if (u[0] === 71 && u[1] === 73) type = 'image/gif';
-      else if (u[0] === 82 && u[1] === 73) type = 'image/webp';
-      if (!type) throw new Error('photo');
-      img.src = URL.createObjectURL(new Blob([b], { type: type }));
-    });
-  }
-  function loadPhoto(img, ref, fail) {
-    if (ref.url) { img.onerror = fail; arm(img); img.src = ref.url; return; }
-    var id = ref.id, tok = driveToken(), auth = { headers: { Authorization: 'Bearer ' + tok } }, tried = false;
-    var get = window.DashKit && DashKit.googleFetch ? function (u, i) { return DashKit.googleFetch(u, i); } : fetch;
-    if (!tok) { img.onerror = fail; arm(img); img.src = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w800'; return; }
-    function bytes() {
-      if (tried) { fail(); return; }
-      tried = true;
-      get(DRIVE_FILES + encodeURIComponent(id) + '?alt=media&supportsAllDrives=true', auth)
-        .then(function (r) { if (!r.ok) throw new Error('photo'); return r.blob(); })
-        .then(function (b) { return showBlob(img, b).then(function () { arm(img); }); })
-        .catch(fail);
-    }
-    img.onerror = bytes;
-    get(DRIVE_FILES + encodeURIComponent(id) + '?fields=thumbnailLink&supportsAllDrives=true', auth)
-      .then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (m) { var link = m && m.thumbnailLink; if (link && /^https:\/\//i.test(link)) { arm(img); img.src = link.replace(/=s\d+$/, '=s800'); } else bytes(); })
-      .catch(bytes);
-  }
+  /* the Drive photo loader with the CD Hub sign-in is shared with the hub's printed reports (staff/lib/photo-load.js) */
+  var loadPhoto = BLDPhotoLoad.loadPhoto;
   /* Photos that cannot show are named on screen (never on paper): the photo records cannot be read with this sign-in,
      or some photos did not load. */
   var resay = null, readySaid = -1;
