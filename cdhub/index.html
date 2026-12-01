@@ -5323,7 +5323,7 @@ function pageRound(){
  +'<div class="filt"><span class="rdate-out"><label class="mut" for="rdate">Date</label><input id="rdate" type="date" value="'+date+'">'
  +roundOutdoorHtml(date)+'</span>'
  +'<a class="btn" href="./history.html">Temperature history</a>'
- +'<span class="mut" id="rstat">'+(sinkOn()?(function(){ var rows=liveCabins(), n=rows.filter(function(a){ var r=ROUND[roundKey(date,a.id)]||{}; return r.t_am||r.t_pm; }).length; return rows.length+' cabins \u00b7 '+n+' with a temperature'; })():'')+'</span></div>';
+ +'<span class="mut" id="rstat" role="status">'+(sinkOn()?roundSavedText(date):'')+'</span></div>';
  h+=sinkCard();
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>All present, no moves</button><span class="mut" data-pall-site-msg role="status"></span></div>';
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Dogs marked not here: give each a reason beside it, or one reason for all of them.</p>'
@@ -6043,8 +6043,12 @@ document.addEventListener('change',function(ev){
   });
  });
 });
+/* SAVED, COUNTED (the owner 30 Nov 2026: "show a line like 18 of 23 saved"). Rooms whose reading (or Empty mark) the
+   records have confirmed, for the morning and the afternoon slot. A reading still waiting on the phone is not counted. */
+function roundSavedText(date){ var rows=liveCabins(), n=rows.length, c=function(slot){ return rows.filter(function(a){ var x=ROUND[roundKey(date,a.id)]||{}; return !!x['t_'+slot]; }).length; };
+ return 'Temperatures saved: '+c('am')+' of '+n+' rooms this morning \u00b7 '+c('pm')+' of '+n+' this afternoon'; }
 function roundRefresh(date){
- var st=document.getElementById('rstat'); if(st){ var rows=liveCabins(), n=rows.filter(function(a){ var x=ROUND[roundKey(date,a.id)]||{}; return x.t_am||x.t_pm; }).length; st.textContent=rows.length+' cabins \u00b7 '+n+' with a temperature'; }
+ var st=document.getElementById('rstat'); if(st) st.textContent=roundSavedText(date);
  var kr=document.getElementById('kept-readings'); if(kr) kr.outerHTML=keptReadings(date); }
 /* Empty cabin : one area_reading row with room_empty = yes for that slot. It is the evidence (date,
    slot, who: the save script stamps taken_at and taken_by), needs no temperature, and Compliance counts it as covered. */
