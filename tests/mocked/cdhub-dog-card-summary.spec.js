@@ -297,7 +297,8 @@ test('Areas room card: today\'s temperature line in the round\'s words, the limi
   await expect(t.locator('[data-tstate="out"]')).toHaveClass(/pill no/);           // a ring, never a fill
   await expect(t.locator('> div').nth(1)).toContainText('Pretend right AM 12.0–14.0 ✓');
   await expect(t.locator('[data-temp-limit]')).toHaveText('Limit 10.0–26.0 °C');
-  await expect(t.locator('a')).toHaveAttribute('href', './history.html');
+  await expect(t.locator('a[href="./history.html"]')).toHaveText('Temperature history');
+  await expect(t.locator('a[data-round-what="temp"]')).toHaveText('Add reading');   // the line also offers a reading (1 Dec 2026)
   await page.evaluate(() => go('areas/ar-b'));
   await expect(page.locator('[data-temp="ar-b"]')).toHaveCount(0);                    // no thermometer here: no line
 });
