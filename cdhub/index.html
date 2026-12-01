@@ -623,7 +623,8 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .litopen,.litdog,.litback a,.dc a.roomlink,.dc a.parentlink{display:inline-flex;align-items:center;min-height:44px}
 .dc a.roomlink{padding:0 8px;margin-left:-8px;border-radius:12px;font-weight:600;color:inherit}
 @media (hover:hover){.dc a.roomlink:hover{background:var(--hov)}}
-@media print{#main .dc [data-cabin-move]{display:none!important}.dc a.roomlink,.dc a.parentlink{min-height:0!important}.dc .parents{display:none!important}.dc details.notes,.litcard details.notes{display:none!important}}   /* notes box: on screen only (1 Dec 2026) */
+@media print{#main .dc [data-cabin-move]{display:none!important}.dc a.roomlink,.dc a.parentlink{min-height:0!important}.dc .parents{display:none!important}.dc details.notes,.litcard details.notes{display:none!important}.note-print{display:block!important;margin:2px 0;font-size:var(--fs-small)}}
+.note-print{display:none}   /* the notes box is on screen only; the latest note prints on one line (1 Dec 2026) */
 .litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}
 .litpups{list-style:none;padding:0;margin:0}.litpups li{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dcs-link{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
@@ -5002,7 +5003,8 @@ function notesHtml(kind,id){ var k=kind+':'+id, t=noteType(kind), list=notesOf(k
   +(t?'<form class="dcs-form" novalidate data-note-form="'+esc(k)+'"><label>Note <textarea name="note" rows="3" data-note-text>'+esc(NOTE_DRAFT[k]||'')+'</textarea></label>'
     +'<button type="submit" class="btn">Save note</button><p class="mut" data-note-msg role="status">'+(NOTE_MSG[k]?saveHtml(NOTE_MSG[k]):'')+'</p></form>'
    :'<p class="mut" data-note-off>Notes are not set up yet: the '+(kind==='litter'?'Litter':'Dog')+' note row is not in the check list.</p>')
-  +'</div></details>'; }
+  +'</div></details>'
+  +(list.length?'<p class="note-print" data-note-print>Latest note, '+esc(when(list[0]))+': '+esc(list[0].note)+'</p>':''); }   /* print only: the latest note on one line (1 Dec 2026, print audit) */
 function notesRedraw(kind,id){ if(kind==='litter'){ if(typeof showLitterCard==='function'&&document.querySelector('.litcard[data-litter="'+CSS.escape(id)+'"]')) showLitterCard(id); }
  else { var y=window.scrollY; drawDogs(); window.scrollTo(0,y); } }
 document.addEventListener('input',function(e){ var el=e.target; if(!el||!el.hasAttribute||!el.hasAttribute('data-note-text')) return; var f=el.closest('[data-note-form]'); if(f) NOTE_DRAFT[f.getAttribute('data-note-form')]=el.value; });

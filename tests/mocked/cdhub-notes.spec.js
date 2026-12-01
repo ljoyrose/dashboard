@@ -84,3 +84,19 @@ test('no note row in the check list: the box says notes are not set up and nothi
   await expect(notes.locator('[data-note-off]')).toContainText('Notes are not set up yet');
   await expect(notes.locator('form')).toHaveCount(0);
 });
+
+test('a printed dog card shows the latest note on one line, and not the notes box @regression @live', async ({ page, guard }) => {
+  const w = guard.world;
+  put(w, 'BLD-subject.csv', SUBJECT);
+  put(w, 'BLD-subject_status.csv', STATUS);
+  put(w, 'BLD-check_type.csv', TYPES);
+  put(w, 'BLD-check_log.csv', LOG);
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('dogs/sub-a1'));
+  const card = page.locator('article.dc[data-dog="sub-a1"]');
+  await expect(card.locator('[data-note-print]')).toBeHidden();
+  await page.emulateMedia({ media: 'print' });
+  await expect(card.locator('[data-note-print]')).toBeVisible();
+  await expect(card.locator('[data-note-print]')).toHaveText(/^Latest note, 20 Nov 2026 \d\d:\d\d: Ate well after the move$/);
+  await expect(card.locator('details[data-note-for]')).toBeHidden();
+});
