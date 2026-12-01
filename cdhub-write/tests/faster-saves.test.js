@@ -151,3 +151,25 @@ test('list save: a wrong code, an empty list or more than 200 entries refuse the
   assert.equal(many(env, []).code, 'BAD_REQUEST');
   assert.equal(env.rows(T).length, n);
 });
+
+// 1 Dec 2026: a whole-site save spent 7.4 s on its lookups. The dog list is too big for the whole-records cache, so it
+// was read in full on every save. Each lookup's small id set is now remembered until its file changes.
+test('faster saves: a big list is read once for its lookups, then not again until it changes @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const a = env.file('BLD-area.csv')[0];
+  for (let i = 0; i < 2000; i++) a.content += `area-x${i},${fx.TENANT},X${i},X - a long grouping name for size,1,8,u-m2,yes,a note to make the row longer\r\n`;
+  const reads = [], real = env.ctx.store_read_;
+  env.ctx.store_read_ = (t, m) => { reads.push(t); return real(t, m); };
+  const areaReads = () => reads.filter((t) => t === 'BLD-area.csv').length;
+  assert.equal(save(env, req(env, { fields: { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' } })).ok, true);
+  const first = areaReads();
+  assert.ok(first >= 1, 'the first save reads the list');
+  env.nowMs += 3600000;
+  assert.equal(save(env, req(env, { fields: { area_id: 'area-x7', min_c: '11.0', max_c: '14.2' } })).ok, true);
+  assert.equal(areaReads(), first, 'the second save, an hour later, used the remembered set');
+  a.content += `area-new,${fx.TENANT},N1,T - Test house,1,8,u-m2,yes,\r\n`;   // the list changed: read again, the new room is known
+  env.nowMs += 3600000;
+  const r = save(env, req(env, { fields: { area_id: 'area-new', min_c: '11.0', max_c: '14.2' } }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(areaReads() > first);
+});
