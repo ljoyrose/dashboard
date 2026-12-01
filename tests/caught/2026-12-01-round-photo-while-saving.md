@@ -1,0 +1,1 @@
+| 1 Dec 2026 | "Saving… (can take up to a minute)" replaced the Round line's message and its Photo button with it; a reading confirmed later from the outbox was never offered a photo | "a reading that waits in the outbox keeps its Photo button; the photo is kept with it when the save is confirmed later @regression @live" (tests/mocked/cdhub-round-photo.spec.js) |
