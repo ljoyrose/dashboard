@@ -90,8 +90,25 @@ test('recent read: rows out of time order near the edge, or a short table, read 
   assert.deepEqual(Array.from(read(small, { from: ymd(now - 31 * DAY) }).result.rows).map((x) => x.id), ['rdg-b']);
 });
 
+// 1 Dec 2026: a read from a date before the newest 3,000 rows (the staff Temperatures year view) read those rows, threw
+// them away and read the whole sheet again. Now it reads only the rows above them: the same rows back, each read once.
+test('recent read: a date before the newest rows reads only the rows above them, never the whole sheet again @regression', () => {
+  const now = standardEnv().nowMs;
+  const rows = Array.from({ length: 6040 }, (_, i) => ({ id: 'rdg-' + i, at: now - 400 * DAY + i * 3600000 }));
+  const from = { from: ymd(now - 399 * DAY) };
+  const old = sheetEnv(rows), part = sheetEnv(rows);
+  old.ctx.readRecent_ = () => null;   // the whole sheet, read once: what the read must return, and the most it should cost
+  const cOld = countCells(old), cPart = countCells(part);
+  const want = read(old, from), got = read(part, from);
+  assert.equal(got.ok, true, JSON.stringify(got));
+  assert.equal(JSON.stringify(got.result.rows), JSON.stringify(want.result.rows));
+  assert.equal(got.result.truncated, want.result.truncated);
+  // before: the tail (78,024 cells) and then the whole sheet (157,066) = 235,090; now about the whole sheet once
+  assert.ok(cPart.cells <= cOld.cells * 1.01, 'read ' + cPart.cells + ' cells; the whole sheet once is ' + cOld.cells);
+});
+
 // 1 Dec 2026: one live read took 177.8 s and ?status=1 could not say which list or which step. A read's timing now
-// carries the list key, how it was read (tail, tail_then_full or full), how many rows, and each step's time.
+// carries the list key, how it was read (tail, tail_then_above or full), how many rows, and each step's time.
 test('a read\'s timing names the list, the way it was read, the rows read and each step @regression', () => {
   const now = standardEnv().nowMs;
   const old = Array.from({ length: 6000 }, (_, i) => ({ id: 'rdg-old' + i, at: now - 400 * DAY + i * 3600000 }));
@@ -101,7 +118,7 @@ test('a read\'s timing names the list, the way it was read, the rows read and ea
   const post = (filter) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify({ v: 1, action: 'read', code: env.codes.owner, table: 'area_reading', filter }) } }).getContent());
   const last = () => JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastReadTimings[0];
   const cells = [];
-  [[{ from: ymd(now - 31 * DAY) }, 'tail'], [{ from: ymd(now - 399 * DAY) }, 'tail_then_full'], [undefined, 'full']].forEach(([f, path]) => {
+  [[{ from: ymd(now - 31 * DAY) }, 'tail'], [{ from: ymd(now - 399 * DAY) }, 'tail_then_above'], [undefined, 'full']].forEach(([f, path]) => {
     count.cells = 0;
     assert.equal(post(f).ok, true);
     const t = last();
@@ -110,10 +127,10 @@ test('a read\'s timing names the list, the way it was read, the rows read and ea
     assert.equal(t.read_path, path);
     assert.equal(t.rows_read, path === 'tail' ? 3000 : 6040);
     ['sign_in', 'policy', 'read_recent', 'filter'].forEach((k) => assert.equal(typeof t[k], 'number', k));
-    assert.equal(typeof t.read_full === 'number', path !== 'tail');
+    assert.equal(typeof t.read_full === 'number', path === 'full');
     assert.ok(!/rdg-|area-t1|@/.test(JSON.stringify(t)), 'no data in the timing');
     cells.push(path + ' ' + count.cells);
   });
-  // cells read on these 6,040 rows (1 Dec 2026): tail 78,024; tail_then_full 235,090; full 157,066
+  // cells read on these 6,040 rows (1 Dec 2026): tail 78,024; tail_then_above about the whole sheet once (it was 235,090 before #998); full 157,066
   assert.equal(cells.length, 3);
 });

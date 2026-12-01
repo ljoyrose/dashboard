@@ -189,7 +189,9 @@ function readRecent_(rd, f) {
   var edge = t.records.slice(0, RECENT_EDGE_);
   if (edge.length < RECENT_EDGE_) return null;
   var older = edge.every(function (r) { var d = String(r[rd.dateCol] || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d < from; });
-  return older ? t : null;
+  if (older) return t;
+  READ_TAIL_TRIED_ = 'above';
+  return store_completeTail_(t);   // the rows above the tail only, never the whole sheet again (1 Dec 2026)
 }
 
 /**
@@ -251,7 +253,7 @@ function sinkRead_(req) {
   if (!access) throw denied;
 
   step('policy');
-  var data = readRecent_(rd, req.filter), path = data ? 'tail' : (READ_TAIL_TRIED_ ? 'tail_then_full' : 'full');
+  var data = readRecent_(rd, req.filter), path = data ? (READ_TAIL_TRIED_ === 'above' ? 'tail_then_above' : 'tail') : (READ_TAIL_TRIED_ ? 'tail_then_full' : 'full');
   step('read_recent');
   if (!data) { data = store_read_(rd.file, false); step('read_full'); }
   if (!data) throw err_('FILE_MISSING', 'That list does not exist yet.');
