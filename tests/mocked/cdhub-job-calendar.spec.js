@@ -339,3 +339,39 @@ test('Import: a large daily records file shows a short preview and says how many
   await expect(page.locator('[data-jcal-imp-size]')).toHaveText('Importing adds ' + expected + ' rows to the daily records (a job recorded per dog adds one row for each dog).');
   await expect(page.locator('[data-jcal-imp-size]')).toHaveClass(/warn/);
 });
+
+// 1 Dec 2026: the owner ran Import on a large file of past days (about 20-70 s a day on the live script) and said "Nothing is
+// saving": her taps for today waited behind the imported days. The Import now has its own lane, which sends only while no
+// save for today is waiting or sending.
+test('Import never holds today up: a tap goes while an imported day is still saving, and the next imported day waits for it @regression @live', async ({ page, guard }) => {
+  const day = ukDaysAgo;
+  addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line']));
+  addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, []));
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-jcal-import]').click();
+  const file = `Csv,,,\ndate,job,outcome,note\n${day(2)},food_bowls,done,\n${day(3)},food_bowls,done,\n`;
+  await page.locator('[data-jcal-file]').setInputFiles({ name: 'records.csv', mimeType: 'text/csv', buffer: Buffer.from(file) });
+  await expect(page.locator('[data-jcal-imp-count]')).toContainText('2 of 2 rows ready');
+  await page.evaluate(() => {
+    window.__sent = []; window.__hold = {};
+    window.sinkGate = async () => ({ ok: true, url: 'https://script.google.com/macros/s/PRETENDSCRIPT/exec', code: 'pretend-staff-1' });
+    // the pretend script answers only when the test says so
+    window.sinkFetchNow = (b) => { window.__sent.push(b.action); return new Promise((r) => { (window.__hold[b.action] = window.__hold[b.action] || []).push(() => r({ ok: true, result: { status: 'saved', id: 'x' + window.__sent.length } })); }); };
+  });
+  await page.locator('[data-jcal-import-go]').click();
+  await expect.poll(() => page.evaluate(() => window.__sent)).toEqual(['add_site']);
+  // a tap for today while the first imported day is still saving: it is sent at once, not after the import
+  await page.evaluate(() => { window.__tap = sinkSend({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-pretend', outcome: 'ok' } }); });
+  await expect.poll(() => page.evaluate(() => window.__sent)).toEqual(['add_site', 'add']);
+  // the first imported day answers; the second waits while the tap is still saving
+  await page.evaluate(() => window.__hold.add_site.shift()());
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__sent)).toEqual(['add_site', 'add']);
+  await page.evaluate(() => window.__hold.add.shift()());
+  await expect.poll(() => page.evaluate(() => window.__sent)).toEqual(['add_site', 'add', 'add_site']);
+  await page.evaluate(() => window.__hold.add_site.shift()());
+  await expect(page.locator('[data-jcal-imp-done]')).toHaveText('Imported 2 of 2.');
+  expect((await page.evaluate(() => window.__tap)).ok).toBe(true);
+});

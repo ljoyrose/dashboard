@@ -5547,11 +5547,16 @@ function sinkWaitMs(body){ return SINK_WAIT_BASE+(body&&Array.isArray(body.items
    Temperature readings go in one lane, everything else (a Present row, a job, a move) in the other. Each lane sends one
    request at a time and waits only for its own, so a slow round of temperatures never holds up a presence tap, nor the
    reverse. A save that meets the other lane's write is answered BUSY and is sent again by itself (sinkFetchBusy). */
-var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false}};
+var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false},bulk:{q:[],line:[],sending:[],pumping:false}};
+/* IMPORT NEVER HOLDS TODAY UP (1 Dec 2026: a Daily records import of past days, about 20-70 s a day, kept the owner's taps
+   waiting). Saves the Import marks (SINK_BULK, by request id; nothing extra is sent) go in their own lane, and that lane
+   sends only while the other two have nothing waiting or sending. */
+var SINK_BULK={};
 function sinkHot(b){ return !!(b&&b.table==='area_reading'); }
-function sinkLaneOf(b){ return sinkHot(b)?SINK_LANES.hot:SINK_LANES.cold; }
+function sinkLaneOf(b){ return b&&SINK_BULK[b.request_id]?SINK_LANES.bulk:sinkHot(b)?SINK_LANES.hot:SINK_LANES.cold; }
+function sinkTodayBusy(){ return [SINK_LANES.hot,SINK_LANES.cold].some(function(L){ return L.q.length>0||L.sending.length>0; }); }
 /* 20 Nov 2026: each waiting save's line says "Waiting, N ahead" (in its own lane), then "saving..." once it is sent. */
-function sinkTell(){ [SINK_LANES.hot,SINK_LANES.cold].forEach(function(L){ L.line.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||L.sending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }); }
+function sinkTell(){ [SINK_LANES.hot,SINK_LANES.cold,SINK_LANES.bulk].forEach(function(L){ L.line.forEach(function(rid,i){ var el=rid&&document.querySelector('[data-rid="'+rid+'"]'); if(el&&!el.querySelector('.sv-line')) el.textContent=(i===0||L.sending.indexOf(rid)>=0)?SAVING_MSG:'Waiting, '+i+' ahead'; }); }); }
 function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'', L=sinkLaneOf(body);
  L.line.push(rid); sinkTell();
  var p=new Promise(function(res){ L.q.push({body:body,url:url,res:res}); });
@@ -5564,6 +5569,7 @@ function sinkPump(L){ if(L.pumping) return; L.pumping=true;
  /* Wait until this turn's saves are all queued (Send now puts the whole outbox on the queue, then one list goes). */
  Promise.resolve().then(function(){ return sinkDrain(L); }); }
 async function sinkDrain(L){ try { while(L.q.length){
+  if(L===SINK_LANES.bulk){ while(sinkTodayBusy()) await new Promise(function(r){ setTimeout(r,300); }); }   /* today's saves first */
   var first=L.q[0], group=[first];
   if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<L.q.length&&group.length<SINK_MANY_MAX;i++){ var q=L.q[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
   L.q.splice(0,group.length);
@@ -6817,7 +6823,8 @@ document.addEventListener('click',async function(ev){
   if(JCAL.stop) break;   /* Stop: the rows not yet sent are not saved; those already saved stay */
   var x=ready[i], f=BLDJobCal.importFields(v,x); if(!f){ bad.push(x.line); continue; }
   if(msg) msg.textContent='Saving '+(i+1)+' of '+ready.length+'…';
-  var r=await sinkSend({table:'check_log',action:'add_site',fields:f});
+  var brid=sinkRid(); SINK_BULK[brid]=1;
+  var r=await sinkSend({request_id:brid,table:'check_log',action:'add_site',fields:f}); delete SINK_BULK[brid];
   if(r&&r.ok){ done++; var res=r.result||{}, ids=f.dog_ids?f.dog_ids.split('|'):[''], rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[];
    if(res.session) rows.push({id:res.id||'',check_type_id:f.check_type_id,subject_id:'',covered_ids:res.covered_ids||f.dog_ids||'',exceptions:f.exceptions||'',outcome:f.outcome,how_recorded:'import',happened_at:f.happened_at,note:f.note||'',taken_at:res.at||new Date().toISOString(),taken_by:res.who||''});
    else ids.forEach(function(d,k){ rows.push({id:(res.ids&&res.ids[k])||((res.id||'imp')+'-'+k),check_type_id:f.check_type_id,subject_id:d,outcome:f.outcome,how_recorded:'import',happened_at:f.happened_at,note:f.note||'',taken_at:res.at||new Date().toISOString(),taken_by:res.who||''}); });
