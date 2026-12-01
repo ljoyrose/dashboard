@@ -88,7 +88,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(med).toContainText('label or the vet');
     await expect(med.getByRole('button', { name: 'Take photo' })).toBeVisible();
     await expect(med.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
-    await expect(m.locator('button[type=submit]')).toContainText('Saved');
+    await expect(m.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved \d\d:\d\d$/);   // its own line, in the hub's words (1 Dec 2026)
     const line = written.split(/\r?\n/).filter((l) => l.indexOf('Pretend wormer') >= 0)[0] || '';
     const id = line.split(',')[0];
     expect(id).toMatch(/^dsp-[0-9a-f]{24}$/);
