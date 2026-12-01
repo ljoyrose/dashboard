@@ -2667,10 +2667,18 @@ function medQueuedSender(id,day){
 /* The old write (until the owner turns TABLE_ON_dispense on): the whole file read and written back through Drive. */
 async function saveMedDirect(form,btn,msg,fields){
  if(!window.TOKEN){showSave(msg,'Not saved: sign in first');btn.disabled=false;return false;}
+ var r=await medDirectWrite(fields);
+ if(r.ok){ showSave(msg,'Saved '+hhmmNow()); btn.disabled=true; if(r.id) medProof(form,r.id,fields); }
+ else{ showSave(msg,r.message); btn.disabled=false; }
+ return false;
+}
+/* The old write itself: read the file, add one line, write it back. {ok, id} or {ok:false, message}. */
+async function medDirectWrite(src){
+ var fields=Object.assign({},src);
  var rid='dsp-'+Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)),function(b){return('0'+b.toString(16)).slice(-2);}).join('');
  try{
   var fileId=window._driveIds&&window._driveIds['BLD-dispense.csv'];
-  if(!fileId){showSave(msg,'Not saved: the medicines list was not found');btn.disabled=false;return false;}
+  if(!fileId) return {ok:false,message:'Not saved: the medicines list was not found'};
   var existing=await fetch('https://www.googleapis.com/drive/v3/files/'+fileId+'?alt=media&supportsAllDrives=true',
     {headers:{Authorization:'Bearer '+window.TOKEN}}).then(function(r){return r.text();});
   var lines=existing.trimEnd().split('\n');
@@ -2684,11 +2692,20 @@ async function saveMedDirect(form,btn,msg,fields){
   var body='--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+meta+'\r\n--'+boundary+'\r\nContent-Type: text/csv\r\n\r\n'+updated+'\r\n--'+boundary+'--';
   var res=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=multipart&supportsAllDrives=true',
     {method:'PATCH',headers:{Authorization:'Bearer '+window.TOKEN,'Content-Type':'multipart/related; boundary="'+boundary+'"'},body:body});
-  if(res.ok){showSave(msg,'Saved '+hhmmNow());btn.disabled=true;
-   if(fields.id) medProof(form,fields.id,fields);}
-  else{showSave(msg,'Not saved: the medicines list could not be updated');btn.disabled=false;}
- }catch(e){showSave(msg,'Not saved: the connection failed');btn.disabled=false;}
- return false;
+  return res.ok?{ok:true,id:fields.id||''}:{ok:false,message:'Not saved: the medicines list could not be updated'};
+ }catch(e){ return {ok:false,message:'Not saved: the connection failed'}; }
+}
+/* A dose kept on the phone that is answered "switched off" when it is sent later (the owner has not turned
+   TABLE_ON_dispense on yet): written the old way, then taken out of the outbox. Without a sign-in it stays kept. */
+var HUB_MED_OLD={};
+function hubMedOld(item,j){
+ if(!item||!item.body||item.body.table!=='dispense'||!j||j.ok||(j.code!=='TABLE_OFF'&&j.code!=='FILE_NOT_ALLOWED')) return false;
+ if(!window.TOKEN||HUB_MED_OLD[item.id]) return true;
+ HUB_MED_OLD[item.id]=1;
+ medDirectWrite(item.body.fields||{}).then(function(r){ delete HUB_MED_OLD[item.id]; if(!r.ok) return;
+  medUnkeep(item.id); var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,'Saved '+hhmmNow()); }
+  var fm=document.querySelector('form[data-med-rid="'+item.id+'"]'); if(fm){ fm.removeAttribute('data-med-rid'); if(r.id) medProof(fm,r.id,item.body.fields||{}); } });
+ return true;
 }
 
 /* foundation: list view filter row (one row: Search, Filter panel, Sort, removable chips). Used by Dogs, Litters and Buyers. */
@@ -5925,7 +5942,7 @@ function hubFlush(o){
    var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
    hubInFlight[it.id]=1; jobs.push({it:it,p:sinkFetch(b,g.url)}); }
   for(var k=0;k<jobs.length;k++){ var job=jobs[k];
-   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubSettle(job.it.id,j,auth)&&j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } }
+   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubMedOld(job.it,j)) continue; if(hubSettle(job.it.id,j,auth)&&j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } }
    catch(e){ hubRetry(60000); }
    finally{ delete hubInFlight[job.it.id]; } }
  })().then(function(){ hubFlushing=null; hubBoxDraw(); return hubList(HUB_BOX).length; },function(){ hubFlushing=null; return hubList(HUB_BOX).length; });

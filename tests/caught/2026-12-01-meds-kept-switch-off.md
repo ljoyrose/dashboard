@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A medicine dose kept on the phone with no signal, answered "switched off" when sent later, would have waited in the outbox until the owner turned the switch on | "a dose kept with no signal that is answered switched off later is written the old way once, then leaves the outbox @regression" (tests/mocked/cdhub-meds-save-path.spec.js) |

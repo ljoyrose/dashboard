@@ -70,6 +70,20 @@ test('while the medicines switch is off the old direct write saves it, and nothi
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox.refused'))).toBeNull();
 });
 
+test('a dose kept with no signal that is answered switched off later is written the old way once, then leaves the outbox @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
+  const { st, form } = await open(page, guard, (b) => (b.table === 'dispense' ? { ok: false, code: 'TABLE_OFF', message: 'Saving to BLD-dispense.csv is switched off.' } : null));
+  st.reachable = false;
+  await give(form);
+  await expect(page.locator('#hub-outbox [data-outbox-waiting="1"]')).toBeVisible();
+  st.reachable = true;
+  await page.evaluate(() => hubFlush());
+  await expect(form.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved/);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+  await page.evaluate(() => hubFlush());
+  expect(st.uploads).toBe(1);   // written once, never again
+});
+
 test('a refused dose says Not saved with the reason, and can be fixed and saved again', async ({ page, guard }) => {
   const { form } = await open(page, guard, (b) => (b.table === 'dispense' ? { ok: false, code: 'INVALID', message: 'Check the form.', fields: { given_on: 'That date is in the future.' } } : null));
   await give(form);
