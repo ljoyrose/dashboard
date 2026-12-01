@@ -44,6 +44,7 @@ header.top{background:var(--frame);color:var(--frame-ink);position:sticky;top:0;
 h1,h2,h3,b,strong{font-weight:600}
 .btn{font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;line-height:1.2}
 header .btn{color:var(--frame-ink);background:transparent;border-color:var(--frame-line)}
+.rlink{color:inherit;text-decoration:underline;text-underline-offset:2px}.rtile .rlink{display:inline-flex;align-items:center;min-height:44px}   /* a room name opens the room (1 Dec 2026) */
 @media(hover:hover){header .btn:hover{background:var(--frame-hov);}}
 @media(max-width:544px){.btn{min-height:44px}header.top{position:static}#view-d .rscroll{display:none}.wrap{padding-bottom:170px}}   /* a phone shows the room cards only (quality review 12 Nov) */
 .boot{padding:40px 0;text-align:center;color:var(--ink);font-size:var(--fs-body)}
@@ -961,7 +962,7 @@ function buildReport(){
     +'<p class="rep-why">Each reading is judged by the limit rows in force that day. On a day a room held puppies under four weeks, the room is judged on the adult row and the bed spot on the puppy row.</p>'
     +(list.length?'<p class="rep-sum rep-all">'+list.length+(list.length===1?' room':' rooms')+' · '+t.read+' readings · '+t.out+' outside the limit · '+t.warm+' cooling actions</p>'
       +list.map(function(R){ return repRoom(R,y,m); }).join('')
-      :'<p class="sub">No readings and nothing due for '+esc(MONTHS[m]+' '+y)+'.</p>')
+      :'<p class="sub">No readings and nothing due for '+esc(MONTHS[m]+' '+y)+'.</p>'+ADD_ON_ROUND)
     +'</div>';
 }
 function repSet(month,unit){
@@ -1117,17 +1118,20 @@ function buildMonthCards(y){
   });
   return '<div class="mlist">'+cards.join('')+'</div>';
 }
+/* a room name opens that room in the CD Hub (1 Dec 2026, no dead ends); a room no longer in use stays plain text */
+function roomA(x,day){ return x.aid&&roomInUse(x.aid,day)?'<a class="rlink" href="./index.html#/areas/'+encodeURIComponent(x.aid)+'" data-room-link="'+esc(x.aid)+'">'+esc(x.name)+'</a>':esc(x.name); }
+var ADD_ON_ROUND='<a class="btn" href="./index.html#/round" data-add-reading>Add a reading on The round</a>';
 function buildRound(dateStr){
   var rooms=dayRooms(dateStr);
   var dateInput='<div class="rdate"><label for="rdate">Date</label><input id="rdate" type="date" value="'+esc(dateStr)+'" onchange="setRoundDate(this.value)"></div>';
   var tiles='<div class="rtiles">'+rooms.map(function(x){
-    return '<div class="rtile"><div class="rn">'+esc(x.name)+'</div><div class="rs">'+slotHtml('AM',x.am)+'</div><div class="rs">'+slotHtml('PM',x.pm)+'</div></div>';
+    return '<div class="rtile"><div class="rn">'+roomA(x,dateStr)+'</div><div class="rs">'+slotHtml('AM',x.am)+'</div><div class="rs">'+slotHtml('PM',x.pm)+'</div></div>';
   }).join('')+'</div>';
   var cell=function(s,v){ return '<td'+(s.k==='out'||s.k==='eout'||s.k==='swap'?' class="warn"':'')+'>'+esc(v||'—')+'</td>'; };
-  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+esc(x.name)+'</td>'+cell(x.am,x.am.lo)+cell(x.am,x.am.hi)+cell(x.pm,x.pm.lo)+cell(x.pm,x.pm.hi)+'</tr>'; }).join('');
+  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+cell(x.am,x.am.lo)+cell(x.am,x.am.hi)+cell(x.pm,x.pm.lo)+cell(x.pm,x.pm.hi)+'</tr>'; }).join('');
   var table=rooms.length
     ?'<div class="rscroll" tabindex="0" role="region" aria-label="Indoor temperatures in degrees C"><table class="rtable"><thead><tr><th>Room</th><th>AM min</th><th>AM max</th><th>PM min</th><th>PM max</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    :'<p class="sub">No readings for this date.</p>';
+    :'<p class="sub">No readings for this date.</p>'+ADD_ON_ROUND;
   var out=outsideLine(dateStr);
   return dateInput
     +'<section class="sec"><h3>Indoors °C</h3>'+(rooms.length?tiles:'')+table+'</section>'

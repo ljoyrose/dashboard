@@ -1,0 +1,1 @@
+| 1 Dec 2026 | Temperature history listed room names as plain text and a date with no readings offered no way to add one | "temperature history: a room name opens the room in the hub; a date with none offers Add a reading" (tests/mocked/history-room-links.spec.js) |
