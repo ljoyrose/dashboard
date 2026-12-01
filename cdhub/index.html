@@ -3142,7 +3142,7 @@ function dogVideoList(id){
 }
 function videoReopen(id,text){ var c=document.querySelector('#rows article.dc[data-dog="'+id+'"]'); if(!c) return;
  var w=c.querySelector('details.vids'); if(w) w.open=true;
- var m=w&&w.querySelector('[data-video-msg]'); if(m&&text) m.textContent=text; }
+ var m=w&&w.querySelector('[data-video-msg]'); if(m&&text) m.innerHTML=saveHtml(text); }
 function videoHtml(d){
  var v=dogVideoList(d.id), rest=v.rest, open=!!VIDEO_MORE[d.id], shown=open?rest:rest.slice(0,VIDEO_SHOW);
  function row(r){ var title=r.title||'Video';
@@ -3183,7 +3183,7 @@ function friendsHtml(d){
 function friendFill(box){ var sel=box&&box.querySelector('[data-friend-pick]'); if(!sel||sel.options.length>1) return; var id=sel.getAttribute('data-friend-pick');
  (CD.dogs||[]).filter(function(o){ return o.id!==id; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
 document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendFill(t); },true);
-function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.textContent=text; }
+function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.innerHTML=saveHtml(text); }
 /* Play groups (the owner 29 Nov 2026, from her whiteboard: who plays together). A group is a BLD-group row; a dog is in it
    through an open BLD-links row, role member_of, subject -> group (the same rows dog jobs read for only_groups). A dog can be
    in several groups. The card says "Play groups: 2, 6"; the Dogs page lists each group, and the owner's Set members ticks
@@ -3243,7 +3243,7 @@ function galleryHtml(d,ph){
   +'<div class="gal-add">'
   +'<label class="btn" data-gal-take>Take photo<input type="file" accept="image/*" capture="environment" class="sr" aria-label="Take a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="camera"></label>'
   +'<label class="btn" data-gal-choose>Choose photo<input type="file" accept="image/*" class="sr" aria-label="Choose a photo for Photos" data-gal-add="'+esc(d.id)+'" data-photo-src="upload"></label></div>'
-  +'<p class="mut" data-gal-msg role="status">'+esc(GAL_MSG[d.id]||'')+'</p></div></details>';
+  +'<p class="mut" data-gal-msg role="status">'+saveHtml(GAL_MSG[d.id]||'')+'</p></div></details>';
 }
 /* Take photo / Choose photo inside Photos (the owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, out of
    sight when Photos is open lower down). The picture is cropped and shrunk as for the card photo (800 x 800 JPEG, at most
@@ -3572,7 +3572,7 @@ function galleryOpenMains(dog){
  return (T['BLD-links.csv']||[]).filter(function(l){ return l&&(l.from_table==='subject'||l.from_table==='subjects')&&l.from_id===dog&&l.role==='main'&&!String(l.to_date||'').trim(); });
 }
 function gallerySay(dog,text){
- GAL_MSG[dog]=text; var g=galBox(dog); if(g){ g.open=true; var m=g.querySelector('[data-gal-msg]'); if(m) m.textContent=text; }
+ GAL_MSG[dog]=text; var g=galBox(dog); if(g){ g.open=true; var m=g.querySelector('[data-gal-msg]'); if(m) m.innerHTML=saveHtml(text); }
 }
 async function galleryEnd(dog, id){
  var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), day=todayLondon(), j;
@@ -3602,11 +3602,11 @@ async function galleryEnd(dog, id){
   if(row.id&&row!==back){ row.to_date=wasTo; row.end_reason=wasWhy; }
   mainBack();
   if(galBox(dog)) gallerySync(dog); else drawDogs();
-  gallerySay(dog,'Not saved: '+((j&&j.message)||'try again.'));
+  gallerySay(dog,notSavedMsg(j||{}));
   return false; }
  if(next){
   var a=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,source:'CD Hub, Make main'});
-  if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog); gallerySay(dog,'Not saved: '+((a&&a.message)||'try again.')); return false; }
+  if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog); gallerySay(dog,notSavedMsg(a||{})); return false; }
   var made=links.filter(function(l){ return l.id===local; })[0]; if(made&&a.result.id) made.id=a.result.id;
  }
  await clearCardPhoto(dog, row.to_id);
@@ -3704,13 +3704,13 @@ document.addEventListener('click',async function(ev){
    if(!fother){ if(fmsg) fmsg.textContent='Choose a dog first.'; return; }
    fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
    fj=await sinkAct('subject_link',{subject_id:fdog,other_subject_id:fother,kind:fkind});
-   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; if(fmsg) fmsg.textContent='Not saved: '+((fj&&fj.message)||'try again.'); return; }
+   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; showSave(fmsg,notSavedMsg(fj||{})); return; }
    flist.push({id:fj.result.id||'',subject_id:fdog,other_subject_id:fother,kind:fkind,from_date:todayISO(),to_date:''});
   } else {
    var fid=fb.getAttribute('data-friend-end');
    fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
    fj=await sinkAct('subject_link_end',{id:fid});
-   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; if(fmsg) fmsg.textContent='Not saved: '+((fj&&fj.message)||'try again.'); return; }
+   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; showSave(fmsg,notSavedMsg(fj||{})); return; }
    flist.forEach(function(r){ if(r.id===fid){ r.to_date=fj.result.ended||todayISO(); r._ended=1; } });   /* ends today: gone from the card at once */
   }
   friendReopen(fdog,'✓ Saved'); return; }
@@ -3728,7 +3728,7 @@ document.addEventListener('click',async function(ev){
   vb.disabled=true; if(msg) msg.textContent='Saving\u2026';
   var fields={subject_id:dog,corrects_id:id}; if(vb.hasAttribute('data-video-remove')) fields.active='no'; else fields.is_main='yes';
   var j=await sinkAct('subject_video',fields);
-  if(!(j.ok&&j.result&&j.result.status==='saved')){ if(msg) msg.textContent='Not saved: '+((j&&j.message)||'try again.'); vb.disabled=false; return; }
+  if(!(j.ok&&j.result&&j.result.status==='saved')){ showSave(msg,notSavedMsg(j||{})); vb.disabled=false; return; }
   var list=T['BLD-subject_video.csv']=T['BLD-subject_video.csv']||[];
   (j.result.rows||[]).forEach(function(row){ list.push(row); });
   drawDogs(); videoReopen(dog,'\u2713 Saved'); return; }
@@ -3747,7 +3747,7 @@ document.addEventListener('click',async function(ev){
   j=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,source:'CD Hub, '+(role==='main'?'Make main':'Put back')});
   if(!(j&&j.ok&&j.result&&j.result.status==='saved')){
    var ix=links.findIndex(function(l){ return l.id===local; }); if(ix>=0) links.splice(ix,1); gallerySync(dog);
-   GAL_MSG[dog]='Not saved: '+((j&&j.message)||'try again.'); var mNo=galBox(dog); if(mNo){ mNo.open=true; var mn=mNo.querySelector('[data-gal-msg]'); if(mn) mn.textContent=GAL_MSG[dog]; }
+   GAL_MSG[dog]=notSavedMsg(j||{}); var mNo=galBox(dog); if(mNo){ mNo.open=true; var mn=mNo.querySelector('[data-gal-msg]'); if(mn) mn.innerHTML=saveHtml(GAL_MSG[dog]); }
    return; }
   var patched=links.filter(function(l){ return l.id===local; })[0]; if(patched&&j.result.id) patched.id=j.result.id;
  }
@@ -3876,7 +3876,7 @@ function photoMsg(inp,text){
  var dog=inp&&inp.getAttribute?(inp.getAttribute('data-dog-photo')||inp.getAttribute('data-photo-remove')||''):'';
  var card=photoCardOf(dog)||(inp&&inp.closest?inp.closest('article'):null);
  var m=card&&card.querySelector('[data-photo-msg]');
- if(m) m.textContent=text||'';
+ if(m) m.innerHTML=saveHtml(text||'');
 }
 /* Dog photo: pick (camera or library), square crop, then always shrink to an 800 x 800 JPEG of at most 350,000 base64
    characters before it is sent (the owner, 12 Nov 2026: phone photos were too large for the save script). The original file is
@@ -4176,7 +4176,7 @@ document.addEventListener('submit',async function(ev){
   vbtn.disabled=true; vmsg.textContent='Saving\u2026';
   var vr=await sinkAct('subject_video',{subject_id:vid,video_url:vurl,title:vtitle,is_main:f.main.checked?'yes':''});
   vbtn.disabled=false;
-  if(!(vr.ok&&vr.result&&vr.result.status==='saved')){ vmsg.textContent='Not saved: '+((vr&&vr.message)||'try again.'); return; }
+  if(!(vr.ok&&vr.result&&vr.result.status==='saved')){ showSave(vmsg,notSavedMsg(vr||{})); return; }
   var vlist=T['BLD-subject_video.csv']=T['BLD-subject_video.csv']||[];
   (vr.result.rows||[]).forEach(function(row){ vlist.push(row); });
   drawDogs(); videoReopen(vid,'\u2713 Saved'); return; }
@@ -5814,7 +5814,8 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 window.addEventListener('load',function(){ hubBoxDraw(); hubRetry(4000); });
 /* Not kept on this phone (a photo, or the phone store is full): it was not saved and will not be sent again by itself. */
 /* "Not saved: <why>", once: a not-kept answer already starts with Not saved. */
-function notSavedMsg(j){ var m=sinkMsg(j); return /^Not saved/.test(m)?m:'Not saved: '+m; }
+/* 1 Dec 2026: a save that is kept to send later, or already saved, is not "Not saved": it keeps its own words (and clock or tick) */
+function notSavedMsg(j){ var m=sinkMsg(j); return /^(Not saved|Not sent yet|Saved|Sent, waiting)/.test(m)||(j&&j.kept)?m:'Not saved: '+m; }
 function hubNotKept(o){ return {ok:false,code:o.code||'NETWORK',kept:false,requestId:o.requestId,message:(o.why||'no answer from the save script')+', and it is too big to keep on this phone, so nothing will be sent later. Try again.'}; }
 async function sinkSend(body){
  if(DEMO) return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'};
