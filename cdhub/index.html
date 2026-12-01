@@ -617,6 +617,11 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-line{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--ink);min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
 .dcs-line svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dcs-line .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dday{border-bottom:0}.dday-line{width:100%;background:none;border:0;border-top:1px solid var(--press);text-align:left;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
+.dday-miss{color:var(--ljr-2-text);font-weight:600}
+.dday-notes{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.dday-notes ul{margin:4px 0;padding-left:18px}
+.dday-cal{margin:6px 12px 10px}.dday-cal select{min-height:36px}
+@media print{.dday-cal,.dday-notes button{display:none}}
 .dc-more{border-top:1px solid var(--line)}
 .dc-more>.dcs:last-child{border-bottom:0}
 .dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
@@ -2064,6 +2069,44 @@ var CHECKNAME={'time zone':'Time zone','room temps':'Room temperatures','litter 
  'placed in an area':'Placed in a cabin','joins':'Links between records','dates':'Date formats','rule changes':'Rule history','saving off':'Saving'};
 function capFirst(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(1); }
 function dmyShort(iso){ return BLDDates.long(iso||''); }
+/* DAILY RECORDS ON THE DOG CARD (the owner 1 Dec 2026: "If a dog is 6 years old there will be 365 x 6 Present lines, and the
+   same for health checks. Need a better idea."). One line per daily job: today, the last 30 days, the last miss (orange).
+   A tap opens that dog's month calendar for the job (BLDJobCal: the Compliance look, < > months, a year jump, each day
+   with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
+var DDAY={dog:'',key:'',ym:'',iso:''};
+function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],today:todayISO(),esc:esc,dmy:ukDate}; }
+function dogDaysHtml(d){
+ if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||!d||!d.id) return '';
+ var v=ddayV(), s=BLDJobCal.dogSummary(v,d.id); if(!s.lines.length&&!s.notes.length) return '';
+ var open=DDAY.dog===d.id&&DDAY.key;
+ var lines=s.lines.map(function(l){
+  var month=l.of?'<span'+(l.done<l.of?' class="dday-miss"':'')+'>'+l.done+'/'+l.of+' last 30 days</span>':'last '+esc(dmyShort(l.last));
+  return '<button type="button" class="dcs-line dday-line" data-dday-key="'+esc(l.key)+'" data-dday-dog="'+esc(d.id)+'" aria-expanded="'+(open===l.key?'true':'false')+'"><span class="dcs-label">'
+   +esc(l.label)+' today '+(l.today?'\u2713':'<span class="mut">not yet</span>')+' \u00b7 '+month+(l.lastMissed?' \u00b7 <span class="dday-miss">last missed '+esc(dmyShort(l.lastMissed))+'</span>':'')+'</span></button>'; }).join('');
+ var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
+   return '<li>'+esc(dmyShort(n.iso))+' \u00b7 '+esc(s.labels[n.key]||n.key)+' \u00b7 '+esc(n.word)+(n.text?': '+esc(n.text):'')+'</li>'; }).join('')+'</ul>'
+   +(s.moreNotes?'<button type="button" class="btn quiet" data-dday-key="'+esc(s.notes[4].key)+'" data-dday-dog="'+esc(d.id)+'" data-dday-at="'+esc(s.notes[4].iso)+'">More</button>':'')+'</div>':'';
+ var cal=open?BLDJobCal.dogCalHtml(v,d.id,DDAY.key,DDAY.ym||v.today.slice(0,7),DDAY.iso):'';
+ return '<div class="dcs dday" data-k="daily" data-dog="'+esc(d.id)+'">'+lines+notes+cal+'</div>';
+}
+function ddayRedraw(dog){ var box=document.querySelector('.dc[data-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"] [data-k="daily"]'), d=CD._byId&&CD._byId[dog];
+ if(box&&d) box.outerHTML=dogDaysHtml(d)||'<div class="dcs dday" data-k="daily"></div>'; }
+document.addEventListener('click',function(ev){
+ var t=ev.target&&ev.target.closest?ev.target.closest('[data-dday-key],[data-dday-month],[data-dday-day],[data-dday-close]'):null; if(!t) return;
+ var box=t.closest('[data-k="daily"]'), dog=box&&box.getAttribute('data-dog'); if(!dog) return;
+ if(t.hasAttribute('data-dday-close')){ DDAY={dog:'',key:'',ym:'',iso:''}; }
+ else if(t.hasAttribute('data-dday-month')){ DDAY.ym=t.getAttribute('data-dday-month'); DDAY.iso=''; }
+ else if(t.hasAttribute('data-dday-day')){ var iso=t.getAttribute('data-dday-day'); DDAY.iso=DDAY.iso===iso?'':iso; }
+ else { var key=t.getAttribute('data-dday-key'), at=t.getAttribute('data-dday-at')||'';
+  if(DDAY.dog===dog&&DDAY.key===key&&!at){ DDAY={dog:'',key:'',ym:'',iso:''}; }
+  else DDAY={dog:dog,key:key,ym:(at||todayISO()).slice(0,7),iso:at}; }
+ ddayRedraw(dog);
+});
+document.addEventListener('change',function(ev){
+ var t=ev.target; if(!t||!t.matches||!t.matches('[data-dday-year]')) return;
+ var box=t.closest('[data-k="daily"]'), dog=box&&box.getAttribute('data-dog'); if(!dog) return;
+ var ym=t.value+'-'+(DDAY.ym||todayISO()).slice(5,7), now=todayISO().slice(0,7); DDAY.ym=ym>now?now:ym; DDAY.iso=''; ddayRedraw(dog);
+});
 /* foundation: date on a record. Every date pill wears a plain ring; late = rose ring + tint, soon = amber ring + tint. */
 function dpill(iso,tone){ return iso?'<span class="dpill'+(tone?' '+tone:'')+'">'+esc(dmyShort(iso))+(tone?'<span class="sr"> ('+tone+')</span>':'')+'</span>':''; }
 /* foundation: needs-you queue. One list of things waiting on the owner, from checks, rules, places and work records.
@@ -3315,8 +3358,12 @@ async function pgSave(gid,box){
  go(SHOWN,false);
 }
 /* data-dog holds the record id; data-gal-table names its table (a dog, or e.g. an item). */
+/* 1 Dec 2026 (the owner: a dog with a main photo and no gallery had no Photos section, so neither the main photo nor the
+   place to add more could be found): on a dog card the main photo is listed in Photos too, marked Main. */
+function galWithMain(ph){ return ph&&ph.main&&!ph.gallery.some(function(f){ return f.id===ph.main.id; })?Object.assign({},ph,{gallery:[ph.main].concat(ph.gallery)}):ph; }
 function galleryHtml(d,ph,table,open){
  var dog=galIsDog(table), tb=galTable(table), lite=!dog;
+ if(dog) ph=galWithMain(ph);
  if(!ph.gallery.length&&dog) return '';
  var mainId=galMainId(ph,tb), word=ph.galleryLabel||'Photos', dates=photoDatesOn(todayISO()), photos=dog&&ph.gallery.some(function(f){ return f.kind==='photo'; });
  var tAttr=' data-gal-table="'+esc(tb)+'"';
@@ -3728,6 +3775,7 @@ async function galleryEnd(dog, id, table){
 function gallerySync(dog,table){
  var tb=galTable(table), isDog=galIsDog(tb), ph=recPhotos(tb,dog), dates=photoDatesOn(todayISO()), word=ph.galleryLabel||'Photos', mainId=galMainId(ph,tb);
  if(isDog) cardPhotoSync(dog,ph); else recThumbSync(tb,dog,ph);
+ if(isDog) ph=galWithMain(ph);
  var g=galBox(dog,tb); if(!g) return;
  if(!ph.gallery.length&&isDog){ g.remove(); return; }
  var label=g.querySelector(':scope > summary .dcs-label'); if(label) label.textContent=word+' ('+ph.gallery.length+')';
@@ -4551,7 +4599,7 @@ function drawDogs(){
     +'</div>'
 
     /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */
-    +(typeof BLDCheckRules!=='undefined'?BLDCheckRules.dogLine(d,T,esc):'')
+    +dogDaysHtml(d)   /* one line per daily job, never one line per day (the owner 1 Dec 2026) */
     +birthLitterRow(d)   /* a pup's birth litter, one tap away (not behind More) */
     +'<details class="dcs more" data-k="more"><summary><svg class="ricon" aria-hidden="true"><use href="#i-dots"/></svg><span class="dcs-label">More</span></summary><div class="dc-more">'
     +docsRow(d)
@@ -5948,6 +5996,22 @@ function hubFlush(o){
  })().then(function(){ hubFlushing=null; hubBoxDraw(); return hubList(HUB_BOX).length; },function(){ hubFlushing=null; return hubList(HUB_BOX).length; });
  return hubFlushing; }
 /* The line at the top of every page: what this phone still holds to send, and anything the records refused. Fewest words. */
+/* What the entries not confirmed are (1 Dec 2026: 338 waited on an old copy of the hub and nobody could see what they were).
+   Read only: by kind, with the first and last day. Temperatures and daily checks are looked up in the records before
+   any resend; the other kinds are not, so they are listed for a person to check first. */
+var HUB_KIND={area_reading:'temperatures',check_log:'daily checks',occupancy:'room moves',occupancy_out:'dogs off site',weighing:'weights',
+ vaccination:'vaccinations',vaccination_void:'vaccinations removed',dog_details:'dog details',subject_create:'new dogs',dog_photo:'dog photos',
+ file_add:'files',link_add:'photo or file links',link_end:'photo or file links ended',dispense:'medicines'};
+function hubOldKinds(list){
+ var by={}, order=[];
+ list.forEach(function(x){ var b=x.body||{}, k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table||b.action||'other'), d=String(x.at||'').slice(0,10);
+  var o=by[k]; if(!o){ o=by[k]={n:0,from:d,to:d,checked:b.table==='area_reading'||b.table==='check_log'}; order.push(k); }
+  o.n++; if(d&&d<o.from) o.from=d; if(d>o.to) o.to=d; });
+ if(!order.length) return '';
+ return '<details class="hob-row" data-outbox-kinds><summary>What they are</summary><ul>'+order.map(function(k){ var o=by[k];
+  return '<li data-outbox-kind="'+esc(k)+'">'+o.n+' '+esc(k)+' \u00b7 '+esc(dmyShort(o.from))+(o.to!==o.from?' to '+esc(dmyShort(o.to)):'')
+   +(o.checked?' \u00b7 looked up in the records before any resend':' \u00b7 <b>not looked up: check these in the records before Send</b>')+'</li>'; }).join('')+'</ul></details>';
+}
 function hubJob(x){ var f=x.fields||{}; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
 function hubGroups(rf){
  var map={}, order=[];
@@ -5976,6 +6040,7 @@ function hubBoxDraw(){
  var later=fresh.filter(function(x){ return x.later; }).length;
  if(later) h+='<div class="hob-row"><span data-outbox-later="'+later+'">'+HUB_PRESENT_LATER+'. Kept on this phone.</span></div>';
  if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). Check the records first.</span><button type="button" class="btn" data-outbox-send-old>Send</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>';
+ if(old) h+=hubOldKinds(items.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }));
  hubGroups(rf).forEach(function(g){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|');

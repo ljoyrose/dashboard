@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The dog card listed daily records line by line ("Present · included in the round"); a dog with years of daily rounds would have thousands, and three already overlapped the rows below | "a six-year-old dog card shows one line per daily job, not one per day @regression @live" (tests/mocked/cdhub-dog-daily-summary.spec.js) |

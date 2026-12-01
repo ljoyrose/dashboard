@@ -235,3 +235,20 @@ test('crop save still stores an edited copy', async ({ page, guard }) => {
   await expect(g.locator('.gi[data-file="fil-new"]')).toHaveCount(1);
   await expect(g.locator('.gi[data-file="fil-2"]')).toHaveCount(0);
 });
+
+// 1 Dec 2026 (the owner): a dog with a main photo and no gallery photos had no Photos section, so the main photo could not
+// be found there and there was nowhere to add more. The main photo is listed in Photos, marked Main.
+test('a dog with a main photo and no gallery photos has a Photos section with the main photo and Take / Choose photo @regression @live', async ({ page, guard }) => {
+  await setUp(page, guard, {
+    fileRows: ['fil-1,t,photo,DRIVEmain0001,,image/jpeg,,,2026-06-02,,camera,owner,2026-06-02T10:00:00Z'],
+    linkRows: ['m1,t,subjects,sub-a,files,fil-1,main,,,2026-06-02,,dog card,owner,2026-06-02T11:00:00Z,']
+  });
+  const g = gal(page);
+  await expect(g.locator('> summary')).toContainText('Photos (1)');
+  await g.locator('> summary').click();
+  await expect(g.locator('.gi[data-file="fil-1"] [data-k="main"]')).toHaveText('Main');
+  await expect(g.locator('input[data-gal-add]')).toHaveCount(2);   // Take photo and Choose photo
+  await g.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles({ name: 'more.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
+  await expect(page.locator('.dc[data-dog="sub-a"] details[data-k="gallery"] > summary')).toContainText('Photos (2)');
+});

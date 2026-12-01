@@ -1,0 +1,1 @@
+| 1 Dec 2026 | No per-dog count of daily records existed: the card could only list the rows | node test in tests/dog-days/dog-days.test.js: six years of daily rows give one line per job, with today, the last 30 days and the last miss @regression |
