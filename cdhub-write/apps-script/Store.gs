@@ -418,6 +418,7 @@ function textHash_(text) {
  */
 /** Several rows in one write: all of them are saved or none are. Same guards and read-back as store_append_. */
 function store_appendMany_(title, expectedHeader, rows, read) {
+  store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   if (!sameHeader_(read.header, expectedHeader)) {
@@ -462,6 +463,7 @@ function store_appendManySheet_(title, rows, read) {
 }
 
 function store_append_(title, expectedHeader, rowValues, read) {
+  store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
@@ -514,6 +516,7 @@ function store_commit_(file, title, before, beforeHash, after, unchangedOk) {
  * `index` is the position in read.records (0 = first data row).
  */
 function store_replaceRow_(title, expectedHeader, index, rowValues, read) {
+  store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
@@ -643,13 +646,18 @@ function store_lookups_(spec, tenantId, fields) {
   // 1 Dec 2026 (a whole-site save spent 7.4 s here): the dog list is too big for the whole-records cache (90,000
   // characters), so it was read in full on every save. Each lookup's own small set (ids, or id -> one column) is now
   // kept in the script cache for 6 hours, under the file's last change time: a changed file is read again at once.
+  // SAFE ON A MISS (1 Dec 2026): Drive can report a sheet's change up to half an hour late, so a remembered set is used
+  // only when it holds every id this save sends for it. One it lacks (a dog or room added a moment ago) reads the file
+  // again before anything is refused; and a write by this script clears the remembered sets of that table at once.
   var out = {}, got = {}, cache = null;
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   for (var i = 0; i < spec.lookups.length; i++) {
     var lk = spec.lookups[i];
     if (lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()) continue;
     var hit = store_lookupCached_(cache, lk, tenantId);
-    if (hit.set) { out[lk.name] = hit.set; continue; }
+    if (hit.set && store_lookupHasAll_(hit.set, store_lookupWanted_(spec, lk, fields))) { out[lk.name] = hit.set; continue; }
+    // a remembered set that lacks an id: the file itself is read (not the whole-records cache, which has the same lag)
+    if (hit.set) { var fresh = store_readOnce_(lk.file, false); got[lk.file] = fresh ? { records: fresh.records } : null; }
     if (!Object.prototype.hasOwnProperty.call(got, lk.file)) got[lk.file] = store_readSmall_(lk.file);
     var r = got[lk.file];
     if (!r) { out[lk.name] = null; continue; }
@@ -665,6 +673,26 @@ function store_lookups_(spec, tenantId, fields) {
   }
   return out;
 }
+/** The ids this save sends that a lookup must hold: every field checked against it (a list field split on |), and the
+ *  dogs of a whole-site tap for the dog list. No fields (an edit): none, so the remembered set is used as it is. */
+function store_lookupWanted_(spec, lk, fields) {
+  var want = [];
+  if (!fields || typeof fields !== 'object') return want;
+  var input = spec.input || {};
+  Object.keys(input).forEach(function (k) {
+    if (input[k] && input[k].lookup === lk.name && fields[k] != null && fields[k] !== '') want = want.concat(String(fields[k]).split('|'));
+  });
+  if (lk.name === 'subject' && fields.dog_ids) want = want.concat(String(fields.dog_ids).split('|'));
+  return want.map(function (x) { return String(x).trim(); }).filter(String);
+}
+function store_lookupHasAll_(set, want) {
+  for (var i = 0; i < want.length; i++) if (!Object.prototype.hasOwnProperty.call(set, want[i])) return false;
+  return true;
+}
+/** A write by this script to a table: its remembered lookup sets are no longer used (the next save reads it again). */
+function store_lookupForget_(title) {
+  try { var c = CacheService.getScriptCache(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600); } catch (e) { /* only a speed-up */ }
+}
 /** A lookup's set from the script cache when its file has not changed since: {set} on a hit, else {key, at} to store. */
 function store_lookupCached_(cache, lk, tenantId) {
   if (!cache) return {};
@@ -672,7 +700,8 @@ function store_lookupCached_(cache, lk, tenantId) {
     var file = store_findOne_(lk.file);
     if (!file) return {};
     var at = String(file.getLastUpdated().getTime());
-    var key = 'lk:' + file.getId() + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId;
+    var gen = cache.get('lkgen:' + lk.file) || '0';
+    var key = 'lk:' + file.getId() + ':' + gen + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId;
     var raw = cache.get(key);
     if (raw) { var o = JSON.parse(raw); if (o.at === at && o.set) return { set: o.set }; }
     return { key: key, at: at };

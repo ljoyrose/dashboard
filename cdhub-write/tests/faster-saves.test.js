@@ -173,3 +173,23 @@ test('faster saves: a big list is read once for its lookups, then not again unti
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.ok(areaReads() > first);
 });
+
+// 1 Dec 2026: Drive can report a sheet's change up to half an hour late (#965). A remembered lookup set must never
+// refuse an id it simply has not seen yet: a room added a moment ago is looked up in the file again before refusing.
+test('faster saves: a room added while Drive still reports the old change time is found, not refused @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const realFind = env.ctx.store_findOne_;
+  env.ctx.store_findOne_ = (title) => {   // Drive is late: the area list keeps reporting the same change time
+    const f = realFind(title);
+    if (!f || title !== 'BLD-area.csv') return f;
+    return Object.assign(Object.create(Object.getPrototypeOf(f)), f, { getLastUpdated: () => new Date(1764000000000) });
+  };
+  assert.equal(save(env, req(env, { fields: { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' } })).ok, true);   // remembers the room list
+  const a = env.file('BLD-area.csv')[0];
+  a.content = a.content.replace(/\r\n$/, '') + `\r\narea-late,${fx.TENANT},L1,T - Test house,1,8,u-m2,yes,\r\n`;
+  env.nowMs += 600000;
+  const r = save(env, req(env, { fields: { area_id: 'area-late', min_c: '11.0', max_c: '14.2' } }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const bad = save(env, req(env, { fields: { area_id: 'area-nowhere', min_c: '11.0', max_c: '14.2' } }));
+  assert.equal(bad.code, 'INVALID', 'a room that is nowhere is still refused');
+});
