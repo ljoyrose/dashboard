@@ -1,0 +1,1 @@
+| 1 Dec 2026 | 338 entries waited "not confirmed (over 5 hours)" on a phone with Send and Remove only; nobody could see what kinds they were or which a resend would check first | "entries not confirmed say what kinds they are, and which are not looked up before Send @regression @live" (tests/mocked/cdhub-outbox-old-kinds.spec.js) |

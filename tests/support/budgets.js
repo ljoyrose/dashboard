@@ -26,4 +26,11 @@ function withGrowth(base) {
   return out;
 }
 
-module.exports = { withGrowth, DIR };
+/* The tab icon (favicon) is not part of a page's own load. Full Chromium asks for it (848 bytes for icons/icon.svg), but
+   Playwright's default headless shell, which CI uses and every base number above was measured with, never does. Counting it
+   made the same page 848 bytes heavier on a full-Chromium run and pushed money, marketplace and studio over (1 Dec 2026). */
+function isTabIcon(req) {
+  return req.resourceType() === 'other' && /\/(favicon\.ico|icons\/[^/]+\.(svg|png|ico))$/i.test(new URL(req.url()).pathname);
+}
+
+module.exports = { withGrowth, isTabIcon, DIR };

@@ -167,8 +167,17 @@ test('removing a photo keeps the scroll position', async ({ page, guard }) => {
   await page.evaluate(() => { document.body.style.minHeight = '4000px'; window.scrollTo(0, 640); });
   const y = await page.evaluate(() => window.scrollY);
   expect(y).toBeGreaterThan(400);
+  // where the dog card sits on the screen: what the person sees, whatever window.scrollY says
+  const top = () => page.evaluate(() => Math.round(document.querySelector('.dc[data-dog="sub-a"]').getBoundingClientRect().top));
+  const t1 = await top();
   await page.evaluate(() => document.querySelector('.gi[data-file="fil-2"] .gx').click());
   await expect(g.locator('.gi[data-file="fil-2"]')).toHaveCount(0);
+  // While the save is on its way the outbox line opens at the top of the page; the browser's scroll anchoring moves
+  // window.scrollY by its height so the card stays put. The card must not move on screen, then or after the answer.
+  expect(Math.abs((await top()) - t1)).toBeLessThan(40);
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(page.locator('#hub-outbox')).toBeHidden();                           // the save was answered
+  expect(Math.abs((await top()) - t1)).toBeLessThan(40);
   const y2 = await page.evaluate(() => window.scrollY);
   expect(Math.abs(y2 - y)).toBeLessThan(40);
   expect(sent[0].action).toBe('link_end');
@@ -251,21 +260,4 @@ test('a dog with a main photo and no gallery photos has a Photos section with th
   await g.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles({ name: 'more.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
   await expect(page.locator('.dc[data-dog="sub-a"] details[data-k="gallery"] > summary')).toContainText('Photos (2)');
-});
-
-// 1 Dec 2026 (owner screenshot): a dog in three rounds got three "· included in the round" lines in a one-line-high row,
-// and they ran over the rows below it.
-test('the included-in-the-round row grows with its lines and does not overlap the next row @regression', async ({ page, guard }) => {
-  await setUp(page, guard, { fileRows: [], linkRows: [] });
-  await page.evaluate(() => {
-    T['BLD-check_type.csv'] = [{ id: 'ct1', label: 'Present' }, { id: 'ct2', label: 'Fed' }, { id: 'ct3', label: 'Water' }];
-    T['BLD-check_log.csv'] = ['ct1', 'ct2', 'ct3'].map((c, i) => ({ id: 'cl' + i, check_type_id: c, outcome: 'ok', covered_ids: 'sub-a', happened_at: '2026-11-30T08:00:00Z' }));
-    go('dogs');
-  });
-  const row = page.locator('.dc[data-dog="sub-a"] [data-k="round-in"]');
-  await expect(row).toContainText('Water · included in the round');
-  const box = await row.boundingBox();
-  const next = await row.evaluate((el) => { const n = el.nextElementSibling; return n ? n.getBoundingClientRect().top : null; });
-  expect(box.height).toBeGreaterThan(40);
-  if (next !== null) expect(next).toBeGreaterThanOrEqual(box.y + box.height - 1);
 });

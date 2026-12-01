@@ -167,7 +167,7 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     await expect(rep).toBeHidden();   // only on paper
   });
 
-  test('a session row prints every saved dog and the exception, and the dog card says included in the round', async ({ page, guard }) => {
+  test('a session row prints every saved dog and the exception, and the dog card lists the job once, with the exception as a note', async ({ page, guard }) => {
     const sess = [
       'id,tenant_id,check_type_id,outcome,happened_at,taken_at,taken_by,how_recorded,covered_ids,exceptions',
       'cl-s,ten-test,ct-feed,ok,2026-02-03T08:00:00Z,2026-02-03T08:00:00Z,Sample Staff A,site_tap,sub-test-dog-1|sub-test-dog-2,sub-test-dog-2:not_here'
@@ -186,11 +186,12 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     await expect(rep).toContainText('Test Dog Two');
     await expect(rep).toContainText('not here');
     await tabClick(page, '#nav button[data-go="dogs"]');
-    const one = page.locator('.dc[data-dog="sub-test-dog-1"] [data-k="round-in"]');
-    const two = page.locator('.dc[data-dog="sub-test-dog-2"] [data-k="round-in"]');
-    await expect(one).toContainText('included in the round');
-    await expect(two).toContainText('included in the round');
-    await expect(two).toContainText('not here');
+    // 1 Dec 2026: one line per daily job on the card (never one per record); an exception is a Recent note
+    const one = page.locator('.dc[data-dog="sub-test-dog-1"] [data-k="daily"]');
+    const two = page.locator('.dc[data-dog="sub-test-dog-2"] [data-k="daily"]');
+    await expect(one.locator('.dday-line')).toHaveCount(1);
+    await expect(one.locator('.dday-line')).toContainText('last 3 Feb 2026');
+    await expect(two.locator('[data-k="daily-notes"]')).toContainText('not here');
   });
 
   test('the header names the kennel from the Settings row kennel.name, as Medicines does @regression @live', async ({ page, guard }) => {

@@ -1,1 +1,0 @@
-| 1 Dec 2026 | A dog in several rounds got several "· included in the round" lines in a one-line-high card row, and they ran over the chip and More rows below | "the included-in-the-round row grows with its lines and does not overlap the next row @regression" (tests/mocked/cdhub-gallery-remove-inplace.spec.js) |

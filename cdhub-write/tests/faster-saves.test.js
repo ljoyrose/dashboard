@@ -116,6 +116,23 @@ test('list save: several readings in one request are each saved, in order, each 
   assert.equal(env.rows(T).length, before + 2);
 });
 
+// 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many', no table name and no write step).
+test('list save timing names the tables its items went to and times the one append @regression', () => {
+  const env = bigEnv(50);
+  const body = { v: 1, request_id: 'r-batch-timing01', code: env.codes.staff, action: 'add_many', items: [
+    { request_id: 'r-item-00031', table: 'area_reading', fields: { area_id: 'area-t1', min_c: '18.0', max_c: '21.0' } },
+    { request_id: 'r-item-00032', table: 'area_reading', fields: { area_id: 'area-t2', min_c: '17.5', max_c: '20.5' } }
+  ] };
+  const out = JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+  assert.equal(out.ok, true, JSON.stringify(out));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  const t = st.lastSaveTimings[0];
+  assert.equal(t.table, 'add_many');
+  assert.equal(t.items, 2);
+  assert.equal(t.item_tables, 'area_reading', JSON.stringify(t));
+  assert.equal(typeof t.write, 'number', 'the one append is timed: ' + JSON.stringify(t));
+});
+
 test('list save: one refused entry does not stop the rest, and its reason comes back', () => {
   const env = bigEnv(50);
   const r = many(env, [
