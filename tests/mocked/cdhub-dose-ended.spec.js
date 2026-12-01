@@ -27,7 +27,7 @@ test('ended doses are hidden, a giver is shown, and the weight card stays', asyn
   const card = page.locator('#rows article.dc');
   await expect(card.locator('[data-k="meds"]')).toContainText('3 medications');
   await expect(card.locator('[data-k="weight"]')).toContainText('8.1');
-  await card.locator('details.meds summary').click();
+  await card.locator('details.meds > summary').click();
   const meds = card.locator('details.meds');
   await expect(meds).toContainText('Item A');
   await expect(meds).toContainText('Item B');

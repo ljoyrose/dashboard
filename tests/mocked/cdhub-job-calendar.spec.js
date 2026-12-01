@@ -375,3 +375,20 @@ test('Import never holds today up: a tap goes while an imported day is still sav
   await expect(page.locator('[data-jcal-imp-done]')).toHaveText('Imported 2 of 2.');
   expect((await page.evaluate(() => window.__tap)).ok).toBe(true);
 });
+
+test('Done today: an already-in-the-records answer ticks today like a save, not a failure @regression', async ({ page, guard }) => {
+  const today = london(new Date());
+  addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
+    'j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line'
+  ]));
+  addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, []));
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  const bowls = page.locator('#jobCals [data-jcal="food_bowls"]');
+  await expect(bowls.locator(`[data-day="${today}"]`)).toHaveClass(/\bdue\b/);
+  await page.evaluate(() => { window.sinkSend = async () => ({ ok: false, code: 'DUPLICATE', message: 'Already in the records.' }); });
+  await bowls.locator('[data-jcal-done="food_bowls"]').click();
+  await expect(page.locator('[data-jcal="food_bowls"]').locator(`[data-day="${today}"]`)).toHaveClass(/\bdone\b/);
+  await expect(page.locator('[data-jcal="food_bowls"] [data-jcal-done]')).toHaveCount(0);
+});

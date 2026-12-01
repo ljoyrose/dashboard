@@ -55,8 +55,8 @@ test('a parasite dose is on the dog card medications, once, newest first @regres
   await page.evaluate(() => go('dogs/sub-x1'));
   const card = page.locator('#rows article.dc');
   await expect(card.locator('[data-k="meds"]')).toContainText('2 medications');
-  await card.locator('details.meds summary').click();
-  const rows = card.locator('details.meds .dcs-bd > .dcs-row');
+  await card.locator('details.meds > summary').click();
+  const rows = card.locator('details.meds .med-dose');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('Panacur');
   await expect(rows.nth(1)).toContainText('Moxiclear');
