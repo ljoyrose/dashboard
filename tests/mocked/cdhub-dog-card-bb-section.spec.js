@@ -27,7 +27,9 @@ function world() {
   return d;
 }
 const test = base.extend({ world: async ({}, use) => use(world()) });
-const card = (page, name) => page.locator('article.dc', { hasText: name });
+// by the record id, not the text: a pup's card names its parents in "Born in", so a name can be on more than one card
+const DOG_ID = { 'Test Dog One': 'sub-test-dog-1', 'Test Dog Two': 'sub-test-dog-2' };
+const card = (page, name) => page.locator('article.dc[data-dog="' + DOG_ID[name] + '"]');
 
 async function openDogs(page) {
   await page.goto('cdhub/');

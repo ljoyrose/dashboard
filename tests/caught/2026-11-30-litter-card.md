@@ -1,0 +1,1 @@
+| 30 Nov 2026 | Litters showed a count and rows but nothing could be tapped: no litter card, no link to dam, sire or pups, and no way back from a pup to its litter | "a litter row opens its card: dam, sire and pups link to dog cards" (tests/mocked/cdhub-litter-card.spec.js) |

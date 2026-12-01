@@ -615,6 +615,8 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .dcs-form button{background:var(--ljr-6);color:var(--ljr-6-on);border:none;border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
+.litopen,.litdog,.litback a{display:inline-flex;align-items:center;min-height:44px}
+.litpups{list-style:none;padding:0;margin:0}.litpups li{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dcs-link{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
 .dcs-link svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dcs-link .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2926,6 +2928,12 @@ function vaxForm(d){
   +'<label>Card link (optional)<input type="url" name="card" placeholder="https://"></label></div>'
   +'<button type="submit">Add vaccination</button></form>'; }
 
+/* a pup's birth litter: a link to that litter's card (30 Nov 2026, linked both ways) */
+function birthLitterRow(d){ if(!d.birthLitter||!navHas('litters')) return '';
+ var l=(CD.litters||[]).filter(function(x){ return x.id===d.birthLitter; })[0]; if(!l) return '';
+ return '<div class="dcs litb"><a class="dcs-link" href="#/litters/'+esc(l.id)+'" data-birth-litter="'+esc(l.id)+'">'
+  +'<svg class="ricon" aria-hidden="true"><use href="#i-baby-carriage"/></svg>'
+  +'<span class="dcs-label">Born in: '+esc(litName(l))+(litDob(l)?' <span class="mut">\u00b7 '+esc(dmyShort(litDob(l)))+'</span>':'')+'</span></a></div>'; }
 /* litters as dam: count, the last one, and a link to the Litters page filtered to this dam */
 function litterRow(d){ var x=d.littersAsDam||[]; if(!x.length) return '';
  var last=''; x.forEach(function(l){ var b=l.born_on||l.dob||''; if(b>last) last=b; });
@@ -4429,6 +4437,7 @@ function drawDogs(){
 
     /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */
     +(typeof BLDCheckRules!=='undefined'?BLDCheckRules.dogLine(d,T,esc):'')
+    +birthLitterRow(d)   /* a pup's birth litter, one tap away (not behind More) */
     +'<details class="dcs more" data-k="more"><summary><svg class="ricon" aria-hidden="true"><use href="#i-dots"/></svg><span class="dcs-label">More</span></summary><div class="dc-more">'
     +docsRow(d)
     +(d.findings.length?
@@ -4901,6 +4910,8 @@ function pageLitters(){
     else "Dam × Sire", so a litter never shows "no DOB" or a blank name whichever columns the sheet has. */
  var withDob=CD.litters.filter(function(l){return litDob(l);}).length;
  var h='<h2>Litters</h2><p class="sub">'+withDob+' of '+CD.litters.length+' have a date of birth.</p>'
+ +'<div id="litcard"></div>'
+ +(CD.litters.length?'':'<p class="card" data-lit-empty>No litters on file yet. A litter, its dam, sire and pups show here once it is in the litter list.</p>')
  +'<div class="mecards">'+littersCard('Due and new')+'</div>'
  +'<div class="tiles">'+tile('b7',CD.litters.length,CD.litters.length===1?'litter':'litters','')
  +tile('b5',withDob,'born','')+tile('b2',CD.litters.length-withDob,'no date of birth','planned, in progress, or did not take')
@@ -4923,6 +4934,36 @@ function litterPups(){
   if(k && byRaw[k]) out[byRaw[k]]=(out[byRaw[k]]||0)+1; });
  CD._pups=out; return out;
 }
+/* One litter's card (30 Nov 2026, no dead ends): opened from a row, a pup count or a dog card. Dam, sire and every pup
+   link to their dog cards, and each pup's card links back here. "All litters" goes back to the list. */
+function litterPupList(l){
+ var raw=(l.raw_name||'').toLowerCase().replace(/\s+/g,'');
+ return (CD.dogs||[]).filter(function(d){ return d.birthLitter===l.id||(!d.birthLitter&&raw&&(d.descent||'').toLowerCase().replace(/\s+/g,'')===raw); })
+  .sort(function(a,b){ return shownDogName(a)<shownDogName(b)?-1:1; });
+}
+function litterCardHtml(l){
+ var b=litDob(l), pups=litterPupList(l), by=CD._byId||{};
+ function dogLink(id,role){ if(!id) return '<span class="mut">'+role+' not recorded</span>';
+  return by[id]?'<a class="litdog" href="#/dogs/'+esc(id)+'" data-lit-dog="'+esc(id)+'">'+esc(shownDogName(by[id]))+'</a>':'<span>'+esc(nameOf(id))+'</span> <span class="mut">(no dog card)</span>'; }
+ return '<section class="card litcard" data-litter="'+esc(l.id)+'" aria-label="Litter">'
+  +'<p class="litback"><a href="#/litters" data-lit-back>\u2190 All litters</a></p>'
+  +'<h3>'+esc(litName(l))+'</h3>'
+  +'<p>Born: '+(b?esc(dmy(b)):'<span class="pill w">no date of birth</span>')+'</p>'
+  +'<p>Dam: '+dogLink(l.dam_subject_id,'Dam')+' \u00b7 Sire: '+dogLink(l.sire_subject_id,'Sire')+'</p>'
+  +'<h4>Pups ('+pups.length+')</h4>'
+  +(pups.length?'<ul class="litpups">'+pups.map(function(d){ return '<li><a class="litdog" href="#/dogs/'+esc(d.id)+'" data-lit-pup="'+esc(d.id)+'">'+esc(shownDogName(d))+'</a>'+(d.sex?' <span class="mut">'+esc(d.sex)+'</span>':'')+' <span class="mut">'+esc(statusOf(d).label||'')+'</span></li>'; }).join('')+'</ul>'
+   :'<p class="mut" data-lit-nopups>No pups linked to this litter yet. A pup shows here once its dog record names this litter as its birth litter.</p>')
+  +(l.notes?'<p><b>Notes:</b> '+esc(l.notes)+'</p>':'')
+  +'</section>';
+}
+function showLitterCard(id){
+ var box=document.getElementById('litcard'); if(!box) return false;
+ var l=(CD.litters||[]).filter(function(x){ return x.id===id; })[0];
+ if(!l){ box.innerHTML=''; return false; }
+ box.innerHTML=litterCardHtml(l);
+ if(box.scrollIntoView) box.scrollIntoView({block:'start'});
+ return true;
+}
 function drawLitters(){
  var v=function(i){var e=document.getElementById(i);return e?(e.value||''):'';};
  var q=v('lq').toLowerCase(),ld=v('ld'),ly=v('ly'),lm=v('lm'),lp=v('lp'),lk=v('lk');
@@ -4942,9 +4983,9 @@ function drawLitters(){
  var gapOf={}; litterGaps().forEach(function(x){ gapOf[x.next.id]=x; gapOf[x.prev.id]=gapOf[x.prev.id]||x; });
  document.getElementById('lrows').innerHTML=list.map(function(l){
   var g=gapOf[l.id], b=litDob(l);
-  return '<tr><td><b>'+esc(litName(l))+'</b>'+(g?' <span class="pill w" title="'+esc((g.days===0?'Same date as ':g.days+' days from ')+litName(g.next.id===l.id?g.prev:g.next)+'. Your rule: '+g.months+' months.')+'">too close to another litter — check</span>':'')+'</td>'
+  return '<tr><td><a class="litopen" href="#/litters/'+esc(l.id)+'" data-lit-open="'+esc(l.id)+'"><b>'+esc(litName(l))+'</b></a>'+(g?' <span class="pill w" title="'+esc((g.days===0?'Same date as ':g.days+' days from ')+litName(g.next.id===l.id?g.prev:g.next)+'. Your rule: '+g.months+' months.')+'">too close to another litter — check</span>':'')+'</td>'
    +'<td>'+(b?esc(dmy(b)):'<span class="pill w">no date of birth</span>')+'</td>'
-   +'<td>'+((pups[l.id]||0)?'<b>'+pups[l.id]+'</b>':'<span class="mut">—</span>')+'</td>'
+   +'<td>'+((pups[l.id]||0)?'<a class="litopen" href="#/litters/'+esc(l.id)+'" aria-label="'+pups[l.id]+' pups: open the litter"><b>'+pups[l.id]+'</b></a>':'<span class="mut">—</span>')+'</td>'
    +'<td class="mut">'+esc(l.notes||'')+'</td></tr>';}).join('');
  document.getElementById('lcnt').textContent=list.length+' of '+CD.litters.length;
  fchips('litters',['ld','ly','lm','lp','lk']);
@@ -7567,6 +7608,7 @@ function goBody(id,push){
   add('lm',Object.keys(dm).sort(function(x,y){return nameOf(x)<nameOf(y)?-1:1;}),nameOf);
   add('lp',Object.keys(sr).sort(function(x,y){return nameOf(x)<nameOf(y)?-1:1;}),nameOf);
   if(sub&&dm[sub]){ var lmE=document.getElementById('lm'); if(lmE) lmE.value=sub; }   /* opened from a dog card: that dam's litters */
+  else if(sub) showLitterCard(sub);   /* #/litters/<litter id>: that litter's card */
   ['lq','ld','ly','lm','lp','lk','lsort'].forEach(function(i){ var e=document.getElementById(i); if(!e) return; e.addEventListener('input',drawLitters); if(i!=='lq') e.addEventListener('change',drawLitters); });
   document.getElementById('lclr').addEventListener('click',function(){ ['lq','ld','ly','lm','lp','lk'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); drawLitters(); });
   drawLitters();
