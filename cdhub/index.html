@@ -461,7 +461,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 /* size from weight: a full-height 3px line in the size colour (the owner's size_colour.* rows) and a badge on the photo */
 /* 12 Nov 2026: the size colour is the photo's frame (orange, green, blue); no line down the card, no word on the photo */
 .dc.sz .ph{border:3px solid var(--sz,var(--press))}
-.dchip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;margin:0 4px 4px 0;border:3px solid var(--sz,var(--press));border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
+.dchip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;margin:0 4px 4px 0;border:3px solid var(--sz,var(--press));border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
 .dchip .mut{font-weight:400}
 .movepick{margin-top:8px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .movepick .movehead{margin:0}
@@ -4584,7 +4584,8 @@ function spaceCabins(fromId, dogId, date){
 function movePickerHtml(fromId, dogId){
  var d=CD._byId[dogId], rooms=spaceCabins(fromId,dogId), size=d&&d.sizeWord?d.sizeWord:'dog';
  /* Heading: tapping a dog's name opens this list; without a label it read as a stray section (the owner 30 Nov) */
- var head='<p class="movehead"><b>Move '+esc((d&&d.name)||dogId)+' to:</b> <span class="mut">rooms with space, tap one, or Close</span></p>';
+ var head='<p class="movehead"><b>Move '+esc((d&&d.name)||dogId)+' to:</b> <span class="mut">rooms with space, tap one, or Close</span>'
+  +(d?' <a class="cb" href="#/dogs/'+esc(dogId)+'" data-move-card="'+esc(dogId)+'">Open '+esc(shownDogName(d)||'the dog')+'\u2019s card</a>':'')+'</p>';   /* the dog's card one tap away (1 Dec 2026, no dead ends) */
  /* Off-site: a new occupancy_out row, as on the staff page; only for a dog that is in a cabin now */
  var offBtn=d&&d.room&&!d.off?'<button type="button" class="cb" data-move-off="'+esc(dogId)+'">Off-site</button>':'';
  if(!rooms.length) return '<div class="movepick" data-move-panel>'+head+'<p class="mut">No cabin has space</p>'+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
@@ -4890,7 +4891,7 @@ function pageAreas(){
    var cur=accessOf(a.id), who=inCabin(a.id,date);
    var m2=a.m2;
    h+='<div class="card '+(cur?(who.length?'acc5':''):'acc2')+'" id="room-'+esc(a.id)+'" data-room="'+esc(a.id)+'" data-find>'
-    +'<h4>'+esc(a.code)+' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
+    +'<h4>'+(AREAFOCUS===a.id?esc(a.code):roomLink(a.id,a.code))+' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
     +(cur?' <span class="pill '+(cur==='free'?'i':'w')+'">'+cur+'</span>':' <span class="pill no">flap?</span>')
     +(a.m2ok==='NO'?' <span class="pill w">m\u00b2 unconfirmed</span>':'')+'</h4>'
     +(a.use&&hideSource(a.use)?'<p class="mut" data-use="'+esc(a.id)+'" style="margin:0 0 6px">'+esc(hideSource(a.use))+'</p>':'')
@@ -5209,7 +5210,7 @@ function keptReadings(date){
   +(CD.tempHeaderBad?'<p class="kr late" role="alert" data-hdrbad>Room temperatures sheet out of order: '+esc(CD.tempHeaderBad)+'. Put the heading row back on row 1.</p>':'')
   +(rows.length
     ?'<table class="kt"><thead><tr><th>Room</th><th>Morning</th><th>Evening</th></tr></thead><tbody>'
-      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+esc(x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd)+'</td><td>'+cell(x.pm,bd)+'</td></tr>'; }).join('')
+      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+roomLink(x.a.id,x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd)+'</td><td>'+cell(x.pm,bd)+'</td></tr>'; }).join('')
       +'</tbody></table>'
     :'<p class="mut">No readings for '+esc(dmy(date))+'.</p>')
 +'</section>'; }
@@ -5343,7 +5344,7 @@ function pageRound(){
    var m2=a.m2;
   var roomR=roomCheck(aid,sel,acc,date), over=roomR.status==='over';
   h+='<div class="card '+(over?'acc2':(sel.length?'acc5':''))+'" data-area="'+aid+'">'
-   +'<h4><span class="step">'+c.step+'.</span> '+esc(c.cabin)
+   +'<h4><span class="step">'+c.step+'.</span> '+roomLink(aid,c.cabin)
    +' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
    +(acc?' <span class="pill '+(acc==='free'?'i':'w')+'">'+acc+'</span>':' <span class="pill no">flap?</span>')+'</h4>'
    +'<div class="filt" style="margin-bottom:6px">'
@@ -7837,7 +7838,7 @@ document.addEventListener('click',function(e){
  if(t.hasAttribute('data-cabin-move')){ var did=t.getAttribute('data-cabin-move'), d=CD._byId[did]; openMovePicker((d&&d.area_id)||'', did, t); return; }
  if(t.hasAttribute('data-move-dog')){ openMovePicker(t.getAttribute('data-from')||'', t.getAttribute('data-move-dog'), t); return; }
  if(t.hasAttribute('data-pcorrect')){ var paid=t.getAttribute('data-area'), psid=t.getAttribute('data-pcorrect'), pdate=CD._roundDate||todayISO(), pk=roundKey(pdate,paid), pcur=ROUND[pk]||(ROUND[pk]={areaId:paid,date:pdate});
-  pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Tap present or not here to correct today'; return; }
+  pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Tap present or not here to amend today'; return; }
  if(t.hasAttribute('data-pall-site')){ t.disabled=true; presentAllSite().then(function(){ t.disabled=false; },function(){ t.disabled=false; }); return; }
  if(t.hasAttribute('data-pall')){ presentAllHere(t.getAttribute('data-pall')); return; }
  if(t.hasAttribute('data-pwhy-apply')){ var pa=document.querySelector('[data-pwhy-all]'); presentWhyAll(CD._roundDate||todayISO(), pa?pa.value:''); return; }
