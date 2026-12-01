@@ -132,6 +132,41 @@ test.describe('CD Hub dog photos', () => {
     await expect(card(page, 'Pretend Two').locator('.nm')).toHaveText('Pretend Two');
   });
 
+  // 1 Dec 2026 (the owner: "add photo, refresh, and it's gone"). The save worked, but Drive moves a sheet's modifiedTime up to
+  // half an hour after the script writes it, and this page reused its device copy of a sheet whose modifiedTime had not moved.
+  test('dog photo after refresh @regression @live: a saved photo stays on the card after a reload even when Drive has not moved the sheets\' modifiedTime', async ({ page, guard }) => {
+    const w = guard.world;
+    const LH = 'id,tenant_id,from_table,from_id,role,to_table,to_id,from_date,to_date,source,set_by,set_on,sort,note,created_at,updated_at,end_reason';
+    const FH = 'id,tenant_id,kind,drive_file_id,url,mime,name,size_bytes,taken_on,sha256,source,set_by,set_on,created_at,updated_at';
+    put(w, 'BLD-links.csv', csv(LH, []));
+    put(w, 'BLD-files.csv', csv(FH, []));
+    await openDogs(page, guard);
+    w.file('drv-photo-new', 'new.png', '', { mimeType: 'image/png' });
+    w.byId('drv-photo-new').thumbnailLink = 'https://example.com/pretend-dog-new.png';
+    await page.route(SINK, async (route) => {
+      const b = JSON.parse(route.request().postData() || '{}');
+      const result = b.action === 'file_add' ? { status: 'saved', id: 'fil-new', drive_file_id: 'drv-photo-new' } : { status: 'saved', id: 'lnk-new' };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result }) });
+    });
+    await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+    const png = path.join(os.tmpdir(), 'pretend-dog-photo-fresh.png');
+    fs.writeFileSync(png, PNG);
+    await card(page, 'Pretend Two').locator('input[data-dog-photo][data-photo-src="upload"]').setInputFiles(png);
+    await page.locator('[data-crop-use]').click();
+    await expect(card(page, 'Pretend Two').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-new');
+    // what the script wrote, with Drive still reporting the old modifiedTime (as it does for up to half an hour)
+    const day = new Date().toISOString().slice(0, 10);
+    for (const [name, row] of [['BLD-files.csv', `fil-new,t,photo,drv-photo-new,,image/jpeg,dog-photo.jpg,,${day},,CD Hub,owner,${day},,`],
+      ['BLD-links.csv', `lnk-new,t,subject,sub-x2,main,files,fil-new,${day},,CD Hub,owner,${day},,,,,`]]) {
+      const f = w.files.find((x) => x.name === name && !x.trashed);
+      f.content = f.content + row + '\r\n'; f.size = String(f.content.length); f._listed = f.content;   // modifiedTime does not move
+    }
+    await page.reload();
+    await page.waitForFunction(() => typeof READING !== 'undefined' && !READING && typeof LOAD !== 'undefined' && LOAD.state === 'ok' && !LOAD.copy);
+    await page.evaluate(() => go('dogs'));
+    await expect(card(page, 'Pretend Two').locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'drv-photo-new');
+  });
+
   // 29 Nov 2026 (live check): after one good upload, Take and Upload on that card stayed disabled until a refresh, so a
   // second upload did nothing at all (no picker, no request, no message).
   test('a second upload on the same card works without a refresh @regression @live', async ({ page, guard }) => {
