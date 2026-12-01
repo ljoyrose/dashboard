@@ -1246,8 +1246,9 @@ function readSet(titles,byTitle,live,slot,prev){
   var got={};
   return readPool(titles, READ_AT_ONCE, function(title){
     var f=byTitle[title][0], st=fileStamp(f);
-    if(BIG_LOG[title]&&st&&READ_MOD[title]===st&&prev&&Array.isArray(prev[title])&&prev[title].length){ got[title]={ok:true,rows:prev[title],kept:true}; return; }
-    if(!BIG_LOG[title]&&st&&READ_MOD[title]===st&&typeof READ_TXT[title]==='string'){ got[title]={ok:true,txt:READ_TXT[title],kept:true}; return; }
+    var fresh=freshNeeded(title)||freshNeeded('*');   /* saved from here lately: Drive's modifiedTime may lag, read it anyway */
+    if(!fresh&&BIG_LOG[title]&&st&&READ_MOD[title]===st&&prev&&Array.isArray(prev[title])&&prev[title].length){ got[title]={ok:true,rows:prev[title],kept:true}; return; }
+    if(!fresh&&!BIG_LOG[title]&&st&&READ_MOD[title]===st&&typeof READ_TXT[title]==='string'){ got[title]={ok:true,txt:READ_TXT[title],kept:true}; return; }
     return bootLimit(readDriveFile(f)).then(function(txt){ got[title]=txt&&typeof txt==='object'&&Array.isArray(txt.rows)?{ok:true,rows:txt.rows,st:st}:{ok:true,txt:txt,st:st}; }, function(e){ got[title]={ok:false,e:e}; });
   },slot).then(function(){
     if(!live()) return null;
@@ -5476,9 +5477,28 @@ window.addEventListener('beforeunload',function(e){ if(sinkWaiting>0){ e.prevent
 function sinkFetchBusy(body,url,n){ return sinkFetchNow(body,url).then(function(j){
  if(j&&j.ok===false&&j.code==='BUSY'&&n<3) return new Promise(function(r){ setTimeout(r,1500+Math.floor(Math.random()*2500)); }).then(function(){ return sinkFetchBusy(body,url,n+1); });
  return j; }); }
+/* FRESH AFTER A SAVE (1 Dec 2026: the owner added a pup's photo, refreshed, and it was gone. The photo WAS saved: the
+   script wrote the dog's photo cell at 21:21, but Drive moved that sheet's modifiedTime only at 21:50, and this page reuses
+   its device copy of a sheet whose modifiedTime has not moved). After a save the script accepted, the sheets it writes are
+   read fresh on this device for the next FRESH_MS, whatever their modifiedTime says. Kept in localStorage so a reload keeps it. */
+var FRESH_KEY='cdhub.fresh', FRESH_MS=2*60*60*1000;
+var FRESH_BY_ACTION={dog_photo:['BLD-subject.csv'],dog_details:['BLD-subject.csv'],subject_create:['BLD-subject.csv','BLD-links.csv'],
+ link_add:['BLD-links.csv'],link_end:['BLD-links.csv'],file_add:['BLD-files.csv'],weighing:['BLD-weight.csv'],
+ vaccination:['BLD-vaccination.csv'],vaccination_void:['BLD-vaccination.csv'],vaccination_delete:['BLD-vaccination.csv'],subject_video:['BLD-subject_video.csv']};
+function freshList(){ try{ var o=JSON.parse(localStorage.getItem(FRESH_KEY)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
+function freshNeeded(title){ var t=freshList()[title]; return typeof t==='number'&&Date.now()<t; }
+function freshAfterSave(body){
+ if(!body||body.action==='read') return;
+ var names=body.table&&(!body.action||body.action==='add'||body.action==='correct'||/^add_/.test(body.action))?['BLD-'+body.table+'.csv']:FRESH_BY_ACTION[body.action];
+ if(!names) names=['*'];   // a save not listed here: every sheet is read fresh for a while (safe, only slower)
+ var o=freshList(), until=Date.now()+FRESH_MS, now=Date.now();
+ Object.keys(o).forEach(function(k){ if(!(o[k]>now)) delete o[k]; });
+ names.forEach(function(n){ o[n]=until; });
+ try{ localStorage.setItem(FRESH_KEY,JSON.stringify(o)); }catch(e){}
+}
 function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },sinkWaitMs(body)):0;
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
-  .then(function(res){ clearTimeout(tm); return res.json().catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
+  .then(function(res){ clearTimeout(tm); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); return {ok:false,code:'NETWORK',message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'Could not reach the save script. Nothing is known to be saved: check your connection and try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026: the owner's round showed "Could not reach the save script" for most rooms, yet the
