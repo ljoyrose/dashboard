@@ -71,19 +71,23 @@ function sinkDogcard_(req, kind, fn) {
   if (prop_(BLD.PROP.TABLE_ON_PREFIX + spec.on) !== 'true') throw err_('TABLE_OFF', 'Saving to ' + spec.file + ' is switched off.');
   var rid = String(req.request_id || '');
   if (!/^[A-Za-z0-9_\-]{8,64}$/.test(rid)) throw err_('BAD_REQUEST', 'The request had no valid reference.');
+  var tAuth = Date.now();
   var who = authSaver_(req);
+  timing_('sign_in', Date.now() - tAuth);   // 1 Dec 2026: photo proof and dog card saves are timed by step too
   if (who.role !== 'OWNER' && (spec.owner || who.role !== 'STAFF')) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask ' + ownerName_() + '.');
   var cache = CacheService.getScriptCache(), cached = cache.get('rid:' + rid);
   if (cached) { var again = JSON.parse(cached); again.repeat = true; return again; }
   var f = req.fields && typeof req.fields === 'object' ? req.fields : {};
-  var result = withLock_(function () { return fn(spec, f, who, new Date()); });
+  var tLock = Date.now(), tIn = 0;
+  var result = withLock_(function () { tIn = Date.now(); return fn(spec, f, who, new Date()); });
+  timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
   cache.put('rid:' + rid, JSON.stringify(result), BLD.LIMITS.REQUEST_CACHE_SEC);
   return result;
 }
 
-function dogcardAppend_(spec, values) {
-  var read = store_read_(spec.file, true);
-  dogcardHeader_(read, spec.need, spec.file);
+function dogcardAppend_(spec, values, readNow) {
+  var read = readNow || store_read_(spec.file, true);   // readNow: the caller's read of this table, taken inside this lock
+  if (!readNow) dogcardHeader_(read, spec.need, spec.file);
   var ids = {}; read.records.forEach(function (r) { ids[r.id] = 1; });
   var now = new Date(), id = newId_(spec.idPrefix, now);
   while (ids[id]) id = newId_(spec.idPrefix, now);
