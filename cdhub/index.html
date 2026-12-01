@@ -5611,6 +5611,13 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
     HUB_SIGNIN_MSG='Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.',
     hubStop=false, hubWhy=false;
 /* Who would send now, without asking anyone: the Google sign-in or the code this phone holds. */
+/* SAVED UNDER A CODE (the owner 30 Nov 2026: a reading saved as "Emergency" after the Google sign-in ended, unseen). When
+   a save on a page that was signed in with Google goes with a staff code instead, the top line names whose code it was. */
+var hubCodeWho=null;
+/* signed in with an owner Google account earlier on this page, and that hour has run out (not a staff member's own Google account) */
+function hubSignInEnded(){ return !!TOKEN&&!SINK_GOOGLE_NO&&Date.now()>=TOKEN_EXP; }
+function hubNoteWho(j,g){ if(!(j&&j.ok)) return; if(g&&g.google){ if(hubCodeWho){ hubCodeWho=null; hubBoxDraw(); } return; }
+ if(g&&g.code&&hubSignInEnded()){ hubCodeWho=String((j.result&&j.result.who)||'').trim()||'a staff code'; hubBoxDraw(); } }
 function hubAuthNow(){ return (staffCodeNow()||'')+'|'+(sinkGoogle()||''); }
 function hubCanSend(){ var a=hubAuthNow(); return a!=='|'&&a!==HUB_AUTH_WAIT; }
 function hubList(k){ try{ var a=JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
@@ -5729,7 +5736,7 @@ function hubFlush(o){
    var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
    hubInFlight[it.id]=1; jobs.push({it:it,p:sinkFetch(b,g.url)}); }
   for(var k=0;k<jobs.length;k++){ var job=jobs[k];
-   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubSettle(job.it.id,j,auth)&&j&&j.ok) hubDelivered(job.it,j); }
+   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubSettle(job.it.id,j,auth)&&j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } }
    catch(e){ hubRetry(60000); }
    finally{ delete hubInFlight[job.it.id]; } }
  })().then(function(){ hubFlushing=null; hubBoxDraw(); return hubList(HUB_BOX).length; },function(){ hubFlushing=null; return hubList(HUB_BOX).length; });
@@ -5758,6 +5765,7 @@ function hubBoxDraw(){
  if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+'>'+fresh.length+(hubStop?' paused. ':'')+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':'')+'</span>'
   +(fresh.length?'<button type="button" class="btn" data-outbox-send>'+(hubFlushing&&!hubStop?'Sending…':'Send now')+'</button>':'')
   +'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button></div>';
+ if(hubCodeWho&&hubSignInEnded()) h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in has ended. Sign in again to save as yourself.</span></div>';
  var later=fresh.filter(function(x){ return x.later; }).length;
  if(later) h+='<div class="hob-row"><span data-outbox-later="'+later+'">'+HUB_PRESENT_LATER+'. Kept on this phone.</span></div>';
  if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). Check the records first.</span><button type="button" class="btn" data-outbox-send-old>Send</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>';
@@ -5825,7 +5833,7 @@ async function sinkSend(body){
  try{
   var j=hubAnswer(rid,await sinkFetch(body,g.url)); hubUnsure(rid,j);
   if(sinkGoogleRefused(j,g)){ SINK_GOOGLE_NO=true; delete hubInFlight[rid]; return sinkSend(body); }   /* not an owner account: ask the code instead */
-  if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok){ if(g.code) keepStaffCode(g.code); keepSaveUrl(g.url); }
+  if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok){ if(g.code) keepStaffCode(g.code); keepSaveUrl(g.url); hubNoteWho(j,g); }
   var later0=hubUnknownAction(rid,j);
   var settled=hubSettle(rid,j,(g.code||'')+'|'+(g.google||''));
   if(!settled&&!held) return hubNotKept({code:(j&&j.code)||'NETWORK',requestId:rid,message:j&&j.message});
