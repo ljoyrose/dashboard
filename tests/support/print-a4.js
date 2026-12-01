@@ -47,8 +47,9 @@ function put(world, name, content) {
   const like = world.files.find((x) => x.name === 'BLD-area.csv' && !x.trashed);
   world.file('fx-' + name, name, content, { parents: like.parents, driveId: like.driveId, mimeType: like.mimeType });
 }
-async function openHub(page, guard) {
+async function openHub(page, guard, more) {
   const w = guard.world;
+  Object.entries(more || {}).forEach(([name, content]) => put(w, name, content));   // extra invented tables for one test
   put(w, 'BLD-area.csv', csv('id,code,grouping,group_sort,area_value,m2_confirmed,m2_note', Array.from({ length: ROOMS }, (_, i) => `area-${i},Test Cabin ${String.fromCharCode(65 + i)},cabins,1,12,yes,invented`)));
   put(w, 'BLD-subject.csv', csv('id,name,sex,dob,size_band,kind,species,photo', Array.from({ length: DOGS }, (_, i) => `sub-${i},${dogName(i)},${i % 2 ? 'M' : 'F'},2022-03-01,medium,${i % 2 ? 'Stud' : 'Breeding Bitch'},dog,${i < 4 ? 'drvprint' + i : ''}`)));
   put(w, 'BLD-subject_status.csv', csv('subject_id,state', Array.from({ length: DOGS }, (_, i) => `sub-${i},Active`)));
@@ -135,4 +136,4 @@ async function cardsFit(page) {
 }
 
 const SIGNS = 6;
-module.exports = { SIGNS, OUT, PAPER, MM, A4, isA4, pdfPages, printPdf, openHub, paperLook, ROOMS, DOGS, openCards, cardsFit, CARDS, PER_LABEL };
+module.exports = { csv, SIGNS, OUT, PAPER, MM, A4, isA4, pdfPages, printPdf, openHub, paperLook, ROOMS, DOGS, openCards, cardsFit, CARDS, PER_LABEL };

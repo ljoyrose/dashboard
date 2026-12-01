@@ -108,7 +108,31 @@ function store_sameTyped_(got, want) {
 
 function store_isSheet_(file) { return !!(file && file.getMimeType && file.getMimeType() === SHEET_MIME_); }
 
-function store_tab_(file) { return SpreadsheetApp.openById(file.getId()).getSheets()[0]; }
+function store_tab_(file) { var sh = SpreadsheetApp.openById(file.getId()).getSheets()[0]; store_noteFilter_(sh, file.getName()); return sh; }
+
+/* A FILTER SLOWS EVERY SAVE (1 Dec 2026: a filter left on the live job log, hiding nearly every row, went with saves of
+ * 27 s to read 200 rows and 27 s to write one). Each table opened is checked once per request (one cheap call); the
+ * tables found with a filter on are kept in the script cache and listed on ?status=1. Nothing is changed in the sheet:
+ * taking a filter off is the owner's choice. Only the table name is kept. */
+var STORE_FILTER_SEEN_ = {};
+function store_noteFilter_(sh, title) {
+  try {
+    if (STORE_FILTER_SEEN_[title] || !sh || typeof sh.getFilter !== 'function') return;
+    STORE_FILTER_SEEN_[title] = true;
+    var on = !!sh.getFilter(), c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:filters') || '[]');
+    var has = list.indexOf(title) >= 0;
+    if (on === has) return;
+    list = on ? list.concat([title]) : list.filter(function (x) { return x !== title; });
+    c.put('save:filters', JSON.stringify(list), 21600);
+  } catch (e) { /* only a help */ }
+}
+function sheetFilterWarnings_() {
+  try {
+    return JSON.parse(CacheService.getScriptCache().get('save:filters') || '[]').map(function (t) {
+      return { file: t, message: t + ' has a filter on: saves are slower. Take the filter off (Data, Remove filter) or use a filter view.' };
+    });
+  } catch (e) { return []; }
+}
 
 /** All rows of the tab as text, cut to the header width. Returns {rows, rowNums, width}. Blank rows are skipped. */
 function store_sheetRows_(sh) {
@@ -170,27 +194,8 @@ function store_readTail_(title, n, fullCols) {
   while (head.length && head[head.length - 1] === '') head.pop();
   var w = head.length, from = Math.max(2, lr - n + 1), types = store_typesFor_(file.getName(), head);
   if (!w) return store_readSheet_(file);
-  var rows = [head], nums = [1];
-  if (lr >= from) {
-    var block = sh.getRange(from, 1, lr - from + 1, w).getDisplayValues();
-    var real = {};
-    if (types) types.forEach(function (t, j) {
-      if (t === 'datetime') real[j] = sh.getRange(from, j + 1, lr - from + 1, 1).getValues();
-    });
-    var realRows = [];
-    block.forEach(function (r, i) {
-      if (r.every(function (x) { return x === ''; })) return;
-      rows.push(r.slice()); nums.push(from + i);
-      var rr = {}; for (var j in real) { var v = (real[j][i] || [])[0]; rr[j] = store_isDate_(v) ? store_isoOf_(v) : null; }
-      realRows.push(rr);
-    });
-  }
-  var records = rows.slice(1).map(function (r, k) {
-    var o = {};
-    for (var i = 0; i < w; i++) o[head[i]] = realRows[k][i] !== undefined && realRows[k][i] !== null ? realRows[k][i] : (r[i] === undefined ? '' : r[i]);
-    for (i = 0; i < w; i++) if (HEADER_NAMED_BLANK_[head[i]] === true && head.indexOf('') < 0) o[''] = o[head[i]];
-    return o;
-  });
+  var blk = store_readBlock_(sh, head, w, types, from, lr);
+  var rows = [head].concat(blk.rows), nums = [1].concat(blk.nums), records = blk.records;
   var full = {};
   (fullCols || []).forEach(function (c) {
     var j = head.indexOf(c);
@@ -206,6 +211,41 @@ function store_readTail_(title, n, fullCols) {
   return { file: file, kind: 'sheet', tab: sh, text: text, size: text.length, header: head, records: records,
            rowNums: nums, width: w, lastRow: lr, shown: rows, types: types,
            tail: true, tailFrom: from, full: full, complete: from === 2 };
+}
+
+/** Rows from..to of a Sheet tab as records, the same way store_readTail_ reads its tail (blank rows left out; a real date
+ *  in a datetime column as London ISO text). Returns {rows, nums, records}. */
+function store_readBlock_(sh, head, w, types, from, to) {
+  var rows = [], nums = [], realRows = [];
+  if (to >= from) {
+    var block = sh.getRange(from, 1, to - from + 1, w).getDisplayValues();
+    var real = {};
+    if (types) types.forEach(function (t, j) {
+      if (t === 'datetime') real[j] = sh.getRange(from, j + 1, to - from + 1, 1).getValues();
+    });
+    block.forEach(function (r, i) {
+      if (r.every(function (x) { return x === ''; })) return;
+      rows.push(r.slice()); nums.push(from + i);
+      var rr = {}; for (var j in real) { var v = (real[j][i] || [])[0]; rr[j] = store_isDate_(v) ? store_isoOf_(v) : null; }
+      realRows.push(rr);
+    });
+  }
+  var records = rows.map(function (r, k) {
+    var o = {};
+    for (var i = 0; i < w; i++) o[head[i]] = realRows[k][i] !== undefined && realRows[k][i] !== null ? realRows[k][i] : (r[i] === undefined ? '' : r[i]);
+    for (i = 0; i < w; i++) if (HEADER_NAMED_BLANK_[head[i]] === true && head.indexOf('') < 0) o[''] = o[head[i]];
+    return o;
+  });
+  return { rows: rows, nums: nums, records: records };
+}
+/** KEEP THE TAIL (1 Dec 2026: a read reaching past the newest rows read the tail, threw it away and read the whole sheet
+ *  again; the staff Temperatures year view did this every time, ~31,000 rows). Completes a tail read by reading only the
+ *  rows above it: every row of the table, in sheet order, each read once. */
+function store_completeTail_(t) {
+  if (!t || !t.tail || t.complete) return t;
+  var up = store_readBlock_(t.tab, t.header, t.width, t.types, 2, t.tailFrom - 1);
+  return { file: t.file, kind: 'sheet', tab: t.tab, header: t.header, records: up.records.concat(t.records),
+           width: t.width, lastRow: t.lastRow, types: t.types, tail: false, complete: true };
 }
 
 /* FAST APPEND CHECKS (16 Nov 2026: saves took about 25 s each and a second person got "Someone else is saving").
@@ -260,15 +300,32 @@ function store_appendSheet_(title, rowValues, read) {
     { restored: restored, file: title });
 }
 
-/** Same as the CSV in-place edit, for a Sheet: ONE row's values change, every other cell must be identical. */
+/** Same as the CSV in-place edit, for a Sheet: ONE row's values change, every other cell must be identical.
+ * 27 Nov 2026 (a one-row edit such as a gallery link_end took 19-60 s): the whole tab used to be read twice more, once
+ * before writing and once after. Now, like FAST APPEND CHECKS, only what this edit can disturb is checked: the row
+ * count, the header row, the target row (and the rows next to it) must still be exactly as read before writing, and
+ * after writing the target row must read back as sent and its neighbours, header and row count must be unchanged.
+ * A changed target row still stops the edit (CHANGED_DURING_WRITE); a failed read-back still puts the old values back. */
+function store_editRowsSame_(sh, read, index, skipTarget) {
+  if (sh.getLastRow() !== read.lastRow) return false;
+  var w = read.width, shown = read.shown || csvRecordsRows_(read), nums = read.rowNums;
+  var check = [0, index, index + 1, index + 2];
+  for (var k = 0; k < check.length; k++) {
+    var i = check[k];
+    if (i < 0 || i >= shown.length || (k > 0 && i === 0) || (skipTarget && i === index + 1)) continue;
+    if (store_rowShown_(sh, nums[i], w) !== csvLine_(shown[i])) return false;
+  }
+  return true;
+}
+
 function store_replaceSheetRow_(title, index, rowValues, read) {
   if (read.tail) throw err_('UNEXPECTED_LAYOUT', title + ' was read in part, so nothing was changed. Try again.');
-  var sh = read.tab, beforeHash = textHash_(read.text);
-  if (textHash_(store_rowsText_(store_sheetRows_(sh).rows)) !== beforeHash) {
-    throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was changed. Try again.');
-  }
-  if (index < 0 || index >= read.records.length) {
+  if (index < 0 || index >= read.records.length || !read.rowNums || read.rowNums.length !== read.records.length + 1) {
     throw err_('UNEXPECTED_LAYOUT', title + ' is laid out in a way the edit cannot handle safely, so nothing was changed.');
+  }
+  var sh = read.tab;
+  if (!store_editRowsSame_(sh, read, index, false)) {
+    throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was changed. Try again.');
   }
   var rowNum = read.rowNums[index + 1], w = read.width;
   var vals = rowValues.slice(0, w).map(function (v) { return v === null || v === undefined ? '' : String(v); });
@@ -279,19 +336,18 @@ function store_replaceSheetRow_(title, index, rowValues, read) {
   rg.setValues(read.types ? typed.values : [vals]);
   SpreadsheetApp.flush();
   var rows = (read.shown || csvRecordsRows_(read)).slice();
-  if (!read.types) {
-    rows[index + 1] = vals;
-    var want = textHash_(store_rowsText_(rows));
-    if (textHash_(store_rowsText_(store_sheetRows_(sh).rows)) === want) return store_rowsText_(rows);
-  } else {
-    var now = store_sheetRows_(sh).rows, others = now.slice(); others.splice(index + 1, 1); rows.splice(index + 1, 1);
-    if (now.length === read.shown.length && textHash_(store_rowsText_(others)) === textHash_(store_rowsText_(rows)) && store_sameTyped_(rg.getValues(), typed.values)) return store_rowsText_(now);
+  // read back the target row only, plus the header, its neighbours and the row count
+  var back = rg.getDisplayValues()[0];
+  if (store_editRowsSame_(sh, read, index, true) &&
+      (read.types ? store_sameTyped_(rg.getValues(), typed.values) : csvLine_(back) === csvLine_(vals))) {
+    rows[index + 1] = read.types ? back : vals;
+    return store_rowsText_(rows);
   }
   var restored = false;
   try {
     if (oldFmt) rg.setNumberFormats(oldFmt);
     rg.setValues(old); SpreadsheetApp.flush();
-    restored = textHash_(store_rowsText_(store_sheetRows_(sh).rows)) === beforeHash;
+    restored = store_editRowsSame_(sh, read, index, false);
   } catch (e) { restored = false; }
   throw err_('VERIFY_FAILED',
     restored
@@ -304,6 +360,21 @@ function store_replaceSheetRow_(title, index, rowValues, read) {
 function csvRecordsRows_(read) {
   return [read.header.slice()].concat(read.records.map(function (rec) { return read.header.map(function (h) { return rec[h]; }); }));
 }
+
+/* READ ONCE PER SAVE (28 Nov 2026: live check_log saves took 17-37 s, 10-25 s of it untimed). A Present save opened the
+ * same small lists several times (check types twice, check settings up to four times, the dog-room list once more).
+ * While one table save runs (READ_ONCE_ set by doPost around sinkHandle_), a list that the save only READS is opened
+ * once and the same read is used again. The table being written is never read this way. Outside a save, nothing
+ * changes: store_readOnce_ is store_read_. */
+var READ_ONCE_ = null;
+function store_readOnce_(title, must) {
+  if (!READ_ONCE_) return store_read_(title, must);
+  if (!Object.prototype.hasOwnProperty.call(READ_ONCE_, title)) READ_ONCE_[title] = store_read_(title, false);
+  if (!READ_ONCE_[title] && must) return store_read_(title, true);   // says plainly that it is missing
+  return READ_ONCE_[title];
+}
+/** A table that is written during the save is read fresh afterwards. */
+function store_forget_(title) { if (READ_ONCE_) delete READ_ONCE_[title]; }
 
 /** Read a table (Google Sheet or CSV). If `must` and it is missing, say so plainly. */
 function store_read_(title, must) {
@@ -347,6 +418,8 @@ function textHash_(text) {
  */
 /** Several rows in one write: all of them are saved or none are. Same guards and read-back as store_append_. */
 function store_appendMany_(title, expectedHeader, rows, read) {
+  store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
+  store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   if (!sameHeader_(read.header, expectedHeader)) {
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
@@ -390,6 +463,8 @@ function store_appendManySheet_(title, rows, read) {
 }
 
 function store_append_(title, expectedHeader, rowValues, read) {
+  store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
+  store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
@@ -441,6 +516,8 @@ function store_commit_(file, title, before, beforeHash, after, unchangedOk) {
  * `index` is the position in read.records (0 = first data row).
  */
 function store_replaceRow_(title, expectedHeader, index, rowValues, read) {
+  store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
+  store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
@@ -470,6 +547,7 @@ function store_replaceRow_(title, expectedHeader, index, rowValues, read) {
  * must be byte-identical afterwards. `index` is the position in read.records (0 = first data row).
  */
 function store_deleteRow_(title, expectedHeader, index, read) {
+  store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
@@ -539,7 +617,7 @@ function store_createEmpty_(title, header) {
  * Drive shows it, and never more than 2 minutes late. Returns { records } or null when the file does not exist.
  * A list too big to remember (over about 90 KB) is read every time, as before.
  */
-function store_readSmall_(title) {
+function store_readSmall_(title, keepSec) {
   var file = store_findOne_(title);
   if (!file) return null;
   var cache = null, at = '';
@@ -551,10 +629,10 @@ function store_readSmall_(title) {
       if (hit) { var o = JSON.parse(hit); if (o.at === at) return { records: o.records, cached: true }; }
     } catch (e) { /* unreadable: read the file */ }
   }
-  var r = store_read_(title, false);
+  var r = store_readOnce_(title, false);
   if (!r) return null;
   if (cache && at) {
-    try { var text = JSON.stringify({ at: at, records: r.records }); if (text.length < 90000) cache.put(key, text, 120); }
+    try { var text = JSON.stringify({ at: at, records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || 120); }
     catch (e) { /* remembering is only a speed-up */ }
   }
   return { records: r.records };
@@ -565,10 +643,21 @@ function store_lookups_(spec, tenantId, fields) {
   // job types were read 4 times), and a lookup only one field needs (onlyIfField) is skipped when the save does not
   // send that field (the whole job log was read for every job save, but only a note uses it). Callers that pass no
   // fields (edits) get every lookup, as before.
-  var out = {}, got = {};
+  // 1 Dec 2026 (a whole-site save spent 7.4 s here): the dog list is too big for the whole-records cache (90,000
+  // characters), so it was read in full on every save. Each lookup's own small set (ids, or id -> one column) is now
+  // kept in the script cache for 6 hours, under the file's last change time: a changed file is read again at once.
+  // SAFE ON A MISS (1 Dec 2026): Drive can report a sheet's change up to half an hour late, so a remembered set is used
+  // only when it holds every id this save sends for it. One it lacks (a dog or room added a moment ago) reads the file
+  // again before anything is refused; and a write by this script clears the remembered sets of that table at once.
+  var out = {}, got = {}, cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   for (var i = 0; i < spec.lookups.length; i++) {
     var lk = spec.lookups[i];
     if (lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()) continue;
+    var hit = store_lookupCached_(cache, lk, tenantId);
+    if (hit.set && store_lookupHasAll_(hit.set, store_lookupWanted_(spec, lk, fields))) { out[lk.name] = hit.set; continue; }
+    // a remembered set that lacks an id: the file itself is read (not the whole-records cache, which has the same lag)
+    if (hit.set) { var fresh = store_readOnce_(lk.file, false); got[lk.file] = fresh ? { records: fresh.records } : null; }
     if (!Object.prototype.hasOwnProperty.call(got, lk.file)) got[lk.file] = store_readSmall_(lk.file);
     var r = got[lk.file];
     if (!r) { out[lk.name] = null; continue; }
@@ -577,6 +666,57 @@ function store_lookups_(spec, tenantId, fields) {
       if (!rec.tenant_id || rec.tenant_id === tenantId) set[rec[lk.idCol]] = lk.valCol ? (rec[lk.valCol] || true) : true;   // valCol: keep one column (e.g. a thermometer's area_id)
     });
     out[lk.name] = set;
+    if (cache && hit.key && hit.at) {
+      try { var text = JSON.stringify({ at: hit.at, set: set }); if (text.length < 90000) cache.put(hit.key, text, 21600); }
+      catch (e) { /* remembering is only a speed-up */ }
+    }
   }
   return out;
+}
+/** The ids this save sends that a lookup must hold: every field checked against it (a list field split on |), and the
+ *  dogs of a whole-site tap for the dog list. No fields (an edit): none, so the remembered set is used as it is. */
+function store_lookupWanted_(spec, lk, fields) {
+  var want = [];
+  if (!fields || typeof fields !== 'object') return want;
+  var input = spec.input || {};
+  Object.keys(input).forEach(function (k) {
+    if (input[k] && input[k].lookup === lk.name && fields[k] != null && fields[k] !== '') want = want.concat(String(fields[k]).split('|'));
+  });
+  if (lk.name === 'subject' && fields.dog_ids) want = want.concat(String(fields.dog_ids).split('|'));
+  return want.map(function (x) { return String(x).trim(); }).filter(String);
+}
+function store_lookupHasAll_(set, want) {
+  for (var i = 0; i < want.length; i++) if (!Object.prototype.hasOwnProperty.call(set, want[i])) return false;
+  return true;
+}
+/** A write by this script to a table: its remembered lookup sets are no longer used (the next save reads it again). */
+function store_lookupForget_(title) {
+  try {
+    var c = CacheService.getScriptCache(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600);
+    var f = store_findOne_(title); if (f) c.remove('small:' + f.getId());   // and its whole-records copy (settings, small lists)
+  } catch (e) { /* only a speed-up */ }
+}
+/** A settings table (check types, check settings, check fields) for a save (1 Dec 2026: these were read in full on every
+ *  save, 1.5-3 s): through the small-list cache for up to 10 minutes under the file's change time, and cleared at once
+ *  by any write of this script to it. Drive can report a hand edit in the sheet late, so such an edit can take up to 10
+ *  minutes to apply. must: a missing table is said plainly, as before. */
+function store_readSetting_(title, must) {
+  var r = null;
+  try { r = store_readSmall_(title, 600); } catch (e) { r = null; }
+  if (!r && must) return store_readOnce_(title, true);
+  return r;
+}
+/** A lookup's set from the script cache when its file has not changed since: {set} on a hit, else {key, at} to store. */
+function store_lookupCached_(cache, lk, tenantId) {
+  if (!cache) return {};
+  try {
+    var file = store_findOne_(lk.file);
+    if (!file) return {};
+    var at = String(file.getLastUpdated().getTime());
+    var gen = cache.get('lkgen:' + lk.file) || '0';
+    var key = 'lk:' + file.getId() + ':' + gen + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId;
+    var raw = cache.get(key);
+    if (raw) { var o = JSON.parse(raw); if (o.at === at && o.set) return { set: o.set }; }
+    return { key: key, at: at };
+  } catch (e) { return {}; }
 }

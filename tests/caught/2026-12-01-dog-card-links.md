@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A dog card's room name opened the move picker, not the room, and a pup's parents were only words in the litter name | "a dog card: the room name opens the room; Move is its own button; a pup links to its dam and sire" (tests/mocked/cdhub-dog-card-links.spec.js) |

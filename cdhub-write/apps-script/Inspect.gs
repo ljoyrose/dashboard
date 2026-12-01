@@ -149,7 +149,7 @@ function inspectJobRows_(key, tenant) {
    data_from_date / data_to_date to limit the days. Newest first; a corrected record shows only as its correction. Readable
    names are added (room, job, dog) so the inspector never sees an internal id on its own. */
 var INSPECT_SITE = {
-  area_reading: { dateCols: ['taken_at', 'period_start'], extra: ['room'] },
+  area_reading: { dateCols: ['taken_at', 'period_start'], extra: ['room', 'photo'] },   // photo: the reading id when an approved kept photo exists (30 Nov 2026)
   check_log: { dateCols: ['happened_at', 'taken_at'], extra: ['job', 'room', 'dog'] }
 };
 
@@ -185,12 +185,14 @@ function inspectSiteData_(key, tenant) {
     });
   }
   var emptyOn = function (aid, day) { return !!day && empty.some(function (e) { return e.target_id === aid && inspectCovers_(e, day); }); };
+  var photos = key === 'area_reading' ? inspectPhotoMap_(tenant, todayLondon_(new Date()), replaced) : {};
   var header = f.header.slice();
   site.extra.forEach(function (c) { if (header.indexOf(c) < 0) header.push(c); });
   var recs = f.records.filter(function (r) { return (!r.tenant_id || r.tenant_id === tenant) && !replaced[r.id]; }).map(function (r) {
     var o = {};
     for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k];
     o.room = r.area_id ? (room[r.area_id] || r.area_id) : '';
+    if (key === 'area_reading') o.photo = photos[r.id] ? r.id : '';   // the reading's id: the inspector page asks for that photo; never a Drive id
     if (key === 'check_log') { o.job = job[r.check_type_id] || ''; o.dog = r.subject_id ? (dog[r.subject_id] || '') : ''; }
     o.__dam = r.litter_id ? (dam[r.litter_id] || '') : '';
     o.__day = inspectRowDay_(r, site.dateCols);
@@ -201,6 +203,63 @@ function inspectSiteData_(key, tenant) {
   recs = recs.filter(function (r) { return !r.__empty; });
   recs.sort(function (a, b) { return a.__at < b.__at ? 1 : a.__at > b.__at ? -1 : 0; });
   return { header: header, records: recs };
+}
+
+/**
+ * Kept temperature photos an inspector may see (the owner, 30 Nov 2026): reading id -> Drive file id, only where, for the
+ * same reading and photo, the evidence link, the evidence_checked link and the inspector_view link are all open today, and
+ * the reading has not been replaced by a correction. A gate ended today is already off (Withdraw is at once). The same
+ * rule as cdhub/photo-review.js on the owner's page. No row = nothing; never a guess.
+ */
+function inspectPhotoMap_(tenant, day, replaced) {
+  var out = {}, links = store_read_('BLD-links.csv', false), files = store_read_('BLD-files.csv', false);
+  if (!links || !files) return out;
+  var t = function (x) { return String(x == null ? '' : x).trim(); }, mine = function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; };
+  var drive = {}, gate = {}, kept = [];
+  files.records.forEach(function (f) { if (mine(f) && t(f.id) && t(f.drive_file_id)) drive[t(f.id)] = t(f.drive_file_id); });
+  links.records.forEach(function (l) {
+    if (!mine(l) || t(l.from_table).replace(/s$/, '') !== 'area_reading' || t(l.to_table).replace(/s$/, '') !== 'file') return;
+    if (t(l.from_date) && t(l.from_date) > day) return;
+    var role = t(l.role), to = t(l.to_date), k = t(l.from_id) + '|' + t(l.to_id);
+    if (role === 'evidence') { if (!to || to >= day) kept.push(k); return; }
+    if ((role === 'evidence_checked' || role === 'inspector_view') && (!to || to > day)) (gate[k] = gate[k] || {})[role] = true;
+  });
+  kept.forEach(function (k) {
+    var g = gate[k] || {}, rid = k.split('|')[0], fid = k.split('|')[1];
+    if (g.evidence_checked && g.inspector_view && drive[fid] && !(replaced && replaced[rid])) out[rid] = drive[fid];
+  });
+  return out;
+}
+
+/**
+ * An inspector's photo (action 'inspect_photo', {reading_id, size: 'thumb'|'full'}): the bytes of one approved kept photo,
+ * only when the link shows temperatures with the photo column ticked, the reading is one that link's read would show, and
+ * both gates are open. Every photo sent is logged in BLD-inspect_access (table area_reading_photo). Never a Drive id.
+ */
+/** Entry for action 'inspect_photo': an inspector link or visitor card only; every other code or sign-in is refused. */
+function sinkInspectPhoto_(req) {
+  var now = new Date();
+  if (!readEnabled_()) throw err_('READ_OFF', 'Reading from the records is switched off.');
+  var who = req.t ? visitCardWho_(req.t, now) : authSaver_(req);
+  if (who.role !== ROLE_INSPECTOR) throw err_('NOT_ALLOWED', 'Photos are shown here only to an inspector link.');
+  return inspectSinkPhoto_(req, who, now);
+}
+function inspectSinkPhoto_(req, who, now) {
+  var denied = err_('NOT_ALLOWED', 'This link does not show that photo.');
+  var rid = String(req.reading_id || '');
+  if (!ID_RE_.test(rid)) throw err_('BAD_REQUEST', 'Say which reading.');
+  // the same checks as a read of the temperatures list, with the photo column ticked; rows the link would not show refuse
+  var list = inspectSinkRead_({ table: 'area_reading' }, who, now, rid);
+  if (list.fields.indexOf('photo') < 0) throw denied;
+  if (!list.rows.some(function (r) { return r.photo === rid; })) throw denied;
+  var tenant = prop_(BLD.PROP.TENANT_ID), drive = inspectPhotoMap_(tenant, todayLondon_(now), null)[rid];
+  if (!drive) throw denied;
+  var file = DriveApp.getFileById(drive), blob = null;
+  if (req.size !== 'full') { try { blob = file.getThumbnail(); } catch (e) { blob = null; } }
+  if (!blob) blob = file.getBlob();
+  var bytes = blob.getBytes();
+  if (!bytes || bytes.length > 3000000) throw err_('TOO_BIG', 'This photo is too big to show here.');
+  return { reading_id: rid, mime: String(blob.getContentType() || 'image/jpeg'), data_base64: Utilities.base64Encode(bytes) };
 }
 
 /** The rows a list shows: its own file, plus the job's records when the key is also a job. null = neither exists. */
@@ -216,7 +275,7 @@ function inspectListData_(key, tenant) {
  * An inspector's read. Called by sinkRead_ once the code is known to be a live INSPECTOR code.
  * Returns the same shape as a staff read, plus `ends` (the link's end, London time).
  */
-function inspectSinkRead_(req, who, now) {
+function inspectSinkRead_(req, who, now, photoCheck) {   // photoCheck: a reading id, only from inspectSinkPhoto_, never from a request
   var key = typeof req.table === 'string' ? req.table : '';
   var denied = err_('NOT_ALLOWED', 'This link does not show that list.');
   if (!inspectListOk_(key)) throw denied;
@@ -301,7 +360,7 @@ function inspectSinkRead_(req, who, now) {
   try {
     withLock_(function () {
       store_appendMany_(INSPECT.ACCESS_FILE, INSPECT.ACCESS_COLUMNS,
-        [[newId_('iac', now), tenant, link.id, who.id, key, String(rows.length), londonIso_(now)]], access);
+        [[newId_('iac', now), tenant, link.id, who.id, photoCheck ? 'area_reading_photo' : key, photoCheck ? '1' : String(rows.length), londonIso_(now)]], access);
     });
   } catch (e) {
     throw err_('LOG_FAILED', 'This could not be shown just now, because the visit could not be recorded. Try again.');

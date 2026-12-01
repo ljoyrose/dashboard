@@ -132,10 +132,15 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await openBB(page);
       await expect(page.locator('nav.house-tabs > [data-go="breed"], nav.house-tabs > a[data-nav="breed"]')).toHaveCount(0);
       await expect(page.locator('nav.house-tabs')).not.toContainText('Calendar');
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const last = await page.locator('#bbList .bb-dog').last().boundingBox();
-      const bar = await page.locator('#bbRoot nav.bb-tabs').boundingBox();
-      expect(last.y + last.height).toBeLessThanOrEqual(bar.y + 1);
+      // 29 Nov 2026: the list draws after the heading, so scrolling at once could happen on a short page with no rows yet
+      // (the last row then sat below the bar, about 1 run in 3). Wait for every row, then scroll and measure until settled.
+      await expect(page.locator('#bbList .bb-dog')).toHaveCount(3);
+      await expect.poll(async () => {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        const last = await page.locator('#bbList .bb-dog').last().boundingBox();
+        const bar = await page.locator('#bbRoot nav.bb-tabs').boundingBox();
+        return last.y + last.height - bar.y;
+      }, { message: 'the last row ends above the Breed Better bar' }).toBeLessThanOrEqual(1);
     });
 
     test('Score tab with no dog chosen opens the first in the list; then the last dog viewed; prev and next walk the list', async ({ page }) => {
@@ -371,7 +376,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await page.goto('cdhub/');
       await signIn(page);
       await tabClick(page, '#nav button[data-go="dogs"]');
-      const card = page.locator('article.dc', { hasText: 'Test Dog One' });
+      const card = page.locator('article.dc[data-dog="sub-test-dog-1"]');
       await card.locator('section.bb-sec .bb-sechd').click();
       await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog One');
       await expect(page.locator('#bbRoot .bb-vbox')).toContainText('Breed Better verdict');
@@ -394,3 +399,26 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
     });
   });
 }
+
+// The Breed Better list and Information box show the dog card's own photo (the open main link), not the old photo cell.
+const MAIN = 'drv-photo-bb-main', OLD = 'drv-photo-bb-old';
+const photoTest = base.extend({ world: async ({}, use) => {
+  const w = world();
+  w.file(MAIN, 'main.png', '', { mimeType: 'image/png' });
+  w.file(OLD, 'old.png', '', { mimeType: 'image/png' });
+  await use(w);
+} });
+photoTest('the Breed Better list and Information show the dog card main photo, not the old photo cell @regression @live', async ({ page }) => {
+  await openBB(page);
+  await page.evaluate(([main, old]) => {
+    T['BLD-files.csv'] = (T['BLD-files.csv'] || []).concat([{ id: 'fil-pretend-main', kind: 'photo', drive_file_id: main }]);
+    T['BLD-links.csv'] = (T['BLD-links.csv'] || []).concat([{ id: 'lnk-pretend-main', from_table: 'subject', from_id: 'sub-test-dog-1', role: 'main', to_table: 'files', to_id: 'fil-pretend-main', from_date: '2026-01-01' }]);
+    CD._byId['sub-test-dog-1'].photo = old;
+    go(SHOWN, false);
+  }, [MAIN, OLD]);
+  const row = page.locator('#bbList .bb-dog[data-bb-open="sub-test-dog-1"] img[data-photo-id]');
+  await expect(row).toHaveAttribute('data-photo-id', MAIN);
+  await page.goto('cdhub/#/breed/score.sub-test-dog-1');
+  await expect(page.locator('#bbRoot .bb-infobox img[data-photo-id]')).toHaveAttribute('data-photo-id', MAIN);
+  await expect(page.locator('#bbRoot img[data-photo-id="' + OLD + '"]')).toHaveCount(0);
+});

@@ -22,3 +22,9 @@
 .ins-v { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; color: var(--ink); background: transparent; }
 .ins-pass { border-color: var(--ljr-5); } .ins-unverified { border-color: var(--ljr-6); } .ins-fail { border-color: var(--ljr-2); }
 .ins-site summary { cursor: pointer; padding: 6px 0; font-size: var(--fs-body); font-weight: 600; }
+
+/* a kept photo the breeder approved for inspectors (30 Nov 2026): small beside its reading, full width when tapped */
+.ins-photo { display: inline-block; vertical-align: middle; line-height: 0; }
+.ins-photo img { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
+.ins-photo.ins-photo-big { display: block; width: 100%; }
+.ins-photo.ins-photo-big img { width: 100%; height: auto; max-width: 640px; object-fit: contain; }

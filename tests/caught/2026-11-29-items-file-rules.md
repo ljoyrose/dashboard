@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Items proof ignored the Settings rows file.types and file.max_bytes: only photos and PDFs could be chosen, with a size limit fixed in code | "Items proof follows the Settings file rows: a Word file allowed there is offered and saved as an upload; one over file.max_bytes is refused @regression @live" (tests/mocked/cdhub-items-clickthrough.spec.js) |

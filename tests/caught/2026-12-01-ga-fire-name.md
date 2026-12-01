@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The fire and PAT contractor was written out with a person's name; the owner wants it shown as GA Fire | "Who tested offers the contractor as GA Fire, and choosing it saves the note "by GA Fire" @regression @live" (tests/mocked/cdhub-items-clickthrough.spec.js) |

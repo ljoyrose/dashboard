@@ -80,8 +80,8 @@ function validateInput_(spec, fields, lookups, nowMs, opts) {
         else if (/^(false|no|0)$/i.test(v)) clean[name] = 'false';
         else errors[name] = 'Choose yes or no.';
         break;
-      case 'enum':
-        if (def.values.indexOf(v) < 0) errors[name] = 'Not one of: ' + def.values.join(', ') + '.';
+      case 'enum':   // def.match: a fixed pattern that is also allowed (time_given 'part:<code>', 29 Nov 2026)
+        if (def.values.indexOf(v) < 0 && !(def.match && def.match.test(v))) errors[name] = 'Not one of: ' + def.values.join(', ') + '.';
         else clean[name] = v;
         break;
       case 'date':
@@ -170,9 +170,11 @@ function rowValues_(columns, row) {
  * says nothing about the row and never needs to change. Existing ids are kept as they are. The second argument is
  * ignored (it was the date). Random bytes from two UUIDs, skipping their fixed version and variant digits.
  */
-function newId_(prefix) {
+function newId_(prefix, longId) {
   var chars = 'abcdefghjkmnpqrstuvwxyz23456789', raw = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  var at = [0, 2, 4, 6, 8, 10, 20, 22], id = '';
+  // longId (1 Dec 2026): 12 characters for a save that no longer reads every old id (FAST APPEND ids): a clash is then
+  // about 1 in 10^13 at 31,000 rows instead of 1 in 10^8
+  var at = longId === true ? [0, 2, 4, 6, 8, 10, 20, 22, 32, 34, 52, 54] : [0, 2, 4, 6, 8, 10, 20, 22], id = '';
   for (var i = 0; i < at.length; i++) id += chars.charAt(parseInt(raw.substr(at[i], 2), 16) % chars.length);
   return prefix + '-' + id;
 }

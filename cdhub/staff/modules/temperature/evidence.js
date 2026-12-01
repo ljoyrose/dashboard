@@ -10,7 +10,7 @@
  *
  * With the setting off, this file is never loaded and nothing changes: module.js still keeps no picture.
  * With it on, after a reading is saved the person is offered "Take photo" (the live camera, one still) or
- * "Choose photo" (a picture already on the phone, e.g. for an earlier reading). Skipping is always allowed: the
+ * "Choose photo or PDF" (a picture or PDF already on the phone, e.g. for an earlier reading). Skipping is always allowed: the
  * reading is saved either way. The photo goes through the save script only:
  *   file_add  (kind photo, image/jpeg)  -> stored in the private Shared Drive folder FILES_FOLDER_ID, one BLD-files row
  *   link_add  area_reading/<reading id> -> files/<file id>, role evidence
@@ -62,7 +62,7 @@
   /**
    * Offer to keep a photo for one saved reading.
    * o: save (BLDSave instance: act, linkAdd), readingId, day (YYYY-MM-DD), areaLabel, past (an earlier reading:
-   *    no live thermometer, so only Choose photo)
+   *    no live thermometer: Take photo is for the paper it came from; Choose photo or PDF as well)
    * Returns stop(): turns the camera off if it is open.
    */
   function offer(host, o) {
@@ -71,7 +71,7 @@
     return P.offer(host, {
       send: P.staffSender(o.save), fromTable: o.fromTable || 'area_reading', fromIds: o.fromIds || [o.readingId], day: o.day, past: o.past,
       name: o.fileName || 'thermometer.jpg', source: o.source || ('Temperature reading' + (o.areaLabel ? ', ' + o.areaLabel : '')), cls: 'tg-evidence',
-      title: o.title || 'Photo for the records',
+      title: o.title || 'Photo for the records', photo: o.photo || '',
       hint: o.sub || (o.past ? 'Add the photo this reading came from.' : 'Photograph the thermometer screen before pressing CLR.'),
       camHint: 'Fit the whole thermometer in view.',
       kept: '\u2713 Photo kept with ' + what + '.',
@@ -79,5 +79,63 @@
     });
   }
 
-  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer };
+  /* ---------------------------------------------------------------- read and keep (the owner 29 Nov 2026)
+     With the setting on, the picture the numbers were read from is the record's photo: the frame the camera read
+     (grab, called by module.js at the moment the read is steady), or a photo chosen from the phone (chooser), which is
+     read here and then kept. The picture is held in memory only until the reading is saved, then offer({photo}) sends it. */
+  function grab(video) {
+    var P = helper();
+    return video && video.videoWidth ? P.toJpeg(video, video.videoWidth, video.videoHeight) : '';
+  }
+  /** Read MAX and MIN off a still picture: the whole picture, then centred crops (the thermometer may be small in it). */
+  function readStill(img, R, out) {
+    var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+    out = out || {}; out.why = [];
+    var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = null;
+    [[0, 0, 1, 1], [0.1, 0.1, 0.8, 0.8], [0.2, 0.2, 0.6, 0.6], [0.1, 0.25, 0.8, 0.5]].some(function (b) {
+      var sw = W0 * b[2], sh = H0 * b[3], W = 480, H = Math.max(40, Math.round(W * sh / sw));
+      c.width = W; c.height = H;
+      g.drawImage(img, W0 * b[0], H0 * b[1], sw, sh, 0, 0, W, H);
+      var gray = R.toGray(g.getImageData(0, 0, W, H).data, W, H);
+      g.clearRect(0, 0, W, H);
+      // a still has no live frames to agree: readThermoGray needs the same pair at several small tilts (never a guess)
+      var r = R.readThermoGray ? R.readThermoGray(gray, W, H) : null;
+      if (r && r.max !== null) got = { max: r.max, min: r.min };
+      else if (r) out.why.push('crop ' + b.join(',') + ': ' + (r.debug || r.reason));   // which step failed, for support
+      return !!got;
+    });
+    c.width = 0; c.height = 0;
+    return got;
+  }
+  /** A "Choose photo" button and its hidden picker. onPicked({photo, read}) or onPicked({error}). */
+  function chooser(R, onPicked) {
+    var input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.hidden = true;   // the phone offers its gallery, not its camera app
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn quiet'; btn.textContent = 'Choose photo';
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0]; input.value = '';
+      if (f) readFile(f, R, onPicked);
+    });
+    return { button: btn, input: input };
+  }
+  /** One picked picture: onPicked({photo, read}) (read = {max, min} or null), or onPicked({error}). */
+  function readFile(f, R, onPicked) {
+    var rd = new FileReader(), img = new Image();
+    rd.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
+    rd.onload = function () {
+      img.onload = function () {
+        img.onload = img.onerror = null;
+        var out = {}, iw = img.naturalWidth, ih = img.naturalHeight, photo = helper().toJpeg(img, iw, ih), read = R ? readStill(img, R, out) : null;
+        img.src = '';
+        onPicked({ photo: photo, read: read, why: read ? '' : 'photo ' + iw + 'x' + ih + ' || ' + (out.why || []).join(' || ') });
+      };
+      img.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  }
+
+  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill };
 }));

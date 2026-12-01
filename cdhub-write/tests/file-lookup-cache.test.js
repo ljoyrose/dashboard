@@ -76,6 +76,20 @@ test('a save returns how long its steps took (numbers only), and ?status=1 lists
   assert.ok(!/@|tenant|area-|rdg-/.test(words), 'no data or names in the timings: ' + words);
 });
 
+// 1 Dec 2026: ten reads in a row pushed every save out of the one list of 10 timings, so a live check had no save to time.
+test('?status=1 keeps save timings and read timings apart: twelve reads after a save never push the save out @regression', () => {
+  const { req } = require('./harness');
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
+  assert.equal(post(req(env, {})).ok, true);
+  for (let i = 0; i < 12; i++) post({ v: 1, action: 'read', code: env.codes.staff, table: 'area' });
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.equal(st.lastSaveTimings.length, 1, JSON.stringify(st.lastSaveTimings));
+  assert.equal(st.lastSaveTimings[0].table, 'area_reading');
+  assert.equal(st.lastReadTimings.length, 10);
+  assert.ok(st.lastReadTimings.every((t) => t.table === 'action:read'));
+});
+
 test('a refused save is listed in ?status=1 with its reason, table, room and slot, but no code, token or name', () => {
   const { req } = require('./harness');
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });

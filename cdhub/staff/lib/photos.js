@@ -8,11 +8,11 @@
 var BLDPhotos = (function () {
   'use strict';
   function ymd(v) { var s = String(v == null ? '' : v).slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
-  /** Dog photo links are stored as subject or subjects. Either name is the same dog list. */
+  /** Table names are compared without a plural s: dog links are stored as subject or subjects, item links as item or
+      items. Either spelling is the same list. */
   function sameTable(a, b) {
-    a = String(a || ''); b = String(b || '');
-    if (a === b) return true;
-    return (a === 'subject' || a === 'subjects') && (b === 'subject' || b === 'subjects');
+    a = String(a || '').replace(/s$/, ''); b = String(b || '').replace(/s$/, '');
+    return a === b;
   }
   function on(r, day) { var f = ymd(r.from_date), t = ymd(r.to_date); return (!f || f <= day) && (!t || day <= t); }
   function stamp(r) { return String(r.set_on || r.created_at || ''); }
@@ -105,6 +105,18 @@ var BLDPhotos = (function () {
     if (removedFromGallery(rec, { drive_file_id: c })) return '';
     return c;
   }
+  /**
+   * The photo a record shows: the open main link when it is a photo with a Drive id, else the first gallery photo with
+   * a Drive id (the gallery is newest first, so this is the latest one). null when there is none. Used where the main
+   * photo falls back to the latest gallery photo (items); the dog card keeps its own rule (shownPhoto with the photo cell).
+   */
+  function mainOrLatest(rec) {
+    rec = rec || {};
+    var m = rec.main;
+    function photo(f) { return !!f && (f.kind === 'photo' || (!f.kind && /^image\//.test(String(f.mime || '')))) && !!fileDrive(f); }
+    if (photo(m) && !removedFromGallery(rec, m)) return m;
+    return (rec.gallery || []).filter(photo)[0] || null;
+  }
   /** A safe web address for a link file: http(s) only, else ''. */
   function safeUrl(u) { u = String(u || '').trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; }
   /* Photo turn (15 Nov 2026): the stored picture is never changed. Turning a photo is an owner setting row in the one
@@ -142,6 +154,6 @@ var BLDPhotos = (function () {
     if (deg === 180) return 'transform:rotate(180deg)';
     return 'position:absolute;top:50%;left:50%;width:' + h + 'px;height:' + w + 'px;max-width:none;transform:translate(-50%,-50%) rotate(' + deg + 'deg)';
   }
-  return { forRecord: forRecord, label: label, safeUrl: safeUrl, shownPhoto: shownPhoto, fileDrive: fileDrive, rotation: rotation, rotateKey: rotateKey, turned: turned, turnStyle: turnStyle };
+  return { forRecord: forRecord, sameTable: sameTable, mainOrLatest: mainOrLatest, label: label, safeUrl: safeUrl, shownPhoto: shownPhoto, fileDrive: fileDrive, rotation: rotation, rotateKey: rotateKey, turned: turned, turnStyle: turnStyle };
 }());
 if (typeof module !== 'undefined') module.exports = BLDPhotos;

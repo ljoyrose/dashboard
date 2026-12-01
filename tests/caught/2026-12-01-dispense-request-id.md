@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A medicine dose resent more than 6 hours after its first try (the script's request cache) would have been saved twice: twice-daily doses rule out matching by content | node test in cdhub-write/tests/dispense.test.js: with a request_id column, each dose keeps its request id and a resend after the cache has expired is not a second row @regression |

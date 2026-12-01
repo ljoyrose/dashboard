@@ -71,6 +71,8 @@
         days[at[d]].rows.push(fields.map(function (c) {
           var v = r[c];
           if (isDateCol(c) && /_at$/.test(c)) return { label: words(c), value: time(v) || day(v) };   // the day is the heading
+          // 30 Nov 2026: a kept photo the breeder approved for inspectors; the value is the reading it belongs to
+          if (c === 'photo') return { label: 'Photo', value: '', photo: /^[A-Za-z0-9_\-]{3,64}$/.test(txt(v)) ? txt(v) : '' };
           return { label: words(c), value: show(c, v) };
         }));
       });
@@ -239,7 +241,10 @@
         det.appendChild(el('summary', '', d.day + ' (' + d.rows.length + ')'));
         d.rows.forEach(function (cells) {
           var row = el('div', 'ins-row');
-          cells.forEach(function (c) { if (c.value === '') return; var s = el('span'); s.appendChild(el('b', '', c.label + ' ')); s.appendChild(document.createTextNode(c.value)); row.appendChild(s); });
+          cells.forEach(function (c) {
+            if (c.photo) { var a = el('a', 'ins-photo'); a.href = '#'; a.setAttribute('data-ins-photo', c.photo); a.setAttribute('aria-label', 'Photo kept with this reading'); a.appendChild(el('span', '', 'Photo')); row.appendChild(a); return; }
+            if (c.value === '') return; var s = el('span'); s.appendChild(el('b', '', c.label + ' ')); s.appendChild(document.createTextNode(c.value)); row.appendChild(s);
+          });
           det.appendChild(row);
         });
         sec.appendChild(det);
@@ -260,7 +265,7 @@
     /* clear the link from the address bar and history at once */
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
     if (!link) { message(screen, 'This link is not complete. Ask the breeder to send it again.'); return; }
-    var save = root_BLDSave().create({ scriptUrl: link.script, localStorage: null, sessionStorage: null });
+    var save = root_BLDSave().create({ scriptUrl: link.script, localStorage: null, sessionStorage: null }), scriptUrl = link.script;
     save.setCode(link.code, false);
     link = null;
     message(screen, 'Loading…');
@@ -289,8 +294,29 @@
       var shows = L ? L.showsFor(null, 'inspector', '', lv) : { records: true, grades: true, due_dates: true };
       shows.grades = true; shows.records = true;
       if (ok) render(screen, res, ends, notShared, shows);
-      save.clearCode();
+      // the approved photos, one at a time, while the code is still held in memory; then the code is forgotten
+      return (ok ? photos(screen, scriptUrl, save.getCode()) : Promise.resolve()).then(function () { save.clearCode(); scriptUrl = ''; });
     });
+  }
+  /** Each approved photo as a small picture that opens full size. Only bytes come back (never a Drive address); a photo the
+   *  script refuses stays as the word Photo. The pictures live in this tab only and go when it closes. */
+  function photos(screen, url, code) {
+    var links = Array.prototype.slice.call(screen.querySelectorAll('[data-ins-photo]'));
+    return links.reduce(function (p, a) {
+      return p.then(function () {
+        return fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ v: 1, action: 'inspect_photo', code: code, reading_id: a.getAttribute('data-ins-photo'), size: 'full' }) })
+          .then(function (r) { return r.json(); }).then(function (j) {
+            var d = j && j.ok && j.result;
+            if (!d || !/^image\/(jpeg|png|webp)$/.test(d.mime || '') || !/^[A-Za-z0-9+/]+=*$/.test(d.data_base64 || '')) return;
+            var src = 'data:' + d.mime + ';base64,' + d.data_base64, img = el('img');
+            img.alt = 'Photo kept with this reading'; img.src = src; img.width = 56; img.height = 56;
+            a.textContent = ''; a.appendChild(img);
+            a.setAttribute('aria-expanded', 'false');
+            a.addEventListener('click', function (e) { e.preventDefault(); var on = a.classList.toggle('ins-photo-big'); a.setAttribute('aria-expanded', on ? 'true' : 'false'); });   // full size in place, tap again for small
+          }).catch(function () { /* stays as the word Photo */ });
+      });
+    }, Promise.resolve());
   }
   function title(k) { var L = LISTS.concat(SITE).filter(function (x) { return x.key === k; })[0]; return L ? L.title : k; }
   function root_BLDSave() { return (typeof self !== 'undefined' ? self : this).BLDSave; }

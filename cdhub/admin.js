@@ -117,10 +117,34 @@ var AdminView = (function () {
     return best ? best.v : staffPublicBase();
   }
   function hostOf(url) { return String(url || '').replace(/^https?:\/\/([^/]+).*$/, '$1'); }
+  /* The owner page (29 Nov 2026): the save address opens to anyone, so Google does not say who is looking and the page said
+     "for the kennel owner" to the owner. The owner page is a second deployment of the same save script (run as the person
+     opening it, owner only), so it shares the script's settings and codes. Its address is kept on this phone only
+     (cdhub.owner.url), entered once below. With none, the links say so instead of opening a page that turns the owner away. */
+  var OWNER_URL_KEY = 'cdhub.owner.url', EXEC_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
+  function ownerUrl() { var u = ls(OWNER_URL_KEY); return EXEC_RE.test(u) ? u : ''; }
   function ownerPage(v, label, section) {
-    var u = scriptUrl();
-    return u ? '<a class="btn" href="' + v.esc(u + '?page=approve' + (section ? '&section=' + section : '')) + '" target="_blank" rel="noopener">' + (label || 'Open owner page') + '</a>'
+    var u = ownerUrl();
+    if (u) return '<a class="btn" href="' + v.esc(u + '?page=approve' + (section ? '&section=' + section : '')) + '" target="_blank" rel="noopener">' + (label || 'Open owner page') + '</a>';
+    return scriptUrl() ? '<span class="mut" data-owner-url-missing>Owner page link not set up yet. Add it in Settings.</span>'
       : '<span class="mut">No save address in this browser. <button type="button" class="cb" data-go="round">Set it up</button></span>';
+  }
+  function ownerUrlForm(v) {
+    var u = ownerUrl();
+    return '<div class="adm-owner-url" data-owner-url-form><label for="admOwnerUrl">Owner page address</label> '
+      + '<input id="admOwnerUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" value="' + v.esc(u) + '"> '
+      + '<button type="button" class="btn" data-owner-url-save>Save</button>'
+      + '<p class="mut help">The owner deployment of the save script (it runs as you, only you can open it). Kept on this phone only.</p>'
+      + '<p class="mut" role="status" data-owner-url-msg></p></div>';
+  }
+  function saveOwnerUrl(btn) {
+    var box = btn.closest('[data-owner-url-form]'), inp = box && box.querySelector('#admOwnerUrl'), msg = box && box.querySelector('[data-owner-url-msg]');
+    var u = String(inp && inp.value || '').trim();
+    function say(t) { if (msg) msg.textContent = t; }
+    if (u && !EXEC_RE.test(u)) { say('That is not a save script address. It starts https://script.google.com/ and ends /exec.'); return false; }
+    if (u && u === scriptUrl()) { say('That is the save address. The owner page needs its own address: the owner deployment.'); return false; }
+    try { if (u) localStorage.setItem(OWNER_URL_KEY, u); else localStorage.removeItem(OWNER_URL_KEY); } catch (e) { say('This browser could not keep it.'); return false; }
+    return true;
   }
   function steps(list) { return '<ol class="adm-steps">' + list.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>'; }
 
@@ -447,7 +471,7 @@ var AdminView = (function () {
     var groups = [], seen = {};
     CARDS.forEach(function (c) { if (!seen[c[4]]) { seen[c[4]] = 1; groups.push(c[4]); } });
     var html = '<h2 class="adm-h">' + icon('shield') + ' Settings <span class="adm-lock">Only you</span></h2>'
-      + '<p class="adm-script">' + ownerPage(v, 'Script page') + '</p>';   // the owner 15 Nov 2026: always one tap to the owner page
+      + '<p class="adm-script">' + ownerPage(v, 'Script page') + '</p>' + ownerUrlForm(v);   // the owner 15 Nov 2026: always one tap to the owner page
     groups.forEach(function (g) {
       html += '<h3 class="adm-g">' + g + '</h3><div class="adm-grid">' + CARDS.filter(function (c) { return c[4] === g; }).map(function (c) {
         var open = S.open === c[0];
@@ -552,9 +576,10 @@ var AdminView = (function () {
     AdminView._v = v;
     if (bound) return; bound = true;
     document.addEventListener('click', function (e) {
-      var t = e.target.closest && e.target.closest('[data-adm-open],[data-adm-aud],[data-adm-cell],[data-adm-qr],[data-adm-future],[data-ck-save],[data-ck-keep],[data-ck-add]');
+      var t = e.target.closest && e.target.closest('[data-adm-open],[data-adm-aud],[data-adm-cell],[data-adm-qr],[data-adm-future],[data-ck-save],[data-ck-keep],[data-ck-add],[data-owner-url-save]');
       if (!t || !AdminView._v) return;
       var d = t.dataset;
+      if (t.hasAttribute('data-owner-url-save')) { if (saveOwnerUrl(t)) AdminView._v.rerender(); return; }
       if (d.ckAdd) {
         var host = t.closest('.adm-set');
         host = host && host.querySelector('[data-ck-bands]');

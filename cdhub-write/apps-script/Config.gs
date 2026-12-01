@@ -74,12 +74,16 @@ var BLD = {
     // Report 9 Nov 2026: how long records are kept is user-set per section (BLD-retention_setting rows); with no row for
     // a section, the legal period, else this many years. Used only as that fallback.
     RETENTION_DEFAULT_YEARS: 6,
-    REQUEST_CACHE_SEC: 86400,   // 24 h: the phone may resend for up to 23 h (OV13, 24 Nov 2026)
+    // How long a request id is remembered, so a resend is answered with the first answer. Apps Script's cache keeps an
+    // entry 21600 s (6 h) at most; a longer value is cut to 6 h without a word (29 Nov 2026: it said 86400). A phone
+    // entry older than 6 h is checked against the records before it is sent again (cdhub/staff/lib/kept-check.js).
+    REQUEST_CACHE_SEC: 21600,
     LOCK_WAIT_MS: 20000,
     MAX_BATCH_ITEMS: 200,   // a list save (add_many): a round's readings (the hub sends 20 at a time) or a Daily records import (22 Nov 2026)
     TEMP_MIN: -30,
     TEMP_MAX: 60,
     READ_MAX_ROWS: 3000,    // a read never returns more rows than this
+    READ_MAX_JOIN_ROWS: 50000,   // 29 Nov 2026: links and files are joined by id (a photo -> its file), so a read returns them whole up to this; past 3,000 the oldest rows were dropped
     READ_TAIL_ROWS: 3000,   // a read with a from-date reads only this many of the newest rows when they reach back past that date (22 Nov 2026)
     MOVES_QUEUE_DAYS: 14,   // moves queue for this many days after go-live (adminStartMovesQueue)
     CHECK_MAX_DOGS: 500     // most dogs one daily-check confirmation may list

@@ -18,11 +18,17 @@ const allSpecText = () => specFiles().map(read).join('\n');
 // Slowest shard's last measured run, in minutes. Update it when a shard gets slower: the shard timeout must stay at least 2x.
 // 27 Nov 2026, PR #856 (two lanes, 8 shards): crawl 1/4 13.7, rest 2/4 11.6, the rest 3.7-7.7.
 const SLOWEST_SHARD_MIN = 13.7;
-const GAS_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID', 'GAS_DEPLOYMENT_ID', 'GAS_STATUS_URL'];
+const GAS_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID', 'GAS_DEPLOYMENT_ID', 'GAS_STATUS_URL', 'GAS_OWNER_DEPLOYMENT_ID'];   // the last is optional
 const SAME_SUITE = /npx playwright test \$\{\{ matrix\.projects \}\} --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.of \}\}/;
 const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
 
 test.describe('Learning loop is mechanical @ci-guard', () => {
+  // 29 Nov 2026: a spec that sets allowedConsole to a plain array AND pushes to it shares one array across its tests;
+  // the second test then got a single pattern and crashed (staff-temps-speed, only when two tests shared a worker).
+  test('no spec both sets allowedConsole to a shared array and pushes to it @regression', () => {
+    const bad = specFiles().filter((f) => { const t = read(f); return /test\.use\(\{\s*allowedConsole:\s*\[/.test(t) && /allowedConsole\.push\(/.test(t); });
+    expect(bad).toEqual([]);
+  });
   const caught = () => Caught.allRows(REPO);   // the legacy TESTS.md table plus one row per file in tests/caught/ (29 Nov 2026)
 
   test('every test named in "Caught after merge" really exists', () => {
@@ -158,7 +164,7 @@ test.describe('Alarm wiring @ci-guard', () => {
     const secrets = [];
     fs.readdirSync(path.join(REPO, '.github', 'workflows')).forEach((f) => {
       // One exception: the privacy guard reads its denylist from the PRIVACY_DENYLIST secret (it can never live in this public repo).
-      // Second: the save-script publish uses exactly its six GAS_ secrets (owner decision 29 Nov 2026), and nothing else.
+      // Second: the save-script publish uses exactly its GAS_ secrets (six, plus the optional owner page one), and nothing else.
       [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
     });
     expect(secrets).toEqual([]);
@@ -342,6 +348,18 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(run('merge_group', 'refs/heads/gh-readonly-queue/main/pr-1', {})).toBe('browser=true');
   });
 
+  // 1 Dec 2026: deploy-pages looked for the package before GitHub listed it, and a job re-run added a second package of
+  // the same name to the run. One name per attempt, and a wait until it is listed before the deploy.
+  test('publish uses one package name per attempt and waits until it is listed before deploying', () => {
+    const wf = pages();
+    expect(wf).toMatch(/upload-pages-artifact@[0-9a-f]{40}[^\n]*\n\s+with:\n\s+path: _site\n\s+name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+    expect(wf).toMatch(/actions\/runs\/\$\{\{ github\.run_id \}\}\/artifacts\?name=\$NAME/);
+    expect(wf).toMatch(/deploy-pages@[0-9a-f]{40}[^\n]*\n\s+with:\n\s+artifact_name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+    expect(wf.indexOf('Wait until the package is listed')).toBeLessThan(wf.indexOf('id: deployment'));
+    expect(wf).toMatch(/publish:[\s\S]*?needs:\s*gate\n/);   // still gated
+    expect(wf).toMatch(/concurrency:\n\s+group: pages-publish\n\s+cancel-in-progress: false/);   // still one publish at a time, none cancelled
+  });
+
   test('every action in pages.yml is pinned to a full commit id', () => {
     const loose = [...pages().matchAll(/uses:\s*([^\s#]+)/g)].map((x) => x[1]).filter((u) => !/@[0-9a-f]{40}$/.test(u));
     expect(loose).toEqual([]);
@@ -371,6 +389,17 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(wf).toMatch(/browser-deps\.sh deps/);
     expect(wf).toMatch(/continue-on-error: true\n {8}run: bash tools\/ci-local\/browser-deps\.sh deps/);
     expect(wf).not.toMatch(/summary\.js smoke-results\.json &&/);
+  });
+
+  // 29 Nov 2026: a run triggered by a cancelled publish skips its job but still joined the one shared group, and its
+  // cancel-in-progress cancelled the real check in progress (run 778, the #887 deploy). A run that will skip must sit in
+  // a group of its own: the group uses the job's own run condition, and anything else gets a per-run group.
+  test('a live check that will skip cannot cancel a real one in progress @regression', () => {
+    const wf = read('.github/workflows/live-after-deploy.yml');
+    const cond = /\n {4}if: \$\{\{ (.+) \}\}\n/.exec(wf)[1];
+    const group = /\nconcurrency:\n {2}group: \$\{\{ (.+) \}\}\n/.exec(wf);
+    expect(group, 'the concurrency group is an expression').not.toBeNull();
+    expect(group[1]).toBe(`(${cond}) && 'live-after-deploy' || format('live-after-deploy-skip-{0}', github.run_id)`);
   });
 
   test('the live check after deploy listens for the new publish workflow by its exact name', () => {
@@ -413,7 +442,8 @@ test.describe('Save script publishes only after the tests, to the same deploymen
   });
   test('the publish tool updates the existing deployment and never makes a new one', () => {
     const t = read('tools/script-publish/publish.mjs');
-    expect(t).toMatch(/base \+ '\/deployments\/' \+ encodeURIComponent\(env\.GAS_DEPLOYMENT_ID\), \{ method: 'PUT'/);
+    expect(t).toMatch(/base \+ '\/deployments\/' \+ encodeURIComponent\(depId\), \{ method: 'PUT'/);
+    expect(t).toMatch(/if \(depId !== env\.GAS_DEPLOYMENT_ID && depId !== env\.GAS_OWNER_DEPLOYMENT_ID\) throw/);   // only the two named deployments
     expect(t).not.toMatch(/'\/deployments'\s*,\s*\{\s*method:\s*'POST'/);
     expect(t).not.toMatch(/base \+ '\/deployments',/);
   });

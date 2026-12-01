@@ -1,0 +1,1 @@
+| 30 Nov 2026 | A presence tap waited behind a whole round of temperatures on the hub (one queue, temperatures first), so a slow temperature save held presence back | "a presence save is answered while a slow round of temperatures is still saving: two lanes, neither waits for the other @regression @live" (tests/mocked/cdhub-never-lose.spec.js) |

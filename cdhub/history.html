@@ -42,8 +42,9 @@ a{color:inherit;text-underline-offset:2px}
 .skip:focus{left:8px}
 header.top{background:var(--frame);color:var(--frame-ink);position:sticky;top:0;z-index:20}
 h1,h2,h3,b,strong{font-weight:600}
-.btn{font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;line-height:1.2}
+.btn{font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;line-height:1.2}.btn.house-ib{min-height:0}   /* every tap target is at least 44px; the house header icon keeps the house size (1 Dec 2026) */
 header .btn{color:var(--frame-ink);background:transparent;border-color:var(--frame-line)}
+.rlink{color:inherit;text-decoration:underline;text-underline-offset:2px}.rtile .rlink{display:inline-flex;align-items:center;min-height:44px}   /* a room name opens the room (1 Dec 2026) */
 @media(hover:hover){header .btn:hover{background:var(--frame-hov);}}
 @media(max-width:544px){.btn{min-height:44px}header.top{position:static}#view-d .rscroll{display:none}.wrap{padding-bottom:170px}}   /* a phone shows the room cards only (quality review 12 Nov) */
 .boot{padding:40px 0;text-align:center;color:var(--ink);font-size:var(--fs-body)}
@@ -61,8 +62,8 @@ header .btn{color:var(--frame-ink);background:transparent;border-color:var(--fra
 .sec+.sec{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}
 .rdate{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .rdate label{font-size:var(--fs-small);color:var(--muted)}
-.rdate input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:36px}
-.rep-miss input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:40px}
+.rdate input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:44px}
+.rep-miss input{border:1px solid var(--press);border-radius:var(--radius);padding:4px 10px;font:inherit;font-size:var(--fs-small);background:var(--card);color:var(--ink);min-height:44px}
 .rtiles{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .rtile{flex:1 1 168px;max-width:280px;min-height:44px;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:var(--ink)}
 .rtile .rn{font-size:var(--fs-small);font-weight:600}
@@ -80,10 +81,10 @@ header .btn{color:var(--frame-ink);background:transparent;border-color:var(--fra
 h2.ph{font-size:var(--fs-head);margin:24px 0 2px}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px}
 .yr-row{display:flex;gap:6px;margin:0 0 12px;align-items:center;flex-wrap:wrap}
-.yr-btn{min-height:40px;font-size:var(--fs-small);font-weight:600;padding:0 12px}
+.yr-btn{min-height:44px;font-size:var(--fs-small);font-weight:600;padding:0 12px}
 .yr-btn.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .tab-row{display:flex;flex-wrap:wrap;gap:2px;background:var(--soft);padding:3px;border-radius:calc(var(--radius) + 3px);width:auto;max-width:100%;margin:0 0 16px}
-.tab{min-height:40px;padding:6px 16px;border:none;background:transparent;border-radius:var(--radius);cursor:pointer;font:600 var(--fs-small)/1 var(--house-font);color:var(--muted)}
+.tab{min-height:44px;padding:6px 16px;border:none;background:transparent;border-radius:var(--radius);cursor:pointer;font:600 var(--fs-small)/1 var(--house-font);color:var(--muted)}
 .tab.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 @media(hover:hover){.tab:not(.on):hover{color:var(--ink)}}
 .view{display:none}.view.on{display:block}
@@ -121,7 +122,7 @@ h2.ph{font-size:var(--fs-head);margin:24px 0 2px}
 .sd.comp-flag{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--ink)}.sd.comp-warn{background:var(--ink)}.sd.comp-ok{background:var(--ljr-5);opacity:.85}.sd.comp-nd{background:var(--soft)}
 /* view mode toggle */
 .vt-wrap{display:flex;gap:2px;background:var(--soft);border-radius:calc(var(--radius) + 2px);padding:2px;width:max-content;margin-bottom:12px}
-.vt-btn{padding:4px 12px;min-height:40px;border:none;background:transparent;border-radius:var(--radius);font:600 var(--fs-small)/1.4 var(--house-font);color:var(--muted);cursor:pointer}
+.vt-btn{padding:4px 12px;min-height:44px;border:none;background:transparent;border-radius:var(--radius);font:600 var(--fs-small)/1.4 var(--house-font);color:var(--muted);cursor:pointer}
 .vt-btn.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 /* compact indoor table in drill panel */
 .itable{width:100%;border-collapse:collapse;font-size:var(--fs-small);margin-top:4px}
@@ -180,11 +181,13 @@ span.miss{display:inline-block;border:1px solid var(--ljr-3);border-radius:var(-
 .rl:last-child{margin-bottom:0}
 .rl b{font-weight:600}
 .rl .note{display:block;margin-top:2px}
+.evph{display:inline-block;vertical-align:middle;line-height:0}
+.evph img{width:40px;height:40px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
 .oline{font-size:var(--fs-small);font-variant-numeric:tabular-nums;margin:0}
 .rep-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px}
 .rep-ctl label{font-size:var(--fs-small);color:var(--muted)}
-.rep-ctl select{min-height:40px;max-width:100%;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--ink);font:inherit;padding:0 8px}
-.rep-ctl .btn{min-height:40px}
+.rep-ctl select{min-height:44px;max-width:100%;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--ink);font:inherit;padding:0 8px}
+.rep-ctl .btn{min-height:44px}
 .rep-say{flex-basis:100%;margin:0;font-size:var(--fs-small);color:var(--muted)}
 .rep-say:empty{display:none}
 .rep-h{font-size:var(--fs-head);margin:0 0 4px}
@@ -284,6 +287,7 @@ var FIRST_DAY='';   /* the first day any room has a reading: nothing is missed b
 var REQ=[];         /* BLD-requirement rows (room.in_use, reading.temperature); optional until the table is switched on */
 var LINKS=[];      /* BLD-area_link rows: an old room's readings also show for the room it became (the owner 12 Nov 2026); optional */
 var THERMOS=[];     /* BLD-thermometer rows (name, area_id); optional */
+var EVID={};        /* reading id -> Drive file id of the photo kept with it (BLD-links role evidence, area_reading -> files); optional */
 
 /* ---- helpers ---- */
 var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -470,6 +474,7 @@ async function loadAreaData(){
     REQ=await optionalCsv('BLD-requirement.csv');
     THERMOS=await optionalCsv('BLD-thermometer.csv');
     LINKS=await optionalCsv('BLD-area_link.csv');
+    EVID=evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv'));
     await loadDogs();   /* the youngest dog picks an age row (puppies under 4 weeks are judged by their own row) */
     var rf=await findDriveFile('BLD-area_reading.csv');
     if(rf){
@@ -492,14 +497,14 @@ async function loadAreaData(){
         if(!AREA_DAYS[date])AREA_DAYS[date]={};
         var u=unitFor(r.area_id,r.thermometer_id);
         if(!AREA_DAYS[date][u])AREA_DAYS[date][u]={};
-        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:r.mitigation_note||'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim()};   /* by: who took it, for the print */
+        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:r.mitigation_note||'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim(),photo:EVID[r.id]||''};   /* by: who took it, for the print; photo: the kept spot-check photo */
         var was=AREA_DAYS[date][u][slot];
         /* A merged room: two old rooms' readings in one slot. Never averaged: the lowest MIN and highest MAX, so a breach stays visible. */
         /* A reading taken in the room itself wins over linked copies (same rule as Compliance, SOPS 12 Nov). */
         if(was&&!was.from.length&&v.from.length) return;
         if(was&&was.from.length&&v.from.length&&window.BLDAreaLink){
           var w=window.BLDAreaLink.widest(was,v);
-          v={min:w.min===null?'':String(w.min),max:w.max===null?'':String(w.max),note:[was.note,v.note].filter(Boolean).join(' · '),empty:was.empty&&v.empty,from:was.from.concat(v.from.filter(function(f){ return was.from.indexOf(f)<0; })),by:was.by};
+          v={min:w.min===null?'':String(w.min),max:w.max===null?'':String(w.max),note:[was.note,v.note].filter(Boolean).join(' · '),empty:was.empty&&v.empty,from:was.from.concat(v.from.filter(function(f){ return was.from.indexOf(f)<0; })),by:was.by,photo:was.photo||v.photo};
         }
         AREA_DAYS[date][u][slot]=v;
       });
@@ -629,6 +634,7 @@ function openDrill(isoDate){
   var roomsEl=el('d-rooms');
   if(rooms.length){
     el('d-rooms-inner').innerHTML=rooms.map(function(x){ return roomLine(x,true); }).join('');
+    evLoad(el('d-rooms-inner'));
     roomsEl.style.display='';
   }else{
     roomsEl.style.display='none';
@@ -747,8 +753,8 @@ function slotState(t,aid,day,slot){
   if(t&&(hasVal(t.min)||hasVal(t.max))){
     var cls=tempCls(t.min,t.max,day,unitArea(aid),t.spot), k=cls==='ok'?'in':cls==='unknown'?'nolimit':(cls==='swap'||cls==='unread')?'swap':cls==='warm'?'warm':cls==='nospot'?'nospot':'out';
     if(t.empty&&k==='out') k='eout';
-    if(cls==='unread') return {k:k, unread:true, empty:!!t.empty, lo:String(t.min==null?'':t.min).trim(), hi:String(t.max==null?'':t.max).trim(), note:t.note||'', by:t.by||''};
-    return {k:k, why:cls, empty:!!t.empty, lo:dpIndoor(t.min), hi:dpIndoor(t.max), spot:hasVal(t.spot)?dpIndoor(t.spot):'', note:t.note||'', by:t.by||''};
+    if(cls==='unread') return {k:k, unread:true, empty:!!t.empty, lo:String(t.min==null?'':t.min).trim(), hi:String(t.max==null?'':t.max).trim(), note:t.note||'', by:t.by||'', photo:t.photo||''};
+    return {k:k, why:cls, empty:!!t.empty, lo:dpIndoor(t.min), hi:dpIndoor(t.max), spot:hasVal(t.spot)?dpIndoor(t.spot):'', note:t.note||'', by:t.by||'', photo:t.photo||''};
   }
   if(t&&t.empty) return {k:'empty'};
   if(!neededOn(aid,day)) return {k:'none'};
@@ -785,7 +791,34 @@ function indoorDayClass(day){
   if(n.nolimit) return 'nolimit';
   return 'allok';
 }
-function slotHtml(label,s){
+/* 29 Nov 2026: a photo staff kept with a reading (a spot check) shows as a small thumbnail beside it, opening the full photo
+   in Drive. Links: role evidence, from area_reading (reading id) to files (files row id, its drive_file_id); an ended link
+   (to_date) is not shown. */
+function evidenceMap(links,files){
+  var byId={}, out={}, t=function(x){ return String(x==null?'':x).trim(); };
+  files.forEach(function(f){ if(t(f.id)&&t(f.drive_file_id)) byId[t(f.id)]=t(f.drive_file_id); });
+  links.forEach(function(l){
+    if(t(l.role)!=='evidence'||t(l.from_table).replace(/s$/,'')!=='area_reading'||!/^files?$/.test(t(l.to_table))||t(l.to_date)) return;
+    var d=byId[t(l.to_id)]; if(d&&t(l.from_id)) out[t(l.from_id)]=d;
+  });
+  return out;
+}
+function evThumb(label,id){
+  if(!/^[A-Za-z0-9_\-]{10,}$/.test(String(id||''))) return '';
+  return ' <a class="evph" href="https://drive.google.com/file/d/'+esc(id)+'/view" target="_blank" rel="noopener" data-ev-photo="'+esc(id)+'" aria-label="'+esc(label)+' photo kept with the reading, opens the full photo"><img alt="'+esc(label)+' photo" width="40" height="40"></a>';
+}
+/* The thumbnails' bytes come through Drive with the signed-in token (the Shared Drive is private), once per photo. */
+var EV_URL={};
+function evLoad(root){
+  (root||document).querySelectorAll('[data-ev-photo] img:not([src])').forEach(function(img){
+    var id=img.parentNode.getAttribute('data-ev-photo');
+    var p=EV_URL[id]||(EV_URL[id]=fetch(DRIVE_API+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',{headers:{'Authorization':'Bearer '+TOKEN}})
+      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(b){ return URL.createObjectURL(b); }));
+    p.then(function(u){ img.src=u; }).catch(function(){ delete EV_URL[id]; img.replaceWith(document.createTextNode('Photo')); });
+  });
+}
+function slotHtml(label,s){ var h=slotText(label,s); return h&&s.photo?h+evThumb(label,s.photo):h; }
+function slotText(label,s){
   if(s.k==='none') return '';
   if(s.k==='miss') return '<span class="warn miss">'+label+' missed</span>';
   if(s.k==='due') return '<span class="due">'+label+' due</span>';
@@ -901,7 +934,7 @@ function repRoom(R,y,m){
     var spot=[r.am.spot,r.pm.spot].filter(Boolean).join(' / ');
     var note=[r.am.note?(r.pm.note?'AM: ':'')+r.am.note:'',r.pm.note?(r.am.note?'PM: ':'')+r.pm.note:''].filter(Boolean).join(' · ');
     var bad=repBad(r.am)||repBad(r.pm);
-    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+'</td><td>'+esc(note)+'</td></tr>';
+    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo):'')+(r.pm.photo?evThumb('PM',r.pm.photo):'')+'</td><td>'+esc(note)+'</td></tr>';
   }).join('');
   return '<section class="rep-room" data-unit="'+esc(R.u)+'"><h3>'+esc(R.name)+'</h3>'
     +'<p class="rep-sum">'+R.read+' readings · lowest '+(R.lo===null?'–':dpIndoor(R.lo))+' °C · highest '+(R.hi===null?'–':dpIndoor(R.hi))+' °C · '
@@ -929,13 +962,13 @@ function buildReport(){
     +'<p class="rep-why">Each reading is judged by the limit rows in force that day. On a day a room held puppies under four weeks, the room is judged on the adult row and the bed spot on the puppy row.</p>'
     +(list.length?'<p class="rep-sum rep-all">'+list.length+(list.length===1?' room':' rooms')+' · '+t.read+' readings · '+t.out+' outside the limit · '+t.warm+' cooling actions</p>'
       +list.map(function(R){ return repRoom(R,y,m); }).join('')
-      :'<p class="sub">No readings and nothing due for '+esc(MONTHS[m]+' '+y)+'.</p>')
+      :'<p class="sub">No readings and nothing due for '+esc(MONTHS[m]+' '+y)+'.</p>'+ADD_ON_ROUND)
     +'</div>';
 }
 function repSet(month,unit){
   if(month){ var p=month.split('-'); REP.y=+p[0]; REP.m=+p[1]; }
   if(unit) REP.u=unit;
-  el('view-r').innerHTML=buildReport();
+  el('view-r').innerHTML=buildReport(); evLoad(el('view-r'));
 }
 /* MISSING SLOTS (the owner 29 Nov 2026: "need the backlog filled in"). Every slot that needed a reading and has none,
    by the same rules as every view on this page (neededOn; a room marked empty all day is covered; today's slots still
@@ -1085,17 +1118,20 @@ function buildMonthCards(y){
   });
   return '<div class="mlist">'+cards.join('')+'</div>';
 }
+/* a room name opens that room in the CD Hub (1 Dec 2026, no dead ends); a room no longer in use stays plain text */
+function roomA(x,day){ return x.aid&&roomInUse(x.aid,day)?'<a class="rlink" href="./index.html#/areas/'+encodeURIComponent(x.aid)+'" data-room-link="'+esc(x.aid)+'">'+esc(x.name)+'</a>':esc(x.name); }
+var ADD_ON_ROUND='<a class="btn" href="./index.html#/round" data-add-reading>Add a reading on The round</a>';
 function buildRound(dateStr){
   var rooms=dayRooms(dateStr);
   var dateInput='<div class="rdate"><label for="rdate">Date</label><input id="rdate" type="date" value="'+esc(dateStr)+'" onchange="setRoundDate(this.value)"></div>';
   var tiles='<div class="rtiles">'+rooms.map(function(x){
-    return '<div class="rtile"><div class="rn">'+esc(x.name)+'</div><div class="rs">'+slotHtml('AM',x.am)+'</div><div class="rs">'+slotHtml('PM',x.pm)+'</div></div>';
+    return '<div class="rtile"><div class="rn">'+roomA(x,dateStr)+'</div><div class="rs">'+slotHtml('AM',x.am)+'</div><div class="rs">'+slotHtml('PM',x.pm)+'</div></div>';
   }).join('')+'</div>';
   var cell=function(s,v){ return '<td'+(s.k==='out'||s.k==='eout'||s.k==='swap'?' class="warn"':'')+'>'+esc(v||'—')+'</td>'; };
-  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+esc(x.name)+'</td>'+cell(x.am,x.am.lo)+cell(x.am,x.am.hi)+cell(x.pm,x.pm.lo)+cell(x.pm,x.pm.hi)+'</tr>'; }).join('');
+  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+cell(x.am,x.am.lo)+cell(x.am,x.am.hi)+cell(x.pm,x.pm.lo)+cell(x.pm,x.pm.hi)+'</tr>'; }).join('');
   var table=rooms.length
     ?'<div class="rscroll" tabindex="0" role="region" aria-label="Indoor temperatures in degrees C"><table class="rtable"><thead><tr><th>Room</th><th>AM min</th><th>AM max</th><th>PM min</th><th>PM max</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    :'<p class="sub">No readings for this date.</p>';
+    :'<p class="sub">No readings for this date.</p>'+ADD_ON_ROUND;
   var out=outsideLine(dateStr);
   return dateInput
     +'<section class="sec"><h3>Indoors °C</h3>'+(rooms.length?tiles:'')+table+'</section>'
@@ -1108,7 +1144,7 @@ function openMonth(m){
 function setRoundDate(dateStr){
   ROUND_DATE=dateStr;
   var v=el('view-d');
-  if(v) v.innerHTML=buildRound(dateStr);
+  if(v){ v.innerHTML=buildRound(dateStr); evLoad(v); }
   closeDrill();
 }
 
@@ -1141,9 +1177,9 @@ function setYear(y){
   el('view-b').innerHTML=buildStrip(y);
   el('view-c').innerHTML=buildMonthCards(y);
   /* the owner 20 Nov 2026: pressing 2025 still showed today on The round. The round moves to the same day in that year. */
-  if(ROUND_DATE&&+ROUND_DATE.slice(0,4)!==y){ ROUND_DATE=sameDayIn(y,ROUND_DATE); var v=el('view-d'); if(v) v.innerHTML=buildRound(ROUND_DATE); }
+  if(ROUND_DATE&&+ROUND_DATE.slice(0,4)!==y){ ROUND_DATE=sameDayIn(y,ROUND_DATE); var v=el('view-d'); if(v){ v.innerHTML=buildRound(ROUND_DATE); evLoad(v); } }
   /* and the report to the same month in that year */
-  if(REP.y!==null&&REP.y!==y){ var mm=ds(y,REP.m,1)>TODAY_STR?+TODAY_STR.slice(5,7)-1:REP.m; REP.y=y; REP.m=mm; var r=el('view-r'); if(r) r.innerHTML=buildReport(); }
+  if(REP.y!==null&&REP.y!==y){ var mm=ds(y,REP.m,1)>TODAY_STR?+TODAY_STR.slice(5,7)-1:REP.m; REP.y=y; REP.m=mm; var r=el('view-r'); if(r){ r.innerHTML=buildReport(); evLoad(r); } }
   closeDrill();
 }
 function legend(){
@@ -1175,7 +1211,7 @@ function renderPage(){
     +'<div id="legend-wrap">'+legend()+'</div>'
     +'<div class="yr-row">'
     +yearButtons()
-    +'<a class="btn" style="min-height:40px" href="./history-archive.html">Archive</a>'
+    +'<a class="btn" style="min-height:44px" href="./history-archive.html">Archive</a>'
     +'</div>'
     +'<div class="tab-row">'
     +'<button class="tab on" onclick="setView(\'d\',this)">The round</button>'
@@ -1192,6 +1228,7 @@ function renderPage(){
     +'<div id="view-c" class="view">'+buildMonthCards(YEAR)+'</div>'
     +'<div id="view-r" class="view">'+buildReport()+'</div>';
   /* #report (CD Hub's Temps report links, and the staff Temps address) opens the report straight away */
+  evLoad(el('main'));
   if(/^#report\b/.test(location.hash||'')){ var t=el('tabReport'); if(t) setView('r',t); }
 }
 </script>

@@ -153,7 +153,7 @@
     if (opts.scriptUrl) setScriptUrl(opts.scriptUrl, false);
     else { var saved = get(local, URL_KEY); if (saved) setScriptUrl(saved, false); }
 
-    function setCode(c, keepForTab) { c = String(c || '').trim(); if (c !== inMemoryCode && typeof dropCache === 'function') dropCache(); lastRole = ''; lastName = ''; if (keepForTab !== false) put(session, CODE_KEY, c); inMemoryCode = c; if (c && typeof scheduleRetry === 'function') scheduleRetry(1000); }
+    function setCode(c, keepForTab) { c = String(c || '').trim(); if (c !== inMemoryCode && typeof dropCache === 'function') dropCache(undefined, true); /* the phone copy is tied to the code, so it stays for the same code */ lastRole = ''; lastName = ''; if (keepForTab !== false) put(session, CODE_KEY, c); inMemoryCode = c; if (c && typeof scheduleRetry === 'function') scheduleRetry(1000); }
     var inMemoryCode = get(session, CODE_KEY);
     function getCode() { return inMemoryCode; }
     var googleFn = typeof opts.google === 'function' ? opts.google : (opts.google === false ? function () { return ''; } : ownerToken);
@@ -275,7 +275,7 @@
        - A save the script refuses (a check failed) leaves the box and is listed as "Not saved" with the reason.
        - The staff code and any Google token are never kept with an entry: they are added again when it is sent. */
     var OUTBOX_KEY = 'bld.outbox', REFUSED_KEY = 'bld.outbox.refused';
-    var OUTBOX_AUTO_MS = 23 * 3600000;   // inside the script's 6-hour memory of request ids
+    var OUTBOX_AUTO_MS = 23 * 3600000;   // sent again by itself for 23 h; after 6 h (the script's longest memory of request ids) each is checked against the records first (kept-check.js)
     // Answers that mean "not this time" (no signal, script busy or switched off, not set up yet): the entry stays kept
     // and is tried again. No answer at all, or one with no code, counts the same. Every other answer from the script is
     // a refusal (the entry or the code is wrong): it leaves the box and is listed as "Not saved" with the reason.
@@ -294,15 +294,25 @@
     function outboxRead() { return jsonList(OUTBOX_KEY); }
     function outboxNotify() { outboxFns.forEach(function (f) { try { f(outboxRead().length, jsonList(REFUSED_KEY)); } catch (e) { /* a screen's listener must not stop saving */ } }); }
     function outboxWrite(a) { put(local, OUTBOX_KEY, a.length ? JSON.stringify(a) : ''); outboxNotify(); }
+    /* 29 Nov 2026: a photo or PDF (file_add) is too big to keep on the phone. The whole box is one localStorage value,
+       so a few kept photos could fill the phone's storage, and then nothing new could be kept at all. Like the CD Hub
+       outbox, an entry over KEEP_MAX is not kept: with no answer it says so plainly instead of claiming it is kept.
+       Resolves true only when the entry is really in the box (a full store is caught, not hidden). */
+    var KEEP_MAX = 60000;
     function keepEntry(body) {
       var b = JSON.parse(JSON.stringify(body)); delete b.code; delete b.google_token;
+      if (JSON.stringify(b).length > KEEP_MAX) return false;
       var all = outboxRead(), was = all.filter(function (x) { return x.id === b.request_id; })[0];
       var a = all.filter(function (x) { return x.id !== b.request_id; });
       var item = { id: b.request_id, body: b, at: new Date().toISOString() };
       if (was && was.unsure) item.unsure = true;
       a.push(item);
       outboxWrite(a);
+      return outboxRead().some(function (x) { return x.id === b.request_id; });
     }
+    var NOT_KEPT_MSG = 'No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.';
+    /** A result that would say "kept" for an entry that is not in the box says it was not saved instead. */
+    function unkept(r) { return r && r.kept ? { ok: false, code: r.code === 'NETWORK' ? 'NOT_KEPT' : r.code, kept: false, requestId: r.requestId, message: NOT_KEPT_MSG } : r; }
     /* SAVED, NOT "NOT SAVED" (OV13 22 Nov 2026: live saves took 19-60 s; the first try saved, its answer never came,
        the resend was answered DUPLICATE and the page said Not saved). A try that got no answer may have saved. When
        an entry sent again after such a try is answered DUPLICATE, its first try saved it: it counts as saved, with a
@@ -327,8 +337,17 @@
     }
     /** After an answer: saved (or already saved) and refused leave the box; anything else keeps it for another try. */
     function alreadyEnded(j) { return !!(j && !j.ok && j.code === 'NOT_ALLOWED' && /already ended/i.test(j.message || '')); }
+    /* MAY OR MAY NOT HAVE SAVED (1 Dec 2026: a live job save came back UNEXPECTED). It is never refused (the row may be
+       in the records) and never sent again blindly (a second row): it stays kept, and before the next try it is looked
+       up in the records (kept-check.js). Found = saved. */
+    function markCheckFirst(id) {
+      var a = outboxRead(), hit = false;
+      a.forEach(function (x) { if (x.id === id && !x.checkFirst) { x.checkFirst = true; x.unsure = true; hit = true; } });
+      if (hit) put(local, OUTBOX_KEY, JSON.stringify(a));
+    }
     function settle(id, j, auth) {
       if (j && (j.ok || j.code === 'DUPLICATE' || alreadyEnded(j))) { authWait = null; dropEntry(id); return true; }
+      if (j && !j.ok && j.code === 'UNEXPECTED') { markCheckFirst(id); scheduleRetry(60000); return false; }
       if (refused(j)) { refuseEntry(id, j); dropEntry(id); return true; }
       if (j && !j.ok && SIGN_IN[j.code] && auth != null) { authWait = auth; outboxNotify(); }
       scheduleRetry(60000);
@@ -349,7 +368,8 @@
     function needsSignIn() { return outboxRead().length > 0 && (!hasAuth() || authWait === authNow()); }
     /** An entry pressed while no one is signed in: kept, not sent, and goes once someone signs in. */
     function keptForSignIn(body) {
-      keepEntry(body); scheduleRetry(60000);
+      if (!keepEntry(body)) return Promise.resolve({ ok: false, code: 'NO_CODE', kept: false, signIn: true, requestId: body.request_id, message: 'Sign in again, then send this again: it is too big to keep on the phone.' });
+      scheduleRetry(60000);
       return Promise.resolve({ ok: false, code: 'NO_CODE', kept: true, signIn: true, requestId: body.request_id, message: SIGNIN_MSG });
     }
     function keptAnswer(j) { return SIGN_IN[j.code] ? { ok: false, code: j.code, kept: true, signIn: true, message: SIGNIN_MSG } : { ok: false, code: j.code, kept: true, message: KEPT_MSG }; }
@@ -360,12 +380,29 @@
         body: JSON.stringify(body)
       })).then(function (r) { return r.json(); }); });
     }
+    /* CHECK BEFORE RESEND (the owner 29 Nov 2026: 62 kept readings "not confirmed"). The script remembers a request id for
+       6 hours at most, so an entry first pressed longer ago may already be saved and a resend would save it twice.
+       kept-check.js looks for it in the records first: found = it leaves the box as saved, nothing is sent; could not
+       check = it stays kept and is not sent this time. */
+    function keptLib() {
+      if (typeof module === 'object' && module.exports) {
+        var tries = ['./kept-check.js', '../../cdhub/staff/lib/kept-check.js'];
+        for (var i = 0; i < tries.length; i++) { try { return require(tries[i]); } catch (e0) { /* the other copy of this file */ } }
+      }
+      var g = typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this);
+      return (g && g.BLDKeptCheck) || null;
+    }
     /** One kept entry, sent with its own request id and the code held now. Never sent twice at once from this page. */
     function sendKept(item) {
       if (inFlight[item.id]) return inFlight[item.id];
-      var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
-      var p = oneAtATime(function () { return postOnce(body); })
-        .then(function (j) { settle(item.id, answerFor(item.id, j), auth); }, function () { markUnsure(item.id); scheduleRetry(60000); });
+      var K = keptLib(), checkFirst = !!(K && K.needsCheck(item, Date.now()));
+      var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }) : Promise.resolve('missing')).then(function (state) {
+        if (state === 'found') { authWait = null; dropEntry(item.id); dropCache(item.body.table); return; }
+        if (state === 'unknown') { scheduleRetry(60000); return; }
+        var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
+        return oneAtATime(function () { return postOnce(body); })
+          .then(function (j) { settle(item.id, answerFor(item.id, j), auth); }, function () { markUnsure(item.id); scheduleRetry(60000); });
+      });
       inFlight[item.id] = p;
       var off = function () { delete inFlight[item.id]; };
       p.then(off, off);
@@ -418,6 +455,36 @@
     var wakeDoc = opts.document || (autoOn ? document : null), wakeWin = opts.window || (autoOn ? win : null);
     if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (!wakeDoc.hidden) flush(); });
     if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pageshow', function () { flush(); });
+    /* SEND ON HIDE (27 Nov 2026): a save in flight when the phone locks or the page goes to the background can be dropped,
+       and nothing else is sent until the page is shown again. As the page is hidden, every kept entry is handed to the
+       browser with keepalive, which it delivers even after the page is hidden. Same request id, so the script answers a
+       repeat with the first answer and never saves twice. Nothing is taken out of the box here: the entry is marked as
+       "may have saved" and leaves on the next normal send. Only small entries go (no photos), under the browser's
+       64 KB keepalive limit, as plain text like every save (no pre-flight). A keepalive that fails changes nothing. */
+    var HIDE_ONE_MAX = 8000, HIDE_ALL_MAX = 60000;
+    // The script remembers a request id for 6 h at most (Apps Script's cache limit), so an older entry sent blind could
+    // save twice. Those wait for the next normal send, which checks the records first (kept-check.js).
+    var HIDE_MAX_AGE_MS = 6 * 3600000;
+    function sendOnHide() {
+      if (!scriptUrl || !doFetch || !hasAuth() || authWait === authNow()) return 0;
+      var now = Date.now(), a = outboxRead(), total = 0, n = 0, marked = false;
+      a.forEach(function (x) {
+        if (now - Date.parse(x.at) >= Math.min(OUTBOX_AUTO_MS, HIDE_MAX_AGE_MS)) return;
+        var text = JSON.stringify(withGoogle(Object.assign({}, x.body, { code: getCode() })));
+        if (text.length > HIDE_ONE_MAX || total + text.length > HIDE_ALL_MAX) return;   // waits for the next normal send
+        total += text.length; n++;
+        if (!x.unsure) { x.unsure = true; marked = true; }
+        try {
+          Promise.resolve(doFetch(scriptUrl, { method: 'POST', keepalive: true, redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: text }))
+            .then(null, function () { /* stays kept */ });
+        } catch (e) { /* stays kept */ }
+      });
+      if (marked) put(local, OUTBOX_KEY, JSON.stringify(a));
+      return n;
+    }
+    outbox.sendOnHide = sendOnHide;
+    if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (wakeDoc.hidden) sendOnHide(); });
+    if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pagehide', function () { sendOnHide(); });
     var KEPT_MSG = 'No answer yet. It is kept on this phone and sent again by itself, so do not type it again.';
 
     /** Plain-English state for the banner and for disabling buttons. */
@@ -641,7 +708,7 @@
       var body = withGoogle({ v: 1, request_id: requestId || newRequestId(), code: getCode(), action: action, fields: fields || {} });
       if (!hasAuth()) return keptForSignIn(body);
       var auth = authNow();
-      keepEntry(body);
+      var inBox = keepEntry(body);
       var sent = oneAtATime(function () { return busyRetry(function () { return sendWithRenew(body); }); }, onTurn);
       inFlight[body.request_id] = sent;
       var off = function () { delete inFlight[body.request_id]; };
@@ -650,9 +717,11 @@
         j = answerFor(body.request_id, j);
         if (!settle(body.request_id, j, auth) && j && j.ok === false) j = keptAnswer(j);
         if (j && j.ok) { dropCache(); var res = j.result || {}; res.ok = true; res.requestId = body.request_id; res.message = 'Saved.'; return res; }
-        return { ok: false, code: (j && j.code) || 'UNEXPECTED', kept: !!(j && j.kept), signIn: !!(j && j.signIn), message: (j && j.message) || 'Something went wrong.', fields: j && j.fields, requestId: body.request_id };
+        var out = { ok: false, code: (j && j.code) || 'UNEXPECTED', kept: !!(j && j.kept), signIn: !!(j && j.signIn), message: (j && j.message) || 'Something went wrong.', fields: j && j.fields, requestId: body.request_id };
+        return inBox ? out : unkept(out);
       }).catch(function () {
         markUnsure(body.request_id);
+        if (!inBox) return unkept({ kept: true, code: 'NETWORK', requestId: body.request_id });
         scheduleRetry(60000);
         return { ok: false, code: 'NETWORK', kept: true, requestId: body.request_id, message: KEPT_MSG };
       });
@@ -675,8 +744,34 @@
     var READ_TIMEOUT_MS = opts && typeof opts.readTimeoutMs === 'number' ? opts.readTimeoutMs : 45000;
     var SHORT_MS = 120000, SHORT = { area_reading: 1, check_log: 1, guest_reading: 1, sensor_reading: 1, check_value: 1 };
     var kept = {}, inflight = {};
+    /* 1 Dec 2026 (the owner, answer A): the room, thermometer and tag lists are ALSO kept on the phone, so the first
+       screen after the page was closed shows at once on a poor signal. The phone copy is shown first and a fresh read
+       replaces it on every open, so a retired room drops off at the next open. It is tied to this staff code (a short
+       fingerprint, never the code), is forgotten on a new code, sign out or any save to that list, and is not used
+       after 7 days. Only these three lists; never readings, records or anything about a dog or a person. */
+    var PHONE = { area: 1, thermometer: 1, qr_tag: 1 }, PHONE_PREFIX = 'bld.lists.v1.', PHONE_MAX_MS = 7 * 86400000;
+    function codeTag() {
+      var c = getCode(), h = 5381;
+      if (!c) return 'google';
+      for (var i = 0; i < c.length; i++) h = ((h * 33) ^ c.charCodeAt(i)) >>> 0;
+      return h.toString(36);
+    }
+    function phoneGet(tableKey) {
+      var raw = get(local, PHONE_PREFIX + tableKey), e = null;
+      try { e = raw ? JSON.parse(raw) : null; } catch (x) { e = null; }
+      if (!e || e.tag !== codeTag() || !e.res || !(Date.now() - e.at < PHONE_MAX_MS)) return null;
+      return e;
+    }
+    function phonePut(tableKey, res) {
+      if (!PHONE[tableKey]) return;
+      // the list only: never the staff member's name or role, which ride on the same reply
+      var keep = { ok: true, table: res.table, fields: res.fields, rows: res.rows, count: res.count, scope: res.scope };
+      try { put(local, PHONE_PREFIX + tableKey, JSON.stringify({ tag: codeTag(), at: Date.now(), res: keep })); } catch (x) { /* full: skip */ }
+    }
+    function phoneDrop(tableKey) { Object.keys(PHONE).forEach(function (t) { if (!tableKey || t === tableKey) put(local, PHONE_PREFIX + t, ''); }); }
     function cacheKey(tableKey, filter) { return tableKey + '|' + (filter ? JSON.stringify(filter) : ''); }
-    function dropCache(tableKey) {
+    function dropCache(tableKey, keepPhone) {
+      if (!keepPhone) phoneDrop(tableKey);
       if (!tableKey) { kept = {}; return; }
       Object.keys(kept).forEach(function (k) { if (k.split('|')[0] === tableKey) delete kept[k]; });
     }
@@ -717,13 +812,17 @@
       var k = cacheKey(tableKey, filter), e = kept[k];
       if (e && !(o && o.fresh) && (!SHORT[tableKey] || Date.now() - e.at < SHORT_MS)) return Promise.resolve(e.res);
       if (inflight[k]) return inflight[k];
+      // the phone copy answers at once (and for every screen this session) while the fresh read below replaces it
+      var ph = !filter && PHONE[tableKey] && !(o && o.fresh) ? phoneGet(tableKey) : null;
+      if (ph) kept[k] = { res: Object.assign({}, ph.res, { fromPhone: true }), at: ph.at };
       var p = readOnce(tableKey, filter).then(function (res) {
         delete inflight[k];
-        if (res.ok) kept[k] = { res: res, at: Date.now() };
+        if (res.ok) { kept[k] = { res: res, at: Date.now() }; if (!filter) phonePut(tableKey, res); }
+        else if (res.code !== 'NETWORK' && res.code !== 'TIMEOUT') { phoneDrop(tableKey); if (ph) delete kept[k]; }   // refused (e.g. code no longer allowed): forget the phone copy
         return res;
       });
       inflight[k] = p;
-      return p;
+      return ph ? Promise.resolve(kept[k].res) : p;
     }
 
     /**

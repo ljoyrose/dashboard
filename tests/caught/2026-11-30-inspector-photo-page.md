@@ -1,0 +1,1 @@
+| 30 Nov 2026 | An inspector link could not show any kept temperature photo (no sign-in, private Drive); the Owner ruled approved photos may be shown, as bytes only | "inspector photo @regression @live: an approved photo shows small beside its reading" (tests/mocked/inspect-photo.spec.js) |

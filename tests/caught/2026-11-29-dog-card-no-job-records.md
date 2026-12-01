@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The dog card listed every job record for the dog, mostly whole-site and all-dogs rows, so it was long and not useful | "the dog card has no job records section" (tests/mocked/cdhub-jobs.spec.js) |

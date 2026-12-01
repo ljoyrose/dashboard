@@ -16,6 +16,7 @@ const tables = {
   check_type: 'cdhub-sop-records › an SOP with no linked check still records Checked today',
   check_field: { none: 'no page sends it (owner setup rows only)', owner: 'unowned' },
   check_value: { none: 'written only inside a check_log save with form answers', owner: 'covered by check_log' },
+  dispense: 'cdhub-meds-save-path › a medicine dose is saved through the save script, not by rewriting the Drive file',
   check_log: 'staff-jobs › a dog scan shows that dog\'s jobs, groups them, and one tap saves as scanned',
   readings: 'cdhub-items-clickthrough › kennel, UK: a PAT with an outside reading',
   items: 'cdhub-items-clickthrough › add an item with room, start date and photo link',
@@ -23,7 +24,7 @@ const tables = {
   occupancy: 'cdhub-round › a saved move shows the dog in its new room',
   occupancy_out: 'cdhub-dog-card-room › a pup with no room has Place on its card',
   area_access: 'cdhub-round › a room sign opens the room: its dogs, the flap buttons',
-  qr_tag: { none: 'made by the Print page while it prints cards with no code; no test drives that yet', owner: 'unowned (save audit follow-up)' },
+  qr_tag: 'staff-setup-qr › thermometer cards: one per thermometer',   // the Print page saves a code for a card that has none
   code_vaults: 'code-vault-page › first use: the password is set twice',
   occupancy_check: 'staff-where-find › All the rest unmoved saves one occupancy_check',
   check_setting: 'cdhub-admin › Check settings saves times a day and feeding age bands as breeding rules',
@@ -33,7 +34,12 @@ const tables = {
   household: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
   household_member: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
   subject_owner: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
-  sale: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' }
+  sale: { none: 'the hub button is hidden: config cdhub.enquiriesWrites is false', owner: 'owner (config switch)' },
+  fit_to_breed: { none: 'off until TABLE_ON_fit_to_breed is set; the Breed Better form that sends it (PR 911) adds its @live test', owner: 'owner (script switch)' },
+  inspection: { none: 'off until TABLE_ON_inspection is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  finding: { none: 'off until TABLE_ON_finding is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  credential: { none: 'off until TABLE_ON_credential is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  credential_version: { none: 'off until TABLE_ON_credential_version is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' }
 };
 
 // Actions on a table save (Sink.gs) and the dog-card, file, link, visit and score actions (Web.gs doPost). "read" is not a save.
@@ -41,7 +47,7 @@ const actions = {
   add: 'staff-jobs › a dog scan shows that dog\'s jobs, groups them, and one tap saves as scanned',
   add_site: 'cdhub-job-calendar › Compliance opens with a calendar per daily job',
   add_session: 'cdhub-dog-card-1112 › Round present saves a check_log row',
-  add_many: 'cdhub-never-lose › temps first: a kept temperature reading is sent before older kept Present rows',
+  add_many: 'cdhub-never-lose › temps never wait for Present rows: a kept temperature reading goes in its own lane',
   correct: { none: 'no page sends it; corrections are sent as a corrects_id field (see the save audit, Present correction)', owner: 'unowned' },
   weighing: 'cdhub-dog-card-add-in-place › no weight: Add weight opens inside the card',
   vaccination: 'cdhub-dog-card-1112 › Add vaccination sends one row',
@@ -59,10 +65,10 @@ const actions = {
   grant_give: 'cdhub-visits › Give a visit by card, now for X hours',
   grant_end: 'cdhub-visits › End now needs a reason, sends grant_end',
   grant_type_save: 'cdhub-visits › no types yet: a suggestion fills the form; Save sends a dated row',
-  grant_extend: { none: 'the hub Extend button has no test yet', owner: 'unowned (save audit follow-up)' },
+  grant_extend: 'cdhub-visits › Extend needs a reason and a later end, sends grant_extend',
   score_save: { none: 'switched off live (TABLE_ON_score_assessment) and no test drives Save score yet', owner: 'owner (switch) / save audit follow-up' },
   card_add: { none: 'no page sends it', owner: 'unowned' },
-  subject_create: { none: 'no page sends it', owner: 'unowned' },
+  subject_create: 'cdhub-litter-add-pup › Add pup on a litter card',
   subject_link: { none: 'no page sends it', owner: 'unowned' },
   subject_link_end: { none: 'no page sends it', owner: 'unowned' },
   record_edit: { none: 'no page sends it; switched off live (RECORD_EDIT_ON)', owner: 'owner (switch)' },
@@ -70,12 +76,15 @@ const actions = {
   record_delete: { none: 'no page sends it; switched off live (RECORD_EDIT_ON)', owner: 'owner (switch)' },
   grant_open: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' },
   grant_review: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' },
-  grant_record: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' }
+  grant_record: { none: 'sent by the inspector visit page, which only reads in this repo', owner: 'unowned' },
+  inspect_photo: { none: 'a read, not a save: the inspector page asks for an approved kept photo (photo gates, 30 Nov 2026)', owner: 'CLOUD EXPORTS' }
 };
 
 // Saves that are one kind of check_log row but are their own job for the person tapping (the owner's list, 29 Nov 2026).
 const checks = {
-  medicine: 'staff-jobs › Medicine given on a dog scan asks for the medicine and dose'
+  medicine: 'staff-jobs › Medicine given on a dog scan asks for the medicine and dose',
+  room_clean: 'staff-clean-feed › a room scan: Done on Room clean saves one check_log row',
+  feeding: 'staff-clean-feed › a dog scan: Done on Feeding saves one check_log row'
 };
 
 module.exports = { tables, actions, checks };

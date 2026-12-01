@@ -1,0 +1,1 @@
+| 30 Nov 2026 | After the Google sign-in ended, a reading saved under a staff code named "Emergency" and nothing on screen said so | "a save that went under a staff code after the Google sign-in ended says whose code on the top line @regression @live" (tests/mocked/cdhub-never-lose.spec.js) |

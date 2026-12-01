@@ -24,7 +24,7 @@ function errorBody_(ex) {
 
 /** POST = a save request or a read request (JSON body, sent as text/plain so the browser needs no pre-flight). */
 function doPost(e) {
-  SAVE_TIMING_ = {};
+  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {}; AUTH_VIA_CODE_ = false;   // each request checks each table it opens for a filter once (Store.gs)
   try {
     var body = (e && e.postData && e.postData.contents) || '';
     if (body.length > BLD.LIMITS.MAX_PHOTO_CHARS) throw err_('BAD_REQUEST', 'That request was too large.');
@@ -34,8 +34,16 @@ function doPost(e) {
     var req;
     try { req = JSON.parse(body); } catch (x) { throw err_('BAD_REQUEST', 'That request was not understood.'); }
     if (big && (!req || (req.action !== 'dog_photo' && req.action !== 'file_add'))) throw err_('BAD_REQUEST', 'That request was too large.');
+    // 27 Nov 2026 (saves such as a gallery link_end took 19-60 s and left no timing): every action answered below,
+    // before sinkHandle_, is timed too, under table 'action:<name>' (numbers and the action name only).
+    var tEarly = 0;
+    if (req && typeof req === 'object' && 'string' === typeof req.action && SINK_ACTIONS_.indexOf(req.action) < 0) {
+      tEarly = Date.now(); SAVE_TIMING_.table = 'action:' + String(req.action).slice(0, 40);
+    }
+    try {
     if (req && typeof req === 'object' && req.action === 'dog_photo') return jsonOut_({ ok: true, result: sinkDogPhoto_(req) });
     if (req && typeof req === 'object' && req.action === 'read') return jsonOut_({ ok: true, result: sinkRead_(req) });
+    if (req && typeof req === 'object' && req.action === 'inspect_photo') return jsonOut_({ ok: true, result: sinkInspectPhoto_(req) });   // an approved kept photo, inspector links only
     if (req && typeof req === 'object' && req.action === 'code_check') return jsonOut_({ ok: true, result: sinkCodeCheck_(req) });   // codes vault: ok or no only
     if (req && typeof req === 'object' && req.action === 'grant_open') return jsonOut_({ ok: true, result: sinkVisitOpen_(req) });
     if (req && typeof req === 'object' && req.action === 'grant_review') return jsonOut_({ ok: true, result: sinkVisitReview_(req) });
@@ -68,6 +76,7 @@ function doPost(e) {
     if (req && typeof req === 'object' && req.action === 'record_delete') return jsonOut_({ ok: true, result: sinkRecordDelete_(req) });
     // saved dated scores (15 Nov 2026, BB; OFF until TABLE_ON_score_assessment is true)
     if (req && typeof req === 'object' && req.action === 'score_save') return jsonOut_({ ok: true, result: sinkScoreSave_(req) });
+    } finally { if (tEarly) lastTiming_(tEarly); }
     // 17 Nov 2026: the waiting-room-moves pass reads the whole approvals queue. It runs at most once a minute from saves
     // (a plain GET, the owner page and the queue itself still run it), so an ordinary save does not pay for it each time.
     var tMoves = Date.now(), movesCache = null;
@@ -79,10 +88,11 @@ function doPost(e) {
     }
     var tSave = Date.now();
     try {
+      READ_ONCE_ = {};   // lists the save only reads are opened once (Store.gs READ ONCE PER SAVE)
       var saved = sinkHandle_(req);
-      if (saved && typeof saved === 'object') saved.timing = SAVE_TIMING_;
+      if (saved && typeof saved === 'object') { saved.timing = SAVE_TIMING_; if (AUTH_VIA_CODE_) saved.saved_via = 'code'; }
       return jsonOut_({ ok: true, result: saved });
-    } finally { lastTiming_(tSave); }
+    } finally { READ_ONCE_ = null; lastTiming_(tSave); }
   } catch (ex) {
     var errOut = errorBody_(ex);
     lastRefusal_(req, errOut);
@@ -104,26 +114,35 @@ function doGet(e) {
     body.sideEffectFree = true;
     body.switches = switchesStatus_();
     body.lastSaveTimings = lastTimings_();   // numbers only: how long the last saves' steps took (no data, no names)
+    body.lastReadTimings = lastTimings_('save:read_timings');   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
+    body.sheetWarnings = sheetFilterWarnings_();   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
   }
   try { applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
   return jsonOut_(statusBody_());
 }
 
+/** The actions sinkHandle_ answers (it times them itself). Every other action is timed in doPost. */
+var SINK_ACTIONS_ = ['add', 'correct', 'add_site', 'add_session', 'add_many'];
+
 /** Keep the timings of the last 10 saves (numbers and the table name only) in the script cache for ?status=1. */
 function lastTiming_(t0) {
   try {
     if (!SAVE_TIMING_ || !SAVE_TIMING_.table) return;
-    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:timings') || '[]');
+    // 1 Dec 2026: ten reads in a row pushed every save out of the one list, so saves and reads keep a list each
+    var key = READ_ONLY_TIMED_.indexOf(SAVE_TIMING_.table) >= 0 ? 'save:read_timings' : 'save:timings';
+    var c = CacheService.getScriptCache(), list = JSON.parse(c.get(key) || '[]');
     var t = {}; for (var k in SAVE_TIMING_) if (Object.prototype.hasOwnProperty.call(SAVE_TIMING_, k)) t[k] = SAVE_TIMING_[k];
     t.total = Date.now() - t0; t.at = Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19);
-    list.unshift(t); c.put('save:timings', JSON.stringify(list.slice(0, 10)), 21600);
+    list.unshift(t); c.put(key, JSON.stringify(list.slice(0, 10)), 21600);
   } catch (e) { /* timings are only a help */ }
 }
-function lastTimings_() {
-  try { return JSON.parse(CacheService.getScriptCache().get('save:timings') || '[]'); } catch (e) { return []; }
+function lastTimings_(key) {
+  try { return JSON.parse(CacheService.getScriptCache().get(key || 'save:timings') || '[]'); } catch (e) { return []; }
 }
+/** Actions that only read: timed in their own list (lastReadTimings), never in place of a save's timing. */
+var READ_ONLY_TIMED_ = ['action:read', 'action:inspect_photo', 'action:code_check'];
 
 /**
  * Report 17 Nov 2026: readings were turned down and nobody could see why. Keep the last 20 refusals for 24 hours in the

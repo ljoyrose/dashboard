@@ -1,0 +1,1 @@
+| 1 Dec 2026 | Staff phones re-read the room, thermometer and tag lists on every open, slow on a poor signal; the owner chose to keep them on the phone | "room, thermometer and tag lists are kept on the phone: a reopened page shows at once, and a fresh read replaces the copy @regression @live" (tests/mocked/staff-jobs.spec.js) |

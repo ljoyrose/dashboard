@@ -1,0 +1,1 @@
+| 1 Dec 2026 | With no signal a medicine dose said Not saved and was lost unless typed again; nothing kept it on the phone | "no signal: the dose is kept on the phone, sent again with the same request id, and then says Saved with its proof offer @regression @live" (tests/mocked/cdhub-meds-save-path.spec.js) |

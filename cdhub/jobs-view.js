@@ -252,7 +252,7 @@
   function dogsNow(v) {
     var list = v.subjects || v.dogs || [];
     if (!v.occupancy) return v.dogs || [];
-    return list.filter(function (d) { return Due.onSite(d, v.occupancy, v.statuses || [], v.today); });
+    return list.filter(function (d) { return Due.onSite(d, v.occupancy, v.statuses || [], v.today, v.rules || []); });
   }
   function areaTarget(a, here) {
     var inRoom = (here || []).filter(function (d) { return (d.area_id || d.areaId) === a.id; });

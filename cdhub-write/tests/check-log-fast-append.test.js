@@ -82,11 +82,14 @@ test('the same Present tap inside 30 minutes is still a repeat, and an older one
   assert.equal(wideReads(old.env).length, 0);
 });
 
-test('a repeat that sits above the last rows is still caught, without reading every column', () => {
+// TRADE-OFF approved 1 Dec 2026 (OVERSEER 13 for the owner): rows are appended in taken_at order, so only the last rows are
+// checked for a repeat. A recent row typed out of order ABOVE them is no longer found: the worst case is one duplicate
+// reading, never a lost one. This test pins that rule; it was 'still caught' before.
+test('a repeat typed out of order above the last rows is saved, not refused (trade-off), and no whole column is read', () => {
   const { env, typeId, before } = bigLog({ index: 1, id: 'clg-high', ms: NOW - 60000, who: 'Owner (written by Claude)', subject: 'sub-test-b' });
   const dup = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') }));
-  assert.equal(dup.code, 'DUPLICATE', JSON.stringify(dup));
-  assert.equal(env.rows(LOG).length, before);
+  assert.equal(dup.ok, true, JSON.stringify(dup));
+  assert.equal(env.rows(LOG).length, before + 1);
   assert.equal(env.rows(LOG)[1][whoAt], 'Owner (written by Claude)');
   assert.equal(wideReads(env).length, 0, JSON.stringify(wideReads(env)));
 });
@@ -112,4 +115,24 @@ test('a list of Present taps reads the job log once and appends once, and the se
   assert.equal(adds.length, 1, JSON.stringify(adds.map((w) => [w.row, w.vals.length])));
   assert.equal(adds[0].vals.length, 2);
   assert.ok(adds[0].row > before);
+});
+
+// 1 Dec 2026: a filter left on the live job log (hiding nearly every row) went with saves of 27 s to read and 27 s to
+// write. The script cannot take it off (the owner's choice), but ?status=1 now says which table has one.
+test('a table with a filter on is named on ?status=1 after a save, and drops off once the filter is taken off @regression', () => {
+  const { env, typeId } = bigLog();
+  const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
+  const status = () => JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.deepEqual(status().sheetWarnings, []);
+  env.file(LOG)[0].filter = true;
+  const r = post(req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const w = status().sheetWarnings;
+  assert.equal(w.length, 1);
+  assert.equal(w[0].file, LOG);
+  assert.match(w[0].message, /filter on: saves are slower/);
+  env.file(LOG)[0].filter = false;
+  const r2 = post(req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') }));
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  assert.deepEqual(status().sheetWarnings, []);
 });

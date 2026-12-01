@@ -223,6 +223,66 @@ function adminRemoveDailyBackup() {
 }
 
 /**
+ * 8. Photos removed from a gallery (29 Nov 2026, owner request: "delete the removed ones from the back end").
+ * Removing a photo only ends its gallery link; the picture stays in Drive. This moves those pictures to the Drive bin
+ * (the bin keeps them 30 days; this never empties the bin and never deletes a table row).
+ *   adminTrashRemovedPhotos()      DRY RUN: logs how many and the first 25. Changes nothing.
+ *   adminTrashRemovedPhotos(true)  renames each ZZ_DELETE_<date>_<name>, then moves it to the bin, up to 300 per run (run again for the rest).
+ * It acts on the picture itself (by its Drive id), never on a copy, and makes no copy.
+ * A picture is moved only when it is an EDITED COPY whose original is still kept as its own file, EVERY link to it was ended
+ * with the reason 'Removed from gallery', no link to it is open, and no dog's photo cell holds it. Imported or uploaded
+ * originals are never moved (they may be the only copy). Anything else (edited copies, near-identical frames, still in use) is left alone.
+ */
+var REMOVED_PHOTO_REASON_ = 'Removed from gallery';
+
+/** Pure: the files rows that are safe to bin, from the links, files and subject rows. */
+function removedPhotoCandidates_(links, files, subjects) {
+  var byFile = {}, byId = {}, cell = {}, driveUse = {}, out = [];
+  (links || []).forEach(function (l) {
+    var t = String(l.to_table || '');
+    if (t !== 'files' && t !== 'file') return;
+    (byFile[l.to_id] = byFile[l.to_id] || []).push(l);
+  });
+  (subjects || []).forEach(function (r) { var v = String(r[PHOTO_HEADER_] || '').trim(); if (v) cell[v] = true; });
+  (files || []).forEach(function (f) { byId[f.id] = f; var d = String(f.drive_file_id || '').trim(); if (d) driveUse[d] = (driveUse[d] || 0) + 1; });
+  (files || []).forEach(function (f) {
+    var d = String(f.drive_file_id || '').trim(), ls = byFile[f.id] || [];
+    if (!d || cell[d] || driveUse[d] !== 1 || String(f.kind || '') !== 'photo' || !ls.length) return;
+    /* only an EDITED COPY whose original is still a files row with its own Drive file: the original is the copy that stays.
+       A picture with no such original (an imported or uploaded original) may be the only copy, so it is never chosen. */
+    var m = /^Edited copy of (\S+)$/.exec(String(f.source || '').trim()), orig = m ? byId[m[1]] : null;
+    if (!orig || orig.id === f.id || !String(orig.drive_file_id || '').trim() || String(orig.drive_file_id).trim() === d) return;
+    var every = ls.every(function (l) { return String(l.to_date || '') && String(l.end_reason || '') === REMOVED_PHOTO_REASON_; });
+    if (every) out.push({ id: f.id, drive_file_id: d });
+  });
+  return out;
+}
+
+function adminTrashRemovedPhotos(confirm) {
+  var links = store_read_('BLD-links.csv', true).records, files = store_read_('BLD-files.csv', true).records;
+  var subjects = (store_read_(SUBJECT_FILE_, false) || { records: [] }).records;
+  var list = removedPhotoCandidates_(links, files, subjects);
+  if (confirm !== true) {
+    Logger.log('DRY RUN: ' + list.length + ' removed photos would be moved to the Drive bin. Nothing changed. First 25: ' +
+      list.slice(0, 25).map(function (x) { return x.id; }).join(', ') + '. Run adminTrashRemovedPhotos(true) to move up to 300.');
+    return { would_trash: list.length, trashed: 0 };
+  }
+  var started = Date.now(), done = 0, failed = [], i;
+  for (i = 0; i < list.length && done + failed.length < 300 && Date.now() - started < 270000; i++) {
+    try {
+      /* the house delete protocol: rename ZZ_DELETE_<date>_ first, then bin. If the bin is ever restored from, the file is plainly marked. */
+      var file = DriveApp.getFileById(list[i].drive_file_id), nm = String(file.getName() || '');
+      if (nm.indexOf('ZZ_DELETE_') !== 0) file.setName('ZZ_DELETE_' + Utilities.formatDate(new Date(), BLD.TZ, 'yyyy-MM-dd') + '_' + nm);
+      file.setTrashed(true); done++;
+    }
+    catch (e) { failed.push(list[i].id + ': ' + String(e && e.message || e).slice(0, 80)); }
+  }
+  Logger.log('Moved ' + done + ' removed photos to the Drive bin (kept 30 days). ' + failed.length + ' could not be moved. ' +
+    (list.length - i) + ' not yet tried: run again.' + (failed.length ? ' Failed: ' + failed.slice(0, 10).join(' | ') : ''));
+  return { trashed: done, failed: failed.length, remaining: list.length - i };
+}
+
+/**
  * 7. Dry run (15 Nov 2026): how many rows are waiting in the approvals queue (BLD-_pending.csv), per file and per state.
  * Changes nothing: it reads the queue file only. It does not apply waiting room moves (doPost and a plain GET do that).
  * Rows waiting on a phone (not yet sent) are not in this file and cannot be counted from here.

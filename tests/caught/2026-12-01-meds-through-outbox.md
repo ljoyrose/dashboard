@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A medicine dose was saved by reading and rewriting the whole Drive file from the phone: no lock, no outbox, no retry | "a medicine dose is saved through the save script, not by rewriting the Drive file @regression @live" (tests/mocked/cdhub-meds-save-path.spec.js) |

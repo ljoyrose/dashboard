@@ -1238,6 +1238,7 @@ test('outbox: kept entries are sent at once when the page is shown again (tab ba
   const f = async (url, init = {}) => {
     if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) };
     if (!online) throw new TypeError('Load failed');   // the phone locked mid-save
+    if (init.keepalive) return { json: async () => ({ ok: true }) };   // the send on hide is tested on its own below
     posts.push(JSON.parse(init.body)); return { json: async () => ({ ok: true, result: { id: 'x' } }) };
   };
   const ev = () => { const h = {}; return { on: h, addEventListener: (n, fn) => { (h[n] = h[n] || []).push(fn); }, fire: (n) => (h[n] || []).forEach((fn) => fn()) }; };
@@ -1260,6 +1261,95 @@ test('outbox: kept entries are sent at once when the page is shown again (tab ba
   await new Promise((r) => setTimeout(r, 5));
   assert.deepEqual(posts.map((p) => p.request_id), ['r-wake-0001', 'r-wake-0002', 'r-wake-0003']);
   assert.equal(s.outbox.count(), 0);
+});
+
+test('outbox: as the page is hidden, kept entries are handed to the browser with keepalive; they stay kept until answered @regression', async () => {
+  const local = memStore(), posts = [];
+  let online = false;
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) };
+    posts.push({ keepalive: !!init.keepalive, type: init.headers && init.headers['Content-Type'], body: JSON.parse(init.body) });
+    if (!online) throw new TypeError('Load failed');
+    const b = JSON.parse(init.body);
+    return { json: async () => (b.request_id === 'r-hide-0001' ? { ok: false, code: 'DUPLICATE', message: 'already saved' } : { ok: true, result: { id: 'x' } }) };
+  };
+  const ev = () => { const h = {}; return { addEventListener: (n, fn) => { (h[n] = h[n] || []).push(fn); }, fire: (n) => (h[n] || []).forEach((fn) => fn()) }; };
+  const doc = Object.assign(ev(), { hidden: false }), win = ev();
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, document: doc, window: win });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  await s.act('link_end', { id: 'r1' }, 'r-hide-0001');
+  await s.act('dog_photo', { data: 'x'.repeat(20000) }, 'r-hide-0002');   // too big for keepalive: waits for a normal send
+  assert.equal(s.outbox.count(), 2);
+  posts.length = 0;
+  doc.hidden = true; doc.fire('visibilitychange');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(posts.map((p) => [p.body.request_id, p.keepalive, p.body.code]), [['r-hide-0001', true, 'ABC']]);
+  assert.equal(posts[0].type, 'text/plain;charset=utf-8');   // a simple request: no pre-flight
+  assert.equal(s.outbox.count(), 2, 'a keepalive send never takes an entry out of the box');
+  posts.length = 0; win.fire('pagehide');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(posts.length, 1);
+  // the keepalive saved it; the next normal send is answered DUPLICATE and counts as saved
+  online = true; doc.hidden = false; doc.fire('visibilitychange');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(s.outbox.count(), 0);
+  assert.deepEqual(s.outbox.refused(), [], 'the DUPLICATE after a keepalive is saved, never Not saved');
+});
+
+// the owner 29 Nov 2026: 62 kept readings were "not confirmed". The script remembers a request id for 6 hours at most,
+// so a kept entry older than that is looked up in the records before it is sent again.
+test('outbox: a kept reading older than 6 hours is checked first; found = saved and not sent; missing = sent; no answer = kept, not sent @regression', async () => {
+  const run = async (readReply, ageH) => {
+    const local = memStore(), posts = [];
+    const entry = { id: 'rq-kept-0001', at: new Date(Date.now() - ageH * 3600000).toISOString(),
+      body: { v: 1, request_id: 'rq-kept-0001', table: 'area_reading', action: 'add', fields: { area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-11-11T12:00:00+00:00', min_c: '12.0', max_c: '18.0' } } };
+    local.m['bld.outbox'] = JSON.stringify([entry]);
+    const f = async (url, init = {}) => {
+      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, readEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+      const b = JSON.parse(init.body); posts.push(b);
+      if (b.action === 'read') { if (readReply === 'offline') throw new Error('offline'); return { json: async () => ({ ok: true, result: { rows: readReply, truncated: false } }) }; }
+      return { json: async () => ({ ok: true, result: { status: 'saved', id: 'rdg-new' } }) };
+    };
+    const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+    s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+    await s.outbox.flush({ old: true });
+    return { posts, kept: s.outbox.count() };
+  };
+  const saved = [{ id: 'rdg-1', area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-11-11 12:00', min_c: '12.0', max_c: '18.0' }];
+  // already in the records: it leaves the box as saved, nothing is sent
+  let r = await run(saved, 30);
+  assert.ok(r.posts.length >= 1 && r.posts.every((b) => b.action === 'read'), 'only reads');
+  assert.equal(r.posts[0].table, 'area_reading');
+  assert.equal(r.posts[0].filter.area_id, 'area-t1');
+  assert.equal(r.kept, 0);
+  // not in the records: it is sent once
+  r = await run([], 30);
+  assert.equal(r.posts.filter((b) => b.action === 'add').length, 1);
+  assert.equal(r.kept, 0);
+  // the records could not be read: kept, not sent
+  r = await run('offline', 30);
+  assert.equal(r.posts.filter((b) => b.action === 'add').length, 0);
+  assert.equal(r.kept, 1);
+  // a reading kept for less than 6 hours goes straight away (the script still knows its request id)
+  r = await run(saved, 2);
+  assert.deepEqual(r.posts.map((b) => b.action), ['add']);
+});
+
+test('kept-check: a daily check is found by check type, dog and day; a whole-site tap by any of its dogs; a different slot or day is not found @regression', () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const item = (body, at) => ({ at: at || '2026-11-20T09:00:00Z', body });
+  const read = item({ table: 'area_reading', action: 'add', fields: { area_id: 'area-a', thermometer_id: '', period_start: '2026-11-20T00:00:00+00:00' } });
+  assert.equal(K.found(read, [{ area_id: 'area-a', thermometer_id: 'thm-1', period_start: '2026-11-20 00:00' }]), true);   // older entry named no thermometer
+  assert.equal(K.found(read, [{ area_id: 'area-a', period_start: '2026-11-20 12:00' }]), false);                        // the other slot
+  const plain = item({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-1', subject_id: 'sub-a', happened_at: '2026-11-19T12:00:00Z' } });
+  assert.equal(K.found(plain, [{ check_type_id: 'cty-1', subject_id: 'sub-a', happened_at: '2026-11-19T12:00:00Z' }]), true);
+  assert.equal(K.found(plain, [{ check_type_id: 'cty-1', subject_id: 'sub-b', happened_at: '2026-11-19T12:00:00Z' }]), false);
+  assert.equal(K.found(plain, [{ check_type_id: 'cty-1', subject_id: 'sub-a', happened_at: '2026-11-18T12:00:00Z' }]), false);
+  const site = item({ table: 'check_log', action: 'add_site', fields: { check_type_id: 'cty-2', dog_ids: 'sub-a|sub-b' } });
+  assert.equal(K.found(site, [{ check_type_id: 'cty-2', subject_id: '', covered_ids: 'sub-b', taken_at: '2026-11-20T09:01:00Z' }]), true);
+  assert.equal(K.needsCheck(site, Date.parse('2026-11-20T14:00:00Z')), false);   // 5 hours: the script still knows it
+  assert.equal(K.needsCheck(site, Date.parse('2026-11-20T15:30:00Z')), true);
+  assert.equal(K.needsCheck(item({ table: 'link', action: 'link_end' }), Date.parse('2026-11-25T00:00:00Z')), false);
 });
 
 // the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
@@ -1306,4 +1396,166 @@ test('submitMany: one add_many request for a list; each item kept until its own 
   const rs3 = await s.submitMany('area_reading', list.map((x, i) => ({ fields: x.fields, requestId: 'rq-off-000' + i })));
   assert.ok(rs3.every((r) => r.ok === false && r.kept === true));
   assert.equal(s.outbox.count(), 3);
+});
+
+// 29 Nov 2026: a photo kept in the phone's outbox could fill its storage (the whole box is one stored value), and then
+// nothing new could be kept. Like the CD Hub, an entry over 60,000 characters is not kept, and never claims to be.
+test('outbox: a big photo with no answer is not kept and says it was not saved; a small entry is kept; a full store is not claimed as kept @regression', async () => {
+  const local = memStore();
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) };
+    throw new TypeError('Load failed');
+  };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  const big = await s.act('file_add', { kind: 'photo', mime: 'image/jpeg', data_base64: 'x'.repeat(70000) }, 'r-big-00001');
+  assert.equal(big.ok, false);
+  assert.equal(big.kept, false);
+  assert.match(big.message, /too big to keep on the phone, so it was not saved/);
+  assert.equal(s.outbox.count(), 0);
+  const small = await s.act('link_end', { id: 'lnk-1' }, 'r-small-0001');
+  assert.equal(small.kept, true);
+  assert.equal(s.outbox.count(), 1);
+  // a phone whose storage is full: the entry cannot be written, so it is not claimed as kept
+  const full = memStore(); full.setItem = () => { throw new Error('QuotaExceededError'); };
+  const s2 = BLDSave.create({ fetch: f, localStorage: full, sessionStorage: null });
+  s2.setScriptUrl(GOOD_URL); s2.setCode('ABC');
+  const r = await s2.act('link_end', { id: 'lnk-2' }, 'r-full-00001');
+  assert.equal(r.kept, false);
+  assert.match(r.message, /not saved/);
+});
+
+// 29 Nov 2026 (after #864): the send on hide sent every kept entry under 23 h old, but the script remembers a request id
+// for 6 h at most (Apps Script cache limit). An older entry that may already have saved was sent blind on every hide
+// and could save twice. Entries 6 h old or more now wait for the normal send, which checks the records first.
+test('outbox: the send on hide leaves an entry 6 h old or more for the checked normal send @regression', async () => {
+  const local = memStore(), posts = [];
+  const now = Date.now(), at = (h) => new Date(now - h * 3600000).toISOString();
+  const body = (rid) => ({ v: 1, request_id: rid, table: 'area_reading', action: 'add', fields: { area_id: 'area-a', min_c: '12.0', max_c: '15.0' } });
+  local.setItem('bld.outbox', JSON.stringify([
+    { id: 'r-hide-new01', body: body('r-hide-new01'), at: at(1) },
+    { id: 'r-hide-old01', body: body('r-hide-old01'), at: at(7), unsure: true },
+  ]));
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) };
+    posts.push({ keepalive: !!init.keepalive, rid: JSON.parse(init.body).request_id });
+    throw new TypeError('Load failed');
+  };
+  const ev = () => { const h = {}; return { addEventListener: (n, fn) => { (h[n] = h[n] || []).push(fn); }, fire: (n) => (h[n] || []).forEach((fn) => fn()) }; };
+  const doc = Object.assign(ev(), { hidden: false }), win = ev();
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, document: doc, window: win });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  posts.length = 0;
+  doc.hidden = true; doc.fire('visibilitychange');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(posts.filter((p) => p.keepalive).map((p) => p.rid), ['r-hide-new01']);
+  assert.equal(s.outbox.count(), 2, 'both stay kept');
+});
+
+// The owner 1 Dec 2026 (answer A): rooms, thermometers and tags are also kept on the phone, tied to the staff code.
+test('lists kept on the phone: only rooms, thermometers and tags; never the code, name or role; another code, sign out or a refusal forgets them', async () => {
+  const store = {}, ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const srv = scriptFake({ reads: {
+    area: { ok: true, result: { table: 'area', fields: ['id'], rows: [{ id: 'area-1' }], count: 1, role: 'STAFF', name: 'Sam Staff' } },
+    subject: { ok: true, result: { table: 'subject', fields: ['id'], rows: [{ id: 'dog-1' }], count: 1 } }
+  } });
+  const mkPhone = () => BLDSave.create({ fetch: srv.f, localStorage: ls, sessionStorage: null, scriptUrl: GOOD_URL });
+  let s = mkPhone(); await s.checkStatus(); s.setCode('SECRETCODE1');
+  await s.read('area'); await s.read('subject');
+  const kept = store['bld.lists.v1.area'] || '';
+  assert.match(kept, /area-1/);
+  assert.doesNotMatch(kept, /SECRETCODE1|Sam Staff|STAFF/);
+  assert.equal(store['bld.lists.v1.subject'], undefined);   // dogs are never kept on the phone
+  // the page opened again with the same code: the kept copy answers at once, and a fresh read still goes out
+  s = mkPhone(); await s.checkStatus(); s.setCode('SECRETCODE1');
+  const before = srv.posts().filter((b) => b.table === 'area').length;
+  const r = await s.read('area');
+  assert.equal(r.fromPhone, true);
+  assert.deepEqual(r.rows, [{ id: 'area-1' }]);
+  await new Promise((res) => setTimeout(res, 10));
+  assert.equal(srv.posts().filter((b) => b.table === 'area').length, before + 1);
+  // another staff code on the same phone does not get the copy
+  s = mkPhone(); await s.checkStatus(); s.setCode('OTHERCODE2');
+  assert.notEqual((await s.read('area')).fromPhone, true);
+  // a refused read forgets it
+  srv.st.reads.area = { ok: false, code: 'NOT_ALLOWED', message: 'no' };
+  s = mkPhone(); await s.checkStatus(); s.setCode('OTHERCODE2');
+  await s.read('area'); await new Promise((res) => setTimeout(res, 10));
+  assert.equal(store['bld.lists.v1.area'], undefined);
+  // sign out forgets it
+  srv.st.reads.area = { ok: true, result: { table: 'area', fields: ['id'], rows: [{ id: 'area-1' }], count: 1 } };
+  await s.read('area', null, { fresh: true });
+  assert.match(store['bld.lists.v1.area'] || '', /area-1/);
+  s.clearCode();
+  assert.equal(store['bld.lists.v1.area'], undefined);
+});
+
+// 1 Dec 2026: a live job save came back UNEXPECTED ("may or may not have saved") and was listed as Not saved. It is now
+// kept, never sent again blindly: before the next try it is looked up in the records. Found = saved, nothing more sent.
+test('outbox: a save answered UNEXPECTED is kept, not refused, and is looked up in the records before any resend @regression', async () => {
+  const run = async (readRows) => {
+    const local = memStore(), posts = [];
+    let first = true;
+    const f = async (url, init = {}) => {
+      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, readEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+      const b = JSON.parse(init.body); posts.push(b);
+      if (b.action === 'read') return { json: async () => ({ ok: true, result: { rows: readRows, truncated: false } }) };
+      if (first) { first = false; return { json: async () => ({ ok: false, code: 'UNEXPECTED', message: 'Something went wrong. It may or may not have saved.' }) }; }
+      return { json: async () => ({ ok: true, result: { status: 'saved', id: 'rdg-new' } }) };
+    };
+    const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+    s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setLookups({ area: [{ id: 'area-t1' }], thermometer: [{ id: 'thm-1' }] }); s.setCode('ABC');
+    const r = await s.submit('area_reading', { area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-12-01T00:00:00+00:00', min_c: '12.0', max_c: '18.0' }, { requestId: 'rq-unexp-0001' });
+    assert.equal(r.ok, false);
+    assert.equal(r.kept, true, 'kept on the phone, not refused');
+    assert.deepEqual(s.outbox.refused(), [], 'never listed as Not saved');
+    assert.equal(s.outbox.count(), 1);
+    posts.length = 0;
+    await s.outbox.flush();
+    return { posts, kept: s.outbox.count() };
+  };
+  // the first try did save: found in the records, nothing is sent again
+  let r = await run([{ id: 'rdg-1', area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-12-01 00:00', min_c: '12.0', max_c: '18.0' }]);
+  assert.ok(r.posts.length >= 1 && r.posts.every((b) => b.action === 'read'), 'only reads');
+  assert.equal(r.kept, 0);
+  // it did not save: sent once, with the same request id
+  r = await run([]);
+  const adds = r.posts.filter((b) => b.action === 'add');
+  assert.equal(adds.length, 1);
+  assert.equal(adds[0].request_id, 'rq-unexp-0001');
+  assert.equal(r.kept, 0);
+});
+
+test('kept-check: an entry the script answered UNEXPECTED is checked first at any age @regression', () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const now = Date.parse('2026-12-01T10:00:00Z');
+  const item = (checkFirst) => ({ at: '2026-12-01T09:59:00Z', checkFirst, body: { table: 'area_reading', action: 'add', fields: { area_id: 'area-a' } } });
+  assert.equal(K.needsCheck(item(false), now), false);   // one minute old: the script still knows its request id
+  assert.equal(K.needsCheck(item(true), now), true);
+});
+
+// GUARD (1 Dec 2026, with #999): when the script cannot check a Google sign-in (GOOGLE_UNREACHABLE) the staff page keeps
+// the save and sends it again with the same request id. It never asks for a code, never says "sign in again", and never
+// lists it as Not saved. This already held when written; the test keeps it that way.
+test('outbox: a save answered GOOGLE_UNREACHABLE is kept and sent again with the same request id, never asking for a code (guard)', async () => {
+  const local = memStore(), posts = [];
+  let first = true;
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, readEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+    const b = JSON.parse(init.body); posts.push(b);
+    if (first) { first = false; return { json: async () => ({ ok: false, code: 'GOOGLE_UNREACHABLE', message: 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.' }) }; }
+    return { json: async () => ({ ok: true, result: { status: 'saved', id: 'rdg-new' } }) };
+  };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setLookups({ area: [{ id: 'area-t1' }], thermometer: [{ id: 'thm-1' }] }); s.setCode('ABC');
+  const r = await s.submit('area_reading', { area_id: 'area-t1', thermometer_id: 'thm-1', period_start: '2026-12-01T00:00:00+00:00', min_c: '12.0', max_c: '18.0' }, { requestId: 'rq-gunreach-01' });
+  assert.equal(r.ok, false);
+  assert.equal(r.kept, true, 'kept on the phone');
+  assert.ok(!r.signIn, 'not "sign in again"');
+  assert.deepEqual(s.outbox.refused(), [], 'never listed as Not saved');
+  assert.equal(s.outbox.needsSignIn(), false, 'no code or sign-in is asked for');
+  await s.outbox.flush();
+  const adds = posts.filter((b) => b.action === 'add');
+  assert.deepEqual(adds.map((b) => b.request_id), ['rq-gunreach-01', 'rq-gunreach-01']);
+  assert.equal(s.outbox.count(), 0);
 });

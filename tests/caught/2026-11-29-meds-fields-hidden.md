@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The new medicine fields had to go in without changing what staff see until the owner switches them on | "Medicine given: batch, expiry and supplied-by stay hidden while their rows are off, and nothing extra is sent @regression @live" (tests/mocked/staff-jobs.spec.js) |

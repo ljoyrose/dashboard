@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A medicine save wrote its result into the button ("no auth", "saving…", raw "Not saved"), not the hub's save line | "a medicine that cannot be saved says Not saved on its own line and keeps what was typed" (tests/mocked/cdhub-meds-save-line.spec.js) |

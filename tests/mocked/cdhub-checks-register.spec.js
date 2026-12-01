@@ -244,3 +244,28 @@ test.describe('Checks register: no internal codes on paper', () => {
     expect(R.reportHtml(head, lines).replace(/<[^>]+>/g, ' ').replace(/data-ckr="[^"]*"/g, '')).not.toMatch(ID_PATTERN);
   });
 });
+
+test('checks register: Show lists the month on screen, a dog opens its card, an empty month points to the calendars @regression @live', async ({ page, guard }) => {
+  setFile(guard.world, 'BLD-check_type.csv', TYPES);
+  setFile(guard.world, 'BLD-check_log.csv', LOGS);
+  await page.goto('cdhub/');
+  await signIn(page);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  const card = page.locator('#compChecksReg');
+  await card.locator('#ckrMonth').selectOption('2026-02');
+  await card.locator('#ckrShow').click();
+  const lines = card.locator('[data-ckr-lines] li');
+  await expect(lines).toHaveCount(5);
+  await expect(lines.first()).toContainText('Feeding');
+  await expect(lines.first()).toContainText('done');
+  await card.locator('#ckrType').selectOption('ct-fire');   // a shown list follows the check picked
+  await expect(lines).toHaveCount(1);
+  await expect(lines.first()).toContainText('Fire exits clear');
+  await card.locator('#ckrType').selectOption('');
+  await card.locator('#ckrMonth').selectOption('2026-04');
+  await expect(card.locator('[data-ckr-empty]')).toContainText('No checks recorded this month');
+  await card.locator('[data-ckr-tocal]').click();
+  await card.locator('#ckrMonth').selectOption('2026-02');
+  await lines.first().locator('a[data-ckr-dog]').click();
+  await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-1/);
+});

@@ -1,0 +1,1 @@
+| 1 Dec 2026 | Adding a new photo on a phone saved nothing and said nothing; edited copies saved. Full-size decode and cards redrawn while the picker was open | "a new photo still saves when the cards are redrawn while the picker is open" (tests/mocked/cdhub-photo-add-redraw.spec.js) |

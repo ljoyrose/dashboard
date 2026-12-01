@@ -35,6 +35,62 @@ const dog = (page) => page.locator('#rows article.dc');
 async function openMore(page) { await dog(page).locator('details[data-k="more"] > summary').click(); await dog(page).locator('details.vacc > summary').click(); }
 
 test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
+  // the owner 29 Nov 2026: "take image as well as upload ... for all items needing verification". A vaccination or a
+  // medicine given had no way to add the card, label or vet's note (a pasted link only, or nothing).
+  // the owner 29 Nov 2026: the kinds of file allowed come from the Settings row file.types, never from code. Before
+  // this, the vaccination and medicine offers ignored it and only ever offered photos and PDFs.
+  test('the vaccination proof offer follows the Settings row file.types: Word allowed there is offered here @regression @live', async ({ page, guard }) => {
+    const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    put(guard.world, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from', ['r1,t,file.types,image/jpeg|application/pdf|' + DOCX + ',2026-01-01']));
+    await open(page, guard);
+    await saves(page, (b) => ({ ok: true, result: { status: 'saved', id: b.action === 'vaccination' ? 'v-new' : 'x-1' } }));
+    await page.evaluate(() => go('dogs/sub-x1'));
+    await openMore(page);
+    const f = dog(page).locator('form[data-vax-form]');
+    await f.locator('input[name=on]').fill('2026-02-01');
+    await f.locator('input[name=product]').fill('Pretend L4');
+    await f.locator('button[type=submit]').click();
+    const vax = dog(page).locator('[data-proof-for="vaccination"]');
+    await expect(vax.getByRole('button', { name: 'Choose photo or file' })).toBeVisible();
+    expect(await vax.locator('input[type=file]').getAttribute('accept')).toContain('.docx');
+  });
+  test('a vaccination and a medicine given each offer proof after the save: Take photo and Choose photo or PDF, joined to the row @regression @live', async ({ page, guard }) => {
+    put(guard.world, 'BLD-dispense.csv', csv('id,subject_id,given_on,product,dose_volume,route,note', []));
+    await open(page, guard);
+    const bodies = await saves(page, (b) => ({ ok: true, result: { status: 'saved', id: b.action === 'vaccination' ? 'v-new' : b.table === 'dispense' ? 'dsp-new' : b.action === 'file_add' ? 'fil-9' : 'lnk-' + Date.now() } }));
+    await page.evaluate(() => go('dogs/sub-x1'));
+    await openMore(page);
+    const f = dog(page).locator('form[data-vax-form]');
+    await f.locator('input[name=on]').fill('2026-02-01');
+    await f.locator('input[name=product]').fill('Pretend L4');
+    await f.locator('button[type=submit]').click();
+    const vax = dog(page).locator('[data-proof-for="vaccination"]');
+    await expect(vax).toContainText('A photo or PDF of the vaccination card, or skip.');
+    await expect(vax.getByRole('button', { name: 'Take photo' })).toBeVisible();
+    await expect(vax.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+    expect(await vax.locator('input[type=file]').getAttribute('accept')).toContain('application/pdf');
+    await vax.locator('input[type=file]').setInputFiles({ name: 'card.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await expect(vax).toContainText('Photo kept with the record');
+    expect(bodies.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'vaccination-card.pdf' });
+    expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'vaccination', from_id: 'v-new', role: 'evidence', to_table: 'files', to_id: 'fil-9' });
+    // a medicine given goes to the save script (1 Dec 2026), and its answer id is what the label photo is joined to
+    bodies.length = 0;
+    await dog(page).locator('details.meds > summary').click();
+    const m = dog(page).locator('details.meds form.dcs-form');
+    await m.locator('input[name=product]').fill('Pretend wormer');
+    await m.locator('button[type=submit]').click();
+    const med = dog(page).locator('[data-proof-for="dispense"]');
+    await expect(med).toContainText('label or the vet');
+    await expect(med.getByRole('button', { name: 'Take photo' })).toBeVisible();
+    await expect(med.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
+    await expect(m.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved \d\d:\d\d$/);   // its own line, in the hub's words (1 Dec 2026)
+    expect(bodies.find((b) => b.table === 'dispense')).toMatchObject({ action: 'add', fields: { product: 'Pretend wormer', subject_id: 'sub-x1' } });
+    const id = 'dsp-new';
+    await med.locator('input[type=file]').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+    await expect(med).toContainText('Photo kept with the record');
+    expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'dispense', from_id: id, role: 'evidence', to_table: 'files' });
+  });
+
   test('weight graph: small line on the card, a labelled graph in the fold and in the weighings panel', async ({ page, guard }) => {
     await open(page, guard);
     await page.evaluate(() => go('dogs/sub-x1'));
@@ -86,7 +142,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(dog(page).locator('[data-k="weight"]')).toContainText('9.1 kg');
     const f = dog(page).locator('details.wtc form[data-weigh-form]');
     await rows.first().locator('[data-weigh-edit]').click();
-    await expect(f.locator('.wft')).toHaveText('Correct weight');
+    await expect(f.locator('.wft')).toHaveText('Amend weight');
     await expect(f.locator('input[name=on]')).toHaveValue('2026-03-12');
     await expect(f.locator('input[name=kg]')).toHaveValue('9.1');
     await expect(f.locator('select[name=bcs]')).toHaveValue('6');
@@ -188,7 +244,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(chips.map((t) => t.replace(/\s*\d+$/, '').trim())).toEqual(expect.arrayContaining(['Bitch', 'Stud']));
     await expect(page.locator('#rows')).not.toContainText(/\bBI\b/);
     await expect(one.locator('[data-k="colour"]')).not.toContainText('Colour');
-    await expect(one.locator('[data-k="chip"]')).toHaveText('no chip recorded');
+    await expect(one.locator('[data-k="chip"]')).toHaveText('Add chip');   // was "no chip recorded": a button says what it does (1 Dec 2026)
     expect(await one.locator('[data-k="chip"]').evaluate((e) => e.tagName)).toBe('DIV');
     for (const t of await page.locator('.sfb.st').allTextContents()) expect(t).not.toMatch(/^[A-Z]{2}[A-Z]/);
   });
@@ -273,13 +329,39 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(await page.evaluate(() => licenceBar({ adults: new Array(27), bitches: new Array(25), active: new Array(25), studs: new Array(2) }))).toContain('lbok');
   });
 
+  // the owner 30 Nov 2026: "show a line like 18 of 23 saved". The round's top line counts the rooms the records have
+  // confirmed for each slot; a reading still waiting on the phone is not counted as saved.
+  test('the round says how many rooms are saved this morning and this afternoon, and only counts what the records confirmed @regression @live', async ({ page, guard }) => {
+    await open(page, guard);
+    let answer = { ok: true, result: { status: 'saved', id: 'ar-new', at: '2026-11-11T09:00:00Z' } };
+    const bodies = await saves(page, () => answer);
+    await page.evaluate(() => go('round'));
+    await page.locator('#rdate').fill('2026-11-11');
+    await page.locator('#rdate').dispatchEvent('change');
+    const n = await page.evaluate(() => liveCabins().length);
+    const line = page.locator('#rstat');
+    await expect(line).toHaveText(`Temperatures saved: 0 of ${n} rooms this morning · 0 of ${n} this afternoon`);
+    const mins = page.locator('.tmin[data-slot="am"]');
+    const a1 = await mins.nth(0).getAttribute('data-area'), a2 = await mins.nth(1).getAttribute('data-area');
+    await page.locator(`.tmin[data-area="${a1}"][data-slot="am"]`).fill('11.3'); await page.locator(`.tmin[data-area="${a1}"][data-slot="am"]`).blur();
+    await page.locator(`.tmax[data-area="${a1}"][data-slot="am"]`).fill('13.2'); await page.locator(`.tmax[data-area="${a1}"][data-slot="am"]`).blur();
+    await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms this morning · 0 of ${n} this afternoon`);
+    await page.locator(`.rempty[data-area="${a1}"][data-slot="pm"]`).click();   // an Empty mark counts for its slot
+    await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms this morning · 1 of ${n} this afternoon`);
+    answer = { ok: false, code: 'NETWORK', message: 'Could not reach the save script.' };   // no answer: kept on the phone
+    await page.locator(`.tmin[data-area="${a2}"][data-slot="am"]`).fill('12.0'); await page.locator(`.tmin[data-area="${a2}"][data-slot="am"]`).blur();
+    await page.locator(`.tmax[data-area="${a2}"][data-slot="am"]`).fill('14.0'); await page.locator(`.tmax[data-area="${a2}"][data-slot="am"]`).blur();
+    await expect.poll(() => bodies.length).toBe(3);
+    await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms this morning · 1 of ${n} this afternoon`);   // not counted until confirmed
+  });
+
   test('a saved reading shows at once in the count and Readings; Empty saves room_empty for the slot', async ({ page, guard }) => {
     await open(page, guard);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'ar-new', at: '2026-11-11T09:00:00Z' } }));
     await page.evaluate(() => go('round'));
     await page.locator('#rdate').fill('2026-11-11');
     await page.locator('#rdate').dispatchEvent('change');
-    await expect(page.locator('#rstat')).toContainText('0 with a temperature');
+    await expect(page.locator('#rstat')).toContainText(/Temperatures saved: 0 of \d+ rooms this morning · 0 of \d+ this afternoon/);
     const min = page.locator('.tmin[data-slot="am"]').first();
     const area = await min.getAttribute('data-area');
     await min.fill('11.3'); await min.blur();
@@ -287,7 +369,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await max.fill('13.2'); await max.blur();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ table: 'area_reading', fields: { area_id: area, min_c: '11.3', max_c: '13.2' } });
-    await expect(page.locator('#rstat')).toContainText('1 with a temperature');
+    await expect(page.locator('#rstat')).toContainText(/Temperatures saved: 1 of \d+ rooms this morning · 0 of \d+ this afternoon/);   // the owner 30 Nov: "18 of 23 saved"
     await expect(page.locator('#kept-readings')).toContainText('11.3–13.2');
     const dialogs = []; page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });   // the owner 16 Nov: one tap, no pop-up
     await page.locator(`.rempty[data-area="${area}"][data-slot="pm"]`).click();
@@ -479,6 +561,42 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(bodies[0].fields.dog_ids.split('|').sort()).toEqual([...dogs].sort());
     const ex = bodies[0].fields.exceptions.split('|').sort();
     expect(ex).toEqual([dogs[0] + ':not_here:At the vet', dogs[1] + ':not_here:Out on a walk with staff'].sort());
+  });
+
+  // the owner 30 Nov 2026: "presence is one tap". All present, no moves marks every dog in every room present and sends
+  // the day's ONE presence row at once (before: a tap per room, and the row went only after a 2-minute wait or on leaving).
+  test('All present, no moves: one tap marks every dog in every room and saves one presence row at once @regression @live', async ({ page, guard }) => {
+    await open(page, guard);
+    const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
+    await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
+    const all = await page.evaluate(() => { const d = CD._roundDate || todayISO(); return walkList().flatMap((c) => inCabin(c.area.id, d)); });
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    await page.locator('[data-pall-site]').click();
+    await expect.poll(() => bodies.length).toBe(1);                                   // sent at once, no 2-minute wait
+    expect(bodies[0].action).toBe('add_session');
+    expect(bodies[0].fields).toMatchObject({ check_type_id: 'cty-round_presence-1', outcome: 'recorded', exceptions: '' });
+    expect(bodies[0].fields.dog_ids.split('|').sort()).toEqual([...new Set(all)].sort());
+    await expect(page.locator('[data-pall-site-msg]')).toContainText('Saved');
+    await page.locator('[data-pall-site]').click();                                   // a second tap sends nothing more
+    await expect(page.locator('[data-pall-site-msg]')).toContainText('already marked');
+    expect(bodies).toHaveLength(1);
+  });
+
+  test('Present row time is the first tap of the round, not when the row is sent @regression @live', async ({ page, guard }) => {
+    await open(page, guard);
+    const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
+    await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
+    const before = await page.evaluate(() => Date.now());
+    await page.locator('button[data-here]').first().click();
+    const afterTap = await page.evaluate(() => Date.now());
+    await page.waitForTimeout(1500);                                   // the round goes on before the row is sent
+    const beforeSend = await page.evaluate(() => Date.now());
+    await page.evaluate(() => go('areas'));
+    await expect.poll(() => bodies.length).toBe(1);
+    const at = Date.parse(bodies[0].fields.happened_at);
+    expect(at).toBeGreaterThanOrEqual(before);
+    expect(at).toBeLessThanOrEqual(afterTap);
+    expect(at).toBeLessThan(beforeSend);
   });
 
   test('Present once a day: eight taps in a round make ONE row for the whole site, sent when the round is left; a later round writes nothing @regression @live', async ({ page, guard }) => {

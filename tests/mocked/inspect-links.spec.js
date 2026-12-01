@@ -8,7 +8,8 @@ const { tabClick } = require('../support/tabs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SAVE = 'https://script.google.com/macros/s/SAMPLE-fake-address/exec';
-const SECTION = SAVE + '?page=approve&section=inspect';
+const OWNER = 'https://script.google.com/macros/s/SAMPLE-owner-page/exec';   // the owner deployment (29 Nov 2026)
+const SECTION = OWNER + '?page=approve&section=inspect';
 // Files the inspector page needs from this site, from the site root. A sign-in bypass can cover only these.
 const PUBLIC = [
   '/cdhub/staff/inspect/',
@@ -65,6 +66,10 @@ asOwner('More opens the same owner-page section as the Settings card', async ({ 
   await signIn(page);
   await page.evaluate((u) => { localStorage.setItem('cdhub.sink.url', u); go('map', false); }, SAVE);
   await page.locator('#nav [data-house-more]').click();
+  // no owner page address yet: say where to add it, never the save address (it turns the owner away)
+  await expect(page.locator('#houseMore [data-inspect-links]')).toContainText('Owner page link not set up yet');
+  await page.evaluate((u) => { localStorage.setItem('cdhub.owner.url', u); go('map', false); }, OWNER);
+  if (!(await page.locator('#houseMore').isVisible())) await page.locator('#nav [data-house-more]').click();
   const more = page.locator('#houseMore a[data-inspect-links]');
   await expect(more).toHaveText('Inspector links');
   await expect(more).toHaveAttribute('href', SECTION);

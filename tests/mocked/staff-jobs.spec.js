@@ -54,6 +54,34 @@ test('a dog scan shows that dog\'s jobs, groups them, and one tap saves as scann
   await expect(page.locator('[data-job="nails"] .ds')).toHaveText(/^Next \d{1,2} [A-Z][a-z]{2} \d{4}$/);   // date: "2 Mar 2026"
 });
 
+/* Lists kept on the phone (the owner 1 Dec 2026, answer A): rooms, thermometers and tags show at once when the page is
+   opened again, a fresh read still runs every time and replaces the kept copy (a removed tag or retired room drops
+   off), and the staff code is never stored with them. */
+test('room, thermometer and tag lists are kept on the phone: a reopened page shows at once, and a fresh read replaces the copy @regression @live', async ({ page }) => {
+  await setup(page);
+  let slow = false, tagReads = 0;
+  await page.route(SCRIPT, async (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : null;
+    if (!b || b.action !== 'read' || b.table !== 'qr_tag') return route.fallback();
+    tagReads++;
+    if (!slow) return route.fallback();
+    await new Promise((r) => setTimeout(r, 4000));   // a poor signal: the fresh read takes 4 s
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { table: 'qr_tag', fields: ['tag', 'kind', 'ref_id', 'active'], rows: TABLES.qr_tag.filter((t) => t.tag !== 'ROOMTAG2'), count: 2 } } });
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible();
+  const keptCopy = () => page.evaluate(() => localStorage.getItem('bld.lists.v1.qr_tag') || '');
+  await expect.poll(keptCopy).toContain('ROOMTAG2');
+  expect(await keptCopy()).not.toContain('FAKE-CODE-1');
+  slow = true;
+  const before = tagReads;
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible({ timeout: 2500 });   // from the phone copy, before the 4 s read
+  await expect.poll(() => tagReads).toBeGreaterThan(before);   // the fresh read still went out
+  await expect.poll(keptCopy, { timeout: 8000 }).not.toContain('ROOMTAG2');   // and replaced the copy
+  expect(await keptCopy()).toContain('DOG2TAG2');
+});
+
 test('a job that asks for an amount opens its field first; a problem needs a note', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
@@ -98,7 +126,7 @@ test('no job rows yet: a scan goes to Move dogs as before', async ({ page }) => 
   await expect(page.getByText('Now scan each dog card')).toBeVisible();
 });
 
-test('site code: only what is due, bowls one line, a dog job lists every dog ticked and sends them', async ({ page }) => {
+test('site code: only what is due, bowls one line, a dog job lists every dog ticked and sends them @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/SITETAG2');
   await expect(page.locator('[data-job="toys"]')).toHaveCount(0);
@@ -562,7 +590,7 @@ test('Earlier (late entry) saves the real day and time, ticks the card with that
   await expect(ears.locator('.done-line.good')).toContainText(/\d{1,2} [A-Z][a-z]{2}/);
 });
 
-test('Earlier, owner time choices: part of day, exact, not known and now each save the right time', async ({ page }) => {
+test('Earlier, owner time choices: part of day, exact, not known and now each save the right time @live', async ({ page }) => {
   const R = (k, v) => ({ id: 'r-' + k, rule_key: k, value: v, effective_from: '2026-01-01', to_date: '', source: 'test' });
   const sent = await setup(page, { breeding_rule: [R('job.paper_time_options', 'part|exact|none|now'),
     R('job.day_part.am.label', 'Pretend AM'), R('job.day_part.am.at', '09:00'), R('job.day_part.am.sort', '1'),
@@ -809,4 +837,88 @@ test('Medicine given on a dog scan asks for the medicine and dose, then saves on
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-medicine', subject_id: 'dog-1', item: 'Pretend drops', amount: '1' } });
   await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+});
+
+/* Medicine given, item 18 (the owner 29 Nov 2026): optional Batch or lot no., Expiry date and Supplied by, as form rows
+   (BLD-check_field, type_key medicine), not code. They go in hidden (active=false) and the owner switches each on with a
+   later dated row, so no screen changes until then and an old record keeps the form of its own day. */
+const MED18 = () => J('medicine', 'Medicine given', 'dog', { asks_item: 'true', item_label: 'Product', asks_amount: 'true', amount_unit: 'dose' });
+const MED18F = (field_key, label, kind, sort, active, from) => ({ id: 'cfd-medicine-' + field_key + '-' + from, type_key: 'medicine', field_key, label, kind, required: 'false', sort, active, effective_from: from });
+const MED18_HIDDEN = () => [MED18F('batch', 'Batch or lot no.', 'text', '1', 'false', '2026-01-01'), MED18F('expiry', 'Expiry date', 'date', '2', 'false', '2026-01-01'), MED18F('supplied_by', 'Supplied by', 'text', '3', 'false', '2026-01-01')];
+test('Medicine given: batch, expiry and supplied-by stay hidden while their rows are off, and nothing extra is sent @regression @live', async ({ page }) => {
+  const sent = await setup(page, { check_type: TYPES.concat([MED18()]), check_field: MED18_HIDDEN() });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-job="medicine"]');
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  await expect(card.getByLabel('Product', { exact: true })).toBeVisible();
+  await expect(card.locator('[data-field]')).toHaveCount(0);
+  await card.getByLabel('Product', { exact: true }).fill('Pretend drops');
+  await card.getByLabel('Amount (dose)').fill('1');
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].values).toBeUndefined();
+});
+test('Medicine given: switched on by later dated rows, batch, expiry and supplied-by are optional and only what is typed is sent @regression @live', async ({ page }) => {
+  const on = MED18_HIDDEN().map((r) => Object.assign({}, r, { id: r.id.replace('2026-01-01', '2026-02-01'), active: 'true', effective_from: '2026-02-01' }));
+  const sent = await setup(page, { check_type: TYPES.concat([MED18()]), check_field: MED18_HIDDEN().concat(on) });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-job="medicine"]');
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  await expect(card.locator('[data-field]')).toHaveCount(3);
+  await card.getByLabel('Product', { exact: true }).fill('Pretend drops');
+  await card.getByLabel('Amount (dose)').fill('1');
+  await card.getByLabel('Batch or lot no.').fill('LOT-1');
+  await card.getByLabel('Expiry date').fill('2027-06-30');
+  await page.getByRole('button', { name: 'Done: Medicine given' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { subject_id: 'dog-1', item: 'Pretend drops', amount: '1' } });
+  expect(sent[0].values).toEqual({ batch: 'LOT-1', expiry: '2027-06-30' });
+});
+
+/* One line for all dogs (the owner 29 Nov 2026): Health check: all dogs and Exercise and play: all dogs. Every dog on site
+   starts ticked, one tap saves one whole-site row (the script keeps it as one session row), the tick shows Done with the
+   dog count, and a second tap writes nothing. The pretend script answers as the live one does for a session row. */
+async function oneLineTap(page, key, label) {
+  {
+    const job = J(key, label, 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+    const sent = await setup(page, { check_type: TYPES.concat([job]) });
+    await page.route(SCRIPT, (route) => {
+      const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : null;
+      if (!b || b.action !== 'add_site' || !b.fields || b.fields.check_type_id !== job.id) return route.fallback();
+      sent.push(b);
+      return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', table: 'check_log', id: 'clg-session-1', session: true, saved: 1, covered: 2, covered_ids: b.fields.dog_ids, exceptions: '', left_out: { isolation: 0, no_room: 0, off_site: 0, repeat: 0 } } } });
+    });
+    await page.goto('cdhub/staff/#s/SITETAG2');
+    const card = page.locator(`[data-job="${key}"]`);
+    await expect(card.locator('input[type=checkbox]')).toHaveCount(2);
+    await expect(card.locator('input[type=checkbox]:checked')).toHaveCount(2);   // every dog on site starts ticked
+    await page.getByRole('button', { name: `Yes, done: ${label}` }).click();     // one tap, no dog to tick first
+    await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+    await expect(card.locator('.done-line')).toContainText('2 of 2 dogs');
+    const mine = () => sent.filter((b) => b.fields && b.fields.check_type_id === job.id);
+    expect(mine()).toHaveLength(1);
+    expect(mine()[0]).toMatchObject({ table: 'check_log', action: 'add_site', fields: { dog_ids: 'dog-1|dog-2', how_recorded: 'site_tap' } });
+    await expect(page.getByText('Tick a dog.')).toHaveCount(0);
+    await page.getByRole('button', { name: `Yes, done: ${label}` }).click();     // done today: a second tap writes nothing
+    await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+    expect(mine()).toHaveLength(1);
+  }
+}
+test('Health check all dogs: one tap = one line for every dog on site; the tick shows Done @regression @live', async ({ page }) => {
+  await oneLineTap(page, 'health_check_all', 'Health check: all dogs');
+});
+test('Exercise all dogs: one tap = one line for every dog on site; the tick shows Done @regression @live', async ({ page }) => {
+  await oneLineTap(page, 'exercise_all', 'Exercise and play: all dogs');
+});
+
+test('one line for all dogs: untick a dog left out under Dogs, and only the ticked dogs are sent', async ({ page }) => {
+  const job = J('health_check_all', 'Health check: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+  const sent = await setup(page, { check_type: TYPES.concat([job]) });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="health_check_all"]');
+  await card.getByRole('button', { name: /^Dogs: Health check: all dogs/ }).click();
+  await card.getByRole('checkbox', { name: 'Pretend B' }).uncheck();
+  await page.getByRole('button', { name: 'Yes, done: Health check: all dogs' }).click();
+  await expect.poll(() => sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-health_check_all').length).toBe(1);
+  expect(sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-health_check_all')[0].fields.dog_ids).toBe('dog-1');
 });

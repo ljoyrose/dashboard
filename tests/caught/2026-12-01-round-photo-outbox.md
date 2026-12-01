@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A Round proof photo lived only in memory or in a send with no keep (too big for the save outbox): no signal, an app close or a reload lost it, and nothing said so | "a proof photo with no signal survives a reload: the line says Photo waiting to send, and it is sent and linked later @regression @live" (tests/mocked/cdhub-round-photo.spec.js) |

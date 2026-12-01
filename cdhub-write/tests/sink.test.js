@@ -102,7 +102,7 @@ test('rows of another tenant are not accepted as lookups', () => {
 test('a file that is not on the allow-list is refused, and no live table is touched', () => {
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
   const snapshot = JSON.stringify(env.drive);
-  ['BLD-subject.csv', 'BLD-area.csv', 'BLD-field_visibility.csv', 'BLD-subject_status.csv', 'BLD-inspect_link.csv', 'BLD-inspect_access.csv', 'inspect_link', '../BLD-area_reading.csv', 'area_reading.csv ', '', 'constructor', '__proto__']
+  ['BLD-subject.csv', 'BLD-area.csv', 'BLD-field_visibility.csv', 'BLD-subject_status.csv', 'BLD-inspect_link.csv', 'BLD-inspect_access.csv', 'BLD-declaration.csv', 'inspect_link', '../BLD-area_reading.csv', 'area_reading.csv ', '', 'constructor', '__proto__']
     .forEach((name) => {
       const r = save(env, req(env, { table: name }));
       assert.equal(r.ok, false, name);
@@ -116,7 +116,7 @@ test('a file that is not on the allow-list is refused, and no live table is touc
   assert.throws(() => env.ctx.store_append_('BLD-subject.csv', ['id'], ['x'], { header: ['id'], file: {}, text: '', size: 0 }),
     (e) => e.code === 'FILE_NOT_ALLOWED');
   assert.deepEqual(Array.from(env.ctx.allowedFiles_()).sort(), [
-    'BLD-_pending.csv', 'BLD-area_access.csv', 'BLD-area_link.csv', 'BLD-area_reading.csv', 'BLD-audit_log.csv', 'BLD-breeding_rule.csv', 'BLD-check_field.csv', 'BLD-check_log.csv', 'BLD-check_setting.csv', 'BLD-check_type.csv', 'BLD-check_value.csv', 'BLD-code_vaults.csv', 'BLD-grant_right_link.csv', 'BLD-grant_scope.csv', 'BLD-guest_reading.csv', 'BLD-household.csv', 'BLD-household_member.csv', 'BLD-inspect_access.csv', 'BLD-inspect_link.csv', 'BLD-inspect_link_field.csv', 'BLD-inspect_link_subject.csv', 'BLD-item_kinds.csv', 'BLD-items.csv', 'BLD-occupancy.csv', 'BLD-occupancy_check.csv', 'BLD-person.csv', 'BLD-qr_tag.csv', 'BLD-readings.csv', 'BLD-requirement.csv', 'BLD-retention_setting.csv', 'BLD-sale.csv', 'BLD-sensor_reading.csv', 'BLD-subject_owner.csv', 'BLD-thermometer.csv', 'BLD-vaccination.csv', 'BLD-weight.csv'
+    'BLD-_pending.csv', 'BLD-area_access.csv', 'BLD-area_link.csv', 'BLD-area_reading.csv', 'BLD-audit_log.csv', 'BLD-breeding_rule.csv', 'BLD-check_field.csv', 'BLD-check_log.csv', 'BLD-check_setting.csv', 'BLD-check_type.csv', 'BLD-check_value.csv', 'BLD-code_vaults.csv', 'BLD-credential.csv', 'BLD-credential_version.csv', 'BLD-dispense.csv', 'BLD-finding.csv', 'BLD-fit_to_breed.csv', 'BLD-grant_right_link.csv', 'BLD-grant_scope.csv', 'BLD-guest_reading.csv', 'BLD-household.csv', 'BLD-household_member.csv', 'BLD-inspect_access.csv', 'BLD-inspect_link.csv', 'BLD-inspect_link_field.csv', 'BLD-inspect_link_subject.csv', 'BLD-inspection.csv', 'BLD-item_kinds.csv', 'BLD-items.csv', 'BLD-occupancy.csv', 'BLD-occupancy_check.csv', 'BLD-person.csv', 'BLD-qr_tag.csv', 'BLD-readings.csv', 'BLD-requirement.csv', 'BLD-retention_setting.csv', 'BLD-sale.csv', 'BLD-sensor_reading.csv', 'BLD-subject_owner.csv', 'BLD-thermometer.csv', 'BLD-vaccination.csv', 'BLD-weight.csv'
   ]);
 });
 
@@ -428,7 +428,7 @@ test('the proposed staff table and the retired round_event are NOT on the allow-
     const r = save(env, req(env, { table: t, code: env.codes.owner, fields: {} }));
     assert.equal(r.code, 'FILE_NOT_ALLOWED', t);
   });
-  assert.deepEqual(Array.from(Object.keys(env.ctx.TABLES)), ['area_reading', 'guest_reading', 'sensor_reading', 'thermometer', 'requirement', 'area_link', 'check_type', 'check_field', 'check_value', 'check_log', 'readings', 'items', 'item_kinds', 'occupancy', 'occupancy_out', 'area_access', 'qr_tag', 'code_vaults', 'occupancy_check', 'check_setting', 'retention_setting', 'breeding_rule', 'person', 'household', 'household_member', 'subject_owner', 'sale']);
+  assert.deepEqual(Array.from(Object.keys(env.ctx.TABLES)), ['area_reading', 'guest_reading', 'sensor_reading', 'thermometer', 'requirement', 'area_link', 'check_type', 'check_field', 'check_value', 'check_log', 'dispense', 'readings', 'items', 'item_kinds', 'occupancy', 'occupancy_out', 'area_access', 'qr_tag', 'code_vaults', 'occupancy_check', 'check_setting', 'retention_setting', 'breeding_rule', 'person', 'household', 'household_member', 'subject_owner', 'sale', 'fit_to_breed', 'inspection', 'finding', 'credential', 'credential_version']);
   assert.deepEqual(Array.from(Object.keys(env.ctx.PROPOSED_TABLES)), ['staff', 'parties', 'products', 'lots', 'stock_movements', 'courses', 'doses', 'prescriptions', 'product_dose_bands', 'certificate_kinds', 'certificates']);
   assert.deepEqual(Array.from(Object.keys(env.ctx.RETIRED_TABLES)), ['round_event']);
   assert.equal(env.writes.length, 0);
@@ -680,9 +680,9 @@ test('status check shows switches only: no codes, no ids, no data', () => {
   assert.equal(out.saveEnabled, true);
   const s = JSON.stringify(out);
   assert.ok(!s.includes(env.codes.staff) && !s.includes(fx.TENANT) && !s.includes('FOLDER-TEST'));
-  assert.deepEqual(Array.from(out.tables).map((t) => t.key), ['area_reading', 'guest_reading', 'sensor_reading', 'thermometer', 'requirement', 'area_link', 'check_type', 'check_field', 'check_value', 'check_log', 'readings', 'items', 'item_kinds', 'occupancy', 'occupancy_out', 'area_access', 'qr_tag', 'code_vaults', 'occupancy_check', 'check_setting', 'retention_setting', 'breeding_rule', 'person', 'household', 'household_member', 'subject_owner', 'sale']);
-  assert.deepEqual(Array.from(out.tables).map((t) => t.on), [true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]);        // occupancy, the daily check and breeding rules have their own switches, OFF
-  assert.deepEqual(Array.from(out.tables).map((t) => t.mode), ['direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'pending', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'pending', 'pending', 'pending', 'pending', 'pending']);   // temperature and occupancy moves straight in; occupancy_out and enquiry rows still queue
+  assert.deepEqual(Array.from(out.tables).map((t) => t.key), ['area_reading', 'guest_reading', 'sensor_reading', 'thermometer', 'requirement', 'area_link', 'check_type', 'check_field', 'check_value', 'check_log', 'dispense', 'readings', 'items', 'item_kinds', 'occupancy', 'occupancy_out', 'area_access', 'qr_tag', 'code_vaults', 'occupancy_check', 'check_setting', 'retention_setting', 'breeding_rule', 'person', 'household', 'household_member', 'subject_owner', 'sale', 'fit_to_breed', 'inspection', 'finding', 'credential', 'credential_version']);
+  assert.deepEqual(Array.from(out.tables).map((t) => t.on), [true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]);        // occupancy, the daily check and breeding rules have their own switches, OFF
+  assert.deepEqual(Array.from(out.tables).map((t) => t.mode), ['direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'pending', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'pending', 'pending', 'pending', 'pending', 'pending', 'direct', 'direct', 'direct', 'direct', 'direct']);   // temperature and occupancy moves straight in; occupancy_out and enquiry rows still queue
   assert.equal(out.readEnabled, false);                                                    // reading is OFF by default
   assert.deepEqual(Array.from(out.proposed), ['staff', 'parties', 'products', 'lots', 'stock_movements', 'courses', 'doses', 'prescriptions', 'product_dose_bands', 'certificate_kinds', 'certificates']);
   // approval page is only for owners
@@ -996,17 +996,17 @@ test('a capped read keeps the NEWEST rows (the last in the table), and the filte
   const f = env.file('BLD-occupancy.csv')[0];
   const key = (x) => x.subject_id + '@' + x.area_id;
   const before = read(env, { table: 'occupancy' }).result.rows.map(key);
-  f.content += 'occ-new1,' + fx.TENANT + ',sub-dezi,area-t1,,2026-11-22,,,\r\n' + 'occ-new2,' + fx.TENANT + ',sub-dezi,area-t2,,2026-11-22,,,\r\n';
+  f.content += 'occ-new1,' + fx.TENANT + ',sub-dog-e,area-t1,,2026-11-22,,,\r\n' + 'occ-new2,' + fx.TENANT + ',sub-dog-e,area-t2,,2026-11-22,,,\r\n';
   env.ctx.BLD.LIMITS.READ_MAX_ROWS = 2;
   const c = read(env, { table: 'occupancy' });
   assert.equal(c.result.truncated, true);
-  assert.deepEqual(Array.from(c.result.rows, key), ['sub-dezi@area-t1', 'sub-dezi@area-t2']);   // was the first two rows of the table
+  assert.deepEqual(Array.from(c.result.rows, key), ['sub-dog-e@area-t1', 'sub-dog-e@area-t2']);   // was the first two rows of the table
   assert.ok(before.length >= 1);
   // a filter narrows first; the cap then keeps the newest of what is left
   env.ctx.BLD.LIMITS.READ_MAX_ROWS = 1;
   const one = read(env, { table: 'occupancy', filter: { area_id: 'area-t1' } });
   assert.equal(one.ok, true, JSON.stringify(one));
-  assert.deepEqual(Array.from(one.result.rows, key), ['sub-dezi@area-t1']);
+  assert.deepEqual(Array.from(one.result.rows, key), ['sub-dog-e@area-t1']);
 });
 
 test('reading is a separate switch from saving, and works through doPost', () => {

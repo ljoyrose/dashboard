@@ -12,6 +12,10 @@ const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const TYPE_H = 'id,tenant_id,type_key,label,target,active,effective_from,source,every_days,group,includes,sop,site_scope';
 const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded';
 const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+// n calendar days before today in the UK. Not "now minus n x 24 h": late in the evening (23:00-00:00 UTC) a time in
+// summer time is 1 h ahead, so that moved one day forward and two values of n gave the same date (29 Nov 2026, live
+// check 839: two duplicate import rows were refused, 598 of 601 instead of 600).
+const ukDaysAgo = (n) => { const d = new Date(london(new Date()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 
 test('Compliance opens with a calendar per daily job; yesterday done is green; Done today saves one whole-site record and turns today green @live', async ({ page, guard }) => {
   const today = london(new Date()), yest = london(new Date(Date.now() - 86400000));
@@ -69,6 +73,8 @@ test('one done entry marks a multi-per-day day done, including a past day', asyn
   await expect(bowls.locator(`[data-day="${yest}"]`)).not.toHaveAttribute('aria-label', /part done/);
   await expect(water.locator(`[data-day="${yest}"]`)).not.toHaveAttribute('aria-label', /part done/);
   await page.evaluate(() => { window.__sent = []; window.sinkSend = async (b) => { window.__sent.push(b); return { ok: true, result: { status: 'saved', id: 'chk-1', ids: ['chk-1'], at: new Date().toISOString(), who: 'A1' } }; }; });
+  // on the 1st, yesterday is last month: Done today is on this month's calendar only (1 Dec 2026, the test failed every 1st)
+  if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.getByRole('button', { name: 'Next month' }).first().click();
   await bowls.locator('[data-jcal-done="food_bowls"]').click();
   await expect(bowls.locator(`[data-day="${today}"]`)).toHaveClass(/\bdone\b/);
   await expect(bowls.locator(`[data-day="${today}"]`)).not.toHaveAttribute('aria-label', /part done/);
@@ -139,7 +145,7 @@ test('Import: a chosen file is checked row by row; Import saves only the ready r
 // the owner 22 Nov 2026: "add a cancel function to the import". Cancel clears the checked file (nothing saved); during an
 // import it reads Stop, and rows not yet sent are not sent.
 test('Import: Cancel clears the file with nothing saved; Stop during an import leaves the unsent rows unsent', async ({ page, guard }) => {
-  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  const day = ukDaysAgo;
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line']));
   addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, []));
   await HUBS.cdhub.open(page, guard);
@@ -169,7 +175,8 @@ test('Import: Cancel clears the file with nothing saved; Stop during an import l
 // frame with a small cross, part done an orange frame on a light orange fill; the key shows all three the same way.
 test('daily records: done, part done and missed look different (not by colour alone), the key matches, and the cross reads in light and dark @regression', async ({ page, guard }) => {
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line']));
-  addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, [`l1,t,j1,,,,,ok,,,${london(new Date(Date.now() - 3 * 86400000))}T09:00:00Z,Pretend Staff,,,site_tap`]));
+  const ago3 = london(new Date(Date.now() - 3 * 86400000));
+  addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, [`l1,t,j1,,,,,ok,,,${ago3}T09:00:00Z,Pretend Staff,,,site_tap`]));
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
@@ -194,7 +201,8 @@ test('daily records: done, part done and missed look different (not by colour al
     const [l1, l2] = [lum(look.missed.markColour), lum(look.card)].sort((x, y) => y - x);
     expect((l1 + 0.05) / (l2 + 0.05), scheme + ' cross contrast').toBeGreaterThanOrEqual(4.5);
   }
-  // a real missed day in the month carries the class (and so the cross)
+  // a real missed day in the month carries the class (and so the cross); early in a month the sample day is in the month before
+  if (ago3.slice(0, 7) !== london(new Date()).slice(0, 7)) await page.locator('#jobCals').getByRole('button', { name: 'Previous month' }).first().click();
   await expect(page.locator('#jobCals [data-jcal="food_bowls"] .jd.missed').first()).toBeVisible();
   // done days are green, not the grey button fill (the owner: the ticks were grey)
   const doneBg = await page.locator('#jobCals button.jd.done').first().evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -224,6 +232,7 @@ test('copied water bowls ticks show on the calendar and new saves use the origin
   if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.locator('[data-jcal-month]').first().click();
   await expect(bowls.locator(`[data-day="${yest}"]`)).toHaveClass(/\bdone\b/);
   await page.evaluate(() => { window.__sent = []; window.sinkSend = async (b) => { window.__sent.push(b); return { ok: true, result: { status: 'saved', id: 'chk-wb', ids: ['chk-wb'], at: new Date().toISOString(), who: 'Pretend Owner' } }; }; });
+  if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.getByRole('button', { name: 'Next month' }).first().click();   // back to this month
   await bowls.locator('[data-jcal-done="water_bowls"]').click();
   const sent = await page.evaluate(() => window.__sent);
   expect(sent[0].fields.check_type_id).toBe('cty-water_bowls-1');
@@ -298,4 +307,71 @@ test('Done today on Compliance offers a photo; a chosen one is kept and linked t
   const sent = await page.evaluate(() => window.__sent);
   expect(sent.map((b) => b.action)).toEqual(['add_site', 'file_add', 'link_add']);
   expect(sent[2].fields).toMatchObject({ from_table: 'check_log', from_id: 'chk-1', role: 'evidence', to_table: 'files', to_id: 'fil-1' });
+});
+
+// the owner 29 Nov 2026: importing more than a month of daily records crashed the hub (the preview drew every row; a
+// per-dog job adds one row per dog, so the list grew past what the hub can open). The preview is bounded and says how many
+// rows the import adds before anything is saved.
+test('Import: a large daily records file shows a short preview and says how many rows it adds (one per dog for a per-dog job) @regression @live', async ({ page, guard }) => {
+  test.setTimeout(120000);
+  const day = ukDaysAgo;
+  addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
+    'j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line',
+    'j2,t,bedding,Pretend bedding changed,none,true,2020-01-01,,1,,,Cleaning,per_dog'
+  ]));
+  addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, []));
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-jcal-import]').click();
+  const lines = ['date,job,outcome,note'];
+  for (let n = 2; n < 302; n++) { lines.push(`${day(n)},food_bowls,done,`); lines.push(`${day(n)},bedding,done,`); }
+  lines.push(`${day(2)},Nothing here,done,`);   // one row with a problem, past the first 50
+  await page.locator('[data-jcal-file]').setInputFiles({ name: 'records.csv', mimeType: 'text/csv', buffer: Buffer.from(lines.join('\n') + '\n') });
+  await expect(page.locator('[data-jcal-imp-count]')).toContainText('600 of 601 rows ready', { timeout: 60000 });
+  // bounded: the first 50 rows and the problem row, never all 601
+  await expect(page.locator('.jcal-imp-t tbody tr')).toHaveCount(51);
+  await expect(page.locator('.jcal-imp-t tbody tr[data-ok="0"]')).toContainText('job not found');
+  await expect(page.locator('[data-jcal-imp-more]')).toHaveText('550 more rows checked and not shown.');
+  // the size line counts the rows written: 300 one-line rows plus one row per dog for each per-dog day
+  const expected = await page.evaluate(() => { const v = jobsV(); return JCAL.rows.filter((x) => x.ok).reduce((n, x) => n + BLDJobCal.rowsAdded(v, x), 0); });
+  expect(expected).toBeGreaterThan(600);
+  await expect(page.locator('[data-jcal-imp-size]')).toHaveText('Importing adds ' + expected + ' rows to the daily records (a job recorded per dog adds one row for each dog).');
+  await expect(page.locator('[data-jcal-imp-size]')).toHaveClass(/warn/);
+});
+
+// 1 Dec 2026: the owner ran Import on a large file of past days (about 20-70 s a day on the live script) and said "Nothing is
+// saving": her taps for today waited behind the imported days. The Import now has its own lane, which sends only while no
+// save for today is waiting or sending.
+test('Import never holds today up: a tap goes while an imported day is still saving, and the next imported day waits for it @regression @live', async ({ page, guard }) => {
+  const day = ukDaysAgo;
+  addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line']));
+  addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, []));
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-jcal-import]').click();
+  const file = `Csv,,,\ndate,job,outcome,note\n${day(2)},food_bowls,done,\n${day(3)},food_bowls,done,\n`;
+  await page.locator('[data-jcal-file]').setInputFiles({ name: 'records.csv', mimeType: 'text/csv', buffer: Buffer.from(file) });
+  await expect(page.locator('[data-jcal-imp-count]')).toContainText('2 of 2 rows ready');
+  await page.evaluate(() => {
+    window.__sent = []; window.__hold = {};
+    window.sinkGate = async () => ({ ok: true, url: 'https://script.google.com/macros/s/PRETENDSCRIPT/exec', code: 'pretend-staff-1' });
+    // the pretend script answers only when the test says so
+    window.sinkFetchNow = (b) => { window.__sent.push(b.action); return new Promise((r) => { (window.__hold[b.action] = window.__hold[b.action] || []).push(() => r({ ok: true, result: { status: 'saved', id: 'x' + window.__sent.length } })); }); };
+  });
+  await page.locator('[data-jcal-import-go]').click();
+  await expect.poll(() => page.evaluate(() => window.__sent)).toEqual(['add_site']);
+  // a tap for today while the first imported day is still saving: it is sent at once, not after the import
+  await page.evaluate(() => { window.__tap = sinkSend({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-pretend', outcome: 'ok' } }); });
+  await expect.poll(() => page.evaluate(() => window.__sent)).toEqual(['add_site', 'add']);
+  // the first imported day answers; the second waits while the tap is still saving
+  await page.evaluate(() => window.__hold.add_site.shift()());
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__sent)).toEqual(['add_site', 'add']);
+  await page.evaluate(() => window.__hold.add.shift()());
+  await expect.poll(() => page.evaluate(() => window.__sent)).toEqual(['add_site', 'add', 'add_site']);
+  await page.evaluate(() => window.__hold.add_site.shift()());
+  await expect(page.locator('[data-jcal-imp-done]')).toHaveText('Imported 2 of 2.');
+  expect((await page.evaluate(() => window.__tap)).ok).toBe(true);
 });

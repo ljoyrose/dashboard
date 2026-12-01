@@ -33,6 +33,8 @@ function answer(body) {
     : { ok: false, code: 'NO_CODE', message: 'Enter your staff code.' };
   const who = WHO[body.code];
   if (!who) return { ok: false, code: 'BAD_CODE', message: 'That staff code was not recognised.' };
+  if (body.action === 'file_add') return { ok: true, result: { status: 'saved', id: 'fil-new', drive_file_id: 'drv-photo-new', who, at: '2026-11-13T10:00:00+00:00' } };
+  if (body.action === 'link_add') return { ok: true, result: { status: 'saved', id: 'lnk-new', who, at: '2026-11-13T10:00:00+00:00' } };
   if (body.action === 'dog_photo') return { ok: true, result: { status: 'saved', subject_id: body.fields.subject_id, file_id: 'drv-photo-new', who, at: '2026-11-13T10:00:00+00:00' } };
   return { ok: true, result: { status: 'saved', id: 'occ-new', who, at: '2026-11-13T10:00:00+00:00' } };
 }
@@ -395,7 +397,7 @@ test('first try saved but its answer was lost: the resend answered DUPLICATE sho
   expect(tries).toBe(2);
 });
 
-test('temps first: a kept temperature reading is sent before older kept Present rows, on a script with no list save @live', async ({ page }) => {
+test('temps never wait for Present rows: a kept temperature reading goes in its own lane, with the first requests, on a script with no list save @live', async ({ page }) => {
   const sent = [];
   await page.route(SINK, async (route) => {
     const body = JSON.parse(route.request().postData() || '{}');
@@ -418,9 +420,250 @@ test('temps first: a kept temperature reading is sent before older kept Present 
   const bar = page.locator('#hub-outbox');
   await bar.locator('[data-outbox-send]').click();
   await expect(bar).toBeHidden();
-  const adds = sent.filter((b) => b.action === 'add').map((b) => b.request_id);
-  expect(adds[0]).toBe('cd-temp-a0001');
-  expect(adds.slice(1).sort()).toEqual(['cd-pres-a0001', 'cd-pres-b0001']);
-  const many = sent.find((b) => b.action === 'add_many');
-  if (many) expect(many.items[0].request_id).toBe('cd-temp-a0001');   // a script with the list save gets temps first too
+  // two lanes (30 Nov 2026): the temperature goes at once in its own lane, never behind the Present rows, and never in their list
+  expect(sent.slice(0, 2).map((b) => b.request_id)).toContain('cd-temp-a0001');
+  const adds = sent.filter((b) => b.action === 'add').map((b) => b.request_id).sort();
+  expect(adds).toEqual(['cd-pres-a0001', 'cd-pres-b0001', 'cd-temp-a0001']);
+  sent.filter((b) => b.action === 'add_many').forEach((m) => expect(m.items.map((it) => it.request_id)).not.toContain('cd-temp-a0001'));
+});
+
+// the owner 29 Nov 2026: 62 kept readings were "not confirmed (over 5 hours)". The script remembers a request id for
+// 6 hours at most, so pressing Send could save some twice. A kept entry first pressed 6 hours or more ago is looked up
+// in the records first: found = saved, nothing sent; missing = sent.
+test('Send on readings not confirmed: each is looked up in the records first; one already saved is not sent again, the missing one is @regression @live', async ({ page }) => {
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    let out;
+    if (body.action === 'read') {
+      // the records already hold the 3A overnight reading (entered when the first try's answer was lost)
+      const rows = [{ id: 'rdg-saved', area_id: 'area-1', thermometer_id: '', period_start: '2026-11-27 00:00', min_c: '12.0', max_c: '18.0', taken_at: '2026-11-27T08:00:00Z' }];
+      out = { ok: true, result: { rows: rows.filter((r) => !body.filter || !body.filter.area_id || r.area_id === body.filter.area_id), truncated: false } };
+    } else if (body.action === 'add_many') {
+      out = { ok: true, result: { status: 'many', items: (body.items || []).map((it) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'rdg-x' } })) } };
+    } else out = { ok: true, result: { status: 'saved', id: 'rdg-one', at: new Date().toISOString() } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    const at = new Date(Date.now() - 30 * 3600000).toISOString();   // first pressed 30 hours ago
+    const mk = (k, area, ps) => ({ id: 'cd-old-' + k + '000001', at, body: { v: 1, request_id: 'cd-old-' + k + '000001', table: 'area_reading', action: 'add', fields: { area_id: area, period_start: ps, min_c: '12.0', max_c: '18.0' } } });
+    localStorage.setItem('cdhub.outbox', JSON.stringify([mk('a', 'area-1', '2026-11-27T00:00:00+00:00'), mk('b', 'area-2', '2026-11-27T00:00:00+00:00')]));
+    hubStopSending();
+    hubBoxDraw();
+  }, SINK);
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-old="2"]')).toContainText('not confirmed');
+  await bar.locator('[data-outbox-send-old]').click();
+  await expect(bar).toBeHidden();
+  const reads = sent.filter((b) => b.action === 'read');
+  expect(reads.length).toBeGreaterThan(0);
+  expect(reads.every((b) => b.table === 'area_reading' && b.filter && b.filter.from && b.filter.to)).toBe(true);
+  // only the reading the records do not hold is sent
+  const adds = sent.filter((b) => b.action === 'add' || b.action === 'add_many').flatMap((b) => (b.items ? b.items : [b]));
+  expect(adds.map((b) => b.fields.area_id)).toEqual(['area-2']);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
+
+// The owner 30 Nov 2026: a reading was saved as "Emergency" after her Google sign-in ended; nothing on screen said so.
+// When a page that was signed in with Google saves with a staff code instead, the top line names whose code it was.
+test('a save that went under a staff code after the Google sign-in ended says whose code on the top line @regression @live', async ({ page }) => {
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rdg-1', at: new Date().toISOString(), who: 'Pretend Cover' } }) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.waitForFunction(() => !!TOKEN && TOKEN_EXP > Date.now());   // the sign-in has finished
+  const r = await page.evaluate(async (url) => {
+    TOKEN_EXP = 1;   // the hour-long Google sign-in has ended; the page still remembers it was signed in
+    auth.requestSilent = () => false;   // and Google cannot renew it quietly (as on the phone)
+    window.sinkGate = async () => ({ ok: true, url, code: 'pretend-cover-code' });
+    return sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', room_empty: 'yes', period_start: '2026-11-30T12:00:00+00:00' } });
+  }, SINK);
+  expect(r.ok).toBe(true);
+  await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveText('Saved as Pretend Cover (staff code): your Google sign-in has ended. Sign in again to save as yourself.');
+});
+
+// 1 Dec 2026: the same, but the hub was opened fresh after the hour had run out (the phone in the morning). The page held
+// no sign-in at all, so the line did not show and a reading went under "Emergency" again.
+async function openExpired(page, googleSaves) {
+  await page.route(SINK, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rdg-1', at: new Date().toISOString(), who: 'Pretend Cover' } }) });
+  });
+  await page.goto('cdhub/');
+  await page.evaluate((g) => {
+    DashAuth.save('pretend-old-token', Date.now() - 60000, SCOPE);   // a sign-in this device had, ended a minute ago
+    if (g) localStorage.setItem('cdhub.google.saves', '1');
+  }, googleSaves);
+  await page.reload();
+  expect(await page.evaluate(() => TOKEN)).toBeNull();
+  return page.evaluate(async (url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'pretend-cover-code' });
+    return sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', room_empty: 'yes', period_start: '2026-11-30T12:00:00+00:00' } });
+  }, SINK);
+}
+test('opened after the Google sign-in ended: a save under a staff code still says whose code on the top line @regression @live', async ({ page }) => {
+  expect((await openExpired(page, true)).ok).toBe(true);
+  await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveText('Saved as Pretend Cover (staff code): your Google sign-in has ended. Sign in again to save as yourself.');
+});
+test('a device whose Google saves were never accepted (a staff member\'s own account) gets no such line after its sign-in ends', async ({ page }) => {
+  expect((await openExpired(page, false)).ok).toBe(true);
+  await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveCount(0);
+});
+
+// The owner 30 Nov 2026: "11 not confirmed (over 5 hours)" stayed on the phone although every reading was on the
+// sheet, and Send or Remove were the only ways out. Now the automatic sends look old entries up in the records (never
+// send them): one found leaves as saved by itself; one not found stays, and nothing is sent without Send.
+test('readings not confirmed are looked up in the records by themselves: one already saved leaves the list, the missing one stays and is not sent @regression @live', async ({ page }) => {
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    let out;
+    if (body.action === 'read') {
+      const rows = [{ id: 'rdg-saved', area_id: 'area-1', thermometer_id: '', period_start: '2026-11-27 00:00', min_c: '12.0', max_c: '18.0', taken_at: '2026-11-27T08:00:00Z' }];
+      out = { ok: true, result: { rows: rows.filter((r) => !body.filter || !body.filter.area_id || r.area_id === body.filter.area_id), truncated: false } };
+    } else out = { ok: true, result: { status: 'saved', id: 'rdg-one', at: new Date().toISOString() } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    const at = new Date(Date.now() - 30 * 3600000).toISOString();
+    const mk = (k, area) => ({ id: 'cd-old-' + k + '000001', at, body: { v: 1, request_id: 'cd-old-' + k + '000001', table: 'area_reading', action: 'add', fields: { area_id: area, period_start: '2026-11-27T00:00:00+00:00', min_c: '12.0', max_c: '18.0' } } });
+    localStorage.setItem('cdhub.outbox', JSON.stringify([mk('a', 'area-1'), mk('b', 'area-2')]));
+    STAFF_MEM = 'river-staff-441';   // someone can send without being asked (a staff code held this session)
+    hubOldAt = 0;
+    hubBoxDraw();
+    hubFlush();   // what the page does by itself (every minute, on open, when the signal returns)
+  }, SINK);
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-old="1"]')).toContainText('1 not confirmed');
+  const left = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.body.fields.area_id));
+  expect(left).toEqual(['area-2']);
+  expect(sent.filter((b) => b.action === 'read').length).toBeGreaterThan(0);
+  expect(sent.filter((b) => b.action === 'add' || b.action === 'add_many')).toEqual([]);
+    });
+// nothing old is ever sent by itself
+// The owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet. The live script writes a list one row
+// at a time (about 8 s a row): a list of 20 took about 3 minutes, the phone gave up at 2½, and every reading in it was
+// kept as "not sent" although it was saved. Lists are now 6 at most and the phone waits longer for a longer list.
+test('a round list save that takes longer than 2½ minutes is still confirmed: lists of 6 at most, and the phone waits for the answer @regression @live', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-30T14:50:00Z') });
+  const sent = [];
+  let release;
+  const slow = new Promise((r) => { release = r; });
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    if (body.action === 'add_many' && sent.filter((b) => b.action === 'add_many').length === 1) await slow;   // the first list: the script is still writing
+    const out = body.action === 'add_many'
+      ? { ok: true, result: { status: 'many', items: body.items.map((it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'rdg-' + i, at: '2026-11-30T14:52:00Z' } })) } }
+      : { ok: true, result: { status: 'saved', id: 'rdg-one', at: '2026-11-30T14:52:00Z' } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) }).catch(() => {});
+  });
+  await page.goto('cdhub/');
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    window.__answers = null;
+    const rooms = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    Promise.all(rooms.map((k) => sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-' + k, min_c: '12.2', max_c: '12.9', period_start: '2026-11-30T12:00:00+00:00' } })))
+      .then((a) => { window.__answers = a; });
+  }, SINK);
+  await expect.poll(() => sent.filter((b) => b.action === 'add_many').length).toBe(1);
+  expect(sent[0].items.length).toBeLessThanOrEqual(6);
+  await page.clock.runFor(170000);   // past the old 2½-minute wait, before the script has answered
+  release();
+  await expect.poll(() => page.evaluate(() => window.__answers && window.__answers.map((a) => a.ok))).toEqual([true, true, true, true, true, true, true, true]);
+  expect(sent.filter((b) => b.action === 'add_many').map((b) => b.items.length)).toEqual([6, 2]);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
+
+// 1 Dec 2026: a live job save came back UNEXPECTED ("may or may not have saved") and the hub listed it as Not saved,
+// so it was typed again. It is now kept and marked not confirmed; before it goes again it is looked up in the records.
+test('a save answered UNEXPECTED is kept as not confirmed, not refused; the records are checked before it goes again @regression @live', async ({ page }) => {
+  const sent = [];
+  let saved = false;
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    let out;
+    if (body.action === 'read') {
+      const rows = saved ? [{ id: 'rdg-saved', area_id: 'area-1', thermometer_id: '', period_start: '2026-12-01 00:00', min_c: '12.0', max_c: '18.0' }] : [];
+      out = { ok: true, result: { rows, truncated: false } };
+    } else { saved = true; out = { ok: false, code: 'UNEXPECTED', message: 'Something went wrong. It may or may not have saved. Check the records before trying again.' }; }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  const r = await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    return sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', period_start: '2026-12-01T00:00:00+00:00', min_c: '12.0', max_c: '18.0' } })
+      .then((a) => ({ kept: !!a.kept, msg: sinkMsg(a) }));
+  }, SINK);
+  expect(r.kept).toBe(true);
+  expect(r.msg).toMatch(/not confirmed/);
+  const box = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]'));
+  expect(box.length).toBe(1);
+  expect(box[0].checkFirst).toBe(true);
+  expect(await page.locator('#hub-outbox [data-outbox-refused]').count()).toBe(0);
+  // the next try: the records already hold it, so it leaves the box as saved and nothing is sent again
+  sent.length = 0;
+  await page.evaluate(() => { hubStop = false; if (hubTimer) { clearTimeout(hubTimer); hubTimer = null; } return hubFlush(); });
+  expect(sent.length).toBeGreaterThan(0);
+  expect(sent.every((b) => b.action === 'read')).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
+
+// The owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save". A presence tap
+// waited behind a whole round of temperatures (temperatures went first). They now go in two lanes: a slow temperature
+// save never holds a presence save back.
+test('a presence save is answered while a slow round of temperatures is still saving: two lanes, neither waits for the other @regression @live', async ({ page }) => {
+  const sent = [];
+  let release;
+  const slow = new Promise((r) => { release = r; });
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    const temps = (body.items || [body]).some((it) => it.table === 'area_reading');
+    if (temps) await slow;   // the script is still writing the round
+    const ok = (it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: (temps ? 'rdg-' : 'clg-') + i, at: '2026-11-30T09:00:00Z' } });
+    const out = body.action === 'add_many' ? { ok: true, result: { status: 'many', items: body.items.map(ok) } } : { ok: true, result: ok(body, 0).result };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) }).catch(() => {});
+  });
+  await page.goto('cdhub/');
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    window.__temps = null; window.__presence = null;
+    Promise.all(['a', 'b', 'c'].map((k) => sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-' + k, min_c: '12.2', max_c: '12.9', period_start: '2026-11-30T00:00:00+00:00' } })))
+      .then((a) => { window.__temps = a; });
+    setTimeout(() => { sinkSend({ table: 'check_log', action: 'add_session', fields: { check_type_id: 'cty-present', covered_ids: 'sub-1|sub-2', outcome: 'ok' } }).then((r) => { window.__presence = r; }); }, 50);
+  }, SINK);
+  await expect.poll(() => page.evaluate(() => window.__presence && window.__presence.ok)).toBe(true);   // presence saved...
+  expect(await page.evaluate(() => window.__temps)).toBeNull();                                         // ...while the temperatures still wait
+  release();
+  await expect.poll(() => page.evaluate(() => window.__temps && window.__temps.every((a) => a.ok))).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
+
+// 1 Dec 2026: the owner was signed in (not expired) and her reading still went under the remembered staff code, with
+// nothing on screen. The script now marks such a save saved_via 'code', and the top line says so.
+test('a save the script put under the staff code although the owner is signed in says so on the top line @regression @live', async ({ page }) => {
+  await page.route(SINK, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rdg-1', at: new Date().toISOString(), who: 'Pretend Cover', saved_via: 'code' } }) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.waitForFunction(() => !!TOKEN && TOKEN_EXP > Date.now());   // signed in, and the sign-in has not ended
+  const r = await page.evaluate(async (url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'pretend-cover-code', google: TOKEN });
+    return sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', room_empty: 'yes', period_start: '2026-12-01T00:00:00+00:00' } });
+  }, SINK);
+  expect(r.ok).toBe(true);
+  await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveText('Saved as Pretend Cover (staff code): your Google sign-in was not accepted as the owner. Sign out and in again, or tell the owner.');
 });

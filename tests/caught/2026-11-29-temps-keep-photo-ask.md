@@ -1,0 +1,1 @@
+| 29 Nov 2026 | With keep-photo on, every camera or photo reading was kept, filling storage; the owner wants spot checks chosen by staff | "spot checks: the photo the numbers came from is kept only when Keep photo is tapped" (tests/mocked/staff-temperature-keep-photo.spec.js) |

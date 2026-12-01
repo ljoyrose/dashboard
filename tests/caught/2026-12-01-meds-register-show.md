@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The medicines register could only be printed or downloaded; nothing showed on screen and a dog in it could not be opened | "medicines register: Show lists the month on screen, a dog opens its card, an empty month says where to add one" (tests/mocked/cdhub-meds-register.spec.js) |

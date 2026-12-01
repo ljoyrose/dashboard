@@ -1,0 +1,1 @@
+| 29 Nov 2026 | The Play groups list and its Set members tick list printed on the Dogs page sheet, adding paper and controls that only work on screen | "the Dogs page with play groups: the groups list and its Set members stay off the paper @regression @live" (tests/phone/cdhub-print-a4.spec.js) |

@@ -375,3 +375,25 @@ test('with no default name set, a blank Given by stays blank and the print names
   const html = R.toHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: '27 Nov 2026' }, [l]);
   expect(html).not.toContain('A blank name shows');
 });
+
+test('medicines register: Show lists the month on screen, a dog opens its card, an empty month says where to add one @regression @live', async ({ page, guard }) => {
+  setFile(guard.world, 'BLD-dispense.csv', DISPENSE);
+  await page.goto('cdhub/');
+  await signIn(page);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  const card = page.locator('#compMeds');
+  await card.locator('#medsMonth').selectOption('2026-02');
+  await card.locator('#medsShow').click();
+  const lines = card.locator('[data-meds-lines] li');
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(1)).toContainText('3 Feb 2026');
+  await expect(lines.nth(1)).toContainText('Med C, 1 tablet');
+  await expect(lines.nth(0)).toContainText('not recorded');
+  await expect(lines.nth(2).locator('a')).toHaveCount(0);   // a dog no longer on the list is plain text
+  await card.locator('#medsMonth').selectOption('2026-04');   // the shown list follows the month
+  await expect(card.locator('[data-meds-empty]')).toContainText('No medicines recorded this month');
+  await expect(card.locator('#medsList a[href="#/dogs"]')).toHaveText('Open Dogs');
+  await card.locator('#medsMonth').selectOption('2026-02');
+  await lines.nth(1).locator('a[data-meds-dog]').click();
+  await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-1/);
+});

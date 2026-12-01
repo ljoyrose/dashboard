@@ -21,8 +21,8 @@ const open = async (page, id) => {
 
 const WORK = [
   'id,area,item,status,owner,blocked_on,evidence,note',
-  'W001,sample,Sample item waiting on Lisa,BLOCKED,Lisa,a sample answer,,',
-  'W010,medicine,Identify the medicine given in February,BLOCKED,Lisa,,,',
+  'W001,sample,Sample item waiting on the owner,BLOCKED,Owner,a sample answer,,',
+  'W010,medicine,Identify the medicine given in February,BLOCKED,Owner,,,',
 ].join('\n') + '\n';
 const DISPENSE = [
   'id,subject_id,given_on,product,dose_volume,route,ruling_needed,note',
@@ -114,7 +114,7 @@ test.describe('CD Hub: a medicine ask finishes on the record', () => {
   });
 
   test('a February medicine ask with no dispense row is not a button that reopens Outstanding', async ({ page, guard }) => {
-    setFile(guard.world, 'BLD-WORK.csv', 'id,area,item,status,owner,blocked_on,evidence,note\nW010,medicine,Identify medicine given in Feb,BLOCKED,Lisa,,,\n');
+    setFile(guard.world, 'BLD-WORK.csv', 'id,area,item,status,owner,blocked_on,evidence,note\nW010,medicine,Identify medicine given in Feb,BLOCKED,Owner,,,\n');
     setFile(guard.world, 'BLD-dispense.csv', 'id,subject_id,given_on,product,dose_volume,route,ruling_needed,note\n');
     await page.goto('cdhub/');
     await signIn(page);
@@ -131,7 +131,7 @@ test.describe('CD Hub: a medicine ask finishes on the record', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await open(page, 'work');
-    const jump = page.locator('#needsCard .mrow', { hasText: 'Sample item waiting on Lisa' }).locator('button');
+    const jump = page.locator('#needsCard .mrow', { hasText: 'Sample item waiting on the owner' }).locator('button');
     await expect(jump).toHaveAttribute('data-jump', 'work-W001');
     await jump.click();
     await expect(page).toHaveURL(/#\/work$/);
@@ -140,7 +140,7 @@ test.describe('CD Hub: a medicine ask finishes on the record', () => {
 });
 
 test.describe('CD Hub: The round controls', () => {
-  test('date, saving, flap, move, temperatures and history each finish or explain @regression', async ({ page, guard }) => {
+  test('date, saving, flap, move, temperatures and history each finish or explain @regression @live', async ({ page, guard }) => {
     const errors = [];
     page.on('pageerror', (err) => errors.push(String(err)));
     setFile(guard.world, 'BLD-area_access.csv', 'id,area_id,access_type\nax-1,area-1,free\n');
@@ -261,4 +261,26 @@ test.describe('CD Hub: The round controls', () => {
     await expect(page.locator('h2').first()).toHaveText('The round');
     expect(errors, errors.join('\n')).toEqual([]);
   });
+});
+
+// The owner's phone check for the medicine clicks (#459), as a live test on the deployed page at phone width (29 Nov 2026):
+// the February medicine ask opens that dog's record, and the Work list button goes back to it, never to Outstanding.
+test('medicine ask at phone width @regression @live: Identify the medicine given in February opens the record from Home and from Work', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  setFile(guard.world, 'BLD-WORK.csv', WORK);
+  setFile(guard.world, 'BLD-dispense.csv', DISPENSE);
+  await page.goto('cdhub/');
+  await signIn(page);
+  await page.locator('[data-hm="needs"] .hm-row', { hasText: 'Identify the medicine given in February' }).locator('a').first().click();
+  await expect(page).toHaveURL(/#\/dogs\/feb$/);
+  await expect(page.locator('#medAnswer')).toContainText('Test Dog One');
+  await expect(page.locator('#medAnswer')).toContainText('3 Feb 2026');
+  await open(page, 'work');
+  const more = page.locator('#needsCard [data-needall]');
+  if (await more.count()) await more.click();
+  await page.locator('#needsCard .mrow', { hasText: 'Identify the medicine given in February' }).getByRole('button', { name: /Show the record/ }).click();
+  await expect(page).toHaveURL(/#\/dogs\/feb$/);
+  await expect(page.locator('#medAnswer')).toContainText('Test Dog One');
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(sideways).toBeLessThanOrEqual(1);   // no sideways scroll on a phone
 });

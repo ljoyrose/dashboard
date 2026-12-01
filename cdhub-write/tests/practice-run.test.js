@@ -114,6 +114,9 @@ const CASES = [
   { id: 'check_log', on: ['check_log'], role: 'staff', writes: ['BLD-check_log.csv'], read: 'check_log',
     seed: (env) => { put(env, 'BLD-check_type.csv', lines(H.check_type, [typeRow])); put(env, 'BLD-check_log.csv', lines(H.check_log)); },
     body: () => ({ table: 'check_log', action: 'add', fields: { check_type_id: 'ct-1', area_id: 'area-t1', outcome: 'ok' } }) },
+  { id: 'dispense', on: ['dispense'], role: 'staff', writes: ['BLD-dispense.csv'],
+    seed: (env) => header(env, 'dispense'),
+    body: () => ({ table: 'dispense', action: 'add', fields: { subject_id: 'sub-test-e', given_on: '2026-11-14', product: 'Sample wormer', dose_volume: '1 tablet', route: 'oral', source: 'dashboard' } }) },
   { id: 'readings', on: ['readings'], role: 'staff', writes: ['BLD-readings.csv'],
     seed: (env) => {
       header(env, 'readings');
@@ -207,6 +210,11 @@ const MANUAL = {
   retention_setting: 'how long check records are kept, at least 6 years (tests/check-settings.test.js)',
   code_register: 'owner page (Google sign-in, not a code): exercised below with the harness owner session',
   code_vaults: 'sealed text only, made in the browser from the vault password (tests/code-vault.test.js and the code-vault browser specs); a practice row would need a real sealed value',
+  inspection: 'owner-only table, off until TABLE_ON_inspection (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
+  finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
+  credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
+  credential_version: 'owner-only table, off until TABLE_ON_credential_version (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
+  fit_to_breed: 'owner-only table, off until TABLE_ON_fit_to_breed (29 Nov 2026); covered by tests/fit-to-breed-save.test.js',
   staff: 'proposed table: refused whatever its switch says (tested below)',
   parties: 'proposed table (BLD schema v2, 15 Nov 2026): refused whatever its switch says (tests/schema-v2.test.js)',
   products: 'proposed table (BLD schema v2, 15 Nov 2026): refused whatever its switch says (tests/schema-v2.test.js)',

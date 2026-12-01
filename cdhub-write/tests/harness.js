@@ -74,6 +74,7 @@ function makeEnv(opts = {}) {
     const cell = (rr, cc) => (f.sheet[rr - 1] || [])[cc - 1];
     return {
     getLastRow: () => lastRow(f), getLastColumn: () => lastCol(f), getMaxRows: () => Math.max(f.maxRows, f.sheet.length),
+    getFilter: () => (f.filter ? { pretend: 'filter' } : null),
     insertRowsAfter: (after, n) => { f.maxRows = Math.max(f.maxRows, after + n); },
     deleteRow: (n) => { f.sheet.splice(n - 1, 1); },
     setName: (n) => { f.tabName = n; },
@@ -108,7 +109,8 @@ function makeEnv(opts = {}) {
     getMimeType: () => (f.sheet ? SHEET_MIME : 'text/csv'),
     moveTo(dest) { f.parent = 'folder'; return this; },
     getSize: () => Buffer.byteLength(f.content, 'utf8'),
-    getBlob: () => ({ getDataAsString: () => f.content }),
+    getBlob: () => ({ getDataAsString: () => f.content, getBytes: () => (f.bytes || Buffer.from(f.content || '')), getContentType: () => f.mime || 'text/csv' }),
+    getThumbnail: () => (f.thumb ? { getBytes: () => f.thumb, getContentType: () => 'image/png' } : null),
     setContent(s) {
       env.writes.push({ title: f.title, old: f.content, next: s });
       const hit = !env.breakTitle || env.breakTitle === f.title;
@@ -164,6 +166,7 @@ function makeEnv(opts = {}) {
       if (!env.google) throw new Error('no network in tests');
       const resp = (code, body) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(body) });
       if (url.indexOf('https://oauth2.googleapis.com/tokeninfo?access_token=') === 0) {
+        if (env.googleBusy) return resp(503, { error: 'backend_error' });   // Google answered, but only "try later"
         const t = env.google.tokens[decodeURIComponent(url.split('=')[1])];
         return t ? resp(200, { aud: t.aud, azp: t.aud, expires_in: String(t.expires_in == null ? 3000 : t.expires_in) }) : resp(400, { error: 'invalid_token' });
       }
@@ -225,6 +228,7 @@ function makeEnv(opts = {}) {
         if (!/^[A-Za-z0-9+/]+=*$/.test(str)) throw new Error('bad base64');
         return Buffer.from(str, 'base64');
       },
+      base64Encode: (b) => Buffer.from(b).toString('base64'),
       newBlob(data, mime, name) {
         const bytes = Buffer.from(data);
         return { getName: () => name, getContentType: () => mime, getBytes: () => bytes, getDataAsString: () => bytes.toString('utf8') };

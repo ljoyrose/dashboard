@@ -412,7 +412,7 @@ var SESSION_TYPE_ = { 'round.presence': 1, 'round_presence': 1, 'health_check_al
 
 /** The owner's check_setting row in force on a day, or null when none has been set (today's behaviour). */
 function checkSettingFor_(typeKey, day) {
-  var read = store_read_('BLD-check_setting.csv', false);
+  var read = store_readSetting_('BLD-check_setting.csv', false);
   if (!read || !read.records) return null;
   var rows = read.records.filter(function (r) { return String(r.type_key || '') === String(typeKey || ''); });
   return latestInForce_(rows, day, 'from_date');
@@ -445,7 +445,8 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
   var f = req.fields && typeof req.fields === 'object' ? req.fields : {};
   if (req.values !== undefined && req.values !== null) throw err_('BAD_REQUEST', 'A whole-site tap has no form. Record it on its own to answer the questions.');
-  var typeRead = store_read_(TABLES.check_type.file, true);
+  var tSite = Date.now();
+  var typeRead = store_readSetting_(TABLES.check_type.file, true);
   var type = typeRead.records.filter(function (r) { return r.id === String(f.check_type_id || '') && r.tenant_id === tenant; })[0];
   if (!type) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { check_type_id: 'That check was not found.' } });
   var today0 = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
@@ -459,10 +460,13 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
 
   var fields = { check_type_id: f.check_type_id, item: f.item, amount: f.amount, outcome: f.outcome, note: f.note, happened_at: f.happened_at, photo: f.photo, how_recorded: f.how_recorded || ((room && !session) ? '' : 'site_tap') };
   if (f.confirm_unusual) fields.confirm_unusual = f.confirm_unusual;   // Import (PR #770) sends this for a date 7 days or older; it is not a column
+  ['time_given', 'note_for_id', 'litter_id', 'item_id'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null && f[k] !== '') fields[k] = f[k]; });   // 29 Nov 2026: were dropped here; validated like any check_log field
   if (room || (session && f.area_id)) fields.area_id = f.area_id;
+  timing_('site_type_settings', Date.now() - tSite);
   if (req.correctSession && !session) throw err_('BAD_REQUEST', 'Only a whole-site session row can be corrected this way. Correct each dog on its own.');
   if (!session && scope !== 'per_dog') { req.fields = fields; req.action = 'add'; return sinkProcess_(spec, req, who, now, nowMs); }
 
+  var tSiteLook = Date.now();
   var lookups = store_lookups_(spec, tenant, req.fields);
   var v = validateInput_(spec, fields, lookups, nowMs);
   var dogs = validateInput_({ input: { dog_ids: { type: 'idlist', lookup: 'subject', required: true } } }, { dog_ids: f.dog_ids }, lookups, nowMs);
@@ -472,7 +476,10 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
 
   var never = {};
   String(type.not_in_areas || '').split('|').forEach(function (a) { a = a.trim(); if (a) never[a] = true; });
-  var occ = store_read_(TABLES.occupancy.file, true).records.filter(function (r) { return r.tenant_id === tenant; });
+  timing_('site_lookups', Date.now() - tSiteLook);
+  var tOcc = Date.now();
+  var occ = store_readOnce_(TABLES.occupancy.file, true).records.filter(function (r) { return r.tenant_id === tenant; });
+  timing_('site_rooms', Date.now() - tOcc);
   var today = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
   var ids = {}, rows = [], made = [], kept = [], left = { isolation: 0, no_room: 0, off_site: 0, repeat: 0 };
   // A session row is one ordinary add (it reads the log itself). A per-dog tap reads the tail, not every column.
@@ -495,8 +502,8 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     var clean = {}; for (var k in v.clean) if (Object.prototype.hasOwnProperty.call(v.clean, k)) clean[k] = v.clean[k];
     clean.subject_id = dog;
     if (findDuplicate_(spec, clean, pool, nowMs, today)) { left.repeat++; return; }
-    var rowId = newId_(spec.idPrefix, now);
-    while (ids[rowId]) rowId = newId_(spec.idPrefix, now);
+    var rowId = newId_(spec.idPrefix, read.idsPartial === true);
+    while (ids[rowId]) rowId = newId_(spec.idPrefix, read.idsPartial === true);
     ids[rowId] = true;
     var row = buildRow_(spec, clean, { rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', correctsId: '' });
     made.push(row); rows.push(rowValues_(spec.columns, row));
@@ -539,12 +546,18 @@ function appendRead_(spec, req, nowMs) {
   var fields = req && req.fields;
   var tailWanted = fast && !!spec.dupTimeCol && !lateSlot_(spec, fields, nowMs);
   var tailOnly = tailWanted;
-  var target = fast ? store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, tailOnly ? ['id', spec.dupTimeCol] : fastCols_(spec)) : store_read_(spec.file, true);
-  if (tailOnly && target.tail && !target.complete && windowAboveTail_(spec, target, nowMs)) {
+  // TAIL ONLY (1 Dec 2026: a reading save read every row's id and taken_at, 62,000 cells, 23 s on 31,000 rows). Rows are
+  // appended in taken_at order (the script writes taken_at under the lock), so when the first of the last rows is older
+  // than the repeat window, no row above it can be inside it. New ids are 12 characters, so they are not checked
+  // against every old id. Only when the window reaches the first of the last rows (a very busy half hour) are the
+  // checked columns read for every row, as before.
+  var target = fast ? store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, tailOnly ? [] : fastCols_(spec)) : store_read_(spec.file, true);
+  if (tailOnly && target.tail && !target.complete && windowReachesTail_(spec, target, nowMs)) {
     tailOnly = false;
     target = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, fastCols_(spec));
   }
-  return { target: target, tailOnly: tailOnly, fast: fast, tailWanted: tailWanted, file: spec.file };
+  // idsPartial: not every old id was read, so the new id is the long kind (12 characters)
+  return { target: target, tailOnly: tailOnly, fast: fast, tailWanted: tailWanted, file: spec.file, idsPartial: !!(tailOnly && target.tail && !target.complete) };
 }
 /** Rows a duplicate check must see: the last rows in full, or every row's checked columns when the window sits higher up. */
 function dupRows_(read) {
@@ -575,14 +588,11 @@ function lateSlot_(spec, fields, nowMs) {
   return isNaN(t) || t < nowMs - BLD.LIMITS.PERIOD_MAX_AGE_HOURS * 3600000 + 3600000;
 }
 
-/** Is any row ABOVE the last rows inside the repeat window (as findDuplicate_ measures it)? Then the full check runs. */
-function windowAboveTail_(spec, read, nowMs) {
-  var times = read.full[spec.dupTimeCol] || [], above = read.tailFrom - 2, win = BLD.LIMITS.DUP_WINDOW_MIN * 60000;
-  for (var i = 0; i < above && i < times.length; i++) {
-    var t = Date.parse(times[i]);
-    if (!isNaN(t) && Math.abs(nowMs - t) < win) return true;
-  }
-  return false;
+/** Could a row above the last rows be inside the repeat window? Rows are appended in taken_at order, so only if the
+ *  FIRST of the last rows is itself inside it, or its time cannot be read (then the full check runs, as before). */
+function windowReachesTail_(spec, read, nowMs) {
+  var first = (read.records || [])[0], t = first ? Date.parse(first[spec.dupTimeCol]) : NaN;
+  return isNaN(t) || Math.abs(nowMs - t) < BLD.LIMITS.DUP_WINDOW_MIN * 60000;
 }
 
 /** Every row of a fast read, as records holding only the columns read for every row. */
@@ -616,7 +626,12 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (held) held.read = read;
   }
   timing_(fast ? (tailOnly ? 'read_tail' : 'read_fast') : 'read', Date.now() - tRead);
-  if (!sameHeader_(target.header, spec.columns)) {
+  // requestIdCol (1 Dec 2026, dispense): when the sheet has that extra last column, each row keeps the request id it was
+  // saved with, so a resend at any age is found and answered as saved (the request cache lasts 6 hours). Without the
+  // column the table saves exactly as before.
+  var cols = spec.columns;
+  if (spec.requestIdCol && sameHeader_(target.header, spec.columns.concat([spec.requestIdCol]))) cols = spec.columns.concat([spec.requestIdCol]);
+  if (!sameHeader_(target.header, cols)) {
     throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
   var all = target.tail && !tailOnly ? fastRecords_(target) : target.records;   // every row (only the checked columns after a fast read), or the last rows in full
@@ -624,6 +639,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var lookups = store_lookups_(spec, tenant, req.fields);
   var late = ageCap_(spec, tenant, nowMs, req.fields);
   timing_('lookups_rules', Date.now() - tLook);
+  var tVal = Date.now();
   var v = validateInput_(spec, req.fields, lookups, nowMs, late);
   var errors = v.errors;
   var today = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
@@ -632,12 +648,15 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     var logKey = lookups.check_type_key && lookups.check_type_key[logTypeId];
     if (typeof logKey === 'string') assertCheckMayLog_({ type_key: logKey }, today);
   }
+  timing_('validate_settings', Date.now() - tVal);
 
+  var tPend = Date.now();
   var pendingRead = null, pendState = {};
   // 29 Nov 2026 (owner): an OWNER correction saves at once. Script property OWNER_CORRECT_DIRECT = false sends it to approval again.
   var ownerDirect = req.action === 'correct' && !!spec.ownerCorrectDirect && who.role === 'OWNER' && String(prop_('OWNER_CORRECT_DIRECT') || '').toLowerCase() !== 'false';
   var needPending = (req.action === 'correct' && !ownerDirect) || spec.alwaysPending || modeFor_(spec) !== 'direct';
   if (needPending) { pendingRead = loadPending_(); pendState = pendingState_(pendingRead.records); }
+  timing_('approvals_queue', Date.now() - tPend);
   var waiting = waitingRows_(pendState, spec);
   if (spec.checkAgainst && req.action === 'add') spec.checkAgainst(v.clean, target.records.concat(waiting), errors);
 
@@ -660,13 +679,21 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     }
   }
 
+  var tForm = Date.now();
   var form = spec.key === 'check_log' ? formAnswers_(req, v.clean, tenant, today, needPending, errors) : null;
+  timing_('form', Date.now() - tForm);
 
   if (Object.keys(errors).length) {
     throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: errors });
   }
 
   var extra = (held && held.extra) || [];
+  var tDup = Date.now();
+  var reqId = String(req.request_id || '');
+  if (req.action === 'add' && cols !== spec.columns && reqId) {
+    var again = all.filter(function (r) { return r && r[spec.requestIdCol] === reqId; })[0];
+    if (again) return { status: 'saved', table: spec.key, file: spec.file, id: again.id || '', at: '', who: who.who, repeat: true };
+  }
   if (req.action === 'add') {
     var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
     if (dup) {
@@ -678,8 +705,9 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var ids = {};
   fillIds_(read, ids);   // a new id is still checked against every row, including rows above the tail
   extra.forEach(function (r) { if (r && r.id) ids[r.id] = true; });
-  var rowId = newId_(spec.idPrefix, now);
-  while (ids[rowId]) rowId = newId_(spec.idPrefix, now);
+  var rowId = newId_(spec.idPrefix, read.idsPartial === true);
+  while (ids[rowId]) rowId = newId_(spec.idPrefix, read.idsPartial === true);
+  timing_('dup_ids', Date.now() - tDup);
 
   var row = buildRow_(spec, v.clean, {
     rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', correctsId: correctsId
@@ -700,10 +728,11 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
       try { store_appendMany_(vSpec.file, vSpec.columns, vRows, form.read); }
       catch (e) { logWriteFailure_(e, vSpec, rowId, who.who, now); throw e; }
     }
-    var written = rowValues_(spec.columns, row);
+    if (cols !== spec.columns) row[spec.requestIdCol] = reqId;
+    var written = rowValues_(cols, row);
     // A list of plain adds is written once, after every item in the list has been checked. The rows accepted
     // earlier in this list are already in `extra`, so a second tap of the same dog is still a repeat.
-    if (held && held.defer && !(form && form.answers.length) && !spec.qrKind) {
+    if (held && held.defer && !(form && form.answers.length) && !spec.qrKind && cols === spec.columns) {
       held.extra.push(row);
       var staged = { status: 'saved', table: spec.key, file: spec.file, id: rowId, at: row.taken_at || row.confirmed_at || row.moved_in || '', who: who.who };
       held.defer.push({ spec: spec, written: written, target: target, result: staged, rid: String(req.request_id || '') });
@@ -711,7 +740,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     }
     var tWrite = Date.now();
     try {
-      store_append_(spec.file, spec.columns, written, target);
+      store_append_(spec.file, cols, written, target);
     } catch (e) { logWriteFailure_(e, spec, rowId, who.who, now); throw e; }
     timing_('write', Date.now() - tWrite);
     var original = '';
@@ -754,8 +783,8 @@ function formAnswers_(req, clean, tenant, today, needPending, errors) {
     return null;
   }
   if (errors.check_type_id) return null;
-  var type = store_read_(TABLES.check_type.file, true).records.filter(function (r) { return r.id === clean.check_type_id && r.tenant_id === tenant; })[0];
-  var fRead = store_read_(TABLES.check_field.file, false);
+  var type = store_readSetting_(TABLES.check_type.file, true).records.filter(function (r) { return r.id === clean.check_type_id && r.tenant_id === tenant; })[0];
+  var fRead = store_readSetting_(TABLES.check_field.file, false);
   // the questions in force on the record's own day (an Earlier entry is judged by the form and limits of its day, 14 Nov 2026)
   var happened = String(clean.happened_at || '').slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(happened) && happened < today) today = happened;

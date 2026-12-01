@@ -25,8 +25,8 @@ const LIVE = {
   area_reading: 'ON', guest_reading: 'ON', sensor_reading: 'ON', thermometer: 'ON', requirement: 'ON', area_link: 'ON',
   check_type: 'ON', check_field: 'ON', check_value: 'ON', check_log: 'ON', readings: 'off', items: 'off', item_kinds: 'off',
   occupancy: 'ON', occupancy_out: 'ON', area_access: 'ON', qr_tag: 'ON', occupancy_check: 'ON', breeding_rule: 'ON',
-  person: 'off', household: 'off', household_member: 'off', subject_owner: 'off', sale: 'off',
-  dog_details: 'off (POST got TABLE_OFF)', staff: 'off (proposed: refused)'
+  person: 'off', household: 'off', household_member: 'off', subject_owner: 'off', sale: 'off', fit_to_breed: 'off (new 29 Nov 2026)', inspection: 'off (new 29 Nov 2026)', finding: 'off (new 29 Nov 2026)', credential: 'off (new 29 Nov 2026)', credential_version: 'off (new 29 Nov 2026)',
+  dispense: 'off (new 1 Dec 2026)', dog_details: 'off (POST got TABLE_OFF)', staff: 'off (proposed: refused)'
 };
 const UNKNOWN = 'unknown (not in status)';
 
@@ -35,6 +35,11 @@ const MASTER = { dog_details: 1, subject_create: 1, dog_photo: 1, files: 1, link
 const ENQUIRIES = { person: 1, household: 1, household_member: 1, subject_owner: 1, sale: 1 };
 
 const RISK = {
+  inspection: 'Owner only; one row per inspection, only added; an internal one stays private unless marked disclosable.',
+  finding: 'Owner only; the inspector\'s own words; must name its inspection; only added.',
+  credential: 'Owner only; a licence or certificate held (the thing); only added.',
+  credential_version: 'Owner only; one dated renewal per row, only added; the latest in force is the one shown.',
+  fit_to_breed: 'Owner only; one row per vet check, only added; a later row for the same dog is the one scored.',
   area_reading: 'Append-only log; corrections always queue.',
   guest_reading: 'Visitor codes only; never touches the staff log.',
   sensor_reading: 'Owner import of sensor days.',
@@ -45,6 +50,7 @@ const RISK = {
   check_field: 'Owner rule rows; changes the questions on a job.',
   check_value: 'Only written inside a check_log save (its own perms are empty); needs check_log on too.',
   check_log: 'Append-only log; a whole-site tap writes one line per dog, or one session row when that check\'s setting says so.',
+  dispense: 'Medicines given; append-only. No content repeat check (twice a day is real); a resend is answered from the request cache (6 h). Until on, the hub writes the file directly as before.',
   check_setting: 'Owner settings for how each check is recorded. Dated. Off until the table exists.',
   retention_setting: 'How long a section is kept. Check records cannot be under 6 years.',
   readings: 'Append-only; needs reading_kinds and reading_limits rows.',

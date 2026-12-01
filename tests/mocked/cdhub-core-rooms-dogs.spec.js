@@ -159,6 +159,8 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await expect(card).toContainText('in Room D (day pen)');
     await card.getByRole('button', { name: /^Pretend Adult Two.*, move$/ }).click();
     await expect(card.locator('[data-move-panel]')).toBeVisible();
+    // the list says what it is: a dog's name opens "Move <dog> to:" (the owner 30 Nov: it read as a stray section)
+    await expect(card.locator('[data-move-panel] .movehead')).toContainText('Move Pretend Adult Two to:');
     await expect(card.locator('[data-move-panel] [data-move-to="ar-d"]')).toHaveCount(0);   // never offered the day pen
     await expect(page.locator('#kept-readings h3')).toHaveText('Readings');
   });
@@ -359,10 +361,12 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await page.evaluate(() => go('dogs/sub-x1'));
     await expect(page.locator('#rows article.dc')).toHaveCount(1);
     await expect(page.locator('#rows .nm')).toHaveText('Pretend Adult One');
-    const room = page.locator('#rows [data-cabin-move]');
+    // 1 Dec 2026 (no dead ends): the room name opens the room; Move (its own button) opens the move picker.
+    const room = page.locator('#rows a[data-room-open]');
     await expect(room).toHaveText('Room A');
-    // The cabin chip opens the move picker (the owner 12 Nov); the room card still lists the dog.
-    await page.evaluate(() => go('areas/ar-a'));
+    await expect(page.locator('#rows [data-cabin-move]')).toHaveText('Move');
+    await room.click();
+    await expect(page).toHaveURL(/#\/areas\/ar-a$/);
     await expect(page.locator('#main [data-room]')).toHaveCount(1);
     await expect(page.locator('#main [data-room]')).toHaveAttribute('data-room', 'ar-a');
     const dog = page.locator('#main [data-move-dog="sub-x1"]');

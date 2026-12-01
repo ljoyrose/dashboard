@@ -1,0 +1,1 @@
+| 29 Nov 2026 | Caught after merge (live record check): the day's Present row took its time (happened_at) from when the row was sent, so a round sent later, or after time offline, showed the wrong time | "Present row time is the first tap of the round, not when the row is sent @regression @live" (tests/mocked/cdhub-dog-card-1112.spec.js) |

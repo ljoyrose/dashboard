@@ -27,7 +27,9 @@ function world() {
   return d;
 }
 const test = base.extend({ world: async ({}, use) => use(world()) });
-const card = (page, name) => page.locator('article.dc', { hasText: name });
+// by the record id, not the text: a pup's card names its parents in "Born in", so a name can be on more than one card
+const DOG_ID = { 'Test Dog One': 'sub-test-dog-1', 'Test Dog Two': 'sub-test-dog-2' };
+const card = (page, name) => page.locator('article.dc[data-dog="' + DOG_ID[name] + '"]');
 
 async function openDogs(page) {
   await page.goto('cdhub/');
@@ -125,7 +127,7 @@ test.describe('CD Hub dog card: Breed Better section', () => {
     await expect(screen).toBeVisible();
     await expect(screen.locator('h3')).toHaveText('Fit to Breed');
     await expect(screen).toContainText('Add result');
-    await expect(screen.locator('input[name="answer"]')).toBeVisible();
+    await expect(screen.locator('[name="answer"]')).toBeVisible();   // a pick-list when the rule rows name the answers (29 Nov 2026)
     await expect(screen.locator('input[name="on"]')).toHaveAttribute('type', 'date');
     await expect(page.locator('#main h2')).toContainText('Breed Better');
     await expect(page).toHaveURL(/#\/breed$/);

@@ -1,0 +1,4 @@
+id,tenant_id,type_key,field_key,label,kind,choices,required,sort,active,effective_from,unit,limit_low,limit_high,source
+cfd-medicine-batch-2026-11-29,ten-dynamicdogs,medicine,batch,Batch or lot no.,text,,false,1,false,2026-11-29,,,,Owner 29 Nov 2026 item 18: optional; hidden until switched on
+cfd-medicine-expiry-2026-11-29,ten-dynamicdogs,medicine,expiry,Expiry date,date,,false,2,false,2026-11-29,,,,Owner 29 Nov 2026 item 18: optional; hidden until switched on
+cfd-medicine-supplied_by-2026-11-29,ten-dynamicdogs,medicine,supplied_by,Supplied by,text,,false,3,false,2026-11-29,,,,Owner 29 Nov 2026 item 18: optional (prescription or general sale); hidden until switched on

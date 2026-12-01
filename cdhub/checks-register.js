@@ -116,7 +116,7 @@
       out.push({
         id: id, sort: w.date + ' ' + (w.time || '99:99') + ' ' + id,
         date: w.date, time: timeGiven ? w.time : '', noTime: !timeGiven,
-        check: t ? str(t.label) : '', subject: r._dogName ? clean(r._dogName) : clean(name(r)),
+        check: t ? str(t.label) : '', sid: str(r.subject_id), subject: r._dogName ? clean(r._dogName) : clean(name(r)),
         result: r._exception ? r._exception : (outcome ? (RESULT[outcome] || outcome) : ''),
         detail: [clean(r.item), clean(r.amount)].filter(Boolean).join(', '),
         note: r._exception ? clean(r._exception + (own ? ': ' + own : '')) : own, action: action, needsAction: !!NEEDS_ACTION[outcome] && !r._exception,

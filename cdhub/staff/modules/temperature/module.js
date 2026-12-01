@@ -254,7 +254,7 @@
    * into an in-memory canvas, read, and dropped. Calls done({max, min}) when 3 frames in a row agree, or fail(msg).
    * Returns stop(): turns the camera off and blanks the canvas.
    */
-  function cameraRead(box, R, done, fail, status) {
+  function cameraRead(box, R, done, fail, status, keep) {
     var video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-label': 'Camera view of the thermometer' });
     video.muted = true;
     var guide = h('div', { class: 'tg-guide', 'aria-hidden': 'true' }, [h('span', { class: 'tg-max', text: 'MAX' }), h('span', { class: 'tg-min', text: 'MIN' })]);
@@ -275,7 +275,7 @@
       'too dark or too flat': 'Too dark. Move closer or out of shadow.', 'no digits seen': 'Fit the screen in the frame.',
       'digits too small: move closer': 'Move closer.', 'number runs off the box: move back a little': 'Move back a little.',
       'small tenths digit not seen': 'Hold still, square on.', 'a digit could not be read': 'Hold still, square on. Avoid glare.',
-      'MIN is above MAX': 'Hold still.'
+      'MIN is above MAX': 'Hold still.', 'read at one angle only': 'Hold still, square on.', 'two different readings': 'Hold still, square on. Avoid glare.'
     };
     function frame() {
       if (stopped || video.readyState < 2 || !video.videoWidth) return;
@@ -288,10 +288,10 @@
       canvas.width = W; canvas.height = H;
       cx.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
       var px = cx.getImageData(0, 0, W, H);
-      var r = R.readDisplay(R.toGray(px.data, W, H), W, H);
+      var gray = R.toGray(px.data, W, H), r = R.readFrame ? R.readFrame(gray, W, H) : R.readDisplay(gray, W, H);   // known layouts, two tilts must agree
       px = null; cx.clearRect(0, 0, W, H);                       // the frame is gone; only numbers remain
       var got = steady.feed(r);
-      if (got) { stop(); done(got); return; }
+      if (got) { if (keep) keep(video); stop(); done(got); return; }   // keep: evidence.js takes this frame as the record's photo (setting on only)
       status(r.ok ? 'Reading...' : (WORDS[r.reason] || 'Hold still, square on.'));
       if (Date.now() - started > GIVE_UP_MS) { stop(); fail('The camera could not read it. Type the numbers.'); }
     }
@@ -324,6 +324,7 @@
   }
   function entry(host, o) {
     var stopCam = null, cam = null, stopEv = null;   // cam = {max, min} as the camera read them; stopEv = the keep-photo camera
+    var ev = null, held = '', fromPhoto = false;   // ev = evidence.js while the keep-photo setting is on; held = the picture the numbers came from
     var slot = o.slot || slotNow(), past = !!slot.past, table = o.table || 'area_reading', lim = o.limit || {};
     host.textContent = '';
     host.appendChild(h('h2', { text: o.area.label }));
@@ -338,7 +339,31 @@
     // An earlier reading comes from paper, a photo or an app (e.g. Govee): the thermometer no longer shows that day's numbers.
     // the MAX and MIN boxes are open at once, so a reading is one
     // entry and one Save; the camera stays as a choice, and "Type it" is no longer needed.
-    if (!past) host.appendChild(h('div', { class: 'tg-row' }, [camBtn]));
+    var camRow = h('div', { class: 'tg-row' }, past ? [] : [camBtn]);
+    host.appendChild(camRow);
+    /* Read and keep (the owner 29 Nov 2026): while job.temps_keep_photo is on, the frame the camera read is kept with the
+       reading, and Choose photo reads a photo from the phone and keeps it too. evidence.js does the picture; this file never does. */
+    if (table === 'area_reading' && keepRule(o.rules)) {
+      loadEvidence().then(function (E) {
+        if (!E || !E.on(o.rules, slot.date) || !E.chooser) return;
+        ev = E;
+        loadReader().then(function (R) {
+          var pick = E.chooser(R, function (res) {
+            if (res.error) { setMsg(camMsg, res.error + ' Type the numbers.', 'warn'); form.hidden = false; return; }
+            stopNow(); held = res.photo; fromPhoto = true; form.hidden = false;
+            if (res.read) {
+              cam = res.read; maxIn.value = res.read.max; minIn.value = res.read.min;
+              setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. After Save you can keep the photo as a spot check.', 'good');
+            } else {
+              cam = null;
+              setMsg(camMsg, 'The photo could not be read. Type the numbers. After Save you can keep the photo as a spot check.', 'warn'); maxIn.focus();
+            }
+            check();
+          });
+          camRow.appendChild(pick.button); camRow.appendChild(pick.input);
+        });
+      });
+    }
     var emptyIn = h('input', { type: 'checkbox', 'aria-label': 'Room empty' }), emptyMsg = say('');
     if (table === 'area_reading') {
       host.appendChild(h('label', { class: 'tg-empty' }, [emptyIn, h('span', { text: 'Room empty' })]));
@@ -374,12 +399,12 @@
       loadReader().then(function (R) {
         if (!R) { setMsg(camMsg, 'Camera reading is not available. Type the numbers.', 'warn'); form.hidden = false; return; }
         stopCam = cameraRead(camBox, R, function (got) {
-          stopCam = null; cam = got;
+          stopCam = null; cam = got; fromPhoto = false;
           maxIn.value = got.max; minIn.value = got.min; form.hidden = false;
-          setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.', 'good');
+          setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.' + (held ? ' After Save you can keep the photo as a spot check.' : ''), 'good');
           check();
         }, function (why) { stopCam = null; setMsg(camMsg, why, 'warn'); form.hidden = false; maxIn.focus(); },
-        function (s) { setMsg(camMsg, s); });
+        function (s) { setMsg(camMsg, s); }, ev ? function (video) { held = ev.grab(video); } : null);
       });
     }
     function check() {
@@ -404,7 +429,7 @@
       var f = { area_id: o.area.id, period_start: slot.periodStart };
       if (o.area.thermometerId && table === 'area_reading') f.thermometer_id = o.area.thermometerId;
       // An earlier reading is typed from a photo: saved as 'photo' (the owner 11 Nov 2026), never shown.
-      if (!none) { f.max_c = mx; f.min_c = mn; f.read_method = cam ? 'camera' : past ? 'photo' : 'typed'; }
+      if (!none) { f.max_c = mx; f.min_c = mn; f.read_method = fromPhoto || (!cam && past) ? 'photo' : cam ? 'camera' : 'typed'; }
       if (empty) f.room_empty = 'yes';
       if (cam && !none) f.camera_value_changed = (cam.max !== mx || cam.min !== mn) ? 'true' : 'false';
       if (sp) f.spot_c = sp;
@@ -449,8 +474,9 @@
         if (table === 'area_reading' && !none && r.id && r.status !== 'queued' && keepRule(o.rules)) {
           loadEvidence().then(function (E) {
             if (!E || !E.on(o.rules, slot.date)) return;
-            if (clrHint) clrHint.textContent = 'Take the photo first, then press CLR on the thermometer.';
-            stopEv = E.offer(evBox, { save: o.save, readingId: r.id, day: slot.date, areaLabel: o.area.label, past: past });
+            if (clrHint) clrHint.textContent = held ? 'Keep the photo for a spot check or skip it, then press CLR on the thermometer.' : 'Take the photo first, then press CLR on the thermometer.';
+            stopEv = E.offer(evBox, { save: o.save, readingId: r.id, day: slot.date, areaLabel: o.area.label, past: past, photo: held });
+            held = '';
           });
         }
         host.appendChild(h('button', { class: 'btn', type: 'button', text: past || none ? 'Done' : 'CLR pressed', onclick: function () { if (o.onDone) o.onDone(f); } }));
@@ -1016,6 +1042,7 @@
     var LISTS = ['area', 'subject', 'occupancy', 'subject_status', 'requirement', 'temperature_band', 'thermometer', 'area_link', 'breeding_rule'];
     (c.limit || function (p) { return p; })(Promise.all([c.data(), c.readOptional('temperature_band'), readSince(recentFrom), c.readOptional('thermometer'), c.readOptional('area_link'), c.readOptional('breeding_rule')]), host, function () { openStaff(host, c); }).then(function (v) {
       var d = v[0];
+      var EP = window.BLDEvidencePhoto; if (EP && EP.useRows) EP.useRows((v[5] && v[5].rows) || [], c.today);   // proof spots follow file.types / file.max_bytes
       if (!d.ok) { host.textContent = ''; host.appendChild(say(d.message, 'bad')); return; }
       var dob = {}; (d.raw.subject || []).forEach(function (s) { dob[s.id] = s.dob || ''; });
       var dogs = (d.dogs || []).map(function (x) { return { id: x.id, areaId: x.areaId, away: x.away, dob: dob[x.id] || '' }; });
