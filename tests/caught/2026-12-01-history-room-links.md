@@ -1,2 +1,1 @@
 | 1 Dec 2026 | Temperature history listed room names as plain text and a date with no readings offered no way to add one | "temperature history: a room name opens the room in the hub; a date with none offers Add a reading" (tests/mocked/history-room-links.spec.js) |
-| 1 Dec 2026 | Temperature history buttons, tabs, lists and the date box were 36 to 40px tall on a phone, under the 44px tap target | "temperature history: every button, list and date box is at least 44px tall on a phone" (tests/mocked/history-room-links.spec.js) |
