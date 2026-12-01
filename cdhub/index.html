@@ -7214,8 +7214,11 @@ document.addEventListener('click',async function(ev){
  var key=b.getAttribute('data-jcal-done'), v=jobsV(), f=BLDJobCal.doneFields(v,key); if(!f) return;
  b.disabled=true; b.textContent='Saving\u2026';
  var r=await sinkSend({table:'check_log',action:'add_site',fields:f});
- if(r&&r.ok){
-  var res=r.result||{}, at=res.at||new Date().toISOString(), who=res.who||'', ids=f.dog_ids?f.dog_ids.split('|'):[''];
+ /* "Already in the records" (DUPLICATE) is a save: an earlier press got there first (owner 1 Dec 2026: the day stayed
+    unticked and the button came back). Tick the day the same way. */
+ var dup=!!(r&&r.ok===false&&r.code==='DUPLICATE');
+ if(r&&(r.ok||dup)){
+  var res=(r.ok&&r.result)||{}, at=res.at||new Date().toISOString(), who=res.who||'', ids=f.dog_ids?f.dog_ids.split('|'):[''];
   var rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[];
   if(res.session) rows.push({id:res.id||'',check_type_id:f.check_type_id,subject_id:'',covered_ids:res.covered_ids||f.dog_ids||'',exceptions:f.exceptions||'',outcome:f.outcome,how_recorded:'site_tap',taken_at:at,taken_by:who});
   else ids.forEach(function(d,i){ rows.push({id:(res.ids&&res.ids[i])||((res.id||'jcal')+'-'+i),check_type_id:f.check_type_id,subject_id:d,outcome:f.outcome,how_recorded:'site_tap',taken_at:at,taken_by:who}); });
