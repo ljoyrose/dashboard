@@ -31,6 +31,7 @@
 <script src="staff/lib/list-sort.js"></script>
 <script src="staff/lib/links.js"></script>
 <script src="staff/lib/photos.js"></script>
+<script src="staff/lib/photo-load.js"></script>
 <script src="jobs-view.js"></script>
 <script src="staff/lib/lazy.js"></script>
 <script src="sop-records.js"></script>
@@ -7427,6 +7428,7 @@ function ypCtx(R){
   dogName:function(id){ var d=byId(dogs,id); if(d&&d.name) return d.name; var g=regDog(id); return g&&g.name?g.name:''; },
   areaName:function(id){ var a=byId(areas,id); return a&&a.name?a.name:''; },
   itemName:function(id){ var it=byId(items,id); return it&&it.name?it.name:''; },
+  itemPhoto:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m?dogPhotoId(m.drive_file_id):''; },
   litterName:function(id){ var l=null; litters.forEach(function(x){ if(x.id===id) l=x; }); return l&&typeof litName==='function'?'Litter '+litName(l):''; },
   meds:R?function(ym){ var lines=R.build(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO()),{month:ym,dog:regDog,named:medsNamed()});
    return {columns:R.COLUMNS,lines:lines,cell:function(l,k){ return R.cell(l,k); }}; }:null };
@@ -7455,6 +7457,8 @@ function pageYearly(){
  }
  return html;
 }
+/* item photos on the printed pages load with this sign-in (staff/lib/photo-load.js) before the print opens; none: at once */
+function ypPhotos(rep){ return rep&&rep.querySelector('img[data-photo-drive]')&&window.BLDPhotoLoad?BLDPhotoLoad.fill(rep):Promise.resolve(); }
 function ypSay(t){ var m=document.getElementById('ypMsg'); if(m) m.textContent=t; }
 function ypApplyCounts(){
  var root=document.getElementById('main');
@@ -7496,7 +7500,7 @@ function ypGo(kind){
   if(!rep){ rep=document.createElement('div'); rep.id='ypReport'; document.body.appendChild(rep); }
   rep.innerHTML=built.html; BLDYearlyPrint.fit(rep); document.body.classList.add('yp-printing');
   ypSay('Printing '+built.pages.length+' page'+(built.pages.length===1?'':'s')+'. In the print window choose Save as PDF.');
-  window.print();
+  return ypPhotos(rep).then(function(){ window.print(); });
  }).catch(function(){ ypSay(kind==='csv'?'Not downloaded. Try again.':'Not printed. Try again.'); });
 }
 document.addEventListener('click',function(ev){
@@ -7511,7 +7515,7 @@ document.addEventListener('click',function(ev){
   if(window.BLDYearlyPrint&&BLDYearlyPrint.fit) BLDYearlyPrint.fit(rep);
   document.body.classList.add('yp-printing');
   var sm=document.getElementById('ypSopMsg'); if(sm) sm.textContent='Printing. In the print window choose Save as PDF.';   /* said, like the yearly Print */
-  window.print();
+  ypPhotos(rep).then(function(){ window.print(); });
   return;
  }
  if(ev.target.closest&&ev.target.closest('#ypPrint')){ ypGo('print'); return; }
@@ -7587,7 +7591,8 @@ if(typeof AdminView!=='undefined'){ PAGES.admin=function(){return AdminView.page
 /* Items (ITEMS, 14 Nov 2026): the owner's item list, tests, readings, evidence and reports. Sits in Compliance. */
 /* photos: the dog card gallery for an item (galleryHtml / recThumbHtml with table 'items'), never a second copy */
 function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileRules,sinkSend:sinkSend,sinkPost:sinkPost,fileAdd:fileAddSure,redraw:function(){ go('items',false); },
- photos:{thumb:function(id){ return recThumbHtml('items',id); }, gallery:function(id,open){ return galleryHtml({id:id},recPhotos('items',id),'items',open); }, load:recThumbsLoad}}; }
+ photos:{thumb:function(id){ return recThumbHtml('items',id); }, gallery:function(id,open){ return galleryHtml({id:id},recPhotos('items',id),'items',open); }, load:recThumbsLoad,
+  mainFile:function(id){ return BLDPhotos.mainOrLatest(recPhotos('items',id)); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
 if(typeof CDItems!=='undefined'){ PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']); }
 /* Money and Ideas: sections the owner named (14 Nov 2026) with nothing in them yet; shown only once the owner switches them on. */
 PAGES.money=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Money</h2><p class="mut">Nothing here yet.</p></section>'; };
