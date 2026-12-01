@@ -46,7 +46,7 @@ test('export must show removed doses as removed, not as given @regression', () =
   assert.equal(by['dsp-4'].corrects_id, 'dsp-2');
   assert.deepEqual(by['dsp-4'].amends, { date: '2026-03-02', product: 'Pretend drops', dose: '2 ml' });
   assert.equal(by['dsp-3'].status, 'imported');
-  assert.deepEqual(s.counts, { given: 1, imported: 1, removed: 1, amended: 1, not_given: 0, proof_files: 1 });
+  assert.deepEqual(s.counts, { given: 1, imported: 1, removed: 1, amended: 1, not_given: 0, late: 0, proof_files: 1 });
   // without the options: a removed dose is never listed as given, and the replaced version is left out
   const plain = E.select(T0(), ALL);
   assert.deepEqual(plain.doses.map((d) => [d.id, d.status]), [['dsp-4', 'given'], ['dsp-3', 'imported']]);
@@ -83,13 +83,14 @@ test('not_given from outcome, and the columns another change adds later are read
   assert.deepEqual(s0.columnsMissing.sort(), ['course', 'outcome', 'planned', 'prescription']);
   assert.equal(s0.doses[0].course_id, '');
   t['BLD-dispense.csv'].push(Object.assign(row({ id: 'dsp-9', subject_id: 'sub-b', given_on: '2026-03-05', product: 'Pretend tab' }),
-    { outcome: 'refused', outcome_reason: 'Dog refused', course_id: 'mcr-1', planned_at: '2026-03-05T08:00:00Z' }));
+    { outcome: 'not_given', outcome_reason: 'Dog refused', course_id: 'mcr-1', planned_at: '2026-03-05T08:00:00Z' }));
   t['BLD-dispense.csv'].push(Object.assign(row({ id: 'dsp-10', subject_id: 'sub-b', given_on: '2026-03-06', product: 'Pretend tab' }), { outcome: 'given' }));
   const s = E.select(t, ALL);
   const d9 = s.doses.find((d) => d.id === 'dsp-9'), d10 = s.doses.find((d) => d.id === 'dsp-10');
   assert.equal(d9.status, 'not_given'); assert.equal(d9.reason, 'Dog refused'); assert.equal(d9.course_id, 'mcr-1');
-  assert.equal(d10.status, 'given');
+  assert.equal(d10.status, 'given'); assert.equal(d10.late, false);
   assert.equal(s.counts.not_given, 1);
+  assert.deepEqual(s.warnings, []);
   // a sheet with none of the correction columns still exports (every dose is given)
   const bare = { 'BLD-dispense.csv': [{ id: 'dsp-1', subject_id: 'sub-a', given_on: '2026-03-01', product: 'Pretend' }] };
   assert.deepEqual(E.select(bare, ALL).doses.map((d) => [d.status, d.dog]), [['given', '']]);
@@ -131,13 +132,13 @@ test('CSV: BOM, stable header, ISO dates, quoting and formula-safe cells', () =>
   const csv = E.toCsv(E.select(t, Object.assign({ includeRemoved: true, includeAmended: true }, ALL)));
   assert.equal(csv.charCodeAt(0), 0xFEFF);
   const lines = csv.slice(1).split('\r\n');
-  assert.equal(lines[0], 'Status,Date,Dog,Microchip,Medicine,Dose,Route,Batch,Use by,Given by,Reason,Changed by,Changed on,Prescriber,Note,Proof files,Record id,Corrects record,Replaced by record,Course,Prescription');
+  assert.equal(lines[0], 'Status,Late,Date,Dog,Microchip,Medicine,Dose,Route,Batch,Use by,Given by,Reason,Changed by,Changed on,Prescriber,Note,Proof files,Record id,Corrects record,Replaced by record,Course,Prescription');
   assert.ok(csv.endsWith('\r\n'));
-  assert.ok(lines.some((l) => l.startsWith('removed,2026-03-01,Dog A,900000000000001,Pretend wormer,1 tab,,B1,2027-01-31,Staff 1,Entered on the wrong dog,Staff 1,')));
+  assert.ok(lines.some((l) => l.startsWith('removed,,2026-03-01,Dog A,900000000000001,Pretend wormer,1 tab,,B1,2027-01-31,Staff 1,Entered on the wrong dog,Staff 1,')));
   assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));                 // a formula is never run
   assert.ok(csv.includes(`'+Pretend`)); assert.ok(csv.includes(`'@Staff 1`)); assert.ok(csv.includes(`'-oral`));
   assert.ok(csv.includes('"line one\nline ""two"", three"'));
-  assert.ok(lines.some((l) => l.startsWith('given,2026-03-02,Dog A,') && l.includes(',label.jpg,dsp-4,dsp-2,')));
+  assert.ok(lines.some((l) => l.startsWith('given,,2026-03-02,Dog A,') && l.includes(',label.jpg,dsp-4,dsp-2,')));
   // the ZIP's names for proof files can be used instead of the stored ones
   const named = E.toCsv(E.select(t, ALL), { proofName: (d, f, i) => 'photos/' + E.fileName(d.date, d.dog, d.product, 'jpg') });
   assert.ok(named.includes('photos/2026-03-02_Dog-A_Pretend-drops.jpg'));
@@ -210,4 +211,52 @@ test('about.txt: filters, counts, made by and made at (UK time)', () => {
   assert.match(a, /Made by: Staff 1\r\n/);
   assert.match(a, /Made at: 2026-07-01 10:30 \(UK time\)/);
   assert.match(E.about(E.select(T0(), ALL), '', new Date('2026-01-01T00:00:00Z')), /Dates: the first record to the last record/);
+});
+
+test('outcome late is a dose given late, never not given; an unknown outcome is given and named in warnings', () => {
+  const t = T0();
+  t['BLD-dispense.csv'].push(Object.assign(row({ id: 'dsp-11', subject_id: 'sub-b', given_on: '2026-03-07', product: 'Pretend tab', given_by: 'Staff 1' }), { outcome: 'late', outcome_reason: 'Given at 11:00, due 08:00' }));
+  t['BLD-dispense.csv'].push(Object.assign(row({ id: 'dsp-12', subject_id: 'sub-b', given_on: '2026-03-08', product: 'Pretend tab' }), { outcome: 'Partly' }));
+  t['BLD-dispense.csv'].push(Object.assign(row({ id: 'dsp-13', subject_id: 'sub-b', given_on: '2026-03-09', product: 'Pretend tab' }), { outcome: '' }));
+  const s = E.select(t, ALL);
+  const by = Object.fromEntries(s.doses.map((d) => [d.id, d]));
+  assert.equal(by['dsp-11'].status, 'given'); assert.equal(by['dsp-11'].late, true); assert.equal(by['dsp-11'].reason, 'Given at 11:00, due 08:00');
+  assert.equal(by['dsp-12'].status, 'given'); assert.equal(by['dsp-12'].late, false);
+  assert.equal(by['dsp-13'].status, 'given'); assert.equal(by['dsp-13'].late, false);
+  assert.equal(s.counts.not_given, 0); assert.equal(s.counts.late, 1);
+  assert.deepEqual(s.warnings, ['Record dsp-12: outcome "Partly" is not given, late or not_given; exported as given.']);
+  const csv = E.toCsv(s);
+  assert.ok(csv.split('\r\n').some((l) => l.startsWith('given,late,2026-03-07,Dog B,')));
+  assert.ok(csv.split('\r\n').some((l) => l.startsWith('given,,2026-03-08,Dog B,')));
+  assert.match(E.about(s, 'Staff 1', new Date('2026-07-01T09:30:00Z')), /  of the given, late: 1\r\n/);
+});
+
+test('MedRows.notDoses, when meds-rows.js has it: built once from the rows; it never drops a row or changes a label', () => {
+  const MedRows = require('../../cdhub/meds-rows.js');
+  const had = MedRows.notDoses;
+  let built = 0;
+  // the agreed shape: notDoses(rows) -> predicate; true for a row replaced by another's corrects_id, or outcome not_given
+  MedRows.notDoses = (rows) => {
+    built++;
+    const replaced = new Set(rows.filter((r) => r.corrects_id).map((r) => r.corrects_id));
+    return (r) => replaced.has(r.id) || r.outcome === 'not_given';
+  };
+  try {
+    const t = T0();
+    t['BLD-dispense.csv'].push(Object.assign(row({ id: 'dsp-9', subject_id: 'sub-b', given_on: '2026-03-05', product: 'Pretend tab' }), { outcome: 'not_given', outcome_reason: 'Dog refused' }));
+    t['BLD-dispense.csv'].push(Object.assign(row({ id: 'dsp-11', subject_id: 'sub-b', given_on: '2026-03-07', product: 'Pretend tab' }), { outcome: 'late', note: 'Given at 11:00' }));
+    t['BLD-dispense.csv'].push(Object.assign(row({ id: 'dsp-14', subject_id: 'sub-b', given_on: '2026-03-08', product: 'Pretend tab', planned_at: '2026-03-08T08:00' }), { outcome: 'given' }));
+    const s = E.select(t, Object.assign({ includeRemoved: true, includeAmended: true }, ALL));
+    assert.equal(built, 1);                                        // built once for the whole list
+    const st = Object.fromEntries(s.doses.map((d) => [d.id, [d.status, d.current]]));
+    assert.deepEqual(st, { 'dsp-1': ['removed', false], 'dsp-2': ['amended', false], 'dsp-3': ['imported', true], 'dsp-4': ['given', true],
+      'dsp-9': ['not_given', false], 'dsp-11': ['given', true], 'dsp-14': ['given', true] });
+    assert.deepEqual(s.warnings, []);                              // the predicate and the labels agree
+    assert.equal(s.doses.find((d) => d.id === 'dsp-14').planned_at, '2026-03-08T08:00');
+    // a predicate that disagrees is named, and the label stays
+    MedRows.notDoses = () => (r) => r.id === 'dsp-4';
+    const w = E.select(t, ALL);
+    assert.equal(w.doses.find((d) => d.id === 'dsp-4').status, 'given');
+    assert.ok(w.warnings.some((x) => /^Record dsp-4: shown as given, but the medicines list does not count it as a current dose\.$/.test(x)));
+  } finally { if (had === undefined) delete MedRows.notDoses; else MedRows.notDoses = had; }
 });

@@ -69,7 +69,9 @@
   }
 
   /* ---- selection ------------------------------------------------------------------------------------------------- */
-  var GIVEN_OUTCOMES = { '': 1, given: 1, ok: 1, done: 1, recorded: 1 };
+  /* outcome values (the medicines record's own): given, late (given, but late), not_given. Blank = given. Any other value is
+     read as given and named in warnings, so it is never hidden and never turns a given dose into one not given. */
+  var OUTCOMES = { '': 'given', given: 'given', late: 'late', not_given: 'not_given' };
   function dogsById(T) {
     var out = {};
     rows(T, 'BLD-subject-Archive.csv').concat(rows(T, 'BLD-subject.csv')).forEach(function (s) {
@@ -99,7 +101,7 @@
   /**
    * The doses for opts = {dogs: 'all' | [ids], from, to, includeRemoved, includeAmended, includePrescriptions}.
    * from / to are London days, inclusive; '' = no bound. A dose is in range by its own given_on (London day).
-   * Each dose: {status: given | imported | removed | amended | not_given, reason, changed_by, changed_on, corrects_id
+   * Each dose: {status: given | imported | removed | amended | not_given, current (a dose that stands), late (outcome late: given, but late), reason, changed_by, changed_on, corrects_id
    * (this row replaces that one), replaced_by_id (the Amend or Remove row), ...the record's own details, proof: [files]}.
    * A Remove row is not a dose of its own: it marks its original as removed. An Amend row is the dose as it now stands; the
    * row it replaced is listed as amended only when includeAmended. Removed doses are listed only when includeRemoved.
@@ -107,8 +109,11 @@
   function select(T, opts) {
     opts = opts || {};
     var disp = rows(T, 'BLD-dispense.csv').filter(function (r) { return r && str(r.id); });
-    // MedRows.notDoses(row) -> true for a row that is not a dose (planned for meds-rows.js; used only once it exists)
-    if (typeof MedRows.notDoses === 'function') disp = disp.filter(function (r) { return !MedRows.notDoses(r); });
+    // MedRows.notDoses(rows) -> a predicate, true for a row that is not a current dose: one another row's corrects_id
+    // replaces, or outcome not_given (it does not mark a Remove row itself). Used only when meds-rows.js has it. It never
+    // drops a row here: this file still labels every row; a row the predicate and the labels disagree on is named in warnings.
+    var skip = typeof MedRows.notDoses === 'function' ? MedRows.notDoses(disp) : null;
+    if (typeof skip !== 'function') skip = null;
     var cols = { corrects: has(disp, 'corrects_id'), outcome: has(disp, 'outcome'), course: has(disp, 'course_id'), prescription: has(disp, 'prescription_id'), planned: has(disp, 'planned_at') };
     var dogs = dogsById(T), proof = proofs(T), byId = {}, fix = {};
     disp.forEach(function (r) { byId[str(r.id)] = r; });
@@ -120,7 +125,7 @@
     var want = opts.dogs === 'all' || opts.dogs == null ? null : {};
     if (want) (opts.dogs || []).forEach(function (id) { want[str(id)] = 1; });
     var from = londonDay(opts.from), to = londonDay(opts.to);
-    var out = [];
+    var out = [], warnings = [];
     disp.forEach(function (r) {
       var id = str(r.id), c = str(r.corrects_id), removing = c && str(r.end_reason);
       if (removing) return;                                   // the Remove row marks its original; it is not a dose
@@ -130,18 +135,22 @@
       var sid = str(r.subject_id);
       if (want && !want[sid]) return;
       var dog = dogs[sid] || null, next = fix[id] || null, status = imported(r) ? 'imported' : 'given', reason = '', by = '', on = '';
-      var outcome = cols.outcome ? str(r.outcome).toLowerCase() : '';
-      if (outcome && !GIVEN_OUTCOMES[outcome]) { status = 'not_given'; reason = str(r.outcome_reason) || outcome; }
+      var outcome = cols.outcome ? str(r.outcome).toLowerCase() : '', kind = OUTCOMES[outcome], late = kind === 'late';
+      if (!kind) warnings.push('Record ' + id + ': outcome "' + str(r.outcome) + '" is not given, late or not_given; exported as given.');
+      if (kind === 'not_given') { status = 'not_given'; reason = str(r.outcome_reason) || 'not given'; }
+      else if (late) reason = str(r.outcome_reason);
       if (next) {
         if (str(next.end_reason)) { status = 'removed'; reason = str(next.end_reason); }
         else { status = 'amended'; reason = str(next.change_reason); }
         by = who(next); on = madeOn(next);
       }
+      var current = status === 'given' || status === 'imported';
+      if (skip && !!skip(r) === current) warnings.push('Record ' + id + ': shown as ' + status + ', but the medicines list ' + (current ? 'does not count it as a current dose' : 'counts it as a current dose') + '.');
       if (status === 'removed' && !opts.includeRemoved) return;
       if (status === 'amended' && !opts.includeAmended) return;
       var orig = c ? byId[c] : null;
       out.push({
-        id: id, status: status, reason: reason, changed_by: by, changed_on: on,
+        id: id, status: status, current: current, late: late && status !== 'not_given', reason: reason, changed_by: by, changed_on: on,
         corrects_id: c, replaced_by_id: next ? str(next.id) : '',
         amends: orig ? { date: londonDay(orig.given_on || orig.given_at), product: str(orig.product), dose: str(orig.dose_volume) } : null,
         change_reason: c && !str(r.end_reason) ? str(r.change_reason) : '',
@@ -167,15 +176,16 @@
           prescriber: str(p.prescriber) || str(p.prescriber_party_id), from_date: pf, to_date: pt, note: str(p.note) });
       });
     }
-    var counts = { given: 0, imported: 0, removed: 0, amended: 0, not_given: 0, proof_files: 0 };
-    out.forEach(function (d) { counts[d.status]++; counts.proof_files += d.proof.length; });
+    var counts = { given: 0, imported: 0, removed: 0, amended: 0, not_given: 0, late: 0, proof_files: 0 };
+    out.forEach(function (d) { counts[d.status]++; if (d.late) counts.late++; counts.proof_files += d.proof.length; });
     return { opts: { dogs: want ? Object.keys(want) : 'all', from: from, to: to, includeRemoved: !!opts.includeRemoved, includeAmended: !!opts.includeAmended,
-      includePrescriptions: !!opts.includePrescriptions }, doses: out, prescriptions: pres, counts: counts, columnsMissing: Object.keys(cols).filter(function (k) { return !cols[k]; }) };
+      includePrescriptions: !!opts.includePrescriptions }, doses: out, prescriptions: pres, counts: counts, warnings: warnings,
+      columnsMissing: Object.keys(cols).filter(function (k) { return !cols[k]; }) };
   }
 
   /* ---- CSV ------------------------------------------------------------------------------------------------------- */
   var CSV_COLUMNS = [
-    ['status', 'Status'], ['date', 'Date'], ['dog', 'Dog'], ['chip', 'Microchip'], ['product', 'Medicine'], ['dose', 'Dose'], ['route', 'Route'],
+    ['status', 'Status'], ['late', 'Late'], ['date', 'Date'], ['dog', 'Dog'], ['chip', 'Microchip'], ['product', 'Medicine'], ['dose', 'Dose'], ['route', 'Route'],
     ['batch', 'Batch'], ['use_by', 'Use by'], ['given_by', 'Given by'], ['reason', 'Reason'], ['changed_by', 'Changed by'], ['changed_on', 'Changed on'],
     ['prescriber', 'Prescriber'], ['note', 'Note'], ['proof_files', 'Proof files'], ['id', 'Record id'], ['corrects_id', 'Corrects record'],
     ['replaced_by_id', 'Replaced by record'], ['course_id', 'Course'], ['prescription_id', 'Prescription']
@@ -196,6 +206,7 @@
     ((sel && sel.doses) || []).forEach(function (d) {
       lines.push(CSV_COLUMNS.map(function (c) {
         if (c[0] === 'proof_files') return csvCell(d.proof.map(function (f, i) { return name(d, f, i); }).join('; '));
+        if (c[0] === 'late') return d.late ? 'late' : '';
         return csvCell(d[c[0]]);
       }).join(','));
     });
@@ -291,6 +302,7 @@
       '  given: ' + (c.given || 0),
       '  imported: ' + (c.imported || 0),
       '  not given: ' + (c.not_given || 0),
+      '  of the given, late: ' + (c.late || 0),
       '  removed: ' + (c.removed || 0),
       '  amended: ' + (c.amended || 0),
       'Proof files: ' + (c.proof_files || 0),
