@@ -184,15 +184,30 @@
 .pick-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.pick-n{margin-right:auto}
 .pick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px 12px}
 .pick-item{display:flex;gap:6px;align-items:center;min-height:32px}
-/* Areas and dogs (by cabin), the owner 29 Nov 2026: A4 portrait, one block per area, a page break only where an area would split */
-.sheet.areadogs{display:block;color:#141413}
-.areadogs .ad-head h2{margin:0 0 2px}.areadogs .ad-head p{margin:0 0 8px;font-size:13px}
-.areadogs .ad-area{border:1px solid #C7C0B4;border-radius:8px;padding:6px 10px;margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}
-.areadogs .ad-area h3{margin:0 0 4px;font-size:16px}
-.areadogs .ad-space{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 4px;font-size:13px}
-.areadogs .ad-space div{display:flex;gap:4px}.areadogs .ad-space dt{font-weight:600}.areadogs .ad-space dd{margin:0}
-.areadogs .ad-area[data-status="over"] [data-k="check"] dd{font-weight:700}
-.areadogs .ad-today p{margin:2px 0;font-size:12px}.areadogs .ad-dtoday small{display:block;font-size:11px}   /* today's temperatures, checks and notes (1 Dec 2026) */
-.areadogs .ad-dogs{width:100%;border-collapse:collapse;font-size:13px}
-.areadogs .ad-dogs th,.areadogs .ad-dogs td{text-align:left;padding:2px 6px;border-top:1px solid #C7C0B4}
-@media print{ .sheet.areadogs{font-size:13px} }   /* A4 portrait: the page rule above */
+/* Areas and dogs (redesign 1 Dec 2026, the owner: "really bad layout"): one A4 landscape table read at a glance on the wall.
+   At least 11pt everywhere; black text on white with rules, so it reads the same in black and white (a size tile is a word in a
+   box; out of band is bold with an arrow). The heading row repeats on each page; a row never splits; page X of Y at the foot. */
+.sheet.areadogs{display:block;color:#141413;font-size:14px}
+.areadogs .ad-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:2px solid #141413;margin:0 0 6px;padding:0 2px 2px;background:none;color:#141413}   /* not the house header frame */
+.areadogs .ad-head h2{margin:0;font-size:20px;background:none;color:inherit;padding:0}.areadogs .ad-head p{margin:0;font-size:15px;font-weight:600}
+.areadogs .ad-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.areadogs .ad-table th,.areadogs .ad-table td{text-align:left;vertical-align:top;padding:1px 5px;border:1px solid #141413;line-height:1.2}
+.areadogs .ad-table thead th{font-size:14px;background:none}
+.areadogs .ad-table col,.areadogs .ad-table th:nth-child(1){width:14%}.areadogs .ad-table th:nth-child(2){width:26%}
+.areadogs .ad-table th:nth-child(3),.areadogs .ad-table th:nth-child(4){width:10%}.areadogs .ad-table th:nth-child(5){width:20%}
+.areadogs .ad-small th:nth-child(1){width:40%}.areadogs .ad-small th:nth-child(2),.areadogs .ad-small th:nth-child(3),.areadogs .ad-small th:nth-child(4){width:20%}
+.areadogs .ad-grp th{font-size:15px;border-top:2px solid #141413;padding:2px 5px}
+.areadogs .ad-row{break-inside:avoid;page-break-inside:avoid}
+.areadogs .ad-name b{font-size:17px;display:block}.areadogs .ad-name small{display:block;font-weight:700;font-size:14px}
+.areadogs .ad-dog{display:flex;align-items:center;gap:6px;margin:1px 0}
+.areadogs .ad-tile{display:inline-block;min-width:62px;text-align:center;border:2px solid #141413;border-left:8px solid var(--c,#141413);border-radius:4px;padding:0 4px;font-size:14px;font-weight:600;line-height:1.15;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.areadogs .ad-out{font-weight:700}
+.areadogs td[data-empty]{color:#141413}
+.areadogs .ad-rest h3{margin:10px 0 4px;font-size:16px}.areadogs .ad-rest p{margin:0;font-size:14px}
+@page adsheet{size:A4 landscape;margin:8mm 8mm 10mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:11pt}}
+@media print{
+ .sheet.areadogs{page:adsheet;font-size:11pt}
+ body:has(.sheet.areadogs){padding:0!important}
+ .areadogs .ad-table th,.areadogs .ad-table td,.areadogs .ad-tile,.areadogs .ad-rest p,.areadogs .ad-name small{font-size:11pt}
+ .areadogs .ad-name b{font-size:13pt}.areadogs .ad-head h2{font-size:15pt}.areadogs .ad-head p{font-size:12pt}
+}
