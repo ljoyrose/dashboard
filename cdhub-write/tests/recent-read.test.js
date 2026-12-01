@@ -114,5 +114,6 @@ test('a read\'s timing names the list, the way it was read, the rows read and ea
     assert.ok(!/rdg-|area-t1|@/.test(JSON.stringify(t)), 'no data in the timing');
     cells.push(path + ' ' + count.cells);
   });
-  console.log('cells read per path (6,040 rows):', cells.join(', '));
+  // cells read on these 6,040 rows (1 Dec 2026): tail 78,024; tail_then_full 235,090; full 157,066
+  assert.equal(cells.length, 3);
 });
