@@ -1,0 +1,1 @@
+| 1 Dec 2026 | An empty room just said "empty" with no way to add a dog, and a room without a thermometer showed nothing | "an empty room offers Add a dog, which opens the round at that room ready to pick" (tests/mocked/cdhub-areas-empty-add.spec.js) |
