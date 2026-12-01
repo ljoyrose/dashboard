@@ -191,7 +191,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
 
   // 1 Dec 2026, the owner on H3: "Saving… (can take up to a minute)" replaced the line's message and the Photo button with it,
   // and a saved line had no way to add proof. The photo control now sits beside the message.
-  test('a saved line says Add photo, and "Photo kept" once an evidence photo is linked to the reading @regression @live', async ({ page, guard }) => {
+  test('a saved line says Add photo, and Photo kept once an evidence photo is linked to the reading @regression @live', async ({ page, guard }) => {
     await open(page, guard, [RULE]);
     const area = await typeReading(page);
     await page.evaluate(() => go('round', false));
