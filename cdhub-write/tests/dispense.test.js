@@ -61,3 +61,33 @@ test('a future date, an unknown dog, or no product is refused with the field nam
   assert.equal(none.ok, false); assert.ok(none.fields && none.fields.product, JSON.stringify(none));
   assert.equal(env.rows(FILE).length, 1);
 });
+
+// OVERSEER 1 Dec 2026, decision (a): an optional last column request_id. With it, a resend of any age (past the 6-hour
+// request cache) is answered as saved and not written twice. Without it, the table saves exactly as before.
+function worldWithRid() {
+  const env = standardEnv({ nowMs: NOW, props: { TABLE_ON_dispense: 'true' } });
+  env.addSheet(FILE, [env.ctx.TABLES.dispense.columns.concat(['request_id'])]);
+  return env;
+}
+test('with a request_id column, each dose keeps its request id and a resend after the cache has expired is not a second row @regression', () => {
+  const env = worldWithRid();
+  const r1 = req(env, { table: 'dispense', fields: dose() });
+  const a = save(env, r1);
+  assert.equal(a.ok, true, JSON.stringify(a));
+  const rows = env.rows(FILE);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1][rows[0].indexOf('request_id')], r1.request_id);
+  env.cache = {};   // more than 6 hours later: the script has forgotten the request
+  const b = save(env, r1);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.equal(b.result.id, a.result.id);
+  assert.equal(env.rows(FILE).length, 2);
+  const c = save(env, req(env, { table: 'dispense', fields: dose() }));   // a real second dose: a new request
+  assert.equal(c.ok, true);
+  assert.equal(env.rows(FILE).length, 3);
+});
+test('without the request_id column nothing changes: 22 columns written, no header refusal', () => {
+  const env = world();
+  assert.equal(save(env, req(env, { table: 'dispense', fields: dose() })).ok, true);
+  assert.equal(env.rows(FILE)[1].length, 22);
+});
