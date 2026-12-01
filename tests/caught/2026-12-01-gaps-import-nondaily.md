@@ -1,0 +1,1 @@
+| 1 Dec 2026 | Missing non-daily job records (dog and litter jobs, dated done_on) could not be imported from the template sheet | "Import missing records, Non-daily jobs: done_on is the record date" (tests/mocked/cdhub-gaps-import.spec.js) |
