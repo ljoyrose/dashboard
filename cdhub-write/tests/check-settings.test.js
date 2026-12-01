@@ -251,6 +251,18 @@ test('owner Present Correct on a session row: the new session row keeps corrects
   assert.equal(rows[1].exceptions, 'sub-test-b:not_here');
 });
 
+test('a staff correction sent as a session is checked against the correct permission and the refusal names no one in the code @regression', () => {
+  // Two permission lines were left by a merge: the first had a literal name in its message, the second re-checked add.
+  const env = env0();
+  const id = addType(env, 'round_presence', { label: 'Present', target: 'none', site_scope: 'per_dog', not_in_areas: 'none', every_days: '1' });
+  const first = site(env, { check_type_id: id, outcome: 'recorded', dog_ids: 'sub-test-b' }, 'add_session');
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const staff = save(env, req(env, { code: env.codes.staff, table: 'check_log', action: 'add_session', fields: { check_type_id: id, outcome: 'recorded', dog_ids: 'sub-test-b', exceptions: 'sub-test-b:not_here', corrects_id: first.result.id } }));
+  assert.equal(staff.code, 'NOT_ALLOWED');
+  assert.match(staff.message, /Ask the owner\.$/);
+  assert.equal(recs(env, 'BLD-check_log.csv').length, 1);
+});
+
 test('a staff code cannot correct a job row, and a row already corrected cannot be corrected again @regression', () => {
   const env = env0();
   const id = addType(env, 'round.presence', { label: 'Present', target: 'dog' });

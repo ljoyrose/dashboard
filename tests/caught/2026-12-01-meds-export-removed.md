@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A medicines export built from the register's rows would list a removed dose as given (the register drops only the Remove row, not the dose it removes) and an amended dose twice | node test in cdhub-write/tests/meds-export.test.js: export must show removed doses as removed, not as given @regression |
