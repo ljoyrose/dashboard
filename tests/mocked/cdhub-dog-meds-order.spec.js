@@ -28,7 +28,7 @@ test('dog card medications list the newest first, and the same date keeps its or
   const card = page.locator('#rows article.dc');
   await expect(card.locator('[data-k="meds"]')).toHaveText('4 medications · last 13 Aug 2026');
   await card.locator('details.meds > summary').click();
-  const rows = card.locator('details.meds .dcs-bd > .dcs-row');
+  const rows = card.locator('details.meds .med-dose');
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(0)).toContainText('13 Aug 2026');
   await expect(rows.nth(0)).toContainText('August first');

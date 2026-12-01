@@ -614,9 +614,28 @@ var TABLES = {
       withdrawal_period:   { type: 'text' },
       registration_number: { type: 'text' },
       source:              { type: 'text' },
-      note:                { type: 'text' }
+      note:                { type: 'text' },
+      // 1 Dec 2026 (owner, medicines build): Amend and Remove are NEW rows; nothing is edited or deleted. corrects_id is the
+      // dose it replaces; a Remove also carries end_reason, an Amend carries change_reason (why). Both need the optional
+      // columns below on the live sheet; without them an Amend or Remove is refused with the column named.
+      corrects_id:         { type: 'text' },
+      end_reason:          { type: 'text' },
+      change_reason:       { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
+    // Optional columns after the 22 above, in this order: request_id, then corrects_id and change_reason (moreColumns).
+    // The live header may stop after any of them; a field whose column is missing is refused, never dropped.
+    moreColumns: ['corrects_id', 'change_reason'],
+    checkAgainst: function (row, records, errors) {
+      if (row.end_reason && !row.corrects_id) errors.end_reason = 'Say which dose this removes.';
+      if (!row.corrects_id) { if (row.change_reason) errors.change_reason = 'Say which dose this amends.'; return; }
+      if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
+      var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+      if (!orig) errors.corrects_id = 'That dose was not found.';
+      else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That dose is for another dog.';
+      else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That dose has already been amended or removed. Change the newer one.';
+      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it needs amending.';
+    },
     // Optional 23rd column 'request_id' (after end_reason): once the owner adds that header, every row keeps the request
     // id it was saved with and a resend of any age is answered as saved, not written twice (Sink.gs, requestIdCol).
     requestIdCol: 'request_id',
