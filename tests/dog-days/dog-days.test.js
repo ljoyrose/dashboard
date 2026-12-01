@@ -1,0 +1,59 @@
+'use strict';
+// One dog's daily records on its card (1 Dec 2026): one line per job, counted once from the loaded rows. Invented rows only.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const J = require('../../cdhub/job-calendar.js');
+
+const TODAY = '2026-12-01';
+const types = [{ id: 'ct-p', type_key: 'round.presence', label: 'Present', effective_from: '2020-01-01' },
+  { id: 'ct-h', type_key: 'health_check_all', label: 'Health check', effective_from: '2020-01-01' }];
+function day(iso, n) { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+function sixYears(skip) {
+  const logs = [];
+  for (let i = 0; i < 365 * 6; i++) {
+    const d = day(TODAY, -i);
+    const covered = skip && skip[d] ? 'dog-b' : 'dog-a|dog-b';
+    logs.push({ id: 'p' + i, check_type_id: 'ct-p', outcome: 'recorded', covered_ids: covered, happened_at: d + 'T08:00:00Z', taken_by: 'Staff A' });
+    logs.push({ id: 'h' + i, check_type_id: 'ct-h', outcome: 'ok', covered_ids: 'dog-a|dog-b', happened_at: d + 'T09:00:00Z', taken_by: 'Staff B' });
+  }
+  return logs;
+}
+const v = (logs) => ({ types, logs, today: TODAY, esc: (s) => String(s), dmy: (s) => s });
+
+test('six years of daily rows give one line per job, with today, the last 30 days and the last miss @regression', () => {
+  const missed = day(TODAY, -12);
+  const s = J.dogSummary(v(sixYears({ [missed]: 1 })), 'dog-a');
+  assert.equal(s.lines.length, 2);
+  const p = s.lines.find((l) => l.key === 'roundpresence');
+  assert.deepEqual([p.label, p.today, p.done, p.of, p.lastMissed], ['Present', true, 29, 30, missed]);
+  const h = s.lines.find((l) => l.label === 'Health check');
+  assert.deepEqual([h.today, h.done, h.of, h.lastMissed], [true, 30, 30, '']);
+});
+
+test('not here and concern become notes, newest first, five at most', () => {
+  const logs = sixYears().slice(0, 40);
+  for (let i = 0; i < 7; i++) logs.push({ id: 'x' + i, check_type_id: 'ct-p', outcome: 'recorded', covered_ids: 'dog-b', exceptions: 'dog-a:not_here', happened_at: day(TODAY, -(30 + i)) + 'T08:00:00Z' });
+  const s = J.dogSummary(v(logs), 'dog-a');
+  assert.equal(s.notes.length, 5);
+  assert.equal(s.moreNotes, true);
+  assert.equal(s.notes[0].word, 'not here');
+  assert.equal(s.notes[0].iso, day(TODAY, -30));
+});
+
+test('the calendar shows the month asked for, a day with a record opens who and when', () => {
+  const html = J.dogCalHtml(v(sixYears()), 'dog-a', 'roundpresence', '2026-11', '2026-11-05');
+  assert.match(html, /data-dday-ym="2026-11"/);
+  assert.match(html, /data-dday-day="2026-11-05"/);
+  assert.match(html, /data-dday-detail="2026-11-05"[\s\S]*Staff A · 08:00/);
+  assert.match(html, /<option selected>2026<\/option>/);
+});
+
+test('counting six years for two dogs is done once, not per card', () => {
+  const vv = v(sixYears());
+  const t0 = Date.now();
+  J.dogSummary(vv, 'dog-a');
+  const first = Date.now() - t0;
+  const t1 = Date.now();
+  for (let i = 0; i < 50; i++) J.dogSummary(vv, 'dog-b');
+  assert.ok(Date.now() - t1 < Math.max(200, first * 10), 'later cards reuse the count');
+});
