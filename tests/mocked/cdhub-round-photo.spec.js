@@ -189,6 +189,46 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
   });
 
+  // 1 Dec 2026, the owner on H3: "Saving… (can take up to a minute)" replaced the line's message and the Photo button with it,
+  // and a saved line had no way to add proof. The photo control now sits beside the message.
+  test('a saved line says Add photo, and "Photo kept" once an evidence photo is linked to the reading @regression @live', async ({ page, guard }) => {
+    await open(page, guard, [RULE]);
+    const area = await typeReading(page);
+    await page.evaluate(() => go('round', false));
+    const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+    await expect(ctl.getByRole('button', { name: 'Add photo' })).toBeVisible();
+    await page.evaluate(() => { (T['BLD-links.csv'] = T['BLD-links.csv'] || []).push({ id: 'lnk-9', from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_table: 'files', to_id: 'fil-9', from_date: '2026-11-11' }); go('round', false); });
+    await expect(ctl).toContainText('\u2713 Photo kept');
+    await expect(ctl.locator('.rphoto')).toHaveCount(0);
+  });
+
+  test('a reading that waits in the outbox keeps its Photo button; the photo is kept with it when the save is confirmed later @regression @live', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
+    const sent = await open(page, guard, [RULE]);
+    let reachable = false;
+    await page.route(SINK, (route) => (reachable ? route.fallback() : route.abort('failed')));   // the phone has no signal
+    await page.evaluate(() => go('round', false));
+    const min = page.locator('.tmin[data-slot="am"]').first();
+    const area = await min.getAttribute('data-area');
+    await min.fill('18.8'); await min.blur();
+    const max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
+    await max.fill('21.8'); await max.blur();
+    await expect(page.locator('#hub-outbox [data-outbox-waiting="1"]')).toBeVisible();   // kept on the phone, not confirmed
+    const btn = page.locator(`.tphoto[data-area="${area}"][data-slot="am"] .rphoto`);
+    await expect(btn).toBeVisible();   // the message changed; the Photo button did not go with it
+    await btn.click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await expect(box.locator('[data-rread-msg]')).toContainText('Photo held');
+    reachable = true;
+    await page.evaluate(() => hubFlush());   // what the page does by itself every minute
+    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await offer.getByRole('button', { name: 'Keep photo' }).click();
+    await expect(offer).toContainText('Photo kept with the reading');
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
+  });
+
   test('on a phone the section chip row scrolls away: only the top bar stays over the card @regression', async ({ page, guard }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await open(page, guard, [RULE]);

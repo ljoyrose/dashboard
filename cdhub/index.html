@@ -5356,7 +5356,8 @@ function roundTempHtml(aid,label,sel,date,k){
       return '<span class="sl">'+slot+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
-       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved')+(t.id&&roundKeepOn(date)?' <button type="button" class="btn rphoto" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Keep a photo of this reading as proof">Photo</button>':''):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="No dogs in here: no reading needed">Empty</button>'+(roundKeepOn(date)?' <button type="button" class="btn rphoto" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Read it from a photo and keep the photo">Photo</button>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+'</span>'; }).join('')
+       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="No dogs in here: no reading needed">Empty</button>')+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+'</span>'
+       +roundPhotoCtl(aid,slot,th,date,t); }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
    their own temperature-only cards at the end of the round, so every needed thermometer can be read here. */
@@ -5752,10 +5753,13 @@ function hubDelivered(item,j){
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
   var date=String(f.period_start).slice(0,10), slot=String(f.period_start).slice(11,13)==='12'?'pm':'am', th=f.thermometer_id||'';
   var multi=roundThermos(f.area_id,date).length>1, k=roundKey(date,f.area_id), cur=ROUND[k]||(ROUND[k]={areaId:f.area_id,date:date,access:''});
-  var nv=f.room_empty==='yes'?{min:'',max:'',at:j.result.at||new Date().toISOString(),empty:true}:{min:f.min_c,max:f.max_c,at:j.result.at||new Date().toISOString()};
+  var nv=f.room_empty==='yes'?{min:'',max:'',at:j.result.at||new Date().toISOString(),empty:true,id:j.result.id||''}:{min:f.min_c,max:f.max_c,at:j.result.at||new Date().toISOString(),id:j.result.id||''};
   cur['t_'+slot]=nv; if(multi) cur[tSlotKey(slot,th,multi)]=nv;
   var kf={}; ['min_c','max_c','room_empty','thermometer_id'].forEach(function(c){ if(f[c]) kf[c]=f[c]; }); keptRow(f.area_id,f.period_start,kf,j);
-  try{ roundRefresh(date); }catch(e){} }
+  try{ roundRefresh(date); }catch(e){}
+  var el0=document.querySelector('[data-rid="'+item.id+'"]'); if(el0) showSave(el0,sinkMsg(j));
+  try{ roundPhotoCtlRedraw(f.area_id,slot,th,date); if(el0&&j.result.status==='saved') roundPhoto(f.area_id,slot,th,j,date,el0); }catch(e){}   /* confirmed late: the photo joins it now */
+  return; }
  var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el) showSave(el,sinkMsg(j));
 }
 /* Send every kept entry again, oldest first. They are all queued first, so Send now is lists of up to SINK_MANY_MAX (6) rather than
@@ -5992,7 +5996,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
   var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
-  keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+  keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
 }
 /* Correct a saved reading (owner only: an owner Google sign-in on this browser). The reading is never edited: a correction
    row (action correct, corrects_id = the saved row) is sent and waits for approval on the owner page; once approved it
@@ -6044,7 +6048,8 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  if(!P||!id||r.result.status!=='saved'||!msgEl||!P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)) return;
  var row=msgEl.closest('.tmp'); if(!row) return;
  var pk=roundCssKey(areaId+'|'+slot+'|'+(th||''));
- if(document.querySelector('[data-round-read="'+pk+'"][data-proof]')) return;   /* a proof box is open for this slot: it is the one photo block */
+ var hk0=roundKey(date,areaId)+'__'+slot+(th?'@'+th:'');
+ if(!ROUND_HELD[hk0]&&document.querySelector('[data-round-read="'+pk+'"][data-proof]')) return;   /* a proof box still waiting for its picture is the one photo block */
  roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
  var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
@@ -6055,6 +6060,23 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
    numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
    Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
 var ROUND_HELD={};
+/* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
+   the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
+   (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
+function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO();
+ return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&l.from_id===id&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
+function roundPhotoCtl(aid,slot,th,date,t){
+ if(!roundKeepOn(date)) return '';
+ var thA=th?' data-th="'+esc(th)+'"':'', at=' data-area="'+aid+'" data-slot="'+slot+'"'+thA;
+ var inner=!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
+  :roundProofKept(t.id,date)?'<span class="mut" data-photo-kept>\u2713 Photo kept</span>'
+  :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
+ return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
+function roundPhotoCtlRedraw(area,slot,th,date){
+ var thSel=th?'[data-th="'+th+'"]':'', el=document.querySelector('.tphoto[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); if(!el) return;
+ var multi=roundThermos(area,date).length>1, t=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,multi)]||{};
+ if(el.querySelector('.rphoto')&&!t.at) return;   /* still saving: the button stays as it is */
+ el.outerHTML=roundPhotoCtl(area,slot,th,date,t); }
 function roundCssKey(k){ return window.CSS&&CSS.escape?CSS.escape(k):k; }
 function roundPhotoClear(area,slot,th){
  ['[data-round-read="'+roundCssKey(area+'|'+slot+'|'+(th||''))+'"]','[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'].forEach(function(q){
@@ -6143,10 +6165,10 @@ async function roomEmptySave(areaId,slot,msgEl,th){
  if(msgEl) showSave(msgEl,sinkMsg(r));
  if(r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued')){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
-  var ev={min:'',max:'',at:r.result.at||new Date().toISOString(),empty:true};
+  var ev={min:'',max:'',at:r.result.at||new Date().toISOString(),empty:true,id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=ev; if(multi) cur[sk]=ev;
   keptRow(areaId,ps,th?{room_empty:'yes',thermometer_id:th}:{room_empty:'yes'},r); roundRefresh(date);
-  if(msgEl) msgEl.textContent='empty, saved'; roundPhoto(areaId,slot,th,r,date,msgEl); }
+  if(msgEl) msgEl.textContent='empty, saved'; roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
 }
 /* a whole litter (and its dam) into one cabin: one move row each, through the same save as one dog */
 async function roundAddLitter(areaId,litterId,msgEl){
