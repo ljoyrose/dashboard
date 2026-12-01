@@ -2669,7 +2669,7 @@ async function saveArea(dogId,subjectId,areaId,btn){
    or given proof (photo or PDF through the photo outbox). Doses copied from job records have no Amend: they are
    changed where they were recorded. */
 var MED_END_REASONS=['Not given: dog refused','Entered on the wrong dog','Entered twice','Wrong medicine entered','Vet stopped it'];
-function medMonth(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+m[1]:'No date'; }
+function medMonthName(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+m[1]:'No date'; }
 function medName(t){ return medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named'); }
 function medDoseHtml(t){
  var nm=medName(t), sub=[t.dose,t.route].filter(Boolean).map(esc).join(' · ');
@@ -2717,7 +2717,7 @@ function medsBody(d){
  var groups={}, keys=[];
  all.forEach(function(t){ var k=String(t.on||'').slice(0,7)||'none'; if(!groups[k]){ groups[k]=[]; keys.push(k); } groups[k].push(t); });
  h+='<div class="med-months">'+keys.map(function(k,i){
-  return '<details class="med-mon" data-k="med-month"'+(i===0?' open':'')+'><summary><span>'+esc(medMonth(k))+'</span><span class="mut">'+groups[k].length+' dose'+(groups[k].length!==1?'s':'')+'</span></summary>'
+  return '<details class="med-mon" data-k="med-month"'+(i===0?' open':'')+'><summary><span>'+esc(medMonthName(k))+'</span><span class="mut">'+groups[k].length+' dose'+(groups[k].length!==1?'s':'')+'</span></summary>'
    +groups[k].map(medDoseHtml).join('')+'</details>'; }).join('')+'</div>';
  if(gone.length) h+='<details class="med-mon" data-k="med-removed"><summary><span>Removed</span><span class="mut">'+gone.length+'</span></summary>'
   +gone.map(function(g){ return '<div class="med-dose med-gone"><div class="dcs-row"><span class="mut">'+esc(dmy(g.on))+'</span><b>'+esc(g.product||'Not named')+'</b>'+(g.dose?'<span class="mut">'+esc(g.dose)+'</span>':'')+'</div><div class="mut med-sub">Removed: '+esc(g.why)+(g.who?' · '+esc(g.who):'')+'</div></div>'; }).join('')+'</details>';
