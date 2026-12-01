@@ -1,0 +1,1 @@
+| 30 Nov 2026 | Kept temperature photos had no gates: the Owner ruled a photo may reach an inspector only after its reading is confirmed as matching it and the Owner approves it, with Withdraw | "photo approval @regression @live: Matches photo, then Show to inspector, then Withdraw" (tests/mocked/cdhub-photo-review.spec.js) |

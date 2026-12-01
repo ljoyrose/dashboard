@@ -36,7 +36,7 @@ async function openCheck(page, sent, label = 'Fits the plan') {
   await page.goto('cdhub/');
   await page.locator('#signinbtn').click();
   await tabClick(page, '#nav button[data-go="dogs"]');
-  await page.locator('article.dc', { hasText: 'Test Dog Two' }).locator('section.bb-sec .bb-sechd').click();
+  await page.locator('article.dc[data-dog="sub-test-dog-2"]').locator('section.bb-sec .bb-sechd').click();
   await expect(page.locator('#bbRoot h3')).toContainText('Test Dog Two');
   const band = page.locator('details.bb-band', { hasText: label });
   await band.locator('summary').first().click();

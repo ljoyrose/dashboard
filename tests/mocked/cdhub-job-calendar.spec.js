@@ -73,6 +73,8 @@ test('one done entry marks a multi-per-day day done, including a past day', asyn
   await expect(bowls.locator(`[data-day="${yest}"]`)).not.toHaveAttribute('aria-label', /part done/);
   await expect(water.locator(`[data-day="${yest}"]`)).not.toHaveAttribute('aria-label', /part done/);
   await page.evaluate(() => { window.__sent = []; window.sinkSend = async (b) => { window.__sent.push(b); return { ok: true, result: { status: 'saved', id: 'chk-1', ids: ['chk-1'], at: new Date().toISOString(), who: 'A1' } }; }; });
+  // on the 1st, yesterday is last month: Done today is on this month's calendar only (1 Dec 2026, the test failed every 1st)
+  if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.getByRole('button', { name: 'Next month' }).first().click();
   await bowls.locator('[data-jcal-done="food_bowls"]').click();
   await expect(bowls.locator(`[data-day="${today}"]`)).toHaveClass(/\bdone\b/);
   await expect(bowls.locator(`[data-day="${today}"]`)).not.toHaveAttribute('aria-label', /part done/);
@@ -173,7 +175,8 @@ test('Import: Cancel clears the file with nothing saved; Stop during an import l
 // frame with a small cross, part done an orange frame on a light orange fill; the key shows all three the same way.
 test('daily records: done, part done and missed look different (not by colour alone), the key matches, and the cross reads in light and dark @regression', async ({ page, guard }) => {
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line']));
-  addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, [`l1,t,j1,,,,,ok,,,${london(new Date(Date.now() - 3 * 86400000))}T09:00:00Z,Pretend Staff,,,site_tap`]));
+  const ago3 = london(new Date(Date.now() - 3 * 86400000));
+  addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, [`l1,t,j1,,,,,ok,,,${ago3}T09:00:00Z,Pretend Staff,,,site_tap`]));
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
@@ -198,7 +201,8 @@ test('daily records: done, part done and missed look different (not by colour al
     const [l1, l2] = [lum(look.missed.markColour), lum(look.card)].sort((x, y) => y - x);
     expect((l1 + 0.05) / (l2 + 0.05), scheme + ' cross contrast').toBeGreaterThanOrEqual(4.5);
   }
-  // a real missed day in the month carries the class (and so the cross)
+  // a real missed day in the month carries the class (and so the cross); early in a month the sample day is in the month before
+  if (ago3.slice(0, 7) !== london(new Date()).slice(0, 7)) await page.locator('#jobCals').getByRole('button', { name: 'Previous month' }).first().click();
   await expect(page.locator('#jobCals [data-jcal="food_bowls"] .jd.missed').first()).toBeVisible();
   // done days are green, not the grey button fill (the owner: the ticks were grey)
   const doneBg = await page.locator('#jobCals button.jd.done').first().evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -228,6 +232,7 @@ test('copied water bowls ticks show on the calendar and new saves use the origin
   if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.locator('[data-jcal-month]').first().click();
   await expect(bowls.locator(`[data-day="${yest}"]`)).toHaveClass(/\bdone\b/);
   await page.evaluate(() => { window.__sent = []; window.sinkSend = async (b) => { window.__sent.push(b); return { ok: true, result: { status: 'saved', id: 'chk-wb', ids: ['chk-wb'], at: new Date().toISOString(), who: 'Pretend Owner' } }; }; });
+  if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.getByRole('button', { name: 'Next month' }).first().click();   // back to this month
   await bowls.locator('[data-jcal-done="water_bowls"]').click();
   const sent = await page.evaluate(() => window.__sent);
   expect(sent[0].fields.check_type_id).toBe('cty-water_bowls-1');
