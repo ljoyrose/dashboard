@@ -312,7 +312,7 @@ function sinkHandleMany_(req, now, nowMs) {
   var who = authSaver_(req);
   timing_('sign_in', Date.now() - tAuth);
   if (who.role === ROLE_INSPECTOR) throw err_('NOT_ALLOWED', 'An inspector link can only look. It cannot save anything.');
-  var cache = CacheService.getScriptCache(), out = [], todo = [];
+  var cache = CacheService.getScriptCache(), out = [], todo = [], manyTables = [];
   items.forEach(function (it, i) {
     var rid = String((it && it.request_id) || '');
     if (!it || typeof it !== 'object' || !/^[A-Za-z0-9_\-]{8,64}$/.test(rid)) { out[i] = { request_id: rid, ok: false, code: 'BAD_REQUEST', message: 'The entry had no valid reference.' }; return; }
@@ -336,7 +336,9 @@ function sinkHandleMany_(req, now, nowMs) {
       Object.keys(groups).forEach(function (file) {
         var g = groups[file];
         try {
+          var tWrite = Date.now();
           store_appendMany_(g.spec.file, g.spec.columns, g.items.map(function (s) { return s.written; }), g.target);
+          timing_('write', Date.now() - tWrite);
           g.items.forEach(function (s) {
             cache.put('rid:' + s.rid, JSON.stringify(s.result), BLD.LIMITS.REQUEST_CACHE_SEC);
             out[s.i] = { request_id: s.rid, ok: true, result: s.result };
@@ -368,6 +370,7 @@ function sinkHandleMany_(req, now, nowMs) {
         var one = { v: 1, request_id: rid, action: act, table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
         if (act === 'add' && it.values && typeof it.values === 'object') one.values = it.values;   // a check's form answers go with their item (22 Nov 2026)
         var spec = sinkSpecFor_(one, who);
+        if (spec && spec.key && manyTables.indexOf(spec.key) < 0) manyTables.push(spec.key);
         if (act === 'add_site') {
           if (held.defer.length) flushStaged_();
           var rs = sinkSiteProcess_(spec, one, who, now, nowMs);
@@ -395,7 +398,9 @@ function sinkHandleMany_(req, now, nowMs) {
     flushStaged_();
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn ? tIn - tLock : 0); timing_('work', tIn ? Date.now() - tIn : 0);
-  if (SAVE_TIMING_) { SAVE_TIMING_.table = 'add_many'; SAVE_TIMING_.items = items.length; }
+  // 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many' and no write, so nobody could tell which table or how
+  // long the one append took): the list keeps table 'add_many' and also names the tables its items went to.
+  if (SAVE_TIMING_) { SAVE_TIMING_.table = 'add_many'; SAVE_TIMING_.items = items.length; if (manyTables.length) SAVE_TIMING_.item_tables = manyTables.join(','); }
   return { status: 'many', items: out };
 }
 
