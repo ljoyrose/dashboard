@@ -626,7 +626,12 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (held) held.read = read;
   }
   timing_(fast ? (tailOnly ? 'read_tail' : 'read_fast') : 'read', Date.now() - tRead);
-  if (!sameHeader_(target.header, spec.columns)) {
+  // requestIdCol (1 Dec 2026, dispense): when the sheet has that extra last column, each row keeps the request id it was
+  // saved with, so a resend at any age is found and answered as saved (the request cache lasts 6 hours). Without the
+  // column the table saves exactly as before.
+  var cols = spec.columns;
+  if (spec.requestIdCol && sameHeader_(target.header, spec.columns.concat([spec.requestIdCol]))) cols = spec.columns.concat([spec.requestIdCol]);
+  if (!sameHeader_(target.header, cols)) {
     throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
   var all = target.tail && !tailOnly ? fastRecords_(target) : target.records;   // every row (only the checked columns after a fast read), or the last rows in full
@@ -684,6 +689,11 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
 
   var extra = (held && held.extra) || [];
   var tDup = Date.now();
+  var reqId = String(req.request_id || '');
+  if (req.action === 'add' && cols !== spec.columns && reqId) {
+    var again = all.filter(function (r) { return r && r[spec.requestIdCol] === reqId; })[0];
+    if (again) return { status: 'saved', table: spec.key, file: spec.file, id: again.id || '', at: '', who: who.who, repeat: true };
+  }
   if (req.action === 'add') {
     var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
     if (dup) {
@@ -718,10 +728,11 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
       try { store_appendMany_(vSpec.file, vSpec.columns, vRows, form.read); }
       catch (e) { logWriteFailure_(e, vSpec, rowId, who.who, now); throw e; }
     }
-    var written = rowValues_(spec.columns, row);
+    if (cols !== spec.columns) row[spec.requestIdCol] = reqId;
+    var written = rowValues_(cols, row);
     // A list of plain adds is written once, after every item in the list has been checked. The rows accepted
     // earlier in this list are already in `extra`, so a second tap of the same dog is still a repeat.
-    if (held && held.defer && !(form && form.answers.length) && !spec.qrKind) {
+    if (held && held.defer && !(form && form.answers.length) && !spec.qrKind && cols === spec.columns) {
       held.extra.push(row);
       var staged = { status: 'saved', table: spec.key, file: spec.file, id: rowId, at: row.taken_at || row.confirmed_at || row.moved_in || '', who: who.who };
       held.defer.push({ spec: spec, written: written, target: target, result: staged, rid: String(req.request_id || '') });
@@ -729,7 +740,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     }
     var tWrite = Date.now();
     try {
-      store_append_(spec.file, spec.columns, written, target);
+      store_append_(spec.file, cols, written, target);
     } catch (e) { logWriteFailure_(e, spec, rowId, who.who, now); throw e; }
     timing_('write', Date.now() - tWrite);
     var original = '';

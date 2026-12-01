@@ -617,6 +617,9 @@ var TABLES = {
       note:                { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
+    // Optional 23rd column 'request_id' (after end_reason): once the owner adds that header, every row keeps the request
+    // id it was saved with and a resend of any age is answered as saved, not written twice (Sink.gs, requestIdCol).
+    requestIdCol: 'request_id',
     stamp: function (row, ctx) { row.given_by = ctx.who; },
     checkRow: function (row, errors) {
       if (!errors.given_on && row.given_on && row.given_on > todayLondon_(new Date())) errors.given_on = 'That date is in the future.';
