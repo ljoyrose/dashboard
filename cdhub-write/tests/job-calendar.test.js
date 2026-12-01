@@ -346,3 +346,26 @@ test('import: a row older than 7 days is sent with the save-anyway answer; a rec
   assert.equal('confirm_unusual' in C.importFields(v, rows[1]), false);
   assert.match(C.previewHtml(v, rows), /ready \(older than 7 days\)/);
 });
+
+test('job.count_pups.<job>: litter puppies on site count on that card; dams count after a whelping stay with site.on_site_from', () => {
+  const subjects = [
+    { id: 'sub-test-a', dob: '2020-01-01', kind: 'Breeding Female' },
+    { id: 'sub-test-m', dob: '2020-01-01', kind: 'Breeding Female' },
+    { id: 'sub-test-p', dob: '2026-09-30', birth_litter_id: 'lit-x', name: 'Pup' }
+  ];
+  const occupancy = [
+    { subject_id: 'sub-test-m', area_id: 'area-w', moved_in: '2026-09-20', moved_out: '2026-11-10' },
+    { subject_id: 'sub-test-p', area_id: 'area-w', moved_in: '2026-09-30', moved_out: '2026-11-10' }
+  ];
+  const statuses = subjects.map((s) => ({ subject_id: s.id, state: 'Active' }));
+  const onSiteFrom = { rule_key: 'site.on_site_from', value: '2025-04-09', effective_from: '2025-04-09' };
+  const pups = { rule_key: 'job.count_pups.health_check_all', value: 'on', effective_from: '2025-04-09' };
+  const v = (rules, logs) => Object.assign(base(logs || [], rules), { dogs: subjects, subjects, occupancy, statuses });
+  const cell = (vv, iso) => C.month(vv, 'health_check_all', iso.slice(0, 7)).cells.find((c) => c.iso === iso);
+  assert.equal(cell(v([]), '2026-10-05').need, 1);                       // before: only the placed dam
+  assert.equal(cell(v([onSiteFrom]), '2026-10-05').need, 2);             // both adults
+  assert.equal(cell(v([onSiteFrom, pups]), '2026-10-05').need, 3);       // and the pup in its stay
+  assert.equal(cell(v([onSiteFrom, pups]), '2026-11-12').need, 2);       // pup gone after its stay, dam still here
+  const all = [log('1', 'cty-hc', '2026-10-05', '', { covered_ids: 'sub-test-a|sub-test-m|sub-test-p' })];
+  assert.equal(cell(v([onSiteFrom, pups], all), '2026-10-05').state, 'done');
+});
