@@ -617,6 +617,9 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-line{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--ink);min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
 .dcs-line svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dcs-line .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 1 Dec 2026: "Present · included in the round" is one line per round (up to 3, <br>), so that row grows instead of spilling over the rows below */
+.dcs-line[data-k="round-in"]{height:auto;min-height:var(--house-btn);padding-top:6px;padding-bottom:6px}
+.dcs-line[data-k="round-in"] .dcs-label{white-space:normal}
 .dc-more{border-top:1px solid var(--line)}
 .dc-more>.dcs:last-child{border-bottom:0}
 .dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
@@ -3315,8 +3318,12 @@ async function pgSave(gid,box){
  go(SHOWN,false);
 }
 /* data-dog holds the record id; data-gal-table names its table (a dog, or e.g. an item). */
+/* 1 Dec 2026 (the owner: a dog with a main photo and no gallery had no Photos section, so neither the main photo nor the
+   place to add more could be found): on a dog card the main photo is listed in Photos too, marked Main. */
+function galWithMain(ph){ return ph&&ph.main&&!ph.gallery.some(function(f){ return f.id===ph.main.id; })?Object.assign({},ph,{gallery:[ph.main].concat(ph.gallery)}):ph; }
 function galleryHtml(d,ph,table,open){
  var dog=galIsDog(table), tb=galTable(table), lite=!dog;
+ if(dog) ph=galWithMain(ph);
  if(!ph.gallery.length&&dog) return '';
  var mainId=galMainId(ph,tb), word=ph.galleryLabel||'Photos', dates=photoDatesOn(todayISO()), photos=dog&&ph.gallery.some(function(f){ return f.kind==='photo'; });
  var tAttr=' data-gal-table="'+esc(tb)+'"';
@@ -3728,6 +3735,7 @@ async function galleryEnd(dog, id, table){
 function gallerySync(dog,table){
  var tb=galTable(table), isDog=galIsDog(tb), ph=recPhotos(tb,dog), dates=photoDatesOn(todayISO()), word=ph.galleryLabel||'Photos', mainId=galMainId(ph,tb);
  if(isDog) cardPhotoSync(dog,ph); else recThumbSync(tb,dog,ph);
+ if(isDog) ph=galWithMain(ph);
  var g=galBox(dog,tb); if(!g) return;
  if(!ph.gallery.length&&isDog){ g.remove(); return; }
  var label=g.querySelector(':scope > summary .dcs-label'); if(label) label.textContent=word+' ('+ph.gallery.length+')';

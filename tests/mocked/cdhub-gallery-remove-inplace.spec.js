@@ -235,3 +235,37 @@ test('crop save still stores an edited copy', async ({ page, guard }) => {
   await expect(g.locator('.gi[data-file="fil-new"]')).toHaveCount(1);
   await expect(g.locator('.gi[data-file="fil-2"]')).toHaveCount(0);
 });
+
+// 1 Dec 2026 (the owner): a dog with a main photo and no gallery photos had no Photos section, so the main photo could not
+// be found there and there was nowhere to add more. The main photo is listed in Photos, marked Main.
+test('a dog with a main photo and no gallery photos has a Photos section with the main photo and Take / Choose photo @regression @live', async ({ page, guard }) => {
+  await setUp(page, guard, {
+    fileRows: ['fil-1,t,photo,DRIVEmain0001,,image/jpeg,,,2026-06-02,,camera,owner,2026-06-02T10:00:00Z'],
+    linkRows: ['m1,t,subjects,sub-a,files,fil-1,main,,,2026-06-02,,dog card,owner,2026-06-02T11:00:00Z,']
+  });
+  const g = gal(page);
+  await expect(g.locator('> summary')).toContainText('Photos (1)');
+  await g.locator('> summary').click();
+  await expect(g.locator('.gi[data-file="fil-1"] [data-k="main"]')).toHaveText('Main');
+  await expect(g.locator('input[data-gal-add]')).toHaveCount(2);   // Take photo and Choose photo
+  await g.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles({ name: 'more.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
+  await expect(page.locator('.dc[data-dog="sub-a"] details[data-k="gallery"] > summary')).toContainText('Photos (2)');
+});
+
+// 1 Dec 2026 (owner screenshot): a dog in three rounds got three "· included in the round" lines in a one-line-high row,
+// and they ran over the rows below it.
+test('the included-in-the-round row grows with its lines and does not overlap the next row @regression', async ({ page, guard }) => {
+  await setUp(page, guard, { fileRows: [], linkRows: [] });
+  await page.evaluate(() => {
+    T['BLD-check_type.csv'] = [{ id: 'ct1', label: 'Present' }, { id: 'ct2', label: 'Fed' }, { id: 'ct3', label: 'Water' }];
+    T['BLD-check_log.csv'] = ['ct1', 'ct2', 'ct3'].map((c, i) => ({ id: 'cl' + i, check_type_id: c, outcome: 'ok', covered_ids: 'sub-a', happened_at: '2026-11-30T08:00:00Z' }));
+    go('dogs');
+  });
+  const row = page.locator('.dc[data-dog="sub-a"] [data-k="round-in"]');
+  await expect(row).toContainText('Water · included in the round');
+  const box = await row.boundingBox();
+  const next = await row.evaluate((el) => { const n = el.nextElementSibling; return n ? n.getBoundingClientRect().top : null; });
+  expect(box.height).toBeGreaterThan(40);
+  if (next !== null) expect(next).toBeGreaterThanOrEqual(box.y + box.height - 1);
+});

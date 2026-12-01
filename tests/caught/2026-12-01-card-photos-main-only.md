@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A dog with a main photo and no gallery photos had no Photos section on its card: the main photo could not be found there and there was nowhere to add more | "a dog with a main photo and no gallery photos has a Photos section with the main photo and Take / Choose photo @regression @live" (tests/mocked/cdhub-gallery-remove-inplace.spec.js) |
