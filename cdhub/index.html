@@ -2639,15 +2639,46 @@ async function saveMed(evt,dogId,nameSlug,form){
  /* 1 Dec 2026 (no dead ends): the result goes on its own line beside the button, in the hub's words (Saved / Not saved),
     and the button keeps its label; what was typed stays in the form */
  var msg=form.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
- if(!window.TOKEN){showSave(msg,'Not saved: sign in first');return false;}
- showSave(msg,SAVING_MSG);btn.disabled=true;
  var fields={given_on:form.on.value,product:form.product.value,dose_volume:form.dose.value,
    route:form.route.value,note:form.note.value,subject_id:'sub-'+nameSlug,source:'dashboard'};
- /* a row id, when the file has the column, so a photo or PDF (label, batch, vet note) can be joined to it (the owner 29 Nov 2026) */
+ /* SAME SAVE PATH AS TEMPERATURES (the owner 1 Dec 2026: "saving is more important"). The dose goes to the save script
+    through the hub outbox: kept on the phone, sent again with the same request id until answered, one row appended
+    under the script's lock. While the script's medicines switch (TABLE_ON_dispense) is off, or the script is older
+    than the medicines table, it answers at once and the old direct write below is used instead. */
+ if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
+ if(!SINK_RE.test(sinkGet(SINK_URL_KEY))){ btn.disabled=true; return saveMedDirect(form,btn,msg,fields); }   /* no save script on this device: the old write */
+ var rid=form.getAttribute('data-med-rid')||sinkRid(); form.setAttribute('data-med-rid',rid);   /* a second tap resends the same request */
+ showSave(msg,SAVING_MSG); btn.disabled=true; msg.setAttribute('data-rid',rid);
+ var r=await sinkSend({table:'dispense',action:'add',fields:fields,request_id:rid});
+ if(r&&r.ok&&r.result&&r.result.id){ form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); showSave(msg,'Saved '+hhmmNow()); medProof(form,r.result.id,fields); return false; }
+ if(r&&!r.ok&&(r.code==='TABLE_OFF'||r.code==='FILE_NOT_ALLOWED')){ medUnkeep(rid); form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); return saveMedDirect(form,btn,msg,fields); }
+ showSave(msg,sinkMsg(r));
+ if(!(r&&r.kept)){ btn.disabled=false; form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); }   /* refused: fix and save again (a new request) */
+ return false;
+}
+/* the switch-off answer is kept in the outbox like any 'not this time' answer: take it out, the direct write saves it */
+function medUnkeep(rid){ hubDrop(rid); var rf=hubList(HUB_REFUSED), b=rf.filter(function(x){ return x.id!==rid; }); if(b.length!==rf.length) hubPut(HUB_REFUSED,b); }
+/* Proof for a saved dose (label, batch, vet note): sent through the photo outbox, so it is kept on the phone until linked. */
+function medProof(form,id,fields){ hubProofOffer(form,'dispense',id,'medicine.jpg','Medicine given: '+fields.product,medQueuedSender(id,fields.given_on)); }
+function medQueuedSender(id,day){
+ return {fileAdd:function(f){ return pqAdd({fromTable:'dispense',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
+  linkAdd:function(){ return Promise.resolve({ok:true}); }};
+}
+/* The old write (until the owner turns TABLE_ON_dispense on): the whole file read and written back through Drive. */
+async function saveMedDirect(form,btn,msg,fields){
+ if(!window.TOKEN){showSave(msg,'Not saved: sign in first');btn.disabled=false;return false;}
+ var r=await medDirectWrite(fields);
+ if(r.ok){ showSave(msg,'Saved '+hhmmNow()); btn.disabled=true; if(r.id) medProof(form,r.id,fields); }
+ else{ showSave(msg,r.message); btn.disabled=false; }
+ return false;
+}
+/* The old write itself: read the file, add one line, write it back. {ok, id} or {ok:false, message}. */
+async function medDirectWrite(src){
+ var fields=Object.assign({},src);
  var rid='dsp-'+Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)),function(b){return('0'+b.toString(16)).slice(-2);}).join('');
  try{
   var fileId=window._driveIds&&window._driveIds['BLD-dispense.csv'];
-  if(!fileId){showSave(msg,'Not saved: the medicines list was not found');btn.disabled=false;return false;}
+  if(!fileId) return {ok:false,message:'Not saved: the medicines list was not found'};
   var existing=await fetch('https://www.googleapis.com/drive/v3/files/'+fileId+'?alt=media&supportsAllDrives=true',
     {headers:{Authorization:'Bearer '+window.TOKEN}}).then(function(r){return r.text();});
   var lines=existing.trimEnd().split('\n');
@@ -2661,11 +2692,20 @@ async function saveMed(evt,dogId,nameSlug,form){
   var body='--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+meta+'\r\n--'+boundary+'\r\nContent-Type: text/csv\r\n\r\n'+updated+'\r\n--'+boundary+'--';
   var res=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=multipart&supportsAllDrives=true',
     {method:'PATCH',headers:{Authorization:'Bearer '+window.TOKEN,'Content-Type':'multipart/related; boundary="'+boundary+'"'},body:body});
-  if(res.ok){showSave(msg,'Saved '+hhmmNow());btn.disabled=true;
-   if(fields.id) hubProofOffer(form,'dispense',fields.id,'medicine.jpg','Medicine given: '+fields.product);}
-  else{showSave(msg,'Not saved: the medicines list could not be updated');btn.disabled=false;}
- }catch(e){showSave(msg,'Not saved: the connection failed');btn.disabled=false;}
- return false;
+  return res.ok?{ok:true,id:fields.id||''}:{ok:false,message:'Not saved: the medicines list could not be updated'};
+ }catch(e){ return {ok:false,message:'Not saved: the connection failed'}; }
+}
+/* A dose kept on the phone that is answered "switched off" when it is sent later (the owner has not turned
+   TABLE_ON_dispense on yet): written the old way, then taken out of the outbox. Without a sign-in it stays kept. */
+var HUB_MED_OLD={};
+function hubMedOld(item,j){
+ if(!item||!item.body||item.body.table!=='dispense'||!j||j.ok||(j.code!=='TABLE_OFF'&&j.code!=='FILE_NOT_ALLOWED')) return false;
+ if(!window.TOKEN||HUB_MED_OLD[item.id]) return true;
+ HUB_MED_OLD[item.id]=1;
+ medDirectWrite(item.body.fields||{}).then(function(r){ delete HUB_MED_OLD[item.id]; if(!r.ok) return;
+  medUnkeep(item.id); var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,'Saved '+hhmmNow()); }
+  var fm=document.querySelector('form[data-med-rid="'+item.id+'"]'); if(fm){ fm.removeAttribute('data-med-rid'); if(r.id) medProof(fm,r.id,item.body.fields||{}); } });
+ return true;
 }
 
 /* foundation: list view filter row (one row: Search, Filter panel, Sort, removable chips). Used by Dogs, Litters and Buyers. */
@@ -5840,6 +5880,7 @@ function hubDelivered(item,j){
   try{ roundPhotoCtlRedraw(f.area_id,slot,th,date); if(el0&&j.result.status==='saved') roundPhoto(f.area_id,slot,th,j,date,el0); if(PQ.length) pqRun(); }catch(e){}   /* confirmed late: the photo joins it now */
   return; }
  var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el) showSave(el,sinkMsg(j));
+ if(item.body.table==='dispense'&&j&&j.ok&&j.result&&j.result.id){ var fm=document.querySelector('form[data-med-rid="'+item.id+'"]'); if(fm){ fm.removeAttribute('data-med-rid'); medProof(fm,j.result.id,item.body.fields||{}); } }   /* a dose confirmed later: its proof can be added now */
 }
 /* Send every kept entry again, oldest first. They are all queued first, so Send now is lists of up to SINK_MANY_MAX (6) rather than
    one request per row. A script that has no list save yet (before v24) still answers once and they go one by one.
@@ -5901,7 +5942,7 @@ function hubFlush(o){
    var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
    hubInFlight[it.id]=1; jobs.push({it:it,p:sinkFetch(b,g.url)}); }
   for(var k=0;k<jobs.length;k++){ var job=jobs[k];
-   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubSettle(job.it.id,j,auth)&&j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } }
+   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubMedOld(job.it,j)) continue; if(hubSettle(job.it.id,j,auth)&&j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } }
    catch(e){ hubRetry(60000); }
    finally{ delete hubInFlight[job.it.id]; } }
  })().then(function(){ hubFlushing=null; hubBoxDraw(); return hubList(HUB_BOX).length; },function(){ hubFlushing=null; return hubList(HUB_BOX).length; });
@@ -6158,20 +6199,21 @@ function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(func
  tx.oncomplete=function(){ db.close(); res(q&&'result' in q?q.result:undefined); }; tx.onerror=tx.onabort=function(){ db.close(); rej(tx.error); }; }); }); }
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
-function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
+function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return (j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
-function pqAdd(o){ var j={id:pqId(),at:new Date().toISOString(),area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:'',err:'',file:o.file};
+function pqAdd(o){ var j={id:pqId(),at:new Date().toISOString(),fromTable:o.fromTable||'area_reading',area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:'',err:'',file:o.file};
  PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
   for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j) continue;
+   if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
-   var lf={from_table:'area_reading',from_id:j.fromId,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
+   var lf={from_table:j.fromTable||'area_reading',from_id:j.fromId,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
    var l=await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'});
    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); continue; }
    (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
@@ -7104,11 +7146,12 @@ function hubPhotoSender(){
 }
 /* Proof after a dog-card save (the owner 29 Nov 2026: "take image as well as upload" wherever proof is needed): the shared
    offer, Take photo / Choose photo or PDF / Skip, placed after `after`, joined to fromTable/id as evidence. Optional. */
-function hubProofOffer(after,fromTable,id,name,source){
+function hubProofOffer(after,fromTable,id,name,source,send){
  var P=window.BLDEvidencePhoto; if(!P||!after||!id||!after.parentNode) return;
  var old=after.parentNode.querySelector('[data-proof-for="'+fromTable+'"]'); if(old) old.remove();
  var host=document.createElement('div'); host.setAttribute('data-proof-for',fromTable); after.parentNode.insertBefore(host,after.nextSibling);
- P.offer(host,{send:hubPhotoSender(),fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
+ P.offer(host,{send:send||hubPhotoSender(),fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
+  onKept:function(){ if(!PQ.some(function(j){ return j.fromId===id; })) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } },
   title:'Add proof',hint:fromTable==='vaccination'?'A photo or PDF of the vaccination card, or skip.':'A photo or PDF of the label or the vet\u2019s note, or skip.'});
 }
 function donePhotoHub(key,res){

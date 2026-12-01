@@ -57,7 +57,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
   test('a vaccination and a medicine given each offer proof after the save: Take photo and Choose photo or PDF, joined to the row @regression @live', async ({ page, guard }) => {
     put(guard.world, 'BLD-dispense.csv', csv('id,subject_id,given_on,product,dose_volume,route,note', []));
     await open(page, guard);
-    const bodies = await saves(page, (b) => ({ ok: true, result: { status: 'saved', id: b.action === 'vaccination' ? 'v-new' : b.action === 'file_add' ? 'fil-9' : 'lnk-' + Date.now() } }));
+    const bodies = await saves(page, (b) => ({ ok: true, result: { status: 'saved', id: b.action === 'vaccination' ? 'v-new' : b.table === 'dispense' ? 'dsp-new' : b.action === 'file_add' ? 'fil-9' : 'lnk-' + Date.now() } }));
     await page.evaluate(() => go('dogs/sub-x1'));
     await openMore(page);
     const f = dog(page).locator('form[data-vax-form]');
@@ -73,13 +73,8 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(vax).toContainText('Photo kept with the record');
     expect(bodies.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'vaccination-card.pdf' });
     expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'vaccination', from_id: 'v-new', role: 'evidence', to_table: 'files', to_id: 'fil-9' });
-    // a medicine given: the row gets an id so the label photo can be joined to it
+    // a medicine given goes to the save script (1 Dec 2026), and its answer id is what the label photo is joined to
     bodies.length = 0;
-    let written = '';
-    await page.route('https://www.googleapis.com/upload/drive/v3/files/**', async (route) => {
-      written = route.request().postData() || '';
-      await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"x"}' });
-    });
     await dog(page).locator('details.meds > summary').click();
     const m = dog(page).locator('details.meds form.dcs-form');
     await m.locator('input[name=product]').fill('Pretend wormer');
@@ -89,9 +84,8 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(med.getByRole('button', { name: 'Take photo' })).toBeVisible();
     await expect(med.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
     await expect(m.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved \d\d:\d\d$/);   // its own line, in the hub's words (1 Dec 2026)
-    const line = written.split(/\r?\n/).filter((l) => l.indexOf('Pretend wormer') >= 0)[0] || '';
-    const id = line.split(',')[0];
-    expect(id).toMatch(/^dsp-[0-9a-f]{24}$/);
+    expect(bodies.find((b) => b.table === 'dispense')).toMatchObject({ action: 'add', fields: { product: 'Pretend wormer', subject_id: 'sub-x1' } });
+    const id = 'dsp-new';
     await med.locator('input[type=file]').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
     await expect(med).toContainText('Photo kept with the record');
     expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'dispense', from_id: id, role: 'evidence', to_table: 'files' });
