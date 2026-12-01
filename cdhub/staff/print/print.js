@@ -585,14 +585,19 @@
     function dogRows(ds) {
       return h('table', { class: 'ad-dogs' }, [h('thead', {}, [h('tr', {}, ['Name', 'Sex', 'Chip', 'Size'].map(function (t) { return h('th', { text: t }); }))]),
         h('tbody', {}, ds.map(function (d) { var x = subj[d.id] || {}, sz = sizeOfDog(x);
-          return h('tr', { 'data-ad-dog': d.id }, [h('td', { text: x.name || d.label }), h('td', { text: /^f/i.test(x.sex || '') ? 'F' : /^m/i.test(x.sex || '') ? 'M' : '–' }),
+          return h('tr', { 'data-ad-dog': d.id }, [h('td', {}, [h('span', { text: x.name || d.label }), h('div', { class: 'ad-dtoday', 'data-ad-dog-today': d.id })]), h('td', { text: /^f/i.test(x.sex || '') ? 'F' : /^m/i.test(x.sex || '') ? 'M' : '–' }),
             h('td', { 'data-k': 'chip', text: chipOf(x) || '–' }), h('td', { 'data-k': 'size', text: sz ? sizeWord(sz) : 'size not set' })]); }))]);
     }
     var shown = 0;
     list.areas.forEach(function (a) {
       var row = areaRow[a.id] || {}, ds = byArea[a.id] || [];
-      if (/^ZZ_/.test(row.code || '') || (!a.dogs && !ds.length)) return;   /* retired, or a place that takes no dogs and has none */
+      if (/^ZZ_/.test(row.code || '')) return;   /* retired */
       shown++;
+      if (!a.dogs && !ds.length) {   /* a place that takes no dogs (a corridor): still listed, for its temperatures (1 Dec 2026) */
+        sheet.appendChild(h('section', { class: 'ad-area', 'data-ad-area': a.id, 'data-status': 'nodogs' }, [h('h3', { text: a.label }),
+          h('p', { class: 'mut', text: 'Takes no dogs.' }), h('div', { class: 'ad-today', 'data-ad-today': a.id })]));
+        return;
+      }
       var acc = BLDCapacity.accessOn(T.area_access || [], a.id, day);
       var c = BLDCapacity.spaceNeed({ m2: row.area_value, unit: row.area_unit_id, space: space, access: acc, dogs: ds.map(function (d) { var x = subj[d.id] || {}; return { id: d.id, size: sizeOfDog(x), damId: damOf[x.birth_litter_id] || '' }; }) });
       var m2 = function (v) { return v == null ? '' : String(Math.round(v * 100) / 100) + ' m²'; };
@@ -604,11 +609,55 @@
           h('div', { 'data-k': 'need' }, [h('dt', { text: 'Needed' }), h('dd', { text: c.need_m2 != null ? m2(c.need_m2) : 'not known' })]),
           h('div', { 'data-k': 'access' }, [h('dt', { text: 'Access' }), h('dd', { text: acc ? acc.charAt(0).toUpperCase() + acc.slice(1) : 'Not set' })]),
           h('div', { 'data-k': 'check' }, [h('dt', { text: 'Space' }), h('dd', { text: verdict })])]),
+        h('div', { class: 'ad-today', 'data-ad-today': a.id }),
         ds.length ? dogRows(ds) : h('p', { class: 'mut', text: 'No dogs.' })]));
     });
     sheet.appendChild(h('section', { class: 'ad-area ad-away', 'data-ad-area': 'away' }, [h('h3', { text: 'Off site or no room recorded' }),
       away.length ? dogRows(away) : h('p', { class: 'mut', text: 'None.' })]));
     say(shown + ' area' + (shown === 1 ? '' : 's') + ' ready. Use your browser’s Print.', 'good');
+    adToday(day);
+  }
+  /* Today on the Areas and dogs sheet (1 Dec 2026, print audit): each area's temperature readings and the checks done in it today,
+     and under each dog its checks and notes today (a Litter note shows under the dam). Read after the sheet shows, with the
+     read's "from" filter so only today's rows come back; the sheet's own load is unchanged. A list that cannot be read says so. */
+  function londonDay(iso) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(iso)); } catch (e) { return String(iso || '').slice(0, 10); } }
+  function londonTime(iso) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return ''; } }
+  function adToday(day) {
+    var gen = makeGen, boxes = sheet.querySelectorAll('[data-ad-today]');
+    Array.prototype.forEach.call(boxes, function (b) { b.textContent = 'Today: reading…'; });
+    var types = T.check_type ? Promise.resolve({ ok: true, rows: T.check_type }) : save.read('check_type');
+    Promise.all([save.read('area_reading', { from: day }), save.read('check_log', { from: day }), types]).then(function (r) {
+      if (gen !== makeGen) return;   /* another print was chosen meanwhile */
+      if (r[2].ok) T.check_type = r[2].rows || [];
+      var type = {}; (T.check_type || []).forEach(function (t) { type[t.id] = t; });
+      var reads = r[0].ok ? (r[0].rows || []).filter(function (x) { return londonDay(x.period_start || x.taken_at) === day; }) : null;
+      var logs = r[1].ok ? (r[1].rows || []).filter(function (x) { return londonDay(x.happened_at || x.taken_at) === day; }) : null;
+      var replaced = {}; (reads || []).concat(logs || []).forEach(function (x) { if (x.corrects_id) replaced[x.corrects_id] = 1; });
+      if (reads) reads = reads.filter(function (x) { return !replaced[x.id]; });
+      if (logs) logs = logs.filter(function (x) { return !replaced[x.id] && x.outcome !== 'note'; });
+      var WORD = { ok: 'done', recorded: 'recorded', concern: 'concern', not_done: 'not done', part_done: 'part done' };
+      function logText(x) { var t = type[x.check_type_id] || {}, key = String(t.type_key || '');
+        if (key === 'dog_note' || key === 'litter_note') return (key === 'litter_note' ? 'Litter note' : 'Note') + ' ' + londonTime(x.happened_at || x.taken_at) + ': ' + String(x.note || '');
+        return (t.label || 'Check') + ' ' + londonTime(x.happened_at || x.taken_at) + ': ' + (WORD[x.outcome] || x.outcome || '') + (x.item ? ' (' + x.item + ')' : '') + (x.note ? ' – ' + x.note : ''); }
+      Array.prototype.forEach.call(sheet.querySelectorAll('[data-ad-today]'), function (b) {
+        var id = b.getAttribute('data-ad-today'); b.textContent = '';
+        var lines = [];
+        if (!reads) lines.push(h('p', { class: 'mut', 'data-k': 'temps', text: 'Temperatures: could not be read.' }));
+        else { var rs = reads.filter(function (x) { return x.area_id === id; }).sort(function (a, c) { return String(a.period_start || a.taken_at) < String(c.period_start || c.taken_at) ? -1 : 1; });
+          lines.push(h('p', { 'data-k': 'temps', text: 'Temperatures today: ' + (rs.length ? rs.map(function (x) { return londonTime(x.period_start || x.taken_at) + ' ' + (/^(yes|true|1)$/i.test(x.room_empty || '') && !x.min_c && !x.max_c ? 'room empty' : (x.min_c || '?') + '–' + (x.max_c || '?') + ' °C'); }).join(' · ') : 'none yet') })); }
+        if (logs) { var ls = logs.filter(function (x) { return x.area_id === id && !x.subject_id; });
+          lines.push(h('p', { 'data-k': 'checks', text: 'Checks today: ' + (ls.length ? ls.map(logText).join(' · ') : 'none yet') })); }
+        else lines.push(h('p', { class: 'mut', 'data-k': 'checks', text: 'Checks: could not be read.' }));
+        lines.forEach(function (l) { b.appendChild(l); });
+      });
+      var damOf = {}; (T.litter || []).forEach(function (l) { damOf[l.id] = l.dam_subject_id; });
+      Array.prototype.forEach.call(sheet.querySelectorAll('[data-ad-dog-today]'), function (b) {
+        var id = b.getAttribute('data-ad-dog-today'); b.textContent = '';
+        if (!logs) return;
+        var mine = logs.filter(function (x) { return x.subject_id === id || (x.litter_id && damOf[x.litter_id] === id) || String(x.covered_ids || '').split('|').indexOf(id) >= 0; });
+        mine.forEach(function (x) { b.appendChild(h('small', { 'data-k': 'dog-today', text: logText(x) })); });
+      });
+    }).catch(function () { if (gen === makeGen) Array.prototype.forEach.call(sheet.querySelectorAll('[data-ad-today]'), function (b) { b.textContent = 'Today: could not be read.'; }); });
   }
   function beginPrint() { makeGen++; sheet.textContent = ''; }
   function btn(text, fn) { return h('button', { class: 'btn', type: 'button', text: text, onclick: function () { BLDPick.clear(pick); beginPrint(); fn(); } }); }
