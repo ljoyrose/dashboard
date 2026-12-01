@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The checks register could only be printed or downloaded; nothing showed on screen and a dog in it could not be opened | "checks register: Show lists the month on screen, a dog opens its card, an empty month points to the calendars" (tests/mocked/cdhub-checks-register.spec.js) |
