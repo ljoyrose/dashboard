@@ -74,6 +74,7 @@ function makeEnv(opts = {}) {
     const cell = (rr, cc) => (f.sheet[rr - 1] || [])[cc - 1];
     return {
     getLastRow: () => lastRow(f), getLastColumn: () => lastCol(f), getMaxRows: () => Math.max(f.maxRows, f.sheet.length),
+    getFilter: () => (f.filter ? { pretend: 'filter' } : null),
     insertRowsAfter: (after, n) => { f.maxRows = Math.max(f.maxRows, after + n); },
     deleteRow: (n) => { f.sheet.splice(n - 1, 1); },
     setName: (n) => { f.tabName = n; },
