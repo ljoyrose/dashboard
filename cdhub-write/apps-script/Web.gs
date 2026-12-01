@@ -24,7 +24,7 @@ function errorBody_(ex) {
 
 /** POST = a save request or a read request (JSON body, sent as text/plain so the browser needs no pre-flight). */
 function doPost(e) {
-  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {};   // each request checks each table it opens for a filter once (Store.gs)
+  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {}; AUTH_VIA_CODE_ = false;   // each request checks each table it opens for a filter once (Store.gs)
   try {
     var body = (e && e.postData && e.postData.contents) || '';
     if (body.length > BLD.LIMITS.MAX_PHOTO_CHARS) throw err_('BAD_REQUEST', 'That request was too large.');
@@ -90,7 +90,7 @@ function doPost(e) {
     try {
       READ_ONCE_ = {};   // lists the save only reads are opened once (Store.gs READ ONCE PER SAVE)
       var saved = sinkHandle_(req);
-      if (saved && typeof saved === 'object') saved.timing = SAVE_TIMING_;
+      if (saved && typeof saved === 'object') { saved.timing = SAVE_TIMING_; if (AUTH_VIA_CODE_) saved.saved_via = 'code'; }
       return jsonOut_({ ok: true, result: saved });
     } finally { READ_ONCE_ = null; lastTiming_(tSave); }
   } catch (ex) {
