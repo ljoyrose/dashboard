@@ -69,3 +69,15 @@ test('register and card: two course doses on one day are two doses; amended, rem
   const skip = R.notDoses(rows);
   assert.deepEqual(rows.filter((r) => !skip(r)).map((r) => r.id), ['b', 'd']);
 });
+
+test('medicines register: a removed dose and an amended original are not printed; the amendment prints once @regression', () => {
+  const Reg = require('../../cdhub/meds-register.js');
+  const d = (id, over) => Object.assign({ id, subject_id: 'sub-a', given_on: '2026-11-20', product: 'Pretend tablet', dose_volume: '1 tablet' }, over);
+  const rows = [
+    d('a1'), d('a2', { corrects_id: 'a1', dose_volume: '2 tablets', change_reason: 'wrong dose typed' }),   // amended: a2 replaces a1
+    d('b1', { given_on: '2026-11-21', product: 'Pretend drops' }), d('b2', { given_on: '2026-11-21', product: 'Pretend drops', corrects_id: 'b1', end_reason: 'Entered twice' }),   // removed
+    d('c1', { given_on: '2026-11-22', product: 'Other tablet', dose_volume: '1' })
+  ];
+  const out = Reg.combine(rows, [], [], '2026-12-01');
+  assert.deepEqual(out.map((r) => r.id).sort(), ['a2', 'c1']);
+});

@@ -1782,6 +1782,8 @@ var PROPOSED_TABLES = {
   },
 
   // ---------------------------------------------------------------- courses (Q5)
+  // SUPERSEDED 1 Dec 2026 (OVERSEER 13, option A): medicine courses are the live table med_course (TABLES, above), with
+  // doses on dispense (course_id, planned_at). Kept here only as the record of the Q5 proposal; do not promote it.
   // A planned run of doses of any type (e.g. a two-shot vaccine course). Steps are counted, dates come from the doses.
   courses: {
     key: 'courses',
@@ -1864,6 +1866,8 @@ var PROPOSED_TABLES = {
   },
 
   // ---------------------------------------------------------------- prescriptions (Q5)
+  // SUPERSEDED 1 Dec 2026 (OVERSEER 13, option A): vet prescriptions become the live table prescription (medicines build
+  // PR 3), linked from med_course and dispense by prescription_id. Kept only as the record of the Q5 proposal; do not promote it.
   prescriptions: {
     key: 'prescriptions',
     file: 'BLD-prescriptions.csv',
