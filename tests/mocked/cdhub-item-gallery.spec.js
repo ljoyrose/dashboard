@@ -167,7 +167,7 @@ test('item photos are centred: a fixed square cover thumbnail on every row and c
   expect(c).toEqual({ fit: 'cover', pos: '50% 50%', w: 48, h: 48 });
 });
 
-test('Edit on an item photo opens the dog crop dialog; Save sends an edited copy that becomes the shown photo and keeps the original @live', async ({ page, guard }) => {
+test('Edit on an item photo opens the dog crop dialog; Save sends an edited copy that becomes the shown photo; the original leaves the gallery as on dogs, its file kept @live', async ({ page, guard }) => {
   const sent = await setUp(page, guard, GAL_A.concat([MAIN_A]));
   await thumb(page, 'itm-a').click();
   await gal(page, 'itm-a').locator('.gi[data-file="fil-b"] [data-gal-edit="fil-b"]').click();
@@ -177,15 +177,17 @@ test('Edit on an item photo opens the dog crop dialog; Save sends an edited copy
   await dlg.locator('[data-crop-rotate]').click();
   await dlg.locator('[data-crop-use]').click();
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(2);
-  expect(sent.map((b) => b.action)).toEqual(['file_add', 'link_add', 'link_add']);
+  expect(sent.map((b) => b.action)).toEqual(['file_add', 'link_add', 'link_end', 'link_add']);   // copy in the gallery first, then the original ends
   expect(sent[0].fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', name: 'edited-photo.jpg', source: 'Edited copy of fil-b', taken_on: '2026-11-20' });
   expect(sent[1].fields).toMatchObject({ from_table: 'items', from_id: 'itm-a', role: 'gallery', to_id: 'fil-new' });
-  expect(sent[2].fields).toMatchObject({ from_table: 'items', from_id: 'itm-a', role: 'main', to_id: 'fil-new' });
-  expect(sent.some((b) => b.action === 'link_end')).toBe(false);                  // the original keeps its gallery link
+  expect(sent[2].fields).toMatchObject({ id: 'g2', reason: 'Replaced by edited copy' });   // only the link ends
+  expect(sent[3].fields).toMatchObject({ from_table: 'items', from_id: 'itm-a', role: 'main', to_id: 'fil-new' });
+  expect(sent.some((b) => /delete|file_end|file_remove/.test(b.action)), 'the original file is never deleted').toBe(false);
   await expect(thumb(page, 'itm-a').locator('img.galph')).toHaveAttribute('data-gal-id', 'DRIVEitemNew0001');
   const g = gal(page, 'itm-a');
   await expect(g.locator('.gi[data-file="fil-new"] [data-k="main"]')).toHaveText('Main');
-  await expect(g.locator('.gi[data-file="fil-b"]')).toHaveCount(1);              // the original is still listed
+  await expect(g.locator('.gi[data-file="fil-b"]')).toHaveCount(0);              // the original leaves the gallery, as on dogs
+  await expect(g.locator('.gi[data-file="fil-a"]')).toHaveCount(1);              // the other photo is untouched
   await expect(g.locator('[data-gal-msg]')).toHaveText('✓ Edited copy saved');
   // the item card offers Edit photo on the shown photo (the edited copy now)
   await page.locator('#itmPage .itm-row', { hasText: 'Item A' }).click();
