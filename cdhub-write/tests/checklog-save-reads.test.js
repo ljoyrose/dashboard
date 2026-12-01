@@ -37,12 +37,18 @@ test('a Present one-row save opens the check settings and check types once each,
   ['site_type_settings', 'site_lookups', 'site_rooms', 'validate_settings', 'approvals_queue', 'form', 'dup_ids', 'write'].forEach((k) => assert.equal(typeof t[k], 'number', k));
 });
 
-test('outside a table save nothing is remembered: two reads of the same list read it twice', () => {
+// 1 Dec 2026 (saves spent 1.5-3 s reading the settings tables): the check settings are remembered across requests for
+// up to 10 minutes under the file's change time (store_readSetting_), and a write by the script clears them at once.
+// This test said "read twice" before; it now pins the new rule.
+test('the check settings are remembered between reads, and a write by the script clears them @regression', () => {
   const env = env0();
   const reads = countReads(env);
   env.ctx.checkSettingFor_('round.presence', '2026-11-28');
   env.ctx.checkSettingFor_('round.presence', '2026-11-28');
-  assert.equal(reads['BLD-check_setting.csv'], 2);
+  assert.equal(reads['BLD-check_setting.csv'], 1, 'the second read used the remembered copy');
+  env.ctx.store_lookupForget_('BLD-check_setting.csv');   // what store_append_ / store_replaceRow_ do on a write
+  env.ctx.checkSettingFor_('round.presence', '2026-11-28');
+  assert.equal(reads['BLD-check_setting.csv'], 2, 'after a write it is read again');
 });
 
 test('a list the save writes is read fresh afterwards in the same save', () => {

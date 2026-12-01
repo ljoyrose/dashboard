@@ -412,7 +412,7 @@ var SESSION_TYPE_ = { 'round.presence': 1, 'round_presence': 1, 'health_check_al
 
 /** The owner's check_setting row in force on a day, or null when none has been set (today's behaviour). */
 function checkSettingFor_(typeKey, day) {
-  var read = store_readOnce_('BLD-check_setting.csv', false);
+  var read = store_readSetting_('BLD-check_setting.csv', false);
   if (!read || !read.records) return null;
   var rows = read.records.filter(function (r) { return String(r.type_key || '') === String(typeKey || ''); });
   return latestInForce_(rows, day, 'from_date');
@@ -446,7 +446,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   var f = req.fields && typeof req.fields === 'object' ? req.fields : {};
   if (req.values !== undefined && req.values !== null) throw err_('BAD_REQUEST', 'A whole-site tap has no form. Record it on its own to answer the questions.');
   var tSite = Date.now();
-  var typeRead = store_readOnce_(TABLES.check_type.file, true);
+  var typeRead = store_readSetting_(TABLES.check_type.file, true);
   var type = typeRead.records.filter(function (r) { return r.id === String(f.check_type_id || '') && r.tenant_id === tenant; })[0];
   if (!type) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { check_type_id: 'That check was not found.' } });
   var today0 = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
@@ -783,8 +783,8 @@ function formAnswers_(req, clean, tenant, today, needPending, errors) {
     return null;
   }
   if (errors.check_type_id) return null;
-  var type = store_readOnce_(TABLES.check_type.file, true).records.filter(function (r) { return r.id === clean.check_type_id && r.tenant_id === tenant; })[0];
-  var fRead = store_read_(TABLES.check_field.file, false);
+  var type = store_readSetting_(TABLES.check_type.file, true).records.filter(function (r) { return r.id === clean.check_type_id && r.tenant_id === tenant; })[0];
+  var fRead = store_readSetting_(TABLES.check_field.file, false);
   // the questions in force on the record's own day (an Earlier entry is judged by the form and limits of its day, 14 Nov 2026)
   var happened = String(clean.happened_at || '').slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(happened) && happened < today) today = happened;
