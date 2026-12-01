@@ -189,6 +189,20 @@ test.describe('CD Hub: items, click by click', () => {
     await expect(page.locator('#itmPage .itm-row')).toHaveCount(1);
   });
 
+  // the owner 1 Dec 2026: the fire and PAT contractor is shown as "GA Fire", never a person's name
+  test('Who tested offers the contractor as GA Fire, and choosing it saves the note "by GA Fire" @regression @live', async ({ page, guard }) => {
+    const sent = await open(page, guard);
+    await page.locator('#itmPage .itm-row', { hasText: 'Pretend kettle' }).click();
+    await page.locator('[data-itm-form="test:pretend_pat"]').click();
+    const by = page.locator('form[data-itm-save="test"] [name="by"]');
+    await expect(by).toHaveAttribute('placeholder', 'e.g. GA Fire');
+    await expect(page.locator('#' + await by.getAttribute('list') + ' option')).toHaveAttribute('value', 'GA Fire');
+    await by.fill('GA Fire');
+    await page.locator('form[data-itm-save="test"] button[type="submit"]').click();
+    await expect(card(page).locator('[role="status"]')).toHaveText('Saved.');
+    expect(sent.find((b) => b.table === 'check_log').fields.note).toBe('by GA Fire');
+  });
+
   test('café, Europe: a fridge probe typed with a decimal comma; a failed reading save shows Retry', async ({ page, guard }) => {
     const sent = await open(page, guard, { readingFails: 1 });
     await page.locator('#itmPage .itm-row', { hasText: 'Pretend chiller' }).click();
