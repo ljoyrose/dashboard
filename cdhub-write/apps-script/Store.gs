@@ -21,6 +21,14 @@ function store_folder_() {
 
 /** Find exactly one file by exact title. null if none. Two with the same title = refuse (like CD Hub). */
 function store_findOne_(title) {
+  // INSIDE THE STEPS (1 Dec 2026: the first save after a quiet evening took 25.6 s, 13.0 s of it in read_tail and 8.1 s in
+  // lookups_rules, and nothing said whether finding files, opening sheets or reading rows took it). in_find_file and
+  // in_open_sheet are totals for the whole request and sit INSIDE the steps above (never add them to those);
+  // files_searched counts folder searches (the remembered id was missing or stale) and sheets_opened counts opens.
+  var t0 = Date.now();
+  try { return store_findOne0_(title); } finally { timing_('in_find_file', Date.now() - t0); }
+}
+function store_findOne0_(title) {
   // 17 Nov 2026 (saves took 17-127 s): a save looks up several files by name, and each search of the folder is slow.
   // The id found is remembered for 5 minutes. A remembered id is used only if that file still has this exact name and
   // is not in the bin; otherwise the folder is searched again, with the two-files-one-name check, as before.
@@ -33,6 +41,7 @@ function store_findOne_(title) {
       if (f.getName() === title && !f.isTrashed()) return f;
     } catch (e) { /* gone or unreadable: search again */ }
   }
+  if (SAVE_TIMING_) SAVE_TIMING_.files_searched = (SAVE_TIMING_.files_searched || 0) + 1;
   var it = store_folder_().getFilesByName(title), found = [];
   while (it.hasNext()) found.push(it.next());
   if (found.length > 1) {
@@ -108,7 +117,12 @@ function store_sameTyped_(got, want) {
 
 function store_isSheet_(file) { return !!(file && file.getMimeType && file.getMimeType() === SHEET_MIME_); }
 
-function store_tab_(file) { var sh = SpreadsheetApp.openById(file.getId()).getSheets()[0]; store_noteFilter_(sh, file.getName()); return sh; }
+function store_tab_(file) {
+  var t0 = Date.now(), sh = SpreadsheetApp.openById(file.getId()).getSheets()[0];
+  timing_('in_open_sheet', Date.now() - t0);
+  if (SAVE_TIMING_) SAVE_TIMING_.sheets_opened = (SAVE_TIMING_.sheets_opened || 0) + 1;
+  store_noteFilter_(sh, file.getName()); return sh;
+}
 
 /* A FILTER SLOWS EVERY SAVE (1 Dec 2026: a filter left on the live job log, hiding nearly every row, went with saves of
  * 27 s to read 200 rows and 27 s to write one). Each table opened is checked once per request (one cheap call); the
