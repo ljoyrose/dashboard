@@ -65,6 +65,7 @@ That is 668 checks that must pass (mocked + phone, 31 Oct 2026, Studio plain wor
 - Every menu tab works. The menu is a bar at the bottom (Home, Drive, Bin, Changes, More); Read first, PC-Personal, Drive check and the other hubs open from More. Home starts with "Needs you: N", three big tiles and the one most urgent thing (`tests/mocked/hub-v2-main.spec.js`).
 - Links straight to a section work, like `#/changes/24h`, `#/bin` and `#/personal`.
 - The Back button works.
+- Keyboard focus survives a late redraw (1 Dec 2026): a read landing after the view is drawn (on the Bin, the bin-guard lookup and others) redraws it; the button, fold heading or fold chevron the person had tabbed to is focused again, so the next Enter still works. (`tests/mocked/home-focus-redraw.spec.js` @regression; `tests/mocked/job34b-home-gaps.spec.js`; the fold and house-sweep checks find each control again rather than holding one found before a redraw)
 - Drive lists the shared drives, opens a folder and has an "Up one level" link.
 - The Bin lists other `ZZ_` names under Rename needed. Only a ticked `ZZ_DELETE_` file with a ledger row can be moved, and only after you confirm. An `RR_` file is never listed as movable.
 - Nothing permanently deletes a shared-drive bin. There is no button for that, and no page calls Drive to empty one.

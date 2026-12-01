@@ -3681,7 +3681,9 @@
       window.scrollTo(0, 0);
       requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.remove('fade'); }); });
     } else {
+      var back = focusKey(el);
       el.innerHTML = html;
+      focusBack(el, back);
     }
     lastView = routeKey;
     applyBinFilter();
@@ -3691,6 +3693,32 @@
     if ((r.view === 'icloud' || r.view === 'mac') && S[r.view].status === 'idle') loadReport(r.view, REPORT_NAMES[r.view]);
     if (r.view === 'bin' && S.canva.status === 'idle') loadCanva();
     if (r.view === 'bin' && S.runlog.status === 'idle') loadRunLog();
+  }
+  /* Keyboard focus survives a redraw of the same view (1 Dec 2026): a read landing late (Dropbox, Canva, the run log on the
+     Bin) redraws the view, and the button or fold heading the person had tabbed to was replaced, so focus fell to the page
+     and the next Enter did nothing. The focused control is found again by what it is (id, fold, action and key) and focused. */
+  function focusKey(root) {
+    var a = document.activeElement;
+    if (!a || a === document.body || !root.contains(a)) return '';
+    var q = function (v) { return window.CSS && CSS.escape ? CSS.escape(v) : v; };
+    if (a.id) return '#' + q(a.id);
+    // a fold chevron (toolkit.js adds it after each redraw): found again by its card's fold key
+    var box = a.classList.contains('house-fold') && a.closest('[data-fold-box]');
+    if (box) return '[data-fold-box="' + q(box.getAttribute('data-fold-box')) + '"] .house-fold';
+    if (a.tagName === 'SUMMARY' && a.parentNode && a.parentNode.getAttribute && a.parentNode.getAttribute('data-fold')) return '[data-fold="' + q(a.parentNode.getAttribute('data-fold')) + '"] > summary';
+    var act = a.getAttribute('data-action');
+    if (!act) return '';
+    return ['data-action', 'data-key', 'data-list', 'data-id', 'data-slot'].map(function (k) { var v = a.getAttribute(k); return v == null ? '' : '[' + k + '="' + q(v) + '"]'; }).join('');
+  }
+  function focusBack(root, sel) {
+    function put() {
+      if (!sel || (document.activeElement && document.activeElement !== document.body && root.contains(document.activeElement))) return true;
+      var n = null; try { n = root.querySelector(sel); } catch (e) { n = null; }
+      if (n && n.focus) { n.focus({ preventScroll: true }); return true; }
+      return false;
+    }
+    // the fold chevrons are added by toolkit.js's observer, a microtask after the redraw: try again once that has run
+    if (!put()) Promise.resolve().then(put);
   }
   function tabBadge(key, n, label, late) {
     var b = $('n-' + key); if (!b) return;
