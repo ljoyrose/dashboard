@@ -89,3 +89,20 @@ test('recent read: rows out of time order near the edge, or a short table, read 
   const small = sheetEnv([{ id: 'rdg-a', at: now - 40 * DAY }, { id: 'rdg-b', at: now - DAY }]);
   assert.deepEqual(Array.from(read(small, { from: ymd(now - 31 * DAY) }).result.rows).map((x) => x.id), ['rdg-b']);
 });
+
+// 1 Dec 2026: a read from a date before the newest 3,000 rows (the staff Temperatures year view) read those rows, threw
+// them away and read the whole sheet again. Now it reads only the rows above them: the same rows back, each read once.
+test('recent read: a date before the newest rows reads only the rows above them, never the whole sheet again @regression', () => {
+  const now = standardEnv().nowMs;
+  const rows = Array.from({ length: 6040 }, (_, i) => ({ id: 'rdg-' + i, at: now - 400 * DAY + i * 3600000 }));
+  const from = { from: ymd(now - 399 * DAY) };
+  const old = sheetEnv(rows), part = sheetEnv(rows);
+  old.ctx.readRecent_ = () => null;   // the whole sheet, read once: what the read must return, and the most it should cost
+  const cOld = countCells(old), cPart = countCells(part);
+  const want = read(old, from), got = read(part, from);
+  assert.equal(got.ok, true, JSON.stringify(got));
+  assert.equal(JSON.stringify(got.result.rows), JSON.stringify(want.result.rows));
+  assert.equal(got.result.truncated, want.result.truncated);
+  // before: the tail (78,024 cells) and then the whole sheet (157,066) = 235,090; now about the whole sheet once
+  assert.ok(cPart.cells <= cOld.cells * 1.01, 'read ' + cPart.cells + ' cells; the whole sheet once is ' + cOld.cells);
+});

@@ -194,27 +194,8 @@ function store_readTail_(title, n, fullCols) {
   while (head.length && head[head.length - 1] === '') head.pop();
   var w = head.length, from = Math.max(2, lr - n + 1), types = store_typesFor_(file.getName(), head);
   if (!w) return store_readSheet_(file);
-  var rows = [head], nums = [1];
-  if (lr >= from) {
-    var block = sh.getRange(from, 1, lr - from + 1, w).getDisplayValues();
-    var real = {};
-    if (types) types.forEach(function (t, j) {
-      if (t === 'datetime') real[j] = sh.getRange(from, j + 1, lr - from + 1, 1).getValues();
-    });
-    var realRows = [];
-    block.forEach(function (r, i) {
-      if (r.every(function (x) { return x === ''; })) return;
-      rows.push(r.slice()); nums.push(from + i);
-      var rr = {}; for (var j in real) { var v = (real[j][i] || [])[0]; rr[j] = store_isDate_(v) ? store_isoOf_(v) : null; }
-      realRows.push(rr);
-    });
-  }
-  var records = rows.slice(1).map(function (r, k) {
-    var o = {};
-    for (var i = 0; i < w; i++) o[head[i]] = realRows[k][i] !== undefined && realRows[k][i] !== null ? realRows[k][i] : (r[i] === undefined ? '' : r[i]);
-    for (i = 0; i < w; i++) if (HEADER_NAMED_BLANK_[head[i]] === true && head.indexOf('') < 0) o[''] = o[head[i]];
-    return o;
-  });
+  var blk = store_readBlock_(sh, head, w, types, from, lr);
+  var rows = [head].concat(blk.rows), nums = [1].concat(blk.nums), records = blk.records;
   var full = {};
   (fullCols || []).forEach(function (c) {
     var j = head.indexOf(c);
@@ -230,6 +211,41 @@ function store_readTail_(title, n, fullCols) {
   return { file: file, kind: 'sheet', tab: sh, text: text, size: text.length, header: head, records: records,
            rowNums: nums, width: w, lastRow: lr, shown: rows, types: types,
            tail: true, tailFrom: from, full: full, complete: from === 2 };
+}
+
+/** Rows from..to of a Sheet tab as records, the same way store_readTail_ reads its tail (blank rows left out; a real date
+ *  in a datetime column as London ISO text). Returns {rows, nums, records}. */
+function store_readBlock_(sh, head, w, types, from, to) {
+  var rows = [], nums = [], realRows = [];
+  if (to >= from) {
+    var block = sh.getRange(from, 1, to - from + 1, w).getDisplayValues();
+    var real = {};
+    if (types) types.forEach(function (t, j) {
+      if (t === 'datetime') real[j] = sh.getRange(from, j + 1, to - from + 1, 1).getValues();
+    });
+    block.forEach(function (r, i) {
+      if (r.every(function (x) { return x === ''; })) return;
+      rows.push(r.slice()); nums.push(from + i);
+      var rr = {}; for (var j in real) { var v = (real[j][i] || [])[0]; rr[j] = store_isDate_(v) ? store_isoOf_(v) : null; }
+      realRows.push(rr);
+    });
+  }
+  var records = rows.map(function (r, k) {
+    var o = {};
+    for (var i = 0; i < w; i++) o[head[i]] = realRows[k][i] !== undefined && realRows[k][i] !== null ? realRows[k][i] : (r[i] === undefined ? '' : r[i]);
+    for (i = 0; i < w; i++) if (HEADER_NAMED_BLANK_[head[i]] === true && head.indexOf('') < 0) o[''] = o[head[i]];
+    return o;
+  });
+  return { rows: rows, nums: nums, records: records };
+}
+/** KEEP THE TAIL (1 Dec 2026: a read reaching past the newest rows read the tail, threw it away and read the whole sheet
+ *  again; the staff Temperatures year view did this every time, ~31,000 rows). Completes a tail read by reading only the
+ *  rows above it: every row of the table, in sheet order, each read once. */
+function store_completeTail_(t) {
+  if (!t || !t.tail || t.complete) return t;
+  var up = store_readBlock_(t.tab, t.header, t.width, t.types, 2, t.tailFrom - 1);
+  return { file: t.file, kind: 'sheet', tab: t.tab, header: t.header, records: up.records.concat(t.records),
+           width: t.width, lastRow: t.lastRow, types: t.types, tail: false, complete: true };
 }
 
 /* FAST APPEND CHECKS (16 Nov 2026: saves took about 25 s each and a second person got "Someone else is saving").

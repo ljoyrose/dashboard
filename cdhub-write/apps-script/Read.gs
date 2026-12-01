@@ -186,7 +186,7 @@ function readRecent_(rd, f) {
   var edge = t.records.slice(0, RECENT_EDGE_);
   if (edge.length < RECENT_EDGE_) return null;
   var older = edge.every(function (r) { var d = String(r[rd.dateCol] || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d < from; });
-  return older ? t : null;
+  return older ? t : store_completeTail_(t);   // the rows above the tail only, never the whole sheet again (1 Dec 2026)
 }
 
 /**
