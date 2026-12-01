@@ -430,8 +430,8 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .psort-count{margin:0}
 .psort-btns{display:flex;flex-wrap:wrap;gap:8px}.psort-btns .btn{flex:1 1 120px}
 /* photo crop step (12 Nov 2026): white sheet, 12px corners, 1px lines; works by touch */
-.pcrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:12px;background:color-mix(in srgb,var(--ljr-8) 55%,transparent)}
-.pcrop-in{position:relative;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:12px;width:min(420px,100%);display:flex;flex-direction:column;gap:10px;font-family:var(--house-font)}
+.pcrop{position:fixed;inset:0;z-index:1000;display:flex;overflow-y:auto;overscroll-behavior:contain;padding:12px;background:color-mix(in srgb,var(--ljr-8) 55%,transparent)}
+.pcrop-in{position:relative;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:12px;width:min(420px,100%);display:flex;flex-direction:column;gap:10px;font-family:var(--house-font)}
 .pcrop-in h3{margin:0 40px 0 0;font-size:var(--fs-body)}
 .pcrop-x{all:unset;box-sizing:border-box;position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:var(--fs-head);line-height:1;cursor:pointer}
 .pcrop-x:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
@@ -3275,15 +3275,47 @@ async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
  }catch(e){ gallerySay(dog,(e&&e.message)||'The photo was not saved.'); }
  finally{ galleryAddBusy(dog,false); }
 }
-document.addEventListener('change',function(ev){
- var inp=ev.target; if(!inp||!inp.matches||!inp.matches('input[data-gal-add]')) return;
+/* 1 Dec 2026: the change is heard on the input itself (bound when it is tapped), not only on the page. If the cards are
+   drawn again while the camera or picker is open, the input is off the page and a page-level listener never hears it. */
+function galleryPicked(ev){
+ var inp=ev.target; if(!inp||!inp.matches||!inp.matches('input[data-gal-add]')||ev.galDone) return;
+ ev.galDone=true; photoPendingClear();
  var file=inp.files&&inp.files[0]; inp.value='';
  if(!file) return;
  var dog=inp.getAttribute('data-gal-add')||'';
  if(!photoLooksImage(file)){ gallerySay(dog,'Choose a picture.'); return; }
  var cam=inp.getAttribute('data-photo-src')==='camera';
  galleryAddPhoto(inp,function(){ return photoDecode(file); },cam?todayLondon():photoTakenOn(file),file.size?photoBytes(file.size):'',cam?'Take photo':'Choose photo');
-});
+}
+document.addEventListener('change',galleryPicked);
+/* Tapping a photo input: bind the change to the input, and note that a photo is on its way (photoPendingSet). */
+document.addEventListener('click',function(ev){
+ var t=ev.target&&ev.target.closest?ev.target.closest('input[data-gal-add],input[data-dog-photo],label'):null; if(!t) return;
+ var inp=t.matches('input')?t:t.querySelector('input[data-gal-add],input[data-dog-photo]'); if(!inp) return;
+ if(inp.matches('input[data-gal-add]')&&!inp._galBound){ inp._galBound=true; inp.addEventListener('change',galleryPicked); }
+ photoPendingSet(inp.getAttribute('data-gal-add')||inp.getAttribute('data-dog-photo')||'');
+},true);
+/* A photo on its way survives a page reload as a note: if Android closed the page while the camera or picker was open,
+   the reloaded page says so instead of nothing (the owner 1 Dec 2026: "the photo does not save", no message). */
+var PHOTO_PENDING_KEY='cdhub.photo.pending';
+function photoPendingSet(dog){ try{ sessionStorage.setItem(PHOTO_PENDING_KEY,JSON.stringify({dog:dog,at:Date.now()})); }catch(e){} }
+function photoPendingClear(){ try{ sessionStorage.removeItem(PHOTO_PENDING_KEY); }catch(e){} }
+function photoPendingLost(){
+ var p=null; try{ p=JSON.parse(sessionStorage.getItem(PHOTO_PENDING_KEY)||'null'); }catch(e){}
+ photoPendingClear();
+ return p&&p.at&&Date.now()-p.at<15*60000?p:null;
+}
+var PHOTO_LOST=photoPendingLost();   /* read once as the page opens */
+/* back on the page with no photo (picker closed, Cancel): not lost, so the note goes after a few seconds */
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(photoPendingClear,5000); });
+document.addEventListener('cancel',function(ev){ if(ev.target&&ev.target.matches&&ev.target.matches('input[type="file"]')) photoPendingClear(); },true);
+function photoLostShow(){
+ if(!PHOTO_LOST) return;
+ var card=document.querySelector('.dc[data-dog="'+PHOTO_LOST.dog+'"]'), m=card&&card.querySelector('[data-photo-msg]');
+ if(!m) return;
+ m.innerHTML=saveHtml(PHOTO_LOST_MSG); PHOTO_LOST=null;
+}
+var PHOTO_LOST_MSG='Not saved: the phone closed this page while the camera or photo picker was open, so the photo did not arrive. Try Upload and pick the photo, or set the camera to a lower resolution.';
 /* Take photo on a laptop (no touch pointer): the page opens the camera itself, as on the card photo menu. */
 document.addEventListener('click',function(ev){
  var lb=ev.target&&ev.target.closest?ev.target.closest('label[data-gal-take]'):null; if(!lb) return;
@@ -3838,7 +3870,7 @@ function photoMsg(inp,text){
 /* Dog photo: pick (camera or library), square crop, then always shrink to an 800 x 800 JPEG of at most 350,000 base64
    characters before it is sent (the owner, 12 Nov 2026: phone photos were too large for the save script). The original file is
    never sent. HEIC that this browser cannot open gets a plain message. */
-var PHOTO_OUT=800, PHOTO_MAX_B64=350000, PHOTO_WORK=2048;
+var PHOTO_OUT=800, PHOTO_MAX_B64=350000, PHOTO_WORK=2048, PHOTO_BIG_BYTES=1500000;
 var PHOTO_HEIC_MSG='That picture type can\u2019t be read here. Try a screenshot of it.';
 function photoLooksImage(file){
  if(!file) return false;
@@ -3865,7 +3897,11 @@ function photoDecode(file){
   });
  }
  if(typeof createImageBitmap==='function'){
-  return createImageBitmap(file,{imageOrientation:'from-image'}).then(function(b){ return toCanvas(b,b.width,b.height); },viaImg)
+  /* 1 Dec 2026: a big camera photo (50 MP is about 200 MB once decoded) made Android close and reload the page before
+     anything was sent. A big file is decoded straight to PHOTO_WORK wide, so the full picture is never held. */
+  var full=function(){ return createImageBitmap(file,{imageOrientation:'from-image'}); };
+  var first=(file.size||0)>PHOTO_BIG_BYTES?createImageBitmap(file,{imageOrientation:'from-image',resizeWidth:PHOTO_WORK,resizeQuality:'medium'}).catch(full):full();
+  return first.then(function(b){ return toCanvas(b,b.width,b.height); },viaImg)
    .catch(function(){ throw new Error(PHOTO_HEIC_MSG); });
  }
  return viaImg();
@@ -4083,6 +4119,7 @@ document.addEventListener('click',async function(ev){
  photoMsg(b,cardPhotoId(d,dogPhotos(d))?'The photo was not removed. Try again.':'Photo removed');
 });
 async function uploadDogPhoto(inp){
+ photoPendingClear();
  var list=Array.prototype.slice.call(inp.files||[]);
  inp.value='';
  if(!list.length) return;
@@ -4429,6 +4466,7 @@ function drawDogs(){
  rowsEl.innerHTML=h;
  Array.prototype.forEach.call(rowsEl.querySelectorAll('details.gal'),function(x){ if(GAL_OPEN[x.getAttribute('data-dog')]) x.open=true; });   /* Photos left open stay open through any redraw (22 Nov 2026) */
  bindDogPhotos();
+ photoLostShow();
  document.getElementById('cnt').textContent=list.length+' of '+CD.dogs.length+(dogN<list.length?' · Showing '+dogN+' of '+list.length:'');
  fchips('dogs',['fs','fn','fa','fst','fc','ft']);
  focusMedDog();
