@@ -37,7 +37,9 @@ function filesFolder_() {
 /** The value of one rule row in force today (latest effective_from wins), or ''. */
 function fileRule_(key, day) {
   var rules, best = null, tenant = prop_(BLD.PROP.TENANT_ID);
-  try { rules = store_read_('BLD-breeding_rule.csv', true); } catch (e) { return ''; }
+  // 1 Dec 2026: read through the small-list cache (kept under the file's last change time), not 3 times per photo save
+  try { rules = store_readSmall_('BLD-breeding_rule.csv'); } catch (e) { return ''; }
+  if (!rules) return '';
   rules.records.forEach(function (r) {
     if (String(r.rule_key || '') !== key || (tenant && r.tenant_id && r.tenant_id !== tenant)) return;
     var from = String(r.effective_from || ''), to = String(r.to_date || '');
@@ -112,8 +114,10 @@ function sinkFileAdd_(req) {
     }
     if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
 
+    var tRead = Date.now();
     var read = store_read_(spec.file, true);
     dogcardHeader_(read, spec.need, spec.file);
+    timing_('files_read', Date.now() - tRead);
     var tenant = prop_(BLD.PROP.TENANT_ID);
     var sha = bytes ? hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)) : '';
     var same = read.records.filter(function (r) {
@@ -126,16 +130,21 @@ function sinkFileAdd_(req) {
     if (bytes) {
       var ext = (name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || (mime.split('/')[1] || 'bin').replace(/[^a-z0-9]/g, '');
       var stored = 'file-' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd-HHmmss') + '-' + sha.slice(0, 8) + '.' + ext;   // never a dog's name
+      var tDrive = Date.now();
       var created = filesFolder_().createFile(Utilities.newBlob(bytes, mime, stored));
       driveId = created.getId();
+      timing_('drive_create', Date.now() - tDrive);
     }
     var createdAt = Utilities.formatDate(now, 'UTC', "yyyy-MM-dd'T'HH:mm:ss'Z'");
-    var id;
+    var id, tWrite = Date.now();
     try {
+      // 1 Dec 2026: the table was read here a second time (the whole files list, about 2,800 rows); the read above is
+      // used, still inside the same lock, and the append still checks that nothing changed since
       id = dogcardAppend_(spec, { kind: kind, drive_file_id: driveId, url: url, mime: mime, name: name,
         size_bytes: bytes ? String(bytes.length) : '', taken_on: takenOn, sha256: sha,
         source: source || ('CD Hub, ' + who.who + ', ' + today), set_by: who.id || who.who, set_on: today,
-        created_at: createdAt, updated_at: '' });
+        created_at: createdAt, updated_at: '' }, read);
+      timing_('write', Date.now() - tWrite);
     } catch (err) {
       if (driveId) { try { DriveApp.getFileById(driveId).setTrashed(true); } catch (x) { /* row not written; the stored file may stay */ } }
       throw err;
