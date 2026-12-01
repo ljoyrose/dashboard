@@ -581,7 +581,8 @@
     var now = new Date();
     sheet.className = 'sheet areadogs';
     sheet.textContent = '';
-    sheet.appendChild(h('header', { class: 'ad-head' }, [h('h2', { text: 'Areas and dogs (by cabin)' }), h('p', { 'data-ad-printed': '', text: 'Printed ' + dmy(day) + ' at ' + hhmm(now.getTime()) })]));
+    sheet.appendChild(h('header', { class: 'ad-head' }, [h('h2', { text: 'Areas and dogs (by cabin)' }), h('p', { 'data-ad-printed': '', text: 'Printed ' + dmy(day) + ' at ' + hhmm(now.getTime()) }),
+      h('p', { 'data-ad-today-state': 'loading', text: 'Loading today\u2019s records\u2026' })]));
     function dogRows(ds) {
       return h('table', { class: 'ad-dogs' }, [h('thead', {}, [h('tr', {}, ['Name', 'Sex', 'Chip', 'Size'].map(function (t) { return h('th', { text: t }); }))]),
         h('tbody', {}, ds.map(function (d) { var x = subj[d.id] || {}, sz = sizeOfDog(x);
@@ -623,11 +624,15 @@
   function londonDay(iso) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(iso)); } catch (e) { return String(iso || '').slice(0, 10); } }
   function londonTime(iso) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return ''; } }
   function adToday(day) {
-    var gen = makeGen, boxes = sheet.querySelectorAll('[data-ad-today]');
+    var gen = makeGen, boxes = sheet.querySelectorAll('[data-ad-today]'), state = sheet.querySelector('[data-ad-today-state]');
+    function setState(k, text) { if (gen !== makeGen || !state) return; state.setAttribute('data-ad-today-state', k); state.textContent = text; }
     Array.prototype.forEach.call(boxes, function (b) { b.textContent = 'Today: reading…'; });
+    printBtnOn(false);
     var types = T.check_type ? Promise.resolve({ ok: true, rows: T.check_type }) : save.read('check_type');
-    Promise.all([save.read('area_reading', { from: day }), save.read('check_log', { from: day }), types]).then(function (r) {
+    todayWait = Promise.all([save.read('area_reading', { from: day }), save.read('check_log', { from: day }), types]).then(function (r) {
       if (gen !== makeGen) return;   /* another print was chosen meanwhile */
+      if (!r[0].ok || !r[1].ok) setState('failed', 'Today\u2019s records not loaded');
+      else setState('done', 'Today\u2019s records to ' + hhmm(Date.now()));
       if (r[2].ok) T.check_type = r[2].rows || [];
       var type = {}; (T.check_type || []).forEach(function (t) { type[t.id] = t; });
       var reads = r[0].ok ? (r[0].rows || []).filter(function (x) { return londonDay(x.period_start || x.taken_at) === day; }) : null;
@@ -657,9 +662,13 @@
         var mine = logs.filter(function (x) { return x.subject_id === id || (x.litter_id && damOf[x.litter_id] === id) || String(x.covered_ids || '').split('|').indexOf(id) >= 0; });
         mine.forEach(function (x) { b.appendChild(h('small', { 'data-k': 'dog-today', text: logText(x) })); });
       });
-    }).catch(function () { if (gen === makeGen) Array.prototype.forEach.call(sheet.querySelectorAll('[data-ad-today]'), function (b) { b.textContent = 'Today: could not be read.'; }); });
+    }).catch(function () { if (gen !== makeGen) return; setState('failed', 'Today\u2019s records not loaded'); Array.prototype.forEach.call(sheet.querySelectorAll('[data-ad-today]'), function (b) { b.textContent = 'Today: could not be read.'; }); })
+      .then(function () { if (gen === makeGen) printBtnOn(true); });
   }
-  function beginPrint() { makeGen++; sheet.textContent = ''; }
+  /* the Areas and dogs sheet's today rows (1 Dec 2026): Print is off and waits while they load, so nothing prints half-loaded */
+  var todayWait = Promise.resolve();
+  function printBtnOn(on) { var b = document.querySelector('[data-print-go]'); if (b) { b.disabled = !on; b.setAttribute('aria-disabled', String(!on)); } }
+  function beginPrint() { makeGen++; sheet.textContent = ''; todayWait = Promise.resolve(); printBtnOn(true); }
   function btn(text, fn) { return h('button', { class: 'btn', type: 'button', text: text, onclick: function () { BLDPick.clear(pick); beginPrint(); fn(); } }); }
   /** Draws one person's code as a QR on this screen only: nothing is saved, printed, logged or sent. */
   function privateQr() {
@@ -732,7 +741,7 @@
         if (/\bper\d\b/.test(sheet.className)) sheet.className = sheet.className.replace(/\bper\d\b/, 'per' + per); } });
     }));
     opts.appendChild(perBox);
-    opts.appendChild(h('button', { class: 'btn', type: 'button', text: 'Print', onclick: function () { photosReady(sheet).then(function () { window.print(); }); } }));
+    opts.appendChild(h('button', { class: 'btn', type: 'button', text: 'Print', 'data-print-go': '', onclick: function () { photosReady(sheet).then(function () { return todayWait; }).then(function () { window.print(); }); } }));
     opts.appendChild(lazy('Litter cards', 'litters', function () {
       var m = siteMaps(), onSite = m.onSite, roomOf = m.roomOf;
       if (!(T.litter || []).length) { sheet.className = 'sheet'; say('The litter list is not switched on yet.', 'warn'); return; }
