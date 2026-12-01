@@ -5607,7 +5607,7 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
        again or enters a code, then goes by itself. It is not sent again with the same sign-in. A wrong staff code is still
        refused and said plainly ("not recognised"). */
     HUB_SIGN_IN={GOOGLE_NOT_OWNER:1,NO_CODE:1}, HUB_AUTH_WAIT=null,
-    HUB_TERMINAL={INVALID:1,BAD_REQUEST:1,NOT_ALLOWED:1,HEADER_MISMATCH:1,FILE_NOT_ALLOWED:1,UNEXPECTED:1},
+    HUB_TERMINAL={INVALID:1,BAD_REQUEST:1,NOT_ALLOWED:1,HEADER_MISMATCH:1,FILE_NOT_ALLOWED:1},
     HUB_SIGNIN_MSG='Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.',
     hubStop=false, hubWhy=false;
 /* Who would send now, without asking anyone: the Google sign-in or the code this phone holds. */
@@ -5655,8 +5655,12 @@ function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/alread
 var HUB_PRESENT_LATER='Present saves after the next script update';
 function hubUnknownAction(id,j){ if(!(j&&!j.ok&&j.code==='BAD_REQUEST'&&/unknown action/i.test(j.message||''))) return false;
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0]; return !!(it&&it.body&&it.body.action==='add_session'); }
+/* MAY OR MAY NOT HAVE SAVED (1 Dec 2026: a live job save came back UNEXPECTED, and the hub listed it as Not saved). It
+   stays kept, is never sent again blindly, and before the next try is looked up in the records (kept-check.js). */
+function hubCheckFirst(id){ var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id&&!x.checkFirst){ x.checkFirst=true; x.unsure=true; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } }
 function hubSettle(id,j,auth){
  if(j&&(j.ok||j.code==='DUPLICATE'||hubAlreadyEnded(j))){ HUB_AUTH_WAIT=null; hubDrop(id); return true; }
+ if(j&&!j.ok&&j.code==='UNEXPECTED'){ hubCheckFirst(id); hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(hubUnknownAction(id,j)){ var a=hubList(HUB_BOX); a.forEach(function(x){ if(x.id===id) x.later=1; }); try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(j&&!j.ok&&hubTerminal(j)){ hubRefuse(id,j); return true; }
  if(j&&!j.ok&&HUB_SIGN_IN[j.code]){ if(auth!=null) HUB_AUTH_WAIT=auth; hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
@@ -5853,6 +5857,7 @@ function sinkMsg(r,kind){
  if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
  if(r&&r.kept&&r.later) return HUB_PRESENT_LATER;
  if(r&&r.kept&&r.signIn) return 'Not sent yet: sign in again';
+ if(r&&r.kept&&r.code==='UNEXPECTED') return 'Not sent yet (not confirmed): the records are checked before it goes again. Do not type it again.';
  if(r&&r.kept) return 'Not sent yet, will retry';
  if(r.ok&&r.result&&r.result.status==='saved') return (kind==='move'?'Moved ':'Saved ')+hhmmNow();
  if(r.ok&&r.result&&r.result.status==='queued') return kind==='move'?'Moved, still waiting. Open Compliance, then Who has access, then the owner page.':'Sent, waiting for approval';

@@ -556,3 +556,39 @@ test('a round list save that takes longer than 2½ minutes is still confirmed: l
   expect(sent.filter((b) => b.action === 'add_many').map((b) => b.items.length)).toEqual([6, 2]);
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
 });
+
+// 1 Dec 2026: a live job save came back UNEXPECTED ("may or may not have saved") and the hub listed it as Not saved,
+// so it was typed again. It is now kept and marked not confirmed; before it goes again it is looked up in the records.
+test('a save answered UNEXPECTED is kept as not confirmed, not refused; the records are checked before it goes again @regression @live', async ({ page }) => {
+  const sent = [];
+  let saved = false;
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    let out;
+    if (body.action === 'read') {
+      const rows = saved ? [{ id: 'rdg-saved', area_id: 'area-1', thermometer_id: '', period_start: '2026-12-01 00:00', min_c: '12.0', max_c: '18.0' }] : [];
+      out = { ok: true, result: { rows, truncated: false } };
+    } else { saved = true; out = { ok: false, code: 'UNEXPECTED', message: 'Something went wrong. It may or may not have saved. Check the records before trying again.' }; }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  const r = await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    return sinkSend({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', period_start: '2026-12-01T00:00:00+00:00', min_c: '12.0', max_c: '18.0' } })
+      .then((a) => ({ kept: !!a.kept, msg: sinkMsg(a) }));
+  }, SINK);
+  expect(r.kept).toBe(true);
+  expect(r.msg).toMatch(/not confirmed/);
+  const box = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]'));
+  expect(box.length).toBe(1);
+  expect(box[0].checkFirst).toBe(true);
+  expect(await page.locator('#hub-outbox [data-outbox-refused]').count()).toBe(0);
+  // the next try: the records already hold it, so it leaves the box as saved and nothing is sent again
+  sent.length = 0;
+  await page.evaluate(() => { hubStop = false; if (hubTimer) { clearTimeout(hubTimer); hubTimer = null; } return hubFlush(); });
+  expect(sent.length).toBeGreaterThan(0);
+  expect(sent.every((b) => b.action === 'read')).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
