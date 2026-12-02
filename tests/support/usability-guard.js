@@ -4,7 +4,7 @@
 //   tap   a button, link button, fold line or tick smaller than the house height across or down
 //   over  two controls on top of each other, or text drawn over a control
 //   label a label more than a short reach from its own control, or below or to the right of it
-//   col   the same control at different places across repeated rows of one list
+//   col   the same control at different places across repeated rows of one list (lined up on its left or its right edge)
 // Screen-reader-only text, hidden things and things inside a sideways-scroll box on purpose are skipped. Inline links in a
 // sentence are not tap targets here (they wrap with the text).
 function usabilityInPage(rootSel) {
@@ -40,6 +40,9 @@ function usabilityInPage(rootSel) {
   // tap (a checkbox inside a label counts as its label)
   taps.forEach(([el, r]) => {
     let w = r.width, h = r.height;
+    // a row whose one .house-open control opens it is pressed anywhere (toolkit.js): the row is the tap target
+    const row = el.matches('.house-open') && el.closest('[data-open-row]');
+    if (row) { const rr = row.getBoundingClientRect(); w = Math.max(w, rr.width); h = Math.max(h, rr.height); }
     if (el.matches('input[type="checkbox"], input[type="radio"]') && el.labels && el.labels[0]) { const lr = el.labels[0].getBoundingClientRect(); w = Math.max(w, lr.width); h = Math.max(h, lr.height); }
     if (w < H - 0.6 || h < H - 0.6) add('tap', el, Math.round(w) + '×' + Math.round(h));
   });
@@ -86,8 +89,9 @@ function usabilityInPage(rootSel) {
       const sr = s.getBoundingClientRect();
       s.querySelectorAll(':scope > button, :scope > input, :scope > select, :scope > .btn, :scope > * > button, :scope > * > input, :scope > * > select').forEach((c) => {
         const r = shown(c); if (!r) return;
-        const k = c.tagName + '.' + String(c.className).trim().split(/\s+/)[0] + (c.getAttribute('data-slot') ? '' : '');
-        (xs.get(k) || xs.set(k, []).get(k)).push({ x: Math.round(r.left - sr.left), c });
+        // the same control = the same kind and the same words (numbers aside): Amend down a list, not Dogs beside Litters
+        const k = c.tagName + '.' + String(c.className).trim().split(/\s+/)[0] + '|' + (c.getAttribute('aria-label') || c.textContent || c.value || '').replace(/\d+/g, '#').replace(/:.*$/, '').trim().slice(0, 24);
+        (xs.get(k) || xs.set(k, []).get(k)).push({ x: Math.round(r.left - sr.left), xr: Math.round(sr.right - r.right), c });
       });
     });
     xs.forEach((v, k) => {
@@ -95,7 +99,8 @@ function usabilityInPage(rootSel) {
       const per = new Map(); v.forEach((o) => { const row = sib.find((s) => s.contains(o.c)); per.set(row, (per.get(row) || 0) + 1); });
       if ([...per.values()].some((n) => n > 1)) return;   // several per row: chips that flow, not a column
       const lo = Math.min(...v.map((o) => o.x)), hi = Math.max(...v.map((o) => o.x));
-      if (hi - lo > 2) add('col', v.find((o) => o.x === hi).c, k + ' at ' + lo + '…' + hi + 'px across ' + v.length + ' rows');
+      const rlo = Math.min(...v.map((o) => o.xr)), rhi = Math.max(...v.map((o) => o.xr));   // right-aligned at the row's end is a column too
+      if (hi - lo > 2 && rhi - rlo > 2) add('col', v.find((o) => o.x === hi).c, k + ' at ' + lo + '…' + hi + 'px across ' + v.length + ' rows');
     });
   });
   // one line per thing (an element can trip several rules: keep the first per rule)
