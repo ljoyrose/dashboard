@@ -16,7 +16,8 @@ const TYPES = [
   J('deep_clean', 'Deep clean', 'area', { every_days: '7' }),
   J('bowls', 'Bowls', 'none', { every_days: '1' })
 ];
-const londonDay = (msAgo) => new Date(Date.now() - msAgo).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+// whole calendar days back from today in London: n x 24h would cross a clock change and land a day off in the last hour of a day
+const londonDay = (msAgo) => { const d = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - Math.round(msAgo / 86400000)); return d.toISOString().slice(0, 10); };
 const at = (daysAgo) => londonDay(daysAgo * 86400000) + 'T12:00:00Z';
 const LOGS = [
   { id: 'clg-old-1', check_type_id: 'cty-full_groom', subject_id: 'dog-a', outcome: 'ok', taken_at: at(2), happened_at: at(2) },     // done 2 days ago
