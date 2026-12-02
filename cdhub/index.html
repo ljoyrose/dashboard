@@ -7561,7 +7561,7 @@ function compMedsHtml(){
   +'<div class="frow"><label for="medsPeriod">Period</label> <select id="medsPeriod" aria-label="Period"><option value="month" selected>One month</option><option value="year">Whole year</option></select></div>'
   +'<div class="frow"><label for="medsMonth">Month</label> <select id="medsMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select> '
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+years.map(function(yy){ return '<option value="'+yy+'">'+yy+'</option>'; }).join('')+'</select> '
-  +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
+  +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
 /* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
    reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
@@ -7676,6 +7676,21 @@ function bindMeds(){ var p=document.getElementById('medsPrint'), c=document.getE
   .catch(function(){ say('Not downloaded: the register could not load. Try again.'); }); });
 }
 function saveBlob(b,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+/* Medicines export (meds-export-ui.js, 2 Dec 2026): the panel reads the records already on this page, names and the kennel,
+   and fetches a proof file from Drive with this sign-in for the inspector pack. It saves nothing. */
+function medsExportV(){ return {T:T,dogs:CD.dogs||[],byId:CD._byId||{},kennel:kennelNow(),who:window.TOKEN?'Owner':'Staff',today:todayISO(),saveBlob:saveBlob,
+ driveBlob:function(id){ if(!window.TOKEN) return Promise.reject(new Error('not signed in'));
+  return DashKit.googleFetch(DRIVE+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+TOKEN}}).then(function(r){ if(!r.ok) throw new Error('Drive answered '+r.status); return r.blob(); }); }}; }
+/* An Export button in every dog's Medicines bar (added here, so the bar's own code is unchanged), and Export on the register.
+   The panel (meds-export-ui.js) loads on the first press, so the hub's first load is no heavier. */
+function medsExportBtns(){ Array.prototype.forEach.call(document.querySelectorAll('.meds .med-bar'),function(bar){ if(bar.querySelector('[data-med-act="export"]')) return;
+ var b=document.createElement('button'); b.type='button'; b.className='btn'; b.setAttribute('data-med-act','export'); b.textContent='Export\u2026';
+ var sum=bar.querySelector('[data-k="med-sum"]'); if(sum) bar.insertBefore(b,sum); else bar.appendChild(b); }); }
+new MutationObserver(function(recs){ for(var i=0;i<recs.length;i++){ var a=recs[i].addedNodes; for(var j=0;j<a.length;j++){ var n=a[j]; if(n.nodeType===1&&(n.matches('.med-bar')||n.querySelector('.med-bar'))){ medsExportBtns(); return; } } } }).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-med-act="export"],[data-med-export]'):null; if(!b) return; e.preventDefault();
+ var box=b.closest('details.meds'), dog=b.hasAttribute('data-med-export')?'':(box&&box.getAttribute('data-dog'))||'';
+ (window.BLDMedsExportUI?Promise.resolve():BLDLazy.load(['meds-export-ui.js'])).then(function(){ BLDMedsExportUI.setContext(medsExportV); return BLDMedsExportUI.open({dog:dog}); })
+  .catch(function(){ var m=document.getElementById('medsMsg'); if(m) m.textContent='The export could not load. Try again.'; }); });
 /* Daily records (the owner 17 Nov 2026): one calendar per daily job at the top of Compliance, green when done; "Done today"
    saves one whole-site record (every dog for a per-dog job). Which jobs show is the owner's rows (BLDJobCal). */
 var JCAL={ym:''};

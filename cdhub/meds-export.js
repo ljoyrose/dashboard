@@ -77,6 +77,8 @@
     rows(T, 'BLD-subject-Archive.csv').concat(rows(T, 'BLD-subject.csv')).forEach(function (s) {
       if (s && str(s.id)) out[str(s.id)] = { id: str(s.id), name: str(s.call_name) || str(s.name), chip: str(s.chip) || str(s.microchip) };
     });
+    // the microchip, when the dog's row has none: BLD-microchip (subject_id, chip_number)
+    rows(T, 'BLD-microchip.csv').forEach(function (m) { var d = m && out[str(m.subject_id)]; if (d && !d.chip) d.chip = str(m.chip_number) || str(m.microchip) || str(m.chip); });
     return out;
   }
   /** When a correction row was made: its own stamp when the sheet has one, else its date. */
@@ -85,15 +87,16 @@
   function imported(r) { return /^import/i.test(str(r.source)) || str(r.how_recorded) === 'import'; }
 
   /** Proof files per dose id: open links from dispense (role evidence) to files rows, with each file's details. */
-  function proofs(T) {
+  function proofs(T, fromRe) {
+    fromRe = fromRe || /^dispenses?$/;
     var files = {}, out = {};
     rows(T, 'BLD-files.csv').forEach(function (f) { if (f && str(f.id)) files[str(f.id)] = f; });
     rows(T, 'BLD-links.csv').forEach(function (l) {
-      if (!l || str(l.role) !== 'evidence' || !/^dispenses?$/.test(str(l.from_table)) || !/^files?$/.test(str(l.to_table))) return;
+      if (!l || str(l.role) !== 'evidence' || !fromRe.test(str(l.from_table)) || !/^files?$/.test(str(l.to_table))) return;
       if (str(l.to_date) || str(l.end_reason)) return;   // an ended link is no longer proof for the dose
       var f = files[str(l.to_id)]; if (!f) return;
       (out[str(l.from_id)] = out[str(l.from_id)] || []).push({ file_id: str(f.id), name: str(f.name), kind: str(f.kind), mime: str(f.mime),
-        drive_file_id: str(f.drive_file_id), url: str(f.url), taken_on: londonDay(f.taken_on) });
+        drive_file_id: str(f.drive_file_id), url: str(f.url), taken_on: londonDay(f.taken_on), size_bytes: +str(f.size_bytes) || 0 });
     });
     return out;
   }
@@ -142,7 +145,7 @@
       if (next) {
         if (str(next.end_reason)) { status = 'removed'; reason = str(next.end_reason); }
         else { status = 'amended'; reason = str(next.change_reason); }
-        by = who(next); on = madeOn(next);
+        by = str(next.saved_by) || who(next); on = madeOn(next);
       }
       var current = status === 'given' || status === 'imported';
       if (skip && !!skip(r) === current) warnings.push('Record ' + id + ': shown as ' + status + ', but the medicines list ' + (current ? 'does not count it as a current dose' : 'counts it as a current dose') + '.');
@@ -166,15 +169,23 @@
     out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.dog < b.dog ? -1 : a.dog > b.dog ? 1 : (a.id < b.id ? -1 : 1)); });
     var pres = [];
     if (opts.includePrescriptions) {
-      rows(T, 'BLD-prescription.csv').forEach(function (p) {
+      // BLD-prescription (issued_on, vet, product, dose, course_days, repeats, valid_until; a change or taking it off file
+      // is a NEW row with corrects_id): the current version of each prescription that overlaps the range
+      var rx = rows(T, 'BLD-prescription.csv'), rxGone = {}, rxProof = proofs(T, /^prescriptions?$/);
+      rx.forEach(function (p) { if (str(p.corrects_id)) rxGone[str(p.corrects_id)] = 1; });
+      rx.forEach(function (p) {
+        if (!p || !str(p.id) || rxGone[str(p.id)] || (str(p.corrects_id) && str(p.end_reason))) return;
         var sid = str(p.subject_id); if (want && !want[sid]) return;
-        var pf = londonDay(p.from_date), pt = londonDay(p.to_date);
+        var pf = londonDay(p.issued_on) || londonDay(p.from_date), pt = londonDay(p.valid_until) || londonDay(p.to_date);
+        if (!pt && pf && +str(p.course_days) > 0) { var e = new Date(pf + 'T12:00:00Z'); e.setUTCDate(e.getUTCDate() + (+str(p.course_days)) - 1); pt = e.toISOString().slice(0, 10); }
         if (to && pf && pf > to) return;                     // starts after the range
         if (from && pt && pt < from) return;                 // ended before the range
         var dog = dogs[sid] || null;
-        pres.push({ id: str(p.id), subject_id: sid, dog: dog ? dog.name : '', product: str(p.product) || str(p.product_id), instructions: str(p.instructions),
-          prescriber: str(p.prescriber) || str(p.prescriber_party_id), from_date: pf, to_date: pt, note: str(p.note) });
+        pres.push({ id: str(p.id), subject_id: sid, dog: dog ? dog.name : '', product: str(p.product) || str(p.product_id), dose: str(p.dose),
+          instructions: str(p.instructions), days: str(p.course_days), repeats: str(p.repeats),
+          prescriber: str(p.vet) || str(p.prescriber) || str(p.prescriber_party_id), from_date: pf, to_date: pt, note: str(p.note), proof: rxProof[str(p.id)] || [] });
       });
+      pres.sort(function (a, b) { return a.from_date < b.from_date ? -1 : a.from_date > b.from_date ? 1 : (a.id < b.id ? -1 : 1); });
     }
     var counts = { given: 0, imported: 0, removed: 0, amended: 0, not_given: 0, late: 0, proof_files: 0 };
     out.forEach(function (d) { counts[d.status]++; if (d.late) counts.late++; counts.proof_files += d.proof.length; });
