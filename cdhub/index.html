@@ -653,6 +653,12 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .meds .med-acts .cb{min-height:32px}
 .meds .med-rm{color:var(--ljr-2-text)}
 .meds .med-gone b{text-decoration:line-through;color:var(--muted)}
+.meds-due{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:6px 8px;margin:4px 0}
+.meds-due .med-slot{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
+.meds-due .med-acts{display:flex;gap:4px;flex-wrap:wrap}
+.meds-due .med-given{background:var(--ljr-5);border-color:var(--ljr-5);color:var(--ljr-5-on);min-height:40px}
+.meds-due .med-late b{color:var(--ljr-3-text)}
+.med-saved{margin:0;color:var(--ljr-5-text);font-weight:600}
 .meds .med-due,.meds .med-courses{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:6px 8px}
 .meds .med-courses{border-color:var(--line)}
 .meds .med-slot{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
@@ -2510,6 +2516,7 @@ function pageToday(){
  var sr=staffRule(date);
  var h='<h2>Today: '+esc(dmy(date))+'</h2>'
  +todayChecklist(date,unplaced.length)
+ +medDueHtml(c.here.map(function(d){ return d.id; }),{k:'today-med',title:'Medicines due today',names:true})
  +'<div class="mecards">'+onSiteCard()+tempsCard()+'</div>'
  +'<div class="tiles">'
  +tileGo('b'+(temps.length>=cabins?'5':'2'),temps.length+' of '+cabins,'cabins with a temperature','enter on The round','round')
@@ -2873,17 +2880,28 @@ function medCoursesFor(dogId){
   .sort(function(a,b){ return a.stopped-b.stopped||String(b.c.start_on).localeCompare(String(a.c.start_on)); });
 }
 function medSlotWords(at){ var today=todayLondon(); return (at.slice(0,10)===today?'':dmyShort(at.slice(0,10))+' ')+at.slice(11,16); }
+/* Due course doses for some dogs, as one block of slots (1 Dec 2026, PR 2b). Used on the dog card, the Round (per room)
+   and Today (every dog on site), so staff see a planned dose where they work. Each slot carries data-dog. */
+function medDueFor(dogId){
+ var today=todayLondon(), out=[];
+ medCoursesFor(dogId).forEach(function(x){ if(x.stopped) return; x.plan.forEach(function(s,i){ if(s.st==='due'||(s.st==='missed'&&s.at.slice(0,10)===today)) out.push({x:x,s:s,n:i+1,dog:dogId}); }); });
+ return out;
+}
+function medDueHtml(dogIds,o){
+ var due=[]; (dogIds||[]).forEach(function(id){ due=due.concat(medDueFor(id)); });
+ var flash=CD._medFlash&&o.k!=='med-due'?CD._medFlash:''; if(flash) CD._medFlash='';
+ if(!due.length) return flash?'<p class="med-saved" role="status" data-k="med-saved">'+esc(flash)+'</p>':'';
+ due.sort(function(a,b){ return a.s.at.localeCompare(b.s.at)||String(a.dog).localeCompare(String(b.dog)); });
+ return '<div class="med-due meds-due" data-k="'+esc(o.k)+'"><b>'+esc(o.title)+'</b>'+(flash?'<p class="med-saved" role="status" data-k="med-saved">'+esc(flash)+'</p>':'')+due.map(function(r){
+   var c=r.x.c, late=r.s.st==='missed', dog=CD._byId[r.dog];
+   return '<div class="med-slot'+(late?' med-late':'')+'" data-dog="'+esc(r.dog)+'" data-course="'+esc(r.x.root)+'" data-cur="'+esc(c.id)+'" data-at="'+esc(r.s.at)+'"><div class="dcs-row"><b>'+(late?'Missed ':'Due ')+esc(r.s.at.slice(11,16))+'</b>'
+    +(o.names&&dog?'<a href="#/dogs/'+esc(r.dog)+'">'+esc(dog.name)+'</a>':'')+'<span>'+esc(c.product)+' · '+esc(c.dose_volume)+'</span><span class="mut">dose '+r.n+' of '+r.x.plan.length+'</span></div>'
+    +'<div class="med-acts"><button type="button" class="btn med-given" data-med-slot="given"'+(o.names&&dog?' aria-label="'+esc('Given: '+c.product+' for '+dog.name+' '+r.s.at.slice(11,16))+'"':'')+'>Given</button><button type="button" class="cb" data-med-slot="not_given">Not given</button><button type="button" class="cb" data-med-slot="late">Given late</button></div></div>';
+  }).join('')+'</div>';
+}
 function medCoursesHtml(d){
  var list=medCoursesFor(d.id); if(!list.length) return '';
- var today=todayLondon(), due=[];
- list.forEach(function(x){ if(x.stopped) return; x.plan.forEach(function(s,i){ if(s.st==='due'||(s.st==='missed'&&s.at.slice(0,10)===today)) due.push({x:x,s:s,n:i+1}); }); });
- due.sort(function(a,b){ return a.s.at.localeCompare(b.s.at); });
- var h='';
- if(due.length) h+='<div class="med-due" data-k="med-due"><b>Due today</b>'+due.map(function(o){
-   var c=o.x.c, late=o.s.st==='missed';
-   return '<div class="med-slot'+(late?' med-late':'')+'" data-course="'+esc(o.x.root)+'" data-cur="'+esc(c.id)+'" data-at="'+esc(o.s.at)+'"><div class="dcs-row"><b>'+(late?'Missed ':'Due ')+esc(o.s.at.slice(11,16))+'</b><span>'+esc(c.product)+' · '+esc(c.dose_volume)+'</span><span class="mut">dose '+o.n+' of '+o.x.plan.length+'</span></div>'
-    +'<div class="med-acts"><button type="button" class="btn med-given" data-med-slot="given">Given</button><button type="button" class="cb" data-med-slot="not_given">Not given</button><button type="button" class="cb" data-med-slot="late">Given late</button></div></div>';
-  }).join('')+'</div>';
+ var h=medDueHtml([d.id],{k:'med-due',title:'Due today'});
  h+='<div class="med-courses" data-k="med-courses"><b>Courses</b>'+list.map(function(x){
   var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+s.st.replace('_',' '))+'"></i>'; }).join('');
   return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b><span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+'</span></div>'
@@ -2944,9 +2962,9 @@ document.addEventListener('change',function(e){ var f=e.target.form; if(f&&f.mat
 document.addEventListener('input',function(e){ var f=e.target.form; if(f&&f.matches&&f.matches('form.med-cform')&&e.target.type!=='text') medPlanWords(f); });
 document.addEventListener('click',async function(e){
  var b=e.target.closest&&e.target.closest('[data-med-slot],[data-med-act="course"],[data-med-act="camend"],[data-med-act="cstop"]'); if(!b) return;
- var box=b.closest('details.meds'), dogId=box&&box.getAttribute('data-dog'); if(!dogId) return;
+ var box=b.closest('details.meds'), slotEl=b.closest('.med-slot'), dogId=(slotEl&&slotEl.getAttribute('data-dog'))||(box&&box.getAttribute('data-dog')); if(!dogId) return;
  var act=b.getAttribute('data-med-act');
- var cfHost=box.querySelector('[data-k="med-cform-host"]');
+ var cfHost=box&&box.querySelector('[data-k="med-cform-host"]');
  function cform(){ var x=box.querySelector('form.med-cform'); if(x) return x; cfHost.innerHTML=medCourseForm(CD._byId[dogId]); x=cfHost.firstChild; x.hidden=true; return x; }
  if(act==='course'){ var f=cform(); f.removeAttribute('data-corrects'); var w=f.querySelector('[data-k="med-why"]'); if(w) w.remove();
   f.querySelector('b').textContent='Start a course'; f.querySelector('button[type=submit]').textContent='Start course';
@@ -2984,7 +3002,9 @@ document.addEventListener('click',async function(e){
 function medDoseSaved(box,dogId,id,fields,note){
  var row=Object.assign({id:id},fields); (T['BLD-dispense.csv']||(T['BLD-dispense.csv']=[])).push(row);
  var d=CD._byId[dogId]; if(d&&fields.outcome!=='not_given') d.treats.unshift({on:fields.given_on,product:fields.product,dose:fields.dose_volume,route:fields.route,who:'',note:fields.note||'',id:id,fix:'',batch:'',useBy:'',dsp:1});
- medRedraw(box,dogId,note);
+ if(box) return medRedraw(box,dogId,note);
+ /* on the Round or Today: redraw that page where it was, with the saved line at the top of its medicines block */
+ CD._medFlash=(d?d.name+': ':'')+note; var y=window.scrollY; go(SHOWN,false); window.scrollTo(0,y);
 }
 async function saveMed(evt,dogId,nameSlug,form){
  evt.preventDefault();
@@ -5882,7 +5902,7 @@ function pageRound(){
         +'<button type="button" class="cb" data-nothere="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='not')+'">not here</button>'
         +'</span><input class="inp" type="text" maxlength="200" data-pwhy="'+esc(sid)+'" aria-label="Why not here (optional)" placeholder="Why not here (optional)" hidden style="display:none;max-width:16em">'
         +'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Amend</button>':'')+'</span></span>'; }).join('')
-     :'<span class="mut">empty</span>')+'</div>'+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
+     :'<span class="mut">empty</span>')+'</div>'+medDueHtml(sel,{k:'round-med',title:'Medicines due',names:true})+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut">no date of birth for anyone in here \u2014 no band can be set</div>':'';
        return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
