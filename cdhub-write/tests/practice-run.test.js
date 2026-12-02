@@ -338,10 +338,12 @@ test('status=1: no side effects (no waiting move applied, no file written) and e
   const plain = JSON.parse(env.ctx.doGet({ parameter: {} }).getContent());
   assert.equal(plain.ok, true);
   assert.deepEqual(changed(s1, sums(env)), []); assert.equal(env.writes.length, w1);
-  assert.ok(!env.text('BLD-occupancy.csv').includes('occ-x'), 'a GET applied nothing');
+  // the queued row's own id as a whole field: a saved row's random id can start "occ-x" too (it failed about 1 run in 20)
+  const hasOccX = () => /(^|[\r\n,])occ-x(,|\r|\n|$)/.test(env.text('BLD-occupancy.csv'));
+  assert.ok(!hasOccX(), 'a GET applied nothing');
   delete env.cache['moves:ran'];
   post(env, { table: 'occupancy', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-e', area_id: 'area-t1' } });   // any save
-  assert.ok(env.text('BLD-occupancy.csv').includes('occ-x'), 'the next save applied it');
+  assert.ok(hasOccX(), 'the next save applied it');
 });
 
 test('adminCountQueued: counts waiting rows per file and state, and writes nothing', () => {
