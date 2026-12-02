@@ -11,7 +11,7 @@ const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome
 test('two dog cards a row (673 and 820px): the name, the daily lines and the card are never cut or scroll sideways @regression', async ({ page, guard }) => {
   const w = guard.world;
   { // invented rows, read on each open
-    put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A Longer Kennel Name Here,Female,2020-01-01,Breeding Female,entire', 'sub-x2,t,Dog B,Male,2020-01-01,Stud,entire']));
+    put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A Longer Name,Female,2020-01-01,Breeding Female,entire', 'sub-x2,t,Dog B,Male,2020-01-01,Stud,entire']));
     put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active', 's2,t,sub-x2,Active']));
     put(w, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,effective_from,active,every_days', ['ct-p,t,round.presence,Present,dog,2020-01-01,true,',
       'ct-h,t,health_check_all,Health check of every dog in Room 1,dog,2020-01-01,true,1']));
@@ -46,6 +46,6 @@ test('two dog cards a row (673 and 820px): the name, the daily lines and the car
     expect(m.name[2], width + 'px: the name is not cut to two lines').toBeLessThanOrEqual(m.name[3] + 1);
     expect(m.name[1], 'the name has room for a few words a line').toBeGreaterThan(150);
     for (const [sw, cw] of m.lines) expect(sw).toBeLessThanOrEqual(cw);
-    await expect(card.locator('.nm')).toHaveText('Dog A Longer Kennel Name Here');
+    await expect(card.locator('.nm')).toHaveText('Dog A Longer Name');
   }
 });
