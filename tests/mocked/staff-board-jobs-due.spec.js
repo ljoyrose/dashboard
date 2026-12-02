@@ -16,8 +16,11 @@ const TYPES = [
   J('deep_clean', 'Deep clean', 'area', { every_days: '7' }),
   J('bowls', 'Bowls', 'none', { every_days: '1' })
 ];
-const londonDay = (msAgo) => new Date(Date.now() - msAgo).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-const at = (daysAgo) => londonDay(daysAgo * 86400000) + 'T12:00:00Z';
+// Whole London calendar days back from today's London date (2 Dec 2026: subtracting 40 x 24 hours at 23:10 UTC landed on
+// 00:10 London the NEXT day across the October clock change, so a test run between 23:00 and midnight saw "11 days late").
+const londonToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+const londonDay = (daysAgo) => { const [y, m, d] = londonToday().split('-').map(Number); return new Date(Date.UTC(y, m - 1, d) - daysAgo * 86400000).toISOString().slice(0, 10); };
+const at = (daysAgo) => londonDay(daysAgo) + 'T12:00:00Z';
 const LOGS = [
   { id: 'clg-old-1', check_type_id: 'cty-full_groom', subject_id: 'dog-a', outcome: 'ok', taken_at: at(2), happened_at: at(2) },     // done 2 days ago
   { id: 'clg-old-2', check_type_id: 'cty-full_groom', subject_id: 'dog-b', outcome: 'ok', taken_at: at(60), happened_at: at(60) },   // late
@@ -100,10 +103,10 @@ test('Board jobs due list shows Late since the day it became late for a job 120 
   await page.goto('cdhub/staff/#m/jobs');
   const card = page.locator('[data-due-job="full_groom"]');
   await card.getByRole('button', { name: 'Full groom: 2 dogs due, 2 late' }).click();
-  await expect(card.locator('[data-due-item="dog-a"] [data-due-state]')).toHaveText('Late since ' + words(londonDay(120 * 86400000)));
+  await expect(card.locator('[data-due-item="dog-a"] [data-due-state]')).toHaveText('Late since ' + words(londonDay(120)));
   await expect(card.locator('[data-due-item="dog-b"] [data-due-state]')).toHaveText('12 days late');
   await expect(card.locator('[data-due-item]').first()).toHaveAttribute('data-due-item', 'dog-a');   // still sorted by the true days late
-  await expect(card.getByRole('checkbox', { name: 'Dog A' })).toHaveAccessibleName('Dog A: Late since ' + words(londonDay(120 * 86400000)));
+  await expect(card.getByRole('checkbox', { name: 'Dog A' })).toHaveAccessibleName('Dog A: Late since ' + words(londonDay(120)));
 });
 
 test('Board jobs weight job sends each dog its own amount, and a ticked dog with no amount is not sent and is named @regression @live', async ({ page }) => {
@@ -126,7 +129,7 @@ test('Board jobs weight job sends each dog its own amount, and a ticked dog with
 
 /* The owner 2 Dec 2026 (G): a dog weighed on the weights table (BLD-weight) has its Weight and condition done for that day */
 test('a dog weighed on the weights table is not due for weight and condition on the Board list @regression @live', async ({ page }) => {
-  const weighed = londonDay(3 * 86400000);
+  const weighed = londonDay(3);
   await setup(page, { weight: [{ id: 'wgt-1', subject_id: 'dog-a', performed_on: weighed, weight_kg: '20.5' }] });
   await page.goto('cdhub/staff/#m/jobs');
   const card = page.locator('[data-due-job="weight_condition"]');
