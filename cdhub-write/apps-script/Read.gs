@@ -20,6 +20,7 @@
  *         own_rows_days<=N      only rows this person entered, from the last N days
  *         key_prefix=<p>        only rows whose key column starts with <p> (e.g. key_prefix=job. on breeding_rule:
  *                               staff phones read the job.* owner settings and nothing else; 15 Nov 2026, SOPJOBS S8)
+ *         key_in=<a>|<b>        only rows whose key column is exactly one of these (2 Dec 2026: links, key_in=member_of)
  *         key_prefix=<p>|<q>    several prefixes in one rule, up to 10, joined by | (22 Nov 2026: staff also need
  *                               the size rows, e.g. key_prefix=job.|size_from_kg.|size_colour.|size_label.); a row
  *                               whose key starts with any of them is shown, every other row stays hidden
@@ -44,6 +45,10 @@ function parseScope_(cond, rd) {
   if (cond === '') return { kind: 'all', rank: 2 };
   var kp = /^key_prefix=([a-z][a-z0-9_]{0,39}\.(?:\|[a-z][a-z0-9_]{0,39}\.){0,9})$/.exec(cond);
   if (kp) { var ps = kp[1].split('|'); return rd.keyCol ? { kind: 'prefix', prefix: ps[0], prefixes: ps, rank: 1 } : null; }
+  // 2 Dec 2026: key_in=<a>|<b> shows only rows whose key column is exactly one of the values (links: key_in=member_of,
+  // so staff phones read dog groups and no photo, document or placement links). Needs a keyCol; else refused.
+  var ki = /^key_in=([a-z][a-z0-9_]{0,39}(?:\|[a-z][a-z0-9_]{0,39}){0,9})$/.exec(cond);
+  if (ki) return rd.keyCol ? { kind: 'exact', values: ki[1].split('|'), rank: 1 } : null;
   var m = /^(own_rows_days|rows_days)<=(\d{1,3})$/.exec(cond);
   if (!m) return null;
   var days = parseInt(m[2], 10);
@@ -274,6 +279,7 @@ function sinkRead_(req) {
     if (hasTenantCol && r.tenant_id !== tenant) continue;
     if (sc.kind === 'own' && r[rd.authorCol] !== who.who) continue;
     if (sc.kind === 'prefix' && !sc.prefixes.some(function (p) { return String(r[rd.keyCol] || '').indexOf(p) === 0; })) continue;
+    if (sc.kind === 'exact' && sc.values.indexOf(String(r[rd.keyCol] || '')) < 0) continue;
     if (sc.kind === 'own' || sc.kind === 'recent') {
       var t = Date.parse(r[rd.dateCol]);
       if (isNaN(t) || t < cutoff) continue;
@@ -299,7 +305,7 @@ function sinkRead_(req) {
   step('filter');
   return {
     table: key, fields: fields, rows: rows, count: rows.length, truncated: truncated, role: who.role, name: who.who,   // the caller's own role and name (Welcome line, buttons); never anyone else's
-    scope: sc.kind === 'all' ? 'all rows' : sc.kind === 'prefix' ? 'the ' + sc.prefixes.join('*, ') + '* rows' : (sc.kind === 'own' ? 'your own rows from the last ' + sc.days + ' days' : 'rows from the last ' + sc.days + ' days'),
+    scope: sc.kind === 'all' ? 'all rows' : sc.kind === 'prefix' ? 'the ' + sc.prefixes.join('*, ') + '* rows' : sc.kind === 'exact' ? 'the ' + sc.values.join(', ') + ' rows' : (sc.kind === 'own' ? 'your own rows from the last ' + sc.days + ' days' : 'rows from the last ' + sc.days + ' days'),
     as_of: londonIso_(now)
   };
 }
