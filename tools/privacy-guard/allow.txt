@@ -5,5 +5,5 @@
 email lisa@puppyclassroom.com config.js
 drive config.js
 # the two minified pdf.js files, as published (minified code matches the email / id patterns by chance); their LICENSE and README are still scanned
-path cdhub/vendor/pdfjs/*/pdf.min.mjs
-path cdhub/vendor/pdfjs/*/pdf.worker.min.mjs
+path cdhub/vendor/pdfjs/6.5.438/pdf.min.mjs
+path cdhub/vendor/pdfjs/6.5.438/pdf.worker.min.mjs
