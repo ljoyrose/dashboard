@@ -401,7 +401,7 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     expect(sent[0].fields.period_start).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00[+-]\d{2}:\d{2}$/);
     expect(sent[0].request_id).toMatch(/^cd[0-9a-f]{24}$/);
     await mx.fill('14.3'); await mx.blur();                         // a saved reading is never changed from here
-    await expect(msg).toContainText('already saved');
+    await expect(msg).toContainText(/already saved|Saved\. Amend to correct it/);   // staff wording, or the owner's Amend (2 Dec 2026)
     expect(sent.length).toBe(1);
   });
 
