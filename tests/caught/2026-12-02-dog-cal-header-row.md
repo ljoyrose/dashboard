@@ -1,0 +1,1 @@
+| 2 Dec 2026 | On a 390px phone the dog card month calendar title, month, year and buttons wrapped onto two ragged lines and squeezed the title | "the month calendar controls sit on one row under the title" (tests/phone/cdhub-dog-daily-wrap.spec.js) |
