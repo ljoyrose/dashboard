@@ -1,1 +1,1 @@
-| 2 Dec 2026 | Dog card jobs had no grouping by job group | "groups by check_type.group; a job with none goes under Other jobs, last; a daily job with none under Daily checks" (tests/dog-days/dog-jobs.test.js) |
+| 2 Dec 2026 | Dog card jobs had no grouping by job group | node test in tests/dog-days/dog-jobs.test.js: groups by check_type.group; a job with none goes under Other jobs, last; a daily job with none under Daily checks @regression |
