@@ -595,6 +595,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
  .tcorr-form input{width:100%;min-width:0;box-sizing:border-box;min-height:var(--house-btn)}
  .tcorr-form>.tc-why-l,.tcorr-form>.tc-msg{grid-column:1/-1}
  .tcorr-form>.tc-send{grid-column:1/-1;justify-self:start}
+ #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend the words, any hint, then Amend stack: Amend never sits over the hint and always starts at the same place */
 }
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
@@ -755,6 +756,9 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .meds .med-months{display:flex;flex-direction:column;gap:6px}
 .meds .med-mon{border:1px solid var(--line);border-radius:var(--radius)}
 .meds .med-mon>summary{display:flex;justify-content:space-between;gap:8px;padding:0 10px;min-height:40px;align-items:center;cursor:pointer;font-weight:600}
+/* 2 Dec 2026 (usability guard): a fold's heading line is a house tap (44px for a finger, 36px for a mouse); the medicine months keep
+   at least their 40px. "All figures" keeps its triangle (line-height, not flex). Screen only. */
+@media screen{.meds .med-mon>summary{min-height:max(40px,var(--house-btn))}details.allfig>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer}}
 .meds .med-dose{padding:6px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .meds .med-sub{font-size:.85em}
 .meds .med-acts{display:flex;gap:4px;flex-wrap:wrap}
