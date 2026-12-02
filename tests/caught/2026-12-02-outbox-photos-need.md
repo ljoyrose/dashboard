@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A photo kept on the phone while its reading is not typed was not counted in the outbox line | "a photo whose reading is not typed yet counts in the outbox line and says to type the reading; it stays after a reload" (tests/mocked/cdhub-outbox-photos.spec.js) |
