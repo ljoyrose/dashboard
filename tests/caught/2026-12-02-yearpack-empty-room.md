@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Registers audit: the year pack temperatures sheet left out a room that was marked empty on the day it checks which rooms are in use, so its readings earlier that month and its empty days were missing | "year pack: a room marked empty on the month check day stays on the sheet, its empty days say empty @regression" (tests/mocked/history-temps-print-shapes.spec.js) |
