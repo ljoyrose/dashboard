@@ -251,6 +251,7 @@ function sinkPrefetch_(spec, req, nowMs) {
       store_readSetting_(TABLES.check_type.file, false);
       store_readSetting_('BLD-check_setting.csv', false);
       if (TABLES.check_field) store_readSetting_(TABLES.check_field.file, false);
+      if (req.action === 'add_site' || req.action === 'add_session') store_readOnce_(TABLES.occupancy.file, false);   // who is in which room (site_rooms)
     }
     var pre = Object.create(spec);
     pre.lookups = (spec.lookups || []).filter(function (lk) { return lk.file !== spec.file; });
