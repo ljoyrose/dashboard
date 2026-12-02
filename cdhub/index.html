@@ -570,6 +570,17 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
  .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}
  .tmp>.tmsg{grid-column:1}.tmp>.tphoto{grid-column:2;justify-self:start}
 }
+/* AMEND HAS THE WHOLE ROW (the owner 2 Dec 2026, a folding phone: after Amend the max box was a sliver at the card edge and
+   could not be typed in). The form drops under the reading, across the card: min and max side by side at full width, then
+   why, then Send. The reading's own boxes do not move. Screen only. */
+@media screen{
+ .tmp>.tmsg.tmsg-amend{grid-column:1/-1}
+ .tcorr-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;max-width:32em;margin-top:4px}
+ .tcorr-form>label{display:flex;flex-direction:column;gap:2px;min-width:0}
+ .tcorr-form input{width:100%;min-width:0;box-sizing:border-box;min-height:var(--house-btn)}
+ .tcorr-form>.tc-why-l,.tcorr-form>.tc-msg{grid-column:1/-1}
+ .tcorr-form>.tc-send{grid-column:1/-1;justify-self:start}
+}
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
 
@@ -6998,7 +7009,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(sw){ if(msgEl) msgEl.textContent=window.BLDTempPair.message; return; }
  var startH=slot==='am'?'00':'12', ps=isoAt(date,startH);
  if(have.at&&msgEl) Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
- if(have.at){ if(msgEl) msgEl.textContent='already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'; return; }
+ if(have.at){ if(msgEl) msgEl.textContent=sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'; return; }
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ if(msgEl) msgEl.textContent=slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'; return; }
  if(t.min===''||t.max===''){ if(msgEl) msgEl.textContent='type '+(t.min===''?'min':'max')+' too, then it saves'; return; }
  if(t.busy) return; t.busy=true;
@@ -7024,13 +7035,14 @@ function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
  msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
 }
 function tempCorrectForm(msgEl,areaId,slot,th,have,date){
- var box=document.createElement('span'); box.className='tcorr-form';
+ var box=document.createElement('span'); box.className='tcorr-form'; msgEl.classList.add('tmsg-amend');
  var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
  var mn=mk('tc-min','Amended lowest',have.min), mx=mk('tc-max','Amended highest',have.max), why=mk('tc-why','Why it is wrong','');
  why.placeholder='Why it is wrong';
  var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send amendment';
  var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
- [mn,mx,why,go,out].forEach(function(x){ box.appendChild(x); box.appendChild(document.createTextNode(' ')); });
+ var lab=function(text,inp,cls){ var l=document.createElement('label'); if(cls) l.className=cls; var t=document.createElement('span'); t.className='mut'; t.textContent=text; l.appendChild(t); l.appendChild(inp); return l; };
+ [lab('Min',mn),lab('Max',mx),lab('Why',why,'tc-why-l'),go,out].forEach(function(x){ box.appendChild(x); box.appendChild(document.createTextNode(' ')); });
  msgEl.textContent=''; msgEl.appendChild(box); mn.focus();
  go.addEventListener('click',async function(){
   var a=temp1dp(mn.value), z=temp1dp(mx.value), reason=why.value.trim();

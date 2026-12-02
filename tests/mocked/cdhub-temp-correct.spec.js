@@ -36,7 +36,7 @@ test('owner Correct on a saved reading sends corrects_id and shows it waiting fo
   const saved = sent.find((b) => b.table === 'area_reading' && b.action === 'add');
   expect(saved, 'the reading was saved first').toBeTruthy();
   await mn.fill('19.0'); await mn.blur();
-  await expect(msg).toContainText('already saved. Wrong? Tell');   // the staff wording stays as it was
+  await expect(msg).toContainText('Saved. Amend to correct it (the original is kept).');   // the owner is never told to tell themselves (2 Dec 2026)
   await msg.getByRole('button', { name: 'Amend' }).click();
   await expect(msg.locator('.tc-min')).toHaveValue('18.0');
   await msg.locator('.tc-min').fill('17.5');

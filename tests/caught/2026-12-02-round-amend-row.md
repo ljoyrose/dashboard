@@ -1,0 +1,1 @@
+| 2 Dec 2026 | On a folding phone open, Amend on a saved room reading squeezed the max box to a sliver at the card edge, so max could not be typed | "${width}px ${slot}: after Amend, min and max are full width and editable, the reading boxes stay put, and the correction carries corrects_id" (tests/mocked/cdhub-round-amend.spec.js) |
