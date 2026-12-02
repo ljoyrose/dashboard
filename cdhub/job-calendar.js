@@ -301,7 +301,7 @@
     + '.jcal-ok svg,.jd svg{width:16px;height:16px}.jdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:10px}.jdh{font-size:10px;color:var(--muted);text-align:center}'
     + '.jd{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:10px;color:var(--ink)}'
     + '.jd.blank{background:transparent;box-shadow:none}.jd.future,.jd.before{opacity:.4}.jd.done,#jobCals button.jd.done{background:var(--ljr-5);box-shadow:none;color:#fff}'
-    + '.jd.part,#jobCals button.jd.part{box-shadow:inset 0 0 0 2px var(--ljr-3);background:var(--ljr-3-tint);color:var(--ink)}.jd.missed,#jobCals button.jd.missed{background:transparent;box-shadow:inset 0 0 0 2px var(--ljr-2);position:relative;color:var(--ink)}.jd.missed::after{content:"\\2715";position:absolute;top:1px;right:2px;font-size:8px;line-height:1;font-weight:700;color:var(--ljr-2-text)}.jd.due{box-shadow:inset 0 0 0 2px var(--line)}.jd.today{outline:2px solid var(--ink);outline-offset:-2px}'
+    + '.jd.part,#jobCals button.jd.part{box-shadow:inset 0 0 0 2px var(--ljr-3);background:var(--ljr-3-tint);color:var(--ink)}.jd.missed,#jobCals button.jd.missed{background:transparent;box-shadow:inset 0 0 0 2px var(--ljr-2);position:relative;color:var(--ink)}.jd.missed::after{content:"\\2715";position:absolute;top:1px;right:2px;font-size:8px;line-height:1;font-weight:700;color:var(--ljr-2-text)}.jd.due{box-shadow:inset 0 0 0 2px var(--line)}.jd.away{background:transparent;box-shadow:none;outline:2px dashed var(--muted);outline-offset:-2px}.jd.concern{position:relative}.jd.concern::after{content:"!";position:absolute;top:1px;right:3px;line-height:1;font-weight:700;color:var(--ljr-3)}.jd.today{outline:2px solid var(--ink);outline-offset:-2px}'
     + 'button.jd{border:0;padding:0;margin:0;font-family:inherit;font-size:inherit;line-height:inherit;-webkit-appearance:none;appearance:none;cursor:pointer;position:relative;min-width:0}.jd.open{outline:3px solid var(--ink);outline-offset:-3px}'
     + '.jcam{position:absolute;right:1px;bottom:1px;width:12px;height:12px;border-radius:50%;background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center}.jcam svg{width:9px;height:9px}'
     + '.jvet{position:absolute;left:1px;top:1px;width:12px;height:12px;border-radius:50%;background:var(--ljr-6);color:#fff;display:flex;align-items:center;justify-content:center}.jvet svg{width:8px;height:8px}.jvet.jkey{position:static;display:inline-flex;width:16px;height:16px}'
@@ -436,13 +436,17 @@
      one pass kept until the rows change, so a card with six years of rows costs no extra read and no re-count. */
   var DIDX = { logs: null, n: -1, types: null, out: null };
   var NOTE_WORD = { not_here: 'not here', concern: 'concern', not_done: 'not done', part_done: 'part done', missed: 'missed' };
+  /* A dated note saved from a dog or litter card (dog_note / litter_note, outcome recorded) is a note, not a daily job: it
+     has no every_days, so it showed as a daily line "Dog note today not yet" (2 Dec 2026). Kept out of the daily lines. */
+  var NOTE_TYPES = { dognote: 1, litternote: 1 };
   function dogIndex(v) {
     var logs = v.logs || [];
     if (DIDX.logs === logs && DIDX.n === logs.length && DIDX.types === v.types) return DIDX.out;
     var keyOf = {}, label = {}, every = {}, since = {}, replaced = {}, dogs = {}, any = {};
     (v.types || []).forEach(function (t) {
       if (!t || !t.id) return;
-      var k = Due.canonKey(t.type_key || t.id); keyOf[t.id] = k;
+      var k = Due.canonKey(t.type_key || t.id); if (NOTE_TYPES[k]) return;
+      keyOf[t.id] = k;
       if (!since[k] || String(t.effective_from || '') >= since[k]) { since[k] = String(t.effective_from || ''); label[k] = t.label || t.type_key || 'Check'; every[k] = Due.everyDays(t.every_days); }
     });
     logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
@@ -456,11 +460,15 @@
         var b = String(p).split(':'), id = String(b[0] || '').trim();
         if (id) ex[id] = { word: String(b[1] || '').trim(), text: Show.human(b.slice(2).join(':')) };
       });
-      function slot(id) { var a = dogs[id] = dogs[id] || {}; return a[k] = a[k] || { days: {}, lines: {}, notes: [], first: '', last: '' }; }
+      function slot(id) { var a = dogs[id] = dogs[id] || {}; return a[k] = a[k] || { days: {}, away: {}, flag: {}, lines: {}, notes: [], first: '', last: '' }; }
+      /* 2 Dec 2026: a concern is a check that was done (it found something), so the day is done and the concern is a note;
+         "not here" (the dog was off site) is not a miss and not counted; only being left out, not done or part done is. */
       function mark(id, own) {
         id = String(id || '').trim(); if (!id) return;
         var s = slot(id), e = ex[id], word = e ? e.word : (own && SKIP[l.outcome] ? l.outcome : own && l.outcome === 'concern' ? 'concern' : '');
-        if (!e && !(own && SKIP[l.outcome])) s.days[d] = 1;
+        if (word === 'concern') { s.days[d] = 1; s.flag[d] = 1; }
+        else if (word === 'not_here') s.away[d] = 1;
+        else if (!e && !(own && SKIP[l.outcome])) s.days[d] = 1;
         if (word) s.notes.push({ key: k, iso: d, at: line.at, word: NOTE_WORD[word] || word.replace(/_/g, ' '), text: e ? e.text : line.note, by: line.by });
         (s.lines[d] = s.lines[d] || []).push({ by: line.by, at: line.at, note: e ? e.text : line.note, word: word ? (NOTE_WORD[word] || word.replace(/_/g, ' ')) : '' });
         if (!s.first || d < s.first) s.first = d;
@@ -475,12 +483,14 @@
     return DIDX.out;
   }
   function addDays(iso, n) { var t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
-  /** A day for one dog and one job: done (this dog was recorded), missed (the job was recorded that day, this dog was not,
-      or was marked not here / not done), none (no record of the job at all that day: the site's miss, shown on Compliance). */
+  /** A day for one dog and one job: done (this dog was recorded, a concern included), away (marked not here: not a miss),
+      missed (the job was recorded that day and this dog was left out, or marked not done / part done), none (no record of
+      the job at all that day: the site's miss, shown on Compliance). */
   function dogDay(ix, s, k, iso, today) {
     if (iso > today) return 'future';
     if (!s.first || iso < s.first) return 'before';
     if (s.days[iso]) return 'done';
+    if (s.away[iso]) return 'away';
     if (iso === today) return 'due';
     return ix.any[k] && ix.any[k][iso] ? 'missed' : 'none';
   }
@@ -491,14 +501,14 @@
     var ix = dogIndex(v), mine = ix.dogs[dogId] || {}, today = v.today, out = [];
     Object.keys(mine).forEach(function (k) {
       if (ix.every[k] > 1) return;
-      var s = mine[k], from = s.first > addDays(today, -29) ? s.first : addDays(today, -29), done = 0, of = 0, lastMissed = '';
+      var s = mine[k], from = s.first > addDays(today, -29) ? s.first : addDays(today, -29), done = 0, of = 0, away = 0, lastMissed = '';
       for (var iso = from; iso <= today; iso = addDays(iso, 1)) {
         var st = dogDay(ix, s, k, iso, today);
-        if (st === 'done') { done++; of++; } else if (st === 'missed') of++;
+        if (st === 'done') { done++; of++; } else if (st === 'missed') of++; else if (st === 'away') away++;
       }
       var stop = s.first > addDays(today, -366) ? s.first : addDays(today, -366);
       for (var b = addDays(today, -1); b >= stop; b = addDays(b, -1)) if (dogDay(ix, s, k, b, today) === 'missed') { lastMissed = b; break; }
-      out.push({ key: k, label: ix.label[k] || k, today: !!s.days[today], done: done, of: of, lastMissed: lastMissed, last: s.last });
+      out.push({ key: k, label: ix.label[k] || k, today: !!s.days[today], done: done, of: of, away: away, lastMissed: lastMissed, last: s.last });
     });
     out.sort(function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; });
     var notes = [];
@@ -517,9 +527,9 @@
     for (var i = 0; i < lead; i++) cells += '<span class="jd blank"></span>';
     for (var d = 1; d <= len; d++) {
       var iso = ym + '-' + (d < 10 ? '0' : '') + d, st = dogDay(ix, s, key, iso, v.today), lines = s.lines[iso] || [];
-      var word = st === 'done' ? 'done' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'none' ? 'no record that day' : '';
+      var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'not here' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'none' ? 'no record that day' : '';
       var label = (v.dmy ? v.dmy(iso) : iso) + (word ? ': ' + word : '');
-      var cls = 'jd ' + (st === 'none' ? 'before' : st) + (iso === v.today ? ' today' : '') + (openIso === iso ? ' open' : '');
+      var cls = 'jd ' + (st === 'none' ? 'before' : st) + (st === 'done' && s.flag[iso] ? ' concern' : '') + (iso === v.today ? ' today' : '') + (openIso === iso ? ' open' : '');
       var face = st === 'done' ? TICK : '<i>' + d + '</i>';
       cells += lines.length
         ? '<button type="button" class="' + cls + '" data-dday-day="' + iso + '" title="' + e(label) + '" aria-label="' + e(label + '. Open') + '">' + face + '</button>'
