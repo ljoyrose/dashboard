@@ -627,12 +627,15 @@ var TABLES = {
       planned_at:          { type: 'text' },
       outcome:             { type: 'enum', values: ['given', 'late', 'not_given'] },
       outcome_reason:      { type: 'text' },
-      prescription_id:     { type: 'text' }   // 1 Dec 2026 (PR 3): the vet prescription this dose was given under
+      prescription_id:     { type: 'text' },   // 1 Dec 2026 (PR 3): the vet prescription this dose was given under
+      // kept only for an owner's import (source "import: ..."); every other save is stamped with who saves (see stamp)
+      given_by:            { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
     // Optional columns after the 22 above, in this order: request_id, then corrects_id and change_reason (moreColumns).
     // The live header may stop after any of them; a field whose column is missing is refused, never dropped.
-    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'prescription_id'],
+    // saved_by (last) is never input: stamp sets it, so a header without it simply leaves it out.
+    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'prescription_id', 'saved_by'],
     checkAgainst: function (row, records, errors) {
       if (row.course_id && !ID_RE_.test(row.course_id)) errors.course_id = 'That is not a valid id.';
       if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
@@ -656,7 +659,13 @@ var TABLES = {
     // Optional 23rd column 'request_id' (after end_reason): once the owner adds that header, every row keeps the request
     // id it was saved with and a resend of any age is answered as saved, not written twice (Sink.gs, requestIdCol).
     requestIdCol: 'request_id',
-    stamp: function (row, ctx) { row.given_by = ctx.who; },
+    // 1 Dec 2026 (Overseer ruling): given_by sent with the dose is kept only when the owner imports (source "import: ...");
+    // any other save, and every staff save, has given_by = who saves. saved_by always records who saved.
+    stamp: function (row, ctx) {
+      var keep = ctx.role === 'OWNER' && /^import:/.test(String(row.source || '')) && String(row.given_by || '').trim() !== '';
+      if (!keep) row.given_by = ctx.who;
+      row.saved_by = ctx.who;
+    },
     checkRow: function (row, errors) {
       if (!errors.given_on && row.given_on && row.given_on > todayLondon_(new Date())) errors.given_on = 'That date is in the future.';
       // 1 Dec 2026 (owner decision c): a batch past its use-by on the day given is refused, not only warned. A Remove

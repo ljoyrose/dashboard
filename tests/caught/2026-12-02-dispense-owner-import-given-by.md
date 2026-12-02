@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A medicines import saved every dose as given by whoever pressed Import, losing who gave it on the paper record; the owner's import now keeps the file's given_by and the saver goes in saved_by | node test in cdhub-write/tests/dispense.test.js: an owner import keeps the file's given_by and records the saver in saved_by @regression |
