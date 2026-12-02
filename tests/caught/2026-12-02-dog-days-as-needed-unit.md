@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Dog card daily lines counted a job with a blank every_days as daily, so one flea and worm treatment record showed today not yet and 1/1 last 30 days | node test in tests/dog-days/dog-days.test.js: an as needed job (blank every_days) is listed apart with its last date, not as a daily line; Present and an every 1 job are unchanged @regression |

@@ -6,7 +6,7 @@ const J = require('../../cdhub/job-calendar.js');
 
 const TODAY = '2026-12-01';
 const types = [{ id: 'ct-p', type_key: 'round.presence', label: 'Present', effective_from: '2020-01-01' },
-  { id: 'ct-h', type_key: 'health_check_all', label: 'Health check', effective_from: '2020-01-01' }];
+  { id: 'ct-h', type_key: 'health_check_all', label: 'Health check', effective_from: '2020-01-01', every_days: '1' }];   // Present: blank, as live
 function day(iso, n) { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 function sixYears(skip) {
   const logs = [];
@@ -65,7 +65,8 @@ test('a job done every 2 days or more is not a daily line on the card (it showed
   logs.push({ id: 'c1', check_type_id: 'ct-chip', subject_id: 'dog-a', outcome: 'ok', happened_at: day(TODAY, -100) + 'T09:00:00Z' });
   logs.push({ id: 'g1', check_type_id: 'ct-g', subject_id: 'dog-a', outcome: 'ok', happened_at: day(TODAY, -2) + 'T09:00:00Z' });
   const s = J.dogSummary({ types: t2, logs, today: TODAY, esc: (x) => String(x), dmy: (x) => x }, 'dog-a');
-  assert.deepEqual(s.lines.map((l) => l.label).sort(), ['Bedding', 'Health check', 'Present']);   // a blank every_days stays
+  assert.deepEqual(s.lines.map((l) => l.label).sort(), ['Health check', 'Present']);   // a blank every_days is as needed (2 Dec 2026)
+  assert.deepEqual(s.asNeeded.map((l) => [l.label, l.last]), [['Bedding', day(TODAY, -2)]]);
 });
 
 // 2 Dec 2026: a health check that found a concern was still done; a dog marked not here was off site, not missed; a dog
@@ -94,4 +95,24 @@ test('a dog note is not a daily job line @regression', () => {
   const logs = sixYears().slice(0, 60).concat([{ id: 'n1', check_type_id: 'ct-n', subject_id: 'dog-a', outcome: 'recorded', note: 'ate well', how_recorded: 'typed', happened_at: day(TODAY, -2) + 'T10:00:00Z' }]);
   const s = J.dogSummary({ types: tt, logs, today: TODAY, esc: String, dmy: (x) => x }, 'dog-a');
   assert.deepEqual(s.lines.map((l) => l.label).sort(), ['Health check', 'Present']);
+});
+
+// 2 Dec 2026: a blank every_days is an as needed job (flea and worm treatment, full shave, medicine). One record showed a
+// daily line "Flea, worm and tapeworm treatment today not yet · 1/1 last 30 days". Present (round.presence) has a blank
+// every_days too and is daily: the round writes it.
+test('an as needed job (blank every_days) is listed apart with its last date, not as a daily line; Present and an every 1 job are unchanged @regression', () => {
+  const tt = types.concat([
+    { id: 'ct-par', type_key: 'parasites', label: 'Flea, worm and tapeworm treatment', effective_from: '2020-01-01', every_days: '' },
+    { id: 'ct-sh', type_key: 'full_shave', label: 'Full shave', effective_from: '2020-01-01', every_days: '' }]);
+  const logs = sixYears().slice(0, 60).concat([
+    { id: 'pa1', check_type_id: 'ct-par', subject_id: 'dog-a', outcome: 'ok', happened_at: day(TODAY, -3) + 'T10:00:00Z' },
+    { id: 'sh1', check_type_id: 'ct-sh', subject_id: 'dog-a', outcome: 'concern', note: 'matted coat', happened_at: day(TODAY, -4) + 'T10:00:00Z' }]);
+  const s = J.dogSummary({ types: tt, logs, today: TODAY, esc: String, dmy: (x) => x }, 'dog-a');
+  assert.deepEqual(s.lines.map((l) => l.label).sort(), ['Health check', 'Present']);
+  assert.deepEqual(s.lines.map((l) => l.key).sort(), ['healthcheckall', 'roundpresence']);
+  assert.deepEqual(s.asNeeded, [{ key: 'parasites', label: 'Flea, worm and tapeworm treatment', last: day(TODAY, -3) },
+    { key: 'fullshave', label: 'Full shave', last: day(TODAY, -4) }]);
+  const p = s.lines.find((l) => l.key === 'roundpresence'), h = s.lines.find((l) => l.key === 'healthcheckall');
+  assert.deepEqual([p.today, p.done, p.of, h.today, h.done, h.of], [true, 30, 30, true, 30, 30]);
+  assert.deepEqual(s.notes.map((n) => [n.key, n.word, n.text]), [['fullshave', 'concern', 'matted coat']]);   // still under Recent notes
 });
