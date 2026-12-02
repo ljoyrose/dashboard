@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Home did not say when a repeating job was late for some dogs, rooms or litters; it showed only on Compliance | "a late deep clean (2 rooms) and a late nails job (3 dogs) show as two Home lines that open Compliance Jobs" (tests/mocked/cdhub-home-late-jobs.spec.js) |

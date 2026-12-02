@@ -386,3 +386,41 @@ test('a job that asks an amount takes each ticked dog its own amount; a blank on
   const shared = V.tapPlans(v, 'weight_condition', [{ kind: 'dog', id: 'd1' }], { amount: '9.5' }, '2026-11-25', NOW);   // one dog: the shared box still works
   assert.equal(shared.plans[0].fields.amount, '9.5');
 });
+
+test('a dog counts from the day it came: one that arrived 3 days ago is not late for a 30-day job, in the table and Due list (2 Dec 2026) @regression', () => {
+  const subjects = [
+    { id: 'sub-test-a', area_id: 'area-a', kind: 'adult', dob: '2021-01-01' },
+    { id: 'sub-test-n', area_id: 'area-a', kind: 'adult', dob: '2021-01-01' }
+  ];
+  const occupancy = [
+    { subject_id: 'sub-test-a', area_id: 'area-a', moved_in: '2025-01-01' },
+    { subject_id: 'sub-test-n', area_id: 'area-a', moved_in: '2026-11-29' }
+  ];
+  const statuses = [{ subject_id: 'sub-test-a', state: 'active' }, { subject_id: 'sub-test-n', state: 'active' }];
+  const types = [
+    Object.assign(T('nails', 'dog', '30'), { label: 'Nails', effective_from: '2025-06-01' }),
+    Object.assign(T('health_all', 'none', '30'), { label: 'Health', site_scope: 'per_dog', effective_from: '2025-06-01' })
+  ];
+  const v = { today: '2026-12-02', logs: [], litters: [], types, dogs: subjects, subjects, occupancy, statuses, areas: [{ id: 'area-a', kind: 'room' }], rules: [] };
+  const nails = V.summary(v).find((r) => r.key === 'nails');
+  assert.deepEqual([nails.late, nails.ok], [1, 1]);
+  assert.deepEqual(V.dueItems(v, types[0]).map((x) => x.id), ['sub-test-a']);
+  assert.deepEqual(V.lateJobs(v).map((r) => [r.key, r.late, r.kind]), [['health_all', 1, 'dog'], ['nails', 1, 'dog']]);
+  // with no occupancy given, the old count (from the job start) is kept
+  const bare = Object.assign({}, v, { occupancy: undefined, today: '2026-12-02' });
+  assert.equal(V.summary(bare).find((r) => r.key === 'nails').late, 2);
+});
+
+test('Home late jobs: repeating jobs only, late targets only, most late first (2 Dec 2026) @regression', () => {
+  const dogs = [{ id: 'sub-test-a', area_id: 'area-a' }, { id: 'sub-test-b', area_id: 'area-b' }];
+  const types = [
+    Object.assign(T('deep_clean', 'area', '14'), { label: 'Deep clean', effective_from: '2025-06-01' }),
+    Object.assign(T('daily_clean', 'area', '1'), { label: 'Daily clean', effective_from: '2025-06-01' }),
+    Object.assign(T('box_flea', 'litter', '7'), { label: 'Whelping box flea check', effective_from: '2025-06-01' }),
+    Object.assign(T('new_job', 'dog', '30'), { label: 'New job', effective_from: '2026-11-20' })   // never done, not late yet
+  ];
+  const v = { today: '2026-12-02', logs: [{ id: 'l1', check_type_id: 'cty-deep_clean', area_id: 'area-b', outcome: 'ok', taken_at: '2026-12-01T09:00:00Z' }], litters: [{ id: 'lit-1', dob: '2026-10-01' }], types, dogs, areas: [{ id: 'area-a' }, { id: 'area-b' }, { id: 'area-c' }], rules: [] };
+  assert.deepEqual(V.lateJobs(v).map((r) => r.label + ':' + r.late + ':' + r.kind), ['Deep clean:2:room', 'Whelping box flea check:1:litter']);
+  const fresh = Object.assign({}, v, { logs: [], types: [types[1], types[3]] });
+  assert.deepEqual(V.lateJobs(fresh), []);
+});
