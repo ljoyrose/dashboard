@@ -138,7 +138,7 @@ test('a history with no links or files still draws', () => {
 });
 
 test('Compliance counts a breeding-only job for breeding dogs only', () => {
-  const types = [Object.assign(T('fit_to_breed', 'dog', '365'), { only_groups: 'breeding' })];
+  const types = [Object.assign(T('fit_to_breed', 'dog', '365'), { only_groups: 'breeding', effective_from: '2025-03-02' })];   // never recorded: due a year from its start (2 Dec 2026)
   const links = [{ role: 'member_of', from_table: 'subject', from_id: 'd1', to_table: 'group', to_id: 'breeding', from_date: '2026-01-01', to_date: '' }];
   const v = { today: '2026-03-02', types, logs: [], links, litters: [], dogs: [{ id: 'd1', area_id: 'r1' }, { id: 'pup', area_id: 'r1' }], areas: [{ id: 'r1' }] };
   const row = V.summary(v)[0];
@@ -208,7 +208,7 @@ test('every SOP check that is due or not recorded has a record path', () => {
 });
 
 test('a dog job lists every due dog, ticked, with Mark all; an untick is left out of the save', () => {
-  const v = world(job('microchip_check', { label: 'Microchip checked' }));
+  const v = world(job('microchip_check', { label: 'Microchip checked', effective_from: '2025-01-01' }));   // never recorded, set up over a year ago: late
   const html = V.sopHtml(v, 'Microchip Audit');
   assert.match(html, /Mark all due as done today/);
   assert.match(html, /data-sop-tick="microchip_check"[^>]*value="d1"[^>]*checked/);
@@ -275,7 +275,7 @@ test('a room job and a whole-site line each name the place, and a note is requir
 });
 
 test('each Jobs row has a tick and a day that defaults to today, and a dog job keeps a chooser', () => {
-  const v = world(job('microchip_check', { label: 'Chip check' }));
+  const v = world(job('microchip_check', { label: 'Chip check', effective_from: '2025-01-01' }));   // never recorded, set up over a year ago: late
   const html = V.complianceHtml(v, () => '');
   assert.match(html, /data-job-day="microchip_check"[^>]*max="2026-11-25"[^>]*value="2026-11-25"/);
   assert.match(html, /data-job-done="microchip_check"[^>]*aria-label="Done: Chip check"/);
@@ -359,7 +359,7 @@ test('the jobs table counts subjects on site that day, occupied rooms, and own-t
   };
   const row = (key) => V.summary(v).find((r) => r.key === key);
   assert.equal(row('daily_clean').due, 1);
-  assert.equal(row('deep_clean').due, 1);
+  assert.equal(row('deep_clean').late, 1);   // never recorded, every 7 days from 1 Jan: late (2 Dec 2026)
   assert.equal(row('health_check_all').due, 1);
   assert.equal(row('weight').last_done, '2026-11-10');
   const ruled = Object.assign({}, v, { rules: [{ rule_key: 'job.exclude_juvenile.health_check_all', value: 'on', effective_from: '2026-01-01' }], logs: [{ id: 'h1', check_type_id: 'cty-health_check_all', subject_id: 'sub-test-a', outcome: 'ok', taken_at: '2026-11-16T09:00:00Z' }] });
