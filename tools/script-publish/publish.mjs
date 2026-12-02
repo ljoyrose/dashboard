@@ -93,10 +93,22 @@ export function hashTable(repo, versionNumber) {
   return ['', '| file | sha256 |', '|---|---|'].concat(repo.map((f) => '| ' + f.name + (f.type === 'HTML' ? '.html' : f.type === 'JSON' ? '.json' : '.gs') + ' | `' + fileHash(f) + '` |'), ['', 'Version: ' + versionNumber]);
 }
 
+/**
+ * Google's short error code from a failed answer, so the log says WHICH credential is wrong: the sign-in endpoint answers
+ * {"error":"invalid_grant"} (also invalid_client, unauthorized_client), the Apps Script API {"error":{"status":"PERMISSION_DENIED"}}.
+ * Only a plain code is ever returned (letters, digits, _ . -, at most 40): never error_description, never a value.
+ */
+export function googleErrorCode(text) {
+  let j = null;
+  try { j = JSON.parse(text); } catch (e) { return ''; }
+  const e = j && j.error, code = typeof e === 'string' ? e : (e && typeof e === 'object' ? (e.status || '') : '');
+  return /^[A-Za-z0-9_.-]{1,40}$/.test(String(code)) ? String(code) : '';
+}
+
 async function call(fetchFn, url, opts, what) {
   const r = await fetchFn(url, opts);
   const text = await r.text();
-  if (!r.ok) throw new Error(what + ' failed (HTTP ' + r.status + ')');
+  if (!r.ok) { const code = googleErrorCode(text); throw new Error(what + ' failed (HTTP ' + r.status + (code ? ', ' + code : '') + ')'); }
   try { return text ? JSON.parse(text) : {}; } catch (e) { throw new Error(what + ' answered something that is not JSON'); }
 }
 
