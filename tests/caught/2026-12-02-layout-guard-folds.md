@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Content inside a closed fold was never checked for overflow, so a cut-off inside a card could hide until opened | "layout guard at ${width}px: with every fold open, nothing ends past the screen or its card" (tests/mocked/cdhub-layout-guard.spec.js) |
