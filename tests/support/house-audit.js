@@ -100,7 +100,9 @@ function audit(o) {
     if (c[3] > 0.3 && chroma(c) > 45) add('coloured text', e, hex6(c));
   }
   // 5 one control line, 6 button height (36 / 44), on everything you press (not the bottom tabs).
-  const want = o.phone ? R.button.phone : R.button.desktop;
+  // a finger (touch pointer) wants the phone height at any width; a mouse wants the desktop height unless the screen is phone-narrow
+  const touch = matchMedia('(pointer: coarse), (any-pointer: coarse)').matches;
+  const want = o.phone || touch ? R.button.phone : R.button.desktop;
   for (const e of controls) {
     if (bare(e)) continue;
     const s = getComputedStyle(e), r = e.getBoundingClientRect();

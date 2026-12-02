@@ -106,8 +106,14 @@ header.house-head > .house-row, .house-page.house-page { box-sizing: border-box;
 .btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; background: var(--card); line-height: 1.2; }
 .btn[disabled], .btn:disabled { cursor: not-allowed; opacity: .55; }
 /* A touch screen of any width gets the phone tap size (the owner 17 Nov 2026: the folding phone open is 860px wide and its buttons were 36px) */
-@media (max-width: 600px), (pointer: coarse) {
+@media (max-width: 600px), (pointer: coarse), (any-pointer: coarse) {
   .btn, button.pill, a.pill, button.chip, a.chip, .ch, .fbtn, .achip, .more, .undo, .lk, .ico, .copy, .flagb, .subnav a, .seg button, .vsw button { min-height: var(--house-btn-phone); }
+}
+/* TOUCH, NOT WIDTH (2 Dec 2026): a hub's own 36px (written after this file) must not win on a touch screen. html:root lifts
+   these above any hub's one- or two-class rule; a mouse keeps the 36px. Screen only: print keeps its own sizes. */
+@media screen and (pointer: coarse), screen and (any-pointer: coarse) {
+  html:root :is(.btn, button.pill, a.pill, button.chip, a.chip, .ch, .fbtn, .achip, .more, .undo, .copy, .flagb, .subnav a, .seg button, .vsw button, button.tag, a.tag, .sbox, summary#filterSum, label.date, .chk li button, .picker select, input.find) { min-height: var(--house-btn-phone); }
+  html:root :is(.lk, .ico) { min-width: var(--house-btn-phone); min-height: var(--house-btn-phone); height: auto; }
 }
 /* Meaning buttons (the owner's approved picture, 28 Oct): they REST on their own colour line with their icon in that colour
    (yes / approve / done green; no / redo / delete rose). Hover is the same pale grey fill as every other control, with no coloured
