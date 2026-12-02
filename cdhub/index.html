@@ -627,6 +627,12 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dday-notes{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.dday-notes ul{margin:4px 0;padding-left:18px}
 .dday-cal{margin:6px 12px 10px}.dday-cal select{min-height:36px}
 @media print{.dday-cal,.dday-notes button{display:none}}
+.ddue{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.ddue-h{margin-bottom:4px}
+.ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
+.ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
+.ddue .btn,.ddue input{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
+.ddue-msg{margin:4px 0 0}.ddue-msg:empty{display:none}
+@media print{.ddue .ddue-act,.ddue-msg{display:none!important}}
 .dc-more{border-top:1px solid var(--line)}
 .dc-more>.dcs:last-child{border-bottom:0}
 .dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
@@ -2141,6 +2147,63 @@ document.addEventListener('change',function(ev){
  var t=ev.target; if(!t||!t.matches||!t.matches('[data-dday-year]')) return;
  var box=t.closest('[data-k="daily"]'), dog=box&&box.getAttribute('data-dog'); if(!dog) return;
  var ym=t.value+'-'+(DDAY.ym||todayISO()).slice(5,7), now=todayISO().slice(0,7); DDAY.ym=ym>now?now:ym; DDAY.iso=''; ddayRedraw(dog);
+});
+/* JOBS DUE ON THE DOG CARD (1 Dec 2026): a job done every 2 days or more (grooming, nails, weight, microchip) is not a daily
+   line. It is listed here when late, due today or never recorded, from BLDDue.forTarget for this dog with its groups (a job
+   kept to breeding dogs shows only on a breeding dog), with a one-tap Done that saves the same check_log add as Compliance. */
+var DDUE_MSG={};   /* dog id -> {key, label, text}: the last save's line, kept across the redraw */
+function ddueJobs(d){
+ if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off) return [];   /* off site: not this site's job */
+ var code=statusOf(d).code; if(code==='DE'||code==='CL') return [];
+ var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
+ var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''};
+ return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records}).filter(function(j){
+  return j.every_days>1&&(j.status==='late'||j.status==='today'||j.status==='never'); });
+}
+function ddueType(key){ var list=BLDDue.jobsInForce(jobsV().types,todayISO()); for(var i=0;i<list.length;i++) if(list[i].type_key===key) return list[i]; return null; }
+function ddueYes(x){ return String(x).toLowerCase()==='true'; }
+function dogDueHtml(d){
+ var jobs=ddueJobs(d), m=d&&DDUE_MSG[d.id];
+ if(!jobs.length&&!m) return '<div class="dcs ddue" data-k="due" data-dog="'+esc(d&&d.id||'')+'" hidden></div>';
+ var rows=jobs.map(function(j){
+  var t=ddueType(j.type_key)||{}, state=j.status==='late'?'<span class="pill no" data-ddue-state="late">Late by '+j.days_late+' day'+(j.days_late===1?'':'s')+'</span>'
+   :j.status==='today'?'<span class="pill w" data-ddue-state="today">Due today</span>':'<span class="pill" data-ddue-state="never">Never recorded</span>';
+  var ask='';
+  if(ddueYes(t.asks_item)) ask+='<label class="ddue-in">'+esc(t.item_label||'What')+' <input data-ddue-item="'+esc(j.type_key)+'" aria-label="'+esc((t.item_label||'What')+': '+j.label)+'"></label>';
+  if(ddueYes(t.asks_amount)) ask+='<label class="ddue-in">'+esc(t.amount_unit?'Amount ('+t.amount_unit+')':'Amount')+' <input inputmode="decimal" data-ddue-amount="'+esc(j.type_key)+'" aria-label="'+esc((t.amount_unit?'Amount ('+t.amount_unit+')':'Amount')+': '+j.label)+'"></label>';
+  if(ddueYes(t.note_required)) ask+='<label class="ddue-in">'+esc(t.note_label||'Note')+' <input data-ddue-note="'+esc(j.type_key)+'" aria-label="'+esc((t.note_label||'Note')+': '+j.label)+'"></label>';
+  return '<div class="ddue-row" data-ddue="'+esc(j.type_key)+'"><span class="ddue-l"><b>'+esc(j.label)+'</b> '+state+(j.last_done?' <span class="mut">last '+esc(dmyShort(j.last_done))+'</span>':'')+'</span>'
+   +'<span class="ddue-act">'+ask+'<button type="button" class="btn" data-ddue-done="'+esc(j.type_key)+'" aria-label="'+esc('Done: '+j.label)+'">Done</button></span></div>';
+ }).join('');
+ return '<div class="dcs ddue" data-k="due" data-dog="'+esc(d.id)+'"><div class="ddue-h mut">Jobs due</div>'+rows
+  +'<p class="mut ddue-msg" data-ddue-msg role="status">'+(m?esc(m.label)+': '+saveHtml(m.text):'')+'</p></div>';
+}
+function ddueRedraw(dog){ var box=document.querySelector('.dc[data-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"] [data-k="due"]'), d=CD._byId&&CD._byId[dog];
+ if(box&&d) box.outerHTML=dogDueHtml(d); }
+async function ddueDone(btn){
+ var key=btn.getAttribute('data-ddue-done'), box=btn.closest('[data-k="due"]'), dog=box&&box.getAttribute('data-dog'), row=btn.closest('[data-ddue]'); if(!dog||!row) return;
+ var msg=box.querySelector('[data-ddue-msg]'), t=ddueType(key), label=(t&&t.label)||key, extra={};
+ var it=row.querySelector('[data-ddue-item]'), am=row.querySelector('[data-ddue-amount]'), nt=row.querySelector('[data-ddue-note]');
+ if(it) extra.item=it.value.trim(); if(nt) extra.note=nt.value.trim();
+ if(am){ var a=am.value.trim().replace(',','.');
+  if(!a){ if(msg) msg.textContent=label+': type the amount first. Nothing was sent.'; am.focus(); return; }
+  if(!/^\d+(\.\d+)?$/.test(a)||!(parseFloat(a)>0)){ if(msg) msg.textContent=label+': the amount must be a number, like 12.1. Nothing was sent.'; am.focus(); return; }
+  extra.amount=a; }
+ var plan=BLDJobsView.savePlans(jobsV(), key, [{kind:'dog',id:dog}], extra, new Date().toISOString());
+ if(plan.error){ if(msg) msg.textContent=label+': '+plan.error+' Nothing was sent.'; return; }
+ btn.disabled=true;
+ var sent=await sendPlans('ddue:'+dog+':'+key, plan.plans, msg);
+ DDUE_MSG[dog]={key:key,label:label,text:sent.message};
+ ddueRedraw(dog);
+ if(!sent.ok){ var again=document.querySelector('.dc[data-dog="'+CSS.escape(dog)+'"] [data-ddue-done="'+CSS.escape(key)+'"]'); if(again) again.disabled=false; }
+}
+document.addEventListener('click',function(ev){
+ var b=ev.target&&ev.target.closest?ev.target.closest('[data-ddue-done]'):null;
+ if(b&&!b.disabled) ddueDone(b);
+});
+document.addEventListener('input',function(ev){
+ var el=ev.target; if(!el||!el.closest) return; var row=el.closest('[data-ddue]'), box=el.closest('[data-k="due"]');
+ if(row&&box) delete SAVE_MEM['ddue:'+box.getAttribute('data-dog')+':'+row.getAttribute('data-ddue')];
 });
 /* foundation: date on a record. Every date pill wears a plain ring; late = rose ring + tint, soon = amber ring + tint. */
 function dpill(iso,tone){ return iso?'<span class="dpill'+(tone?' '+tone:'')+'">'+esc(dmyShort(iso))+(tone?'<span class="sr"> ('+tone+')</span>':'')+'</span>':''; }
@@ -4757,6 +4820,7 @@ function drawDogs(){
 
     /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */
     +dogDaysHtml(d)   /* one line per daily job, never one line per day (the owner 1 Dec 2026) */
+    +dogDueHtml(d)   /* jobs done every 2 days or more: late, due or never recorded, with Done (1 Dec 2026) */
     +birthLitterRow(d)   /* a pup's birth litter, one tap away (not behind More) */
     +'<details class="dcs more" data-k="more"><summary><svg class="ricon" aria-hidden="true"><use href="#i-dots"/></svg><span class="dcs-label">More</span></summary><div class="dc-more">'
     +docsRow(d)
