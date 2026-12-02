@@ -1,0 +1,1 @@
+| 2 Dec 2026 | The exact owner case: pm saved, Amend, change only max; the max box was too narrow to use | "the owner case, a folding phone open (600px): pm saved, then Amend, then only max changed; one correction row, min kept" (tests/mocked/cdhub-round-amend.spec.js) |
