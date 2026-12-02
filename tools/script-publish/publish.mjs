@@ -8,7 +8,12 @@
 // the person opening it, only the owner). When set, it is moved to the same version once the status check passes, and
 // read back to confirm; if that fails, BOTH deployments go back to the versions they had and the run fails. Unset: skipped.
 // The owner deployment is private, so ?status=1 cannot be read from it; its version is checked through the API instead.
+// 2 Dec 2026: before any deployment moves, the new version is read back (getContent at that version) and every repo file's
+// SHA-256 must match; who can open each deployment (Execute as / Who has access) is read before and after every move and
+// must not change, else the move is undone and the run fails. The summary lists the version and every file's hash.
+// Rollback: GAS_ROLLBACK_VERSION=<n> moves the web-app deployment (only) back to an existing earlier version.
 // Run: node tools/script-publish/publish.mjs [--dry-run]   (--dry-run changes nothing: it reads and reports only)
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,10 +46,51 @@ export function mergeContent(live, repo) {
   return { files: repo.concat(kept.map((f) => ({ name: f.name, type: f.type, source: f.source }))), kept: kept.map((f) => f.name) };
 }
 
-/** True when every repo file already matches the live project exactly. */
+/** Sorted-key JSON, so the manifest compares by meaning: Google may hand it back with other spacing or key order. */
+function canonical(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+
+/** The text a file is compared and hashed by: the exact source, or for the manifest its canonical JSON. */
+function comparable(f) {
+  if (f.type !== 'JSON') return String(f.source);
+  try { return canonical(JSON.parse(f.source)); } catch (e) { return String(f.source); }
+}
+
+/** SHA-256 (hex) of a file as it is compared. */
+export function fileHash(f) {
+  return crypto.createHash('sha256').update(comparable(f), 'utf8').digest('hex');
+}
+
+/** Repo files whose hash differs from (or is missing in) the given project files: [] when every one matches. */
+export function hashMismatches(live, repo) {
+  const byKey = new Map((live || []).map((f) => [f.type + ':' + f.name, fileHash(f)]));
+  return repo.filter((f) => byKey.get(f.type + ':' + f.name) !== fileHash(f)).map((f) => f.name);
+}
+
+/** True when every repo file already matches the live project. */
 export function sameContent(live, repo) {
-  const byKey = new Map((live || []).map((f) => [f.type + ':' + f.name, f.source]));
-  return repo.every((f) => byKey.get(f.type + ':' + f.name) === f.source);
+  return hashMismatches(live, repo).length === 0;
+}
+
+/** Who can open a deployment and who it runs as, from its web-app entry point(s): e.g. 'ANYONE_ANONYMOUS/USER_DEPLOYING'. */
+export function accessOf(dep) {
+  return ((dep && dep.entryPoints) || []).filter((e) => e && e.entryPointType === 'WEB_APP').map((e) => {
+    const c = (e.webApp && e.webApp.entryPointConfig) || {};
+    return (c.access || '?') + '/' + (c.executeAs || '?');
+  }).sort().join(',');
+}
+
+/** The description a published version gets: the first 8 characters of the commit, then 'auto'. */
+export function versionNote(sha) {
+  return (String(sha || '').slice(0, 8) || 'manual') + ' auto';
+}
+
+/** Markdown lines for the run summary: the version and every file's SHA-256 (the files are public; no secret in them). */
+export function hashTable(repo, versionNumber) {
+  return ['', '| file | sha256 |', '|---|---|'].concat(repo.map((f) => '| ' + f.name + (f.type === 'HTML' ? '.html' : f.type === 'JSON' ? '.json' : '.gs') + ' | `' + fileHash(f) + '` |'), ['', 'Version: ' + versionNumber]);
 }
 
 async function call(fetchFn, url, opts, what) {
@@ -64,17 +110,15 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   const want = repoVersion(dir), repo = repoFiles(dir);
   log('Repo: ' + repo.length + ' files, VERSION ' + want + ', commit ' + (sha || '?').slice(0, 12));
 
-  const tok = await call(fetchFn, TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: env.GAS_CLIENT_ID, client_secret: env.GAS_CLIENT_SECRET, refresh_token: env.GAS_REFRESH_TOKEN, grant_type: 'refresh_token' }).toString() }, 'Google sign-in');
-  if (!tok.access_token) throw new Error('Google sign-in gave no access token');
-  const auth = { Authorization: 'Bearer ' + tok.access_token }, json = { ...auth, 'Content-Type': 'application/json' };
-  const base = API + encodeURIComponent(env.GAS_SCRIPT_ID);
+  const { auth, json, base } = await signIn(fetchFn, env);
 
   const live = await call(fetchFn, base + '/content', { headers: auth }, 'Reading the live script');
   const dep = await call(fetchFn, base + '/deployments/' + encodeURIComponent(env.GAS_DEPLOYMENT_ID), { headers: auth }, 'Reading the web-app deployment');
   const cfg = dep.deploymentConfig || {}, previous = cfg.versionNumber;
   if (!previous) throw new Error('The deployment has no version number (is GAS_DEPLOYMENT_ID the web-app deployment, not the head?)');
-  log('Live deployment is on version ' + previous);
+  cfg.access = accessOf(dep);
+  if (!cfg.access) throw new Error('The deployment has no web-app entry point (is GAS_DEPLOYMENT_ID the web-app deployment?)');
+  log('Live deployment is on version ' + previous + ' (' + cfg.access + ')');
   const ownerId = env.GAS_OWNER_DEPLOYMENT_ID || '';
   let owner = null;
   if (ownerId) {
@@ -82,6 +126,7 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
     const od = await call(fetchFn, base + '/deployments/' + encodeURIComponent(ownerId), { headers: auth }, 'Reading the owner page deployment');
     owner = { id: ownerId, cfg: od.deploymentConfig || {} };
     owner.previous = owner.cfg.versionNumber;
+    owner.cfg.access = accessOf(od);
     if (!owner.previous) throw new Error('The owner page deployment has no version number (is GAS_OWNER_DEPLOYMENT_ID a web-app deployment?)');
     log('Owner page deployment is on version ' + owner.previous);
   } else log('No owner page deployment set (GAS_OWNER_DEPLOYMENT_ID): only the web-app deployment is moved.');
@@ -98,21 +143,32 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   if (unchanged && await statusVersion(fetchFn, env.GAS_STATUS_URL, 1, wait) === want) {
     log('The live script already matches the repo and serves VERSION ' + want + ': nothing to publish.');
     if (owner && owner.previous !== previous) await moveOwner(fetchFn, base, env, json, auth, owner, previous, sha, log, null);
+    hashTable(repo, versionNumber).forEach(log);
     return { status: 'unchanged', version: want, versionNumber, previous };
   }
   if (unchanged) log('The live files match the repo, but the web app does not serve VERSION ' + want + ' yet: deploying them.');
   else await call(fetchFn, base + '/content', { method: 'PUT', headers: json, body: JSON.stringify({ files: merged.files }) }, 'Uploading the files');
-  const v = await call(fetchFn, base + '/versions', { method: 'POST', headers: json, body: JSON.stringify({ description: String(sha || 'publish') }) }, 'Making a version');
+  const v = await call(fetchFn, base + '/versions', { method: 'POST', headers: json, body: JSON.stringify({ description: versionNote(sha) }) }, 'Making a version');
   versionNumber = v.versionNumber;
   if (!versionNumber) throw new Error('Making a version gave no version number');
   log('Made version ' + versionNumber);
+  // Read the new version back before anything points at it: every repo file's SHA-256 must match.
+  const made = await call(fetchFn, base + '/content?versionNumber=' + encodeURIComponent(versionNumber), { headers: auth }, 'Reading the new version back');
+  const differ = hashMismatches(made.files, repo);
+  if (differ.length) throw new Error('Version ' + versionNumber + ' does not match the repo (SHA-256) for: ' + differ.join(', ') + '. No deployment was moved.');
+  log('Version ' + versionNumber + ' read back: all ' + repo.length + ' files match the repo (SHA-256).');
   await point(fetchFn, base, env.GAS_DEPLOYMENT_ID, env, json, cfg, versionNumber, sha);
-  log('Web-app deployment now on version ' + versionNumber + ' (same address)');
+  await sameAccess(fetchFn, base, auth, env.GAS_DEPLOYMENT_ID, cfg, 'web-app', async () => {
+    await point(fetchFn, base, env.GAS_DEPLOYMENT_ID, env, json, cfg, previous, 'rollback after ' + (sha || ''));
+    log('Rolled back: the deployment is on version ' + previous + ' again.');
+  });
+  log('Web-app deployment now on version ' + versionNumber + ' (same address, same access)');
 
   const seen = await statusVersion(fetchFn, env.GAS_STATUS_URL, statusTries, wait);
   if (seen === want) {
     log('?status=1 says VERSION ' + seen + ': published.');
     if (owner) await moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, sha, log, { cfg, previous });
+    hashTable(repo, versionNumber).forEach(log);
     return { status: 'published', version: want, versionNumber, previous };
   }
   log('?status=1 says ' + (seen ? 'VERSION ' + seen : 'nothing readable') + ', expected ' + want + '.');
@@ -140,6 +196,7 @@ async function moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, s
     const back = await call(fetchFn, base + '/deployments/' + encodeURIComponent(owner.id), { headers: auth }, 'Reading the owner page deployment');
     const now = (back.deploymentConfig || {}).versionNumber;
     if (now !== versionNumber) throw new Error('the owner page deployment says version ' + (now || 'nothing') + ', expected ' + versionNumber);
+    if (accessOf(back) !== owner.cfg.access) throw new Error('who can open the owner page changed (' + (owner.cfg.access || 'none') + ' to ' + (accessOf(back) || 'none') + ')');
     log('Owner page deployment now on version ' + versionNumber + ' (same address)');
   } catch (e) {
     log('Owner page deployment not moved: ' + e.message);
@@ -150,6 +207,50 @@ async function moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, s
     }
     throw new Error('Owner page deployment failed: ' + e.message);
   }
+}
+
+/** Google sign-in with the refresh token; returns the headers and the project address. Never logs a value. */
+async function signIn(fetchFn, env) {
+  const tok = await call(fetchFn, TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: env.GAS_CLIENT_ID, client_secret: env.GAS_CLIENT_SECRET, refresh_token: env.GAS_REFRESH_TOKEN, grant_type: 'refresh_token' }).toString() }, 'Google sign-in');
+  if (!tok.access_token) throw new Error('Google sign-in gave no access token');
+  const auth = { Authorization: 'Bearer ' + tok.access_token };
+  return { auth, json: { ...auth, 'Content-Type': 'application/json' }, base: API + encodeURIComponent(env.GAS_SCRIPT_ID) };
+}
+
+/** Reads a deployment after a move: Execute as / Who has access must be what it was. Otherwise undo() and fail. */
+async function sameAccess(fetchFn, base, auth, depId, cfg, what, undo) {
+  const back = await call(fetchFn, base + '/deployments/' + encodeURIComponent(depId), { headers: auth }, 'Reading the ' + what + ' deployment back');
+  const now = accessOf(back);
+  if (now === cfg.access) return;
+  await undo();
+  throw new Error('Who can open the ' + what + ' deployment changed (' + cfg.access + ' to ' + (now || 'none') + '): moved back, nothing published');
+}
+
+/**
+ * Rollback (workflow_dispatch input "version"): the web-app deployment, and only it, back to an existing version.
+ * The version must be a whole number below the newest; access is checked afterwards exactly as for a publish.
+ */
+export async function rollback({ env, fetchFn, version, log = () => {} }) {
+  const missing = NEEDED.filter((k) => !env[k]);
+  if (missing.length) throw new Error('Missing secrets: ' + missing.join(', ') + ' (see the one-time setup)');
+  const n = Number(version);
+  if (!/^[1-9][0-9]{0,6}$/.test(String(version)) || !Number.isInteger(n)) throw new Error('Rollback version must be a whole number, got: ' + String(version).slice(0, 20));
+  const { auth, json, base } = await signIn(fetchFn, env);
+  const dep = await call(fetchFn, base + '/deployments/' + encodeURIComponent(env.GAS_DEPLOYMENT_ID), { headers: auth }, 'Reading the web-app deployment');
+  const cfg = dep.deploymentConfig || {}, previous = cfg.versionNumber;
+  cfg.access = accessOf(dep);
+  if (!previous || !cfg.access) throw new Error('GAS_DEPLOYMENT_ID is not a web-app deployment with a version');
+  if (n === previous) { log('The web-app deployment is already on version ' + n + ': nothing to do.'); return { status: 'unchanged', versionNumber: n, previous }; }
+  await call(fetchFn, base + '/versions/' + n, { headers: auth }, 'Finding version ' + n);
+  await point(fetchFn, base, env.GAS_DEPLOYMENT_ID, env, json, cfg, n, 'rollback to ' + n);
+  await sameAccess(fetchFn, base, auth, env.GAS_DEPLOYMENT_ID, cfg, 'web-app', async () => {
+    await point(fetchFn, base, env.GAS_DEPLOYMENT_ID, env, json, cfg, previous, 'undo rollback');
+  });
+  const back = await call(fetchFn, base + '/deployments/' + encodeURIComponent(env.GAS_DEPLOYMENT_ID), { headers: auth }, 'Reading the web-app deployment back');
+  if ((back.deploymentConfig || {}).versionNumber !== n) throw new Error('The web-app deployment did not move to version ' + n);
+  log('Rolled back by hand: the web-app deployment moved from version ' + previous + ' to ' + n + ' (same address, same access). The next publish moves it forward again.');
+  return { status: 'rolled-back', versionNumber: n, previous };
 }
 
 /** The version ?status=1 reports, or '' when it cannot be read. Retries: a new version can take a moment to serve. */
@@ -168,7 +269,9 @@ async function statusVersion(fetchFn, url, tries, wait) {
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 if (isMain) {
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'cdhub-write', 'apps-script');
-  publish({ env: process.env, fetchFn: fetch, dir, sha: process.env.GITHUB_SHA, dryRun: process.argv.includes('--dry-run'), log: (s) => console.log(s) })
+  const back = String(process.env.GAS_ROLLBACK_VERSION || '').trim();
+  (back ? rollback({ env: process.env, fetchFn: fetch, version: back, log: (s) => console.log(s) })
+    : publish({ env: process.env, fetchFn: fetch, dir, sha: process.env.GITHUB_SHA, dryRun: process.argv.includes('--dry-run'), log: (s) => console.log(s) }))
     .then((r) => { console.log('Result: ' + r.status); })
     .catch((e) => { console.error('::error::' + e.message); process.exit(1); });
 }
