@@ -6,7 +6,7 @@ const c27 = require('../support/cdhub27');
 const test = base.test.extend({ world: async ({}, use) => use(c27.install(buildWorld())) });
 const { expect } = base;
 
-for (const width of [860, 1440]) {
+for (const width of [412, 600, 860, 1440]) {
   test(`at ${width}px, scrolled down with "Acting as" showing, the chip row sits under the header, covering none of it @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
     await page.clock.setFixedTime(c27.NOW);
@@ -25,8 +25,11 @@ for (const width of [860, 1440]) {
     expect(top.main, 'and the chips cover none of the page under them').toBeGreaterThanOrEqual(top.chipsEnd - 1);
     await page.evaluate(() => window.scrollTo(0, 900));
     await page.waitForTimeout(200);
-    const r = await page.evaluate(() => ({ head: Math.max(document.querySelector('header.top').getBoundingClientRect().bottom, document.getElementById('actingAs').getBoundingClientRect().bottom), chips: document.querySelector('.hchips').getBoundingClientRect().top, y: window.scrollY }));
+    const r = await page.evaluate(() => { const a = document.getElementById('actingAs').getBoundingClientRect(), c = document.querySelector('.hchips');
+      const hit = a.bottom > 0 && a.top < innerHeight ? document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2) : null;
+      return { y: window.scrollY, shown: !!hit, onLine: !!(hit && hit.closest('#actingAs')), sticky: getComputedStyle(c).position === 'sticky', head: Math.max(document.querySelector('header.top').getBoundingClientRect().bottom, a.bottom), chips: c.getBoundingClientRect().top }; });
     expect(r.y, 'the page scrolled').toBeGreaterThan(100);
-    expect(r.chips, 'the chips start under the Acting as line').toBeGreaterThanOrEqual(r.head - 1);
+    if (r.shown) expect(r.onLine, 'where the Acting as line shows, nothing is drawn over it').toBe(true);
+    if (r.sticky) expect(r.chips, 'the chips start under the Acting as line').toBeGreaterThanOrEqual(r.head - 1);
   });
 }
