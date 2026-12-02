@@ -13,7 +13,7 @@
   'use strict';
   var CODE_KEY = 'bld.device.code', SCAN_PREFIX = 's/', SETUP_PREFIX = 'setup=', JOIN_PREFIX = 'join=', JOIN_URL = '&url=', TAG_RE = /^[A-Z2-9]{4,12}$/;
   var LAZY = {
-    jobs: { files: ['lib/due.js', '../checks/checks.js', 'modules/jobs/module.js'] },
+    jobs: { files: ['lib/due.js', '../checks/checks.js', '../med-course.js', 'modules/jobs/module.js'] },
     report: { files: ['lib/due.js', '../checks/checks.js', 'modules/jobs/module.js'] },
     moves: { files: ['lib/scan.js', 'modules/moves.js'] },
     where: { files: ['modules/moves.js', 'modules/where.js'] },

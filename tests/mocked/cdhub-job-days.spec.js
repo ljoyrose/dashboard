@@ -9,7 +9,10 @@ const addTable = (world, name, content) => {
 };
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-const shift = (n) => london(new Date(Date.now() - n * 86400000));
+// 2 Dec 2026: the days were counted back from the real today, so on the 1st to the 4th of a month the days fell in two
+// months and the calendar shows one: the test failed on main from midnight. The clock is now fixed mid-month.
+const NOW = Date.UTC(2026, 10, 20, 12, 0, 0);
+const shift = (n) => london(new Date(NOW - n * 86400000));
 const UKMON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const uk = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m ? ((+m[3]) + ' ' + UKMON[+m[2] - 1] + ' ' + m[1]) : ''; };
 
@@ -53,6 +56,7 @@ test('vet day button keeps done, part and missed; counts use that day @regressio
     `sub-test-a,${back1},,appointment,done,sample`
   ]));
 
+  await page.clock.setFixedTime(new Date(NOW));
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');

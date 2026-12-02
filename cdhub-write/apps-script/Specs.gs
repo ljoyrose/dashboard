@@ -2219,6 +2219,10 @@ var READABLE = {
   guest_reading:   { file: 'BLD-guest_reading.csv',   vis: 'guest_reading',   authorCol: 'taken_by',    dateCol: 'taken_at' },
   check_type:      { file: 'BLD-check_type.csv',      vis: 'check_type',      authorCol: 'set_by',      dateCol: 'set_at' },
   check_log:       { file: 'BLD-check_log.csv',       vis: 'check_log',       authorCol: 'taken_by',    dateCol: 'taken_at', keepLatest: true },
+  // 1 Dec 2026 (medicines PR 2b): staff phones show course doses due today (The Board). Read only as far as visibility
+  // rows allow; the planned rows are aud-staff: med_course all rows, dispense rows_days<=14.
+  med_course:      { file: 'BLD-med_course.csv',      vis: 'med_course',      authorCol: 'set_by',      dateCol: 'set_at' },
+  dispense:        { file: 'BLD-dispense.csv',        vis: 'dispense',        authorCol: 'given_by',    dateCol: 'given_on' },
   check_setting:   { file: 'BLD-check_setting.csv',   vis: 'check_setting',   authorCol: 'set_by',      dateCol: 'set_at' },
   retention_setting: { file: 'BLD-retention_setting.csv', vis: 'retention_setting', authorCol: 'set_by', dateCol: 'set_on' },
   check_field:     { file: 'BLD-check_field.csv',     vis: 'check_field',     authorCol: 'set_by',      dateCol: 'set_at' },
