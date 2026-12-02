@@ -118,8 +118,10 @@ test.describe('CD Hub: SOP record and print', () => {
     await body.getByRole('link', { name: 'Print records' }).click();
     await expect(page).toHaveURL(/#\/yearly\/sop-/);
     await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(0);
-    await expect(page.locator('#ypPreview')).toContainText('Declarations');
-    await expect(page.locator('#ypPreview')).toContainText('Verifications');
+    await expect(page.locator('#ypPreview')).toContainText('Checked: Sign-Off');
+    await expect(page.locator('#ypPreview')).toContainText('Checked by');
+    await expect(page.locator('#ypPreview')).toContainText('Signed');
+    await expect(page.locator('#ypPreview')).not.toContainText('No records in');
     await page.locator('#ypSopPrint').click();
     await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
   });
