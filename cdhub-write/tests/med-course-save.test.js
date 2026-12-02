@@ -9,9 +9,10 @@ const { standardEnv, req, save } = require('./harness');
 
 const NOW = Date.UTC(2026, 11, 1, 10, 0, 0);
 function world(on) {
-  const env = standardEnv({ nowMs: NOW, props: on === false ? {} : { TABLE_ON_med_course: 'true', TABLE_ON_dispense: 'true', TABLE_ON_prescription: 'true' } });
+  const env = standardEnv({ nowMs: NOW, props: on === false ? {} : { TABLE_ON_med_course: 'true', TABLE_ON_dispense: 'true', TABLE_ON_prescription: 'true', TABLE_ON_med_batch: 'true' } });
   env.addSheet('BLD-med_course.csv', [env.ctx.TABLES.med_course.columns.slice()]);
   env.addSheet('BLD-prescription.csv', [env.ctx.TABLES.prescription.columns.slice()]);
+  env.addSheet('BLD-med_batch.csv', [env.ctx.TABLES.med_batch.columns.slice()]);
   env.addSheet('BLD-dispense.csv', [env.ctx.TABLES.dispense.columns.concat(['request_id'], env.ctx.TABLES.dispense.moreColumns)]);
   return env;
 }
@@ -90,4 +91,32 @@ test('a vet prescription is one row; a course and a dose can name it; taking it 
   const off = save(env, req(env, { table: 'prescription', fields: rx({ corrects_id: p.result.id, end_reason: 'Vet withdrew it' }) }));
   assert.equal(off.ok, true, JSON.stringify(off));
   assert.equal(rows(env, 'BLD-prescription.csv').length, 2);
+});
+
+const batch = (over) => Object.assign({ product: 'Pretend tablet', batch: 'PT-1', use_by: '2027-01-31', quantity: '30', unit: 'tablets', received_on: '2026-11-20', supplier: 'Supplier 1' }, over);
+
+test('a batch received is one row; the same batch twice is refused; closing it is a new row with a reason @regression', () => {
+  const env = world();
+  const b = save(env, req(env, { table: 'med_batch', fields: batch() }));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.match(b.result.id, /^mbt-/);
+  assert.ok(save(env, req(env, { table: 'med_batch', fields: batch({ batch: 'pt-1' }) })).fields.batch);   // same batch, any case
+  assert.ok(save(env, req(env, { table: 'med_batch', fields: batch({ batch: 'PT-2', quantity: '0' }) })).fields.quantity);
+  assert.ok(save(env, req(env, { table: 'med_batch', fields: batch({ batch: 'PT-2', use_by: '' }) })).fields.use_by);
+  const done = save(env, req(env, { table: 'med_batch', fields: batch({ corrects_id: b.result.id, end_reason: 'Used up' }) }));
+  assert.equal(done.ok, true, JSON.stringify(done));
+  assert.equal(rows(env, 'BLD-med_batch.csv').length, 2);
+  const again = save(env, req(env, { table: 'med_batch', fields: batch() }));   // a new delivery with the same number after it was closed
+  assert.equal(again.ok, true, JSON.stringify(again));
+});
+
+test('a dose from a batch past its use-by on that day is refused; a Remove of such a dose is not @regression', () => {
+  const env = world();
+  const bad = save(env, req(env, { table: 'dispense', fields: dose({ batch: 'OLD-1', batch_use_by: '2026-11-30' }) }));
+  assert.equal(bad.ok, false);
+  assert.match(String(bad.fields && bad.fields.batch_use_by), /past its use-by/);
+  const ok = save(env, req(env, { table: 'dispense', fields: dose({ given_on: '2026-11-29', batch: 'OLD-1', batch_use_by: '2026-11-30' }) }));
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  const rm = save(env, req(env, { table: 'dispense', fields: dose({ given_on: '2026-12-01', batch: 'OLD-1', batch_use_by: '2026-11-30', corrects_id: ok.result.id, end_reason: 'Entered twice' }) }));
+  assert.equal(rm.ok, true, JSON.stringify(rm));
 });

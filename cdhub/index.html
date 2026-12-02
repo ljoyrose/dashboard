@@ -672,10 +672,12 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .meds .mq-given{background:var(--ljr-5);border-color:var(--ljr-5)} .meds .mq-late{background:var(--ljr-3);border-color:var(--ljr-3)}
 .meds .mq-missed,.meds .mq-not_given{background:var(--ljr-3-tint);border:2px solid var(--ljr-3)} .meds .mq-due{background:var(--ljr-6-tint);border:2px solid var(--ljr-6)}
 .meds .mq-stopped{opacity:.35}
+.meds .med-stock{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
+.meds .med-batch{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
 .meds .med-rxs{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
 .meds .med-rx{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
 .meds .med-chip-ok{background:var(--ljr-5-tint);color:var(--ljr-5-text)} .meds .med-chip-warn{background:var(--ljr-3-tint);color:var(--ljr-3-text)} .meds .med-chip-risk{background:var(--ljr-2-tint);color:var(--ljr-2-text)}
-@media print{.meds .med-bar,.meds .med-form,.meds .med-cform,.meds .med-rxform,.meds .med-find,.meds .med-acts{display:none!important}}
+@media print{.meds .med-bar,.meds .med-form,.meds .med-cform,.meds .med-rxform,.meds .med-batchform,.meds .med-find,.meds .med-acts{display:none!important}}
 .litopen,.litdog,.litback a,.dc a.roomlink,.dc a.parentlink{display:inline-flex;align-items:center;min-height:44px}
 .dc a.roomlink{padding:0 8px;margin-left:-8px;border-radius:12px;font-weight:600;color:inherit}
 @media (hover:hover){.dc a.roomlink:hover{background:var(--hov)}}
@@ -827,7 +829,7 @@ if(DEMO){
 var WANT=['BLD-check_type.csv','BLD-check_log.csv','BLD-_MANIFEST.csv','BLD-tenant.csv','BLD-coat_colour.csv','BLD-coat_pattern.csv','BLD-nose_pigment.csv',
  'BLD-subject.csv','BLD-subject_status.csv','BLD-microchip.csv','BLD-microchip_registration.csv','BLD-weight.csv',
  'BLD-area.csv','BLD-area_capacity.csv','BLD-area_access.csv','BLD-temperature_band.csv','BLD-temperature_action.csv','BLD-association.csv','BLD-prospect.csv','BLD-export_route.csv','BLD-breeder_category.csv','BLD-litter.csv','BLD-mating.csv','BLD-health_screen.csv',
- 'BLD-occupancy.csv','BLD-visit.csv','BLD-reminder.csv','BLD-medicinal_product.csv','BLD-stock_level.csv','BLD-clinical_note.csv','BLD-dispense.csv','BLD-med_course.csv','BLD-prescription.csv',
+ 'BLD-occupancy.csv','BLD-visit.csv','BLD-reminder.csv','BLD-medicinal_product.csv','BLD-stock_level.csv','BLD-clinical_note.csv','BLD-dispense.csv','BLD-med_course.csv','BLD-prescription.csv','BLD-med_batch.csv',
  'BLD-dna_marker.csv','BLD-dna_result.csv','BLD-doc_type.csv','BLD-prospect_set.csv','BLD-outdoor_temp.csv','BLD-area_reading.csv','BLD-WORK.csv',
  'BLD-jurisdiction.csv','BLD-authority.csv','BLD-unit.csv','BLD-locale.csv','BLD-species.csv',
  'BLD-outcome.csv','BLD-declaration.csv','BLD-frequency.csv','BLD-checklist_template.csv','BLD-checklist_template_item.csv',
@@ -838,7 +840,7 @@ WANT.push('BLD-subject_link.csv');
 WANT.push('BLD-links.csv','BLD-files.csv');   /* main photo + gallery : one file store, link rows (decision C); absent until the files exist */   /* BFFs / Fren. links ; absent until the file exists */
 WANT.push('BLD-group.csv');   /* play groups (member_of links point here); absent until the sheet exists */
 WANT.push('BLD-subject_video.csv');   /* external video share links; absent until the sheet exists */
-var OPTIONAL_FILES={'BLD-med_course.csv':1,'BLD-prescription.csv':1,'BLD-group.csv':1,'BLD-subject_link.csv':1,'BLD-subject_video.csv':1,'BLD-links.csv':1,'BLD-files.csv':1,'BLD-area_link.csv':1,'BLD-status_label.csv':1,'BLD-inspection.csv':1,'BLD-credential.csv':1,'BLD-credential_version.csv':1,'BLD-thermometer.csv':1,'BLD-requirement.csv':1,'BLD-breeding_rule.csv':1,'BLD-check_type.csv':1,'BLD-check_log.csv':1,'BLD-person.csv':1,'BLD-household.csv':1,'BLD-household_member.csv':1,'BLD-subject_owner.csv':1,'BLD-sale.csv':1,'BLD-match_candidate.csv':1};
+var OPTIONAL_FILES={'BLD-med_batch.csv':1,'BLD-med_course.csv':1,'BLD-prescription.csv':1,'BLD-group.csv':1,'BLD-subject_link.csv':1,'BLD-subject_video.csv':1,'BLD-links.csv':1,'BLD-files.csv':1,'BLD-area_link.csv':1,'BLD-status_label.csv':1,'BLD-inspection.csv':1,'BLD-credential.csv':1,'BLD-credential_version.csv':1,'BLD-thermometer.csv':1,'BLD-requirement.csv':1,'BLD-breeding_rule.csv':1,'BLD-check_type.csv':1,'BLD-check_log.csv':1,'BLD-person.csv':1,'BLD-household.csv':1,'BLD-household_member.csv':1,'BLD-subject_owner.csv':1,'BLD-sale.csv':1,'BLD-match_candidate.csv':1};
 /* LATER: tables the first screen does not need (owner speed, 13 Nov 2026). They are read straight after the first
    screen shows; a page that needs them (LATER_PAGES) says it is getting them ready until they land. */
 var LATER={};
@@ -2762,7 +2764,7 @@ function medsBody(d){
  var thisMonth=all.filter(function(t){ return String(t.on||'').slice(0,7)===mon; }).length;
  var since=new Date(Date.now()-30*864e5).toISOString().slice(0,10), recent={}, order=[];
  all.forEach(function(t){ if(String(t.on||'')<since) return; var k=medName(t); if(!recent[k]){ recent[k]=t; order.push(k); } });
- var h='<div class="med-bar"><button type="button" class="btn med-add" data-med-act="add">+ Add dose</button><button type="button" class="btn" data-med-act="course" aria-expanded="false">Start a course</button><button type="button" class="btn" data-med-act="rx" aria-expanded="false">+ Prescription</button>'
+ var h='<div class="med-bar"><button type="button" class="btn med-add" data-med-act="add">+ Add dose</button><button type="button" class="btn" data-med-act="course" aria-expanded="false">Start a course</button><button type="button" class="btn" data-med-act="rx" aria-expanded="false">+ Prescription</button><button type="button" class="btn" data-med-act="batch" aria-expanded="false">+ Batch received</button>'
   +'<span class="mut" data-k="med-sum">'+(all.length?'Last given '+esc(dmyShort(all[0].on))+' · '+thisMonth+' this month':'Nothing given yet')+'</span></div>';
  h+='<form class="dcs-form med-form" onsubmit="return saveMed(event,\''+esc(d.id)+'\',\''+esc(d.id.replace(/^sub-/,''))+'\',this)">'
   +'<div class="dcs-row">'
@@ -2775,13 +2777,13 @@ function medsBody(d){
    +'<label>Route<select name="route"><option value="">—</option><option>Oral</option><option>Topical</option><option>Injection</option><option>Other</option></select></label>'
   +'</div>'
   +'<div class="dcs-row">'
-   +'<label>Batch (optional)<input type="text" name="batch" placeholder="from the box"></label>'
+   +'<label>Batch (optional)<input type="text" name="batch" placeholder="from the box" list="med-batches"></label>'
    +'<label>Use by (optional)<input type="date" name="use_by"></label>'
   +'</div>'
   +'<label>Note (optional)<input type="text" name="note" placeholder="e.g. with food"></label>'
   +'<button type="submit">Add medication</button>'
  +'</form>';
- h+='<div data-k="med-cform-host"></div><div data-k="med-rxform-host"></div>'+medCoursesHtml(d)+medRxHtml(d);   /* the course form is drawn when asked for, so the add form stays the only form on the card */
+ h+='<div data-k="med-cform-host"></div><div data-k="med-rxform-host"></div><div data-k="med-batchform-host"></div>'+medCoursesHtml(d)+medRxHtml(d)+medStockHtml(d);   /* the course form is drawn when asked for, so the add form stays the only form on the card */
  if(order.length) h+='<div class="med-now" data-k="med-recent"><b>Last 30 days</b>'+order.map(function(k){ var t=recent[k];
    return '<div class="dcs-row"><b>'+esc(k)+'</b>'+(t.dose?'<span class="mut">'+esc(t.dose)+'</span>':'')+'<span class="mut">last '+esc(dmyShort(t.on))+'</span></div>'; }).join('')+'</div>';
  if(!all.length&&!gone.length) return h+'<span class="mut" data-k="med-empty">No medicines yet. Add the first one above.</span>';
@@ -3089,6 +3091,68 @@ document.addEventListener('click',function(e){
   T['BLD-prescription.csv'].push(Object.assign({id:nid},fields)); medRedraw(box,dogId,'Prescription taken off file '+hhmmNow()); });
  of.why.focus();
 });
+/* STOCK AND BATCHES (owner 1 Dec 2026; PR 4). A batch received is one BLD-med_batch row (medicine, batch, use-by, how
+   many, received on, supplier). What is left is worked out from the doses naming the batch. The card lists the batches of
+   the medicines this dog has had in the last 30 days or is on a course of, with "Show all stock"; a batch turns orange
+   within 60 days of its use-by and red once past it. A dose from a batch past its use-by is refused (here and by the
+   save script). Used up / thrown away / returned is a new row with a reason. */
+var MED_BATCH_END=['Used up','Thrown away: past use-by','Thrown away: damaged','Returned to supplier','Entered in error'];
+function medStock(){ var C=window.BLDMedCourse; if(!C) return []; var gone={}, doses=T['BLD-dispense.csv']||[];
+ doses.forEach(function(r){ if(r.corrects_id) gone[r.corrects_id]=1; });
+ return C.stock(T['BLD-med_batch.csv']||[],doses.filter(function(r){ return !gone[r.id]&&!String(r.end_reason||'').trim(); }),todayLondon(),60); }
+function medStockRow(x){ var b=x.b;
+ var chip=x.st==='expired'?'<span class="pill med-chip-risk">Past use-by '+esc(dmyShort(b.use_by))+'</span>':x.st==='soon'?'<span class="pill med-chip-warn">Use by '+esc(dmyShort(b.use_by))+'</span>'
+  :x.st==='out'?'<span class="pill">None left</span>':'<span class="pill med-chip-ok">Use by '+esc(dmyShort(b.use_by))+'</span>';
+ return '<div class="med-batch" data-k="med-batch" data-batch="'+esc(b.id)+'" data-st="'+x.st+'"><div class="dcs-row"><b>'+esc(b.product)+'</b><span class="mut">batch '+esc(b.batch)+'</span>'+chip+'</div>'
+  +'<div class="mut med-sub" data-k="med-left">'+x.left+' of '+esc(b.quantity)+(b.unit?' '+esc(b.unit):'')+' left'+(b.received_on?' · received '+esc(dmyShort(b.received_on)):'')+(b.supplier?' · '+esc(b.supplier):'')+'</div>'
+  +'<div class="med-acts"><button type="button" class="cb med-rm" data-med-act="bend">Close batch</button></div></div>'; }
+function medStockHtml(d){
+ var all=medStock(); if(!all.length) return '';
+ var mine={}, since=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
+ (d.treats||[]).forEach(function(t){ if(String(t.on||'')>=since) mine[String(t.product||'').toLowerCase()]=1; });
+ medCoursesFor(d.id).forEach(function(x){ if(!x.stopped) mine[String(x.c.product||'').toLowerCase()]=1; });
+ var shown=all.filter(function(x){ return mine[String(x.b.product).toLowerCase()]; }), warn=all.filter(function(x){ return x.st==='expired'||x.st==='soon'; }).length;
+ return '<div class="med-stock" data-k="med-stock"><div class="dcs-row"><b>Stock and batches</b>'+(warn?'<span class="pill med-chip-warn" data-k="med-stock-warn">'+warn+' near or past use-by</span>':'')+'</div>'
+  +(shown.length?shown.map(medStockRow).join(''):'<p class="mut" data-k="med-stock-none">No batches of this dog’s medicines on the stock list.</p>')
+  +(all.length>shown.length?'<details class="med-mon" data-k="med-stock-all"><summary><span>Show all stock</span><span class="mut">'+all.length+' batches</span></summary>'+all.map(medStockRow).join('')+'</details>':'')+'</div>';
+}
+function medBatchForm(){ var today=todayLondon();
+ return '<form class="dcs-form med-batchform" data-k="med-batch-form" aria-label="Batch received"><b>Batch received</b>'
+  +'<div class="dcs-row"><label style="flex:2">Medicine<input type="text" name="product" required></label><label>Batch<input type="text" name="batch" required></label></div>'
+  +'<div class="dcs-row"><label>Use by<input type="date" name="use_by" required></label><label>How many<input type="number" name="qty" min="1" step="any" required></label><label>Unit<input type="text" name="unit" placeholder="e.g. tablets"></label></div>'
+  +'<div class="dcs-row"><label>Received<input type="date" name="received" value="'+today+'" max="'+today+'"></label><label style="flex:2">Supplier<input type="text" name="supplier"></label></div>'
+  +'<button type="submit">Save batch</button></form>'; }
+/* the add form: a batch typed or picked fills its use-by; a batch past its use-by on the dose's day is refused */
+function medBatchList(){ var dl=document.getElementById('med-batches'); if(!dl){ dl=document.createElement('datalist'); dl.id='med-batches'; document.body.appendChild(dl); }
+ dl.innerHTML=medStock().filter(function(x){ return x.st!=='expired'; }).map(function(x){ return '<option value="'+esc(x.b.batch)+'">'+esc(x.b.product+' · use by '+dmyShort(x.b.use_by))+'</option>'; }).join(''); }
+document.addEventListener('focusin',function(e){ if(e.target.matches&&e.target.matches('form.med-form input[name=batch]')) medBatchList(); });
+document.addEventListener('change',function(e){ var f=e.target.form; if(!f||!f.matches||!f.matches('form.med-form')||e.target.name!=='batch') return;
+ var v=e.target.value.trim().toLowerCase(), p=f.product.value.trim().toLowerCase(), hit=(T['BLD-med_batch.csv']||[]).filter(function(b){ return String(b.batch).toLowerCase()===v&&(!p||String(b.product).toLowerCase()===p); }).pop();
+ if(hit){ if(f.use_by&&!f.use_by.value) f.use_by.value=hit.use_by||''; if(!f.product.value) f.product.value=hit.product||''; } });
+document.addEventListener('submit',async function(e){
+ var f=e.target; if(!f.matches||!f.matches('form.med-batchform')) return; e.preventDefault();
+ var box=f.closest('details.meds'), dogId=box.getAttribute('data-dog'), btn=f.querySelector('button[type=submit]'), msg=medMsg(f);
+ var fields={product:f.product.value.trim(),batch:f.batch.value.trim(),use_by:f.use_by.value,quantity:f.qty.value,unit:f.unit.value.trim(),received_on:f.received.value,supplier:f.supplier.value.trim()};
+ var id=await medSend('med_batch',fields,btn,msg); if(!id) return;
+ (T['BLD-med_batch.csv']||(T['BLD-med_batch.csv']=[])).push(Object.assign({id:id},fields));
+ medRedraw(box,dogId,'Batch saved '+hhmmNow());
+});
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('[data-med-act="batch"],[data-med-act="bend"]'); if(!b) return;
+ var box=b.closest('details.meds'), dogId=box&&box.getAttribute('data-dog'); if(!dogId) return;
+ if(b.getAttribute('data-med-act')==='batch'){ var host=box.querySelector('[data-k="med-batchform-host"]'), f=host.querySelector('form');
+  if(f){ f.remove(); b.setAttribute('aria-expanded','false'); return; }
+  host.innerHTML=medBatchForm(); b.setAttribute('aria-expanded','true'); host.querySelector('input[name=product]').focus(); return; }
+ var row=b.closest('[data-k="med-batch"]'); if(row.querySelector('form.med-bend')) return;
+ row.insertAdjacentHTML('beforeend','<form class="dcs-form med-bend"><label>Why close it<select name="why" required><option value="">Pick a reason</option>'+MED_BATCH_END.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">It leaves the stock list and stays on the record with the reason.</p><button type="submit">Close batch</button></form>');
+ var bf=row.querySelector('form.med-bend');
+ bf.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(bf); if(!bf.why.value){ showSave(m,'Not saved: pick a reason'); return; }
+  var cur=(T['BLD-med_batch.csv']||[]).filter(function(r){ return r.id===row.getAttribute('data-batch'); })[0]; if(!cur) return;
+  var fields={product:cur.product,batch:cur.batch,use_by:cur.use_by,quantity:cur.quantity,unit:cur.unit||'',received_on:cur.received_on||'',supplier:cur.supplier||'',corrects_id:cur.id,end_reason:bf.why.value};
+  var nid=await medSend('med_batch',fields,bf.querySelector('button[type=submit]'),m); if(!nid) return;
+  T['BLD-med_batch.csv'].push(Object.assign({id:nid},fields)); medRedraw(box,dogId,'Batch closed '+hhmmNow()); });
+ bf.why.focus();
+});
 async function saveMed(evt,dogId,nameSlug,form){
  evt.preventDefault();
  var btn=form.querySelector('button[type=submit]');
@@ -3099,6 +3163,7 @@ async function saveMed(evt,dogId,nameSlug,form){
    route:form.route.value,note:form.note.value,subject_id:'sub-'+nameSlug,source:'dashboard'};
  if(form.batch&&form.batch.value.trim()) fields.batch=form.batch.value.trim();
  if(form.use_by&&form.use_by.value) fields.batch_use_by=form.use_by.value;
+ if(fields.batch_use_by&&fields.given_on&&fields.given_on>fields.batch_use_by){ showSave(msg,'Not saved: that batch was past its use-by on that day. Use another batch.'); return false; }   /* owner decision c: refused, not only warned */
  /* SAME SAVE PATH AS TEMPERATURES (the owner 1 Dec 2026: "saving is more important"). The dose goes to the save script
     through the hub outbox: kept on the phone, sent again with the same request id until answered, one row appended
     under the script's lock. While the script's medicines switch (TABLE_ON_dispense) is off, or the script is older
