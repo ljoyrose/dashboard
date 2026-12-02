@@ -442,12 +442,12 @@
   function dogIndex(v) {
     var logs = v.logs || [];
     if (DIDX.logs === logs && DIDX.n === logs.length && DIDX.types === v.types) return DIDX.out;
-    var keyOf = {}, label = {}, every = {}, round = {}, since = {}, replaced = {}, dogs = {}, any = {};
+    var keyOf = {}, label = {}, every = {}, round = {}, group = {}, since = {}, replaced = {}, dogs = {}, any = {};
     (v.types || []).forEach(function (t) {
       if (!t || !t.id) return;
       var k = Due.canonKey(t.type_key || t.id); if (NOTE_TYPES[k]) return;
       keyOf[t.id] = k; if (Due.isRound(t.type_key)) round[k] = 1;
-      if (!since[k] || String(t.effective_from || '') >= since[k]) { since[k] = String(t.effective_from || ''); label[k] = t.label || t.type_key || 'Check'; every[k] = Due.everyDays(t.every_days); }
+      if (!since[k] || String(t.effective_from || '') >= since[k]) { since[k] = String(t.effective_from || ''); label[k] = t.label || t.type_key || 'Check'; every[k] = Due.everyDays(t.every_days); group[k] = String(t.group || '').trim(); }
     });
     logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
     logs.forEach(function (l) {
@@ -479,7 +479,7 @@
       Object.keys(ex).forEach(function (id) { if (!seen[id]) { seen[id] = 1; mark(id, false); } });
       if (l.subject_id && !seen[l.subject_id]) mark(l.subject_id, true);
     });
-    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, label: label, every: every, round: round } };
+    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, label: label, every: every, round: round, group: group } };
     return DIDX.out;
   }
   function addDays(iso, n) { var t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
@@ -505,7 +505,7 @@
     var ix = dogIndex(v), mine = ix.dogs[dogId] || {}, today = v.today, out = [], asNeeded = [];
     Object.keys(mine).forEach(function (k) {
       if (ix.every[k] > 1) return;
-      if (ix.every[k] !== 1 && !ix.round[k]) { if (mine[k].last) asNeeded.push({ key: k, label: ix.label[k] || k, last: mine[k].last }); return; }
+      if (ix.every[k] !== 1 && !ix.round[k]) { if (mine[k].last) asNeeded.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', last: mine[k].last }); return; }
       var s = mine[k], from = s.first > addDays(today, -29) ? s.first : addDays(today, -29), done = 0, of = 0, away = 0, lastMissed = '';
       for (var iso = from; iso <= today; iso = addDays(iso, 1)) {
         var st = dogDay(ix, s, k, iso, today);
@@ -513,7 +513,16 @@
       }
       var stop = s.first > addDays(today, -366) ? s.first : addDays(today, -366);
       for (var b = addDays(today, -1); b >= stop; b = addDays(b, -1)) if (dogDay(ix, s, k, b, today) === 'missed') { lastMissed = b; break; }
-      out.push({ key: k, label: ix.label[k] || k, today: !!s.days[today], done: done, of: of, away: away, lastMissed: lastMissed, last: s.last });
+      /* the card's 14-day strip (the owner approved 2 Dec 2026): oldest first, today last; a concern day is done with a mark */
+      var strip = [];
+      for (var q = addDays(today, -13); q <= today; q = addDays(q, 1)) strip.push({ iso: q, st: dogDay(ix, s, k, q, today), concern: !!s.flag[q] });
+      /* the latest concern in the last 30 days, and how many concern days this calendar year */
+      var concern = null, yearN = 0, y0 = today.slice(0, 4) + '-01-01', c30 = addDays(today, -29);
+      Object.keys(s.flag).forEach(function (iso) { if (iso >= y0 && iso <= today) yearN++; });
+      s.notes.forEach(function (n) { if (n.word === 'concern' && n.iso >= c30 && n.iso <= today && (!concern || n.iso > concern.iso || (n.iso === concern.iso && String(n.at) > String(concern.at)))) concern = { iso: n.iso, text: n.text || '', at: n.at }; });
+      if (concern) delete concern.at;
+      out.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', today: !!s.days[today], done: done, of: of, away: away, lastMissed: lastMissed, last: s.last,
+        strip: strip, concern: concern, concernsYear: yearN });
     });
     var byLabel = function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; };
     out.sort(byLabel); asNeeded.sort(byLabel);
@@ -521,6 +530,33 @@
     Object.keys(mine).forEach(function (k) { mine[k].notes.forEach(function (n) { notes.push(n); }); });
     notes.sort(function (a, b) { return a.iso < b.iso ? 1 : a.iso > b.iso ? -1 : (a.at < b.at ? 1 : -1); });
     return { lines: out, asNeeded: asNeeded, notes: notes.slice(0, 5), moreNotes: notes.length > 5, labels: ix.label };
+  }
+  /** That dog's year for one job: twelve rows of small day squares (done, concern, not here, missed, no record), with a
+      year choice. The dog card's Year view (the owner approved 2 Dec 2026); a month name opens that month. */
+  function dogYearHtml(v, dogId, key, year) {
+    var e = v.esc, ix = dogIndex(v), s = (ix.dogs[dogId] || {})[key]; if (!s) return '';
+    var y = parseInt(year, 10), first = parseInt(s.first.slice(0, 4), 10), now = parseInt(v.today.slice(0, 4), 10), years = [];
+    if (!(y >= first && y <= now)) y = now;
+    for (var yy = first; yy <= now; yy++) years.push(yy);
+    var rows = '', SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    for (var m = 1; m <= 12; m++) {
+      var ym = y + '-' + (m < 10 ? '0' : '') + m; if (ym > v.today.slice(0, 7)) break;
+      var len = new Date(Date.UTC(y, m, 0)).getUTCDate(), cells = '', n = { done: 0, missed: 0, away: 0 };
+      for (var d = 1; d <= len; d++) {
+        var iso = ym + '-' + (d < 10 ? '0' : '') + d, st = dogDay(ix, s, key, iso, v.today);
+        if (n[st] != null) n[st]++;
+        var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'not here' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'future' ? '' : 'no record';
+        cells += '<i class="jy ' + (st === 'none' ? 'before' : st) + (st === 'done' && s.flag[iso] ? ' concern' : '') + '" title="' + e((v.dmy ? v.dmy(iso) : iso) + (word ? ': ' + word : '')) + '"></i>';
+      }
+      var sum = n.done + ' done' + (n.away ? ', ' + n.away + ' not here' : '') + (n.missed ? ', ' + n.missed + ' missed' : '');
+      rows += '<div class="jyr" data-dday-yr="' + ym + '"><button type="button" class="btn quiet jym" data-dday-month="' + ym + '" aria-label="' + e(MON[m - 1] + ' ' + y + ': ' + sum + '. Open the month') + '">' + SHORT[m - 1] + '</button>'
+        + '<span class="jyd" role="img" aria-label="' + e(MON[m - 1] + ' ' + y + ': ' + sum) + '">' + cells + '</span></div>';
+    }
+    return '<div class="jcal dday-cal dday-year" data-dday-cal="' + e(dogId) + '" data-dday-key="' + e(key) + '" data-dday-year-view="' + y + '">'
+      + '<div class="jcal-t"><b>' + e(ix.label[key] || key) + '</b><span class="jcal-nav">'
+      + '<select data-dday-year aria-label="Year">' + years.map(function (x) { return '<option' + (x === y ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>'
+      + '<button class="btn quiet" type="button" data-dday-close aria-label="Close the year">✕</button></span></div>'
+      + rows + '</div>';
   }
   /** That dog's month for one job, the same squares as the Compliance calendars, with < > months and a year jump. */
   function dogCalHtml(v, dogId, key, ym, openIso) {
@@ -555,5 +591,5 @@
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));

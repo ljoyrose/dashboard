@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A dog's daily job history could only be read one month at a time | "the year view shows each month up to now, with done, not here and missed counted, and a month opens it" (tests/dog-days/dog-days.test.js) |

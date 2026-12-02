@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A concern on a daily job had no line of its own on the dog card; it was only one of the last five notes | "a concern older than 30 days is not the card line, but still counts for the year" (tests/dog-days/dog-days.test.js) |
