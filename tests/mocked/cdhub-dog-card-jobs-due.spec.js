@@ -44,7 +44,7 @@ test('a dog with no grooming record shows Full groom as due with Done; the daily
   const due = c.locator('[data-k="due"]');
   const groom = due.locator('[data-ddue="grooming"]');
   await expect(groom).toContainText('Full groom');
-  await expect(groom.locator('[data-ddue-state]')).toHaveText('Never recorded');
+  await expect(groom.locator('[data-ddue-state]')).toHaveText(/^Late by \d+ days$/);   // never done: counted from the job start (#1045), so late
   await expect(groom.getByRole('button', { name: 'Done: Full groom' })).toBeVisible();
   await expect(due.locator('[data-ddue="microchip_check"] [data-ddue-state]')).toHaveText(/^Late by \d+ days$/);   // a breeding dog
   await expect(due.locator('[data-ddue="weight_condition"]')).toHaveCount(0);   // weighed 3 days ago, every 28 days: not due
@@ -87,7 +87,7 @@ test('a weight job needs its amount before Done; the amount is sent @regression'
   });
   const c = await card(page, 'sub-j2');
   const wt = c.locator('[data-ddue="weight_condition"]');
-  await expect(wt.locator('[data-ddue-state]')).toHaveText('Never recorded');
+  await expect(wt.locator('[data-ddue-state]')).toHaveText(/^Late by \d+ days$/);   // never weighed: counted from the job start (#1045), so late
   await wt.getByRole('button', { name: 'Done: Weight and condition' }).click();
   await expect(c.locator('[data-ddue-msg]')).toContainText('type the amount first. Nothing was sent.');
   expect(bodies).toHaveLength(0);
