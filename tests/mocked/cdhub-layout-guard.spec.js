@@ -26,6 +26,20 @@ async function signIn(page, world, width) {
   await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
   return page.evaluate(() => (CD.dogs || []).filter((d) => d.area_id)[0].id);
 }
+/* every other start screen the bottom bar and More list offer (Records, People, Do, Items, Litters…), opened in place */
+async function checkAll(page) {
+  const ids = await page.evaluate(() => [...new Set(Array.from(document.querySelectorAll('#nav [data-go]')).map((b) => b.dataset.go))].concat(['litters']));
+  const bad = [];
+  for (const id of ids) {
+    await page.evaluate((i) => { history.replaceState(null, '', '#/' + i); go(i, false); window.scrollTo(0, 0); }, id);
+    await page.waitForTimeout(300);
+    const over = await page.evaluate(`(${overflowsInPage.toString()})()`);
+    const doc = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (doc > 0) bad.push(`#/${id}: the page scrolls sideways by ${doc}px`);
+    over.forEach((o) => bad.push(`#/${id}: ${o.el} "${o.text}" ends ${o.by}px past ${o.where}`));
+  }
+  return bad;
+}
 async function check(page, dog) {
   const bad = [];
   for (const [name, url] of SCREENS) {
@@ -42,6 +56,30 @@ async function check(page, dog) {
 }
 
 for (const width of [360, 412, 860, 1440]) {
+  test(`layout guard at ${width}px: every other hub start screen fits @regression`, async ({ page, world }) => {
+    test.setTimeout(120_000);
+    await signIn(page, world, width);
+    expect(await checkAll(page)).toEqual([]);
+  });
+  test(`layout guard at ${width}px: the staff page fits @regression`, async ({ page, allowedConsole }) => {
+    test.setTimeout(120_000);
+    allowedConsole.push(/404/);   // the page asks for optional helper files that are not all published
+    await page.setViewportSize({ width, height: 800 });
+    await page.clock.setFixedTime(c27.NOW);
+    await c27.staffScript(page);
+    const bad = [];
+    for (const r of ['home', 'm/temperature', 'm/moves', 'm/where', 'm/jobs', 'm/report', 'scan', 'device']) {
+      await page.goto('about:blank');
+      await page.goto('cdhub/staff/#' + r);
+      await expect(page.locator('#screen')).not.toBeEmpty({ timeout: 15000 });
+      await page.waitForTimeout(300);
+      const over = await page.evaluate(`(${overflowsInPage.toString().replace("'#main *'", "'#screen *'")})()`);
+      const doc = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (doc > 0) bad.push(`staff #${r}: the page scrolls sideways by ${doc}px`);
+      over.forEach((o) => bad.push(`staff #${r}: ${o.el} "${o.text}" ends ${o.by}px past ${o.where}`));
+    }
+    expect(bad).toEqual([]);
+  });
   test(`layout guard at ${width}px: nothing on the main screens ends past the screen or its card @regression`, async ({ page, world }) => {
     test.setTimeout(120_000);
     const dog = await signIn(page, world, width);
