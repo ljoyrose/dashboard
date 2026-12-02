@@ -12,7 +12,7 @@ async function open(page, guard) {
   const w = guard.world;
   put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A,Female,2020-01-01,Breeding Female,entire', 'sub-x2,t,Dog B,Male,2020-01-01,Stud,entire']));
   put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active', 's2,t,sub-x2,Active']));
-  put(w, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,effective_from,active', ['ct-p,t,round.presence,Present,dog,2020-01-01,true', 'ct-h,t,health_check_all,Health check all dogs,dog,2020-01-01,true']));
+  put(w, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,effective_from,active,every_days', ['ct-p,t,round.presence,Present,dog,2020-01-01,true,', 'ct-h,t,health_check_all,Health check all dogs,dog,2020-01-01,true,1']));   // as live: Present blank, health check every 1 (a blank every_days is as needed, 2 Dec 2026)
   const rows = [];
   for (let i = 0; i < 800; i++) {
     const d = day(-i);
