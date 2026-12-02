@@ -442,11 +442,11 @@
   function dogIndex(v) {
     var logs = v.logs || [];
     if (DIDX.logs === logs && DIDX.n === logs.length && DIDX.types === v.types) return DIDX.out;
-    var keyOf = {}, label = {}, every = {}, since = {}, replaced = {}, dogs = {}, any = {};
+    var keyOf = {}, label = {}, every = {}, round = {}, since = {}, replaced = {}, dogs = {}, any = {};
     (v.types || []).forEach(function (t) {
       if (!t || !t.id) return;
       var k = Due.canonKey(t.type_key || t.id); if (NOTE_TYPES[k]) return;
-      keyOf[t.id] = k;
+      keyOf[t.id] = k; if (Due.isRound(t.type_key)) round[k] = 1;
       if (!since[k] || String(t.effective_from || '') >= since[k]) { since[k] = String(t.effective_from || ''); label[k] = t.label || t.type_key || 'Check'; every[k] = Due.everyDays(t.every_days); }
     });
     logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
@@ -479,7 +479,7 @@
       Object.keys(ex).forEach(function (id) { if (!seen[id]) { seen[id] = 1; mark(id, false); } });
       if (l.subject_id && !seen[l.subject_id]) mark(l.subject_id, true);
     });
-    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, label: label, every: every } };
+    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, label: label, every: every, round: round } };
     return DIDX.out;
   }
   function addDays(iso, n) { var t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
@@ -496,11 +496,14 @@
   }
   /** One line per daily job this dog has records for: {key, label, today, done, of, lastMissed, last}; and the last 5 notes.
       A job done every 2 days or more (grooming, nails, weight, microchip) is not daily: it is not counted out of 30 here
-      (it showed as "missed" on every day between); the card lists it under Jobs due instead (1 Dec 2026). */
+      (it showed as "missed" on every day between); the card lists it under Jobs due instead (1 Dec 2026).
+      Daily means every_days 1, or a job of The round (Present: its row has no every_days, BLDDue.isRound). A blank
+      every_days is as needed (flea and worm treatment, full shave, medicine): it showed "today not yet · 1/1 last 30 days"
+      (2 Dec 2026). Its concern or not done still goes under Recent notes. */
   function dogSummary(v, dogId) {
     var ix = dogIndex(v), mine = ix.dogs[dogId] || {}, today = v.today, out = [];
     Object.keys(mine).forEach(function (k) {
-      if (ix.every[k] > 1) return;
+      if (ix.every[k] !== 1 && !ix.round[k]) return;
       var s = mine[k], from = s.first > addDays(today, -29) ? s.first : addDays(today, -29), done = 0, of = 0, away = 0, lastMissed = '';
       for (var iso = from; iso <= today; iso = addDays(iso, 1)) {
         var st = dogDay(ix, s, k, iso, today);
