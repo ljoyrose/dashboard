@@ -335,7 +335,7 @@
 
     var camBox = h('div'), camMsg = say('');
     var camBtn = h('button', { class: 'btn', type: 'button', text: 'Read with camera', onclick: startCam });
-    var typeBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Type it', onclick: function () { stopNow(); form.hidden = false; maxIn.focus(); } });
+    var typeBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Type it', onclick: function () { stopNow(); form.hidden = false; minIn.focus(); } });
     // An earlier reading comes from paper, a photo or an app (e.g. Govee): the thermometer no longer shows that day's numbers.
     // the MAX and MIN boxes are open at once, so a reading is one
     // entry and one Save; the camera stays as a choice, and "Type it" is no longer needed.
@@ -356,7 +356,7 @@
               setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. After Save you can keep the photo as a spot check.', 'good');
             } else {
               cam = null;
-              setMsg(camMsg, 'The photo could not be read. Type the numbers. After Save you can keep the photo as a spot check.', 'warn'); maxIn.focus();
+              setMsg(camMsg, 'The photo could not be read. Type the numbers. After Save you can keep the photo as a spot check.', 'warn'); minIn.focus();
             }
             check();
           });
@@ -383,7 +383,8 @@
     var checkMsg = say(''), msg = say('');
     var saveBtn = h('button', { class: 'btn', type: 'button', text: 'Save', onclick: send });
     var form = h('div', { hidden: true }, [
-      h('div', { class: 'tg-pair' }, [h('label', { class: 'tg-f' }, [h('span', { text: 'MAX' }), maxIn]), h('label', { class: 'tg-f' }, [h('span', { text: 'MIN' }), minIn])]),
+      // MIN on the left, MAX on the right, as on The round (the owner 2 Dec 2026: min always left, max always right)
+      h('div', { class: 'tg-pair' }, [h('label', { class: 'tg-f' }, [h('span', { text: 'MIN' }), minIn]), h('label', { class: 'tg-f' }, [h('span', { text: 'MAX' }), maxIn])]),
       // Temps A: with puppies under four weeks the bed spot is what the puppy limit is about, so it is open and asked for
       h('details', { class: 'tg-spot', open: !!lim.puppy }, [h('summary', { text: lim.puppy ? 'Bed spot reading (puppies under 4 weeks: ' + lim.min.toFixed(1) + '–' + lim.max.toFixed(1) + ' C)' : 'Bed spot reading (optional)' }), spotIn]),
       checkMsg, noteRow, saveBtn, msg
@@ -403,7 +404,7 @@
           maxIn.value = got.max; minIn.value = got.min; form.hidden = false;
           setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.' + (held ? ' After Save you can keep the photo as a spot check.' : ''), 'good');
           check();
-        }, function (why) { stopCam = null; setMsg(camMsg, why, 'warn'); form.hidden = false; maxIn.focus(); },
+        }, function (why) { stopCam = null; setMsg(camMsg, why, 'warn'); form.hidden = false; minIn.focus(); },
         function (s) { setMsg(camMsg, s); }, ev ? function (video) { held = ev.grab(video); } : null);
       });
     }

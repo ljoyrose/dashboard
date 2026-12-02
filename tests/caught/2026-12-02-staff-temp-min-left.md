@@ -1,0 +1,1 @@
+| 2 Dec 2026 | The staff page typed reading had MAX on the left and MIN on the right, opposite to The round | "the typed reading puts MIN on the left and MAX on the right, the same width, at ${width}px" (tests/mocked/staff-temperature.spec.js) |
