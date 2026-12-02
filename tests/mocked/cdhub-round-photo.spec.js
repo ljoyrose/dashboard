@@ -84,6 +84,15 @@ async function thermoPicture() {   // a drawn screen (synth.mjs), never a real p
   const s = common({ max: '13.2', min: '11.3', now: '12.4', seed: 5 });
   return bmp(s.g, s.W, s.H);
 }
+// A drawn screen placed off to one side of a larger picture, as a phone photo often is (2 Dec 2026, room H6).
+async function offCentrePicture(cx, cy, frac) {
+  const { common } = await import('../../cdhub/staff/modules/temperature/test/synth.mjs');
+  const s = common({ max: '21.4', min: '14.2', now: '18.6', seed: 7 });
+  const PW = 1600, PH = 1200, w = Math.round(PW * frac), h = Math.round(w * s.H / s.W), x0 = Math.round(cx * PW - w / 2), y0 = Math.round(cy * PH - h / 2);
+  const g = new Float32Array(PW * PH).fill(120);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g[(y0 + y) * PW + x0 + x] = s.g[Math.floor(y * s.H / h) * s.W + Math.floor(x * s.W / w)];
+  return bmp(g, PW, PH);
+}
 test.describe('CD Hub Round: read and keep a photo', () => {
   test('Photo on a reading line: Choose photo reads min and max, Save sends the reading, the same photo is kept with it @regression @live', async ({ page, guard }) => {
     const sent = await open(page, guard, [RULE]);
@@ -110,6 +119,20 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     expect(sent[1].fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-11' });
     expect(sent[1].fields.data_base64.length).toBeGreaterThan(1000);
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
+  });
+
+  test('a display held off to one side of the photo is still read (off-centre windows) @regression', async ({ page, guard }) => {
+    test.setTimeout(60_000);
+    await open(page, guard, [RULE]);
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'offcentre.bmp', mimeType: 'image/bmp', buffer: await offCentrePicture(0.32, 0.34, 0.5) });
+    await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 14.2, max 21.4.', { timeout: 30000 });
+    await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('14.2');
+    await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('21.4');
   });
 
   test('a photo that cannot be read is kept with the reading typed by hand', async ({ page, guard }) => {

@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A thermometer photo with the display off to one side was never read (only centred crops were tried) | "a display held off to one side of the photo is still read (off-centre windows)" (tests/mocked/cdhub-round-photo.spec.js) |
