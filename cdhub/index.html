@@ -824,6 +824,7 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 }
 /* The outbox line lies over the page just above the bottom tabs (1 Dec 2026). Put at the top of the page it pushed everything
    down while a save was on its way; browsers without scroll anchoring (Safari) made the page jump on every save. */
+@media screen{body{padding-bottom:var(--hub-outbox-h,0px)}}   /* room for the outbox line (hubBoxSpace); never in print */
 #hub-outbox{position:fixed;z-index:19;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(var(--house-tabs-h) + env(safe-area-inset-bottom,0px) + 8px);
  max-width:720px;margin:0 auto;max-height:40vh;overflow-y:auto;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);box-shadow:var(--house-shadow);display:grid;gap:8px}
 body:not(:has(#nav:not([hidden]):not(.hidden):not(:empty))) #hub-outbox{bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}#hub-outbox[hidden],#hub-outbox:empty{display:none}#hub-outbox .hob-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#hub-outbox button{min-height:44px}
@@ -6760,7 +6761,16 @@ function hubBoxDraw(){
    +(hubWhy&&detail?'<p class="mut" data-outbox-detail>'+esc(detail)+'</p>':'');
  });
  if(rf.length) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
- box.innerHTML=h; box.hidden=!h; }
+ box.innerHTML=h; box.hidden=!h; hubBoxSpace(box); }
+/* THE OUTBOX LINE NEVER COVERS THE PAGE (the owner 2 Dec 2026: "1 not sent yet…" lay over the end of a card, so the last
+   buttons could not be reached). The page keeps room at its foot as tall as the line (--hub-outbox-h), kept right when the
+   line wraps to another height (a turned or unfolded phone). Nothing above moves: the room is only at the end. */
+var HUB_BOX_RO=null;
+function hubBoxSpace(box){
+ var set=function(){ var h=box&&!box.hidden&&box.offsetHeight?box.offsetHeight+8:0; document.documentElement.style.setProperty('--hub-outbox-h',h+'px'); };
+ set();
+ if(!HUB_BOX_RO&&box&&window.ResizeObserver){ HUB_BOX_RO=new ResizeObserver(set); HUB_BOX_RO.observe(box); }
+}
 document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?e.target.closest('#hub-outbox button'):null; if(!t) return;
  if(t.hasAttribute('data-outbox-send')){ t.disabled=true; t.textContent='Sending…'; hubFlush({ask:true}).then(hubBoxDraw,hubBoxDraw); }
  else if(t.hasAttribute('data-outbox-stop')){ hubStopSending(); }
