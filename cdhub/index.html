@@ -502,6 +502,10 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 #main .herebtns button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;font-weight:600}   /* the house selected look (follows the Look setting): no colour fill */
 .herebtns button[aria-pressed="true"]::before{content:"\2713\00a0"}
 .herebtns.on button[aria-pressed="false"]{opacity:.5}
+/* Per-dog health check from Compliance's Health check card (3 Dec 2026): Check one dog…, then a dog and Open. Not printed. */
+.hcpick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px}.hcpick-row{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}.hcpick-row[hidden]{display:none}
+.hcpick select{min-height:var(--house-btn);min-width:10em;max-width:100%}
+@media print{.hcpick{display:none!important}}
 /* PRESENT AND NOT HERE IN ONE COLUMN (2 Dec 2026, usability guard: they followed the dog's name, so they moved with every
    name's length). The dog on the left, the two buttons at the right end of every line (under a long name when they do not fit beside
    it); why and Done today go underneath. */
@@ -6298,6 +6302,7 @@ function pageRound(){
         +'<span class="herebtns'+(seen?' on':'')+'">'
         +'<button type="button" class="cb" data-here="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='here')+'">present</button>'
         +'<button type="button" class="cb" data-nothere="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='not')+'">not here</button>'
+        +'<button type="button" class="btn cb" data-hc-open="'+esc(sid)+'" aria-label="Health check: '+esc(shownDogName(d)||sid)+'">Health check</button>'
         +'</span><input class="inp" type="text" maxlength="200" data-pwhy="'+esc(sid)+'" aria-label="Why not here (optional)" placeholder="Why not here (optional)" hidden style="display:none;max-width:16em">'
         +'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Amend</button>':'')+'</span></span>'; }).join('')
      :'<span class="mut">empty</span>')+'</div>'+medDueHtml(sel,{k:'round-med',title:'Medicines due',names:true})+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
@@ -8067,7 +8072,7 @@ document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?
    chained to any other), opening health-check-ui.js on first tap. */
 (function(prev){ window.BLDDogJobsExtra=function(dog,key){ var o=''; if(typeof prev==='function'){ try{ o=String(prev(dog,key)||''); }catch(e){ o=''; } }
  return (key==='healthcheckall'&&o.indexOf('data-hc-open')<0?'<button type="button" class="dj-extra-btn" data-hc-open="'+esc(dog)+'">Check this dog</button>':'')+o; }; })(window.BLDDogJobsExtra);
-document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-hc-open]'):null; if(!b) return; e.preventDefault();
+document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-hc-open]'):null; if(!b||!b.getAttribute('data-hc-open')) return; e.preventDefault();
  BLDLazy.load(['health-check-ui.js']).then(function(){ return BLDHealthCheckUI.open({dogId:b.getAttribute('data-hc-open')}); }).catch(function(){ b.textContent='Could not open: try again'; }); });
 /* Daily records (the owner 17 Nov 2026): one calendar per daily job at the top of Compliance, green when done; "Done today"
    saves one whole-site record (every dog for a per-dog job). Which jobs show is the owner's rows (BLDJobCal). */
@@ -8088,7 +8093,22 @@ function loadCalPhotos(){
    .catch(function(){ img.remove(); });
  });
 }
-function jobCalHtml(){ if(typeof BLDJobCal==='undefined') return ''; var v=compJobsV(); v.calOpen=JCAL.open||null; v.vetVisits=T['BLD-visit.csv']||[]; v.dogNames={}; (T['BLD-subject.csv']||[]).forEach(function(r){ v.dogNames[r.id]=r.name; }); return BLDJobCal.html(v,JCAL.ym||v.today.slice(0,7),true); }
+function jobCalHtml(){ if(typeof BLDJobCal==='undefined') return ''; var v=compJobsV(); v.calOpen=JCAL.open||null; v.vetVisits=T['BLD-visit.csv']||[]; v.dogNames={}; (T['BLD-subject.csv']||[]).forEach(function(r){ v.dogNames[r.id]=r.name; }); return hcPickIn(BLDJobCal.html(v,JCAL.ym||v.today.slice(0,7),true)); }
+/* Per-dog health check from Compliance (3 Dec 2026): "Check one dog…" under the Health check card's title, then a pick from the
+   round's dogs (each room's dogs today, in the round's order) and Open, which the [data-hc-open] listener opens. The one-tap
+   Done today stays as it is. */
+function hcRoundDogs(){ var day=todayISO(), seen={}, out=[];
+ walkList().forEach(function(c){ inCabin(c.area.id,day).forEach(function(sid){ var d=CD._byId&&CD._byId[sid]; if(d&&!seen[sid]){ seen[sid]=1; out.push(d); } }); });
+ return out; }
+function hcPickIn(h){ var at=h.indexOf('data-jcal="health_check_all"'), end=at<0?-1:h.indexOf('<div class="jdays">',at); if(end<0) return h;
+ var dogs=hcRoundDogs(), box='<div class="hcpick noprint" data-hc-pickbox><button type="button" class="btn quiet" data-hc-pick aria-expanded="false">Check one dog\u2026</button>'
+  +'<span class="hcpick-row" hidden><select aria-label="Dog to check" data-hc-dog><option value="">Pick a dog</option>'+dogs.map(function(d){ return '<option value="'+esc(d.id)+'">'+esc(shownDogName(d)||d.id)+'</option>'; }).join('')+'</select>'
+  +'<button type="button" class="btn" data-hc-open="" disabled>Open the check</button></span></div>';
+ return h.slice(0,end)+box+h.slice(end); }
+document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-hc-pick]'):null; if(!b) return;
+ var row=b.parentNode.querySelector('.hcpick-row'), open=row.hidden; row.hidden=!open; b.setAttribute('aria-expanded',String(open)); if(open) row.querySelector('select').focus(); });
+document.addEventListener('change',function(e){ var t=e.target; if(!t||!t.matches||!t.matches('[data-hc-dog]')) return;
+ var go=t.parentNode.querySelector('[data-hc-open]'); go.setAttribute('data-hc-open',t.value); go.disabled=!t.value; });
 function importFailText(r){
  var errs=r&&r.fields;
  if(errs&&typeof errs==='object'&&!Array.isArray(errs)){
