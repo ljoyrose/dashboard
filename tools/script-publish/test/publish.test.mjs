@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publish, repoFiles, mergeContent } from '../publish.mjs';
+import { publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote } from '../publish.mjs';
 
 const ENV = { GAS_CLIENT_ID: 'cid', GAS_CLIENT_SECRET: 'csec', GAS_REFRESH_TOKEN: 'rtok', GAS_SCRIPT_ID: 'SCRIPT1', GAS_DEPLOYMENT_ID: 'DEP1', GAS_STATUS_URL: 'https://example.test/exec' };
 
@@ -20,7 +20,8 @@ function repoDir(version = '1.4.0') {
 
 /** A pretend Google: records every call; liveFiles is the project as it is; served is what ?status=1 reports. */
 function google({ liveFiles = [{ name: 'Config', type: 'SERVER_JS', source: 'old' }, { name: 'Extra', type: 'SERVER_JS', source: 'kept' }], served = (s) => s.deployed === s.newVersion ? '1.4.0' : '1.3.0', previous = 7 } = {}) {
-  const s = { calls: [], deployed: previous, newVersion: previous + 1, uploaded: null, owner: previous };
+  const s = { calls: [], deployed: previous, newVersion: previous + 1, uploaded: null, owner: previous, access: 'ANYONE_ANONYMOUS', ownerAccess: 'MYSELF', versions: {} };
+  const ep = (access, executeAs) => [{ entryPointType: 'WEB_APP', webApp: { url: 'https://example.test/exec', entryPointConfig: { access, executeAs } } }];
   const res = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) });
   s.fetch = async (url, opts = {}) => {
     const m = (opts.method || 'GET') + ' ' + url.replace('https://script.googleapis.com/v1/projects/', 'API/');
@@ -28,10 +29,12 @@ function google({ liveFiles = [{ name: 'Config', type: 'SERVER_JS', source: 'old
     if (url.startsWith('https://oauth2.googleapis.com/token')) return res(200, { access_token: 'at' });
     if (m === 'GET API/SCRIPT1/content') return res(200, { files: liveFiles });
     if (m === 'PUT API/SCRIPT1/content') { s.uploaded = JSON.parse(opts.body).files; return res(200, {}); }
-    if (m === 'POST API/SCRIPT1/versions') return res(200, { versionNumber: s.newVersion });
-    if (m === 'GET API/SCRIPT1/deployments/DEP1') return res(200, { deploymentConfig: { versionNumber: s.deployed, manifestFileName: 'appsscript' } });
+    if (m === 'POST API/SCRIPT1/versions') { s.versionBody = JSON.parse(opts.body); s.versions[s.newVersion] = s.uploaded || liveFiles; return res(200, { versionNumber: s.newVersion }); }
+    if (m.startsWith('GET API/SCRIPT1/content?versionNumber=')) { const n = Number(m.split('=')[1]); const f = s.versions[n]; return f ? res(200, { files: s.tamper ? s.tamper(f) : f }) : res(404, {}); }
+    if (/^GET API\/SCRIPT1\/versions\/\d+$/.test(m)) { const n = Number(m.split('/').pop()); return n >= 1 && n <= s.newVersion ? res(200, { versionNumber: n }) : res(404, {}); }
+    if (m === 'GET API/SCRIPT1/deployments/DEP1') return res(200, { deploymentConfig: { versionNumber: s.deployed, manifestFileName: 'appsscript' }, entryPoints: ep(s.accessAfterMove && s.deployed !== previous ? s.accessAfterMove : s.access, 'USER_DEPLOYING') });
     if (m === 'PUT API/SCRIPT1/deployments/DEP1') { s.deployed = JSON.parse(opts.body).deploymentConfig.versionNumber; return res(200, {}); }
-    if (m === 'GET API/SCRIPT1/deployments/OWN1') return res(200, { deploymentConfig: { versionNumber: s.ownerReads ? s.ownerReads(s) : s.owner, manifestFileName: 'appsscript' } });
+    if (m === 'GET API/SCRIPT1/deployments/OWN1') return res(200, { deploymentConfig: { versionNumber: s.ownerReads ? s.ownerReads(s) : s.owner, manifestFileName: 'appsscript' }, entryPoints: ep(s.ownerAccessAfterMove && s.owner !== previous ? s.ownerAccessAfterMove : s.ownerAccess, 'USER_ACCESSING') });
     if (m === 'PUT API/SCRIPT1/deployments/OWN1') { if (s.ownerPutFails) return res(500, {}); s.owner = JSON.parse(opts.body).deploymentConfig.versionNumber; return res(200, {}); }
     if (url.startsWith('https://example.test/exec?status=1')) return res(200, { ok: true, version: served(s) });
     return res(404, {});
@@ -171,4 +174,84 @@ test('dry run with an owner page deployment reads only', async () => {
   assert.equal(r.status, 'dry-run');
   assert.equal(r.ownerPrevious, 5);
   assert.ok(!g.calls.some((c) => c.startsWith('PUT') || c.startsWith('POST API')));
+});
+
+// 2 Dec 2026: hash read-back, unchanged access, the version note, the summary table and the hand rollback.
+test('the new version is read back and every file must match by SHA-256 before any deployment moves @regression', async () => {
+  const g = google(); g.tamper = (files) => files.map((f) => (f.name === 'Web' ? { ...f, source: f.source + '// changed\n' } : f));
+  await assert.rejects(run(g), /does not match the repo \(SHA-256\) for: Web\. No deployment was moved/);
+  assert.equal(g.deployed, 7);
+  assert.ok(!g.calls.includes('PUT API/SCRIPT1/deployments/DEP1'));
+});
+
+test('a publish whose move changes who can open the web app is moved back and fails @regression', async () => {
+  const g = google(); g.accessAfterMove = 'ANYONE';
+  await assert.rejects(run(g), /Who can open the web-app deployment changed \(ANYONE_ANONYMOUS\/USER_DEPLOYING to ANYONE\/USER_DEPLOYING\)/);
+  assert.equal(g.deployed, 7, 'back on the version it had');
+});
+
+test('an owner page move that changes who can open it puts both deployments back', async () => {
+  const g = google(); g.ownerAccessAfterMove = 'ANYONE_ANONYMOUS';
+  await assert.rejects(runOwner(g), /who can open the owner page changed/);
+  assert.equal(g.owner, 7);
+  assert.equal(g.deployed, 7);
+});
+
+test('the version note is the short commit then auto, and the summary lists every file hash', async () => {
+  const g = google(), lines = [];
+  await publish({ env: ENV, fetchFn: g.fetch, dir: repoDir(), sha: '0123456789abcdef', wait: async () => {}, statusTries: 2, log: (t) => lines.push(t) });
+  assert.equal(g.versionBody.description, '01234567 auto');
+  assert.equal(versionNote(''), 'manual auto');
+  const all = lines.join('\n');
+  assert.match(all, /\| Web\.gs \| `[0-9a-f]{64}` \|/);
+  assert.match(all, /\| appsscript\.json \| `[0-9a-f]{64}` \|/);
+  assert.match(all, /Version: 8/);
+});
+
+test('the manifest compares by meaning, so Google re-spacing it is not a change', () => {
+  const a = { name: 'appsscript', type: 'JSON', source: '{"timeZone":"Europe/London","runtimeVersion":"V8"}' };
+  const b = { name: 'appsscript', type: 'JSON', source: '{\n  "runtimeVersion": "V8",\n  "timeZone": "Europe/London"\n}' };
+  assert.equal(fileHash(a), fileHash(b));
+  assert.deepEqual(hashMismatches([b], [a]), []);
+  assert.notEqual(fileHash({ name: 'W', type: 'SERVER_JS', source: 'a' }), fileHash({ name: 'W', type: 'SERVER_JS', source: 'a ' }));
+});
+
+test('accessOf reads Execute as and Who has access from the web-app entry point only', () => {
+  assert.equal(accessOf({ entryPoints: [{ entryPointType: 'EXECUTION_API' }, { entryPointType: 'WEB_APP', webApp: { entryPointConfig: { access: 'MYSELF', executeAs: 'USER_ACCESSING' } } }] }), 'MYSELF/USER_ACCESSING');
+  assert.equal(accessOf({}), '');
+});
+
+test('a deployment with no web-app entry point stops before any change', async () => {
+  const g = google(); const f = g.fetch;
+  g.fetch = async (url, opts) => { const r = await f(url, opts); if (url.endsWith('/deployments/DEP1') && !(opts && opts.method)) { const j = JSON.parse(await r.text()); delete j.entryPoints; return { ok: true, status: 200, text: async () => JSON.stringify(j) }; } return r; };
+  await assert.rejects(run(g), /no web-app entry point/);
+  assert.ok(!g.calls.some((c) => c.startsWith('PUT') || c.startsWith('POST API')));
+});
+
+test('rollback by hand moves only the web-app deployment to an existing earlier version, access checked @regression', async () => {
+  const g = google(), lines = [];
+  const r = await rollback({ env: OWN, fetchFn: g.fetch, version: '5', log: (t) => lines.push(t) });
+  assert.equal(r.status, 'rolled-back');
+  assert.equal(g.deployed, 5);
+  assert.equal(g.owner, 7, 'the owner page is not touched');
+  const writes = g.calls.filter((c) => !c.startsWith('GET') && !c.includes('oauth2'));
+  assert.deepEqual(writes, ['PUT API/SCRIPT1/deployments/DEP1']);
+  assert.match(lines.join('\n'), /from version 7 to 5/);
+});
+
+test('rollback refuses a version that is not a whole number or does not exist, and changes nothing', async () => {
+  for (const bad of ['0', '-1', '3.5', 'abc', '1; rm', '']) {
+    const g = google();
+    await assert.rejects(rollback({ env: ENV, fetchFn: g.fetch, version: bad }), /whole number/);
+    assert.equal(g.calls.length, 0);
+  }
+  const g = google();
+  await assert.rejects(rollback({ env: ENV, fetchFn: g.fetch, version: '99' }), /Finding version 99 failed/);
+  assert.ok(!g.calls.some((c) => c.startsWith('PUT')));
+});
+
+test('rollback whose move changes access is undone and fails', async () => {
+  const g = google(); g.accessAfterMove = 'ANYONE';
+  await assert.rejects(rollback({ env: ENV, fetchFn: g.fetch, version: '5' }), /Who can open the web-app deployment changed/);
+  assert.equal(g.deployed, 7);
 });
