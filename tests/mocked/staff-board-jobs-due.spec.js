@@ -92,6 +92,9 @@ test('Board jobs site screen lists a dog job done every few days with its due do
 /* The owner 2 Dec 2026: a count of days late only grows; past 60 days the list shows the day it became late instead */
 test('Board jobs due list shows Late since the day it became late for a job 120 days late, and the count for 60 days or fewer @regression @live', async ({ page }) => {
   const words = (iso) => { const [y, m, d] = iso.split('-').map(Number); return d + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + ' ' + y; };
+  const daysBetween = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
+  const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const lateDays = daysBetween(addDays(at(40).slice(0, 10), 28), londonDay(0));
   await setup(page, { check_log: [
     { id: 'clg-a', check_type_id: 'cty-full_groom', subject_id: 'dog-a', outcome: 'ok', taken_at: at(148), happened_at: at(148) },   // every 28 days: late by 120
     { id: 'clg-b', check_type_id: 'cty-full_groom', subject_id: 'dog-b', outcome: 'ok', taken_at: at(40), happened_at: at(40) },     // late by 12
@@ -101,7 +104,7 @@ test('Board jobs due list shows Late since the day it became late for a job 120 
   const card = page.locator('[data-due-job="full_groom"]');
   await card.getByRole('button', { name: 'Full groom: 2 dogs due, 2 late' }).click();
   await expect(card.locator('[data-due-item="dog-a"] [data-due-state]')).toHaveText('Late since ' + words(londonDay(120 * 86400000)));
-  await expect(card.locator('[data-due-item="dog-b"] [data-due-state]')).toHaveText('12 days late');
+  await expect(card.locator('[data-due-item="dog-b"] [data-due-state]')).toHaveText(lateDays + ' days late');
   await expect(card.locator('[data-due-item]').first()).toHaveAttribute('data-due-item', 'dog-a');   // still sorted by the true days late
   await expect(card.getByRole('checkbox', { name: 'Dog A' })).toHaveAccessibleName('Dog A: Late since ' + words(londonDay(120 * 86400000)));
 });
