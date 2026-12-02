@@ -499,11 +499,13 @@
       (it showed as "missed" on every day between); the card lists it under Jobs due instead (1 Dec 2026).
       Daily means every_days 1, or a job of The round (Present: its row has no every_days, BLDDue.isRound). A blank
       every_days is as needed (flea and worm treatment, full shave, medicine): it showed "today not yet · 1/1 last 30 days"
-      (2 Dec 2026). Its concern or not done still goes under Recent notes. */
+      (2 Dec 2026). It is listed apart instead, one quiet line each with its last date (asNeeded: {key, label, last}), never
+      counted out of 30. Its concern or not done still goes under Recent notes. */
   function dogSummary(v, dogId) {
-    var ix = dogIndex(v), mine = ix.dogs[dogId] || {}, today = v.today, out = [];
+    var ix = dogIndex(v), mine = ix.dogs[dogId] || {}, today = v.today, out = [], asNeeded = [];
     Object.keys(mine).forEach(function (k) {
-      if (ix.every[k] !== 1 && !ix.round[k]) return;
+      if (ix.every[k] > 1) return;
+      if (ix.every[k] !== 1 && !ix.round[k]) { if (mine[k].last) asNeeded.push({ key: k, label: ix.label[k] || k, last: mine[k].last }); return; }
       var s = mine[k], from = s.first > addDays(today, -29) ? s.first : addDays(today, -29), done = 0, of = 0, away = 0, lastMissed = '';
       for (var iso = from; iso <= today; iso = addDays(iso, 1)) {
         var st = dogDay(ix, s, k, iso, today);
@@ -513,11 +515,12 @@
       for (var b = addDays(today, -1); b >= stop; b = addDays(b, -1)) if (dogDay(ix, s, k, b, today) === 'missed') { lastMissed = b; break; }
       out.push({ key: k, label: ix.label[k] || k, today: !!s.days[today], done: done, of: of, away: away, lastMissed: lastMissed, last: s.last });
     });
-    out.sort(function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; });
+    var byLabel = function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; };
+    out.sort(byLabel); asNeeded.sort(byLabel);
     var notes = [];
     Object.keys(mine).forEach(function (k) { mine[k].notes.forEach(function (n) { notes.push(n); }); });
     notes.sort(function (a, b) { return a.iso < b.iso ? 1 : a.iso > b.iso ? -1 : (a.at < b.at ? 1 : -1); });
-    return { lines: out, notes: notes.slice(0, 5), moreNotes: notes.length > 5, labels: ix.label };
+    return { lines: out, asNeeded: asNeeded, notes: notes.slice(0, 5), moreNotes: notes.length > 5, labels: ix.label };
   }
   /** That dog's month for one job, the same squares as the Compliance calendars, with < > months and a year jump. */
   function dogCalHtml(v, dogId, key, ym, openIso) {

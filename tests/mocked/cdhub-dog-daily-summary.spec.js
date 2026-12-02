@@ -105,7 +105,7 @@ test('a line opens that dog\'s month calendar on this month; < goes back a month
 // 2 Dec 2026: a blank every_days is an as needed job. One flea and worm treatment record showed a daily line
 // "Flea, worm and tapeworm treatment today not yet · 1/1 last 30 days". Present (round.presence) has a blank every_days
 // too and is daily.
-test('an as needed job (blank every_days) is not a daily line on the dog card; Present and an every 1 job still are @regression @live', async ({ page, guard }) => {
+test('an as needed job (blank every_days) shows one quiet line with its last date, never today or a count of 30; Present and an every 1 job are unchanged @regression @live', async ({ page, guard }) => {
   const w = guard.world;
   put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A,Female,2020-01-01,Breeding Female,entire', 'sub-x2,t,Dog B,Male,2020-01-01,Stud,entire']));
   put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active', 's2,t,sub-x2,Active']));
@@ -128,8 +128,21 @@ test('an as needed job (blank every_days) is not a daily line on the dog card; P
   const daily = card.locator('[data-k="daily"]');
   await expect(daily.locator('.dday-line', { hasText: 'Present' })).toContainText('Present today ✓');
   await expect(daily.locator('.dday-line', { hasText: 'Health check' })).toContainText('30/30 last 30 days');
-  await expect(daily.locator('.dday-line', { hasText: 'Flea' })).toHaveCount(0);
-  await expect(daily.locator('.dday-line', { hasText: 'Full shave' })).toHaveCount(0);
-  await expect(daily.locator('.dday-line')).toHaveCount(2);
+  await expect(daily.locator('.dday-line', { hasText: 'Present' })).toContainText('30/30 last 30 days');
+  await expect(daily.locator('.dday-line:not(.dday-asn)')).toHaveCount(2);
+  await expect(daily.locator('[data-k="as-needed"]')).toHaveText('As needed');
+  const long = (iso) => page.evaluate((x) => BLDDates.long(x), iso);
+  const flea = daily.locator('.dday-asn', { hasText: 'Flea' }), shave = daily.locator('.dday-asn', { hasText: 'Full shave' });
+  await expect(flea).toHaveText('Flea, worm and tapeworm treatment · as needed · last ' + await long(day(-3)));
+  await expect(shave).toHaveText('Full shave · as needed · last ' + await long(day(-4)));
+  for (const l of [flea, shave]) {
+    const t = await l.textContent();
+    expect(t).not.toMatch(/today|not yet|\/30|last 30 days|missed/);
+    await expect(l.locator('.dday-miss')).toHaveCount(0);
+  }
+  const order = await daily.locator('.dday-line').evaluateAll((els) => els.map((e) => e.classList.contains('dday-asn')));
+  expect(order).toEqual([false, false, true, true]);   // after the daily lines
   await expect(daily.locator('[data-k="daily-notes"]')).toContainText('Full shave · concern: matted coat');   // its concern is still a note
+  await flea.click();
+  await expect(card.locator('[data-dday-cal]')).toHaveAttribute('data-dday-key', 'parasites');   // a tap opens its month
 });

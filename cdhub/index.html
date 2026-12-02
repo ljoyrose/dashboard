@@ -626,6 +626,7 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-line .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dday{border-bottom:0}.dday-line{width:100%;background:none;border:0;border-top:1px solid var(--press);text-align:left;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
 .dday-miss{color:var(--ljr-2-text);font-weight:600}
+.dday-asn-h{padding:6px 12px 2px;font-size:var(--fs-small);border-top:1px solid var(--press)}
 .dday-notes{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.dday-notes ul{margin:4px 0;padding-left:18px}
 .dday-cal{margin:6px 12px 10px}.dday-cal select{min-height:44px}
 /* 2 Dec 2026, 390px phone: a daily line wraps rather than cut "last missed 29 Nov 2026" off (other .dcs-line rows keep one line);
@@ -2153,12 +2154,17 @@ var DDAY={dog:'',key:'',ym:'',iso:''};
 function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],today:todayISO(),esc:esc,dmy:ukDate}; }
 function dogDaysHtml(d){
  if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||!d||!d.id) return '';
- var v=ddayV(), s=BLDJobCal.dogSummary(v,d.id); if(!s.lines.length&&!s.notes.length) return '';
+ var v=ddayV(), s=BLDJobCal.dogSummary(v,d.id), asn=s.asNeeded||[]; if(!s.lines.length&&!asn.length&&!s.notes.length) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
  var lines=s.lines.map(function(l){
   var month=l.of?'<span'+(l.done<l.of?' class="dday-miss"':'')+'>'+l.done+'/'+l.of+' last 30 days</span>'+(l.away?' \u00b7 <span data-dday-away>'+l.away+' not here</span>':''):'last '+esc(dmyShort(l.last));   /* not here is not a miss (2 Dec 2026) */
   return '<button type="button" class="dcs-line dday-line" data-dday-key="'+esc(l.key)+'" data-dday-dog="'+esc(d.id)+'" aria-expanded="'+(open===l.key?'true':'false')+'"><span class="dcs-label">'
    +esc(l.label)+' today '+(l.today?'\u2713':'<span class="mut">not yet</span>')+' \u00b7 '+month+(l.lastMissed?' \u00b7 <span class="dday-miss">last missed '+esc(dmyShort(l.lastMissed))+'</span>':'')+'</span></button>'; }).join('');
+ /* As needed (2 Dec 2026): a job with a blank every_days (flea and worm treatment, full shave, medicine) is not daily. One quiet
+    line each, after the daily lines: the last date only, no today, no count out of 30, never orange. A tap opens its calendar. */
+ if(asn.length) lines+='<div class="dday-asn-h mut" data-k="as-needed">As needed</div>'+asn.map(function(l){
+  return '<button type="button" class="dcs-line dday-line dday-asn" data-dday-key="'+esc(l.key)+'" data-dday-dog="'+esc(d.id)+'" aria-expanded="'+(open===l.key?'true':'false')+'"><span class="dcs-label">'
+   +esc(l.label)+' <span class="mut">\u00b7 as needed \u00b7 last '+esc(dmyShort(l.last))+'</span></span></button>'; }).join('');
  var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
    return '<li>'+esc(dmyShort(n.iso))+' \u00b7 '+esc(s.labels[n.key]||n.key)+' \u00b7 '+esc(n.word)+(n.text?': '+esc(n.text):'')+'</li>'; }).join('')+'</ul>'
    +(s.moreNotes?'<button type="button" class="btn quiet" data-dday-key="'+esc(s.notes[4].key)+'" data-dday-dog="'+esc(d.id)+'" data-dday-at="'+esc(s.notes[4].iso)+'">More</button>':'')+'</div>':'';
