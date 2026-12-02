@@ -1338,6 +1338,7 @@ var TABLES = {
   breeding_rule: {
     key: 'breeding_rule',
     file: 'BLD-breeding_rule.csv',
+    qrBaseDefault: 'https://ljoyrose.github.io/dashboard/cdhub/staff/',
     idPrefix: 'brl',
     // to_date (12 Nov 2026: every limit is a dated row): blank = no end; the last day the rule applies, inclusive.
     columns: ['id', 'tenant_id', 'rule_key', 'value', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'to_date'],

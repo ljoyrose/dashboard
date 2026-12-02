@@ -226,17 +226,17 @@
 
   /* One month is one A4 landscape sheet, shrunk to fit (the temperature history rule). A year is one sheet per month. */
   function sheetHtml(head, lines, ym) {
-    var g = gaps(lines), gk = COLUMNS.map(function (c) { return c[0]; }).filter(function (k) { return g[k]; });
+    if (!lines || !lines.length) return '';
+    var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
+    var g = gaps(lines), gk = cols.map(function (c) { return c[0]; }).filter(function (k) { return g[k]; });
     var title = 'Medicines register · ' + monthWords(ym || head.month);
-    var body = lines.length
-      ? '<table><thead><tr>' + COLUMNS.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
-        + lines.map(function (l) {
-          return '<tr>' + COLUMNS.map(function (c) {
-            var v = cell(l, c[0]);
-            return '<td' + (v === NR ? ' class="nr"' : '') + '>' + esc(v) + '</td>';
-          }).join('') + '</tr>';
-        }).join('') + '</tbody></table>'
-      : '<p>No records this month.</p>';
+    var body = '<table><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
+      + lines.map(function (l) {
+        return '<tr>' + cols.map(function (c) {
+          var v = cell(l, c[0]);
+          return '<td' + (v === NR ? ' class="nr"' : '') + '>' + esc(v) + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table>';
     var kennel = str(head.kennel);
     return '<section class="meds-sheet" data-meds-month="' + esc(ym || head.month) + '">'
       + '<h1>' + esc(title) + '</h1>'

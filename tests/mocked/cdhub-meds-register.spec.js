@@ -126,12 +126,13 @@ test.describe('Medicines register: the rules', () => {
     const html = R.toHtml({ kennel: 'Sample <Kennel>', month: '2026-02', printed: '21 Nov 2026 10:00', named: 'Owner A' }, lines);
     expect(html).toContain('<title>Medicines register · February 2026</title>');
     expect(html).toContain('Sample &lt;Kennel&gt;');
-    R.COLUMNS.forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
+    R.COLUMNS.filter((c) => c[0] !== 'note').forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
+    expect(html).not.toContain('<th scope="col">Note</th>');
     expect(html).not.toContain('Batch 3 of 3');
     expect(html).not.toContain('Recorded in');
     expect(html).not.toContain('dog card');
     expect(html).toContain('Owner A');
-    expect(R.toHtml({ kennel: 'K', month: '2026-05', printed: '' }, [])).toContain('No records this month.');
+    expect(R.toHtml({ kennel: 'K', month: '2026-05', printed: '' }, [])).not.toContain('No records this month.');
   });
 });
 
@@ -269,9 +270,8 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await card.locator('#medsMonth').selectOption('2026-04');
     await page.waitForFunction(() => !!window.BLDMedsRegister);   // fetched when Compliance opens
     const [pop] = await Promise.all([context.waitForEvent('page'), card.locator('#medsPrint').click()]);
-    await expect(pop.locator('h1')).toHaveText('Medicines register · April 2026');
-    await expect(pop.locator('body')).toContainText('No records this month.');
-    await expect(pop.locator('.meta').first()).toContainText('Entries: 0');
+    await expect(pop.locator('h1')).toHaveCount(0);
+    await expect(pop.locator('body')).not.toContainText('No records this month.');
     await pop.close();
     const [dl] = await Promise.all([page.waitForEvent('download'), card.locator('#medsCsv').click()]);
     const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^\ufeff/, '').trim().split('\r\n');
@@ -289,7 +289,8 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await expect(page.locator('#medsMonth option')).toHaveText([label(now, 0)]);
     await page.waitForFunction(() => !!window.BLDMedsRegister);   // fetched when Compliance opens
     const [pop] = await Promise.all([context.waitForEvent('page'), page.locator('#medsPrint').click()]);
-    await expect(pop.locator('body')).toContainText('No records this month.');
+    await expect(pop.locator('body')).not.toContainText('No records this month.');
+    await expect(pop.locator('h1')).toHaveCount(0);
     await pop.close();
   });
 
