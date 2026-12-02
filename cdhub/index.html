@@ -630,7 +630,8 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .ddue{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.ddue-h{margin-bottom:4px}
 .ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
-.ddue .btn,.ddue input{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
+.ddue .btn,.ddue input,.job-amt{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input,.job-amt{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
+.job-amt-row .job-amt{width:8em;min-height:44px}.job-amt-row label{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .ddue-msg{margin:4px 0 0}.ddue-msg:empty{display:none}
 @media print{.ddue .ddue-act,.ddue-msg{display:none!important}}
 .dc-more{border-top:1px solid var(--line)}
@@ -6970,6 +6971,14 @@ async function sendPlans(memKey, plans, msg){
  if(!bad) delete SAVE_MEM[memKey];
  return {ok:!bad, added:added, ids:ids.filter(Boolean), message:bad||(last?sinkMsg(last,''):'')};
 }
+/* A ticked row's own amount box (a job that asks an amount, several ticked: 1 Dec 2026). Not there = undefined (the shared box). */
+function tickAmount(el){ var row=el.closest('.job-amt-row'), box=row&&row.querySelector('.job-amt'); return box?box.value.trim().replace(',','.'):undefined; }
+function tickPick(el){ var p={kind:el.getAttribute('data-kind')||'',id:el.value||'',area_id:el.getAttribute('data-area')||''}, a=tickAmount(el); if(a!==undefined) p.amount=a; return p; }
+function skippedWords(root, ids){
+ if(!ids||!ids.length) return '';
+ var names=ids.map(function(id){ var b=root&&root.querySelector('.job-amt[data-for="'+CSS.escape(id)+'"]'); return (b&&b.getAttribute('data-label'))||id||'one'; });
+ return 'Not sent, no amount typed: '+names.join(', ')+'.';
+}
 function readExtra(root, prefix){
  var extra={}, item=root.querySelector('[data-'+prefix+'-item]'), amount=root.querySelector('[data-'+prefix+'-amount]'), note=root.querySelector('[data-'+prefix+'-note]');
  if(item) extra.item=item.value.trim(); if(amount) extra.amount=amount.value.trim(); if(note) extra.note=note.value.trim();
@@ -6980,16 +6989,18 @@ async function sopRecord(btn){
  var key=btn.getAttribute('data-sop-save'), box=btn.closest('[data-sop-record]'); if(!box) return;
  var msg=box.querySelector('[data-sop-msg]'), picked=[];
  var ticks=box.querySelectorAll('[data-sop-tick]');
- if(ticks.length) Array.prototype.forEach.call(ticks,function(el){ if(!el.checked) return; picked.push({kind:el.getAttribute('data-kind')||'',id:el.value||'',area_id:el.getAttribute('data-area')||''}); });
+ if(ticks.length) Array.prototype.forEach.call(ticks,function(el){ if(!el.checked) return; picked.push(tickPick(el)); });
  else if(box.hasAttribute('data-one-kind')) picked.push({kind:box.getAttribute('data-one-kind'),id:box.getAttribute('data-one-id')||'',area_id:box.getAttribute('data-one-area')||''});
  var v=jobsV(), dayEl=box.querySelector('[data-sop-day]'), day=(dayEl&&dayEl.value)||v.today;
  if(day>v.today){ if(msg) msg.textContent='Pick today or an earlier day.'; return; }
  var plan=BLDJobsView.tapPlans(v, key, picked, readExtra(box,'sop'), day, new Date().toISOString());
- if(plan.error){ if(msg) msg.textContent=plan.error; return; }
+ var skip=skippedWords(box, plan.skipped);
+ if(plan.error){ if(msg) msg.textContent=plan.error+(skip?' '+skip:''); return; }
  btn.disabled=true;
  var sent=await sendPlans('sop:'+key, plan.plans, msg);
  drawSops();
- if(!sent.ok){ var again=document.querySelector('[data-sop-record="'+CSS.escape(key)+'"] [data-sop-msg]'); if(again) showSave(again, sent.message); }
+ var again=document.querySelector('[data-sop-record="'+CSS.escape(key)+'"] [data-sop-msg]');
+ if(again&&(!sent.ok||skip)) again.innerHTML=saveHtml(sent.message)+(skip?' <span data-skipped>'+esc(skip)+'</span>':'');
  hubDonePhoto(document.querySelector('[data-sop-record="'+CSS.escape(key)+'"]'), key, sent.ids, day, 'check_log', key);
 }
 /* Checked today: an SOP with no check in force. The first time also adds the check_type row, then one check_log. */
@@ -7026,15 +7037,16 @@ async function jobDone(btn){
  var box=cell.querySelector('[data-job-box]'), pick=cell.querySelector('[data-job-pick]'), msg=cell.querySelector('[data-job-msg]');
  if(pick&&pick.hasAttribute('hidden')){ pick.hidden=false; if(msg) msg.textContent=''; return; }
  var picked=[];
- if(pick) Array.prototype.forEach.call(pick.querySelectorAll('[data-job-tick]'),function(el){ if(!el.checked) return; picked.push({kind:el.getAttribute('data-kind')||'',id:el.value||'',area_id:el.getAttribute('data-area')||''}); });
+ if(pick) Array.prototype.forEach.call(pick.querySelectorAll('[data-job-tick]'),function(el){ if(!el.checked) return; picked.push(tickPick(el)); });
  var dayEl=box&&box.querySelector('[data-job-day]'), v=jobsV(), day=(dayEl&&dayEl.value)||v.today;
  if(day>v.today){ if(msg) msg.textContent='Pick today or an earlier day.'; return; }
  var plan=BLDJobsView.tapPlans(v, key, picked, pick?readExtra(pick,'job'):{}, day, new Date().toISOString());
- if(plan.error){ if(msg) msg.textContent=plan.error; return; }
+ var skip=skippedWords(pick, plan.skipped);
+ if(plan.error){ if(msg) msg.textContent=plan.error+(skip?' '+skip:''); return; }
  btn.disabled=true;
  var sent=await sendPlans('job:'+key, plan.plans, msg);
- if(!sent.ok&&!sent.added){ btn.disabled=false; return; }
- COMP.doneNote={key:key, html:saveHtml(sent.message)};
+ if(!sent.ok&&!sent.added){ btn.disabled=false; if(msg&&skip) msg.insertAdjacentHTML('beforeend',' <span data-skipped>'+esc(skip)+'</span>'); return; }
+ COMP.doneNote={key:key, html:saveHtml(sent.message)+(skip?' <span data-skipped>'+esc(skip)+'</span>':'')};
  go('compliance', false);
  COMP.doneNote=null;
  var note=document.querySelector('[data-job-msg="'+CSS.escape(key)+'"]');
