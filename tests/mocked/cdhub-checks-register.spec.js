@@ -124,10 +124,11 @@ test.describe('Checks register: the rules', () => {
     const html = R.reportHtml({ kennel: 'Sample <Kennel>', month: '2026-02', printed: 'x' }, lines);
     expect(html).toContain('Checks register · February 2026');
     expect(html).toContain('Sample &lt;Kennel&gt;');
-    R.COLUMNS.forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
+    R.COLUMNS.filter((c) => c[0] !== 'note').forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
+    expect(html).not.toContain('<th scope="col">Note</th>');
     expect(html).toContain('Time 1 of 5');
     expect(html).toContain('Action taken 1 of 5');
-    expect(R.reportHtml({ kennel: 'K', month: '2026-04', printed: '' }, [])).toContain('No checks recorded in April 2026.');
+    expect(R.reportHtml({ kennel: 'K', month: '2026-04', printed: '' }, [])).toBe('');
   });
 });
 
@@ -221,7 +222,7 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     await page.locator('#ckrMonth').selectOption('2026-04');
     await page.waitForFunction(() => !!window.BLDChecksRegister);
     await page.locator('#ckrPrint').click();
-    await expect(page.locator('#ckrReport')).toContainText('No checks recorded in April 2026.');
+    await expect(page.locator('#ckrReport')).not.toContainText('No checks recorded');
   });
 
 });

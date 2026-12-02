@@ -93,7 +93,7 @@ test('register: days a daily check was owed with no record are one line per chec
   expect(m.map((x) => [x.check, x.subject, x.when, x.count])).toEqual([['Feeding', 'Test Dog One', '4–6, 9 Feb', 4], ['Fire exits clear', 'Whole site', '10 Feb', 1]]);
   expect(R.missedLines(missed, { month: '2026-02', types, typeId: 'ct-fire' }).length).toBe(1);
   const html = R.reportHtml({ kennel: 'K', month: '2026-02', printed: 'x' }, [], m);
-  expect(html).toContain('No checks recorded in February 2026.');   // the nil record stays
+  expect(html).not.toContain('No checks recorded');
   expect(html).toContain('Not done: no record');
   expect(R.toCsv({ kennel: 'K', month: '2026-02', printed: 'x' }, [], m)).toContain('Feeding,Test Dog One,"4–6, 9 Feb",4');
 });

@@ -120,7 +120,9 @@ function doGet(e) {
     body.sheetWarnings = sheetFilterWarnings_();   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
   }
-  try { applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
+  // GET NEVER WRITES (2 Dec 2026, staff-codes audit: a plain GET on the /exec address, from a link preview, a browser or a
+  // crawler, applied waiting room moves and took the save lock). A plain GET now only answers the status; waiting room
+  // moves are applied by the next save (doPost, at most once a minute), which needs a code or an owner sign-in.
   return jsonOut_(statusBody_());
 }
 

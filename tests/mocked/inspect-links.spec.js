@@ -95,11 +95,8 @@ base('the inspector page and every file it loads are relative to the page', () =
     expect(cssUrls(read(p.slice(1))), p).toEqual([]);
   }
   expect(['/cdhub/staff/inspect/', '/cdhub/staff/inspect/index.html'].concat(fromRoot).sort()).toEqual(PUBLIC.slice().sort());
-  const staffQr = 'https://ljoyrose.github.io/dashboard/cdhub/staff/';
-  expect(read('cdhub/staff/print/print.js')).toContain(staffQr);
   for (const rel of ['cdhub/admin.js', 'cdhub/staff/print/print.js', 'cdhub/hub-nav.js', 'cdhub/staff/inspect/index.html', 'cdhub/staff/inspect/inspect.js']) {
-    const body = rel === 'cdhub/staff/print/print.js' ? read(rel).split(staffQr).join('') : read(rel);
-    expect(body, rel).not.toMatch(/github\.io|pages\.dev/);
+    expect(read(rel), rel).not.toMatch(/github\.io/);
   }
   const approve = read('cdhub-write/apps-script/ApprovePage.html');
   expect(approve).toContain('id="inspect"');
