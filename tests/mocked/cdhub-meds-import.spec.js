@@ -1,0 +1,128 @@
+// Medicines import panel (2 Dec 2026; the owner's approved mockup, board 3). Owner only, from Compliance > Medicines register.
+// A CSV is previewed on this device; ticked rows are sent as NEW dispense rows through the outbox, the file is kept once as
+// proof and linked to each dose through the photo outbox. Invented dogs and rows only (Dog A, Dog B, Staff 1); pretend save
+// script and Drive.
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { SINK, csv, put } = require('../support/dog-photo-world');
+const { tabClick } = require('../support/tabs');
+
+const FILE = [
+  'Date,Microchip,Dog,Medicine,Dose,Route,Given by,Colour',
+  '01/11/2026,900000000000001,,Pretend tab,1,oral,Staff 1,red',      // row 2: already on file (dsp-1)
+  '02/11/2026,900000000000001,,Pretend tab,1,oral,Staff 1,red',      // row 3: new
+  '02/11/2026,,Dog B,Pretend drops,2 ml,ear,Staff 1,blue',            // row 4: new
+  '03/11/2026,,Dog B,Pretend drops,,ear,Staff 1,',                    // row 5: no dose
+  '03/11/2026,900000000000999,,Pretend tab,1,oral,Staff 1,'].join('\r\n') + '\r\n';   // row 6: unknown microchip
+
+async function open(page, guard, { owner = true } = {}) {
+  const w = guard.world;
+  put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-a,t,Dog A,Female,2021-01-01,Breeding Female,entire', 'sub-b,t,Dog B,Male,2021-01-01,Stud,entire']));
+  put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-a,Active', 's2,t,sub-b,Active']));
+  put(w, 'BLD-microchip.csv', csv('id,subject_id,chip_number', ['mc-1,sub-a,900000000000001']));
+  put(w, 'BLD-dispense.csv', csv('id,tenant_id,subject_id,given_on,product,dose_volume,route,given_by,source,note', ['dsp-1,t,sub-a,2026-11-01,Pretend tab,1,oral,Staff 1,dashboard,']));
+  await page.addInitScript(([url, own]) => {
+    localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code');
+    if (own) localStorage.setItem('cdhub.google.saves', '1');
+  }, [SINK, owner]);
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    const id = b.action === 'file_add' ? 'fil-src' + (sent.filter((x) => x.action === 'file_add').length > 1 ? '-' + sent.length : '') : b.table === 'dispense' ? 'dsp-new-' + sent.length : 'lnk-' + sent.length;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id } }) });
+  });
+  await HUBS.cdhub.open(page, guard);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  return sent;
+}
+async function choose(page, name, text, mime) {
+  await page.locator('#compMeds [data-med-import]').click();
+  const p = page.locator('.mip[data-k="meds-import"]');
+  await expect(p.getByRole('heading', { name: 'Import medicines' })).toBeVisible();
+  await p.locator('input[data-mip-file]').setInputFiles({ name, mimeType: mime || 'text/csv', buffer: Buffer.from(text) });
+  return p;
+}
+const doses = (sent) => sent.filter((b) => b.table === 'dispense');
+
+test("choose a CSV, see the counts, untick one, Import: new dispense rows with the file's given_by, a request id each, the file kept as proof on each dose @live", async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sent = await open(page, guard);
+  const p = await choose(page, 'meds.csv', FILE);
+  await expect(p.locator('[data-k="mip-name"]')).toHaveText('meds.csv');
+  await expect(p.locator('[data-k="mip-cols"]')).toContainText('5 rows read');
+  await expect(p.locator('[data-k="mip-cols"]')).toContainText('date, dog microchip, dog, medicine, dose, route, given by');
+  await expect(p.locator('[data-k="mip-unmapped"]')).toContainText('Colour');
+  await expect(p.locator('[data-mip-from]')).toHaveValue('2026-11-01');   // the file's own span
+  await expect(p.locator('[data-mip-to]')).toHaveValue('2026-11-03');
+  await expect(p.locator('[data-k="mip-new"]')).toHaveText('2');
+  await expect(p.locator('[data-k="mip-onfile"]')).toHaveText('1');
+  await expect(p.locator('[data-k="mip-look"]')).toHaveText('2');
+  await expect(p.locator('.mip-row[data-n="2"]')).toContainText('Already on file');
+  await expect(p.locator('.mip-row[data-n="2"] input[type=checkbox]')).not.toBeChecked();
+  await expect(p.locator('.mip-row[data-n="6"] [data-k="mip-why"]')).toContainText('No dog with microchip ending 0999');
+  await p.locator('.mip-row[data-n="4"] input[type=checkbox]').uncheck();
+  await expect(p.locator('[data-mip-go]')).toHaveText('Import 1 dose');
+  const small = await p.evaluate((el) => [...el.querySelectorAll('button, label.btn, .mip-row, input[type=date], select')].filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.textContent.trim().slice(0, 30)));
+  expect(small).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await p.locator('[data-mip-go]').click();
+  await expect(p.locator('[data-mip-msg]')).toHaveText('1 saved, 0 waiting.');
+  const src = sent.find((b) => b.action === 'file_add');
+  expect(src.fields).toMatchObject({ kind: 'upload', name: 'meds.csv', source: 'import: meds.csv' });
+  const d = doses(sent);
+  expect(d).toHaveLength(1);
+  expect(d[0]).toMatchObject({ table: 'dispense', action: 'add', fields: { subject_id: 'sub-a', given_on: '2026-11-02', product: 'Pretend tab', dose_volume: '1', route: 'oral',
+    given_by: 'Staff 1', source: 'import: meds.csv', note: 'Imported from meds.csv, row 3.' } });
+  expect(d[0].request_id).toBeTruthy();
+  // the kept file is linked to the dose through the photo outbox
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+  expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'dispense', from_id: d[0].request_id ? 'dsp-new-' + (sent.indexOf(d[0]) + 1) : '', role: 'evidence', to_table: 'files', to_id: 'fil-src' });
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);   // the file is kept once
+  // a PDF is not read yet
+  await p.locator('input[data-mip-file]').setInputFiles({ name: 'vet.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+  await expect(p.locator('[data-mip-msg]')).toHaveText('PDF reading is coming; for now attach it as proof or use a CSV.');
+});
+
+test('a problem row is fixed in place: type the dose, pick the dog for an unknown microchip; both then import @live', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const p = await choose(page, 'meds.csv', FILE);
+  const r5 = p.locator('.mip-row[data-n="5"]'), r6 = p.locator('.mip-row[data-n="6"]');
+  await expect(r5.locator('[data-k="mip-why"]')).toContainText('No dose');
+  await r5.locator('input[data-mip-fix="dose"]').fill('2 ml');
+  await r5.locator('input[data-mip-fix="dose"]').dispatchEvent('change');
+  await expect(p.locator('.mip-row[data-n="5"]')).toHaveAttribute('data-status', 'new');
+  await expect(p.locator('.mip-row[data-n="5"] input[type=checkbox]')).toBeChecked();
+  await r6.locator('select[data-mip-fix="dog"]').selectOption('sub-b');
+  await expect(p.locator('.mip-row[data-n="6"]')).toHaveAttribute('data-status', 'new');
+  await expect(p.locator('[data-k="mip-look"]')).toHaveText('0');
+  await expect(p.locator('[data-mip-go]')).toHaveText('Import 4 doses');
+  await p.locator('[data-mip-go]').click();
+  await expect(p.locator('[data-mip-msg]')).toHaveText('4 saved, 0 waiting.');
+  const d = doses(sent);
+  expect(d.map((x) => [x.fields.subject_id, x.fields.given_on, x.fields.product, x.fields.dose_volume])).toEqual([
+    ['sub-a', '2026-11-02', 'Pretend tab', '1'], ['sub-b', '2026-11-02', 'Pretend drops', '2 ml'], ['sub-b', '2026-11-03', 'Pretend drops', '2 ml'], ['sub-b', '2026-11-03', 'Pretend tab', '1']]);
+  expect(new Set(d.map((x) => x.request_id)).size).toBe(4);
+});
+
+test("an import never sends corrects_id or end_reason, so it can't change an existing dose @regression", async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const p = await choose(page, 'meds.csv', FILE);
+  // the row already on file stays unticked until the owner ticks it; then it goes as a NEW row
+  await expect(p.locator('.mip-row[data-n="2"] input[type=checkbox]')).not.toBeChecked();
+  await p.locator('.mip-row[data-n="2"] input[type=checkbox]').check();
+  await expect(p.locator('[data-mip-go]')).toHaveText('Import 3 doses');
+  await p.locator('[data-mip-go]').click();
+  await expect(p.locator('[data-mip-msg]')).toHaveText('3 saved, 0 waiting.');
+  const d = doses(sent);
+  expect(d).toHaveLength(3);
+  d.forEach((x) => {
+    expect(x.action).toBe('add');
+    ['corrects_id', 'end_reason', 'change_reason', 'id'].forEach((k) => expect(k in x.fields).toBe(false));
+  });
+  expect(d[0].fields).toMatchObject({ subject_id: 'sub-a', given_on: '2026-11-01', note: 'Imported from meds.csv, row 2.' });   // the on-file row, added as a new row
+});
+
+test('the Import button is not shown on a staff device; it is for the owner @live', async ({ page, guard }) => {
+  await open(page, guard, { owner: false });
+  await expect(page.locator('#compMeds #medsCsv')).toBeVisible();
+  await expect(page.locator('#compMeds [data-med-import]')).toHaveCount(0);
+});
