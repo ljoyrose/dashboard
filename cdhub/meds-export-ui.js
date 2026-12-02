@@ -268,14 +268,14 @@
     }).join('') + '</ul>' : '';
     var filters = [oneDog ? dogN : 'All dogs', (S.from || 'start') + ' to ' + (S.to || S.today), S.changes ? 'removed and amended shown' : 'removed and amended left out',
       'photos ' + ({ none: 'none', thumb: 'thumbnails', full: 'full size' })[S.photos]].join(' · ');
-    var CSS = '@page{size:A4;margin:14mm 12mm 16mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:10pt system-ui,sans-serif;color:#55534D}}'
-      + 'body{font:12pt/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1C1C1A;background:#FFFFFF;margin:16px}'
-      + '.top{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #1C1C1A;padding-bottom:10px;margin-bottom:12px}h1{margin:0 0 4px;font-size:18pt}'
-      + '.right{text-align:right;color:#55534D}.right span,.left span{display:block}h2{font-size:14pt;margin:16px 0 6px}'
-      + '.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.tile{border:1px solid #CFCBC2;border-radius:6px;padding:6px 8px}.tile b{display:block;font-size:16pt}.tile span{color:#55534D}'
-      + 'table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:4px;border-bottom:1px solid #CFCBC2}th{border-bottom:1px solid #1C1C1A}thead{display:table-header-group}tr{break-inside:avoid}'
-      + 'tr.struck td{color:#55534D}.st{font-weight:700;color:#8A3A00}.mut{color:#55534D}.ph{width:48px;height:48px;object-fit:cover;border-radius:4px;margin:0 4px 4px 0}'
-      + '.att{padding-left:18px}.foot{margin-top:18px;border-top:1px solid #CFCBC2;padding-top:6px;color:#55534D;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.none{color:#55534D}'
+    var CSS = '@page{size:A4;margin:14mm 12mm 16mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:10pt system-ui,sans-serif;color:#615A53}}'
+      + 'body{font:12pt/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2C2C2A;background:#FFFFFF;margin:16px}'
+      + '.top{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #2C2C2A;padding-bottom:10px;margin-bottom:12px}h1{margin:0 0 4px;font-size:18pt}'
+      + '.right{text-align:right;color:#615A53}.right span,.left span{display:block}h2{font-size:14pt;margin:16px 0 6px}'
+      + '.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.tile{border:1px solid #C7C0B4;border-radius:6px;padding:6px 8px}.tile b{display:block;font-size:16pt}.tile span{color:#615A53}'
+      + 'table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:4px;border-bottom:1px solid #C7C0B4}th{border-bottom:1px solid #2C2C2A}thead{display:table-header-group}tr{break-inside:avoid}'
+      + 'tr.struck td{color:#615A53}.st{font-weight:700;color:#894C01}.mut{color:#615A53}.ph{width:48px;height:48px;object-fit:cover;border-radius:4px;margin:0 4px 4px 0}'
+      + '.att{padding-left:18px}.foot{margin-top:18px;border-top:1px solid #C7C0B4;padding-top:6px;color:#615A53;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.none{color:#615A53}'
       + '@media print{body{margin:0}.noprint{display:none}}';
     return '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Medicines record ' + esc(oneDog ? dogN : 'all dogs') + ' ' + esc(S.from) + ' to ' + esc(S.to || S.today) + '</title><style>' + CSS + '</style></head><body>'
       + '<div class="top"><div class="left"><h1>Medicines record</h1><span>' + esc([oneDog ? dogN : 'All dogs', chip ? 'microchip ' + chip : '', spanWords()].filter(Boolean).join(' · ')) + '</span></div>'
