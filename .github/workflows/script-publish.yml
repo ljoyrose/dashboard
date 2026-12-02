@@ -101,4 +101,8 @@ jobs:
           GAS_OWNER_DEPLOYMENT_ID: ${{ secrets.GAS_OWNER_DEPLOYMENT_ID }}
           GITHUB_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           GAS_ROLLBACK_VERSION: ${{ inputs.version }}
-        run: node tools/script-publish/publish.mjs ${{ inputs.dry_run && '--dry-run' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+        # 2 Dec 2026 (dry run 223 printed "Google sign-in failed (HTTP 401)" and the run was green): without pipefail the step
+        # takes tee's exit code, so a failed publish looked like a success. pipefail keeps publish.mjs's exit code.
+        run: |
+          set -o pipefail
+          node tools/script-publish/publish.mjs ${{ inputs.dry_run && '--dry-run' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
