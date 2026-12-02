@@ -472,7 +472,7 @@ test('a device signed in with Google but not yet accepted as the owner still sho
 const who = (page) => page.locator('#actingAs [data-acting-who]');
 const note = (page) => page.locator('#actingAs [data-acting-note]');
 
-test('acting as: the owner sees "Acting as: Owner" on every page, confirmed after signing in @regression', async ({ page, guard }) => {
+test('acting as: the owner sees the Owner line on every page, confirmed after signing in @regression', async ({ page, guard }) => {
   rooms(guard.world);
   await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'occ-new', who: 'Owner', at: '2026-11-13T10:00:00+00:00' } }) }));
   await page.addInitScript(() => localStorage.setItem('cdhub.google.saves', '1'));
