@@ -53,3 +53,36 @@ test('due list sheet: title, Initials column (no signatures), Coming up, print d
   const none = J.dueListHtml({ printed: 'x' }, J.dueList(Object.assign(V(), { logs: [] , types: [] }), { span: 'today' }));
   expect(none).toContain('Nothing due or late today.');
 });
+
+// Part 2: the button on Compliance > Jobs prints the sheet inside the page. The job34 world's own dogs and rooms; invented job rows.
+const { test: hubTest, expect: hubExpect, HUBS } = require('../fixtures/job34/load');
+const { csv, put } = require('../support/dog-photo-world');
+const TYPE_H = 'id,tenant_id,type_key,label,target,effective_from,active,every_days';
+
+hubTest('Compliance > Jobs: Print due list (This week) prints the A4 sheet with kg, Chip read OK?, Initials and Coming up; no as-needed job @regression @live', async ({ page, guard }) => {
+  put(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
+    'ct-wt,t,weight_condition,Weight and condition,dog,2020-01-01,true,30',
+    'ct-chip,t,microchip_check,Microchip checked,dog,2020-01-01,true,365',
+    'ct-an,t,bath,Pretend bath,dog,2020-01-01,true,'
+  ]));
+  await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('compliance/compJobs'));
+  const card = page.locator('#compJobs');
+  await card.locator('#dlSpan').selectOption('week');
+  await card.locator('#dlPrint').click();
+  await hubExpect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
+  const rep = page.locator('#dlReport');
+  await hubExpect(rep.locator('h2')).toContainText('Due list · week of');
+  await hubExpect(rep.locator('[data-dl-job="weight_condition"] th').nth(3)).toHaveText('kg');
+  await hubExpect(rep.locator('[data-dl-job="microchip_check"] th').nth(3)).toHaveText('Chip read OK?');
+  await hubExpect(rep.locator('[data-dl-job="weight_condition"] tbody tr').first()).toContainText('Never recorded');
+  await hubExpect(rep.locator('th.dl-who').first()).toHaveText('Initials');
+  await hubExpect(rep.locator('[data-dl-coming]')).toContainText('Coming up (next 7 days');
+  await hubExpect(rep.locator('.dl-foot')).toContainText('Printed ');
+  await hubExpect(rep).not.toContainText('Pretend bath');
+  await hubExpect(page.locator('body')).toHaveClass(/dl-printing/);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await hubExpect(page.locator('body')).not.toHaveClass(/dl-printing/);
+  await hubExpect(rep).toBeHidden();   // only on paper
+});

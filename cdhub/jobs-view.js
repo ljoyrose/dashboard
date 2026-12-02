@@ -167,6 +167,9 @@
     var open = v.fold ? v.fold('jobs') : ' open';
     var h = '<section class="card" id="compJobs"><details class="compfold" data-fold="jobs"' + open + '><summary><h3>Jobs' + pill(late) + '</h3></summary>';
     if (!rows.length) return h + '<p class="mut">No job rows yet.</p></details></section>';
+    /* the printed due list (owner 2 Dec 2026): repeating jobs due or late, Today or This week, one A4 sheet to tick by hand */
+    h += '<div class="frow" data-dl-row><label for="dlSpan">Due list</label> <select id="dlSpan"><option value="today">Today</option><option value="week">This week</option></select> '
+      + '<button type="button" class="btn" id="dlPrint">Print due list</button> <span class="mut" id="dlMsg" aria-live="polite"></span></div>';
     function cell(r, n, cls, k) {
       var href = r.sop && v.sopHref ? v.sopHref(r.sop) : '';
       var inner = n ? '<span class="pill ' + cls + '">' + n + '</span>' : '<span class="mut">0</span>';

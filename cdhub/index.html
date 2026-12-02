@@ -8058,6 +8058,17 @@ function ckrMake(R){ var ym=(document.getElementById('ckrMonth')||{}).value||'',
  var lines=R.build(T['BLD-check_log.csv']||[],{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[],subject:ckrSubject,dogName:function(id){ var d=regDog(id); return d&&d.name?d.name:'Dog not on the current list'; },partLabel:ckrPart});
  var missed=R.missedLines?R.missedLines(ckrMissed(ym),{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[]}):[];
  return {ym:ym,lines:lines,missed:missed,head:{kennel:kennelNow(),month:ym,which:tid&&ts?ts.options[ts.selectedIndex].textContent:'All checks',printed:dmy(todayISO())+' '+hhmmNow()}}; }
+/* Printed due list (owner 2 Dec 2026): repeating jobs due or late, grouped by job, late first, then Coming up. Printing is
+   inside this page, like the checks register; nothing is written. */
+function bindDueList(){ var b=document.getElementById('dlPrint'), s=document.getElementById('dlSpan'), msg=document.getElementById('dlMsg'); if(!b) return;
+ b.addEventListener('click',function(){
+  if(!document.getElementById('dlCss')){ var st=document.createElement('style'); st.id='dlCss'; st.textContent=BLDJobsView.DUE_LIST_CSS; document.head.appendChild(st); }
+  var box=document.getElementById('dlReport'); if(!box){ box=document.createElement('section'); box.id='dlReport'; document.body.appendChild(box); }
+  var list=BLDJobsView.dueList(compJobsV(),{span:s&&s.value==='week'?'week':'today'});
+  var wd=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short'}).format(new Date());
+  box.innerHTML=BLDJobsView.dueListHtml({kennel:kennelNow(),printed:wd+' '+dmy(todayISO())+', '+hhmmNow(),esc:esc},list);
+  document.body.classList.add('dl-printing'); if(msg) msg.textContent='Printing '+(list.late+list.due)+' due ('+list.late+' late). Choose \u201cSave as PDF\u201d to keep a copy.';
+  window.print(); }); }
 function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.getElementById('ckrCsv'), msg=document.getElementById('ckrMsg'); if(!p||!c) return;
  var say=function(t){ if(msg) msg.textContent=t; }, n=function(x){ return x.lines.length+' entr'+(x.lines.length===1?'y':'ies'); };
  var sh=document.getElementById('ckrShow'), box=document.getElementById('ckrList'), shown=false;
@@ -8077,7 +8088,7 @@ function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.
    saveBlob(new Blob([R.toCsv(x.head,x.lines,x.missed)],{type:'text/csv;charset=utf-8'}),R.fileName(x.ym)); say('Downloaded '+n(x)+'.'); })
   .catch(function(){ say('Not downloaded: the register could not load. Try again.'); }); });
 }
-window.addEventListener('afterprint',function(){ document.body.classList.remove('ckr-printing'); document.body.classList.remove('yp-printing'); });
+window.addEventListener('afterprint',function(){ document.body.classList.remove('ckr-printing'); document.body.classList.remove('dl-printing'); document.body.classList.remove('yp-printing'); });
 function pageCompliance(){
  var today=todayISO(), lg=litterGaps(), da=damAgeBreaches(), lc=litterCountBreaches(), unset=breedRulesMissing();
  var probs=[];
@@ -8336,7 +8347,7 @@ function bindCompliance(){
  bindRehearsal();
  bindCompAdd();
  bindMeds();
- bindChecksReg();
+ bindChecksReg(); bindDueList();
  bindPhotoReview();
  var aa=document.getElementById('compAsAt'), at=document.getElementById('compAsAtToday');
  if(aa) aa.addEventListener('change',function(){ var v=aa.value; COMP.asAt=/^\d{4}-\d{2}-\d{2}$/.test(v)?v:''; go('compliance',false); });
