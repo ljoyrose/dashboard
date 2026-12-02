@@ -20,6 +20,7 @@ const PUBLIC = [
   '/cdhub/staff/staff.css',
   '/cdhub/staff/lib/bld-save.css',
   '/cdhub/staff/lib/bld-save.js',
+  '/cdhub/staff/lib/plain.js',
   '/cdhub/staff/lib/viewer-levels.js',
   '/house.css',
   '/tokens.css',
