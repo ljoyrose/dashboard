@@ -109,6 +109,7 @@ h2{font-size:var(--fs-head);margin:24px 0 4px;line-height:1.3}
 h3{font-size:var(--fs-head);margin:24px 0 12px;display:flex;align-items:center;gap:8px}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px;max-width:74ch}
 .mut{color:var(--muted);font-size:var(--fs-small)}
+.acting{color:var(--frame-ink);background:var(--frame);font-size:var(--fs-small);padding:2px 16px 4px}.acting [data-acting-who]{font-weight:600}.acting-note:not(:empty){display:inline-block;margin-left:4px}
 .szd{display:inline-block;width:10px;height:10px;border-radius:50%;border:3px solid;margin-right:4px;vertical-align:-1px;box-sizing:border-box}
 .note{font-size:var(--fs-small);color:var(--muted);margin:8px 0 12px}
 code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-nums;background:transparent;padding:0}
@@ -856,7 +857,7 @@ body:not(:has(#nav:not([hidden]):not(.hidden):not(:empty))) #hub-outbox{bottom:c
 <button type="button" class="btn house-ib hidden" id="cdRefresh" data-reload="1" aria-label="Refresh" title="Refresh"><svg aria-hidden="true"><use href="#hi-refresh"/></svg></button>
 <span class="lookwrap" data-house-look></span>
 <button type="button" class="btn house-ib hidden" id="cdSignout" data-signout="1" aria-label="Sign out" title="Sign out"><svg aria-hidden="true"><use href="#hi-logout"/></svg></button>
-</div></header>
+</div><div class="acting" id="actingAs" data-acting-as hidden><span data-acting-who></span> <span class="acting-note" data-acting-note role="status" aria-live="polite"></span></div></header>
 <div class="wrap house-page"><nav id="chips" class="hchips" aria-label="Views in this section" hidden></nav><main id="main"><div class="boot" id="boot" role="status" aria-live="polite" aria-busy="true"><span class="bootmark" aria-hidden="true"><svg class="bootspin" viewBox="0 0 48 48" width="48" height="48"><circle class="botring" cx="24" cy="24" r="21"></circle><path class="boothouse" d="M15 33h18M16 33V22l8-6 8 6v11M21 33v-6h6v6"></path></svg></span><p class="bootline">Getting things ready&hellip;</p><div class="rows" id="bootrows"><span class="bootdots" aria-hidden="true"><i></i><i></i><i></i></span></div></div></main>
 </div>
 <nav id="nav" class="house-tabs" aria-label="Sections"></nav>
@@ -1303,10 +1304,10 @@ function hubLockSignedOut(){
  try{ document.documentElement.classList.add('dash-locked'); }catch(e){}
  render();
 }
-setInterval(function(){ hubExpiryCheck(); },15000);
+setInterval(function(){ hubExpiryCheck(); actingDraw(); },15000);
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) hubExpiryCheck(); });
 window.addEventListener('focus',function(){ hubExpiryCheck(); });
-function signIn(){ auth.requestInteractive(); }
+function signIn(){ ACTING_LAST='signin'; auth.requestInteractive(); }
 function signOut(){
   var t=TOKEN; TOKEN=null; TOKEN_EXP=0;
   if(window.DashAuth) DashAuth.clear();
@@ -6317,7 +6318,7 @@ var SINK_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|macros)\/s\
    A phone switched off before this still has the old cdhub.sink.off, so either one means off. Only the new one is written;
    switching back on clears both, or the old flag would keep the phone off for good. Old keys are removed in the last stage. */
 function offHere(){ return !!(sinkRaw(SINK_OFF_KEY)||sinkRaw(SINK_OFF_OLD)); }
-function setOffHere(on){ if(on){ sinkSet(SINK_OFF_KEY,'1'); return; } sinkSet(SINK_OFF_KEY,''); if(sinkRaw(SINK_OFF_OLD)) sinkSet(SINK_OFF_OLD,''); }
+function setOffHere(on){ if(on) sinkSet(SINK_OFF_KEY,'1'); else { sinkSet(SINK_OFF_KEY,''); if(sinkRaw(SINK_OFF_OLD)) sinkSet(SINK_OFF_OLD,''); } actingDraw(); }
 var STAFF_MEM='', STAFF_REJECTED='', STAFF_ASK=null, STAFF_TYPED='';   /* STAFF_TYPED: a code typed in this tab's code box (never a remembered one) */
 /* A code the save script ACCEPTED is kept on this device (localStorage), so a phone is not asked again after the tab
    or the Home Screen app is closed. A refused code is removed. This tab's copy (sessionStorage) is only a fallback. */
@@ -6385,18 +6386,19 @@ function rememberStaffCode(c){
  c=String(c||'').trim(); if(!c) return '';
  STAFF_REJECTED=''; STAFF_MEM=c;
  try{ sessionStorage.setItem('cdhub.staff.session', c); }catch(e){}
- return c;
+ actingDraw(); return c;
 }
 function noteBadCode(c){
  STAFF_REJECTED=String(c||''); STAFF_MEM='';
  try{ sessionStorage.removeItem('cdhub.staff.session'); }catch(e){}
  if(sinkRaw(STAFF_KEEP_KEY)===STAFF_REJECTED) sinkSet(STAFF_KEEP_KEY,'');
  if(sinkRaw(SINK_CODE_KEY)===STAFF_REJECTED) sinkSet(SINK_CODE_KEY,'');
+ ACTING_WHY='refused'; actingDraw();
 }
 /* "Forget the staff code here" (owner device only): the code goes, the save address and saving stay on. */
 function forgetStaffCode(){ STAFF_MEM=''; STAFF_TYPED='';
  try{ sessionStorage.removeItem('cdhub.staff.session'); }catch(e){}
- [SINK_CODE_KEY,STAFF_KEEP_KEY,'bld.staffCode','bld.device.code'].forEach(function(k){ sinkSet(k,''); }); }
+ [SINK_CODE_KEY,STAFF_KEEP_KEY,'bld.staffCode','bld.device.code'].forEach(function(k){ sinkSet(k,''); }); actingDraw(); }
 /* "Switch off here": forget the code and the address on this device; the next save asks for the code again. */
 function forgetHere(){ STAFF_MEM='';
  try{ sessionStorage.removeItem('cdhub.staff.session'); }catch(e){}
@@ -6439,6 +6441,32 @@ function sinkGoogle(){ return !SINK_GOOGLE_NO&&!offHere()&&TOKEN&&Date.now()<TOK
    a remembered code no longer stops the quiet renewal). A staff device
    (no Google sign-in, or a Google account that is not an owner) keeps using its remembered code as before. */
 function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!!TOKEN); }
+/* Who this device saves as, on one line under the header of every signed-in page (the owner 2 Dec 2026: "always show WHO
+   the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
+   Every change of state shows one short confirmation next to it; nothing switches in silence. */
+var ACTING_LAST=null, ACTING_WHY='', ACTING_TIMER=0;
+function actingState(){
+ if(offHere()) return 'off';
+ if(hubOwnerDevice()) return sinkGoogle()?'owner':'owner-ended';
+ return staffCodeNow()?'staff':'none';
+}
+var ACTING_TEXT={off:'Acting as: no one (saving is switched off on this device)',owner:'Acting as: Owner','owner-ended':'Acting as: Owner (sign in again to save)',
+ staff:'Acting as: Staff (staff code)',none:'Acting as: no one yet (a save will ask for a staff code)'};
+var ACTING_SAID={off:'Saving is switched off on this device. Nothing is saved until it is switched on again.',owner:'Now acting as Owner. Saves are recorded as you.',
+ 'owner-ended':'Your Google sign-in has ended. Saves wait on this device until you sign in again.',staff:'Now acting as Staff. Saves are recorded under this code.',
+ none:'No one is saving on this device now. A save will ask for a staff code.'};
+function actingNote(t){ var el=document.querySelector('[data-acting-note]'); if(!el) return; el.textContent=t||'';
+ clearTimeout(ACTING_TIMER); if(t) ACTING_TIMER=setTimeout(function(){ el.textContent=''; },12000); }
+function actingDraw(on){
+ var box=document.getElementById('actingAs'); if(!box||!ACTING_TEXT) return;
+ if(on===undefined) on=document.documentElement.classList.contains('cd-in');
+ if(!on){ box.hidden=true; return; }
+ var st=actingState(), why=ACTING_WHY; ACTING_WHY='';
+ box.hidden=false; box.setAttribute('data-acting',st); box.querySelector('[data-acting-who]').textContent=ACTING_TEXT[st];
+ if(why==='refused') actingNote('That staff code was not accepted. Nothing was saved under it.');
+ else if(ACTING_LAST!==null&&ACTING_LAST!==st) actingNote(ACTING_SAID[st]);
+ ACTING_LAST=st;
+}
 /* This device's Google saves were accepted as the owner's (not only signed in): a staff code is never used here. */
 function hubOwnerSaves(){ return !SINK_GOOGLE_NO&&!offHere()&&hubGoogleOk(); }
 var OWNER_NO_CODE_MSG='You are signed in as the owner, so this device saves as you and a staff code is not used here. To see the staff view, open the staff page on a staff phone.';
@@ -6579,7 +6607,7 @@ var hubCodeWho=null, hubCodeWhy='';   /* why the code was used: 'ended' (sign-in
    showed and a reading went under "Emergency" again. This device remembers that its Google saves were accepted
    (cdhub.google.saves), so an expired saved sign-in counts too; a staff member's own account is never remembered. */
 var HUB_GOOGLE_OK='cdhub.google.saves';
-function hubGoogleOk(v){ try{ if(v===true) localStorage.setItem(HUB_GOOGLE_OK,'1'); else if(v===false) localStorage.removeItem(HUB_GOOGLE_OK); else return localStorage.getItem(HUB_GOOGLE_OK)==='1'; }catch(e){} return false; }
+function hubGoogleOk(v){ try{ if(v===true) localStorage.setItem(HUB_GOOGLE_OK,'1'); else if(v===false) localStorage.removeItem(HUB_GOOGLE_OK); else return localStorage.getItem(HUB_GOOGLE_OK)==='1'; }catch(e){} if(v===true||v===false) actingDraw(); return false; }
 function hubSignInEnded(){ if(SINK_GOOGLE_NO) return false;
  if(TOKEN) return Date.now()>=TOKEN_EXP;
  return !!(window.DashAuth&&DashAuth.expired()&&hubGoogleOk()); }
@@ -8895,7 +8923,7 @@ function focusView(){
  h.focus({preventScroll:true});
 }
 
-function cdIn(on){ document.documentElement.classList.toggle('cd-in',on); ['cdRefresh','cdSignout'].forEach(function(id){ document.getElementById(id).classList.toggle('hidden',!on); }); }
+function cdIn(on){ document.documentElement.classList.toggle('cd-in',on); actingDraw(on); ['cdRefresh','cdSignout'].forEach(function(id){ document.getElementById(id).classList.toggle('hidden',!on); }); }
 /* Marks the open view in More and its section's tab on the bar. */
 function navCurrent(id){
  var sec=HubNav.sectionOf(id);
@@ -9103,9 +9131,9 @@ function goBody(id,push){
    if(!SINK_RE.test(u)){ m.textContent='That is not a save script address (it ends in /exec).'; return; }
    setOffHere(false);
    c=String(c).trim();
-   /* An owner card (no code box) never keeps a staff code: say so instead of saving nothing in silence. A card drawn
+   /* An owner card (no code box) never keeps a staff code; its own line says why. A card drawn
       after "Switch off here" has the box and asks for a code as before. */
-   if(!codeEl&&hubOwnerSaves()){ if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; } go('round',false); var m2=document.getElementById('sinkmsg'); if(m2&&c) m2.textContent=OWNER_NO_CODE_MSG; return; }
+   if(!codeEl&&hubOwnerSaves()){ if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; } go('round',false); return; }
    if(c&&c.indexOf('\u2022')<0){ sinkSet(SINK_CODE_KEY,c); if(sinkRaw(STAFF_KEEP_KEY)!==c) sinkSet(STAFF_KEEP_KEY,''); rememberStaffCode(c); }
    /* The code box is on the card only when this phone is not using the owner sign-in. An empty box still has to be filled. */
    if(codeEl&&!c){ m.textContent='Type your staff code too.'; return; }
@@ -9113,7 +9141,7 @@ function goBody(id,push){
    go('round',false); });
   if(sOff) sOff.addEventListener('click',function(){ forgetHere(); go('round',false); });
   var sFc=document.getElementById('sinkforgetcode');
-  if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); go('round',false); });
+  if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); go('round',false); actingNote('The staff code was removed from this device. Saving stays on.'); });
   Array.prototype.forEach.call(document.querySelectorAll('.tmin, .tmax'),function(el){
    var which=(el.className.indexOf('tmin')>=0)?'min':'max';
    var msg=document.querySelector('.tmsg[data-area="'+el.dataset.area+'"][data-slot="'+el.dataset.slot+'"]'+(el.dataset.th?'[data-th="'+el.dataset.th+'"]':''));
