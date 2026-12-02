@@ -7895,22 +7895,33 @@ function compChecksRegHtml(){
   +'<div class="frow"><button type="button" class="btn" id="ckrShow">Show</button> <button type="button" class="btn" id="ckrPrint">Print</button> <button type="button" class="btn" id="ckrYear" data-yp="checks">Print / PDF</button> <button type="button" class="btn" id="ckrCsv">Download CSV</button></div><p id="ckrMsg" class="mut" aria-live="polite"></p><div id="ckrList"></div>');
 }
 /* The register on screen (no dead ends, 1 Dec 2026): one line per record, the dog opens its card; an empty month says where checks are done. */
-function ckrListHtml(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
+function ckrMissedHtml(x){ var m=x.missed||[]; if(!m.length) return '';
+ return '<h4 data-ckr-missed>Not done: no record</h4><ul class="ctl">'+m.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
+  return '<li data-ckr-miss><b>'+esc(l.check)+'</b> \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+esc(l.subject)+'</a>':esc(l.subject))+': '+esc(l.when)+' <span class="mut">('+l.count+' day'+(l.count===1?'':'s')+')</span></li>'; }).join('')+'</ul>'; }
+function ckrListHtml(R,x){ return ckrListHtml1(R,x)+ckrMissedHtml(x); }
+function ckrListHtml1(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
  if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done on the staff phone, or with Done today on the calendars at the top of this page.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
  return '<ul class="ctl" data-ckr-lines>'+x.lines.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
   return '<li data-ckr-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time?' '+esc(l.time):l.part?' '+esc(l.part):'')+'</b> '+c(l,'check')+' \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+c(l,'subject')+'</a>':c(l,'subject'))
    +': '+c(l,'result')+(l.note?' <span class="mut">'+esc(l.note)+'</span>':'')+(l.by?' <span class="mut">by '+esc(l.by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
-function ckrLib(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='checks-register.js'; s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
+/* Days a daily check was owed with no record print in the register as "Not done: no record", after the records (OVERSEER 13
+   default, 2 Dec 2026, until the owner answers). To stop listing them, set this to false. The days come from the year pack's grids. */
+var CKR_LIST_MISSED=true;
+function ckrLib(){ var yp=CKR_LIST_MISSED?ypLib().catch(function(){}):Promise.resolve(); return yp.then(function(){ return ckrLib1(); }); }
+function ckrLib1(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='checks-register.js'; s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* Names only, never ids (the owner 23 Nov 2026): a dog, room, litter or item that is not on file says so in words. */
 /* a part of the day's words: the newest job.day_part.<code>.label row (registers audit, 2 Dec 2026) */
 function ckrPart(code){ var best=null; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ if(r.rule_key==='job.day_part.'+code+'.label'&&(!best||String(r.effective_from||'')>String(best.effective_from||''))) best=r; }); return best?String(best.value||'').trim():''; }
+function ckrMissed(ym){ if(!CKR_LIST_MISSED||!window.BLDYearlyPrint||!BLDYearlyPrint.missedFor||!ym) return [];
+ try{ return BLDYearlyPrint.missedFor(ypCtx(window.BLDMedsRegister||null),ym,todayISO()); }catch(e){ return []; } }
 function ckrSubject(r){ var a=r.area_id&&(CD.allAreas||[]).filter(function(x){ return x.id===r.area_id; })[0], l=r.litter_id&&(CD.litters||[]).filter(function(x){ return x.id===r.litter_id; })[0],
   it=r.item_id&&(T['BLD-items.csv']||[]).filter(function(x){ return x.id===r.item_id; })[0], d=r.subject_id&&regDog(r.subject_id);
  return [r.subject_id?(d?d.name:'Dog not on the current list'):'', r.area_id?(a?a.cabin:'Room not on the list'):'', r.litter_id?(l?'Litter '+litName(l):'Litter not on the list'):'',
   r.item_id?(it&&(it.name||it.item_no)?'Item '+(it.name||it.item_no):'Item not on the list'):''].filter(Boolean).join(', ')||'Whole site'; }
 function ckrMake(R){ var ym=(document.getElementById('ckrMonth')||{}).value||'', ts=document.getElementById('ckrType'), tid=ts?ts.value:'';
  var lines=R.build(T['BLD-check_log.csv']||[],{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[],subject:ckrSubject,dogName:function(id){ var d=regDog(id); return d&&d.name?d.name:'Dog not on the current list'; },partLabel:ckrPart});
- return {ym:ym,lines:lines,head:{kennel:kennelNow(),month:ym,which:tid&&ts?ts.options[ts.selectedIndex].textContent:'All checks',printed:dmy(todayISO())+' '+hhmmNow()}}; }
+ var missed=R.missedLines?R.missedLines(ckrMissed(ym),{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[]}):[];
+ return {ym:ym,lines:lines,missed:missed,head:{kennel:kennelNow(),month:ym,which:tid&&ts?ts.options[ts.selectedIndex].textContent:'All checks',printed:dmy(todayISO())+' '+hhmmNow()}}; }
 function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.getElementById('ckrCsv'), msg=document.getElementById('ckrMsg'); if(!p||!c) return;
  var say=function(t){ if(msg) msg.textContent=t; }, n=function(x){ return x.lines.length+' entr'+(x.lines.length===1?'y':'ies'); };
  var sh=document.getElementById('ckrShow'), box=document.getElementById('ckrList'), shown=false;
@@ -7923,11 +7934,11 @@ function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.
  p.addEventListener('click',function(){ ckrLib().then(function(R){
    if(!document.getElementById('ckrCss')){ var st=document.createElement('style'); st.id='ckrCss'; st.textContent=R.CSS; document.head.appendChild(st); }
    var x=ckrMake(R), box=document.getElementById('ckrReport'); if(!box){ box=document.createElement('section'); box.id='ckrReport'; document.body.appendChild(box); }
-   box.innerHTML=R.reportHtml(x.head,x.lines); document.body.classList.add('ckr-printing'); say('Printing '+n(x)+'. Choose “Save as PDF” to keep a copy.');
+   box.innerHTML=R.reportHtml(x.head,x.lines,x.missed); document.body.classList.add('ckr-printing'); say('Printing '+n(x)+'. Choose “Save as PDF” to keep a copy.');
    window.print(); })
   .catch(function(){ say('Not printed: the register could not load. Try again.'); }); });
  c.addEventListener('click',function(){ ckrLib().then(function(R){ var x=ckrMake(R);
-   saveBlob(new Blob([R.toCsv(x.head,x.lines)],{type:'text/csv;charset=utf-8'}),R.fileName(x.ym)); say('Downloaded '+n(x)+'.'); })
+   saveBlob(new Blob([R.toCsv(x.head,x.lines,x.missed)],{type:'text/csv;charset=utf-8'}),R.fileName(x.ym)); say('Downloaded '+n(x)+'.'); })
   .catch(function(){ say('Not downloaded: the register could not load. Try again.'); }); });
 }
 window.addEventListener('afterprint',function(){ document.body.classList.remove('ckr-printing'); document.body.classList.remove('yp-printing'); });
