@@ -57,3 +57,13 @@ test('counting six years for two dogs is done once, not per card', () => {
   for (let i = 0; i < 50; i++) J.dogSummary(vv, 'dog-b');
   assert.ok(Date.now() - t1 < Math.max(200, first * 10), 'later cards reuse the count');
 });
+
+test('a job done every 2 days or more is not a daily line on the card (it showed as missed most days) @regression', () => {
+  const t2 = types.concat([{ id: 'ct-chip', type_key: 'microchip_check', label: 'Microchip checked', effective_from: '2020-01-01', every_days: '365' },
+    { id: 'ct-g', type_key: 'bedding', label: 'Bedding', effective_from: '2020-01-01', every_days: '' }]);
+  const logs = sixYears().slice(0, 60);
+  logs.push({ id: 'c1', check_type_id: 'ct-chip', subject_id: 'dog-a', outcome: 'ok', happened_at: day(TODAY, -100) + 'T09:00:00Z' });
+  logs.push({ id: 'g1', check_type_id: 'ct-g', subject_id: 'dog-a', outcome: 'ok', happened_at: day(TODAY, -2) + 'T09:00:00Z' });
+  const s = J.dogSummary({ types: t2, logs, today: TODAY, esc: (x) => String(x), dmy: (x) => x }, 'dog-a');
+  assert.deepEqual(s.lines.map((l) => l.label).sort(), ['Bedding', 'Health check', 'Present']);   // a blank every_days stays
+});

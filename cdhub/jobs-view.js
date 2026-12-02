@@ -422,6 +422,25 @@
   function tapPlans(v, key, picked, extra, day, now) {
     var t = typeInForce(v, key);
     if (!t) return { error: 'That check is not set up.' };
+    /* 1 Dec 2026: a job that asks an amount (a weight) gets one box per ticked dog. A ticked one carries its own amount;
+       a blank one is not sent and is given back in skipped (ids), and never takes another dog's amount. */
+    var per = yes(t.asks_amount) && (picked || []).some(function (p) { return p && p.amount !== undefined; }), skipped = [];
+    if (per) {
+      picked = (picked || []).filter(function (p) {
+        if (String(p.amount == null ? '' : p.amount).trim()) return true;
+        skipped.push(p.id || ''); return false;
+      });
+      if (!picked.length) return { error: 'Type an amount for each ticked one. Nothing was sent.', skipped: skipped };
+      var all = [];
+      var groups = {}, order = [];
+      picked.forEach(function (p) { var a = String(p.amount).trim(), g = (Due.perDogRoom(t) ? (p.area_id || '') : '') + '\u0000' + a; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(p); });
+      for (var gi = 0; gi < order.length; gi++) {
+        var list0 = groups[order[gi]], one = tapPlans(v, key, list0.map(function (p) { var c = Object.assign({}, p); delete c.amount; return c; }), Object.assign({}, extra || {}, { amount: String(list0[0].amount).trim() }), day, now);
+        if (one.error) return { error: one.error, skipped: skipped };
+        all = all.concat(one.plans);
+      }
+      return { plans: all, skipped: skipped };
+    }
     day = day || v.today;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return { error: 'Pick today or an earlier day.' };
     if (day > v.today) return { error: 'Pick today or an earlier day.' };
@@ -474,11 +493,11 @@
     }
     return plan;
   }
-  function recordFields(e, t, prefix) {
+  function recordFields(e, t, prefix, noAmount) {
     prefix = prefix || 'sop';
     var h = '';
     if (yes(t.asks_item)) h += '<div class="frow"><label>' + e(t.item_label || 'What') + ' <input data-' + prefix + '-item="' + e(t.type_key) + '" aria-label="' + e(t.item_label || 'What') + '"></label></div>';
-    if (yes(t.asks_amount)) h += '<div class="frow"><label>' + e(t.amount_unit ? 'Amount (' + t.amount_unit + ')' : 'Amount') + ' <input data-' + prefix + '-amount="' + e(t.type_key) + '" aria-label="Amount"></label></div>';
+    if (yes(t.asks_amount) && !noAmount) h += '<div class="frow"><label>' + e(t.amount_unit ? 'Amount (' + t.amount_unit + ')' : 'Amount') + ' <input data-' + prefix + '-amount="' + e(t.type_key) + '" aria-label="Amount"></label></div>';
     if (yes(t.note_required)) h += '<div class="frow"><label>' + e(t.note_label || 'Note') + ' <input data-' + prefix + '-note="' + e(t.type_key) + '" aria-label="' + e(t.note_label || 'Note') + '"></label></div>';
     return h;
   }
@@ -486,10 +505,14 @@
     return '<input type="date" ' + attr + '="' + e(key) + '" max="' + e(today || '') + '" value="' + e(today || '') + '" aria-label="Day done: ' + e(label) + '">';
   }
   /** Tick rows for a dog, room or litter chooser. Due ones start ticked, except a whole-site job about dogs (those start clear, as on the Board). */
-  function choiceHtml(e, attr, allAttr, key, items, precheck) {
+  /* amount: {attr, unit} gives each row its own amount box (a job that asks an amount, several to tick) */
+  function choiceHtml(e, attr, allAttr, key, items, precheck, amount) {
     var ticks = items.map(function (p) {
       var on = precheck(p) ? ' checked' : '';
-      return '<label class="dcs-row"><input type="checkbox" ' + attr + '="' + e(key) + '" data-kind="' + e(p.kind) + '"' + (p.area_id ? ' data-area="' + e(p.area_id) + '"' : '') + (p.due ? '' : ' data-done="1"') + ' value="' + e(p.id) + '"' + on + '> ' + e(p.label) + '</label>';
+      var tick = '<input type="checkbox" ' + attr + '="' + e(key) + '" data-kind="' + e(p.kind) + '"' + (p.area_id ? ' data-area="' + e(p.area_id) + '"' : '') + (p.due ? '' : ' data-done="1"') + ' value="' + e(p.id) + '"' + on + '> ' + e(p.label);
+      if (!amount) return '<label class="dcs-row">' + tick + '</label>';
+      var word = amount.unit ? 'Amount (' + amount.unit + ')' : 'Amount';
+      return '<div class="dcs-row job-amt-row"><label>' + tick + '</label><input class="job-amt" inputmode="decimal" ' + amount.attr + '="' + e(key) + '" data-for="' + e(p.id) + '" data-label="' + e(p.label) + '" aria-label="' + e(word + ': ' + p.label) + '" placeholder="' + e(word) + '"></div>';
     }).join('');
     var all = items.length > 1 ? '<button type="button" class="btn quiet" ' + allAttr + '="' + e(key) + '">Select all</button>' : '';
     return all + ticks;
@@ -503,7 +526,8 @@
     var pick = '';
     if (items.length || asks) {
       var pre = !Due.perDogSite(t);
-      pick = '<div data-job-pick="' + e(row.key) + '" hidden>' + choiceHtml(e, 'data-job-tick', 'data-job-all', row.key, items, function (p) { return pre && p.due; }) + recordFields(e, t, 'job') + '</div>';
+      var perAmt = yes(t.asks_amount) && items.length > 1 ? { attr: 'data-job-amount-for', unit: t.amount_unit || '' } : null;
+      pick = '<div data-job-pick="' + e(row.key) + '" hidden>' + choiceHtml(e, 'data-job-tick', 'data-job-all', row.key, items, function (p) { return pre && p.due; }, perAmt) + recordFields(e, t, 'job', !!perAmt) + '</div>';
     }
     var flash = v.doneNote && v.doneNote.key === row.key ? (v.doneNote.html || '') : '';
     return '<div class="frow" data-job-box="' + e(row.key) + '">' + dayInput(e, 'data-job-day', row.key, v.today, row.label)
@@ -526,13 +550,17 @@
     }
     var many = items.length > 1;
     var text = pre && many ? 'Mark all due as done today' : verb;
+    var perAmt = many && yes(t.asks_amount) ? { attr: 'data-sop-amount-for', unit: t.amount_unit || '' } : null;
     var ticks = many ? items.map(function (p) {
       var on = pre ? ' checked' : '';
-      return '<label class="dcs-row"><input type="checkbox" data-sop-tick="' + e(row.key) + '" data-kind="' + e(p.kind) + '"' + (p.area_id ? ' data-area="' + e(p.area_id) + '"' : '') + ' value="' + e(p.id) + '"' + on + '> ' + e(p.label) + '</label>';
+      var tick = '<input type="checkbox" data-sop-tick="' + e(row.key) + '" data-kind="' + e(p.kind) + '"' + (p.area_id ? ' data-area="' + e(p.area_id) + '"' : '') + ' value="' + e(p.id) + '"' + on + '> ' + e(p.label);
+      if (!perAmt) return '<label class="dcs-row">' + tick + '</label>';
+      var word = perAmt.unit ? 'Amount (' + perAmt.unit + ')' : 'Amount';
+      return '<div class="dcs-row job-amt-row"><label>' + tick + '</label><input class="job-amt" inputmode="decimal" data-sop-amount-for="' + e(row.key) + '" data-for="' + e(p.id) + '" data-label="' + e(p.label) + '" aria-label="' + e(word + ': ' + p.label) + '" placeholder="' + e(word) + '"></div>';
     }).join('') : '';
     var one = many ? '' : ' data-one-kind="' + e(items[0].kind) + '" data-one-id="' + e(items[0].id || '') + '"' + (items[0].area_id ? ' data-one-area="' + e(items[0].area_id) + '"' : '');
     var who = (!many && items[0].kind !== 'site') ? '<span class="mut">' + e(items[0].label) + '</span>' : '';
-    return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t)
+    return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t, 'sop', !!perAmt)
       + '<div class="frow">' + day + '<button type="button" class="btn" data-sop-save="' + e(row.key) + '">' + e(text) + '</button></div>'
       + '<p class="mut" data-sop-msg="' + e(row.key) + '" role="status"></p></div>';
   }
