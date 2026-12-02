@@ -10,11 +10,19 @@ const addTable = (world, name, content) => {
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const shift = (n) => london(new Date(Date.now() - n * 86400000));
+// The vet-day buttons must all show in one calendar month for the paint checks. On the 1st to 4th of a month,
+// "4, 2 and 1 days ago" would straddle two months, so then count back from the 1st of this month instead
+// (every day stays in the past and the gaps between them are the same).
+const anchorBack = () => {
+  const dom = +london(new Date()).slice(8, 10);
+  return dom <= 4 ? dom - 1 : 0;
+};
+const past = (n) => shift(n + anchorBack());
 const UKMON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const uk = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m ? ((+m[3]) + ' ' + UKMON[+m[2] - 1] + ' ' + m[1]) : ''; };
 
 test('vet day button keeps done, part and missed; counts use that day @regression', async ({ page, guard }) => {
-  const today = shift(0), back1 = shift(1), back2 = shift(2), back4 = shift(4), back10 = shift(10);
+  const today = shift(0), back1 = past(1), back2 = past(2), back4 = past(4), back10 = past(10);
   const TYPE_H = 'id,tenant_id,type_key,label,target,active,effective_from,source,every_days,group,includes,sop,site_scope';
   const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded';
   addTable(guard.world, 'BLD-subject.csv', csv('id,name,sex,dob,kind', [
@@ -64,11 +72,15 @@ test('vet day button keeps done, part and missed; counts use that day @regressio
   expect(by.weight.last).toBe(back10);
   await expect(page.locator('#compJobs tr[data-job="weight"]')).toContainText(uk(back10));
 
+  // Step the calendar back or forward (whichever way the day is) until that day shows; fail loudly if it never does.
   async function show(iso) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       if (await page.locator(`#jobCals [data-day="${iso}"]`).count()) return;
-      await page.locator('#jobCals [data-jcal-month]').first().click();
+      const prev = page.locator('#jobCals [data-jcal-month][aria-label="Previous month"]').first();
+      const goBack = iso.slice(0, 7) <= String(await prev.getAttribute('data-jcal-month'));
+      await (goBack ? prev : page.locator('#jobCals [data-jcal-month][aria-label="Next month"]').first()).click();
     }
+    await expect(page.locator(`#jobCals [data-day="${iso}"]`).first()).toBeAttached();
   }
   await show(back4);
   await show(back2);
