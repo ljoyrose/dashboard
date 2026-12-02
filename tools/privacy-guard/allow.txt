@@ -4,3 +4,6 @@
 # path  <path-glob>             files skipped entirely (keep this list tiny)
 email lisa@puppyclassroom.com config.js
 drive config.js
+# the two minified pdf.js files, as published (minified code matches the email / id patterns by chance); their LICENSE and README are still scanned
+path cdhub/vendor/pdfjs/6.5.438/pdf.min.mjs
+path cdhub/vendor/pdfjs/6.5.438/pdf.worker.min.mjs
