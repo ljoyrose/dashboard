@@ -1,0 +1,1 @@
+| 2 Dec 2026 | The save script was never published automatically: the one-time setup (secrets, Environment, In production consent) was written nowhere the owner reads, and SETUP.md still said to publish by hand | "SETUP.md tells the owner every secret the publish needs, where they live, and the 7-day Testing trap @regression" (tests/mocked/ci-guards.spec.js) |

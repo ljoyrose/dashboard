@@ -438,6 +438,15 @@ test.describe('Save script publishes only after the tests, to the same deploymen
     expect(w).not.toMatch(/^\s*pull_request(_target)?:/m);
     expect(read('.github/workflows/pages.yml')).toMatch(/^name: Publish site \(after tests\)$/m);
   });
+  test('SETUP.md tells the owner every secret the publish needs, where they live, and the 7-day Testing trap @regression', () => {
+    const doc = read('cdhub-write/docs/SETUP.md');
+    GAS_SECRETS.filter((k) => k !== 'GAS_OWNER_DEPLOYMENT_ID').forEach((k) => expect(doc, k).toContain('`' + k + '`'));
+    expect(doc).toContain('apps-script-prod');
+    expect(doc).toMatch(/In production/);
+    expect(doc).toContain('script.projects');
+    expect(doc).toContain('script.deployments');
+    expect(doc).not.toMatch(/Version: New version > Deploy/);   // no more hand publishing
+  });
   test('its only triggers are a green test run on a push to main, or by hand; the secrets sit in the main-only Environment', () => {
     const w = wf();
     const on = w.slice(w.indexOf('\non:') + 4, w.indexOf('\npermissions:'));

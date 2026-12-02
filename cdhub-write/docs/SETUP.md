@@ -140,14 +140,45 @@ One-time steps for the owner:
 2. Copy that folder's id from its web address.
 3. Add the Script Property `DOG_PHOTOS_FOLDER_ID` with that id. Leave it unset and every photo upload is refused.
 4. The subject sheet needs a column whose header is exactly `photo`. The live sheet already has it, last, after `rx_moxi_file_url`.
-5. Paste the new `Photo.gs` into the script project (and update `Config.gs`, `Web.gs` and `Admin.gs` if they changed). **Deploy > Manage deployments > edit (pencil) > Version: New version > Deploy.** The web app address stays the same.
+5. Nothing to paste: the merged code goes live by itself (see **Changing the code later**). The web app address stays the same.
 6. On the hub, The round page already has **Saving on this device**. The same script address and staff code (owner or staff) are what a photo upload uses. `SAVE_ENABLED` must be `true`.
 
 A failed upload says so on that card and leaves the card as it was. An earlier photo file is left in the folder; only the cell changes.
 
-## Changing the code later
+## Changing the code later (automatic publish)
 
-Edit the file, then **Deploy > Manage deployments > edit (pencil) > Version: New version > Deploy**. The address stays the same.
+Nobody publishes by hand any more. Every merge to `main` goes live by itself once the tests pass:
+`.github/workflows/script-publish.yml` runs after **Publish site (after tests)** finishes green on a push to `main`, runs the
+save-script tests again, then `tools/script-publish/publish.mjs`:
+
+1. uploads every `.gs`, `.html` and `appsscript.json` in `cdhub-write/apps-script` (a live file the repo does not have is kept);
+2. makes a version described `<first 8 of the commit> auto`;
+3. reads that version back and checks every file's SHA-256 against the repo (nothing moves if one differs);
+4. moves the **existing** web-app deployment (the one in `GAS_DEPLOYMENT_ID`) to it: same address, never a new deployment;
+5. reads the deployment back: **Execute as** and **Who has access** must be what they were, else it goes back and the run fails;
+6. checks `?status=1` shows the `VERSION` in `Config.gs`, else it goes back and the run fails.
+
+The run summary lists the version number and every file's SHA-256. A merge that does not change the script makes no new version.
+Two publishes never overlap. It never runs on a pull request or a fork.
+
+**Roll back:** GitHub > Actions > **Publish save script (after tests)** > **Run workflow** > `version` = the earlier version number.
+Only the web-app deployment moves, with the same access check. The next merge moves it forward again.
+
+**One-time setup (owner, in the browser, no terminal):** the five secrets go into the GitHub Environment `apps-script-prod`
+(Settings > Environments; deployment branch `main` only; no required reviewers, or every publish waits for a click):
+`GAS_CLIENT_ID`, `GAS_CLIENT_SECRET`, `GAS_REFRESH_TOKEN` (Google OAuth Playground with your own OAuth client, scopes
+`https://www.googleapis.com/auth/script.projects` and `https://www.googleapis.com/auth/script.deployments`),
+`GAS_SCRIPT_ID` (Apps Script > Project Settings), `GAS_DEPLOYMENT_ID` (Deploy > Manage deployments > the web app), plus
+`GAS_STATUS_URL` (the full `/exec` address). Turn on the Apps Script API at script.google.com/home/usersettings, enable it in
+the Cloud project that holds the OAuth client, and set that project's OAuth consent screen to **In production**: a token from
+an app left in **Testing** stops working after 7 days. Leave `GAS_OWNER_DEPLOYMENT_ID` unset: the approvals page runs as the
+person opening it, which the shared `appsscript.json` cannot say, so moving it by API would fail the access check. Then run
+the workflow once with **dry_run** ticked, then once without. Secret values go only into GitHub's secret form, never into chat,
+email or a file.
+
+**What the API cannot do (still one click each, in the Apps Script editor, signed in as you):** Script Properties (Project
+Settings > Script Properties) and the warm-up timer (pick `adminInstallSaveWarmup`, press **Run**, once). There is no web
+route for these on purpose: the web app is open to anyone holding the address, so admin jobs stay in the editor.
 
 ## If something looks wrong
 
