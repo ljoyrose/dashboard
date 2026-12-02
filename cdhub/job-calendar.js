@@ -12,6 +12,7 @@
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
+  var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
 
   /* the stop-gap until the owner has calendar rows (the owner 17 Nov 2026: health checks, bowls washed, site cleaned) */
   var STARTER = ['health_check_all', 'food_bowls', 'water_bowls', 'whole_site_clean'];
@@ -78,7 +79,7 @@
       String(l.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) skip[id] = 1; });
       String(l.covered_ids || '').split('|').forEach(hit);
       if (l.subject_id) hit(l.subject_id);
-      x.n++; x.lines.push({ id: l.id || '', by: l.taken_by || '', at: l.happened_at || l.taken_at || '', note: Show.human(l.note) });
+      x.n++; x.lines.push({ id: l.id || '', by: Plain.plain(l.taken_by || ''), at: l.happened_at || l.taken_at || '', note: Show.human(l.note) });
     });
     return out;
   }
@@ -455,7 +456,7 @@
       if (!k || replaced[l.id] || l.outcome === 'note' || String(l.how_recorded || '') === 'owner_note') return;
       var d = Due.londonDate(l.happened_at || l.taken_at); if (!d) return;
       (any[k] = any[k] || {})[d] = 1;
-      var ex = {}, line = { by: l.taken_by || '', at: l.happened_at || l.taken_at || '', note: Show.human(l.note) };
+      var ex = {}, line = { by: Plain.plain(l.taken_by || ''), at: l.happened_at || l.taken_at || '', note: Show.human(l.note) };
       String(l.exceptions || '').split('|').forEach(function (p) {
         var b = String(p).split(':'), id = String(b[0] || '').trim();
         if (id) ex[id] = { word: String(b[1] || '').trim(), text: Show.human(b.slice(2).join(':')) };

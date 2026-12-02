@@ -19,6 +19,13 @@ function world(on) {
 const dose = (over) => Object.assign({ subject_id: 'sub-test-e', given_on: '2026-11-25', product: 'Sample wormer', dose_volume: '1 tablet', route: 'oral', source: 'dashboard' }, over);
 const col = (env, name) => env.ctx.TABLES.dispense.columns.indexOf(name);
 
+test('an imported person name does not keep an authorship suffix', () => {
+  const env = world();
+  const r = save(env, req(env, { code: env.codes.owner, table: 'dispense', fields: dose({ source: 'import: file', given_by: 'Sample Person (written by Tool) (via Tool)' }) }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(env.rows(FILE)[1][col(env, 'given_by')], 'Sample Person');
+});
+
 test('a medicine dose is appended as one row under the lock, stamped with who gave it @regression', () => {
   const env = world();
   const r = save(env, req(env, { table: 'dispense', fields: dose() }));

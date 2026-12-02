@@ -8,6 +8,7 @@
   else root.BLDShowNote = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  var Plain = (typeof module === 'object' && module.exports) ? require('./plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
 
   var SYSTEM = /\b(back-?fills?|back-?filled|back-?filling|imports?|imported|importing|migrated|migration|migrating|seeded|seeding|seeds?|catch-?ups?)\b/i;
   var DATE = /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(?:\s+\d{2,4})?|\d{4}-\d{2}-\d{2})\b/ig;
@@ -24,7 +25,7 @@
 
   /** The note to show. '' when there is nothing a person wrote. */
   function human(s) {
-    var raw = String(s == null ? '' : s).trim();
+    var raw = Plain.plain(s);
     if (!raw) return '';
     var kept = [];
     raw.split(/\s*(?:\||;|\n|\u2014)\s*|\.\s+/).forEach(function (bit) {
