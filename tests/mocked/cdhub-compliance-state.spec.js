@@ -1,6 +1,7 @@
 // Compliance mock-up gaps (7 Nov 2026): requirements state, inspections, "What was true on". Invented rows only.
 const { tabClick } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { londonDay: londonDayFromToday } = require('../support/london-day');
 
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const tab = async (page, id) => {
@@ -13,7 +14,7 @@ function put(world, name, content) {
   const like = world.files.find((x) => x.name === 'BLD-area.csv' && !x.trashed);
   world.file('fx-' + name, name, content, { parents: like.parents, driveId: like.driveId, mimeType: like.mimeType });
 }
-const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); };
+const day = (n) => londonDayFromToday(n);   // whole London calendar days (tests/support/london-day.js)
 const CRED_H = 'id,tenant_id,label,area_id,sop,crucial,issuer,source';
 const VER_H = 'id,tenant_id,credential_id,from_date,to_date,source,set_by,set_on';
 const INSP_H = 'id,tenant_id,kind,authority,inspection_date,outcome_summary,visibility,source';

@@ -2,6 +2,7 @@
 // showed only after a scan, so every dog needed its own scan. The site screen now lists each such job with how many are
 // due; Done saves one plain check_log add per ticked dog, room or litter. Pretend dogs, rooms and jobs; fake code and address.
 const { test, expect } = require('../support/test');
+const { londonDay: londonDayFromToday } = require('../support/london-day');
 
 test.use({ allowedConsole: [/404/] });
 
@@ -16,7 +17,7 @@ const TYPES = [
   J('deep_clean', 'Deep clean', 'area', { every_days: '7' }),
   J('bowls', 'Bowls', 'none', { every_days: '1' })
 ];
-const londonDay = (msAgo) => new Date(Date.now() - msAgo).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+const londonDay = (msAgo) => londonDayFromToday(-Math.round(msAgo / 86400000));   // whole London calendar days back (tests/support/london-day.js)
 const at = (daysAgo) => londonDay(daysAgo * 86400000) + 'T12:00:00Z';
 const LOGS = [
   { id: 'clg-old-1', check_type_id: 'cty-full_groom', subject_id: 'dog-a', outcome: 'ok', taken_at: at(2), happened_at: at(2) },     // done 2 days ago
