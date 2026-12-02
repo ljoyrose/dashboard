@@ -721,6 +721,11 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 .dcs-line>.dcs-label:has(>button){overflow:visible}
 /* the name and its Edit button share one row; Edit no longer floats on a line of its own */
 .dc .nmrow{display:flex;align-items:flex-start;gap:8px;min-width:0}.dc .nmrow>.nm{flex:1;min-width:0}.dc .nmrow>.dedit{margin-left:0;flex:none}
+/* 2 Dec 2026: on a computer, five cards a row left the name 18px beside Amend and broke it mid-word ("Do / g A"). Words wrap
+   whole; when the row has no room for about ten letters of name and Amend, Amend drops under the name (the name keeps the
+   full width). A phone, with room, keeps Amend on the name row. */
+.dc .nmrow{flex-wrap:wrap;row-gap:4px}.dc .nmrow>.nm{flex:1 1 10em;overflow-wrap:normal;word-break:normal}
+.dc .nm .nmw{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
 /* Menu option A (14 Nov 2026) has 5 tabs: on a phone they stay square (the owner's pick b, 2 Nov), a long word still keeps its room. */
 @media (max-width: 600px) { #nav.house-tabs > .ht, #nav.house-tabs > .ht-more { max-width: calc(var(--house-tabs-h) - 2 * var(--house-tabs-gap)); } }
 /* Print (13 Nov 2026): A4 from the browser's Print or Save as PDF. Bars, buttons and forms stay off the paper; no card
@@ -766,7 +771,7 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main[data-view="dogs"] #rows>.dc:nth-child(odd){margin-right:4mm}
 .dc .wtc{margin:0;padding:0}
 .dc .ph{break-inside:avoid}
-#main .dc .nm{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}   /* the whole name on paper, never cut to "…" */
+#main .dc .nm{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}#main .dc .nm .nmw{display:inline;white-space:normal;overflow:visible}   /* the whole name on paper, never cut to "…" */
 #main[data-view="dogs"] .dc .ph{width:30mm!important;height:auto!important;aspect-ratio:1/1!important}
 #main[data-view="dogs"] .dc .dogphoto-col{width:30mm!important}
 #main[data-view="dogs"] .dc .dc-top{flex-direction:row;align-items:flex-start}
@@ -1641,6 +1646,9 @@ function ukDate(iso){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m) re
   var mon=UKMON[+m[2]-1]; return mon?((+m[3])+' '+mon+' '+m[1]):''; }
 function nameOf(sid){ if(!sid) return ''; var d=(CD._byId||{})[sid]; return d?shownDogName(d):sid.replace(/^sub-/,'').replace(/-/g,' '); }
 /* Marble / merle pups: short z- names (z-b-merle) so they sort last and the name is not cut off. Adults keep their name. */
+/* The name on the dog card (2 Dec 2026, five cards a row: "Do / g A"): whole words only, each word its own box so a line
+   never breaks inside one; a single word longer than the line ends in an ellipsis, with the whole name as its title. */
+function dogNameHtml(n){ n=String(n||''); return '<div class="nm" title="'+esc(n)+'">'+n.split(/\s+/).filter(Boolean).map(function(w){ return '<span class="nmw">'+esc(w)+'</span>'; }).join(' ')+'</div>'; }
 function shownDogName(d){
  if(!d) return '';
  var raw=d.name||'';
@@ -5134,7 +5142,7 @@ function drawDogs(){
       +'<div class="nl">'
         +(nEd?'<span class="neu"><svg class="ti" aria-hidden="true"><use href="#i-neuter"/></svg>'+(d.sex==='Female'?'spayed':'neutered')+'</span>':'')
       +'</div>'
-      +'<div class="nmrow"><div class="nm">'+esc(shownDogName(d)||'—')+'</div><button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Amend</button></div>'
+      +'<div class="nmrow">'+dogNameHtml(shownDogName(d)||'—')+'<button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Amend</button></div>'
       +'<div class="meta">'
         +'<span class="age">'+age+'</span>'
         +(d.dob?'<span class="mut" data-k="dob">· DOB '+esc(dmyShort(d.dob))+'</span>':'')
