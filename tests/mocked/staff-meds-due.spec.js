@@ -1,0 +1,65 @@
+// Course doses on The Board (staff phones), owner 1 Dec 2026 / OVERSEER 13: a dose planned today for a dog here shows on
+// its jobs with Given and Not given (a reason). Given saves one dispense row with the course and the slot; a dose given
+// after the owner's missed time saves as late. Pretend rooms, dogs and courses; fake code and fake save address only.
+const { test, expect } = require('../support/test');
+
+test.use({ allowedConsole: [/404/] });
+
+const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
+const CORS = { 'access-control-allow-origin': '*' };
+const TABLES = {
+  area: [{ id: 'area-1', code: 'R1' }], subject: [{ id: 'dog-1', name: 'Pretend A' }, { id: 'dog-2', name: 'Pretend B' }],
+  occupancy: [{ subject_id: 'dog-1', area_id: 'area-1', moved_in: '2026-10-01' }, { subject_id: 'dog-2', area_id: 'area-1', moved_in: '2026-10-01' }],
+  subject_status: [], check_type: [{ id: 'cty-toys', type_key: 'toys', label: 'Toys', target: 'none', active: 'true', effective_from: '2026-01-01' }],
+  check_log: [], area_capacity: [], area_access: [], litter: [], capacity_setting: [],
+  qr_tag: [{ tag: 'DOG2TAG2', kind: 'subject', ref_id: 'dog-1', active: 'true' }],
+  med_course: [
+    { id: 'mcr-1', subject_id: 'dog-1', product: 'Pretend tablet', dose_volume: '1 tablet', route: 'Oral', times: '06:00|18:00', start_on: '2026-12-01', days: '3' },
+    { id: 'mcr-2', subject_id: 'dog-2', product: 'Pretend drops', dose_volume: '1 drop', route: 'Topical', times: '08:00', start_on: '2026-12-01', days: '3' }
+  ],
+  dispense: []
+};
+
+async function setup(page) {
+  await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));
+  const sent = [];
+  await page.route(SCRIPT, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'direct' }, { key: 'dispense', on: true, mode: 'direct' }, { key: 'occupancy', on: true, mode: 'direct' }], version: 'test' } });
+    const b = JSON.parse(route.request().postData());
+    if (String(b.action).indexOf('read') === 0) {
+      if (b.table && !TABLES[b.table]) return route.fulfill({ headers: CORS, json: { ok: false, code: 'NOT_ALLOWED', message: 'off' } });
+      return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: TABLES[b.table] || [], tables: TABLES } } });
+    }
+    sent.push(b);
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'dsp-' + sent.length } } });
+  });
+  await page.addInitScript(([c, u]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKE-CODE-1', SCRIPT]);
+  return sent;
+}
+
+test('a dog scan shows its course doses due today; Given after the missed time saves as late, on its slot @regression @live', async ({ page }) => {
+  const sent = await setup(page);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByRole('heading', { name: 'Medicines due' })).toBeVisible();
+  const cards = page.locator('[data-med-slot]');
+  await expect(cards).toHaveCount(2);                               // only this dog's course; 06:00 and 18:00
+  await expect(cards.nth(0)).toContainText('Missed 06:00 · Pretend tablet');   // 3 h 30 past, more than 2 h
+  await expect(cards.nth(1)).toContainText('Due 18:00 · Pretend tablet');
+  await cards.nth(0).getByRole('button', { name: /^Given:/ }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ table: 'dispense', action: 'add', fields: { subject_id: 'dog-1', given_on: '2026-12-01', product: 'Pretend tablet', course_id: 'mcr-1', planned_at: '2026-12-01T06:00', outcome: 'late' } });
+  await expect(page.locator('[data-med-slot]')).toHaveCount(1);
+});
+
+test('Not given needs a reason and saves it on the slot @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
+  await card.getByRole('button', { name: 'Not given' }).click();
+  await card.getByRole('button', { name: 'Save not given' }).click();
+  expect(sent.length).toBe(0);
+  await card.getByLabel('Why not given').selectOption('Dog refused');
+  await card.getByRole('button', { name: 'Save not given' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog refused' });
+});
