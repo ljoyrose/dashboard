@@ -595,7 +595,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
  .tcorr-form input{width:100%;min-width:0;box-sizing:border-box;min-height:var(--house-btn)}
  .tcorr-form>.tc-why-l,.tcorr-form>.tc-msg{grid-column:1/-1}
  .tcorr-form>.tc-send{grid-column:1/-1;justify-self:start}
- #main .tmsg:has(>.tcorr){display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}   /* with Amend the line is a row of boxes that wrap, never a 44px button inline over the hint beside it */
+ #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend the words, any hint, then Amend stack: Amend never sits over the hint and always starts at the same place */
 }
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
