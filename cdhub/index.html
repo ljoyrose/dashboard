@@ -2183,7 +2183,8 @@ function ddueJobs(d){
  if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off) return [];   /* off site: not this site's job */
  var code=statusOf(d).code; if(code==='DE'||code==='CL') return [];
  var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
- var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''};
+ var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''}, since=BLDDue.arrivedOn?BLDDue.arrivedOn(d,v.occupancy||[]):'';
+ if(since) target.since=since;   /* counted from the day the dog came, as on the staff Board */
  return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records}).filter(function(j){
   return j.every_days>1&&(j.status==='late'||j.status==='today'||j.status==='never'); });
 }
@@ -2301,6 +2302,8 @@ function needsToday(){
  areasOn(date).forEach(function(a){ var r=roomCheck(a.id,inCabin(a.id,date),accessOf(a.id),date);
   if(r.status==='over') out.push({title:a.code+' is over its limit',sub:r.message,date:date,tone:'late',go:'compliance',kind:'rule'}); });
  closedAudit(date).forEach(function(x){ if(x.dogs) out.push({title:x.label+' is closed but in use',sub:x.message,date:date,tone:'late',go:'compliance',kind:'rule'}); });
+ /* foundation: repeating job (every_days over 1) with a late dog, room or litter: one line per job, most late first, at most 6 (2 Dec 2026). Opens Compliance > Jobs. */
+ lateJobRows().forEach(function(x){ out.push(x); });
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
  (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
@@ -2318,6 +2321,15 @@ function needsToday(){
  out=out.map(function(x,i){x.i=i;return x;}).sort(function(a,b){ return rank(a)-rank(b) || (a.date||'').localeCompare(b.date||'') || a.i-b.i; });
  CD._needs={date:date,built:CD._built,list:out};
  return out;
+}
+function lateJobRows(){
+ if(typeof BLDJobsView==='undefined'||!BLDJobsView.lateJobs) return [];
+ var list; try{ list=BLDJobsView.lateJobs(compJobsV()); }catch(e){ return []; }
+ var noun={dog:'dog',room:'room',litter:'litter'};
+ var rows=list.slice(0,6).map(function(r){ var n=r.late, w=noun[r.kind];
+  return {title:r.label+': '+(w?plural(n,w)+' late':(r.kind==='mixed'?n+' late':'late')),sub:BLDJobsView.timing(r)||'',tone:'late',go:'compliance/compJobs',kind:'job'}; });
+ if(list.length>6) rows.push({title:'And '+plural(list.length-6,'more job')+' late',sub:'Compliance \u203a Jobs',tone:'late',go:'compliance/compJobs',kind:'job'});
+ return rows;
 }
 function goBtn(x,text){
  var t=text||(x.med?'Show the record':'Open'), lab=t+': '+x.title;
@@ -8635,6 +8647,7 @@ function goBody(id,push){
  if(!PAGES[id]||!viewOn(id)){ var wasOff=!viewOn(id); id='map'; SHOWN='map';   /* a switched-off view's address opens Main */
   if(wasOff&&history.replaceState) history.replaceState(history.state,'','#/map'); }
  DOGFOCUS=(id==='dogs'&&sub&&!medGo)?sub:''; AREAFOCUS=(id==='areas'&&sub)?sub:''; MEDDOG='';
+ if(id==='compliance'&&sub==='compJobs') COMP.shut.jobs=false;   /* opened from a Home late-jobs line: the Jobs fold opens */
  if(id==='sops'&&sub) SOP.open=sub;   /* opened from a Compliance number: that SOP, unfolded */
  if(medGo) CD._medGo={month:{jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,med:0}[sub], token:sub};
  else if(id==='dogs') CD._medGo=null;
@@ -8666,6 +8679,7 @@ function goBody(id,push){
  if(id==='work'&&typeof CDWork!=='undefined') CDWork.bind(main,workV());
  if(id==='items'&&typeof CDItems!=='undefined'&&!main.dataset.itmBound){ main.dataset.itmBound='1'; CDItems.bind(main, itmV); }
  if(id==='items') recThumbsLoad(main);
+ if(id==='compliance'&&sub==='compJobs') setTimeout(function(){ var r=document.getElementById('compJobs'), d=r&&r.querySelector('details.compfold'); if(d&&!d.open) d.open=true; if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'start'}); } },0);
  if(id==='compliance'&&/^ck-/.test(sub||'')) setTimeout(function(){ var r=document.getElementById(sub); if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'center'}); } },0);
  if(id==='sops'&&sub) setTimeout(function(){ var r=document.querySelector('[data-sop="'+CSS.escape(sub)+'"]'); if(r&&r.scrollIntoView) r.scrollIntoView({block:'start'}); },0);
  if(id==='dogs'){
