@@ -180,7 +180,16 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .pill:hover,.cnt:hover,.dpill:hover,.live:hover{outline:none}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c,var(--ljr-0));flex:none;vertical-align:0}
 .info{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid var(--press);border-radius:var(--radius);font-size:var(--fs-small);font-weight:600;color:var(--muted);cursor:pointer;vertical-align:middle}
-@media (hover:hover){.info:hover,#sopcard .sopgrp>summary:hover{background:var(--hov)}}   /* the house hover fill, on the two controls that had none */
+@media (hover:hover){.info:hover,#sopcard .sopgrp>summary:hover{background:var(--hov)}}
+/* EVERYTHING PRESSED IS A HOUSE TAP (2 Dec 2026, usability guard: Compliance's count links were 9-33px wide, the "i" 20px,
+   the month arrows and Done narrower than tall). 44px for a finger, 36px for a mouse (--house-btn). The "i" keeps its 20px
+   ring inside a full-size tap area. Screen only: print keeps its own sizes. */
+@media screen{
+ #main .btn,#main button.cb{min-width:var(--house-btn);justify-content:center}
+ .info{position:relative;isolation:isolate;width:var(--house-btn);height:var(--house-btn);border:0}
+ .lblpair{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0}.lblpair>select{min-width:0;max-width:100%}   /* a label stays beside its own box when the row wraps */
+ .info::before{content:'';position:absolute;inset:calc((var(--house-btn) - 20px) / 2);border:1px solid var(--press);border-radius:var(--radius);z-index:-1;pointer-events:none}
+}   /* the house hover fill, on the two controls that had none */
 .infonote{display:block;margin:4px 0 8px;font-size:var(--fs-small);font-weight:400;color:var(--muted);max-width:74ch;white-space:normal}
 
 
@@ -302,6 +311,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 .urg{display:inline-flex;align-items:center;gap:6px;font-weight:600}.urg-ring{box-sizing:border-box;width:20px;height:20px;border:2px solid var(--house-late);border-radius:50%;display:inline-grid;place-items:center;flex:none}.urg-ring>i{width:10px;height:10px;border-radius:50%;background:var(--c,var(--ljr-0))}.urg>svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}ul.urgl{list-style:none;margin:8px 0;padding:0}ul.urgl>li{margin:0 0 10px}
 ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ctemps .ctl{margin:4px 0 0;padding-left:20px;font-size:var(--fs-small)}
 #compJobs td[data-n] a{text-decoration:none;display:inline-flex;min-height:32px;align-items:center}
+@media screen{#compJobs td[data-n] a{min-height:var(--house-btn);min-width:var(--house-btn);justify-content:center;box-sizing:border-box}}   /* a house tap (2 Dec 2026: 9-33px wide) */
 #sopcard .mrow .mut{flex:0 1 11em;overflow-wrap:anywhere}
 #sopcard .mrow .cb{flex:none;padding:0 10px}
 #sopcard .mrow:has(.sopopen){flex-wrap:wrap}
@@ -564,8 +574,9 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
  .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
 }
-/* narrow (a phone, or a folding phone closed): the label on its own line, min and max side by side, then status and photo */
-@media screen and (max-width:479px){
+/* narrow (a phone, a folding phone closed, or its inner screen up to 719px): the label on its own line, min and max side by
+   side, then status and photo. 2 Dec 2026: at 600px the one-line row left the status about 24px and Empty stood 43px wide. */
+@media screen and (max-width:719px){
  .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}
  .tmp>.tmsg{grid-column:1}.tmp>.tphoto{grid-column:2;justify-self:start}
@@ -8234,8 +8245,8 @@ function compChecksRegHtml(){
   if(window.BLDDue&&BLDDue.families) return BLDDue.families(rows).map(function(g){ return (BLDDue.mainOf&&BLDDue.mainOf(g,todayISO()))||g[0]; }).filter(function(t){ return t&&t.id&&t.label; });
   return rows.filter(function(t){ return t.id&&t.label; }); })();
  return compFold('compChecksReg','checksreg','Checks register','<p class="mut help">One month of check records, for an inspector. Every column is printed; a detail the record does not hold says “not recorded”. A corrected record stays, with its correction on its own line.</p>'
-  +'<div class="frow"><label for="ckrMonth">Month</label> <select id="ckrMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select> '
-  +'<label for="ckrType">Checks</label> <select id="ckrType"><option value="">All checks</option>'+types.map(function(t){ return '<option value="'+esc(t.id)+'">'+esc(t.label)+'</option>'; }).join('')+'</select></div>'
+  +'<div class="frow"><span class="lblpair"><label for="ckrMonth">Month</label> <select id="ckrMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select></span> '
+  +'<span class="lblpair"><label for="ckrType">Checks</label> <select id="ckrType"><option value="">All checks</option>'+types.map(function(t){ return '<option value="'+esc(t.id)+'">'+esc(t.label)+'</option>'; }).join('')+'</select></span></div>'
   +'<div class="frow"><button type="button" class="btn" id="ckrShow">Show</button> <button type="button" class="btn" id="ckrPrint">Print</button> <button type="button" class="btn" id="ckrYear" data-yp="checks">Print / PDF</button> <button type="button" class="btn" id="ckrCsv">Download CSV</button></div><p id="ckrMsg" class="mut" aria-live="polite"></p><div id="ckrList"></div>');
 }
 /* The register on screen (no dead ends, 1 Dec 2026): one line per record, the dog opens its card; an empty month says where checks are done. */

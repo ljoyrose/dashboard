@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Screens were hard to use without spilling (a squeezed box, a small tap, a control on another): nothing checked for it | "usability guard, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: the hub screens on the list, every fold open" (tests/mocked/cdhub-usability-guard.spec.js) |
