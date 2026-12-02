@@ -1,0 +1,1 @@
+| 2 Dec 2026 | "1 not sent yet ... Sending..." stayed for 22 minutes: a send cut off while the phone slept never ended, and every later try (page shown, signal back, timer) joined it instead of starting again | "a send that never answers is let go when the page is shown again" (tests/mocked/cdhub-never-lose.spec.js) |
