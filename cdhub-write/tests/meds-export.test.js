@@ -260,3 +260,21 @@ test('MedRows.notDoses, when meds-rows.js has it: built once from the rows; it n
     assert.ok(w.warnings.some((x) => /^Record dsp-4: shown as given, but the medicines list does not count it as a current dose\.$/.test(x)));
   } finally { if (had === undefined) delete MedRows.notDoses; else MedRows.notDoses = had; }
 });
+
+test('prescriptions from the BLD-prescription columns (issued_on, vet, dose, course_days, valid_until); a changed or ended one shows only as it stands; the microchip from BLD-microchip', () => {
+  const t = T0();
+  t['BLD-subject.csv'] = [{ id: 'sub-a', name: 'Dog A' }, { id: 'sub-b', name: 'Dog B' }];
+  t['BLD-microchip.csv'] = [{ subject_id: 'sub-a', chip_number: '900000000000009' }];
+  t['BLD-prescription.csv'] = [
+    { id: 'rx-1', subject_id: 'sub-a', vet: 'Pretend Vets', issued_on: '2026-02-20', product: 'Pretend drops', dose: '2 ml daily', course_days: '14', repeats: '0', valid_until: '' },
+    { id: 'rx-2', subject_id: 'sub-a', vet: 'Pretend Vets', issued_on: '2026-02-20', product: 'Pretend drops', dose: '1 ml daily', course_days: '14', corrects_id: 'rx-1', change_reason: 'vet changed the dose' },
+    { id: 'rx-3', subject_id: 'sub-b', vet: 'Pretend Vets', issued_on: '2026-03-01', product: 'Pretend tab', dose: '1', valid_until: '2026-03-10' },
+    { id: 'rx-4', subject_id: 'sub-b', vet: 'Pretend Vets', issued_on: '2026-03-01', product: 'Pretend tab', dose: '1', corrects_id: 'rx-3', end_reason: 'Vet stopped it' },
+    { id: 'rx-5', subject_id: 'sub-a', vet: 'Pretend Vets', issued_on: '2026-01-01', product: 'Pretend old', dose: '1', course_days: '5' }];
+  t['BLD-links.csv'].push({ id: 'lnk-9', from_table: 'prescription', from_id: 'rx-2', role: 'evidence', to_table: 'files', to_id: 'fil-1', from_date: '2026-02-20', to_date: '' });
+  const s = E.select(t, { dogs: 'all', from: '2026-03-01', to: '2026-03-31', includePrescriptions: true });
+  assert.deepEqual(s.prescriptions.map((p) => [p.id, p.dog, p.prescriber, p.dose, p.days, p.from_date, p.to_date]),
+    [['rx-2', 'Dog A', 'Pretend Vets', '1 ml daily', '14', '2026-02-20', '2026-03-05']]);   // rx-1 replaced, rx-3 ended, rx-5 over before the range
+  assert.deepEqual(s.prescriptions[0].proof.map((f) => f.name), ['label.jpg']);
+  assert.equal(s.doses.find((d) => d.subject_id === 'sub-a').chip, '900000000000009');
+});
