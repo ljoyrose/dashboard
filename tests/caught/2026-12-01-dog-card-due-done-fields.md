@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The dog card had no way to record a job that was due; Done there now sends one check_log add with only the job, the dog, ok, the time and tapped | "Done on the dog card sends one check_log add with the exact fields, and the job leaves the list" (tests/mocked/cdhub-dog-card-jobs-due.spec.js) |

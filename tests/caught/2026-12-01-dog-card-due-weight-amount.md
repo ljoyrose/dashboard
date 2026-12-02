@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A weight job on the dog card could be marked done with no weight; it now asks the amount first and sends it | "a weight job needs its amount before Done; the amount is sent" (tests/mocked/cdhub-dog-card-jobs-due.spec.js) |

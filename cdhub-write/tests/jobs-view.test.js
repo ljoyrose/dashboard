@@ -374,3 +374,15 @@ test('only the owner hub loads jobs-view.js: inspector, print, temperature and r
   const users = pages.filter((p) => /jobs-view\.js/.test(fs.readFileSync(p, 'utf8')) && !/jobs-view\.js$/.test(p)).map((p) => path.relative(root, p));
   assert.deepEqual(users, ['index.html']);
 });
+
+test('a job that asks an amount takes each ticked dog its own amount; a blank one is not sent (1 Dec 2026) @regression', () => {
+  const v = world(job('weight_condition', { asks_amount: 'true', amount_unit: 'kg', every_days: '28' }));
+  const plan = V.tapPlans(v, 'weight_condition', [{ kind: 'dog', id: 'd1', amount: '12.1' }, { kind: 'dog', id: 'd2', amount: '14.0' }, { kind: 'dog', id: 'd3', amount: '' }], {}, '2026-11-25', NOW);
+  assert.deepEqual(plan.plans.map((p) => [p.action, p.fields.subject_id, p.fields.amount]), [['add', 'd1', '12.1'], ['add', 'd2', '14.0']]);
+  assert.deepEqual(plan.skipped, ['d3']);
+  const none = V.tapPlans(v, 'weight_condition', [{ kind: 'dog', id: 'd1', amount: '' }], {}, '2026-11-25', NOW);
+  assert.match(none.error, /amount/);
+  assert.deepEqual(none.skipped, ['d1']);
+  const shared = V.tapPlans(v, 'weight_condition', [{ kind: 'dog', id: 'd1' }], { amount: '9.5' }, '2026-11-25', NOW);   // one dog: the shared box still works
+  assert.equal(shared.plans[0].fields.amount, '9.5');
+});

@@ -1,0 +1,1 @@
+| 1 Dec 2026 | Compliance, Jobs copied one shared Amount onto every ticked dog, so several dogs were saved with the same weight | "two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a blank one is not sent" (tests/mocked/cdhub-compliance-jobs-amounts.spec.js) |
