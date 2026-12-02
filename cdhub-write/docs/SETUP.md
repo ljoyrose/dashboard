@@ -89,6 +89,8 @@ The temperature log, the daily check log and the approvals queue do not exist ye
 
 18. **Breeding rules (Compliance, under More in CD Hub).** Make a new Sheet named `BLD-breeding_rule.csv` in the BLD folder with this header row only: `id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by`. Add the Script Property `TABLE_ON_breeding_rule` = `true` (off by default). Then open CD Hub, **More**, **Compliance**, and with your **owner** code enter your three rules (for example 12 months between litters, at most 6 litters, youngest age at mating 12 months), each with the date it is in force from and where it comes from. Only an owner code can save a rule. A change is a **new line from a later date**; nothing saved is ever edited, and older litters stay judged by the rule in force on their own date. Until a rule is set, its check says "not checked".
 
+19. **File types for photos and proof (new installs).** Photos, PDFs and files kept as proof are refused until a `file.types` rule row exists. Copy the two rows from `AA_2026-12-02_STARTER-breeding_rule-file-rows.csv` into `BLD-breeding_rule.csv` (replace `ten-REPLACE-ME` with your tenant id). They allow photos, PDFs and CSV spreadsheets (a medicines import keeps its CSV as proof) up to 10 MB. To change the list later, add a new row from a later date; an existing install keeps the rows it already has.
+
 ## F. Day to day
 
 - **Approve:** open your approvals bookmark. **Approve** adds one line. **Reject** adds nothing.
