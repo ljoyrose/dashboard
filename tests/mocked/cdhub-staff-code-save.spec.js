@@ -431,3 +431,37 @@ test.describe('one copy for both pages', () => {
     expect(sent.map((b) => b.code)).toEqual([CODE]);
   });
 });
+
+// 2 Dec 2026 (the owner's desktop): signed in as the owner, she typed a staff code on The round's saving card to see the
+// staff view and pressed Use these. Nothing showed, and the code was kept on the device although it is never used there.
+// A device whose Google saves were accepted as the owner's now shows one plain line instead of the code box, keeps no code
+// from the card, and can forget a code it already holds without switching saving off.
+const CODE_KEYS = ['cdhub.sink.code', 'cdhub.staff.code', 'bld.staffCode', 'bld.device.code'];
+test('owner device: the saving card shows no staff code box, says why, keeps no code from Use these, and can forget a kept one @regression', async ({ page, guard }) => {
+  await openWithKeys(page, guard, { 'cdhub.google.saves': '1', 'cdhub.sink.code': CODE });
+  const box = page.locator('#sinkcard');
+  await expect(box.locator('[data-owner-no-code]')).toHaveText('You are signed in as the owner, so this device saves as you and a staff code is not used here. To see the staff view, open the staff page on a staff phone.');
+  await expect(page.locator('#sinkcode')).toHaveCount(0);
+  await expect(box.locator('[data-owner-code-kept]')).toContainText('A staff code is also kept on this device.');
+
+  await page.locator('#sinkforgetcode').click();
+  await expect(box.locator('[data-owner-code-kept]')).toHaveCount(0);
+  expect(await page.evaluate((ks) => ks.map((k) => localStorage.getItem(k)).concat([sessionStorage.getItem('cdhub.staff.session')]), CODE_KEYS)).toEqual([null, null, null, null, null]);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.save.off'))).toBeNull();   // saving was not switched off
+
+  // No address yet: the card asks for it only. Use these keeps the address and still no code.
+  await expect(page.locator('#sinkurl')).toBeVisible();
+  await expect(page.locator('#sinkcode')).toHaveCount(0);
+  await page.locator('#sinkurl').fill(SINK);
+  await page.locator('#sinkon').click();
+  await expect(box.locator('[data-owner-no-code]')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.sink.url'))).toBe(SINK);
+  expect(await page.evaluate((ks) => ks.map((k) => localStorage.getItem(k)).concat([sessionStorage.getItem('cdhub.staff.session')]), CODE_KEYS)).toEqual([null, null, null, null, null]);
+  await expect(page.locator('#sinkon')).toHaveCount(0);   // the address is set: nothing left for Use these to do here
+});
+
+test('a device signed in with Google but not yet accepted as the owner still shows the staff code box', async ({ page, guard }) => {
+  await openWithKeys(page, guard, { 'cdhub.sink.code': CODE, 'cdhub.sink.url': SINK });
+  await expect(page.locator('#sinkcode')).toHaveValue('••••••');
+  await expect(page.locator('#sinkcard [data-owner-no-code]')).toHaveCount(0);
+});

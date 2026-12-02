@@ -341,7 +341,7 @@ test.describe('The Round: scan and move', () => {
     await expect(offer.getByRole('button', { name: 'Take photo' })).toBeVisible();
     await expect(offer.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
     await offer.locator('input[type=file]').setInputFiles({ name: 'sale.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
-    await expect(offer).toContainText('Photo kept with the record');
+    await expect(offer).toContainText('File kept with the record');
     const fa = script.sent.find((b) => b.action === 'file_add'), la = script.sent.find((b) => b.action === 'link_add');
     expect(fa.fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'leaving-sold.pdf' });
     expect(la.fields).toMatchObject({ from_table: 'subjects', from_id: 'sub-a04', role: 'evidence', to_table: 'files' });
