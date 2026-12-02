@@ -6360,6 +6360,10 @@ function noteBadCode(c){
  if(sinkRaw(STAFF_KEEP_KEY)===STAFF_REJECTED) sinkSet(STAFF_KEEP_KEY,'');
  if(sinkRaw(SINK_CODE_KEY)===STAFF_REJECTED) sinkSet(SINK_CODE_KEY,'');
 }
+/* "Forget the staff code here" (owner device only): the code goes, the save address and saving stay on. */
+function forgetStaffCode(){ STAFF_MEM=''; STAFF_TYPED='';
+ try{ sessionStorage.removeItem('cdhub.staff.session'); }catch(e){}
+ [SINK_CODE_KEY,STAFF_KEEP_KEY,'bld.staffCode','bld.device.code'].forEach(function(k){ sinkSet(k,''); }); }
 /* "Switch off here": forget the code and the address on this device; the next save asks for the code again. */
 function forgetHere(){ STAFF_MEM='';
  try{ sessionStorage.removeItem('cdhub.staff.session'); }catch(e){}
@@ -6402,6 +6406,9 @@ function sinkGoogle(){ return !SINK_GOOGLE_NO&&!offHere()&&TOKEN&&Date.now()<TOK
    a remembered code no longer stops the quiet renewal). A staff device
    (no Google sign-in, or a Google account that is not an owner) keeps using its remembered code as before. */
 function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!!TOKEN); }
+/* This device's Google saves were accepted as the owner's (not only signed in): a staff code is never used here. */
+function hubOwnerSaves(){ return !SINK_GOOGLE_NO&&!offHere()&&hubGoogleOk(); }
+var OWNER_NO_CODE_MSG='You are signed in as the owner, so this device saves as you and a staff code is not used here. To see the staff view, open the staff page on a staff phone.';
 function codeForSave(){ return hubOwnerDevice()?STAFF_TYPED:staffCodeNow(); }
 var HUB_OWNER_SIGNIN_MSG='Your Google sign-in has ended. Sign in again to save as yourself. Kept on this device: do not type it again.';
 async function sinkGate(){
@@ -7153,16 +7160,19 @@ async function roundSave(areaId,patch,msgEl,sel){
   go('round',false); }
 }
 function sinkCard(){
- saveUrlLoad(); var on=sinkOn(), goog=!!sinkGoogle(), remembered=!!staffCodeNow();
- /* A remembered code still shows, masked. The box is left off only when the owner sign-in is on and no code is kept, so nobody is asked to type one. */
- var hideCode=goog&&!remembered;
+ saveUrlLoad(); var on=sinkOn(), goog=!!sinkGoogle(), remembered=!!staffCodeNow(), owner=hubOwnerSaves(), urlSet=SINK_RE.test(sinkGet(SINK_URL_KEY));
+ /* A remembered code still shows, masked. The box is left off when the owner sign-in is on and no code is kept, so nobody is asked
+    to type one, and always on a device whose Google saves were accepted as the owner's: a code typed there is never used (2 Dec 2026,
+    the owner typed a staff code to see the staff view, pressed Use these and nothing showed). */
+ var hideCode=owner||(goog&&!remembered);
  return '<div class="card '+(on?'acc5':'acc2')+'" id="sinkcard"><h4>Saving on this device: '+(on?'on':'off')+'</h4>'
-  +(!on&&!goog&&SINK_RE.test(sinkGet(SINK_URL_KEY))?'<p class="mut">The save address is already on this phone: type your staff code and tap Use these.</p>':'')
-  +(goog?'<p class="mut">Signed in as the owner. A staff code is not needed.</p>':'')
+  +(!on&&!goog&&urlSet?'<p class="mut">The save address is already on this phone: type your staff code and tap Use these.</p>':'')
+  +(owner?'<p class="mut" data-owner-no-code>'+OWNER_NO_CODE_MSG+'</p>':goog?'<p class="mut">Signed in as the owner. A staff code is not needed.</p>':'')
+  +(owner&&remembered?'<p class="mut" data-owner-code-kept>A staff code is also kept on this device. It is not used while you are signed in. <button type="button" class="btn" id="sinkforgetcode">Forget the staff code here</button></p>':'')
   +'<p class="mut" data-device-line>'+deviceLine()+'</p>'+sinkUrlOldLine()
-  +'<div class="filt"><input id="sinkurl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/\u2026/exec" aria-label="Save script address" value="'+esc(sinkGet(SINK_URL_KEY))+'"'+(SINK_RE.test(sinkGet(SINK_URL_KEY))?' hidden style="display:none"':'')+'>'
+  +'<div class="filt"><input id="sinkurl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/\u2026/exec" aria-label="Save script address" value="'+esc(sinkGet(SINK_URL_KEY))+'"'+(urlSet?' hidden style="display:none"':'')+'>'
   +(hideCode?'':'<input id="sinkcode" type="password" autocomplete="off" placeholder="your staff code" aria-label="Your staff code" value="'+(remembered?'\u2022\u2022\u2022\u2022\u2022\u2022':'')+'">')
-  +'<button type="button" class="btn" id="sinkon">Use these</button> <button type="button" class="btn" id="sinkoff">Switch off here</button>'
+  +(owner&&urlSet?'':'<button type="button" class="btn" id="sinkon">Use these</button> ')+'<button type="button" class="btn" id="sinkoff">Switch off here</button>'
   +'<span class="mut" id="sinkmsg" role="status"></span></div></div>';
 }
 /* Decide: the records waiting on the owner, each with one action. A medicine ask shows the record; anything else opens Do at that item. */
@@ -8985,12 +8995,17 @@ function goBody(id,push){
    if(!SINK_RE.test(u)){ m.textContent='That is not a save script address (it ends in /exec).'; return; }
    setOffHere(false);
    c=String(c).trim();
+   /* An owner card (no code box) never keeps a staff code: say so instead of saving nothing in silence. A card drawn
+      after "Switch off here" has the box and asks for a code as before. */
+   if(!codeEl&&hubOwnerSaves()){ if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; } go('round',false); var m2=document.getElementById('sinkmsg'); if(m2&&c) m2.textContent=OWNER_NO_CODE_MSG; return; }
    if(c&&c.indexOf('\u2022')<0){ sinkSet(SINK_CODE_KEY,c); if(sinkRaw(STAFF_KEEP_KEY)!==c) sinkSet(STAFF_KEEP_KEY,''); rememberStaffCode(c); }
    /* The code box is on the card only when this phone is not using the owner sign-in. An empty box still has to be filled. */
    if(codeEl&&!c){ m.textContent='Type your staff code too.'; return; }
    if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; }
    go('round',false); });
   if(sOff) sOff.addEventListener('click',function(){ forgetHere(); go('round',false); });
+  var sFc=document.getElementById('sinkforgetcode');
+  if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); go('round',false); });
   Array.prototype.forEach.call(document.querySelectorAll('.tmin, .tmax'),function(el){
    var which=(el.className.indexOf('tmin')>=0)?'min':'max';
    var msg=document.querySelector('.tmsg[data-area="'+el.dataset.area+'"][data-slot="'+el.dataset.slot+'"]'+(el.dataset.th?'[data-th="'+el.dataset.th+'"]':''));
