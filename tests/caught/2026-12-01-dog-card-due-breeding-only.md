@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A job kept to breeding dogs (the microchip check) must not show on a dog outside the breeding group | "a dog not in the breeding group shows no microchip check under Jobs due" (tests/mocked/cdhub-dog-card-jobs-due.spec.js) |

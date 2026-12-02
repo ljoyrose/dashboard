@@ -523,7 +523,7 @@ test('Part done needs a note, saves as part_done and shows on the card, not as d
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ action: 'add', fields: { outcome: 'part_done', note: 'Pretend: one ear only' } });
   await expect(ears.locator('.done-line.flag')).toContainText('Part done');
-  await expect(ears.locator('.ds')).toHaveText('Due');
+  await expect(ears.locator('.ds')).toHaveText(/days? late, never recorded$/);   // part done is not a done: still never recorded, late from its start (2 Dec 2026)
 });
 
 test('when past records cannot be read, one neutral line with Try again, never "Ask <name>" or a permission word', async ({ page }) => {
@@ -658,7 +658,7 @@ test('Earlier, several days: a row per room per day, each judged and saved for i
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
   await page.getByLabel('Job').selectOption('clean');
   await page.getByLabel('First day').fill(day(2));
-  await page.getByLabel('Days').selectOption('7');
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
   await page.getByRole('button', { name: 'Show' }).click();
   const rows = page.locator('.job-row');
   await expect(rows).toHaveCount(3);   // two days ago, yesterday, today: never a future day
@@ -669,7 +669,7 @@ test('Earlier, several days: a row per room per day, each judged and saved for i
   await expect(rows.locator('.done-line.good')).toHaveCount(3);
   // a whole-site job saves as a whole-site row
   await page.getByLabel('Job').selectOption('bowls');
-  await page.getByLabel('Days').selectOption('1');
+  await page.getByLabel('Days', { exact: true }).selectOption('1');
   await page.getByRole('button', { name: 'Show' }).click();
   await rows.first().getByRole('button', { name: /^Done:/ }).click();
   await expect.poll(() => sent.length).toBe(4);
@@ -685,7 +685,7 @@ test('Earlier, several days: dogs as they were on each day, and a job group ente
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
   await page.getByLabel('Job').selectOption('group:Grooming');
   await page.getByLabel('First day').fill(day(2));
-  await page.getByLabel('Days').selectOption('7');
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
   await page.getByRole('button', { name: 'Show' }).click();
   const rows = page.locator('.job-row');
   await expect(rows).toHaveCount(2 + 4 + 4);   // 2 jobs x 1 dog, then 2 jobs x 2 dogs on each of the last two days

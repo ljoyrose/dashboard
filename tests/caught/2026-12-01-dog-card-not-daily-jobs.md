@@ -1,0 +1,1 @@
+| 1 Dec 2026 | The dog card counted jobs done every 2 days or more (grooming, nails, weight, microchip) as daily, out of 30, and showed them missed most days; a job never done was not shown at all and had no Done | "a dog with no grooming record shows Full groom as due with Done; the daily line no longer lists the microchip check" (tests/mocked/cdhub-dog-card-jobs-due.spec.js) |

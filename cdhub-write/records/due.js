@@ -34,7 +34,7 @@
   var GONE_STATE = { sold: 1, collected: 1, deceased: 1 };
   var OCCUPIED_KEY = { daily_clean: 1, isolation_clean: 1, iso_clean: 1 };
   var ROOM_ONLY_KEY = { deep_clean: 1, room_disinfected: 1, full_clean: 1, room_emptied: 1 };
-  var OWN_TABLE = { weight: 'weight', weighing: 'weight', weights: 'weight', medicine: 'dispense', medicines: 'dispense', meds: 'dispense', dispense: 'dispense', vaccination: 'vaccination', vaccinations: 'vaccination', vaccine: 'vaccination', microchip: 'microchip', microchips: 'microchip' };
+  var OWN_TABLE = { weight: 'weight', weighing: 'weight', weights: 'weight', weight_condition: 'weight', 'weight and condition': 'weight', medicine: 'dispense', medicines: 'dispense', meds: 'dispense', dispense: 'dispense', vaccination: 'vaccination', vaccinations: 'vaccination', vaccine: 'vaccination', microchip: 'microchip', microchips: 'microchip' };
 
   function ruleRow(rules, key, day) {
     var best = null;
@@ -144,10 +144,11 @@
     var k = String(v || '').toLowerCase().replace(/[\s_-]+/g, '');
     return k === 'field' || k === 'fields' || k === 'corridor' || k === 'corridors';
   }
+  /* a row in the weights table is a done for weight_condition ("Weight and condition") too (the owner 2 Dec 2026) */
   function ownKey(job) {
     var k = String(job.type_key || '').trim().toLowerCase();
     if (OWN_TABLE[k]) return OWN_TABLE[k];
-    var lab = String(job.label || '').trim().toLowerCase();
+    var lab = String(job.label || '').trim().toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
     return OWN_TABLE[lab] || '';
   }
   function ownDate(table, row) {
@@ -156,6 +157,34 @@
     if (table === 'dispense' || table === 'vaccination') return ymd(row.given_on || row.performed_on);
     if (table === 'microchip') return ymd(row.fitted_on || row.implanted_on || row.chipped_on || row.registered_on || row.performed_on || row.given_on || row.from_date);
     return '';
+  }
+
+  /** The day a dog came to the site: dob for a puppy born here (birth_litter_id), else its earliest stay in a room
+      (occupancy moved_in, not an off-site row). '' when not known. */
+  function arrivedOn(subject, occupancy) {
+    if (!subject || !subject.id) return '';
+    if ((subject.birth_litter_id || subject.birthLitter) && ymd(subject.dob)) return ymd(subject.dob);
+    var best = '';
+    (occupancy || []).forEach(function (r) {
+      if (!r || r.subject_id !== subject.id || !r.area_id) return;
+      var kind = String(r.off_site_kind || '').toLowerCase();
+      if (kind === 'sold' || kind === 'owned_by_family' || kind === 'deceased' || kind === 'temporary') return;
+      var mi = ymd(r.moved_in);
+      if (mi && (!best || mi < best)) best = mi;
+    });
+    return best;
+  }
+  /** When a job started: the effective_from of the row in force; for a check with several type_keys (a family of copies),
+      the earliest effective_from in the family. */
+  function startsOf(types) {
+    var m = {};
+    families(types).forEach(function (g) {
+      var keys = {}, first = '';
+      g.forEach(function (r) { keys[canonKey(r.type_key) || r.id] = 1; var f = ymd(r.effective_from); if (f && (!first || f < first)) first = f; });
+      if (Object.keys(keys).length < 2 || !first) return;
+      g.forEach(function (r) { if (r.type_key) m[r.type_key] = first; });
+    });
+    return m;
   }
 
   /** A whole number of days above zero, or null for as needed. */
@@ -352,7 +381,10 @@
    * Room: add roomDogIds: [dog ids in the room] so a room job saved per dog is due only with a dog there, and counted per dog.
    * Add dogs: [{id, area_id}] (the dogs on site here) to show a whole-site job about dogs on a dog or room too, done once each of those dogs has a line.
    * one litter ({litter_id}: jobs with target litter) or the whole site ({}).
-   * Status: late, today, ok, never (has a frequency, no record yet) or as_needed.
+   * Status: late, today, ok, never (a daily job with no record yet) or as_needed.
+   * A job done every few days with no record yet counts from the later of its start (effective_from; a family's earliest)
+   * and when the target came: target.since (a dog: arrivedOn), else a litter's born, else a dog's dob, else the start.
+   * It is then late, today or ok like a done job, with never: true and last_done '' (the owner 2 Dec 2026).
    * visits: BLD-inspect_link rows (optional). A visitor's record counts only if stamped counts_due true or, unstamped, if its visit lists the job in record_counts;
    * with no visits given, every visitor record is left out.
    * reset_by is the type_key of the bigger job that last restarted this one, if it did.
@@ -535,7 +567,7 @@
   /* opts.rules: the owner's rule rows (optional), for times_per_day and by-age jobs. A litter target may carry born (its birth date).
      opts.records: weight, dispense, vaccination, microchip rows, used for those jobs' last date. */
   function forTarget(types, logs, target, today, visits, opts) {
-    var byId = {}, vm = visitCounts(visits), rules = (opts && opts.rules) || [], settings = (opts && opts.settings) || [], records = (opts && opts.records) || {}, todayCount = {}, dogToday = {};
+    var byId = {}, starts = startsOf(types), vm = visitCounts(visits), rules = (opts && opts.rules) || [], settings = (opts && opts.settings) || [], records = (opts && opts.records) || {}, todayCount = {}, dogToday = {};
     (types || []).forEach(function (r) { byId[r.id] = r; });
     var alias = familyKeyOf(types, today);
     function asKey(id) { return alias[id] || (byId[id] && byId[id].type_key) || ''; }
@@ -618,6 +650,17 @@
       for (var i = 0; i < dogs.length; i++) { var x = m[dogs[i].id]; if (!x) return undefined; if (!date || x < date) date = x; }
       return date ? { date: date, by: '' } : undefined;
     }
+    /* never recorded: the day the count starts. A whole-site job about dogs: the oldest of each dog's last line or start */
+    function fromDay(start, since) { since = ymd(since); return since && since > start ? since : start; }
+    function countFrom(j) {
+      var start = starts[j.type_key] || ymd(j.effective_from);
+      if (perDogSite(j) && target.dogs) {
+        var m = dogDone[j.type_key] || {}, date = '';
+        liveDogs(j).forEach(function (x) { var y = m[x.id] || fromDay(start, x.since || x.dob); if (!date || y < date) date = y; });
+        return date || start;
+      }
+      return fromDay(start, target.since || (target.litter_id ? target.born : '') || (target.subject_id ? target.dob : ''));
+    }
     function foldOwn(j) {
       var table = ownKey(j), rows = records[table] || [];
       if (!table || !rows.length) return;
@@ -664,8 +707,9 @@
     }).map(function (j) {
       j = scoped(j);
       foldOwn(j);
-      var every = everyNow(j), d = perDogSite(j) && target.dogs ? allDogs(j) : done[j.type_key], next = d && every ? addDays(d.date, every) : '';
-      var status = !every ? 'as_needed' : !d ? 'never' : next < today ? 'late' : next === today ? 'today' : 'ok';
+      var every = everyNow(j), d = perDogSite(j) && target.dogs ? allDogs(j) : done[j.type_key], never = !!every && !d;
+      var from = d ? d.date : every > 1 ? countFrom(j) : '', next = from && every ? addDays(from, every) : '';
+      var status = !every ? 'as_needed' : !next ? 'never' : next < today ? 'late' : next === today ? 'today' : 'ok';
       var times = every === 1 ? timesPerDay(rules, j.type_key, today, { births: scopeBirths(target), types: types }) : 1, doneToday = todayCount[j.type_key] || 0;
       if (perDogRoom(j) && target.area_id && !target.subject_id && dogToday[j.type_key]) {
         /* a room job saved per dog: done as many times as its least-checked dog here (the dogs in the room if given) */
@@ -681,13 +725,89 @@
         status = !last ? 'ok' : d && d.date >= last ? 'ok' : last === today ? 'today' : 'late';
         next = status === 'ok' ? coming : last;
         return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d ? d.date : '', next_due: next,
-          days_late: status === 'late' ? daysBetween(last, today) : 0, status: status, reset_by: d ? d.by : '', times_per_day: 1, done_today: doneToday, by_age: true };
+          days_late: status === 'late' ? daysBetween(last, today) : 0, status: status, reset_by: d ? d.by : '', times_per_day: 1, done_today: doneToday, by_age: true, never: !d };
       }
       return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d ? d.date : '',
         next_due: status === 'today' && times > 1 ? today : next, days_late: status === 'late' ? daysBetween(next, today) : 0, status: status, reset_by: d ? d.by : '',
-        times_per_day: times, done_today: doneToday };
+        times_per_day: times, done_today: doneToday, never: never };
     });
   }
 
-  return { forTarget: forTarget, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownDate: ownDate, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey };
+  var OPEN_RANK = { late: 0, never: 1, today: 2 };
+  /** A status that still needs a record: late, due today, or never recorded. */
+  function isOpen(status) { return OPEN_RANK[status] != null; }
+  /* the site_scope a check_setting row gives a job today (blank keeps the job's own), as forTarget reads it */
+  function scopeToday(job, settings, today) {
+    var best = null;
+    (settings || []).forEach(function (r) {
+      if (r.type_key !== job.type_key || !r.from_date || r.from_date > today || (r.to_date && r.to_date < today)) return;
+      if (!best || r.from_date >= best.from_date) best = r;
+    });
+    var s = best && String(best.site_scope || '').trim();
+    return s ? Object.assign({}, job, { site_scope: s }) : job;
+  }
+  /**
+   * The Board's site list of jobs done every few days (the owner 1 Dec 2026: grooming, deep clean and the rest never showed
+   * without a scan). Every job in force with every_days above 1 whose target is dog, area (not one saved per dog) or litter,
+   * with each dog, room or litter it applies to today, judged by forTarget exactly as that one's own screen judges it.
+   *   targets.dogs    [{id, area_id, groups?, dob?, since?}]   the dogs on site (groups: groupsOf; not given = not known, so a group job shows;
+   *                   since: the day it came (arrivedOn); not given, with opts.occupancy, it is worked out here)
+   *   targets.areas   [{id, dogIds?, kind?, use?, group?, retired?, noDogs?}]   rooms; dogIds = the dogs in it today
+   *   targets.litters [{id, born?}]                     the current litters
+   *   opts            {rules, settings, records, visits, occupancy, statuses}: occupancy given = dogs not on site that day are left out
+   * Returns only jobs with at least one open target: [{type_key, label, target, every_days, open, late, items:
+   * [{id, status, days_late, next_due, last_done, open, never}]}], items open first (late, never, today), then the rest in the order given.
+   */
+  function dueTargets(types, logs, targets, today, opts) {
+    opts = opts || {};
+    targets = targets || {};
+    var day = ymd(today), fo = { rules: opts.rules || [], settings: opts.settings || [], records: opts.records || {} };
+    var jobs = {};
+    jobsInForce(types, day).forEach(function (j) {
+      var s = scopeToday(j, fo.settings, day);
+      if ((s.target === 'dog' || s.target === 'litter' || s.target === 'area') && !perDogRoom(s) && !perDogSite(s)) jobs[s.type_key] = s;
+    });
+    var out = {}, order = [];
+    function add(kind, id, list) {
+      list.forEach(function (j) {
+        var job = jobs[j.type_key];
+        if (!job || job.target !== kind || !(j.every_days > 1)) return;
+        var row = out[j.type_key];
+        if (!row) { row = out[j.type_key] = { type_key: j.type_key, label: j.label, target: kind, every_days: j.every_days, open: 0, late: 0, items: [] }; order.push(j.type_key); }
+        var open = isOpen(j.status);
+        if (open) row.open++;
+        if (j.status === 'late') row.late++;
+        row.items.push({ id: id, status: j.status, days_late: j.days_late || 0, next_due: j.next_due || '', last_done: j.last_done || '', open: open, never: !!j.never });
+      });
+    }
+    var dogs = (targets.dogs || []).filter(function (d) { return d && d.id; });
+    if (opts.occupancy) dogs = dogs.filter(function (d) { return onSite(d, opts.occupancy, opts.statuses, day, fo.rules); });
+    dogs.forEach(function (d) {
+      var t = { subject_id: d.id, dob: d.dob || '' }, since = d.since || (opts.occupancy ? arrivedOn(d, opts.occupancy) : '');
+      if (since) t.since = since;
+      if (d.groups) t.groups = d.groups;
+      add('dog', d.id, forTarget(types, logs, t, day, opts.visits, fo));
+    });
+    (targets.areas || []).forEach(function (a) {
+      if (!a || !a.id) return;
+      var t = { area_id: a.id, areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs };
+      if (Array.isArray(a.dogIds)) t.roomDogIds = a.dogIds;
+      add('area', a.id, forTarget(types, logs, t, day, opts.visits, fo));
+    });
+    (targets.litters || []).forEach(function (l) {
+      if (!l || !l.id) return;
+      add('litter', l.id, forTarget(types, logs, { litter_id: l.id, born: l.born || '' }, day, opts.visits, fo));
+    });
+    return order.map(function (k) { return out[k]; }).filter(function (r) { return r.open > 0; }).map(function (r) {
+      var at = {};
+      r.items.forEach(function (x, i) { at[x.id] = i; });
+      r.items.sort(function (a, b) {
+        var ra = a.open ? OPEN_RANK[a.status] : 9, rb = b.open ? OPEN_RANK[b.status] : 9;
+        return (ra - rb) || (b.days_late - a.days_late) || (at[a.id] - at[b.id]);
+      });
+      return r;
+    });
+  }
+
+  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownDate: ownDate, arrivedOn: arrivedOn, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey };
 }));

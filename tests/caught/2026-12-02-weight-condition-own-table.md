@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A weights-table row did not count for Weight and condition, only for a job called Weight | a weights table row on 20 Nov makes weight_condition ok, next due 20 Dec (cdhub-write/tests/due.test.js) |

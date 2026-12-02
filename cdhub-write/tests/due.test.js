@@ -37,7 +37,7 @@ test('a full groom restarts the jobs it includes and says so', () => {
 
 test('a smaller job never restarts the bigger one', () => {
   const r = D.forTarget(TYPES, [L('ears', '2026-10-01')], dog, '2026-10-02');
-  assert.equal(one(r, 'full').status, 'never');
+  assert.deepEqual([one(r, 'full').never, one(r, 'full').last_done, one(r, 'full').reset_by], [true, '', '']);   // still never recorded (late from its start, 2 Dec 2026)
 });
 
 test('a later small job shows as done by itself, not reset', () => {
@@ -50,18 +50,20 @@ test('late, due today, never and as needed', () => {
   assert.equal(one(r, 'ears').status, 'late');
   assert.equal(one(r, 'ears').days_late, 3);
   assert.equal(one(r, 'nails').status, 'today');
-  assert.equal(one(r, 'full').status, 'never');
+  /* never recorded, every 84 days from 1 Jan: late since 26 Mar (the owner 2 Dec 2026), and still marked never recorded */
+  assert.deepEqual([one(r, 'full').status, one(r, 'full').next_due, one(r, 'full').days_late, one(r, 'full').never], ['late', '2026-03-26', 190, true]);
+  assert.equal(one(r, 'ears').never, false);
   assert.equal(one(r, 'bath').status, 'as_needed');
 });
 
 test('another dog\'s record does not count', () => {
   const r = D.forTarget(TYPES, [L('ears', '2026-10-01', { subject_id: 'd2' })], dog, '2026-10-02');
-  assert.equal(one(r, 'ears').status, 'never');
+  assert.deepEqual([one(r, 'ears').never, one(r, 'ears').last_done, one(r, 'ears').status], [true, '', 'late']);
 });
 
 test('not done does not count; a concern does, because the job happened', () => {
   const r = D.forTarget(TYPES, [L('ears', '2026-10-01', { outcome: 'not_done' }), L('nails', '2026-10-01', { outcome: 'concern' })], dog, '2026-10-02');
-  assert.equal(one(r, 'ears').status, 'never');
+  assert.deepEqual([one(r, 'ears').never, one(r, 'ears').last_done], [true, '']);
   assert.equal(one(r, 'nails').status, 'ok');
 });
 
@@ -498,4 +500,123 @@ test('site.on_site_from: an active dog with no room in force counts from that da
   assert.equal(D.onSite(p, occ, statuses, '2025-09-20', rules), false);  // pup after its stay
   const job = T('health_check_all', 'none', '1', { site_scope: 'per_dog', label: 'Health check' });
   assert.deepEqual(D.subjectsFor(job, [a, b, c, p], '2025-08-01', { occupancy: occ, statuses, rules }).map((d) => d.id), ['sub-test-a', 'sub-test-b', 'sub-test-p']);   // c sold 1 Jun
+});
+
+/* Board > Jobs site list (1 Dec 2026): jobs done every few days on dogs, rooms and litters showed only after a scan. */
+test('dueTargets lists each dog, room and litter job done every few days with the ones still due, late first', () => {
+  const types = [
+    T('full_groom', 'dog', '28', { label: 'Full groom' }),
+    T('microchip_check', 'dog', '365', { label: 'Microchip check', only_groups: 'grp-breeding', effective_from: '2025-06-01' }),
+    T('feed', 'dog', '1', { label: 'Feed' }),
+    T('bath', 'dog', '', { label: 'Bath' }),
+    T('deep_clean', 'area', '7', { label: 'Deep clean' }),
+    T('daily_clean', 'area', '1', { label: 'Daily clean' }),
+    T('run_check', 'area', '7', { label: 'Run check', site_scope: 'per_dog' }),
+    T('whelp_flea', 'litter', '14', { label: 'Whelp flea' }),
+    T('walk', 'none', '2', { label: 'Walk', site_scope: 'per_dog' })
+  ];
+  const day = '2026-12-01';
+  const logs = [
+    L('full_groom', '2026-11-20', { subject_id: 'sub-test-a' }),     // done 11 days ago: ok
+    L('full_groom', '2026-10-01', { subject_id: 'sub-test-b' }),     // next due 29 Oct: 33 days late
+    L('deep_clean', '2026-11-30', { subject_id: '', area_id: 'area-a' })
+  ];
+  const targets = {
+    dogs: [{ id: 'sub-test-a', area_id: 'area-a', groups: ['grp-breeding'] }, { id: 'sub-test-b', area_id: 'area-a', groups: [] }, { id: 'sub-test-c', area_id: 'area-b', groups: [] }],
+    areas: [{ id: 'area-a', dogIds: ['sub-test-a', 'sub-test-b'] }, { id: 'area-b', dogIds: ['sub-test-c'] }, { id: 'area-r', retired: true }, { id: 'area-n', noDogs: true, kind: 'corridor' }],
+    litters: [{ id: 'lit-test-1', born: '2026-11-01' }]
+  };
+  const r = D.dueTargets(types, logs, targets, day);
+  assert.deepEqual(r.map((j) => j.type_key), ['full_groom', 'microchip_check', 'deep_clean', 'whelp_flea']);
+  const groom = r[0];
+  assert.deepEqual([groom.target, groom.open, groom.late, groom.every_days], ['dog', 2, 2, 28]);
+  /* c was never groomed: late from the job's start (1 Jan, every 28 days: due 29 Jan), so it comes first (2 Dec 2026) */
+  assert.deepEqual(groom.items.map((x) => [x.id, x.status, x.open, x.never]), [['sub-test-c', 'late', true, true], ['sub-test-b', 'late', true, false], ['sub-test-a', 'ok', false, false]]);
+  assert.deepEqual(groom.items.map((x) => x.days_late), [306, 33, 0]);
+  assert.deepEqual(r[1].items.map((x) => x.id), ['sub-test-a']);                 // only the breeding dog
+  assert.deepEqual(r[2].items.map((x) => [x.id, x.status, x.never]), [['area-b', 'late', true], ['area-a', 'ok', false]]);   // retired and no-dog rooms left out
+  /* a litter counts from its birth (1 Nov), not the job's start: due 15 Nov, 16 days late */
+  assert.deepEqual([r[3].target, r[3].items[0].id, r[3].items[0].status, r[3].items[0].days_late, r[3].items[0].never], ['litter', 'lit-test-1', 'late', 16, true]);
+});
+
+test('dueTargets: a job with nothing due is left out; a dog with no known groups still gets a group job; occupancy leaves out a dog not on site', () => {
+  const types = [T('nails', 'dog', '28', { label: 'Nails' }), T('microchip_check', 'dog', '365', { label: 'Microchip check', only_groups: 'grp-breeding', effective_from: '2025-06-01' })];
+  const day = '2026-12-01';
+  const done = [L('nails', '2026-11-25', { subject_id: 'sub-test-a' })];
+  assert.deepEqual(D.dueTargets(types, done, { dogs: [{ id: 'sub-test-a', groups: ['grp-breeding'] }] }, day).map((j) => j.type_key), ['microchip_check']);
+  assert.deepEqual(D.dueTargets(types, [], { dogs: [{ id: 'sub-test-a' }] }, day).map((j) => j.type_key), ['nails', 'microchip_check']);
+  const occ = [{ subject_id: 'sub-test-a', area_id: 'area-a', moved_in: '2026-01-01' }, { subject_id: 'sub-test-b', area_id: 'area-a', moved_in: '2026-01-01', moved_out: '2026-11-01' }];
+  const r = D.dueTargets(types, [], { dogs: [{ id: 'sub-test-a', groups: [] }, { id: 'sub-test-b', groups: [] }] }, day, { occupancy: occ, statuses: [] });
+  assert.deepEqual(r.map((j) => [j.type_key, j.items.map((x) => x.id)]), [['nails', ['sub-test-a']]]);
+});
+
+test('dueTargets follows a check setting: a new every_days, or a room job switched to per dog, as forTarget does', () => {
+  const types = [T('deep_clean', 'area', '7', { label: 'Deep clean' }), T('enrichment', 'area', '7', { label: 'Enrichment' })];
+  const settings = [{ type_key: 'deep_clean', every_days: '1', from_date: '2026-11-01' }, { type_key: 'enrichment', site_scope: 'per_dog', from_date: '2026-11-01' }];
+  const area = { areas: [{ id: 'area-a', dogIds: ['sub-test-a'] }] };
+  assert.deepEqual(D.dueTargets(types, [], area, '2026-12-01', { settings }), []);
+  assert.deepEqual(D.dueTargets(types, [], area, '2026-12-01').map((j) => j.type_key), ['deep_clean', 'enrichment']);
+});
+
+/* The owner 2 Dec 2026 (E): a job done every few days that was never recorded was "never" for ever, never late. It now counts
+   from the later of the job's start and when the dog, room or litter came, and stays marked never recorded. */
+test('a 7-day job set up on 9 Nov with no record is late by 15 days on 1 Dec, still marked never recorded @regression', () => {
+  const types = [T('deep_clean', 'area', '7', { label: 'Deep clean', effective_from: '2026-11-09' })];
+  const j = D.forTarget(types, [], { area_id: 'area-a' }, '2026-12-01')[0];
+  assert.deepEqual([j.status, j.next_due, j.days_late, j.last_done, j.never], ['late', '2026-11-16', 15, '', true]);
+  const dogJob = D.forTarget([T('nails', 'dog', '7', { effective_from: '2026-11-09' })], [], { subject_id: 'sub-test-a' }, '2026-12-01')[0];
+  assert.deepEqual([dogJob.status, dogJob.days_late, dogJob.never], ['late', 15, true]);
+  const site = D.dueTargets(types, [], { areas: [{ id: 'area-a', dogIds: ['sub-test-a'] }] }, '2026-12-01');
+  assert.deepEqual(site.map((r) => [r.type_key, r.late, r.items[0].status, r.items[0].days_late, r.items[0].never]), [['deep_clean', 1, 'late', 15, true]]);
+  /* a daily job keeps "never" (only jobs done every few days count from their start) */
+  assert.equal(D.forTarget([T('daily_clean', 'area', '1', { effective_from: '2026-11-09' })], [], { area_id: 'area-a' }, '2026-12-01')[0].status, 'never');
+});
+
+test('a dog that came on 28 Nov is not late on 1 Dec for a 30-day job it never had @regression', () => {
+  const types = [T('full_groom', 'dog', '30', { label: 'Full groom', effective_from: '2026-01-01' })];
+  const j = D.forTarget(types, [], { subject_id: 'sub-test-a', since: '2026-11-28' }, '2026-12-01')[0];
+  assert.deepEqual([j.status, j.next_due, j.days_late, j.never], ['ok', '2026-12-28', 0, true]);
+  /* no arrival given: counts from the job's start (1 Jan), so late */
+  assert.equal(D.forTarget(types, [], { subject_id: 'sub-test-a' }, '2026-12-01')[0].status, 'late');
+  /* dueTargets works the arrival out from the room stays when given occupancy: the earliest moved_in on site */
+  const occ = [{ subject_id: 'sub-test-a', area_id: 'area-a', moved_in: '2026-11-28' }, { subject_id: 'sub-test-b', area_id: 'area-a', moved_in: '2026-02-01' }, { subject_id: 'sub-test-b', area_id: 'area-b', moved_in: '2026-06-01' }];
+  const r = D.dueTargets(types, [], { dogs: [{ id: 'sub-test-a' }, { id: 'sub-test-b' }] }, '2026-12-01', { occupancy: occ, statuses: [] });
+  assert.deepEqual(r[0].items.map((x) => [x.id, x.status, x.open]), [['sub-test-b', 'late', true], ['sub-test-a', 'ok', false]]);
+  assert.equal(r[0].items[0].next_due, '2026-03-03');   // b came 1 Feb: due 3 Mar
+  /* a puppy born here came on its birth day; an off-site row is not an arrival */
+  assert.equal(D.arrivedOn({ id: 'sub-test-p', birth_litter_id: 'lit-test-1', dob: '2026-10-01' }, occ), '2026-10-01');
+  assert.equal(D.arrivedOn({ id: 'sub-test-c' }, [{ subject_id: 'sub-test-c', area_id: 'area-a', moved_in: '2026-03-01', off_site_kind: 'temporary' }, { subject_id: 'sub-test-c', area_id: 'area-a', moved_in: '2026-04-01' }]), '2026-04-01');
+});
+
+test('a never recorded job keeps its never flag, and a family of copies counts from its earliest start @regression', () => {
+  const types = [
+    T('ears', 'dog', '14', { id: 'cty-ears-1', effective_from: '2026-11-20' }),
+    { id: 'cty-ears_check-1', type_key: 'ears_check', label: 'ears', target: 'dog', every_days: '14', active: 'true', effective_from: '2026-10-01' }
+  ];
+  const j = D.forTarget(types, [], { subject_id: 'sub-test-a' }, '2026-12-01')[0];
+  assert.deepEqual([j.never, j.last_done, j.next_due, j.status], [true, '', '2026-10-15', 'late']);   // the earliest copy (1 Oct) starts the count
+  const done = D.forTarget(types, [L('ears', '2026-11-30', { subject_id: 'sub-test-a' })], { subject_id: 'sub-test-a' }, '2026-12-01')[0];
+  assert.deepEqual([done.never, done.status], [false, 'ok']);
+  /* one type_key with a newer row: the row in force starts it */
+  const v2 = [T('nails', 'dog', '28', { id: 'cty-nails-1', effective_from: '2026-01-01' }), T('nails', 'dog', '14', { id: 'cty-nails-2', effective_from: '2026-11-25' })];
+  assert.deepEqual(['next_due', 'status'].map((k) => D.forTarget(v2, [], { subject_id: 'sub-test-a' }, '2026-12-01')[0][k]), ['2026-12-09', 'ok']);
+});
+
+/* The owner 2 Dec 2026 (G): a weights-table row is a done for Weight and condition, as it already was for Weight. */
+test('a weights table row on 20 Nov makes weight_condition ok, next due 20 Dec @regression', () => {
+  const types = [T('weight_condition', 'dog', '30', { label: 'Weight and condition', effective_from: '2026-01-01' })];
+  const records = { weight: [{ subject_id: 'sub-test-a', performed_on: '2026-11-20', weight_kg: '20.5' }, { subject_id: 'sub-test-b', performed_on: '2026-11-25', weight_kg: '18' }] };
+  const j = D.forTarget(types, [], { subject_id: 'sub-test-a' }, '2026-12-01', null, { records })[0];
+  assert.deepEqual([j.status, j.last_done, j.next_due, j.never], ['ok', '2026-11-20', '2026-12-20', false]);
+  assert.equal(D.ownKey({ type_key: 'weight_condition' }), 'weight');
+  assert.equal(D.ownKey({ type_key: 'body_check', label: 'Weight and condition' }), 'weight');
+  assert.equal(D.ownKey({ type_key: 'body_check', label: 'Weight & condition' }), 'weight');
+  assert.equal(D.ownKey({ type_key: 'condition', label: 'Condition' }), '');
+  assert.deepEqual(D.dueTargets(types, [], { dogs: [{ id: 'sub-test-a' }] }, '2026-12-01', { records }), []);
+  assert.equal(D.dueTargets(types, [], { dogs: [{ id: 'sub-test-a' }] }, '2026-12-01').length, 1);   // no weights given: late as before
+});
+
+test('the two copies of due.js stay the same', () => {
+  const fs = require('fs'), path = require('path');
+  assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));
 });
