@@ -156,7 +156,7 @@ function makeEnv(opts = {}) {
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
       deleteTrigger: (t) => { env.triggers.splice(env.triggers.indexOf(t), 1); },
-      newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, atHour() { return this; }, create() { const t = { getHandlerFunction: () => fn }; env.triggers.push(t); return t; } })
+      newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, everyHours() { return this; }, atHour() { return this; }, create() { const t = { getHandlerFunction: () => fn }; env.triggers.push(t); return t; } })
     },
     LockService: { getScriptLock: () => ({ waitLock() { if (env.lockBusy) throw new Error('lock busy'); }, releaseLock() {} }) },
     Session: { getActiveUser: () => ({ getEmail: () => env.email }), getScriptTimeZone: () => 'Europe/London' },   // the project setting

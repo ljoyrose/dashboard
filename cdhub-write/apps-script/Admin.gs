@@ -215,6 +215,49 @@ function adminInstallDailyBackup() {
   Logger.log('Daily backup scheduled for about 03:00. It only copies while BACKUP_ON is true.');
 }
 
+/**
+ * 9. Save warm-up (2 Dec 2026: the first save of the morning took 21.8 s, 6.9 s of it reading lookup lists, because the
+ * remembered lookup sets last 6 hours and nobody had saved for 12). Every 4 hours, each lookup a save uses is kept
+ * warm: a remembered set that is current is kept another 6 hours; a missing or out-of-date one is read now. Reads only;
+ * it never writes a record. ?status=1 shows the last run (lastWarm: when, how many kept, read, missing, failed, ms).
+ * Run adminInstallSaveWarmup once to schedule it; adminRemoveSaveWarmup stops it.
+ */
+var WARM_KEY_ = 'save:warm', WARM_EVERY_H_ = 4;
+function adminSaveWarmup() {
+  var t0 = Date.now(), out = { at: new Date().toISOString(), kept: 0, read: 0, missing: 0, failed: 0, ms: 0 };
+  var tenant = prop_(BLD.PROP.TENANT_ID), cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
+  if (!tenant || !cache) { out.failed = -1; return out; }
+  var seen = {};
+  Object.keys(TABLES).forEach(function (name) {
+    (TABLES[name].lookups || []).forEach(function (lk) {
+      var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
+      if (seen[id]) return; seen[id] = true;
+      try {
+        if (!store_findOne_(lk.file)) { out.missing++; return; }   // a list this tenant does not have: nothing to keep
+        var hit = store_lookupCached_(cache, lk, tenant);
+        if (hit.set && hit.key) { cache.put(hit.key, JSON.stringify({ at: hit.at, set: hit.set }), 21600); out.kept++; return; }
+        store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
+        out.read++;
+      } catch (e) { out.failed++; }
+    });
+  });
+  out.ms = Date.now() - t0;
+  try { cache.put(WARM_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }
+  return out;
+}
+function adminInstallSaveWarmup() {
+  var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });
+  if (existing.length) { Logger.log('The save warm-up is already scheduled. Nothing changed.'); return; }
+  ScriptApp.newTrigger('adminSaveWarmup').timeBased().everyHours(WARM_EVERY_H_).create();
+  Logger.log('Save warm-up scheduled every ' + WARM_EVERY_H_ + ' hours. It only reads.');
+}
+function adminRemoveSaveWarmup() {
+  var n = 0;
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'adminSaveWarmup') { ScriptApp.deleteTrigger(t); n++; } });
+  Logger.log(n ? 'Stopped the save warm-up.' : 'No save warm-up was scheduled.');
+}
+
 /** Run to stop the nightly backup. Leaves every copy already made exactly where it is. */
 function adminRemoveDailyBackup() {
   var n = 0;

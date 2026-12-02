@@ -210,3 +210,28 @@ test('faster saves: a room added while Drive still reports the old change time i
   const bad = save(env, req(env, { fields: { area_id: 'area-nowhere', min_c: '11.0', max_c: '14.2' } }));
   assert.equal(bad.code, 'INVALID', 'a room that is nowhere is still refused');
 });
+
+// 2 Dec 2026 (live: the first save of the morning took 21.8 s, 6.9 s of it reading lookup lists, because the remembered
+// sets last 6 hours and nobody had saved for 12). A warm-up every 4 hours keeps them: the next save reads no list.
+test('save warm-up: lists are read and remembered ahead of the first save, kept on the next run, and shown on ?status=1 @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const reads = [], real = env.ctx.store_read_;
+  env.ctx.store_read_ = (t, m) => { reads.push(t); return real(t, m); };
+  const w1 = env.ctx.adminSaveWarmup();
+  assert.ok(w1.read >= 1, JSON.stringify(w1));
+  assert.equal(w1.failed, 0, JSON.stringify(w1));
+  const before = reads.filter((t) => t === 'BLD-area.csv').length;
+  assert.ok(before >= 1, 'the warm-up read the room list');
+  assert.equal(save(env, req(env, { fields: { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' } })).ok, true);
+  assert.equal(reads.filter((t) => t === 'BLD-area.csv').length, before, 'the save read no room list: the warm-up had it');
+  const w2 = env.ctx.adminSaveWarmup();
+  assert.equal(w2.read, 0, 'nothing changed: every set is kept, none read again ' + JSON.stringify(w2));
+  assert.ok(w2.kept >= 1);
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.equal(st.lastWarm.kept, w2.kept);
+  assert.ok(!/@|tenant|area-/.test(JSON.stringify(st.lastWarm)), 'counts only');
+  env.ctx.adminInstallSaveWarmup(); env.ctx.adminInstallSaveWarmup();
+  assert.equal(env.triggers.filter((t) => t.getHandlerFunction() === 'adminSaveWarmup').length, 1, 'scheduled once');
+  env.ctx.adminRemoveSaveWarmup();
+  assert.equal(env.triggers.filter((t) => t.getHandlerFunction() === 'adminSaveWarmup').length, 0);
+});

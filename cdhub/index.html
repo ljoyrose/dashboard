@@ -398,6 +398,10 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
  .ph .ti{width:56px;height:56px}
 }
 @media(min-width:601px){.ph{width:160px;height:auto;aspect-ratio:1/1}.dogphoto-col{width:160px}}
+/* 2 Dec 2026, a fold or tablet with two cards a row (673px: a card 307px wide): the 160px photo left the name 24px, cut to
+   two lines of a few letters. There (two cards a row: under 1024px) a card under 480px wide takes the phone layout, the photo
+   above and the name its full width. A computer (three cards a row and up) keeps its layout. */
+@media screen and (max-width:1023px){.dc{container-type:inline-size}@container (max-width:479px){.dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:12px 12px 6px}.dc .dogphoto-col,.dc .ph{width:100%;max-width:100%}.dc .ph .ti{width:56px;height:56px}}}
 .pcrop-edit{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:var(--fs-small)}
 .pcrop-edit input{width:100%}
 .pcrop-size{margin:0;font-size:var(--fs-small)}
@@ -626,6 +630,7 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs-line .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dday{border-bottom:0}.dday-line{width:100%;background:none;border:0;border-top:1px solid var(--press);text-align:left;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
 .dday-miss{color:var(--ljr-2-text);font-weight:600}
+.dday-asn-h{padding:6px 12px 2px;font-size:var(--fs-small);border-top:1px solid var(--press)}
 .dday-notes{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.dday-notes ul{margin:4px 0;padding-left:18px}
 .dday-cal{margin:6px 12px 10px}.dday-cal select{min-height:44px}
 /* 2 Dec 2026, 390px phone: a daily line wraps rather than cut "last missed 29 Nov 2026" off (other .dcs-line rows keep one line);
@@ -720,6 +725,11 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 .dcs-line>.dcs-label:has(>button){overflow:visible}
 /* the name and its Edit button share one row; Edit no longer floats on a line of its own */
 .dc .nmrow{display:flex;align-items:flex-start;gap:8px;min-width:0}.dc .nmrow>.nm{flex:1;min-width:0}.dc .nmrow>.dedit{margin-left:0;flex:none}
+/* 2 Dec 2026: on a computer, five cards a row left the name 18px beside Amend and broke it mid-word ("Do / g A"). Words wrap
+   whole; when the row has no room for about ten letters of name and Amend, Amend drops under the name (the name keeps the
+   full width). A phone, with room, keeps Amend on the name row. */
+.dc .nmrow{flex-wrap:wrap;row-gap:4px}.dc .nmrow>.nm{flex:1 1 10em;overflow-wrap:normal;word-break:normal}
+.dc .nm .nmw{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
 /* Menu option A (14 Nov 2026) has 5 tabs: on a phone they stay square (the owner's pick b, 2 Nov), a long word still keeps its room. */
 @media (max-width: 600px) { #nav.house-tabs > .ht, #nav.house-tabs > .ht-more { max-width: calc(var(--house-tabs-h) - 2 * var(--house-tabs-gap)); } }
 /* Print (13 Nov 2026): A4 from the browser's Print or Save as PDF. Bars, buttons and forms stay off the paper; no card
@@ -765,7 +775,7 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main[data-view="dogs"] #rows>.dc:nth-child(odd){margin-right:4mm}
 .dc .wtc{margin:0;padding:0}
 .dc .ph{break-inside:avoid}
-#main .dc .nm{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}   /* the whole name on paper, never cut to "…" */
+#main .dc .nm{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}#main .dc .nm .nmw{display:inline;white-space:normal;overflow:visible}   /* the whole name on paper, never cut to "…" */
 #main[data-view="dogs"] .dc .ph{width:30mm!important;height:auto!important;aspect-ratio:1/1!important}
 #main[data-view="dogs"] .dc .dogphoto-col{width:30mm!important}
 #main[data-view="dogs"] .dc .dc-top{flex-direction:row;align-items:flex-start}
@@ -1641,6 +1651,9 @@ function ukDate(iso){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m) re
   var mon=UKMON[+m[2]-1]; return mon?((+m[3])+' '+mon+' '+m[1]):''; }
 function nameOf(sid){ if(!sid) return ''; var d=(CD._byId||{})[sid]; return d?shownDogName(d):sid.replace(/^sub-/,'').replace(/-/g,' '); }
 /* Marble / merle pups: short z- names (z-b-merle) so they sort last and the name is not cut off. Adults keep their name. */
+/* The name on the dog card (2 Dec 2026, five cards a row: "Do / g A"): whole words only, each word its own box so a line
+   never breaks inside one; a single word longer than the line ends in an ellipsis, with the whole name as its title. */
+function dogNameHtml(n){ n=String(n||''); return '<div class="nm" title="'+esc(n)+'">'+n.split(/\s+/).filter(Boolean).map(function(w){ return '<span class="nmw">'+esc(w)+'</span>'; }).join(' ')+'</div>'; }
 function shownDogName(d){
  if(!d) return '';
  var raw=d.name||'';
@@ -2178,12 +2191,17 @@ var DDAY={dog:'',key:'',ym:'',iso:''};
 function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],today:todayISO(),esc:esc,dmy:ukDate}; }
 function dogDaysHtml(d){
  if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||!d||!d.id) return '';
- var v=ddayV(), s=BLDJobCal.dogSummary(v,d.id); if(!s.lines.length&&!s.notes.length) return '';
+ var v=ddayV(), s=BLDJobCal.dogSummary(v,d.id), asn=s.asNeeded||[]; if(!s.lines.length&&!asn.length&&!s.notes.length) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
  var lines=s.lines.map(function(l){
   var month=l.of?'<span'+(l.done<l.of?' class="dday-miss"':'')+'>'+l.done+'/'+l.of+' last 30 days</span>'+(l.away?' \u00b7 <span data-dday-away>'+l.away+' not here</span>':''):'last '+esc(dmyShort(l.last));   /* not here is not a miss (2 Dec 2026) */
   return '<button type="button" class="dcs-line dday-line" data-dday-key="'+esc(l.key)+'" data-dday-dog="'+esc(d.id)+'" aria-expanded="'+(open===l.key?'true':'false')+'"><span class="dcs-label">'
    +esc(l.label)+' today '+(l.today?'\u2713':'<span class="mut">not yet</span>')+' \u00b7 '+month+(l.lastMissed?' \u00b7 <span class="dday-miss">last missed '+esc(dmyShort(l.lastMissed))+'</span>':'')+'</span></button>'; }).join('');
+ /* As needed (2 Dec 2026): a job with a blank every_days (flea and worm treatment, full shave, medicine) is not daily. One quiet
+    line each, after the daily lines: the last date only, no today, no count out of 30, never orange. A tap opens its calendar. */
+ if(asn.length) lines+='<div class="dday-asn-h mut" data-k="as-needed">As needed</div>'+asn.map(function(l){
+  return '<button type="button" class="dcs-line dday-line dday-asn" data-dday-key="'+esc(l.key)+'" data-dday-dog="'+esc(d.id)+'" aria-expanded="'+(open===l.key?'true':'false')+'"><span class="dcs-label">'
+   +esc(l.label)+' <span class="mut">\u00b7 as needed \u00b7 last '+esc(dmyShort(l.last))+'</span></span></button>'; }).join('');
  var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
    return '<li>'+esc(dmyShort(n.iso))+' \u00b7 '+esc(s.labels[n.key]||n.key)+' \u00b7 '+esc(n.word)+(n.text?': '+esc(n.text):'')+'</li>'; }).join('')+'</ul>'
    +(s.moreNotes?'<button type="button" class="btn quiet" data-dday-key="'+esc(s.notes[4].key)+'" data-dday-dog="'+esc(d.id)+'" data-dday-at="'+esc(s.notes[4].iso)+'">More</button>':'')+'</div>':'';
@@ -5129,7 +5147,7 @@ function drawDogs(){
       +'<div class="nl">'
         +(nEd?'<span class="neu"><svg class="ti" aria-hidden="true"><use href="#i-neuter"/></svg>'+(d.sex==='Female'?'spayed':'neutered')+'</span>':'')
       +'</div>'
-      +'<div class="nmrow"><div class="nm">'+esc(shownDogName(d)||'—')+'</div><button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Amend</button></div>'
+      +'<div class="nmrow">'+dogNameHtml(shownDogName(d)||'—')+'<button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Amend</button></div>'
       +'<div class="meta">'
         +'<span class="age">'+age+'</span>'
         +(d.dob?'<span class="mut" data-k="dob">· DOB '+esc(dmyShort(d.dob))+'</span>':'')
