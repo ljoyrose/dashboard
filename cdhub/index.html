@@ -3303,11 +3303,29 @@ async function saveMed(evt,dogId,nameSlug,form){
  var rid=form.getAttribute('data-med-rid')||sinkRid(); form.setAttribute('data-med-rid',rid);   /* a second tap resends the same request */
  showSave(msg,SAVING_MSG); btn.disabled=true; msg.setAttribute('data-rid',rid);
  var r=await sinkSend({table:'dispense',action:'add',fields:fields,request_id:rid});
- if(r&&r.ok&&r.result&&r.result.id){ form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); showSave(msg,'Saved '+hhmmNow()); medProof(form,r.result.id,fields); return false; }
+ if(r&&r.ok&&r.result&&r.result.id){ form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); showSave(msg,'Saved '+hhmmNow()); medAddedNow(form,r.result.id,fields); medProof(form,r.result.id,fields); return false; }
  if(r&&!r.ok&&(r.code==='TABLE_OFF'||r.code==='FILE_NOT_ALLOWED')){ medUnkeep(rid); form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); return saveMedDirect(form,btn,msg,fields); }
  showSave(msg,sinkMsg(r));
  if(!(r&&r.kept)){ btn.disabled=false; form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); }   /* refused: fix and save again (a new request) */
  return false;
+}
+/* 2 Dec 2026 (owner found it live): a dose added here saved, but the card kept "Nothing given yet" and Export left it out
+   until the page was opened again, because the saved row never reached the hub's copy. It now joins the copy and the
+   dog's list at once (newest first), and the card redraws around the add form, which is kept as it is (its Saved line stays);
+   the proof offer is added after the redraw, just below the form. */
+function medAddedNow(form,id,fields){
+ var dogId=fields.subject_id, rows=T['BLD-dispense.csv']||(T['BLD-dispense.csv']=[]);
+ if(!rows.some(function(x){ return x.id===id; })) rows.push(Object.assign({id:id,tenant_id:''},fields));
+ var d=CD._byId[dogId]; if(!d) return;
+ d.treats=d.treats||[];
+ if(!d.treats.some(function(t){ return t.id===id; })){
+  var t={on:String(fields.given_on||'').slice(0,10),product:fields.product,dose:fields.dose_volume,route:fields.route,who:'',note:fields.note||'',id:id,fix:'',batch:fields.batch||'',useBy:fields.batch_use_by||'',dsp:1};
+  var at=0; while(at<d.treats.length&&String(d.treats[at].on||'')>t.on) at++;
+  d.treats.splice(at,0,t); }
+ var box=form.closest&&form.closest('details.meds'), bd=box&&box.querySelector('.dcs-bd'); if(!bd) return;
+ var y=window.scrollY; bd.innerHTML=medsBody(d);
+ var fresh=bd.querySelector('form.med-form'); if(fresh) fresh.replaceWith(form);
+ window.scrollTo(0,y);
 }
 /* the switch-off answer is kept in the outbox like any 'not this time' answer: take it out, the direct write saves it */
 function medUnkeep(rid){ hubDrop(rid); var rf=hubList(HUB_REFUSED), b=rf.filter(function(x){ return x.id!==rid; }); if(b.length!==rf.length) hubPut(HUB_REFUSED,b); }
@@ -3321,7 +3339,7 @@ function medQueuedSender(id,day){
 async function saveMedDirect(form,btn,msg,fields){
  if(!window.TOKEN){showSave(msg,'Not saved: sign in first');btn.disabled=false;return false;}
  var r=await medDirectWrite(fields);
- if(r.ok){ showSave(msg,'Saved '+hhmmNow()); btn.disabled=true; if(r.id) medProof(form,r.id,fields); }
+ if(r.ok){ showSave(msg,'Saved '+hhmmNow()); btn.disabled=true; if(r.id){ medAddedNow(form,r.id,fields); medProof(form,r.id,fields); } }
  else{ showSave(msg,r.message); btn.disabled=false; }
  return false;
 }

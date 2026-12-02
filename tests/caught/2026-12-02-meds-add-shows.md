@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A dose added on the dog card saved but the card kept "Nothing given yet" and Export left it out until the page was opened again: the saved row never reached the hub copy | "a dose added on the dog card shows on the card at once and is in the export, with the proof offer kept under the form @regression @live" (tests/mocked/cdhub-meds-add-shows.spec.js) |
