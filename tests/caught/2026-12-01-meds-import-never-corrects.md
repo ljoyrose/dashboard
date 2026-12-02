@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A medicines import could have re-added a dose already on file or written over one; an import must only ever add new rows (never corrects_id) and leave doses already on file unticked | node test in cdhub-write/tests/meds-import.test.js: an imported row never overwrites or corrects an existing dose @regression |

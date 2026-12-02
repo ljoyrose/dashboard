@@ -659,6 +659,9 @@ var TABLES = {
     stamp: function (row, ctx) { row.given_by = ctx.who; },
     checkRow: function (row, errors) {
       if (!errors.given_on && row.given_on && row.given_on > todayLondon_(new Date())) errors.given_on = 'That date is in the future.';
+      // 1 Dec 2026 (owner decision c): a batch past its use-by on the day given is refused, not only warned. A Remove
+      // (end_reason) of an old dose is allowed: it takes a dose off the record, it does not give one.
+      if (!errors.batch_use_by && !row.end_reason && row.batch_use_by && row.given_on && row.given_on > row.batch_use_by) errors.batch_use_by = 'That batch was past its use-by on that day. Use another batch.';
     }
   },
 
@@ -769,6 +772,64 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That prescription was not found.';
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That prescription is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That prescription has already been changed. Change the newer one.';
+      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it changes.';
+    }
+  },
+
+
+  // ---------------------------------------------------------------- med_batch
+  // 2 Dec 2026 (medicines build PR 4, stock and batches). One row per batch received: medicine (as named on doses),
+  // batch, use-by, quantity and unit, received on, supplier. What is left is worked out on the page from the doses that
+  // name the batch, never stored. Used up / thrown away / returned is a NEW row with corrects_id and end_reason.
+  // The Q5 proposals 'lots' and 'stock_movements' need the products and parties lists, which nothing keeps yet; this
+  // table keys on the medicine name the doses already use. NEW file BLD-med_batch; switch TABLE_ON_med_batch, OFF by default.
+  med_batch: {
+    key: 'med_batch',
+    file: 'BLD-med_batch.csv',
+    idPrefix: 'mbt',
+    columns: ['id', 'tenant_id', 'product', 'batch', 'use_by', 'quantity', 'unit', 'received_on', 'supplier', 'note',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    proposedColumns: ['id', 'tenant_id', 'product', 'batch', 'use_by', 'quantity', 'unit', 'received_on', 'supplier', 'note',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    computedColumns: ['set_by', 'set_at'],
+    lookups: [],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      product:       { type: 'text', required: true },
+      batch:         { type: 'text', required: true },
+      use_by:        { type: 'date', required: true },
+      quantity:      { type: 'number', required: true },
+      unit:          { type: 'text' },
+      received_on:   { type: 'date' },
+      supplier:      { type: 'text' },
+      note:          { type: 'text' },
+      corrects_id:   { type: 'text' },
+      change_reason: { type: 'text' },
+      end_reason:    { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
+    checkRow: function (row, errors) {
+      if (!errors.quantity && row.quantity !== '' && Number(row.quantity) <= 0) errors.quantity = 'Give how many came in (more than 0).';
+      if (!errors.received_on && row.received_on && row.received_on > todayLondon_(new Date())) errors.received_on = 'That date is in the future.';
+    },
+    checkAgainst: function (row, records, errors) {
+      if (row.end_reason && !row.corrects_id) errors.end_reason = 'Say which batch this closes.';
+      if (!row.corrects_id) {
+        if (row.change_reason) errors.change_reason = 'Say which batch this changes.';
+        var gone = {};
+        records.forEach(function (r) { if (r.corrects_id) gone[r.corrects_id] = 1; });
+        var key = String(row.product).toLowerCase() + '|' + String(row.batch).toLowerCase();
+        if (records.some(function (r) { return !gone[r.id] && !r.end_reason && (String(r.product).toLowerCase() + '|' + String(r.batch).toLowerCase()) === key; })) errors.batch = 'That batch of this medicine is already on the stock list.';
+        return;
+      }
+      if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
+      var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+      if (!orig) errors.corrects_id = 'That batch was not found.';
+      else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That batch has already been changed. Change the newer one.';
       if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it changes.';
     }
   },

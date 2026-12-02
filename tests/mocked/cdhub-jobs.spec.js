@@ -160,12 +160,12 @@ test.describe('CD Hub: record an SOP check', () => {
     const body = page.locator('[data-sop-body="Microchip Audit"]');
     const ticks = body.locator('[data-sop-tick="microchip_check"]');
     await expect(ticks).toHaveCount(2);
-    await expect(body).toContainText('2 due');
+    await expect(body).toContainText('2 late');   // never recorded, set up in 2020: late from the start (2 Dec 2026)
     await expect(body.getByRole('button', { name: 'Mark all due as done today' })).toBeVisible();
     await ticks.nth(0).uncheck();
     const kept = await ticks.nth(1).inputValue();
     await body.locator('[data-sop-save="microchip_check"]').click();
-    await expect(body).toContainText('1 due');
+    await expect(body).toContainText('1 late');
     await expect(body.locator('[data-sop-record="microchip_check"] [data-done-photo="microchip_check"] [data-ev-photo]')).toContainText('Add photo');   // photo after Done
     expect(sent).toHaveLength(1);
     expect(sent[0].action).toBe('add');
@@ -221,7 +221,7 @@ test.describe('CD Hub: record an SOP check', () => {
     expect(sent[0].request_id).toMatch(/^.{8,}$/);
     await expect(page.locator('#compJobs tr[data-job="bowls"] td[data-n="last"]')).toContainText('20 Nov 2026');
     const nails = page.locator('#compJobs tr[data-job="nails"]');
-    const dueBefore = Number(await nails.locator('td[data-n="due"]').innerText());
+    const dueBefore = Number(await nails.locator('td[data-n="late"]').innerText());   // never recorded since 2020: late, not due (2 Dec 2026)
     await expect(nails.locator('[data-job-pick="nails"]')).toBeHidden();
     await nails.getByRole('button', { name: 'Done: Pretend nails' }).click();
     expect(sent).toHaveLength(1);
@@ -238,7 +238,7 @@ test.describe('CD Hub: record an SOP check', () => {
     expect(sent[1].fields.how_recorded).toBe('tapped');
     expect(sent[1].fields.check_type_id).toBe('t-nails');
     expect(sent[1].fields.taken_by).toBeUndefined();
-    await expect(page.locator('#compJobs tr[data-job="nails"] td[data-n="due"]')).toHaveText(String(dueBefore - 1));
+    await expect(page.locator('#compJobs tr[data-job="nails"] td[data-n="late"]')).toHaveText(String(dueBefore - 1));
   });
   // Photo after a Jobs-row tick (shared helper staff/lib/evidence-photo.js): one photo joins every dog row just saved.
   test('a Jobs row tick for dogs offers a photo; a chosen one is linked to each saved dog row @regression', async ({ page, guard }) => {

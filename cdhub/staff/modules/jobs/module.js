@@ -10,11 +10,13 @@
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /* "2 Mar 2026" on every screen, staff and owner (the owner 13/11) */
   function dmy(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso)); return m && MON[+m[2] - 1] ? (+m[3]) + ' ' + MON[+m[2] - 1] + ' ' + m[1] : iso; }
+  /* never: a job done every few days with no record yet; it is late, due or next from its start or the day the dog came (2 Dec 2026) */
   function dueLine(j) {
-    if (j.status === 'late') return j.days_late === 1 ? '1 day late' : j.days_late + ' days late';
-    if (j.status === 'today') return 'Due today';
-    if (j.status === 'never') return 'Due';
-    if (j.status === 'ok') return 'Next ' + dmy(j.next_due);
+    var never = j.never ? ', never recorded' : '';
+    if (j.status === 'late') return (j.days_late === 1 ? '1 day late' : j.days_late + ' days late') + never;
+    if (j.status === 'today') return 'Due today' + never;
+    if (j.status === 'never') return 'Due';   // a daily job not yet recorded
+    if (j.status === 'ok') return 'Next ' + dmy(j.next_due) + never;
     return 'As needed';
   }
   function isDue(j) { return j.status === 'late' || j.status === 'today' || j.status === 'never'; }
@@ -71,7 +73,7 @@
     // 22 Nov 2026: the lists are shared for the session (save library), the job records are always read fresh, and the
     // whole wait gives up after 45 s with Try again (shell limit).
     (c.limit || function (p) { return p; })(Promise.all([c.data(), c.readOptional('check_type'), c.readOptional('check_log'), tag ? c.readOptional('qr_tag') : { ok: true, rows: [] }, c.readOptional('litter'), c.readOptional('check_field'), c.readOptional('breeding_rule'), c.readOptional('check_setting'),
-      tag ? c.readOptional('area_capacity') : { ok: true, rows: [] }, tag ? c.readOptional('area_access') : { ok: true, rows: [] }, tag ? c.readOptional('weight') : { ok: false, rows: [] },
+      tag ? c.readOptional('area_capacity') : { ok: true, rows: [] }, tag ? c.readOptional('area_access') : { ok: true, rows: [] }, c.readOptional('weight'),
       c.readOptional('links'), c.readOptional('med_course'), c.readOptional('dispense')]), host, function () { open(host, c); }).then(function (v) {
       var medRows = v[v.length - 2] || {}, doseRows = v[v.length - 1] || {};   // 1 Dec 2026: medicine courses (optional; none read = no block)
       var EP = window.BLDEvidencePhoto; if (EP && EP.useRows) EP.useRows((v[6] && v[6].rows) || [], c.today);   // proof spots follow file.types / file.max_bytes
@@ -82,16 +84,18 @@
       if (!d.ok) { host.appendChild(h('p', { class: 'msg bad', text: d.message })); return; }
       if (off) { host.appendChild(h('p', { class: 'msg', text: typesRead.ok ? c.save.banner('check_log').text : 'Jobs are not switched on yet.' })); return; }
 
-      var target = {}, title = 'Today', site = true, dobOf = {};
+      var target = {}, title = 'Today', site = true, dobOf = {}, sinceOf = {};
       /* a dog's groups today (BLD-links member_of), so a job for some groups only (only_groups, e.g. a microchip check for breeding
          dogs) shows only for those dogs. The links list not readable with this code: groups not known, so such a job shows as before */
       var links = v[11] && v[11].ok ? (v[11].rows || []) : null, groupsOf = links ? function (id) { return BLDDue.groupsOf(links, id, c.today()); } : null;
-      ((d.raw && d.raw.subject) || []).forEach(function (s) { if (s && s.id) dobOf[s.id] = s.dob || ''; });
+      ((d.raw && d.raw.subject) || []).forEach(function (s) { if (s && s.id) { dobOf[s.id] = s.dob || ''; sinceOf[s.id] = BLDDue.arrivedOn ? BLDDue.arrivedOn(s, (d.raw && d.raw.occupancy) || []) : ''; } });
+      /* the day each dog came (its first room stay, or birth here): a job it never had counts from then, not from the job's start */
+      function withSince(one) { if (sinceOf[one.id]) one.since = sinceOf[one.id]; return one; }
       if (tag) {
         var row = (tags.rows || []).filter(function (t) { return t.tag === tag && isOn(t); })[0];
         if (!row || ['subject', 'area', 'site', 'litter'].indexOf(row.kind) < 0) { moves(); return; }
         site = row.kind === 'site';
-        if (row.kind === 'subject') { target.subject_id = row.ref_id; target.dob = dobOf[row.ref_id] || ''; if (groupsOf) target.groups = groupsOf(row.ref_id); title = ((d.subjects.filter(function (x) { return x.id === row.ref_id; })[0]) || {}).label || 'Dog'; }
+        if (row.kind === 'subject') { target.subject_id = row.ref_id; target.dob = dobOf[row.ref_id] || ''; if (sinceOf[row.ref_id]) target.since = sinceOf[row.ref_id]; if (groupsOf) target.groups = groupsOf(row.ref_id); title = ((d.subjects.filter(function (x) { return x.id === row.ref_id; })[0]) || {}).label || 'Dog'; }
         if (row.kind === 'litter') {
           var lit = (v[4].rows || []).filter(function (x) { return x.id === row.ref_id; })[0] || {}, dam = d.subjects.filter(function (x) { return x.id === lit.dam_subject_id; })[0];
           target.litter_id = row.ref_id; target.born = lit.dob || lit.born_on || ''; title = dam ? 'Litter of ' + dam.label : 'Litter';
@@ -105,11 +109,14 @@
       var labelOf = {};
       if (!target.litter_id) {
         target.dogs = d.dogs.filter(function (x) { return !x.away && x.areaId && (site || x.areaId === target.area_id || x.id === target.subject_id); })
-          .map(function (x) { labelOf[x.id] = x.label; var one = { id: x.id, area_id: x.areaId, dob: dobOf[x.id] || '' }; if (groupsOf) one.groups = groupsOf(x.id); return one; });
+          .map(function (x) { labelOf[x.id] = x.label; var one = withSince({ id: x.id, area_id: x.areaId, dob: dobOf[x.id] || '' }); if (groupsOf) one.groups = groupsOf(x.id); return one; });
       }
 
       /* owner rule rows (the shared rule list): key.<type_key> beats key; the row in force on that day; none = the starting default */
       var rules = (v[6] && v[6].rows) || [], settings = (v[7] && v[7].rows) || [];
+      /* a weights-table row is a done for the weight jobs (Weight, Weight and condition); not readable = judged from job records only */
+      var dueOpts = { rules: rules, settings: settings };
+      if (v[10] && v[10].ok) dueOpts.records = { weight: v[10].rows || [] };
       var today0 = c.today();
       function rule(key, typeKey, day) {
         function pick(k) {
@@ -199,7 +206,7 @@
       });
       Object.keys(latestField).forEach(function (k) { var r = latestField[k]; if (isOn(r)) (formOf[r.type_key] = formOf[r.type_key] || []).push(r); });
       Object.keys(formOf).forEach(function (k) { formOf[k].sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0) || String(a.label).localeCompare(String(b.label)); }); });
-      if (tag && !BLDDue.forTarget(types, logs, target, today, null, { rules: rules, settings: settings }).length && !medDue().length) { moves(); return; }   // a dog with a dose due still shows its jobs screen
+      if (tag && !BLDDue.forTarget(types, logs, target, today, null, dueOpts).length && !medDue().length) { moves(); return; }   // a dog with a dose due still shows its jobs screen
 
       host.appendChild(h('h2', { text: title }));
       /* a room's jobs show its capacity too (LD-SC audit, 15 Nov 2026): the rows in force today, the same check as Move dogs */
@@ -573,7 +580,7 @@
       }
       function catchUp() {
         /* on the whole-site screen every job (rooms and dogs too, a row each); on a dog, room or litter screen that one's jobs */
-        var jobs = (site ? inForce.filter(function (t) { return t.target !== 'litter'; }) : BLDDue.forTarget(types, logs, target, today, null, { rules: rules, settings: settings })).slice();
+        var jobs = (site ? inForce.filter(function (t) { return t.target !== 'litter'; }) : BLDDue.forTarget(types, logs, target, today, null, dueOpts)).slice();
         jobs.sort(byFrequency(jobs));
         list.textContent = ''; say(''); dueBox.hidden = true;
         list.appendChild(h('button', { class: 'back', type: 'button', text: '← All jobs', onclick: function () { draw(); } }));
@@ -697,7 +704,7 @@
         due.forEach(function (m) { list.appendChild(medCard(m)); });
       }
       function draw() {
-        var jobs = BLDDue.forTarget(types, logs, target, today, null, { rules: rules, settings: settings }), freq = byFrequency(jobs);
+        var jobs = BLDDue.forTarget(types, logs, target, today, null, dueOpts), freq = byFrequency(jobs);
         jobs.sort(function (a, b) { return (pos(a) - pos(b)) || freq(a, b); });
         list.textContent = ''; dueBox.hidden = !!group;
         if (group) {
@@ -733,7 +740,7 @@
         on.forEach(function (x) { onIds[x.id] = true; });
         ((d.raw && d.raw.area) || []).forEach(function (a) { if (a && a.id) rawArea[a.id] = a; });
         ((d.raw && d.raw.subject) || []).forEach(function (x) { var l = x && x.birth_litter_id; if (!l) return; pups[l] = true; if (onIds[x.id]) pupHere[l] = true; });
-        var dogs = on.map(function (x) { labels['dog|' + x.id] = x.label; var one = { id: x.id, area_id: x.areaId, dob: dobOf[x.id] || '' }; if (groupsOf) one.groups = groupsOf(x.id); return one; });
+        var dogs = on.map(function (x) { labels['dog|' + x.id] = x.label; var one = withSince({ id: x.id, area_id: x.areaId, dob: dobOf[x.id] || '' }); if (groupsOf) one.groups = groupsOf(x.id); return one; });
         var areas = (d.areas || []).map(function (a) {
           var r = rawArea[a.id] || {};
           labels['area|' + a.id] = a.label;
@@ -747,7 +754,7 @@
         return { targets: { dogs: dogs, areas: areas, litters: litters }, labels: labels };
       }
       function dueRows(now) {
-        return BLDDue.dueTargets(types, logs, now.targets, today, { rules: rules, settings: settings }).filter(function (r) {
+        return BLDDue.dueTargets(types, logs, now.targets, today, dueOpts).filter(function (r) {
           return byKey[r.type_key] && !(formOf[r.type_key] || []).some(function (f) { return String(f.required).toLowerCase() === 'true'; });   // a job with a form question to answer is done one at a time
         });
       }
