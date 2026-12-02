@@ -730,7 +730,7 @@ function store_lookupCached_(cache, lk, tenantId) {
     var gen = cache.get('lkgen:' + lk.file) || '0';
     var key = 'lk:' + file.getId() + ':' + gen + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId;
     var raw = cache.get(key);
-    if (raw) { var o = JSON.parse(raw); if (o.at === at && o.set) return { set: o.set }; }
+    if (raw) { var o = JSON.parse(raw); if (o.at === at && o.set) return { set: o.set, key: key, at: at }; }   // key and at too: a set read again on a miss, or kept warm, is put back under them
     return { key: key, at: at };
   } catch (e) { return {}; }
 }

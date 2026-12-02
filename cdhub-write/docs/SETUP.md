@@ -119,6 +119,13 @@ Off unless you turn it on. Each night it copies the three files into a sub-folde
 - **Turn on:** add the Script Property `BACKUP_ON` = `true`, then run `adminInstallDailyBackup` once.
 - **Turn off:** run `adminRemoveDailyBackup` (existing copies stay), and set `BACKUP_ON` to `false`.
 
+### Save warm-up (optional, recommended)
+
+The first save after a quiet spell is slow (about 7 s of it is reading the room, dog and check lists again, because the script remembers them for 6 hours). The warm-up reads them every 4 hours so the first save of the morning does not wait. It only reads; it never writes a record. `?status=1` shows its last run under `lastWarm`.
+
+- **Turn on:** run `adminInstallSaveWarmup` once (after publishing).
+- **Turn off:** run `adminRemoveSaveWarmup`.
+
 ## I. Switch off or undo
 
 19. **Instant off:** set `SAVE_ENABLED` to `false` (or delete it). Reading has its own switch, `READ_ENABLED`, and owner edit has `OWNER_EDIT_ENABLED`. **Full stop:** Deploy > Manage deployments > archive both. **Undo something written:** fix it yourself with section G, or send an owner correction row (it waits in the approvals queue). In an emergency, right-click the file in Drive > **Manage versions** and restore the earlier version.
