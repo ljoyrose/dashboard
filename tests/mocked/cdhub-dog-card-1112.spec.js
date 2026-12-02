@@ -70,7 +70,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(vax.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
     expect(await vax.locator('input[type=file]').getAttribute('accept')).toContain('application/pdf');
     await vax.locator('input[type=file]').setInputFiles({ name: 'card.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
-    await expect(vax).toContainText('Photo kept with the record');
+    await expect(vax).toContainText('File kept with the record');
     expect(bodies.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'vaccination-card.pdf' });
     expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'vaccination', from_id: 'v-new', role: 'evidence', to_table: 'files', to_id: 'fil-9' });
     // a medicine given goes to the save script (1 Dec 2026), and its answer id is what the label photo is joined to
