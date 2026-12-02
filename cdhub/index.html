@@ -287,6 +287,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
 .gaps-n{margin:6px 0;padding-left:18px}.gaps-go{display:flex;flex-wrap:wrap;gap:8px}.gaps-go .btn{min-height:44px}
+.compadd .frow>label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;max-width:100%;min-width:0}.compadd .frow>label>input,.compadd .frow>label>select{flex:1 1 10em;min-width:0;max-width:100%}   /* a Compliance form box fits a 360px phone (2 Dec 2026) */
 .compadd{margin:8px 0}.compadd>summary{display:inline-flex;align-items:center;list-style:none;cursor:pointer}.compadd>summary::-webkit-details-marker{display:none}.compadd[open]>summary{margin-bottom:8px}
 /* 17 Nov 2026: these folds (Compliance, Items, Jobs, Settings) drew a small black triangle while the card beside them has the house
    chevron. The same look here, in CSS: ::after is the 36px (44px phone) box on the control line, ::before the grey chevron in it,
@@ -664,6 +665,9 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
    the calendar title has its own line, with month, year and the buttons in one row under it. */
 .dcs-line.dday-line{height:auto;min-height:44px;padding-top:6px;padding-bottom:6px}
 .dday-line .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+/* 2 Dec 2026, layout guard: a dog card summary line (weight, medications, vaccinations) cut its end off on a narrow phone
+   ("BCS 5", "due 2 Apr 2026" hidden past the card). It wraps instead, like the daily lines. Screen only. */
+@media screen{.dcs>summary{height:auto;min-height:var(--house-btn);padding-top:4px;padding-bottom:4px}.dcs>summary .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}}
 .dday-cal .jcal-t{flex-wrap:wrap;row-gap:2px}.dday-cal .jcal-t>b{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 .dday-cal .jcal-nav{flex-wrap:nowrap;gap:4px;margin-left:auto}.dday-cal .jcal-nav .btn{min-width:44px;min-height:44px;padding:0 8px}
 @media print{.dday-cal,.dday-notes button{display:none}}
@@ -786,6 +790,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 .pill.dna.d-affected{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 @media(max-width:767px){.dcs-link{height:var(--house-btn-phone)}}
 @media(max-width:767px){.dcs>summary,.dcs-line,.dcs-form input,.dcs-form select,.dcs-form button{height:var(--house-btn-phone)}}
+@media screen and (max-width:767px){.dcs>summary{height:auto;min-height:var(--house-btn-phone)}}   /* a summary that wraps grows; one line stays a house button */
 /* 17 Nov 2026: "no chip recorded" (a house button, 36px / 44px on a phone) was taller than its fixed-height line and was drawn over
    the lines above and below. A line that holds a button grows round it instead. */
 .dcs-line:has(>.dcs-label>button){height:auto;min-height:var(--house-btn);padding-top:4px;padding-bottom:4px}

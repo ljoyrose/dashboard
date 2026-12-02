@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Any hub start screen could clip or scroll sideways on a narrow or folding phone with nothing catching it | "layout guard at ${width}px: every other hub start screen fits" (tests/mocked/cdhub-layout-guard.spec.js) |

@@ -1,0 +1,1 @@
+| 2 Dec 2026 | On a narrow phone the room card rows, a dog card summary ("BCS 5", a due date) and a Compliance form box ran past their card and were cut off | "layout guard at ${width}px: nothing on the main screens ends past the screen or its card" (tests/mocked/cdhub-layout-guard.spec.js) |
