@@ -242,6 +242,15 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(pages()).toContain('test "${{ needs.gate-shards.result }}" = success');
   });
 
+  // 2 Dec 2026: a publish run with one red shard ran all 8 shards anyway and held the publish queue about 18 more minutes.
+  // The publish gate stops at the first red shard; the gate job still needs every shard to have passed.
+  test('the publish gate stops at the first failed shard, and still publishes only when every shard passed @regression', () => {
+    const wf = pages();
+    expect(wf).toMatch(/\n  gate-shards:[\s\S]*?\n    strategy:\n(?:\s+#[^\n]*\n)*\s+fail-fast: true\n/);
+    expect(wf).toContain('test "${{ needs.gate-shards.result }}" = success');
+    expect(read('.github/workflows/tests.yml')).toMatch(/fail-fast: false/);   // a PR still lists every failure
+  });
+
   // 20-22 Nov 2026: the gate's 35-minute limit cut off every publish once the suite ran past it, so github.io (where
   // the printed QR codes point) went stale for two days while main moved on. The gate runs the same suite as the
   // required check, so it gets at least the same time limit.

@@ -285,7 +285,7 @@
     if (!w.date) w = dateOf(row);
     return w;
   }
-  /** Dogs a row counts for: the dog on the row, and each dog named on a round row (covered_ids). */
+  /** Dogs a row counts for: the dog on the row, each dog named on a round row (covered_ids), and its concern or note dogs. */
   function dogsOf(row) {
     var ids = [], skip = {};
     str(row.exceptions).split('|').forEach(function (p) {
@@ -295,7 +295,14 @@
     function add(id) { id = str(id); if (!id || skip[id] || ids.indexOf(id) >= 0) return; ids.push(id); }
     add(row.subject_id);
     str(row.covered_ids).split('|').forEach(add);
+    str(row.exceptions).split('|').forEach(function (p) { add(p.split(':')[0]); });   // a concern or note dog was seen, not left out (not in covered_ids)
     return ids;
+  }
+  /** Dogs a round row marks with a concern (exceptions dogId:concern:words): their box shows the concern, not a tick. */
+  function concernsOf(row) {
+    var out = {};
+    str(row.exceptions).split('|').forEach(function (p) { var bits = p.split(':'); if (str(bits[0]) && str(bits[1]).toLowerCase() === 'concern') out[str(bits[0])] = 1; });
+    return out;
   }
   function logsFor(source, ctx) {
     var ids = {}, later = {};
@@ -306,7 +313,7 @@
       var extra = (later[str(r.id)] || []).map(function (n) { return clean(n.note); }).filter(Boolean);
       var note = Show.human([clean(r.note)].concat(extra).filter(Boolean).join(' '));
       var w = logWhen(r);
-      return { row: r, dogs: dogsOf(r), date: w.date, time: str(r.time_given).toLowerCase() === 'false' ? '' : w.time, note: note, outcome: str(r.outcome).toLowerCase() };
+      return { row: r, dogs: dogsOf(r), concern: concernsOf(r), date: w.date, time: /^(false|part:)/i.test(str(r.time_given)) ? '' : w.time, note: note, outcome: str(r.outcome).toLowerCase() };
     });
   }
 
@@ -427,8 +434,9 @@
     if (today && day > today) return today.slice(0, 7) === ym ? today : ym + '-01';
     return day;
   }
-  /** One row per active room id. Retired, empty and non-room kinds are left out. Names that clash get a suffix. */
-  function activeAreas(ctx, ym) {
+  /** One row per active room id. Retired, empty and non-room kinds are left out (keepEmpty: an empty room stays, for the
+      temperatures sheet, which prints it as empty). Names that clash get a suffix. */
+  function activeAreas(ctx, ym, keepEmpty) {
     var day = monthProbe(ym, ctx && ctx.today), req = reqRows(ctx), byId = {}, order = [];
     (ctx.areas || []).forEach(function (a) {
       var id = str(a && a.id);
@@ -439,7 +447,7 @@
       var inUse = tagged ? needOn(req, 'room.in_use', id, day, true) : (a.onSite === true && a.retired !== true);
       var empty = (tagged && needOn(req, 'room.empty', id, day, false)) || a.empty === true;
       var noDogs = (tagged && needOn(req, 'room.no_dogs', id, day, false)) || a.room === false || a.dogs === false;
-      if (!inUse || empty || noDogs) return;
+      if (!inUse || (empty && !keepEmpty) || noDogs) return;
       byId[id] = { id: id, name: str(a.name || a.code) || areaName(ctx, id) || 'Room' };
       order.push(id);
     });
@@ -451,6 +459,27 @@
       row.name = name;
       return row;
     });
+  }
+
+  /**
+   * The days a daily check was owed and has no record, for the Checks register (registers audit, 2 Dec 2026; the owner
+   * may turn this off). From the same grids as the year pack, so paper and register agree. Days before `before` only (the
+   * day in progress is not missed yet). Returns [{date, check_type_id, label, sid, area_id, name}], oldest first.
+   */
+  function missedFor(ctx, ym, before) {
+    var out = [], stop = str(before || ctx.today).slice(0, 10);
+    catalogue(ctx).forEach(function (s) {
+      if (s.kind !== 'check' || !(s.layout === 'dogs' || s.layout === 'areas' || s.layout === 'site')) return;
+      var g = gridMonth(s, ym, ctx), tid = (s.typeIds || [])[0] || '';
+      if (g.untracked) return;
+      g.rows.forEach(function (r) {
+        g.days.forEach(function (iso) {
+          if (g.marks[r.id][iso] !== 'miss' || (stop && iso >= stop)) return;
+          out.push({ date: iso, check_type_id: tid, label: s.label, sid: s.layout === 'dogs' ? r.id : '', area_id: s.layout === 'areas' ? r.id : '', name: s.layout === 'site' ? '' : r.name });
+        });
+      });
+    });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   }
 
   /** One month grid: {rows, days, marks, notes, entries, untracked}. */
@@ -489,7 +518,7 @@
           if (axis === 'areas') return str(l.row.area_id) === id;
           if (axis === 'items') return str(l.row.item_id) === id;
           return true;
-        });
+        }).map(function (l) { return axis === 'dogs' && l.concern && l.concern[id] ? Object.assign({}, l, { outcome: 'concern' }) : l; });
         var born = byId[id].dob && iso < String(byId[id].dob).slice(0, 10);
         var required = byId[id].expected && !born && iso <= today && !!first && iso >= first;
         var mark = markOf(hit, required);
@@ -511,6 +540,7 @@
   function checkLine(l, ctx) {
     var r = l.row;
     var what = [r.subject_id ? dogName(ctx, r.subject_id) : '', r.area_id ? areaName(ctx, r.area_id) : '', r.litter_id ? litterName(ctx, r.litter_id) : '', r.item_id ? itemName(ctx, r.item_id) : '', clean(r.item), clean(r.amount)].filter(Boolean).join(', ');
+    if (!r.subject_id && (l.dogs || []).length) what = [l.dogs.map(function (id) { return dogName(ctx, id); }).join(', ')].concat(what ? [what] : []).join(', ');   // a round row names its dogs
     return { date: l.date, time: l.time, what: what || 'Whole site', who: who(r.taken_by), outcome: RESULT[l.outcome] || l.outcome || '', note: l.note };
   }
 
@@ -609,7 +639,7 @@
       base.date = rw.date; base.time = rw.time; base._undated = !rw.date;
       base.what = [areaName(ctx, r.area_id), (pick(r, ['min_c']) || pick(r, ['min_temp'])) ? (pick(r, ['min_c']) || pick(r, ['min_temp'])) + '\u2013' + (pick(r, ['max_c']) || pick(r, ['max_temp']) || '') + ' \u00b0C' : '', pick(r, ['spot_c']) ? 'bed ' + pick(r, ['spot_c']) : ''].filter(Boolean).join(', ');
       base.who = who(r.taken_by);
-      base.outcome = str(r.room_empty).toLowerCase() === 'true' ? 'room empty' : (str(r.in_range).toLowerCase() === 'false' || str(r.compliant).toLowerCase() === 'false' ? 'outside' : '');
+      base.outcome = /^(yes|true)$/i.test(str(r.room_empty)) ? 'room empty' : (str(r.in_range).toLowerCase() === 'false' || str(r.compliant).toLowerCase() === 'false' ? 'outside' : '');
       base.note = pick(r, ['mitigation_note', 'note']);
     } else if (id === 'outdoor_temp') {
       base.what = [pick(r, ['min_temp']), pick(r, ['max_temp'])].filter(Boolean).join('\u2013') + (pick(r, ['min_temp']) || pick(r, ['max_temp']) ? ' \u00b0C' : '');
@@ -815,18 +845,34 @@
       return byArea[id];
     }
     var allowed = {};
-    activeAreas(ctx, ym).forEach(function (a) { allowed[a.id] = a.name; room(a.id); if (byArea[a.id]) byArea[a.id].name = a.name; });
-    rowsOf(ctx, 'BLD-area_reading.csv').forEach(function (r) {
-      if (str(r.linked_from)) return;
-      var day = london(r.period_start || r.taken_at || r.happened_at).date;
+    activeAreas(ctx, ym, true).forEach(function (a) { allowed[a.id] = a.name; room(a.id); if (byArea[a.id]) byArea[a.id].name = a.name; });
+    var readings = rowsOf(ctx, 'BLD-area_reading.csv'), gone = {}, byId = {};
+    readings.forEach(function (r) { byId[str(r.id)] = r; if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
+    readings.forEach(function (r) {
+      if (str(r.linked_from) || gone[str(r.id)]) return;   // a corrected reading: only its correction counts
+      var o = r, k = 0;
+      while (!str(o.period_start) && str(o.corrects_id) && byId[str(o.corrects_id)] && k++ < 20) o = byId[str(o.corrects_id)];   // a correction keeps its original's slot
+      var day = london(o.period_start || r.period_start || r.taken_at || r.happened_at).date;
       if (!day || day.slice(0, 7) !== ym) return;
       if (!allowed[str(r.area_id)]) return;
       var rec = room(str(r.area_id));
       if (!rec) return;
-      var cell = rec.days[day] || (rec.days[day] = { min: null, max: null });
+      var cell = rec.days[day] || (rec.days[day] = { min: null, max: null, empty: false });
+      if (/^(yes|true)$/i.test(str(r.room_empty))) cell.empty = true;
       var lo = parseFloat(r.min_c), hi = parseFloat(r.max_c);
       if (!isNaN(lo) && (cell.min == null || lo < cell.min)) cell.min = lo;
       if (!isNaN(hi) && (cell.max == null || hi > cell.max)) cell.max = hi;
+    });
+    /* a day the room is marked empty (room.empty row, or the room itself flagged empty) prints "empty", never a gap and never left out */
+    var req = reqRows(ctx), flagged = {};
+    (ctx.areas || []).forEach(function (a) { if (a && a.empty === true) flagged[str(a.id)] = 1; });
+    order.forEach(function (id) {
+      days.forEach(function (day) {
+        if (ctx.today && day > str(ctx.today).slice(0, 10)) return;
+        if (!flagged[id] && !needOn(req, 'room.empty', id, day, false)) return;
+        var c = byArea[id].days[day] || (byArea[id].days[day] = { min: null, max: null, empty: false });
+        if (c.min == null && c.max == null) c.empty = true;
+      });
     });
     order.sort(function (a, b) { return byArea[a].name < byArea[b].name ? -1 : byArea[a].name > byArea[b].name ? 1 : 0; });
     var any = false;
@@ -839,7 +885,7 @@
     var colW = (PAGE_W - 50) / Math.max(1, g.days.length);
     var rowH = (BODY_H - 8) / Math.max(1, g.rooms.length + 1);
     var fs = Math.max(4.5, Math.min(8, colW * 3.78 / 4.2, rowH * 3.78 / 1.3));
-    var h = '<p class="yp-key">Each day is that room\u2019s lowest and highest \u00b0C.</p>';
+    var h = '<p class="yp-key">Each day is that room\u2019s lowest and highest \u00b0C; empty = no dog in the room.</p>';
     h += '<table class="yp-t" data-temp-grid style="--fs:' + fs.toFixed(2) + 'px"><thead><tr><th>Room</th>';
     g.days.forEach(function (iso) { h += '<th>' + Number(iso.slice(8)) + '</th>'; });
     h += '</tr></thead><tbody>';
@@ -847,7 +893,7 @@
       h += '<tr><th>' + e(room.name) + '</th>';
       g.days.forEach(function (iso) {
         var c = room.days[iso];
-        var text = c && (c.min != null || c.max != null) ? tempNum(c.min) + '\u2013' + tempNum(c.max) : '';
+        var text = c && (c.min != null || c.max != null) ? tempNum(c.min) + '\u2013' + tempNum(c.max) : c && c.empty ? 'empty' : '';
         h += '<td data-day="' + e(iso) + '">' + e(text) + '</td>';
       });
       h += '</tr>';
@@ -1066,9 +1112,10 @@
   function countEntries(source, ctx, allow) {
     if (source.id === 'medicines') return countMeds(ctx, allow);
     if (source.id === 'area_reading') {
-      var rooms = 0;
+      var rooms = 0, gone = {};
+      rowsOf(ctx, 'BLD-area_reading.csv').forEach(function (r) { if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
       rowsOf(ctx, 'BLD-area_reading.csv').forEach(function (r) {
-        if (str(r.linked_from) || !str(r.area_id)) return;
+        if (str(r.linked_from) || !str(r.area_id) || gone[str(r.id)]) return;
         if (inPeriod(london(r.period_start || r.taken_at || r.happened_at).date, allow)) rooms++;
       });
       return rooms;
@@ -1203,7 +1250,7 @@
     };
   }
 
-  return {
+  return { missedFor: missedFor,
     MON: MON, PAGE_W: PAGE_W, PAGE_H: PAGE_H, MARK: MARK, LIST5: LIST5, CSS: CSS,
     layoutOf: layoutOf, monthsFor: monthsFor, zoomFor: zoomFor, gridMonth: gridMonth,
     catalogue: catalogue, coverage: coverage, build: build, toCsv: toCsv, fileName: fileName,

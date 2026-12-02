@@ -79,7 +79,7 @@ test.describe('Checks register: the rules', () => {
     const l = byId(R.build(logs, { month: '2026-02', types, subject }), 'cl-4');
     expect(R.cell(l, 'time')).toBe(R.NO_TIME);
     expect(R.cell(l, 'subject')).toBe('Whole site');
-    expect(R.cell(l, 'how')).toBe('entered later from paper');
+    expect(R.cell(l, 'how')).toBe('entered later from paper on 5 Feb 2026');
   });
 
   test('one check type only', () => {
@@ -160,7 +160,7 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     const rep = page.locator('#ckrReport');
     await expect(rep.locator('h1')).toHaveText('Checks register · February 2026');
     await expect(rep.locator('.meta').first()).toContainText('Checks: Clean the room');
-    await expect(rep.locator('tbody tr')).toHaveCount(1);
+    await expect(rep.locator('table').first().locator('tbody tr')).toHaveCount(1);   // the records; days with no record follow in their own table
     await expect(page.locator('body')).toHaveClass(/ckr-printing/);
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     await expect(page.locator('body')).not.toHaveClass(/ckr-printing/);

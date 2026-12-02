@@ -1,0 +1,4 @@
+{
+  "cdhub": 3000,
+  "why": "Medicines import (2 Dec 2026, branch claude/determined-allen-un0iec-medsimportui): the owner's Import button, its lazy loader and the proof hand-over for doses delivered later, in cdhub/index.html (about 2.9 KB). The panel (meds-import-ui.js) and meds-import.js load only on the first Import press."
+}

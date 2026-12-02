@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A medicines import screen that sent corrects_id or end_reason could change or remove a dose already on file; every imported row, even one ticked from "already on file", must go as a new add | "an import never sends corrects_id or end_reason, so it can't change an existing dose" (tests/mocked/cdhub-meds-import.spec.js) |
