@@ -142,3 +142,23 @@ test('a save says how long finding files and opening sheets took inside its step
   // files found are remembered; a table that does not exist (here the thermometer and retention lists) is searched for again
   assert.ok((b.result.timing.files_searched || 0) < t.files_searched, 'a save straight after remembers the files it found: ' + JSON.stringify(b.result.timing));
 });
+
+// 2 Dec 2026 (live: a 3,000-row recent read of the temperatures took 104 s, all of it in read_recent, and nothing said
+// whether it was the shown values, the real dates or turning them into records).
+test('a recent read says how long the rows, the dates and turning them into records took @regression', () => {
+  const { req } = require('./harness');
+  const env = standardEnv({ props: { MODE_area_reading: 'direct', READ_ENABLED: 'true' } });
+  ['BLD-area_reading.csv', 'BLD-_pending.csv'].forEach((t) => {
+    const f = env.file(t)[0];
+    f.sheet = env.ctx.csvParse_(f.content).filter((r) => !(r.length === 1 && r[0] === ''));
+    f.fmt = {}; f.maxRows = 1000; delete f.content;
+  });
+  const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
+  assert.equal(post(req(env, { fields: { area_id: 'area-t1', min_c: '11.3', max_c: '14.2', period_start: new Date(env.nowMs - 3600000).toISOString().slice(0, 13) + ':00:00+00:00' } })).ok, true);
+  const from = new Date(env.nowMs - 31 * 86400000).toISOString().slice(0, 10);
+  const r = post({ v: 1, action: 'read', code: env.codes.staff, table: 'area_reading', filter: { from } });
+  assert.equal(r.ok, true, JSON.stringify(r).slice(0, 300));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  const t = st.lastReadTimings[0];
+  ['in_rows', 'in_dates', 'in_convert'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' ' + JSON.stringify(t)));
+});

@@ -230,13 +230,19 @@ function store_readTail_(title, n, fullCols) {
 /** Rows from..to of a Sheet tab as records, the same way store_readTail_ reads its tail (blank rows left out; a real date
  *  in a datetime column as London ISO text). Returns {rows, nums, records}. */
 function store_readBlock_(sh, head, w, types, from, to) {
-  var rows = [], nums = [], realRows = [];
+  var rows = [], nums = [], realRows = [], tConv = 0;
   if (to >= from) {
+    // 2 Dec 2026 (a 3,000-row recent read of the temperatures took 104 s and nothing said where): in_rows is the shown
+    // values of the block, in_dates the real dates of its date columns. Both sit inside the read or save step.
+    var tRows = Date.now();
     var block = sh.getRange(from, 1, to - from + 1, w).getDisplayValues();
-    var real = {};
+    timing_('in_rows', Date.now() - tRows);
+    var tDates = Date.now(), real = {};
     if (types) types.forEach(function (t, j) {
       if (t === 'datetime') real[j] = sh.getRange(from, j + 1, to - from + 1, 1).getValues();
     });
+    timing_('in_dates', Date.now() - tDates);
+    tConv = Date.now();
     block.forEach(function (r, i) {
       if (r.every(function (x) { return x === ''; })) return;
       rows.push(r.slice()); nums.push(from + i);
@@ -250,6 +256,7 @@ function store_readBlock_(sh, head, w, types, from, to) {
     for (i = 0; i < w; i++) if (HEADER_NAMED_BLANK_[head[i]] === true && head.indexOf('') < 0) o[''] = o[head[i]];
     return o;
   });
+  if (tConv) timing_('in_convert', Date.now() - tConv);   // London dates and records from the rows read
   return { rows: rows, nums: nums, records: records };
 }
 /** KEEP THE TAIL (1 Dec 2026: a read reaching past the newest rows read the tail, threw it away and read the whole sheet
