@@ -1,1 +1,1 @@
-| 2 Dec 2026 | With "Acting as" showing, the sticky chip row covered that line once the page was scrolled | "at ${width}px, scrolled down with "Acting as" showing, the chip row sits under the header, covering none of it" (tests/mocked/cdhub-chips-under-head.spec.js) |
+| 2 Dec 2026 | The "Acting as" line hung out of the top bar over the chip row, and once scrolled the chips covered it | "at ${width}px, scrolled down with "Acting as" showing, the chip row sits under the header, covering none of it" (tests/mocked/cdhub-chips-under-head.spec.js) |

@@ -1,5 +1,5 @@
-// The hub's chip row sticks under the whole header (2 Dec 2026, usability guard: with "Acting as" showing, the header is
-// taller than 56px and, once scrolled, the chip row covered that line). Invented 27-animal set, pretend Google and Drive.
+// The "Acting as" line and the hub's chip row never cover each other (2 Dec 2026, usability guard: the line hung out of the
+// 56px top bar over the chip row, and once scrolled the chips covered it). Invented 27-animal set, pretend Google and Drive.
 const base = require('../support/test');
 const { buildWorld } = require('../support/world');
 const c27 = require('../support/cdhub27');
@@ -19,6 +19,10 @@ for (const width of [860, 1440]) {
     await page.evaluate(() => { const a = document.getElementById('actingAs'); a.hidden = false; actingNote('Now acting as Owner. Saves are recorded as Owner.'); });
     await expect(page.locator('#actingAs')).toBeVisible();
     await expect(page.locator('.hchips')).toBeVisible();
+    const top = await page.evaluate(() => { const c = document.querySelector('.hchips').getBoundingClientRect(), m = Array.from(document.querySelectorAll('#main > *')).find((e) => e.getBoundingClientRect().height > 0);
+      return { acting: document.getElementById('actingAs').getBoundingClientRect().bottom, chips: c.top, chipsEnd: c.bottom, main: m.getBoundingClientRect().top }; });
+    expect(top.chips, 'at the top of the page the Acting as line covers none of the chips').toBeGreaterThanOrEqual(top.acting - 1);
+    expect(top.main, 'and the chips cover none of the page under them').toBeGreaterThanOrEqual(top.chipsEnd - 1);
     await page.evaluate(() => window.scrollTo(0, 900));
     await page.waitForTimeout(200);
     const r = await page.evaluate(() => ({ head: Math.max(document.querySelector('header.top').getBoundingClientRect().bottom, document.getElementById('actingAs').getBoundingClientRect().bottom), chips: document.querySelector('.hchips').getBoundingClientRect().top, y: window.scrollY }));
