@@ -1,1 +1,1 @@
-| 2 Dec 2026 | The hub jobs table and Due list built dog targets without the day the dog came, so a new dog was late at once | a dog that arrived 3 days ago is not late for a 30-day job in the table, the Due list or the Home count (cdhub-write/tests/jobs-view.test.js) |
+| 2 Dec 2026 | The hub jobs table and Due list built dog targets without the day the dog came, so a new dog was late at once | a dog counts from the day it came: one that arrived 3 days ago is not late for a 30-day job (cdhub-write/tests/jobs-view.test.js) |
