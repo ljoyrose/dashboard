@@ -40,6 +40,40 @@ test('a remembered file that was renamed or binned is not used: the folder is se
   assert.ok(first);
 });
 
+// 2 Dec 2026 (live V31): finding files still took 1.5-3 s of every reading save and 15.7 s (10 folder searches) on a cold
+// job-log save. A found id was kept 5 minutes only, so the 4-hourly warm-up could not keep it, and each step checked it again.
+function ttls(env) {
+  const got = {};
+  const orig = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => { const c = orig(); const put = c.put; c.put = (k, v, s) => { got[k] = s; return put(k, v, s); }; return c; };
+  return got;
+}
+test('a title with no file is searched for again on the next save, so a file added by hand works at once', () => {
+  const env = standardEnv();
+  const searches = counting(env);
+  assert.equal(env.ctx.store_findOne_('BLD-not-here.csv'), null);
+  assert.equal(env.ctx.store_findOne_('BLD-not-here.csv'), null);
+  assert.equal(searches(), 2);
+});
+test('a found file id is kept for 6 hours, so the 4-hourly warm-up keeps it current @regression', () => {
+  const env = standardEnv();
+  const ttl = ttls(env);
+  assert.ok(env.ctx.store_findOne_(T));
+  assert.equal(ttl['fileid:' + T], 21600);
+});
+test('within one save a file is checked once, however many steps ask for it', () => {
+  const env = standardEnv();
+  env.ctx.store_findOne_(T);                              // remembered from an earlier save
+  let opens = 0;
+  const orig = env.ctx.DriveApp.getFileById;
+  env.ctx.DriveApp.getFileById = (id) => { opens++; return orig(id); };
+  env.ctx.READ_ONCE_ = {};
+  const a = env.ctx.store_findOne_(T), b = env.ctx.store_findOne_(T), c = env.ctx.store_findOne_(T);
+  env.ctx.READ_ONCE_ = null;
+  assert.equal(opens, 1);
+  assert.ok(a === b && b === c);
+});
+
 test('two files with one name are still refused when the folder is searched', () => {
   const env = standardEnv();
   const f = env.file(T)[0];

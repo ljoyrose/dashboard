@@ -210,11 +210,13 @@
     /* one file, then one link per record; a retry re-uses the kept file and links only what is still missing */
     function send(b64, mime) {
       var pdf = mime === 'application/pdf', raw = !!mime && mime !== 'image/jpeg', pic = !mime || /^image\//.test(mime);
-      busy = true; setMsg(msg, 'Keeping photo...');
+      busy = true; setMsg(msg, 'Keeping ' + (pic ? 'photo' : 'file') + '...');
       [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = true; });
       var first = fileId ? Promise.resolve({ ok: true, id: fileId })
         : o.send.fileAdd({ kind: pic ? 'photo' : 'upload', mime: raw ? mime : 'image/jpeg', data_base64: b64,
           name: raw ? String(o.name || 'photo.jpg').replace(/\.[a-z0-9]+$/i, '') + '.' + (MIME_EXT[mime] || (pdf ? 'pdf' : 'bin')) : (o.name || 'photo.jpg'), taken_on: o.day, source: o.source || 'Done' });
+      // taken_on is the day the file is added (when a picture was taken or a document chosen); the record's own day goes on
+      // the link (from_date), so a dose dated 25 Nov with proof added on 2 Dec has file taken_on 2 Dec and link from 25 Nov.
       first.then(function (r) {
         if (!r || !r.ok) throw r;
         fileId = r.id;
@@ -229,12 +231,12 @@
         }, Promise.resolve());
       }).then(function () {
         busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.hidden = true; });
-        setMsg(msg, o.kept || '✓ Photo kept with the record.', 'good');
+        setMsg(msg, o.kept || (pic ? '✓ Photo kept with the record.' : '✓ File kept with the record.'), 'good');   // 2 Dec 2026: a PDF or other document is a file, not a photo
         if (o.onKept) o.onKept(fileId);
       }).catch(function (r) {
         busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = false; });
         /* no answer (the save outbox keeps it): the photo is not joined to the record yet, so say so and let the person send it again */
-        if (r && r.kept) { setMsg(msg, 'Photo not joined to the record yet: no answer. The record is saved. Try again when there is signal, or skip.', 'warn'); return; }
+        if (r && r.kept) { setMsg(msg, (pic ? 'Photo' : 'File') + ' not joined to the record yet: no answer. The record is saved. Try again when there is signal, or skip.', 'warn'); return; }
         setMsg(msg, notKept((r && r.message) || ''), 'bad');
       });
     }
