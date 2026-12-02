@@ -6527,10 +6527,15 @@ function freshAfterSave(body){
  names.forEach(function(n){ o[n]=until; });
  try{ localStorage.setItem(FRESH_KEY,JSON.stringify(o)); }catch(e){}
 }
+/* Requests on their way, so one begun before the phone slept can be cancelled when the page is shown again (hubLetGo). */
+var SINK_LIVE=[];
+function sinkAbortBefore(t){ SINK_LIVE.slice().forEach(function(r){ if(r.at<t){ try{ r.ac.abort(); }catch(e){} } }); }
 function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },sinkWaitMs(body)):0;
+ var live=ac?{ac:ac,at:Date.now()}:null; if(live) SINK_LIVE.push(live);
+ var gone=function(){ if(live){ var i=SINK_LIVE.indexOf(live); if(i>=0) SINK_LIVE.splice(i,1); } };
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
-  .then(function(res){ clearTimeout(tm); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
-   function(e){ clearTimeout(tm); return {ok:false,code:'NETWORK',message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'Could not reach the save script. Nothing is known to be saved: check your connection and try again.'}; }); }
+  .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
+   function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'Could not reach the save script. Nothing is known to be saved: check your connection and try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026: the owner's round showed "Could not reach the save script" for most rooms, yet the
    script ran every save that reached it without an error. The others waited their turn behind 13-99 s saves and were
@@ -6678,14 +6683,14 @@ function hubFlush(o){
  due=due.filter(function(x){ return sinkHot(x.body); }).concat(due.filter(function(x){ return !sinkHot(x.body); }));   /* temps first, each group oldest first */
  var checkOld=!(o&&o.old)&&!!window.BLDKeptCheck&&now-hubOldAt>=HUB_OLD_EVERY&&hubOldToCheck(now).length>0;
  if(!due.length&&!checkOld) return Promise.resolve(hubList(HUB_BOX).length);
- hubFlushing=(async function(){
+ var mine={at:now,ids:[]}; hubFlushRun=mine;
+ var p=(async function(){
   /* by itself (every minute, on open, signal back): never asks for a code, and waits while no one is signed in */
   if(hubStop) return;
   if(!(o&&o.ask)&&!hubCanSend()){ hubQuietRenew(); return; }
-  var g=await sinkGate(); if(!g.ok||hubStop) return;
-  if(checkOld) await hubCheckOld(g);
+  var g=await hubGateLimited(); if(!g.ok||hubStop||hubFlushRun!==mine) return;
   var auth=hubAuthNow(), jobs=[];
-  for(var i=0;i<due.length;i++){ if(hubStop) break; var it=due[i]; if(hubInFlight[it.id]) continue;
+  for(var i=0;i<due.length;i++){ if(hubStop||hubFlushRun!==mine) break; var it=due[i]; if(hubInFlight[it.id]) continue;
    /* CHECK BEFORE RESEND (the owner 29 Nov 2026): first pressed 6 hours or more ago, the script may have forgotten its
       request id, so a resend could save it twice. Look in the records first (kept-check.js): found = saved, nothing sent;
       could not check = kept, not sent this time. */
@@ -6697,13 +6702,34 @@ function hubFlush(o){
     if(st!=='missing'){ hubRetry(60000); continue; }
    }
    var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
-   hubInFlight[it.id]=1; jobs.push({it:it,p:sinkFetch(b,g.url)}); }
+   hubInFlight[it.id]=1; mine.ids.push(it.id); jobs.push({it:it,p:sinkFetch(b,g.url)}); }
   for(var k=0;k<jobs.length;k++){ var job=jobs[k];
    try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubMedOld(job.it,j)) continue; if(hubSettle(job.it.id,j,auth)&&j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } }
    catch(e){ hubRetry(60000); }
    finally{ delete hubInFlight[job.it.id]; } }
- })().then(function(){ hubFlushing=null; hubBoxDraw(); return hubList(HUB_BOX).length; },function(){ hubFlushing=null; return hubList(HUB_BOX).length; });
+  /* 2 Dec 2026 (the owner's phone: a Present tap waited 22 minutes behind look-ups of old entries, up to 20 reads of the
+     records one after another): today's entries go first, and the old ones are looked up on their own afterwards, so
+     the look-ups never hold up the next send. */
+  if(checkOld&&!hubStop&&hubFlushRun===mine) hubCheckOld(g).then(hubBoxDraw,hubBoxDraw);
+ })();
+ var end=function(){ if(hubFlushRun===mine){ hubFlushRun=null; hubFlushing=null; } hubBoxDraw(); return hubList(HUB_BOX).length; };
+ hubFlushing=p.then(end,end);
  return hubFlushing; }
+/* A SEND THAT NEVER ENDS IS LET GO (2 Dec 2026, the owner's phone: "1 not sent yet ... Sending..." for 22 minutes). A request
+   cut off while the phone slept may never answer, and while one send is under way every other try (page shown, signal
+   back, the timer) joined it. Now a send started before the page was hidden, or running longer than any answer can take,
+   is let go and a new one starts. Its entries are sent again with the SAME request id: the script answers a repeat with
+   the first answer, so nothing is saved twice. */
+var hubFlushRun=null, HUB_FLUSH_MAX=SINK_WAIT_BASE+SINK_MANY_MAX*SINK_WAIT_PER_ROW+60000, hubHiddenAt=0;
+function hubFlushStale(now){ var r=hubFlushRun; return !!r&&((hubHiddenAt&&hubHiddenAt>r.at)||now-r.at>HUB_FLUSH_MAX); }
+function hubLetGo(){ var r=hubFlushRun; if(!r) return; hubFlushRun=null; hubFlushing=null; r.ids.forEach(function(id){ delete hubInFlight[id]; });
+ sinkAbortBefore(hubHiddenAt>r.at?hubHiddenAt:Date.now()-SINK_WAIT_BASE); }   /* its request, still holding the line, is cancelled too */
+/* The save address and the sign-in check before a send: never more than 20 s (a Drive read with no answer held every send). */
+function hubGateLimited(){ var t; return Promise.race([sinkGate(),new Promise(function(r){ t=setTimeout(function(){ r({ok:false,code:'NETWORK'}); },20000); })]).then(function(g){ clearTimeout(t); return g; }); }
+/* Kept entries are tried every 30 s while the page is shown, besides on open, signal back and page shown again. */
+function hubTick(){ if(document.hidden||hubStop||!hubList(HUB_BOX).length) return; if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); }
+setInterval(hubTick,30000);
+document.addEventListener('visibilitychange',function(){ if(document.hidden) hubHiddenAt=Date.now(); });
 /* The line at the top of every page: what this phone still holds to send, and anything the records refused. Fewest words. */
 /* What the entries not confirmed are (1 Dec 2026: 338 waited on an old copy of the hub and nobody could see what they were).
    Read only: by kind, with the first and last day. Temperatures and daily checks are looked up in the records before
@@ -6721,6 +6747,16 @@ function hubOldKinds(list){
   return '<li data-outbox-kind="'+esc(k)+'">'+o.n+' '+esc(k)+' \u00b7 '+esc(dmyShort(o.from))+(o.to!==o.from?' to '+esc(dmyShort(o.to)):'')
    +(o.checked?' \u00b7 looked up in the records before any resend':' \u00b7 <b>not looked up: check these in the records before Send</b>')+'</li>'; }).join('')+'</ul></details>';
 }
+/* What waits and for how long, in the top line (2 Dec 2026: "1 not sent yet" said nothing about what or since when). */
+function hubWhatOf(b){ b=b||{}; var f=b.fields||{};
+ if(b.table==='check_log'&&/round[._]presence/.test(String(f.check_type_id||''))) return 'Round: present / not here';
+ if(b.table==='area_reading') return 'Temperatures';
+ if(b.table==='check_log') return 'Daily check';
+ var k=HUB_KIND[b.table]||HUB_KIND[b.action]||'Other'; return k.charAt(0).toUpperCase()+k.slice(1); }
+function hubAgeText(ms){ var m=Math.floor(ms/60000); if(m<1) return 'under a minute'; if(m<60) return m+' min'; var h=Math.floor(m/60); return h+' h '+(m%60)+' min'; }
+function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
+ items.forEach(function(x){ var w=hubWhatOf(x.body); if(!by[w]){ by[w]=0; order.push(w); } by[w]++; var t=Date.parse(x.at); if(!isNaN(t)&&t<oldest) oldest=t; });
+ return order.map(function(w){ return by[w]>1?w+' \u00d7'+by[w]:w; }).join(', ')+' \u00b7 waiting '+hubAgeText(now-oldest); }
 function hubJob(x){ var f=x.fields||{}; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
 function hubGroups(rf){
  var map={}, order=[];
@@ -6742,6 +6778,7 @@ function hubBoxDraw(){
  var items=hubList(HUB_BOX), rf=hubList(HUB_REFUSED), now=Date.now();
  var fresh=items.filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; }), old=items.length-fresh.length, h='', signIn=fresh.length&&!hubCanSend();
  if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+'>'+fresh.length+(hubStop?' paused. ':'')+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':'')+'</span>'
+  +(fresh.length?'<span class="mut" data-outbox-what>'+esc(hubWhatWaits(fresh,now))+'</span>':'')
   +(fresh.length?'<button type="button" class="btn" data-outbox-send>'+(hubFlushing&&!hubStop?'Sending…':'Send now')+'</button>':'')
   +'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button></div>';
  if(SINK_URL_STALE) h+='<div class="hob-row"><span data-outbox-url-fixed>This device had an old save address. Saves now go to the address in Drive; anything waiting goes there too.</span></div>';
@@ -6779,10 +6816,10 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-clear')){ hubPut(HUB_REFUSED,[]); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'); hubPut(HUB_REFUSED,hubList(HUB_REFUSED).filter(function(x){ return ids.indexOf(x.id)<0; })); } });
-window.addEventListener('online',function(){ if(!hubStop) hubFlush(); });
+window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
-document.addEventListener('visibilitychange',function(){ if(!document.hidden&&!hubStop) hubFlush(); });
-window.addEventListener('pageshow',function(){ if(!hubStop) hubFlush(); });
+document.addEventListener('visibilitychange',function(){ if(!document.hidden&&!hubStop){ if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); } });
+window.addEventListener('pageshow',function(){ if(!hubStop){ if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); } });
 /* SEND ON HIDE (27 Nov 2026): as the page is hidden (phone locked, app in the background), every kept entry is handed
    to the browser with keepalive, which it delivers even after the page is hidden. Same request id: the script answers a
    repeat with the first answer. Nothing leaves the box here; the entry is marked "may have saved" and leaves on the next
