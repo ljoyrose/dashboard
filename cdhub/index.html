@@ -554,6 +554,20 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
 .tmp .hd2{font-size:var(--fs-small);color:var(--muted);text-align:right}
 .tmp .msg{font-size:var(--fs-small);color:var(--muted);min-width:54px}
 @media (max-width:544px){.tmp .msg{grid-column:1/-1}}
+/* ROOM CARD TEMPERATURE ROWS STAY PUT (the owner 2 Dec 2026, a folding phone: the pm max box ran off the card, "Add photo"
+   sat before "pm", am and pm started at different places). Each slot is label, min, max, status, photo: every cell has its
+   own column, so am and pm line up and a missing photo button moves nothing. Screen only: print keeps its own rules. */
+@media screen{
+ .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) minmax(0,1fr) minmax(0,8.5em);column-gap:8px;row-gap:8px}
+ .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
+ .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
+}
+/* narrow (a phone, or a folding phone closed): the label on its own line, min and max side by side, then status and photo */
+@media screen and (max-width:479px){
+ .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}
+ .tmp>.tmsg{grid-column:1}.tmp>.tphoto{grid-column:2;justify-self:start}
+}
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
 
