@@ -30,8 +30,20 @@ function store_findOne_(title) {
 }
 function store_findOne0_(title) {
   // 17 Nov 2026 (saves took 17-127 s): a save looks up several files by name, and each search of the folder is slow.
-  // The id found is remembered for 5 minutes. A remembered id is used only if that file still has this exact name and
-  // is not in the bin; otherwise the folder is searched again, with the two-files-one-name check, as before.
+  // The id found is remembered. A remembered id is used only if that file still has this exact name and is not in the
+  // bin; otherwise the folder is searched again, with the two-files-one-name check, as before.
+  // 2 Dec 2026 (live V31: finding files still took 1.5-3 s of every reading save, and 15.7 s with 10 folder searches on a
+  // cold job-log save): the id is now kept for 6 hours (the 4-hourly warm-up keeps it current), and within one save a file
+  // is checked once however many steps ask for it. A title with no file is NOT remembered across saves: a file added by
+  // hand must work on the next save.
+  var once = READ_ONCE_ ? 'find\u0000' + title : '';
+  if (once && Object.prototype.hasOwnProperty.call(READ_ONCE_, once)) return READ_ONCE_[once];
+  var f = store_findOne1_(title);
+  if (once) READ_ONCE_[once] = f;
+  return f;
+}
+var FIND_KEEP_S_ = 21600;
+function store_findOne1_(title) {
   var cache = null, key = 'fileid:' + title;
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   var known = cache ? cache.get(key) : null;
@@ -47,8 +59,14 @@ function store_findOne0_(title) {
   if (found.length > 1) {
     throw err_('DUPLICATE_TITLE', 'There are two files called ' + title + ' in the folder. ' + OwnerName_() + ' needs to rename one before saving can use it.');
   }
-  if (found.length && cache) { try { cache.put(key, found[0].getId(), 300); } catch (e) { /* remembering is only a speed-up */ } }
+  if (found.length) store_rememberFile_(title, found[0], cache);
   return found.length ? found[0] : null;
+}
+/** Remember where a title's file is. Only a speed-up: a failure to remember changes nothing. */
+function store_rememberFile_(title, file, cache) {
+  if (cache === undefined) { try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; } }
+  if (!cache) return;
+  try { cache.put('fileid:' + title, file.getId(), FIND_KEEP_S_); } catch (e) { /* only a speed-up */ }
 }
 
 /* ------------------------------------------------------------------------------------------------------------
@@ -627,6 +645,7 @@ function store_createEmpty_(title, header) {
   SpreadsheetApp.flush();
   var file = DriveApp.getFileById(ss.getId());
   file.moveTo(store_folder_());
+  store_rememberFile_(title, file);   // the next save finds it without a folder search
   return file;
 }
 
