@@ -54,6 +54,28 @@
   }
   function who(s) { s = str(s); return /^visit:/i.test(s) ? 'Visitor (shared link)' : clean(s); }
   function secretKey(k) { return SECRET.test(String(k || '')); }
+  function guidanceText(s) {
+    s = str(s);
+    if (!s) return false;
+    if (/\b(never edited|deliberately left|interval deliberately|internal guidance|spec note|specification)\b/i.test(s)) return true;
+    var letters = s.replace(/[^A-Za-z]/g, '');
+    return letters.length >= 24 && letters === letters.toUpperCase();
+  }
+  function printableNote(s) {
+    var raw = Show.human(str(s));
+    if (!raw) return '';
+    var kept = [];
+    raw.split(/\s*(?:\||;|\n|\u2014)\s*|\.\s+/).forEach(function (bit) {
+      var p = bit.trim();
+      if (!p || guidanceText(p)) return;
+      kept.push(p);
+    });
+    return kept.join('. ').replace(/\s{2,}/g, ' ').trim();
+  }
+  function declarationNote(s) {
+    var n = printableNote(s);
+    return n && n.length <= 80 ? n : '';
+  }
 
   var FMT = null;
   function london(at) {
@@ -527,7 +549,8 @@
           var whoBits = [initials(l.row.taken_by), l.time].filter(Boolean).join(' ');
           entries.push({ date: iso, name: byId[id].name, who: whoBits });
           if ((l.outcome === 'concern' || l.outcome === 'part_done' || l.outcome === 'not_done') && l.note) {
-            notes.push(ymd(iso) + ' \u00b7 ' + byId[id].name + ' \u00b7 ' + (RESULT[l.outcome] || l.outcome) + ' \u00b7 ' + l.note);
+            var shown = printableNote(l.note);
+            if (shown) notes.push(ymd(iso) + ' \u00b7 ' + byId[id].name + ' \u00b7 ' + (RESULT[l.outcome] || l.outcome) + ' \u00b7 ' + shown);
           }
         });
       });
@@ -557,7 +580,7 @@
     });
     var whoV = who(pick(row, ['taken_by', 'given_by', 'recorded_by', 'administered_by', 'verified_by', 'noticed_by', 'set_by', 'vet_name', 'practice']));
     var outcome = clean(pick(row, ['outcome', 'result', 'grade', 'status', 'state', 'interpretation']));
-    var note = clean(pick(row, ['note', 'notes', 'mitigation_note', 'reason', 'action_taken', 'action_agreed', 'source_text', 'outcome_summary']));
+    var note = clean(pick(row, ['note', 'notes', 'mitigation_note', 'reason', 'action_taken', 'action_agreed', 'outcome_summary']));
     var what = [row.subject_id ? dogName(ctx, row.subject_id) : '', row.dam_subject_id ? dogName(ctx, row.dam_subject_id) : '', row.area_id ? areaName(ctx, row.area_id) : '', row.item_id ? itemName(ctx, row.item_id) : ''].concat(bits).filter(Boolean).join(', ');
     return { date: w.date, time: w.time, what: what, who: whoV, outcome: outcome, note: note, _undated: !w.date };
   }
@@ -610,7 +633,7 @@
       base.what = [dogName(ctx, r.subject_id), pick(r, ['test', 'screen'])].filter(Boolean).join(', ');
       base.outcome = pick(r, ['grade', 'result']);
       base.who = who(pick(r, ['attributed_to', 'taken_by']));
-      base.note = [pick(r, ['certainty']), pick(r, ['source_text', 'note', 'notes'])].filter(Boolean).join(' ');
+      base.note = [pick(r, ['certainty']), pick(r, ['note', 'notes'])].filter(Boolean).join(' ');
     } else if (id === 'fit_to_breed') {
       var w = london(r.assessed_on || r.done_on);
       base.date = w.date; base.time = w.time; base._undated = !w.date;
@@ -657,6 +680,15 @@
       base.what = dogName(ctx, r.subject_id);
       base.outcome = [str(r.seen_with_dam) ? 'seen with dam ' + str(r.seen_with_dam) : '', str(r.vet_record_given) ? 'vet record ' + str(r.vet_record_given) : ''].filter(Boolean).join(', ');
       base.note = pick(r, ['notes', 'note']);
+    } else if (id === 'declaration') {
+      var wd = dateOf(r);
+      base.date = wd.date; base.time = wd.time; base._undated = !wd.date;
+      var what = [r.subject_id ? dogName(ctx, r.subject_id) : '', human(pick(r, ['declaration_key']))].filter(Boolean).join(', ');
+      base.what = guidanceText(what) ? '' : what;
+      base.who = who(pick(r, ['declared_by', 'signed_by', 'recorded_by', 'taken_by', 'verified_by']));
+      if (guidanceText(base.who)) base.who = '';
+      base.outcome = pick(r, ['outcome', 'result', 'status']);
+      if (guidanceText(base.outcome)) base.outcome = '';
     }
     return base;
   }
@@ -715,8 +747,12 @@
     return LIST5;
   }
   /** Printed columns: the item list gets a Photo column first when the page can give item photos (never in the CSV). */
-  function printCols(source, ctx) {
-    return source.id === 'items' && ctx && ctx.itemPhoto ? [['_photo', 'Photo']].concat(LIST5) : columnsFor(source);
+  function printCols(source, ctx, lines) {
+    var cols = columnsFor(source) || LIST5;
+    if (source && source.id === 'declaration' && !(lines || []).some(function (l) { return declarationNote(l.note); })) {
+      cols = cols.filter(function (c) { return c[0] !== 'note'; });
+    }
+    return source && source.id === 'items' && ctx && ctx.itemPhoto ? [['_photo', 'Photo']].concat(cols) : cols;
   }
 
   /* ---- pages ----------------------------------------------------------- */
@@ -816,15 +852,16 @@
     return h + '</tbody></table>';
   }
 
-  function showLine(l) {
+  function showLine(l, source) {
     var d = l.date && /^\d{4}-\d{2}-\d{2}$/.test(l.date) ? ymd(l.date) : (l.date || '');
-    return { date: d + (l.time ? ' ' + l.time : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', note: l.note || '', _photo: l._photo || '' };
+    var note = source && source.id === 'declaration' ? declarationNote(l.note) : printableNote(l.note);
+    return { date: d + (l.time ? ' ' + l.time : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', note: note, _photo: l._photo || '' };
   }
   function listPage(source, ym, lines, ctx, cols, cell) {
+    if (!lines.length) return '';
     var title = monthWords(ym);
-    var shown = cell ? lines : lines.map(showLine);
-    var empty = source.id === 'medicines' ? 'No records this month.' : 'No records in ' + title + '.';
-    var body = lines.length ? listHtml(cols, shown, cell) : '<p>' + e(empty) + '</p>';
+    var shown = cell ? lines : lines.map(function (l) { return showLine(l, source); });
+    var body = listHtml(cols, shown, cell);
     var n = '<p class="yp-tot" data-yp-totals>Entries <b>' + lines.length + '</b></p>';
     return sheet(source, ym, 'list', ctx.kennel, source.label, title, body + n, ctx.printed);
   }
@@ -921,46 +958,35 @@
       if (source.id === 'area_reading') {
         months.forEach(function (mo) {
           var g = tempMonth(mo.ym, ctx);
-          if (choice.period === 'year' && !g.any) return;
+          if (!g.any) return;
           var one = sheet(source, mo.ym, 'temps', ctx.kennel, source.label, monthWords(mo.ym), tempHtml(g), ctx.printed);
           pages.push({ id: source.id, month: mo.ym, layout: 'temps', html: one });
           html += one;
         });
-        if (!pages.some(function (p) { return p.id === source.id; })) {
-          var empty = sheet(source, '', 'temps', ctx.kennel, source.label, String(choice.year || ''), '<p>No readings this month.</p>', ctx.printed);
-          pages.push({ id: source.id, month: '', layout: 'temps', html: empty });
-          html += empty;
-        }
         return;
       }
       if (source.kind === 'check' && source.layout !== 'list') {
         months.forEach(function (mo) {
           var g = gridMonth(source, mo.ym, ctx);
+          if (!g.entries.length) return;
           var title = monthWords(mo.ym);
-          var body = g.entries.length ? gridHtml(source, g, ctx) : (g.untracked ? '<p data-yp-untracked>Not tracked yet this month.</p>' : '<p>No records in ' + e(title) + '.</p>');
-          var one = sheet(source, mo.ym, source.layout, ctx.kennel, source.label, title, body, ctx.printed);
+          var one = sheet(source, mo.ym, source.layout, ctx.kennel, source.label, title, gridHtml(source, g, ctx), ctx.printed);
           pages.push({ id: source.id, month: mo.ym, layout: source.layout, html: one });
           html += one;
         });
         return;
       }
       if (source.id === 'medicines') {
-        var medsPages = 0;
         months.forEach(function (mo) {
           var pack = ctx.meds ? ctx.meds(mo.ym) : null;
           var cols = pack && pack.columns ? pack.columns : LIST5;
           var lines = pack && pack.lines ? pack.lines : [];
-          if (choice.period === 'year' && !lines.length) return;
+          if (!lines.length) return;
           var one = listPage(source, mo.ym, lines, ctx, cols, pack && pack.cell);
+          if (!one) return;
           pages.push({ id: source.id, month: mo.ym, layout: 'meds', html: one });
           html += one;
-          medsPages++;
         });
-        if (!medsPages) {
-          var none = sheet(source, '', 'meds', ctx.kennel, source.label, String(choice.year || ''), '<p>No records this month.</p>', ctx.printed);
-          pages.push({ id: source.id, month: '', layout: 'meds', html: none });
-          html += none;
-        }
         return;
       }
       var all = source.kind === 'check' ? logsFor(source, ctx).map(function (l) { return checkLine(l, ctx); }) : tableLines(source, ctx).filter(function (l) { return !l._skip; });
@@ -969,13 +995,14 @@
       months.forEach(function (mo) {
         var lines = dated.filter(function (l) { return l.date.slice(0, 7) === mo.ym; });
         lines.sort(function (a, b) { return (a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1; });
-        var one = listPage(source, mo.ym, lines, ctx, printCols(source, ctx), null);
+        var one = listPage(source, mo.ym, lines, ctx, printCols(source, ctx, lines), null);
+        if (!one) return;
         pages.push({ id: source.id, month: mo.ym, layout: 'list', html: one });
         html += one;
       });
       if (undated.length) {
         var u = sheet(source, 'undated', 'list', ctx.kennel, source.label, 'No date on the record',
-          listHtml(printCols(source, ctx), undated.map(showLine), null)
+          listHtml(printCols(source, ctx, undated), undated.map(function (l) { return showLine(l, source); }), null)
           + '<p class="yp-tot" data-yp-totals>Entries <b>' + undated.length + '</b></p>', ctx.printed);
         pages.push({ id: source.id, month: 'undated', layout: 'list', html: u });
         html += u;

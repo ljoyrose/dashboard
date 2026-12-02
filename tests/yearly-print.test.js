@@ -99,11 +99,11 @@ test('a sparse type is one list page, and a year is one page per started month',
   assert.match(month.html, /spot/);
   assert.doesNotMatch(month.html, /clg-20261118-042020-vf20/);
   const year = Y.build({ period: 'year', year: 2026, month: 0, ids: ['check:parasites'], today: TODAY }, ctx({ logs: logs }));
-  assert.deepEqual(year.pages.map((p) => p.month), ['2026-01', '2026-02', '2026-03']);
-  assert.match(year.pages[0].html, /No records in January 2026/);
+  assert.deepEqual(year.pages.map((p) => p.month), ['2026-02']);
+  assert.doesNotMatch(year.html, /No records in/);
   const future = Y.build({ period: 'year', year: 2026, ids: ['check:future_job'], today: TODAY }, ctx());
-  assert.equal(future.pages.length, 3);
-  assert.ok(future.pages.every((p) => p.layout === 'site'));
+  assert.equal(future.pages.length, 0);
+  assert.doesNotMatch(future.html, /No records in/);
 });
 
 test('a whole year of a fixed table keeps undated rows on their own page, and the CSV cannot run a formula', () => {
@@ -284,7 +284,8 @@ test('area rows keep one active room, names stay unique, and an empty grid is on
   const blank = Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:water_bowls'], today: today }, ctx({
     today, types, dogs: [], logs: [], areas: [{ id: 'r1', name: 'Room A', onSite: true }]
   }));
-  assert.match(blank.html, /yp-stick[\s\S]*No records in March 2026/);
+  assert.equal(blank.pages.length, 0);
+  assert.doesNotMatch(blank.html, /No records in/);
   assert.doesNotMatch(blank.html, /data-mark=/);
   assert.match(Y.CSS, /counter\(pages\)/);
   assert.doesNotMatch(Y.CSS, /page-break-after:always/);
@@ -322,6 +323,40 @@ test('an all-subject grid lists only subjects on site in that month', () => {
   assert.match(html, /One/);
   assert.doesNotMatch(html, /CD/);
   assert.match(html, /class="yp-stick"/);
+});
+
+test('a declaration month prints date, what, who and outcome, and drops guidance notes and empty months', () => {
+  const tables = {
+    'BLD-declaration.csv': [
+      { id: 'r1', declaration_key: 'sample.one', declared_on: '2026-02-02', outcome: 'done', recorded_by: 'User', note: 'A DECLARATION IS NEVER EDITED. INTERVAL DELIBERATELY LEFT EMPTY.', text: 'INTERNAL GUIDANCE TEXT', source_text: 'specification note for the row' },
+      { id: 'r2', declaration_key: 'sample.two', declared_on: '2026-02-03', outcome: 'done', recorded_by: 'User', note: 'short remark' },
+      { id: 'r3', declaration_key: 'sample.three', declared_on: '2026-01-08', outcome: 'done', recorded_by: 'User', note: 'A DECLARATION IS NEVER EDITED', guidance: 'internal guidance' }
+    ],
+    'BLD-weight.csv': [
+      { id: 'w1', subject_id: 'd-a', performed_on: '2026-01-04', weight_kg: '12', note: 'steady' },
+      { id: 'w2', subject_id: 'd-a', performed_on: '2026-01-05', weight_kg: '12.1', note: 'INTERVAL DELIBERATELY LEFT EMPTY', source_text: 'specification note' }
+    ]
+  };
+  const dec = Y.build({ period: 'year', year: 2026, ids: ['declaration'], today: TODAY }, ctx({ tables: tables }));
+  assert.deepEqual(dec.pages.map((p) => p.month), ['2026-01', '2026-02']);
+  const feb = dec.pages.find((p) => p.month === '2026-02').html;
+  const jan = dec.pages.find((p) => p.month === '2026-01').html;
+  assert.match(feb, /Sample one/);
+  assert.match(feb, /User/);
+  assert.match(feb, />done</);
+  assert.match(feb, /2 Feb 2026/);
+  assert.match(feb, /short remark/);
+  assert.match(feb, /Checked by/);
+  assert.match(feb, /Signed/);
+  assert.doesNotMatch(feb, /NEVER EDITED|DELIBERATELY|INTERNAL GUIDANCE|specification/);
+  assert.doesNotMatch(jan, />Note</);
+  assert.doesNotMatch(jan, /NEVER EDITED|internal guidance|No records in/);
+  assert.match(jan, /Sample three/);
+  assert.doesNotMatch(dec.html, /No records in/);
+  const weight = Y.build({ period: 'year', year: 2026, ids: ['weight'], today: TODAY }, ctx({ tables: tables }));
+  assert.deepEqual(weight.pages.map((p) => p.month), ['2026-01']);
+  assert.match(weight.html, /steady/);
+  assert.doesNotMatch(weight.html, /DELIBERATELY|specification|No records in/);
 });
 
 test('zoom shrinks a page that is taller than one sheet and leaves a short page alone', () => {
