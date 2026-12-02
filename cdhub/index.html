@@ -181,7 +181,16 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .pill:hover,.cnt:hover,.dpill:hover,.live:hover{outline:none}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c,var(--ljr-0));flex:none;vertical-align:0}
 .info{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid var(--press);border-radius:var(--radius);font-size:var(--fs-small);font-weight:600;color:var(--muted);cursor:pointer;vertical-align:middle}
-@media (hover:hover){.info:hover,#sopcard .sopgrp>summary:hover{background:var(--hov)}}   /* the house hover fill, on the two controls that had none */
+@media (hover:hover){.info:hover,#sopcard .sopgrp>summary:hover{background:var(--hov)}}
+/* EVERYTHING PRESSED IS A HOUSE TAP (2 Dec 2026, usability guard: Compliance's count links were 9-33px wide, the "i" 20px,
+   the month arrows and Done narrower than tall). 44px for a finger, 36px for a mouse (--house-btn). The "i" keeps its 20px
+   ring inside a full-size tap area. Screen only: print keeps its own sizes. */
+@media screen{
+ #main .btn,#main button.cb{min-width:var(--house-btn);justify-content:center}
+ .info{position:relative;isolation:isolate;width:var(--house-btn);height:var(--house-btn);border:0}
+ .lblpair{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0}.lblpair>select{min-width:0;max-width:100%}   /* a label stays beside its own box when the row wraps */
+ .info::before{content:'';position:absolute;inset:calc((var(--house-btn) - 20px) / 2);border:1px solid var(--press);border-radius:var(--radius);z-index:-1;pointer-events:none}
+}   /* the house hover fill, on the two controls that had none */
 .infonote{display:block;margin:4px 0 8px;font-size:var(--fs-small);font-weight:400;color:var(--muted);max-width:74ch;white-space:normal}
 
 
@@ -303,6 +312,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 .urg{display:inline-flex;align-items:center;gap:6px;font-weight:600}.urg-ring{box-sizing:border-box;width:20px;height:20px;border:2px solid var(--house-late);border-radius:50%;display:inline-grid;place-items:center;flex:none}.urg-ring>i{width:10px;height:10px;border-radius:50%;background:var(--c,var(--ljr-0))}.urg>svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}ul.urgl{list-style:none;margin:8px 0;padding:0}ul.urgl>li{margin:0 0 10px}
 ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ctemps .ctl{margin:4px 0 0;padding-left:20px;font-size:var(--fs-small)}
 #compJobs td[data-n] a{text-decoration:none;display:inline-flex;min-height:32px;align-items:center}
+@media screen{#compJobs td[data-n] a{min-height:var(--house-btn);min-width:var(--house-btn);justify-content:center;box-sizing:border-box}}   /* a house tap (2 Dec 2026: 9-33px wide) */
 #sopcard .mrow .mut{flex:0 1 11em;overflow-wrap:anywhere}
 #sopcard .mrow .cb{flex:none;padding:0 10px}
 #sopcard .mrow:has(.sopopen){flex-wrap:wrap}
@@ -491,6 +501,10 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 #main .herebtns button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;font-weight:600}   /* the house selected look (follows the Look setting): no colour fill */
 .herebtns button[aria-pressed="true"]::before{content:"\2713\00a0"}
 .herebtns.on button[aria-pressed="false"]{opacity:.5}
+/* PRESENT AND NOT HERE IN ONE COLUMN (2 Dec 2026, usability guard: they followed the dog's name, so they moved with every
+   name's length). The dog on the left, the two buttons at the right end of every line (under a long name when they do not fit beside
+   it); why and Done today go underneath. */
+@media screen{.drow>.herebtns{margin-left:auto}.drow>:not(.herebtns):not(:first-child){flex-basis:100%}.drow>.hsave:empty{display:none}}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}
 .lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
 .lbtrack{display:flex;gap:4px;width:100%}.lbseg{min-width:0;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);padding:0 8px;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
@@ -565,8 +579,9 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
  .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
 }
-/* narrow (a phone, or a folding phone closed): the label on its own line, min and max side by side, then status and photo */
-@media screen and (max-width:479px){
+/* narrow (a phone, a folding phone closed, or its inner screen up to 719px): the label on its own line, min and max side by
+   side, then status and photo. 2 Dec 2026: at 600px the one-line row left the status about 24px and Empty stood 43px wide. */
+@media screen and (max-width:719px){
  .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}
  .tmp>.tmsg{grid-column:1}.tmp>.tphoto{grid-column:2;justify-self:start}
@@ -581,6 +596,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
  .tcorr-form input{width:100%;min-width:0;box-sizing:border-box;min-height:var(--house-btn)}
  .tcorr-form>.tc-why-l,.tcorr-form>.tc-msg{grid-column:1/-1}
  .tcorr-form>.tc-send{grid-column:1/-1;justify-self:start}
+ #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend the words, any hint, then Amend stack: Amend never sits over the hint and always starts at the same place */
 }
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
@@ -735,9 +751,15 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .meds .med-now{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
 .meds .med-find{display:flex;gap:6px;flex-wrap:wrap}
 .meds .med-find input,.meds .med-find select{flex:1 1 140px;min-width:0;min-height:40px;background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 8px;font-size:var(--fs-small);color:var(--ink)}
+/* 2 Dec 2026 (usability guard): the medicine find box and picker are the house height (44px for a finger, 40 kept for a mouse),
+   and the "All dogs" / "All cabins" way back is a house tap (it was 23px). Screen only. */
+@media screen{.meds .med-find input,.meds .med-find select{min-height:max(40px,var(--house-btn))}p.filt[data-focus]>a{display:inline-flex;align-items:center;min-height:var(--house-btn);min-width:var(--house-btn)}}
 .meds .med-months{display:flex;flex-direction:column;gap:6px}
 .meds .med-mon{border:1px solid var(--line);border-radius:var(--radius)}
 .meds .med-mon>summary{display:flex;justify-content:space-between;gap:8px;padding:0 10px;min-height:40px;align-items:center;cursor:pointer;font-weight:600}
+/* 2 Dec 2026 (usability guard): a fold's heading line is a house tap (44px for a finger, 36px for a mouse); the medicine months keep
+   at least their 40px. "All figures" keeps its triangle (line-height, not flex). Screen only. */
+@media screen{.meds .med-mon>summary{min-height:max(40px,var(--house-btn))}details.allfig>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer}}
 .meds .med-dose{padding:6px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .meds .med-sub{font-size:.85em}
 .meds .med-acts{display:flex;gap:4px;flex-wrap:wrap}
@@ -6214,7 +6236,7 @@ function roundTempHtml(aid,label,sel,date,k){
       return '<span class="sl">'+slot+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
-       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="No dogs in here: no reading needed">Empty</button>')+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+'</span>'
+       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="No dogs in here: no reading needed">Empty</button>')+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
        +roundPhotoCtl(aid,slot,th,date,t); }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
@@ -7041,6 +7063,12 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
 /* Correct a saved reading (owner only: an owner Google sign-in on this browser). The reading is never edited: a correction
    row (action correct, corrects_id = the saved row) is sent and waits for approval on the owner page; once approved it
    replaces the original. Staff keep the line above unchanged. */
+/* AMEND ON EVERY SAVED LINE (the owner 2 Dec 2026: she could not find Amend; it only showed after typing over a saved box).
+   Signed in as the owner, each saved reading line carries Amend; staff lines are unchanged. */
+document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-tcorr]'):null; if(!b) return;
+ var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', date=(CD._roundDate||todayISO());
+ var have=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,roundThermos(area,date).length>1)]; var msgEl=b.closest('.tmsg');
+ if(have&&have.id&&msgEl) tempCorrectForm(msgEl,area,slot,th,have,date); });
 function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
  if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr')) return;
  var b=document.createElement('button'); b.type='button'; b.className='btn tcorr'; b.textContent='Amend';  /* the owner 30 Nov: "Amend", not "Correct", on every change button */
@@ -7134,15 +7162,22 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
    var lf={from_table:j.fromTable||'area_reading',from_id:j.fromId,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
-   var l=await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'});
+   /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026: a proof photo's file landed, the link did not, and it was written by hand;
+      the phone still held the photo and would send the link again). A link already in the records, or the save script's
+      DUPLICATE ("That link is already there"), counts as done: the photo leaves the outbox and the line says Photo kept. */
+   var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'});
+   if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); continue; }
-   (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
+   if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
    PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; if(PQ.length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
+/* The open link already in the records for this photo (same from, to and role), or null. */
+function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
  (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&PQ.length) pqRun(); });   /* back to the app: send what waits now, not in a minute */
 if(window.indexedDB) pqLoad();
 /* The Round's keep offer sends through the photo outbox too: the file is stored, then sent and linked by pqRun. */
 function roundQueuedSender(area,slot,th,date,fromId){
@@ -8247,8 +8282,8 @@ function compChecksRegHtml(){
   if(window.BLDDue&&BLDDue.families) return BLDDue.families(rows).map(function(g){ return (BLDDue.mainOf&&BLDDue.mainOf(g,todayISO()))||g[0]; }).filter(function(t){ return t&&t.id&&t.label; });
   return rows.filter(function(t){ return t.id&&t.label; }); })();
  return compFold('compChecksReg','checksreg','Checks register','<p class="mut help">One month of check records, for an inspector. Every column is printed; a detail the record does not hold says “not recorded”. A corrected record stays, with its correction on its own line.</p>'
-  +'<div class="frow"><label for="ckrMonth">Month</label> <select id="ckrMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select> '
-  +'<label for="ckrType">Checks</label> <select id="ckrType"><option value="">All checks</option>'+types.map(function(t){ return '<option value="'+esc(t.id)+'">'+esc(t.label)+'</option>'; }).join('')+'</select></div>'
+  +'<div class="frow"><span class="lblpair"><label for="ckrMonth">Month</label> <select id="ckrMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select></span> '
+  +'<span class="lblpair"><label for="ckrType">Checks</label> <select id="ckrType"><option value="">All checks</option>'+types.map(function(t){ return '<option value="'+esc(t.id)+'">'+esc(t.label)+'</option>'; }).join('')+'</select></span></div>'
   +'<div class="frow"><button type="button" class="btn" id="ckrShow">Show</button> <button type="button" class="btn" id="ckrPrint">Print</button> <button type="button" class="btn" id="ckrYear" data-yp="checks">Print / PDF</button> <button type="button" class="btn" id="ckrCsv">Download CSV</button></div><p id="ckrMsg" class="mut" aria-live="polite"></p><div id="ckrList"></div>');
 }
 /* The register on screen (no dead ends, 1 Dec 2026): one line per record, the dog opens its card; an empty month says where checks are done. */

@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A proof photo's link written by hand: the phone would send it again and wait for ever | "a link already in the records (written by hand) is not sent again: the waiting photo clears with no second link" (tests/mocked/cdhub-round-photo-saved.spec.js) |

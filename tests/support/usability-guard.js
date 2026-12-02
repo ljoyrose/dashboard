@@ -1,0 +1,114 @@
+// Usability guard (2 Dec 2026, the owner: many screens are hard to use, not only ones that spill). Runs in the page and
+// lists what a thumb or an eye would trip on, by rule:
+//   box   an input or select narrower than 72px or lower than the house height (44px for a finger, 36px for a mouse)
+//   tap   a button, link button, fold line or tick smaller than the house height across or down
+//   over  two controls on top of each other, or text drawn over a control
+//   label a label more than a short reach from its own control, or below or to the right of it
+//   col   the same control at different places across repeated rows of one list (lined up on its left or its right edge)
+// Screen-reader-only text, hidden things and things inside a sideways-scroll box on purpose are skipped. Inline links in a
+// sentence are not tap targets here (they wrap with the text).
+function usabilityInPage(rootSel) {
+  const root = document.querySelector(rootSel || '#main') || document.body;
+  const vw = document.documentElement.clientWidth, touch = matchMedia('(pointer: coarse), (any-pointer: coarse)').matches;
+  const H = touch || vw <= 767 ? 44 : 36, out = [];   // a finger 44px at any width; a mouse 36px (the house rule, 2 Dec 2026)
+  const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+  const text = (el) => (el.getAttribute('aria-label') || el.innerText || el.value || el.placeholder || '').trim().replace(/\s+/g, ' ').slice(0, 36);
+  const shown = (el) => {
+    const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return null;
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || e.hidden) return null;
+      if (/(^|\s)(sr|sr-only|visually-hidden)(\s|$)/.test(String(e.className)) || (cs.position === 'absolute' && (cs.clip === 'rect(0px, 0px, 0px, 0px)' || cs.clipPath === 'inset(50%)'))) return null;
+    }
+    if (el.closest('dialog:not([open]), details:not([open]) > :not(summary)')) return null;
+    return r;
+  };
+  const add = (rule, el, got) => out.push({ rule, el: name(el), text: text(el), got });
+  const inline = (el) => el.tagName === 'A' && getComputedStyle(el).display === 'inline' && !/\bbtn\b/.test(el.className);
+  // a bar that stays put while the page scrolls (fixed or sticky) floats over content on purpose
+  const floats = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) { const p = getComputedStyle(e).position; if (p === 'fixed' || p === 'sticky') return true; } return false; };
+  const TAP = 'button, a[href], summary, label.btn, [role="button"], input[type="checkbox"], input[type="radio"]';
+  const BOX = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea';
+  const taps = [], boxes = [];
+  root.querySelectorAll(TAP).forEach((el) => { if (inline(el) || el.matches('.skip')) return; if (el.matches('input') && el.closest('label')) return; const r = shown(el); if (r) taps.push([el, r]); });
+  root.querySelectorAll(BOX).forEach((el) => { const r = shown(el); if (r) boxes.push([el, r]); });
+  // box
+  boxes.forEach(([el, r0]) => {
+    // a box drawn by the label that wraps it (a search box: icon, then a borderless input) is that label: a tap anywhere on it types
+    const wrap = el.closest('label'), r = wrap && wrap.contains(el) ? wrap.getBoundingClientRect() : r0;
+    const narrow = r.width < 72 - 0.5, low = r.height < H - 0.6;
+    if (narrow || low) add('box', el, Math.round(r.width) + '×' + Math.round(r.height));
+  });
+  // tap (a checkbox inside a label counts as its label)
+  taps.forEach(([el, r]) => {
+    let w = r.width, h = r.height;
+    // a row whose one .house-open control opens it is pressed anywhere (toolkit.js): the row is the tap target
+    const row = el.matches('.house-open') && el.closest('[data-open-row]');
+    if (row) { const rr = row.getBoundingClientRect(); w = Math.max(w, rr.width); h = Math.max(h, rr.height); }
+    if (el.matches('input[type="checkbox"], input[type="radio"]') && el.labels && el.labels[0]) { const lr = el.labels[0].getBoundingClientRect(); w = Math.max(w, lr.width); h = Math.max(h, lr.height); }
+    if (w < H - 0.6 || h < H - 0.6) add('tap', el, Math.round(w) + '×' + Math.round(h));
+  });
+  // over: controls on controls (not one inside the other)
+  const ctl = taps.concat(boxes);
+  const cut = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+  for (let i = 0; i < ctl.length; i++) for (let j = i + 1; j < ctl.length; j++) {
+    const [a, ra] = ctl[i], [b, rb] = ctl[j];
+    if (a.contains(b) || b.contains(a) || (a.labels && [...a.labels].includes(b)) || (b.labels && [...b.labels].includes(a))) continue;
+    if (floats(a) !== floats(b)) continue;
+    if (cut(ra, rb)) add('over', a, 'on ' + name(b) + ' "' + text(b) + '"');
+  }
+  // over: text leaves drawn on a control they are not part of
+  root.querySelectorAll('span, b, strong, em, small, p, div, li, h1, h2, h3, h4, label').forEach((el) => {
+    if (el.children.length || !el.textContent.trim()) return;
+    const r = shown(el); if (!r) return;
+    ctl.forEach(([c, rc]) => {
+      if (c.contains(el) || el.contains(c) || (c.labels && [...c.labels].some((l) => l.contains(el)))) return;
+      if (floats(c) !== floats(el)) return;
+      if (c.matches('.house-fold-abs') && el.matches('.house-fold-pad') && c.parentElement === el.parentElement) return;   // the fold button IS its heading's tap area
+      if (cut(r, rc)) add('over', el, 'text on ' + name(c) + ' "' + text(c) + '"'); });
+  });
+  // label: its text beside (left, same row) or above its control, within a short reach
+  root.querySelectorAll('label').forEach((l) => {
+    const c = l.control; if (!c || l.contains(c) || /^(checkbox|radio|file|hidden)$/.test(c.type)) return;
+    const rl = shown(l), rc = shown(c); if (!rl || !rc) return;
+    const above = rl.bottom <= rc.top + 4 && rc.top - rl.bottom < 24 && rl.left < rc.right && rl.right > rc.left - 8;
+    const beside = rl.right <= rc.left + 4 && rc.left - rl.right < 48 && rl.top < rc.bottom && rl.bottom > rc.top;
+    if (!above && !beside) add('label', l, 'from ' + name(c));
+  });
+  // col: repeated rows (siblings with the same class), the same control class at the same x inside each row
+  const rows = new Map();
+  root.querySelectorAll('[class]').forEach((el) => {
+    const p = el.parentElement; if (!p || !shown(el)) return;
+    const k = el.tagName + '.' + String(el.className).trim().split(/\s+/)[0];
+    const sib = Array.from(p.children).filter((x) => x.tagName + '.' + String(x.className).trim().split(/\s+/)[0] === k);
+    if (sib.length < 2 || sib[0] !== el) return;
+    rows.set(el, sib);
+  });
+  rows.forEach((sib) => {
+    if (sib.some((s) => s.querySelector('[class]') === null)) return;
+    const xs = new Map();
+    sib.forEach((s) => {
+      const sr = s.getBoundingClientRect();
+      s.querySelectorAll(':scope > button, :scope > input, :scope > select, :scope > .btn, :scope > * > button, :scope > * > input, :scope > * > select').forEach((c) => {
+        const r = shown(c); if (!r) return;
+        // the same control = the same kind and the same words (numbers aside): Amend down a list, not Dogs beside Litters
+        const k = c.tagName + '.' + String(c.className).trim().split(/\s+/)[0] + '|' + (c.getAttribute('aria-label') || c.textContent || c.value || '').replace(/\d+/g, '#').replace(/:.*$/, '').trim().slice(0, 24);
+        (xs.get(k) || xs.set(k, []).get(k)).push({ x: Math.round(r.left - sr.left), xr: Math.round(sr.right - r.right), c });
+      });
+    });
+    xs.forEach((v, k) => {
+      if (v.length < 2) return;
+      // several of one kind in a row (whatever their words): chips that flow, not a column
+      const kind = k.split('|')[0], per = new Map();
+      xs.forEach((w, kk) => { if (kk.split('|')[0] !== kind) return; w.forEach((o) => { const row = sib.find((s) => s.contains(o.c)); per.set(row, (per.get(row) || 0) + 1); }); });
+      if ([...per.values()].some((n) => n > 1)) return;
+      const lo = Math.min(...v.map((o) => o.x)), hi = Math.max(...v.map((o) => o.x));
+      const rlo = Math.min(...v.map((o) => o.xr)), rhi = Math.max(...v.map((o) => o.xr));   // right-aligned at the row's end is a column too
+      if (hi - lo > 2 && rhi - rlo > 2) add('col', v.find((o) => o.x === hi).c, k + ' at ' + lo + '…' + hi + 'px across ' + v.length + ' rows');
+    });
+  });
+  // one line per thing (an element can trip several rules: keep the first per rule)
+  const seen = new Set();
+  return out.filter((o) => { const k = o.rule + '|' + o.el + '|' + o.text + '|' + o.got; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+module.exports = { usabilityInPage };
