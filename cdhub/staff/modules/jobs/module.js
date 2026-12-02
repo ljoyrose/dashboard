@@ -717,7 +717,7 @@
         var unit = t.amount_unit ? 'Amount (' + t.amount_unit + ')' : 'Amount';
         var rowsOf = r.items.map(function (x) {
           var s = { id: x.id, label: labels[r.target + '|' + x.id] || x.id, rid: null, done: false };
-          s.box = h('input', { type: 'checkbox', value: x.id, checked: x.open, onchange: function () { count(); } });
+          s.box = h('input', { type: 'checkbox', value: x.id, checked: x.open, 'aria-label': s.label + ': ' + dueLine(x), onchange: function () { count(); } });
           s.state = h('span', { class: 'dog-at', 'data-due-state': '1', text: dueLine(x) });
           s.amt = a.amount ? h('input', { class: 'inp due-amt', inputmode: 'decimal', 'aria-label': unit + ': ' + s.label, placeholder: unit, oninput: function () { s.rid = null; } }) : null;
           s.row = h('div', { class: 'due-row', 'data-due-item': x.id }, [h('label', { class: 'job-dog' }, [s.box, h('span', { text: s.label }), s.state])].concat(s.amt ? [s.amt] : []));
