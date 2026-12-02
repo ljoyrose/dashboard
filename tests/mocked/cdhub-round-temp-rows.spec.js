@@ -48,6 +48,11 @@ for (const width of [360, 412, 860, 1440]) {
         expect(g.min[0].t, 'wide: one line per slot').toBeLessThan(g.sl[0].b);
       }
     }
+    // the boxes never move when the status or the photo button changes (a long status, a status gone, no photo button)
+    const boxes = () => page.evaluate(() => Array.from(document.querySelectorAll('.tmp input.tmin, .tmp input.tmax')).map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }));
+    const before = await boxes();
+    await page.evaluate(() => { document.querySelectorAll('.tmp .tmsg').forEach((m, i) => { m.textContent = i % 2 ? '' : 'Saved 16:00 · max lower than min, tell the owner'; }); document.querySelectorAll('.tmp .tphoto').forEach((p, i) => { if (i % 2) p.remove(); else p.innerHTML = '<span class="mut">Photo waiting to send</span>'; }); });
+    expect(await boxes(), 'min and max keep their place and width when the status or photo changes').toEqual(before);
     const photo = await page.evaluate(() => Array.from(document.querySelectorAll('.tmp .tphoto')).map((e) => Math.round(e.getBoundingClientRect().left)));
     if (width >= 480) expect(new Set(photo).size, 'the photo column is in the same place on every card').toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
