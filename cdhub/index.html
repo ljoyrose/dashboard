@@ -564,8 +564,9 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
  .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
 }
-/* narrow (a phone, or a folding phone closed): the label on its own line, min and max side by side, then status and photo */
-@media screen and (max-width:479px){
+/* narrow (a phone, a folding phone closed, or its inner screen up to 719px): the label on its own line, min and max side by
+   side, then status and photo. 2 Dec 2026: at 600px the one-line row left the status about 24px and Empty stood 43px wide. */
+@media screen and (max-width:719px){
  .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}
  .tmp>.tmsg{grid-column:1}.tmp>.tphoto{grid-column:2;justify-self:start}

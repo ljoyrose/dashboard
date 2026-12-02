@@ -41,7 +41,7 @@ for (const width of [360, 412, 860, 1440]) {
       expect(right, 'nothing runs off the card').toBeLessThanOrEqual(g.right);
       if (g.ph.length) expect(g.ph[0].l, 'the photo button is never before the min box').toBeGreaterThanOrEqual(g.min[0].l);
       expect(g.sl[1].t, 'pm comes below the whole am row').toBeGreaterThanOrEqual(Math.max(g.min[0].b, g.max[0].b, g.msg[0].b, g.ph.length ? g.ph[0].b : 0));
-      if (width < 480) {
+      if (width < 720) {
         expect(g.min[0].t, 'narrow: the label is on its own line').toBeGreaterThanOrEqual(g.sl[0].b);
         expect(g.max[0].t, 'narrow: min and max side by side').toBe(g.min[0].t);
       } else {
@@ -54,7 +54,7 @@ for (const width of [360, 412, 860, 1440]) {
     await page.evaluate(() => { document.querySelectorAll('.tmp .tmsg').forEach((m, i) => { m.textContent = i % 2 ? '' : 'Saved 16:00 · max lower than min, tell the owner'; }); document.querySelectorAll('.tmp .tphoto').forEach((p, i) => { if (i % 2) p.remove(); else p.innerHTML = '<span class="mut">Photo waiting to send</span>'; }); });
     expect(await boxes(), 'min and max keep their place and width when the status or photo changes').toEqual(before);
     const photo = await page.evaluate(() => Array.from(document.querySelectorAll('.tmp .tphoto')).map((e) => Math.round(e.getBoundingClientRect().left)));
-    if (width >= 480) expect(new Set(photo).size, 'the photo column is in the same place on every card').toBe(1);
+    if (width >= 720) expect(new Set(photo).size, 'the photo column is in the same place on every card').toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
