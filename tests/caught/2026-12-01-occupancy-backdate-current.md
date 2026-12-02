@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A dated move later than the latest placement of the dog must still become its room, or the import would leave the dog in an old room | node test in cdhub-write/tests/occupancy-backdate.test.js: an owner dated occupancy row later than the latest placement becomes the current room @regression |

@@ -955,8 +955,13 @@ var TABLES = {
 
   // ---------------------------------------------------------------- occupancy
   // Where each dog is. LIVE table (BLD-occupancy.csv, header checked 15 Oct). EXISTING column names only.
-  // A move APPENDS a new row (subject_id, area_id, moved_in = today). moved_out is NEVER written and no
-  // existing row is ever edited: the current room is the row with the latest moved_in.
+  // A move APPENDS a new row (subject_id, area_id, moved_in = today). No existing row is ever edited: the current
+  // room is the row with the latest moved_in.
+  // Past stays (1 Dec 2026, Import missing records, Location tab): the OWNER may also send moved_in (and moved_out),
+  // YYYY-MM-DD. Anyone else sending either is refused (OWNER_ONLY_FIELD). A moved_in before the dog's latest moved_in
+  // is a past stay: saved closed (moved_out = moved_in when blank), so it is never the latest row and never changes the
+  // dog's room. A moved_in after the latest is a move as usual (it becomes the room; no moved_out). A stay that would
+  // cover a day another stay of the dog already covers is refused (STAY_OVERLAP). See occupancyDated_.
   // Own switch (TABLE_ON_occupancy), OFF by default. Occupancy moves go straight in for every staff code
   // (12 Nov 2026). MOVES_QUEUE_UNTIL and MODE_occupancy are ignored for moves. Corrections on other tables may still queue.
   // There is no corrects_id column here, so a wrong room is fixed by moving the dog again.
@@ -983,14 +988,18 @@ var TABLES = {
     input: {
       subject_id: { type: 'ref', lookup: 'subject', required: true },
       area_id:    { type: 'ref', lookup: 'area', required: true },
-      classification_note: { type: 'text' }   // the reason given for a move over the room's limit
+      classification_note: { type: 'text' },   // the reason given for a move over the room's limit
+      moved_in:   { type: 'date' },   // OWNER only (ownerOnlyInput): a dated stay; blank = today
+      moved_out:  { type: 'date' }    // OWNER only: the last day of a past stay; needs moved_in
     },
-    // same dog into the same room twice on one day is a repeat tap, not a second move
+    ownerOnlyInput: ['moved_in', 'moved_out'],
+    // same dog into the same room twice on one day is a repeat tap, not a second move (the day is moved_in when sent)
     dupKey: ['subject_id', 'area_id'], dupTimeCol: null, dupDayCol: 'moved_in',
-    stamp: function (row, ctx) { row.moved_in = ctx.today; },
+    stamp: function (row, ctx) { if (!row.moved_in) row.moved_in = ctx.today; },
     checkRow: function () {},
-    checkAgainst: function (clean, records, errors) {
-      if (errors.subject_id || errors.area_id) return;
+    checkAgainst: function (clean, records, errors, ctx) {
+      if (errors.subject_id || errors.area_id || errors.moved_in || errors.moved_out) return;
+      if (clean.moved_in || clean.moved_out) { if (occupancyDated_(clean, records, errors, ctx || {})) return; }
       var cur = occupancyLatest_(records, clean.subject_id);
       if (!cur) return;
       if (permanentlyGone_(cur)) {
@@ -1674,6 +1683,76 @@ function occupancyLatest_(records, subjectId) {
     if (best === null || key > bestKey || (key === bestKey && i >= bestIdx)) { best = r; bestKey = key; bestIdx = i; }
   }
   return best;
+}
+
+/**
+ * The occupancy row in force for a dog on a day, as the hub reads it (staff/lib/occupancy.js recordOn + rowOn): the
+ * latest moved_in on or before the day (no moved_in ranks lowest; a tie goes to the later row), unless its moved_out is
+ * before the day. Only a known stay counts: a room, an off-site kind, or collected/deceased. A row with none of these
+ * says the room is not known, and a dated stay may be placed over it without changing any other day.
+ */
+function occupancyStayOn_(rows, day) {
+  var best = null, bestKey = '', bestIdx = -1;
+  for (var i = 0; i < rows.length; i++) {
+    var mi = String(rows[i].moved_in || '').slice(0, 10);
+    if (mi && mi > day) continue;
+    if (best === null || mi > bestKey || (mi === bestKey && i >= bestIdx)) { best = rows[i]; bestKey = mi; bestIdx = i; }
+  }
+  if (!best) return null;
+  var mo = String(best.moved_out || '').slice(0, 10);
+  if (mo && mo < day) return null;
+  return (best.area_id || best.off_site_kind || permanentlyGone_(best)) ? best : null;
+}
+
+function nextDay_(iso) {
+  var d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + 1));
+  return d.toISOString().slice(0, 10);
+}
+
+var OCC_STAY_MAX_DAYS_ = 3660;   // one dated past stay: at most about ten years
+
+/**
+ * An OWNER's dated occupancy add (moved_in and/or moved_out sent). Checks it and marks a past stay closed. Returns true
+ * when it is a past stay (the usual "already in that room" and "no longer on site" checks do not apply: it never moves
+ * the dog). Throws STAY_OVERLAP when it would cover a day the dog already has a stay for.
+ */
+function occupancyDated_(clean, records, errors, ctx) {
+  var today = String(ctx.today || ''), mi = clean.moved_in, mo = clean.moved_out;
+  if (!mi) { errors.moved_out = 'A moved-out date needs a moved-in date.'; return true; }
+  if (today && mi > today) { errors.moved_in = 'That date is in the future.'; return true; }
+  if (mo && mo < mi) { errors.moved_out = 'The moved-out date is before the moved-in date.'; return true; }
+  if (mo && today && mo > today) { errors.moved_out = 'That date is in the future.'; return true; }
+  var mine = records.filter(function (r) { return r.subject_id === clean.subject_id; });
+  var latest = occupancyLatest_(mine, clean.subject_id), lastIn = latest ? String(latest.moved_in || '').slice(0, 10) : '';
+  if (latest && !lastIn) { errors.moved_in = 'This dog\'s room on file has no moved-in date, so a dated stay cannot be placed before or after it.'; return true; }
+  var clash = null, day;
+  if (latest && mi < lastIn) {
+    // a past stay: closed, so it is never the latest row and the dog's room stays as it is
+    if (!mo) mo = clean.moved_out = mi;
+    var n = 0;
+    for (day = mi; day <= mo; day = nextDay_(day)) {
+      if (++n > OCC_STAY_MAX_DAYS_) { errors.moved_out = 'A past stay can be at most ' + OCC_STAY_MAX_DAYS_ + ' days.'; return true; }
+      clash = occupancyStayOn_(mine, day);
+      if (clash) throw occupancyClash_(clash, day, clean);
+    }
+    return true;
+  }
+  if (latest && mi === lastIn && mi !== today) { errors.moved_in = 'This dog already has a move on that day, so a dated move cannot be placed there.'; return true; }
+  // the newest stay: a move as usual (it becomes the dog's room), so it has no moved-out date
+  if (mo) { errors.moved_out = 'Only a stay before the dog\'s latest move can have a moved-out date.'; return true; }
+  mine.forEach(function (r) {
+    var rmo = String(r.moved_out || '').slice(0, 10);
+    if (!clash && rmo && rmo >= mi && (r.area_id || r.off_site_kind || permanentlyGone_(r))) clash = r;
+  });
+  if (clash) throw occupancyClash_(clash, mi, clean);
+  return false;
+}
+
+function occupancyClash_(row, day, clean) {
+  var same = row.area_id && row.area_id === clean.area_id;
+  var msg = same ? 'This dog is already recorded in that room on ' + day + '. Nothing was saved.'
+    : 'This dog already has a stay recorded on ' + day + ' (' + (row.area_id || row.off_site_kind || 'off site') + '). Nothing was saved.';
+  return err_('STAY_OVERLAP', msg, { fields: { moved_in: msg } });
 }
 
 /**

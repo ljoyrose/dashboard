@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A dated room stay could be laid over a stay already on file, cutting short the room the records show for the days after it | node test in cdhub-write/tests/occupancy-backdate.test.js: a dated occupancy stay that overlaps a stay already on file for that dog is refused @regression |
