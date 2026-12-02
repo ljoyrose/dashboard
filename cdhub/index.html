@@ -6596,6 +6596,7 @@ function hubStopSending(){ hubStop=true; if(hubTimer){ clearTimeout(hubTimer); h
 function hubDelivered(item,j){
  var f=item.body.fields||{};
  medsImportDelivered(item,j);
+ if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
   var date=String(f.period_start).slice(0,10), slot=String(f.period_start).slice(11,13)==='12'?'pm':'am', th=f.thermometer_id||'';
   var multi=roundThermos(f.area_id,date).length>1, k=roundKey(date,f.area_id), cur=ROUND[k]||(ROUND[k]={areaId:f.area_id,date:date,access:''});
@@ -7854,6 +7855,12 @@ document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?
  if(!medsImportOwner()) return;
  (window.BLDMedsImportUI?Promise.resolve():BLDLazy.load(['meds-import-ui.js'])).then(function(){ BLDMedsImportUI.setContext(medsImportV); return BLDMedsImportUI.open(); })
   .catch(function(){ var m=document.getElementById('medsMsg'); if(m) m.textContent='The import could not load. Try again.'; }); });
+/* Per-dog health check (3 Dec 2026): "Check this dog" under the dog card's Health check line (the BLDDogJobsExtra hook,
+   chained to any other), opening health-check-ui.js on first tap. */
+(function(prev){ window.BLDDogJobsExtra=function(dog,key){ var o=''; if(typeof prev==='function'){ try{ o=String(prev(dog,key)||''); }catch(e){ o=''; } }
+ return (key==='healthcheckall'&&o.indexOf('data-hc-open')<0?'<button type="button" class="dj-extra-btn" data-hc-open="'+esc(dog)+'">Check this dog</button>':'')+o; }; })(window.BLDDogJobsExtra);
+document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-hc-open]'):null; if(!b) return; e.preventDefault();
+ BLDLazy.load(['health-check-ui.js']).then(function(){ return BLDHealthCheckUI.open({dogId:b.getAttribute('data-hc-open')}); }).catch(function(){ b.textContent='Could not open: try again'; }); });
 /* Daily records (the owner 17 Nov 2026): one calendar per daily job at the top of Compliance, green when done; "Done today"
    saves one whole-site record (every dog for a per-dog job). Which jobs show is the owner's rows (BLDJobCal). */
 var JCAL={ym:''};

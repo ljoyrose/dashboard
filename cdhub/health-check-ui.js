@@ -4,8 +4,9 @@
  *   BLDHealthCheckUI.open({dogId})   the panel for one dog: "All fine: save" in one tap; "Something's not right" shows the
  *                                    points (all ticked = normal; untick one = not normal), then a note (needed) and Take
  *                                    photo / Choose file, shown only once a point is unticked
- *   BLDHealthCheckUI.setContext(fn)  optional: () -> {T, dogs, today, send, rid, pqAdd, owner, roomName}; by default the
- *                                    hub's own (T, CD.dogs, todayISO, sinkSend, sinkRid, pqAdd)
+ *   BLDHealthCheckUI.setContext(fn)  optional: () -> {T, dogs, today, send, rid, pqAdd, owner, roomName, photoWaits}; by
+ *                                    default the hub's own (T, CD.dogs, todayISO, sinkSend, sinkRid, pqAdd). photoWaits false:
+ *                                    the page cannot send a photo after a save that waited (the staff page), so it says so
  *   BLDHealthCheckUI.delivered(item, j)  a save that waited on this phone has gone: its photos join the saved row (for the
  *                                    page's hubDelivered to call)
  * The save is health_check_all for that dog (add_site), as the one-tap round. A photo goes through the photo outbox
@@ -17,6 +18,8 @@
   var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var NEED_NOTE = 'Say what is not normal and what was done.';
   var PDF_MAX_B64 = 1800000;
+  /* this file's own folder, so health-check.js loads from the hub and from the staff page (cdhub/staff/) alike */
+  var BASE = (document.currentScript && document.currentScript.src) ? document.currentScript.src.replace(/[^\/]*$/, '') : '';
 
   function str(v) { return String(v == null ? '' : v).trim(); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -36,7 +39,7 @@
   function lib() {
     if (root.BLDHealthCheck) return Promise.resolve(root.BLDHealthCheck);
     return new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = 'health-check.js';
+      var s = document.createElement('script'); s.src = BASE + 'health-check.js';
       s.onload = function () { root.BLDHealthCheck ? ok(root.BLDHealthCheck) : no(new Error('health-check.js')); };
       s.onerror = function () { no(new Error('health-check.js')); };
       document.head.appendChild(s);
@@ -56,7 +59,9 @@
   function healthType(T, day) {
     var types = T['BLD-check_type.csv'] || [], R = root.BLDCheckRules;
     if (R && R.typeInForce) return R.typeInForce(types, 'health_check_all', day);
-    return types.filter(function (t) { return str(t.type_key) === 'health_check_all'; }).pop() || null;
+    var best = null;   /* no rules helper on this page (the staff page): the row in force, as BLDCheckRules.typeInForce */
+    types.forEach(function (t) { var f = str(t.effective_from); if (str(t.type_key) === 'health_check_all' && f && f <= day && (!best || f >= str(best.effective_from))) best = t; });
+    return best && str(best.active).toLowerCase() === 'false' ? null : best;
   }
 
   function css() {
@@ -115,7 +120,7 @@
     var off = notNormal(), n = S.points.length, safeVideo = /^https:\/\//i.test(S.video) ? S.video : '';
     var h = '<div class="hck-in" role="dialog" aria-modal="true" aria-labelledby="hckT"><div class="hck-h"><button type="button" class="btn" data-hck-close aria-label="Close">×</button>'
       + '<h2 id="hckT">' + esc(S.dog.name || 'Dog') + ': health check</h2></div><div class="hck-b">'
-      + '<div class="hck-row">' + (S.room ? '<span class="hck-sub" data-k="hck-room">Room: ' + esc(S.room) + '</span>' : '') + '</div>'
+      + (S.room ? '<div class="hck-row"><span class="hck-sub" data-k="hck-room">Room: ' + esc(S.room) + '</span></div>' : '')
       + '<div class="hck-row"><b data-k="hck-day">Check for ' + esc(longDay(S.today)) + '</b><span class="hck-sub" data-k="hck-who">Done by ' + (S.owner ? 'Owner' : 'Staff') + '</span></div>';
     if (S.sop || safeVideo) h += '<details data-k="hck-about"><summary>About this check</summary>' + (S.sop ? '<p>' + esc(S.sop) + '</p>' : '')
       + (safeVideo ? '<a href="' + esc(safeVideo) + '" target="_blank" rel="noopener">Watch the video</a>' : '') + '</details>';
@@ -202,9 +207,9 @@
       if (r && r.ok === false && r.code === 'DUPLICATE') { S.done = true; draw(); say('Saved (already in the records).'); return; }
       if (r && r.kept) {
         S.done = true;
-        var kept = !files.length || keepProof(r.requestId || rid, files);
+        var kept = !files.length || (c.photoWaits !== false && keepProof(r.requestId || rid, files));
         draw();
-        say('Waiting on this phone: it is sent when there is signal.' + (files.length ? (kept ? ' The photo goes with it.' : ' The photo could not be kept on this phone; add it again once it is saved.') : ''));
+        say('Waiting on this phone: it is sent when there is signal.' + (files.length ? (kept ? ' The photo goes with it.' : (c.photoWaits === false ? ' The photo is not sent with a save that waits: take it again once this is saved.' : ' The photo could not be kept on this phone; add it again once it is saved.')) : ''));
         return;
       }
       draw();

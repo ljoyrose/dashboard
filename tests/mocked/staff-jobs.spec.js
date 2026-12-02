@@ -911,6 +911,56 @@ test('Exercise all dogs: one tap = one line for every dog on site; the tick show
   await oneLineTap(page, 'exercise_all', 'Exercise and play: all dogs');
 });
 
+test("Health check all dogs: Check one dog opens the hub's health check for the dog picked; All fine saves for that dog only @live", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const job = J('health_check_all', 'Health check: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+  const sent = await setup(page, { check_type: TYPES.concat([job]) });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="health_check_all"]');
+  expect(await page.evaluate(() => !!window.BLDHealthCheckUI)).toBe(false);   // loaded on first use only
+  await card.getByRole('button', { name: 'Check one dog: health check' }).click();
+  await card.locator('[data-hc-pick] button').click();
+  await expect(card.locator('[data-hc-pick] .msg')).toHaveText('Pick a dog.');
+  await card.getByRole('combobox', { name: 'Dog to check' }).selectOption('dog-2');
+  await card.getByRole('button', { name: 'Open the check' }).click();
+  const p = page.locator('.hck[data-k="health-check"]');
+  await expect(p.getByRole('heading', { name: 'Pretend B: health check' })).toBeVisible();
+  await expect(p.locator('[data-k="hck-room"]')).toHaveText('Room: R1');
+  await expect(p.locator('[data-k="hck-who"]')).toHaveText('Done by Staff');
+  const small = await page.evaluate(() => [...document.querySelectorAll('[data-job="health_check_all"] button, [data-job="health_check_all"] select, .hck button')]
+    .filter((b) => b.offsetParent && b.getBoundingClientRect().height < 44).map((b) => b.textContent.trim().slice(0, 30)));
+  expect(small).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await p.locator('[data-hck-fine]').click();
+  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{2}:\d{2} · all fine\.$/);
+  const s = sent.filter((b) => b.table === 'check_log');
+  expect(s.map((b) => [b.action, b.fields])).toEqual([['add_site', { check_type_id: 'cty-health_check_all', outcome: 'ok', how_recorded: 'tapped', dog_ids: 'dog-2' }]]);
+});
+
+test('Check one dog on the staff page: a point not normal with a note and a photo saves the dog concern, then the photo and its link', async ({ page }) => {
+  const job = J('health_check_all', 'Health check: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+  const sent = await setup(page, { check_type: TYPES.concat([job]) });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="health_check_all"]');
+  await card.getByRole('button', { name: 'Check one dog: health check' }).click();
+  await card.getByRole('combobox', { name: 'Dog to check' }).selectOption('dog-1');
+  await card.getByRole('button', { name: 'Open the check' }).click();
+  const p = page.locator('.hck[data-k="health-check"]');
+  await p.locator('[data-hck-flag]').click();
+  await p.locator('[data-hck-pt="eyes"]').uncheck();
+  await p.locator('[data-hck-note]').fill('Runny left eye.');
+  await p.locator('[data-k="hck-photo"] input[data-hck-file]').first().setInputFiles({ name: 'eye.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await expect(p.locator('[data-k="hck-files"]')).toContainText('eye.jpg');
+  await p.locator('[data-hck-save]').click();
+  await expect(p.locator('[data-hck-msg]')).toContainText('concern: Eyes');
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+  const check = sent.find((b) => b.table === 'check_log');
+  expect(check.fields).toEqual({ check_type_id: 'cty-health_check_all', outcome: 'ok', how_recorded: 'tapped', dog_ids: 'dog-1', exceptions: 'dog-1:concern:Not normal: Eyes. Runny left eye.' });
+  expect(sent.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', name: 'eye.jpg' });
+  expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-' + (sent.indexOf(check) + 1), role: 'evidence', to_table: 'files' });
+});
+
 test('one line for all dogs: untick a dog left out under Dogs, and only the ticked dogs are sent', async ({ page }) => {
   const job = J('health_check_all', 'Health check: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
   const sent = await setup(page, { check_type: TYPES.concat([job]) });
