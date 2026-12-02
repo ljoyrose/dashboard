@@ -630,6 +630,9 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .map .scroll{border:0}
 .map svg{display:block;min-width:1180px}
 @media (max-width:544px){header.top{position:static}}
+/* THE CHIPS STICK UNDER THE WHOLE HEADER (2 Dec 2026, usability guard: with "Acting as" showing the header is taller than
+   56px, and once scrolled the chip row covered that line). --hub-head-h is the header's real height. Screen only. */
+@media screen{.hchips{top:var(--hub-head-h,var(--house-head,56px))}}
 
 
 .dc .dc-top{display:flex;gap:10px;align-items:flex-start;padding:10px 12px 8px}
@@ -6473,6 +6476,11 @@ var ACTING_SAID={off:'Saving is switched off on this device. Nothing is saved un
  none:'No one is saving on this device now. A save will ask for a staff code.'};
 function actingNote(t){ var el=document.querySelector('[data-acting-note]'); if(!el) return; el.textContent=t||'';
  clearTimeout(ACTING_TIMER); if(t) ACTING_TIMER=setTimeout(function(){ el.textContent=''; },12000); }
+(function(){ var h=document.querySelector('header.top'), a=document.getElementById('actingAs'); if(!h) return;
+ /* the header box is a fixed 56px; the "Acting as" line hangs below it, so the real height is the lowest of the two */
+ var set=function(){ var t=h.getBoundingClientRect().top, b=Math.max(h.getBoundingClientRect().bottom,a&&!a.hidden&&a.offsetHeight?a.getBoundingClientRect().bottom:0);
+  document.documentElement.style.setProperty('--hub-head-h',Math.round(b-t)+'px'); };
+ set(); if(window.ResizeObserver){ var ro=new ResizeObserver(set); ro.observe(h); if(a) ro.observe(a); } })();
 function actingDraw(on){
  var box=document.getElementById('actingAs'); if(!box||!ACTING_TEXT) return;
  if(on===undefined) on=document.documentElement.classList.contains('cd-in');
