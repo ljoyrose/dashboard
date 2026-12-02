@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A new install had no starter file.types row, so a medicines import could not keep its CSV file as proof | node test in cdhub-write/tests/files.test.js: the starter file rows for a new install let a CSV be kept as proof; a file.types row without text/csv refuses it @regression |
