@@ -1,0 +1,104 @@
+/*!
+ * BLDMedCourse - a medicine course is a PLAN, not doses (owner 1 Dec 2026: "start today, give med A twice daily for 7 days").
+ * A course row (BLD-med_course) says what, how much, the set times of day, the start date and how many days (or an end
+ * date). Each planned dose is a slot "YYYY-MM-DDTHH:MM" (UK time). A slot is recorded by a dispense row with the course's
+ * id and that slot in planned_at: outcome given, late or not_given. A slot with no row is missed once it is more than the
+ * owner's meds.missed_after_minutes (default 120) past its time. A change to a course is a new row (corrects_id); a stop
+ * early is a new row with end_reason and end_on. Reads and works out only; the page saves.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.BLDMedCourse = factory();
+}(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  function str(v) { return String(v == null ? '' : v).trim(); }
+  function addDays(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function times(c) { return str(c.times).split('|').map(str).filter(function (t) { return TIME_RE.test(t); }).sort(); }
+
+  /** The last day of the course: end_on, else start_on + days - 1. '' when neither is set. */
+  function lastDay(c) {
+    var start = str(c.start_on), end = str(c.end_on), days = parseInt(c.days, 10);
+    if (end) return end;
+    if (start && days > 0) return addDays(start, days - 1);
+    return '';
+  }
+
+  /** Every planned slot, in order. A stopped course ends at its end_on. */
+  function slots(c) {
+    var start = str(c.start_on), last = lastDay(c), ts = times(c), out = [];
+    if (!start || !last || !ts.length || last < start) return out;
+    for (var d = start, n = 0; d <= last && n < 400; d = addDays(d, 1), n++) {
+      ts.forEach(function (t) { out.push(d + 'T' + t); });
+    }
+    return out;
+  }
+
+  /** Courses in force for one dog: the newest row of each chain (a row nothing corrects). */
+  function current(rows, dogId) {
+    var gone = {};
+    (rows || []).forEach(function (r) { if (r.corrects_id) gone[r.corrects_id] = 1; });
+    return (rows || []).filter(function (r) { return r.subject_id === dogId && !gone[r.id]; });
+  }
+
+  /** The first row of a course's chain: doses point at it, so a changed course keeps its doses. */
+  function rootId(rows, c) {
+    var byId = {}, cur = c, n = 0;
+    (rows || []).forEach(function (r) { byId[r.id] = r; });
+    while (cur && cur.corrects_id && byId[cur.corrects_id] && n++ < 50) cur = byId[cur.corrects_id];
+    return cur ? cur.id : c.id;
+  }
+
+  /**
+   * Each slot with its state: given, late, not_given, missed (no record, more than missedMin past), due (today, not
+   * recorded yet), later (a later day) or stopped (after a stop early). now = 'YYYY-MM-DDTHH:MM' UK time.
+   */
+  function plan(c, doses, now, missedMin, courseId) {
+    var id = courseId || c.id, rec = {}, stopped = !!str(c.end_reason);
+    (doses || []).forEach(function (r) {
+      if (r.course_id !== id || !r.planned_at || r.corrected) return;
+      rec[str(r.planned_at).slice(0, 16)] = r;
+    });
+    var limit = missedMin > 0 ? missedMin : 120, today = str(now).slice(0, 10);
+    var full = slots(Object.assign({}, c, stopped ? { end_on: '' } : {}));
+    return full.map(function (at) {
+      var r = rec[at], st;
+      if (r) st = r.outcome === 'not_given' ? 'not_given' : r.outcome === 'late' ? 'late' : 'given';
+      else if (minutes(now) - minutes(at) > limit) st = stopped && at.slice(0, 10) > str(c.end_on) ? 'stopped' : 'missed';
+      else if (stopped) st = 'stopped';   // a stop early takes every slot not yet given off the list
+      else if (at.slice(0, 10) === today || at < now) st = 'due';
+      else st = 'later';
+      return { at: at, st: st, dose: r || null };
+    });
+  }
+
+  function minutes(at) { var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(str(at)); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60000 : 0; }
+
+  /** "7 of 14 given", the next slot not yet recorded, and how many were missed or not given. */
+  function progress(p) {
+    var given = 0, missed = 0, next = null, live = 0;
+    p.forEach(function (s) {
+      if (s.st !== 'stopped') live++;
+      if (s.st === 'given' || s.st === 'late') given++;
+      if (s.st === 'missed' || s.st === 'not_given') missed++;
+      if (!next && (s.st === 'due' || s.st === 'later')) next = s.at;
+    });
+    return { given: given, total: live, missed: missed, next: next };
+  }
+
+  /** The owner's rule meds.missed_after_minutes in force on a day, else 120. */
+  function missedAfter(rules, day) {
+    var best = null;
+    (rules || []).forEach(function (r) {
+      if (str(r.rule_key) !== 'meds.missed_after_minutes') return;
+      var from = str(r.effective_from); if (from && from > day) return;
+      if (str(r.to_date) && str(r.to_date) < day) return;
+      if (!best || from > str(best.effective_from)) best = r;
+    });
+    var n = best ? parseInt(best.value, 10) : NaN;
+    return n > 0 ? n : 120;
+  }
+
+  return { slots: slots, plan: plan, progress: progress, current: current, rootId: rootId, lastDay: lastDay, times: times, missedAfter: missedAfter, TIME_RE: TIME_RE };
+}));

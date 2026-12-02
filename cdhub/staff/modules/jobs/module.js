@@ -63,11 +63,17 @@
     function moves() { c.go('mv/' + tag); }
     host.textContent = 'Loading...';
     BLDChecks.register(c.save);
+    if (c.addTable) c.addTable('dispense', { label: 'Medicines given', file: 'BLD-dispense.csv', fields: {
+      subject_id: { type: 'ref', lookup: 'subject', required: true, label: 'Dog' }, given_on: { type: 'date', required: true, label: 'Date' },
+      product: { type: 'text', required: true, label: 'Medicine' }, dose_volume: { type: 'text', required: true, label: 'Dose' }, route: { type: 'text', label: 'Route' },
+      source: { type: 'text', label: 'Source' }, note: { type: 'text', label: 'Note' }, course_id: { type: 'text', label: 'Course' }, planned_at: { type: 'text', label: 'Planned' },
+      outcome: { type: 'enum', values: ['given', 'late', 'not_given'], label: 'Outcome' }, outcome_reason: { type: 'text', label: 'Why not given' }, prescription_id: { type: 'text', label: 'Prescription' } } });
     // 22 Nov 2026: the lists are shared for the session (save library), the job records are always read fresh, and the
     // whole wait gives up after 45 s with Try again (shell limit).
     (c.limit || function (p) { return p; })(Promise.all([c.data(), c.readOptional('check_type'), c.readOptional('check_log'), tag ? c.readOptional('qr_tag') : { ok: true, rows: [] }, c.readOptional('litter'), c.readOptional('check_field'), c.readOptional('breeding_rule'), c.readOptional('check_setting'),
       tag ? c.readOptional('area_capacity') : { ok: true, rows: [] }, tag ? c.readOptional('area_access') : { ok: true, rows: [] }, tag ? c.readOptional('weight') : { ok: false, rows: [] },
-      c.readOptional('links')]), host, function () { open(host, c); }).then(function (v) {
+      c.readOptional('links'), c.readOptional('med_course'), c.readOptional('dispense')]), host, function () { open(host, c); }).then(function (v) {
+      var medRows = v[v.length - 2] || {}, doseRows = v[v.length - 1] || {};   // 1 Dec 2026: medicine courses (optional; none read = no block)
       var EP = window.BLDEvidencePhoto; if (EP && EP.useRows) EP.useRows((v[6] && v[6].rows) || [], c.today);   // proof spots follow file.types / file.max_bytes
       /* a visitor's records count here only when stamped counts_due true: this screen does not read the visit's grant */
       var d = v[0], typesRead = v[1], logs = (v[2].rows || []).filter(function (l) { return !BLDDue.visitOf(l) || String(l.counts_due).toLowerCase() === 'true'; }), tags = v[3], off = !typesRead.ok || !c.save.banner('check_log').canSave || !d.ok;
@@ -193,7 +199,7 @@
       });
       Object.keys(latestField).forEach(function (k) { var r = latestField[k]; if (isOn(r)) (formOf[r.type_key] = formOf[r.type_key] || []).push(r); });
       Object.keys(formOf).forEach(function (k) { formOf[k].sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0) || String(a.label).localeCompare(String(b.label)); }); });
-      if (tag && !BLDDue.forTarget(types, logs, target, today, null, { rules: rules, settings: settings }).length) { moves(); return; }
+      if (tag && !BLDDue.forTarget(types, logs, target, today, null, { rules: rules, settings: settings }).length && !medDue().length) { moves(); return; }   // a dog with a dose due still shows its jobs screen
 
       host.appendChild(h('h2', { text: title }));
       /* a room's jobs show its capacity too (LD-SC audit, 15 Nov 2026): the rows in force today, the same check as Move dogs */
@@ -627,6 +633,69 @@
           h('div', { class: 'nm', text: m[2] || m[1] })
         ]);
       }
+
+      /* MEDICINES DUE (owner 1 Dec 2026; OVERSEER 13: "a course without due doses showing where staff work is only half the
+         feature"). A course is a plan (med_course); each planned dose for a dog here that has no record yet shows as a card
+         with Given and Not given (a reason). Given after the owner's missed time saves as late. One dispense row per tap,
+         with the course and the slot. Needs read access to med_course and dispense; with none, nothing shows. */
+      var MED_WHY = ['Dog refused', 'Dog was sick', 'Vet said skip', 'None left', 'Dog not on site'];
+      function medNow() {
+        var p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+        return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
+      }
+      function medDue() {
+        var C = window.BLDMedCourse, rows = medRows.rows || [];
+        if (!C || !medRows.ok || !rows.length) return [];
+        var here = {}; (target.dogs || []).forEach(function (x) { here[x.id] = 1; }); if (target.subject_id) here[target.subject_id] = 1;
+        var now = medNow(), miss = C.missedAfter(rules, today), doses = doseRows.rows || [], gone = {}, out = [];
+        doses.forEach(function (r) { if (r.corrects_id) gone[r.corrects_id] = 1; });
+        doses = doses.filter(function (r) { return !gone[r.id]; });
+        Object.keys(here).forEach(function (dog) {
+          C.current(rows, dog).forEach(function (cr) {
+            if (String(cr.end_reason || '').trim()) return;
+            var root = C.rootId(rows, cr), plan = C.plan(cr, doses, now, miss, root);
+            plan.forEach(function (sl, i) { if (sl.at.slice(0, 10) === today && (sl.st === 'due' || sl.st === 'missed')) out.push({ dog: dog, c: cr, root: root, s: sl, n: i + 1, of: plan.length }); });
+          });
+        });
+        return out.sort(function (a, b) { return a.s.at.localeCompare(b.s.at); });
+      }
+      function medCard(m) {
+        var card = h('div', { class: 'card job s-' + (m.s.st === 'missed' ? 'late' : 'due'), 'data-med-slot': m.root + '|' + m.s.at, 'data-dog': m.dog });
+        var msg = h('div', { class: 'msg', role: 'status' });
+        var name = labelOf[m.dog] || ((d.subjects.filter(function (x) { return x.id === m.dog; })[0]) || {}).label || 'Dog';
+        function save(outcome, why, btn) {
+          var f = { subject_id: m.dog, given_on: today, product: m.c.product, dose_volume: m.c.dose_volume, route: m.c.route || '', source: 'staff phone',
+            course_id: m.root, planned_at: m.s.at, outcome: outcome };
+          if (why) f.outcome_reason = why;
+          if (m.c.prescription_id) f.prescription_id = m.c.prescription_id;
+          card.rid = card.rid || c.save.newRequestId();
+          btn.disabled = true; BLDDone.saving(card);
+          c.save.submit('dispense', f, { requestId: card.rid }).then(function (r) {
+            if (!r.ok) { btn.disabled = false; if (r.code !== 'NETWORK') card.rid = null; BLDDone.fail(card, 'Not saved: ' + ((r.fields && r.fields[Object.keys(r.fields)[0]]) || r.message || 'try again.')); return; }
+            doseRows = { ok: true, rows: (doseRows.rows || []).concat([Object.assign({ id: r.id || ('kept-' + card.rid) }, f)]) };
+            say((outcome === 'not_given' ? 'Not given: ' : 'Given: ') + m.c.product + ' for ' + name + (r.status === 'queued' ? ' (waiting for signal)' : ''));
+            draw();
+          });
+        }
+        var given = h('button', { class: 'btn', type: 'button', text: 'Given', 'aria-label': 'Given: ' + m.c.product + ' for ' + name + ' ' + m.s.at.slice(11) });
+        given.onclick = function () { save(m.s.st === 'missed' ? 'late' : 'given', '', given); };
+        var whySel = h('select', { 'aria-label': 'Why not given' }, [h('option', { value: '', text: 'Why not given?' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: w }); })));
+        var notBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Save not given' });
+        var notBox = h('div', { class: 'job-panel', hidden: true }, [whySel, notBtn]);
+        notBtn.onclick = function () { if (!whySel.value) { BLDDone.fail(card, 'Pick why it was not given.'); return; } save('not_given', whySel.value, notBtn); };
+        var notOpen = h('button', { class: 'job-prob', type: 'button', text: 'Not given' });
+        notOpen.onclick = function () { notBox.hidden = !notBox.hidden; if (!notBox.hidden) whySel.focus(); };
+        card.appendChild(h('div', { class: 'job-head' }, [h('div', { class: 'job-txt' }, [
+          h('div', { class: 'nm', text: (m.s.st === 'missed' ? 'Missed ' : 'Due ') + m.s.at.slice(11) + ' · ' + m.c.product }),
+          h('div', { class: 'ds', text: name + ' · ' + m.c.dose_volume + ' · dose ' + m.n + ' of ' + m.of })]), given]));
+        card.appendChild(notOpen); card.appendChild(notBox); card.appendChild(msg);
+        return card;
+      }
+      function medBlock() {
+        var due = medDue(); if (!due.length) return;
+        list.appendChild(h('h3', { class: 'med-due-h', text: 'Medicines due' }));
+        due.forEach(function (m) { list.appendChild(medCard(m)); });
+      }
       function draw() {
         var jobs = BLDDue.forTarget(types, logs, target, today, null, { rules: rules, settings: settings }), freq = byFrequency(jobs);
         jobs.sort(function (a, b) { return (pos(a) - pos(b)) || freq(a, b); });
@@ -648,6 +717,7 @@
           list.appendChild(groupCard(j.group, jobs.filter(function (x) { return x.group === j.group; })));
         });
         screensBefore(1e6);
+        medBlock();
         if (!shown.length) list.appendChild(h('p', { class: 'sub', text: jobs.length ? 'All done.' : 'No jobs set up.' }));
         if (rest > 0) list.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'More', onclick: function () { more = true; draw(); } }));
         if (jobs.length) list.appendChild(earlierBtn('btn quiet job-paper-btn job-earlier-all', 'Earlier: several days', catchUp));
