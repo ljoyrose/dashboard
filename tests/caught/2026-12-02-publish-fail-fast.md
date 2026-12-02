@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A publish run with one failed shard ran all 8 shards to the end and held the one-at-a-time publish queue about 18 minutes more, so the next commit went live later | "the publish gate stops at the first failed shard, and still publishes only when every shard passed @regression" (tests/mocked/ci-guards.spec.js) |
