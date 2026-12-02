@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A dog with no room stay and no birth date counted a never recorded job from the job start, years before the site rule on_site_from, so the count could start before anyone was on site | a dog with no occupancy and no dob counts a never recorded job from site.on_site_from, not earlier (cdhub-write/tests/due.test.js) |

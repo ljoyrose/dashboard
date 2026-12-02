@@ -75,7 +75,7 @@ test('Board jobs site screen lists a dog job done every few days with its due do
   await expect(card.getByRole('checkbox', { checked: true })).toHaveCount(2);
   await expect(card.getByRole('checkbox', { name: 'Dog A' })).not.toBeChecked();   // groomed 2 days ago
   await expect(card.locator('[data-due-item="dog-b"] [data-due-state]')).toHaveText(/\d days late$/);
-  await expect(card.locator('[data-due-item="dog-c"] [data-due-state]')).toHaveText(/\d days late, never recorded$/);   // never groomed: late from the job's start (2 Dec 2026)
+  await expect(card.locator('[data-due-item="dog-c"] [data-due-state]')).toHaveText('Never recorded, due since 29 Jan 2026');   // never groomed: late from the job's start; over 60 days shows the day it became due (2 Dec 2026)
   await card.getByRole('button', { name: 'Done: 2 dogs' }).click();
   await expect(card.locator('[data-due-msg]')).toHaveText('Saved 2 of 2.');
   const r = rows(sent);
@@ -87,6 +87,23 @@ test('Board jobs site screen lists a dog job done every few days with its due do
   await expect(card.locator('[data-due-count]')).toHaveText('All done');
   await expect(card.locator('[data-due-item="dog-b"] [data-due-state]')).toHaveText(/^Saved \d\d:\d\d$/);
   await expect(card.getByRole('button', { name: 'Done: 0 dogs' })).toBeDisabled();
+});
+
+/* The owner 2 Dec 2026: a count of days late only grows; past 60 days the list shows the day it became late instead */
+test('Board jobs due list shows Late since the day it became late for a job 120 days late, and the count for 60 days or fewer @regression @live', async ({ page }) => {
+  const words = (iso) => { const [y, m, d] = iso.split('-').map(Number); return d + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + ' ' + y; };
+  await setup(page, { check_log: [
+    { id: 'clg-a', check_type_id: 'cty-full_groom', subject_id: 'dog-a', outcome: 'ok', taken_at: at(148), happened_at: at(148) },   // every 28 days: late by 120
+    { id: 'clg-b', check_type_id: 'cty-full_groom', subject_id: 'dog-b', outcome: 'ok', taken_at: at(40), happened_at: at(40) },     // late by 12
+    { id: 'clg-c', check_type_id: 'cty-full_groom', subject_id: 'dog-c', outcome: 'ok', taken_at: at(1), happened_at: at(1) }
+  ] });
+  await page.goto('cdhub/staff/#m/jobs');
+  const card = page.locator('[data-due-job="full_groom"]');
+  await card.getByRole('button', { name: 'Full groom: 2 dogs due, 2 late' }).click();
+  await expect(card.locator('[data-due-item="dog-a"] [data-due-state]')).toHaveText('Late since ' + words(londonDay(120 * 86400000)));
+  await expect(card.locator('[data-due-item="dog-b"] [data-due-state]')).toHaveText('12 days late');
+  await expect(card.locator('[data-due-item]').first()).toHaveAttribute('data-due-item', 'dog-a');   // still sorted by the true days late
+  await expect(card.getByRole('checkbox', { name: 'Dog A' })).toHaveAccessibleName('Dog A: Late since ' + words(londonDay(120 * 86400000)));
 });
 
 test('Board jobs weight job sends each dog its own amount, and a ticked dog with no amount is not sent and is named @regression @live', async ({ page }) => {

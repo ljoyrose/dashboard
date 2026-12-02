@@ -31,6 +31,8 @@
   function isOff(v) { return String(v).toLowerCase() === 'false'; }
   function flagOn(v) { var s = String(v == null ? '' : v).trim().toLowerCase(); return s === 'true' || s === 'on' || s === 'yes' || s === '1'; }
   function ymd(v) { var s = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
+  /* a real day: not empty and not the epoch (a blank date read as 0) */
+  function realDay(v) { var s = ymd(v); return s && s > '1970-01-01' ? s : ''; }
   var GONE_STATE = { sold: 1, collected: 1, deceased: 1 };
   var OCCUPIED_KEY = { daily_clean: 1, isolation_clean: 1, iso_clean: 1 };
   var ROOM_ONLY_KEY = { deep_clean: 1, room_disinfected: 1, full_clean: 1, room_emptied: 1 };
@@ -650,14 +652,21 @@
       for (var i = 0; i < dogs.length; i++) { var x = m[dogs[i].id]; if (!x) return undefined; if (!date || x < date) date = x; }
       return date ? { date: date, by: '' } : undefined;
     }
-    /* never recorded: the day the count starts. A whole-site job about dogs: the oldest of each dog's last line or start */
-    function fromDay(start, since) { since = ymd(since); return since && since > start ? since : start; }
+    /* never recorded: the day the count starts. A whole-site job about dogs: the oldest of each dog's last line or start.
+       The owner rule site.on_site_from is the floor: no count starts before it (no arrival and no dob: it starts there),
+       and an empty date or the epoch is never a start (the owner 2 Dec 2026). No rules given: as before. */
+    var floor = realDay(ruleValue(rules, 'site.on_site_from', today));
+    function fromDay(start, since) {
+      start = realDay(start); since = realDay(since);
+      var base = since && since > start ? since : start;
+      return base && floor && floor > base ? floor : base;
+    }
     function countFrom(j) {
       var start = starts[j.type_key] || ymd(j.effective_from);
       if (perDogSite(j) && target.dogs) {
         var m = dogDone[j.type_key] || {}, date = '';
-        liveDogs(j).forEach(function (x) { var y = m[x.id] || fromDay(start, x.since || x.dob); if (!date || y < date) date = y; });
-        return date || start;
+        liveDogs(j).forEach(function (x) { var y = m[x.id] || fromDay(start, x.since || x.dob); if (y && (!date || y < date)) date = y; });
+        return date || fromDay(start, '');
       }
       return fromDay(start, target.since || (target.litter_id ? target.born : '') || (target.subject_id ? target.dob : ''));
     }
@@ -731,6 +740,25 @@
         next_due: status === 'today' && times > 1 ? today : next, days_late: status === 'late' ? daysBetween(next, today) : 0, status: status, reset_by: d ? d.by : '',
         times_per_day: times, done_today: doneToday, never: never };
     });
+  }
+
+  /* More than LATE_CAP days late shows the day it became late, not a count that only grows (the owner 2 Dec 2026).
+     days_late, sorting and counts keep the true number; only the words change. */
+  var LATE_CAP = 60, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dayWords(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m && MON[+m[2] - 1] ? (+m[3]) + ' ' + MON[+m[2] - 1] + ' ' + m[1] : ''; }
+  /** A late job over LATE_CAP days: "Late since 4 Aug 2026", or "Never recorded, due since 4 Aug 2026" when never recorded
+      (the date is its next_due, the day it became late). '' when not late, or LATE_CAP days late or fewer. */
+  function lateSince(job, today) {
+    if (!job || job.status !== 'late') return '';
+    var n = job.days_late != null ? +job.days_late : (job.next_due && ymd(today) ? daysBetween(ymd(job.next_due), ymd(today)) : 0), d = dayWords(job.next_due);
+    if (!(n > LATE_CAP) || !d) return '';
+    return (job.never ? 'Never recorded, due since ' : 'Late since ') + d;
+  }
+  /** The words for a late job: "Late by 12 days" (1 day), or past LATE_CAP days lateSince. '' when not late. */
+  function lateText(job, today) {
+    if (!job || job.status !== 'late') return '';
+    var cap = lateSince(job, today), n = +job.days_late || 0;
+    return cap || ('Late by ' + n + ' day' + (n === 1 ? '' : 's'));
   }
 
   var OPEN_RANK = { late: 0, never: 1, today: 2 };
@@ -809,5 +837,5 @@
     });
   }
 
-  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownDate: ownDate, arrivedOn: arrivedOn, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey };
+  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey };
 }));

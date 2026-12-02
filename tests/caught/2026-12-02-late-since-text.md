@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A job late for months showed a day count that only grew, such as Late by 693 days, instead of the day it became late | lateText says Late by 12 days at 12, Late since 4 Aug 2026 at 120, and Never recorded, due since for a never recorded job over 60 (cdhub-write/tests/due.test.js) |
