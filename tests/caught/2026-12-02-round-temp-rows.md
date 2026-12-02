@@ -1,0 +1,1 @@
+| 2 Dec 2026 | On a folding phone the room card temperature rows on The round ran off the card (pm max cut off), put "Add photo" before "pm", and started am and pm at different places | "room card temperature rows at ${width}px: am and pm in the same columns, nothing past the card" (tests/mocked/cdhub-round-temp-rows.spec.js) |
