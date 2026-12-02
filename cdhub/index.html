@@ -6473,6 +6473,7 @@ function hubStopSending(){ hubStop=true; if(hubTimer){ clearTimeout(hubTimer); h
 /* A kept entry was delivered later: the round shows it as saved without a reload. */
 function hubDelivered(item,j){
  var f=item.body.fields||{};
+ medsImportDelivered(item,j);
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
   var date=String(f.period_start).slice(0,10), slot=String(f.period_start).slice(11,13)==='12'?'pm':'am', th=f.thermometer_id||'';
   var multi=roundThermos(f.area_id,date).length>1, k=roundKey(date,f.area_id), cur=ROUND[k]||(ROUND[k]={areaId:f.area_id,date:date,access:''});
@@ -6824,7 +6825,7 @@ function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return (j.fromT
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
-function pqAdd(o){ var j={id:pqId(),at:new Date().toISOString(),fromTable:o.fromTable||'area_reading',area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:'',err:'',file:o.file};
+function pqAdd(o){ var j={id:pqId(),at:new Date().toISOString(),fromTable:o.fromTable||'area_reading',area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:o.fileId||'',err:'',file:o.file};   /* fileId: a file already kept (one file linked to many records) */
  PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
@@ -7676,6 +7677,27 @@ function bindMeds(){ var p=document.getElementById('medsPrint'), c=document.getE
   .catch(function(){ say('Not downloaded: the register could not load. Try again.'); }); });
 }
 function saveBlob(b,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+/* Medicines import (meds-import-ui.js, 2 Dec 2026): owner only, an Import button beside the register's Download CSV. The panel
+   loads on the first press; it sends each dose through the outbox (the list lane for a big import) and links the kept
+   proof through the photo outbox. A dose still waiting on this phone gets its proof when it is delivered (medsImportDelivered). */
+var MEDS_IMPORT_PROOF='cdhub.meds.import.proof';
+function medsImportOwner(){ return !!window.TOKEN&&!SINK_GOOGLE_NO&&(hubGoogleOk()||!staffCodeNow()); }   /* a staff device (its code, Google not an owner) does not import */
+function medsImportProofs(){ try{ var o=JSON.parse(localStorage.getItem(MEDS_IMPORT_PROOF)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
+function medsImportDelivered(item,j){ if(!item||!item.body||item.body.table!=='dispense'||!j||!j.ok||!j.result||!j.result.id) return;
+ var o=medsImportProofs(), p=o[item.id]; if(!p) return; delete o[item.id]; try{ localStorage.setItem(MEDS_IMPORT_PROOF,JSON.stringify(o)); }catch(e){}
+ (p.files||[]).forEach(function(fid){ pqAdd({fromTable:'dispense',fromId:j.result.id,area:'',slot:'',th:'',date:p.date,fileId:fid}); }); }
+function medsImportV(){ return {T:T,dogs:CD.dogs||[],today:todayISO(),send:sinkSend,rid:sinkRid,bulk:SINK_BULK,pqAdd:pqAdd,
+ keepProof:function(rid,p){ var o=medsImportProofs(); o[rid]=p; try{ localStorage.setItem(MEDS_IMPORT_PROOF,JSON.stringify(o)); }catch(e){} }}; }
+function medsImportBtn(){ var c=document.getElementById('medsCsv'); if(!c||!c.parentNode) return;
+ var b=c.parentNode.querySelector('[data-med-import]');
+ if(!medsImportOwner()){ if(b) b.remove(); return; }
+ if(b) return; b=document.createElement('button'); b.type='button'; b.className='btn'; b.setAttribute('data-med-import',''); b.textContent='Import\u2026';
+ c.parentNode.appendChild(b); }
+new MutationObserver(function(){ if(document.getElementById('medsCsv')) medsImportBtn(); }).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-med-import]'):null; if(!b) return; e.preventDefault();
+ if(!medsImportOwner()) return;
+ (window.BLDMedsImportUI?Promise.resolve():BLDLazy.load(['meds-import-ui.js'])).then(function(){ BLDMedsImportUI.setContext(medsImportV); return BLDMedsImportUI.open(); })
+  .catch(function(){ var m=document.getElementById('medsMsg'); if(m) m.textContent='The import could not load. Try again.'; }); });
 /* Daily records (the owner 17 Nov 2026): one calendar per daily job at the top of Compliance, green when done; "Done today"
    saves one whole-site record (every dog for a per-dog job). Which jobs show is the owner's rows (BLDJobCal). */
 var JCAL={ym:''};
