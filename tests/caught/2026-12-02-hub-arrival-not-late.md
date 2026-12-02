@@ -1,0 +1,1 @@
+| 2 Dec 2026 | On the owner hub a newly arrived dog counted from the job start and showed late, while the staff Board did not | "a dog that arrived 3 days ago is not counted late for a 30-day job on hub Compliance Jobs" (tests/mocked/cdhub-home-late-jobs.spec.js) |
