@@ -1,1 +1,1 @@
-| 2 Dec 2026 | The dog card had no 14-day view of each daily job, so a run of misses or not-here days could not be seen at a glance | "a daily line carries a 14-day strip, its latest concern and its group" (tests/dog-days/dog-days.test.js) |
+| 2 Dec 2026 | The dog card had no 14-day view of each daily job, so a run of misses or not-here days could not be seen at a glance | node test in tests/dog-days/dog-days.test.js: a daily line carries a 14-day strip, its latest concern and its group @regression |
