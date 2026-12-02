@@ -28,6 +28,45 @@ async function open(page, guard) {
   return card;
 }
 
+// 2 Dec 2026: a concern day, a not here day and a dog note, besides one real miss.
+async function openMixed(page, guard) {
+  const w = guard.world;
+  put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A,Female,2020-01-01,Breeding Female,entire', 'sub-x2,t,Dog B,Male,2020-01-01,Stud,entire']));
+  put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active', 's2,t,sub-x2,Active']));
+  put(w, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,effective_from,active,every_days', ['ct-p,t,round.presence,Present,dog,2020-01-01,true,1', 'ct-h,t,health_check_all,Health check,dog,2020-01-01,true,1', 'ct-n,t,dog_note,Dog note,dog,2020-01-01,true,']));
+  const rows = [];
+  for (let i = 0; i < 400; i++) {
+    const d = day(-i);
+    const covered = i === 12 || i === 5 ? 'sub-x2' : 'sub-x1|sub-x2';   // 12 days ago left out; 5 days ago not here
+    rows.push(`p${i},t,ct-p,,,present,,recorded,${d}T08:00:00Z,,${d}T08:00:00Z,Staff A,,,tapped,,,,,,,${covered},${i === 5 ? 'sub-x1:not_here:at the vet' : ''}`);
+    rows.push(`h${i},t,ct-h,,,,,ok,${d}T09:00:00Z,,${d}T09:00:00Z,Staff B,,,tapped,,,,,,,sub-x1|sub-x2,${i === 3 ? 'sub-x1:concern:sore paw' : ''}`);
+  }
+  rows.push(`n1,t,ct-n,,sub-x1,,,recorded,${day(-2)}T10:00:00Z,ate well,${day(-2)}T10:00:00Z,Staff C,,,typed,,,,,,,,`);
+  put(w, 'BLD-check_log.csv', csv(LOG_H, rows));
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('dogs/sub-x1'));
+  const card = page.locator('#rows article.dc[data-dog="sub-x1"]');
+  await expect(card).toBeVisible();
+  return card;
+}
+
+test('a concern day counts as done, a not here day is not a miss, a real miss still shows, a dog note is not a daily line @regression @live', async ({ page, guard }) => {
+  const card = await openMixed(page, guard);
+  const daily = card.locator('[data-k="daily"]');
+  await expect(daily.locator('.dday-line')).toHaveCount(2);
+  await expect(daily.locator('.dday-line', { hasText: 'Dog note' })).toHaveCount(0);
+  const health = daily.locator('.dday-line', { hasText: 'Health check' });
+  await expect(health).toContainText('30/30 last 30 days');
+  await expect(health).not.toContainText('last missed');
+  await expect(health.locator('.dday-miss')).toHaveCount(0);
+  const present = daily.locator('.dday-line', { hasText: 'Present' });
+  await expect(present).toContainText('28/29 last 30 days');
+  await expect(present.locator('[data-dday-away]')).toHaveText('1 not here');
+  const missed = await page.evaluate((iso) => BLDDates.long(iso), day(-12));
+  await expect(present.locator('.dday-miss').last()).toHaveText('last missed ' + missed);
+  await expect(card.locator('[data-k="notes"] summary')).toContainText('Notes (1)');   // the note stays under Notes
+});
+
 test('a six-year-old dog card shows one line per daily job, not one per day @regression @live', async ({ page, guard }) => {
   const card = await open(page, guard);
   const daily = card.locator('[data-k="daily"]');
