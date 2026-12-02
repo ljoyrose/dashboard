@@ -680,6 +680,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .dj-d.con::after{content:"";position:absolute;inset:28%;border-radius:50%;background:var(--ljr-3-tint);border:2px solid var(--ljr-3)}
 .dj-d.due,.dj-d.no{background:var(--press)}.dj-d.t{box-shadow:0 0 0 2px var(--ink)}
 .dj-alert{background:var(--ljr-3-tint);border-radius:var(--radius);padding:6px 10px}.dj-alert b{color:var(--ljr-3-text)}
+.dj-extra{display:flex;flex-wrap:wrap;gap:8px}.dj-extra button{min-height:44px!important}   /* over the 36px house button rule */
 .dj-links{display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}.dj-links .btn{min-height:44px}
 .dj-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-small)}.dj-key span{display:inline-flex;align-items:center;gap:4px}.dj-key .dj-d{width:12px}
 .dday-year .jyr{display:flex;align-items:center;gap:6px;min-width:0}.dday-year .jym{min-height:44px;min-width:52px;padding:0 6px}
@@ -2264,7 +2265,8 @@ function dogDaysHtml(d){
  var open=DDAY.dog===d.id&&DDAY.key;
  var cal=!open?'':DDAY.view==='year'?BLDJobCal.dogYearHtml(v,d.id,DDAY.key,DDAY.year||v.today.slice(0,4)):BLDJobCal.dogCalHtml(v,d.id,DDAY.key,DDAY.ym||v.today.slice(0,7),DDAY.iso);
  var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,today:v.today,msg:msg?esc(msg.label)+': '+saveHtml(msg.text):'',
-  state:{view:DJ.mem||djView(),open:DJ.open[d.id]||{},cal:cal,calKey:open||''}});
+  state:{view:DJ.mem||djView(),open:DJ.open[d.id]||{},cal:cal,calKey:open||''},
+  extra:typeof window.BLDDogJobsExtra==='function'?window.BLDDogJobsExtra:null});   /* another screen's button under a daily line (health check, 2 Dec 2026) */
  var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
    return '<li>'+esc(dmyShort(n.iso))+' · '+esc(s.labels[n.key]||n.key)+' · '+esc(n.word)+(n.text?': '+esc(n.text):'')+'</li>'; }).join('')+'</ul>'
    +(s.moreNotes?'<button type="button" class="btn quiet" data-dday-key="'+esc(s.notes[4].key)+'" data-dday-dog="'+esc(d.id)+'" data-dday-at="'+esc(s.notes[4].iso)+'">More</button>':'')+'</div>':'';

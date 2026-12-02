@@ -60,3 +60,14 @@ test('one by one: needs doing late first, then due; up to date by next date @reg
   assert.doesNotMatch(html, /dj-grp/);
   assert.match(html, /aria-label="Add kg: Weight and condition">Add kg</);
 });
+
+test('a hook can add its own HTML under one daily line; nothing, or a hook that throws, adds nothing @regression', () => {
+  const m = DJ.model({ summary, jobs, types, today: TODAY });
+  const extra = (dog, key) => (key === 'roundpresence' ? '<button type="button" data-x="' + dog + '">Check this dog</button>' : '');
+  const h = DJ.html(m, { esc: String, dog: 'dog-a', today: TODAY, state: {}, extra });
+  assert.match(h, /<div class="dj-extra" data-dj-extra="roundpresence"><button type="button" data-x="dog-a">Check this dog<\/button><\/div>/);
+  assert.equal((h.match(/class="dj-extra"/g) || []).length, 1);
+  const bad = DJ.html(m, { esc: String, dog: 'dog-a', today: TODAY, state: {}, extra: () => { throw new Error('x'); } });
+  assert.doesNotMatch(bad, /dj-extra/);
+  assert.match(bad, /data-dj-daily="roundpresence"/);
+});
