@@ -539,7 +539,10 @@
       return roles.reduce(function (p, role) {
         return p.then(function (prev) {
           if (prev && !prev.ok) return prev;
-          return linkAdd(v, link(role)).then(function (lr) {
+          var want = link(role), had = linksFrom(v.T, fromTable, fromId, [role], v.today).filter(function (l) { return tbl(l.to_table) === tbl(want.to_table) && l.to_id === want.to_id; })[0];
+          if (had) return { ok: true, result: { id: had.id || '' } };   // already joined (sent before, or written by hand): never a second link
+          return linkAdd(v, want).then(function (lr) {
+            if (lr && !lr.ok && lr.code === 'DUPLICATE') return { ok: true, result: { id: '' } };   // the save script already has it
             return lr && lr.ok ? lr : { ok: false, message: 'The file is saved, but it is not linked yet: ' + why(lr) };
           });
         });

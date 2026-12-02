@@ -41,3 +41,13 @@ test('a picture that is not read says which step failed (debug): window, each la
   assert.match(r.debug, /tilts: none read \(need 3\)$/);
   assert.doesNotMatch(r.debug, /data:|base64|blob:/);   // numbers and reasons only, never pixels
 });
+
+test('a flat picture is "too dark or too flat" at once; a faint but readable display still goes through every tilt', () => {
+  const blank = new Uint8Array(480 * 480).fill(170);
+  const r = R.readThermoGray(blank, 480, 480);
+  assert.equal(r.max, null);
+  assert.equal(r.reason, 'too dark or too flat');
+  const s = kennel({ max: '23.9', min: '17.5', now: '20.4' });
+  const still = R.readThermoGray(s.g, s.W, s.H);   // a real display has far more than 16 grey levels between ink and screen
+  assert.equal(still.max, '23.9', still.debug);
+});
