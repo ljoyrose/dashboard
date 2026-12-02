@@ -64,19 +64,22 @@ test('vet day button keeps done, part and missed; counts use that day @regressio
   expect(by.weight.last).toBe(back10);
   await expect(page.locator('#compJobs tr[data-job="weight"]')).toContainText(uk(back10));
 
+  // Go to the month of that day (the days checked can sit either side of a month start, e.g. on the 2nd).
   async function show(iso) {
+    const ym = iso.slice(0, 7);
     for (let i = 0; i < 3; i++) {
       if (await page.locator(`#jobCals [data-day="${iso}"]`).count()) return;
-      await page.locator('#jobCals [data-jcal-month]').first().click();
+      const title = await page.locator('#jobCals [data-jcal-month]').first().getAttribute('data-jcal-month');
+      await page.locator('#jobCals [data-jcal-month]').nth(ym <= title ? 0 : 1).click();
     }
   }
-  await show(back4);
-  await show(back2);
-  await show(back1);
   const day = (iso) => page.locator(`#jobCals [data-jcal="health_check_all"] [data-day="${iso}"]`);
+  await show(back4);
   await expect(day(back4)).toHaveClass(/\bdone\b/);
   await expect(day(back4)).toHaveClass(/\bvet\b/);
+  await show(back2);
   await expect(day(back2)).toHaveClass(/\bpart\b/);
+  await show(back1);
   await expect(day(back1)).toHaveClass(/\bmissed\b/);
 
   const paint = (sel) => page.locator(sel).evaluate((el) => {
@@ -85,9 +88,9 @@ test('vet day button keeps done, part and missed; counts use that day @regressio
   });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
-    const done = await paint('#jobCals button.jd.done.vet');
-    const part = await paint('#jobCals button.jd.part.vet');
-    const missed = await paint('#jobCals button.jd.missed.vet');
+    await show(back4); const done = await paint(`#jobCals [data-day="${back4}"].jd.done.vet`);
+    await show(back2); const part = await paint(`#jobCals [data-day="${back2}"].jd.part.vet`);
+    await show(back1); const missed = await paint(`#jobCals [data-day="${back1}"].jd.missed.vet`);
     const keyDone = await paint('#jobCals [data-jcal-legend="done"]');
     const keyPart = await paint('#jobCals [data-jcal-legend="part"]');
     const keyMiss = await paint('#jobCals [data-jcal-legend="missed"]');
