@@ -1,0 +1,1 @@
+| 2 Dec 2026 | The staff page could clip or scroll sideways on a narrow or folding phone with nothing catching it | "layout guard at ${width}px: the staff page fits" (tests/mocked/cdhub-layout-guard.spec.js) |
