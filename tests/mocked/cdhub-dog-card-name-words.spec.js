@@ -1,10 +1,10 @@
 // The dog name on a computer with three, four and five cards a row (2 Dec 2026): five a row left the name 18px beside
-// Amend and broke it mid-word ("Bonni / e"). Now words wrap whole and Amend drops under the name when there is no room;
+// Amend and broke it mid-word ("Do / g A"). Now words wrap whole and Amend drops under the name when there is no room;
 // a single word longer than the line ends in an ellipsis with the whole name as its title. Invented dogs only.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { csv, put } = require('../support/dog-photo-world');
 
-const TWO = 'Bonniebelle Featherstone', ONE = 'Supercalifragilisticexpialidocious';
+const TWO = 'Applewood Featherstone', ONE = 'Supercalifragilisticexpialidocious';
 // The layout before (main, 2 Dec 2026), put back for one measurement so the growth can be compared.
 const BEFORE = '.dc .nmrow{flex-wrap:nowrap!important}.dc .nmrow>.nm{flex:1 1 0%!important;overflow-wrap:anywhere!important}'
   + '.dc .nm .nmw{display:inline!important;white-space:normal!important;overflow:visible!important}';

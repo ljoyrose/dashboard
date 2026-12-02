@@ -720,7 +720,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 .dcs-line>.dcs-label:has(>button){overflow:visible}
 /* the name and its Edit button share one row; Edit no longer floats on a line of its own */
 .dc .nmrow{display:flex;align-items:flex-start;gap:8px;min-width:0}.dc .nmrow>.nm{flex:1;min-width:0}.dc .nmrow>.dedit{margin-left:0;flex:none}
-/* 2 Dec 2026: on a computer, five cards a row left the name 18px beside Amend and broke it mid-word ("Bonni / e"). Words wrap
+/* 2 Dec 2026: on a computer, five cards a row left the name 18px beside Amend and broke it mid-word ("Do / g A"). Words wrap
    whole; when the row has no room for about ten letters of name and Amend, Amend drops under the name (the name keeps the
    full width). A phone, with room, keeps Amend on the name row. */
 .dc .nmrow{flex-wrap:wrap;row-gap:4px}.dc .nmrow>.nm{flex:1 1 10em;overflow-wrap:normal;word-break:normal}
@@ -1621,7 +1621,7 @@ function ukDate(iso){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m) re
   var mon=UKMON[+m[2]-1]; return mon?((+m[3])+' '+mon+' '+m[1]):''; }
 function nameOf(sid){ if(!sid) return ''; var d=(CD._byId||{})[sid]; return d?shownDogName(d):sid.replace(/^sub-/,'').replace(/-/g,' '); }
 /* Marble / merle pups: short z- names (z-b-merle) so they sort last and the name is not cut off. Adults keep their name. */
-/* The name on the dog card (2 Dec 2026, five cards a row: "Bonni / e"): whole words only, each word its own box so a line
+/* The name on the dog card (2 Dec 2026, five cards a row: "Do / g A"): whole words only, each word its own box so a line
    never breaks inside one; a single word longer than the line ends in an ellipsis, with the whole name as its title. */
 function dogNameHtml(n){ n=String(n||''); return '<div class="nm" title="'+esc(n)+'">'+n.split(/\s+/).filter(Boolean).map(function(w){ return '<span class="nmw">'+esc(w)+'</span>'; }).join(' ')+'</div>'; }
 function shownDogName(d){
