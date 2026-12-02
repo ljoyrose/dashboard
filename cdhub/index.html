@@ -1405,6 +1405,7 @@ async function load(){
   /* Same listing the reads use. Saves look a file up by its name here. A missing or doubled name is not a save. */
   window._driveIds={};
   window._driveFiles=files.map(function(f){ return {id:f.id,name:f.name,mimeType:f.mimeType||''}; });
+  setTimeout(function(){ try{ saveUrlLoad(); }catch(e){} },0);   /* the Drive save address, read now so the first save does not wait for it */
   files.forEach(function(f){ (byTitle[f.name]=byTitle[f.name]||[]).push(f); window._driveIds[f.name]=f.id; });
   var dup=Object.keys(byTitle).filter(function(t){return byTitle[t].length>1;});
   if(dup.length){ endBootWait(ticket); fin(); clearInterval(agoTimer); T={}; CD={}; LOAD={state:'ambiguous',err:dup.join(', '),storedAt:null,notes:[]}; render(); return; }
@@ -6205,26 +6206,36 @@ function keepStaffCode(c){ c=String(c||'').trim(); if(!c||c===STAFF_REJECTED) re
  sinkSet(STAFF_KEEP_KEY,c); setOffHere(false);
  try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(function(){}); }catch(e){} }
 function sinkRaw(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
-function sinkGet(k){ if(k===SINK_CODE_KEY) return staffCodeNow(); var v=sinkRaw(k); if(v) return v;
- if(k===SINK_URL_KEY) return sinkRaw('bld.scriptUrl')||((window.DASH_CONFIG&&DASH_CONFIG.cdhub&&DASH_CONFIG.cdhub.saveScriptUrl)||'')||CD.saveUrl||(offHere()?'':sinkRaw(SAVE_KEEP_KEY))||''; return ''; }
+/* THE DRIVE ADDRESS WINS (2 Dec 2026: the owner's desktop sent every save to another script, a test one, from an address
+   kept on the device, while the live one in BLD-save-webapp.json got nothing). Once this page has read the Drive file,
+   that address is used; an address kept on the device is only a fallback for a device that cannot read Drive. */
+function sinkGet(k){ if(k===SINK_CODE_KEY) return staffCodeNow();
+ if(k===SINK_URL_KEY) return (SINK_RE.test(CD.saveUrl||'')?CD.saveUrl:'')||sinkRaw(k)||sinkRaw('bld.scriptUrl')||((window.DASH_CONFIG&&DASH_CONFIG.cdhub&&DASH_CONFIG.cdhub.saveScriptUrl)||'')||(offHere()?'':sinkRaw(SAVE_KEEP_KEY))||'';
+ return sinkRaw(k); }
+/* an address kept on this device that is not the Drive one: shown on the top line once, then forgotten (never used) */
+var SINK_URL_STALE=false;
+function sinkUrlCheck(u){ var old=[SINK_URL_KEY,'bld.scriptUrl',SAVE_KEEP_KEY].filter(function(k){ var v=sinkRaw(k); return SINK_RE.test(v)&&v!==u; });
+ if(!old.length) return; SINK_URL_STALE=true; old.forEach(function(k){ sinkSet(k,u); }); try{ hubBoxDraw(); }catch(e){} }
 /* The save address is private: after sign-in it is read from BLD-save-webapp.json ({"url":"https://script.google.com/.../exec"})
    in the Drive folder, or from the public config when that is set. Missing file: the address box shows as before.
    The file may also carry set_at (a date) and set_by (a role, never a name); they are for people reading the file and
    nothing here depends on them. */
 var SAVE_URL_FILE='BLD-save-webapp.json';
 function saveUrlLoad(){
- if(SINK_RE.test(sinkGet(SINK_URL_KEY))) return Promise.resolve(sinkGet(SINK_URL_KEY));
+ if(SINK_RE.test(CD.saveUrl||'')) return Promise.resolve(CD.saveUrl);
+ var kept=sinkGet(SINK_URL_KEY);   /* signed in: the Drive file is read once per page even when an address is kept here */
+ if(SINK_RE.test(kept)&&(CD.saveUrlTried||!(window.TOKEN&&Date.now()<TOKEN_EXP))) return Promise.resolve(kept);
  if(CD.saveUrlPromise) return CD.saveUrlPromise;
  CD.saveUrlTried=true;
- CD.saveUrlPromise=Promise.resolve().then(function(){ return listFolder(); }).then(function(files){
+ CD.saveUrlPromise=Promise.resolve().then(function(){ var have=(window._driveFiles||[]).filter(function(x){ return x.name===SAVE_URL_FILE; }); return have.length===1?have:listFolder(); }).then(function(files){   /* the list the page loaded with, when it has the file; else Drive again */
   var f=(files||[]).filter(function(x){ return x.name===SAVE_URL_FILE; });
   return f.length===1?readDriveFile(f[0]):'';
  }).then(function(txt){
   if(!txt) return '';
   var u=''; try{ u=String((JSON.parse(txt)||{}).url||'').trim(); }catch(e){ u=''; }
-  if(SINK_RE.test(u)){ CD.saveUrl=u; keepSaveUrl(u); if(/^#\/round/.test(location.hash)) go('round',false); return u; }
+  if(SINK_RE.test(u)){ CD.saveUrl=u; sinkUrlCheck(u); keepSaveUrl(u); if(/^#\/round/.test(location.hash)) go('round',false); return u; }
   return '';
- }).catch(function(){ return ''; }).then(function(u){ if(!u) CD.saveUrlPromise=null; return u; });   // nothing found: try again next time, never stuck for the visit
+ }).catch(function(){ return ''; }).then(function(u){ if(!u){ CD.saveUrlPromise=null; if(SINK_RE.test(kept)) return kept; } return u; });   // nothing found: try again next time, never stuck for the visit
  return CD.saveUrlPromise;
 }
 function keepSaveUrl(u){ if(SINK_RE.test(u)&&!offHere()) sinkSet(SAVE_KEEP_KEY,u); }
@@ -6289,7 +6300,7 @@ function askStaffCode(){
 var SINK_GOOGLE_NO=false;
 function sinkGoogle(){ return !SINK_GOOGLE_NO&&!offHere()&&TOKEN&&Date.now()<TOKEN_EXP?TOKEN:''; }   /* Switch off here wins */
 async function sinkGate(){
- if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
+ await saveUrlLoad();   /* the Drive address first (read once per page) */
  var url=sinkGet(SINK_URL_KEY);
  if(!SINK_RE.test(url)) return {ok:false,code:'UNREACHABLE',message:'Could not reach the save script. Nothing is known to be saved.'};
  var gt=sinkGoogle();
@@ -6600,6 +6611,7 @@ function hubBoxDraw(){
  if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+'>'+fresh.length+(hubStop?' paused. ':'')+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':'')+'</span>'
   +(fresh.length?'<button type="button" class="btn" data-outbox-send>'+(hubFlushing&&!hubStop?'Sending…':'Send now')+'</button>':'')
   +'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button></div>';
+ if(SINK_URL_STALE) h+='<div class="hob-row"><span data-outbox-url-fixed>This device had an old save address. Saves now go to the address in Drive; anything waiting goes there too.</span></div>';
  if(hubCodeWho&&hubCodeWhy==='refused') h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in was not accepted as the owner. Sign out and in again, or tell the owner.</span></div>';
  else if(hubCodeWho&&hubSignInEnded()) h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in has ended. Sign in again to save as yourself.</span></div>';
  var later=fresh.filter(function(x){ return x.later; }).length;
