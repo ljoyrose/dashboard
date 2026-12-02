@@ -113,5 +113,24 @@
     return { st: st, used: used, allowed: allowed };
   }
 
-  return { rxState: rxState, slots: slots, plan: plan, progress: progress, current: current, rootId: rootId, lastDay: lastDay, times: times, missedAfter: missedAfter, TIME_RE: TIME_RE };
+  /**
+   * Batches on the stock list now (2 Dec 2026, PR 4): the newest row of each chain, not closed, with what is left
+   * (quantity received less the doses that name that medicine and batch) and a state: expired (use-by passed), soon
+   * (use-by within soonDays, default 60), out (none left) or ok. doses = dispense rows still on the record.
+   */
+  function stock(batches, doses, day, soonDays) {
+    var gone = {}, used = {}, soon = new Date(day + 'T12:00:00Z');
+    soon.setUTCDate(soon.getUTCDate() + (soonDays > 0 ? soonDays : 60));
+    var soonDay = soon.toISOString().slice(0, 10);
+    function key(p, b) { return str(p).toLowerCase() + '|' + str(b).toLowerCase(); }
+    (batches || []).forEach(function (r) { if (r.corrects_id) gone[r.corrects_id] = 1; });
+    (doses || []).forEach(function (d) { if (!str(d.batch) || str(d.outcome) === 'not_given') return; var k = key(d.product, d.batch); used[k] = (used[k] || 0) + 1; });
+    return (batches || []).filter(function (r) { return !gone[r.id] && !str(r.end_reason); }).map(function (r) {
+      var u = used[key(r.product, r.batch)] || 0, q = parseFloat(r.quantity) || 0, left = Math.max(0, q - u);
+      var st = str(r.use_by) && str(r.use_by) < day ? 'expired' : left <= 0 ? 'out' : str(r.use_by) && str(r.use_by) <= soonDay ? 'soon' : 'ok';
+      return { b: r, used: u, left: left, st: st };
+    }).sort(function (a, b) { return str(a.b.product).localeCompare(str(b.b.product)) || str(a.b.use_by).localeCompare(str(b.b.use_by)); });
+  }
+
+  return { stock: stock, rxState: rxState, slots: slots, plan: plan, progress: progress, current: current, rootId: rootId, lastDay: lastDay, times: times, missedAfter: missedAfter, TIME_RE: TIME_RE };
 }));
