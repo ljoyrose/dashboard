@@ -1,0 +1,56 @@
+// Layout guard (the owner 2 Dec 2026: "each element keeps a fixed, predictable place inside its card"; a folding phone is
+// about 412px closed and 860px open). On The round, a dog card, Areas, Compliance and the Temperatures page, at 360, 412,
+// 860 and 1440px, nothing may end past the screen or past the card it sits in. Invented 27-animal set, pretend Google and
+// Drive; one saved "empty" reading and the keep-photo rule on, so the round's rooms draw every cell.
+const base = require('../support/test');
+const { buildWorld } = require('../support/world');
+const c27 = require('../support/cdhub27');
+const { overflowsInPage } = require('../support/layout-guard');
+
+const test = base.test.extend({ world: async ({}, use) => use(c27.install(buildWorld())) });
+const { expect } = base;
+const SCREENS = [['The round', 'cdhub/#/round'], ['a dog card', 'cdhub/#/dogs/DOG'], ['Areas', 'cdhub/#/areas'], ['Compliance', 'cdhub/#/compliance'], ['Temperatures', 'cdhub/history.html']];
+
+async function signIn(page, world, width) {
+  const add = (name, lines) => { const f = world.files.find((x) => x.name === name && !x.trashed); f.content = f.content.replace(/\n?$/, '\n') + lines.join('\n') + '\n'; f.size = String(f.content.length); };
+  add('BLD-breeding_rule.csv', ['br-photo,ten-sample,job.temps_keep_photo,yes,2026-01-01,invented,,,,']);
+  add('BLD-area_reading.csv', ['rdg-x1,ten-sample,ar-1,thm-1a,temperature,,,2026-03-10T00:00:00+00:00,2026-03-10T08:00:00Z,sample staff,yes,,typed,']);
+  await page.setViewportSize({ width, height: 800 });
+  await page.clock.setFixedTime(c27.NOW);
+  // the Temperatures page reads one published sheet as CSV: answered here with invented rows
+  await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export/, (route) => route.fulfill({ status: 200, contentType: 'text/csv', body: 'on_date,reading_kind,max_temp,min_temp\n2026-03-09,observed,11.0,3.0\n' }));
+  await page.goto('cdhub/');
+  await expect(page.locator('#signinbtn')).toBeEnabled();
+  await page.locator('#signinbtn').click();
+  await expect(page.locator('#nav button[data-go]').first()).toBeVisible({ timeout: 20000 });
+  await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
+  return page.evaluate(() => (CD.dogs || []).filter((d) => d.area_id)[0].id);
+}
+async function check(page, dog) {
+  const bad = [];
+  for (const [name, url] of SCREENS) {
+    await page.goto(url.replace('DOG', dog));
+    if (/cdhub\/#/.test(url)) await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
+    await expect(page.locator('#main').first()).toBeVisible();
+    await page.waitForTimeout(300);
+    const over = await page.evaluate(`(${overflowsInPage.toString()})()`);
+    const doc = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (doc > 0) bad.push(`${name}: the page scrolls sideways by ${doc}px`);
+    over.forEach((o) => bad.push(`${name}: ${o.el} "${o.text}" ends ${o.by}px past ${o.where}`));
+  }
+  return bad;
+}
+
+for (const width of [360, 412, 860, 1440]) {
+  test(`layout guard at ${width}px: nothing on the main screens ends past the screen or its card @regression`, async ({ page, world }) => {
+    test.setTimeout(120_000);
+    const dog = await signIn(page, world, width);
+    expect(await check(page, dog)).toEqual([]);
+  });
+}
+
+test('layout guard on a folding phone closed (412px): the main screens fit @live', async ({ page, world }) => {
+  test.setTimeout(120_000);
+  const dog = await signIn(page, world, 412);
+  expect(await check(page, dog)).toEqual([]);
+});
