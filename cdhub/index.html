@@ -2145,6 +2145,7 @@ function capFirst(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(
 function dmyShort(iso){ return BLDDates.long(iso||''); }
 /* DAILY RECORDS ON THE DOG CARD (the owner 1 Dec 2026: "If a dog is 6 years old there will be 365 x 6 Present lines, and the
    same for health checks. Need a better idea."). One line per daily job: today, the last 30 days, the last miss (orange).
+   A concern counts as done; a not here day is not a miss, shown apart; a dog note is not a daily job (2 Dec 2026).
    A tap opens that dog's month calendar for the job (BLDJobCal: the Compliance look, < > months, a year jump, each day
    with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
 var DDAY={dog:'',key:'',ym:'',iso:''};
@@ -2154,7 +2155,7 @@ function dogDaysHtml(d){
  var v=ddayV(), s=BLDJobCal.dogSummary(v,d.id); if(!s.lines.length&&!s.notes.length) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
  var lines=s.lines.map(function(l){
-  var month=l.of?'<span'+(l.done<l.of?' class="dday-miss"':'')+'>'+l.done+'/'+l.of+' last 30 days</span>':'last '+esc(dmyShort(l.last));
+  var month=l.of?'<span'+(l.done<l.of?' class="dday-miss"':'')+'>'+l.done+'/'+l.of+' last 30 days</span>'+(l.away?' \u00b7 <span data-dday-away>'+l.away+' not here</span>':''):'last '+esc(dmyShort(l.last));   /* not here is not a miss (2 Dec 2026) */
   return '<button type="button" class="dcs-line dday-line" data-dday-key="'+esc(l.key)+'" data-dday-dog="'+esc(d.id)+'" aria-expanded="'+(open===l.key?'true':'false')+'"><span class="dcs-label">'
    +esc(l.label)+' today '+(l.today?'\u2713':'<span class="mut">not yet</span>')+' \u00b7 '+month+(l.lastMissed?' \u00b7 <span class="dday-miss">last missed '+esc(dmyShort(l.lastMissed))+'</span>':'')+'</span></button>'; }).join('');
  var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
