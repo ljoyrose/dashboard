@@ -398,6 +398,10 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
  .ph .ti{width:56px;height:56px}
 }
 @media(min-width:601px){.ph{width:160px;height:auto;aspect-ratio:1/1}.dogphoto-col{width:160px}}
+/* 2 Dec 2026, a fold or tablet with two cards a row (673px: a card 307px wide): the 160px photo left the name 24px, cut to
+   two lines of a few letters. There (two cards a row: under 1024px) a card under 480px wide takes the phone layout, the photo
+   above and the name its full width. A computer (three cards a row and up) keeps its layout. */
+@media screen and (max-width:1023px){.dc{container-type:inline-size}@container (max-width:479px){.dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:12px 12px 6px}.dc .dogphoto-col,.dc .ph{width:100%;max-width:100%}.dc .ph .ti{width:56px;height:56px}}}
 .pcrop-edit{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:var(--fs-small)}
 .pcrop-edit input{width:100%}
 .pcrop-size{margin:0;font-size:var(--fs-small)}
