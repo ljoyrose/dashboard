@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A hook from another screen could break the dog card if it threw | node test in tests/dog-days/dog-jobs.test.js: a hook can add its own HTML under one daily line; nothing, or a hook that throws, adds nothing @regression |

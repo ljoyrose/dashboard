@@ -131,3 +131,13 @@ test('the switch, the group lines and Done are 44px taps on a phone, with no sid
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(over).toBeLessThanOrEqual(0);
 });
+
+test('another screen can add a button under a daily line through window.BLDDogJobsExtra @regression', async ({ page, guard }) => {
+  await page.addInitScript(() => { window.BLDDogJobsExtra = (dog, key) => (key === 'healthcheckall' ? '<button type="button" class="dj-extra-btn" data-hc-open="' + dog + '">Check this dog</button>' : ''); });
+  const c = await openCard(page, HUBS, guard);
+  const line = c.locator('[data-dj-daily="healthcheckall"]');
+  await expect(line.getByRole('button', { name: 'Check this dog' })).toHaveAttribute('data-hc-open', 'sub-g1');
+  await expect(c.locator('[data-dj-extra]')).toHaveCount(1);
+  const b = await line.getByRole('button', { name: 'Check this dog' }).boundingBox();
+  expect(b.height).toBeGreaterThanOrEqual(44);
+});

@@ -127,14 +127,21 @@
     return '<div class="dj-row ddue-row"' + (r.done ? ' data-ddue="' + e(r.key) + '"' : ' data-djob="' + e(r.key) + '"') + '>' + name
       + '<span class="dj-s' + (r.tone ? ' ' + r.tone : '') + '"' + (r.done && !r.asNeeded ? ' data-ddue-state="' + (r.status === 'today' ? 'today' : r.status) + '"' : '') + '>' + e(r.text) + '</span>' + doneBtn(e, r, dog) + '</div>';
   }
-  function dailyLine(e, l, dog, open, today, dmy) {
+  /* A hook for another screen to add under one daily line (e.g. "Check this dog" under the health check): extra(dog,
+     key) returns its own HTML, or '' / undefined for nothing. A hook that throws adds nothing; the card still draws. */
+  function extraHtml(extra, dog, key) {
+    if (typeof extra !== 'function') return '';
+    var h = ''; try { h = extra(dog, key); } catch (err) { h = ''; }
+    return h ? '<div class="dj-extra" data-dj-extra="' + key + '">' + h + '</div>' : '';
+  }
+  function dailyLine(e, l, dog, open, today, dmy, extra) {
     return '<div class="dj-daily" data-dj-daily="' + e(l.key) + '"><div class="dj-dh">'
       + '<button type="button" class="dj-n dday-line" data-dday-key="' + e(l.key) + '" data-dday-dog="' + e(dog) + '" aria-expanded="' + (open === l.key ? 'true' : 'false') + '"' + (l.none ? ' disabled' : '') + '>' + e(l.label) + '</button>'
-      + stat(l, today) + '</div>' + strip(e, l, dmy) + concernLine(e, l, today) + '</div>';
+      + stat(l, today) + '</div>' + strip(e, l, dmy) + concernLine(e, l, today) + extraHtml(extra, dog, e(l.key)) + '</div>';
   }
   /**
    * The card section's inner HTML. st: {view: 'grouped'|'one', open: {group name: true|false} (a person's taps; missing =
-   * the default), cal: '' or the open calendar's HTML, calKey, calGroup}. The default: a daily group is open, a repeating
+   * the default), cal: '' or the open calendar's HTML, calKey, calGroup}. o.extra: optional hook, see extraHtml. The default: a daily group is open, a repeating
    * group opens when it has a late or due job.
    */
   function html(m, o) {
@@ -154,7 +161,7 @@
         out += '<details class="dj-grp" data-dj-grp="' + e(g.name) + '"' + (isOpen ? ' open' : '') + '><summary><span class="dj-gname">' + e(g.name) + '</span>'
           + pill('i', g.lines.length + ' job' + (g.lines.length === 1 ? '' : 's'), 'n')
           + (g.notYet ? pill('w', g.notYet + ' not yet today', 'due') : pill('dj-okp', 'all done today', 'ok')) + '</summary><div class="dj-body">'
-          + g.lines.map(function (l) { return dailyLine(e, l, dog, open, today, dmy); }).join('')
+          + g.lines.map(function (l) { return dailyLine(e, l, dog, open, today, dmy, o.extra); }).join('')
           + (first ? '<div class="dj-links"><button type="button" class="btn quiet" data-dday-key="' + e(first.key) + '" data-dday-dog="' + e(dog) + '" data-dday-view="year">Year view</button>'
             + '<button type="button" class="btn quiet" data-dday-key="' + e(first.key) + '" data-dday-dog="' + e(dog) + '" data-dday-view="month">Month</button></div>' : '')
           + calIn(keys) + '</div></details>';
