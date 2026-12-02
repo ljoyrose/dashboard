@@ -1429,7 +1429,7 @@ async function load(){
   /* Same listing the reads use. Saves look a file up by its name here. A missing or doubled name is not a save. */
   window._driveIds={};
   window._driveFiles=files.map(function(f){ return {id:f.id,name:f.name,mimeType:f.mimeType||''}; });
-  setTimeout(function(){ try{ saveUrlLoad(); }catch(e){} },0);   /* the Drive save address, read now so the first save does not wait for it */
+  setTimeout(function(){ try{ saveUrlLoad(true); }catch(e){} },0);   /* the Drive save address, read now so the first save does not wait for it */
   files.forEach(function(f){ (byTitle[f.name]=byTitle[f.name]||[]).push(f); window._driveIds[f.name]=f.id; });
   var dup=Object.keys(byTitle).filter(function(t){return byTitle[t].length>1;});
   if(dup.length){ endBootWait(ticket); fin(); clearInterval(agoTimer); T={}; CD={}; LOAD={state:'ambiguous',err:dup.join(', '),storedAt:null,notes:[]}; render(); return; }
@@ -6253,12 +6253,13 @@ function sinkUrlOldLine(){ var o=null; try{ o=JSON.parse(sinkRaw(SINK_URL_OLD_KE
    The file may also carry set_at (a date) and set_by (a role, never a name); they are for people reading the file and
    nothing here depends on them. */
 var SAVE_URL_FILE='BLD-save-webapp.json';
-function saveUrlLoad(){
+function saveUrlLoad(cachedOnly){   /* cachedOnly: the boot prefetch, which never lists the folder again */
  if(SINK_RE.test(CD.saveUrl||'')) return Promise.resolve(CD.saveUrl);
  var kept=sinkGet(SINK_URL_KEY);   /* signed in: the Drive file is read once per page even when an address is kept here */
  if(SINK_RE.test(kept)&&(CD.saveUrlTried||!(window.TOKEN&&Date.now()<TOKEN_EXP))) return Promise.resolve(kept);
  if(CD.saveUrlPromise) return CD.saveUrlPromise;
  CD.saveUrlTried=true;
+ if(cachedOnly&&!(window._driveFiles||[]).some(function(x){ return x.name===SAVE_URL_FILE; })) return Promise.resolve(SINK_RE.test(kept)?kept:'');
  CD.saveUrlPromise=Promise.resolve().then(function(){ var have=(window._driveFiles||[]).filter(function(x){ return x.name===SAVE_URL_FILE; }); return have.length===1?have:listFolder(); }).then(function(files){   /* the list the page loaded with, when it has the file; else Drive again */
   var f=(files||[]).filter(function(x){ return x.name===SAVE_URL_FILE; });
   return f.length===1?readDriveFile(f[0]):'';
