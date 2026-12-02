@@ -1281,7 +1281,10 @@ test.describe('Studio page', () => {
           if (why.length) out.push((e.className || e.tagName) + ' "' + e.textContent.trim().slice(0, 14) + '": ' + why.join(', '));
         });
         document.querySelectorAll('.cnt').forEach((e) => {
-          if (!e.offsetParent) return; const b = e.getBoundingClientRect(), c = getComputedStyle(e);
+          if (!e.offsetParent) return; const c = getComputedStyle(e);
+          // a count that is a link draws its ring with ::before inside a house tap (house.css, 2 Dec 2026): the ring is the count
+          const p = e.matches('a') ? getComputedStyle(e, '::before') : null;
+          const b = p && p.content !== 'none' ? { width: parseFloat(p.width), height: parseFloat(p.height) } : e.getBoundingClientRect();
           if (Math.round(b.height) !== 24 || c.borderTopLeftRadius !== '12px' || c.fontSize !== '14px' || (e.textContent.trim().length <= 2 && Math.round(b.width) !== 30)) out.push('count "' + e.textContent + '" ' + Math.round(b.width) + 'x' + Math.round(b.height) + ' r' + c.borderTopLeftRadius);
         });
         return out.slice(0, 6);
