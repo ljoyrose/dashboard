@@ -38,7 +38,7 @@
   /* Where each detail is read from: the record's own column names, first one with a value wins. */
   var FROM = {
     batch: ['batch', 'batch_number', 'lot_batch'],
-    expiry: ['expires_on', 'expiry'],
+    expiry: ['expires_on', 'expiry', 'batch_use_by'],   // batch_use_by: the dog card's use-by (2 Dec 2026)
     dose: ['dose_volume', 'amount'],
     route: ['route'],
     reason: ['reason'],
@@ -158,6 +158,18 @@
       line.note = Show.human(clean(line.note)); line.reason = clean(line.reason); line.vet = clean(line.vet); line.given_by = who(line.given_by) || named;
       var howNote = HOW_NOTE[str(r.how_recorded)];
       if (howNote) line.note = [howNote, line.note].filter(Boolean).join(' ');
+      /* 2 Dec 2026 (registers audit): a course dose has only a date of its own; its planned time is its time. A dose given
+         late says so with the planned time (and prints the time it was given when the note holds it). An Amend says why. */
+      var pm = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(str(r.planned_at)), extra = [];
+      if (pm && !line.time && !line.noTime && pm[1] === w.date) line.time = pm[2];
+      if (str(r.outcome) === 'late') {
+        var at = /Given at (\d{1,2}:\d{2})/i.exec(str(r.note));
+        if (at) { line.time = at[1].length === 4 ? '0' + at[1] : at[1]; line.note = line.note.replace(/\s*Given at \d{1,2}:\d{2}\.?\s*/i, ' ').trim(); }
+        extra.push('Given late' + (pm ? ' (planned ' + pm[2] + ')' : '') + '.');
+      }
+      if (str(r._amended)) extra.push('Amended: ' + clean(r._amended) + '.');
+      if (str(r.prescriber)) extra.push('Prescribed by ' + clean(r.prescriber) + '.');
+      if (extra.length) line.note = extra.concat(line.note ? [line.note] : []).join(' ');
       line.missing = ['date', 'dog', 'product', 'dose'].filter(function (k) { return !line[k]; });
       out.push(line);
     });
@@ -282,6 +294,21 @@
     var copied = {}, seen = {}, out = [];
     (dispense || []).forEach(function (r) { ids(r.note).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
     var skip = MedRows.notDoses ? MedRows.notDoses(dispense) : function () { return false; };
+    /* 2 Dec 2026 (registers audit): an Amend row carries only what the form sent. It keeps the slot, the course, how it
+       was given and WHO GAVE IT from the first record of its chain (the amender is not the giver), and says why. */
+    var byId = {};
+    (dispense || []).forEach(function (r) { if (str(r.id)) byId[str(r.id)] = r; });
+    dispense = (dispense || []).map(function (r) {
+      if (!str(r.corrects_id) || str(r.end_reason)) return r;
+      var root = r, n = 0;
+      while (str(root.corrects_id) && byId[str(root.corrects_id)] && n++ < 50) root = byId[str(root.corrects_id)];
+      if (root === r) return r;
+      return Object.assign({}, r, {
+        planned_at: str(r.planned_at) || str(root.planned_at), course_id: str(r.course_id) || str(root.course_id),
+        outcome: str(r.outcome) || str(root.outcome), prescription_id: str(r.prescription_id) || str(root.prescription_id),
+        given_by: str(root.given_by) || str(r.given_by), _amended: str(r.change_reason) || 'details corrected'
+      });
+    });
     (dispense || []).concat(fromChecks(logs, types, today).filter(function (j) { return !copied[String(j.id).toLowerCase()]; })).forEach(function (r) {
       if (skip(r)) return;   // replaced by an Amend or Remove, or a course dose not given (1 Dec 2026)
       if (MedRows.doseEnded && MedRows.doseEnded(r, today)) return;
@@ -290,6 +317,9 @@
       var k = MedRows.doseKey ? MedRows.doseKey(r.subject_id, day, r.product || r.item, r.planned_at) : '';
       if (k && seen[k]) return;
       if (k) seen[k] = 1;
+      /* a course dose also stands for that day's plain record of the same medicine, so a staff job of the same dose is not
+         printed a second time (two course doses keep their own slots) */
+      if (str(r.planned_at) && MedRows.doseKey) seen[MedRows.doseKey(r.subject_id, day, r.product || r.item)] = 1;
       out.push(r);
     });
     out.sort(function (a, b) {

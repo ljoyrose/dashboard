@@ -79,7 +79,7 @@ test.describe('Checks register: the rules', () => {
     const l = byId(R.build(logs, { month: '2026-02', types, subject }), 'cl-4');
     expect(R.cell(l, 'time')).toBe(R.NO_TIME);
     expect(R.cell(l, 'subject')).toBe('Whole site');
-    expect(R.cell(l, 'how')).toBe('entered later from paper');
+    expect(R.cell(l, 'how')).toBe('entered later from paper on 5 Feb 2026');
   });
 
   test('one check type only', () => {

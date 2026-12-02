@@ -2194,7 +2194,7 @@ function dogDueHtml(d){
  var jobs=ddueJobs(d), m=d&&DDUE_MSG[d.id];
  if(!jobs.length&&!m) return '<div class="dcs ddue" data-k="due" data-dog="'+esc(d&&d.id||'')+'" hidden></div>';
  var rows=jobs.map(function(j){
-  var t=ddueType(j.type_key)||{}, state=j.status==='late'?'<span class="pill no" data-ddue-state="late">Late by '+j.days_late+' day'+(j.days_late===1?'':'s')+'</span>'
+  var t=ddueType(j.type_key)||{}, state=j.status==='late'?'<span class="pill no" data-ddue-state="late">'+esc(BLDDue.lateText(j))+'</span>'   /* over 60 days: "Late since 4 Aug 2026" (2 Dec 2026) */
    :j.status==='today'?'<span class="pill w" data-ddue-state="today">Due today</span>':'<span class="pill" data-ddue-state="never">Never recorded</span>';
   var ask='';
   if(ddueYes(t.asks_item)) ask+='<label class="ddue-in">'+esc(t.item_label||'What')+' <input data-ddue-item="'+esc(j.type_key)+'" aria-label="'+esc((t.item_label||'What')+': '+j.label)+'"></label>';
@@ -2908,6 +2908,9 @@ async function saveMedChange(f,dogId,t,kind){
  var msg=f.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
  var fields={subject_id:dogId,given_on:t.on,product:t.product||'',dose_volume:t.dose||'',route:t.route||'',batch:t.batch||'',batch_use_by:t.useBy||'',
   note:t.note||'',source:'dashboard',corrects_id:t.id};
+ /* 2 Dec 2026 (registers audit): an Amend or Remove keeps the dose's course slot, how it was given and its prescription */
+ var raw=(T['BLD-dispense.csv']||[]).filter(function(x){ return x.id===t.id; })[0]||{};
+ ['course_id','planned_at','outcome','outcome_reason','prescription_id'].forEach(function(k){ if(raw[k]) fields[k]=raw[k]; });
  if(kind==='remove'){ if(!f.why.value){ showSave(msg,'Not saved: pick a reason'); return; } fields.end_reason=f.why.value; }
  else{ fields.given_on=f.on.value; fields.product=f.product.value.trim(); fields.dose_volume=f.dose.value.trim(); fields.route=f.route.value.trim();
   fields.batch=f.batch.value.trim(); fields.batch_use_by=f.use_by.value; fields.change_reason=f.why.value.trim(); }
@@ -7895,16 +7898,18 @@ function compChecksRegHtml(){
 function ckrListHtml(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
  if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done on the staff phone, or with Done today on the calendars at the top of this page.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
  return '<ul class="ctl" data-ckr-lines>'+x.lines.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
-  return '<li data-ckr-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time?' '+esc(l.time):'')+'</b> '+c(l,'check')+' \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+c(l,'subject')+'</a>':c(l,'subject'))
+  return '<li data-ckr-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time?' '+esc(l.time):l.part?' '+esc(l.part):'')+'</b> '+c(l,'check')+' \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+c(l,'subject')+'</a>':c(l,'subject'))
    +': '+c(l,'result')+(l.note?' <span class="mut">'+esc(l.note)+'</span>':'')+(l.by?' <span class="mut">by '+esc(l.by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
 function ckrLib(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='checks-register.js'; s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* Names only, never ids (the owner 23 Nov 2026): a dog, room, litter or item that is not on file says so in words. */
+/* a part of the day's words: the newest job.day_part.<code>.label row (registers audit, 2 Dec 2026) */
+function ckrPart(code){ var best=null; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ if(r.rule_key==='job.day_part.'+code+'.label'&&(!best||String(r.effective_from||'')>String(best.effective_from||''))) best=r; }); return best?String(best.value||'').trim():''; }
 function ckrSubject(r){ var a=r.area_id&&(CD.allAreas||[]).filter(function(x){ return x.id===r.area_id; })[0], l=r.litter_id&&(CD.litters||[]).filter(function(x){ return x.id===r.litter_id; })[0],
   it=r.item_id&&(T['BLD-items.csv']||[]).filter(function(x){ return x.id===r.item_id; })[0], d=r.subject_id&&regDog(r.subject_id);
  return [r.subject_id?(d?d.name:'Dog not on the current list'):'', r.area_id?(a?a.cabin:'Room not on the list'):'', r.litter_id?(l?'Litter '+litName(l):'Litter not on the list'):'',
   r.item_id?(it&&(it.name||it.item_no)?'Item '+(it.name||it.item_no):'Item not on the list'):''].filter(Boolean).join(', ')||'Whole site'; }
 function ckrMake(R){ var ym=(document.getElementById('ckrMonth')||{}).value||'', ts=document.getElementById('ckrType'), tid=ts?ts.value:'';
- var lines=R.build(T['BLD-check_log.csv']||[],{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[],subject:ckrSubject,dogName:function(id){ var d=regDog(id); return d&&d.name?d.name:'Dog not on the current list'; }});
+ var lines=R.build(T['BLD-check_log.csv']||[],{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[],subject:ckrSubject,dogName:function(id){ var d=regDog(id); return d&&d.name?d.name:'Dog not on the current list'; },partLabel:ckrPart});
  return {ym:ym,lines:lines,head:{kennel:kennelNow(),month:ym,which:tid&&ts?ts.options[ts.selectedIndex].textContent:'All checks',printed:dmy(todayISO())+' '+hhmmNow()}}; }
 function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.getElementById('ckrCsv'), msg=document.getElementById('ckrMsg'); if(!p||!c) return;
  var say=function(t){ if(msg) msg.textContent=t; }, n=function(x){ return x.lines.length+' entr'+(x.lines.length===1?'y':'ies'); };

@@ -350,3 +350,22 @@ test('medicines: a year is one A4 sheet per month and keeps dose, dog and who', 
   assert.match(one, /<title>Medicines register · February 2026<\/title>/);
   assert.match(one, /meds-sheet/);
 });
+
+// Registers audit, 2 Dec 2026: the medicines count (used before the register library is loaded) leaves out a dose replaced
+// by an Amend, a Remove row and its dose, and a course dose not given, as the register itself does.
+test('medicines count skips replaced, removed and not-given doses', () => {
+  const c = ctx({
+    today: '2026-03-31', types: [], logs: [],
+    tables: { 'BLD-dispense.csv': [
+      { id: 'm1', subject_id: 's1', given_on: '2026-03-02', product: 'Item A', dose_volume: '1' },
+      { id: 'm2', subject_id: 's1', given_on: '2026-03-02', product: 'Item A', dose_volume: '2', corrects_id: 'm1', change_reason: 'typo' },
+      { id: 'm3', subject_id: 's1', given_on: '2026-03-03', product: 'Item B', dose_volume: '1' },
+      { id: 'm4', subject_id: 's1', given_on: '2026-03-03', product: 'Item B', dose_volume: '1', corrects_id: 'm3', end_reason: 'Entered twice' },
+      { id: 'm5', subject_id: 's1', given_on: '2026-03-04', product: 'Item C', dose_volume: '1', outcome: 'not_given', outcome_reason: 'Refused' },
+      { id: 'm6', subject_id: 's1', given_on: '2026-03-05', product: 'Item C', dose_volume: '1', outcome: 'late' }
+    ] },
+    dogs: [{ id: 's1', name: 'One', dob: '2024-01-01', onSite: true }]
+  });
+  const n = Y.entryCounts(c, { period: 'month', year: 2026, month: 2, today: '2026-03-31' });
+  assert.equal(n.medicines, 2);   // m2 (the amendment) and m6 (given late)
+});

@@ -215,8 +215,9 @@
   /**
    * The ticked items as {saves: [{table: 'dispense', action: 'add', fields, request_id}], proof: [...]}.
    * opts: {sourceName, sourceFileId, rid: function () -> a new request id, plannedAt: true to send planned_at (only once the
-   * sheet has that column)}. Never corrects_id: an import only adds new rows. The note keeps the file and row number, and
-   * who gave it and the time as the file says (the save script stamps given_by with who saves). proof: one plan per dose,
+   * sheet has that column)}. Never corrects_id: an import only adds new rows. The note keeps the file and row number and the
+   * time. given_by is sent from the file's column when it has one: the save script keeps it only for an owner's import (the
+   * source starts "import:"); for anyone else it stamps who saves, and saved_by always records the saver. proof: one plan per dose,
    * to link the source file as evidence through the photo outbox once the dose has its id (the page does the queueing).
    */
   function toSaves(items, opts) {
@@ -225,10 +226,10 @@
     if (!rid) throw new Error('toSaves needs opts.rid');
     (items || []).forEach(function (it) {
       if (!it || !it.ticked) return;
-      var f = it.fields || {}, extra = [f.time ? 'Time ' + f.time : '', f.given_by ? 'Given by ' + f.given_by + ' (as in the file)' : '', f.note].filter(Boolean).join('. ');
+      var f = it.fields || {}, extra = [f.time ? 'Time ' + f.time : '', f.note].filter(Boolean).join('. ');
       var fields = { subject_id: it.subject_id, given_on: f.given_on, product: f.product, dose_volume: f.dose_volume,
         source: 'import: ' + name, note: 'Imported from ' + name + ', row ' + it.n + '.' + (extra ? ' ' + extra : '') };
-      ['route', 'batch', 'batch_use_by', 'prescriber', 'reason'].forEach(function (k) { if (str(f[k])) fields[k] = f[k]; });
+      ['route', 'batch', 'batch_use_by', 'prescriber', 'reason', 'given_by'].forEach(function (k) { if (str(f[k])) fields[k] = f[k]; });
       if (opts.plannedAt && f.planned_at) fields.planned_at = f.planned_at;
       var id = rid();
       saves.push({ table: 'dispense', action: 'add', fields: fields, request_id: id });

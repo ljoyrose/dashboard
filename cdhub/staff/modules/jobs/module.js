@@ -13,6 +13,8 @@
   /* never: a job done every few days with no record yet; it is late, due or next from its start or the day the dog came (2 Dec 2026) */
   function dueLine(j) {
     var never = j.never ? ', never recorded' : '';
+    var cap = BLDDue.lateSince ? BLDDue.lateSince(j) : '';   /* over 60 days late: the day it became late (2 Dec 2026) */
+    if (cap) return cap;
     if (j.status === 'late') return (j.days_late === 1 ? '1 day late' : j.days_late + ' days late') + never;
     if (j.status === 'today') return 'Due today' + never;
     if (j.status === 'never') return 'Due';   // a daily job not yet recorded

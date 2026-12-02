@@ -139,3 +139,64 @@ test('without the corrects_id column an Amend is refused with the column named a
   assert.match(fix.fields.corrects_id, /no corrects_id column/);
   assert.equal(env.rows(FILE).length, 2);
 });
+
+// 1 Dec 2026 (Overseer ruling): given_by sent with a dose is kept only for an owner's import (source "import: ..."); any other
+// save, and every staff save, is stamped with who saves. saved_by, an optional last column, always records who saved.
+function worldFull() {
+  const env = standardEnv({ nowMs: NOW, props: { TABLE_ON_dispense: 'true' } });
+  const spec = env.ctx.TABLES.dispense;
+  env.addSheet(FILE, [spec.columns.concat([spec.requestIdCol], spec.moreColumns)]);
+  return env;
+}
+const cell = (env, row, name) => row[env.rows(FILE)[0].indexOf(name)];
+// who each pretend code holder is, as the script stamps it on a plain save (read, not written here)
+const WHO = (function () {
+  const env = world(), out = {};
+  ['owner', 'staff'].forEach((k) => { save(env, req(env, { code: env.codes[k], table: 'dispense', fields: dose() })); out[k] = env.rows(FILE).slice(-1)[0][col(env, 'given_by')]; });
+  assert.ok(out.owner && out.staff && out.owner !== out.staff && out.owner !== 'Staff 1');
+  return out;
+}());
+
+test('an owner import keeps the file\'s given_by and records the saver in saved_by @regression', () => {
+  const env = worldFull();
+  const r = save(env, req(env, { code: env.codes.owner, table: 'dispense', fields: dose({ source: 'import: paper.csv', given_by: 'Staff 1' }) }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const row = env.rows(FILE)[1];
+  assert.equal(cell(env, row, 'given_by'), 'Staff 1');
+  assert.equal(cell(env, row, 'saved_by'), WHO.owner);
+});
+
+test('a staff import, or any non-import save, ignores a sent given_by and stamps the saver @regression', () => {
+  const env = worldFull();
+  assert.equal(save(env, req(env, { code: env.codes.staff, table: 'dispense', fields: dose({ source: 'import: paper.csv', given_by: 'Staff 1' }) })).ok, true);
+  assert.equal(save(env, req(env, { code: env.codes.owner, table: 'dispense', fields: dose({ source: 'dashboard', given_by: 'Staff 1' }) })).ok, true);
+  assert.equal(save(env, req(env, { code: env.codes.owner, table: 'dispense', fields: dose({ source: 'importer', given_by: 'Staff 1' }) })).ok, true);
+  const rows = env.rows(FILE).slice(1);
+  assert.deepEqual(rows.map((r) => [cell(env, r, 'given_by'), cell(env, r, 'saved_by')]),
+    [[WHO.staff, WHO.staff], [WHO.owner, WHO.owner], [WHO.owner, WHO.owner]]);
+});
+
+test('a plain dose with no given_by stamps the saver; an owner import with a blank given_by stamps the saver too', () => {
+  const env = worldFull();
+  assert.equal(save(env, req(env, { table: 'dispense', fields: dose() })).ok, true);
+  assert.equal(save(env, req(env, { code: env.codes.owner, table: 'dispense', fields: dose({ source: 'import: paper.csv' }) })).ok, true);
+  const rows = env.rows(FILE).slice(1);
+  assert.deepEqual(rows.map((r) => [cell(env, r, 'given_by'), cell(env, r, 'saved_by')]), [[WHO.staff, WHO.staff], [WHO.owner, WHO.owner]]);
+});
+
+test('an older header without saved_by still saves (saved_by is left out, nothing refused)', () => {
+  const env = standardEnv({ nowMs: NOW, props: { TABLE_ON_dispense: 'true' } });
+  const spec = env.ctx.TABLES.dispense;
+  const header = spec.columns.concat([spec.requestIdCol], spec.moreColumns.filter((c) => c !== 'saved_by'));
+  env.addSheet(FILE, [header]);
+  const r = save(env, req(env, { code: env.codes.owner, table: 'dispense', fields: dose({ source: 'import: paper.csv', given_by: 'Staff 1' }) }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const rows = env.rows(FILE);
+  assert.equal(rows[0].indexOf('saved_by'), -1);
+  assert.equal(rows[1].length, header.length);
+  assert.equal(rows[1][header.indexOf('given_by')], 'Staff 1');
+  // the base 22 columns only (no optional columns at all) also still save
+  const env2 = world();
+  assert.equal(save(env2, req(env2, { table: 'dispense', fields: dose({ given_by: 'Staff 1' }) })).ok, true);
+  assert.equal(env2.rows(FILE)[1][col(env2, 'given_by')], WHO.staff);
+});

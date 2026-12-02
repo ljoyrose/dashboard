@@ -616,6 +616,41 @@ test('a weights table row on 20 Nov makes weight_condition ok, next due 20 Dec @
   assert.equal(D.dueTargets(types, [], { dogs: [{ id: 'sub-test-a' }] }, '2026-12-01').length, 1);   // no weights given: late as before
 });
 
+/* The owner 2 Dec 2026: a dog with no room stay and no dob counted from the job start, years before anyone was on site.
+   site.on_site_from is the earliest any count can start; an empty or epoch date is never a start. */
+test('a dog with no occupancy and no dob counts a never recorded job from site.on_site_from, not earlier @regression', () => {
+  const types = [T('full_groom', 'dog', '28', { label: 'Full groom', effective_from: '2020-01-01' })];
+  const rules = [{ rule_key: 'site.on_site_from', value: '2025-04-09', effective_from: '2025-01-01' }];
+  const j = D.forTarget(types, [], { subject_id: 'sub-test-a' }, '2026-12-02', null, { rules })[0];
+  assert.deepEqual([j.status, j.next_due, j.never], ['late', '2025-05-07', true]);   // 9 Apr 2025 + 28 days
+  /* an arrival before the floor is still floored; one after it wins */
+  assert.equal(D.forTarget(types, [], { subject_id: 'sub-test-a', since: '2023-06-01' }, '2026-12-02', null, { rules })[0].next_due, '2025-05-07');
+  assert.equal(D.forTarget(types, [], { subject_id: 'sub-test-a', since: '2026-11-20' }, '2026-12-02', null, { rules })[0].next_due, '2026-12-18');
+  /* an epoch or empty dob is not a start; a blank rule is no floor */
+  assert.equal(D.forTarget(types, [], { subject_id: 'sub-test-a', dob: '1970-01-01' }, '2026-12-02', null, { rules })[0].next_due, '2025-05-07');
+  assert.equal(D.forTarget(types, [], { subject_id: 'sub-test-a' }, '2026-12-02', null, { rules: [{ rule_key: 'site.on_site_from', value: '', effective_from: '2025-01-01' }] })[0].next_due, '2020-01-29');
+  /* the Board's site list too */
+  const r = D.dueTargets(types, [], { dogs: [{ id: 'sub-test-a' }] }, '2026-12-02', { rules, occupancy: [], statuses: [{ subject_id: 'sub-test-a', state: 'Active', from_date: '2020-01-01' }] });
+  assert.equal(r[0].items[0].next_due, '2025-05-07');
+  /* no rules given: as before, from the job start */
+  assert.equal(D.forTarget(types, [], { subject_id: 'sub-test-a' }, '2026-12-02')[0].next_due, '2020-01-29');
+});
+
+/* The owner 2 Dec 2026: "Late by 693 days" only grows; past 60 days the day it became late is shown instead. */
+test('lateText says Late by 12 days at 12, Late since 4 Aug 2026 at 120, and Never recorded, due since for a never recorded job over 60 @regression', () => {
+  assert.equal(D.lateText({ status: 'late', days_late: 12, next_due: '2026-11-20' }), 'Late by 12 days');
+  assert.equal(D.lateText({ status: 'late', days_late: 1, next_due: '2026-12-01' }), 'Late by 1 day');
+  assert.equal(D.lateText({ status: 'late', days_late: 60, next_due: '2026-10-03' }), 'Late by 60 days');
+  assert.equal(D.lateText({ status: 'late', days_late: 120, next_due: '2026-08-04' }), 'Late since 4 Aug 2026');
+  assert.equal(D.lateText({ status: 'late', days_late: 120, next_due: '2026-08-04', never: true }), 'Never recorded, due since 4 Aug 2026');
+  assert.equal(D.lateSince({ status: 'late', days_late: 12, next_due: '2026-11-20', never: true }), '');
+  assert.equal(D.lateText({ status: 'ok', days_late: 0, next_due: '2026-12-20' }), '');
+  /* from forTarget itself: days_late keeps the true number */
+  const types = [T('full_groom', 'dog', '30', { label: 'Full groom', effective_from: '2026-01-01' })];
+  const j = D.forTarget(types, [L('full_groom', '2026-07-05', { subject_id: 'sub-test-a' })], { subject_id: 'sub-test-a' }, '2026-12-02')[0];
+  assert.deepEqual([j.days_late, D.lateText(j)], [120, 'Late since 4 Aug 2026']);
+});
+
 test('the two copies of due.js stay the same', () => {
   const fs = require('fs'), path = require('path');
   assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));

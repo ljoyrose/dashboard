@@ -285,7 +285,7 @@
     if (!w.date) w = dateOf(row);
     return w;
   }
-  /** Dogs a row counts for: the dog on the row, and each dog named on a round row (covered_ids). */
+  /** Dogs a row counts for: the dog on the row, each dog named on a round row (covered_ids), and its concern or note dogs. */
   function dogsOf(row) {
     var ids = [], skip = {};
     str(row.exceptions).split('|').forEach(function (p) {
@@ -295,7 +295,14 @@
     function add(id) { id = str(id); if (!id || skip[id] || ids.indexOf(id) >= 0) return; ids.push(id); }
     add(row.subject_id);
     str(row.covered_ids).split('|').forEach(add);
+    str(row.exceptions).split('|').forEach(function (p) { add(p.split(':')[0]); });   // a concern or note dog was seen, not left out (not in covered_ids)
     return ids;
+  }
+  /** Dogs a round row marks with a concern (exceptions dogId:concern:words): their box shows the concern, not a tick. */
+  function concernsOf(row) {
+    var out = {};
+    str(row.exceptions).split('|').forEach(function (p) { var bits = p.split(':'); if (str(bits[0]) && str(bits[1]).toLowerCase() === 'concern') out[str(bits[0])] = 1; });
+    return out;
   }
   function logsFor(source, ctx) {
     var ids = {}, later = {};
@@ -306,7 +313,7 @@
       var extra = (later[str(r.id)] || []).map(function (n) { return clean(n.note); }).filter(Boolean);
       var note = Show.human([clean(r.note)].concat(extra).filter(Boolean).join(' '));
       var w = logWhen(r);
-      return { row: r, dogs: dogsOf(r), date: w.date, time: str(r.time_given).toLowerCase() === 'false' ? '' : w.time, note: note, outcome: str(r.outcome).toLowerCase() };
+      return { row: r, dogs: dogsOf(r), concern: concernsOf(r), date: w.date, time: /^(false|part:)/i.test(str(r.time_given)) ? '' : w.time, note: note, outcome: str(r.outcome).toLowerCase() };
     });
   }
 
@@ -490,7 +497,7 @@
           if (axis === 'areas') return str(l.row.area_id) === id;
           if (axis === 'items') return str(l.row.item_id) === id;
           return true;
-        });
+        }).map(function (l) { return axis === 'dogs' && l.concern && l.concern[id] ? Object.assign({}, l, { outcome: 'concern' }) : l; });
         var born = byId[id].dob && iso < String(byId[id].dob).slice(0, 10);
         var required = byId[id].expected && !born && iso <= today && !!first && iso >= first;
         var mark = markOf(hit, required);
@@ -512,6 +519,7 @@
   function checkLine(l, ctx) {
     var r = l.row;
     var what = [r.subject_id ? dogName(ctx, r.subject_id) : '', r.area_id ? areaName(ctx, r.area_id) : '', r.litter_id ? litterName(ctx, r.litter_id) : '', r.item_id ? itemName(ctx, r.item_id) : '', clean(r.item), clean(r.amount)].filter(Boolean).join(', ');
+    if (!r.subject_id && (l.dogs || []).length) what = [l.dogs.map(function (id) { return dogName(ctx, id); }).join(', ')].concat(what ? [what] : []).join(', ');   // a round row names its dogs
     return { date: l.date, time: l.time, what: what || 'Whole site', who: who(r.taken_by), outcome: RESULT[l.outcome] || l.outcome || '', note: l.note };
   }
 
@@ -1058,8 +1066,12 @@
       return n;
     }
     var copied = {}, n = 0, re = new RegExp(ID_SRC, 'gi');
-    rowsOf(ctx, 'BLD-dispense.csv').forEach(function (r) {
-      if (inPeriod(london(r.given_at || r.given_on).date, allow)) n++;
+    var disp = rowsOf(ctx, 'BLD-dispense.csv'), gone = {};
+    disp.forEach(function (r) { if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
+    disp.forEach(function (r) {
+      /* 2 Dec 2026: a replaced dose, a Remove and a course dose not given are not doses (as the register) */
+      var notDose = (str(r.id) && gone[str(r.id)]) || str(r.end_reason) || str(r.outcome) === 'not_given';
+      if (!notDose && inPeriod(london(r.given_at || r.given_on).date, allow)) n++;
       var note = str(r.note), m;
       re.lastIndex = 0;
       while ((m = re.exec(note))) copied[m[0].toLowerCase()] = 1;

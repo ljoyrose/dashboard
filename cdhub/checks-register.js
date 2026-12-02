@@ -7,7 +7,10 @@
  *    (a check_log row whose note_for_id points at it), each labelled with when and by whom.
  *  - Corrections: a record that corrects another (corrects_id) is its own line marked "Corrects ...", and the original
  *    stays, marked "Corrected by ...". Nothing is silently replaced.
- *  - A time the owner's default filled in (time_given = false) prints as "time not recorded".
+ *  - A time the owner's default filled in (time_given = false) prints as "time not recorded"; a part of the day
+ *    (time_given = part:<code>) prints the part, never the usual time it was saved at as if exact.
+ *  - A whole-site row (covered_ids) prints a line per dog, each with its own id; a dog marked with a concern on it needs
+ *    action like any concern. A record entered later (paper, several days) says the day it was entered.
  * Times are UK time (Europe/London). No staff code or licence number is in this file.
  */
 (function (root, factory) {
@@ -60,7 +63,11 @@
   function whenOf(r) { return london(r.happened_at || r.taken_at); }
   function ymd(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1].slice(0, 3) + ' ' + m[1] : ''; }
   function monthWords(ym) { var m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? MON[Number(m[2]) - 1] + ' ' + m[1] : ''; }
-  function stamp(r) { var w = whenOf(r), t = str(r.time_given).toLowerCase() === 'false' ? '' : w.time; return ymd(w.date) + (t ? ' ' + t : ''); }
+  function partOf(r) { var m = /^part:(.+)$/i.exec(str(r.time_given)); return m ? str(m[1]) : ''; }
+  function exact(r) { var tg = str(r.time_given).toLowerCase(); return tg !== 'false' && !partOf(r); }
+  function stamp(r) { var w = whenOf(r), t = exact(r) ? w.time : ''; return ymd(w.date) + (t ? ' ' + t : ''); }
+  /* A part-of-day code as words: the owner's label when the page gives one, else the code (morning, late_eve -> late eve). */
+  function partWords(code, label) { var s = typeof label === 'function' ? str(label(code)) : ''; return s || code.replace(/[_-]+/g, ' '); }
 
   function isNoteFor(r) { return str(r.outcome) === 'note' && !!str(r.note_for_id); }
 
@@ -92,6 +99,7 @@
       if (str(r.corrects_id)) (fixedBy[str(r.corrects_id)] = fixedBy[str(r.corrects_id)] || []).push(r);
     });
     var dogName = typeof opts.dogName === 'function' ? opts.dogName : function () { return ''; };
+    var ENTERED_LATER = { paper: 1, bulk: 1 };
     var flat = [];
     (logs || []).forEach(function (r) {
       var parts = (typeof BLDCheckRules !== 'undefined' && BLDCheckRules.expandLog) ? BLDCheckRules.expandLog(r, dogName) : [r];
@@ -104,6 +112,8 @@
       if (!w.date || w.date.slice(0, 7) !== ym) return;
       if (only && !(allowed ? allowed[str(r.check_type_id)] : str(r.check_type_id) === only)) return;
       var t = types[str(r.check_type_id)], id = str(r.id), outcome = str(r.outcome);
+      var exConcern = r._exKind === 'concern';
+      if (exConcern) outcome = 'concern';
       var notes = (later[id] || []).slice().sort(function (a, b) { return str(a.taken_at || a.happened_at) < str(b.taken_at || b.happened_at) ? -1 : 1; })
         .map(function (n) { var bit = Show.human(clean(n.note)); return bit ? 'Later, ' + stamp(n) + (who(n.taken_by) ? ', by ' + who(n.taken_by) : '') + ': ' + bit : ''; }).filter(Boolean);
       var own = Show.human(clean(r.note)), action = '';
@@ -112,15 +122,18 @@
       var corr = [];
       if (str(r.corrects_id)) { var o = byId[str(r.corrects_id)]; corr.push('Corrects the record of ' + (o ? stamp(o) : 'an earlier date') + (o && str(o.outcome) ? ' (was ' + (RESULT[str(o.outcome)] || str(o.outcome)) + ')' : '')); }
       (fixedBy[id] || []).forEach(function (c) { corr.push('Corrected on ' + stamp(c) + (who(c.taken_by) ? ' by ' + who(c.taken_by) : '') + ' (now ' + (RESULT[str(c.outcome)] || str(c.outcome) || NR) + ')'); });
-      var timeGiven = str(r.time_given).toLowerCase() !== 'false';
+      var part = partOf(r), timeGiven = exact(r);
+      var how = HOW[str(r.how_recorded)] || str(r.how_recorded), entered = london(r.taken_at).date;
+      if (ENTERED_LATER[str(r.how_recorded)] && entered && entered !== w.date) how += ' on ' + ymd(entered);
+      var lineId = r._session ? id + '#' + str(r.subject_id) : id;   // a whole-site row: one line per dog, each its own
       out.push({
-        id: id, sort: w.date + ' ' + (w.time || '99:99') + ' ' + id,
-        date: w.date, time: timeGiven ? w.time : '', noTime: !timeGiven,
+        id: lineId, sort: w.date + ' ' + (w.time || '99:99') + ' ' + lineId,
+        date: w.date, time: timeGiven ? w.time : '', noTime: !timeGiven && !part, part: part ? partWords(part, opts.partLabel) : '',
         check: t ? str(t.label) : '', sid: str(r.subject_id), subject: r._dogName ? clean(r._dogName) : clean(name(r)),
         result: r._exception ? r._exception : (outcome ? (RESULT[outcome] || outcome) : ''),
         detail: [clean(r.item), clean(r.amount)].filter(Boolean).join(', '),
-        note: r._exception ? clean(r._exception + (own ? ': ' + own : '')) : own, action: action, needsAction: !!NEEDS_ACTION[outcome] && !r._exception,
-        by: who(r.taken_by), how: HOW[str(r.how_recorded)] || str(r.how_recorded),
+        note: r._exception ? clean(r._exception + (own ? ': ' + own : '')) : own, action: action, needsAction: !!NEEDS_ACTION[outcome] && (!r._exception || exConcern),
+        by: who(r.taken_by), how: how,
         correction: corr.join(' | ')
       });
     });
@@ -131,7 +144,7 @@
   /** A line's value for a column. Blank only where nothing is owed (no detail asked, no note, no action needed). */
   function cell(l, key, iso) {
     if (key === 'date') return l.date ? (iso ? l.date : ymd(l.date)) : NR;
-    if (key === 'time') return l.noTime ? NO_TIME : (l.time || NR);
+    if (key === 'time') return l.part ? l.part + ' (part of day)' : l.noTime ? NO_TIME : (l.time || NR);
     if (key === 'detail' || key === 'note' || key === 'correction') return l[key] || '';
     if (key === 'action') return l.action || (l.needsAction ? NR : '');
     return l[key] || NR;

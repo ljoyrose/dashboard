@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Staff phones could not be given dog groups without also reading every photo, document and placement link | key_in=member_of on links: a staff code reads the dog group rows only, never photo or document links @regression (cdhub-write/tests/read-links-groups.test.js) |

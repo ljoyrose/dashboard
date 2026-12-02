@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Accepting given_by from a save would let a staff save, or any save that is not an owner import, name someone else as the giver; those saves are still stamped with who saves | node test in cdhub-write/tests/dispense.test.js: a staff import, or any non-import save, ignores a sent given_by and stamps the saver @regression |
