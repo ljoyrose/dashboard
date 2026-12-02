@@ -12,7 +12,7 @@ async function open(page, guard) {
   const w = guard.world;
   put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A,Female,2020-01-01,Breeding Female,entire', 'sub-x2,t,Dog B,Male,2020-01-01,Stud,entire']));
   put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active', 's2,t,sub-x2,Active']));
-  put(w, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,effective_from,active', ['ct-p,t,round.presence,Present,dog,2020-01-01,true', 'ct-h,t,health_check_all,Health check,dog,2020-01-01,true']));
+  put(w, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,effective_from,active,every_days', ['ct-p,t,round.presence,Present,dog,2020-01-01,true,', 'ct-h,t,health_check_all,Health check,dog,2020-01-01,true,1']));   // Present: blank, as live
   const rows = [];
   for (let i = 0; i < 365 * 6; i++) {
     const d = day(-i);
@@ -100,4 +100,36 @@ test('a line opens that dog\'s month calendar on this month; < goes back a month
   await expect(card.locator('[data-dday-detail="' + iso + '"]')).toContainText('Staff A · ');
   await card.locator('[data-dday-close]').click();
   await expect(card.locator('[data-dday-cal]')).toHaveCount(0);
+});
+
+// 2 Dec 2026: a blank every_days is an as needed job. One flea and worm treatment record showed a daily line
+// "Flea, worm and tapeworm treatment today not yet · 1/1 last 30 days". Present (round.presence) has a blank every_days
+// too and is daily.
+test('an as needed job (blank every_days) is not a daily line on the dog card; Present and an every 1 job still are @regression @live', async ({ page, guard }) => {
+  const w = guard.world;
+  put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A,Female,2020-01-01,Breeding Female,entire', 'sub-x2,t,Dog B,Male,2020-01-01,Stud,entire']));
+  put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active', 's2,t,sub-x2,Active']));
+  put(w, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,effective_from,active,every_days', ['ct-p,t,round.presence,Present,dog,2020-01-01,true,',
+    'ct-h,t,health_check_all,Health check,dog,2020-01-01,true,1', 'ct-par,t,parasites,"Flea, worm and tapeworm treatment",dog,2020-01-01,true,',
+    'ct-sh,t,full_shave,Full shave,dog,2020-01-01,true,']));
+  const rows = [];
+  for (let i = 0; i < 40; i++) {
+    const d = day(-i);
+    rows.push(`p${i},t,ct-p,,,present,,recorded,${d}T08:00:00Z,,${d}T08:00:00Z,Staff A,,,tapped,,,,,,,sub-x1|sub-x2,`);
+    rows.push(`h${i},t,ct-h,,,,,ok,${d}T09:00:00Z,,${d}T09:00:00Z,Staff B,,,tapped,,,,,,,sub-x1|sub-x2,`);
+  }
+  rows.push(`pa1,t,ct-par,,sub-x1,,,ok,${day(-3)}T10:00:00Z,,${day(-3)}T10:00:00Z,Staff C,,,typed,,,,,,,,`);
+  rows.push(`sh1,t,ct-sh,,sub-x1,,,concern,${day(-4)}T10:00:00Z,matted coat,${day(-4)}T10:00:00Z,Staff C,,,typed,,,,,,,,`);
+  put(w, 'BLD-check_log.csv', csv(LOG_H, rows));
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('dogs/sub-x1'));
+  const card = page.locator('#rows article.dc[data-dog="sub-x1"]');
+  await expect(card).toBeVisible();
+  const daily = card.locator('[data-k="daily"]');
+  await expect(daily.locator('.dday-line', { hasText: 'Present' })).toContainText('Present today ✓');
+  await expect(daily.locator('.dday-line', { hasText: 'Health check' })).toContainText('30/30 last 30 days');
+  await expect(daily.locator('.dday-line', { hasText: 'Flea' })).toHaveCount(0);
+  await expect(daily.locator('.dday-line', { hasText: 'Full shave' })).toHaveCount(0);
+  await expect(daily.locator('.dday-line')).toHaveCount(2);
+  await expect(daily.locator('[data-k="daily-notes"]')).toContainText('Full shave · concern: matted coat');   // its concern is still a note
 });
