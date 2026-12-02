@@ -707,3 +707,39 @@ test('owner device with a remembered staff code: when the sign-in ends the save 
   expect(sent).toHaveLength(1);
   expect(sent[0].google).toBe(true);   // it went with the owner's Google sign-in (the script saves it as the owner)
 });
+
+// 2 Dec 2026 (the owner's desktop): every save went to another (test) script from an address kept on the device, while
+// the live address in BLD-save-webapp.json got nothing. The Drive address now wins; the kept one is shown once and replaced.
+test('the save address in Drive wins over a different one kept on the device: the save goes to Drive\'s, and the top line says so @regression @live', async ({ page, guard }) => {
+  rooms(guard.world);
+  const OTHER = 'https://script.google.com/macros/s/PRETENDOTHERSCRIPT/exec';
+  setFile(guard.world, 'BLD-save-webapp.json', JSON.stringify({ url: SINK }));
+  const live = [], other = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}'); live.push(body.request_id);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'occ-new', who: 'Owner', at: '2026-11-13T10:00:00+00:00' } }) });
+  });
+  await page.route(OTHER, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}'); other.push(body.request_id);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'occ-other', who: 'Pretend Test', at: '2026-11-13T10:00:00+00:00' } }) });
+  });
+  await page.addInitScript((u) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('cdhub.sink.url', u); sessionStorage.setItem('seeded', '1'); } }, OTHER);
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await tabClick(page, '#nav button[data-go="dogs"]');
+  const card = page.locator('.dc[data-dog="sub-test-pup-1"]');
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Place' }).click();
+  await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
+  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved \d\d:\d\d$/);
+  expect(other).toEqual([]);
+  expect(live).toHaveLength(1);
+  await expect(page.locator('#hub-outbox [data-outbox-url-fixed]')).toContainText('This device had an old save address');
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.sink.url'))).toBe(SINK);
+  // the replaced address is kept (never used) so it can be traced, and the save panel names its id
+  const old = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.sink.url.replaced') || 'null'));
+  expect(old).toMatchObject({ url: OTHER, from: 'cdhub.sink.url' });
+  expect(typeof old.at).toBe('string');
+  await tabClick(page, '#nav button[data-go="round"]');
+  await expect(page.locator('#sinkcard [data-save-url-old]')).toHaveText('Old save address (no longer used): PRETENDOTHERSCRIPT');
+});

@@ -1,0 +1,1 @@
+| 2 Dec 2026 | The owner's desktop sent every save to another (test) script from a save address kept on the device, while the live address in BLD-save-webapp.json got nothing. The Drive address now wins; a different kept one is replaced and the top line says so | "the save address in Drive wins over a different one kept on the device" (tests/mocked/cdhub-never-lose.spec.js) |
