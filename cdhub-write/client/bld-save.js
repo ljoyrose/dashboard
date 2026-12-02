@@ -598,8 +598,16 @@
       if (status.proposed && status.proposed.indexOf(tableKey) >= 0 && !status.tables[tableKey]) return false;
       return true;
     }
+    function plainPersonFields(fields) {
+      if (!fields || typeof BLDPlain === 'undefined') return fields;
+      Object.keys(fields).forEach(function (k) {
+        if (/(?:^|_)by$|^who$|^attributed_to$/.test(k) && typeof fields[k] === 'string') fields[k] = BLDPlain.plain(fields[k]);
+      });
+      return fields;
+    }
     function submit(tableKey, fields, o) {
       o = o || {};
+      fields = plainPersonFields(fields);
       var spec = TABLES[tableKey];
       if (!spec) return Promise.resolve({ ok: false, code: 'BAD_REQUEST', message: 'Unknown table.' });
       var b = banner(tableKey);
@@ -666,6 +674,7 @@
       if (!b.canSave && !keepWhileOff(tableKey)) return all({ ok: false, code: 'SAVE_OFF', message: b.text });
       if (!b.canSave) {   // kept while saving is off (see keepWhileOff): each item checked, then kept with its own id
         list.forEach(function (x, i) {
+          if (x) x.fields = plainPersonFields(x.fields);
           var v = validate(tableKey, (x && x.fields) || {});
           if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
           var body = { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields };
@@ -677,6 +686,7 @@
       if (!doFetch) return all({ ok: false, code: 'NETWORK', message: 'This browser cannot send the save.' });
       var go = [];
       list.forEach(function (x, i) {
+        if (x) x.fields = plainPersonFields(x.fields);
         var v = validate(tableKey, (x && x.fields) || {});
         if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
         go.push({ i: i, body: { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields } });

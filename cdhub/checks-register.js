@@ -22,6 +22,7 @@
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
+  var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
 
   var NR = 'not recorded', NO_TIME = 'time not recorded';
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -49,7 +50,7 @@
       .replace(/\s{2,}/g, ' ').replace(/^[\s.,;:·|]+|[\s,;:·|]+$/g, '').trim();
   }
   /* Who did it: a name. A visitor's record says visit:<link id>; that prints as "Visitor (shared link)". */
-  function who(s) { s = str(s); return /^visit:/i.test(s) ? 'Visitor (shared link)' : clean(s); }
+  function who(s) { s = str(s); return /^visit:/i.test(s) ? 'Visitor (shared link)' : Plain.plain(clean(s)); }
 
 
   /* UK date and time of an ISO instant: {date:'YYYY-MM-DD', time:'HH:MM'|''}. A bare date has no time. */
@@ -176,9 +177,10 @@
   function cell(l, key, iso) {
     if (key === 'date') return l.date ? (iso ? l.date : ymd(l.date)) : NR;
     if (key === 'time') return l.part ? l.part + ' (part of day)' : l.noTime ? NO_TIME : (l.time || NR);
-    if (key === 'detail' || key === 'note' || key === 'correction') return l[key] || '';
-    if (key === 'action') return l.action || (l.needsAction ? NR : '');
-    return l[key] || NR;
+    if (key === 'detail' || key === 'note' || key === 'correction') return Plain.plain(l[key] || '');
+    if (key === 'action') return Plain.plain(l.action || (l.needsAction ? NR : ''));
+    var v = l[key] || NR;
+    return v === NR ? v : Plain.plain(v);
   }
 
   /** How many lines miss each column that is owed: {key: n}, in column order. */
@@ -190,7 +192,7 @@
   function heading(k) { for (var i = 0; i < COLUMNS.length; i++) if (COLUMNS[i][0] === k) return COLUMNS[i][1]; return k; }
 
   function csvCell(v) {
-    v = String(v == null ? '' : v);
+    v = Plain.plain(v);
     if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
     return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
@@ -214,7 +216,7 @@
     return '﻿' + out.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
   }
 
-  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function esc(s) { return String(Plain.plain(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   /* Print styles, scoped to the report, for printing inside the page (as Temperatures does): everything else is hidden. */
   var CSS = '#ckrReport{display:none}'

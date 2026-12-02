@@ -314,11 +314,12 @@ test('practice run: the staff table stays refused, even with TABLE_ON_staff, and
 
 test('status=1: no side effects (no waiting move applied, no file written) and every switch by name, never a value', () => {
   const env = fresh(['occupancy'], { DOG_PHOTOS_FOLDER_ID: 'FOLDER-PHOTOS', TABLE_ON_files: 'true' });
-  // a waiting room move that a plain GET would apply
+  // a waiting room move that a plain GET would apply. Its id has a second hyphen, which newId_ never makes: a plain
+  // 'occ-x' matched a saved row's random id (occ-x…) about one run in 31 (2 Dec 2026, a CI failure on an unrelated PR).
   assert.equal(post(env, { table: 'occupancy', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-e', area_id: 'area-t1' } }).ok, true);
   const q = { event_id: 'evt-x', pending_id: 'pnd-x', event: 'queued', at: '2026-11-14T10:00:00+00:00', by: 'Sam Staff', role: 'STAFF',
-    target_file: 'BLD-occupancy.csv', kind: 'new', row_id: 'occ-x', corrects_id: '', note: '',
-    payload_json: JSON.stringify({ id: 'occ-x', tenant_id: T, subject_id: 'sub-test-b', area_id: 'area-t2', off_site_kind: '', moved_in: '2026-11-14', moved_out: '', classification: '', classification_note: '' }), result: '' };
+    target_file: 'BLD-occupancy.csv', kind: 'new', row_id: 'occ-test-x', corrects_id: '', note: '',
+    payload_json: JSON.stringify({ id: 'occ-test-x', tenant_id: T, subject_id: 'sub-test-b', area_id: 'area-t2', off_site_kind: '', moved_in: '2026-11-14', moved_out: '', classification: '', classification_note: '' }), result: '' };
   const pf = env.file(PEND)[0];
   pf.content += env.ctx.csvLine_(fx.PENDING_HEADER.map((h) => q[h])) + '\r\n';
   const s0 = sums(env), w0 = env.writes.length, props0 = JSON.stringify(env.props);
@@ -338,10 +339,10 @@ test('status=1: no side effects (no waiting move applied, no file written) and e
   const plain = JSON.parse(env.ctx.doGet({ parameter: {} }).getContent());
   assert.equal(plain.ok, true);
   assert.deepEqual(changed(s1, sums(env)), []); assert.equal(env.writes.length, w1);
-  assert.ok(!env.text('BLD-occupancy.csv').includes('occ-x'), 'a GET applied nothing');
+  assert.ok(!env.text('BLD-occupancy.csv').includes('occ-test-x'), 'a GET applied nothing');
   delete env.cache['moves:ran'];
   post(env, { table: 'occupancy', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-e', area_id: 'area-t1' } });   // any save
-  assert.ok(env.text('BLD-occupancy.csv').includes('occ-x'), 'the next save applied it');
+  assert.ok(env.text('BLD-occupancy.csv').includes('occ-test-x'), 'the next save applied it');
 });
 
 test('adminCountQueued: counts waiting rows per file and state, and writes nothing', () => {
@@ -384,14 +385,14 @@ test('the inventory document table matches the code', () => {
 test('a plain GET writes nothing: a waiting room move stays waiting until the next save @regression', () => {
   const env = fresh(['occupancy']);
   const q = { event_id: 'evt-g', pending_id: 'pnd-g', event: 'queued', at: '2026-11-14T10:00:00+00:00', by: 'Sam Staff', role: 'STAFF',
-    target_file: 'BLD-occupancy.csv', kind: 'new', row_id: 'occ-g', corrects_id: '', note: '',
-    payload_json: JSON.stringify({ id: 'occ-g', tenant_id: T, subject_id: 'sub-test-b', area_id: 'area-t2', off_site_kind: '', moved_in: '2026-11-14', moved_out: '', classification: '', classification_note: '' }), result: '' };
+    target_file: 'BLD-occupancy.csv', kind: 'new', row_id: 'occ-test-g', corrects_id: '', note: '',
+    payload_json: JSON.stringify({ id: 'occ-test-g', tenant_id: T, subject_id: 'sub-test-b', area_id: 'area-t2', off_site_kind: '', moved_in: '2026-11-14', moved_out: '', classification: '', classification_note: '' }), result: '' };
   const pf = env.file(PEND)[0];
   pf.content += env.ctx.csvLine_(fx.PENDING_HEADER.map((h) => q[h])) + '\r\n';
   const s0 = sums(env), w0 = env.writes.length;
   env.ctx.doGet({ parameter: {} });
   assert.deepEqual(changed(s0, sums(env)), []); assert.equal(env.writes.length, w0);
-  assert.ok(!env.text('BLD-occupancy.csv').includes('occ-g'));
+  assert.ok(!env.text('BLD-occupancy.csv').includes('occ-test-g'));
   post(env, { table: 'occupancy', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-e', area_id: 'area-t1' } });
-  assert.ok(env.text('BLD-occupancy.csv').includes('occ-g'), 'the next save applied it');
+  assert.ok(env.text('BLD-occupancy.csv').includes('occ-test-g'), 'the next save applied it');
 });

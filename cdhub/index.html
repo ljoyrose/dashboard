@@ -19,6 +19,7 @@
 <script src="staff/lib/capacity.js"></script>
 <script src="staff/lib/evidence-photo.js"></script>
 <script src="staff/lib/temp-pair.js"></script>
+<script src="staff/lib/plain.js"></script>
 <script src="staff/lib/display.js"></script>
 <script src="staff/lib/area-temp-line.js"></script>
 <script src="staff/lib/due.js"></script>
@@ -494,6 +495,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .dchip .mut{font-weight:400}
 .movepick{margin-top:8px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .movepick .movehead{margin:0}
+@media screen{.movepick .movehead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}}   /* the words and Open card as boxes that wrap: a 44px link inline sat over the words on a phone (2 Dec 2026) */
 .movepick .mopt{min-height:44px;text-align:left;border:1px solid var(--press);border-radius:12px;background:var(--card);padding:0 10px;font:inherit;cursor:pointer}
 .drow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.herebtns{display:inline-flex;gap:4px;margin-left:4px}
 .herebtns button{min-height:36px}
@@ -1075,7 +1077,7 @@ function jobsHist(t){ return BLDJobsView.historyHtml(jobsV(),t,'<svg class="rico
 var T={}, LOAD={state:'boot',err:null,storedAt:null,notes:[]};
 var DB=null, ROUND={}, ACCESS={}, DBERR=null;
 
-function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function esc(s){ if(window.BLDPlain) s=BLDPlain.plain(s); return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 
 function safeUrl(u){ u=String(u==null?'':u).trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(u)?u:''; }
 
@@ -6951,7 +6953,19 @@ function hubOwnerSignInAsk(){
  box.querySelector('[data-owner-code]').addEventListener('click',function(){ close(); askStaffCode(true).then(function(c){ if(c){ hubStop=false; hubFlush({ask:true}); } }); });
  var b=box.querySelector('[data-owner-signin-go]'); if(b) b.focus();
 }
+function stripAuthFields(obj){
+ if(!obj||typeof obj!=='object'||!window.BLDPlain) return;
+ Object.keys(obj).forEach(function(k){
+  if(/(?:^|_)by$|^who$|^attributed_to$/.test(k)&&typeof obj[k]==='string') obj[k]=BLDPlain.plain(obj[k]);
+ });
+}
+function stripAuthBody(body){
+ if(!body) return;
+ stripAuthFields(body.fields);
+ if(Array.isArray(body.items)) body.items.forEach(function(it){ if(it) stripAuthFields(it.fields); });
+}
 async function sinkSend(body){
+ stripAuthBody(body);
  if(DEMO) return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'};
  var g=await sinkGate();
  if(!g.ok&&g.code==='NO_CODE'){   /* no one signed in (the sign-in ended) and no code given: kept, not lost (22 Nov 2026) */

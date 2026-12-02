@@ -5,7 +5,7 @@
 //   over  two controls on top of each other, or text drawn over a control
 //   label a label more than a short reach from its own control, or below or to the right of it
 //   col   the same control at different places across repeated rows of one list (lined up on its left or its right edge)
-// Screen-reader-only text, hidden things and things inside a sideways-scroll box on purpose are skipped. Inline links in a
+// Screen-reader-only text, hidden things and anything scrolled out of view inside a scroll box are skipped. Inline links in a
 // sentence are not tap targets here (they wrap with the text).
 function usabilityInPage(rootSel) {
   const root = document.querySelector(rootSel || '#main') || document.body;
@@ -21,7 +21,18 @@ function usabilityInPage(rootSel) {
       if (/(^|\s)(sr|sr-only|visually-hidden)(\s|$)/.test(String(e.className)) || (cs.position === 'absolute' && (cs.clip === 'rect(0px, 0px, 0px, 0px)' || cs.clipPath === 'inset(50%)'))) return null;
     }
     if (el.closest('dialog:not([open]), details:not([open]) > :not(summary)')) return null;
-    return r;
+    // a box that scrolls (or clips) shows only what is inside its own edges: a row scrolled out of view is not drawn over the
+    // next card (2 Dec 2026: Home's bin lists in a 280px scroll box read as text on the fold line below). Sizes are the whole
+    // control's; overlap uses the part that can be seen.
+    let c = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const b = e.getBoundingClientRect();
+      c = { left: Math.max(c.left, b.left), top: Math.max(c.top, b.top), right: Math.min(c.right, b.right), bottom: Math.min(c.bottom, b.bottom) };
+      if (c.right - c.left < 1 || c.bottom - c.top < 1) return null;
+    }
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, seen: c };
   };
   const add = (rule, el, got) => out.push({ rule, el: name(el), text: text(el), got });
   const inline = (el) => el.tagName === 'A' && getComputedStyle(el).display === 'inline' && !/\bbtn\b/.test(el.className);
@@ -50,7 +61,7 @@ function usabilityInPage(rootSel) {
   });
   // over: controls on controls (not one inside the other)
   const ctl = taps.concat(boxes);
-  const cut = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+  const cut = (a, b) => { a = a.seen || a; b = b.seen || b; return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2; };
   for (let i = 0; i < ctl.length; i++) for (let j = i + 1; j < ctl.length; j++) {
     const [a, ra] = ctl[i], [b, rb] = ctl[j];
     if (a.contains(b) || b.contains(a) || (a.labels && [...a.labels].includes(b)) || (b.labels && [...b.labels].includes(a))) continue;

@@ -1,0 +1,1 @@
+| 2 Dec 2026 | On a phone the move list's Open card link sat over its words; panels that open were never checked for size or overlap | "panels that open, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: medicine add, health check, move and import are usable" (tests/mocked/cdhub-usability-open.spec.js) |
