@@ -1,0 +1,1 @@
+| 3 Dec 2026 | The per-dog health check had no way in: the dog card's Health check line had no button to check one dog | "the dog card shows Check this dog under the Health check line; it opens the health check for that dog and saves for it @regression @live" (tests/mocked/cdhub-health-entry.spec.js) |
