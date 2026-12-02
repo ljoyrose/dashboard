@@ -679,7 +679,10 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .meds .mq-given{background:var(--ljr-5);border-color:var(--ljr-5)} .meds .mq-late{background:var(--ljr-3);border-color:var(--ljr-3)}
 .meds .mq-missed,.meds .mq-not_given{background:var(--ljr-3-tint);border:2px solid var(--ljr-3)} .meds .mq-due{background:var(--ljr-6-tint);border:2px solid var(--ljr-6)}
 .meds .mq-stopped{opacity:.35}
-@media print{.meds .med-bar,.meds .med-form,.meds .med-cform,.meds .med-find,.meds .med-acts{display:none!important}}
+.meds .med-rxs{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
+.meds .med-rx{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
+.meds .med-chip-ok{background:var(--ljr-5-tint);color:var(--ljr-5-text)} .meds .med-chip-warn{background:var(--ljr-3-tint);color:var(--ljr-3-text)} .meds .med-chip-risk{background:var(--ljr-2-tint);color:var(--ljr-2-text)}
+@media print{.meds .med-bar,.meds .med-form,.meds .med-cform,.meds .med-rxform,.meds .med-find,.meds .med-acts{display:none!important}}
 .litopen,.litdog,.litback a,.dc a.roomlink,.dc a.parentlink{display:inline-flex;align-items:center;min-height:44px}
 .dc a.roomlink{padding:0 8px;margin-left:-8px;border-radius:12px;font-weight:600;color:inherit}
 @media (hover:hover){.dc a.roomlink:hover{background:var(--hov)}}
@@ -831,7 +834,7 @@ if(DEMO){
 var WANT=['BLD-check_type.csv','BLD-check_log.csv','BLD-_MANIFEST.csv','BLD-tenant.csv','BLD-coat_colour.csv','BLD-coat_pattern.csv','BLD-nose_pigment.csv',
  'BLD-subject.csv','BLD-subject_status.csv','BLD-microchip.csv','BLD-microchip_registration.csv','BLD-weight.csv',
  'BLD-area.csv','BLD-area_capacity.csv','BLD-area_access.csv','BLD-temperature_band.csv','BLD-temperature_action.csv','BLD-association.csv','BLD-prospect.csv','BLD-export_route.csv','BLD-breeder_category.csv','BLD-litter.csv','BLD-mating.csv','BLD-health_screen.csv',
- 'BLD-occupancy.csv','BLD-visit.csv','BLD-reminder.csv','BLD-medicinal_product.csv','BLD-stock_level.csv','BLD-clinical_note.csv','BLD-dispense.csv','BLD-med_course.csv',
+ 'BLD-occupancy.csv','BLD-visit.csv','BLD-reminder.csv','BLD-medicinal_product.csv','BLD-stock_level.csv','BLD-clinical_note.csv','BLD-dispense.csv','BLD-med_course.csv','BLD-prescription.csv',
  'BLD-dna_marker.csv','BLD-dna_result.csv','BLD-doc_type.csv','BLD-prospect_set.csv','BLD-outdoor_temp.csv','BLD-area_reading.csv','BLD-WORK.csv',
  'BLD-jurisdiction.csv','BLD-authority.csv','BLD-unit.csv','BLD-locale.csv','BLD-species.csv',
  'BLD-outcome.csv','BLD-declaration.csv','BLD-frequency.csv','BLD-checklist_template.csv','BLD-checklist_template_item.csv',
@@ -842,7 +845,7 @@ WANT.push('BLD-subject_link.csv');
 WANT.push('BLD-links.csv','BLD-files.csv');   /* main photo + gallery : one file store, link rows (decision C); absent until the files exist */   /* BFFs / Fren. links ; absent until the file exists */
 WANT.push('BLD-group.csv');   /* play groups (member_of links point here); absent until the sheet exists */
 WANT.push('BLD-subject_video.csv');   /* external video share links; absent until the sheet exists */
-var OPTIONAL_FILES={'BLD-med_course.csv':1,'BLD-group.csv':1,'BLD-subject_link.csv':1,'BLD-subject_video.csv':1,'BLD-links.csv':1,'BLD-files.csv':1,'BLD-area_link.csv':1,'BLD-status_label.csv':1,'BLD-inspection.csv':1,'BLD-credential.csv':1,'BLD-credential_version.csv':1,'BLD-thermometer.csv':1,'BLD-requirement.csv':1,'BLD-breeding_rule.csv':1,'BLD-check_type.csv':1,'BLD-check_log.csv':1,'BLD-person.csv':1,'BLD-household.csv':1,'BLD-household_member.csv':1,'BLD-subject_owner.csv':1,'BLD-sale.csv':1,'BLD-match_candidate.csv':1};
+var OPTIONAL_FILES={'BLD-med_course.csv':1,'BLD-prescription.csv':1,'BLD-group.csv':1,'BLD-subject_link.csv':1,'BLD-subject_video.csv':1,'BLD-links.csv':1,'BLD-files.csv':1,'BLD-area_link.csv':1,'BLD-status_label.csv':1,'BLD-inspection.csv':1,'BLD-credential.csv':1,'BLD-credential_version.csv':1,'BLD-thermometer.csv':1,'BLD-requirement.csv':1,'BLD-breeding_rule.csv':1,'BLD-check_type.csv':1,'BLD-check_log.csv':1,'BLD-person.csv':1,'BLD-household.csv':1,'BLD-household_member.csv':1,'BLD-subject_owner.csv':1,'BLD-sale.csv':1,'BLD-match_candidate.csv':1};
 /* LATER: tables the first screen does not need (owner speed, 13 Nov 2026). They are read straight after the first
    screen shows; a page that needs them (LATER_PAGES) says it is getting them ready until they land. */
 var LATER={};
@@ -2835,7 +2838,7 @@ function medsBody(d){
  var thisMonth=all.filter(function(t){ return String(t.on||'').slice(0,7)===mon; }).length;
  var since=new Date(Date.now()-30*864e5).toISOString().slice(0,10), recent={}, order=[];
  all.forEach(function(t){ if(String(t.on||'')<since) return; var k=medName(t); if(!recent[k]){ recent[k]=t; order.push(k); } });
- var h='<div class="med-bar"><button type="button" class="btn med-add" data-med-act="add">+ Add dose</button><button type="button" class="btn" data-med-act="course" aria-expanded="false">Start a course</button>'
+ var h='<div class="med-bar"><button type="button" class="btn med-add" data-med-act="add">+ Add dose</button><button type="button" class="btn" data-med-act="course" aria-expanded="false">Start a course</button><button type="button" class="btn" data-med-act="rx" aria-expanded="false">+ Prescription</button>'
   +'<span class="mut" data-k="med-sum">'+(all.length?'Last given '+esc(dmyShort(all[0].on))+' · '+thisMonth+' this month':'Nothing given yet')+'</span></div>';
  h+='<form class="dcs-form med-form" onsubmit="return saveMed(event,\''+esc(d.id)+'\',\''+esc(d.id.replace(/^sub-/,''))+'\',this)">'
   +'<div class="dcs-row">'
@@ -2854,7 +2857,7 @@ function medsBody(d){
   +'<label>Note (optional)<input type="text" name="note" placeholder="e.g. with food"></label>'
   +'<button type="submit">Add medication</button>'
  +'</form>';
- h+='<div data-k="med-cform-host"></div>'+medCoursesHtml(d);   /* the course form is drawn when asked for, so the add form stays the only form on the card */
+ h+='<div data-k="med-cform-host"></div><div data-k="med-rxform-host"></div>'+medCoursesHtml(d)+medRxHtml(d);   /* the course form is drawn when asked for, so the add form stays the only form on the card */
  if(order.length) h+='<div class="med-now" data-k="med-recent"><b>Last 30 days</b>'+order.map(function(k){ var t=recent[k];
    return '<div class="dcs-row"><b>'+esc(k)+'</b>'+(t.dose?'<span class="mut">'+esc(t.dose)+'</span>':'')+'<span class="mut">last '+esc(dmyShort(t.on))+'</span></div>'; }).join('')+'</div>';
  if(!all.length&&!gone.length) return h+'<span class="mut" data-k="med-empty">No medicines yet. Add the first one above.</span>';
@@ -2980,7 +2983,7 @@ function medCoursesHtml(d){
  var h=medDueHtml([d.id],{k:'med-due',title:'Due today'});
  h+='<div class="med-courses" data-k="med-courses"><b>Courses</b>'+list.map(function(x){
   var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+s.st.replace('_',' '))+'"></i>'; }).join('');
-  return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b><span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+'</span></div>'
+  return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b>'+medRxChip(d.id,c.prescription_id)+'<span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+'</span></div>'
    +'<div class="mut med-sub">From '+esc(dmyShort(c.start_on))+' to '+esc(dmyShort(x.last))+(x.stopped?' · stopped: '+esc(c.end_reason):'')+'</div>'
    +'<div class="med-sub" data-k="med-progress"><b>'+p.given+' of '+p.total+' given</b>'+(p.next&&!x.stopped?' · next '+esc(medSlotWords(p.next)):'')+(p.missed?' · <span class="med-miss">'+p.missed+' missed</span>':'')+'</div>'
    +'<div class="mqs" aria-hidden="true">'+sq+'</div>'
@@ -2999,6 +3002,7 @@ function medCourseForm(d){
   +'<div class="dcs-row"><label>Route<select name="route"><option value="">—</option><option>Oral</option><option>Topical</option><option>Injection</option><option>Other</option></select></label><label>Start<input type="date" name="start" value="'+today+'"></label></div>'
   +medTimesHtml()
   +'<div class="dcs-row"><label>Number of days<input type="number" name="days" min="1" max="365" value="7"></label><label>or end date<input type="date" name="end"></label></div>'
+  +'<label>Prescription<select name="rx"><option value="">None on file</option>'+medRxFor(d.id).filter(function(r){ return r.state.st==='ok'||r.state.st==='used'; }).map(function(r){ return '<option value="'+esc(r.rx.id)+'">'+esc(r.rx.product+' \u00b7 '+r.rx.vet+' \u00b7 '+dmyShort(r.rx.issued_on))+'</option>'; }).join('')+'</select></label>'
   +'<label>Notes (optional)<input type="text" name="note" placeholder="e.g. with food"></label>'
   +'<p class="mut" data-k="med-plan-words"></p>'
   +'<button type="submit">Start course</button></form>';
@@ -3027,6 +3031,7 @@ document.addEventListener('submit',async function(e){
  var f=e.target; if(!f.matches||!f.matches('form.med-cform')) return; e.preventDefault();
  var box=f.closest('details.meds'), dogId=box.getAttribute('data-dog'), btn=f.querySelector('button[type=submit]'), msg=medMsg(f);
  var times=medFormTimes(f), fields={subject_id:dogId,product:f.product.value.trim(),dose_volume:f.dose.value.trim(),route:f.route.value,times:times.join('|'),start_on:f.start.value,note:f.note.value.trim()};
+ if(f.rx&&f.rx.value) fields.prescription_id=f.rx.value;
  if(f.end.value) fields.end_on=f.end.value; else fields.days=f.days.value;
  var cur=f.getAttribute('data-corrects'); if(cur){ fields.corrects_id=cur; fields.change_reason=(f.why&&f.why.value||'').trim(); }
  if(!times.length){ showSave(msg,'Not saved: give at least one time of day'); return; }
@@ -3047,6 +3052,7 @@ document.addEventListener('click',async function(e){
   f.hidden=!f.hidden; b.setAttribute('aria-expanded',String(!f.hidden)); if(!f.hidden){ medPlanWords(f); f.product.focus(); } return; }
  if(act==='camend'){ var host=b.closest('[data-k="med-course"]'), c=medCourseRow(host.getAttribute('data-cur')), cf=cform(); if(!c) return;
   cf.hidden=false; cf.setAttribute('data-corrects',c.id); cf.querySelector('b').textContent='Amend course'; cf.querySelector('button[type=submit]').textContent='Save change';
+  if(cf.rx) cf.rx.value=c.prescription_id||'';
   cf.product.value=c.product||''; cf.dose.value=c.dose_volume||''; cf.route.value=c.route||''; cf.start.value=c.start_on||''; cf.days.value=c.days||''; cf.end.value=c.end_on||''; cf.note.value=c.note||'';
   var ts=String(c.times||'').split('|'); cf.tpd.value=String(Math.min(4,ts.length)); ts.forEach(function(t,i){ if(cf['t'+i]) cf['t'+i].value=t; });
   if(!cf.querySelector('[data-k="med-why"]')) cf.querySelector('button[type=submit]').insertAdjacentHTML('beforebegin','<label data-k="med-why">Why change it<input type="text" name="why" required minlength="3" placeholder="e.g. vet extended it to 10 days"></label>');
@@ -3063,6 +3069,7 @@ document.addEventListener('click',async function(e){
  /* a planned dose: Given at once; Not given asks why; Given late asks the time */
  var slot=b.closest('.med-slot'), kind=b.getAttribute('data-med-slot'), c1=medCourseRow(slot.getAttribute('data-cur')), at=slot.getAttribute('data-at'); if(!c1) return;
  var base={subject_id:dogId,given_on:todayLondon(),product:c1.product,dose_volume:c1.dose_volume,route:c1.route||'',source:'dashboard',course_id:slot.getAttribute('data-course'),planned_at:at};
+ if(c1.prescription_id) base.prescription_id=c1.prescription_id;
  if(kind==='given'){ var id1=await medSend('dispense',Object.assign({outcome:'given'},base),b,medMsg(slot)); if(id1) medDoseSaved(box,dogId,id1,Object.assign({outcome:'given'},base),'Given '+hhmmNow()); return; }
  if(slot.querySelector('form')) return;
  slot.insertAdjacentHTML('beforeend',kind==='not_given'
@@ -3082,6 +3089,82 @@ function medDoseSaved(box,dogId,id,fields,note){
  /* on the Round or Today: redraw that page where it was, with the saved line at the top of its medicines block */
  CD._medFlash=(d?d.name+': ':'')+note; var y=window.scrollY; go(SHOWN,false); window.scrollTo(0,y);
 }
+/* VET PRESCRIPTIONS (owner 1 Dec 2026: "upload prescription"). One BLD-prescription row per prescription: vet, date,
+   medicine, dose, course length, repeats, valid until. The photo or PDF goes through the photo outbox as proof
+   (from_table prescription). A course names its prescription; each course shows "Prescription on file", "No
+   prescription", "Prescription expired" or "Repeats used up" (more courses than 1 + repeats). Taking one off file is a
+   new row with a reason. Nothing is deleted. */
+var MED_RX_OFF=['Vet withdrew it','Entered in error','Replaced by a new prescription','Course finished'];
+function medRxFor(dogId){
+ var C=window.BLDMedCourse, rows=T['BLD-prescription.csv']||[], gone={}, today=todayLondon(), courses=(T['BLD-med_course.csv']||[]).filter(function(c){ return c.subject_id===dogId; });
+ rows.forEach(function(r){ if(r.corrects_id) gone[r.corrects_id]=1; });
+ return rows.filter(function(r){ return r.subject_id===dogId&&!gone[r.id]; }).map(function(r){
+  var root=r, byId={}; rows.forEach(function(x){ byId[x.id]=x; }); var n=0; while(root.corrects_id&&byId[root.corrects_id]&&n++<50) root=byId[root.corrects_id];
+  var st=C?C.rxState(Object.assign({},r,{id:root.id}),courses,today):{st:'ok',used:0,allowed:1};
+  return {rx:Object.assign({},r,{id:root.id,cur:r.id}),state:st};
+ }).sort(function(a,b){ return String(b.rx.issued_on).localeCompare(String(a.rx.issued_on)); });
+}
+function medRxFiles(id){ return (T['BLD-links.csv']||[]).filter(function(l){ return l.from_table==='prescription'&&l.from_id===id&&!(l.to_date&&l.to_date<=todayLondon()); }).length; }
+function medRxChip(dogId,rxId){
+ if(!rxId) return '<span class="pill med-chip-risk" data-k="med-rx-chip">No prescription</span>';
+ var r=medRxFor(dogId).filter(function(x){ return x.rx.id===rxId; })[0];
+ if(!r||r.state.st==='ended') return '<span class="pill med-chip-risk" data-k="med-rx-chip">No prescription</span>';
+ if(r.state.st==='expired') return '<span class="pill med-chip-warn" data-k="med-rx-chip">Prescription expired</span>';
+ if(r.state.st==='used') return '<span class="pill med-chip-warn" data-k="med-rx-chip">Repeats used up</span>';
+ return '<span class="pill med-chip-ok" data-k="med-rx-chip">Prescription on file ✓</span>';
+}
+function medRxHtml(d){
+ var list=medRxFor(d.id).filter(function(r){ return r.state.st!=='ended'; }); if(!list.length) return '';
+ return '<div class="med-rxs" data-k="med-rxs"><b>Prescriptions</b>'+list.map(function(r){ var x=r.rx, st=r.state, files=medRxFiles(x.id);
+  var chip=st.st==='expired'?'<span class="pill med-chip-warn">Expired '+esc(dmyShort(x.valid_until))+'</span>':st.st==='used'?'<span class="pill med-chip-warn">Repeats used up</span>'
+   :'<span class="pill med-chip-ok">'+(x.valid_until?'Valid to '+esc(dmyShort(x.valid_until)):'On file')+'</span>';
+  return '<div class="med-rx" data-k="med-rx" data-rx="'+esc(x.id)+'" data-cur="'+esc(x.cur)+'"><div class="dcs-row"><b>'+esc(x.product)+'</b>'+chip+'</div>'
+   +'<div class="mut med-sub">'+esc(x.vet)+' · '+esc(dmyShort(x.issued_on))+(x.dose?' · '+esc(x.dose):'')+(x.course_days?' · '+esc(x.course_days)+' days':'')+'</div>'
+   +'<div class="mut med-sub" data-k="med-rx-used">Courses under it: '+st.used+' of '+st.allowed+' allowed ('+(st.allowed-1)+' repeat'+(st.allowed-1!==1?'s':'')+') · '+(files?'<span data-k="med-rx-file">Photo or PDF on file ✓</span>':'<span class="med-miss" data-k="med-rx-file">No photo or PDF yet</span>')+'</div>'
+   +'<div class="med-acts"><button type="button" class="cb" data-med-act="rxproof">Add photo or PDF</button><button type="button" class="cb med-rm" data-med-act="rxoff">Take off file</button></div></div>';
+ }).join('')+'</div>';
+}
+function medRxForm(){
+ var today=todayLondon(), six=new Date(today+'T12:00:00Z'); six.setUTCMonth(six.getUTCMonth()+6);
+ return '<form class="dcs-form med-rxform" data-k="med-rx-form" aria-label="Add prescription"><b>Add prescription</b>'
+  +'<div class="dcs-row"><label style="flex:2">Vet<input type="text" name="vet" required placeholder="Practice or vet"></label><label>Date written<input type="date" name="issued" value="'+today+'" max="'+today+'"></label></div>'
+  +'<div class="dcs-row"><label style="flex:2">Medicine<input type="text" name="product" required></label><label>Dose<input type="text" name="dose" placeholder="e.g. 1 tablet twice daily"></label></div>'
+  +'<div class="dcs-row"><label>Course length (days)<input type="number" name="days" min="0" max="999"></label><label>Repeats<input type="number" name="repeats" min="0" max="99" value="0"></label><label>Valid until<input type="date" name="until" value="'+six.toISOString().slice(0,10)+'"></label></div>'
+  +'<label>Note (optional)<input type="text" name="note"></label>'
+  +'<p class="mut">After saving, take a photo of it or choose the PDF.</p><button type="submit">Save prescription</button></form>';
+}
+document.addEventListener('submit',async function(e){
+ var f=e.target; if(!f.matches||!f.matches('form.med-rxform')) return; e.preventDefault();
+ var box=f.closest('details.meds'), dogId=box.getAttribute('data-dog'), btn=f.querySelector('button[type=submit]'), msg=medMsg(f);
+ var fields={subject_id:dogId,vet:f.vet.value.trim(),issued_on:f.issued.value,product:f.product.value.trim(),dose:f.dose.value.trim(),course_days:f.days.value,repeats:f.repeats.value||'0',valid_until:f.until.value,note:f.note.value.trim()};
+ var id=await medSend('prescription',fields,btn,msg); if(!id) return;
+ (T['BLD-prescription.csv']||(T['BLD-prescription.csv']=[])).push(Object.assign({id:id},fields));
+ medRedraw(box,dogId,'Prescription saved '+hhmmNow()+'. Add its photo or PDF below.');
+ var row=box.querySelector('[data-k="med-rx"][data-rx="'+id+'"] .med-acts'); if(row) hubProofOffer(row,'prescription',id,'prescription.jpg','Prescription: '+fields.product,medRxSender(id,fields.issued_on));
+});
+function medRxSender(id,day){
+ return {fileAdd:function(f){ return pqAdd({fromTable:'prescription',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
+  linkAdd:function(){ return Promise.resolve({ok:true}); }};
+}
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('[data-med-act="rx"],[data-med-act="rxproof"],[data-med-act="rxoff"]'); if(!b) return;
+ var box=b.closest('details.meds'), dogId=box&&box.getAttribute('data-dog'); if(!dogId) return;
+ var act=b.getAttribute('data-med-act');
+ if(act==='rx'){ var host=box.querySelector('[data-k="med-rxform-host"]'), f=host.querySelector('form');
+  if(f){ f.remove(); b.setAttribute('aria-expanded','false'); return; }
+  host.innerHTML=medRxForm(); b.setAttribute('aria-expanded','true'); host.querySelector('input[name=vet]').focus(); return; }
+ var row=b.closest('[data-k="med-rx"]'), id=row.getAttribute('data-rx');
+ if(act==='rxproof'){ hubProofOffer(row.querySelector('.med-acts'),'prescription',id,'prescription.jpg','Prescription',medRxSender(id,todayLondon())); return; }
+ if(row.querySelector('form.med-rxoff')) return;
+ row.insertAdjacentHTML('beforeend','<form class="dcs-form med-rxoff"><label>Why take it off file<select name="why" required><option value="">Pick a reason</option>'+MED_RX_OFF.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">It stays on the record, marked off file with the reason.</p><button type="submit">Take off file</button></form>');
+ var of=row.querySelector('form.med-rxoff');
+ of.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(of); if(!of.why.value){ showSave(m,'Not saved: pick a reason'); return; }
+  var cur=(T['BLD-prescription.csv']||[]).filter(function(r){ return r.id===row.getAttribute('data-cur'); })[0]; if(!cur) return;
+  var fields={subject_id:dogId,vet:cur.vet,issued_on:cur.issued_on,product:cur.product,dose:cur.dose||'',course_days:cur.course_days||'',repeats:cur.repeats||'',valid_until:cur.valid_until||'',corrects_id:cur.id,end_reason:of.why.value};
+  var nid=await medSend('prescription',fields,of.querySelector('button[type=submit]'),m); if(!nid) return;
+  T['BLD-prescription.csv'].push(Object.assign({id:nid},fields)); medRedraw(box,dogId,'Prescription taken off file '+hhmmNow()); });
+ of.why.focus();
+});
 async function saveMed(evt,dogId,nameSlug,form){
  evt.preventDefault();
  var btn=form.querySelector('button[type=submit]');

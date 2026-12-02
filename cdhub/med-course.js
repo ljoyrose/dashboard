@@ -100,5 +100,18 @@
     return n > 0 ? n : 120;
   }
 
-  return { slots: slots, plan: plan, progress: progress, current: current, rootId: rootId, lastDay: lastDay, times: times, missedAfter: missedAfter, TIME_RE: TIME_RE };
+  /**
+   * A prescription's state on a day (1 Dec 2026): ended (taken off file), expired (past valid_until), used (more
+   * courses under it than 1 + repeats) or ok. courses = the course rows (all versions) for the dog.
+   */
+  function rxState(rx, courses, day) {
+    var roots = {};
+    (courses || []).forEach(function (c) { if (str(c.prescription_id) === rx.id) roots[c.corrects_id ? '' : c.id] = 1; });
+    delete roots[''];
+    var used = Object.keys(roots).length, allowed = 1 + (parseInt(rx.repeats, 10) || 0);
+    var st = str(rx.end_reason) ? 'ended' : (str(rx.valid_until) && str(rx.valid_until) < day) ? 'expired' : used > allowed ? 'used' : 'ok';
+    return { st: st, used: used, allowed: allowed };
+  }
+
+  return { rxState: rxState, slots: slots, plan: plan, progress: progress, current: current, rootId: rootId, lastDay: lastDay, times: times, missedAfter: missedAfter, TIME_RE: TIME_RE };
 }));

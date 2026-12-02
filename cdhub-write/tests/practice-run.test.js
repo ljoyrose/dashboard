@@ -211,6 +211,7 @@ const MANUAL = {
   code_register: 'owner page (Google sign-in, not a code): exercised below with the harness owner session',
   code_vaults: 'sealed text only, made in the browser from the vault password (tests/code-vault.test.js and the code-vault browser specs); a practice row would need a real sealed value',
   inspection: 'owner-only table, off until TABLE_ON_inspection (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
+  prescription: 'vet prescriptions, off until TABLE_ON_prescription (1 Dec 2026); covered by tests/med-course-save.test.js',
   med_course: 'medicine course plans, off until TABLE_ON_med_course (1 Dec 2026); covered by tests/med-course-save.test.js',
   finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
