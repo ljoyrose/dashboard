@@ -26,7 +26,7 @@ const LIVE = {
   check_type: 'ON', check_field: 'ON', check_value: 'ON', check_log: 'ON', readings: 'off', items: 'off', item_kinds: 'off',
   occupancy: 'ON', occupancy_out: 'ON', area_access: 'ON', qr_tag: 'ON', occupancy_check: 'ON', breeding_rule: 'ON',
   person: 'off', household: 'off', household_member: 'off', subject_owner: 'off', sale: 'off', fit_to_breed: 'off (new 29 Nov 2026)', inspection: 'off (new 29 Nov 2026)', finding: 'off (new 29 Nov 2026)', credential: 'off (new 29 Nov 2026)', credential_version: 'off (new 29 Nov 2026)',
-  dispense: 'off (new 1 Dec 2026)', dog_details: 'off (POST got TABLE_OFF)', staff: 'off (proposed: refused)'
+  dispense: 'off (new 1 Dec 2026)', med_course: 'off (new 1 Dec 2026)', dog_details: 'off (POST got TABLE_OFF)', staff: 'off (proposed: refused)'
 };
 const UNKNOWN = 'unknown (not in status)';
 
@@ -50,6 +50,7 @@ const RISK = {
   check_field: 'Owner rule rows; changes the questions on a job.',
   check_value: 'Only written inside a check_log save (its own perms are empty); needs check_log on too.',
   check_log: 'Append-only log; a whole-site tap writes one line per dog, or one session row when that check\'s setting says so.',
+  med_course: 'Medicine course plans (what, dose, times of day, start, days or end); append-only: a change or stop early is a new row with corrects_id and a reason.',
   dispense: 'Medicines given; append-only. No content repeat check (twice a day is real); a resend is answered from the request cache (6 h). Until on, the hub writes the file directly as before.',
   check_setting: 'Owner settings for how each check is recorded. Dated. Off until the table exists.',
   retention_setting: 'How long a section is kept. Check records cannot be under 6 years.',
