@@ -1559,3 +1559,43 @@ test('outbox: a save answered GOOGLE_UNREACHABLE is kept and sent again with the
   assert.deepEqual(adds.map((b) => b.request_id), ['rq-gunreach-01', 'rq-gunreach-01']);
   assert.equal(s.outbox.count(), 0);
 });
+
+// 2 Dec 2026 (staff-codes audit): a tap while saving was off (still checking, script not reached, saving or the list
+// switched off) was answered "off" and not kept, though the same answer from the script is kept and sent again.
+test('a tap while saving is off is kept on the phone and sent by itself once saving is on @regression', async () => {
+  const local = memStore();
+  const off = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: false, tables: [{ key: 'area_reading', file: 'BLD-area_reading.csv', on: true, mode: 'direct' }], proposed: [] }) };
+    return { json: async () => ({ ok: false, code: 'SAVE_OFF', message: 'Saving is switched off.' }) };
+  };
+  const a = BLDSave.create({ fetch: off, localStorage: local, sessionStorage: null });
+  a.setScriptUrl(GOOD_URL); a.setCode('ABC');
+  await a.checkStatus(); a.setLookups({ area: [{ id: 'area-t1' }] });
+  assert.equal(a.banner('area_reading').canSave, false);
+  const r = await a.submit('area_reading', { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' }, { requestId: 'r-off-00001' });
+  assert.equal(r.code, 'SAVE_OFF');
+  assert.equal(r.kept, true, JSON.stringify(r));
+  assert.equal(a.outbox.count(), 1);
+  // saving is on again: the kept tap goes by itself, with its own request id
+  const posts = [];
+  const on = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [{ key: 'area_reading', file: 'BLD-area_reading.csv', on: true, mode: 'direct' }], proposed: [] }) };
+    posts.push(JSON.parse(init.body)); return { json: async () => ({ ok: true, result: { status: 'saved', id: 'rdg-1' } }) };
+  };
+  const b = BLDSave.create({ fetch: on, localStorage: local, sessionStorage: null });
+  b.setScriptUrl(GOOD_URL); b.setCode('ABC');
+  assert.equal(await b.outbox.flush(), 0);
+  assert.deepEqual(posts.map((p) => p.request_id), ['r-off-00001']);
+});
+test('a tap on a list that is only a proposal, or with no save address, is still not kept', async () => {
+  const local = memStore();
+  const srv = fakeServer();
+  const a = BLDSave.create({ fetch: srv.f, localStorage: local, sessionStorage: null });
+  const none = await a.submit('area_reading', { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' });
+  assert.equal(none.code, 'SAVE_OFF'); assert.ok(!none.kept);
+  a.setScriptUrl(GOOD_URL); a.setCode('ABC');
+  await a.checkStatus();
+  const prop = await a.submit('occupancy_check', {});
+  assert.equal(prop.code, 'SAVE_OFF'); assert.ok(!prop.kept);
+  assert.equal(a.outbox.count(), 0);
+});
