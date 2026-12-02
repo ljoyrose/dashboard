@@ -235,3 +235,20 @@ test('save warm-up: lists are read and remembered ahead of the first save, kept 
   env.ctx.adminRemoveSaveWarmup();
   assert.equal(env.triggers.filter((t) => t.getHandlerFunction() === 'adminSaveWarmup').length, 0);
 });
+
+// 2 Dec 2026 (live: a cold whole-site save held the save lock 45 s, most of it reading settings and lookup lists, and two
+// other staff saves were refused BUSY). The read-only lists are read before the lock; inside it the save reuses them.
+test('lookup and settings lists are read before the save lock, not while holding it @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  let locked = false;
+  const lockObj = { waitLock() { locked = true; }, releaseLock() { locked = false; }, tryLock() { locked = true; return true; } };
+  env.ctx.LockService.getScriptLock = () => lockObj;
+  const reads = [], real = env.ctx.store_read_;
+  env.ctx.store_read_ = (t, m) => { reads.push({ t, locked }); return real(t, m); };
+  const out = JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(req(env, { fields: { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' } })) } }).getContent());
+  assert.equal(out.ok, true, JSON.stringify(out));
+  const area = reads.filter((r) => r.t === 'BLD-area.csv');
+  assert.ok(area.length >= 1, 'the room list was read');
+  assert.deepEqual(area.filter((r) => r.locked), [], 'no room-list read while holding the lock: ' + JSON.stringify(reads));
+  assert.equal(typeof out.result.timing.prefetch, 'number');
+});

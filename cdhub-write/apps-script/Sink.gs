@@ -234,6 +234,32 @@ function sameSlot_(late, clean, rows, nowMs) {
   return null;
 }
 
+/**
+ * READ BEFORE THE LOCK (2 Dec 2026: a cold whole-site save held the save lock for 45 s, most of it reading settings and
+ * lookup lists, and two other staff saves were refused BUSY meanwhile). The same read-only calls the save makes inside
+ * the lock are made here first, so inside the lock they come from this request's reads (READ_ONCE_) or the script cache.
+ * Only the duplicate checks, the append and the read-back stay inside the lock. A list read from the target table itself
+ * is left for inside the lock (its fresh re-read must stay fresh). Errors are ignored: the locked save checks everything.
+ */
+function sinkPrefetch_(spec, req, nowMs) {
+  var t0 = Date.now();
+  try {
+    var tenant = prop_(BLD.PROP.TENANT_ID);
+    if (!tenant || !spec) return;
+    var f = (req && req.fields && typeof req.fields === 'object') ? req.fields : {};
+    if (spec.key === 'check_log') {
+      store_readSetting_(TABLES.check_type.file, false);
+      store_readSetting_('BLD-check_setting.csv', false);
+      if (TABLES.check_field) store_readSetting_(TABLES.check_field.file, false);
+    }
+    var pre = Object.create(spec);
+    pre.lookups = (spec.lookups || []).filter(function (lk) { return lk.file !== spec.file; });
+    if (pre.lookups.length) store_lookups_(pre, tenant, f);
+    if (spec.ageCap) ageCap_(spec, tenant, nowMs, f);
+  } catch (e) { /* only a speed-up: the save inside the lock reads what it needs */ }
+  timing_('prefetch', Date.now() - t0);
+}
+
 /** Main entry for a save. Returns a result object or throws err_. */
 function sinkHandle_(req) {
   var now = new Date(), nowMs = now.getTime();
@@ -254,6 +280,7 @@ function sinkHandle_(req) {
   var cached = cache.get('rid:' + rid);
   if (cached) { var again = JSON.parse(cached); again.repeat = true; return again; }
 
+  sinkPrefetch_(spec, req, nowMs);
   // 17 Nov 2026: live saves took 17-127 s. Each save logs where its time went (no data, no names): before the lock,
   // waiting for the lock, and the work inside it, so a slow save can be traced in Executions.
   var tLock = Date.now(), tIn = 0;
@@ -319,6 +346,13 @@ function sinkHandleMany_(req, now, nowMs) {
     var known = cache.get('rid:' + rid);
     if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
     todo.push(i);
+  });
+  // read before the lock for each table this list saves to (sinkPrefetch_), at most once per table
+  var pre = {};
+  todo.forEach(function (i) {
+    var it = items[i]; if (!it || !it.table || pre[it.table]) return; pre[it.table] = true;
+    try { var one = { v: 1, action: it.action === 'add_site' ? 'add_site' : 'add', table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
+          sinkPrefetch_(sinkSpecFor_(one, who), one, nowMs); } catch (e) { /* the locked save says what is wrong */ }
   });
   var tLock = Date.now(), tIn = 0;
   if (todo.length) withLock_(function () {
