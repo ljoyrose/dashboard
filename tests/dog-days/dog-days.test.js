@@ -110,9 +110,61 @@ test('an as needed job (blank every_days) is listed apart with its last date, no
   const s = J.dogSummary({ types: tt, logs, today: TODAY, esc: String, dmy: (x) => x }, 'dog-a');
   assert.deepEqual(s.lines.map((l) => l.label).sort(), ['Health check', 'Present']);
   assert.deepEqual(s.lines.map((l) => l.key).sort(), ['healthcheckall', 'roundpresence']);
-  assert.deepEqual(s.asNeeded, [{ key: 'parasites', label: 'Flea, worm and tapeworm treatment', last: day(TODAY, -3) },
-    { key: 'fullshave', label: 'Full shave', last: day(TODAY, -4) }]);
+  assert.deepEqual(s.asNeeded, [{ key: 'parasites', label: 'Flea, worm and tapeworm treatment', group: '', last: day(TODAY, -3) },
+    { key: 'fullshave', label: 'Full shave', group: '', last: day(TODAY, -4) }]);
   const p = s.lines.find((l) => l.key === 'roundpresence'), h = s.lines.find((l) => l.key === 'healthcheckall');
   assert.deepEqual([p.today, p.done, p.of, h.today, h.done, h.of], [true, 30, 30, true, 30, 30]);
   assert.deepEqual(s.notes.map((n) => [n.key, n.word, n.text]), [['fullshave', 'concern', 'matted coat']]);   // still under Recent notes
+});
+
+// 2 Dec 2026, the owner approved the grouped dog card: each daily job shows a 14-day strip (oldest first, today last), its
+// latest concern in the last 30 days with how many concern days this year, and the job's group from check_type.group.
+test('a daily line carries a 14-day strip, its latest concern and its group @regression', () => {
+  const missed = day(TODAY, -2), away = day(TODAY, -6), c1 = day(TODAY, -4), c0 = day(TODAY, -200);
+  const tt = [{ id: 'ct-p', type_key: 'round.presence', label: 'Present', effective_from: '2020-01-01', group: 'Daily checks' },
+    { id: 'ct-h', type_key: 'health_check_all', label: 'Health check', effective_from: '2020-01-01', every_days: '1', group: ' Daily checks ' }];
+  const logs = sixYears({ [missed]: 1 }).map((l) => {
+    const d = l.happened_at.slice(0, 10);
+    if (l.check_type_id === 'ct-h' && d === c1) return Object.assign({}, l, { exceptions: 'dog-a:concern:sore paw' });
+    if (l.check_type_id === 'ct-h' && d === c0) return Object.assign({}, l, { exceptions: 'dog-a:concern:old cut' });
+    if (l.check_type_id === 'ct-p' && d === away) return Object.assign({}, l, { covered_ids: 'dog-b', exceptions: 'dog-a:not_here:at the vet' });
+    if (d === TODAY) return null;   // not done yet today
+    return l;
+  }).filter(Boolean);
+  const s = J.dogSummary({ types: tt, logs, today: TODAY, esc: String, dmy: (x) => x }, 'dog-a');
+  const p = s.lines.find((l) => l.key === 'roundpresence'), h = s.lines.find((l) => l.key === 'healthcheckall');
+  assert.equal(p.strip.length, 14);
+  assert.equal(p.strip[0].iso, day(TODAY, -13));
+  assert.equal(p.strip[13].iso, TODAY);
+  assert.equal(p.strip.find((x) => x.iso === away).st, 'away');
+  assert.equal(p.strip.find((x) => x.iso === missed).st, 'missed');
+  assert.equal(p.strip[13].st, 'due');
+  assert.equal(h.strip.find((x) => x.iso === c1).concern, true);
+  assert.equal(h.strip.find((x) => x.iso === c1).st, 'done');
+  assert.deepEqual(h.concern, { iso: c1, text: 'sore paw' });
+  assert.equal(h.concernsYear, c0.slice(0, 4) === TODAY.slice(0, 4) ? 2 : 1);
+  assert.equal(p.concern, null);
+  assert.equal(p.group, 'Daily checks');
+  assert.equal(h.group, 'Daily checks');
+});
+
+test('a concern older than 30 days is not the card line, but still counts for the year @regression', () => {
+  const old = day(TODAY, -40);
+  const logs = sixYears().map((l) => (l.check_type_id === 'ct-h' && l.happened_at.slice(0, 10) === old ? Object.assign({}, l, { exceptions: 'dog-a:concern:limp' }) : l));
+  const h = J.dogSummary(v(logs), 'dog-a').lines.find((l) => l.key === 'healthcheckall');
+  assert.equal(h.concern, null);
+  assert.equal(h.concernsYear, old.slice(0, 4) === TODAY.slice(0, 4) ? 1 : 0);
+});
+
+test('the year view shows each month up to now, with done, not here and missed counted, and a month opens it @regression', () => {
+  const missed = '2026-03-10', away = '2026-03-12';
+  const logs = sixYears({ [missed]: 1 }).map((l) => (l.check_type_id === 'ct-p' && l.happened_at.slice(0, 10) === away ? Object.assign({}, l, { covered_ids: 'dog-b', exceptions: 'dog-a:not_here:at the vet' }) : l));
+  const html = J.dogYearHtml(v(logs), 'dog-a', 'roundpresence', '2026');
+  assert.match(html, /data-dday-year-view="2026"/);
+  assert.equal((html.match(/data-dday-yr="/g) || []).length, 12);   // Jan to Dec (today is 1 Dec)
+  assert.match(html, /March 2026: 29 done, 1 not here, 1 missed/);
+  assert.match(html, /data-dday-month="2026-03"/);
+  assert.match(html, /<option selected>2026<\/option>/);
+  assert.equal(J.dogYearHtml(v(logs), 'dog-a', 'nojob', '2026'), '');
+  assert.match(J.dogYearHtml(v(logs), 'dog-a', 'roundpresence', '1999'), /data-dday-year-view="2026"/);   // out of range: this year
 });

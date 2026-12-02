@@ -135,3 +135,20 @@ test('file_add: a photo save reads the files list once and its timing shows each
   ['sign_in', 'lock_wait', 'work', 'files_read', 'drive_create', 'write'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' in ' + JSON.stringify(t)));
   assert.equal(rows(e).length, 1);
 });
+
+// 2 Dec 2026 (owner via Overseer): a medicines import keeps its CSV as proof, but a new install had no file.types to
+// start from, so the CSV was refused. The starter rows in SETUP step 19 allow text/csv; a row without it still refuses.
+test('the starter file rows for a new install let a CSV be kept as proof; a file.types row without text/csv refuses it @regression', () => {
+  const fs = require('fs'), path = require('path');
+  const t = 'ten-test';
+  const starter = fs.readFileSync(path.join(__dirname, '..', 'docs', 'AA_2026-12-02_STARTER-breeding_rule-file-rows.csv'), 'utf8')
+    .trim().split(/\r?\n/).slice(1).map((l) => l.replace('ten-REPLACE-ME', t) + ',');   // + to_date (blank)
+  assert.match(starter.join('\n'), /text\/csv/);
+  const CSV = Buffer.from('Date,Microchip,Medicine\n01/12/2026,000000000000000,TEST ONLY\n').toString('base64');
+  const e = env({}, starter);
+  const ok = post(e, { kind: 'upload', name: 'import.csv', mime: 'text/csv', data_base64: CSV, taken_on: '2026-10-01' });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(rows(e)[0].mime, 'text/csv');
+  const old = env({}, [`r1,${t},file.types,image/jpeg|application/pdf,2026-01-01,test,,,,`]);
+  assert.equal(post(old, { kind: 'upload', name: 'import.csv', mime: 'text/csv', data_base64: CSV }).code, 'INVALID');
+});

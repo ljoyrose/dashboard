@@ -1,5 +1,4 @@
-// Staff card QRs use qr.base_url when set, otherwise the pages-host staff page. Invented rows only.
-const STAFF = 'https://ljoyrose.github.io/dashboard/cdhub/staff/';
+// Staff card QRs use qr.base_url when set, otherwise the settings default. Invented rows only.
 const { test, expect } = require('../support/test');
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
@@ -29,10 +28,16 @@ async function open(page, rules) {
   await page.goto('cdhub/staff/print/');
 }
 
-test('room, dog and thermometer QRs use the pages-host staff page, not the page host', async ({ page }) => {
+test('room, dog and thermometer QRs use the settings default, not the page host', async ({ page }) => {
   await open(page);
+  const staff = await page.evaluate(() => DASH_CONFIG.cdhub.qrBaseUrl);
   const host = await page.evaluate(() => location.origin);
-  expect(STAFF.startsWith(host)).toBe(false);
+  const set = new URL(staff);
+  expect(set.protocol).toBe('https:');
+  expect(set.pathname).toBe('/dashboard/cdhub/staff/');
+  expect(set.hostname.endsWith('github.io')).toBe(true);
+  expect(staff).not.toContain('pages.dev');
+  expect(staff.startsWith(host)).toBe(false);
   await page.getByRole('button', { name: 'Dog cards' }).click();
   await expect(page.locator('.dcard')).toHaveCount(1);
   await page.getByRole('button', { name: 'Room cards' }).click();
@@ -40,25 +45,22 @@ test('room, dog and thermometer QRs use the pages-host staff page, not the page 
   await page.getByRole('button', { name: 'Thermometer cards' }).click();
   await expect(page.locator('.qcard')).toHaveCount(1);
   const qr = await page.evaluate(() => window.__qr);
-  expect(qr).toContain(STAFF + '#s/AAAAAAAA');
-  expect(qr).toContain(STAFF + '#s/EEEEEEEE');
-  expect(qr).toContain(STAFF + '#s/TTTTTTTT');
-  expect(qr.filter((t) => t.indexOf(host) === 0 || t.indexOf('/print/') >= 0)).toEqual([]);
-  for (const text of qr) {
-    const u = new URL(text);
-    expect(u.hostname).toBe('ljoyrose.github.io');
-    expect(u.pathname).toBe('/dashboard/cdhub/staff/');
-    expect(text).not.toContain('pages.dev');
-  }
+  expect(qr).toContain(staff + '#s/AAAAAAAA');
+  expect(qr).toContain(staff + '#s/EEEEEEEE');
+  expect(qr).toContain(staff + '#s/TTTTTTTT');
+  expect(qr.filter((t) => t.indexOf(host) === 0 || t.indexOf('/print/') >= 0 || t.indexOf('pages.dev') >= 0)).toEqual([]);
   expect(await page.locator('.sheet').innerText()).not.toMatch(/https?:|www\./);
 });
 
-test('a configured public staff address does not replace the pages-host staff page', async ({ page }) => {
+test('a page-host setting does not replace the settings default', async ({ page }) => {
   await open(page);
-  await page.evaluate(() => { DASH_CONFIG.cdhub.publicStaffBase = 'https://example.test/staff/'; });
+  const staff = await page.evaluate(() => {
+    DASH_CONFIG.cdhub.publicStaffBase = 'https://example.test/staff/';
+    return DASH_CONFIG.cdhub.qrBaseUrl;
+  });
   await page.getByRole('button', { name: 'Dog cards' }).click();
   await expect(page.locator('.dcard')).toHaveCount(1);
-  expect(await page.evaluate(() => window.__qr)).toEqual([STAFF + '#s/AAAAAAAA']);
+  expect(await page.evaluate(() => window.__qr)).toEqual([staff + '#s/AAAAAAAA']);
 });
 
 test('the owner\'s qr.base_url row in force wins; a future row, an ended row and a bad address do not', async ({ page }) => {

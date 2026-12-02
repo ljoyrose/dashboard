@@ -588,12 +588,22 @@
      *   {ok:false, code, message, fields?}
      * Pass the SAME requestId when retrying after a network failure: the server will not save twice.
      */
+    /* KEPT WHILE SAVING IS OFF (2 Dec 2026, staff-codes audit: a tap while the page was still checking, the script could
+       not be reached, or saving or the list was switched off was answered "off" and not kept, though the same answer
+       from the script is kept). Such a tap is now kept on this phone and sent by itself later. Not kept: a list that is
+       only a proposal, and a phone with no save address set up ("Nothing you type here is kept" stays true there). */
+    var OFF_KEPT_MSG = 'Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.';
+    function keepWhileOff(tableKey) {
+      if (!scriptUrl) return false;
+      if (status.proposed && status.proposed.indexOf(tableKey) >= 0 && !status.tables[tableKey]) return false;
+      return true;
+    }
     function submit(tableKey, fields, o) {
       o = o || {};
       var spec = TABLES[tableKey];
       if (!spec) return Promise.resolve({ ok: false, code: 'BAD_REQUEST', message: 'Unknown table.' });
       var b = banner(tableKey);
-      if (!b.canSave) return Promise.resolve({ ok: false, code: 'SAVE_OFF', message: b.text });
+      if (!b.canSave && !keepWhileOff(tableKey)) return Promise.resolve({ ok: false, code: 'SAVE_OFF', message: b.text });
       var signedIn = hasAuth();
       var v = validate(tableKey, fields);
       if (!v.ok) return Promise.resolve({ ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors });
@@ -603,6 +613,11 @@
       };
       if (action === 'correct') { body.corrects_id = o.correctsId || ''; body.reason = o.reason || ''; }
       if (o.values && action === 'add') body.values = o.values;   // a check's form answers {field_key: value}, saved with the record
+      if (!b.canSave) {
+        if (!keepEntry(body)) return Promise.resolve({ ok: false, code: 'SAVE_OFF', message: b.text });
+        scheduleRetry(60000);
+        return Promise.resolve({ ok: false, code: 'SAVE_OFF', kept: true, requestId: body.request_id, message: OFF_KEPT_MSG });
+      }
       if (!doFetch) return Promise.resolve({ ok: false, code: 'NETWORK', message: 'This browser cannot send the save.' });
       // the Google token is added when the save is SENT, not when it joins the line: a save waiting its turn behind
       // slow ones could otherwise go with a token that ran out meanwhile (22 Nov 2026). text/plain: no pre-flight needed.
@@ -648,7 +663,17 @@
       var all = function (a) { return Promise.resolve(list.map(function () { return Object.assign({}, a); })); };
       if (!spec) return all({ ok: false, code: 'BAD_REQUEST', message: 'Unknown table.' });
       var b = banner(tableKey);
-      if (!b.canSave) return all({ ok: false, code: 'SAVE_OFF', message: b.text });
+      if (!b.canSave && !keepWhileOff(tableKey)) return all({ ok: false, code: 'SAVE_OFF', message: b.text });
+      if (!b.canSave) {   // kept while saving is off (see keepWhileOff): each item checked, then kept with its own id
+        list.forEach(function (x, i) {
+          var v = validate(tableKey, (x && x.fields) || {});
+          if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
+          var body = { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields };
+          out[i] = keepEntry(body) ? { ok: false, code: 'SAVE_OFF', kept: true, requestId: body.request_id, message: OFF_KEPT_MSG } : { ok: false, code: 'SAVE_OFF', message: b.text };
+        });
+        scheduleRetry(60000);
+        return Promise.resolve(out);
+      }
       if (!doFetch) return all({ ok: false, code: 'NETWORK', message: 'This browser cannot send the save.' });
       var go = [];
       list.forEach(function (x, i) {
