@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A thermometer photo not read was held only in page memory, so leaving the page lost it | "a photo that cannot be read survives a reload before the numbers are typed, then goes with the reading" (tests/mocked/cdhub-round-photo.spec.js) |
