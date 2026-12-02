@@ -19,6 +19,7 @@ const tables = {
   dispense: 'cdhub-meds-save-path › a medicine dose is saved through the save script, not by rewriting the Drive file',
   med_course: 'cdhub-meds-course › Start a course: twice a day for 7 days saves one plan row, not doses',
   prescription: 'cdhub-meds-prescription › Add prescription saves one row with every field and then offers Take photo',
+  med_batch: 'cdhub-meds-stock › a dose from a batch past its use-by is refused; Batch received saves one row',
   check_log: 'staff-jobs › a dog scan shows that dog\'s jobs, groups them, and one tap saves as scanned',
   readings: 'cdhub-items-clickthrough › kennel, UK: a PAT with an outside reading',
   items: 'cdhub-items-clickthrough › add an item with room, start date and photo link',

@@ -869,6 +869,8 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
   });
 
   test('Dogs: one filter row (Search, Filter panel, Sort, removable chips); record cards have a name line, title, 72px thumbnail and who-has-it ring', async ({ page }) => {
+    // 2 Dec 2026: the test pup was born 2026-01-20, so from 20 Jan 2027 the real clock makes it an adult. Fixed day, timers run.
+    await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
     await page.goto('cdhub/');
     await signIn(page);
     await openTab(page, 'dogs');
