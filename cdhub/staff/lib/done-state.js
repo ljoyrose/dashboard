@@ -16,6 +16,7 @@
   else root.BLDDone = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  var Plain = (typeof module === 'object' && module.exports) ? require('./plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
   var WORD = { ok: 'Done', recorded: 'Done', concern: 'Concern noted', not_done: 'Not done noted', part_done: 'Part done' };
   var TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>';
   var CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
@@ -29,7 +30,7 @@
   /** "Done 14:32 · Sam" */
   function text(s) {
     s = s || {};
-    return [(WORD[s.outcome] || 'Done') + ' ' + hhmm(s.at), s.who, s.extra].filter(function (x) { return x && String(x).trim(); }).join(' · ');
+    return [(WORD[s.outcome] || 'Done') + ' ' + hhmm(s.at), Plain.plain(s.who), Plain.plain(s.extra)].filter(function (x) { return x && String(x).trim(); }).join(' · ');
   }
   function line(el) {
     var n = el.querySelector(':scope > .done-line');
@@ -55,7 +56,7 @@
     el.classList.add('is-done'); var flag = !!s && (s.outcome === 'concern' || s.outcome === 'not_done' || s.outcome === 'part_done');
     el.classList.toggle('is-concern', flag);
     var n = set(el, flag ? 'flag' : 'good', TICK, text(s));
-    if (s && s.note) { var p = el.ownerDocument.createElement('span'); p.className = 'done-note'; p.textContent = s.note; n.appendChild(p); }
+    if (s && s.note) { var p = el.ownerDocument.createElement('span'); p.className = 'done-note'; p.textContent = Plain.plain(s.note); n.appendChild(p); }
     btn(el, true);
   }
   function saving(el, words) { if (!el) return; el.classList.remove('is-done', 'is-concern'); set(el, 'wait', CLOCK, words || 'Saving...'); btn(el, false, true); }
@@ -66,7 +67,7 @@
   /** Demo 2a (18 Nov 2026): who and when, from the save's own reply. Never a tick unless the reply said saved. */
   function by(res) {
     if (!res || !res.ok) return '';
-    return '✓ ' + [res.who, hhmm(res.at)].filter(function (x) { return x && String(x).trim(); }).join(', ');
+    return '✓ ' + [Plain.plain(res.who), hhmm(res.at)].filter(function (x) { return x && String(x).trim(); }).join(', ');
   }
 
   /** 20 Nov 2026: the words for a save's place in this device's line (bld-save onTurn): "Waiting, 2 ahead", then "Saving...". */

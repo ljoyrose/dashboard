@@ -5,6 +5,7 @@ const path = require('path');
 const { test, expect } = require('../support/test');
 const { tabClick } = require('../support/tabs');
 const { IDS } = require('../support/world');
+const Y = require('../../cdhub/yearly-print.js');
 
 const signIn = async (page) => {
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -372,4 +373,10 @@ test('the yearly print page loads with no console errors @regression', async ({ 
   await expect(page.locator('h2').first()).toHaveText('Yearly print');
   await expect(page.locator('#ypPrint')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('yearly who leaves off an authorship suffix and keeps a visitor label', () => {
+  expect(Y.who('Sample Person (written by Tool)')).toBe('Sample Person');
+  expect(Y.who('Sample Person (via Tool)')).toBe('Sample Person');
+  expect(Y.who('visit:lnk-1')).toBe('Visitor (shared link)');
 });
