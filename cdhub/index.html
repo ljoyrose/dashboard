@@ -655,7 +655,7 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dday-line .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 /* 2 Dec 2026, layout guard: a dog card summary line (weight, medications, vaccinations) cut its end off on a narrow phone
    ("BCS 5", "due 2 Apr 2026" hidden past the card). It wraps instead, like the daily lines. Screen only. */
-@media screen{.dcs>summary{height:auto;min-height:var(--house-btn);padding-top:6px;padding-bottom:6px}.dcs>summary .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}}
+@media screen{.dcs>summary{height:auto;min-height:var(--house-btn);padding-top:4px;padding-bottom:4px}.dcs>summary .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}}
 .dday-cal .jcal-t{flex-wrap:wrap;row-gap:2px}.dday-cal .jcal-t>b{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 .dday-cal .jcal-nav{flex-wrap:nowrap;gap:4px;margin-left:auto}.dday-cal .jcal-nav .btn{min-width:44px;min-height:44px;padding:0 8px}
 @media print{.dday-cal,.dday-notes button{display:none}}
@@ -778,6 +778,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 .pill.dna.d-affected{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 @media(max-width:767px){.dcs-link{height:var(--house-btn-phone)}}
 @media(max-width:767px){.dcs>summary,.dcs-line,.dcs-form input,.dcs-form select,.dcs-form button{height:var(--house-btn-phone)}}
+@media screen and (max-width:767px){.dcs>summary{height:auto;min-height:var(--house-btn-phone)}}   /* a summary that wraps grows; one line stays a house button */
 /* 17 Nov 2026: "no chip recorded" (a house button, 36px / 44px on a phone) was taller than its fixed-height line and was drawn over
    the lines above and below. A line that holds a button grows round it instead. */
 .dcs-line:has(>.dcs-label>button){height:auto;min-height:var(--house-btn);padding-top:4px;padding-bottom:4px}
