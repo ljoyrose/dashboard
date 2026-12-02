@@ -6,6 +6,8 @@
  *   A  Room table: rooms down the side, days across, AM and PM rows, lowest over highest in each cell. Outside-limit
  *      readings carry "!", so it reads in black and white too; a slot with no reading is an empty cell. A foot lists every outside reading
  *      with what was done, and the totals.
+ *  Marks (registers audit, 2 Dec 2026): E = room empty (no dog), P = a photo kept with the reading. A day with every slot
+ *  empty is E in the summary, never a tick.
  * Uses the Temperatures page's own day rules (dayRooms / slotState), so the paper and the screen always agree.
  * The browser's print makes the PDF (Save as PDF), so nothing is sent anywhere. Every room comes from the records.
  */
@@ -51,6 +53,7 @@
     if (k.some(function (x) { return x === 'out' || x === 'swap'; })) return 'out';
     if (k.some(function (x) { return x === 'miss'; })) return 'miss';
     if (k.every(function (x) { return x === 'none'; })) return 'none';
+    if (k.every(function (x) { return x === 'none' || x === 'empty'; })) return 'empty';   // no dog in the room: nothing read, not a tick
     return 'done';
   }
 
@@ -77,7 +80,7 @@
       var sq = Math.min(byW, byH, 12);
       if (sq > cell) { cell = sq; cols = c; }
     }
-    h += '<p class="rp-key"><i class="rk done">✓</i> every reading inside its limit &nbsp; <i class="rk out">!</i> a reading outside its limit</p>'
+    h += '<p class="rp-key"><i class="rk done">✓</i> every reading inside its limit &nbsp; <i class="rk out">!</i> a reading outside its limit &nbsp; <i class="rk">E</i> room empty all day</p>'
       + '<div class="rp-cals" style="grid-template-columns:repeat(' + cols + ',max-content);--c:' + (Math.floor(cell * 100) / 100) + 'mm">';
     md.rooms.forEach(function (r) {
       h += '<div class="rp-cal" data-room="' + e(r.aid) + '"><b>' + e(r.name) + '</b><div class="rp-g">'
@@ -85,7 +88,7 @@
       for (var i = 0; i < lead; i++) h += '<span></span>';
       days(y, m).forEach(function (iso) {
         var st = iso > window.TODAY_STR ? 'none' : dayState(r.days[iso]);
-        h += '<span class="rd ' + st + '">' + (st === 'done' ? '✓' : st === 'out' ? '!' : st === 'miss' ? '✗' : +iso.slice(8)) + '</span>';
+        h += '<span class="rd ' + st + '">' + (st === 'done' ? '✓' : st === 'out' ? '!' : st === 'miss' ? '✗' : st === 'empty' ? 'E' : +iso.slice(8)) + '</span>';
       });
       h += '</div></div>';
     });
@@ -97,7 +100,7 @@
     if (s.k === 'miss') return '<td class="miss">MISS</td>';
     if (s.k === 'empty') return '<td class="empty">empty</td>';
     var bad = s.k === 'out' || s.k === 'swap';
-    return '<td class="' + (bad ? 'out' : 'in') + '">' + e(s.lo || '–') + '–' + e(s.hi || '–') + (bad ? '!' : '') + '</td>';
+    return '<td class="' + (bad ? 'out' : 'in') + '"' + (s.photo ? ' data-rp-photo' : '') + '>' + e(s.lo || '–') + '–' + e(s.hi || '–') + (bad ? '!' : '') + (s.empty ? ' E' : '') + (s.photo ? ' P' : '') + '</td>';
   }
 
   /** A: rooms down the side, days across, AM and PM rows. */
@@ -109,6 +112,7 @@
     var colW = (PAGE_W - 30) / ds.length, rowH = (BODY_H - 4) / (md.rooms.length * 2 + 1);
     var fs = Math.max(4.5, Math.min(9, colW * 3.78 / 5.2, rowH * 3.78 / 1.25));   // px: 9 characters across a day, one line high
     var rh = Math.min(6, rowH - 0.1);                                              // rows grow to fill the sheet, up to 6 mm
+    h += '<p class="rp-key">! outside the limit &nbsp; E room empty (no dog) &nbsp; P photo kept with the reading</p>';
     h += '<table class="rp-t" style="--fs:' + fs.toFixed(2) + 'px;--rh:' + rh.toFixed(2) + 'mm"><thead><tr><th>Room</th><th></th>' + ds.map(function (iso) { return '<th>' + (+iso.slice(8)) + '</th>'; }).join('') + '</tr></thead><tbody>';
     md.rooms.forEach(function (r) {
       ['am', 'pm'].forEach(function (slot, i) {
@@ -160,7 +164,7 @@
     + '#report .rp-out ul{margin:2px 0 0 14px;padding:0}'
     + '#report .rp-cals{display:grid;gap:3mm 4mm;align-items:start;justify-content:space-between}#report .rp-cal b{display:block;font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '#report .rp-g{display:grid;grid-template-columns:repeat(7,var(--c));gap:0.3mm}#report .rp-g span{height:var(--c);display:flex;align-items:center;justify-content:center;font-size:calc(var(--c) * 0.55)}'
-    + '#report .rp-g .rh{height:calc(var(--c) * 0.6);color:var(--muted);font-size:calc(var(--c) * 0.4)}#report .rd.none{color:var(--muted)}#report .rd.done{background:var(--ljr-5);color:var(--paper)}#report .rd.out{background:var(--ljr-3);font-weight:700}#report .rd.miss{outline:1.5px solid var(--ljr-3);outline-offset:-1.5px;font-weight:700}'
+    + '#report .rp-g .rh{height:calc(var(--c) * 0.6);color:var(--muted);font-size:calc(var(--c) * 0.4)}#report .rd.none,#report .rd.empty{color:var(--muted)}#report .rd.done{background:var(--ljr-5);color:var(--paper)}#report .rd.out{background:var(--ljr-3);font-weight:700}#report .rd.miss{outline:1.5px solid var(--ljr-3);outline-offset:-1.5px;font-weight:700}'
     + '#report .rk{display:inline-block;width:10px;text-align:center;font-style:normal}#report .rk.done{background:var(--ljr-5);color:var(--paper)}#report .rk.out{background:var(--ljr-3)}#report .rk.miss{outline:1.5px solid var(--ljr-3)}'
     + '@media print{@page{size:A4 landscape;margin:8mm}html,body.rp-printing{background:none!important}body.rp-printing>*:not(#report){display:none!important}body.rp-printing #report{display:block}'
     + '#report .rp-page{height:194mm;page-break-after:always;break-after:page;break-inside:avoid}#report .rp-page:last-child{page-break-after:auto;break-after:auto}}';

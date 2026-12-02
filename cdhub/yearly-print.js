@@ -617,7 +617,7 @@
       base.date = rw.date; base.time = rw.time; base._undated = !rw.date;
       base.what = [areaName(ctx, r.area_id), (pick(r, ['min_c']) || pick(r, ['min_temp'])) ? (pick(r, ['min_c']) || pick(r, ['min_temp'])) + '\u2013' + (pick(r, ['max_c']) || pick(r, ['max_temp']) || '') + ' \u00b0C' : '', pick(r, ['spot_c']) ? 'bed ' + pick(r, ['spot_c']) : ''].filter(Boolean).join(', ');
       base.who = who(r.taken_by);
-      base.outcome = str(r.room_empty).toLowerCase() === 'true' ? 'room empty' : (str(r.in_range).toLowerCase() === 'false' || str(r.compliant).toLowerCase() === 'false' ? 'outside' : '');
+      base.outcome = /^(yes|true)$/i.test(str(r.room_empty)) ? 'room empty' : (str(r.in_range).toLowerCase() === 'false' || str(r.compliant).toLowerCase() === 'false' ? 'outside' : '');
       base.note = pick(r, ['mitigation_note', 'note']);
     } else if (id === 'outdoor_temp') {
       base.what = [pick(r, ['min_temp']), pick(r, ['max_temp'])].filter(Boolean).join('\u2013') + (pick(r, ['min_temp']) || pick(r, ['max_temp']) ? ' \u00b0C' : '');
@@ -824,14 +824,19 @@
     }
     var allowed = {};
     activeAreas(ctx, ym).forEach(function (a) { allowed[a.id] = a.name; room(a.id); if (byArea[a.id]) byArea[a.id].name = a.name; });
-    rowsOf(ctx, 'BLD-area_reading.csv').forEach(function (r) {
-      if (str(r.linked_from)) return;
-      var day = london(r.period_start || r.taken_at || r.happened_at).date;
+    var readings = rowsOf(ctx, 'BLD-area_reading.csv'), gone = {}, byId = {};
+    readings.forEach(function (r) { byId[str(r.id)] = r; if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
+    readings.forEach(function (r) {
+      if (str(r.linked_from) || gone[str(r.id)]) return;   // a corrected reading: only its correction counts
+      var o = r, k = 0;
+      while (!str(o.period_start) && str(o.corrects_id) && byId[str(o.corrects_id)] && k++ < 20) o = byId[str(o.corrects_id)];   // a correction keeps its original's slot
+      var day = london(o.period_start || r.period_start || r.taken_at || r.happened_at).date;
       if (!day || day.slice(0, 7) !== ym) return;
       if (!allowed[str(r.area_id)]) return;
       var rec = room(str(r.area_id));
       if (!rec) return;
-      var cell = rec.days[day] || (rec.days[day] = { min: null, max: null });
+      var cell = rec.days[day] || (rec.days[day] = { min: null, max: null, empty: false });
+      if (/^(yes|true)$/i.test(str(r.room_empty))) cell.empty = true;
       var lo = parseFloat(r.min_c), hi = parseFloat(r.max_c);
       if (!isNaN(lo) && (cell.min == null || lo < cell.min)) cell.min = lo;
       if (!isNaN(hi) && (cell.max == null || hi > cell.max)) cell.max = hi;
@@ -847,7 +852,7 @@
     var colW = (PAGE_W - 50) / Math.max(1, g.days.length);
     var rowH = (BODY_H - 8) / Math.max(1, g.rooms.length + 1);
     var fs = Math.max(4.5, Math.min(8, colW * 3.78 / 4.2, rowH * 3.78 / 1.3));
-    var h = '<p class="yp-key">Each day is that room\u2019s lowest and highest \u00b0C.</p>';
+    var h = '<p class="yp-key">Each day is that room\u2019s lowest and highest \u00b0C; empty = no dog in the room.</p>';
     h += '<table class="yp-t" data-temp-grid style="--fs:' + fs.toFixed(2) + 'px"><thead><tr><th>Room</th>';
     g.days.forEach(function (iso) { h += '<th>' + Number(iso.slice(8)) + '</th>'; });
     h += '</tr></thead><tbody>';
@@ -855,7 +860,7 @@
       h += '<tr><th>' + e(room.name) + '</th>';
       g.days.forEach(function (iso) {
         var c = room.days[iso];
-        var text = c && (c.min != null || c.max != null) ? tempNum(c.min) + '\u2013' + tempNum(c.max) : '';
+        var text = c && (c.min != null || c.max != null) ? tempNum(c.min) + '\u2013' + tempNum(c.max) : c && c.empty ? 'empty' : '';
         h += '<td data-day="' + e(iso) + '">' + e(text) + '</td>';
       });
       h += '</tr>';
@@ -1074,9 +1079,10 @@
   function countEntries(source, ctx, allow) {
     if (source.id === 'medicines') return countMeds(ctx, allow);
     if (source.id === 'area_reading') {
-      var rooms = 0;
+      var rooms = 0, gone = {};
+      rowsOf(ctx, 'BLD-area_reading.csv').forEach(function (r) { if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
       rowsOf(ctx, 'BLD-area_reading.csv').forEach(function (r) {
-        if (str(r.linked_from) || !str(r.area_id)) return;
+        if (str(r.linked_from) || !str(r.area_id) || gone[str(r.id)]) return;
         if (inPeriod(london(r.period_start || r.taken_at || r.happened_at).date, allow)) rooms++;
       });
       return rooms;

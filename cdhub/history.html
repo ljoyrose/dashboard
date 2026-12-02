@@ -358,6 +358,7 @@ function inForceReadings(rows){
   var byId={}, replaced={};
   (rows||[]).forEach(function(r){ if(r.id) byId[r.id]=r; if(r.corrects_id) replaced[r.corrects_id]=1; });
   return (rows||[]).filter(function(r){ return !replaced[r.id]; }).map(function(r){
+    if(r.corrects_id){ var was=[], c=byId[r.corrects_id], k=0; while(c&&k++<20){ was.push(c.id); c=c.corrects_id?byId[c.corrects_id]:null; } r=Object.assign({},r,{_was:was}); }   /* a photo kept with the original stays with its correction */
     if(!r.corrects_id||r.period_start) return r;
     var o=byId[r.corrects_id], n=0;
     while(o&&!o.period_start&&o.corrects_id&&n++<20) o=byId[o.corrects_id];
@@ -497,7 +498,7 @@ async function loadAreaData(){
         if(!AREA_DAYS[date])AREA_DAYS[date]={};
         var u=unitFor(r.area_id,r.thermometer_id);
         if(!AREA_DAYS[date][u])AREA_DAYS[date][u]={};
-        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:r.mitigation_note||'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim(),photo:EVID[r.id]||''};   /* by: who took it, for the print; photo: the kept spot-check photo */
+        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:r.mitigation_note||'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim(),photo:EVID[r.id]||(r._was||[]).map(function(id){ return EVID[id]; }).filter(Boolean)[0]||''};   /* by: who took it, for the print; photo: the kept spot-check photo */
         var was=AREA_DAYS[date][u][slot];
         /* A merged room: two old rooms' readings in one slot. Never averaged: the lowest MIN and highest MAX, so a breach stays visible. */
         /* A reading taken in the room itself wins over linked copies (same rule as Compliance, SOPS 12 Nov). */
@@ -733,7 +734,7 @@ function multi(aid){ return roomThermos(aid).length>1; }
 function unitFor(aid,tid){ return tid&&multi(aid)?aid+'|'+tid:aid; }
 function unitArea(u){ return String(u).split('|')[0]; }
 function unitThermo(u){ var tid=String(u).split('|')[1]||''; return tid?THERMOS.filter(function(t){ return t.id===tid; })[0]||{id:tid}:null; }
-function unitName(u){ var t=unitThermo(u); return areaName(unitArea(u))+(t?' · '+(t.name||t.id):''); }
+function unitName(u){ var t=unitThermo(u); return areaName(unitArea(u))+(t?' · '+(t.name||'thermometer'):''); }   /* never an internal id on paper */
 function unitsOf(aid){ return multi(aid)?[aid].concat(roomThermos(aid).map(function(t){ return aid+'|'+t.id; })):[aid]; }
 function neededOn(u,day){
   var aid=unitArea(u), t=unitThermo(u);
