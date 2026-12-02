@@ -44,6 +44,12 @@ test('room, dog and thermometer QRs use the pages-host staff page, not the page 
   expect(qr).toContain(STAFF + '#s/EEEEEEEE');
   expect(qr).toContain(STAFF + '#s/TTTTTTTT');
   expect(qr.filter((t) => t.indexOf(host) === 0 || t.indexOf('/print/') >= 0)).toEqual([]);
+  for (const text of qr) {
+    const u = new URL(text);
+    expect(u.hostname).toBe('ljoyrose.github.io');
+    expect(u.pathname).toBe('/dashboard/cdhub/staff/');
+    expect(text).not.toContain('pages.dev');
+  }
   expect(await page.locator('.sheet').innerText()).not.toMatch(/https?:|www\./);
 });
 
