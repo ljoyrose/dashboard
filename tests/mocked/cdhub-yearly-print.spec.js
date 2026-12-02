@@ -76,6 +76,38 @@ test('one month of health checks prints a grid, a sparse type prints a list, and
   expect(csv).toContain('Spring dose');
 });
 
+test('declaration print keeps months with rows and leaves guidance notes off', async ({ page, guard }) => {
+  setFile(guard.world, 'BLD-declaration.csv',
+    'id,tenant_id,declaration_key,declared_on,outcome,recorded_by,note,text,source_text\n'
+    + 'r1,t,sample.one,2026-02-02,done,User,A DECLARATION IS NEVER EDITED. INTERVAL DELIBERATELY LEFT EMPTY.,INTERNAL GUIDANCE TEXT,specification note\n'
+    + 'r2,t,sample.two,2026-02-03,done,User,short remark,,\n');
+  await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+  await page.goto('cdhub/#/yearly');
+  await signIn(page);
+  await expect(page.locator('#ypMonth')).toBeVisible({ timeout: 20000 });
+  await page.locator('#ypNone').click();
+  await page.locator('#ypPeriod').selectOption('year');
+  await page.locator('#ypYear').selectOption('2026');
+  await page.locator('input[name="ypType"][value="declaration"]').check();
+  await page.locator('#ypPrint').click();
+  await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
+  const pages = page.locator('#ypReport [data-yp-page]');
+  await expect(pages).toHaveCount(1);
+  await expect(pages).toHaveAttribute('data-month', '2026-02');
+  await expect(pages).toHaveAttribute('data-yp-id', 'declaration');
+  await expect(pages).toContainText('Sample one');
+  await expect(pages).toContainText('User');
+  await expect(pages).toContainText('done');
+  await expect(pages).toContainText('short remark');
+  await expect(pages).toContainText('Checked by');
+  await expect(pages).toContainText('Signed');
+  await expect(pages).not.toContainText('No records');
+  await expect(pages).not.toContainText('NEVER EDITED');
+  await expect(pages).not.toContainText('DELIBERATELY');
+  await expect(pages).not.toContainText('INTERNAL GUIDANCE');
+  await expect(pages).not.toContainText('specification');
+});
+
 test('screenshots: a health-check month, a sparse month, and a medicines month', async ({ page }) => {
   const dir = '/opt/cursor/artifacts';
   fs.mkdirSync(dir, { recursive: true });
@@ -155,6 +187,9 @@ test('the yearly print header uses the kennel name and never says Kennel not rec
       'BLD-breeding_rule.csv': [{ rule_key: 'kennel.name', value: 'Pretend Kennel', effective_from: '2020-01-01' }]
     }
   };
+  ctx.areas = [{ id: 'a1', name: 'Cabin A', onSite: true }];
+  ctx.areaName = () => 'Cabin A';
+  ctx.tables['BLD-area_reading.csv'] = [{ id: 'a1', area_id: 'a1', min_c: '10', max_c: '18', period_start: '2026-11-02T08:00:00Z' }];
   const html = YPrint.build({ period: 'month', year: 2026, month: 10, ids: ['area_reading'], today: '2026-11-25' }, ctx).html;
   expect(html).toContain('Pretend Kennel');
   expect(html).not.toContain('Kennel not recorded');
@@ -162,6 +197,7 @@ test('the yearly print header uses the kennel name and never says Kennel not rec
   const blank = YPrint.build({ period: 'month', year: 2026, month: 10, ids: ['area_reading'], today: '2026-11-25' }, { today: '2026-11-25', kennel: '', types: [], logs: [], areas: [], tables: { 'BLD-tenant.csv': [{ licence_number: 'LIC-12345' }] } }).html;
   expect(blank).not.toContain('Kennel not recorded');
   expect(blank).not.toContain('LIC-12345');
+  expect(blank).not.toContain('No readings');
 });
 
 test('room temperatures print as one daily min and max sheet a month @regression', () => {
@@ -313,16 +349,18 @@ test('a month with exercise records paints marks in the yearly grid @regression'
   expect(oct.marks.dogA['2026-10-02']).toBe('tick');
   expect(oct.marks.dogA['2026-10-03']).toBe('miss');
   const jan = YPrint.build({ period: 'month', year: 2026, month: 0, ids: ['check:exercise_all'], today }, ctx);
-  expect(jan.html).not.toContain('data-mark="tick"');
-  expect(jan.html).toContain('Not tracked yet this month.');
-  expect(jan.html).toContain('Pretend Kennel');
-  expect(jan.html).not.toContain('Kennel not recorded');
-  expect(jan.html).not.toContain('Dog C x Dog D');
+  expect(jan.pages).toHaveLength(0);
+  expect(jan.html).not.toContain('No records in');
+  expect(jan.html).not.toContain('Not tracked yet');
   const year = YPrint.build({ period: 'year', year: 2026, ids: ['check:exercise_all'], today }, ctx);
-  expect(year.pages).toHaveLength(11);
+  expect(year.pages.map((p) => p.month)).toEqual(['2026-10']);
   expect(year.pages.every((p) => p.layout === 'dogs')).toBe(true);
-  const octPage = year.pages.find((p) => p.month === '2026-10');
-  expect(octPage.html).toContain('data-mark="tick"');
+  expect(year.html).toContain('Pretend Kennel');
+  expect(year.html).not.toContain('Kennel not recorded');
+  expect(year.html).not.toContain('Dog C x Dog D');
+  expect(year.html).toContain('data-mark="tick"');
+  expect(year.html).toContain('Checked by');
+  expect(year.html).toContain('Signed');
 });
 
 test('the yearly print page loads with no console errors @regression', async ({ page, guard }) => {
