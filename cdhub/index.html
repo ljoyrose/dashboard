@@ -2194,7 +2194,7 @@ function dogDueHtml(d){
  var jobs=ddueJobs(d), m=d&&DDUE_MSG[d.id];
  if(!jobs.length&&!m) return '<div class="dcs ddue" data-k="due" data-dog="'+esc(d&&d.id||'')+'" hidden></div>';
  var rows=jobs.map(function(j){
-  var t=ddueType(j.type_key)||{}, state=j.status==='late'?'<span class="pill no" data-ddue-state="late">Late by '+j.days_late+' day'+(j.days_late===1?'':'s')+'</span>'
+  var t=ddueType(j.type_key)||{}, state=j.status==='late'?'<span class="pill no" data-ddue-state="late">'+esc(BLDDue.lateText(j))+'</span>'   /* over 60 days: "Late since 4 Aug 2026" (2 Dec 2026) */
    :j.status==='today'?'<span class="pill w" data-ddue-state="today">Due today</span>':'<span class="pill" data-ddue-state="never">Never recorded</span>';
   var ask='';
   if(ddueYes(t.asks_item)) ask+='<label class="ddue-in">'+esc(t.item_label||'What')+' <input data-ddue-item="'+esc(j.type_key)+'" aria-label="'+esc((t.item_label||'What')+': '+j.label)+'"></label>';
@@ -2908,6 +2908,9 @@ async function saveMedChange(f,dogId,t,kind){
  var msg=f.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
  var fields={subject_id:dogId,given_on:t.on,product:t.product||'',dose_volume:t.dose||'',route:t.route||'',batch:t.batch||'',batch_use_by:t.useBy||'',
   note:t.note||'',source:'dashboard',corrects_id:t.id};
+ /* 2 Dec 2026 (registers audit): an Amend or Remove keeps the dose's course slot, how it was given and its prescription */
+ var raw=(T['BLD-dispense.csv']||[]).filter(function(x){ return x.id===t.id; })[0]||{};
+ ['course_id','planned_at','outcome','outcome_reason','prescription_id'].forEach(function(k){ if(raw[k]) fields[k]=raw[k]; });
  if(kind==='remove'){ if(!f.why.value){ showSave(msg,'Not saved: pick a reason'); return; } fields.end_reason=f.why.value; }
  else{ fields.given_on=f.on.value; fields.product=f.product.value.trim(); fields.dose_volume=f.dose.value.trim(); fields.route=f.route.value.trim();
   fields.batch=f.batch.value.trim(); fields.batch_use_by=f.use_by.value; fields.change_reason=f.why.value.trim(); }

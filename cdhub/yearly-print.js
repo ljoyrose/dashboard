@@ -1070,8 +1070,12 @@
       return n;
     }
     var copied = {}, n = 0, re = new RegExp(ID_SRC, 'gi');
-    rowsOf(ctx, 'BLD-dispense.csv').forEach(function (r) {
-      if (inPeriod(london(r.given_at || r.given_on).date, allow)) n++;
+    var disp = rowsOf(ctx, 'BLD-dispense.csv'), gone = {};
+    disp.forEach(function (r) { if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
+    disp.forEach(function (r) {
+      /* 2 Dec 2026: a replaced dose, a Remove and a course dose not given are not doses (as the register) */
+      var notDose = (str(r.id) && gone[str(r.id)]) || str(r.end_reason) || str(r.outcome) === 'not_given';
+      if (!notDose && inPeriod(london(r.given_at || r.given_on).date, allow)) n++;
       var note = str(r.note), m;
       re.lastIndex = 0;
       while ((m = re.exec(note))) copied[m[0].toLowerCase()] = 1;

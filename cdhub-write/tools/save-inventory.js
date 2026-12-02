@@ -53,7 +53,7 @@ const RISK = {
   med_batch: 'Medicine batches received (medicine, batch, use-by, quantity, received on, supplier); what is left is worked out from the doses; append-only.',
   prescription: 'Vet prescriptions for a dog (vet, date, medicine, dose, course length, repeats, valid until); the photo or PDF is a links row; append-only.',
   med_course: 'Medicine course plans (what, dose, times of day, start, days or end); append-only: a change or stop early is a new row with corrects_id and a reason.',
-  dispense: 'Medicines given; append-only. No content repeat check (twice a day is real); a resend is answered from the request cache (6 h). Until on, the hub writes the file directly as before.',
+  dispense: 'Medicines given; append-only. No content repeat check (twice a day is real); a resend is answered from the request cache (6 h). given_by is who saves, except an owner import (source import:) keeps the file\'s; saved_by (optional last column) records who saved. Until on, the hub writes the file directly as before.',
   check_setting: 'Owner settings for how each check is recorded. Dated. Off until the table exists.',
   retention_setting: 'How long a section is kept. Check records cannot be under 6 years.',
   readings: 'Append-only; needs reading_kinds and reading_limits rows.',
