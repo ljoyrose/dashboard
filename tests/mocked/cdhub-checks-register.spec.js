@@ -271,3 +271,15 @@ test('checks register: Show lists the month on screen, a dog opens its card, an 
   await lines.first().locator('a[data-ckr-dog]').click();
   await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-1/);
 });
+
+test('a parenthesised authorship suffix is left off the checks print and CSV', () => {
+  const row = { id: 'cl-s', check_type_id: 'ct-feed', subject_id: 'sub-test-dog-1', outcome: 'ok', happened_at: '2026-02-03T08:00:00Z', taken_by: 'Sample Person (entered by Tool)', note: 'ate well (via Tool)' };
+  const [l] = R.build([row], { month: '2026-02', types, subject });
+  expect(R.cell(l, 'by')).toBe('Sample Person');
+  expect(R.cell(l, 'note')).toBe('ate well');
+  const head = { kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' };
+  const html = R.reportHtml(head, [l], []);
+  expect(html).toContain('Sample Person');
+  expect(html).not.toMatch(/entered by|\(via /);
+  expect(R.toCsv(head, [l], [])).not.toMatch(/entered by|\(via /);
+});

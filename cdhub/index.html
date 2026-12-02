@@ -19,6 +19,7 @@
 <script src="staff/lib/capacity.js"></script>
 <script src="staff/lib/evidence-photo.js"></script>
 <script src="staff/lib/temp-pair.js"></script>
+<script src="staff/lib/plain.js"></script>
 <script src="staff/lib/display.js"></script>
 <script src="staff/lib/area-temp-line.js"></script>
 <script src="staff/lib/due.js"></script>
@@ -1053,7 +1054,7 @@ function jobsHist(t){ return BLDJobsView.historyHtml(jobsV(),t,'<svg class="rico
 var T={}, LOAD={state:'boot',err:null,storedAt:null,notes:[]};
 var DB=null, ROUND={}, ACCESS={}, DBERR=null;
 
-function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function esc(s){ if(window.BLDPlain) s=BLDPlain.plain(s); return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 
 function safeUrl(u){ u=String(u==null?'':u).trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(u)?u:''; }
 
@@ -6929,7 +6930,19 @@ function hubOwnerSignInAsk(){
  box.querySelector('[data-owner-code]').addEventListener('click',function(){ close(); askStaffCode(true).then(function(c){ if(c){ hubStop=false; hubFlush({ask:true}); } }); });
  var b=box.querySelector('[data-owner-signin-go]'); if(b) b.focus();
 }
+function stripAuthFields(obj){
+ if(!obj||typeof obj!=='object'||!window.BLDPlain) return;
+ Object.keys(obj).forEach(function(k){
+  if(/(?:^|_)by$|^who$|^attributed_to$/.test(k)&&typeof obj[k]==='string') obj[k]=BLDPlain.plain(obj[k]);
+ });
+}
+function stripAuthBody(body){
+ if(!body) return;
+ stripAuthFields(body.fields);
+ if(Array.isArray(body.items)) body.items.forEach(function(it){ if(it) stripAuthFields(it.fields); });
+}
 async function sinkSend(body){
+ stripAuthBody(body);
  if(DEMO) return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'};
  var g=await sinkGate();
  if(!g.ok&&g.code==='NO_CODE'){   /* no one signed in (the sign-in ended) and no code given: kept, not lost (22 Nov 2026) */

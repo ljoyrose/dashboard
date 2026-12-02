@@ -457,6 +457,7 @@ function textHash_(text) {
  */
 /** Several rows in one write: all of them are saved or none are. Same guards and read-back as store_append_. */
 function store_appendMany_(title, expectedHeader, rows, read) {
+  if (rows) rows.forEach(function (r) { store_stripPerson_(expectedHeader, r); });
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
@@ -501,7 +502,25 @@ function store_appendManySheet_(title, rows, read) {
     : 'The table did not read back as expected after saving and could not be put back. Do not save again. Tell ' + ownerName_() + '.');
 }
 
+function store_authorship_(s) {
+  s = String(s == null ? '' : s);
+  s = s.replace(/\s*\((?:written|imported|entered|recorded|saved|added|created|generated)\s+by\s+[^)]*\)/gi, '');
+  s = s.replace(/\s*\(\s*via\s+[^)]*\)/gi, '');
+  return s.replace(/[ \t]{2,}/g, ' ').trim();
+}
+function store_personCol_(name) {
+  return /(?:^|_)by$|^who$|^attributed_to$/.test(String(name || ''));
+}
+function store_stripPerson_(header, values) {
+  if (!header || !values) return;
+  var n = header.length < values.length ? header.length : values.length, i;
+  for (i = 0; i < n; i++) {
+    if (store_personCol_(header[i]) && values[i] != null && values[i] !== '') values[i] = store_authorship_(values[i]);
+  }
+}
+
 function store_append_(title, expectedHeader, rowValues, read) {
+  store_stripPerson_(expectedHeader, rowValues);
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0) {

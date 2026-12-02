@@ -18,6 +18,7 @@
   else root.BLDYearlyPrint = factory(root.BLDDue);
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
+  var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var PAGE_W = 281, PAGE_H = 194, BODY_H = 168;
   var SECRET = /licen[cs]e|staff_?code|password|\bsecret\b|\btoken\b|\bpin\b/i;
@@ -27,7 +28,7 @@
   var DATE_KEYS = ['happened_at', 'taken_at', 'given_at', 'given_on', 'performed_on', 'born_on', 'whelped_on', 'mated_on', 'assessed_on', 'done_on', 'registered_on', 'implanted_on', 'chipped_on', 'raised_on', 'noticed_on', 'inspection_date', 'verified_on', 'declared_on', 'signed_on', 'period_start', 'on_date', 'moved_in', 'tested_on', 'screened_on', 'noted_on', 'completed_at', 'counted_on', 'recorded_on', 'sold_on', 'collected_on', 'handover_on', 'from_date'];
 
   function str(v) { return String(v == null ? '' : v).trim(); }
-  function e(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function e(s) { return String(Plain.plain(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function ymOf(y, m) { return y + '-' + pad2(m + 1); }
   function isoDay(y, m, d) { return ymOf(y, m) + '-' + pad2(d); }
@@ -50,7 +51,7 @@
       .replace(/\s+([.,;:])/g, '$1').replace(/([.,;:·|])(\s*[.,;:·|])+/g, '$1')
       .replace(/\s{2,}/g, ' ').replace(/^[\s.,;:·|]+|[\s,;:·|]+$/g, '').trim();
   }
-  function who(s) { s = str(s); return /^visit:/i.test(s) ? 'Visitor (shared link)' : clean(s); }
+  function who(s) { s = str(s); return /^visit:/i.test(s) ? 'Visitor (shared link)' : Plain.plain(clean(s)); }
   function secretKey(k) { return SECRET.test(String(k || '')); }
   function noteCol(c) { return c && (c[0] === 'note' || c[0] === 'notes'); }
 
@@ -378,7 +379,7 @@
   }
 
   function initials(s) {
-    var parts = str(s).split(/\s+/).filter(Boolean);
+    var parts = Plain.plain(str(s)).split(/\s+/).filter(Boolean);
     if (!parts.length) return '';
     return parts.map(function (p) { return p.charAt(0); }).join('').slice(0, 3).toUpperCase();
   }
@@ -971,7 +972,7 @@
   /* ---- CSV ------------------------------------------------------------- */
 
   function csvCell(v) {
-    v = String(v == null ? '' : v);
+    v = Plain.plain(v);
     if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
     return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
