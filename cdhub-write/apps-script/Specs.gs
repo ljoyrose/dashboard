@@ -627,6 +627,7 @@ var TABLES = {
       planned_at:          { type: 'text' },
       outcome:             { type: 'enum', values: ['given', 'late', 'not_given'] },
       outcome_reason:      { type: 'text' },
+      prescription_id:     { type: 'text' },   // 1 Dec 2026 (PR 3): the vet prescription this dose was given under
       // kept only for an owner's import (source "import: ..."); every other save is stamped with who saves (see stamp)
       given_by:            { type: 'text' }
     },
@@ -634,9 +635,10 @@ var TABLES = {
     // Optional columns after the 22 above, in this order: request_id, then corrects_id and change_reason (moreColumns).
     // The live header may stop after any of them; a field whose column is missing is refused, never dropped.
     // saved_by (last) is never input: stamp sets it, so a header without it simply leaves it out.
-    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'saved_by'],
+    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'prescription_id', 'saved_by'],
     checkAgainst: function (row, records, errors) {
       if (row.course_id && !ID_RE_.test(row.course_id)) errors.course_id = 'That is not a valid id.';
+      if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
       if (row.planned_at && !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(row.planned_at)) errors.planned_at = 'Use the planned time as YYYY-MM-DDTHH:MM.';
       if ((row.planned_at || row.outcome) && !row.course_id) errors.course_id = 'Say which course this dose belongs to.';
       if (row.outcome === 'not_given' && String(row.outcome_reason || '').length < 3) errors.outcome_reason = 'Say why it was not given.';
@@ -724,6 +726,59 @@ var TABLES = {
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That course is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That course has already been changed. Change the newer one.';
       if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why the course changes.';
+    }
+  },
+
+
+  // ---------------------------------------------------------------- prescription
+  // 1 Dec 2026 (owner: "upload prescription"; OVERSEER 13 option A). A vet prescription for one dog: vet, date, medicine,
+  // dose, course length, repeats and the date it is valid until. The photo or PDF is a BLD-links row (from_table
+  // prescription, role evidence) through the photo outbox, like any proof. Courses and doses point at it with
+  // prescription_id. A change is a NEW row (corrects_id, change_reason); taking it off file is a NEW row with end_reason.
+  // Supersedes the Q5 proposal 'prescriptions'. NEW file BLD-prescription; switch TABLE_ON_prescription, OFF by default.
+  prescription: {
+    key: 'prescription',
+    file: 'BLD-prescription.csv',
+    idPrefix: 'rx',
+    columns: ['id', 'tenant_id', 'subject_id', 'vet', 'issued_on', 'product', 'dose', 'course_days', 'repeats', 'valid_until',
+              'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    proposedColumns: ['id', 'tenant_id', 'subject_id', 'vet', 'issued_on', 'product', 'dose', 'course_days', 'repeats', 'valid_until',
+              'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    computedColumns: ['set_by', 'set_at'],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id:    { type: 'ref', lookup: 'subject', required: true },
+      vet:           { type: 'text', required: true },
+      issued_on:     { type: 'date', required: true },
+      product:       { type: 'text', required: true },
+      dose:          { type: 'text' },
+      course_days:   { type: 'count' },
+      repeats:       { type: 'count' },
+      valid_until:   { type: 'date' },
+      note:          { type: 'text' },
+      corrects_id:   { type: 'text' },
+      change_reason: { type: 'text' },
+      end_reason:    { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
+    checkRow: function (row, errors) {
+      if (!errors.issued_on && row.issued_on && row.issued_on > todayLondon_(new Date())) errors.issued_on = 'That date is in the future.';
+      if (!errors.valid_until && row.valid_until && row.issued_on && row.valid_until < row.issued_on) errors.valid_until = 'It cannot end before it was written.';
+    },
+    checkAgainst: function (row, records, errors) {
+      if (row.end_reason && !row.corrects_id) errors.end_reason = 'Say which prescription this takes off file.';
+      if (!row.corrects_id) { if (row.change_reason) errors.change_reason = 'Say which prescription this changes.'; return; }
+      if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
+      var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+      if (!orig) errors.corrects_id = 'That prescription was not found.';
+      else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That prescription is for another dog.';
+      else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That prescription has already been changed. Change the newer one.';
+      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it changes.';
     }
   },
 

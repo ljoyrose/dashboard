@@ -9,8 +9,9 @@ const { standardEnv, req, save } = require('./harness');
 
 const NOW = Date.UTC(2026, 11, 1, 10, 0, 0);
 function world(on) {
-  const env = standardEnv({ nowMs: NOW, props: on === false ? {} : { TABLE_ON_med_course: 'true', TABLE_ON_dispense: 'true' } });
+  const env = standardEnv({ nowMs: NOW, props: on === false ? {} : { TABLE_ON_med_course: 'true', TABLE_ON_dispense: 'true', TABLE_ON_prescription: 'true' } });
   env.addSheet('BLD-med_course.csv', [env.ctx.TABLES.med_course.columns.slice()]);
+  env.addSheet('BLD-prescription.csv', [env.ctx.TABLES.prescription.columns.slice()]);
   env.addSheet('BLD-dispense.csv', [env.ctx.TABLES.dispense.columns.concat(['request_id'], env.ctx.TABLES.dispense.moreColumns)]);
   return env;
 }
@@ -68,4 +69,25 @@ test('switched off by default: a course is refused TABLE_OFF and nothing is writ
   const env = world(false);
   assert.equal(save(env, req(env, { table: 'med_course', fields: plan() })).code, 'TABLE_OFF');
   assert.equal(env.rows('BLD-med_course.csv').length, 1);
+});
+
+const rx = (over) => Object.assign({ subject_id: 'sub-test-e', vet: 'Vet practice 1', issued_on: '2026-11-27', product: 'Pretend tablet', dose: '1 tablet twice daily', course_days: '7', repeats: '2', valid_until: '2027-05-27' }, over);
+
+test('a vet prescription is one row; a course and a dose can name it; taking it off file is a new row with a reason @regression', () => {
+  const env = world();
+  const p = save(env, req(env, { table: 'prescription', fields: rx() }));
+  assert.equal(p.ok, true, JSON.stringify(p));
+  assert.match(p.result.id, /^rx-/);
+  const c = save(env, req(env, { table: 'med_course', fields: plan({ prescription_id: p.result.id }) }));
+  assert.equal(c.ok, true, JSON.stringify(c));
+  assert.equal(rows(env, 'BLD-med_course.csv')[0].prescription_id, p.result.id);
+  const d = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c.result.id, planned_at: '2026-12-01T08:00', outcome: 'given', prescription_id: p.result.id }) }));
+  assert.equal(d.ok, true, JSON.stringify(d));
+  assert.equal(rows(env, 'BLD-dispense.csv')[0].prescription_id, p.result.id);
+  assert.ok(save(env, req(env, { table: 'prescription', fields: rx({ issued_on: '2026-12-02' }) })).fields.issued_on);   // future
+  assert.ok(save(env, req(env, { table: 'prescription', fields: rx({ valid_until: '2026-11-01' }) })).fields.valid_until);
+  assert.ok(save(env, req(env, { table: 'prescription', fields: rx({ vet: '' }) })).fields.vet);
+  const off = save(env, req(env, { table: 'prescription', fields: rx({ corrects_id: p.result.id, end_reason: 'Vet withdrew it' }) }));
+  assert.equal(off.ok, true, JSON.stringify(off));
+  assert.equal(rows(env, 'BLD-prescription.csv').length, 2);
 });
