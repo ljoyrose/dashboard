@@ -269,7 +269,7 @@
   }
   /**
    * Who still needs this check recorded: dogs, rooms, litters, or one whole-site line.
-   * A dog job (target dog) is listed dog by dog. Board > Jobs never shows those, and has no Select all for them.
+   * A dog job (target dog) is listed dog by dog. Board > Jobs lists those done every few days on its site screen (BLDDue.dueTargets).
    */
   function dueItems(v, t) {
     var dogs = dogsNow(v), areas = v.areas || [], litters = v.litters || [];

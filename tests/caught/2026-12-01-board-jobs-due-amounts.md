@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A weight job had no way to record several dogs at once, each with its own amount, from the Board | "Board jobs weight job sends each dog its own amount, and a ticked dog with no amount is not sent and is named" (tests/mocked/staff-board-jobs-due.spec.js) |
