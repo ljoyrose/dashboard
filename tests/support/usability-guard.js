@@ -33,7 +33,9 @@ function usabilityInPage(rootSel) {
   root.querySelectorAll(TAP).forEach((el) => { if (inline(el) || el.matches('.skip')) return; if (el.matches('input') && el.closest('label')) return; const r = shown(el); if (r) taps.push([el, r]); });
   root.querySelectorAll(BOX).forEach((el) => { const r = shown(el); if (r) boxes.push([el, r]); });
   // box
-  boxes.forEach(([el, r]) => {
+  boxes.forEach(([el, r0]) => {
+    // a box drawn by the label that wraps it (a search box: icon, then a borderless input) is that label: a tap anywhere on it types
+    const wrap = el.closest('label'), r = wrap && wrap.contains(el) ? wrap.getBoundingClientRect() : r0;
     const narrow = r.width < 72 - 0.5, low = r.height < H - 0.6;
     if (narrow || low) add('box', el, Math.round(r.width) + '×' + Math.round(r.height));
   });
@@ -96,8 +98,10 @@ function usabilityInPage(rootSel) {
     });
     xs.forEach((v, k) => {
       if (v.length < 2) return;
-      const per = new Map(); v.forEach((o) => { const row = sib.find((s) => s.contains(o.c)); per.set(row, (per.get(row) || 0) + 1); });
-      if ([...per.values()].some((n) => n > 1)) return;   // several per row: chips that flow, not a column
+      // several of one kind in a row (whatever their words): chips that flow, not a column
+      const kind = k.split('|')[0], per = new Map();
+      xs.forEach((w, kk) => { if (kk.split('|')[0] !== kind) return; w.forEach((o) => { const row = sib.find((s) => s.contains(o.c)); per.set(row, (per.get(row) || 0) + 1); }); });
+      if ([...per.values()].some((n) => n > 1)) return;
       const lo = Math.min(...v.map((o) => o.x)), hi = Math.max(...v.map((o) => o.x));
       const rlo = Math.min(...v.map((o) => o.xr)), rhi = Math.max(...v.map((o) => o.xr));   // right-aligned at the row's end is a column too
       if (hi - lo > 2 && rhi - rlo > 2) add('col', v.find((o) => o.x === hi).c, k + ' at ' + lo + '…' + hi + 'px across ' + v.length + ' rows');

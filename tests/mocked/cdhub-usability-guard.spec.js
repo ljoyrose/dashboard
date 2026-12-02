@@ -11,7 +11,7 @@ const { usabilityInPage } = require('../support/usability-guard');
 const test = base.test.extend({ world: async ({}, use) => use(c27.install(buildWorld())) });
 const { expect } = base;
 const U = usabilityInPage.toString();
-const SCREENS = ['#/round', '#/staff', '#/items', '#/breed', '#/compliance', '#/compliance/compJobs', '#/map', '#/litters', '#/today', '#/today/bitches', '#/decide'];
+const SCREENS = ['#/round', '#/staff', '#/items', '#/breed', '#/compliance', '#/compliance/compJobs', '#/map', '#/litters', '#/today', '#/today/bitches', '#/decide', '#/work', '#/dogs', '#/sops', '#/sops/Cleaning'];
 const STAFF = ['home', 'm/temperature', 'm/moves', 'm/where', 'm/jobs', 'm/report', 'scan', 'device'];
 const RUNS = [{ width: 412, touch: true }, { width: 600, touch: true }, { width: 860, touch: true }, { width: 1440, touch: false }];
 const line = (where) => (o) => `${where}: ${o.rule}: ${o.el} "${o.text}": ${o.got}`;
