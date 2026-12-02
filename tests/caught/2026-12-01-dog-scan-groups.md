@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A dog scan never passed the dog groups, so a microchip check for breeding dogs showed on every dog | "a microchip check for breeding dogs shows only for a breeding dog, on the site list and on a dog scan" (tests/mocked/staff-board-jobs-due.spec.js) |

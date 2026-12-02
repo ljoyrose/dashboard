@@ -1,0 +1,1 @@
+| 1 Dec 2026 | Board > Jobs never listed dog, room or litter jobs done every few days (grooming, weight, deep clean) without a scan, so each dog needed its own scan | "Board jobs site screen lists a dog job done every few days with its due dogs ticked, and Done sends one add per dog" (tests/mocked/staff-board-jobs-due.spec.js) |

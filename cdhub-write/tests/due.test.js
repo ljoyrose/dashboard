@@ -499,3 +499,62 @@ test('site.on_site_from: an active dog with no room in force counts from that da
   const job = T('health_check_all', 'none', '1', { site_scope: 'per_dog', label: 'Health check' });
   assert.deepEqual(D.subjectsFor(job, [a, b, c, p], '2025-08-01', { occupancy: occ, statuses, rules }).map((d) => d.id), ['sub-test-a', 'sub-test-b', 'sub-test-p']);   // c sold 1 Jun
 });
+
+/* Board > Jobs site list (1 Dec 2026): jobs done every few days on dogs, rooms and litters showed only after a scan. */
+test('dueTargets lists each dog, room and litter job done every few days with the ones still due, late first', () => {
+  const types = [
+    T('full_groom', 'dog', '28', { label: 'Full groom' }),
+    T('microchip_check', 'dog', '365', { label: 'Microchip check', only_groups: 'grp-breeding' }),
+    T('feed', 'dog', '1', { label: 'Feed' }),
+    T('bath', 'dog', '', { label: 'Bath' }),
+    T('deep_clean', 'area', '7', { label: 'Deep clean' }),
+    T('daily_clean', 'area', '1', { label: 'Daily clean' }),
+    T('run_check', 'area', '7', { label: 'Run check', site_scope: 'per_dog' }),
+    T('whelp_flea', 'litter', '14', { label: 'Whelp flea' }),
+    T('walk', 'none', '2', { label: 'Walk', site_scope: 'per_dog' })
+  ];
+  const day = '2026-12-01';
+  const logs = [
+    L('full_groom', '2026-11-20', { subject_id: 'sub-test-a' }),     // done 11 days ago: ok
+    L('full_groom', '2026-10-01', { subject_id: 'sub-test-b' }),     // next due 29 Oct: 33 days late
+    L('deep_clean', '2026-11-30', { subject_id: '', area_id: 'area-a' })
+  ];
+  const targets = {
+    dogs: [{ id: 'sub-test-a', area_id: 'area-a', groups: ['grp-breeding'] }, { id: 'sub-test-b', area_id: 'area-a', groups: [] }, { id: 'sub-test-c', area_id: 'area-b', groups: [] }],
+    areas: [{ id: 'area-a', dogIds: ['sub-test-a', 'sub-test-b'] }, { id: 'area-b', dogIds: ['sub-test-c'] }, { id: 'area-r', retired: true }, { id: 'area-n', noDogs: true, kind: 'corridor' }],
+    litters: [{ id: 'lit-test-1', born: '2026-11-01' }]
+  };
+  const r = D.dueTargets(types, logs, targets, day);
+  assert.deepEqual(r.map((j) => j.type_key), ['full_groom', 'microchip_check', 'deep_clean', 'whelp_flea']);
+  const groom = r[0];
+  assert.deepEqual([groom.target, groom.open, groom.late, groom.every_days], ['dog', 2, 1, 28]);
+  assert.deepEqual(groom.items.map((x) => [x.id, x.status, x.open]), [['sub-test-b', 'late', true], ['sub-test-c', 'never', true], ['sub-test-a', 'ok', false]]);
+  assert.equal(groom.items[0].days_late, 33);
+  assert.deepEqual(r[1].items.map((x) => x.id), ['sub-test-a']);                 // only the breeding dog
+  assert.deepEqual(r[2].items.map((x) => [x.id, x.status]), [['area-b', 'never'], ['area-a', 'ok']]);   // retired and no-dog rooms left out
+  assert.deepEqual([r[3].target, r[3].items[0].id, r[3].items[0].status], ['litter', 'lit-test-1', 'never']);
+});
+
+test('dueTargets: a job with nothing due is left out; a dog with no known groups still gets a group job; occupancy leaves out a dog not on site', () => {
+  const types = [T('nails', 'dog', '28', { label: 'Nails' }), T('microchip_check', 'dog', '365', { label: 'Microchip check', only_groups: 'grp-breeding' })];
+  const day = '2026-12-01';
+  const done = [L('nails', '2026-11-25', { subject_id: 'sub-test-a' })];
+  assert.deepEqual(D.dueTargets(types, done, { dogs: [{ id: 'sub-test-a', groups: ['grp-breeding'] }] }, day).map((j) => j.type_key), ['microchip_check']);
+  assert.deepEqual(D.dueTargets(types, [], { dogs: [{ id: 'sub-test-a' }] }, day).map((j) => j.type_key), ['nails', 'microchip_check']);
+  const occ = [{ subject_id: 'sub-test-a', area_id: 'area-a', moved_in: '2026-01-01' }, { subject_id: 'sub-test-b', area_id: 'area-a', moved_in: '2026-01-01', moved_out: '2026-11-01' }];
+  const r = D.dueTargets(types, [], { dogs: [{ id: 'sub-test-a', groups: [] }, { id: 'sub-test-b', groups: [] }] }, day, { occupancy: occ, statuses: [] });
+  assert.deepEqual(r.map((j) => [j.type_key, j.items.map((x) => x.id)]), [['nails', ['sub-test-a']]]);
+});
+
+test('dueTargets follows a check setting: a new every_days, or a room job switched to per dog, as forTarget does', () => {
+  const types = [T('deep_clean', 'area', '7', { label: 'Deep clean' }), T('enrichment', 'area', '7', { label: 'Enrichment' })];
+  const settings = [{ type_key: 'deep_clean', every_days: '1', from_date: '2026-11-01' }, { type_key: 'enrichment', site_scope: 'per_dog', from_date: '2026-11-01' }];
+  const area = { areas: [{ id: 'area-a', dogIds: ['sub-test-a'] }] };
+  assert.deepEqual(D.dueTargets(types, [], area, '2026-12-01', { settings }), []);
+  assert.deepEqual(D.dueTargets(types, [], area, '2026-12-01').map((j) => j.type_key), ['deep_clean', 'enrichment']);
+});
+
+test('the two copies of due.js stay the same', () => {
+  const fs = require('fs'), path = require('path');
+  assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));
+});
