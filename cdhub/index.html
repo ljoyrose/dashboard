@@ -8065,6 +8065,7 @@ function bindDueList(){ var b=document.getElementById('dlPrint'), s=document.get
   if(!document.getElementById('dlCss')){ var st=document.createElement('style'); st.id='dlCss'; st.textContent=BLDJobsView.DUE_LIST_CSS; document.head.appendChild(st); }
   var box=document.getElementById('dlReport'); if(!box){ box=document.createElement('section'); box.id='dlReport'; document.body.appendChild(box); }
   var list=BLDJobsView.dueList(compJobsV(),{span:s&&s.value==='week'?'week':'today'});
+  if(!list.groups.length&&!list.coming.length){ if(msg) msg.textContent='Nothing due or late '+(list.span==='week'?'this week':'today')+'. Nothing printed.'; return; }   /* never an empty sheet (owner print rules) */
   var wd=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short'}).format(new Date());
   box.innerHTML=BLDJobsView.dueListHtml({kennel:kennelNow(),printed:wd+' '+dmy(todayISO())+', '+hhmmNow(),esc:esc},list);
   document.body.classList.add('dl-printing'); if(msg) msg.textContent='Printing '+(list.late+list.due)+' due ('+list.late+' late). Choose \u201cSave as PDF\u201d to keep a copy.';

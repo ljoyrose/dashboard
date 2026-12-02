@@ -67,6 +67,10 @@ hubTest('Compliance > Jobs: Print due list (This week) prints the A4 sheet with 
     'ct-chip,t,microchip_check,Microchip checked,dog,2020-01-01,true,365',
     'ct-an,t,bath,Pretend bath,dog,2020-01-01,true,'
   ]));
+  // one dog weighed 20 days ago: due again in 10 days, after this week, so it is under Coming up
+  const dog = guard.world.files.find((f) => f.name === 'BLD-subject.csv' && !f.trashed).content.split(/\r?\n/)[1].split(',')[0];
+  const ago = (n) => { const t = new Date(); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); };
+  put(guard.world, 'BLD-check_log.csv', csv('id,tenant_id,check_type_id,subject_id,outcome,happened_at,taken_at,taken_by,how_recorded', [`w1,t,ct-wt,${dog},ok,${ago(20)}T09:00:00Z,${ago(20)}T09:00:00Z,Staff A,tapped`]));
   await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => go('compliance/compJobs'));
@@ -81,10 +85,23 @@ hubTest('Compliance > Jobs: Print due list (This week) prints the A4 sheet with 
   await hubExpect(rep.locator('[data-dl-job="weight_condition"] tbody tr').first()).toContainText('Never recorded');
   await hubExpect(rep.locator('th.dl-who').first()).toHaveText('Initials');
   await hubExpect(rep.locator('[data-dl-coming]')).toContainText('Coming up (next 7 days');
+  await hubExpect(rep.locator('[data-dl-coming] ~ [data-dl-job="weight_condition"] tbody tr')).toHaveCount(1);
   await hubExpect(rep.locator('.dl-foot')).toContainText('Printed ');
   await hubExpect(rep).not.toContainText('Pretend bath');
+  await hubExpect(rep.locator('th', { hasText: /^Notes?$/ })).toHaveCount(0);   // no notes column on any print
   await hubExpect(page.locator('body')).toHaveClass(/dl-printing/);
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await hubExpect(page.locator('body')).not.toHaveClass(/dl-printing/);
   await hubExpect(rep).toBeHidden();   // only on paper
+});
+
+hubTest('Compliance > Jobs: Print due list with nothing due prints nothing and says so; the sheet has no notes column @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['ct-an,t,bath,Pretend bath,dog,2020-01-01,true,']));
+  await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('compliance/compJobs'));
+  const card = page.locator('#compJobs');
+  await card.locator('#dlPrint').click();
+  await hubExpect(card.locator('#dlMsg')).toHaveText('Nothing due or late today. Nothing printed.');
+  expect(await page.evaluate(() => window.__printed || 0)).toBe(0);
 });
