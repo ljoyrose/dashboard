@@ -29,7 +29,12 @@ function plantTwins(world) {
   world.files = [trashed].concat(world.files.filter((f) => f !== trashed));
 }
 
+// FIXED CLOCK (2 Dec 2026: tests counting from the real today broke on the 1st-4th of a month). Every reading, chip and
+// archive year here is in 2026, so from 1 Jan 2027 the page's current year would hold none of them. The page's clock is
+// set to a fixed day in 2026; timers still run.
+const HISTORY_NOW = new Date('2026-11-20T12:00:00Z');
 async function openHistory(page) {
+  await page.clock.setFixedTime(HISTORY_NOW);
   await page.addInitScript((scope) => {
     localStorage.setItem('ljr-dash-auth', JSON.stringify({
       access_token: 'FAKE-TEST-TOKEN',
