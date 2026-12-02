@@ -284,7 +284,7 @@ export function scannedFiles(root = ROOT) {
   return execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
     .split('\n').filter(Boolean)
     .filter((f) => /\.(html|css|js|mjs|yml)$/i.test(f))
-    .filter((f) => !/(^|\/)node_modules\//.test(f) && !/^tests\/fixtures\//.test(f) && !/^docs\//.test(f) && !/\.min\.js$/i.test(f));
+    .filter((f) => !/(^|\/)node_modules\//.test(f) && !/^tests\/fixtures\//.test(f) && !/^docs\//.test(f) && !/\.min\.m?js$/i.test(f));   // minified third-party builds (.min.js, and pdf.js's .min.mjs) are not house code
 }
 export function lintRepo(root = ROOT) {
   const tokPath = join(root, 'tokens.css');

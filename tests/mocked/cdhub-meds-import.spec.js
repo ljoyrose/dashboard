@@ -77,9 +77,9 @@ test("choose a CSV, see the counts, untick one, Import: new dispense rows with t
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
   expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'dispense', from_id: d[0].request_id ? 'dsp-new-' + (sent.indexOf(d[0]) + 1) : '', role: 'evidence', to_table: 'files', to_id: 'fil-src' });
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);   // the file is kept once
-  // a PDF is not read yet
+  // a broken PDF: a plain message, nothing read (PDFs that can be read: cdhub-meds-import-pdf.spec.js)
   await p.locator('input[data-mip-file]').setInputFiles({ name: 'vet.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
-  await expect(p.locator('[data-mip-msg]')).toHaveText('PDF reading is coming; for now attach it as proof or use a CSV.');
+  await expect(p.locator('[data-mip-msg]')).toHaveText("This PDF couldn't be read; attach it as proof or use a CSV.");
 });
 
 test('a problem row is fixed in place: type the dose, pick the dog for an unknown microchip; both then import @live', async ({ page, guard }) => {

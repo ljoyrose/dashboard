@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Rows guessed from a vet PDF could have been imported as they were, without the owner checking each one against the PDF | "rows read from a PDF start unticked and never import without a tick @regression" (tests/mocked/cdhub-meds-import-pdf.spec.js) |

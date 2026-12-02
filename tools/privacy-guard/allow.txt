@@ -4,3 +4,5 @@
 # path  <path-glob>             files skipped entirely (keep this list tiny)
 email lisa@puppyclassroom.com config.js
 drive config.js
+# vendored third-party builds, as published by their makers (minified code matches the email / id patterns by chance)
+path cdhub/vendor/*

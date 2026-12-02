@@ -17,7 +17,12 @@
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var FIELD_WORDS = { given_on: 'date', dog: 'dog', chip: 'dog microchip', product: 'medicine', dose_volume: 'dose', route: 'route', batch: 'batch', batch_use_by: 'expiry',
     prescriber: 'vet', reason: 'reason', given_by: 'given by', time: 'time', note: 'note' };
-  var PDF_MSG = 'PDF reading is coming; for now attach it as proof or use a CSV.';
+  // pdf.js, vendored (cdhub/vendor/pdfjs/<version>, Apache-2.0): loaded only when a PDF is chosen, never on the hub's first load
+  var PDFJS = 'vendor/pdfjs/6.5.438/';
+  var PDF_FAIL = 'PDF reading couldn\'t start; attach it as proof or use a CSV.';
+  var PDF_BAD = 'This PDF couldn\'t be read; attach it as proof or use a CSV.';
+  var PDF_SCAN = 'This PDF is a scan, so it can\'t be read. It can still be kept as proof on a dose; add the doses by hand or from a CSV.';
+  var PDF_CHECK = 'Read from a PDF: check it before importing.';
 
   function ctx() { var c = typeof GET === 'function' ? GET() : GET; return c || {}; }
   function setContext(g) { GET = g; }
@@ -39,11 +44,12 @@
     st.textContent = [
       '.mip{position:fixed;inset:0;z-index:950;display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:12px;background:color-mix(in srgb,var(--ink) 40%,transparent)}',
       '.mip-in{width:100%;max-width:560px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);font-size:var(--fs-body);box-sizing:border-box}',
-      '.mip-h{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.mip-h h2{margin:0;font-size:var(--fs-head)}',
+      '.mip-h{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.mip-h h2{margin:0;font-size:var(--fs-head)}.mip-h .btn{min-height:44px;min-width:44px}',
       '.mip-b{display:flex;flex-direction:column;gap:16px;padding:16px}',
       '.mip-box{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}',
       '.mip-sub{font-size:var(--fs-small);color:var(--muted)}.mip-b .btn{min-height:44px;align-self:flex-start}',
       '.mip-file{min-height:44px;font-size:var(--fs-small)}',
+      '.mip-acts{display:flex;flex-wrap:wrap;gap:8px}.mip-raw{overflow-wrap:anywhere}',
       '.mip-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mip-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}',
       '.mip-date{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-small);color:var(--muted)}.mip input[type=date],.mip select,.mip input[type=text]{min-height:44px;font-size:var(--fs-input,16px);color:var(--ink);max-width:100%}',
       '.mip-tile{border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;display:flex;flex-direction:column}.mip-tile b{font-size:var(--fs-figure)}.mip-tile span{font-size:var(--fs-small);color:var(--muted)}',
@@ -74,10 +80,62 @@
   /* ---- reading and preview -------------------------------------------------------------------------------------- */
   function readText(file) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result)); }; r.onerror = no; r.readAsText(file); }); }
   function readB64(file) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result).split(',')[1] || ''); }; r.onerror = no; r.readAsDataURL(file); }); }
+  function readBytes(file) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(new Uint8Array(r.result)); }; r.onerror = no; r.readAsArrayBuffer(file); }); }
+  /** meds-pdf.js by script tag and the vendored pdf.js by dynamic import, both from this site only. */
+  function pdfLibs() {
+    var mp = root.BLDMedsPdf ? Promise.resolve(root.BLDMedsPdf) : new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'meds-pdf.js';
+      s.onload = function () { root.BLDMedsPdf ? ok(root.BLDMedsPdf) : no(new Error('meds-pdf.js')); }; s.onerror = function () { no(new Error('meds-pdf.js')); };
+      document.head.appendChild(s);
+    });
+    var base = document.baseURI || location.href;
+    return Promise.all([mp, import(new URL(PDFJS + 'pdf.min.mjs', base).href).then(function (lib) {
+      lib.GlobalWorkerOptions.workerSrc = new URL(PDFJS + 'pdf.worker.min.mjs', base).href;
+      return lib;
+    })]);
+  }
+  /** The text of each page (at most 40), with each item's place on the page. */
+  function pdfPages(lib, bytes) {
+    var task = lib.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, verbosity: 0 });
+    function done() { try { task.destroy(); } catch (e) { /* the worker is gone already */ } }
+    return task.promise.then(function (doc) {
+      var pages = [], n = Math.min(doc.numPages, 40), chain = Promise.resolve();
+      for (var i = 1; i <= n; i++) (function (p) {
+        chain = chain.then(function () { return doc.getPage(p); }).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+          pages.push({ page: p, items: tc.items.filter(function (it) { return typeof it.str === 'string'; }).map(function (it) { return { str: it.str, x: it.transform[4], y: it.transform[5], h: it.height }; }) });
+        });
+      }(i));
+      return chain.then(function () { done(); return pages; });
+    }).catch(function (e) { done(); throw e; });
+  }
+  /** Known medicine names: the kennel's product list and every medicine already given. */
+  function productNames() {
+    var T = ctx().T || {}, seen = {}, out = [];
+    (T['BLD-medicinal_product.csv'] || []).map(function (r) { return r.name; }).concat((T['BLD-dispense.csv'] || []).map(function (r) { return r.product; }))
+      .forEach(function (n) { n = String(n == null ? '' : n).trim(); if (n && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = 1; out.push(n); } });
+    return out;
+  }
+  function loadPdf(file) {
+    S.msg = 'Reading the PDF…'; draw();
+    return Promise.all([readBytes(file), pdfLibs()]).then(function (got) {
+      var bytes = got[0], P = got[1][0], lib = got[1][1];
+      return pdfPages(lib, bytes).then(function (pages) {
+        if (P.isScan(pages)) { S.scan = true; S.msg = PDF_SCAN; draw(); return; }
+        var lines = P.linesFromPages(pages), cands = P.candidates(lines, { products: productNames() }), dog = P.findDog(lines, ctx().dogs || []);
+        if (!cands.length) { S.msg = 'No dose lines were found in this PDF (a date with a medicine or a dose). Attach it as proof or use a CSV.'; draw(); return; }
+        S.pdfLines = lines.length; S.pdfDog = dog; S.raw = {};
+        cands.forEach(function (c, i) { S.raw[i + 1] = 'Page ' + c.page + ': ' + c.raw; });
+        S.parsed = P.toRows(cands, dog); S.mapping = S.I.mapColumns(S.parsed.headers); S.msg = '';
+        var first = S.I.summary(S.I.preview(S.parsed.rows, mapping(), ctx().T || {}, { today: today() }));
+        S.from = first.from; S.to = first.to;
+        refresh(); draw();
+      }, function () { S.msg = PDF_BAD; draw(); });
+    }, function () { S.msg = PDF_FAIL; draw(); });
+  }
   function load(file) {
     S.pdf = /\.pdf$/i.test(file.name || '') || file.type === 'application/pdf';
-    S.name = file.name || 'file.csv'; S.file = file; S.done = false; S.fix = {}; S.tick = {}; S.extraMap = {}; S.parsed = null; S.items = [];
-    if (S.pdf) { S.msg = PDF_MSG; draw(); return Promise.resolve(); }
+    S.name = file.name || 'file.csv'; S.file = file; S.done = false; S.fix = {}; S.tick = {}; S.extraMap = {}; S.parsed = null; S.items = []; S.scan = false; S.raw = {};
+    if (S.pdf) return loadPdf(file);
     return readText(file).then(function (t) {
       S.text = t; S.parsed = S.I.parseCsv(t); S.mapping = S.I.mapColumns(S.parsed.headers); S.msg = '';
       var first = S.I.summary(S.I.preview(S.parsed.rows, mapping(), ctx().T || {}, { today: today() }));
@@ -118,6 +176,8 @@
         if (it.status === 'problem' && !it.reasons.length) { it.status = 'new'; it.ticked = true; }
         if (it.status === 'new' && ((S.from && it.fields.given_on < S.from) || (S.to && it.fields.given_on > S.to))) { it.status = 'out_of_range'; it.ticked = false; }
       }
+      // a row read from a PDF never goes without the owner's own tick
+      if (S.pdf) { if (it.status === 'new' || it.status === 'on_file') it.ticked = false; it.warnings.unshift(PDF_CHECK); }
       if (Object.prototype.hasOwnProperty.call(S.tick, it.n) && (it.status === 'new' || it.status === 'on_file')) it.ticked = !!S.tick[it.n];
     });
     S.items = items;
@@ -132,17 +192,20 @@
       panel.addEventListener('click', onClick); panel.addEventListener('change', onChange);
     }
     var h = '<div class="mip-in" role="dialog" aria-modal="true" aria-labelledby="mipT"><div class="mip-h"><button type="button" class="btn" data-mip-close aria-label="Close">×</button><h2 id="mipT">Import medicines</h2></div><div class="mip-b">';
-    var choose = '<label class="btn">' + (S.parsed || S.pdf ? 'Choose another file' : 'Choose a file (CSV)') + '<input type="file" class="sr" data-mip-file accept=".csv,text/csv,application/pdf,.pdf"></label>';
+    var choose = '<label class="btn">' + (S.parsed || S.pdf ? 'Choose another file' : 'Choose a file (CSV or PDF)') + '<input type="file" class="sr" data-mip-file accept=".csv,text/csv,application/pdf,.pdf"></label>';
     if (!S.parsed) {
-      h += '<div class="mip-box"><span class="mip-sub">A CSV with one dose a row: date, dog (name or microchip), medicine and dose; route, batch, expiry, vet, given by and time when you have them. Nothing is saved until you press Import.</span>' + choose
+      h += '<div class="mip-box"><span class="mip-sub">A CSV with one dose a row (date, dog by name or microchip, medicine and dose; route, batch, expiry, vet, given by and time when you have them), or a vet PDF with its text. Nothing is saved until you press Import.</span>' + choose
         + (S.msg ? '<p class="mip-msg" role="status" data-mip-msg>' + esc(S.msg) + '</p>' : '') + '</div>';
+      if (S.scan) h += scanHtml();
     } else {
       var m = mapping(), ticked = S.items.filter(function (i) { return i.ticked; }).length;
       var onFile = S.items.filter(function (i) { return i.status === 'on_file'; }).length, look = S.items.filter(function (i) { return i.status === 'problem'; }).length;
       var newTicked = S.items.filter(function (i) { return i.status === 'new' && i.ticked; }).length;
       var matched = Object.keys(m.map).filter(function (k) { return m.map[k] < S.parsed.headers.length; }).map(function (k) { return FIELD_WORDS[k] || k; });
-      h += '<div class="mip-box"><b data-k="mip-name">' + esc(S.name) + '</b><span class="mip-sub" data-k="mip-cols">CSV · ' + S.parsed.rows.length + ' row' + (S.parsed.rows.length === 1 ? '' : 's') + ' read · columns matched: ' + esc(matched.join(', ') || 'none') + '</span>'
-        + (m.unmapped.length ? '<div class="mip-map" data-k="mip-unmapped"><span class="mip-sub">Not matched (pick what each holds, or leave it out):</span>' + m.unmapped.map(function (u) {
+      h += '<div class="mip-box"><b data-k="mip-name">' + esc(S.name) + '</b><span class="mip-sub" data-k="mip-cols">' + (S.pdf
+          ? 'PDF · ' + S.pdfLines + ' line' + (S.pdfLines === 1 ? '' : 's') + ' read · ' + S.parsed.rows.length + ' possible dose' + (S.parsed.rows.length === 1 ? '' : 's') + ' found' + (S.pdfDog ? ' · dog: ' + esc(S.pdfDog.name) : ' · pick the dog on each row')
+          : 'CSV · ' + S.parsed.rows.length + ' row' + (S.parsed.rows.length === 1 ? '' : 's') + ' read · columns matched: ' + esc(matched.join(', ') || 'none')) + '</span>'
+        + (!S.pdf && m.unmapped.length ? '<div class="mip-map" data-k="mip-unmapped"><span class="mip-sub">Not matched (pick what each holds, or leave it out):</span>' + m.unmapped.map(function (u) {
           return '<label>' + esc(u.h || 'column ' + (u.i + 1)) + '<select data-mip-map="' + u.i + '"><option value="">Leave it out</option>' + Object.keys(FIELD_WORDS).filter(function (f) { return m.map[f] == null; }).map(function (f) { return '<option value="' + f + '">' + esc(FIELD_WORDS[f]) + '</option>'; }).join('') + '</select></label>';
         }).join('') + '</div>' : '')
         + choose + '</div>';
@@ -154,7 +217,7 @@
         + '<label class="btn">Add file or photo<input type="file" class="sr" data-mip-proof accept="image/*,application/pdf"></label></div>';
       h += '<button type="button" class="btn mip-go" data-mip-go' + (ticked && !S.busy && !S.done ? '' : ' disabled') + '>' + (S.done ? 'Imported' : 'Import ' + ticked + ' dose' + (ticked === 1 ? '' : 's')) + '</button>'
         + '<p class="mip-msg" role="status" aria-live="polite" data-mip-msg>' + esc(S.msg) + '</p>'
-        + '<span class="mip-sub">Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it’s back.</span>';
+        + '<span class="mip-sub">Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\'s back.</span>';
     }
     panel.innerHTML = h + '</div></div>';
   }
@@ -163,6 +226,7 @@
     var head = [it.dog || 'Row ' + it.n, f.given_on ? dm(f.given_on) : '', f.product].filter(Boolean).join(' · ');
     var detail = [[f.dose_volume, f.route].filter(Boolean).join(' '), f.batch ? 'batch ' + f.batch : '', f.batch_use_by ? 'use by ' + f.batch_use_by : ''].filter(Boolean).join(' · ');
     var warn = it.warnings.length ? '<span class="mip-warn" data-k="mip-warn">' + esc(it.warnings.join(' ')) + '</span>' : '';
+    if (S.pdf && S.raw[it.n]) warn += '<span class="mip-sub mip-raw" data-k="mip-raw">' + esc(S.raw[it.n]) + '</span>';
     var box = '<input type="checkbox" data-mip-tick="' + it.n + '"' + (it.ticked ? ' checked' : '') + (it.status === 'new' || it.status === 'on_file' ? '' : ' disabled') + ' aria-label="Import row ' + it.n + '">';
     if (it.status === 'problem') {
       var fixes = '';
@@ -173,6 +237,29 @@
     }
     var sub = it.status === 'on_file' ? 'Already on file (same dog, day and medicine). Tick to add it anyway.' : it.status === 'out_of_range' ? it.reasons.join('. ') + '.' : detail;
     return '<label class="mip-row" data-status="' + it.status + '" data-n="' + it.n + '">' + box + '<span class="mip-t"><b>' + esc(head) + '</b><span class="mip-sub">' + esc(sub) + '</span>' + warn + '</span></label>';
+  }
+
+  /** A scan: keep it as proof on one current dose (newest first), or stop. */
+  function scanHtml() {
+    var T = ctx().T || {}, rows = T['BLD-dispense.csv'] || [], gone = {}, names = {};
+    (ctx().dogs || []).forEach(function (d) { names[d.id] = d.name || ''; });
+    rows.forEach(function (r) { if (r && r.corrects_id) gone[r.corrects_id] = 1; });
+    var list = rows.filter(function (r) { return r && r.id && !gone[r.id] && !(r.corrects_id && r.end_reason); })
+      .sort(function (a, b) { return String(b.given_on || '').localeCompare(String(a.given_on || '')); }).slice(0, 200);
+    return '<div class="mip-box" data-k="mip-scan"><b>Keep it as proof on a dose</b>'
+      + '<label class="mip-date">Dose <select data-mip-scan-dose><option value="">Choose a dose</option>' + list.map(function (r) {
+        return '<option value="' + esc(r.id) + '" data-date="' + esc(String(r.given_on || '').slice(0, 10)) + '">' + esc([names[r.subject_id] || 'Dog', String(r.given_on || '').slice(0, 10), r.product].filter(Boolean).join(' · ')) + '</option>'; }).join('') + '</select></label>'
+      + '<div class="mip-acts"><button type="button" class="btn" data-mip-scan-keep>Keep as proof</button><button type="button" class="btn" data-mip-close>Stop</button></div></div>';
+  }
+  function keepScan() {
+    var sel = panel && panel.querySelector('[data-mip-scan-dose]'), id = sel && sel.value, c = ctx();
+    if (!id) { say('Choose the dose first.'); return; }
+    var date = sel.options[sel.selectedIndex].getAttribute('data-date') || today();
+    S.busy = true; say('Keeping the PDF as proof…');
+    return keepFile(S.file, 'upload').then(function (k) {
+      if (c.pqAdd && (k.id || k.fields)) c.pqAdd({ fromTable: 'dispense', fromId: id, area: '', slot: '', th: '', date: date, fileId: k.id || '', file: k.id ? null : k.fields });
+      S.busy = false; say(k.id ? 'Kept as proof on that dose.' : k.fields ? 'Kept on this device; it will be linked to that dose when the save goes through.' : 'Not kept: ' + (k.why || 'try again') + '.');
+    }, function () { S.busy = false; say('Not kept: the file couldn\'t be read.'); });
   }
 
   /* ---- events --------------------------------------------------------------------------------------------------- */
@@ -190,7 +277,8 @@
     setTimeout(function () { if (panel) { refresh(); draw(); } }, 0);
   }
   function onClick(e) {
-    var b = e.target.closest && e.target.closest('[data-mip-close],[data-mip-go]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('[data-mip-close],[data-mip-go],[data-mip-scan-keep]'); if (!b) return;
+    if (b.hasAttribute('data-mip-scan-keep')) { if (!S.busy) keepScan(); return; }
     if (b.hasAttribute('data-mip-close')) { if (!S.busy) close(); return; }
     run();
   }
@@ -202,7 +290,7 @@
   function keepFile(file, kind) {
     var c = ctx();
     return readB64(file).then(function (b64) {
-      var fields = (c.fileFields || function (f, d) { return { kind: kind, mime: f.type || 'application/octet-stream', data_base64: d, name: f.name || 'file', taken_on: today(), source: 'import: ' + S.name }; })(file, b64, kind);
+      var fields = (c.fileFields || function (f, d) { return { kind: kind, mime: f.type || (/\.pdf$/i.test(f.name || '') ? 'application/pdf' : 'application/octet-stream'), data_base64: d, name: f.name || 'file', taken_on: today(), source: 'import: ' + S.name }; })(file, b64, kind);
       return c.send({ action: 'file_add', fields: fields, request_id: c.rid() }).then(function (r) {
         return r && r.ok && r.result && r.result.id ? { id: r.result.id, name: file.name } : { id: '', name: file.name, fields: fields, why: (r && r.message) || '' };
       });
