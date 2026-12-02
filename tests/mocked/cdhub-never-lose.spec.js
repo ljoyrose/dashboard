@@ -743,3 +743,89 @@ test('the save address in Drive wins over a different one kept on the device: th
   await tabClick(page, '#nav button[data-go="round"]');
   await expect(page.locator('#sinkcard [data-save-url-old]')).toHaveText('Old save address (no longer used): PRETENDOTHERSCRIPT');
 });
+
+// 2 Dec 2026 (the owner's phone): a Present tap sat as "1 not sent yet ... Sending..." for 22 minutes. Each automatic send
+// first looked up to 20 old entries in the records, one read after another, before today's entry went; a send that never
+// ended also held every later try. Today's entries now go first, a stuck send is let go, the line says what waits and
+// since when, and kept entries are tried every 30 s while the page is shown.
+const PRESENT = (id, minsAgo) => ({ id, at: new Date(Date.now() - minsAgo * 60000).toISOString(),
+  body: { v: 1, request_id: id, table: 'check_log', action: 'add', fields: { check_type_id: 'cty-round_presence-1', subject_id: 'sub-test-pup-1', result: 'present' } } });
+const OLD_READING = (k) => ({ id: 'cd-old-' + k, at: new Date(Date.now() - 30 * 3600000).toISOString(),
+  body: { v: 1, request_id: 'cd-old-' + k, table: 'area_reading', action: 'add', fields: { area_id: 'area-' + k, period_start: '2026-11-27T00:00:00+00:00', min_c: '12.0', max_c: '18.0' } } });
+
+test('a kept Present tap is sent before old entries are looked up in the records @regression @live', async ({ page }) => {
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body.action);
+    const out = body.action === 'read' ? { ok: true, result: { rows: [], truncated: false } } : { ok: true, result: { status: 'saved', id: 'chk-1', at: new Date().toISOString() } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate(([url, a, b, c]) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    localStorage.setItem('cdhub.outbox', JSON.stringify([a, b, c]));
+    STAFF_MEM = 'river-staff-441';
+    hubOldAt = 0;
+    hubFlush();
+  }, [SINK, OLD_READING('a'), OLD_READING('b'), PRESENT('cd-present-000001', 22)]);
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
+  expect(sent[0]).toBe('add');   // today's tap first, not a read of old entries
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id))).not.toContain('cd-present-000001');
+});
+
+test('the top line says what is waiting and for how long', async ({ page }) => {
+  await page.goto('cdhub/');
+  await page.evaluate(([a, b]) => { localStorage.setItem('cdhub.outbox', JSON.stringify([a, b])); hubStop = true; hubBoxDraw(); }, [PRESENT('cd-present-000002', 22), PRESENT('cd-present-000003', 3)]);
+  await expect(page.locator('#hub-outbox [data-outbox-waiting="2"]')).toContainText('2 paused.');
+  await expect(page.locator('#hub-outbox [data-outbox-what]')).toHaveText('Round: present / not here ×2 · waiting 22 min');
+});
+
+test('a send that never answers is let go when the page is shown again, and the entry goes again with the same request id @regression', async ({ page }) => {
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body.request_id);
+    if (sent.length === 1) return;   // the first try never answers (cut off while the phone slept)
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'chk-2', at: new Date().toISOString() } }) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate(([url, a]) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    localStorage.setItem('cdhub.outbox', JSON.stringify([a]));
+    STAFF_MEM = 'river-staff-441';
+    hubFlush();
+  }, [SINK, PRESENT('cd-present-000004', 1)]);
+  await expect.poll(() => sent.length).toBe(1);
+  await page.evaluate(() => {   // the phone slept and woke: hidden, then shown again
+    hubHiddenAt = Date.now() + 1;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toBe(sent[0]);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
+
+test('kept entries are tried every 30 seconds while the page is shown', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-02T16:00:00Z') });
+  const sent = [];
+  let answer = false;
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body.request_id);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer ? { ok: true, result: { status: 'saved', id: 'chk-3', at: '2026-12-02T16:01:00Z' } } : { ok: false, code: 'UNREACHABLE', message: 'pretend: no script' }) });
+  });
+  await page.goto('cdhub/');
+  await page.evaluate(([url, a]) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    window.hubRetry = () => {};   // only the 30 s tick, not the minute timer
+    localStorage.setItem('cdhub.outbox', JSON.stringify([a]));
+    STAFF_MEM = 'river-staff-441';
+  }, [SINK, { id: 'cd-present-000005', at: '2026-12-02T15:59:00Z', body: { v: 1, request_id: 'cd-present-000005', table: 'check_log', action: 'add', fields: { check_type_id: 'cty-round_presence-1', subject_id: 'sub-test-pup-1', result: 'present' } } }]);
+  answer = true;
+  await page.clock.runFor(31000);
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
