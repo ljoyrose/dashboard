@@ -252,3 +252,20 @@ test('lookup and settings lists are read before the save lock, not while holding
   assert.deepEqual(area.filter((r) => r.locked), [], 'no room-list read while holding the lock: ' + JSON.stringify(reads));
   assert.equal(typeof out.result.timing.prefetch, 'number');
 });
+
+// 2 Dec 2026 (live: a cold whole-site save spent 6.7 s reading settings and 3.8 s on its form). The warm-up keeps the
+// settings tables too, so the save's settings reads come from the remembered copy.
+test('save warm-up also keeps the settings tables: a settings read after it reads no file @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const title = env.ctx.BLD.RETENTION_FILE;
+  if (!env.file(title).length) env.addFile(title, 'id,tenant_id,section,keep_years,from_date,source,set_at,set_by\r\n');
+  env.ctx.adminSaveWarmup();
+  const reads = [], real = env.ctx.store_read_;
+  env.ctx.store_read_ = (t, m) => { reads.push(t); return real(t, m); };
+  env.ctx.READ_ONCE_ = {};
+  const r = env.ctx.store_readSetting_(title, false);
+  assert.ok(r, 'the table is there');
+  assert.equal(reads.filter((t) => t === title).length, 0, 'read from the warm copy, not the file');
+  const w = env.ctx.adminSaveWarmup();
+  assert.ok(w.kept >= 1, JSON.stringify(w));
+});

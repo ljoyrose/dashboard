@@ -242,6 +242,11 @@ function adminSaveWarmup() {
       } catch (e) { out.failed++; }
     });
   });
+  // 2 Dec 2026 (a cold whole-site save spent 6.7 s on its settings and 3.8 s on its form): the settings tables too
+  [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE].forEach(function (title) {
+    if (!title || seen['small|' + title]) return; seen['small|' + title] = true;
+    try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; } catch (e) { out.failed++; }
+  });
   out.ms = Date.now() - t0;
   try { cache.put(WARM_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }
   return out;

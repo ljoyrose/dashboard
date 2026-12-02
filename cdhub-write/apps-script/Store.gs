@@ -714,6 +714,16 @@ function store_lookupForget_(title) {
  *  save, 1.5-3 s): through the small-list cache for up to 10 minutes under the file's change time, and cleared at once
  *  by any write of this script to it. Drive can report a hand edit in the sheet late, so such an edit can take up to 10
  *  minutes to apply. must: a missing table is said plainly, as before. */
+/** Warm-up (Admin.gs 9): a small table's remembered copy kept 6 hours. Current: kept; missing or out of date: read now.
+ *  A save still checks it against the file's change time, and a write by this script clears it at once. */
+function store_warmSmall_(title) {
+  var file = store_findOne_(title);
+  if (!file) return 'missing';
+  var cache = CacheService.getScriptCache(), key = 'small:' + file.getId(), at = String(file.getLastUpdated().getTime());
+  var hit = cache.get(key);
+  if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }
+  return store_readSmall_(title, 21600) ? 'read' : 'missing';
+}
 function store_readSetting_(title, must) {
   var r = null;
   try { r = store_readSmall_(title, 600); } catch (e) { r = null; }
