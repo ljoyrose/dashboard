@@ -1210,12 +1210,36 @@ function onCdError(e){ var t=(e&&e.type)||'';
   if(LOAD.state!=='ok') LOAD.state='signin'; render();
 }
 function onCdSilentFail(hadExpired){
-  if(hubRenewing){ hubRenewing=false; hubBoxDraw(); return; }   /* the outbox line keeps asking to sign in again; the screen stays */
+  if(hubRenewing){ hubRenewing=false; hubBoxDraw(); if(TOKEN&&Date.now()>=TOKEN_EXP) hubLockSignedOut(); return; }   /* before the hour is up the screen stays; once it is up, nothing shows (2 Dec 2026) */
   if(TOKEN&&Date.now()<TOKEN_EXP) return;
   if(!hadExpired) return;
   LOAD.state='signin'; LOAD.err='Sign-in expired. Sign in again.'; render();
 }
 var auth=DashAuth.bind({clientId:CLIENT_ID,scope:SCOPE,onToken:onCdToken,onError:onCdError,onSilentFail:onCdSilentFail});
+/* SIGNED OUT MEANS NOTHING SHOWS (the owner 2 Dec 2026: "if I'm logged out I should not see [anything] and only see the
+   login screen"). The page was locked only when it opened; an open page whose hour-long Google sign-in ran out went on
+   showing every record. Now: a quiet renewal is asked 3 minutes before the end; if the hour still runs out, the records
+   leave the screen and memory and only the sign-in shows. The device copy and the outbox are kept: after signing in the
+   copy shows at once and what waits is sent. Checked every 15 s and whenever the page is shown again (a laptop lid). */
+var hubExpAsked=0;
+function hubExpiryCheck(){
+ if(DEMO||!TOKEN||LOAD.state==='signin') return;
+ var now=Date.now();
+ if(now<TOKEN_EXP){
+  if(TOKEN_EXP-now<=3*60000&&hubExpAsked!==TOKEN_EXP&&!hubRenewing&&!offHere()){ hubExpAsked=TOKEN_EXP; hubRenewing=true; hubRenewAt=now; try{ if(!auth.requestSilent()) hubRenewing=false; }catch(e){ hubRenewing=false; } }
+  return; }
+ hubLockSignedOut();
+}
+function hubLockSignedOut(){
+ bootTicket++;   /* a read still under way must not put the records back */
+ T={}; CD={};
+ LOAD={state:'signin',err:'Your Google sign-in has ended. Sign in again to see the hub. Anything waiting to send is kept on this device.',storedAt:null,notes:[]};
+ try{ document.documentElement.classList.add('dash-locked'); }catch(e){}
+ render();
+}
+setInterval(function(){ hubExpiryCheck(); },15000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) hubExpiryCheck(); });
+window.addEventListener('focus',function(){ hubExpiryCheck(); });
 function signIn(){ auth.requestInteractive(); }
 function signOut(){
   var t=TOKEN; TOKEN=null; TOKEN_EXP=0;
