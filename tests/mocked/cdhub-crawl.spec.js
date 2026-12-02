@@ -66,7 +66,8 @@ for (const view of VIEWS) {
       await context.addInitScript(inPage);
       await page.clock.setFixedTime(c27.NOW);
       // Folds are remembered between visits: start each crawl with nothing folded.
-      await page.addInitScript(() => { try { localStorage.removeItem('dash-fold'); localStorage.removeItem('dash-look'); } catch (e) { /* private mode */ } });
+      // The dog card's Grouped / One by one choice is remembered on the device too (2 Dec 2026): every load starts Grouped.
+      await page.addInitScript(() => { try { localStorage.removeItem('dash-fold'); localStorage.removeItem('dash-look'); Object.keys(localStorage).filter((k) => k.indexOf('cdhub.dogjobs.view.') === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* private mode */ } });
       // The Temperatures page reads one published sheet as CSV: answered here with invented rows.
       await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export/, (route) =>
         route.fulfill({ status: 200, contentType: 'text/csv', body: 'on_date,reading_kind,max_temp,min_temp\n2026-03-09,observed,11.0,3.0\n2026-03-10,observed,12.0,4.0\n' }));
@@ -122,7 +123,8 @@ for (const view of VIEWS) {
           // A button for the list that is already showing has nothing more to show.
           deadOk: (c, aft) => { const m = /(?:^|&)(?:list|golist)=([\w-]+)/.exec(c.sig.split('|')[3] || ''); return /reload=/.test(c.sig) ? 'reads the tables again' : m && aft.st.hash.endsWith('/' + m[1]) ? 'already showing this list' : ''; },
           // The Look menu changes how the whole page looks and remembers it: the next tap starts from a fresh load.
-          dirty: (c) => /^<(button|input)[^>]*(data-look|name="look|data-house-look)/.test(c.tag) || /look/i.test(c.sig.split('|')[3] || ''),
+          // The dog card's Grouped / One by one switch is remembered the same way: after it, a fresh load (2 Dec 2026).
+          dirty: (c) => /^<(button|input)[^>]*(data-look|name="look|data-house-look|data-dj-view)/.test(c.tag) || /look/i.test(c.sig.split('|')[3] || ''),
         });
         save('hub-' + view.name + '-' + slot, r); report(r); judge(r);
       });

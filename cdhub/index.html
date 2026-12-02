@@ -2238,6 +2238,9 @@ function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_lo
    The switch is kept on this device for the person signed in (a staff code or the owner), never on the shared sheets.
    Done saves the same check_log add as Compliance (ddueDone). Drawing is BLDDogJobs (dog-jobs.js). */
 var DJ={open:{}};   /* dog id -> {group name: open?}: a person's taps, kept while the page is open */
+/* "forget the folds" (the house fold memory, DashKit.fold, the storage event on dash-fold): the groups go back to their
+   default (open when late or due) and an open calendar shuts, like every other fold on the hub */
+window.addEventListener('storage',function(e){ if(e.key==='dash-fold'){ DJ.open={}; DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''}; } });
 function djPerson(){ var c=''; try{ c=staffCodeNow()||''; }catch(e){ c=''; }
  if(!c) return 'owner';
  var h=2166136261; for(var i=0;i<c.length;i++){ h^=c.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return 'code-'+h.toString(36); }   /* the code itself is never a key */
