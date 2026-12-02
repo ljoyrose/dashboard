@@ -130,7 +130,7 @@
     });
     ex.forEach(function (e) {
       out.push(Object.assign({}, log, {
-        subject_id: e.id, _session: 'exception', _exception: e.word, _dogName: name(e.id),
+        subject_id: e.id, _session: 'exception', _exception: e.word, _exKind: e.kind, _dogName: name(e.id),
         note: e.text || log.note || ''
       }));
     });
