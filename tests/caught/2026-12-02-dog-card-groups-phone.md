@@ -1,0 +1,1 @@
+| 2 Dec 2026 | The grouped dog card had no phone check for sideways scroll and tap size | "grouped with every group open, a year open, and one by one: no sideways scroll and 44px taps on a phone" (tests/phone/cdhub-dog-card-job-groups.spec.js) |
