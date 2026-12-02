@@ -401,3 +401,23 @@ test('a comma decimal is a point: 18,5 and 12,0 save as 18.5 and 12.0 (OV11 15 N
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ table: 'area_reading', fields: { max_c: '18.5', min_c: '12.0' } });
 });
+
+// The owner 2 Dec 2026: min is always on the left and max on the right, as on The round's room cards; the two boxes are
+// the same width side by side on a narrow phone and a wide screen.
+for (const width of [360, 860]) {
+  test(`the typed reading puts MIN on the left and MAX on the right, the same width, at ${width}px @regression`, async ({ page }) => {
+    await setup(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('cdhub/staff/#m/temperature');
+    await page.locator('.tg-row').getByRole('button', { name: 'Earlier', exact: true }).click();
+    await page.getByLabel('Day').fill('2026-11-10');
+    await page.getByLabel('Day').dispatchEvent('change');
+    await page.locator('.cards .card .nm').first().click();
+    await expect(page.getByLabel('MIN')).toBeVisible();
+    const min = await page.getByLabel('MIN').boundingBox(), max = await page.getByLabel('MAX').boundingBox();
+    expect(min.x, 'MIN is left of MAX').toBeLessThan(max.x);
+    expect(Math.abs(min.y - max.y), 'side by side').toBeLessThanOrEqual(1);
+    expect(Math.round(min.width), 'the same width').toBe(Math.round(max.width));
+    expect(max.x + max.width, 'inside the screen').toBeLessThanOrEqual(width);
+  });
+}
