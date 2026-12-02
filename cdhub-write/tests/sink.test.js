@@ -809,8 +809,10 @@ test('occupancy input is checked: unknown dog or room, fields the system fills, 
   const env = standardEnv({ props: { TABLE_ON_occupancy: 'true', MODE_occupancy: 'direct' } });
   assert.match(move(env, 'sub-nope', 'area-t1').fields.subject_id, /Not found/);
   assert.match(move(env, 'sub-test-b', 'area-nope').fields.area_id, /Not found/);
-  assert.match(save(env, req(env, { table: 'occupancy', fields: { subject_id: 'sub-test-b', area_id: 'area-t2', moved_in: '2020-01-01' } })).fields.moved_in, /system fills/);
-  assert.match(save(env, req(env, { table: 'occupancy', fields: { subject_id: 'sub-test-b', area_id: 'area-t2', moved_out: '2026-10-15' } })).fields.moved_out, /system fills/);
+  // moved_in / moved_out: only the owner may send them (1 Dec 2026, dated stays); a staff code is refused with its own code
+  assert.equal(save(env, req(env, { table: 'occupancy', fields: { subject_id: 'sub-test-b', area_id: 'area-t2', moved_in: '2020-01-01' } })).code, 'OWNER_ONLY_FIELD');
+  assert.equal(save(env, req(env, { table: 'occupancy', fields: { subject_id: 'sub-test-b', area_id: 'area-t2', moved_out: '2026-10-15' } })).code, 'OWNER_ONLY_FIELD');
+  assert.match(save(env, req(env, { table: 'occupancy', fields: { subject_id: 'sub-test-b', area_id: 'area-t2', classification: 'x' } })).fields.classification, /system fills/);
   const c = save(env, req(env, { table: 'occupancy', action: 'correct', corrects_id: 'occ-a2', reason: 'wrong room', fields: { subject_id: 'sub-test-a', area_id: 'area-t1' } }));
   assert.equal(c.code, 'CORRECT_NOT_SUPPORTED');
   assert.match(c.message, /moving the dog again/);

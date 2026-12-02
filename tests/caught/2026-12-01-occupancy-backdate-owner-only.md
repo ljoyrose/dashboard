@@ -1,0 +1,1 @@
+| 1 Dec 2026 | A staff code could have sent a dated room move; only the owner may date one | node test in cdhub-write/tests/occupancy-backdate.test.js: a staff code sending moved_in or moved_out on an occupancy move is refused, nothing saved @regression |
