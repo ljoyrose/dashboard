@@ -190,8 +190,8 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     // 1 Dec 2026: one line per daily job on the card (never one per record); an exception is a Recent note
     const one = page.locator('.dc[data-dog="sub-test-dog-1"] [data-k="daily"]');
     const two = page.locator('.dc[data-dog="sub-test-dog-2"] [data-k="daily"]');
-    await expect(one.locator('.dday-line')).toHaveCount(1);
-    await expect(one.locator('.dday-line')).toContainText('last 3 Feb 2026');
+    await expect(one.locator('.dj-daily')).toHaveCount(1);
+    await expect(one.locator('.dj-daily')).toContainText('last 3 Feb 2026');
     await expect(two.locator('[data-k="daily-notes"]')).toContainText('not here');
   });
 

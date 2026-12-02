@@ -1,0 +1,1 @@
+| 2 Dec 2026 | The dog card listed daily jobs and jobs due apart, with no groups, so late grooming or health jobs were hard to find | "grouped is the default: every day groups with a 14-day strip, repeating groups by job group with late and due in the folded line" (tests/mocked/cdhub-dog-card-job-groups.spec.js) |

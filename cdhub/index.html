@@ -37,6 +37,7 @@
 <script src="staff/lib/lazy.js"></script>
 <script src="sop-records.js"></script>
 <script src="job-calendar.js"></script>
+<script src="dog-jobs.js"></script>
 <script src="docs-view.js"></script>
 <script src="staff/lib/viewer-levels.js"></script>
 <script src="admin.js"></script>
@@ -130,7 +131,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .card .card{box-shadow:none}
 
 
-.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{
+.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{
  font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);
  min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;box-sizing:border-box;line-height:1.2}
 .filt input,.sbox input,.tmp input,#rdate,.frow input{font-weight:400;cursor:text}
@@ -140,7 +141,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .filt select,.fpanel select,.sortsel{padding:0 10px}
 .btn[disabled],#main button[disabled]{cursor:not-allowed;opacity:.6}
 @media (hover:hover){.filt select:hover, .fpanel select:hover, .frow select:hover {background:var(--hov);}
-.btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main button:not(.tile):not(.ttl):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add):hover, .sortsel:hover, .mrow.go:hover {background:var(--hov);}}
+.btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main button:not(.tile):not(.ttl):not(.dj-n):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add):hover, .sortsel:hover, .mrow.go:hover {background:var(--hov);}}
 .sfb[aria-pressed="true"],.fbtn[aria-expanded="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;}
 .sfb[aria-pressed="true"]::after{content:"\2713";margin-left:2px}
 .sv-line{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}.sv-ic{display:inline-flex}.sv-ic svg{width:16px;height:16px}
@@ -156,7 +157,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 .sbox input:is(:focus,:focus-visible){outline:none!important}
 .sbox:focus-within{border-color:var(--ink)}
 /* any touch screen too (17 Nov 2026: the folding phone open is 860px wide) */
-@media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
+@media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
 a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-height:44px;min-width:44px}   /* the On site count and a room name in a heading are 44px to tap (1 Dec 2026) */
 
 
@@ -643,10 +644,49 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .ddue{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.ddue-h{margin-bottom:4px}
 .ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
-.ddue .btn,.ddue input,.job-amt{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input,.job-amt{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
+.ddue .btn,.ddue input,.djobs .btn,.djobs .ddue-in input,.job-amt{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input,.djobs .ddue-in input,.job-amt{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
 .job-amt-row .job-amt{width:8em;min-height:44px}.job-amt-row label{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .ddue-msg{margin:4px 0 0}.ddue-msg:empty{display:none}
 @media print{.ddue .ddue-act,.ddue-msg{display:none!important}}
+/* the dog card's jobs, grouped or one by one (the owner approved 2 Dec 2026). Phone first: one column, 44px taps. */
+.djobs{padding:6px 12px 8px;border-top:1px solid var(--press);display:flex;flex-direction:column;gap:8px;font-size:var(--fs-small)}
+.dj-sw{display:flex;flex-direction:column;gap:2px}.dj-seg{display:flex;border:1px solid var(--press);border-radius:var(--radius);overflow:hidden}
+.dj-seg button{flex:1;min-height:44px;border:0;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.dj-seg button[aria-pressed="true"]{background:var(--sel-fill);font-weight:600}
+.dj-seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+.dj-views{display:flex;flex-direction:column;gap:8px;min-width:0}
+.dj-sec{font-size:var(--fs-small);font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+details.dj-grp{border:1px solid var(--press);border-radius:var(--radius);background:var(--card);min-width:0}
+details.dj-grp>summary{list-style:none;cursor:pointer;min-height:48px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+details.dj-grp>summary::-webkit-details-marker{display:none}
+details.dj-grp>summary::after{content:"\203A";margin-left:auto;color:var(--muted)}
+details.dj-grp[open]>summary::after{transform:rotate(90deg)}
+.dj-gname{font-weight:600}.dj-pill{width:auto;white-space:nowrap}.pill.dj-okp{border-color:var(--ljr-5-text)}
+.dj-body{border-top:1px solid var(--press);padding:4px 10px 8px;display:flex;flex-direction:column;min-width:0}
+.dj-row{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--press);min-width:0}
+.dj-row:last-child{border-bottom:0}
+.dj-n{font-weight:600;flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.djobs button.dj-n.dday-line,.djobs button.dj-n{width:auto;height:auto;background:none;border:0;border-radius:0;box-shadow:none;padding:0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;min-height:44px;text-decoration:underline;text-decoration-color:var(--press);text-underline-offset:3px}
+button.dj-n:disabled{cursor:default;color:var(--ink)}
+.dj-s{color:var(--muted)}.dj-s.late{color:var(--ljr-2-text);font-weight:600}.dj-s.due,.dj-due{color:var(--ljr-3-text);font-weight:600}.dj-s.ok{color:var(--ljr-5-text)}
+.dj-daily{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:1px dashed var(--press);min-width:0}
+.dj-daily:last-of-type{border-bottom:0}
+.dj-dh{display:flex;flex-wrap:wrap;gap:0 10px;align-items:center}.dj-dh .dj-n{flex:0 1 auto}
+.dj-stat{color:var(--muted);font-variant-numeric:tabular-nums}
+.dj-strip{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;width:100%;max-width:420px}
+.dj-d{display:block;aspect-ratio:1;border-radius:4px;background:var(--press);position:relative}
+.dj-d.done{background:var(--ljr-5)}.dj-d.missed{background:var(--ljr-2)}
+.dj-d.away{background:transparent;outline:2px dashed var(--muted);outline-offset:-2px}
+.dj-d.con::after{content:"";position:absolute;inset:28%;border-radius:50%;background:var(--ljr-3-tint);border:2px solid var(--ljr-3)}
+.dj-d.due,.dj-d.no{background:var(--press)}.dj-d.t{box-shadow:0 0 0 2px var(--ink)}
+.dj-alert{background:var(--ljr-3-tint);border-radius:var(--radius);padding:6px 10px}.dj-alert b{color:var(--ljr-3-text)}
+.dj-links{display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}.dj-links .btn{min-height:44px}
+.dj-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-small)}.dj-key span{display:inline-flex;align-items:center;gap:4px}.dj-key .dj-d{width:12px}
+.dday-year .jyr{display:flex;align-items:center;gap:6px;min-width:0}.dday-year .jym{min-height:44px;min-width:52px;padding:0 6px}
+.jyd{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:1px;flex:1;min-width:0}
+.jy{display:block;aspect-ratio:1;border-radius:2px;background:var(--press)}.jy.done{background:var(--ljr-5)}.jy.missed{background:var(--ljr-2)}
+.jy.away{background:transparent;outline:1px dashed var(--muted);outline-offset:-1px}.jy.concern{background:var(--ljr-3)}.jy.future{visibility:hidden}.jy.before{opacity:.35}
+@media print{.dj-sw,.dj-links,.djobs .ddue-act,.djobs .ddue-msg,.dj-key{display:none!important}}
 .dc-more{border-top:1px solid var(--line)}
 .dc-more>.dcs:last-child{border-bottom:0}
 .dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
@@ -2187,78 +2227,82 @@ function dmyShort(iso){ return BLDDates.long(iso||''); }
    A concern counts as done; a not here day is not a miss, shown apart; a dog note is not a daily job (2 Dec 2026).
    A tap opens that dog's month calendar for the job (BLDJobCal: the Compliance look, < > months, a year jump, each day
    with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
-var DDAY={dog:'',key:'',ym:'',iso:''};
+var DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''};   /* the open calendar: one dog, one job, a month or a year */
 function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],today:todayISO(),esc:esc,dmy:ukDate}; }
-function dogDaysHtml(d){
- if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||!d||!d.id) return '';
- var v=ddayV(), s=BLDJobCal.dogSummary(v,d.id), asn=s.asNeeded||[]; if(!s.lines.length&&!asn.length&&!s.notes.length) return '';
- var open=DDAY.dog===d.id&&DDAY.key;
- var lines=s.lines.map(function(l){
-  var month=l.of?'<span'+(l.done<l.of?' class="dday-miss"':'')+'>'+l.done+'/'+l.of+' last 30 days</span>'+(l.away?' \u00b7 <span data-dday-away>'+l.away+' not here</span>':''):'last '+esc(dmyShort(l.last));   /* not here is not a miss (2 Dec 2026) */
-  return '<button type="button" class="dcs-line dday-line" data-dday-key="'+esc(l.key)+'" data-dday-dog="'+esc(d.id)+'" aria-expanded="'+(open===l.key?'true':'false')+'"><span class="dcs-label">'
-   +esc(l.label)+' today '+(l.today?'\u2713':'<span class="mut">not yet</span>')+' \u00b7 '+month+(l.lastMissed?' \u00b7 <span class="dday-miss">last missed '+esc(dmyShort(l.lastMissed))+'</span>':'')+'</span></button>'; }).join('');
- /* As needed (2 Dec 2026): a job with a blank every_days (flea and worm treatment, full shave, medicine) is not daily. One quiet
-    line each, after the daily lines: the last date only, no today, no count out of 30, never orange. A tap opens its calendar. */
- if(asn.length) lines+='<div class="dday-asn-h mut" data-k="as-needed">As needed</div>'+asn.map(function(l){
-  return '<button type="button" class="dcs-line dday-line dday-asn" data-dday-key="'+esc(l.key)+'" data-dday-dog="'+esc(d.id)+'" aria-expanded="'+(open===l.key?'true':'false')+'"><span class="dcs-label">'
-   +esc(l.label)+' <span class="mut">\u00b7 as needed \u00b7 last '+esc(dmyShort(l.last))+'</span></span></button>'; }).join('');
- var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
-   return '<li>'+esc(dmyShort(n.iso))+' \u00b7 '+esc(s.labels[n.key]||n.key)+' \u00b7 '+esc(n.word)+(n.text?': '+esc(n.text):'')+'</li>'; }).join('')+'</ul>'
-   +(s.moreNotes?'<button type="button" class="btn quiet" data-dday-key="'+esc(s.notes[4].key)+'" data-dday-dog="'+esc(d.id)+'" data-dday-at="'+esc(s.notes[4].iso)+'">More</button>':'')+'</div>':'';
- var cal=open?BLDJobCal.dogCalHtml(v,d.id,DDAY.key,DDAY.ym||v.today.slice(0,7),DDAY.iso):'';
- return '<div class="dcs dday" data-k="daily" data-dog="'+esc(d.id)+'">'+lines+notes+cal+'</div>';
-}
-function ddayRedraw(dog){ var box=document.querySelector('.dc[data-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"] [data-k="daily"]'), d=CD._byId&&CD._byId[dog];
- if(box&&d) box.outerHTML=dogDaysHtml(d)||'<div class="dcs dday" data-k="daily"></div>'; }
-document.addEventListener('click',function(ev){
- var t=ev.target&&ev.target.closest?ev.target.closest('[data-dday-key],[data-dday-month],[data-dday-day],[data-dday-close]'):null; if(!t) return;
- var box=t.closest('[data-k="daily"]'), dog=box&&box.getAttribute('data-dog'); if(!dog) return;
- if(t.hasAttribute('data-dday-close')){ DDAY={dog:'',key:'',ym:'',iso:''}; }
- else if(t.hasAttribute('data-dday-month')){ DDAY.ym=t.getAttribute('data-dday-month'); DDAY.iso=''; }
- else if(t.hasAttribute('data-dday-day')){ var iso=t.getAttribute('data-dday-day'); DDAY.iso=DDAY.iso===iso?'':iso; }
- else { var key=t.getAttribute('data-dday-key'), at=t.getAttribute('data-dday-at')||'';
-  if(DDAY.dog===dog&&DDAY.key===key&&!at){ DDAY={dog:'',key:'',ym:'',iso:''}; }
-  else DDAY={dog:dog,key:key,ym:(at||todayISO()).slice(0,7),iso:at}; }
- ddayRedraw(dog);
-});
-document.addEventListener('change',function(ev){
- var t=ev.target; if(!t||!t.matches||!t.matches('[data-dday-year]')) return;
- var box=t.closest('[data-k="daily"]'), dog=box&&box.getAttribute('data-dog'); if(!dog) return;
- var ym=t.value+'-'+(DDAY.ym||todayISO()).slice(5,7), now=todayISO().slice(0,7); DDAY.ym=ym>now?now:ym; DDAY.iso=''; ddayRedraw(dog);
-});
-/* JOBS DUE ON THE DOG CARD (1 Dec 2026): a job done every 2 days or more (grooming, nails, weight, microchip) is not a daily
-   line. It is listed here when late, due today or never recorded, from BLDDue.forTarget for this dog with its groups (a job
-   kept to breeding dogs shows only on a breeding dog), with a one-tap Done that saves the same check_log add as Compliance. */
-var DDUE_MSG={};   /* dog id -> {key, label, text}: the last save's line, kept across the redraw */
-function ddueJobs(d){
+/* THE DOG CARD'S JOBS, GROUPED (the owner approved the design 2 Dec 2026, artifact "Dog Card Jobs"): one section with a
+   Grouped / One by one switch. Grouped is the default: "Every day" groups with a 14-day strip per job (done, concern, not
+   here, missed), its latest concern, and Year view / Month; then "Repeating jobs" grouped by check_type.group, each group
+   folded to one line that always shows anything late or due, open by itself when it has one. As-needed jobs (blank
+   every_days) show their last date, never "not yet today". One by one lists every job: needs doing, up to date, as needed.
+   The switch is kept on this device for the person signed in (a staff code or the owner), never on the shared sheets.
+   Done saves the same check_log add as Compliance (ddueDone). Drawing is BLDDogJobs (dog-jobs.js). */
+var DJ={open:{}};   /* dog id -> {group name: open?}: a person's taps, kept while the page is open */
+/* "forget the folds" (the house fold memory, DashKit.fold, the storage event on dash-fold): the groups go back to their
+   default (open when late or due) and an open calendar shuts, like every other fold on the hub */
+window.addEventListener('storage',function(e){ if(e.key==='dash-fold'){ DJ.open={}; DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''}; } });
+function djPerson(){ var c=''; try{ c=staffCodeNow()||''; }catch(e){ c=''; }
+ if(!c) return 'owner';
+ var h=2166136261; for(var i=0;i<c.length;i++){ h^=c.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return 'code-'+h.toString(36); }   /* the code itself is never a key */
+function djViewKey(){ return 'cdhub.dogjobs.view.'+djPerson(); }
+function djView(){ try{ return localStorage.getItem(djViewKey())==='one'?'one':'grouped'; }catch(e){ return 'grouped'; } }
+function djSetView(v){ try{ if(v==='one') localStorage.setItem(djViewKey(),'one'); else localStorage.removeItem(djViewKey()); }catch(e){ /* private window: this visit only */ DJ.mem=v; } }
+function ddueAll(d){
  if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off) return [];   /* off site: not this site's job */
  var code=statusOf(d).code; if(code==='DE'||code==='CL') return [];
  var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
  var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''}, since=BLDDue.arrivedOn?BLDDue.arrivedOn(d,v.occupancy||[]):'';
  if(since) target.since=since;   /* counted from the day the dog came, as on the staff Board */
- return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records}).filter(function(j){
-  return j.every_days>1&&(j.status==='late'||j.status==='today'||j.status==='never'); });
+ return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records});
 }
+/* the jobs that need doing now: late, due today or never recorded, done every 2 days or more */
+function ddueJobs(d){ return ddueAll(d).filter(function(j){ return j.every_days>1&&(j.status==='late'||j.status==='today'||j.status==='never'); }); }
+function dogDaysHtml(d){
+ if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||typeof BLDDogJobs==='undefined'||!d||!d.id) return '';
+ var v=ddayV(), s=BLDJobCal.dogSummary(v,d.id), m=BLDDogJobs.model({summary:s,jobs:ddueAll(d),types:BLDDue.jobsInForce(jobsV().types,v.today),today:v.today});
+ var msg=DDUE_MSG[d.id];
+ if(!m.daily.length&&!m.repeat.length&&!s.notes.length&&!msg) return '';
+ var open=DDAY.dog===d.id&&DDAY.key;
+ var cal=!open?'':DDAY.view==='year'?BLDJobCal.dogYearHtml(v,d.id,DDAY.key,DDAY.year||v.today.slice(0,4)):BLDJobCal.dogCalHtml(v,d.id,DDAY.key,DDAY.ym||v.today.slice(0,7),DDAY.iso);
+ var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,today:v.today,msg:msg?esc(msg.label)+': '+saveHtml(msg.text):'',
+  state:{view:DJ.mem||djView(),open:DJ.open[d.id]||{},cal:cal,calKey:open||''}});
+ var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
+   return '<li>'+esc(dmyShort(n.iso))+' · '+esc(s.labels[n.key]||n.key)+' · '+esc(n.word)+(n.text?': '+esc(n.text):'')+'</li>'; }).join('')+'</ul>'
+   +(s.moreNotes?'<button type="button" class="btn quiet" data-dday-key="'+esc(s.notes[4].key)+'" data-dday-dog="'+esc(d.id)+'" data-dday-at="'+esc(s.notes[4].iso)+'">More</button>':'')+'</div>':'';
+ return '<div class="dcs dday djobs" data-k="daily" data-dog="'+esc(d.id)+'">'+body+notes+'</div>';
+}
+function ddayRedraw(dog){ var box=document.querySelector('.dc[data-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"] [data-k="daily"]'), d=CD._byId&&CD._byId[dog];
+ if(box&&d) box.outerHTML=dogDaysHtml(d)||'<div class="dcs dday" data-k="daily" data-dog="'+esc(dog)+'" hidden></div>'; }
+document.addEventListener('click',function(ev){
+ var sw=ev.target&&ev.target.closest?ev.target.closest('[data-dj-view]'):null;
+ if(sw){ var bx=sw.closest('[data-k="daily"]'), dg=bx&&bx.getAttribute('data-dog'); if(!dg) return;
+  var want=sw.getAttribute('data-dj-view'); DJ.mem=''; djSetView(want); ddayRedraw(dg);
+  var again=document.querySelector('.dc[data-dog="'+CSS.escape(dg)+'"] [data-dj-view="'+want+'"]'); if(again) again.focus(); return; }
+ var t=ev.target&&ev.target.closest?ev.target.closest('[data-dday-key],[data-dday-month],[data-dday-day],[data-dday-close]'):null; if(!t||t.disabled) return;
+ var box=t.closest('[data-k="daily"]'), dog=box&&box.getAttribute('data-dog'); if(!dog) return;
+ if(t.hasAttribute('data-dday-close')){ DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''}; }
+ else if(t.hasAttribute('data-dday-month')){ DDAY.ym=t.getAttribute('data-dday-month'); DDAY.iso=''; DDAY.view='month'; }
+ else if(t.hasAttribute('data-dday-day')){ var iso=t.getAttribute('data-dday-day'); DDAY.iso=DDAY.iso===iso?'':iso; }
+ else { var key=t.getAttribute('data-dday-key'), at=t.getAttribute('data-dday-at')||'', view=t.getAttribute('data-dday-view')||'month';
+  if(DDAY.dog===dog&&DDAY.key===key&&DDAY.view===view&&!at){ DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''}; }
+  else DDAY={dog:dog,key:key,ym:(at||todayISO()).slice(0,7),iso:at,view:view,year:(at||todayISO()).slice(0,4)}; }
+ ddayRedraw(dog);
+});
+document.addEventListener('change',function(ev){
+ var t=ev.target; if(!t||!t.matches||!t.matches('[data-dday-year]')) return;
+ var box=t.closest('[data-k="daily"]'), dog=box&&box.getAttribute('data-dog'); if(!dog) return;
+ if(DDAY.view==='year'){ DDAY.year=t.value; ddayRedraw(dog); return; }
+ var ym=t.value+'-'+(DDAY.ym||todayISO()).slice(5,7), now=todayISO().slice(0,7); DDAY.ym=ym>now?now:ym; DDAY.iso=''; ddayRedraw(dog);
+});
+/* a group folded or opened by hand stays that way while the page is open (a redraw after Done keeps it) */
+document.addEventListener('toggle',function(ev){
+ var g=ev.target; if(!g||!g.matches||!g.matches('details.dj-grp')) return;
+ var box=g.closest('[data-k="daily"]'), dog=box&&box.getAttribute('data-dog'); if(!dog) return;
+ (DJ.open[dog]=DJ.open[dog]||{})[g.getAttribute('data-dj-grp')]=g.open;
+},true);
+var DDUE_MSG={};   /* dog id -> {key, label, text}: the last save's line, kept across the redraw */
 function ddueType(key){ var list=BLDDue.jobsInForce(jobsV().types,todayISO()); for(var i=0;i<list.length;i++) if(list[i].type_key===key) return list[i]; return null; }
 function ddueYes(x){ return String(x).toLowerCase()==='true'; }
-function dogDueHtml(d){
- var jobs=ddueJobs(d), m=d&&DDUE_MSG[d.id];
- if(!jobs.length&&!m) return '<div class="dcs ddue" data-k="due" data-dog="'+esc(d&&d.id||'')+'" hidden></div>';
- var rows=jobs.map(function(j){
-  var t=ddueType(j.type_key)||{}, state=j.status==='late'?'<span class="pill no" data-ddue-state="late">'+esc(BLDDue.lateText(j))+'</span>'   /* over 60 days: "Late since 4 Aug 2026" (2 Dec 2026) */
-   :j.status==='today'?'<span class="pill w" data-ddue-state="today">Due today</span>':'<span class="pill" data-ddue-state="never">Never recorded</span>';
-  var ask='';
-  if(ddueYes(t.asks_item)) ask+='<label class="ddue-in">'+esc(t.item_label||'What')+' <input data-ddue-item="'+esc(j.type_key)+'" aria-label="'+esc((t.item_label||'What')+': '+j.label)+'"></label>';
-  if(ddueYes(t.asks_amount)) ask+='<label class="ddue-in">'+esc(t.amount_unit?'Amount ('+t.amount_unit+')':'Amount')+' <input inputmode="decimal" data-ddue-amount="'+esc(j.type_key)+'" aria-label="'+esc((t.amount_unit?'Amount ('+t.amount_unit+')':'Amount')+': '+j.label)+'"></label>';
-  if(ddueYes(t.note_required)) ask+='<label class="ddue-in">'+esc(t.note_label||'Note')+' <input data-ddue-note="'+esc(j.type_key)+'" aria-label="'+esc((t.note_label||'Note')+': '+j.label)+'"></label>';
-  return '<div class="ddue-row" data-ddue="'+esc(j.type_key)+'"><span class="ddue-l"><b>'+esc(j.label)+'</b> '+state+(j.last_done?' <span class="mut">last '+esc(dmyShort(j.last_done))+'</span>':'')+'</span>'
-   +'<span class="ddue-act">'+ask+'<button type="button" class="btn" data-ddue-done="'+esc(j.type_key)+'" aria-label="'+esc('Done: '+j.label)+'">Done</button></span></div>';
- }).join('');
- return '<div class="dcs ddue" data-k="due" data-dog="'+esc(d.id)+'"><div class="ddue-h mut">Jobs due</div>'+rows
-  +'<p class="mut ddue-msg" data-ddue-msg role="status">'+(m?esc(m.label)+': '+saveHtml(m.text):'')+'</p></div>';
-}
-function ddueRedraw(dog){ var box=document.querySelector('.dc[data-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"] [data-k="due"]'), d=CD._byId&&CD._byId[dog];
- if(box&&d) box.outerHTML=dogDueHtml(d); }
+function ddueRedraw(dog){ ddayRedraw(dog); }   /* Done redraws the whole jobs section */
 async function ddueDone(btn){
  var key=btn.getAttribute('data-ddue-done'), box=btn.closest('[data-k="due"]'), dog=box&&box.getAttribute('data-dog'), row=btn.closest('[data-ddue]'); if(!dog||!row) return;
  var msg=box.querySelector('[data-ddue-msg]'), t=ddueType(key), label=(t&&t.label)||key, extra={};
@@ -5205,8 +5249,7 @@ function drawDogs(){
     +'</div>'
 
     /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */
-    +dogDaysHtml(d)   /* one line per daily job, never one line per day (the owner 1 Dec 2026) */
-    +dogDueHtml(d)   /* jobs done every 2 days or more: late, due or never recorded, with Done (1 Dec 2026) */
+    +dogDaysHtml(d)   /* the dog's jobs, grouped or one by one, with Done (the owner approved 2 Dec 2026) */
     +birthLitterRow(d)   /* a pup's birth litter, one tap away (not behind More) */
     +'<details class="dcs more" data-k="more"><summary><svg class="ricon" aria-hidden="true"><use href="#i-dots"/></svg><span class="dcs-label">More</span></summary><div class="dc-more">'
     +docsRow(d)
