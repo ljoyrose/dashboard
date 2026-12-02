@@ -6221,7 +6221,7 @@ var SINK_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|macros)\/s\
    switching back on clears both, or the old flag would keep the phone off for good. Old keys are removed in the last stage. */
 function offHere(){ return !!(sinkRaw(SINK_OFF_KEY)||sinkRaw(SINK_OFF_OLD)); }
 function setOffHere(on){ if(on){ sinkSet(SINK_OFF_KEY,'1'); return; } sinkSet(SINK_OFF_KEY,''); if(sinkRaw(SINK_OFF_OLD)) sinkSet(SINK_OFF_OLD,''); }
-var STAFF_MEM='', STAFF_REJECTED='', STAFF_ASK=null;
+var STAFF_MEM='', STAFF_REJECTED='', STAFF_ASK=null, STAFF_TYPED='';   /* STAFF_TYPED: a code typed in this tab's code box (never a remembered one) */
 /* A code the save script ACCEPTED is kept on this device (localStorage), so a phone is not asked again after the tab
    or the Home Screen app is closed. A refused code is removed. This tab's copy (sessionStorage) is only a fallback. */
 var STAFF_KEEP_KEY='cdhub.staff.code';
@@ -6287,8 +6287,8 @@ function deviceLine(){ var app=false; try{ app=!!((window.matchMedia&&matchMedia
  var yn=function(b){ return b?'yes':'no'; };
  /* plain words (the owner 17 Nov 2026, "yes all") */
  return 'On this device: '+(app?'opened as an app':'opened in the browser')+' \u00b7 '+(codeKept()?'your code is remembered':'no code remembered')+' \u00b7 '+(SINK_RE.test(sinkGet(SINK_URL_KEY))?'saving is set up':'saving is not set up yet'); }
-function askStaffCode(){
- var have=staffCodeNow(); if(have) return Promise.resolve(have);
+function askStaffCode(force){
+ var have=force?'':staffCodeNow(); if(have) return Promise.resolve(have);
  if(STAFF_ASK) return STAFF_ASK;
  STAFF_ASK=new Promise(function(resolve){
   var box=document.createElement('div');
@@ -6302,7 +6302,7 @@ function askStaffCode(){
   var input=box.querySelector('input');
   function done(v){ STAFF_ASK=null; box.remove(); resolve(v||''); }
   box.querySelector('[data-code-cancel]').addEventListener('click',function(){ done(''); });
-  box.querySelector('form').addEventListener('submit',function(e){ e.preventDefault(); var v=String(input.value||'').trim(); if(!v){ input.focus(); return; } done(rememberStaffCode(v)); });
+  box.querySelector('form').addEventListener('submit',function(e){ e.preventDefault(); var v=String(input.value||'').trim(); if(!v){ input.focus(); return; } STAFF_TYPED=rememberStaffCode(v); done(STAFF_TYPED); });
   input.focus();
  });
  return STAFF_ASK;
@@ -6312,12 +6312,22 @@ function askStaffCode(){
    that this account is not an owner (or that route is off), this device goes back to asking for the code. */
 var SINK_GOOGLE_NO=false;
 function sinkGoogle(){ return !SINK_GOOGLE_NO&&!offHere()&&TOKEN&&Date.now()<TOKEN_EXP?TOKEN:''; }   /* Switch off here wins */
+/* NEVER SAVE AS A REMEMBERED CODE ON THE OWNER'S DEVICE (the owner 2 Dec 2026: the desktop hub saved as a test staff code
+   after the Google sign-in ended, and said so only afterwards). A device whose Google saves the script accepted as the
+   owner (or that is signed in with Google now) never sends a remembered code once that sign-in has ended: its saves are
+   kept on the device and it asks to sign in again; they then go as the owner (a code typed in this tab still works, and
+   a remembered code no longer stops the quiet renewal). A staff device
+   (no Google sign-in, or a Google account that is not an owner) keeps using its remembered code as before. */
+function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!!TOKEN); }
+function codeForSave(){ return hubOwnerDevice()?STAFF_TYPED:staffCodeNow(); }
+var HUB_OWNER_SIGNIN_MSG='Your Google sign-in has ended. Sign in again to save as yourself. Kept on this device: do not type it again.';
 async function sinkGate(){
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
  var url=sinkGet(SINK_URL_KEY);
  if(!SINK_RE.test(url)) return {ok:false,code:'UNREACHABLE',message:'Could not reach the save script. Nothing is known to be saved.'};
  var gt=sinkGoogle();
- if(gt) return {ok:true,url:url,code:staffCodeNow(),google:gt};
+ if(gt){ hubOwnerAskClose(); return {ok:true,url:url,code:staffCodeNow(),google:gt}; }   /* signed in: unchanged (the script uses Google; a code it falls back to is named on the top line) */
+ if(hubOwnerDevice()&&!STAFF_TYPED) return {ok:false,code:'NO_CODE',owner:true,message:HUB_OWNER_SIGNIN_MSG};
  var code=await askStaffCode();
  if(!code) return {ok:false,code:'NO_CODE',message:'Enter your staff code. Nothing was saved.'};
  return {ok:true,url:url,code:code};
@@ -6451,7 +6461,7 @@ function hubNoteWho(j,g){ if(!(j&&j.ok)) return;
  if(g&&g.google&&j.result&&j.result.saved_via==='code'){ hubCodeWho=String(j.result.who||'').trim()||'a staff code'; hubCodeWhy='refused'; hubBoxDraw(); return; }
  if(g&&g.google){ hubGoogleOk(true); if(hubCodeWho){ hubCodeWho=null; hubBoxDraw(); } return; }
  if(g&&g.code&&hubSignInEnded()){ hubCodeWho=String((j.result&&j.result.who)||'').trim()||'a staff code'; hubCodeWhy='ended'; hubBoxDraw(); } }
-function hubAuthNow(){ return (staffCodeNow()||'')+'|'+(sinkGoogle()||''); }
+function hubAuthNow(){ return (codeForSave()||'')+'|'+(sinkGoogle()||''); }
 function hubCanSend(){ var a=hubAuthNow(); return a!=='|'&&a!==HUB_AUTH_WAIT; }
 function hubList(k){ try{ var a=JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function hubPut(k,a){ var ok=true; try{ if(a.length) localStorage.setItem(k,JSON.stringify(a)); else localStorage.removeItem(k); }catch(e){ ok=false; } hubBoxDraw(); return ok; }
@@ -6528,7 +6538,7 @@ function hubDelivered(item,j){
    outbox line keeps asking to sign in again and nothing on screen changes. */
 var hubRenewAt=0, hubRenewing=false, HUB_RENEW_EARLY=5*60000, HUB_RENEW_GAP=5*60000;
 function hubQuietRenew(){
- if(hubRenewing||!TOKEN||staffCodeNow()||offHere()) return false;
+ if(hubRenewing||!TOKEN||codeForSave()||offHere()) return false;   /* 2 Dec 2026: a remembered code no longer stops the owner's renewal */
  var now=Date.now(); if(TOKEN_EXP-now>HUB_RENEW_EARLY||now-hubRenewAt<HUB_RENEW_GAP) return false;
  hubRenewAt=now; hubRenewing=true;
  if(!auth.requestSilent()){ hubRenewing=false; return false; }
@@ -6661,7 +6671,7 @@ var HUB_HIDE_ONE=8000, HUB_HIDE_ALL=60000;
 function hubSendOnHide(){
  if(hubStop||!hubCanSend()) return 0;
  var url=sinkGet(SINK_URL_KEY); if(!SINK_RE.test(url)) return 0;
- var code=staffCodeNow()||'', g=sinkGoogle(), now=Date.now(), a=hubList(HUB_BOX), total=0, n=0, marked=false;
+ var code=codeForSave()||'', g=sinkGoogle(), now=Date.now(), a=hubList(HUB_BOX), total=0, n=0, marked=false;
  a.forEach(function(x){ if(now-Date.parse(x.at)>=HUB_BOX_AUTO) return;
   var b=Object.assign({},x.body,{code:code}); if(g) b.google_token=g; var t=JSON.stringify(b);
   if(t.length>HUB_HIDE_ONE||total+t.length>HUB_HIDE_ALL) return; total+=t.length; n++;
@@ -6678,6 +6688,23 @@ window.addEventListener('load',function(){ hubBoxDraw(); hubRetry(4000); });
 /* 1 Dec 2026: a save that is kept to send later, or already saved, is not "Not saved": it keeps its own words (and clock or tick) */
 function notSavedMsg(j){ var m=sinkMsg(j); return /^(Not saved|Not sent yet|Saved|Sent, waiting)/.test(m)||(j&&j.kept)?m:'Not saved: '+m; }
 function hubNotKept(o){ return {ok:false,code:o.code||'NETWORK',kept:false,requestId:o.requestId,message:(o.why||'no answer from the save script')+', and it is too big to keep on this phone, so nothing will be sent later. Try again.'}; }
+/* The owner's sign-in has ended and a save is waiting: one box at a time, over the page, until signed in or closed. */
+var HUB_OWNER_ASK=null;
+function hubOwnerAskClose(){ if(HUB_OWNER_ASK){ HUB_OWNER_ASK.remove(); HUB_OWNER_ASK=null; } }   /* signed in again (by the button or quietly): the box goes */
+function hubOwnerSignInAsk(){
+ if(HUB_OWNER_ASK||sinkGoogle()||!document.body) return;
+ var box=document.createElement('div'); HUB_OWNER_ASK=box;
+ box.className='pcrop'; box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); box.setAttribute('aria-labelledby','ownerSignInT'); box.setAttribute('data-owner-signin','1');
+ box.innerHTML='<div class="pcrop-in"><h3 id="ownerSignInT">Sign in again</h3>'
+  +'<p class="mut">Your Google sign-in has ended. What you saved is kept on this device and goes as you once you sign in. Do not type it again.</p>'
+  +'<div class="pcrop-btns"><button type="button" class="btn" data-owner-code>Use a staff code</button><span class="pcrop-gap"></span>'
+  +'<button type="button" class="btn yes" data-owner-signin-go>Sign in again</button></div></div>';
+ document.body.appendChild(box);
+ function close(){ if(HUB_OWNER_ASK===box) HUB_OWNER_ASK=null; box.remove(); }
+ box.querySelector('[data-owner-signin-go]').addEventListener('click',function(){ close(); signIn(); });
+ box.querySelector('[data-owner-code]').addEventListener('click',function(){ close(); askStaffCode(true).then(function(c){ if(c){ hubStop=false; hubFlush({ask:true}); } }); });
+ var b=box.querySelector('[data-owner-signin-go]'); if(b) b.focus();
+}
 async function sinkSend(body){
  if(DEMO) return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'};
  var g=await sinkGate();
@@ -6685,6 +6712,7 @@ async function sinkSend(body){
   body.v=1; body.request_id=body.request_id||sinkRid(); delete body.code; delete body.google_token;
   if(!hubKeep(body)) return hubNotKept({code:'NO_CODE',requestId:body.request_id,why:'the sign-in has ended'});
   hubRetry(60000);
+  if(g.owner) hubOwnerSignInAsk();
   return {ok:false,code:'NO_CODE',kept:true,signIn:true,requestId:body.request_id,message:HUB_SIGNIN_MSG}; }
  if(!g.ok) return g;
  body.v=1; body.request_id=body.request_id||sinkRid(); body.code=g.code||'';
