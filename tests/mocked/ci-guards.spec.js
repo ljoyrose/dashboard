@@ -438,6 +438,16 @@ test.describe('Save script publishes only after the tests, to the same deploymen
     expect(w).not.toMatch(/^\s*pull_request(_target)?:/m);
     expect(read('.github/workflows/pages.yml')).toMatch(/^name: Publish site \(after tests\)$/m);
   });
+  test('its only triggers are a green test run on a push to main, or by hand; the secrets sit in the main-only Environment', () => {
+    const w = wf();
+    const on = w.slice(w.indexOf('\non:') + 4, w.indexOf('\npermissions:'));
+    expect([...on.matchAll(/^  ([a-z_]+):/gm)].map((m) => m[1])).toEqual(['workflow_run', 'workflow_dispatch']);
+    expect(on).toMatch(/branches: \[main\]/);
+    expect(w).toMatch(/github\.event\.workflow_run\.head_branch == 'main' && github\.event\.workflow_run\.event == 'push'/);
+    expect(w).toMatch(/^    environment: apps-script-prod$/m);
+    expect(w).toMatch(/GAS_ROLLBACK_VERSION: \$\{\{ inputs\.version \}\}/);   // passed as data, never pasted into a command
+    expect(w).not.toMatch(/run:[^\n]*inputs\.version/);
+  });
   test('one publish at a time, never cancelled half way', () => {
     expect(wf()).toMatch(/concurrency:\s*\n\s*group: script-publish\s*\n\s*cancel-in-progress: false/);
   });
@@ -455,6 +465,13 @@ test.describe('Save script publishes only after the tests, to the same deploymen
     expect(t).toMatch(/if \(depId !== env\.GAS_DEPLOYMENT_ID && depId !== env\.GAS_OWNER_DEPLOYMENT_ID\) throw/);   // only the two named deployments
     expect(t).not.toMatch(/'\/deployments'\s*,\s*\{\s*method:\s*'POST'/);
     expect(t).not.toMatch(/base \+ '\/deployments',/);
+  });
+  test('the publish tool reads the new version back by SHA-256 and checks who can open each deployment after every move @regression', () => {
+    const t = read('tools/script-publish/publish.mjs');
+    expect(t).toMatch(/content\?versionNumber=/);   // the new version is read back before any move
+    expect(t).toMatch(/hashMismatches\(made\.files, repo\)/);
+    expect(t).toMatch(/async function sameAccess\(/);   // Execute as / Who has access, after every move
+    expect(t.match(/await sameAccess\(/g).length).toBeGreaterThanOrEqual(2);   // the publish and the hand rollback
   });
 });
 
