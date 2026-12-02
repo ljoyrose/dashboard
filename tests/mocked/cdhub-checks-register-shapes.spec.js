@@ -84,3 +84,37 @@ test('Compliance checks register: a whole-site paper row by part of day prints a
   expect(csv).toContain('entered later from paper on 5 Feb 2026');
   expect(csv).not.toContain('07:00');
 });
+
+test('register: days a daily check was owed with no record are one line per check and dog, the days as runs @regression', () => {
+  const missed = ['2026-02-04', '2026-02-05', '2026-02-06', '2026-02-09'].map((d) => ({ date: d, check_type_id: 'ct-feed', label: 'Feeding', sid: 'sub-test-dog-1', name: 'Test Dog One' }))
+    .concat([{ date: '2026-03-01', check_type_id: 'ct-feed', sid: 'sub-test-dog-1', name: 'Test Dog One' }, { date: '2026-02-10', check_type_id: 'ct-fire', label: 'Fire exits clear', name: '' }]);
+  const types = [{ id: 'ct-feed', label: 'Feeding' }, { id: 'ct-fire', label: 'Fire exits clear' }];
+  const m = R.missedLines(missed, { month: '2026-02', types });
+  expect(m.map((x) => [x.check, x.subject, x.when, x.count])).toEqual([['Feeding', 'Test Dog One', '4–6, 9 Feb', 4], ['Fire exits clear', 'Whole site', '10 Feb', 1]]);
+  expect(R.missedLines(missed, { month: '2026-02', types, typeId: 'ct-fire' }).length).toBe(1);
+  const html = R.reportHtml({ kennel: 'K', month: '2026-02', printed: 'x' }, [], m);
+  expect(html).toContain('No checks recorded in February 2026.');   // the nil record stays
+  expect(html).toContain('Not done: no record');
+  expect(R.toCsv({ kennel: 'K', month: '2026-02', printed: 'x' }, [], m)).toContain('Feeding,Test Dog One,"4–6, 9 Feb",4');
+});
+
+test('Compliance checks register: a daily check with days not recorded lists them after the records as not done @regression @live', async ({ page, guard }) => {
+  await page.clock.setFixedTime(new Date('2026-02-08T12:00:00Z'));
+  setFile(guard.world, 'BLD-check_type.csv', 'id,tenant_id,type_key,label,target,active,effective_from,source,every_days\nct-fire,ten-test,fire,Fire exits clear,site,true,2026-01-01,invented,1\n');
+  setFile(guard.world, 'BLD-check_log.csv', [
+    'id,tenant_id,check_type_id,outcome,happened_at,taken_at,taken_by,how_recorded',
+    'cl-f1,ten-test,ct-fire,ok,2026-02-02T08:00:00Z,2026-02-02T08:00:00Z,Sample Staff A,tapped',
+    'cl-f2,ten-test,ct-fire,ok,2026-02-05T08:00:00Z,2026-02-05T08:00:00Z,Sample Staff A,tapped'
+  ].join('\n') + '\n');
+  await page.goto('cdhub/');
+  await signIn(page);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  const card = page.locator('#compChecksReg');
+  await card.locator('#ckrMonth').selectOption('2026-02');
+  await card.locator('#ckrShow').click();
+  await expect(card.locator('[data-ckr-lines] li')).toHaveCount(2);
+  await expect(card.locator('[data-ckr-missed]')).toHaveText('Not done: no record');
+  await expect(card.locator('[data-ckr-miss]')).toHaveText(['Fire exits clear — Whole site: 3–4, 6–7 Feb (4 days)']);   // not today, not before the first record
+  const [dl] = await Promise.all([page.waitForEvent('download'), card.locator('#ckrCsv').click()]);
+  expect(fs.readFileSync(await dl.path(), 'utf8')).toContain('Fire exits clear,Whole site,"3–4, 6–7 Feb",4');
+});

@@ -460,6 +460,27 @@
     });
   }
 
+  /**
+   * The days a daily check was owed and has no record, for the Checks register (registers audit, 2 Dec 2026; the owner
+   * may turn this off). From the same grids as the year pack, so paper and register agree. Days before `before` only (the
+   * day in progress is not missed yet). Returns [{date, check_type_id, label, sid, area_id, name}], oldest first.
+   */
+  function missedFor(ctx, ym, before) {
+    var out = [], stop = str(before || ctx.today).slice(0, 10);
+    catalogue(ctx).forEach(function (s) {
+      if (s.kind !== 'check' || !(s.layout === 'dogs' || s.layout === 'areas' || s.layout === 'site')) return;
+      var g = gridMonth(s, ym, ctx), tid = (s.typeIds || [])[0] || '';
+      if (g.untracked) return;
+      g.rows.forEach(function (r) {
+        g.days.forEach(function (iso) {
+          if (g.marks[r.id][iso] !== 'miss' || (stop && iso >= stop)) return;
+          out.push({ date: iso, check_type_id: tid, label: s.label, sid: s.layout === 'dogs' ? r.id : '', area_id: s.layout === 'areas' ? r.id : '', name: s.layout === 'site' ? '' : r.name });
+        });
+      });
+    });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+
   /** One month grid: {rows, days, marks, notes, entries, untracked}. */
   function gridMonth(source, ym, ctx) {
     var type = source.type || {}, all = logsFor(source, ctx), mine = all.filter(function (l) { return l.date && l.date.slice(0, 7) === ym; });
@@ -1207,7 +1228,7 @@
     };
   }
 
-  return {
+  return { missedFor: missedFor,
     MON: MON, PAGE_W: PAGE_W, PAGE_H: PAGE_H, MARK: MARK, LIST5: LIST5, CSS: CSS,
     layoutOf: layoutOf, monthsFor: monthsFor, zoomFor: zoomFor, gridMonth: gridMonth,
     catalogue: catalogue, coverage: coverage, build: build, toCsv: toCsv, fileName: fileName,
