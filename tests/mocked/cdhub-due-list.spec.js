@@ -27,7 +27,7 @@ test('due list Today: late and due repeating jobs grouped by job, late first; da
   expect(x.groups.flatMap((g) => g.rows.map((r) => r.state))).toEqual(['Late by 3 days', 'Late since 20 Jul 2026', 'Late by 10 days']);
   expect(x.groups.find((g) => g.key === 'weight_condition').column.label).toBe('kg');
   expect(x.groups.find((g) => g.key === 'microchip_check').column.label).toBe('Chip read OK?');
-  expect(x.groups.find((g) => g.key === 'deep_clean').column.label).toBe('Note');
+  expect(x.groups.find((g) => g.key === 'deep_clean').column).toBe(null);   // no notes on any print (owner, 2 Dec 2026)
   expect(JSON.stringify(x)).not.toMatch(/Bath|Present/);
   expect(x.coming.map((g) => g.label + ':' + g.rows.map((r) => r.name + ' ' + r.state).join(','))).toEqual(['Deep clean:Room 2 Due 6 Dec', 'Weight and condition:Dog B Due 5 Dec']);
 });
@@ -40,18 +40,20 @@ test('due list This week takes in jobs due in the next 7 days, still late first 
   expect([x.late, x.due]).toEqual([3, 2]);
 });
 
-test('due list sheet: title, Initials column (no signatures), Coming up, print date and page count in the footer @regression', () => {
+test('due list sheet: title, Initials column (no signatures, no notes), Coming up only when there is something, print date and page count in the footer @regression', () => {
   const html = J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, J.dueList(V(), { span: 'week' }));
   expect(html).toContain('Due list · week of 2 Dec – 8 Dec 2026');
   expect(html).toContain('<th class="dl-who">Initials</th>');
   expect(html).not.toMatch(/Sign(ed|ature)/);
-  expect(html).toContain('Coming up (next 7 days');
+  expect(html).not.toMatch(/>Notes?</);   // no notes column on any print
+  expect(html).not.toContain('Coming up');   // nothing coming up after this week: the section is left out, no "nothing" line
+  expect(J.dueListHtml({ printed: 'x' }, J.dueList(V(), { span: 'today' }))).toContain('Coming up (next 7 days, to 9 Dec)');
   expect(html).toContain('Printed Wed 2 Dec 2026, 09:15');
   expect(html).toContain('class="dl-pages"');
   expect(J.DUE_LIST_CSS).toContain('size:A4 portrait');
   expect(J.DUE_LIST_CSS).toMatch(/counter\(page\).*counter\(pages\)/);
   const none = J.dueListHtml({ printed: 'x' }, J.dueList(Object.assign(V(), { logs: [] , types: [] }), { span: 'today' }));
-  expect(none).toContain('Nothing due or late today.');
+  expect(none).not.toMatch(/Nothing|No records|data-dl-job/);
 });
 
 // Part 2: the button on Compliance > Jobs prints the sheet inside the page. The job34 world's own dogs and rooms; invented job rows.

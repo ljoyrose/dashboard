@@ -631,12 +631,13 @@
     if (j.status === 'today' || j.next_due === today) return 'Due today';
     return 'Due ' + dlDay(j.next_due);
   }
-  /** The extra column a job gets: kg for a weighing, "Chip read OK?" for a microchip check, else a Note. */
+  /** The extra column a job gets: kg for a weighing, "Chip read OK?" for a microchip check, else none. No notes on any
+      print (the owner, 2 Dec 2026): record fields only. */
   function dlColumn(t) {
     var own = Due.ownKey ? Due.ownKey(t) : '';
     if (own === 'weight') return { key: 'kg', label: 'kg' };
     if (own === 'microchip' || /chip/i.test(String(t.type_key || '') + ' ' + String(t.label || ''))) return { key: 'chip', label: 'Chip read OK?' };
-    return { key: 'note', label: 'Note' };
+    return null;
   }
   /**
    * The due list: { span: 'today'|'week', from, to, groups: [{ key, label, every_days, unit, column, rows: [{ kind, id,
@@ -696,10 +697,10 @@
   function dlGroupHtml(e, g, inSoon) {
     var u = DL_UNIT[g.unit] || DL_UNIT.site, n = g.rows.length;
     return '<section class="dl-job" data-dl-job="' + e(g.key) + '"><div class="dl-jh"><b>' + e(g.label) + '</b><span>every ' + g.every_days + ' days · ' + n + ' ' + (n === 1 ? u[1] : u[2]) + '</span></div>'
-      + '<table><thead><tr><th class="dl-box">Done</th><th>' + u[0] + '</th><th class="dl-state">Due</th><th class="dl-x">' + e(g.column.label) + '</th><th class="dl-who">Initials</th></tr></thead><tbody>'
+      + '<table><thead><tr><th class="dl-box">Done</th><th>' + u[0] + '</th><th class="dl-state">Due</th>' + (g.column ? '<th class="dl-x">' + e(g.column.label) + '</th>' : '') + '<th class="dl-who">Initials</th></tr></thead><tbody>'
       + g.rows.map(function (r) {
         return '<tr data-dl-row="' + e(r.kind + ':' + r.id) + '"><td class="dl-box"><span class="dl-tick"></span></td><td>' + e(r.name) + (r.room ? ' · ' + e(r.room) : '') + '</td>'
-          + '<td class="dl-state' + (r.late && !inSoon ? ' dl-late' : '') + '">' + e(r.state) + '</td><td class="dl-x"></td><td class="dl-who"></td></tr>';
+          + '<td class="dl-state' + (r.late && !inSoon ? ' dl-late' : '') + '">' + e(r.state) + '</td>' + (g.column ? '<td class="dl-x"></td>' : '') + '<td class="dl-who"></td></tr>';
       }).join('') + '</tbody></table></section>';
   }
   /**
@@ -711,9 +712,11 @@
     var title = list.span === 'week' ? 'Due list · week of ' + dlDay(list.from) + ' – ' + dlDay(list.to, true) : 'Due list · ' + dlDay(list.from, true);
     var h = '<header class="dl-top"><div><h2>' + e(title) + '</h2><div class="dl-legend"><span>☐ tick when done</span><span>Initials of who did it</span><span>Late first in each job</span></div></div>'
       + '<div class="dl-meta">' + (head.kennel ? 'Kennel: ' + e(head.kennel) + '<br>' : '') + (list.late + list.due) + ' due · ' + list.late + ' late</div></header>';
-    h += list.groups.length ? list.groups.map(function (g) { return dlGroupHtml(e, g, false); }).join('') : '<p data-dl-none>Nothing due or late ' + (list.span === 'week' ? 'this week' : 'today') + '.</p>';
-    h += '<h3 class="dl-soon" data-dl-coming>Coming up (next 7 days, to ' + e(dlDay(list.coming_to)) + ')</h3>'
-      + (list.coming.length ? list.coming.map(function (g) { return dlGroupHtml(e, g, true); }).join('') : '<p>Nothing else due in the next 7 days.</p>');
+    h += list.groups.map(function (g) { return dlGroupHtml(e, g, false); }).join('');   // nothing due: no line (the page does not print an empty sheet)
+    if (list.coming.length) {   // an empty section is left out, no "nothing" line (the owner's print rules, 2 Dec 2026)
+      h += '<h3 class="dl-soon" data-dl-coming>Coming up (next 7 days, to ' + e(dlDay(list.coming_to)) + ')</h3>'
+        + list.coming.map(function (g) { return dlGroupHtml(e, g, true); }).join('');
+    }
     h += '<footer class="dl-foot"><span>Printed ' + e(head.printed || '') + ' · from CD Hub, Compliance › Jobs</span><span class="dl-pages"></span></footer>';
     return h;
   }
