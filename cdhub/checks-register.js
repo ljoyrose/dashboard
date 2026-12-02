@@ -11,6 +11,9 @@
  *    (time_given = part:<code>) prints the part, never the usual time it was saved at as if exact.
  *  - A whole-site row (covered_ids) prints a line per dog, each with its own id; a dog marked with a concern on it needs
  *    action like any concern. A record entered later (paper, several days) says the day it was entered.
+ *  - Days a daily check was owed and has no record (worked out by the year pack's grids) print in their own section after
+ *    the records, "Not done: no record", one line per check and dog or room with the days as runs (1–4, 9 Feb). The page
+ *    can turn this off (OVERSEER 13 default, 2 Dec 2026, until the owner answers).
  * Times are UK time (Europe/London). No staff code or licence number is in this file.
  */
 (function (root, factory) {
@@ -141,6 +144,34 @@
     return out;
   }
 
+  /**
+   * The missed days of one month as lines: one per check and dog / room / site, days as runs.
+   * missed: [{date, check_type_id, label, sid, area_id, name}] (BLDYearlyPrint.missedFor). opts: {month, typeId, types}.
+   */
+  function missedLines(missed, opts) {
+    opts = opts || {};
+    var ym = str(opts.month), only = str(opts.typeId), types = {}, allowed = null, by = {}, order = [];
+    (opts.types || []).forEach(function (t) { types[str(t.id)] = t; });
+    if (only && Due && Due.familyIds) { allowed = {}; Due.familyIds(opts.types || [], only).forEach(function (id) { allowed[id] = 1; }); allowed[only] = 1; }
+    (missed || []).forEach(function (x) {
+      var d = str(x.date), tid = str(x.check_type_id);
+      if (d.slice(0, 7) !== ym) return;
+      if (only && !(allowed ? allowed[tid] : tid === only)) return;
+      var t = types[tid], check = t ? str(t.label) : clean(x.label), subject = clean(x.name) || 'Whole site', k = check + '|' + subject;
+      if (!by[k]) { by[k] = { check: check, subject: subject, sid: str(x.sid), days: [] }; order.push(k); }
+      if (by[k].days.indexOf(d) < 0) by[k].days.push(d);
+    });
+    return order.map(function (k) {
+      var l = by[k], ds = l.days.sort(), runs = [], a = null, b = null;
+      ds.forEach(function (d) { var n = Number(d.slice(8)); if (a !== null && n === b + 1) b = n; else { if (a !== null) runs.push(a === b ? String(a) : a + '\u2013' + b); a = b = n; } });
+      if (a !== null) runs.push(a === b ? String(a) : a + '\u2013' + b);
+      l.when = runs.join(', ') + ' ' + MON[Number(ym.slice(5)) - 1].slice(0, 3);
+      l.count = ds.length;
+      return l;
+    }).sort(function (x, y) { return x.check < y.check ? -1 : x.check > y.check ? 1 : x.subject < y.subject ? -1 : x.subject > y.subject ? 1 : 0; });
+  }
+  var MISSED_HEAD = 'Not done: no record';
+
   /** A line's value for a column. Blank only where nothing is owed (no detail asked, no note, no action needed). */
   function cell(l, key, iso) {
     if (key === 'date') return l.date ? (iso ? l.date : ymd(l.date)) : NR;
@@ -165,7 +196,7 @@
   }
 
   /** CSV (UTF-8 with a BOM): header lines, a blank line, then the table. Dates YYYY-MM-DD. */
-  function toCsv(head, lines) {
+  function toCsv(head, lines, missed) {
     var out = [
       ['Checks register', str(head.kennel) || NR],
       ['Month', monthWords(head.month)],
@@ -176,6 +207,10 @@
       COLUMNS.map(function (c) { return c[1]; })
     ];
     lines.forEach(function (l) { out.push(COLUMNS.map(function (c) { return cell(l, c[0], true); })); });
+    if (missed && missed.length) {
+      out.push([], [MISSED_HEAD], ['Check', 'Dog / area', 'Days', 'How many']);
+      missed.forEach(function (m) { out.push([m.check, m.subject, m.when, String(m.count)]); });
+    }
     return '﻿' + out.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
   }
 
@@ -191,7 +226,7 @@
     + '#ckrReport .sign{margin-top:20px}#ckrReport .sign span{display:inline-block;min-width:220px;border-top:1px solid #111111;margin-right:36px;padding-top:2px}}';
 
   /** The report's inner HTML (put inside #ckrReport). */
-  function reportHtml(head, lines) {
+  function reportHtml(head, lines, missed) {
     var g = gaps(lines), gk = COLUMNS.map(function (c) { return c[0]; }).filter(function (k) { return g[k]; });
     return '<h1>Checks register · ' + esc(monthWords(head.month)) + '</h1>'
       + '<p class="meta"><span><b>Kennel:</b> ' + esc(str(head.kennel) || NR) + '</span><span><b>Checks:</b> ' + esc(str(head.which) || 'All checks') + '</span>'
@@ -203,12 +238,14 @@
             return '<tr>' + COLUMNS.map(function (c) { var v = cell(l, c[0]); return '<td' + (v === NR || v === NO_TIME ? ' class="nr"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>';
           }).join('') + '</tbody></table>'
         : '<p>No checks recorded in ' + esc(monthWords(head.month)) + '.</p>')
+      + (missed && missed.length ? '<h2 data-ckr-missed>' + MISSED_HEAD + '</h2><table><thead><tr><th scope="col">Check</th><th scope="col">Dog / area</th><th scope="col">Days</th><th scope="col">How many</th></tr></thead><tbody>'
+        + missed.map(function (m) { return '<tr><td>' + esc(m.check) + '</td><td>' + esc(m.subject) + '</td><td>' + esc(m.when) + '</td><td>' + m.count + '</td></tr>'; }).join('') + '</tbody></table>' : '')
       + (gk.length ? '<p><b>Not recorded:</b> ' + gk.map(function (k) { return esc(heading(k)) + ' ' + g[k] + ' of ' + lines.length; }).join(' · ') + '</p>' : '')
       + '<p class="sign"><span>Checked by</span><span>Date</span></p>';
   }
 
   function fileName(ym) { return 'checks-register-' + (str(ym) || 'month') + '.csv'; }
 
-  return { NR: NR, NO_TIME: NO_TIME, COLUMNS: COLUMNS, CSS: CSS, clean: clean, months: months, build: build, cell: cell, gaps: gaps,
+  return { NR: NR, NO_TIME: NO_TIME, COLUMNS: COLUMNS, CSS: CSS, clean: clean, months: months, build: build, missedLines: missedLines, cell: cell, gaps: gaps,
     toCsv: toCsv, reportHtml: reportHtml, fileName: fileName, monthWords: monthWords };
 }));

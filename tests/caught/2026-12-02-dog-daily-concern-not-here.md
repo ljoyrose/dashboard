@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A dog card daily line counted a concern or a not here day as missed, showing 29/30 and last missed on a day the check was done, and a dog note showed as a daily job | "a concern day counts as done, a not here day is not a miss" (tests/mocked/cdhub-dog-daily-summary.spec.js) |

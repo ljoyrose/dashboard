@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A medicines export report built from the register's rows would print a removed dose as if it was given; the report must show it struck through and labelled REMOVED with who, when and why | "the PDF report prints a removed dose as REMOVED, struck through, never as given" (tests/mocked/cdhub-meds-export.spec.js) |

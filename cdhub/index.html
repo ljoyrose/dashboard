@@ -522,6 +522,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .wt.none{color:var(--muted);font-size:var(--fs-small)}
 .wtc{cursor:pointer;border-radius:var(--radius);padding:2px 4px;margin:-2px -4px;border:1px solid transparent}
 @media (hover:hover){.wtc:hover{background:var(--hov);}}
+details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept the inline link's -4px sides and the dog card scrolled sideways on a phone */
 .spk{color:var(--ljr-6);overflow:visible}
 .dcs-spk{flex:none;display:inline-flex;align-items:center}.dcs-spk .spk{display:block}
 .wgraph{display:block;width:100%;max-width:420px;height:auto;overflow:visible}.wg-cap{display:flex;justify-content:space-between;gap:8px;max-width:420px;margin:2px 0 0}
@@ -626,7 +627,13 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dday{border-bottom:0}.dday-line{width:100%;background:none;border:0;border-top:1px solid var(--press);text-align:left;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
 .dday-miss{color:var(--ljr-2-text);font-weight:600}
 .dday-notes{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.dday-notes ul{margin:4px 0;padding-left:18px}
-.dday-cal{margin:6px 12px 10px}.dday-cal select{min-height:36px}
+.dday-cal{margin:6px 12px 10px}.dday-cal select{min-height:44px}
+/* 2 Dec 2026, 390px phone: a daily line wraps rather than cut "last missed 29 Nov 2026" off (other .dcs-line rows keep one line);
+   the calendar title has its own line, with month, year and the buttons in one row under it. */
+.dcs-line.dday-line{height:auto;min-height:44px;padding-top:6px;padding-bottom:6px}
+.dday-line .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.dday-cal .jcal-t{flex-wrap:wrap;row-gap:2px}.dday-cal .jcal-t>b{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
+.dday-cal .jcal-nav{flex-wrap:nowrap;gap:4px;margin-left:auto}.dday-cal .jcal-nav .btn{min-width:44px;min-height:44px;padding:0 8px}
 @media print{.dday-cal,.dday-notes button{display:none}}
 .ddue{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.ddue-h{margin-bottom:4px}
 .ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
@@ -2139,6 +2146,7 @@ function capFirst(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(
 function dmyShort(iso){ return BLDDates.long(iso||''); }
 /* DAILY RECORDS ON THE DOG CARD (the owner 1 Dec 2026: "If a dog is 6 years old there will be 365 x 6 Present lines, and the
    same for health checks. Need a better idea."). One line per daily job: today, the last 30 days, the last miss (orange).
+   A concern counts as done; a not here day is not a miss, shown apart; a dog note is not a daily job (2 Dec 2026).
    A tap opens that dog's month calendar for the job (BLDJobCal: the Compliance look, < > months, a year jump, each day
    with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
 var DDAY={dog:'',key:'',ym:'',iso:''};
@@ -2148,7 +2156,7 @@ function dogDaysHtml(d){
  var v=ddayV(), s=BLDJobCal.dogSummary(v,d.id); if(!s.lines.length&&!s.notes.length) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
  var lines=s.lines.map(function(l){
-  var month=l.of?'<span'+(l.done<l.of?' class="dday-miss"':'')+'>'+l.done+'/'+l.of+' last 30 days</span>':'last '+esc(dmyShort(l.last));
+  var month=l.of?'<span'+(l.done<l.of?' class="dday-miss"':'')+'>'+l.done+'/'+l.of+' last 30 days</span>'+(l.away?' \u00b7 <span data-dday-away>'+l.away+' not here</span>':''):'last '+esc(dmyShort(l.last));   /* not here is not a miss (2 Dec 2026) */
   return '<button type="button" class="dcs-line dday-line" data-dday-key="'+esc(l.key)+'" data-dday-dog="'+esc(d.id)+'" aria-expanded="'+(open===l.key?'true':'false')+'"><span class="dcs-label">'
    +esc(l.label)+' today '+(l.today?'\u2713':'<span class="mut">not yet</span>')+' \u00b7 '+month+(l.lastMissed?' \u00b7 <span class="dday-miss">last missed '+esc(dmyShort(l.lastMissed))+'</span>':'')+'</span></button>'; }).join('');
  var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
@@ -7562,7 +7570,7 @@ function compMedsHtml(){
   +'<div class="frow"><label for="medsPeriod">Period</label> <select id="medsPeriod" aria-label="Period"><option value="month" selected>One month</option><option value="year">Whole year</option></select></div>'
   +'<div class="frow"><label for="medsMonth">Month</label> <select id="medsMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select> '
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+years.map(function(yy){ return '<option value="'+yy+'">'+yy+'</option>'; }).join('')+'</select> '
-  +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
+  +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
 /* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
    reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
@@ -7677,6 +7685,21 @@ function bindMeds(){ var p=document.getElementById('medsPrint'), c=document.getE
   .catch(function(){ say('Not downloaded: the register could not load. Try again.'); }); });
 }
 function saveBlob(b,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+/* Medicines export (meds-export-ui.js, 2 Dec 2026): the panel reads the records already on this page, names and the kennel,
+   and fetches a proof file from Drive with this sign-in for the inspector pack. It saves nothing. */
+function medsExportV(){ return {T:T,dogs:CD.dogs||[],byId:CD._byId||{},kennel:kennelNow(),who:window.TOKEN?'Owner':'Staff',today:todayISO(),saveBlob:saveBlob,
+ driveBlob:function(id){ if(!window.TOKEN) return Promise.reject(new Error('not signed in'));
+  return DashKit.googleFetch(DRIVE+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+TOKEN}}).then(function(r){ if(!r.ok) throw new Error('Drive answered '+r.status); return r.blob(); }); }}; }
+/* An Export button in every dog's Medicines bar (added here, so the bar's own code is unchanged), and Export on the register.
+   The panel (meds-export-ui.js) loads on the first press, so the hub's first load is no heavier. */
+function medsExportBtns(){ Array.prototype.forEach.call(document.querySelectorAll('.meds .med-bar'),function(bar){ if(bar.querySelector('[data-med-act="export"]')) return;
+ var b=document.createElement('button'); b.type='button'; b.className='btn'; b.setAttribute('data-med-act','export'); b.textContent='Export\u2026';
+ var sum=bar.querySelector('[data-k="med-sum"]'); if(sum) bar.insertBefore(b,sum); else bar.appendChild(b); }); }
+new MutationObserver(function(recs){ for(var i=0;i<recs.length;i++){ var a=recs[i].addedNodes; for(var j=0;j<a.length;j++){ var n=a[j]; if(n.nodeType===1&&(n.matches('.med-bar')||n.querySelector('.med-bar'))){ medsExportBtns(); return; } } } }).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-med-act="export"],[data-med-export]'):null; if(!b) return; e.preventDefault();
+ var box=b.closest('details.meds'), dog=b.hasAttribute('data-med-export')?'':(box&&box.getAttribute('data-dog'))||'';
+ (window.BLDMedsExportUI?Promise.resolve():BLDLazy.load(['meds-export-ui.js'])).then(function(){ BLDMedsExportUI.setContext(medsExportV); return BLDMedsExportUI.open({dog:dog}); })
+  .catch(function(){ var m=document.getElementById('medsMsg'); if(m) m.textContent='The export could not load. Try again.'; }); });
 /* Medicines import (meds-import-ui.js, 2 Dec 2026): owner only, an Import button beside the register's Download CSV. The panel
    loads on the first press; it sends each dose through the outbox (the list lane for a big import) and links the kept
    proof through the photo outbox. A dose still waiting on this phone gets its proof when it is delivered (medsImportDelivered). */
@@ -7917,22 +7940,33 @@ function compChecksRegHtml(){
   +'<div class="frow"><button type="button" class="btn" id="ckrShow">Show</button> <button type="button" class="btn" id="ckrPrint">Print</button> <button type="button" class="btn" id="ckrYear" data-yp="checks">Print / PDF</button> <button type="button" class="btn" id="ckrCsv">Download CSV</button></div><p id="ckrMsg" class="mut" aria-live="polite"></p><div id="ckrList"></div>');
 }
 /* The register on screen (no dead ends, 1 Dec 2026): one line per record, the dog opens its card; an empty month says where checks are done. */
-function ckrListHtml(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
+function ckrMissedHtml(x){ var m=x.missed||[]; if(!m.length) return '';
+ return '<h4 data-ckr-missed>Not done: no record</h4><ul class="ctl">'+m.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
+  return '<li data-ckr-miss><b>'+esc(l.check)+'</b> \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+esc(l.subject)+'</a>':esc(l.subject))+': '+esc(l.when)+' <span class="mut">('+l.count+' day'+(l.count===1?'':'s')+')</span></li>'; }).join('')+'</ul>'; }
+function ckrListHtml(R,x){ return ckrListHtml1(R,x)+ckrMissedHtml(x); }
+function ckrListHtml1(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
  if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done on the staff phone, or with Done today on the calendars at the top of this page.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
  return '<ul class="ctl" data-ckr-lines>'+x.lines.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
   return '<li data-ckr-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time?' '+esc(l.time):l.part?' '+esc(l.part):'')+'</b> '+c(l,'check')+' \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+c(l,'subject')+'</a>':c(l,'subject'))
    +': '+c(l,'result')+(l.note?' <span class="mut">'+esc(l.note)+'</span>':'')+(l.by?' <span class="mut">by '+esc(l.by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
-function ckrLib(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='checks-register.js'; s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
+/* Days a daily check was owed with no record print in the register as "Not done: no record", after the records (OVERSEER 13
+   default, 2 Dec 2026, until the owner answers). To stop listing them, set this to false. The days come from the year pack's grids. */
+var CKR_LIST_MISSED=true;
+function ckrLib(){ var yp=CKR_LIST_MISSED?ypLib().catch(function(){}):Promise.resolve(); return yp.then(function(){ return ckrLib1(); }); }
+function ckrLib1(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='checks-register.js'; s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* Names only, never ids (the owner 23 Nov 2026): a dog, room, litter or item that is not on file says so in words. */
 /* a part of the day's words: the newest job.day_part.<code>.label row (registers audit, 2 Dec 2026) */
 function ckrPart(code){ var best=null; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ if(r.rule_key==='job.day_part.'+code+'.label'&&(!best||String(r.effective_from||'')>String(best.effective_from||''))) best=r; }); return best?String(best.value||'').trim():''; }
+function ckrMissed(ym){ if(!CKR_LIST_MISSED||!window.BLDYearlyPrint||!BLDYearlyPrint.missedFor||!ym) return [];
+ try{ return BLDYearlyPrint.missedFor(ypCtx(window.BLDMedsRegister||null),ym,todayISO()); }catch(e){ return []; } }
 function ckrSubject(r){ var a=r.area_id&&(CD.allAreas||[]).filter(function(x){ return x.id===r.area_id; })[0], l=r.litter_id&&(CD.litters||[]).filter(function(x){ return x.id===r.litter_id; })[0],
   it=r.item_id&&(T['BLD-items.csv']||[]).filter(function(x){ return x.id===r.item_id; })[0], d=r.subject_id&&regDog(r.subject_id);
  return [r.subject_id?(d?d.name:'Dog not on the current list'):'', r.area_id?(a?a.cabin:'Room not on the list'):'', r.litter_id?(l?'Litter '+litName(l):'Litter not on the list'):'',
   r.item_id?(it&&(it.name||it.item_no)?'Item '+(it.name||it.item_no):'Item not on the list'):''].filter(Boolean).join(', ')||'Whole site'; }
 function ckrMake(R){ var ym=(document.getElementById('ckrMonth')||{}).value||'', ts=document.getElementById('ckrType'), tid=ts?ts.value:'';
  var lines=R.build(T['BLD-check_log.csv']||[],{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[],subject:ckrSubject,dogName:function(id){ var d=regDog(id); return d&&d.name?d.name:'Dog not on the current list'; },partLabel:ckrPart});
- return {ym:ym,lines:lines,head:{kennel:kennelNow(),month:ym,which:tid&&ts?ts.options[ts.selectedIndex].textContent:'All checks',printed:dmy(todayISO())+' '+hhmmNow()}}; }
+ var missed=R.missedLines?R.missedLines(ckrMissed(ym),{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[]}):[];
+ return {ym:ym,lines:lines,missed:missed,head:{kennel:kennelNow(),month:ym,which:tid&&ts?ts.options[ts.selectedIndex].textContent:'All checks',printed:dmy(todayISO())+' '+hhmmNow()}}; }
 function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.getElementById('ckrCsv'), msg=document.getElementById('ckrMsg'); if(!p||!c) return;
  var say=function(t){ if(msg) msg.textContent=t; }, n=function(x){ return x.lines.length+' entr'+(x.lines.length===1?'y':'ies'); };
  var sh=document.getElementById('ckrShow'), box=document.getElementById('ckrList'), shown=false;
@@ -7945,11 +7979,11 @@ function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.
  p.addEventListener('click',function(){ ckrLib().then(function(R){
    if(!document.getElementById('ckrCss')){ var st=document.createElement('style'); st.id='ckrCss'; st.textContent=R.CSS; document.head.appendChild(st); }
    var x=ckrMake(R), box=document.getElementById('ckrReport'); if(!box){ box=document.createElement('section'); box.id='ckrReport'; document.body.appendChild(box); }
-   box.innerHTML=R.reportHtml(x.head,x.lines); document.body.classList.add('ckr-printing'); say('Printing '+n(x)+'. Choose “Save as PDF” to keep a copy.');
+   box.innerHTML=R.reportHtml(x.head,x.lines,x.missed); document.body.classList.add('ckr-printing'); say('Printing '+n(x)+'. Choose “Save as PDF” to keep a copy.');
    window.print(); })
   .catch(function(){ say('Not printed: the register could not load. Try again.'); }); });
  c.addEventListener('click',function(){ ckrLib().then(function(R){ var x=ckrMake(R);
-   saveBlob(new Blob([R.toCsv(x.head,x.lines)],{type:'text/csv;charset=utf-8'}),R.fileName(x.ym)); say('Downloaded '+n(x)+'.'); })
+   saveBlob(new Blob([R.toCsv(x.head,x.lines,x.missed)],{type:'text/csv;charset=utf-8'}),R.fileName(x.ym)); say('Downloaded '+n(x)+'.'); })
   .catch(function(){ say('Not downloaded: the register could not load. Try again.'); }); });
 }
 window.addEventListener('afterprint',function(){ document.body.classList.remove('ckr-printing'); document.body.classList.remove('yp-printing'); });

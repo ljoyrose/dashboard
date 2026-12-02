@@ -434,8 +434,9 @@
     if (today && day > today) return today.slice(0, 7) === ym ? today : ym + '-01';
     return day;
   }
-  /** One row per active room id. Retired, empty and non-room kinds are left out. Names that clash get a suffix. */
-  function activeAreas(ctx, ym) {
+  /** One row per active room id. Retired, empty and non-room kinds are left out (keepEmpty: an empty room stays, for the
+      temperatures sheet, which prints it as empty). Names that clash get a suffix. */
+  function activeAreas(ctx, ym, keepEmpty) {
     var day = monthProbe(ym, ctx && ctx.today), req = reqRows(ctx), byId = {}, order = [];
     (ctx.areas || []).forEach(function (a) {
       var id = str(a && a.id);
@@ -446,7 +447,7 @@
       var inUse = tagged ? needOn(req, 'room.in_use', id, day, true) : (a.onSite === true && a.retired !== true);
       var empty = (tagged && needOn(req, 'room.empty', id, day, false)) || a.empty === true;
       var noDogs = (tagged && needOn(req, 'room.no_dogs', id, day, false)) || a.room === false || a.dogs === false;
-      if (!inUse || empty || noDogs) return;
+      if (!inUse || (empty && !keepEmpty) || noDogs) return;
       byId[id] = { id: id, name: str(a.name || a.code) || areaName(ctx, id) || 'Room' };
       order.push(id);
     });
@@ -458,6 +459,27 @@
       row.name = name;
       return row;
     });
+  }
+
+  /**
+   * The days a daily check was owed and has no record, for the Checks register (registers audit, 2 Dec 2026; the owner
+   * may turn this off). From the same grids as the year pack, so paper and register agree. Days before `before` only (the
+   * day in progress is not missed yet). Returns [{date, check_type_id, label, sid, area_id, name}], oldest first.
+   */
+  function missedFor(ctx, ym, before) {
+    var out = [], stop = str(before || ctx.today).slice(0, 10);
+    catalogue(ctx).forEach(function (s) {
+      if (s.kind !== 'check' || !(s.layout === 'dogs' || s.layout === 'areas' || s.layout === 'site')) return;
+      var g = gridMonth(s, ym, ctx), tid = (s.typeIds || [])[0] || '';
+      if (g.untracked) return;
+      g.rows.forEach(function (r) {
+        g.days.forEach(function (iso) {
+          if (g.marks[r.id][iso] !== 'miss' || (stop && iso >= stop)) return;
+          out.push({ date: iso, check_type_id: tid, label: s.label, sid: s.layout === 'dogs' ? r.id : '', area_id: s.layout === 'areas' ? r.id : '', name: s.layout === 'site' ? '' : r.name });
+        });
+      });
+    });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   }
 
   /** One month grid: {rows, days, marks, notes, entries, untracked}. */
@@ -823,7 +845,7 @@
       return byArea[id];
     }
     var allowed = {};
-    activeAreas(ctx, ym).forEach(function (a) { allowed[a.id] = a.name; room(a.id); if (byArea[a.id]) byArea[a.id].name = a.name; });
+    activeAreas(ctx, ym, true).forEach(function (a) { allowed[a.id] = a.name; room(a.id); if (byArea[a.id]) byArea[a.id].name = a.name; });
     var readings = rowsOf(ctx, 'BLD-area_reading.csv'), gone = {}, byId = {};
     readings.forEach(function (r) { byId[str(r.id)] = r; if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
     readings.forEach(function (r) {
@@ -840,6 +862,17 @@
       var lo = parseFloat(r.min_c), hi = parseFloat(r.max_c);
       if (!isNaN(lo) && (cell.min == null || lo < cell.min)) cell.min = lo;
       if (!isNaN(hi) && (cell.max == null || hi > cell.max)) cell.max = hi;
+    });
+    /* a day the room is marked empty (room.empty row, or the room itself flagged empty) prints "empty", never a gap and never left out */
+    var req = reqRows(ctx), flagged = {};
+    (ctx.areas || []).forEach(function (a) { if (a && a.empty === true) flagged[str(a.id)] = 1; });
+    order.forEach(function (id) {
+      days.forEach(function (day) {
+        if (ctx.today && day > str(ctx.today).slice(0, 10)) return;
+        if (!flagged[id] && !needOn(req, 'room.empty', id, day, false)) return;
+        var c = byArea[id].days[day] || (byArea[id].days[day] = { min: null, max: null, empty: false });
+        if (c.min == null && c.max == null) c.empty = true;
+      });
     });
     order.sort(function (a, b) { return byArea[a].name < byArea[b].name ? -1 : byArea[a].name > byArea[b].name ? 1 : 0; });
     var any = false;
@@ -1217,7 +1250,7 @@
     };
   }
 
-  return {
+  return { missedFor: missedFor,
     MON: MON, PAGE_W: PAGE_W, PAGE_H: PAGE_H, MARK: MARK, LIST5: LIST5, CSS: CSS,
     layoutOf: layoutOf, monthsFor: monthsFor, zoomFor: zoomFor, gridMonth: gridMonth,
     catalogue: catalogue, coverage: coverage, build: build, toCsv: toCsv, fileName: fileName,

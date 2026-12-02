@@ -67,3 +67,31 @@ test('a job done every 2 days or more is not a daily line on the card (it showed
   const s = J.dogSummary({ types: t2, logs, today: TODAY, esc: (x) => String(x), dmy: (x) => x }, 'dog-a');
   assert.deepEqual(s.lines.map((l) => l.label).sort(), ['Bedding', 'Health check', 'Present']);   // a blank every_days stays
 });
+
+// 2 Dec 2026: a health check that found a concern was still done; a dog marked not here was off site, not missed; a dog
+// note (dog_note, outcome recorded, no every_days) is a note, not a daily job.
+test('a concern day counts as done, a not here day is not a miss, a real miss still shows @regression', () => {
+  const missed = day(TODAY, -12), concern = day(TODAY, -3), away = day(TODAY, -5);
+  const logs = sixYears({ [missed]: 1 }).map((l) => {
+    if (l.check_type_id === 'ct-h' && l.happened_at.slice(0, 10) === concern) return Object.assign({}, l, { exceptions: 'dog-a:concern:sore paw' });
+    if (l.check_type_id === 'ct-p' && l.happened_at.slice(0, 10) === away) return Object.assign({}, l, { covered_ids: 'dog-b', exceptions: 'dog-a:not_here:at the vet' });
+    return l;
+  });
+  const s = J.dogSummary(v(logs), 'dog-a');
+  const h = s.lines.find((l) => l.label === 'Health check');
+  assert.deepEqual([h.done, h.of, h.lastMissed], [30, 30, '']);
+  const p = s.lines.find((l) => l.label === 'Present');
+  assert.deepEqual([p.done, p.of, p.away, p.lastMissed], [28, 29, 1, missed]);
+  assert.deepEqual(s.notes.map((n) => n.word).sort(), ['concern', 'not here']);
+  const hc = J.dogCalHtml(v(logs), 'dog-a', 'healthcheckall', concern.slice(0, 7), '');
+  assert.match(hc, new RegExp('class="jd done concern[^"]*" data-dday-day="' + concern + '"'));
+  const pc = J.dogCalHtml(v(logs), 'dog-a', 'roundpresence', away.slice(0, 7), '');
+  assert.match(pc, new RegExp('class="jd away[^"]*" data-dday-day="' + away + '"'));
+});
+
+test('a dog note is not a daily job line @regression', () => {
+  const tt = types.concat([{ id: 'ct-n', type_key: 'dog_note', label: 'Dog note', effective_from: '2020-01-01', every_days: '' }]);
+  const logs = sixYears().slice(0, 60).concat([{ id: 'n1', check_type_id: 'ct-n', subject_id: 'dog-a', outcome: 'recorded', note: 'ate well', how_recorded: 'typed', happened_at: day(TODAY, -2) + 'T10:00:00Z' }]);
+  const s = J.dogSummary({ types: tt, logs, today: TODAY, esc: String, dmy: (x) => x }, 'dog-a');
+  assert.deepEqual(s.lines.map((l) => l.label).sort(), ['Health check', 'Present']);
+});

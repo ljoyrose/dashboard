@@ -1,0 +1,1 @@
+| 2 Dec 2026 | On a phone the whole dog card scrolled sideways because the weight and condition section kept the inline link side margins | "the weight and condition section stays inside the dog card and the card does not scroll sideways at 390px @regression @live" (tests/phone/cdhub-dog-card-no-side-scroll.spec.js) |

@@ -1,0 +1,4 @@
+{
+  "cdhub": 2500,
+  "why": "Medicines export (2 Dec 2026, branch claude/determined-allen-un0iec-medsexportui): the Export buttons and the lazy loader in cdhub/index.html (about 2.4 KB). The panel (meds-export-ui.js, about 32 KB) and meds-export.js load only on the first Export press."
+}

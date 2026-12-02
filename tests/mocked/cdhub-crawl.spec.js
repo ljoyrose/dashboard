@@ -21,6 +21,12 @@ const { expect } = base;
 // and they are never walked, so this test gives the same answer before and after.
 const HIDDEN = ['buyers', 'shape', 'litters', 'vet'];
 const SLOTS = 16;   // the most start screens the hub may offer (today it offers fewer; the spare slots skip)
+// The order the slots are written in sets which CI shard runs them (Playwright splits the tests in file order). Measured on
+// 2 Dec 2026 (publish run af109555, minutes per slot): 1 8.6, 6 7.1, 7 6.4, 3 3.6, 2 2.6, 12 2.1, 5 0.9, 13 0.7, 11 0.6,
+// the rest under 0.3. In number order one crawl shard got slots 1-10 (about 29 min of walking, 20 min long) and another
+// under 7. This order puts about 18 min in each of the four shards. Every slot is still walked; only the order changes.
+const SLOT_ORDER = [14, 1, 7, 2, 15, 16, 8, 4, 9, 10, 6, 3, 12, 5, 13, 11];
+if (SLOT_ORDER.length !== SLOTS || new Set(SLOT_ORDER).size !== SLOTS || SLOT_ORDER.some((n) => n < 1 || n > SLOTS)) throw new Error('SLOT_ORDER must hold 1..SLOTS once each');
 const OUT = path.join(__dirname, '..', '..', 'test-results', 'cdhub-crawl');
 const VIEWS = [
   { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
@@ -81,7 +87,7 @@ for (const view of VIEWS) {
       const ids = await page.evaluate(() => Array.from(document.querySelectorAll('#nav [data-go]')).map((b) => b.dataset.go));
       return [...new Set(ids)].filter((id) => !HIDDEN.includes(id));
     };
-    for (let slot = 1; slot <= SLOTS; slot++) {
+    for (const slot of SLOT_ORDER) {
       test(`the hub, start screen ${slot}: every control on it and one and two taps in`, async ({ page, guard }) => {
         test.setTimeout(900_000);
         await signIn(page); await ready(page); await loaded(page);

@@ -34,7 +34,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30 # same limit as a tests.yml shard. History: one 35-min job cut off every publish from 20 Nov 22:47 (#715) to 22 Nov (#765), so github.io went stale.
     strategy:
-      fail-fast: false
+      # fail-fast true (2 Dec 2026): one red shard already means nothing is published, so the other shards stop at once
+      # and free the publish queue and the runners (a failed run held the group about 18 min more). Every shard must still
+      # pass on this exact commit; tests.yml keeps fail-fast false so a PR lists every failure.
+      fail-fast: true
       matrix:
         include:
           # rest: every spec but the click-crawl, desktop and phone. crawl: tests/mocked/cdhub-crawl.spec.js only.

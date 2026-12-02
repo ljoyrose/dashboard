@@ -78,3 +78,23 @@ test('year pack: a corrected reading counts once at its corrected values, and an
   expect(html).toContain('data-day="2026-01-05">empty<');
   expect(Y.entryCounts(ctx, { period: 'month', year: 2026, month: 0, today: '2026-01-12' }).area_reading).toBe(5);   // 6 rows, one corrected away
 });
+
+test('year pack: a room marked empty on the month check day stays on the sheet, its empty days say empty @regression', () => {
+  const rows = READINGS.trim().split('\n'), h = rows[0].split(',');
+  const readings = rows.slice(1).map((l) => Object.fromEntries(h.map((k, i) => [k, l.split(',')[i] || ''])));
+  const req = [
+    { need_type: 'room.in_use', target_table: 'area', target_id: 'area-r2', from_date: '2026-01-01', to_date: '' },
+    { need_type: 'room.empty', target_table: 'area', target_id: 'area-r2', from_date: '2026-01-08', to_date: '' }
+  ];
+  const ctx = {
+    today: '2026-01-12', kennel: 'K', printed: 'x', types: [], logs: [], dogs: [],
+    areas: [{ id: 'area-r1', name: 'R1', onSite: true }, { id: 'area-r2', name: 'R2', onSite: true }],
+    tables: { 'BLD-area_reading.csv': readings, 'BLD-requirement.csv': req }, dogName: () => '', areaName: (id) => (id === 'area-r1' ? 'R1' : 'R2')
+  };
+  const html = Y.build({ period: 'month', year: 2026, month: 0, ids: ['area_reading'], today: '2026-01-12' }, ctx).html;
+  const r2 = html.split('<tr><th>R2</th>')[1];
+  expect(r2).toBeTruthy();                                           // not left out
+  expect(r2.split('</tr>')[0]).toContain('data-day="2026-01-06">12.5–15.5<');   // its readings before it was empty
+  expect(r2.split('</tr>')[0]).toContain('data-day="2026-01-09">empty<');
+  expect(r2.split('</tr>')[0]).toContain('data-day="2026-01-13"><');              // a day not yet come stays blank
+});
