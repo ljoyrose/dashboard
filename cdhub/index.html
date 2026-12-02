@@ -554,6 +554,20 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
 .tmp .hd2{font-size:var(--fs-small);color:var(--muted);text-align:right}
 .tmp .msg{font-size:var(--fs-small);color:var(--muted);min-width:54px}
 @media (max-width:544px){.tmp .msg{grid-column:1/-1}}
+/* ROOM CARD TEMPERATURE ROWS STAY PUT (the owner 2 Dec 2026, a folding phone: the pm max box ran off the card, "Add photo"
+   sat before "pm", am and pm started at different places). Each slot is label, min, max, status, photo: every cell has its
+   own column, so am and pm line up and a missing photo button moves nothing. Screen only: print keeps its own rules. */
+@media screen{
+ .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) minmax(0,1fr) minmax(0,8.5em);column-gap:8px;row-gap:8px}
+ .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
+ .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
+}
+/* narrow (a phone, or a folding phone closed): the label on its own line, min and max side by side, then status and photo */
+@media screen and (max-width:479px){
+ .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}
+ .tmp>.tmsg{grid-column:1}.tmp>.tphoto{grid-column:2;justify-self:start}
+}
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
 
@@ -7090,6 +7104,11 @@ function roundProof(area,slot,th,date,photo){
 }
 function roundTyped(area,slot,th){ var thSel=th?'[data-th="'+th+'"]':'', q=function(c){ var i=document.querySelector('.'+c+'[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); return !!(i&&String(i.value).trim()); };
  return q('tmin')&&q('tmax'); }
+/* At most two plain tips from the reader's reasons (reader.js), most common first. Numbers and reasons only, never pixels. */
+var ROUND_READ_TIPS=[[/runs off the box/g,'Hold the phone a little further back.'],[/digits too small|too small|no digits seen/g,'Fill the frame with the thermometer\u2019s display.'],
+ [/too dark or too flat/g,'Use more light, and avoid glare on the screen.'],[/decimal point not seen|small tenths digit not seen|a digit could not be read|not 1 decimal place/g,'Hold the phone straight on to the display.']];
+function roundReadTips(why){ return ROUND_READ_TIPS.map(function(t){ return {tip:t[1],n:(String(why).match(t[0])||[]).length}; }).filter(function(x){ return x.n; })
+ .sort(function(a,b){ return b.n-a.n; }).slice(0,2).map(function(x){ return x.tip; }); }
 function roundKeepOn(date){ var P=window.BLDEvidencePhoto; return !!(P&&P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)); }
 function roundReadTools(){ return BLDLazy.load(['staff/modules/temperature/reader.js','staff/modules/temperature/evidence.js']).then(function(){ return window.BLDTempEvidence&&window.BLDTempReader?{E:window.BLDTempEvidence,R:window.BLDTempReader}:null; },function(){ return null; }); }
 document.addEventListener('click',function(ev){
@@ -7122,9 +7141,17 @@ document.addEventListener('change',function(ev){
    ROUND_HELD[hk]=res.photo;
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
-   if(!res.read){ msg.textContent='The photo could not be read. Type min and max: after the save you can keep the photo as a spot check.';
-    /* 29 Nov 2026: which step of the reader failed, for support (numbers and reasons only, no picture) */
-    if(res.why){ var wd=document.createElement('details'); wd.setAttribute('data-rread-why',''); wd.innerHTML='<summary>Why it was not read</summary>'; var wp=document.createElement('p'); wp.className='mut'; wp.textContent=res.why; wd.appendChild(wp); msg.appendChild(wd); if(window.console) console.info('Round photo not read: '+res.why); }
+   /* NOT READ, STILL KEPT (the owner 2 Dec 2026, room H6: the reader failed, the screen filled with its log, and the photo
+      was lost when she typed the numbers). The photo goes into the photo outbox at once, kept on this phone: it waits for
+      this slot's reading and is sent and linked as proof the moment that reading saves (pqRun), with no extra tap. One plain
+      line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
+   if(!res.read){
+    delete ROUND_HELD[hk];
+    pqAdd({area:area,slot:slot,th:th,date:date,fromId:'',file:{kind:'photo',mime:'image/jpeg',data_base64:res.photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
+    msg.textContent='Couldn\u2019t read the numbers. Type min and max below; your photo is kept.';
+    var tips=roundReadTips(res.why||'');
+    if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }
+    if(res.why){ var wd=document.createElement('details'); wd.setAttribute('data-rread-why',''); wd.innerHTML='<summary>Details for support</summary>'; var wp=document.createElement('p'); wp.className='mut'; wp.textContent=res.why; wd.appendChild(wp); msg.appendChild(wd); if(window.console) console.info('Round photo not read: '+res.why); }
     if(mn) mn.focus(); return; }
    if(mn) mn.value=res.read.min; if(mx) mx.value=res.read.max;
    msg.textContent='Photo read min '+res.read.min+', max '+res.read.max+'. Check them against the photo. ';

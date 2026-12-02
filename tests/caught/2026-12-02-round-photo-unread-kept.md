@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A thermometer photo the reader could not read was lost when the numbers were typed, and its log filled the screen | "a photo that cannot be read is kept and linked automatically when the typed reading saves; one plain line, the log closed" (tests/mocked/cdhub-round-photo.spec.js) |

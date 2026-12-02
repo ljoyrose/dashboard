@@ -135,7 +135,9 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('21.4');
   });
 
-  test('a photo that cannot be read is kept with the reading typed by hand', async ({ page, guard }) => {
+  // The owner 2 Dec 2026 (room H6): the reader failed, the screen filled with its log, and the photo was lost when she typed
+  // the numbers. Now: one plain line, the log in a closed fold, and the photo kept and linked when the typed reading saves.
+  test('a photo that cannot be read is kept and linked automatically when the typed reading saves; one plain line, the log closed @regression @live', async ({ page, guard }) => {
     const sent = await open(page, guard, [RULE]);
     await page.evaluate(() => go('round', false));
     const btn = page.locator('.rphoto[data-slot="am"]').first();
@@ -143,14 +145,56 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await btn.click();
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(box.locator('[data-rread-msg]')).toContainText('could not be read. Type min and max: after the save you can keep the photo as a spot check.');
-    // which step failed is there for support (29 Nov 2026): picture size, each layout's result, and the tilts read
-    await expect(box.locator('[data-rread-why] p')).toContainText(/photo 1x1 .*tilts: none read/);
+    const msg = box.locator('[data-rread-msg]');
+    await expect(msg).toContainText('Couldn\u2019t read the numbers. Type min and max below; your photo is kept.');
+    await expect(msg).not.toContainText('could not be read');
+    const why = box.locator('[data-rread-why]');
+    await expect(why.locator('summary')).toHaveText('Details for support');
+    await expect(why).not.toHaveAttribute('open', '');   // never open by default
+    await expect(why.locator('p')).toBeHidden();
+    expect(await why.locator('p').textContent()).toMatch(/photo 1x1 .*tilts: none read/);   // still there for support
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('Photo waiting to send');
+    expect(sent).toHaveLength(0);   // nothing sent before the reading
     await typeReading(page);
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await offer.getByRole('button', { name: 'Keep photo' }).click();
-    await expect(offer).toContainText('Photo kept with the reading');
-    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);   // no extra tap
+    expect(sent[1].fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-11' });
+    expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
+    await expect(page.locator('[data-round-photo] [data-ev-photo]')).toHaveCount(0);   // no second offer
+    await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+  });
+
+  test('a photo that cannot be read survives a reload before the numbers are typed, then goes with the reading @regression @live', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    await page.locator(`[data-round-read^="${area}|am"] input[data-rread="choose"]`).setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+    await expect(ctl).toContainText('Photo waiting to send');
+    await page.reload();   // she left the page before typing the numbers
+    await page.waitForFunction(() => LOAD && LOAD.state === 'ok');
+    await expect(async () => {
+      await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round'); }, [RULE]);
+      await page.locator('#rdate').fill('2026-11-11');
+      await page.locator('#rdate').dispatchEvent('change');
+      await expect(ctl).toContainText('Photo waiting to send', { timeout: 1000 });
+    }).toPass({ timeout: 15000 });
+    expect(await page.evaluate(() => PQ.length)).toBe(1);
+    expect(sent).toHaveLength(0);
+    await typeReading(page);
+    await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
+  });
+
+  test('a photo that cannot be read gives at most two plain tips from what the reader saw', async ({ page }) => {
+    await page.goto('cdhub/');
+    const tips = await page.evaluate(() => [roundReadTips('crop 0,0,1,1: L0: MAX number runs off the box: move back a little | L1: number runs off the box || crop 0.1: digits too small: move closer'),
+      roundReadTips('too dark or too flat | too dark or too flat | decimal point not seen | no digits seen'), roundReadTips('')]);
+    expect(tips[0]).toEqual(['Hold the phone a little further back.', 'Fill the frame with the thermometer\u2019s display.']);
+    expect(tips[1]).toHaveLength(2);
+    expect(tips[1][0]).toBe('Use more light, and avoid glare on the screen.');
+    expect(tips[2]).toEqual([]);
   });
 
   // 1 Dec 2026, from the owner's phone: Photo open on the line, min and max typed and saved, then a picture chosen to keep as
