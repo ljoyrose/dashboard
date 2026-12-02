@@ -279,7 +279,7 @@ test('owner sign-in ends: the save is kept, the line says sign in again, and it 
   const card = page.locator('.dc[data-dog="sub-test-pup-1"]');
   await expect(card).toBeVisible();
   // the hour is up: the sign-in has ended on this phone
-  const hold = await page.evaluate(() => { const e = TOKEN_EXP; TOKEN_EXP = 0; return e; });
+  const hold = await page.evaluate(() => { window.hubExpiryCheck = () => {}; const e = TOKEN_EXP; TOKEN_EXP = 0; return e; });   // this test is about the save; the signed-out screen has its own spec
   await card.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
   // no code to hand (the owner signs in with Google): Cancel
@@ -343,7 +343,9 @@ test('owner sign-in ends mid-round: it is renewed quietly and the kept save goes
   await expect(page.locator('.dc[data-dog="sub-test-pup-1"][data-same-node="1"]')).toHaveCount(1);   // screen not redrawn
 });
 
-test('owner sign-in ends and cannot be renewed quietly: the save stays kept, the page stays, Google is not asked again for 5 minutes', async ({ page, guard }) => {
+// 2 Dec 2026 (the owner: "if I'm logged out I should not see [anything] and only see the login screen"): once the hour
+// has run out and a quiet renewal fails, the page drops to the sign-in screen. Before, the page stayed as it was.
+test('owner sign-in ends and cannot be renewed quietly: the save stays kept, only the sign-in shows, Google is not asked again for 5 minutes', async ({ page, guard }) => {
   const saved = [];
   const kept = await ownerRound(page, guard, saved);
   await page.evaluate(() => { window.__GIS_MODE = 'ok'; hubRenewAt = 0; });   // 'ok': a prompt-less request fails
@@ -352,9 +354,10 @@ test('owner sign-in ends and cannot be renewed quietly: the save stays kept, the
   await expect.poll(() => page.evaluate(() => hubRenewing)).toBe(false);
   await page.evaluate(() => hubFlush());
   expect(await page.evaluate(() => window.__GIS_CALLS.request)).toBe(before + 1);   // one quiet try, not one a minute
-  await expect(page.locator('#hub-outbox [data-outbox-waiting="1"][data-outbox-sign-in]')).toContainText('sign in again');
-  await expect(page.locator('#signinbtn')).toHaveCount(0);   // the page did not drop to the sign-in screen
-  await expect(page.locator('.dc[data-dog="sub-test-pup-1"][data-same-node="1"]')).toHaveCount(1);
+  await expect(page.locator('#signinbtn')).toBeVisible();   // the sign-in screen, nothing else
+  await expect(page.locator('html')).toHaveClass(/dash-locked/);
+  await expect(page.locator('.dc[data-dog="sub-test-pup-1"]')).toHaveCount(0);
+  await expect(page.locator('body')).toContainText('Anything waiting to send is kept on this device');
   expect(saved).toHaveLength(0);
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox') || '[]'))).toHaveLength(kept.length);
 });
@@ -479,6 +482,7 @@ test('a save that went under a staff code after the Google sign-in ended says wh
   await page.locator('#signinbtn').click();
   await page.waitForFunction(() => !!TOKEN && TOKEN_EXP > Date.now());   // the sign-in has finished
   const r = await page.evaluate(async (url) => {
+    window.hubExpiryCheck = () => {};   // this test is about whose code a save used; the signed-out screen has its own spec
     TOKEN_EXP = 1;   // the hour-long Google sign-in has ended; the page still remembers it was signed in
     auth.requestSilent = () => false;   // and Google cannot renew it quietly (as on the phone)
     window.sinkGate = async () => ({ ok: true, url, code: 'pretend-cover-code' });
