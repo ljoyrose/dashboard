@@ -510,7 +510,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     var rowId = newId_(spec.idPrefix, read.idsPartial === true);
     while (ids[rowId]) rowId = newId_(spec.idPrefix, read.idsPartial === true);
     ids[rowId] = true;
-    var row = buildRow_(spec, clean, { rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', correctsId: '' });
+    var row = buildRow_(spec, clean, { rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', role: who.role, correctsId: '' });
     made.push(row); rows.push(rowValues_(spec.columns, row));
   });
   if (session) {
@@ -733,7 +733,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   timing_('dup_ids', Date.now() - tDup);
 
   var row = buildRow_(spec, v.clean, {
-    rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', correctsId: correctsId
+    rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', role: who.role, correctsId: correctsId
   });
 
   if (!needPending) {

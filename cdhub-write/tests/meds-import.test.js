@@ -146,8 +146,8 @@ test('toSaves: ticked only, a request id each, source and note keep the file and
   assert.equal(out.saves.length, 2);
   assert.deepEqual(out.saves.map((s) => s.request_id), ['rid-1', 'rid-2']);
   assert.deepEqual(out.saves[0], { table: 'dispense', action: 'add', request_id: 'rid-1', fields: {
-    subject_id: 'sub-a', given_on: '2026-03-05', product: 'Pretend tab', dose_volume: '1', route: 'oral', batch: 'B7',
-    source: 'import: paper.csv', note: 'Imported from paper.csv, row 2. Time 08:00. Given by Staff 1 (as in the file). with food' } });
+    subject_id: 'sub-a', given_on: '2026-03-05', product: 'Pretend tab', dose_volume: '1', route: 'oral', batch: 'B7', given_by: 'Staff 1',
+    source: 'import: paper.csv', note: 'Imported from paper.csv, row 2. Time 08:00. with food' } });   // given_by is sent, not put in the note
   assert.equal('planned_at' in out.saves[0].fields, false);    // only once the sheet has that column
   assert.equal(I.toSaves(items, { sourceName: 'paper.csv', rid: () => 'x' + (++n), plannedAt: true }).saves[1].fields.planned_at, '2026-03-05T20:00');
   assert.deepEqual(out.proof[0], { request_id: 'rid-1', from_table: 'dispense', role: 'evidence', to_table: 'files', file_id: 'fil-src', name: 'paper.csv', row: 2 });
