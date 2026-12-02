@@ -6238,8 +6238,16 @@ function sinkGet(k){ if(k===SINK_CODE_KEY) return staffCodeNow();
  return sinkRaw(k); }
 /* an address kept on this device that is not the Drive one: shown on the top line once, then forgotten (never used) */
 var SINK_URL_STALE=false;
+/* the replaced address is kept (never used) under SINK_URL_OLD_KEY so it can be traced later; the save panel names its id */
+var SINK_URL_OLD_KEY='cdhub.sink.url.replaced';
 function sinkUrlCheck(u){ var old=[SINK_URL_KEY,'bld.scriptUrl',SAVE_KEEP_KEY].filter(function(k){ var v=sinkRaw(k); return SINK_RE.test(v)&&v!==u; });
- if(!old.length) return; SINK_URL_STALE=true; old.forEach(function(k){ sinkSet(k,u); }); try{ hubBoxDraw(); }catch(e){} }
+ if(!old.length) return; SINK_URL_STALE=true;
+ sinkSet(SINK_URL_OLD_KEY,JSON.stringify({url:sinkRaw(old[0]),from:old[0],at:new Date().toISOString()}));
+ old.forEach(function(k){ sinkSet(k,u); }); try{ hubBoxDraw(); }catch(e){} }
+function sinkUrlOldLine(){ var o=null; try{ o=JSON.parse(sinkRaw(SINK_URL_OLD_KEY)||'null'); }catch(e){ o=null; }
+ var m=o&&/\/s\/([A-Za-z0-9_-]+)\/exec$/.exec(String(o.url||'')); if(!m) return '';
+ var id=m[1], short=id.length>20?id.slice(0,12)+'\u2026'+id.slice(-8):id;
+ return '<p class="mut" data-save-url-old>Old save address (no longer used): '+esc(short)+'</p>'; }
 /* The save address is private: after sign-in it is read from BLD-save-webapp.json ({"url":"https://script.google.com/.../exec"})
    in the Drive folder, or from the public config when that is set. Missing file: the address box shows as before.
    The file may also carry set_at (a date) and set_by (a role, never a name); they are for people reading the file and
@@ -7087,7 +7095,7 @@ function sinkCard(){
  return '<div class="card '+(on?'acc5':'acc2')+'" id="sinkcard"><h4>Saving on this device: '+(on?'on':'off')+'</h4>'
   +(!on&&!goog&&SINK_RE.test(sinkGet(SINK_URL_KEY))?'<p class="mut">The save address is already on this phone: type your staff code and tap Use these.</p>':'')
   +(goog?'<p class="mut">Signed in as the owner. A staff code is not needed.</p>':'')
-  +'<p class="mut" data-device-line>'+deviceLine()+'</p>'
+  +'<p class="mut" data-device-line>'+deviceLine()+'</p>'+sinkUrlOldLine()
   +'<div class="filt"><input id="sinkurl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/\u2026/exec" aria-label="Save script address" value="'+esc(sinkGet(SINK_URL_KEY))+'"'+(SINK_RE.test(sinkGet(SINK_URL_KEY))?' hidden style="display:none"':'')+'>'
   +(hideCode?'':'<input id="sinkcode" type="password" autocomplete="off" placeholder="your staff code" aria-label="Your staff code" value="'+(remembered?'\u2022\u2022\u2022\u2022\u2022\u2022':'')+'">')
   +'<button type="button" class="btn" id="sinkon">Use these</button> <button type="button" class="btn" id="sinkoff">Switch off here</button>'

@@ -736,4 +736,10 @@ test('the save address in Drive wins over a different one kept on the device: th
   expect(live).toHaveLength(1);
   await expect(page.locator('#hub-outbox [data-outbox-url-fixed]')).toContainText('This device had an old save address');
   expect(await page.evaluate(() => localStorage.getItem('cdhub.sink.url'))).toBe(SINK);
+  // the replaced address is kept (never used) so it can be traced, and the save panel names its id
+  const old = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.sink.url.replaced') || 'null'));
+  expect(old).toMatchObject({ url: OTHER, from: 'cdhub.sink.url' });
+  expect(typeof old.at).toBe('string');
+  await tabClick(page, '#nav button[data-go="round"]');
+  await expect(page.locator('#sinkcard [data-save-url-old]')).toHaveText('Old save address (no longer used): PRETENDOTHERSCRIPT');
 });
