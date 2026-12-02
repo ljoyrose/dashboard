@@ -1,8 +1,8 @@
 // Usability guard (the owner 2 Dec 2026: many screens are hard to use, not only ones that spill). Every input wide enough
 // to type in and the house height, every tap target the house height, no control on another, labels by their control,
 // the same control in the same column down a list (tests/support/usability-guard.js). A finger is 44px at any width, a
-// mouse 36px: touch emulated at 412, 600 and 860 (a folding phone closed, its inner screen and open wide), a mouse at 1440. Screens join this list
-// as their fixes land. Invented 27-animal set, pretend Google and Drive.
+// mouse 36px: touch emulated at 412, 600 and 860 (a folding phone closed, its inner screen and open wide), a mouse at 1440. Every
+// hub screen, found as the bottom bar and More list offer them, so a new screen is checked from its first day. Invented 27-animal set, pretend Google and Drive.
 const base = require('../support/test');
 const { buildWorld } = require('../support/world');
 const c27 = require('../support/cdhub27');
@@ -11,7 +11,6 @@ const { usabilityInPage } = require('../support/usability-guard');
 const test = base.test.extend({ world: async ({}, use) => use(c27.install(buildWorld())) });
 const { expect } = base;
 const U = usabilityInPage.toString();
-const SCREENS = ['#/round', '#/staff', '#/items', '#/breed', '#/compliance', '#/compliance/compJobs', '#/map', '#/litters', '#/today', '#/today/bitches', '#/decide', '#/work', '#/dogs', '#/sops', '#/sops/Cleaning'];
 const STAFF = ['home', 'm/temperature', 'm/moves', 'm/where', 'm/jobs', 'm/report', 'scan', 'device'];
 const RUNS = [{ width: 412, touch: true }, { width: 600, touch: true }, { width: 860, touch: true }, { width: 1440, touch: false }];
 const line = (where) => (o) => `${where}: ${o.rule}: ${o.el} "${o.text}": ${o.got}`;
@@ -33,12 +32,22 @@ async function signIn(page, world, width) {
 for (const run of RUNS) {
   test.describe(`${run.touch ? 'a touch screen' : 'a mouse'} at ${run.width}px`, () => {
     if (run.touch) test.use({ hasTouch: true, isMobile: true });
-    test(`usability guard, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: the hub screens on the list, every fold open @regression`, async ({ page, world }) => {
-      test.setTimeout(180_000);
+    test(`usability guard, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: every hub screen, a dog card and one tap in, every fold open @regression`, async ({ page, world }) => {
+      test.setTimeout(240_000);
       await signIn(page, world, run.width);
       expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(run.touch);
+      // every start screen the bottom bar and More list offer, a dog card, and the first screen one tap in from each kind of link
+      const dog = await page.evaluate(() => (CD.dogs || []).filter((d) => d.area_id)[0].id);
+      const ids = await page.evaluate(() => [...new Set(Array.from(document.querySelectorAll('#nav [data-go]')).map((b) => b.dataset.go))].concat(['litters']));
+      const targets = new Set(ids.map((i) => '#/' + i).concat(['#/dogs/' + dog]));
+      for (const id of ids) {
+        await page.evaluate((i) => { history.replaceState(null, '', '#/' + i); go(i, false); }, id);
+        await page.waitForTimeout(150);
+        const hrefs = await page.evaluate(() => Array.from(document.querySelectorAll('#main a[href^="#/"]')).map((a) => a.getAttribute('href')).filter((h) => /^#\/[\w-]+\/[^/]+$/.test(h)));
+        hrefs.forEach((h) => { const k = '#/' + h.split('/')[1] + '/'; if (![...targets].some((t) => t.startsWith(k))) targets.add(h); });
+      }
       const bad = [];
-      for (const h of SCREENS) {
+      for (const h of targets) {
         await page.goto('cdhub/' + h);
         await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
         await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
@@ -48,6 +57,7 @@ for (const run of RUNS) {
       await page.goto('cdhub/history.html');
       await page.waitForTimeout(800);
       (await page.evaluate(`(${U})('body')`)).forEach((o) => bad.push(line('history.html')(o)));
+      expect(targets.size, 'start screens, a dog card and screens one tap in').toBeGreaterThan(15);
       expect(bad).toEqual([]);
     });
     test(`usability guard, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: every staff page @regression`, async ({ page, allowedConsole }) => {
