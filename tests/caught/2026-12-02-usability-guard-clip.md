@@ -1,0 +1,1 @@
+| 2 Dec 2026 | The usability guard read rows scrolled out of view in a scroll box as text drawn over the fold line below (Home bin lists) | "usability guard: rows scrolled out of view in a scroll box are not counted as drawn over the next fold line @regression" (tests/mocked/usability-guard-clip.spec.js) |
