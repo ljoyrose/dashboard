@@ -1,0 +1,1 @@
+| 2 Dec 2026 | An open hub whose hour-long Google sign-in had run out went on showing every record (dogs, litters, The round); the page locked only when it was opened | "an open hub whose Google sign-in runs out shows only the sign-in, and keeps what waits to send @regression @live" (tests/mocked/cdhub-signed-out-gate.spec.js) |

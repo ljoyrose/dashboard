@@ -279,11 +279,12 @@ test('owner sign-in ends: the save is kept, the line says sign in again, and it 
   const card = page.locator('.dc[data-dog="sub-test-pup-1"]');
   await expect(card).toBeVisible();
   // the hour is up: the sign-in has ended on this phone
-  const hold = await page.evaluate(() => { const e = TOKEN_EXP; TOKEN_EXP = 0; return e; });
+  const hold = await page.evaluate(() => { window.hubExpiryCheck = () => {}; const e = TOKEN_EXP; TOKEN_EXP = 0; return e; });   // this test is about the save; the signed-out screen has its own spec
   await card.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
-  // no code to hand (the owner signs in with Google): Cancel
-  await page.getByRole('dialog', { name: 'Staff code' }).getByRole('button', { name: 'Cancel' }).click();
+  // 2 Dec 2026: the owner's device never asks for (or falls back to) a staff code: it asks to sign in again
+  await expect(page.getByRole('dialog', { name: 'Sign in again' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Staff code' })).toHaveCount(0);
   const bar = page.locator('#hub-outbox');
   await expect(bar.locator('[data-outbox-waiting="1"][data-outbox-sign-in]')).toContainText('sign in again');
   await expect(bar.locator('[data-outbox-refused]')).toHaveCount(0);
@@ -322,7 +323,8 @@ async function ownerRound(page, guard, saved) {
   await page.evaluate(() => { document.querySelector('.dc[data-dog="sub-test-pup-1"]').dataset.sameNode = '1'; TOKEN_EXP = 0; });
   await card.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
-  await page.getByRole('dialog', { name: 'Staff code' }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog', { name: 'Sign in again' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Staff code' })).toHaveCount(0);
   await expect(page.locator('#hub-outbox [data-outbox-waiting="1"][data-outbox-sign-in]')).toContainText('sign in again');
   return JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox') || '[]'));
 }
@@ -343,7 +345,9 @@ test('owner sign-in ends mid-round: it is renewed quietly and the kept save goes
   await expect(page.locator('.dc[data-dog="sub-test-pup-1"][data-same-node="1"]')).toHaveCount(1);   // screen not redrawn
 });
 
-test('owner sign-in ends and cannot be renewed quietly: the save stays kept, the page stays, Google is not asked again for 5 minutes', async ({ page, guard }) => {
+// 2 Dec 2026 (the owner: "if I'm logged out I should not see [anything] and only see the login screen"): once the hour
+// has run out and a quiet renewal fails, the page drops to the sign-in screen. Before, the page stayed as it was.
+test('owner sign-in ends and cannot be renewed quietly: the save stays kept, only the sign-in shows, Google is not asked again for 5 minutes', async ({ page, guard }) => {
   const saved = [];
   const kept = await ownerRound(page, guard, saved);
   await page.evaluate(() => { window.__GIS_MODE = 'ok'; hubRenewAt = 0; });   // 'ok': a prompt-less request fails
@@ -352,9 +356,10 @@ test('owner sign-in ends and cannot be renewed quietly: the save stays kept, the
   await expect.poll(() => page.evaluate(() => hubRenewing)).toBe(false);
   await page.evaluate(() => hubFlush());
   expect(await page.evaluate(() => window.__GIS_CALLS.request)).toBe(before + 1);   // one quiet try, not one a minute
-  await expect(page.locator('#hub-outbox [data-outbox-waiting="1"][data-outbox-sign-in]')).toContainText('sign in again');
-  await expect(page.locator('#signinbtn')).toHaveCount(0);   // the page did not drop to the sign-in screen
-  await expect(page.locator('.dc[data-dog="sub-test-pup-1"][data-same-node="1"]')).toHaveCount(1);
+  await expect(page.locator('#signinbtn')).toBeVisible();   // the sign-in screen, nothing else
+  await expect(page.locator('html')).toHaveClass(/dash-locked/);
+  await expect(page.locator('.dc[data-dog="sub-test-pup-1"]')).toHaveCount(0);
+  await expect(page.locator('body')).toContainText('Anything waiting to send is kept on this device');
   expect(saved).toHaveLength(0);
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox') || '[]'))).toHaveLength(kept.length);
 });
@@ -479,6 +484,7 @@ test('a save that went under a staff code after the Google sign-in ended says wh
   await page.locator('#signinbtn').click();
   await page.waitForFunction(() => !!TOKEN && TOKEN_EXP > Date.now());   // the sign-in has finished
   const r = await page.evaluate(async (url) => {
+    window.hubExpiryCheck = () => {};   // this test is about whose code a save used; the signed-out screen has its own spec
     TOKEN_EXP = 1;   // the hour-long Google sign-in has ended; the page still remembers it was signed in
     auth.requestSilent = () => false;   // and Google cannot renew it quietly (as on the phone)
     window.sinkGate = async () => ({ ok: true, url, code: 'pretend-cover-code' });
@@ -666,6 +672,40 @@ test('a save the script put under the staff code although the owner is signed in
   }, SINK);
   expect(r.ok).toBe(true);
   await expect(page.locator('#hub-outbox [data-outbox-as-code]')).toHaveText('Saved as Pretend Cover (staff code): your Google sign-in was not accepted as the owner. Sign out and in again, or tell the owner.');
+});
+
+// 2 Dec 2026 (the owner's desktop): her Google sign-in ended and the hub saved as a test staff code remembered on the
+// device, saying so only afterwards. An owner device whose sign-in has ended never sends a remembered code: the save is
+// kept, a box asks to sign in again, and once signed in it goes with the owner's Google sign-in.
+test('owner device with a remembered staff code: when the sign-in ends the save is kept, not sent under the code, and goes as the owner after signing in @regression @live', async ({ page, guard }) => {
+  rooms(guard.world);
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push({ id: body.request_id, code: body.code || '', google: !!body.google_token });
+    const ans = body.google_token ? { ok: true, result: { status: 'saved', id: 'occ-new', who: 'Owner', at: '2026-11-13T10:00:00+00:00' } } : answer(body);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ans) });
+  });
+  await page.addInitScript(() => { localStorage.setItem('cdhub.staff.code', 'river-staff-441'); localStorage.setItem('cdhub.google.saves', '1'); });
+  await page.goto('cdhub/');
+  await page.evaluate((url) => { DASH_CONFIG.cdhub.saveScriptUrl = url; }, SINK);
+  await page.locator('#signinbtn').click();
+  await tabClick(page, '#nav button[data-go="dogs"]');
+  const card = page.locator('.dc[data-dog="sub-test-pup-1"]');
+  await expect(card).toBeVisible();
+  const hold = await page.evaluate(() => { const e = TOKEN_EXP; TOKEN_EXP = 0; auth.requestSilent = () => false; return e; });
+  await card.getByRole('button', { name: 'Place' }).click();
+  await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
+  const ask = page.getByRole('dialog', { name: 'Sign in again' });
+  await expect(ask).toBeVisible();
+  await expect(page.locator('#hub-outbox [data-outbox-waiting="1"][data-outbox-sign-in]')).toContainText('sign in again');
+  await page.evaluate(() => hubFlush());
+  expect(sent).toEqual([]);   // nothing went under the remembered code
+  await page.evaluate((e) => { TOKEN_EXP = e; return hubFlush(); }, hold);
+  await expect(page.locator('#hub-outbox')).toBeHidden();
+  await expect(ask).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  expect(sent[0].google).toBe(true);   // it went with the owner's Google sign-in (the script saves it as the owner)
 });
 
 // 2 Dec 2026 (the owner's desktop): every save went to another (test) script from an address kept on the device, while
