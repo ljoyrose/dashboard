@@ -261,6 +261,9 @@
       + '<p class="mut jcal-key"><span class="jd done" data-jcal-legend="done">' + TICK + '</span> done <span class="jd part" data-jcal-legend="part"></span> part done <span class="jd missed" data-jcal-legend="missed"></span> missed'
       + (keys.some(function (k) { return showsVet(typeOf(v, k)); }) && (v.vetVisits || []).length ? ' <b class="jvet jkey">' + VET + '</b> vet visit' : '') + '</p>';
     if (!keys.length) return h + '<p class="mut">No calendars chosen. Add rows compliance.calendar.&lt;job&gt; in Settings.</p></section>';
+    var all = canSave ? allDoneToday(v) : null;
+    if (all && all.jobs.length) h += '<div class="jcal-all" data-jcal-all-box><button class="btn" type="button" data-jcal-all>' + TICK + '<span>All done today (' + all.jobs.length + ')</span></button>'
+      + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
     h += '<div class="jcal-grid">' + keys.map(function (k) {
       var c = month(v, k, ym); if (!c) return '';
       var today = c.cells.filter(function (x) { return x.iso === v.today; })[0];
@@ -296,8 +299,37 @@
     return f;
   }
 
+  /** "All done today" (3 Dec 2026, the owner: each Done today was its own save; 8 sat in the outbox). Every chosen job not
+      yet done today, as save items for ONE list save: a whole-site job is one add_site (as its Done today button sends);
+      a per-dog job is one plain add per dog not yet done today. A job that asks for a note, an item or an amount is left
+      out (it keeps its own Done today) and named in skipped. Returns {jobs:[keys], items:[{key, action, fields}], skipped:[labels]}. */
+  function needsInput(t) {
+    var yes = function (x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); };
+    return yes(t.note_required) || yes(t.asks_item) || yes(t.asks_amount);
+  }
+  function allDoneToday(v) {
+    var out = { jobs: [], items: [], skipped: [] };
+    chosen(v).forEach(function (k) {
+      var c = month(v, k, v.today.slice(0, 7)); if (!c) return;
+      var today = c.cells.filter(function (x) { return x.iso === v.today; })[0];
+      if (!today || (today.state !== 'due' && today.state !== 'part')) return;   // done, or no dogs here today
+      var t = typeOf(v, k); if (!t) return;
+      if (needsInput(t)) { out.skipped.push(c.label); return; }
+      var f = doneFields(v, k); if (!f) return;
+      if (Due.perDogSite(t)) {
+        var got = (days(v, k)[v.today] || { dogs: {} }).dogs;
+        var left = dogsOn(v, t, v.today).filter(function (d) { return !got[d.id]; });
+        if (!left.length) return;
+        left.forEach(function (d) { out.items.push({ key: k, action: 'add', fields: { check_type_id: f.check_type_id, outcome: f.outcome, how_recorded: f.how_recorded, subject_id: d.id } }); });
+      } else out.items.push({ key: k, action: 'add_site', fields: f });
+      out.jobs.push(k);
+    });
+    return out;
+  }
+
   var CSS = '.jcal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}.jcal-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%}'
     + '.jcal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.jcal{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card)}'
+    + '@media screen{.jcal-all{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jcal-all .btn svg{width:18px;height:18px}.jcal-all p{margin:0}}'
     + '.jcal-t{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-bottom:6px}.jcal-ok{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:700}'
     + '.jcal-ok svg,.jd svg{width:16px;height:16px}.jdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:10px}.jdh{font-size:10px;color:var(--muted);text-align:center}'
     + '.jd{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:10px;color:var(--ink)}'
@@ -592,5 +624,5 @@
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));

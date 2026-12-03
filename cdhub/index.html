@@ -7044,6 +7044,37 @@ async function sinkSend(body){
  }catch(e){ if(!held) return hubNotKept({code:'NETWORK',requestId:rid}); hubRetry(60000); return {ok:false,code:'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; }
  finally{ delete hubInFlight[rid]; }
 }
+/* ONE LIST SAVE FOR MANY ITEMS (3 Dec 2026, the owner: "All done today" on Daily records). Each item is kept on this
+   phone first, as a single save is, then all go as ONE add_many request (not SINK_MANY_MAX chunks; the script takes up to
+   200). Each item keeps its own request id and gets its own answer. No answer, or a refusal of the whole list: nothing is
+   marked done, and the outbox keeps every item to send again. Returns one answer per item, in order. */
+async function sinkSendMany(bodies){
+ bodies.forEach(stripAuthBody);
+ if(DEMO) return bodies.map(function(){ return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'}; });
+ var g=await sinkGate();
+ bodies.forEach(function(b){ b.v=1; b.request_id=b.request_id||sinkRid(); delete b.code; delete b.google_token; });
+ if(!g.ok&&g.code==='NO_CODE'){
+  var keptAll=bodies.every(function(b){ return hubKeep(b); }); hubRetry(60000); if(g.owner) hubOwnerSignInAsk();
+  return bodies.map(function(b){ return keptAll?{ok:false,code:'NO_CODE',kept:true,signIn:true,requestId:b.request_id,message:HUB_SIGNIN_MSG}:hubNotKept({code:'NO_CODE',requestId:b.request_id,why:'the sign-in has ended'}); }); }
+ if(!g.ok) return bodies.map(function(){ return g; });
+ var held=bodies.map(function(b){ return hubKeep(b); });
+ bodies.forEach(function(b){ hubInFlight[b.request_id]=1; });
+ var many={v:1,request_id:sinkRid(),code:g.code||'',action:'add_many',items:bodies.map(function(b){ var it={request_id:b.request_id,table:b.table,fields:b.fields}; if(b.action&&b.action!=='add') it.action=b.action; return it; })};
+ if(g.google) many.google_token=g.google;
+ var auth=(g.code||'')+'|'+(g.google||''), j;
+ try{ j=await sinkFetch(many,g.url); }catch(e){ j={ok:false,code:'NETWORK'}; }
+ try{
+  var by={}; if(j&&j.ok&&j.result&&Array.isArray(j.result.items)) j.result.items.forEach(function(x){ if(x&&x.request_id) by[x.request_id]=x; });
+  if(j&&j.ok&&g.code) keepStaffCode(g.code); if(j&&j.ok) keepSaveUrl(g.url);
+  return bodies.map(function(b,i){ var rid=b.request_id, x=by[rid];
+   var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields}):(j||{ok:false,code:'NETWORK'});
+   a=hubAnswer(rid,a); hubUnsure(rid,a);
+   var settled=hubSettle(rid,a,auth);
+   if(settled||a.ok) return a;
+   if(!held[i]) return hubNotKept({code:a.code||'NETWORK',requestId:rid,message:a.message});
+   return HUB_SIGN_IN[a.code]?{ok:false,code:a.code,kept:true,signIn:true,requestId:rid,message:HUB_SIGNIN_MSG}:{ok:false,code:a.code||'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; });
+ } finally { bodies.forEach(function(b){ delete hubInFlight[b.request_id]; }); }
+}
 async function sinkPost(table,fields,rid){
  return sinkSend({table:table,action:'add',fields:fields,request_id:rid||undefined});
 }
@@ -8201,6 +8232,33 @@ document.addEventListener('click',async function(ev){
  if(m){ JCAL.ym=m.getAttribute('data-jcal-month'); var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml(); return; }
  var dy=ev.target.closest&&ev.target.closest('[data-jcal-day]');
  if(dy){ var dk=dy.getAttribute('data-jcal-key'), di=dy.getAttribute('data-jcal-day'); JCAL.open=(JCAL.open&&JCAL.open.key===dk&&JCAL.open.iso===di)?null:{key:dk,iso:di}; var wd=document.getElementById('jobCals'); if(wd) wd.outerHTML=jobCalHtml(); loadCalPhotos(); return; }   /* a day opens who, when, notes and photos; tap again to close */
+ /* All done today (3 Dec 2026): a confirm line first, then every job not yet done today in ONE save */
+ var ab=ev.target.closest&&ev.target.closest('[data-jcal-all],[data-jcal-all-yes],[data-jcal-all-no]');
+ if(ab){ var box=ab.closest('[data-jcal-all-box]'), msg=box&&box.querySelector('[data-jcal-all-msg]'); if(!box||!msg||ab.disabled) return;
+  if(ab.hasAttribute('data-jcal-all-no')){ msg.textContent=''; return; }
+  var plan=BLDJobCal.allDoneToday(jobsV());
+  if(!plan.jobs.length){ msg.textContent='Every job is already done for today.'; return; }
+  var n=plan.jobs.length, nj=n+' job'+(n===1?'':'s');
+  if(ab.hasAttribute('data-jcal-all')){
+   msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length?' '+esc('Not included (they need a note or an amount, tick each one): '+plan.skipped.join(', ')+'.'):'')
+    +' <button class="btn" type="button" data-jcal-all-yes>Yes, mark '+esc(nj)+' done</button> <button class="btn quiet" type="button" data-jcal-all-no>Cancel</button>';
+   return; }
+  box.querySelectorAll('button').forEach(function(x){ x.disabled=true; }); msg.textContent=SAVING_MSG;
+  var bodies=plan.items.map(function(it){ return {table:'check_log',action:it.action,fields:JSON.parse(JSON.stringify(it.fields))}; });
+  var ans=await sinkSendMany(bodies), okN=0, at=new Date().toISOString(), rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[];
+  ans.forEach(function(r,i){ var dup=!!(r&&r.ok===false&&r.code==='DUPLICATE'); if(!(r&&(r.ok||dup))) return; okN++;
+   var res=(r.ok&&r.result)||{}, f=bodies[i].fields, when=res.at||at, who=res.who||'';
+   if(bodies[i].action==='add_site'){ var ids=f.dog_ids?f.dog_ids.split('|'):[''];
+    if(res.session) rows.push({id:res.id||'',check_type_id:f.check_type_id,subject_id:'',covered_ids:res.covered_ids||f.dog_ids||'',exceptions:f.exceptions||'',outcome:f.outcome,how_recorded:'site_tap',taken_at:when,taken_by:who});
+    else ids.forEach(function(d,k){ rows.push({id:(res.ids&&res.ids[k])||((res.id||'jcal')+'-'+k),check_type_id:f.check_type_id,subject_id:d,outcome:f.outcome,how_recorded:'site_tap',taken_at:when,taken_by:who}); }); }
+   else rows.push({id:res.id||('jcal-'+i),check_type_id:f.check_type_id,subject_id:f.subject_id||'',outcome:f.outcome,how_recorded:'site_tap',taken_at:when,taken_by:who}); });
+  if(okN===ans.length){ var wa=document.getElementById('jobCals'); if(wa) wa.outerHTML=jobCalHtml(); var m2=document.querySelector('[data-jcal-all-msg]'); if(m2) m2.textContent='Saved '+hhmmNow()+': '+nj+' done for today.'; else { var wz=document.getElementById('jobCals'); if(wz){ var p0=document.createElement('p'); p0.className='msg good'; p0.setAttribute('data-jcal-all-done',''); p0.textContent='Saved '+hhmmNow()+': '+nj+' done for today.'; wz.insertBefore(p0,wz.querySelector('.jcal-grid')); } } return; }
+  if(okN){ var wb=document.getElementById('jobCals'); if(wb) wb.outerHTML=jobCalHtml(); }
+  var m3=document.querySelector('[data-jcal-all-msg]'), b3=document.querySelector('[data-jcal-all-box]');
+  if(b3) b3.querySelectorAll('button').forEach(function(x){ x.disabled=false; });
+  var bad=ans.filter(function(r){ return !(r&&(r.ok||r.code==='DUPLICATE')); })[0]||{};
+  if(m3){ m3.className='msg bad'; m3.textContent=(okN?okN+' of '+ans.length+' saved. ':'Nothing marked done. ')+sinkMsg(bad,''); }
+  return; }
  var b=ev.target.closest&&ev.target.closest('[data-jcal-done]'); if(!b||b.disabled) return;
  var key=b.getAttribute('data-jcal-done'), v=jobsV(), f=BLDJobCal.doneFields(v,key); if(!f) return;
  b.disabled=true; b.textContent='Saving\u2026';
