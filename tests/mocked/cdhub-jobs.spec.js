@@ -134,7 +134,9 @@ test.describe('CD Hub: jobs', () => {
     await expect(card).not.toContainText(/job records?/);
     await expect(card.locator('details.more')).toContainText(/vaccination/i);   // the other sections stay
     await tab(page, 'areas');
-    await expect(page.locator('[data-history]').first()).toBeVisible();   // rooms keep theirs
+    const more = page.locator('#main details.amore').filter({ has: page.locator('[data-history]') }).first();
+    await more.locator(':scope > summary').click();   // a room's history sits under Details (3 Dec 2026)
+    await expect(more.locator('[data-history]')).toBeVisible();   // rooms keep theirs
   });
 });
 

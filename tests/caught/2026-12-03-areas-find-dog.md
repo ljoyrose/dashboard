@@ -1,0 +1,1 @@
+| 3 Dec 2026 | Areas had no way to find which cabin a dog is in, and the group headers scrolled away | "Areas: Find a dog jumps to the dog and rings its cabin; the group headers stick @regression" (tests/mocked/cdhub-areas-layout.spec.js) |

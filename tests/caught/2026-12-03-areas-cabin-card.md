@@ -1,0 +1,1 @@
+| 3 Dec 2026 | Areas cabin cards led with size, flap and limits; the dogs in a cabin sat at the bottom in small type | "Areas: a cabin card shows the code, then its dogs with sex and age, one status strip, and the rest folded @regression @live" (tests/mocked/cdhub-areas-layout.spec.js) |

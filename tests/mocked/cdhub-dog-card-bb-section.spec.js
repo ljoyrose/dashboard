@@ -99,7 +99,8 @@ test.describe('CD Hub dog card: Breed Better section', () => {
     const sec = () => card(page, 'Test Dog Two').locator('section.bb-sec');
     await expect(sec().locator('details.bb-miss')).not.toHaveAttribute('open', '');
     await expect(sec().locator('.bb-sechd')).toBeVisible();
-    await expect(sec().locator('.bb-secpts')).toHaveText(/\d+ of \d+/);
+    await expect(sec().locator('.bb-secbar')).toContainText(/\d+ of \d+/);   // the figure shows once, on the bar line (3 Dec 2026)
+    await expect(sec().locator('.bb-sechd')).not.toContainText(/\d+ of \d+/);
     await expect(sec().locator('.bb-bar')).toBeVisible();
     await expect(sec().locator('.bb-gates')).toBeHidden();
     await sec().locator('.bb-misshd').click();
