@@ -247,21 +247,26 @@ function sinkPrefetch_(spec, req, nowMs) {
     var tenant = prop_(BLD.PROP.TENANT_ID);
     if (!tenant || !spec) return;
     var f = (req && req.fields && typeof req.fields === 'object') ? req.fields : {};
+    var tStep = Date.now();
+    // 3 Dec 2026 (live 15:28: a check save spent 13.4 s here and the named reads added up to 3.9 s): each part is timed.
+    var step = function (name) { var n = Date.now(); timing_(name, n - tStep); tStep = n; };
     if (spec.key === 'check_log') {
       store_readSetting_(TABLES.check_type.file, false);
       store_readSetting_('BLD-check_setting.csv', false);
       if (TABLES.check_field) store_readSetting_(TABLES.check_field.file, false);
       if (req.action === 'add_site' || req.action === 'add_session') store_readOnce_(TABLES.occupancy.file, false);   // who is in which room (site_rooms)
+      step('pf_settings');
     }
     var pre = Object.create(spec);
     pre.lookups = (spec.lookups || []).filter(function (lk) { return lk.file !== spec.file; });
-    if (pre.lookups.length) store_lookups_(pre, tenant, f);
-    if (spec.ageCap) ageCap_(spec, tenant, nowMs, f);
+    if (pre.lookups.length) { store_lookups_(pre, tenant, f); step('pf_lookups'); }
+    if (spec.ageCap) { ageCap_(spec, tenant, nowMs, f); step('pf_age_cap'); }
     // 3 Dec 2026: the band rows and the rooms' dogs a reading is judged against, read before the lock
     if (spec.judgeRow) {
       store_readSetting_(TEMP_BAND_FILE_, false);
       var ps = Date.parse(f.period_start || '');
       tempYoungest_(tenant, store_isoOf_(isNaN(ps) ? new Date(nowMs) : new Date(ps)).slice(0, 10));
+      step('pf_judge');
     }
   } catch (e) { /* only a speed-up: the save inside the lock reads what it needs */ }
   timing_('prefetch', Date.now() - t0);
