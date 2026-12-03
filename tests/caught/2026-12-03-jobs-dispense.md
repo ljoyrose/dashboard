@@ -1,0 +1,1 @@
+| 3 Dec 2026 | A wormer entered on the dog card left the parasites job late, because the job only counted job records, not doses | "a wormer given on the dog card ticks the parasites job for that dog and day: not late any more @regression @live" (tests/mocked/cdhub-jobs-dispense.spec.js) |

@@ -2336,7 +2336,7 @@ function dmyShort(iso){ return BLDDates.long(iso||''); }
    A tap opens that dog's month calendar for the job (BLDJobCal: the Compliance look, < > months, a year jump, each day
    with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
 var DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''};   /* the open calendar: one dog, one job, a month or a year */
-function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],today:todayISO(),esc:esc,dmy:ukDate}; }
+function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],records:{dispense:T['BLD-dispense.csv']||[]},today:todayISO(),esc:esc,dmy:ukDate}; }   /* doses count for the parasites and medicine jobs (3 Dec 2026) */
 /* THE DOG CARD'S JOBS, GROUPED (the owner approved the design 2 Dec 2026, artifact "Dog Card Jobs"): one section with a
    Grouped / One by one switch. Grouped is the default: "Every day" groups with a 14-day strip per job (done, concern, not
    here, missed), its latest concern, and Year view / Month; then "Repeating jobs" grouped by check_type.group, each group

@@ -65,12 +65,32 @@
 
   /** London day -> {dogs:{id:1}, n, lines:[{by, at}]} for every done record of this job (all its versions and copies).
       A round row counts each dog in covered_ids. A dog marked not here, not done or missed on that row does not count. */
+  /* Doses count for the jobs kept in BLD-dispense (3 Dec 2026: a wormer given on the dog card ticks the parasites job): each live
+     dose (Due.ownRows: not replaced, removed, not given or a copy of a job record) is one record of that job for its dog, on the
+     day given. v.records.dispense (or v.dispense) holds the rows; none = the job records only, as before. Cached per rows. */
+  var OWN = { src: null, n: -1, types: null, logs: null, ln: -1, out: null };
+  function withDoses(v) {
+    var logs = v.logs || [], disp = (v.records && v.records.dispense) || v.dispense || [];
+    if (!disp.length || !Due.ownRows) return logs;
+    if (OWN.src === disp && OWN.n === disp.length && OWN.types === v.types && OWN.logs === logs && OWN.ln === logs.length) return OWN.out;
+    var extra = [], seen = {};
+    (v.types || []).forEach(function (t) {
+      var table = t && Due.ownKey(t); if ((table !== 'dispense' && table !== 'parasites') || seen[t.type_key]) return; seen[t.type_key] = 1;
+      Due.ownRows({ dispense: disp }, table).forEach(function (r) {
+        var d = String(r.given_on || '').slice(0, 10); if (!r.subject_id || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+        extra.push({ id: 'dose:' + (r.id || ''), check_type_id: t.id, subject_id: r.subject_id, outcome: 'ok', happened_at: d + 'T12:00:00Z',
+          taken_by: r.given_by || '', note: [r.product, r.dose_volume].filter(Boolean).join(' '), how_recorded: 'dose' });
+      });
+    });
+    OWN = { src: disp, n: disp.length, types: v.types, logs: logs, ln: logs.length, out: extra.length ? logs.concat(extra) : logs };
+    return OWN.out;
+  }
   function days(v, key) {
-    var ids = {}, replaced = {}, out = {};
+    var ids = {}, replaced = {}, out = {}, logs = withDoses(v);
     var group = familyFor(v, key);
     (group.length ? group : (v.types || []).filter(function (r) { return r.type_key === key; })).forEach(function (r) { ids[r.id] = 1; });
-    (v.logs || []).forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
-    (v.logs || []).forEach(function (l) {
+    logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
+    logs.forEach(function (l) {
       if (!ids[l.check_type_id] || replaced[l.id] || SKIP[l.outcome] || String(l.how_recorded || '') === 'owner_note') return;
       var d = Due.londonDate(l.happened_at || l.taken_at); if (!d) return;
       var x = out[d] = out[d] || { dogs: {}, dogN: {}, n: 0, lines: [] };
@@ -473,7 +493,7 @@
      has no every_days, so it showed as a daily line "Dog note today not yet" (2 Dec 2026). Kept out of the daily lines. */
   var NOTE_TYPES = { dognote: 1, litternote: 1 };
   function dogIndex(v) {
-    var logs = v.logs || [];
+    var logs = withDoses(v);
     if (DIDX.logs === logs && DIDX.n === logs.length && DIDX.types === v.types) return DIDX.out;
     var keyOf = {}, label = {}, every = {}, round = {}, group = {}, since = {}, replaced = {}, dogs = {}, any = {};
     (v.types || []).forEach(function (t) {
