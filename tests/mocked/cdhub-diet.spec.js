@@ -42,7 +42,7 @@ async function amend(card) {
 
 const KIBBLE = ['d1,t,sub-x1,Pretend kibble,120,2,no chicken,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z'];
 
-test('the card shows one diet line; Amend shows the diet with its history and the grams hint @regression @live', async ({ page, guard }) => {
+test('the card shows one diet line; Amend shows the diet with its history and the grams hint @live', async ({ page, guard }) => {
   const { card } = await open(page, guard, KIBBLE.concat(['d0,t,sub-x1,Old food,100,2,,2026-10-01,,,,Staff A,2026-10-01T08:00:00Z']));
   await expect(card.locator('[data-k="diet"]')).toHaveText('Food: Pretend kibble · 120g × 2');
   const f = await amend(card);
@@ -56,7 +56,7 @@ test('the card shows one diet line; Amend shows the diet with its history and th
   await expect(f.locator('[data-k="diet-row"]')).toHaveCount(2);
 });
 
-test('Save diet sends one new row from its date and the card line changes; nothing is overwritten @regression @live', async ({ page, guard }) => {
+test('Save diet sends one new row from its date and the card line changes; nothing is overwritten @live', async ({ page, guard }) => {
   const { st, card } = await open(page, guard, KIBBLE);
   const f = await amend(card);
   await f.locator('input[name=grams]').fill('130');
@@ -96,7 +96,7 @@ test('no weight: no grams hint', async ({ page, guard }) => {
   await expect(f.locator('[data-k="diet-hint"]')).toHaveText('');
 });
 
-test('Remove diet sends a new row with a reason; the line goes and the history keeps both @regression @live', async ({ page, guard }) => {
+test('Remove diet sends a new row with a reason; the line goes and the history keeps both @live', async ({ page, guard }) => {
   const { st, card } = await open(page, guard, KIBBLE);
   const f = await amend(card);
   page.once('dialog', (d) => d.accept());
