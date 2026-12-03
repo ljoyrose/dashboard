@@ -404,7 +404,11 @@
           maxIn.value = got.max; minIn.value = got.min; form.hidden = false;
           setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.' + (held ? ' After Save you can keep the photo as a spot check.' : ''), 'good');
           check();
-        }, function (why) { stopCam = null; setMsg(camMsg, why, 'warn'); form.hidden = false; minIn.focus(); },
+        }, function (why) {
+          stopCam = null; setMsg(camMsg, why, 'warn'); form.hidden = false;
+          // move to MIN only when nothing is being typed yet: the camera can fail while staff already type in a box
+          if (!form.contains(document.activeElement) && !maxIn.value && !minIn.value) minIn.focus();
+        },
         function (s) { setMsg(camMsg, s); }, ev ? function (video) { held = ev.grab(video); } : null);
       });
     }
