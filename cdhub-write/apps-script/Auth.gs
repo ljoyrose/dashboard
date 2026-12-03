@@ -167,7 +167,9 @@ function authSaver_(req) {
       else throw (e && e.code === 'GOOGLE_UNREACHABLE') ? e : err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.');
     }
     if (owner) return owner;
-    if (expired && !req.code) throw expired;   // a run-out sign-in is never "not an owner": sign in again (a code sent too is used, as before)
+    // a run-out sign-in is never "not an owner": sign in again. Never the staff code sent with it either (the owner,
+    // 3 Dec 2026: an owner device whose sign-in has ended must never save as a staff code); the entry is kept.
+    if (expired) throw expired;
     if (!req.code) throw err_('GOOGLE_NOT_OWNER', 'This Google account is not on the owner list. Enter your staff code. Nothing was saved.');
     AUTH_VIA_CODE_ = true;   // Google answered "not an owner": the code is used, and the answer says so (saved_via)
   }

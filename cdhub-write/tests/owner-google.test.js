@@ -70,6 +70,14 @@ test('a run-out or no-longer-valid Google sign-in is answered "sign in again", n
   assert.ok(!Object.keys(env2.cache).some((k) => k.indexOf('gtok:') === 0), 'nothing kept for a run-out sign-in');
 });
 
+test('a run-out Google sign-in sent with a staff code never saves under that code: sign in again, nothing saved', () => {
+  const env = env0();
+  const before = env.text('BLD-area_reading.csv');
+  const r = save(env, req(env, { google_token: 'fake-token-not-a-real-token-000006' }));   // req carries the staff code
+  assert.equal(r.code, 'GOOGLE_SIGNIN_EXPIRED');
+  assert.equal(env.text('BLD-area_reading.csv'), before, 'nothing saved under the staff code');
+});
+
 test('a Google account that is really not an owner is still "not on the owner list"', () => {
   const env = env0();
   assert.equal(save(env, noCode(env, { google_token: STRANGER_TOKEN })).code, 'GOOGLE_NOT_OWNER');
