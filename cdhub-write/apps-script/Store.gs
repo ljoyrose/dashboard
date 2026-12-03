@@ -43,15 +43,27 @@ function store_findOne0_(title) {
   return f;
 }
 var FIND_KEEP_S_ = 21600;
+// TRUSTED FOR 10 MINUTES (3 Dec 2026, owner yes via the overseer; live V32: warm saves searched no folder, yet finding files
+// still took 1.7-2.7 s, the name-and-bin check on each remembered file). A file that passed that check is trusted for
+// FIND_TRUST_S_ without asking Drive again: a light stand-in knows its id, name and type and fetches the file only when a
+// step needs more. If the next full check finds the file renamed, binned or gone, a warning names the table and lists the
+// saves that used it while trusted (?status=1 sheetWarnings), so they can be found and moved. The warm-up always checks.
+var FIND_TRUST_S_ = 600, FIND_FULL_CHECK_ = false, FIND_RIDS_ = [];
 function store_findOne1_(title) {
   var cache = null, key = 'fileid:' + title;
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   var known = cache ? cache.get(key) : null;
+  if (known && !FIND_FULL_CHECK_) {
+    var t = null;
+    try { t = JSON.parse(cache.get('filetrust:' + title) || 'null'); } catch (e) { t = null; }
+    if (t && t.id === known) { store_trustUse_(cache, title); return store_lazyFile_(t.id, title, t.mime || ''); }
+  }
   if (known) {
     try {
       var f = DriveApp.getFileById(known);
-      if (f.getName() === title && !f.isTrashed()) return f;
+      if (f.getName() === title && !f.isTrashed()) { store_trustFile_(cache, title, f); return f; }
     } catch (e) { /* gone or unreadable: search again */ }
+    store_fileMoved_(cache, title);   // the remembered file is not there under this name any more
   }
   if (SAVE_TIMING_) SAVE_TIMING_.files_searched = (SAVE_TIMING_.files_searched || 0) + 1;
   var it = store_folder_().getFilesByName(title), found = [];
@@ -59,8 +71,55 @@ function store_findOne1_(title) {
   if (found.length > 1) {
     throw err_('DUPLICATE_TITLE', 'There are two files called ' + title + ' in the folder. ' + OwnerName_() + ' needs to rename one before saving can use it.');
   }
-  if (found.length) store_rememberFile_(title, found[0], cache);
+  if (found.length) { store_rememberFile_(title, found[0], cache); store_trustFile_(cache, title, found[0]); }
   return found.length ? found[0] : null;
+}
+/** Starts (or renews) a trusted window for a file that just passed the full check. */
+function store_trustFile_(cache, title, f) {
+  if (!cache) return;
+  try { cache.put('filetrust:' + title, JSON.stringify({ id: f.getId(), mime: f.getMimeType() }), FIND_TRUST_S_); cache.remove('filetrustlog:' + title); } catch (e) { /* only a speed-up */ }
+}
+/** Notes which request used a trusted file, so a later "renamed or binned" warning can list it. */
+function store_trustUse_(cache, title) {
+  if (!cache || !FIND_RIDS_.length) return;
+  try {
+    var k = 'filetrustlog:' + title, list = JSON.parse(cache.get(k) || '[]');
+    FIND_RIDS_.forEach(function (r) { if (r && list.indexOf(r) < 0) list.push(r); });
+    cache.put(k, JSON.stringify(list.slice(-50)), FIND_TRUST_S_ * 3);
+  } catch (e) { /* only a note */ }
+}
+/** The remembered file was renamed, binned or is gone: keep a warning with the requests that used it while trusted. */
+function store_fileMoved_(cache, title) {
+  var ids = [];
+  try { ids = JSON.parse((cache && cache.get('filetrustlog:' + title)) || '[]'); } catch (e) { ids = []; }
+  try { if (cache) { cache.remove('filetrust:' + title); cache.remove('filetrustlog:' + title); } } catch (e) { /* fine */ }
+  try {
+    var p = PropertiesService.getScriptProperties(), list = JSON.parse(p.getProperty('FILE_MOVED_WARNINGS') || '[]');
+    list.push({ file: title, at: new Date().toISOString(), request_ids: ids });
+    p.setProperty('FILE_MOVED_WARNINGS', JSON.stringify(list.slice(-10)));
+  } catch (e) { Logger.log('file moved: ' + title); }
+}
+/** The warnings above, for ?status=1 (newest last). */
+function fileMovedWarnings_() {
+  try {
+    return JSON.parse(PropertiesService.getScriptProperties().getProperty('FILE_MOVED_WARNINGS') || '[]').map(function (w) {
+      return { file: w.file, at: w.at, request_ids: w.request_ids || [], message: w.file + ' was renamed, moved to the bin or removed. Saves that used it in the 10 minutes before this was seen: ' + ((w.request_ids || []).length ? w.request_ids.join(', ') : 'none') + '. Check them in that file.' };
+    });
+  } catch (e) { return []; }
+}
+/** A trusted file without a Drive call: id, name and type known; anything else fetches the real file once. */
+function store_lazyFile_(id, title, mime) {
+  var real = null, get = function () { return real || (real = DriveApp.getFileById(id)); }, o = {
+    getId: function () { return id; }, getName: function () { return title; },
+    getMimeType: function () { return mime || get().getMimeType(); }
+  };
+  // every other method of a Drive file goes to the real file (fetched once, on first use)
+  ['addCommenter', 'addEditor', 'addViewer', 'getAs', 'getBlob', 'getDateCreated', 'getDescription', 'getDownloadUrl', 'getEditors', 'getLastUpdated',
+    'getOwner', 'getParents', 'getSharingAccess', 'getSharingPermission', 'getSize', 'getThumbnail', 'getUrl', 'getViewers', 'isStarred', 'isTrashed',
+    'makeCopy', 'moveTo', 'removeEditor', 'removeViewer', 'setContent', 'setDescription', 'setName', 'setSharing', 'setStarred', 'setTrashed'].forEach(function (m) {
+    o[m] = function () { var f = get(); return f[m].apply(f, arguments); };
+  });
+  return o;
 }
 /** Remember where a title's file is. Only a speed-up: a failure to remember changes nothing. */
 function store_rememberFile_(title, file, cache) {

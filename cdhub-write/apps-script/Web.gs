@@ -33,6 +33,7 @@ function doPost(e) {
     if (big && body.indexOf('"dog_photo"') < 0 && body.indexOf('"file_add"') < 0) throw err_('BAD_REQUEST', 'That request was too large.');
     var req;
     try { req = JSON.parse(body); } catch (x) { throw err_('BAD_REQUEST', 'That request was not understood.'); }
+    FIND_RIDS_ = req && typeof req === 'object' ? [String(req.request_id || '')].concat(Array.isArray(req.items) ? req.items.map(function (it) { return String((it && it.request_id) || ''); }) : []).filter(Boolean) : [];   // Store.gs TRUSTED FOR 10 MINUTES
     if (big && (!req || (req.action !== 'dog_photo' && req.action !== 'file_add'))) throw err_('BAD_REQUEST', 'That request was too large.');
     // 27 Nov 2026 (saves such as a gallery link_end took 19-60 s and left no timing): every action answered below,
     // before sinkHandle_, is timed too, under table 'action:<name>' (numbers and the action name only).
@@ -117,7 +118,7 @@ function doGet(e) {
     body.lastReadTimings = lastTimings_('save:read_timings');
     try { body.lastWarm = JSON.parse(CacheService.getScriptCache().get('save:warm') || 'null'); } catch (e) { body.lastWarm = null; }   // the save warm-up's last run (Admin.gs 9): counts and ms only   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
-    body.sheetWarnings = sheetFilterWarnings_();   // tables seen with a filter on, which slows every save (1 Dec 2026)
+    body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
   }
   // GET NEVER WRITES (2 Dec 2026, staff-codes audit: a plain GET on the /exec address, from a link preview, a browser or a
