@@ -6918,10 +6918,15 @@ function hubBoxDraw(){
  if(!box){ if(!document.body) return; box=document.createElement('div'); box.id='hub-outbox'; box.setAttribute('role','status'); box.setAttribute('aria-live','polite'); document.body.insertBefore(box,document.body.firstChild); }
  var items=hubList(HUB_BOX), rf=hubList(HUB_REFUSED), now=Date.now();
  var fresh=items.filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; }), old=items.length-fresh.length, h='', signIn=fresh.length&&!hubCanSend();
- if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+'>'+fresh.length+(hubStop?' paused. ':'')+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':'')+'</span>'
+ /* HELD, NOT "PAUSED" (the owner 3 Dec 2026: after Stop sending the bar still said "1 paused. not sent yet" with Stop sending
+    still there, so it looked as if stopping did nothing). Stopped: say it is held here until Send now, and offer only that. */
+ var held=hubStop&&fresh.length;
+ if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+(held?' data-outbox-held':'')+'>'
+  +(held?fresh.length+' held on this phone, not sent. Press Send now when ready.'
+   :fresh.length+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':''))+'</span>'
   +(fresh.length?'<span class="mut" data-outbox-what>'+esc(hubWhatWaits(fresh,now))+'</span>':'')
   +(fresh.length?'<button type="button" class="btn" data-outbox-send>'+(hubFlushing&&!hubStop?'Sending…':'Send now')+'</button>':'')
-  +'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button></div>';
+  +(hubStop?'':'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button>')+'</div>';
  if(SINK_URL_STALE) h+='<div class="hob-row"><span data-outbox-url-fixed>This device had an old save address. Saves now go to the address in Drive; anything waiting goes there too.</span></div>';
  if(hubCodeWho&&hubCodeWhy==='refused') h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in was not accepted as the owner. Sign out and in again, or tell the owner.</span></div>';
  else if(hubCodeWho&&hubSignInEnded()) h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in has ended. Sign in again to save as yourself.</span></div>';

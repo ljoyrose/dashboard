@@ -240,7 +240,7 @@ test('Send now sends the kept round taps as one list, not one at a time @regress
     hubBoxDraw();
   }, SINK);
   const bar = page.locator('#hub-outbox');
-  await expect(bar.locator('[data-outbox-waiting="3"]')).toContainText('not sent yet');
+  await expect(bar.locator('[data-outbox-waiting="3"]')).toContainText('held on this phone, not sent');   // stopped (3 Dec 2026 wording)
   await bar.locator('[data-outbox-send]').click();
   await expect(bar).toBeHidden();
   expect(sent.map((b) => b.action), urls.join('\n')).toEqual(['add_many']);
@@ -778,7 +778,7 @@ test('a kept Present tap is sent before old entries are looked up in the records
 test('the top line says what is waiting and for how long', async ({ page }) => {
   await page.goto('cdhub/');
   await page.evaluate(([a, b]) => { localStorage.setItem('cdhub.outbox', JSON.stringify([a, b])); hubStop = true; hubBoxDraw(); }, [PRESENT('cd-present-000002', 22), PRESENT('cd-present-000003', 3)]);
-  await expect(page.locator('#hub-outbox [data-outbox-waiting="2"]')).toContainText('2 paused.');
+  await expect(page.locator('#hub-outbox [data-outbox-waiting="2"]')).toContainText('2 held on this phone, not sent.');   // 3 Dec 2026: was "2 paused."
   await expect(page.locator('#hub-outbox [data-outbox-what]')).toHaveText('Round: present / not here ×2 · waiting 22 min');
 });
 
@@ -828,4 +828,43 @@ test('kept entries are tried every 30 seconds while the page is shown', async ({
   await page.clock.runFor(31000);
   await expect.poll(() => sent.length).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
+
+// 3 Dec 2026 (the owner pressed Stop sending; the bar still said "1 paused. not sent yet" and still offered Stop sending, so
+// it looked as if nothing had stopped). Stopped: the entry is held on the phone, only Send now is offered, nothing is lost.
+test('stop sending: the bar says the entry is held on this phone and offers only Send now, which still delivers it @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
+  rooms(guard.world);
+  let reachable = false;
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    if (body.code && !reachable) return route.abort('failed');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer(body)) });
+  });
+  await page.goto('cdhub/');
+  await page.evaluate((url) => { DASH_CONFIG.cdhub.saveScriptUrl = url; }, SINK);
+  await page.locator('#signinbtn').click();
+  await tabClick(page, '#nav button[data-go="dogs"]');
+  const card = page.locator('.dc[data-dog="sub-test-pup-1"]');
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Place' }).click();
+  await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
+  const dlg = page.getByRole('dialog', { name: 'Staff code' });
+  await dlg.getByLabel('Your staff code').fill('river-staff-441');
+  await dlg.getByRole('button', { name: 'Use this code' }).click();
+
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-waiting="1"]')).toBeVisible();
+  await expect(bar.locator('[data-outbox-stop]')).toBeVisible();   // while it is trying, Stop sending is there
+  await bar.locator('[data-outbox-stop]').click();
+  await expect(bar.locator('[data-outbox-held]')).toHaveText('1 held on this phone, not sent. Press Send now when ready.');
+  await expect(bar.locator('[data-outbox-stop]')).toHaveCount(0);
+  await expect(bar.locator('[data-outbox-send]')).toHaveText('Send now');
+  await expect(bar.locator('[data-outbox-what]')).toBeVisible();   // what waits, and since when, still shown
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(1);   // held, never dropped
+
+  reachable = true;
+  await bar.locator('[data-outbox-send]').click();
+  await expect(bar).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
 });
