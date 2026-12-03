@@ -1,0 +1,1 @@
+| 3 Dec 2026 | Dog cards were taller than needed: Amend could drop under the name and the colour sat on a line of its own | "Dog card: Amend on the name row, the colour on the age line, the room and Move on one line, on a phone and a tablet @regression @live" (tests/mocked/cdhub-dog-card-one-line.spec.js) |

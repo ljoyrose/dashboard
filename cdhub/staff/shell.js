@@ -13,7 +13,7 @@
   'use strict';
   var CODE_KEY = 'bld.device.code', SCAN_PREFIX = 's/', SETUP_PREFIX = 'setup=', JOIN_PREFIX = 'join=', JOIN_URL = '&url=', TAG_RE = /^[A-Z2-9]{4,12}$/;
   var LAZY = {
-    jobs: { files: ['lib/due.js', '../checks/checks.js', '../med-course.js', 'modules/jobs/module.js'] },
+    jobs: { files: ['lib/due.js', '../checks/checks.js', '../med-course.js', '../meds-rows.js', 'modules/jobs/module.js'] },
     report: { files: ['lib/due.js', '../checks/checks.js', 'modules/jobs/module.js'] },
     moves: { files: ['lib/scan.js', 'modules/moves.js'] },
     where: { files: ['modules/moves.js', 'modules/where.js'] },
@@ -191,6 +191,8 @@
   function guard(r) {
     /* 22 Nov 2026: a run-out sign-in never switches the tab to codes. The library has already renewed it once and sent
        again; NO_CODE here means Google could not renew it quietly, so ask to sign in again, nothing else. */
+    // 3 Dec 2026: the script now says GOOGLE_SIGNIN_EXPIRED for a run-out sign-in: sign in again, never "type your staff code"
+    if (r && r.ok === false && r.code === 'GOOGLE_SIGNIN_EXPIRED') { ownerNote = 'Your Google sign-in ran out. Sign in with Google again; nothing typed is lost.'; return r; }
     if (r && r.ok === false && r.code === 'NO_CODE' && !storeGet(CODE_KEY) && BLDSave.ownerExpired && BLDSave.ownerExpired()) {
       ownerNote = 'Your Google sign-in ran out. Sign in with Google again; nothing typed is lost.'; return r;
     }

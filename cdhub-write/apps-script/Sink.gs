@@ -257,6 +257,12 @@ function sinkPrefetch_(spec, req, nowMs) {
     pre.lookups = (spec.lookups || []).filter(function (lk) { return lk.file !== spec.file; });
     if (pre.lookups.length) store_lookups_(pre, tenant, f);
     if (spec.ageCap) ageCap_(spec, tenant, nowMs, f);
+    // 3 Dec 2026: the band rows and the rooms' dogs a reading is judged against, read before the lock
+    if (spec.judgeRow) {
+      store_readSetting_(TEMP_BAND_FILE_, false);
+      var ps = Date.parse(f.period_start || '');
+      tempYoungest_(tenant, store_isoOf_(isNaN(ps) ? new Date(nowMs) : new Date(ps)).slice(0, 10));
+    }
   } catch (e) { /* only a speed-up: the save inside the lock reads what it needs */ }
   timing_('prefetch', Date.now() - t0);
 }
@@ -297,6 +303,7 @@ function sinkHandle_(req) {
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
   if (SAVE_TIMING_) SAVE_TIMING_.table = spec.key;
+  if (spec.key === 'occupancy') tempYoungestForget_(todayLondon_(now));   // a room move: the next reading counts the rooms' dogs again
   return result;
 }
 
@@ -434,6 +441,7 @@ function sinkHandleMany_(req, now, nowMs) {
     flushStaged_();
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn ? tIn - tLock : 0); timing_('work', tIn ? Date.now() - tIn : 0);
+  if (todo.some(function (i) { return items[i] && items[i].table === 'occupancy'; })) tempYoungestForget_(todayLondon_(now));   // room moves: count again
   // 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many' and no write, so nobody could tell which table or how
   // long the one append took): the list keeps table 'add_many' and also names the tables its items went to.
   if (SAVE_TIMING_) { SAVE_TIMING_.table = 'add_many'; SAVE_TIMING_.items = items.length; if (manyTables.length) SAVE_TIMING_.item_tables = manyTables.join(','); }
@@ -778,6 +786,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var row = buildRow_(spec, v.clean, {
     rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', role: who.role, correctsId: correctsId
   });
+  if (spec.judgeRow) { var tJudge = Date.now(); spec.judgeRow(row, { tenant: tenant }); timing_('judge', Date.now() - tJudge); }
 
   if (!needPending) {
     // a form's answers go in first: if the check_log row then fails, the answers point at no record and are never

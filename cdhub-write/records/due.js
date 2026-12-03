@@ -36,7 +36,7 @@
   var GONE_STATE = { sold: 1, collected: 1, deceased: 1 };
   var OCCUPIED_KEY = { daily_clean: 1, isolation_clean: 1, iso_clean: 1 };
   var ROOM_ONLY_KEY = { deep_clean: 1, room_disinfected: 1, full_clean: 1, room_emptied: 1 };
-  var OWN_TABLE = { weight: 'weight', weighing: 'weight', weights: 'weight', weight_condition: 'weight', 'weight and condition': 'weight', medicine: 'dispense', medicines: 'dispense', meds: 'dispense', dispense: 'dispense', vaccination: 'vaccination', vaccinations: 'vaccination', vaccine: 'vaccination', microchip: 'microchip', microchips: 'microchip' };
+  var OWN_TABLE = { weight: 'weight', weighing: 'weight', weights: 'weight', weight_condition: 'weight', 'weight and condition': 'weight', medicine: 'dispense', medicines: 'dispense', meds: 'dispense', dispense: 'dispense', parasites: 'parasites', parasite: 'parasites', vaccination: 'vaccination', vaccinations: 'vaccination', vaccine: 'vaccination', microchip: 'microchip', microchips: 'microchip' };
 
   function ruleRow(rules, key, day) {
     var best = null;
@@ -153,10 +153,26 @@
     var lab = String(job.label || '').trim().toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
     return OWN_TABLE[lab] || '';
   }
+  /* A job kept in BLD-dispense (3 Dec 2026): the medicine job counts every live dose; the parasites job the doses of a wormer,
+     flea or tick product (BLDMedRows.parasiteProduct, when the page has it). Not counted: a dose replaced by an Amend (another
+     row's corrects_id), a Remove (end_reason), a course dose not given, and a copy of a job record (its note names a clg- id:
+     the job record itself counts). Other tables pass through. */
+  var COPY_RE = /\bclg-(?=[a-z0-9-]*\d)[a-z0-9-]+/i;
+  function ownRows(records, table) {
+    records = records || {};
+    if (table !== 'dispense' && table !== 'parasites') return records[table] || [];
+    var all = records.dispense || [], gone = {}, MR = typeof BLDMedRows !== 'undefined' ? BLDMedRows : null;
+    all.forEach(function (r) { if (r && String(r.corrects_id || '').trim()) gone[String(r.corrects_id).trim()] = 1; });
+    return all.filter(function (r) {
+      if (!r || gone[String(r.id || '').trim()] || String(r.end_reason || '').trim() || String(r.outcome || '').trim() === 'not_given') return false;
+      if (COPY_RE.test(String(r.note || ''))) return false;
+      return table === 'dispense' || !!(MR && MR.parasiteProduct && MR.parasiteProduct(r.product));
+    });
+  }
   function ownDate(table, row) {
     if (!row || ymd(row.voided_on)) return '';
     if (table === 'weight') return ymd(row.performed_on || row.on || row.taken_at);
-    if (table === 'dispense' || table === 'vaccination') return ymd(row.given_on || row.performed_on);
+    if (table === 'dispense' || table === 'parasites' || table === 'vaccination') return ymd(row.given_on || row.performed_on);
     if (table === 'microchip') return ymd(row.fitted_on || row.implanted_on || row.chipped_on || row.registered_on || row.performed_on || row.given_on || row.from_date);
     return '';
   }
@@ -708,7 +724,7 @@
       return fromDay(start, target.since || (target.litter_id ? target.born : '') || (target.subject_id ? target.dob : ''));
     }
     function foldOwn(j) {
-      var table = ownKey(j), rows = records[table] || [];
+      var table = ownKey(j), rows = ownRows(records, table);
       if (!table || !rows.length) return;
       if (perDogSite(j) && target.dogs) {
         var m = dogDone[j.type_key] = dogDone[j.type_key] || {};
@@ -874,5 +890,5 @@
     });
   }
 
-  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
+  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
 }));

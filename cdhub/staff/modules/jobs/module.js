@@ -119,6 +119,8 @@
       /* a weights-table row is a done for the weight jobs (Weight, Weight and condition); not readable = judged from job records only */
       var dueOpts = { rules: rules, settings: settings };
       if (v[10] && v[10].ok) dueOpts.records = { weight: v[10].rows || [] };
+      /* doses (3 Dec 2026): a dose given counts for the medicine job, a wormer, flea or tick dose for the parasites job (BLDDue.ownRows) */
+      if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; }
       var today0 = c.today();
       function rule(key, typeKey, day) {
         function pick(k) {
@@ -710,7 +712,7 @@
         var msg = h('div', { class: 'msg', role: 'status' });
         var name = labelOf[m.dog] || ((d.subjects.filter(function (x) { return x.id === m.dog; })[0]) || {}).label || 'Dog';
         function save(outcome, why, btn) {
-          var f = { subject_id: m.dog, given_on: today, product: m.c.product, dose_volume: m.c.dose_volume, route: m.c.route || '', source: 'staff phone',
+          var f = { subject_id: m.dog, given_on: today, product: m.c.product, dose_volume: m.c.dose_volume, route: String(m.c.route || '').toLowerCase(), source: 'staff phone',
             course_id: m.root, planned_at: m.s.at, outcome: outcome };
           if (why) f.outcome_reason = why;
           if (m.c.prescription_id) f.prescription_id = m.c.prescription_id;

@@ -1,0 +1,1 @@
+| 3 Dec 2026 | A dose added or amended on the dog card saved its route as "Oral" while imported rows hold "oral", so a filter on the exact text missed hub doses | "a dose added on the dog card saves its route in lowercase, as imported rows do, and the card shows it capitalised @regression @live" (tests/mocked/cdhub-meds-entry.spec.js) |
