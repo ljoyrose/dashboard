@@ -122,8 +122,13 @@ function authOwnerGoogle_(token) {
   var info = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
   var infoCode = info.getResponseCode();
   if (infoCode !== 200 && infoCode !== 400) throw err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.');
+  // 3 Dec 2026 (the owner's correction was answered "not on the owner list. Enter your staff code" at 15:35): Google says
+  // 400 for a sign-in that has run out or is no longer valid. That is not "not an owner": it is "sign in again". Not kept.
+  var ended = err_('GOOGLE_SIGNIN_EXPIRED', 'Your Google sign-in has ended. Sign in again. Nothing was saved; it is kept and goes by itself once you do.');
+  if (infoCode === 400) throw ended;
   if (infoCode === 200) {
     var t = JSON.parse(info.getContentText() || '{}'), left = parseInt(t.expires_in, 10);
+    if ((t.aud === clientId || t.azp === clientId) && !(left > 0)) throw ended;
     if ((t.aud === clientId || t.azp === clientId) && left > 0) {
       ttl = Math.max(1, Math.min(300, left));
       var about = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress%2CdisplayName)',
@@ -145,7 +150,8 @@ function authOwnerGoogle_(token) {
 
 /**
  * Who is saving? An owner's Google sign-in (google_token) when it checks out, otherwise the staff code as before.
- * @throws err_ GOOGLE_NOT_OWNER when only a Google sign-in was sent and it is not an owner's; otherwise authStaff_'s errors
+ * @throws err_ GOOGLE_NOT_OWNER when only a Google sign-in was sent and it is not an owner's; GOOGLE_SIGNIN_EXPIRED when it has run out
+ *         or is no longer valid (3 Dec 2026); otherwise authStaff_'s errors
  */
 var AUTH_VIA_CODE_ = false;   // set when a page sent a Google sign-in but the save went under its staff code
 function authSaver_(req) {
@@ -154,9 +160,16 @@ function authSaver_(req) {
   if (tok && prop_(BLD.PROP.HUB_CLIENT_ID)) {
     var owner = null;
     // a failed check never falls back to the code (1 Dec 2026): the page keeps the save and sends it again
+    var expired = null;
     try { owner = authOwnerGoogle_(tok); }
-    catch (e) { throw (e && e.code === 'GOOGLE_UNREACHABLE') ? e : err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.'); }
+    catch (e) {
+      if (e && e.code === 'GOOGLE_SIGNIN_EXPIRED') expired = e;
+      else throw (e && e.code === 'GOOGLE_UNREACHABLE') ? e : err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.');
+    }
     if (owner) return owner;
+    // a run-out sign-in is never "not an owner": sign in again. Never the staff code sent with it either (the owner,
+    // 3 Dec 2026: an owner device whose sign-in has ended must never save as a staff code); the entry is kept.
+    if (expired) throw expired;
     if (!req.code) throw err_('GOOGLE_NOT_OWNER', 'This Google account is not on the owner list. Enter your staff code. Nothing was saved.');
     AUTH_VIA_CODE_ = true;   // Google answered "not an owner": the code is used, and the answer says so (saved_via)
   }

@@ -19,10 +19,14 @@
     return /\b(parasite|flea|wormer|worming|tick)\b/.test(both);
   }
 
+  /* Parasite control products (wormers, flea and tick), one list for both uses below. */
+  var PARASITE_RE = /\b(moxiclear|panacur|drontal|frontline|milprazon|milbemax|prazitel|veloxa|wormer|worming|flea|tick|nexgard|bravecto|simparica|advantage|advocate)\b/;
+  /** A wormer, flea or tick product: routine parasite control (3 Dec 2026: the dose form fills its reason). */
+  function parasiteProduct(product) { return PARASITE_RE.test(str(product).toLowerCase()); }
   /** A drug given for a vet procedure (anaesthetic, sedation, euthanasia), not a medicine the kennel gives. */
   function procedureDrug(product, note) {
     var s = (str(product) + ' ' + str(note)).toLowerCase();
-    if (/\b(moxiclear|panacur|drontal|frontline|milprazon|prazitel|veloxa|wormer|flea|tick|nexgard|bravecto|simparica|advantage|advocate)\b/.test(s)) return false;
+    if (PARASITE_RE.test(s)) return false;
     return /\b(anaesth\w*|sedation|sedative|sedated|euthanas\w*|propofol|medetomidine|dexmedetomidine|butorphanol|buprenorphine|methadone|ketamine|isoflurane|sevoflurane|atipamezole|antisedan|vet procedure)\b/.test(s);
   }
 
@@ -49,5 +53,5 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(to) && /^\d{4}-\d{2}-\d{2}$/.test(day) && to < day;
   }
 
-  return { isMedCheck: isMedCheck, procedureDrug: procedureDrug, doseKey: doseKey, doseEnded: doseEnded, notDoses: notDoses };
+  return { isMedCheck: isMedCheck, procedureDrug: procedureDrug, parasiteProduct: parasiteProduct, doseKey: doseKey, doseEnded: doseEnded, notDoses: notDoses };
 }));
