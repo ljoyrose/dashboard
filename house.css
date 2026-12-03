@@ -114,7 +114,17 @@ header.house-head > .house-row, .house-page.house-page { box-sizing: border-box;
 @media screen and (pointer: coarse), screen and (any-pointer: coarse) {
   html:root :is(.btn, button.pill, a.pill, button.chip, a.chip, .ch, .fbtn, .achip, .more, .undo, .copy, .flagb, .subnav a, .seg button, .vsw button, button.tag, a.tag, .sbox, summary#filterSum, label.date, .chk li button, .picker select, input.find) { min-height: var(--house-btn-phone); }
   html:root :is(.lk, .ico) { min-width: var(--house-btn-phone); min-height: var(--house-btn-phone); height: auto; }
+  /* 2 Dec 2026 (the usability report on every hub): hubs that size their own controls 36px by WIDTH (max-width: 600px) left a
+     touch screen wider than that (a folding phone open, a tablet) at 36px. :not(#hb-t) carries an id's weight, so it lifts a hub's
+     own three-class rule too; only min sizes change, and a mouse keeps the 36px. */
+  html:root :is(.more, a.need, .tick, .stat, input.fin, select.fin, input.txtin, .ask input, .ask select, a.needsmore, details.arch > summary, .fdet > summary, [data-open-row]):not(#hb-t) { min-height: var(--house-btn-phone); }
+  html:root :is(.mark, .opt, .plus, .flagb):not(#hb-t) { min-width: var(--house-btn-phone); min-height: var(--house-btn-phone); }
 }
+/* A fold line (details > summary) is a house tap on every hub (2 Dec 2026: 32px fold lines on Home's bin page). Screen only. */
+@media screen { html:root details > summary:not(#hb-t) { min-height: var(--house-btn); } }
+@media screen and (max-width: 767.98px) { html:root details > summary:not(#hb-t) { min-height: var(--house-btn-phone); } }   /* a phone keeps 44px */
+/* A one-word button or chip ("No", "Bin", a letter) is never narrower than it is tall (2 Dec 2026: 37-41px wide on touch). Screen only. */
+@media screen { .btn, button.chip, a.chip { min-width: var(--house-btn); } }
 /* Meaning buttons (the owner's approved picture, 28 Oct): they REST on their own colour line with their icon in that colour
    (yes / approve / done green; no / redo / delete rose). Hover is the same pale grey fill as every other control, with no coloured
    line (12 Nov 2026). Neutral ones rest on the one control line. --hmc is the meaning colour, set on the button itself. */
@@ -267,6 +277,18 @@ nav.house-tabs [data-slot="8"] { --c: var(--ljr-8-icon); --f: var(--ljr-8-icon);
 .cnt.wide { width: auto; padding: 0 6px; overflow: visible; }
 .cnt:empty, .n:empty { display: none !important; }
 .cnt.need { border-color: var(--house-late); background: transparent; }
+/* A count that is itself a link (2 Dec 2026, the usability report): the ring stays the one 30 x 24 box, drawn by ::before, and the link
+   round it is the house tap (36px, 44px on touch), so a thumb can open what it counts. The tab bar's counts are not links. Screen only. */
+@media screen {
+  a.cnt:not(nav a) { position: relative; z-index: 0; width: auto; height: auto; min-width: var(--house-btn); min-height: var(--house-btn);
+    padding: 0 calc((var(--house-btn) - var(--house-count-w)) / 2 + var(--house-count-pad)); border-style: none; overflow: visible; }
+  a.cnt.wide:not(nav a) { padding: 0 calc((var(--house-btn) - var(--house-count-w)) / 2 + 6px); }
+  a.cnt:not(nav a)::before { content: ""; position: absolute; z-index: -1; box-sizing: border-box; pointer-events: none;
+    top: calc(50% - var(--house-count-h) / 2); bottom: calc(50% - var(--house-count-h) / 2); left: calc((var(--house-btn) - var(--house-count-w)) / 2); right: calc((var(--house-btn) - var(--house-count-w)) / 2);
+    border: var(--house-line) solid; border-color: inherit; border-radius: var(--house-count-r); }
+  a.cnt.broken:not(nav a):not(#hb-a) { background: transparent; }
+  a.cnt.broken:not(nav a)::before { background: var(--house-broken-fill); }
+}
 /* Broken (the owner, 3 Nov 2026; tokens.css K): the black badge, white number (inverted in the dark looks). The same box as the ring, so
    nothing shifts: only the line, fill and words change colour. The one fill a count may have. Pages: DashKit.count in toolkit.js. */
 :is(.cnt, .hm-v, .hk b, .tile .v).broken:not(#hb-a) { border-color: var(--house-broken-fill); background: var(--house-broken-fill); color: var(--house-broken-ink); }
@@ -339,6 +361,10 @@ a.house-go { color: inherit; text-decoration: none; cursor: pointer; }
 @media screen {
   .hm .btn.hm-a { margin-left: auto; }
   .hm .hm-head a.house-go { display: inline-flex; align-items: center; min-height: var(--house-btn); min-width: var(--house-btn); }
+  /* every hub (2 Dec 2026, the usability report): a heading that is a link ("Needs you", a room, a card's title) and a link round a
+     count are a house tap too, not a 21-27px line of text. A hub's own display (flex) is kept; only the height and width grow. */
+  :where(h2, h3, h4) > a:not(.btn, .pill, .chip, .cnt), a.house-go:has(> .cnt), .cardhead > a.house-go { min-height: var(--house-btn); min-width: var(--house-btn); }
+  :where(h2, h3, h4) > a:where(:not(.btn, .pill, .chip, .cnt)), :where(a.house-go:has(> .cnt), .cardhead > a.house-go) { display: inline-flex; align-items: center; }
 }
 .hm-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .hm-row { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 0 6px 12px; border-radius: var(--radius); min-width: 0; }
@@ -351,6 +377,7 @@ a.house-go { color: inherit; text-decoration: none; cursor: pointer; }
 .hm-row[data-kind="today"] { --sc: var(--house-soon); }
 .hm-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .hm-more { align-self: flex-start; color: var(--ink); font-size: var(--fs-small); text-decoration: underline; text-underline-offset: 2px; padding: 4px 0; }
+@media screen { .hm-more { display: inline-flex; align-items: center; min-height: var(--house-btn); } }   /* a house tap at any width (2 Dec 2026: 29px on a mouse or wide touch screen) */
 @media (max-width: 767.98px) { .hm-more { display: inline-flex; align-items: center; min-height: var(--house-btn-phone); } }   /* a phone tap: 44px (17 Nov 2026: 25px) */
 .hm-empty[class], .hm-fail[class] { flex-direction: row; align-items: center; gap: 12px; }
 .hm-fail[class] { flex-direction: column; align-items: flex-start; border-color: var(--house-risk); }
