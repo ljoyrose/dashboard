@@ -506,6 +506,9 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
    name's length). The dog on the left, the two buttons at the right end of every line (under a long name when they do not fit beside
    it); why and Done today go underneath. */
 @media screen{.drow>.herebtns{margin-left:auto}.drow>:not(.herebtns):not(:first-child){flex-basis:100%}.drow>.hsave:empty{display:none}}
+/* 3 Dec 2026 (the owner: no button alone on its own line): on The round the dog's chip gives way so present / not here sit
+   beside it; the chip's words wrap inside it. Its tap stays 44px on a phone. Screen only. */
+@media screen{.drow>.dchip:first-child{flex:1 1 9em;min-width:0;white-space:normal;text-align:left;flex-wrap:wrap}}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}
 .lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
 .lbtrack{display:flex;gap:4px;width:100%}.lbseg{min-width:0;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);padding:0 8px;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
