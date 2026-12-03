@@ -1,0 +1,1 @@
+| 3 Dec 2026 | The round's presence line under a room of 1 dog said "Present: 30 dogs" (the whole round's count) | "The round: the presence line gives this room's count and the round's count, not the round's count alone @regression @live" (tests/mocked/cdhub-round-present-line.spec.js) |

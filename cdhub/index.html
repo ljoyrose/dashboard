@@ -5656,9 +5656,14 @@ function presentNote(date,areaId,sid,state,fixId,m){
  presentLines(date);
  var cur=ROUND[roundKey(date,areaId)]; if(cur&&cur.fix) delete cur.fix[sid];
 }
-function presentLines(date){ var n=presentWaiting(presentGet(date));
- document.querySelectorAll('[data-hsave]').forEach(function(el){ var sid=String(el.getAttribute('data-hsave')||'').split('|')[1]; var d=presentGet(date);
-  if(d.seen[sid]) el.textContent='Present: '+n+' dog'+(n===1?'':'s')+', saves once'; }); }
+/* The presence line under a dog (3 Dec 2026, the owner: "Present: 30 dogs" under a room of 1 read as wrong): this room's
+   dogs marked here, then the whole round's count that is saved together as one row. */
+function presentLines(date){ var d=presentGet(date), n=presentWaiting(d), roomN={};
+ var dogs=function(k){ return k+' dog'+(k===1?'':'s'); };
+ document.querySelectorAll('[data-hsave]').forEach(function(el){ var parts=String(el.getAttribute('data-hsave')||'').split('|'), aid=parts[0], sid=parts[1];
+  if(!d.seen[sid]) return;
+  if(roomN[aid]==null) roomN[aid]=inCabin(aid,date).filter(function(id){ return d.seen[id]==='here'; }).length;
+  el.textContent='This room: '+roomN[aid]+' present · Round: '+dogs(n)+', saved together'; }); }
 async function presentSend(date){
  if(presentTimer){ clearTimeout(presentTimer); presentTimer=null; }
  var d=presentGet(date), ids=Object.keys(d.seen); if(!ids.length) return null;
