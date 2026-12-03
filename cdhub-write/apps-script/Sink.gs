@@ -290,6 +290,7 @@ function sinkHandle_(req) {
     // 20 Nov 2026: a resend that arrived while the first try was still saving waited here; it gets the first answer.
     var inLock = cache.get('rid:' + rid);
     if (inLock) { var dup = JSON.parse(inLock); dup.repeat = true; return dup; }
+    if (req.action === 'correct') sinkLockedNote_(spec, req, tIn - tLock);   // kept before the work, so a run that never finishes still shows
     var r = (req.action === 'add_site' || req.action === 'add_session') ? sinkSiteProcess_(spec, req, who, now, nowMs) : sinkProcess_(spec, req, who, now, nowMs);
     cache.put('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);
     return r;
@@ -581,7 +582,14 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
  * not the whole sheet. A correction, or a table without fastAppend, reads every row as before.
  * Returns {target, tailOnly, fast, tailWanted, file}. Nothing is written.
  */
+// 3 Dec 2026 (live 1.5.3: an owner correction on the 31,285-row temperature log read the whole sheet four times inside the
+// save lock, ran for minutes and 13 other saves got BUSY): a correction on a fastAppend table reads the last rows plus
+// only id, tenant_id and corrects_id of every row, which is all its checks need.
+var CORRECT_COLS_ = ['id', 'tenant_id', 'corrects_id'];
 function appendRead_(spec, req, nowMs) {
+  if (spec.fastAppend && req && req.action === 'correct' && !spec.checkAgainst) {
+    return { target: store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, CORRECT_COLS_), tailOnly: false, fast: true, tailWanted: false, file: spec.file, idsPartial: false };
+  }
   var fast = !!spec.fastAppend && req && req.action === 'add' && !spec.checkAgainst;
   var fields = req && req.fields;
   var tailWanted = fast && !!spec.dupTimeCol && !lateSlot_(spec, fields, nowMs);
@@ -658,7 +666,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var fast = !!spec.fastAppend && req.action === 'add' && !spec.checkAgainst;
   var tailWanted = fast && !!spec.dupTimeCol && !lateSlot_(spec, req.fields, nowMs);
   var read, tailOnly, target;
-  if (held && held.read && held.read.file === spec.file && held.read.fast === fast && held.read.tailWanted === tailWanted) {
+  if (held && held.read && held.read.file === spec.file && held.read.fast === fast && held.read.tailWanted === tailWanted && req.action !== 'correct') {
     read = held.read; tailOnly = read.tailOnly; target = read.target;
   } else {
     read = appendRead_(spec, req, nowMs);
@@ -726,9 +734,9 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (!ID_RE_.test(correctsId)) {
       errors.corrects_id = 'Say which saved row this corrects.';
     } else {
-      var orig = target.records.filter(function (r) { return r.id === correctsId && r.tenant_id === tenant; })[0];
+      var orig = all.filter(function (r) { return r.id === correctsId && r.tenant_id === tenant; })[0];
       if (!orig) errors.corrects_id = 'That row was not found in ' + spec.file + '.';
-      else if (target.records.some(function (r) { return r.corrects_id === correctsId; }) ||
+      else if (all.some(function (r) { return r.corrects_id === correctsId; }) ||
                waiting.some(function (r) { return r.corrects_id === correctsId; })) {
         errors.corrects_id = 'That row already has a correction saved or waiting. Correct the newer one instead.';
       }
@@ -960,7 +968,9 @@ function sinkDecide_(pendingId, decision, note, adminEmail) {
     try { row = JSON.parse(q.payload_json); } catch (e) { throw err_('BAD_PAYLOAD', 'The queued item could not be read.'); }
     if (row.tenant_id !== tenant || row.id !== q.row_id) throw err_('BAD_PAYLOAD', 'The queued item does not match this kennel.');
 
-    var target = store_read_(spec.file, true);
+    // 3 Dec 2026: a big table (fastAppend) is read fast here too: the last rows, and id for every row
+    var target = spec.fastAppend ? store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, ['id']) : store_read_(spec.file, true);
+    var every = target.tail ? fastRecords_(target) : target.records;
     if (!sameHeader_(target.header, spec.columns)) {
       throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was written.');
     }
@@ -973,12 +983,12 @@ function sinkDecide_(pendingId, decision, note, adminEmail) {
         }
       }
     }
-    if (q.kind === 'correction' && !target.records.some(function (r) { return r.id === q.corrects_id; })) {
+    if (q.kind === 'correction' && !every.some(function (r) { return r.id === q.corrects_id; })) {
       throw err_('INVALID', 'The row this corrects (' + q.corrects_id + ') is no longer in ' + spec.file + '.');
     }
 
     var base = { pending_id: pendingId, target_file: q.target_file, kind: q.kind, row_id: q.row_id, corrects_id: q.corrects_id };
-    var alreadyThere = target.records.some(function (r) { return r.id === row.id; });
+    var alreadyThere = every.some(function (r) { return r.id === row.id; });
     if (!alreadyThere) {
       appendPendingEvent_(merge_(base, { event_id: newId_('evt', now), event: 'approved', at: londonIso_(now), by: adminEmail, role: 'OWNER', note: note }));
       try {
@@ -1008,6 +1018,19 @@ function deleteCorrected_(spec, q, row, tenant, base, by, now) {
   var ev = function (event, extra) {
     try { appendPendingEvent_(merge_(base, merge_({ event_id: newId_('evt', now), event: event, at: londonIso_(now), by: by, role: 'OWNER' }, extra || {}))); } catch (e) { /* the log is best effort here */ }
   };
+  if (spec.fastAppend) {
+    var tDel = Date.now(), got;
+    try {
+      got = store_deleteRowById_(spec.file, spec.columns, q.corrects_id, tenant, row.id, function (orig) {
+        ev('original_copy', { payload_json: JSON.stringify(orig), note: 'Copy of the corrected reading, kept before it is deleted.', result: 'copied' });
+      });
+    } catch (e) { ev('original_delete_failed', { note: e.userMessage || String(e), result: e.restored === false ? 'RESTORE NOT CONFIRMED' : 'not deleted' }); timing_('delete_original', Date.now() - tDel); return 'failed'; }
+    timing_('delete_original', Date.now() - tDel);
+    if (got === 'no correction') { ev('original_delete_failed', { note: 'The correction is not in ' + spec.file + ', so the original was kept.', result: 'not deleted' }); return 'failed'; }
+    if (got === 'not found') { ev('original_not_found', { note: 'No row ' + q.corrects_id + ' for this kennel in ' + spec.file + '.', result: 'nothing deleted' }); return 'not found'; }
+    ev('original_deleted', { result: 'deleted' });
+    return 'deleted';
+  }
   var read;
   try { read = store_read_(spec.file, true); } catch (e) { ev('original_delete_failed', { note: e.userMessage || String(e), result: 'not deleted' }); return 'failed'; }
   if (!read.records.some(function (r) { return r.id === row.id && r.tenant_id === tenant; })) {
