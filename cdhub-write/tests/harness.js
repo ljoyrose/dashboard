@@ -76,7 +76,8 @@ function makeEnv(opts = {}) {
     getLastRow: () => lastRow(f), getLastColumn: () => lastCol(f), getMaxRows: () => Math.max(f.maxRows, f.sheet.length),
     getFilter: () => (f.filter ? { pretend: 'filter' } : null),
     insertRowsAfter: (after, n) => { f.maxRows = Math.max(f.maxRows, after + n); },
-    deleteRow: (n) => { f.sheet.splice(n - 1, 1); },
+    deleteRow: (n) => { if (env.breakDeleteRow) return; f.sheet.splice(n - 1, 1); },   // breakDeleteRow: the delete does nothing (for the verify test)
+    insertRowBefore: (n) => { f.sheet.splice(n - 1, 0, []); },
     setName: (n) => { f.tabName = n; },
     getRange: (r, c, nr, nc) => { env.ranges.push([f.title, r, c, nr || 1, nc || 1]); const grid = (fn) => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(fn(i, j)); out.push(row); } return out; }; return {
       // cells may hold text, real numbers or real dates (as Sheets does); shown the way the cell's number format says
