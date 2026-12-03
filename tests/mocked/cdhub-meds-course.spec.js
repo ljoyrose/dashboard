@@ -50,7 +50,7 @@ test('Start a course: twice a day for 7 days saves one plan row, not doses @regr
   await expect.poll(() => st.bodies.length).toBe(1);
   const b = st.bodies[0];
   expect(b.table).toBe('med_course');
-  expect(b.fields).toMatchObject({ subject_id: 'sub-x1', product: 'Pretend tablet', dose_volume: '1 tablet', route: 'Oral', times: '08:00|18:00', start_on: '2026-12-01', days: '7' });
+  expect(b.fields).toMatchObject({ subject_id: 'sub-x1', product: 'Pretend tablet', dose_volume: '1 tablet', route: 'oral', times: '08:00|18:00', start_on: '2026-12-01', days: '7' });   // 3 Dec 2026: routes are saved lowercase, as imported rows
   await expect(meds.locator('[data-k="med-saved"]')).toContainText('Course started');
   const c = meds.locator('[data-k="med-course"]');
   await expect(c.locator('[data-k="med-progress"]')).toContainText('0 of 14 given');
