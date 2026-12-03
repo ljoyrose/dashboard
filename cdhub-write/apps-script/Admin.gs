@@ -249,6 +249,13 @@ function adminSaveWarmup() {
     if (!title || seen['small|' + title]) return; seen['small|' + title] = true;
     try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; } catch (e) { out.failed++; }
   });
+  // 3 Dec 2026 (live 1.5.2: the first check_log save of the afternoon searched the folder for 6 files, 7.6 s, though the
+  // warm-up had run 2.7 h before): the files saves WRITE to were never looked up here, only the lists they check against.
+  // Every table's own file and the approvals queue are now found too, so their ids stay remembered between saves.
+  Object.keys(TABLES).map(function (k) { return TABLES[k].file; }).concat([BLD.PENDING_FILE]).forEach(function (title) {
+    if (!title || seen['file|' + title]) return; seen['file|' + title] = true;
+    try { if (store_findOne_(title)) out.files = (out.files || 0) + 1; } catch (e) { out.failed++; }
+  });
   } finally { FIND_FULL_CHECK_ = false; }
   out.ms = Date.now() - t0;
   try { cache.put(WARM_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }

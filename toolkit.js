@@ -39,12 +39,13 @@
   }
 
   // fetch() for Google reads. Resolves with the last response (good or bad); never retries a write.
+  // init.fetchOnce (optional): sends one attempt instead of fetch (CD Hub gives each attempt its own clock).
   function googleFetch(url, init) {
     var method = String((init && init.method) || 'GET').toUpperCase();
     var attempt = 0;
     function go() {
       attempt++;
-      return root.fetch(url, init).then(function (res) {
+      return ((init && init.fetchOnce) || root.fetch)(url, init).then(function (res) {
         if (res.ok || method !== 'GET' || attempt >= TRIES) return res;
         return shouldRetry(res).then(function (again) {
           if (!again) return res;

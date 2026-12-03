@@ -494,7 +494,7 @@ test('permanently gone = sold, owned_by_family, Collected, deceased: such a dog 
 
 test('config: version bumped, the new switch is documented, and nothing secret is in the repository files', () => {
   const env = standardEnv();
-  assert.equal(env.ctx.BLD.VERSION, '1.5.3');   // 1.5.0 (1 Dec 2026): the owner's dated occupancy stays; 1.5.1 (3 Dec 2026): a checked file trusted 10 min; 1.5.2: read_tail split; 1.5.3: London dates without a call per cell
+  assert.equal(env.ctx.BLD.VERSION, '1.5.7');   // 1.5.0 (1 Dec 2026): the owner's dated occupancy stays; 1.5.1 (3 Dec 2026): a checked file trusted 10 min; 1.5.2: read_tail split; 1.5.3: London dates without a call per cell; 1.5.4: warm-up finds the saved-to files; 1.5.6: owner corrections read fast; 1.5.7: a run-out Google sign-in says sign in again
   const dir = path.join(__dirname, '..', fs.existsSync(path.join(__dirname, '..', 'code')) ? 'code' : '', 'apps-script');
   const cfg = fs.readFileSync(path.join(dir, 'Config.gs'), 'utf8');
   assert.match(cfg, /MOVES_QUEUE_UNTIL/);

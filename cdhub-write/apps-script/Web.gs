@@ -142,6 +142,17 @@ function lastTiming_(t0) {
     list.unshift(t); c.put(key, JSON.stringify(list.slice(0, 10)), 21600);
   } catch (e) { /* timings are only a help */ }
 }
+/** 3 Dec 2026 (LIVECHECK: an owner correction held the lock for minutes and, never finishing, logged nothing): a
+ *  correction notes that it has the lock before it starts work, so a run that hits the time limit is still on ?status=1.
+ *  Numbers and the table name only. The finished save's own entry follows it as usual. */
+function sinkLockedNote_(spec, req, lockWaitMs) {
+  try {
+    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:timings') || '[]');
+    list.unshift({ table: spec.key, action: 'correct', started: 'lock taken', lock_wait: lockWaitMs,
+      at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19) });
+    c.put('save:timings', JSON.stringify(list.slice(0, 10)), 21600);
+  } catch (e) { /* timings are only a help */ }
+}
 function lastTimings_(key) {
   try { return JSON.parse(CacheService.getScriptCache().get(key || 'save:timings') || '[]'); } catch (e) { return []; }
 }
@@ -162,7 +173,8 @@ function lastRefusal_(req, out) {
       at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(0, 19),
       code: keep(out.code, 40), message: keep(out.message, 200),
       action: keep(r.action, 30), table: keep(r.table, 40),
-      room: keep(f.area_id, 60), slot: keep(f.reading_type, 30), period: keep(f.period_start, 30)
+      room: keep(f.area_id, 60), slot: keep(f.reading_type, 30), period: keep(f.period_start, 30),
+      request_id: /^[A-Za-z0-9_\-]{8,64}$/.test(String(r.request_id || '')) ? String(r.request_id) : ''   // 3 Dec 2026: to match a refusal to its save
     };
     if (out.fields && typeof out.fields === 'object') x.fix = Object.keys(out.fields).map(function (k) { return keep(k, 40) + ': ' + keep(out.fields[k], 120); });
     if (out.duplicate_of) x.duplicate_of = keep(out.duplicate_of, 60);
