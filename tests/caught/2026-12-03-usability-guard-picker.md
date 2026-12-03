@@ -1,0 +1,1 @@
+| 3 Dec 2026 | The usability guard held a date picker wrapped in a button-style label to the 72px of a typing box | "usability guard: a date picker wrapped in a label is judged as a tap, not a typing box @regression" (tests/mocked/usability-guard-clip.spec.js) |
