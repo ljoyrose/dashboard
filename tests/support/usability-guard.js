@@ -1,6 +1,7 @@
 // Usability guard (2 Dec 2026, the owner: many screens are hard to use, not only ones that spill). Runs in the page and
 // lists what a thumb or an eye would trip on, by rule:
-//   box   an input or select narrower than 72px or lower than the house height (44px for a finger, 36px for a mouse)
+//   box   an input or select narrower than 72px or lower than the house height (44px for a finger, 36px for a mouse); a
+//         date/time picker wrapped in a label is a tap instead (the label the house height across and down)
 //   tap   a button, link button, fold line or tick smaller than the house height across or down
 //   over  two controls on top of each other, or text drawn over a control
 //   label a label more than a short reach from its own control, or below or to the right of it
@@ -47,6 +48,12 @@ function usabilityInPage(rootSel) {
   boxes.forEach(([el, r0]) => {
     // a box drawn by the label that wraps it (a search box: icon, then a borderless input) is that label: a tap anywhere on it types
     const wrap = el.closest('label'), r = wrap && wrap.contains(el) ? wrap.getBoundingClientRect() : r0;
+    // a date/time picker wrapped in a button-style label is pressed, not typed in (3 Dec 2026): the label is a tap target,
+    // the house height across and down (44px on touch); it is not held to the 72px of a typing box
+    if (wrap && el.matches('input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"], input[type="color"]')) {
+      if (r.width < H - 0.6 || r.height < H - 0.6) add('tap', el, Math.round(r.width) + '×' + Math.round(r.height));
+      return;
+    }
     const narrow = r.width < 72 - 0.5, low = r.height < H - 0.6;
     if (narrow || low) add('box', el, Math.round(r.width) + '×' + Math.round(r.height));
   });
