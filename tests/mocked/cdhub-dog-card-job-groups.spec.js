@@ -117,7 +117,9 @@ test('Done in a group sends one check_log add; the group stays as the person lef
   expect(bodies[0]).toMatchObject({ table: 'check_log', action: 'add' });
   expect(bodies[0].fields).toMatchObject({ check_type_id: 'ct-bbc', subject_id: 'sub-g1', outcome: 'ok' });
   const card = page.locator('#rows article.dc[data-dog="sub-g1"]');
-  await expect(card.locator('[data-ddue-msg]')).toContainText(/Brush, bath, clip: Saved \d\d:\d\d/);
+  // 3 Dec 2026 (the owner): the words show at the job's own row, not far down the card
+  await expect(card.locator('[data-djob="brush_bath_clip"] [data-ddue-rmsg]')).toContainText(/Saved \d\d:\d\d/);
+  await expect(card.locator('[data-ddue-msg]')).toHaveText('');
   await expect(card.locator('details.dj-grp[data-dj-grp="Records and ID"]')).toHaveAttribute('open', '');
 });
 
