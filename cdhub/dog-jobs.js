@@ -121,11 +121,14 @@
     var word = r.asksAmount && r.unit && !r.asksItem ? 'Add ' + r.unit : 'Done';
     return '<span class="ddue-act">' + ask + '<button type="button" class="btn" data-ddue-done="' + e(r.key) + '" aria-label="' + e(word + ': ' + r.label) + '">' + e(word) + '</button></span>';
   }
+  /* the last save's words for one job, shown at its own button (3 Dec 2026: "no messages far down the card") */
+  var ROWMSG = null;
+  function rowMsg(r) { return ROWMSG && ROWMSG.key === r.key ? '<span class="ddue-rmsg" data-ddue-rmsg role="status">' + ROWMSG.html + '</span>' : ''; }
   function row(e, r, dog, open) {
     var name = r.hasDays ? '<button type="button" class="dj-n dday-line' + (r.asNeeded ? ' dday-asn' : '') + '" data-dday-key="' + e(r.ck) + '" data-dday-dog="' + e(dog) + '" aria-expanded="' + (open === r.ck ? 'true' : 'false') + '">' + e(r.label) + '</button>'
       : '<span class="dj-n">' + e(r.label) + '</span>';
     return '<div class="dj-row ddue-row"' + (r.done ? ' data-ddue="' + e(r.key) + '"' : ' data-djob="' + e(r.key) + '"') + '>' + name
-      + '<span class="dj-s' + (r.tone ? ' ' + r.tone : '') + '"' + (r.done && !r.asNeeded ? ' data-ddue-state="' + (r.status === 'today' ? 'today' : r.status) + '"' : '') + '>' + e(r.text) + '</span>' + doneBtn(e, r, dog) + '</div>';
+      + '<span class="dj-s' + (r.tone ? ' ' + r.tone : '') + '"' + (r.done && !r.asNeeded ? ' data-ddue-state="' + (r.status === 'today' ? 'today' : r.status) + '"' : '') + '>' + e(r.text) + '</span>' + doneBtn(e, r, dog) + rowMsg(r) + '</div>';
   }
   /* A hook for another screen to add under one daily line (e.g. "Check this dog" under the health check): extra(dog,
      key) returns its own HTML, or '' / undefined for nothing. A hook that throws adds nothing; the card still draws. */
@@ -145,6 +148,7 @@
    * group opens when it has a late or due job.
    */
   function html(m, o) {
+    ROWMSG = o.rowMsg || null;
     var e = o.esc, dog = o.dog, st = o.state || {}, view = st.view === 'one' ? 'one' : 'grouped', open = st.calKey || '', today = o.today, dmy = o.dmy;
     var sw = '<div class="dj-sw"><span class="dj-swl mut" id="djl-' + e(dog) + '">Show jobs</span><span class="dj-seg" role="group" aria-labelledby="djl-' + e(dog) + '">'
       + '<button type="button" data-dj-view="grouped" aria-pressed="' + (view === 'grouped') + '">Grouped</button>'

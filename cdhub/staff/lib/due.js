@@ -215,6 +215,35 @@
   function includesOf(row) {
     return String(row.includes || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean);
   }
+  /**
+   * What a saved row covers (3 Dec 2026, the owner: one site tap covers the per-dog and room jobs it includes). The
+   * includes of the row of the same type_key in force on the day it was done (newest effective_from on or before it),
+   * so a later row dated back fills past days; with none in force then, the saved row's own includes.
+   */
+  function includesOn(types, version, date) {
+    var best = null, key = version && version.type_key;
+    if (key) (types || []).forEach(function (t) {
+      if (!t || t.type_key !== key || !t.effective_from || String(t.effective_from).slice(0, 10) > date) return;
+      if (!best || String(t.effective_from) >= String(best.effective_from)) best = t;   // the same date: the later row wins
+    });
+    return includesOf(best || version || {});
+  }
+  /** A row for the whole site: no dog, room or litter, and no list of dogs. */
+  function siteWide(log) {
+    return !log.subject_id && !log.area_id && !log.litter_id && !String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim();
+  }
+  /** Days a dog was marked not here (an exception word not_here on any row): a site row never covers it then. */
+  function notHereDays(logs, dogId) {
+    var out = {};
+    if (!dogId) return out;
+    (logs || []).forEach(function (l) {
+      String(l.exceptions || '').split('|').forEach(function (p) {
+        var b = String(p).split(':');
+        if (String(b[0] || '').trim() === dogId && String(b[1] || '').trim() === 'not_here') { var d = londonDate(l.happened_at || l.taken_at); if (d) out[d] = 1; }
+      });
+    });
+    return out;
+  }
 
   /** type_key with dots and underscores ignored, so round.presence and round_presence are one check. */
   function canonKey(typeKey) { return String(typeKey || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ''); }
@@ -601,7 +630,7 @@
     function mark(key, date, by) { if (!done[key] || date > done[key].date) done[key] = { date: date, by: by }; else if (date === done[key].date && !by) done[key].by = ''; }
     function coveredOf(log) { return String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean); }
     function exceptionIds(log) { var m = {}; String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) m[id] = 1; }); return m; }
-    var sessionUse = {}, sessionAt = {};
+    var sessionUse = {}, sessionAt = {}, away = notHereDays(standing(logs), target.subject_id), since = realDay(target.since || '');
     standing(logs).forEach(function (log) {
       if (!String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
       var date = londonDate(log.happened_at || log.taken_at);
@@ -637,12 +666,18 @@
         }
         if (target.subject_id && cov.indexOf(target.subject_id) >= 0 && !exm[target.subject_id]) {
           mark(key, date, '');
-          includesOf(version).forEach(function (k) { mark(aliasType(k), date, key); });
+          includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });
         }
+        if (siteCoversRoom(version, target)) includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });
         return;   // the dogs are on the list; a blank subject_id is not its own done
       }
       if ((cov.length || String(log.exceptions || '').trim()) && !log.subject_id) return;   // an older session row for that day
-      if (siteCoversRoom(version, target)) { includesOf(version).forEach(function (k) { mark(aliasType(k), date, key); }); return; }
+      if (siteCoversRoom(version, target)) { includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); }); return; }
+      /* a whole-site row covers each dog's included jobs that day, unless the dog was not here or had not come yet */
+      if (target.subject_id && version.target === 'none' && siteWide(log)) {
+        if (!away[date] && !(since && date < since)) includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });
+        if (!sameTarget(log, target, version)) return;
+      }
       if (perDogSite(version) && target.dogs) {
         var m = dogDone[key] = dogDone[key] || {};
         if (log.subject_id && (!m[log.subject_id] || date > m[log.subject_id])) m[log.subject_id] = date;
@@ -657,7 +692,7 @@
         }
       }
       mark(key, date, '');
-      includesOf(version).forEach(function (k) { mark(aliasType(k), date, key); });   // the row in force when the job was done
+      includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });   // the row in force when the job was done
     });
     function liveDogs(j) {
       var dogs = dogsFor(j, target);
@@ -855,5 +890,5 @@
     });
   }
 
-  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound };
+  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
 }));
