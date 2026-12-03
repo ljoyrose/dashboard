@@ -34,7 +34,8 @@ test('The round: each dog line has Health check beside present / not here; it op
   await tabClick(page, '#nav button[data-go="round"]');
   const line = page.locator('.drow').first();
   const btn = line.locator('.herebtns [data-hc-open]');
-  await expect(btn).toHaveText('Health check');
+  await expect(btn).toHaveAttribute('title', 'Health check');   // 3 Dec 2026: a stethoscope icon, so present / not here and it share one line on a phone
+  await expect(btn.locator('use')).toHaveAttribute('href', '#i-stethoscope');
   const dog = await btn.getAttribute('data-hc-open');
   const name = await page.evaluate((id) => shownDogName(CD._byId[id]) || id, dog);
   await expect(btn).toHaveAttribute('aria-label', 'Health check: ' + name);
