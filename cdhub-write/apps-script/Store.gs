@@ -509,7 +509,9 @@ function store_read_(title, must) {
     return null;
   }
   if (store_isSheet_(file)) return store_readSheet_(file);
+  var tB = Date.now();
   var text = file.getBlob().getDataAsString('UTF-8');
+  timing_('in_blob', Date.now() - tB);   // a CSV list's text from Drive (3 Dec 2026)
   var parsed = csvRecords_(text);
   return { file: file, text: text, size: file.getSize(), header: parsed.header, records: parsed.records };
 }
@@ -827,11 +829,15 @@ function store_readSmall_(title, keepSec) {
   var file = store_findOne_(title);
   if (!file) return null;
   var cache = null, at = '';
+  var tU = Date.now();
   try { cache = CacheService.getScriptCache(); at = String(file.getLastUpdated().getTime()); } catch (e) { cache = null; }
+  timing_('in_updated', Date.now() - tU);   // Drive's last-change time: one call per small list (3 Dec 2026)
   var key = 'small:' + file.getId();
   if (cache) {
     try {
+      var tC = Date.now();
       var hit = cache.get(key);
+      timing_('in_cache_get', Date.now() - tC);
       if (hit) { var o = JSON.parse(hit); if (o.at === at) return { records: o.records, cached: true }; }
     } catch (e) { /* unreadable: read the file */ }
   }
@@ -928,10 +934,14 @@ function store_lookupCached_(cache, lk, tenantId) {
   try {
     var file = store_findOne_(lk.file);
     if (!file) return {};
+    var tU = Date.now();
     var at = String(file.getLastUpdated().getTime());
+    timing_('in_updated', Date.now() - tU);
+    var tC = Date.now();
     var gen = cache.get('lkgen:' + lk.file) || '0';
     var key = 'lk:' + file.getId() + ':' + gen + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId;
     var raw = cache.get(key);
+    timing_('in_cache_get', Date.now() - tC);
     if (raw) { var o = JSON.parse(raw); if (o.at === at && o.set) return { set: o.set, key: key, at: at }; }   // key and at too: a set read again on a miss, or kept warm, is put back under them
     return { key: key, at: at };
   } catch (e) { return {}; }
