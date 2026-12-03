@@ -269,3 +269,19 @@ test('save warm-up also keeps the settings tables: a settings read after it read
   const w = env.ctx.adminSaveWarmup();
   assert.ok(w.kept >= 1, JSON.stringify(w));
 });
+
+// 3 Dec 2026 (live 1.5.2: the first check_log save of the afternoon searched the folder for 6 files, 7.6 s, 2.7 h after a
+// warm-up). The warm-up now also finds every table's own file and the approvals queue, so the first save searches none.
+test('save warm-up also finds the files saves write to: the first save after it searches the folder for none of them @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const w = env.ctx.adminSaveWarmup();
+  assert.ok(w.files >= 2, 'the table files and the approvals queue were found: ' + JSON.stringify(w));
+  const folder = env.ctx.DriveApp.getFolderById('FOLDER-TEST');
+  const orig = folder.getFilesByName.bind(folder), searched = [];
+  folder.getFilesByName = (t) => { searched.push(t); return orig(t); };
+  Object.keys(env.cache).filter((k) => k.indexOf('filetrust:') === 0).forEach((k) => delete env.cache[k]);   // hours later: trust ended, ids kept
+  env.ctx.READ_ONCE_ = {};
+  assert.equal(save(env, req(env, { fields: { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' } })).ok, true);
+  ['BLD-area_reading.csv', env.ctx.BLD.PENDING_FILE].forEach((t) => assert.ok(!searched.includes(t), t + ' was searched for: ' + JSON.stringify(searched)));
+  assert.ok(!/@|tenant|BLD-/.test(JSON.stringify(JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastWarm)), 'counts only');
+});

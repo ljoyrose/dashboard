@@ -1,0 +1,1 @@
+| 3 Dec 2026 | A wormer entered on the hub had no reason and no weight used, though the dispense row has both columns and imported rows fill them | "a wormer fills the reason "routine parasite control", and the weight used comes from the latest weighing; both editable @regression @live" (tests/mocked/cdhub-meds-entry.spec.js) |

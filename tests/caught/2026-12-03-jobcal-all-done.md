@@ -1,0 +1,1 @@
+| 3 Dec 2026 | Daily records had no way to mark every job done at once: each Done today was its own save (8 waited in the outbox) | "Daily records: All done today sends every job not done today as ONE list save, a per-dog job as one row per dog, and ticks the calendars together @regression @live" (tests/mocked/cdhub-jobcal-all-done.spec.js) |
