@@ -76,7 +76,7 @@ var TABLES = {
       camera_value_changed: { type: 'bool' },
       // Report 11 Nov 2026: a room with no dog in it. The slot counts as covered and is shown flagged "Room empty", never
       // as non-compliant. A reading is optional then (staff may still read it: a dog may move in later), but both
-      // min and max or neither. in_range / compliant stay blank: the save never judges a reading.
+      // min and max or neither. in_range / compliant stay blank for a room-empty row (3 Dec 2026: other rows are judged).
       room_empty:          { type: 'enum', values: ['yes'] },
       // Report 11 Nov 2026: "room H5/6 has 2 named thermometers". Optional: blank = one reading per room per slot, as before.
       thermometer_id:      { type: 'ref', lookup: 'thermometer' }
@@ -86,6 +86,8 @@ var TABLES = {
     dupKey: ['area_id', 'thermometer_id', 'period_start'], dupTimeCol: 'taken_at',
     // 16 Nov 2026: ~31,000 rows; an add reads the last rows in full and only the checked columns of the rest (Sink.gs)
     fastAppend: true,
+    // 3 Dec 2026 (owner request 3): the computed columns are filled from the room's band as the row is saved (tempJudgeRow_)
+    judgeRow: function (row, ctx) { tempJudgeRow_(row, ctx.tenant); },
     stamp: function (row, ctx) {
       row.precision_dp = '1';   // Lisa 7 Nov 2026: room temperatures are kept to 1 decimal place
       if (row.min_c !== '' && row.max_c !== '') row[''] = (parseFloat(row.max_c) - parseFloat(row.min_c)).toFixed(1);   // the 7th column (blank or variance_c)
@@ -2444,3 +2446,126 @@ var READABLE = {
   // read only as far as visibility rows allow (owner print rows exist; no staff rows)
   files:           { file: 'BLD-files.csv',           vis: 'files',           authorCol: 'set_by',      dateCol: 'set_on', joinList: true }
 };
+
+/* TEMPERATURE COMPLIANCE ON SAVE (3 Dec 2026, owner request 3: "out-of-range temps trigger no action"). Each room reading
+ * is judged as it is saved, by the same rule the staff page shows (cdhub/staff/modules/temperature/module.js limitFor and
+ * cdhub/staff/lib/temp-judge.js, the owner's "Temps A" of 17 Nov 2026), and the four computed columns are filled:
+ *   applied_limit_id     the BLD-temperature_band row that applied (in force on the reading's day; the youngest dog in
+ *                        the room that day picks the age row; a row for this room beats one for every room)
+ *   in_range             N when the room or the bed spot is outside it (below, over, or a puppy bed spot out), else Y
+ *   compliant            N only for a breach: below the room minimum, or a puppy bed spot outside its row. Over the room
+ *                        maximum is cooling action, not a breach (temp-judge.js), so it stays Y
+ *   mitigation_required  Y whenever in_range is N (the staff page asks "What was done?" for each of these), else N
+ * A room-empty row, a row with no reading, or no band row that fits leaves all four blank. Judging never stops a save.
+ * The rooms' dogs are read once and kept 5 minutes (TEMP_YOUNG_KEEP_S_), so a round of readings reads them once. */
+var TEMP_BAND_FILE_ = 'BLD-temperature_band.csv', TEMP_YOUNG_KEEP_S_ = 300;
+var TEMP_GONE_KIND_ = { sold: true, owned_by_family: true, deceased: true }, TEMP_GONE_STATE_ = { sold: true, collected: true, deceased: true };
+
+function tempNum_(v) { if (v === '' || v === null || v === undefined) return null; var s = String(v).trim(); return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; }
+
+/** temp-judge.js judge(), the same rule: 'ok' | 'cold' | 'warm' | 'spotcold' | 'spothot' | 'nospot' | 'unknown'. */
+function tempJudge_(r, band, adult, puppy) {
+  var lo = tempNum_(r && r.min), hi = tempNum_(r && r.max), sp = tempNum_(r && r.spot);
+  puppy = !!(puppy && band && adult && band !== adult);
+  var roomRow = puppy ? adult : (band || adult);
+  if (!roomRow) return 'unknown';
+  var room = lo !== null && lo < roomRow.min ? 'cold' : (hi !== null && hi > roomRow.max ? 'warm' : 'ok');
+  if (room === 'cold') return 'cold';
+  if (puppy) {
+    if (sp === null) return room === 'warm' ? 'warm' : 'nospot';
+    if (sp < band.min) return 'spotcold';
+    if (sp > band.max) return 'spothot';
+  }
+  return room;
+}
+
+/** module.js limitFor(): the band for one room on a day from the rows in force and the youngest dog's age in days. */
+function tempLimitFor_(areaId, bands, young, day) {
+  bands = rowsInForce_(bands || [], day);
+  if (!bands.length) return null;
+  var fits = bands.filter(function (b) {
+    if (b.area_id && b.area_id !== areaId) return false;
+    var from = tempNum_(b.age_from_days), to = tempNum_(b.age_to_days), lo = tempNum_(b.min_temp), hi = tempNum_(b.max_temp);
+    if (lo === null || hi === null) return false;
+    if (from === null && to === null) return true;
+    if (young === null) return to === null;
+    return young >= (from || 0) && (to === null || young <= to);
+  });
+  if (!fits.length) return null;
+  fits.sort(function (a, b) { return (b.area_id ? 1 : 0) - (a.area_id ? 1 : 0) || (tempNum_(b.age_from_days) || 0) - (tempNum_(a.age_from_days) || 0) || String(b.from_date || '').localeCompare(String(a.from_date || '')); });
+  var f = fits[0];
+  var adult = bands.filter(function (b) { return (!b.area_id || b.area_id === areaId) && tempNum_(b.age_to_days) === null && tempNum_(b.min_temp) !== null && tempNum_(b.max_temp) !== null; })
+    .sort(function (a, b) { return (b.area_id ? 1 : 0) - (a.area_id ? 1 : 0) || String(b.from_date || '').localeCompare(String(a.from_date || '')); })[0];
+  var band = { min: tempNum_(f.min_temp), max: tempNum_(f.max_temp) };
+  var puppy = tempNum_(f.age_to_days) !== null && !!adult && adult !== f;
+  return { id: f.id || '', band: band, adult: adult ? (adult === f ? band : { min: tempNum_(adult.min_temp), max: tempNum_(adult.max_temp) }) : null, puppy: puppy };
+}
+
+/** Age in whole days on `day` (YYYY-MM-DD) from a date of birth, or null. */
+function tempAgeDays_(dob, day) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(dob || '')) return null;
+  return Math.floor((Date.parse(day.slice(0, 10) + 'T00:00:00Z') - Date.parse(String(dob).slice(0, 10) + 'T00:00:00Z')) / 86400000);
+}
+
+/** {areaId: youngest age in days} for the dogs on site in each room on `day`, as the staff page's daily list counts them
+ *  (staff/lib/occupancy.js dailyList: not sold/collected/deceased, not away, the stay in force that day). Kept 5 minutes. */
+function tempYoungest_(tenant, day) {
+  var cache = null, key = 'tempyoung:' + day;
+  try { cache = CacheService.getScriptCache(); var hit = cache && cache.get(key); if (hit) return JSON.parse(hit); } catch (e) { cache = null; }
+  var occ = store_readOnce_(TABLES.occupancy.file, false), subj = store_readOnce_('BLD-subject.csv', false), st = store_readOnce_('BLD-subject_status.csv', false);
+  var mine = function (f) { return f ? f.records.filter(function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; }) : []; };
+  var state = {}, byDog = {}, out = {};
+  mine(st).forEach(function (s) { state[s.subject_id] = String(s.state || '').toLowerCase(); });
+  mine(occ).forEach(function (r) { if (r.subject_id) (byDog[r.subject_id] = byDog[r.subject_id] || []).push(r); });
+  mine(subj).forEach(function (s) {
+    var stt = state[s.id];
+    if (stt !== undefined && TEMP_GONE_STATE_[stt]) return;
+    if (stt === 'off_site_temp') return;                                     // away: not counted in the room
+    var best = null, bestKey = '', rows = byDog[s.id] || [];
+    for (var i = 0; i < rows.length; i++) {
+      var mi = String(rows[i].moved_in || '').slice(0, 10);
+      if (mi && mi > day) continue;
+      if (best === null || mi >= bestKey) { best = rows[i]; bestKey = mi; }
+    }
+    if (!best || !best.area_id) return;
+    var kind = String(best.off_site_kind || '').toLowerCase(), cls = String(best.classification || '').toLowerCase();
+    if (TEMP_GONE_KIND_[kind] || cls === 'collected' || cls === 'deceased' || kind === 'temporary') return;
+    var mo = String(best.moved_out || '').slice(0, 10);
+    if (mo && mo < day) return;
+    var a = tempAgeDays_(s.dob, day);
+    if (a === null || a < 0) return;
+    if (!Object.prototype.hasOwnProperty.call(out, best.area_id) || a < out[best.area_id]) out[best.area_id] = a;
+  });
+  try { if (cache) cache.put(key, JSON.stringify(out), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
+  return out;
+}
+/** A room move or a dog's details changed: the next reading counts the rooms' dogs again. */
+function tempYoungestForget_(day) { try { CacheService.getScriptCache().remove('tempyoung:' + day); } catch (e) { /* kept 5 minutes at most */ } }
+
+/** Fills the four computed columns on an area_reading row (see above). Never throws. */
+function tempJudgeRow_(row, tenant) {
+  ['applied_limit_id', 'in_range', 'compliant', 'mitigation_required'].forEach(function (c) { row[c] = ''; });
+  try {
+    if (String(row.room_empty || '') === 'yes') return;
+    if (tempNum_(row.min_c) === null && tempNum_(row.max_c) === null) return;
+    var when = Date.parse(row.period_start || row.taken_at || '');
+    if (isNaN(when)) return;
+    var day = store_isoOf_(new Date(when)).slice(0, 10);
+    var bf = store_readSetting_(TEMP_BAND_FILE_, false);
+    var bands = bf ? bf.records.filter(function (b) { return !tenant || !b.tenant_id || b.tenant_id === tenant; }) : [];
+    if (!bands.length) return;
+    var young = tempYoungest_(tenant, day), y = Object.prototype.hasOwnProperty.call(young, row.area_id) ? young[row.area_id] : null;
+    var lim = tempLimitFor_(row.area_id, bands, y, day);
+    if (!lim) return;
+    var k = tempJudge_({ min: row.min_c, max: row.max_c, spot: row.spot_c }, lim.band, lim.adult, lim.puppy);
+    if (k === 'unknown') return;
+    var out = k === 'cold' || k === 'warm' || k === 'spotcold' || k === 'spothot';
+    var breach = k === 'cold' || k === 'spotcold' || k === 'spothot';
+    row.applied_limit_id = lim.id;
+    row.in_range = out ? 'N' : 'Y';
+    row.compliant = breach ? 'N' : 'Y';
+    row.mitigation_required = out ? 'Y' : 'N';
+  } catch (e) {
+    ['applied_limit_id', 'in_range', 'compliant', 'mitigation_required'].forEach(function (c) { row[c] = ''; });
+  }
+}

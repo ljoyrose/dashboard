@@ -164,7 +164,7 @@
     function freshGoogle() { return ownerMode() && !googleFn() && ownerExpired() ? refreshOwnerToken() : Promise.resolve(googleFn()); }
     /* the script refused the Google sign-in (run out or not checkable just now): renew once and send again. Nothing was
        saved by the refused request, and the same request id goes again, so it can never save twice. */
-    function googleRefused(j) { return ownerMode() && j && j.ok === false && (j.code === 'GOOGLE_NOT_OWNER' || j.code === 'NO_CODE' || j.code === 'GOOGLE_UNREACHABLE'); }
+    function googleRefused(j) { return ownerMode() && j && j.ok === false && (j.code === 'GOOGLE_NOT_OWNER' || j.code === 'GOOGLE_SIGNIN_EXPIRED' || j.code === 'NO_CODE' || j.code === 'GOOGLE_UNREACHABLE'); }
     function sendJson(body) {
       return freshGoogle().then(function () {
         withGoogle(body);
@@ -284,7 +284,7 @@
        script says this sign-in may not save (or no one is signed in), nothing was wrong with the entry, so it is never refused for
        that: it stays kept and waits until someone signs in again or enters a code, then goes by itself. It is not sent
        again with the same sign-in. A wrong staff code is still refused and said plainly ("not recognised"). */
-    var SIGN_IN = { GOOGLE_NOT_OWNER: 1, NO_CODE: 1 };
+    var SIGN_IN = { GOOGLE_NOT_OWNER: 1, GOOGLE_SIGNIN_EXPIRED: 1, NO_CODE: 1 };   // GOOGLE_SIGNIN_EXPIRED (3 Dec 2026): the script's "sign in again"
     var SIGNIN_MSG = 'Not sent yet: sign in again (or enter your code). It is kept on this phone and goes by itself once you do, so do not type it again.';
     var authWait = null;   // the sign-in that was turned down; nothing is sent with it again
     function authNow() { return getCode() + '|' + googleFn(); }
