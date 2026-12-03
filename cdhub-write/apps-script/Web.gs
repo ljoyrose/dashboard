@@ -33,6 +33,7 @@ function doPost(e) {
     if (big && body.indexOf('"dog_photo"') < 0 && body.indexOf('"file_add"') < 0) throw err_('BAD_REQUEST', 'That request was too large.');
     var req;
     try { req = JSON.parse(body); } catch (x) { throw err_('BAD_REQUEST', 'That request was not understood.'); }
+    FIND_RIDS_ = req && typeof req === 'object' ? [String(req.request_id || '')].concat(Array.isArray(req.items) ? req.items.map(function (it) { return String((it && it.request_id) || ''); }) : []).filter(Boolean) : [];   // Store.gs TRUSTED FOR 10 MINUTES
     if (big && (!req || (req.action !== 'dog_photo' && req.action !== 'file_add'))) throw err_('BAD_REQUEST', 'That request was too large.');
     // 27 Nov 2026 (saves such as a gallery link_end took 19-60 s and left no timing): every action answered below,
     // before sinkHandle_, is timed too, under table 'action:<name>' (numbers and the action name only).
@@ -117,7 +118,7 @@ function doGet(e) {
     body.lastReadTimings = lastTimings_('save:read_timings');
     try { body.lastWarm = JSON.parse(CacheService.getScriptCache().get('save:warm') || 'null'); } catch (e) { body.lastWarm = null; }   // the save warm-up's last run (Admin.gs 9): counts and ms only   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
-    body.sheetWarnings = sheetFilterWarnings_();   // tables seen with a filter on, which slows every save (1 Dec 2026)
+    body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
   }
   // GET NEVER WRITES (2 Dec 2026, staff-codes audit: a plain GET on the /exec address, from a link preview, a browser or a
@@ -141,6 +142,17 @@ function lastTiming_(t0) {
     list.unshift(t); c.put(key, JSON.stringify(list.slice(0, 10)), 21600);
   } catch (e) { /* timings are only a help */ }
 }
+/** 3 Dec 2026 (LIVECHECK: an owner correction held the lock for minutes and, never finishing, logged nothing): a
+ *  correction notes that it has the lock before it starts work, so a run that hits the time limit is still on ?status=1.
+ *  Numbers and the table name only. The finished save's own entry follows it as usual. */
+function sinkLockedNote_(spec, req, lockWaitMs) {
+  try {
+    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:timings') || '[]');
+    list.unshift({ table: spec.key, action: 'correct', started: 'lock taken', lock_wait: lockWaitMs,
+      at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19) });
+    c.put('save:timings', JSON.stringify(list.slice(0, 10)), 21600);
+  } catch (e) { /* timings are only a help */ }
+}
 function lastTimings_(key) {
   try { return JSON.parse(CacheService.getScriptCache().get(key || 'save:timings') || '[]'); } catch (e) { return []; }
 }
@@ -161,7 +173,8 @@ function lastRefusal_(req, out) {
       at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(0, 19),
       code: keep(out.code, 40), message: keep(out.message, 200),
       action: keep(r.action, 30), table: keep(r.table, 40),
-      room: keep(f.area_id, 60), slot: keep(f.reading_type, 30), period: keep(f.period_start, 30)
+      room: keep(f.area_id, 60), slot: keep(f.reading_type, 30), period: keep(f.period_start, 30),
+      request_id: /^[A-Za-z0-9_\-]{8,64}$/.test(String(r.request_id || '')) ? String(r.request_id) : ''   // 3 Dec 2026: to match a refusal to its save
     };
     if (out.fields && typeof out.fields === 'object') x.fix = Object.keys(out.fields).map(function (k) { return keep(k, 40) + ': ' + keep(out.fields[k], 120); });
     if (out.duplicate_of) x.duplicate_of = keep(out.duplicate_of, 60);

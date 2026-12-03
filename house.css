@@ -339,7 +339,7 @@ a.house-go { color: inherit; text-decoration: none; cursor: pointer; }
 .house-noicons button > i.ti:empty, .house-noicons a > i.ti:empty { display: none; }
 .house-iw { font-size: var(--fs-small); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 /* A square icon control grows to fit its word (never past its row), so the word never spills outside the page. */
-.house-noicons :is(a, button):has(> .house-iw) { width: auto; min-width: var(--house-ctl-h, 36px); max-width: 100%; padding-left: 8px; padding-right: 8px; }
+.house-noicons :is(a, button):has(> .house-iw) { width: auto; min-width: var(--house-btn); max-width: 100%; padding-left: 8px; padding-right: 8px; }   /* the house tap: 44px on touch (2 Dec 2026: it was a fixed 36px) */
 
 /* 14 Hub Main (the owner's house style, 2 Nov 2026): every hub's Main is Next, Needs you (at most 5 rows), then the hub's 3 numbers.
    Built by toolkit.js DashKit.hubMain, so the seven hubs look and behave the same. Next is the white card with the 1px ink edge;

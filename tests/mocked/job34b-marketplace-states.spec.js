@@ -84,13 +84,14 @@ test.describe('Marketplace (JOB 34b): states', () => {
   test('a slow Refresh keeps the cards on screen while it reads, then updates the read time', async ({ page }) => {
     await book(page, GO);
     await open(page, '#/decide');
-    await page.evaluate(() => { document.getElementById('readAt').textContent = 'Read 00:00'; });
+    // a marker no clock can show: 'Read 00:00' was also the real read time from 00:00 to 00:01 and the test then failed
+    await page.evaluate(() => { document.getElementById('readAt').textContent = 'Read --:--'; });
     await page.route(SHEETS, async (route) => { await new Promise((r) => setTimeout(r, 1500)); return route.fallback(); });
     await page.locator('#refresh').click();
     await page.waitForTimeout(400);
     await expect(page.locator('#view')).toContainText('Sample biscuits');
-    await expect(page.locator('#readAt')).toHaveText('Read 00:00');
-    await expect(page.locator('#readAt')).not.toHaveText('Read 00:00', { timeout: 6000 });
+    await expect(page.locator('#readAt')).toHaveText('Read --:--');
+    await expect(page.locator('#readAt')).not.toHaveText('Read --:--', { timeout: 6000 });
     await expect(page.locator('#banner')).toBeHidden();
   });
 

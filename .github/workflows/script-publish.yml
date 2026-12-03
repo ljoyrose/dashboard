@@ -99,7 +99,9 @@ jobs:
           GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
           GAS_STATUS_URL: ${{ secrets.GAS_STATUS_URL }}
           GAS_OWNER_DEPLOYMENT_ID: ${{ secrets.GAS_OWNER_DEPLOYMENT_ID }}
-          GITHUB_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # Not GITHUB_SHA: the runner overrides every GITHUB_* variable with the run's own commit (main's head when the run
+          # started), so the log and the version note named the wrong commit. This is the commit checked out above.
+          PUBLISH_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           GAS_ROLLBACK_VERSION: ${{ inputs.version }}
         # 2 Dec 2026 (dry run 223 printed "Google sign-in failed (HTTP 401)" and the run was green): without pipefail the step
         # takes tee's exit code, so a failed publish looked like a success. pipefail keeps publish.mjs's exit code.

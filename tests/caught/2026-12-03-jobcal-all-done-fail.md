@@ -1,0 +1,1 @@
+| 3 Dec 2026 | A failed All done today save must not show jobs as done and must keep every item on the phone | "Daily records: when All done today cannot be sent, nothing shows as done and the outbox keeps every item @regression" (tests/mocked/cdhub-jobcal-all-done.spec.js) |

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote } from '../publish.mjs';
+import { publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote, commitOf } from '../publish.mjs';
 
 const ENV = { GAS_CLIENT_ID: 'cid', GAS_CLIENT_SECRET: 'csec', GAS_REFRESH_TOKEN: 'rtok', GAS_SCRIPT_ID: 'SCRIPT1', GAS_DEPLOYMENT_ID: 'DEP1', GAS_STATUS_URL: 'https://example.test/exec' };
 
@@ -307,4 +307,17 @@ test('an Apps Script API refusal names its status; an answer with no plain code 
   assert.equal(googleErrorCode(JSON.stringify({ error: 'has spaces and a value 123 rtok' })), '');
   assert.equal(googleErrorCode(JSON.stringify({ error: 'x'.repeat(41) })), '');
   assert.equal(googleErrorCode(JSON.stringify({})), '');
+});
+
+test('the log and version note name the commit the run checked out, not the runner GITHUB_SHA (main head) @regression', () => {
+  const wf = fs.readFileSync(path.join(import.meta.dirname, '..', '..', '..', '.github', 'workflows', 'script-publish.yml'), 'utf8');
+  const step = wf.slice(wf.indexOf('- name: Publish ('));
+  const env = step.slice(step.indexOf('env:'), step.indexOf('run:'));
+  assert.doesNotMatch(env, /^\s+GITHUB_[A-Z_]+:/m, 'the runner overrides GITHUB_* env, so setting one here is silently ignored');
+  assert.match(env, /PUBLISH_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/);
+  const checkout = wf.match(/ref: (\$\{\{[^}]+\}\})/)[1];
+  assert.ok(env.includes('PUBLISH_SHA: ' + checkout), 'PUBLISH_SHA must be the same commit actions/checkout used');
+  assert.equal(commitOf({ PUBLISH_SHA: '9e4e474e39f4', GITHUB_SHA: '325a39a8f508' }), '9e4e474e39f4');
+  assert.equal(commitOf({ GITHUB_SHA: '325a39a8f508' }), '325a39a8f508');
+  assert.equal(commitOf({}), '');
 });

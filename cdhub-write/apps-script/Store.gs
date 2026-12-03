@@ -43,15 +43,27 @@ function store_findOne0_(title) {
   return f;
 }
 var FIND_KEEP_S_ = 21600;
+// TRUSTED FOR 10 MINUTES (3 Dec 2026, owner yes via the overseer; live V32: warm saves searched no folder, yet finding files
+// still took 1.7-2.7 s, the name-and-bin check on each remembered file). A file that passed that check is trusted for
+// FIND_TRUST_S_ without asking Drive again: a light stand-in knows its id, name and type and fetches the file only when a
+// step needs more. If the next full check finds the file renamed, binned or gone, a warning names the table and lists the
+// saves that used it while trusted (?status=1 sheetWarnings), so they can be found and moved. The warm-up always checks.
+var FIND_TRUST_S_ = 600, FIND_FULL_CHECK_ = false, FIND_RIDS_ = [];
 function store_findOne1_(title) {
   var cache = null, key = 'fileid:' + title;
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   var known = cache ? cache.get(key) : null;
+  if (known && !FIND_FULL_CHECK_) {
+    var t = null;
+    try { t = JSON.parse(cache.get('filetrust:' + title) || 'null'); } catch (e) { t = null; }
+    if (t && t.id === known) { store_trustUse_(cache, title); return store_lazyFile_(t.id, title, t.mime || ''); }
+  }
   if (known) {
     try {
       var f = DriveApp.getFileById(known);
-      if (f.getName() === title && !f.isTrashed()) return f;
+      if (f.getName() === title && !f.isTrashed()) { store_trustFile_(cache, title, f); return f; }
     } catch (e) { /* gone or unreadable: search again */ }
+    store_fileMoved_(cache, title);   // the remembered file is not there under this name any more
   }
   if (SAVE_TIMING_) SAVE_TIMING_.files_searched = (SAVE_TIMING_.files_searched || 0) + 1;
   var it = store_folder_().getFilesByName(title), found = [];
@@ -59,8 +71,55 @@ function store_findOne1_(title) {
   if (found.length > 1) {
     throw err_('DUPLICATE_TITLE', 'There are two files called ' + title + ' in the folder. ' + OwnerName_() + ' needs to rename one before saving can use it.');
   }
-  if (found.length) store_rememberFile_(title, found[0], cache);
+  if (found.length) { store_rememberFile_(title, found[0], cache); store_trustFile_(cache, title, found[0]); }
   return found.length ? found[0] : null;
+}
+/** Starts (or renews) a trusted window for a file that just passed the full check. */
+function store_trustFile_(cache, title, f) {
+  if (!cache) return;
+  try { cache.put('filetrust:' + title, JSON.stringify({ id: f.getId(), mime: f.getMimeType() }), FIND_TRUST_S_); cache.remove('filetrustlog:' + title); } catch (e) { /* only a speed-up */ }
+}
+/** Notes which request used a trusted file, so a later "renamed or binned" warning can list it. */
+function store_trustUse_(cache, title) {
+  if (!cache || !FIND_RIDS_.length) return;
+  try {
+    var k = 'filetrustlog:' + title, list = JSON.parse(cache.get(k) || '[]');
+    FIND_RIDS_.forEach(function (r) { if (r && list.indexOf(r) < 0) list.push(r); });
+    cache.put(k, JSON.stringify(list.slice(-50)), FIND_TRUST_S_ * 3);
+  } catch (e) { /* only a note */ }
+}
+/** The remembered file was renamed, binned or is gone: keep a warning with the requests that used it while trusted. */
+function store_fileMoved_(cache, title) {
+  var ids = [];
+  try { ids = JSON.parse((cache && cache.get('filetrustlog:' + title)) || '[]'); } catch (e) { ids = []; }
+  try { if (cache) { cache.remove('filetrust:' + title); cache.remove('filetrustlog:' + title); } } catch (e) { /* fine */ }
+  try {
+    var p = PropertiesService.getScriptProperties(), list = JSON.parse(p.getProperty('FILE_MOVED_WARNINGS') || '[]');
+    list.push({ file: title, at: new Date().toISOString(), request_ids: ids });
+    p.setProperty('FILE_MOVED_WARNINGS', JSON.stringify(list.slice(-10)));
+  } catch (e) { Logger.log('file moved: ' + title); }
+}
+/** The warnings above, for ?status=1 (newest last). */
+function fileMovedWarnings_() {
+  try {
+    return JSON.parse(PropertiesService.getScriptProperties().getProperty('FILE_MOVED_WARNINGS') || '[]').map(function (w) {
+      return { file: w.file, at: w.at, request_ids: w.request_ids || [], message: w.file + ' was renamed, moved to the bin or removed. Saves that used it in the 10 minutes before this was seen: ' + ((w.request_ids || []).length ? w.request_ids.join(', ') : 'none') + '. Check them in that file.' };
+    });
+  } catch (e) { return []; }
+}
+/** A trusted file without a Drive call: id, name and type known; anything else fetches the real file once. */
+function store_lazyFile_(id, title, mime) {
+  var real = null, get = function () { return real || (real = DriveApp.getFileById(id)); }, o = {
+    getId: function () { return id; }, getName: function () { return title; },
+    getMimeType: function () { return mime || get().getMimeType(); }
+  };
+  // every other method of a Drive file goes to the real file (fetched once, on first use)
+  ['addCommenter', 'addEditor', 'addViewer', 'getAs', 'getBlob', 'getDateCreated', 'getDescription', 'getDownloadUrl', 'getEditors', 'getLastUpdated',
+    'getOwner', 'getParents', 'getSharingAccess', 'getSharingPermission', 'getSize', 'getThumbnail', 'getUrl', 'getViewers', 'isStarred', 'isTrashed',
+    'makeCopy', 'moveTo', 'removeEditor', 'removeViewer', 'setContent', 'setDescription', 'setName', 'setSharing', 'setStarred', 'setTrashed'].forEach(function (m) {
+    o[m] = function () { var f = get(); return f[m].apply(f, arguments); };
+  });
+  return o;
 }
 /** Remember where a title's file is. Only a speed-up: a failure to remember changes nothing. */
 function store_rememberFile_(title, file, cache) {
@@ -98,8 +157,24 @@ function store_typesFor_(title, header) {
 }
 function store_isDate_(v) { return Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime()); }
 /** A real date cell as London ISO text with a +HH:MM offset (never 'Z'), the form the hub and the staff page send. */
+// 3 Dec 2026 (live 1.5.2: in_convert was 4.6-28.8 s, 85-94% of read_tail, on the 200 rows a reading save reads): this
+// was one Utilities.formatDate call per date cell, hundreds per save, each a slow call out of the script. London's offset
+// is worked out here instead (GMT; BST from 01:00 UTC on the last Sunday of March to 01:00 UTC on the last Sunday of
+// October, the UK rule since 1996), giving exactly the same text. Any other time zone or year still asks Utilities.
 function store_isoOf_(d) {
-  return Utilities.formatDate(d, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").replace(/Z$/, '+00:00');
+  var ms = d.getTime(), y = d.getUTCFullYear();
+  if (BLD.TZ !== 'Europe/London' || y < 1997 || y > 2099) {
+    return Utilities.formatDate(d, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").replace(/Z$/, '+00:00');
+  }
+  var bst = ms >= store_lastSundayUtc_(y, 2) + 3600000 && ms < store_lastSundayUtc_(y, 9) + 3600000;
+  var l = new Date(ms + (bst ? 3600000 : 0)), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return l.getUTCFullYear() + '-' + p(l.getUTCMonth() + 1) + '-' + p(l.getUTCDate()) + 'T' + p(l.getUTCHours()) + ':' +
+    p(l.getUTCMinutes()) + ':' + p(l.getUTCSeconds()) + (bst ? '+01:00' : '+00:00');
+}
+/** Midnight UTC at the start of the last Sunday of month m (0-based) in year y. */
+function store_lastSundayUtc_(y, m) {
+  var last = Date.UTC(y, m + 1, 0);
+  return last - new Date(last).getUTCDay() * 86400000;
 }
 /** One cell to write: {v, f}. A typed column gets a real number or date; anything that does not read as one stays text. */
 function store_typedCell_(v, t) {
@@ -139,7 +214,10 @@ function store_tab_(file) {
   var t0 = Date.now(), sh = SpreadsheetApp.openById(file.getId()).getSheets()[0];
   timing_('in_open_sheet', Date.now() - t0);
   if (SAVE_TIMING_) SAVE_TIMING_.sheets_opened = (SAVE_TIMING_.sheets_opened || 0) + 1;
-  store_noteFilter_(sh, file.getName()); return sh;
+  var tF = Date.now();
+  store_noteFilter_(sh, file.getName());
+  timing_('in_filter_check', Date.now() - tF);   // once per table per request: one getFilter call and, rarely, the cache
+  return sh;
 }
 
 /* A FILTER SLOWS EVERY SAVE (1 Dec 2026: a filter left on the live job log, hiding nearly every row, went with saves of
@@ -220,15 +298,21 @@ function store_readTail_(title, n, fullCols) {
   var file = store_findOne_(title);
   if (!file) throw err_('FILE_MISSING', title + ' does not exist yet. ' + OwnerName_() + ' needs to create it before this can be saved.');
   if (!store_isSheet_(file)) { var all = store_read_(title, true); all.complete = true; return all; }
-  var sh = store_tab_(file), lr = sh.getLastRow(), lc = sh.getLastColumn();
+  // 3 Dec 2026 (live V32-V34: read_tail took 1-1.8 s more than finding the file, opening the sheet and reading the rows
+  // add up to, and nothing said where). in_last_row (the row and column counts), in_head (the header row), in_full_cols
+  // (the checked columns of every row, only when the repeat window reaches the tail) and in_text (the rows as text) sit
+  // INSIDE read_tail with in_find_file, in_open_sheet, in_filter_check, in_rows, in_dates and in_convert.
+  var sh = store_tab_(file), tLast = Date.now(), lr = sh.getLastRow(), lc = sh.getLastColumn();
+  timing_('in_last_row', Date.now() - tLast);
   if (!lr || !lc) return store_readSheet_(file);
-  var head = sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice();
+  var tHead = Date.now(), head = sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice();
   while (head.length && head[head.length - 1] === '') head.pop();
   var w = head.length, from = Math.max(2, lr - n + 1), types = store_typesFor_(file.getName(), head);
+  timing_('in_head', Date.now() - tHead);
   if (!w) return store_readSheet_(file);
   var blk = store_readBlock_(sh, head, w, types, from, lr);
   var rows = [head].concat(blk.rows), nums = [1].concat(blk.nums), records = blk.records;
-  var full = {};
+  var full = {}, tFull = Date.now();
   (fullCols || []).forEach(function (c) {
     var j = head.indexOf(c);
     if (j < 0 || lr < 2) { full[c] = []; return; }
@@ -239,7 +323,9 @@ function store_readTail_(title, n, fullCols) {
     // UTC form, which costs almost nothing, gives the same answers.
     full[c] = col.map(function (x) { var v = x[0]; return dt ? (store_isDate_(v) ? v.toISOString() : String(v === undefined || v === null ? '' : v)) : v; });
   });
-  var text = store_rowsText_(rows);
+  if (fullCols && fullCols.length) timing_('in_full_cols', Date.now() - tFull);
+  var tText = Date.now(), text = store_rowsText_(rows);
+  timing_('in_text', Date.now() - tText);
   return { file: file, kind: 'sheet', tab: sh, text: text, size: text.length, header: head, records: records,
            rowNums: nums, width: w, lastRow: lr, shown: rows, types: types,
            tail: true, tailFrom: from, full: full, complete: from === 2 };
@@ -604,6 +690,67 @@ function store_replaceRow_(title, expectedHeader, index, rowValues, read) {
  * edit: allow-list, exact header, unchanged since read, read-back by hash, exact restore on failure; every other record
  * must be byte-identical afterwards. `index` is the position in read.records (0 = first data row).
  */
+/**
+ * DELETE ONE ROW BY ID, WITHOUT READING THE WHOLE TABLE (3 Dec 2026: an owner correction on the 31,285-row temperature log
+ * read the whole sheet before and after its delete and ran for minutes inside the save lock). For a Sheet: the header and
+ * the id column are read (one call each); the row with that id must be the only one and belong to this kennel; `mustHave`
+ * (the correction's own id) must be in the table too. `before(record)` runs first (the copy kept before deleting). After
+ * the delete the table must have one row fewer, and the rows either side of the gap must be the ones that were either side
+ * of the deleted row; otherwise the row is put back and VERIFY_FAILED says whether that was confirmed.
+ * Returns 'deleted', 'not found' (no such row for this kennel) or 'no correction' (mustHave is not there).
+ * A CSV file (small tables) uses the full read and store_deleteRow_ as before.
+ */
+function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, before) {
+  var file = store_findOne_(title);
+  if (!file) throw err_('FILE_MISSING', title + ' does not exist.');
+  if (!store_isSheet_(file)) {
+    var read = store_read_(title, true), idx = -1;
+    if (mustHave && !read.records.some(function (r) { return r.id === mustHave && r.tenant_id === tenant; })) return 'no correction';
+    read.records.forEach(function (r, i) { if (idx < 0 && r.id === id && r.tenant_id === tenant) idx = i; });
+    if (idx < 0) return 'not found';
+    if (before) before(read.records[idx]);
+    store_deleteRow_(title, expectedHeader, idx, read);
+    return 'deleted';
+  }
+  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  store_forget_(title);
+  var sh = store_tab_(file), lr = sh.getLastRow(), lc = sh.getLastColumn();
+  if (lr < 2 || !lc) return mustHave ? 'no correction' : 'not found';
+  var head = sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice();
+  while (head.length && head[head.length - 1] === '') head.pop();
+  if (!sameHeader_(head, expectedHeader)) throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was changed.');
+  var w = head.length, idCol = head.indexOf('id') + 1;
+  if (idCol < 1) throw err_('UNEXPECTED_LAYOUT', title + ' has no id column, so nothing was changed.');
+  var ids = sh.getRange(2, idCol, lr - 1, 1).getDisplayValues().map(function (x) { return String(x[0]); });
+  if (mustHave && ids.indexOf(mustHave) < 0) return 'no correction';
+  var at = [];
+  ids.forEach(function (v, i) { if (v === id) at.push(i); });
+  if (at.length > 1) throw err_('UNEXPECTED_LAYOUT', title + ' has ' + at.length + ' rows with the id ' + id + ', so nothing was changed.');
+  if (!at.length) return 'not found';
+  var i0 = at[0], rowNum = i0 + 2, types = store_typesFor_(file.getName(), head);
+  var rec = store_readBlock_(sh, head, w, types, rowNum, rowNum).records[0];
+  if (!rec || rec.tenant_id !== tenant) return 'not found';
+  var old = sh.getRange(rowNum, 1, 1, w).getValues();
+  var prevId = i0 > 0 ? ids[i0 - 1] : null, nextId = i0 + 1 < ids.length ? ids[i0 + 1] : null;
+  if (before) before(rec);
+  sh.deleteRow(rowNum); SpreadsheetApp.flush();
+  var cellId = function (n) { return n >= 2 && n <= sh.getLastRow() ? String(sh.getRange(n, idCol, 1, 1).getDisplayValues()[0][0]) : null; };
+  var ok = sh.getLastRow() === lr - 1 && (prevId === null || cellId(rowNum - 1) === prevId) && (nextId === null || cellId(rowNum) === nextId);
+  if (ok) return 'deleted';
+  var restored = false;
+  try {
+    if (cellId(rowNum) === id && sh.getLastRow() === lr) restored = true;   // the row was never removed: nothing to put back
+    else if (typeof sh.insertRowBefore === 'function') {
+      sh.insertRowBefore(rowNum); sh.getRange(rowNum, 1, 1, w).setValues(old); SpreadsheetApp.flush();
+      restored = cellId(rowNum) === id && sh.getLastRow() === lr;
+    }
+  } catch (e) { restored = false; }
+  throw err_('VERIFY_FAILED', restored
+    ? 'The table did not read back as expected after the delete, so the row was put back and nothing was changed. Try again; if it repeats, tell ' + ownerName_() + '.'
+    : 'The table did not read back as expected after the delete AND putting the row back could not be confirmed. Tell ' + ownerName_() + ' now. The earlier version is in the Sheet\'s version history.',
+    { restored: restored, file: title });
+}
+
 function store_deleteRow_(title, expectedHeader, index, read) {
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) {
