@@ -2,6 +2,7 @@
 // and log all done so staff or user say done then it shows as green"). Invented rows only.
 const { tabClick } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
+const { londonDay, londonToday } = require('../support/london-day');
 
 const addTable = (world, name, content) => {
   const f = world.files.find((x) => x.name === name);
@@ -201,10 +202,12 @@ test('daily records: done, part done and missed look different (not by colour al
     const [l1, l2] = [lum(look.missed.markColour), lum(look.card)].sort((x, y) => y - x);
     expect((l1 + 0.05) / (l2 + 0.05), scheme + ' cross contrast').toBeGreaterThanOrEqual(4.5);
   }
-  // a real missed day in the month carries the class (and so the cross); early in a month the sample day is in the month before
-  if (ago3.slice(0, 7) !== london(new Date()).slice(0, 7)) await page.locator('#jobCals').getByRole('button', { name: 'Previous month' }).first().click();
+  // a real missed day in the month carries the class (and so the cross). The missed days come after the sample day, so yesterday
+  // is one: only on the 1st is it in the month before (going by the sample day's month failed on the 1st to 3rd of a month)
+  if (londonDay(-1).slice(0, 7) !== londonToday().slice(0, 7)) await page.locator('#jobCals').getByRole('button', { name: 'Previous month' }).first().click();
   await expect(page.locator('#jobCals [data-jcal="food_bowls"] .jd.missed').first()).toBeVisible();
-  // done days are green, not the grey button fill (the owner: the ticks were grey)
+  // done days are green, not the grey button fill (the owner: the ticks were grey); the done sample day may be a month further back
+  if (ago3.slice(0, 7) !== londonDay(-1).slice(0, 7)) await page.locator('#jobCals').getByRole('button', { name: 'Previous month' }).first().click();
   const doneBg = await page.locator('#jobCals button.jd.done').first().evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(doneBg.replace(/\s/g, '')).toMatch(/81,173,87/);
 });
