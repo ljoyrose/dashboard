@@ -1,0 +1,1 @@
+| 3 Dec 2026 | The live check after every deploy failed on the print QR test: on the live site the print page and the staff page share one host, so a correct staff code was refused as "this page's host" (test only, the codes were right) | "every print QR uses the staff rule or the staff page" (tests/mocked/cdhub-print-dog-card-box.spec.js) |
