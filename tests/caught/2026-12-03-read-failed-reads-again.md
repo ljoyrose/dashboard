@@ -1,0 +1,1 @@
+| 3 Dec 2026 | After a read failed the pill stayed on read failed until someone pressed Try again | "while the pill says read failed the read is tried again by itself" (tests/mocked/cdhub-read-weak-link.spec.js) |
