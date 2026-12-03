@@ -212,6 +212,9 @@
   .grp a { color: var(--ink); text-decoration: none; }
   .grp a:hover { text-decoration: underline; }
   .grp .links { margin-left: auto; }
+  /* 2 Dec 2026 (usability report): the app's name in a group heading and the Decide / Do / Docs links under it are house taps,
+     not 21-27px lines of text. Screen only. */
+  @media screen { .grp > a, .sect > a { display: inline-flex; align-items: center; min-height: var(--house-btn); } .sect > a { min-width: var(--house-btn); } }
 
   /* On/off switch: a 1px ring; ON = green ring + solid green knob (allowed solid: outlined it is too faint). */
   .sw { display: inline-block; width: 30px; height: 18px; border-radius: var(--radius); border: 1px solid var(--muted); position: relative; vertical-align: middle; flex: none; }
