@@ -690,6 +690,67 @@ function store_replaceRow_(title, expectedHeader, index, rowValues, read) {
  * edit: allow-list, exact header, unchanged since read, read-back by hash, exact restore on failure; every other record
  * must be byte-identical afterwards. `index` is the position in read.records (0 = first data row).
  */
+/**
+ * DELETE ONE ROW BY ID, WITHOUT READING THE WHOLE TABLE (3 Dec 2026: an owner correction on the 31,285-row temperature log
+ * read the whole sheet before and after its delete and ran for minutes inside the save lock). For a Sheet: the header and
+ * the id column are read (one call each); the row with that id must be the only one and belong to this kennel; `mustHave`
+ * (the correction's own id) must be in the table too. `before(record)` runs first (the copy kept before deleting). After
+ * the delete the table must have one row fewer, and the rows either side of the gap must be the ones that were either side
+ * of the deleted row; otherwise the row is put back and VERIFY_FAILED says whether that was confirmed.
+ * Returns 'deleted', 'not found' (no such row for this kennel) or 'no correction' (mustHave is not there).
+ * A CSV file (small tables) uses the full read and store_deleteRow_ as before.
+ */
+function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, before) {
+  var file = store_findOne_(title);
+  if (!file) throw err_('FILE_MISSING', title + ' does not exist.');
+  if (!store_isSheet_(file)) {
+    var read = store_read_(title, true), idx = -1;
+    if (mustHave && !read.records.some(function (r) { return r.id === mustHave && r.tenant_id === tenant; })) return 'no correction';
+    read.records.forEach(function (r, i) { if (idx < 0 && r.id === id && r.tenant_id === tenant) idx = i; });
+    if (idx < 0) return 'not found';
+    if (before) before(read.records[idx]);
+    store_deleteRow_(title, expectedHeader, idx, read);
+    return 'deleted';
+  }
+  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  store_forget_(title);
+  var sh = store_tab_(file), lr = sh.getLastRow(), lc = sh.getLastColumn();
+  if (lr < 2 || !lc) return mustHave ? 'no correction' : 'not found';
+  var head = sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice();
+  while (head.length && head[head.length - 1] === '') head.pop();
+  if (!sameHeader_(head, expectedHeader)) throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was changed.');
+  var w = head.length, idCol = head.indexOf('id') + 1;
+  if (idCol < 1) throw err_('UNEXPECTED_LAYOUT', title + ' has no id column, so nothing was changed.');
+  var ids = sh.getRange(2, idCol, lr - 1, 1).getDisplayValues().map(function (x) { return String(x[0]); });
+  if (mustHave && ids.indexOf(mustHave) < 0) return 'no correction';
+  var at = [];
+  ids.forEach(function (v, i) { if (v === id) at.push(i); });
+  if (at.length > 1) throw err_('UNEXPECTED_LAYOUT', title + ' has ' + at.length + ' rows with the id ' + id + ', so nothing was changed.');
+  if (!at.length) return 'not found';
+  var i0 = at[0], rowNum = i0 + 2, types = store_typesFor_(file.getName(), head);
+  var rec = store_readBlock_(sh, head, w, types, rowNum, rowNum).records[0];
+  if (!rec || rec.tenant_id !== tenant) return 'not found';
+  var old = sh.getRange(rowNum, 1, 1, w).getValues();
+  var prevId = i0 > 0 ? ids[i0 - 1] : null, nextId = i0 + 1 < ids.length ? ids[i0 + 1] : null;
+  if (before) before(rec);
+  sh.deleteRow(rowNum); SpreadsheetApp.flush();
+  var cellId = function (n) { return n >= 2 && n <= sh.getLastRow() ? String(sh.getRange(n, idCol, 1, 1).getDisplayValues()[0][0]) : null; };
+  var ok = sh.getLastRow() === lr - 1 && (prevId === null || cellId(rowNum - 1) === prevId) && (nextId === null || cellId(rowNum) === nextId);
+  if (ok) return 'deleted';
+  var restored = false;
+  try {
+    if (cellId(rowNum) === id && sh.getLastRow() === lr) restored = true;   // the row was never removed: nothing to put back
+    else if (typeof sh.insertRowBefore === 'function') {
+      sh.insertRowBefore(rowNum); sh.getRange(rowNum, 1, 1, w).setValues(old); SpreadsheetApp.flush();
+      restored = cellId(rowNum) === id && sh.getLastRow() === lr;
+    }
+  } catch (e) { restored = false; }
+  throw err_('VERIFY_FAILED', restored
+    ? 'The table did not read back as expected after the delete, so the row was put back and nothing was changed. Try again; if it repeats, tell ' + ownerName_() + '.'
+    : 'The table did not read back as expected after the delete AND putting the row back could not be confirmed. Tell ' + ownerName_() + ' now. The earlier version is in the Sheet\'s version history.',
+    { restored: restored, file: title });
+}
+
 function store_deleteRow_(title, expectedHeader, index, read) {
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) {
