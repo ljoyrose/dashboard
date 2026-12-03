@@ -278,12 +278,16 @@ async function statusVersion(fetchFn, url, tries, wait) {
   return '';
 }
 
+// The commit the run checked out. PUBLISH_SHA first: a workflow cannot set GITHUB_SHA (the runner overrides it with the
+// run's own commit, which for a workflow_run is main's head, not the commit whose tests passed).
+export function commitOf(env) { return (env && (env.PUBLISH_SHA || env.GITHUB_SHA)) || ''; }
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 if (isMain) {
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'cdhub-write', 'apps-script');
   const back = String(process.env.GAS_ROLLBACK_VERSION || '').trim();
   (back ? rollback({ env: process.env, fetchFn: fetch, version: back, log: (s) => console.log(s) })
-    : publish({ env: process.env, fetchFn: fetch, dir, sha: process.env.GITHUB_SHA, dryRun: process.argv.includes('--dry-run'), log: (s) => console.log(s) }))
+    : publish({ env: process.env, fetchFn: fetch, dir, sha: commitOf(process.env), dryRun: process.argv.includes('--dry-run'), log: (s) => console.log(s) }))
     .then((r) => { console.log('Result: ' + r.status); })
     .catch((e) => { console.error('::error::' + e.message); process.exit(1); });
 }
