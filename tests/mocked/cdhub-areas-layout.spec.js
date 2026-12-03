@@ -41,6 +41,7 @@ test('Areas: a cabin card shows the code, then its dogs with sex and age, one st
 
 test('Areas: other places are one table row each (place, AM, PM, Add reading) and say no Limit by age where no dogs go @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');   // the later tables redraw the page: add the place after them
   await page.evaluate(() => {
     const t = todayISO();
     CD.areas = CD.areas.concat([{ id: 'area-c', code: 'Corridor 1', cabin: 'Corridor 1', group_sort: '9' }]);
