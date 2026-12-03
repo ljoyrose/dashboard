@@ -157,8 +157,24 @@ function store_typesFor_(title, header) {
 }
 function store_isDate_(v) { return Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime()); }
 /** A real date cell as London ISO text with a +HH:MM offset (never 'Z'), the form the hub and the staff page send. */
+// 3 Dec 2026 (live 1.5.2: in_convert was 4.6-28.8 s, 85-94% of read_tail, on the 200 rows a reading save reads): this
+// was one Utilities.formatDate call per date cell, hundreds per save, each a slow call out of the script. London's offset
+// is worked out here instead (GMT; BST from 01:00 UTC on the last Sunday of March to 01:00 UTC on the last Sunday of
+// October, the UK rule since 1996), giving exactly the same text. Any other time zone or year still asks Utilities.
 function store_isoOf_(d) {
-  return Utilities.formatDate(d, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").replace(/Z$/, '+00:00');
+  var ms = d.getTime(), y = d.getUTCFullYear();
+  if (BLD.TZ !== 'Europe/London' || y < 1997 || y > 2099) {
+    return Utilities.formatDate(d, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").replace(/Z$/, '+00:00');
+  }
+  var bst = ms >= store_lastSundayUtc_(y, 2) + 3600000 && ms < store_lastSundayUtc_(y, 9) + 3600000;
+  var l = new Date(ms + (bst ? 3600000 : 0)), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return l.getUTCFullYear() + '-' + p(l.getUTCMonth() + 1) + '-' + p(l.getUTCDate()) + 'T' + p(l.getUTCHours()) + ':' +
+    p(l.getUTCMinutes()) + ':' + p(l.getUTCSeconds()) + (bst ? '+01:00' : '+00:00');
+}
+/** Midnight UTC at the start of the last Sunday of month m (0-based) in year y. */
+function store_lastSundayUtc_(y, m) {
+  var last = Date.UTC(y, m + 1, 0);
+  return last - new Date(last).getUTCDay() * 86400000;
 }
 /** One cell to write: {v, f}. A typed column gets a real number or date; anything that does not read as one stays text. */
 function store_typedCell_(v, t) {
