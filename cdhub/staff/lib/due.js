@@ -208,7 +208,7 @@
     var best = null, key = version && version.type_key;
     if (key) (types || []).forEach(function (t) {
       if (!t || t.type_key !== key || !t.effective_from || String(t.effective_from).slice(0, 10) > date) return;
-      if (!best || String(t.effective_from) > String(best.effective_from)) best = t;
+      if (!best || String(t.effective_from) >= String(best.effective_from)) best = t;   // the same date: the later row wins
     });
     return includesOf(best || version || {});
   }

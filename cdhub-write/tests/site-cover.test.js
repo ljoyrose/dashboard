@@ -81,3 +81,12 @@ test('a not done site row covers nothing', () => {
   assert.notEqual(one(D.forTarget(TYPES, logs, dogT('dog-a'), '2026-12-03'), 'exercise').status, 'ok');
   assert.equal(line(C.dogSummary(v(logs, '2026-12-03'), 'dog-a'), 'exercise'), undefined);
 });
+
+test('a later row with the same effective_from as the first wins (the live rows were added that way) @regression', () => {
+  const types = [T('cty-fresh_food-1', 'fresh_food', 'none', '1', { site_scope: 'one_line', effective_from: '2026-11-09' }), T('cty-feeding-1', 'feeding', 'either', '1'),
+    T('cty-fresh_food-2', 'fresh_food', 'none', '1', { site_scope: 'one_line', includes: 'feeding', effective_from: '2026-11-09' })];
+  const logs = [L('cty-fresh_food-1', '2026-12-03')];
+  assert.equal(one(D.forTarget(types, logs, dogT('dog-a'), '2026-12-03'), 'feeding').status, 'ok');
+  const vv = { types, logs, today: '2026-12-03', esc: String, dmy: String, since: {} };
+  assert.equal(line(C.dogSummary(vv, 'dog-a'), 'feeding').today, true);
+});
