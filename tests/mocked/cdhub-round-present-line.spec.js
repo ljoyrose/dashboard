@@ -21,7 +21,7 @@ async function round(page, guard) {
 const here = (page, area, sid) => page.locator(`button[data-here="${sid}"][data-area="${area}"]`);
 const line = (page, area, sid) => page.locator(`[data-hsave="${area}|${sid}"]`);
 
-test('The round: the presence line gives this room\'s count and the round\'s count, not the round\'s count alone @regression @live', async ({ page, guard }) => {
+test('The round: the presence line gives the room count and the round count, not the round count alone @regression @live', async ({ page, guard }) => {
   await round(page, guard);
   await here(page, 'area-1', 'sub-test-dog-1').click();
   await expect(line(page, 'area-1', 'sub-test-dog-1')).toHaveText('This room: 1 present · Round: 1 dog, saved together');   // one dog: "dog", not "dogs"
