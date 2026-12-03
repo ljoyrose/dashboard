@@ -765,6 +765,9 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .meds .med-mon>summary{display:flex;justify-content:space-between;gap:8px;padding:0 10px;min-height:40px;align-items:center;cursor:pointer;font-weight:600}
 /* 2 Dec 2026 (usability guard): a fold's heading line is a house tap (44px for a finger, 36px for a mouse); the medicine months keep
    at least their 40px. "All figures" keeps its triangle (line-height, not flex). Screen only. */
+/* 3 Dec 2026 (Areas, the owner): the cabin code big, the dogs as the main line, one status strip, the rest folded; other places
+   as one compact table; a found dog's cabin is ringed; the group headers stick. Screen only: print is untouched. */
+@media screen{#main .acab .acode{font-size:1.5em;margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adogs>[data-empty]{font-size:1.1em}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer;color:var(--muted)}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 8px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
 @media screen{.meds .med-mon>summary{min-height:max(40px,var(--house-btn))}details.allfig>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer}}
 .meds .med-dose{padding:6px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .meds .med-sub{font-size:.85em}
@@ -5784,6 +5787,9 @@ function pageAreas(){
  var focusLab=filt==='nom2'?'m\u00b2 unconfirmed':filt==='nomode'?'need a mode':filt==='occ'?'occupied':(filt&&!AFILT[filt]?(shown[0]?shown[0].code:'Room not found'):'');
  var h='<h2>Areas</h2>'
  +(focusLab?'<p class="filt" data-focus="room">'+esc(focusLab)+' <a href="#/areas">All cabins</a></p>':'')
+ +(filt?'':'<div class="afind" role="search"><label class="sbox srch"><svg class="ti" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-find-dog list="afind-dogs" aria-label="Find a dog" placeholder="Find a dog" autocomplete="off"></label>'
+  +'<datalist id="afind-dogs">'+dogsInCabins(all,date).map(function(x){ return '<option value="'+esc(x.name)+'"></option>'; }).join('')+'</datalist>'
+  +'<span class="mut" data-find-dog-msg role="status" aria-live="polite"></span></div>')
  +'<div class="countline" role="group">'
  +cbtn('areas/cabins',N,'cabins',!filt||filt==='cabins')
  +cbtn('areas/nom2',noM2.length,'m\u00b2 unconfirmed',filt==='nom2')
@@ -5799,21 +5805,29 @@ function pageAreas(){
   if(f) h+='<h3><span class="dot" style="background:'+(f.charAt(0)==='H'?'var(--p5)':(f.charAt(0)==='3'?'var(--p6)':'var(--p3)'))+'"></span>'
    +esc(capFirst(FAMNAME[f]||f))+' <span class="mut" style="font-weight:400">'   /* the sheet's grouping word in sentence case, escaped (17 Nov 2026: showed "cabins") */+rows.length+(rows.length===1?' cabin':' cabins')+'</span></h3>';
   rows.forEach(function(a){
-   var cur=accessOf(a.id), who=inCabin(a.id,date);
-   var m2=a.m2;
-   h+='<div class="card '+(cur?(who.length?'acc5':''):'acc2')+'" id="room-'+esc(a.id)+'" data-room="'+esc(a.id)+'" data-find>'
-    +'<h4>'+(AREAFOCUS===a.id?esc(a.code):roomLink(a.id,a.code))+' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
-    +(cur?' <span class="pill '+(cur==='free'?'i':'w')+'">'+cur+'</span>':' <span class="pill no">flap?</span>')
-    +(a.m2ok==='NO'?' <span class="pill w">m\u00b2 unconfirmed</span>':'')+'</h4>'
-    +(a.use&&hideSource(a.use)?'<p class="mut" data-use="'+esc(a.id)+'" style="margin:0 0 6px">'+esc(hideSource(a.use))+'</p>':'')
-    +'<div class="filt" style="margin-bottom:6px"><select class="aacc" data-area="'+a.id+'">'
-    +'<option value="">flap</option>'
+   var cur=accessOf(a.id), who=inCabin(a.id,date), chk=roomCheck(a.id,who,cur,date), max=chk.limit!=null?chk.limit:capMax(a.id,cur);
+   /* the owner 3 Dec 2026: the cabin code big, the dogs in it as the main line, one status strip, the rest folded */
+   h+='<div class="card acab '+(cur?(who.length?'acc5':''):'acc2')+'" id="room-'+esc(a.id)+'" data-room="'+esc(a.id)+'" data-find>'
+    +'<h4 class="acode">'+(AREAFOCUS===a.id?esc(a.code):roomLink(a.id,a.code))+'</h4>'
+    +'<div class="adogs" data-in-here="'+esc(a.id)+'">'
+    +(who.length?who.map(function(sid){ return areaDogLine(CD._byId[sid],a.id,sid,date); }).join('')
+      :'<span class="mut" data-empty>Empty</span> <a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="add">Add a dog</a>')
+    +(chk.status==='over'?' <button type="button" class="pill no" data-over-move="'+esc(a.id)+'">over its limit</button>':'')
+    +'</div>'
+    +'<div class="astrip filt" data-strip="'+esc(a.id)+'">'
+    +'<select class="aacc" data-area="'+a.id+'" aria-label="Flap, '+esc(a.code)+'">'
+    +'<option value="">flap?</option>'
     +['free','limited'].map(function(m){
         return '<option value="'+m+'"'+(cur===m?' selected':'')+'>'
-          +(m==='free'?'free access \u2014 flap open':'limited \u2014 flap shut')+'</option>';}).join('')
-    +'</select><span class="mut asave" data-area="'+a.id+'"></span>'
-    +'<a class="cb" href="staff/print/?sign='+encodeURIComponent(a.id)+'" target="_blank" rel="noopener" data-print-sign="'+esc(a.id)+'">Print sign</a></div>'+jobsHist({area_id:a.id});
-
+          +(m==='free'?'free access — flap open':'limited — flap shut')+'</option>';}).join('')
+    +'</select><span class="mut asave" data-area="'+a.id+'"></span>'+tempMarks(roomTempRead(a.id,who,date))
+    +'<span class="pill'+(chk.status==='over'?' no':'')+'" data-headcount="'+esc(a.id)+'">'+who.length+(max!=null?'/'+max:'')+(who.length===1&&max==null?' dog':' dogs')+'</span>'
+    +(a.m2ok==='NO'?'<span class="pill w">m² unconfirmed</span>':'')
+    +'</div>'
+    +'<details class="amore" data-more="'+esc(a.id)+'"'+(AREAFOCUS===a.id?' open':'')+'><summary>Details</summary>'
+    +'<p class="mut" data-m2="'+esc(a.id)+'">'+esc(a.m2)+' m²</p>'
+    +(a.use&&hideSource(a.use)?'<p class="mut" data-use="'+esc(a.id)+'">'+esc(hideSource(a.use))+'</p>':'')
+    +jobsHist({area_id:a.id});
    {
     var modes = cur ? [cur] : ['free','limited'], bands=bandsFor(a.id);
     if(!bands.length) h+='<p data-nolimits="'+esc(a.id)+'"><span class="pill no">no limits recorded</span></p>';
@@ -5825,12 +5839,8 @@ function pageAreas(){
          +'</tr>'; }).join('')
      +'</tbody></table></div></details>';
     h+=roomTempLine(a.id,who,date)
-     +'<div class="mut" style="margin-top:6px" data-in-here="'+esc(a.id)+'">in here on '+esc(dmyShort(date))+': '
-     +(who.length?who.map(function(sid){ return dogMoveChip(CD._byId[sid],a.id,sid); }).join(' ')
-       :'<span class="mut">No dogs in here.</span> <a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="add">Add a dog</a>')
-     +(function(){ var r=roomCheck(a.id,who,cur,date);
-        return r.status==='over'?' <button type="button" class="pill no" data-over-move="'+esc(a.id)+'">over its limit</button>':''; })()
-     +'</div><div data-move-host="'+esc(a.id)+'"></div>';
+     +'<div class="filt"><a class="cb" href="staff/print/?sign='+encodeURIComponent(a.id)+'" target="_blank" rel="noopener" data-print-sign="'+esc(a.id)+'">Print sign</a></div>'
+     +'</details><div data-move-host="'+esc(a.id)+'"></div>';
    }
    h+='</div>';}); h+='</div>';});
  return h+'</div>'+otherPlacesHtml(all,date);
@@ -5842,8 +5852,55 @@ function otherPlacesHtml(cabins,date){ if(AREAFOCUS) return '';
  var rest=areasOn(date).filter(function(a){ return !live[a.id]&&!isFieldsRow(a)&&!/^ZZ_/.test(String(a.code||'')); })
   .sort(function(x,y){ return String(x.code).localeCompare(String(y.code),'en',{numeric:true}); });
  if(!rest.length) return '';
- return '<section class="card" data-other-places><h3>Other places</h3>'+rest.map(function(a){ var dogs=BLDOccupancy.takesDogs(a,date,CD.req||[]);
-  return '<div data-other-place="'+esc(a.id)+'"><h4>'+esc(a.code||a.id)+' <span class="mut" style="font-weight:400">'+(dogs?'day pen':'takes no dogs')+'</span></h4>'+roomTempLine(a.id,[],date)+'</div>'; }).join('')+'</section>'; }
+ /* the owner 3 Dec 2026: one row per place (name | AM | PM | Add reading); "Limit by age" only where dogs go */
+ function cell(r,half){ if(!r||!r.lines.length) return '<span class="mut">–</span>';
+  return r.lines.map(function(l){ var x=l[half], c=x.state==='out'?'pill no':x.state==='missed'?'pill w':'';
+   return '<div><span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+(l.label?esc(l.label)+' ':'')+esc(String(x.text).replace(/^(AM|PM) ?/,''))+'</span></div>'; }).join(''); }
+ return '<section class="card" data-other-places><h3>Other places</h3><table class="oplaces"><thead><tr><th scope="col">Place</th><th scope="col">AM</th><th scope="col">PM</th><th scope="col"><span class="sr">Add reading</span></th></tr></thead><tbody>'
+  +rest.map(function(a){ var dogs=BLDOccupancy.takesDogs(a,date,CD.req||[]), r=roomTempRead(a.id,[],date);
+   var lim=r&&r.limit&&r.limit.lo!==null?'Limit '+r.limit.lo.toFixed(1)+'–'+r.limit.hi.toFixed(1)+' °C':(dogs&&r&&r.limit&&r.limit.source==='by age'?'Limit by age':'');
+   return '<tr data-other-place="'+esc(a.id)+'"><th scope="row"><h4>'+esc(a.code||a.id)+' <span class="mut" style="font-weight:400">'+(dogs?'day pen':'takes no dogs')+'</span></h4>'
+    +(r&&r.lines.length?'':'<div class="mut" data-temp-none="'+esc(a.id)+'">No thermometer</div>')+(lim?'<div class="mut" data-temp-limit>'+lim+'</div>':'')+'</th>'
+    +'<td data-op-am>'+cell(r,'am')+'</td><td data-op-pm>'+cell(r,'pm')+'</td>'
+    +'<td><a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="temp">Add reading</a></td></tr>'; }).join('')
+  +'</tbody></table></section>'; }
+/* Areas: the dog lines, the status strip, the "Find a dog" box (the owner 3 Dec 2026) */
+function areaDogLine(d,aid,sid,date){ if(!d) return '<div class="adog">'+dogMoveChip(d,aid,sid)+'</div>';
+ var n=ageDays(d.dob,date), lit=d.birthLitter?(CD.litters||[]).filter(function(l){ return l.id===d.birthLitter; })[0]:null;
+ var bits=[/^f/i.test(d.sex||'')?'female':/^m/i.test(d.sex||'')?'male':'', n!==null?ageYM(n):'', lit?'litter '+litName(lit):''].filter(Boolean);
+ return '<div class="adog" data-adog="'+esc(sid)+'">'+dogMoveChip(d,aid,sid)+(bits.length?' <span class="mut">'+esc(bits.join(' · '))+'</span>':'')+'</div>'; }
+function capMax(aid,mode){ var best=null; (mode?[mode]:['free','limited']).forEach(function(m){ var a=(CD.cap[aid]||{})[m]||{};
+ bandsFor(aid).forEach(function(b){ var k=BLDCapacity.band(b), c=a[b], n=c?parseInt(c.n,10):0; if(!k||/pups/.test(k)||!(n>0)) return; if(best===null||n>best) best=n; }); });
+ return mode||best===null?best:null; }   /* no flap chosen: no single maximum */
+function roomTempRead(aid,who,date){ if(!window.BLDAreaTempLine) return null;
+ var young=null; (who||[]).forEach(function(sid){ var d=CD._byId[sid], n=d?ageDays(d.dob,date):null; if(n!==null&&(young===null||n<young)) young=n; });
+ return BLDAreaTempLine.lineFor(aid,T['BLD-area_reading.csv']||[],T['BLD-thermometer.csv']||[],T['BLD-area_link.csv']||[],T['BLD-temperature_band.csv']||[],date,{youngestDays:young,req:CD.req||[]}); }
+function tempMarks(r){ if(!r||!r.lines.length) return '<span class="mut" data-tmarks>No thermometer</span>';
+ function mark(x,H){ var ok=x.state==='in'||x.state==='nolimit'||x.state==='empty', bad=x.state==='out'||x.state==='missed';
+  return '<span class="pill'+(bad?' no':'')+'" data-tmark="'+H.toLowerCase()+'" data-tstate="'+x.state+'" title="'+esc(x.text)+'">'+H+' '+(ok?'✓':bad?'✗':'–')+'<span class="sr"> '+esc(x.text)+'</span></span>'; }
+ return '<span class="atemps" data-tmarks>'+r.lines.map(function(l){ return (l.label&&r.lines.length>1?'<span class="mut">'+esc(l.label)+'</span> ':'')+mark(l.am,'AM')+mark(l.pm,'PM'); }).join(' ')+'</span>'; }
+function dogsInCabins(cabins,date){ var out=[];
+ (cabins||[]).forEach(function(a){ inCabin(a.id,date).forEach(function(sid){ var d=CD._byId[sid]; out.push({id:sid,name:(d&&d.name)||sid,area:a}); }); });
+ return out.sort(function(x,y){ return x.name.localeCompare(y.name); }); }
+function findDog(q){ var date=CD._roundDate||todayISO(), msg=document.querySelector('[data-find-dog-msg]'), t=String(q||'').trim().toLowerCase();
+ Array.prototype.forEach.call(document.querySelectorAll('#main .afound'),function(el){ el.classList.remove('afound'); });
+ if(!t){ if(msg) msg.textContent=''; return; }
+ var all=dogsInCabins(liveCabins(date),date), hit=all.filter(function(x){ return x.name.toLowerCase()===t; });
+ if(!hit.length) hit=all.filter(function(x){ return x.name.toLowerCase().indexOf(t)>=0; });
+ if(!hit.length){ if(msg) msg.textContent='No dog called “'+q.trim()+'” is in a cabin on '+dmyShort(date)+'.'; return; }
+ var x=hit[0], card=document.getElementById('room-'+x.area.id); if(!card) return;
+ card.classList.remove('hidden'); var g=card.closest('[data-find-group]'); if(g) g.classList.remove('hidden');
+ card.classList.add('afound'); var row=card.querySelector('[data-adog="'+CSS.escape(x.id)+'"]'); if(row) row.classList.add('afound');
+ card.scrollIntoView({block:'center'});
+ if(msg) msg.textContent=x.name+' is in '+x.area.code+(hit.length>1?' ('+hit.length+' dogs match; the first is shown)':'')+'.'; }
+document.addEventListener('change',function(e){ if(e.target&&e.target.matches&&e.target.matches('input[data-find-dog]')) findDog(e.target.value); });
+document.addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target&&e.target.matches&&e.target.matches('input[data-find-dog]')){ e.preventDefault(); findDog(e.target.value); } });
+/* the group headers stick under the top bar and, where they stick too, the view chips */
+(function(){ var set=function(){ var c=document.getElementById('chips'), h=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--hub-head-h'),10)||56;
+  var add=c&&!c.hidden&&getComputedStyle(c).position==='sticky'?c.offsetHeight:0;
+  document.documentElement.style.setProperty('--areas-stick',(h+add)+'px'); };
+ window.addEventListener('resize',set); document.addEventListener('DOMContentLoaded',set);
+ if(window.ResizeObserver) document.addEventListener('DOMContentLoaded',function(){ var c=document.getElementById('chips'), ro=new ResizeObserver(set); if(c) ro.observe(c); var t=document.querySelector('header.top'); if(t) ro.observe(t); }); })();
 function pageLitters(){
  /* 17 Nov 2026: the date of birth is dob or born_on (the live sheet uses dob; older copies born_on) and the name is pairing,
     else "Dam × Sire", so a litter never shows "no DOB" or a blank name whichever columns the sheet has. */
