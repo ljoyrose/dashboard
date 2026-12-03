@@ -229,6 +229,8 @@ function adminSaveWarmup() {
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   if (!tenant || !cache) { out.failed = -1; return out; }
   var seen = {};
+  FIND_FULL_CHECK_ = true;   // the warm-up always asks Drive (Store.gs TRUSTED FOR 10 MINUTES)
+  try {
   Object.keys(TABLES).forEach(function (name) {
     (TABLES[name].lookups || []).forEach(function (lk) {
       var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
@@ -247,6 +249,7 @@ function adminSaveWarmup() {
     if (!title || seen['small|' + title]) return; seen['small|' + title] = true;
     try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; } catch (e) { out.failed++; }
   });
+  } finally { FIND_FULL_CHECK_ = false; }
   out.ms = Date.now() - t0;
   try { cache.put(WARM_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }
   return out;
