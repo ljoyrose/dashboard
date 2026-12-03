@@ -180,6 +180,26 @@ test('a save says how long finding files and opening sheets took inside its step
   assert.ok((b.result.timing.files_searched || 0) < t.files_searched, 'a save straight after remembers the files it found: ' + JSON.stringify(b.result.timing));
 });
 
+// 3 Dec 2026 (live V32-V34: read_tail took 1-1.8 s more than in_find_file, in_open_sheet and the rows read add up to,
+// and nothing said where: the row count, the header, the filter check or turning the rows into text).
+test('a save says how long the row count, the header, the filter check and the rows as text took inside read_tail @regression', () => {
+  const { req } = require('./harness');
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  ['BLD-area_reading.csv', 'BLD-_pending.csv'].forEach((t) => {
+    const f = env.file(t)[0];
+    f.sheet = env.ctx.csvParse_(f.content).filter((r) => !(r.length === 1 && r[0] === ''));
+    f.fmt = {}; f.maxRows = 1000; delete f.content;
+  });
+  const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
+  const a = post(req(env, {}));
+  assert.equal(a.ok, true, JSON.stringify(a));
+  const t = a.result.timing;
+  assert.equal(typeof t.read_tail, 'number', 'a reading save reads only the last rows: ' + JSON.stringify(t));
+  ['in_last_row', 'in_head', 'in_filter_check', 'in_text'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' ' + JSON.stringify(t)));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.ok(JSON.stringify(st).includes('in_last_row'), 'the split is kept for ?status=1 with the save timings');
+});
+
 // 2 Dec 2026 (live: a 3,000-row recent read of the temperatures took 104 s, all of it in read_recent, and nothing said
 // whether it was the shown values, the real dates or turning them into records).
 test('a recent read says how long the rows, the dates and turning them into records took @regression', () => {

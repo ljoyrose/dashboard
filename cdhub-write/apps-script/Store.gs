@@ -198,7 +198,10 @@ function store_tab_(file) {
   var t0 = Date.now(), sh = SpreadsheetApp.openById(file.getId()).getSheets()[0];
   timing_('in_open_sheet', Date.now() - t0);
   if (SAVE_TIMING_) SAVE_TIMING_.sheets_opened = (SAVE_TIMING_.sheets_opened || 0) + 1;
-  store_noteFilter_(sh, file.getName()); return sh;
+  var tF = Date.now();
+  store_noteFilter_(sh, file.getName());
+  timing_('in_filter_check', Date.now() - tF);   // once per table per request: one getFilter call and, rarely, the cache
+  return sh;
 }
 
 /* A FILTER SLOWS EVERY SAVE (1 Dec 2026: a filter left on the live job log, hiding nearly every row, went with saves of
@@ -279,15 +282,21 @@ function store_readTail_(title, n, fullCols) {
   var file = store_findOne_(title);
   if (!file) throw err_('FILE_MISSING', title + ' does not exist yet. ' + OwnerName_() + ' needs to create it before this can be saved.');
   if (!store_isSheet_(file)) { var all = store_read_(title, true); all.complete = true; return all; }
-  var sh = store_tab_(file), lr = sh.getLastRow(), lc = sh.getLastColumn();
+  // 3 Dec 2026 (live V32-V34: read_tail took 1-1.8 s more than finding the file, opening the sheet and reading the rows
+  // add up to, and nothing said where). in_last_row (the row and column counts), in_head (the header row), in_full_cols
+  // (the checked columns of every row, only when the repeat window reaches the tail) and in_text (the rows as text) sit
+  // INSIDE read_tail with in_find_file, in_open_sheet, in_filter_check, in_rows, in_dates and in_convert.
+  var sh = store_tab_(file), tLast = Date.now(), lr = sh.getLastRow(), lc = sh.getLastColumn();
+  timing_('in_last_row', Date.now() - tLast);
   if (!lr || !lc) return store_readSheet_(file);
-  var head = sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice();
+  var tHead = Date.now(), head = sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice();
   while (head.length && head[head.length - 1] === '') head.pop();
   var w = head.length, from = Math.max(2, lr - n + 1), types = store_typesFor_(file.getName(), head);
+  timing_('in_head', Date.now() - tHead);
   if (!w) return store_readSheet_(file);
   var blk = store_readBlock_(sh, head, w, types, from, lr);
   var rows = [head].concat(blk.rows), nums = [1].concat(blk.nums), records = blk.records;
-  var full = {};
+  var full = {}, tFull = Date.now();
   (fullCols || []).forEach(function (c) {
     var j = head.indexOf(c);
     if (j < 0 || lr < 2) { full[c] = []; return; }
@@ -298,7 +307,9 @@ function store_readTail_(title, n, fullCols) {
     // UTC form, which costs almost nothing, gives the same answers.
     full[c] = col.map(function (x) { var v = x[0]; return dt ? (store_isDate_(v) ? v.toISOString() : String(v === undefined || v === null ? '' : v)) : v; });
   });
-  var text = store_rowsText_(rows);
+  if (fullCols && fullCols.length) timing_('in_full_cols', Date.now() - tFull);
+  var tText = Date.now(), text = store_rowsText_(rows);
+  timing_('in_text', Date.now() - tText);
   return { file: file, kind: 'sheet', tab: sh, text: text, size: text.length, header: head, records: records,
            rowNums: nums, width: w, lastRow: lr, shown: rows, types: types,
            tail: true, tailFrom: from, full: full, complete: from === 2 };
