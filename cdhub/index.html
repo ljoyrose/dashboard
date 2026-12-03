@@ -675,6 +675,15 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs[open]>summary::after{transform:rotate(90deg)}
 .dcs-bd{padding:8px 12px 10px;display:flex;flex-direction:column;gap:5px;font-size:var(--fs-small)}
 .dcs-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+/* 3 Dec 2026 (the owner: "some are cut off as too wide"): a box never runs past its column. Every select, text box and text
+   area fits its container (a long dog name in "Choose a dog" ran 280px off the card), and a label holding one may shrink with
+   it. Screen only. */
+@media screen{#main select,#main textarea,#main input:not([type=checkbox]):not([type=radio]):not([type=range]){max-width:100%;box-sizing:border-box}
+#main label:has(>select),#main label:has(>textarea),#main label:has(>input:not([type=checkbox]):not([type=radio])){max-width:100%;min-width:0}
+#main label>select{min-width:0;flex:0 1 auto}}
+/* 3 Dec 2026 (the owner: "inconsistent spacing between"): one gap between buttons in a card row (8px, the house row gap) and
+   one inset for the card's section rows: the weight row no longer sits 4px in from Videos, Notes, BFFs and the medicines. Screen only. */
+@media screen{#main .dcs-row,#main .meds .med-acts{gap:8px}#main details.dcs.wtc{padding:0;margin:0;border:0;border-radius:0}}
 .vids .btn{align-self:flex-start}
 .vclips{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto}
 .vclip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

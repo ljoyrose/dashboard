@@ -1,0 +1,1 @@
+| 3 Dec 2026 | Dog card: a long dog name in Choose a dog ran past the card; button rows used 6px and 8px gaps; the weight row sat 4px in | "Dog card: no box runs past the card, button rows share one gap, section rows one inset, at 360 to 1024px @regression @live" (tests/mocked/cdhub-dog-card-fit.spec.js) |
