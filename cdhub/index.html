@@ -2484,6 +2484,9 @@ function needsToday(){
  closedAudit(date).forEach(function(x){ if(x.dogs) out.push({title:x.label+' is closed but in use',sub:x.message,date:date,tone:'late',go:'compliance',kind:'rule'}); });
  /* foundation: repeating job (every_days over 1) with a late dog, room or litter: one line per job, most late first, at most 6 (2 Dec 2026). Opens Compliance > Jobs. */
  lateJobRows().forEach(function(x){ out.push(x); });
+ /* a saved reading outside its room's band, not yet acted on or amended (3 Dec 2026): waits on the owner, so Decide shows it too */
+ tempBreaches().forEach(function(b){ out.push({title:b.code+' '+(b.dir==='below'?'below band':'above band')+' '+b.val+' \u00b0C \u2013 act or correct',
+  sub:(b.slot==='am'?'Morning':'Afternoon')+' reading, '+dmy(b.day),date:b.day,tone:'late',kind:'record',go:'round',focus:{area:b.area,slot:b.slot,day:b.day}}); });
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
  (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
@@ -2502,6 +2505,25 @@ function needsToday(){
  CD._needs={date:date,built:CD._built,list:out};
  return out;
 }
+/* OPEN TEMPERATURE BREACHES (the owner 3 Dec 2026): a reading saved in the last BREACH_DAYS days outside its room's band (the band
+   in force for the dogs there that day). It closes when the reading carries what was done (mitigation_note), or when it was
+   amended (a correction row points at it, or it is one). A room marked empty is never a breach. Room codes only. */
+var BREACH_DAYS=7;
+function tempBreaches(){
+ var today=todayISO(), d0=new Date(today+'T12:00:00Z'); d0.setUTCDate(d0.getUTCDate()-(BREACH_DAYS-1)); var from=d0.toISOString().slice(0,10);
+ var rows=T['BLD-area_reading.csv']||[], fixed={}, code={}, order={}, out=[];
+ rows.forEach(function(r){ if(r.corrects_id) fixed[r.corrects_id]=1; });
+ (CD.allAreas||CD.areas||[]).forEach(function(a){ code[a.id]=a.code||a.id; });
+ walkList().forEach(function(c,i){ order[c.area.id]=i; });
+ rows.forEach(function(r){ var at=String(r.period_start||r.taken_at||''), day=at.slice(0,10);
+  if(!r.area_id||day<from||day>today||roomEmpty(r)||String(r.mitigation_note||'').trim()||r.corrects_id||fixed[r.id]) return;
+  var bd=bandFor(inCabin(r.area_id,day),day), lo=tempVerdict(r.min_c,bd)==='low'||tempVerdict(r.max_c,bd)==='low', hi=tempVerdict(r.max_c,bd)==='high'||tempVerdict(r.min_c,bd)==='high';
+  if(!lo&&!hi) return;
+  var v=lo?Math.min(parseFloat(r.min_c),parseFloat(r.max_c)):Math.max(parseFloat(r.min_c),parseFloat(r.max_c)), hr=parseInt(at.slice(11,13),10);
+  out.push({id:r.id||'',area:r.area_id,code:code[r.area_id]||r.area_id,day:day,slot:isNaN(hr)||hr<12?'am':'pm',dir:lo?'below':'above',val:isNaN(v)?'':v.toFixed(1)}); });
+ return out.sort(function(a,b){ return a.day.localeCompare(b.day)||(order[a.area]==null?99:order[a.area])-(order[b.area]==null?99:order[b.area])||a.slot.localeCompare(b.slot); });
+}
+function roundFocusLink(f,label,text){ return '<a class="btn house-open" href="#/round" data-round-focus="'+esc(f.area)+'" data-round-what="temp" data-round-slot="'+esc(f.slot)+'"'+(f.day?' data-round-day="'+esc(f.day)+'"':'')+' aria-label="'+esc(label)+'">'+esc(text)+'</a>'; }
 function lateJobRows(){
  if(typeof BLDJobsView==='undefined'||!BLDJobsView.lateJobs) return [];
  var list; try{ list=BLDJobsView.lateJobs(compJobsV()); }catch(e){ return []; }
@@ -2515,6 +2537,7 @@ function goBtn(x,text){
  var t=text||(x.med?'Show the record':'Open'), lab=t+': '+x.title;
  if(x.med) return '<button type="button" class="btn house-open" data-go="dogs/'+esc(x.med)+'" aria-label="'+esc(lab)+'">Show the record</button>';
  if(x.list) return '<button type="button" class="btn ci house-open" data-list="'+esc(x.list)+'" aria-label="'+esc(lab)+'">'+esc(t)+'</button>';
+ if(x.focus) return roundFocusLink(x.focus,lab,t);   /* a temperature breach: the round at that room and slot */
  if(x.anchor) return '<button type="button" class="btn house-open" data-jump="'+esc(x.anchor)+'" aria-label="'+esc('Show: '+x.title)+'">Show</button>';
  return '<button type="button" class="btn house-open" data-go="'+esc(x.go)+'" aria-label="'+esc(lab)+'">'+esc(t)+'</button>';
 }
@@ -2849,13 +2872,15 @@ function todayChecklist(date,unplacedN){
  /* the temperature gap by name (the owner 3 Dec 2026): the room codes still without a reading, in the round's order, at most 3 */
  var miss={am:[],pm:[]}; walkList().forEach(function(c){ ['am','pm'].forEach(function(sl){ if(!got(c.area,sl)) miss[sl].push(c); }); });
  var gap=function(sl){ var m=miss[sl]; return m.length?' \u00b7 missing '+m.slice(0,3).map(function(c){ return c.cabin; }).join(', ')+(m.length>3?' +'+(m.length-3):''):''; };
+ var br=tempBreaches().map(function(b){ return {area:b.area,slot:b.slot,day:b.day}; });
  var am=has('am'), pm=has('pm'), modes=A.filter(function(a){ var r=ROUND[roundKey(date,a.id)]||{}; return flapChosen(r.access||accessOf(a.id)); }).length;
  var over=A.filter(function(a){ var acc=(ROUND[roundKey(date,a.id)]||{}).access||accessOf(a.id); return roomCheck(a.id,inCabin(a.id,date),acc,date).status==='over'; }).length;
  var c=counts();
  var L=[
   [!unplacedN,'Every dog on site is in a cabin',unplacedN?unplacedN+' not yet placed':'all placed','today/unplaced','Show the dogs'],
-  [N>0&&am===N,'Morning temperature in every cabin',am+' of '+N+' cabins'+gap('am'),'round','The round','am'],
-  [N>0&&pm===N,'Evening temperature in every cabin',pm+' of '+N+' cabins'+gap('pm'),'round','The round','pm'],
+  [N>0&&am===N,'Morning temperature in every cabin',am+' of '+N+' cabins'+gap('am'),'round','The round',miss.am.length?{area:miss.am[0].area.id,slot:'am'}:null],
+  [N>0&&pm===N,'Evening temperature in every cabin',pm+' of '+N+' cabins'+gap('pm'),'round','The round',miss.pm.length?{area:miss.pm[0].area.id,slot:'pm'}:null],
+  [!br.length,'No temperature out of band',br.length?plural(br.length,'reading')+' to act on or correct':'none open','round','The round',br.length?br[0]:null],
   [N>0&&modes===N,'Every cabin has its flap mode',modes+' of '+N+' chosen','round','The round'],
   [!over,'No cabin over its headcount',over?over+' over':'all within','compliance','Compliance'],
   [c.bitches.length===c.active.length,'Licence counts agree','law '+c.bitches.length+', your list '+c.active.length,'today/bitches','Show the dogs']];
@@ -2864,7 +2889,7 @@ function todayChecklist(date,unplacedN){
   +L.map(function(x){ return '<div class="mrow ckrow"><span class="mk'+(x[0]?'':' bad')+'" aria-hidden="true">'+(x[0]?'✓':'✗')+'</span>'
     +'<span class="t">'+esc(x[1])+'<span class="sr">'+(x[0]?' done':' not done')+'</span><small>'+esc(x[2])+'</small></span>'
     /* a line not done says where to do it (the owner 19 Nov 2026: no dead ends) */
-    +(x[0]?'':x[5]&&miss[x[5]].length?'<a class="btn house-open" href="#/round" data-round-focus="'+esc(miss[x[5]][0].area.id)+'" data-round-what="temp" data-round-slot="'+x[5]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</a>'   /* a temperature gap: the round, at its first room */
+    +(x[0]?'':x[5]?roundFocusLink(x[5],x[4]+': '+x[1],x[4])   /* a temperature gap or breach: the round, at its first room */
      :'<button type="button" class="btn house-open" data-go="'+x[3]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</button>')+'</div>'; }).join('')
   +'<div class="mfoot"><span class="mut"></span><button type="button" class="btn" data-go="round">The round</button></div></section>';
 }
@@ -6272,8 +6297,9 @@ function roundTempHtml(aid,label,sel,date,k){
    +['am','pm'].map(function(slot){ var t=(ROUND[k]&&ROUND[k][tSlotKey(slot,th,multi)])||{};
       var bd=bandFor(sel,date);
       var vmin=tempVerdict(t.min,bd), vmax=tempVerdict(t.max,bd);
-      var flag=function(v,raw){ if(!v||v==='ok') return '';
+      var said={}, flag=function(v,raw){ if(!v||v==='ok') return '';
         var act=actionFor(parseFloat(raw));
+        if(said[v+'|'+act]) return ''; said[v+'|'+act]=1;   /* min and max both out the same way: the flag and its action once a slot (3 Dec 2026) */
         return ' <span class="pill no" title="'+esc(act)+'">'+(v==='low'?'below band':'above band')+'</span>'
           +(act?' <span class="mut">'+esc(act)+'</span>':''); };
       return '<span class="sl">'+slot+'</span>'
@@ -7115,7 +7141,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
   var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
-  keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+  keptRow(areaId,ps,Object.assign({min_c:t.min,max_c:t.max},th?{thermometer_id:th}:{},t.note?{mitigation_note:t.note}:{}),r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
 }
 function tempCheckAsk(msgEl,t,which,outOfBand,box,keep){
  msgEl.innerHTML='<span class="tcheck" role="alertdialog" aria-label="Check this reading">'+esc(BLDTempPair.checkWords(t[which]))
@@ -7177,7 +7203,7 @@ function tempCorrectForm(msgEl,areaId,slot,th,have,date){
 }
 /* After a save (the owner 12 Nov 2026: "0 with a temperature" and "No readings" right after an H1 reading that HAD saved):
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
-function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
+function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]); CD._needs=null;   /* Today and Decide see it (an open breach) */
  rows.push(Object.assign({id:(r.result&&r.result.id)||'',area_id:areaId,period_start:ps,taken_at:(r.result&&r.result.at)||new Date().toISOString()},f)); }
 /* After a Round reading or Empty mark is saved, offer a photo of it (shared helper staff/lib/evidence-photo.js). The reading
    is already saved; the photo joins it as evidence. Same switch as staff Temps: rule row job.temps_keep_photo = yes (no row = off). */

@@ -1,0 +1,1 @@
+| 3 Dec 2026 | A reading saved outside the band left nothing open: no item on Main, Do or Decide and no line on the Today checklist until someone acted or corrected it | "a saved reading below the room band is an open item on Main, Do and Decide, and the Today checklist shows it with a way to the room @regression @live" (tests/mocked/cdhub-temp-breach.spec.js) |

@@ -853,8 +853,9 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await signIn(page);
     await openTab(page, 'today');
     const card = page.locator('#todayChecklist');
-    await expect(card.locator('.mrow')).toHaveCount(6);
-    await expect(card).toContainText('1 of 6 done');
+    await expect(card.locator('.mrow')).toHaveCount(7);
+    await expect(card).toContainText('2 of 7 done');   // 3 Dec 2026: + No temperature out of band (none open here)
+    await expect(card.locator('.mrow', { hasText: 'No temperature out of band' }).locator('.mk')).toHaveText('✓');
     await expect(card.locator('.mrow', { hasText: 'No cabin over its headcount' }).locator('.mk')).toHaveText('✓');
     await expect(card.locator('.mrow', { hasText: 'Morning temperature in every cabin' }).locator('.mk')).toHaveText('✗');
     await expect(card.locator('.mrow', { hasText: 'Morning temperature' })).toContainText('0 of 2 cabins');
