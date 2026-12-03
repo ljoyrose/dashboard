@@ -1268,9 +1268,18 @@ LOAD.state='signin'; DBERR=SAVE_OFF;
 function DriveErr(status,msg){ var e=new Error(msg); e.status=status;
   e.code=status===429?DashKit.BUSY_TEXT:status===401?'Sign-in expired':status===403?('Google refused access'+(msg?' ('+msg+')':'')):status===404?'Folder not found, or this account cannot see it':('Could not be read ('+status+(msg?': '+msg:'')+')');
   return e; }
+/* one Drive request with its own BOOT_READ_MS, started when it is sent and covering its whole answer (the body is read
+   inside it); googleFetch's back-off waits between attempts are not on it. Aborted on time-out. */
+function fetchTimed(url,init){ var ms=BOOT_READ_MS;
+  return new Promise(function(resolve,reject){
+    var done=false, ctl=window.AbortController?new AbortController():null, opts={headers:init.headers};
+    if(ctl) opts.signal=ctl.signal;
+    var t=setTimeout(function(){ if(done) return; done=true; try{ if(ctl) ctl.abort(); }catch(x){} var e=new Error('timed out'); e.code='This is taking too long. Check the connection and try again'; reject(e); },ms);
+    fetch(url,opts).then(function(r){ return r.blob().then(function(b){ return new Response(b,{status:r.status,statusText:r.statusText,headers:r.headers}); }); })
+     .then(function(r){ if(done) return; done=true; clearTimeout(t); resolve(r); },function(e){ if(done) return; done=true; clearTimeout(t); reject(e); }); }); }
 function gget(url,asText){
   if(!TOKEN||Date.now()>TOKEN_EXP) return Promise.reject(DriveErr(401,''));
-  return DashKit.googleFetch(url,{headers:{Authorization:'Bearer '+TOKEN},attemptMs:BOOT_READ_MS}).then(function(res){
+  return DashKit.googleFetch(url,{headers:{Authorization:'Bearer '+TOKEN},fetchOnce:fetchTimed}).then(function(res){
     if(res.ok) return asText?res.text():res.json();
     return res.text().then(function(b){ var m='',why=''; try{ var j=JSON.parse(b); m=(j.error&&j.error.message)||''; why=(j.error&&j.error.errors&&j.error.errors[0]&&j.error.errors[0].reason)||''; }catch(x){} var de=DriveErr(DashKit.isBusy(res.status,why)?429:res.status,m); de.reason=why; throw de; }); });
 }
@@ -1421,7 +1430,7 @@ function plainDriveErr(e){
 var READ_RETRY_MS=2000;
 function readAgainWorth(e){ var s=e&&e.status; if(typeof s==='number'&&s>0) return s===429||s>=500; return true; }
 /* THE CLOCK STARTS WITH THE REQUEST (OV13 follow-up, 3 Dec 2026: "This is taking too long" on 4G with one bar). Each Drive
-   request has its own BOOT_READ_MS, started when it is sent (gget -> googleFetch attemptMs), covering its whole answer.
+   request has its own BOOT_READ_MS, started when it is sent (gget -> googleFetch fetchOnce: fetchTimed), covering its whole answer.
    Time waiting in the read queue, or between googleFetch's quick retries, is not on any clock. */
 function readOnceMore(fn){ return Promise.resolve().then(fn).catch(function(e){ if(!readAgainWorth(e)) throw e;
   return new Promise(function(r){ setTimeout(r,READ_RETRY_MS); }).then(fn); }); }
