@@ -52,12 +52,27 @@ test('a token issued to another app is refused, even for an owner email (no repl
   assert.equal(env.fetches.filter((f) => f.url.includes('drive/v3/about')).length, 0, 'Drive is not even asked');
 });
 
-test('an unknown or expired token is refused', () => {
+// 3 Dec 2026 (the owner's correction at 15:35 was answered "not on the owner list. Enter your staff code" when her sign-in
+// had run out): a token Google no longer accepts, or one that has run out, means "sign in again", never "not an owner".
+test('a run-out or no-longer-valid Google sign-in is answered "sign in again", never "not an owner, enter your staff code" @regression', () => {
   const env = env0();
-  assert.equal(save(env, noCode(env, { google_token: 'fake-token-not-a-real-token-000005' })).code, 'GOOGLE_NOT_OWNER');
+  const a = save(env, noCode(env, { google_token: 'fake-token-not-a-real-token-000005' }));
+  assert.equal(a.code, 'GOOGLE_SIGNIN_EXPIRED');
+  assert.match(a.message, /Sign in again/);
+  assert.doesNotMatch(a.message, /staff code/);
   const env2 = standardEnv({ google: { tokens: { [OWNER_TOKEN]: { aud: HUB, email: 'owner@example.test', name: 'O', expires_in: 0 } } },
     props: { MODE_area_reading: 'direct', HUB_CLIENT_ID: HUB } });
-  assert.equal(save(env2, noCode(env2, { google_token: OWNER_TOKEN })).code, 'GOOGLE_NOT_OWNER');
+  assert.equal(save(env2, noCode(env2, { google_token: OWNER_TOKEN })).code, 'GOOGLE_SIGNIN_EXPIRED');
+  // the same answer for a correction and an add (one owner check, authSaver_)
+  const c = save(env2, noCode(env2, { google_token: OWNER_TOKEN, action: 'correct', corrects_id: 'rdg-whatever', reason: 'typed it wrong' }));
+  assert.equal(c.code, 'GOOGLE_SIGNIN_EXPIRED');
+  // a sign-in that has ended is not remembered as "not an owner": the next fresh sign-in is checked again
+  assert.ok(!Object.keys(env2.cache).some((k) => k.indexOf('gtok:') === 0), 'nothing kept for a run-out sign-in');
+});
+
+test('a Google account that is really not an owner is still "not on the owner list"', () => {
+  const env = env0();
+  assert.equal(save(env, noCode(env, { google_token: STRANGER_TOKEN })).code, 'GOOGLE_NOT_OWNER');
 });
 
 test('a staff code still works, with or without a non-owner Google token alongside', () => {
