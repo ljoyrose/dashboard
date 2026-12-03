@@ -845,6 +845,60 @@ var TABLES = {
     }
   },
 
+  // ---------------------------------------------------------------- diet
+  // 3 Dec 2026 (feeding PR 1, owner approved): what one dog eats. Food (free text; the page offers the foods already
+  // used), grams per meal, meals a day, a note (e.g. an allergy) and the date it starts. A change is a NEW row with a
+  // later effective_from: the row in force on a day is the newest effective_from on or before it, so the history stays.
+  // Removed is a NEW row with end_reason (hidden from the card, kept). A wrong row is hidden by a NEW row whose
+  // corrects_id names it, with change_reason. Nothing is edited or deleted. NEW file BLD-diet; switch TABLE_ON_diet, OFF.
+  diet: {
+    key: 'diet',
+    file: 'BLD-diet.csv',
+    idPrefix: 'dit',
+    columns: ['id', 'tenant_id', 'subject_id', 'food', 'grams', 'meals', 'note', 'effective_from',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    proposedColumns: ['id', 'tenant_id', 'subject_id', 'food', 'grams', 'meals', 'note', 'effective_from',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    computedColumns: ['set_by', 'set_at'],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id:     { type: 'ref', lookup: 'subject', required: true },
+      food:           { type: 'text' },
+      grams:          { type: 'number' },
+      meals:          { type: 'count' },
+      note:           { type: 'text' },
+      effective_from: { type: 'date', required: true },
+      corrects_id:    { type: 'text' },
+      change_reason:  { type: 'text' },
+      end_reason:     { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
+    checkRow: function (row, errors) {
+      if (row.end_reason) return;   // a removal carries no food
+      if (!errors.food && !String(row.food || '').trim()) errors.food = 'Say which food.';
+      if (!errors.grams && !(Number(row.grams) > 0 && Number(row.grams) <= 5000)) errors.grams = 'Give grams per meal (more than 0).';
+      if (!errors.meals && !(+row.meals >= 1 && +row.meals <= 12)) errors.meals = 'Meals a day is 1 to 12.';
+    },
+    checkAgainst: function (row, records, errors) {
+      if (!row.corrects_id) {
+        if (row.change_reason) errors.change_reason = 'Say which diet row this hides.';
+        if (row.end_reason && !records.some(function (r) { return r.subject_id === row.subject_id && !r.end_reason; })) errors.end_reason = 'This dog has no diet to remove.';
+        return;
+      }
+      if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
+      var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+      if (!orig) errors.corrects_id = 'That diet row was not found.';
+      else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That diet row is for another dog.';
+      else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That row has already been amended. Amend the newer one.';
+      if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
+    }
+  },
+
   // ---------------------------------------------------------------- readings
   // 14 Nov 2026 (READINGS = B; TEMPS plan AA_TEMPS_2026-11-14-0033 §1; ITEMS item tests): ONE record for any
   // measured value. What is measured is an owner row (BLD-reading_kinds: label, unit); limits are dated owner rows
@@ -2351,6 +2405,8 @@ var READABLE = {
   // rows allow; the planned rows are aud-staff: med_course all rows, dispense rows_days<=14.
   med_course:      { file: 'BLD-med_course.csv',      vis: 'med_course',      authorCol: 'set_by',      dateCol: 'set_at' },
   dispense:        { file: 'BLD-dispense.csv',        vis: 'dispense',        authorCol: 'given_by',    dateCol: 'given_on' },
+  // 3 Dec 2026 (feeding PR 1): what each dog eats, for staff feeding sheets. Read only as far as visibility rows allow.
+  diet:            { file: 'BLD-diet.csv',            vis: 'diet',            authorCol: 'set_by',      dateCol: 'set_at' },
   check_setting:   { file: 'BLD-check_setting.csv',   vis: 'check_setting',   authorCol: 'set_by',      dateCol: 'set_at' },
   retention_setting: { file: 'BLD-retention_setting.csv', vis: 'retention_setting', authorCol: 'set_by', dateCol: 'set_on' },
   check_field:     { file: 'BLD-check_field.csv',     vis: 'check_field',     authorCol: 'set_by',      dateCol: 'set_at' },

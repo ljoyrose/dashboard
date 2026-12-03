@@ -213,6 +213,7 @@ const MANUAL = {
   inspection: 'owner-only table, off until TABLE_ON_inspection (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   med_batch: 'medicine batches received, off until TABLE_ON_med_batch (2 Dec 2026); covered by tests/med-course-save.test.js',
   prescription: 'vet prescriptions, off until TABLE_ON_prescription (1 Dec 2026); covered by tests/med-course-save.test.js',
+  diet: 'what each dog eats (food, grams, meals a day), off until TABLE_ON_diet (3 Dec 2026); covered by tests/diet-save.test.js',
   med_course: 'medicine course plans, off until TABLE_ON_med_course (1 Dec 2026); covered by tests/med-course-save.test.js',
   finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
