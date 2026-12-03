@@ -191,6 +191,8 @@
   function guard(r) {
     /* 22 Nov 2026: a run-out sign-in never switches the tab to codes. The library has already renewed it once and sent
        again; NO_CODE here means Google could not renew it quietly, so ask to sign in again, nothing else. */
+    // 3 Dec 2026: the script now says GOOGLE_SIGNIN_EXPIRED for a run-out sign-in: sign in again, never "type your staff code"
+    if (r && r.ok === false && r.code === 'GOOGLE_SIGNIN_EXPIRED') { ownerNote = 'Your Google sign-in ran out. Sign in with Google again; nothing typed is lost.'; return r; }
     if (r && r.ok === false && r.code === 'NO_CODE' && !storeGet(CODE_KEY) && BLDSave.ownerExpired && BLDSave.ownerExpired()) {
       ownerNote = 'Your Google sign-in ran out. Sign in with Google again; nothing typed is lost.'; return r;
     }
