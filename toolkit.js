@@ -39,12 +39,32 @@
   }
 
   // fetch() for Google reads. Resolves with the last response (good or bad); never retries a write.
+  // init.attemptMs (optional): each attempt gets its own clock, started when that request is sent and covering its whole
+  // answer (the body is read inside it); the back-off waits between attempts are not on it. On time-out the attempt is
+  // aborted and the promise rejects with Error('timed out') (code: TIMED_OUT_TEXT), which is not retried here.
+  function attemptOnce(url, init) {
+    var ms = init && init.attemptMs;
+    if (!ms) return root.fetch(url, init);
+    return new Promise(function (resolve, reject) {
+      var done = false, ctl = root.AbortController ? new root.AbortController() : null;
+      var opts = Object.assign({}, init); delete opts.attemptMs; if (ctl) opts.signal = ctl.signal;
+      var t = setTimeout(function () {
+        if (done) return; done = true; try { if (ctl) ctl.abort(); } catch (x) {}
+        var e = new Error('timed out'); e.code = TIMED_OUT_TEXT; reject(e);
+      }, ms);
+      root.fetch(url, opts).then(function (r) {
+        return r.blob().then(function (b) { return new root.Response(b, { status: r.status, statusText: r.statusText, headers: r.headers }); });
+      }).then(function (r) { if (done) return; done = true; clearTimeout(t); resolve(r); },
+        function (e) { if (done) return; done = true; clearTimeout(t); reject(e); });
+    });
+  }
+  var TIMED_OUT_TEXT = 'This is taking too long. Check the connection and try again';
   function googleFetch(url, init) {
     var method = String((init && init.method) || 'GET').toUpperCase();
     var attempt = 0;
     function go() {
       attempt++;
-      return root.fetch(url, init).then(function (res) {
+      return attemptOnce(url, init).then(function (res) {
         if (res.ok || method !== 'GET' || attempt >= TRIES) return res;
         return shouldRetry(res).then(function (again) {
           if (!again) return res;

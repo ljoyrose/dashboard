@@ -1270,7 +1270,7 @@ function DriveErr(status,msg){ var e=new Error(msg); e.status=status;
   return e; }
 function gget(url,asText){
   if(!TOKEN||Date.now()>TOKEN_EXP) return Promise.reject(DriveErr(401,''));
-  return DashKit.googleFetch(url,{headers:{Authorization:'Bearer '+TOKEN}}).then(function(res){
+  return DashKit.googleFetch(url,{headers:{Authorization:'Bearer '+TOKEN},attemptMs:BOOT_READ_MS}).then(function(res){
     if(res.ok) return asText?res.text():res.json();
     return res.text().then(function(b){ var m='',why=''; try{ var j=JSON.parse(b); m=(j.error&&j.error.message)||''; why=(j.error&&j.error.errors&&j.error.errors[0]&&j.error.errors[0].reason)||''; }catch(x){} var de=DriveErr(DashKit.isBusy(res.status,why)?429:res.status,m); de.reason=why; throw de; }); });
 }
@@ -1350,6 +1350,16 @@ function hubLockSignedOut(){
  render();
 }
 setInterval(function(){ hubExpiryCheck(); actingDraw(); },15000);
+/* READ AGAIN BY ITSELF (OV13 follow-up): while the pill says "read failed" (a failed read behind the copy, or the error
+   card), the read is tried again every STALE_RETRY_MS, only while the page is visible, and stops once a read succeeds
+   (a good read clears failedAt). Hidden for longer than that: it reads again as soon as the page is shown. */
+var STALE_RETRY_MS=180000;
+function readFailedShowing(){ return !!LOAD.failedAt&&((LOAD.state==='ok'&&!!LOAD.stale)||LOAD.state==='err'); }
+function autoReread(){ if(document.hidden||!TOKEN||READING||!readFailedShowing()) return;
+ if(Date.now()-LOAD.failedAt<STALE_RETRY_MS) return;
+ LOAD.failedAt=Date.now(); load(); }
+setInterval(autoReread,1000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) autoReread(); });
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) hubExpiryCheck(); });
 window.addEventListener('focus',function(){ hubExpiryCheck(); });
 function signIn(){ ACTING_LAST='signin'; auth.requestInteractive(); }
@@ -1391,7 +1401,13 @@ if(window.DashAuth) DashAuth.onChange(function(saved){
    Compliance speed (the owner 22 Nov 2026): the first-screen and later files share ONE queue of READ_AT_ONCE (first-screen
    files at the front), so the later files no longer wait for the first screen to finish; and a file whose Drive
    modifiedTime is the same as at the last read on this device is not read again (the folder list is always live). */
-var READ_AT_ONCE=10;
+var READ_AT_ONCE=10, READ_AT_ONCE_SLOW=3;
+/* WEAK LINK (OV13 follow-up): fewer reads at once when the browser says the link is slow (Network Information API:
+   effectiveType slow-2g/2g/3g, or downlink under 1.5 Mbit/s). Browsers without it (Safari) read READ_AT_ONCE. */
+function slowLink(){ var c=navigator.connection; if(!c) return false; return /^(slow-2g|2g|3g)$/.test(String(c.effectiveType||''))||(typeof c.downlink==='number'&&c.downlink>0&&c.downlink<1.5); }
+function readAtOnce(){ return slowLink()?READ_AT_ONCE_SLOW:READ_AT_ONCE; }
+/* the two big logs go to the back of the first-screen reads, so the small files are not stuck behind them */
+function bigLast(titles){ return titles.filter(function(t){ return !BIG_LOG[t]; }).concat(titles.filter(function(t){ return BIG_LOG[t]; })); }
 function plainDriveErr(e){
   if(!e) return 'A record could not be read';
   var code=e.code, msg=e.message?String(e.message):'';
@@ -1399,20 +1415,16 @@ function plainDriveErr(e){
   if(!msg||msg==='Failed to fetch'||msg==='Load failed'||msg==='NetworkError when attempting to fetch resource.'||msg==='timed out') return 'The connection failed. Check it and try again';
   return msg;
 }
-function bootLimit(p){
-  return new Promise(function(resolve,reject){
-    var done=false;
-    var t=setTimeout(function(){ if(done) return; done=true; var e=new Error('timed out'); e.code='This is taking too long. Check the connection and try again'; reject(e); }, BOOT_READ_MS);
-    Promise.resolve(p).then(function(v){ if(done) return; done=true; clearTimeout(t); resolve(v); }, function(err){ if(done) return; done=true; clearTimeout(t); reject(err); });
-  });
-}
 /* ONE MORE TRY (OV13, 3 Dec 2026: the owner's phone showed "read failed" during a burst of slow temperature saves).
    A Drive read that timed out, lost its connection, or was answered busy (429) or with a server error (5xx), after
    googleFetch's own quick retries, is tried ONCE more after READ_RETRY_MS. A refusal (401/403/404) is not tried again. */
 var READ_RETRY_MS=2000;
 function readAgainWorth(e){ var s=e&&e.status; if(typeof s==='number'&&s>0) return s===429||s>=500; return true; }
-function readOnceMore(fn){ return bootLimit(fn()).catch(function(e){ if(!readAgainWorth(e)) throw e;
-  return new Promise(function(r){ setTimeout(r,READ_RETRY_MS); }).then(function(){ return bootLimit(fn()); }); }); }
+/* THE CLOCK STARTS WITH THE REQUEST (OV13 follow-up, 3 Dec 2026: "This is taking too long" on 4G with one bar). Each Drive
+   request has its own BOOT_READ_MS, started when it is sent (gget -> googleFetch attemptMs), covering its whole answer.
+   Time waiting in the read queue, or between googleFetch's quick retries, is not on any clock. */
+function readOnceMore(fn){ return Promise.resolve().then(fn).catch(function(e){ if(!readAgainWorth(e)) throw e;
+  return new Promise(function(r){ setTimeout(r,READ_RETRY_MS); }).then(fn); }); }
 /* the table a failed read was for, in plain words (the pill's tooltip and the yellow card name it) */
 function tableLabel(t){ if(t==='list') return 'the folder list'; if(t==='BLD-check_log.csv') return 'the job records'; if(t==='BLD-area_reading.csv') return 'the room temperatures';
   return 'the '+String(t||'').replace(/^BLD-|\.csv$/g,'').replace(/[_-]+/g,' ')+' table'; }
@@ -1482,7 +1494,7 @@ function fileStamp(f){ return f&&f.id&&f.modifiedTime?f.id+'|'+f.modifiedTime:''
 var BIG_LOG={'BLD-check_log.csv':1,'BLD-area_reading.csv':1};
 function readSet(titles,byTitle,live,slot,prev,softLater){
   var got={};
-  return readPool(titles, READ_AT_ONCE, function(title){
+  return readPool(titles, readAtOnce(), function(title){
     var f=byTitle[title][0], st=fileStamp(f);
     var fresh=freshNeeded(title)||freshNeeded('*');   /* saved from here lately: Drive's modifiedTime may lag, read it anyway */
     if(!fresh&&BIG_LOG[title]&&st&&READ_MOD[title]===st&&prev&&Array.isArray(prev[title])&&prev[title].length){ got[title]={ok:true,rows:prev[title],kept:true}; return; }
@@ -1542,11 +1554,11 @@ async function load(){
   /* a read that fails behind the copy keeps the copy on screen and says so; a refusal wipes it */
   function failed(msg,e,kind,what){
     endBootWait(ticket); fin();
-    if(showing&&!refused(e)){ LOAD.stale=msg; LOAD.staleWhat=what||''; redrawAfterRead(); return; }
+    if(showing&&!refused(e)){ LOAD.stale=msg; LOAD.staleWhat=what||''; LOAD.failedAt=Date.now(); redrawAfterRead(); return; }
     if(refused(e)) copyWipe();
     clearInterval(agoTimer);
     if(kind==='list'){ window._driveFiles=[]; window._driveIds={}; }
-    T={}; CD={}; LOAD={state:'err',err:msg,errKind:kind==='list'?'':'files',errWhat:what||'',storedAt:null,notes:[]}; render();
+    T={}; CD={}; LOAD={state:'err',err:msg,errKind:kind==='list'?'':'files',errWhat:what||'',failedAt:Date.now(),storedAt:null,notes:[]}; render();
   }
   var files;
   try{ files=await readOnceMore(listFolder); }
@@ -1564,9 +1576,9 @@ async function load(){
   var notes=[];
   var missing=WANT.filter(function(t){return !byTitle[t] && !OPTIONAL_FILES[t];});
   if(missing.length) notes.push(plural(missing.length,'file')+' not in the folder: '+missing.join(', '));
-  var first=WANT.filter(function(t){ return byTitle[t] && !LATER[t]; }), later=WANT.filter(function(t){ return byTitle[t] && LATER[t]; });
+  var first=bigLast(WANT.filter(function(t){ return byTitle[t] && !LATER[t]; })), later=WANT.filter(function(t){ return byTitle[t] && LATER[t]; });
   READING=ticket;
-  var slot=readQueue(READ_AT_ONCE);   /* one queue: the later files start as soon as a first-screen read finishes, not after all of them */
+  var slot=readQueue(readAtOnce());   /* one queue: the later files start as soon as a first-screen read finishes, not after all of them */
   var prevT=showing?T:{};
   var p1=readSet(first,byTitle,live,slot,prevT), p2=readSet(later,byTitle,live,slot,prevT,true);
   var r1=await p1;
@@ -1589,7 +1601,7 @@ async function load(){
   fin();
   if(r2.fail){
     if(refused(r2.e)) copyWipe();
-    LOAD.later=LOAD.laterCopy?'ok':'err'; LOAD.laterErr=r2.fail+' ('+r2.what+')'; if(LOAD.laterCopy){ LOAD.stale=r2.fail; LOAD.staleWhat=r2.what; } redrawAfterRead(); return;
+    LOAD.later=LOAD.laterCopy?'ok':'err'; LOAD.laterErr=r2.fail+' ('+r2.what+')'; if(LOAD.laterCopy){ LOAD.stale=r2.fail; LOAD.staleWhat=r2.what; LOAD.failedAt=Date.now(); } redrawAfterRead(); return;
   }
   later.forEach(function(t){ T[t]=r2.tables[t]; });
   if(r2.soft&&r2.soft.length){ var why2=Object.assign({},why1,r2.why||{}); LOAD.soft=softNote(soft1.concat(r2.soft),why2); LOAD.notes=(LOAD.notes||[]).concat([softNote(r2.soft,r2.why)]); }
