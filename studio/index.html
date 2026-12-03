@@ -87,6 +87,9 @@
   .grp { font-size: var(--fs-head); font-weight: 600; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .grp .st { font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
   .grp .cnt { margin-left: auto; }
+  /* 2 Dec 2026 (usability report): a brand name in a group heading, a kit in a kit list and a brand's website link are house
+     taps, not 21-27px lines of text. Screen only. */
+  @media screen { .grp > a, .steps li > a, a.site { display: inline-flex; align-items: center; min-height: var(--house-btn); } }
   .sect { font-size: var(--fs-small); font-weight: 600; color: var(--muted); display: flex; gap: 8px; align-items: center; margin: 10px 0 0; }
   .sect:first-child { margin-top: 0; }
   .sect a { color: var(--ink); text-decoration: none; }
