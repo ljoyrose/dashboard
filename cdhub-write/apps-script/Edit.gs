@@ -142,6 +142,15 @@ function sinkRecordEdit_(req) {
       before[name] = String(f.cur[name] || ''); after[name] = v.clean[name]; next[name] = v.clean[name]; changed.push(name);
     }
     if (s.spec.checkRow) s.spec.checkRow(next, errors, lookups);
+    // 3 Dec 2026 (owner request 3): an edited reading is judged again; a computed column that changes is logged with it
+    if (s.spec.judgeRow && changed.length) {
+      var was = {};
+      (s.spec.computedColumns || []).forEach(function (c) { was[c] = String(next[c] || ''); });
+      s.spec.judgeRow(next, { tenant: s.tenant });
+      (s.spec.computedColumns || []).forEach(function (c) {
+        if (String(next[c] || '') !== was[c]) { before[c] = was[c]; after[c] = String(next[c] || ''); changed.push(c); }
+      });
+    }
     var reason = editReason_(req, editRule_('edit.reason_required', s.spec.key, s.day) === 'yes', errors);
     editStop_(errors);
     if (!changed.length) throw err_('NOTHING_CHANGED', 'Nothing was different from what is already there, so nothing was changed.');

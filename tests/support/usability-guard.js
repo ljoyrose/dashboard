@@ -6,6 +6,8 @@
 //   over  two controls on top of each other, or text drawn over a control
 //   label a label more than a short reach from its own control, or below or to the right of it
 //   col   the same control at different places across repeated rows of one list (lined up on its left or its right edge)
+//   wide  a control, label, picture or table that runs past its card or the screen (3 Dec 2026, the owner: "some are cut off
+//         as too wide"); one inside a box that scrolls sideways is fine, and a fixed bar is measured against the screen
 // Screen-reader-only text, hidden things and anything scrolled out of view inside a scroll box are skipped. Inline links in a
 // sentence are not tap targets here (they wrap with the text).
 function usabilityInPage(rootSel) {
@@ -124,6 +126,21 @@ function usabilityInPage(rootSel) {
       const rlo = Math.min(...v.map((o) => o.xr)), rhi = Math.max(...v.map((o) => o.xr));   // right-aligned at the row's end is a column too
       if (hi - lo > 2 && rhi - rlo > 2) add('col', v.find((o) => o.x === hi).c, k + ' at ' + lo + '…' + hi + 'px across ' + v.length + ' rows');
     });
+  });
+  // wide: past the nearest card or clipping box, or past the screen
+  const cardish = (e) => getComputedStyle(e).overflowX !== 'visible' || /(^|\s)(card|dc|mcard)(\s|$)/.test(typeof e.className === 'string' ? e.className : '') || e.tagName === 'SECTION';
+  root.querySelectorAll('button, a, input:not([type=checkbox]):not([type=radio]), select, textarea, label, img, table').forEach((e) => {
+    if (!shown(e)) return;
+    const r = e.getBoundingClientRect();
+    if (r.right <= 0 || r.left >= vw) return;   // wholly off the screen on purpose (a skip link until it has focus): not cut off
+    let fixed = false; for (let x = e; x && x !== document.body; x = x.parentElement) if (getComputedStyle(x).position === 'fixed') { fixed = true; break; }
+    let p = fixed ? null : e.parentElement; while (p && p !== document.body && p !== root.parentElement && !cardish(p)) p = p.parentElement;
+    if (p === document.body || p === root.parentElement) p = null;
+    const ov = p ? getComputedStyle(p).overflowX : 'visible';
+    if (ov === 'auto' || ov === 'scroll') return;   // a sideways scroll box shows the rest on a swipe
+    const pr = p ? p.getBoundingClientRect() : { left: 0, right: vw };
+    const right = Math.min(pr.right, vw), left = Math.max(pr.left, 0), past = Math.round(Math.max(r.right - right, left - r.left));
+    if (past > 1) add('wide', e, past + 'px past ' + (p ? name(p) : 'the screen'));
   });
   // one line per thing (an element can trip several rules: keep the first per rule)
   const seen = new Set();

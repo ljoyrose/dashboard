@@ -82,3 +82,18 @@ test('Daily records: when All done today cannot be sent, nothing shows as done a
   expect(kept).toHaveLength(n);                                                    // every item kept on the phone
   expect(kept.sort()).toEqual(sent[0].items.map((x) => x.request_id).sort());
 });
+
+test('All done today leaves out a dog already wormed today on the dog card: a parasite dose counts for the parasites job (3 Dec 2026) @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await page.evaluate(() => {
+    const v = jobsV();
+    v.types = v.types.concat([{ id: 'j9', type_key: 'parasites', label: 'Pretend parasite control', target: 'none', active: 'true', effective_from: '2020-01-01', every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' }]);
+    v.rules = (v.rules || []).concat([{ rule_key: 'compliance.calendar.bedding', value: '1', effective_from: '2020-01-01' }, { rule_key: 'compliance.calendar.parasites', value: '2', effective_from: '2020-01-01' }]);
+    const before = BLDJobCal.allDoneToday(v).items.filter((x) => x.key === 'parasites').map((x) => x.fields.subject_id);
+    v.records = Object.assign({}, v.records, { dispense: [{ id: 'dsp-w1', subject_id: before[0], given_on: v.today, product: 'Pretend wormer', dose_volume: '1 tablet' }] });
+    const after = BLDJobCal.allDoneToday(v).items.filter((x) => x.key === 'parasites').map((x) => x.fields.subject_id);
+    return { before, after };
+  });
+  expect(r.before.length).toBeGreaterThanOrEqual(2);
+  expect(r.after).toEqual(r.before.slice(1));   // the wormed dog drops out; the others are still to do
+});

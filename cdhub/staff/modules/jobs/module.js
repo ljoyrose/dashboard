@@ -119,6 +119,8 @@
       /* a weights-table row is a done for the weight jobs (Weight, Weight and condition); not readable = judged from job records only */
       var dueOpts = { rules: rules, settings: settings };
       if (v[10] && v[10].ok) dueOpts.records = { weight: v[10].rows || [] };
+      /* doses (3 Dec 2026): a dose given counts for the medicine job, a wormer, flea or tick dose for the parasites job (BLDDue.ownRows) */
+      if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; }
       var today0 = c.today();
       function rule(key, typeKey, day) {
         function pick(k) {
