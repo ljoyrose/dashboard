@@ -571,6 +571,9 @@ test.describe('CD Hub house look', () => {
     setFile(guard.world, 'BLD-WORK.csv', rows.join('\n') + '\n');
     await page.goto('cdhub/');
     await signIn(page);
+    // 3 Dec 2026: "Tables read needs a look" (files not in the folder) joins Main once the later reads land: 17 before, 18 after.
+    // Measuring straight after sign-in raced it (2 of 3 runs failed on main), so wait for the later reads.
+    await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
     const measure = () => page.evaluate(() => [...document.querySelectorAll('.cnt')].filter((e) => e.getBoundingClientRect().width > 1).map((e) => {
       const r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.textContent, r.width, r.height, s.borderTopLeftRadius, s.whiteSpace, s.fontVariantNumeric]; }));
     for (const wide of [false, true]) {
