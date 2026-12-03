@@ -74,6 +74,8 @@
   .here span:empty { display: none; }
   .here h2 { margin: 0; font-size: var(--fs-head); line-height: 1.25; }
   #view { display: flex; flex-direction: column; gap: 12px; }
+  /* A link on its own line under a card ("All to-dos") is a house tap the width of its words, not a 23px line across the page (2 Dec 2026). Screen only. */
+  @media screen { #view > a.alllink { align-self: flex-start; display: inline-flex; align-items: center; min-height: var(--house-btn); } }
 
   /* Cards: one white panel, the softer 1px line, 12px padding; 16px under the header line before the first item. */
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow); min-width: 0; }
@@ -650,7 +652,7 @@
     var reg = R.data.register || [];
     if (rowId) {
       var r = reg.filter(function (x) { return x.id === rowId; })[0];
-      if (r) return '<section class="card c-ops"><ul class="items">' + turnLi({ r: r, ready: M.ready(r, reg) }) + '</ul>' + src('MON-REGISTER.csv', meta('register')) + '</section><a href="#/todo">All to-dos</a>';
+      if (r) return '<section class="card c-ops"><ul class="items">' + turnLi({ r: r, ready: M.ready(r, reg) }) + '</ul>' + src('MON-REGISTER.csv', meta('register')) + '</section><a class="alllink" href="#/todo">All to-dos</a>';
     }
     sub = sub || 'yours';
     var h = '<nav class="subnav" aria-label="To-do views">' + TODO_SUBS.map(function (s) { return '<a class="c-ops" href="#/todo/' + s[0] + '"' + (s[0] === sub ? ' aria-current="page"' : '') + '>' + esc(s[1]) + '</a>'; }).join('') + '</nav>';
