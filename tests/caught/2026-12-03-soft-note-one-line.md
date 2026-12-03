@@ -1,0 +1,1 @@
+| 3 Dec 2026 | On weak 4G the soft note listed about 25 tables one by one with their reasons and filled the phone screen | "many later tables failing behind the copy: one short line" (tests/mocked/cdhub-soft-note-short.spec.js) |
