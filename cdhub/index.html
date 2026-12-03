@@ -831,6 +831,11 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
    full width). A phone, with room, keeps Amend on the name row. */
 .dc .nmrow{flex-wrap:wrap;row-gap:4px}.dc .nmrow>.nm{flex:1 1 10em;overflow-wrap:normal;word-break:normal}
 .dc .nm .nmw{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+/* 3 Dec 2026 (the owner: "surely Amend and Move can be one line"): Amend stays at the right of the name row on a phone and a tablet
+   (under 1024px); the name takes the rest, its words wrap whole and a word too long ends in an ellipsis (title = the whole name). The colour sits on
+   the age line; Amend and Move are compact house buttons (still 44px on a phone). Screen only. */
+@media screen and (max-width:1023px){.dc .nmrow{flex-wrap:nowrap}.dc .nmrow>.nm{flex:1 1 0%;min-width:0}.dc .nmrow>.dedit{flex:none;margin-left:auto}}   /* a computer keeps the 2 Dec rule: its photo sits beside a ~110px name column */
+@media screen{.dc .nmrow>.dedit{padding:0 12px}.dc .dfacts .coat{display:inline-flex;gap:5px}.dc .meta [data-cabin-move]{padding:0 12px}}
 /* Menu option A (14 Nov 2026) has 5 tabs: on a phone they stay square (the owner's pick b, 2 Nov), a long word still keeps its room. */
 @media (max-width: 600px) { #nav.house-tabs > .ht, #nav.house-tabs > .ht-more { max-width: calc(var(--house-tabs-h) - 2 * var(--house-tabs-gap)); } }
 /* Print (13 Nov 2026): A4 from the browser's Print or Save as PDF. Bars, buttons and forms stay off the paper; no card
@@ -5310,12 +5315,13 @@ function drawDogs(){
         +(nEd?'<span class="neu"><svg class="ti" aria-hidden="true"><use href="#i-neuter"/></svg>'+(d.sex==='Female'?'spayed':'neutered')+'</span>':'')
       +'</div>'
       +'<div class="nmrow">'+dogNameHtml(shownDogName(d)||'—')+'<button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Amend</button></div>'
-      +'<div class="meta">'
+      /* 3 Dec 2026 (the owner: cut the card's height): age · DOB · colour · breed on one line, wrapping only when it must */
+      +'<div class="meta dfacts">'
         +'<span class="age">'+age+'</span>'
         +(d.dob?'<span class="mut" data-k="dob">· DOB '+esc(dmyShort(d.dob))+'</span>':'')
+        +'<span class="coat" data-k="colour"><span class="mut" aria-hidden="true">·</span>'+swatch(d)+(d.colour?'<span>'+esc(colourLabel(d))+'</span>':'<span class="mut">colour not recorded</span>')+'</span>'
         +((d.breed&&d.breed!=='Australian Cobberdog')?'<span class="mut">· <b>'+esc(d.breed)+'</b></span>':'')
       +'</div>'
-      +'<div class="coat" data-k="colour">'+swatch(d)+(d.colour?'<span>'+esc(colourLabel(d))+'</span>':'<span class="mut">colour not recorded</span>')+'</div>'
       +'<div class="meta">'
         /* where the dog is: one icon on the place line (the owner 15 Nov 2026: the old corner badge sat over More and did nothing on a tap) */
         +'<span class="whor" role="img" aria-label="'+esc(who)+'" title="'+esc(who)+'"><svg class="ricon" aria-hidden="true"><use href="#i-'+(away?'user':'home')+'"/></svg></span>'
