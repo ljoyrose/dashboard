@@ -502,6 +502,12 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 #main .herebtns button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;font-weight:600}   /* the house selected look (follows the Look setting): no colour fill */
 .herebtns button[aria-pressed="true"]::before{content:"\2713\00a0"}
 .herebtns.on button[aria-pressed="false"]{opacity:.5}
+/* The temperature gap (3 Dec 2026): No reading yet beside a due slot (a clock and words, not colour alone), the room opened from
+   Today outlined, and the second-look question on a typed reading. None of them is printed. */
+.tnone{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-small);font-weight:600}.tnone svg{width:16px;height:16px;flex:none;color:var(--house-soon)}   /* the words stay ink; the clock carries the colour */
+#main .card.rfocus{outline:2px solid var(--ink);outline-offset:2px}
+.tcheck{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:600}
+@media print{.tnone,.tcheck{display:none!important}#main .card.rfocus{outline:none}}
 /* PRESENT AND NOT HERE IN ONE COLUMN (2 Dec 2026, usability guard: they followed the dog's name, so they moved with every
    name's length). The dog on the left, the two buttons at the right end of every line (under a long name when they do not fit beside
    it); why and Done today go underneath. */
@@ -2838,14 +2844,18 @@ function flapChosen(v){ v=normPlace(v); return v==='free'||v==='limited'; }
    worked out from what is read: placements, flap modes, readings and headcounts. Nothing is stored. */
 function todayChecklist(date,unplacedN){
  var A=liveCabins(), N=A.length;
- var has=function(slot){ return A.filter(function(a){ var t=(ROUND[roundKey(date,a.id)]||{})['t_'+slot]; return t&&(t.min||t.max||t.empty); }).length; };
+ var got=function(a,slot){ var t=(ROUND[roundKey(date,a.id)]||{})['t_'+slot]; return !!(t&&(t.min||t.max||t.empty)); };
+ var has=function(slot){ return A.filter(function(a){ return got(a,slot); }).length; };
+ /* the temperature gap by name (the owner 3 Dec 2026): the room codes still without a reading, in the round's order, at most 3 */
+ var miss={am:[],pm:[]}; walkList().forEach(function(c){ ['am','pm'].forEach(function(sl){ if(!got(c.area,sl)) miss[sl].push(c); }); });
+ var gap=function(sl){ var m=miss[sl]; return m.length?' \u00b7 missing '+m.slice(0,3).map(function(c){ return c.cabin; }).join(', ')+(m.length>3?' +'+(m.length-3):''):''; };
  var am=has('am'), pm=has('pm'), modes=A.filter(function(a){ var r=ROUND[roundKey(date,a.id)]||{}; return flapChosen(r.access||accessOf(a.id)); }).length;
  var over=A.filter(function(a){ var acc=(ROUND[roundKey(date,a.id)]||{}).access||accessOf(a.id); return roomCheck(a.id,inCabin(a.id,date),acc,date).status==='over'; }).length;
  var c=counts();
  var L=[
   [!unplacedN,'Every dog on site is in a cabin',unplacedN?unplacedN+' not yet placed':'all placed','today/unplaced','Show the dogs'],
-  [N>0&&am===N,'Morning temperature in every cabin',am+' of '+N+' cabins','round','The round'],
-  [N>0&&pm===N,'Evening temperature in every cabin',pm+' of '+N+' cabins','round','The round'],
+  [N>0&&am===N,'Morning temperature in every cabin',am+' of '+N+' cabins'+gap('am'),'round','The round','am'],
+  [N>0&&pm===N,'Evening temperature in every cabin',pm+' of '+N+' cabins'+gap('pm'),'round','The round','pm'],
   [N>0&&modes===N,'Every cabin has its flap mode',modes+' of '+N+' chosen','round','The round'],
   [!over,'No cabin over its headcount',over?over+' over':'all within','compliance','Compliance'],
   [c.bitches.length===c.active.length,'Licence counts agree','law '+c.bitches.length+', your list '+c.active.length,'today/bitches','Show the dogs']];
@@ -2854,7 +2864,8 @@ function todayChecklist(date,unplacedN){
   +L.map(function(x){ return '<div class="mrow ckrow"><span class="mk'+(x[0]?'':' bad')+'" aria-hidden="true">'+(x[0]?'✓':'✗')+'</span>'
     +'<span class="t">'+esc(x[1])+'<span class="sr">'+(x[0]?' done':' not done')+'</span><small>'+esc(x[2])+'</small></span>'
     /* a line not done says where to do it (the owner 19 Nov 2026: no dead ends) */
-    +(x[0]?'':'<button type="button" class="btn house-open" data-go="'+x[3]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</button>')+'</div>'; }).join('')
+    +(x[0]?'':x[5]&&miss[x[5]].length?'<a class="btn house-open" href="#/round" data-round-focus="'+esc(miss[x[5]][0].area.id)+'" data-round-what="temp" data-round-slot="'+x[5]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</a>'   /* a temperature gap: the round, at its first room */
+     :'<button type="button" class="btn house-open" data-go="'+x[3]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</button>')+'</div>'; }).join('')
   +'<div class="mfoot"><span class="mut"></span><button type="button" class="btn" data-go="round">The round</button></div></section>';
 }
 
@@ -5764,10 +5775,11 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
   +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="./history.html">Temperature history</a></div></div>'; }
 /* "Add a dog" / "Add reading" on a room (1 Dec 2026, no dead ends): open the round at that room's card, ready to type */
 var ROUND_FOCUS=null;
-document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what'),slot:a.getAttribute('data-round-slot')||''}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
  card.scrollIntoView({block:'start'});
- var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
+ if(f.slot) card.classList.add('rfocus');   /* opened from a temperature gap: that room's card outlined until the next draw */
+ var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin'+(f.slot?'[data-slot="'+f.slot+'"]':'')); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
@@ -6248,6 +6260,10 @@ function roundThermos(aid,date){ var all=T['BLD-thermometer.csv']||[];
  if(!window.BLDThermometer||!all.length) return [];
  return BLDThermometer.neededList(all.filter(function(t){ return t.area_id===aid; }),date,CD.req||[]); }
 function tSlotKey(slot,th,multi){ return 't_'+slot+(multi&&th?'@'+th:''); }
+/* A slot that should have its reading by now (3 Dec 2026, the temperature gap): an earlier day, this morning, or this afternoon
+   from TEMP_PM_FROM (the hour the afternoon reading can be saved, as tempSave says). */
+var TEMP_PM_FROM='12:00';
+function tempDue(date,slot){ var today=todayISO(); return date<today||(date===today&&(slot==='am'||hhmmNow()>=TEMP_PM_FROM)); }
 function roundTempHtml(aid,label,sel,date,k){
  var ths=roundThermos(aid,date), multi=ths.length>1, lines=multi?ths:[ths[0]||null];
  return lines.map(function(tm){ var th=tm?tm.id:'', nm=multi?(tm.name||tm.id):'', thA=th?' data-th="'+esc(th)+'"':'', lab=label+(nm?' '+nm:'');
@@ -6263,7 +6279,7 @@ function roundTempHtml(aid,label,sel,date,k){
       return '<span class="sl">'+slot+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
-       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="No dogs in here: no reading needed">Empty</button>')+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
+       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="No dogs in here: no reading needed">Empty</button>'+(tempDue(date,slot)?' <span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
        +roundPhotoCtl(aid,slot,th,date,t); }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
@@ -7079,9 +7095,18 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(have.at){ if(msgEl) msgEl.textContent=sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'; return; }
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ if(msgEl) msgEl.textContent=slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'; return; }
  if(t.min===''||t.max===''){ if(msgEl) msgEl.textContent='type '+(t.min===''?'min':'max')+' too, then it saves'; return; }
- if(t.busy) return; t.busy=true;
+ if(t.busy) return;
+ /* a reading worth a second look (the owner 3 Dec 2026: 1.0 typed for 10.0): outside the usual range, or far from this room's
+    other reading that day (BLDTempPair.odd). Never a refusal: Keep saves it as typed, Change goes back to the box. */
+ if(window.BLDTempPair&&BLDTempPair.odd&&t.kept!==t.min+'|'+t.max){
+  var os=slot==='am'?'pm':'am', ov=(ROUND[k]&&ROUND[k][tSlotKey(os,th,multi)])||TYPED[k+'__'+os+(multi?'@'+th:'')]||{};
+  var bad=BLDTempPair.odd(t.min,[ov.min])?'min':BLDTempPair.odd(t.max,[ov.max])?'max':'';
+  var bd=bandFor(inCabin(areaId,date),date), out=[t.min,t.max].some(function(v){ var x=tempVerdict(v,bd); return x&&x!=='ok'; });
+  if(bad&&msgEl){ tempCheckAsk(msgEl,t,bad,out,function(){ return document.querySelector('.t'+bad+'[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel); },
+   function(){ return tempSave(areaId,slot,which,t[which],el,msgEl,th); }); return; } }
+ t.busy=true;
  if(msgEl) msgEl.textContent=SAVING_MSG;
- var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
+ var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th; if(t.note) f.mitigation_note=t.note;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
  var rid=sinkRid(); if(msgEl) msgEl.setAttribute('data-rid',rid);   /* a kept reading delivered later updates this line */
  var r=await sinkPost('area_reading',f,rid);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
@@ -7091,6 +7116,18 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
   keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+}
+function tempCheckAsk(msgEl,t,which,outOfBand,box,keep){
+ msgEl.innerHTML='<span class="tcheck" role="alertdialog" aria-label="Check this reading">'+esc(BLDTempPair.checkWords(t[which]))
+  +' <button type="button" class="btn" data-tcheck="keep">Keep</button> <button type="button" class="btn quiet" data-tcheck="change">Change</button></span>';
+ msgEl.querySelector('[data-tcheck="keep"]').addEventListener('click',function(){ t.kept=t.min+'|'+t.max;
+  if(!outOfBand){ keep(); return; }
+  /* kept, and outside the room's band (the owner 3 Dec 2026): an optional "What was done?", saved with the reading (mitigation_note) */
+  msgEl.innerHTML='<span class="tcheck" data-tnote><label>What was done? <span class="mut">(optional)</span> <input class="inp" type="text" maxlength="200" data-tnote-in placeholder="e.g. heater on, door closed"></label>'
+   +' <button type="button" class="btn" data-tnote-save>Save reading</button></span>';
+  var inp=msgEl.querySelector('[data-tnote-in]'); inp.focus();
+  msgEl.querySelector('[data-tnote-save]').addEventListener('click',function(){ t.note=inp.value.trim(); keep(); }); });
+ msgEl.querySelector('[data-tcheck="change"]').addEventListener('click',function(){ msgEl.textContent=''; var b=box(); if(b){ b.focus(); if(b.select) b.select(); } });
 }
 /* Correct a saved reading (owner only: an owner Google sign-in on this browser). The reading is never edited: a correction
    row (action correct, corrects_id = the saved row) is sent and waits for approval on the owner page; once approved it
