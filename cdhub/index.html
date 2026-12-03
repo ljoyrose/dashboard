@@ -23,6 +23,7 @@
 <script src="staff/lib/display.js"></script>
 <script src="staff/lib/area-temp-line.js"></script>
 <script src="staff/lib/due.js"></script>
+<script src="staff/lib/diet.js"></script>
 <script src="staff/lib/show-note.js"></script>
 <script src="staff/lib/kept-check.js"></script>
 <script src="meds-rows.js"></script>
@@ -955,7 +956,7 @@ if(DEMO){
 var WANT=['BLD-check_type.csv','BLD-check_log.csv','BLD-_MANIFEST.csv','BLD-tenant.csv','BLD-coat_colour.csv','BLD-coat_pattern.csv','BLD-nose_pigment.csv',
  'BLD-subject.csv','BLD-subject_status.csv','BLD-microchip.csv','BLD-microchip_registration.csv','BLD-weight.csv',
  'BLD-area.csv','BLD-area_capacity.csv','BLD-area_access.csv','BLD-temperature_band.csv','BLD-temperature_action.csv','BLD-association.csv','BLD-prospect.csv','BLD-export_route.csv','BLD-breeder_category.csv','BLD-litter.csv','BLD-mating.csv','BLD-health_screen.csv',
- 'BLD-occupancy.csv','BLD-visit.csv','BLD-reminder.csv','BLD-medicinal_product.csv','BLD-stock_level.csv','BLD-clinical_note.csv','BLD-dispense.csv','BLD-med_course.csv','BLD-prescription.csv','BLD-med_batch.csv',
+ 'BLD-occupancy.csv','BLD-visit.csv','BLD-reminder.csv','BLD-medicinal_product.csv','BLD-stock_level.csv','BLD-clinical_note.csv','BLD-dispense.csv','BLD-med_course.csv','BLD-diet.csv','BLD-prescription.csv','BLD-med_batch.csv',
  'BLD-dna_marker.csv','BLD-dna_result.csv','BLD-doc_type.csv','BLD-prospect_set.csv','BLD-outdoor_temp.csv','BLD-area_reading.csv','BLD-WORK.csv',
  'BLD-jurisdiction.csv','BLD-authority.csv','BLD-unit.csv','BLD-locale.csv','BLD-species.csv',
  'BLD-outcome.csv','BLD-declaration.csv','BLD-frequency.csv','BLD-checklist_template.csv','BLD-checklist_template_item.csv',
@@ -966,7 +967,7 @@ WANT.push('BLD-subject_link.csv');
 WANT.push('BLD-links.csv','BLD-files.csv');   /* main photo + gallery : one file store, link rows (decision C); absent until the files exist */   /* BFFs / Fren. links ; absent until the file exists */
 WANT.push('BLD-group.csv');   /* play groups (member_of links point here); absent until the sheet exists */
 WANT.push('BLD-subject_video.csv');   /* external video share links; absent until the sheet exists */
-var OPTIONAL_FILES={'BLD-med_batch.csv':1,'BLD-med_course.csv':1,'BLD-prescription.csv':1,'BLD-group.csv':1,'BLD-subject_link.csv':1,'BLD-subject_video.csv':1,'BLD-links.csv':1,'BLD-files.csv':1,'BLD-area_link.csv':1,'BLD-status_label.csv':1,'BLD-inspection.csv':1,'BLD-credential.csv':1,'BLD-credential_version.csv':1,'BLD-thermometer.csv':1,'BLD-requirement.csv':1,'BLD-breeding_rule.csv':1,'BLD-check_type.csv':1,'BLD-check_log.csv':1,'BLD-person.csv':1,'BLD-household.csv':1,'BLD-household_member.csv':1,'BLD-subject_owner.csv':1,'BLD-sale.csv':1,'BLD-match_candidate.csv':1};
+var OPTIONAL_FILES={'BLD-diet.csv':1,'BLD-med_batch.csv':1,'BLD-med_course.csv':1,'BLD-prescription.csv':1,'BLD-group.csv':1,'BLD-subject_link.csv':1,'BLD-subject_video.csv':1,'BLD-links.csv':1,'BLD-files.csv':1,'BLD-area_link.csv':1,'BLD-status_label.csv':1,'BLD-inspection.csv':1,'BLD-credential.csv':1,'BLD-credential_version.csv':1,'BLD-thermometer.csv':1,'BLD-requirement.csv':1,'BLD-breeding_rule.csv':1,'BLD-check_type.csv':1,'BLD-check_log.csv':1,'BLD-person.csv':1,'BLD-household.csv':1,'BLD-household_member.csv':1,'BLD-subject_owner.csv':1,'BLD-sale.csv':1,'BLD-match_candidate.csv':1};
 /* LATER: tables the first screen does not need (owner speed, 13 Nov 2026). They are read straight after the first
    screen shows; a page that needs them (LATER_PAGES) says it is getting them ready until they land. */
 var LATER={};
@@ -3660,6 +3661,76 @@ function dEditForm(d){
   +'</div><div class="dcs-row"><button type="submit" class="btn yes">Save amendment</button><button type="button" class="btn" data-dedit-cancel>Cancel</button></div>'
   +'<p class="mut" data-dedit-msg role="status"></p></form>';
 }
+/* DIET (feeding PR 1, owner approved 3 Dec 2026). One BLD-diet row per change: food, grams per meal, meals a day, a note
+   and the date it starts. Set from the dog card's Amend; the card shows one line "Food: X · Ng × M". A change is a new row
+   from its date (history kept); Remove is a new row with end_reason (hidden, kept). Meals a day starts from the owner's
+   feeding-by-age rule (job.times_per_day.feeding.by_age); the grams hint from feed.g_per_kg.* rule rows, only when the dog
+   has a weight. BLDDiet (staff/lib/diet.js) works it out. */
+function dietNow(d){ var D=window.BLDDiet; return D?D.current(T['BLD-diet.csv']||[],d.id,todayLondon()):null; }
+function dietCardLine(d){ var x=dietNow(d); return x?'<div class="meta" data-k="diet"><span>'+esc(BLDDiet.line(x))+'</span></div>':''; }
+function dietMeals(d){ var cur=dietNow(d); if(cur&&+cur.meals>0) return +cur.meals;
+ try{ return window.BLDDue?BLDDue.timesPerDay(T['BLD-breeding_rule.csv']||[],'feeding',todayLondon(),{births:[d.dob||'']}):1; }catch(e){ return 1; } }
+function dietHint(d,meals){ var D=window.BLDDiet, w=d.weights&&d.weights.length?d.weights[d.weights.length-1]:null; if(!D||!w) return '';
+ var s=D.suggest(T['BLD-breeding_rule.csv']||[],todayLondon(),w.kg,meals); if(!s) return '';
+ return 'Suggested '+s.mealLow+'–'+s.mealHigh+'g a meal ('+s.dayLow+'–'+s.dayHigh+'g a day: '+s.band.low+'–'+s.band.high+'g per kg, '+w.kg+' kg on '+dmyShort(w.on)+')'; }
+function dietForm(d){
+ var D=window.BLDDiet; if(!D) return '';
+ var rows=T['BLD-diet.csv']||[], cur=dietNow(d), meals=dietMeals(d), hist=D.history(rows,d.id), next=D.upcoming(rows,d.id,todayLondon());
+ return '<form class="dcs-form diet-form" novalidate data-diet-form="'+esc(d.id)+'" aria-label="'+esc('Diet for '+(d.name||''))+'"><h4>Diet</h4>'
+  +'<datalist id="diet-foods">'+D.foods(rows).map(function(f){ return '<option value="'+esc(f)+'">'; }).join('')+'</datalist>'
+  +'<div class="dcs-row"><label style="flex:2">Food<input name="food" type="text" list="diet-foods" autocomplete="off" maxlength="80" value="'+esc(cur?cur.food:'')+'"></label>'
+  +'<label>Grams a meal<input name="grams" type="number" inputmode="decimal" min="1" max="5000" step="1" value="'+esc(cur?cur.grams:'')+'"></label>'
+  +'<label>Meals a day<input name="meals" type="number" inputmode="numeric" min="1" max="12" step="1" value="'+esc(String(meals))+'"></label></div>'
+  +'<p class="mut" data-k="diet-hint">'+esc(dietHint(d,meals))+'</p>'
+  +'<div class="dcs-row"><label style="flex:2">Notes (optional)<input name="note" type="text" maxlength="200" placeholder="e.g. allergic to chicken" value="'+esc(cur?cur.note||'':'')+'"></label>'
+  +'<label>From<input name="from" type="date" value="'+esc(todayLondon())+'"></label></div>'
+  +'<div class="dcs-row"><button type="submit" class="btn yes">Save diet</button>'+(cur?'<button type="button" class="btn" data-diet-remove>Remove diet</button>':'')+'</div>'
+  +'<p class="mut" data-diet-msg role="status"></p>'
+  +(next?'<p class="mut" data-k="diet-next">From '+esc(dmyShort(next.effective_from))+': '+esc(next.end_reason?'removed':D.line(next))+'</p>':'')
+  +(hist.length?'<details class="diet-hist" data-k="diet-hist"><summary>Diet history'+cntPill(hist.length)+'</summary>'+hist.map(function(r){
+    return '<div class="dcs-row" data-k="diet-row"><span class="mut">'+esc(dmyShort(r.effective_from))+'</span><span>'+esc(r.end_reason?'Removed':D.line(r).replace(/^Food: /,''))+'</span>'+(r.note?'<span class="mut">'+esc(r.note)+'</span>':'')+'</div>'; }).join('')+'</details>':'')
+  +'</form>';
+}
+async function dietSend(f,fields){
+ var btn=f.querySelector('button[type=submit]'), msg=f.querySelector('[data-diet-msg]');
+ if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
+ if(!SINK_RE.test(sinkGet(SINK_URL_KEY))){ showSave(msg,'Not saved: the diet needs the save script on this device'); return null; }
+ var rid=f.getAttribute('data-diet-rid')||sinkRid(); f.setAttribute('data-diet-rid',rid);
+ showSave(msg,SAVING_MSG); btn.disabled=true;
+ var r=await sinkSend({table:'diet',action:'add',fields:fields,request_id:rid});
+ if(r&&r.ok&&r.result&&r.result.id){ f.removeAttribute('data-diet-rid'); btn.disabled=false; return r.result.id; }
+ showSave(msg,sinkMsg(r)); if(!(r&&r.kept)){ btn.disabled=false; f.removeAttribute('data-diet-rid'); }
+ return null;
+}
+function dietSaved(dogId,row,note){
+ (T['BLD-diet.csv']||(T['BLD-diet.csv']=[])).push(row);
+ var art=document.querySelector('#rows article.dc[data-dog="'+dogId+'"]'), d=CD._byId[dogId]; if(!art||!d) return;
+ var old=art.querySelector('[data-k="diet"]'), line=dietCardLine(d), coat=art.querySelector('.dc-info [data-k="colour"]');
+ if(old) old.outerHTML=line||''; else if(line&&coat) coat.insertAdjacentHTML('afterend',line);
+ var f=art.querySelector('form.diet-form'); if(f){ f.outerHTML=dietForm(d); f=art.querySelector('form.diet-form'); }
+ var m=f&&f.querySelector('[data-diet-msg]'); if(m) showSave(m,note+' '+hhmmNow());
+}
+document.addEventListener('submit',async function(e){
+ var f=e.target; if(!f.matches||!f.matches('form.diet-form')) return; e.preventDefault();
+ var dogId=f.getAttribute('data-diet-form'), msg=f.querySelector('[data-diet-msg]');
+ var fields={subject_id:dogId,food:f.food.value.trim(),grams:f.grams.value.trim(),meals:f.meals.value.trim(),note:f.note.value.trim(),effective_from:f.from.value};
+ if(!fields.food){ showSave(msg,'Not saved: say which food'); f.food.focus(); return; }
+ if(!(+fields.grams>0)){ showSave(msg,'Not saved: give grams a meal'); f.grams.focus(); return; }
+ if(!(+fields.meals>=1&&+fields.meals<=12)){ showSave(msg,'Not saved: meals a day is 1 to 12'); f.meals.focus(); return; }
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(fields.effective_from)){ showSave(msg,'Not saved: give the date it starts'); f.from.focus(); return; }
+ var id=await dietSend(f,fields); if(!id) return;
+ dietSaved(dogId,Object.assign({id:id,set_at:new Date().toISOString()},fields),'Diet saved');
+});
+document.addEventListener('click',async function(e){
+ var b=e.target.closest&&e.target.closest('[data-diet-remove]'); if(!b) return;
+ var f=b.closest('form.diet-form'), dogId=f.getAttribute('data-diet-form');
+ if(!window.confirm('Remove this diet? It is hidden from the card and kept in the history.')) return;
+ var fields={subject_id:dogId,effective_from:f.from.value||todayLondon(),end_reason:'Removed'};
+ var id=await dietSend(f,fields); if(!id) return;
+ dietSaved(dogId,Object.assign({id:id,set_at:new Date().toISOString()},fields),'Diet removed');
+});
+document.addEventListener('input',function(e){ var f=e.target.form; if(!f||!f.matches||!f.matches('form.diet-form')||e.target.name!=='meals') return;
+ var d=CD._byId[f.getAttribute('data-diet-form')], h=f.querySelector('[data-k="diet-hint"]'); if(d&&h) h.textContent=dietHint(d,+e.target.value||1); });
 /* A correction is a new row whose corrects_id points at the old one. The list shows only rows nothing else corrects. */
 function liveWeights(rows){ var replaced={}; (rows||[]).forEach(function(r){ if(r.corrects) replaced[r.corrects]=1; });
  return (rows||[]).filter(function(r){ return !r.id||!replaced[r.id]; }); }
@@ -5168,7 +5239,7 @@ document.addEventListener('submit',async function(ev){
 document.addEventListener('click',async function(ev){
  var eb=ev.target&&ev.target.closest?ev.target.closest('[data-dog-edit],[data-dog-edit-at],[data-dedit-cancel]'):null;
  if(eb){ var art=eb.closest('article.dc'), host=art&&art.querySelector('[data-dog-edit-host]'), ed=art&&CD._byId[art.getAttribute('data-dog')]; if(!host||!ed) return;
-  var open=(eb.hasAttribute('data-dog-edit')||eb.hasAttribute('data-dog-edit-at'))&&host.hidden; host.innerHTML=open?dEditForm(ed):''; host.hidden=!open;
+  var open=(eb.hasAttribute('data-dog-edit')||eb.hasAttribute('data-dog-edit-at'))&&host.hidden; host.innerHTML=open?dEditForm(ed)+dietForm(ed):''; host.hidden=!open;
   var tb=art.querySelector('[data-dog-edit]'); if(tb) tb.setAttribute('aria-expanded',open?'true':'false');
   if(open){ var nm=host.querySelector('input[name="'+(eb.getAttribute('data-focus')||'name')+'"]')||host.querySelector('input[name=name]'); if(nm) nm.focus(); } return; }
  var b=ev.target&&ev.target.closest?ev.target.closest('[data-vax-void],[data-vax-del]'):null; if(!b) return;
@@ -5316,6 +5387,7 @@ function drawDogs(){
         +((d.breed&&d.breed!=='Australian Cobberdog')?'<span class="mut">· <b>'+esc(d.breed)+'</b></span>':'')
       +'</div>'
       +'<div class="coat" data-k="colour">'+swatch(d)+(d.colour?'<span>'+esc(colourLabel(d))+'</span>':'<span class="mut">colour not recorded</span>')+'</div>'
+      +dietCardLine(d)
       +'<div class="meta">'
         /* where the dog is: one icon on the place line (the owner 15 Nov 2026: the old corner badge sat over More and did nothing on a tap) */
         +'<span class="whor" role="img" aria-label="'+esc(who)+'" title="'+esc(who)+'"><svg class="ricon" aria-hidden="true"><use href="#i-'+(away?'user':'home')+'"/></svg></span>'
