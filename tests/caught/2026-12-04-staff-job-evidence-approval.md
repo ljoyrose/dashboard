@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Staff photos for a Done that went to the approvals queue could not join the record | "Staff jobs: photos for a Done that waits for approval stay on the phone and join the record once it is approved @regression" (tests/mocked/staff-job-evidence.spec.js) |

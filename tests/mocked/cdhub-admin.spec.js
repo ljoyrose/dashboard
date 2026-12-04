@@ -232,7 +232,11 @@ asOwner('owner page links use the owner page address from Settings; with none th
   await open(page);
   await tabClick(page, '#nav button[data-go="admin"]');
   await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-hub-save/exec'); localStorage.removeItem('cdhub.owner.url'); go('admin', false); });
-  await expect(page.locator('.adm-script')).toContainText('Owner page link not set up yet. Add it in Settings.');
+  await expect(page.locator('.adm-script')).toContainText('Owner page link not set up yet. Add it in Settings');
+  await expect(page.locator('.adm-script [data-go="admin/owner-url"]')).toHaveText('Add it in Settings');   // 4 Dec 2026: a button to the box, never plain text
+  await page.locator('.adm-script [data-go="admin/owner-url"]').click();
+  await expect(page.locator('#admOwnerUrl')).toBeFocused();
+  await expect(page.locator('#admOwnerUrl')).toBeInViewport();
   await expect(page.locator('a[href*="page=approve"]')).toHaveCount(0);   // never a link that turns the owner away
   const box = page.locator('#admOwnerUrl');
   await box.fill('https://script.google.com/macros/s/SAMPLE-hub-save/exec');
@@ -329,4 +333,38 @@ asChecks('How long check records are kept: 7 years saves one retention_setting r
   await expect(page.locator('#adm-checks [data-ck-msg]').first()).toHaveText('Saved.');
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ table: 'retention_setting', fields: { section: 'checks', keep_years: '7' } });
+});
+
+// Adults only in the app (owner 4 Dec 2026: "settable in the app wherever the owner edits a job"). Young dogs on a dog job
+// saves a new version of the job (check_type, copied from the row in force) from the From day, after the setting row.
+asChecks('Check settings: Young dogs "Adults only" saves a new version of the job from the From day @regression @live', async ({ page }) => {
+  const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
+  const sent = [];
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, url);
+  await page.route(url, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    sent.push(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'row-test-' + sent.length } }) });
+  });
+  await open(page);
+  await tabClick(page, '#nav button[data-go="admin"]');
+  await page.locator('[data-adm-open="checks"]').click();
+  const wk = page.locator('[data-ck="weekly_test"]');
+  const sel = wk.locator('[data-ck-adults]');
+  await expect(sel).toHaveValue('');
+  await wk.locator('[data-ck-save]').click();   // no change: only the setting row
+  await expect(wk.locator('[data-ck-msg]')).toHaveText('Saved.');
+  expect(sent.map((b) => b.table)).toEqual(['check_setting']);
+  await sel.selectOption('true');
+  await wk.locator('[data-ck-from]').fill('2026-12-10');
+  await wk.locator('[data-ck-save]').click();
+  await expect.poll(() => sent.length).toBe(3);
+  const row = sent[2];
+  expect(row.table).toBe('check_type');
+  expect(row.action).toBe('add');
+  expect(row.fields).toMatchObject({ type_key: 'weekly_test', label: 'Weekly test', target: 'dog', every_days: '7', adults_only: 'true', effective_from: '2026-12-10' });
+  expect(row.fields.id).toBeUndefined();
+  await expect(wk.locator('[data-ck-msg]')).toHaveText('Saved.');
+  // the row in force is the new one on that day: the select reads Adults only
+  await page.evaluate(() => { go('admin', false); });
 });

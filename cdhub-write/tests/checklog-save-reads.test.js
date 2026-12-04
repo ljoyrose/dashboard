@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { standardEnv, req } = require('./harness');
 const fx = require('./fixtures');
 
-const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups'];
+const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'];
 const LOG_H = ['id', 'tenant_id', 'check_type_id', 'area_id', 'subject_id', 'item', 'amount', 'outcome', 'happened_at', 'note', 'taken_at', 'taken_by', 'corrects_id', 'photo', 'how_recorded', 'litter_id', 'note_for_id', 'item_id', 'time_given', 'grant_id', 'counts_due', 'covered_ids', 'exceptions'];
 const SET_H = ['id', 'tenant_id', 'type_key', 'record_as', 'every_days', 'frequency', 'site_scope', 'session_row', 'from_date', 'to_date', 'source', 'set_by', 'set_at'];
 
@@ -72,6 +72,35 @@ test('a check save times each part of the read before the lock: settings, lookup
   assert.ok(t.pf_settings + t.pf_lookups <= t.prefetch, 'the parts fit inside prefetch: ' + JSON.stringify(t));
   const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
   assert.ok(JSON.stringify(st.lastSaveTimings).includes('pf_settings'), 'kept for ?status=1');
+});
+
+// 4 Dec 2026 (live 05:22: a list save of 2 check items wrote nothing, and ?status=1 could not say why: an item turned down
+// inside a list was never listed with the refusals). Each refused item is listed; the list's timing counts the outcomes.
+test('a list save lists each item it turns down with the refusals, and counts saved, repeated and refused items @regression', () => {
+  const env = env0();
+  const items = [
+    { request_id: 'r-many-good-0001', table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', subject_id: 'sub-test-a', outcome: 'recorded', how_recorded: 'tapped' } },
+    { request_id: 'r-many-bad-00001', table: 'check_log', fields: { check_type_id: 'cty-no-such-type', subject_id: 'sub-test-b', outcome: 'recorded', how_recorded: 'tapped' } }
+  ];
+  const r = post(env, { v: 1, request_id: 'r-many-list-0001', code: env.codes.staff, action: 'add_many', items });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const [a, b] = r.result.items;
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.equal(b.ok, false, JSON.stringify(b));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  const ref = st.lastRefusals.find((x) => x.request_id === 'r-many-bad-00001');
+  assert.ok(ref, 'the refused item is listed: ' + JSON.stringify(st.lastRefusals));
+  assert.equal(ref.action, 'add_many:add');
+  assert.equal(ref.table, 'check_log');
+  assert.equal(ref.code, b.code);
+  const t = st.lastSaveTimings[0];
+  assert.equal(t.table, 'add_many');
+  assert.deepEqual([t.items_saved, t.items_repeat, t.items_refused], [1, 0, 1], JSON.stringify(t));
+  // the same list again: the saved item is a repeat, never a second row
+  const again = post(env, { v: 1, request_id: 'r-many-list-0002', code: env.codes.staff, action: 'add_many', items: items.slice(0, 1) });
+  assert.equal(again.result.items[0].result.repeat, true);
+  const st2 = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.deepEqual([st2.lastSaveTimings[0].items_saved, st2.lastSaveTimings[0].items_repeat], [0, 1]);
 });
 
 // 4 Dec 2026 (live: a check save spent 9.3 s in cache reads and much of 12.2 s finding files: a dozen or more separate

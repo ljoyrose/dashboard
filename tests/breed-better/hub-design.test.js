@@ -122,7 +122,10 @@ test('the Calendar page: Due chosen first, live counts, Monday-start month, days
   View.setTab('cal');
   const html = View.page(v());
   View.setTab('dogs');
-  assert.match(html, /<h3 class="bb-h">Calendar<\/h3><p class="bb-pts">1 due in the next 30 days/);
+  // 4 Dec 2026: three counts, each a button to its list, and the lists above the month (by dog)
+  assert.match(html, /<h3 class="bb-h">Calendar<\/h3><div class="bb-filt bb-calsum"[\s\S]*data-bb-caljump="overdue">Overdue <span class="cnt">\d+[\s\S]*data-bb-caljump="missing"[\s\S]*data-bb-caljump="soon">Due in 30 days <span class="cnt">1<\/span>/);
+  assert.match(html, /data-bb-band="cal-soon" open><summary>Due in 30 days[\s\S]*<h4 class="bb-caldog">Test Dog A<\/h4>[\s\S]*<div class="card bb-month">/);
+  assert.doesNotMatch(html, /Nothing here/);
   assert.match(html, /data-bb-cal="due" aria-pressed="true">Due <span class="cnt">\d+[\s\S]*data-bb-cal="done"[\s\S]*data-bb-cal="all"/);
   assert.match(html, /November 2026/);
   assert.match(html, /<span>M<\/span><span>T<\/span><span>W<\/span>/);
@@ -168,7 +171,7 @@ test('every tab has its own address; an animal id alone opens its Score tab', ()
 test('the Score tab with no animal chosen opens the first in the list; the tabs stay on an animal page', () => {
   View.setState({ dog: '', tab: 'score' });
   const html = View.page(v());
-  assert.match(html, /<div class="bb-head"><h3>Test Dog A<\/h3>/);
+  assert.match(html, /<div class="bb-head bb-dhead" data-subject-head>[\s\S]*?<h3 class="bb-dname" data-subject>Test Dog A<\/h3>/);   // 4 Dec 2026: the photo and the name head the page
   assert.match(html, /<nav class="bb-tabs"[\s\S]*data-bb-tab="score" data-go="breed\/score\.f1" aria-current="page"/);
   View.open('');
 });

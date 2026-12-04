@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A whole-site per-dog job waited for pups that are not meant to do it, so it stayed late | adults_only on a per-dog site job: the pup is left out (cdhub-write/tests/adults-only.test.js) |
