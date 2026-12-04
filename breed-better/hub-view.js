@@ -582,7 +582,7 @@
     return '<div class="bb-nav"><button type="button" class="bb-f" data-bb-back="1" data-go="breed/dogs">' + ic(ICON.left, 18) + 'Back</button>'
       + (list.length > 1 ? '<span class="bb-pn">' + step(prev, 'Previous', ICON.left) + '<span class="bb-pts">' + (at + 1) + ' of ' + list.length + '</span>' + step(next, 'Next', ICON.right) + '</span>' : '')
       + '</div>'
-      + '<div class="bb-head bb-dhead" data-subject-head><span class="bb-dphoto">' + photoBox + add + '</span>'
+      + '<div class="bb-head bb-dhead" data-subject-head data-bb-dog="' + esc(r.subject_id) + '"><span class="bb-dphoto">' + photoBox + add + '</span>'
       + '<span class="bb-dtext"><h3 class="bb-dname" data-subject>' + esc(r.name) + '</h3>'
       + (sub ? '<span class="bb-dsub">' + esc(sub) + '</span>' : '')
       + '<span class="bb-dscore">' + pill(r) + '<span>' + total(r) + unv(r) + dueCount(r) + '</span></span></span></div>';
@@ -613,7 +613,16 @@
     var dna = Dna ? Dna.card(v.T, r.subject_id, esc) : '';
     if (dna) dna = dna.replace('data-bb-band="__dna"', 'data-bb-band="__dna"' + (state.open.__dna ? ' open' : ''));
     return dogHead(v, r, c, 'score') + infoHtml(v, r) + verdictHtml(r) + savedHtml(v, r) + dna
-      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('');
+      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + galleryPart(v, r);
+  }
+
+  /** The animal's photos below the scores (the shared list, staff/lib/gallery.js), shown even with none so one can be added.
+   *  In the hub, v.gallery is the dog card's own Photos with the hub's handlers. On a page of its own, v.photos is the
+   *  gallery adapter (list(id) -> BLDPhotos.forRecord result, plus addPhoto, setMain, remove; see gallery.js), bound in after(). */
+  function galleryPart(v, r) {
+    var p = v.photos, G = typeof BLDGallery !== 'undefined' ? BLDGallery : null;
+    var g = v.gallery ? v.gallery(r.subject_id) : p && G ? G.html({ id: r.subject_id, table: 'subject' }, p.list(r.subject_id), p, { dog: true, keep: true, basic: true, open: !!GAL_SAID[r.subject_id], msg: GAL_SAID[r.subject_id] || '' }) : '';
+    return g ? '<div class="bb-gal" data-bb-gallery>' + g + '</div>' : '<p class="bb-pts" data-bb-gallery>Photos are not set up yet.</p>';
   }
 
   function dueCount(r) {
@@ -1401,6 +1410,7 @@
   function page(v) {
     last = v; css();
     focusSoon();
+    if (v.photos && typeof BLDGallery !== 'undefined' && typeof document !== 'undefined') BLDGallery.bind(document, PHOTOS);
     /* the heading drops the label only when every scored animal's scheme is signed off; nothing scored keeps it */
     var res = compute(v).results, done = res.length && res.every(function (r) { return signedOff(r, v.today); });
     return '<h2 class="bb-top">' + LOGO + '<span>Breed Better</span>' + (done ? '' : ' ' + TESTING) + '</h2><div class="bb-rb" aria-hidden="true"></div><div id="bbRoot">' + inner(v) + '</div>';
@@ -1725,6 +1735,15 @@
   /* typing or a new sort redraws the rows only, so the search box keeps focus */
   /* the hub loads the photos after each draw */
   function after() { if (last && typeof last.after === 'function') last.after(); }
+  /* on a page of its own the photo taps go to the page's adapter (v.photos), whichever page drew last; a redraw follows a save */
+  var PHOTOS = {
+    esc: function (x) { return last.photos.esc(x); },
+    msgHtml: function (x) { var p = last.photos; return p.msgHtml ? p.msgHtml(x) : p.esc(x); },
+    addPhoto: function (rec, f, src) { return last.photos.addPhoto(rec, f, src); },
+    setMain: function (rec, id) { return last.photos.setMain(rec, id); },
+    remove: function (rec, id) { return last.photos.remove(rec, id); },
+    redraw: function (rec, text) { GAL_SAID[rec.id] = text; redraw(); }
+  }, GAL_SAID = {};
   function redrawRows() {
     var el = document.getElementById('bbList'); if (el && last && memo) { el.innerHTML = rowsHtml(last, memo); after(); }
     var n = document.getElementById('bbShown'); if (n && memo) n.textContent = shownText(memo);

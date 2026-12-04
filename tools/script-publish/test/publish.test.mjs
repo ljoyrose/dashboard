@@ -321,3 +321,15 @@ test('the log and version note name the commit the run checked out, not the runn
   assert.equal(commitOf({ GITHUB_SHA: '325a39a8f508' }), '325a39a8f508');
   assert.equal(commitOf({}), '');
 });
+
+// Save drill (4 Dec 2026): ZZ_*.gs and any drill file belong only to the throwaway TEST project.
+test('a save-drill file is never uploaded to the live script: in the repo folder, the upload list or the live project @regression', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gas-drill-'));
+  fs.writeFileSync(path.join(d, 'Config.gs'), "var CFG = { VERSION: '1.4.0' };");
+  fs.writeFileSync(path.join(d, 'ZZ_Drill.gs'), 'var DRILL_PROPS_ = {};');
+  assert.throws(() => repoFiles(d), /save-drill file must never go to the live script.*ZZ_Drill/);
+  const ok = [{ name: 'Config', type: 'SERVER_JS', source: 'x' }];
+  assert.throws(() => mergeContent([], ok.concat([{ name: 'ZZ_Drill', type: 'SERVER_JS', source: 'y' }])), /upload list/);
+  assert.throws(() => mergeContent([{ name: 'save_drill', type: 'SERVER_JS', source: 'y' }], ok), /live project/);
+  assert.equal(mergeContent([], ok).files.length, 1);
+});

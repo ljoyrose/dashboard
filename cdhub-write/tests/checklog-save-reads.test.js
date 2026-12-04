@@ -102,3 +102,20 @@ test('a list save lists each item it turns down with the refusals, and counts sa
   const st2 = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
   assert.deepEqual([st2.lastSaveTimings[0].items_saved, st2.lastSaveTimings[0].items_repeat], [0, 1]);
 });
+
+// 4 Dec 2026 (live: a check save spent 9.3 s in cache reads and much of 12.2 s finding files: a dozen or more separate
+// cache round trips, 0.1-0.4 s each). The keys a save needs come in one getAll at the start and one per group after; the
+// per-file use notes go in one putAll at the end. The answers are the same.
+test('a warm check save makes a handful of cache trips, not dozens, and saves the same @regression', () => {
+  const env = env0();
+  const body = (d) => req(env, { table: 'check_log', action: 'add_session', fields: { check_type_id: 'cty-round_presence-1', dog_ids: d, outcome: 'recorded', how_recorded: 'tapped' } });
+  const a = post(env, body('sub-test-a'));
+  assert.equal(a.ok, true, JSON.stringify(a));
+  Object.keys(env.cacheCalls).forEach((k) => { env.cacheCalls[k] = 0; });
+  env.nowMs += 60 * 60000;   // an hour on: a new round, not a repeat
+  const b = post(env, body('sub-test-b'));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  const c = env.cacheCalls, trips = c.get + c.getAll;
+  assert.ok(trips <= 8, 'cache reads in one warm save: ' + JSON.stringify(c));
+  assert.ok(c.put + c.putAll <= 8, 'cache writes in one warm save: ' + JSON.stringify(c));
+});
