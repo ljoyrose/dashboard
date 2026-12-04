@@ -39,7 +39,6 @@
 <script src="jobs-view.js"></script>
 <script src="staff/lib/lazy.js"></script>
 <script src="sop-records.js"></script>
-<script src="job-calendar.js"></script>
 <script src="dog-jobs.js"></script>
 <script src="docs-view.js"></script>
 <script src="staff/lib/viewer-levels.js"></script>
@@ -1024,13 +1023,16 @@ function wantLater(f){ if(WANT.indexOf(f)<0){ WANT.push(f); LATER[f]=1; } OPTION
 var LAZY={
  bb:{src:['../breed-better/score.js','../breed-better/dna-panel.js','../breed-better/hub-view.js'],ready:function(){return typeof BBHubView!=='undefined';},
   files:['BLD-score_scheme.csv','BLD-score_band.csv','BLD-score_criterion.csv','BLD-score_point.csv','BLD-score_enrolment.csv','BLD-fit_to_breed.csv','BLD-score_judgement.csv','BLD-score_assessment.csv','BLD-grade_band.csv','BLD-viewer_level.csv','BLD-check_value.csv']},
+ /* Job calendar: job-calendar.js, about 58 KB, used by the dog card, Compliance and the yearly print only (4 Dec 2026).
+    Its CSS is added the first time it is ready (jcalStyle). */
+ jobcal:{src:['job-calendar.js'],ready:function(){ if(typeof BLDJobCal==='undefined') return false; jcalStyle(); return true; },files:[]},
  /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
  items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},
   files:['BLD-items.csv','BLD-item_kinds.csv','BLD-links.csv','BLD-check_field.csv','BLD-check_value.csv','BLD-readings.csv','BLD-reading_kinds.csv','BLD-reading_limits.csv','BLD-files.csv']},
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items']};   /* the dog card shows the Breed Better section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal'],enquiries:['enq'],items:['items'],compliance:['items','jobcal'],yearly:['jobcal']};   /* the dog card shows the Breed Better section and the household line */
 var LAZY_ERR='';
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
@@ -8479,7 +8481,8 @@ document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?
    saves one whole-site record (every dog for a per-dog job). Which jobs show is the owner's rows (BLDJobCal). */
 var JCAL={ym:''};
 var YP={sub:''};   /* Yearly print: which records to tick when opened from a calendar or the checks register */
-if(typeof BLDJobCal!=='undefined'){ (function(){ var st=document.createElement('style'); st.textContent=BLDJobCal.CSS; document.head.appendChild(st); })(); }
+var JCAL_CSS=false;   /* job-calendar.js loads on demand (LAZY.jobcal); its CSS goes in once, the first time it is ready */
+function jcalStyle(){ if(JCAL_CSS||typeof BLDJobCal==='undefined') return; JCAL_CSS=true; var st=document.createElement('style'); st.textContent=BLDJobCal.CSS; document.head.appendChild(st); }
 /* the calendar's day photos: read from Drive with the sign-in (like dog photos), shown from memory; a failed one keeps its link only */
 var CALPHOTO_URLS={};
 function loadCalPhotos(){

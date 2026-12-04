@@ -12,7 +12,9 @@ const { withGrowth, isTabIcon } = require('../support/budgets');
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 // Body bytes of the page's own files on first load, measured 30 Oct 2026 (JOB 35.2 audit). Allowed: +10%.
 // From 3 Nov 2026 a PR that adds weight adds a file in tests/budget-growth/ (see tests/support/budgets.js) instead of editing this line.
-const BYTES = withGrowth({ home: 353000, cdhub: 176400, factory: 245800, food: 154200 });
+const BYTES = withGrowth({ home: 353000, cdhub: 123700, factory: 245800, food: 154200 });
+// cdhub 176400 > 123700 (-52700) on 4 Dec 2026: job-calendar.js (about 58 KB) loads only when Dogs, Compliance or the yearly print
+// opens. Measured 1466253 with every growth file; limit about 1.47 MB.
 // cdhub 240000 > 176400 (-63600) on 4 Dec 2026: items-view.js (about 74 KB) loads only when Items or Compliance opens. Measured 1523759
 // with every growth file; the limit is now about 1.53 MB, just above that, so the saving is a guard and not room to grow.
 // cdhub 239700 > 240000, factory 245400 > 245800, food 153800 > 154200 (+300 to +400 each) on 3 Nov 2026: config.js grew 336 bytes (TidyUp stage 9, #142), and every page loads it.

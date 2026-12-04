@@ -76,6 +76,27 @@ test.describe('CD Hub lazy load', () => {
     for (const f of r.lazy) expect(r.want, f).toContain(f);
   });
 
+  // 4 Dec 2026: job-calendar.js (about 58 KB) loaded on every first open although only the dog card, Compliance and the yearly print use it.
+  test('first open fetches no job calendar code; Compliance and Dogs load it once, with its look @regression', async ({ page }) => {
+    const got = [];
+    own(page, got);
+    await page.goto('cdhub/');
+    await signIn(page);
+    await page.waitForLoadState('load');
+    const cal = () => got.filter((x) => /\/cdhub\/job-calendar\.js$/.test(x.path));
+    expect(cal()).toHaveLength(0);
+    expect(await page.evaluate(() => typeof BLDJobCal)).toBe('undefined');
+    await page.evaluate(() => go('compliance'));
+    await expect(page.locator('#cdWait')).toHaveCount(0);
+    await expect(page.locator('#main h2').first()).toBeVisible();
+    expect(await page.evaluate(() => typeof BLDJobCal)).toBe('object');
+    const css = await page.evaluate(() => [...document.querySelectorAll('style')].filter((s) => s.textContent === BLDJobCal.CSS).length);
+    expect(css, 'the calendar look is added once').toBe(1);
+    await page.evaluate(() => go('dogs'));
+    await expect(page.locator('#main #q')).toBeVisible();
+    expect(cal()).toHaveLength(1);
+  });
+
   test('a part that fails to load says so; the next open tries again and the page shows', async ({ page, allowedConsole }) => {
     allowedConsole.push(/Failed to load resource: the server responded with a status of 500/);
     let fail = true;
