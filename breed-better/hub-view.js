@@ -616,10 +616,12 @@
       + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + galleryPart(v, r);
   }
 
-  /** The animal's photos below the scores. In the hub, v.gallery is the dog card's own Photos (the same rows, Take, Choose,
-   *  Make main and Remove), shown even with none so a photo can be added. With no save route there is nothing to add with. */
+  /** The animal's photos below the scores (the shared list, staff/lib/gallery.js), shown even with none so one can be added.
+   *  In the hub, v.gallery is the dog card's own Photos with the hub's handlers. On a page of its own, v.photos is the
+   *  gallery adapter (list(id) -> BLDPhotos.forRecord result, plus addPhoto, setMain, remove; see gallery.js), bound in after(). */
   function galleryPart(v, r) {
-    var g = v.gallery ? v.gallery(r.subject_id) : '';
+    var p = v.photos, G = typeof BLDGallery !== 'undefined' ? BLDGallery : null;
+    var g = v.gallery ? v.gallery(r.subject_id) : p && G ? G.html({ id: r.subject_id, table: 'subject' }, p.list(r.subject_id), p, { dog: true, keep: true, basic: true, open: !!GAL_SAID[r.subject_id], msg: GAL_SAID[r.subject_id] || '' }) : '';
     return g ? '<div class="bb-gal" data-bb-gallery>' + g + '</div>' : '<p class="bb-pts" data-bb-gallery>Photos are not set up yet.</p>';
   }
 
@@ -1408,6 +1410,7 @@
   function page(v) {
     last = v; css();
     focusSoon();
+    if (v.photos && typeof BLDGallery !== 'undefined' && typeof document !== 'undefined') BLDGallery.bind(document, PHOTOS);
     /* the heading drops the label only when every scored animal's scheme is signed off; nothing scored keeps it */
     var res = compute(v).results, done = res.length && res.every(function (r) { return signedOff(r, v.today); });
     return '<h2 class="bb-top">' + LOGO + '<span>Breed Better</span>' + (done ? '' : ' ' + TESTING) + '</h2><div class="bb-rb" aria-hidden="true"></div><div id="bbRoot">' + inner(v) + '</div>';
@@ -1732,6 +1735,15 @@
   /* typing or a new sort redraws the rows only, so the search box keeps focus */
   /* the hub loads the photos after each draw */
   function after() { if (last && typeof last.after === 'function') last.after(); }
+  /* on a page of its own the photo taps go to the page's adapter (v.photos), whichever page drew last; a redraw follows a save */
+  var PHOTOS = {
+    esc: function (x) { return last.photos.esc(x); },
+    msgHtml: function (x) { var p = last.photos; return p.msgHtml ? p.msgHtml(x) : p.esc(x); },
+    addPhoto: function (rec, f, src) { return last.photos.addPhoto(rec, f, src); },
+    setMain: function (rec, id) { return last.photos.setMain(rec, id); },
+    remove: function (rec, id) { return last.photos.remove(rec, id); },
+    redraw: function (rec, text) { GAL_SAID[rec.id] = text; redraw(); }
+  }, GAL_SAID = {};
   function redrawRows() {
     var el = document.getElementById('bbList'); if (el && last && memo) { el.innerHTML = rowsHtml(last, memo); after(); }
     var n = document.getElementById('bbShown'); if (n && memo) n.textContent = shownText(memo);
