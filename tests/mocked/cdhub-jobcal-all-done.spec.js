@@ -97,3 +97,39 @@ test('All done today leaves out a dog already wormed today on the dog card: a pa
   expect(r.before.length).toBeGreaterThanOrEqual(2);
   expect(r.after).toEqual(r.before.slice(1));   // the wormed dog drops out; the others are still to do
 });
+
+// 4 Dec 2026 (the owner's phone: All done today for 17 items went as one list; the phone waits up to 6 minutes for it, near
+// the script's own limit, the save lane held nothing else meanwhile, and nothing landed). Lists of 6, one after another.
+test('All done today for many items goes as lists of at most 6, one after another, and every item gets its own answer @regression @live', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const ans = await page.evaluate(() => sinkSendMany(Array.from({ length: 17 }, (_, i) => ({ table: 'check_log', action: 'add', fields: { check_type_id: 'j2', subject_id: 'sub-pretend-' + i, outcome: 'ok', how_recorded: 'site_tap' } }))));
+  expect(sent.map((b) => b.action)).toEqual(['add_many', 'add_many', 'add_many']);
+  expect(sent.map((b) => b.items.length)).toEqual([6, 6, 5]);
+  expect(new Set(sent.flatMap((b) => b.items.map((x) => x.request_id))).size).toBe(17);
+  expect(ans).toHaveLength(17);
+  expect(ans.every((a) => a.ok)).toBe(true);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(0);
+});
+
+// 4 Dec 2026 (overseer: assume All done today was pressed more than once). Each item's request id is fixed by the day, job
+// and dog, so a second press while the first is still kept on this phone queues nothing new, and never a second row.
+test('All done today pressed again while the first is still kept on this phone sends nothing new and keeps one of each @regression @live', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource|net::ERR_FAILED/);
+  const sent = await open(page, guard, 'abort');
+  const n = await page.evaluate(() => BLDJobCal.allDoneToday(jobsV()).items.length);
+  await page.locator('[data-jcal-all]').click();
+  await page.locator('[data-jcal-all-yes]').click();
+  await expect(page.locator('[data-jcal-all-msg]')).toContainText('Nothing marked done.');
+  const first = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id).sort());
+  expect(first).toHaveLength(n);
+  const before = sent.length;
+  await page.locator('[data-jcal-all]').click();
+  await page.locator('[data-jcal-all-yes]').click();
+  await expect(page.locator('[data-jcal-all-msg]')).toContainText('Already kept on this phone');
+  expect(sent.length).toBe(before);                                                  // nothing new sent
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id).sort());
+  expect(after).toEqual(first);                                                      // one of each, same ids
+  // the ids are fixed by the day, job and dog: the same plan gives the same ids
+  const same = await page.evaluate(() => { const v = jobsV(), p = BLDJobCal.allDoneToday(v); return p.items.map((it) => jcalRid(v.today, it)).sort(); });
+  expect(same).toEqual(first);
+});
