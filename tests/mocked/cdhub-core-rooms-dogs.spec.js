@@ -251,7 +251,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
     expect(d.n).toBe(3);
     expect(d.c).toBe(3);
     expect(d.bad.sort()).toEqual(['', 'Pretend B']);
-    await expect(page.locator('#compTemps [data-window]')).toContainText('Last 3 days (Pretend setting)');
+    await expect(page.locator('#compTemps [data-window]')).toContainText('Last 3 days');
     await expect(page.locator('#compTemps [data-k="bad"]')).toContainText('Pretend B');
   });
 

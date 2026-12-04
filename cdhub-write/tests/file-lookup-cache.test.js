@@ -226,7 +226,7 @@ test('a file that passed the check is trusted for 10 minutes: the next lookup as
   const env = standardEnv();
   const ttl = ttls(env);
   env.ctx.store_findOne_(T);                              // full check: trusted from now
-  assert.equal(ttl['filetrust:' + T], 600);
+  assert.equal(ttl['filetrust:' + T], 3900);   // 4 Dec 2026, owner: about an hour, matches the hourly warm-up
   let opens = 0;
   const orig = env.ctx.DriveApp.getFileById;
   env.ctx.DriveApp.getFileById = (id) => { opens++; return orig(id); };
