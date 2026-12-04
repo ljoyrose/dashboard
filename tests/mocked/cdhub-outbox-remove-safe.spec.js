@@ -75,3 +75,17 @@ test('saves the records refused are kept aside by OK and by Clear all, which ask
   await bar.locator('[data-outbox-ok]').first().click();
   expect((await store(page, 'cdhub.outbox.aside')).length).toBeGreaterThan(0);   // OK keeps it aside too
 });
+
+test('a save kept aside longer than 8 days is never dropped: a new removal and Undo leave it kept, out of sight @regression', async ({ page }) => {
+  const at = old(), long = new Date(Date.now() - 20 * 86400000).toISOString();
+  await page.addInitScript((l) => { if (!sessionStorage.getItem('aside')) { localStorage.setItem('cdhub.outbox.aside', JSON.stringify([{ id: 'rid-long-1', at: l, asideAt: l, asideFrom: 'box', body: { table: 'check_log', action: 'add_session', fields: {} } }])); sessionStorage.setItem('aside', '1'); } }, long);
+  const bar = await open(page, [ftb(1, at)]);
+  await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);   // older than 8 days: kept, not shown
+  await bar.locator('[data-outbox-remove-old]').click();
+  await bar.locator('[data-outbox-ask]').getByRole('button', { name: 'Remove' }).click();
+  expect((await store(page, 'cdhub.outbox.aside')).map((x) => x.id)).toEqual(['rid-long-1', 'rid-ftb-1']);   // the new removal did not drop it
+  await expect(bar.locator('[data-outbox-aside="1"]')).toBeVisible();
+  await bar.locator('[data-outbox-undo]').click();
+  expect((await store(page, 'cdhub.outbox')).map((x) => x.id)).toEqual(['rid-ftb-1']);
+  expect((await store(page, 'cdhub.outbox.aside')).map((x) => x.id)).toEqual(['rid-long-1']);   // Undo leaves the old one kept
+});
