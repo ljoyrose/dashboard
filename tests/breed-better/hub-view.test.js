@@ -466,6 +466,24 @@ test('Save score: shown only when the hub can save; sends what the page worked o
   View.open('');
 });
 
+test('Save score waits for the save script: greyed out with a plain reason until saving scores is switched on', () => {
+  const T = tables({});
+  View.setTab('dogs');
+  const r = View.compute({ T, today: '2026-11-20', esc }).results[0];
+  View.open(r.subject_id);
+  const v = (on) => ({ T, today: '2026-11-20', esc, canWrite: () => true, saveScore: () => Promise.resolve(), scoreOn: () => on });
+  const btn = (html) => (html.match(/<button[^>]*data-bb-score-save[^>]*>/) || [''])[0];
+  assert.match(btn(View.page(v(false))), /disabled/);
+  assert.match(View.page(v(false)), /Saving scores is not switched on yet\./);
+  assert.match(btn(View.page(v(null))), /disabled/);
+  assert.match(View.page(v(null)), /Checking whether saving scores is on/);
+  assert.match(btn(View.page(v('error'))), /disabled/);
+  assert.match(View.page(v('error')), /Could not check whether saving scores is on/);
+  assert.doesNotMatch(btn(View.page(v(true))), /disabled/);
+  assert.doesNotMatch(View.page(v(true)), /data-bb-score-why/);
+  View.open('');
+});
+
 test('Checks records score: a check_log row carries the values typed on its form (Fit to Breed, a hip X-ray), any industry', () => {
   const logs = [{ id: 'clg-1', check_type_id: 'cty-ftb', subject_id: 'a1', outcome: 'ok', happened_at: '2026-08-13T12:00:00Z' },
     { id: 'clg-2', check_type_id: 'cty-hips', subject_id: 'a1', outcome: 'ok', happened_at: '2026-09-01T10:00:00Z', grade: '' }];
@@ -533,4 +551,13 @@ test('Testing label: blank, not a date, or a future signed_off_on keeps it; a da
 test('Testing label: with nothing scored the heading keeps it, even if the scheme is signed off', () => {
   const v = { T: tables({ 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01', signed_off_on: '2026-02-01' }], 'BLD-score_enrolment.csv': [] }), today: '2026-06-22', esc };
   assert.match(View.page(v), /bb-test/);
+});
+
+/* 4 Dec 2026: Breed Better asks a date only; a saved check row is stored as a UTC time. The day is read in London time. */
+test('a record day is read in London time: a check saved at 00:30 London in summer is that day, not the day before @regression', () => {
+  const S = require('../../breed-better/score.js');
+  assert.equal(S.recDay('2026-08-13T23:30:00Z'), '2026-08-14');
+  assert.equal(S.recDay('2026-12-13T23:30:00Z'), '2026-12-13');
+  assert.equal(S.recDay('2026-08-13'), '2026-08-13');
+  assert.equal(S.recDay('2026-08-13T09:00:00'), '2026-08-13');
 });

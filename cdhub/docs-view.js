@@ -77,7 +77,7 @@
       + docs.map(function (d) {
         return '<div class="dcs-row" data-k="doc"><span class="mut">' + (d.on ? esc(dmy(d.on)) : 'no date') + '</span>'
           + '<a class="cb" href="' + esc(d.url) + '" target="_blank" rel="noopener" data-doc="' + esc(d.role) + '"'
-          + (d.name ? ' title="' + esc(d.name) + '"' : '') + '>' + esc(d.label) + '</a></div>';
+          + (d.name ? ' title="' + esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(d.name) : d.name)) + '"' : '') + '>' + esc(d.label) + '</a></div>';
       }).join('')
       + (v.canAdd ? addHtml(v, dogId) : '')
       + '</div></details>';

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | File names in the app showed a machine tag (__CLAUDE-CODE) and their endings | "no screen shows a machine tag in a file name; the stored names are left as they are @regression @live" (tests/mocked/file-names-no-tag.spec.js) |

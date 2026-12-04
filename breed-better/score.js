@@ -32,7 +32,16 @@
   function tidy(n) { return Math.round(n * 1e6) / 1e6; }
   /* A record's date: a plain date, or a date and time (2026-08-13T12:00:00Z, or with a space) read as its day.
      Anything else is no date. (DOCS, 15 Nov 2026: saved records can carry a time.) */
-  function recDay(v) { var m = /^(\d{4}-\d{2}-\d{2})(?:$|[T ]\d{2}:\d{2})/.exec(text(v)); return m ? m[1] : ''; }
+  /* A record's day. A time with its zone (a saved check row is stored in UTC) is read as the London day it happened on,
+     so a check saved just after midnight in summer is not shown on the day before (4 Dec 2026). */
+  function recDay(v) {
+    var s = text(v), m = /^(\d{4}-\d{2}-\d{2})(?:$|[T ]\d{2}:\d{2})/.exec(s);
+    if (!m) return '';
+    if (/[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(s) && !isNaN(Date.parse(s))) {
+      try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(s)); } catch (e) { return m[1]; }
+    }
+    return m[1];
+  }
 
   /** Add whole months to YYYY-MM-DD, holding the day inside the shorter month (31 Jan + 1 = 28 Feb). */
   function addMonths(date, months) {
@@ -389,5 +398,5 @@
     };
   }
 
-  return { score: score, inForce: inForce, targetFor: targetFor, parseAgeWeight: parseAgeWeight, monthsBetween: monthsBetween, pickScheme: pickScheme, validateScheme: validateScheme, parseMatch: parseMatch, addMonths: addMonths };
+  return { recDay: recDay, score: score, inForce: inForce, targetFor: targetFor, parseAgeWeight: parseAgeWeight, monthsBetween: monthsBetween, pickScheme: pickScheme, validateScheme: validateScheme, parseMatch: parseMatch, addMonths: addMonths };
 });
