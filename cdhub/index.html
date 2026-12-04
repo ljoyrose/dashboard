@@ -711,7 +711,8 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
 .ddue .btn,.ddue input,.djobs .btn,.djobs .ddue-in input,.job-amt{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input,.djobs .ddue-in input,.job-amt{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
 /* SOP card list (4 Dec 2026): 44px rows and 8px gaps on every screen; the status sits beside the button */
-button.pill[data-jump],button.pill[data-renew],a.pill[href]{min-width:var(--house-btn);min-height:var(--house-btn);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}   /* a count that opens its list is a tap (4 Dec 2026) */
+button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--house-btn);min-height:var(--house-btn);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}   /* a count that opens its list is a tap (4 Dec 2026) */
+.sopjobs>.dcs-row>button.pill[data-goto]{margin-left:auto}   /* the count sits at the row's end, the same place on every job (4 Dec 2026) */
 .sop-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sop-bar .find{min-height:44px;flex:1 1 10em;min-width:0}
 .sop-ticks{display:flex;flex-direction:column;gap:8px;margin:8px 0}.sop-ticks>.dcs-row{min-height:44px;gap:8px}.sop-ticks>label.dcs-row{cursor:pointer}
 .sop-ticks>[hidden]{display:none}.sop-done{color:var(--muted)}.sop-msg{flex:1 1 12em;min-width:0}
@@ -8634,7 +8635,7 @@ function pageCompliance(){
  h+=checksCard()+gapsCardHtml();
  var pb='';
  if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+' litter'+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
- if(unset.length) pb+='<p><button type="button" class="pill w" data-jump="#compRules" aria-label="'+unset.length+' of 3 rules not set, go to Your rules">'+unset.length+' of 3 rules not set</button> '+esc(unset.map(function(b){return b[1].toLowerCase();}).join(', '))+'. Those checks are not run until you set them.</p>';
+ if(unset.length) pb+='<p><button type="button" class="pill w" data-goto="#compRules" aria-label="'+unset.length+' of 3 rules not set, go to Your rules">'+unset.length+' of 3 rules not set</button> '+esc(unset.map(function(b){return b[1].toLowerCase();}).join(', '))+'. Those checks are not run until you set them.</p>';
  pb+=probs.length?'<ul class="notes" data-calm="off">'+probs.map(function(p){ return '<li><b><a href="#/dogs/'+esc(p.who)+'" data-dog-link>'+esc(nameOf(p.who)||p.who)+'</a></b> — '+esc(p.t)+'<br><span class="mut">'+esc(p.s)+'</span></li>'; }).join('')+'</ul>'
    :(unset.length<3?'<p class="mut">Nothing breaks the rules you have set.</p>':'');
  h+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
@@ -8775,7 +8776,7 @@ var COMP_ADD={
 /* A count that opens the place to fix it (4 Dec 2026, the owner: "it says missing but can't click through"). Nought stays
    a plain chip: there is nothing to open. */
 function jumpPill(cls,n,sel,what){ if(!n) return '<span class="pill'+(cls?' '+cls:'')+'">'+n+'</span>';
- return '<button type="button" class="pill'+(cls?' '+cls:'')+'" data-jump="'+esc(sel)+'" aria-label="'+esc(n+' '+what+', go to the list')+'">'+n+'</button>'; }
+ return '<button type="button" class="pill'+(cls?' '+cls:'')+'" data-goto="'+String(sel).replace(/"/g,'&quot;')+'" aria-label="'+esc(n+' '+what+', go to the list')+'">'+n+'</button>'; }
 function jumpTo(sel){ var el=null; try{ el=document.querySelector(sel); }catch(e){} if(!el) return;
  for(var d=el.closest('details'); d; d=d.parentElement&&d.parentElement.closest('details')) d.open=true;
  el.scrollIntoView({block:'start',behavior:'smooth'});
@@ -8783,7 +8784,7 @@ function jumpTo(sel){ var el=null; try{ el=document.querySelector(sel); }catch(e
  if(f&&!el.hasAttribute('data-sop-record')) f=null;   /* a list of records: the place, not the first link in it */
  if(f) f.focus({preventScroll:true}); else { el.setAttribute('tabindex','-1'); el.focus({preventScroll:true}); } }
 document.addEventListener('click',function(ev){
- var j=ev.target.closest&&ev.target.closest('[data-jump]'); if(j){ ev.preventDefault(); jumpTo(j.getAttribute('data-jump')); return; }
+ var j=ev.target.closest&&ev.target.closest('[data-goto]'); if(j){ ev.preventDefault(); jumpTo(j.getAttribute('data-goto')); return; }
  var r=ev.target.closest&&ev.target.closest('[data-renew]'); if(!r) return;
  var box=document.querySelector('details.compadd[data-add="credential_version"]'); if(!box) return;
  box.open=true; var sel=box.querySelector('select[name="credential_id"]'); if(sel) sel.value=r.getAttribute('data-renew');

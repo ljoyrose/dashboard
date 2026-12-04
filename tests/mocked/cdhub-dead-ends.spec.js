@@ -21,7 +21,7 @@ test('status chips with a count open the place to fix it: SOP late/due jump to t
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="sops"]');
   await page.locator('[data-sop-open="Microchip Audit"]').click();
-  const late = page.locator('[data-sop-body="Microchip Audit"] button[data-jump]', { hasText: 'late' });
+  const late = page.locator('[data-sop-body="Microchip Audit"] button[data-goto]', { hasText: 'late' });
   await expect(late).toHaveText(/^\d+ late$/);
   await late.click();
   await expect.poll(() => page.evaluate(() => !!document.activeElement && document.activeElement.closest('[data-sop-record="microchip_check"]') !== null)).toBe(true);
@@ -33,7 +33,13 @@ test('status chips with a count open the place to fix it: SOP late/due jump to t
     await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
     expect(await dead(), v).toEqual([]);
     // every jump lands on something that is there
-    const lost = await page.evaluate(() => Array.from(document.querySelectorAll('#main [data-jump]')).map((b) => b.getAttribute('data-jump')).filter((s) => !document.querySelector(s)));
+    const lost = await page.evaluate(() => Array.from(document.querySelectorAll('#main [data-goto]')).map((b) => b.getAttribute('data-goto')).filter((s) => !document.querySelector(s)));
     expect(lost, v).toEqual([]);
+    // and a tap on each moves to it: the focus leaves the chip (the click crawl calls a tap that changes nothing DEAD)
+    const n = await page.locator('#main [data-goto]').count();
+    for (let i = 0; i < n; i++) {
+      await page.locator('#main [data-goto]').nth(i).click();
+      expect(await page.evaluate(() => !!document.activeElement && !document.activeElement.hasAttribute('data-goto') && document.activeElement !== document.body), v + ' goto ' + i).toBe(true);
+    }
   }
 });
