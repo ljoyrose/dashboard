@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better made 30 Fit to Breed records with that table switched off on the save script; each was kept on the phone as Other, Waiting for update, for ever | "a save to a table switched off on the save script makes one try, keeps nothing, and is then not offered: many dogs and one" (tests/mocked/bb-save-switch.spec.js) |

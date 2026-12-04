@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better made 30 Fit to Breed records with that table switched off on the save script; each was kept on the phone as Other, Waiting for update, for ever | "a kept save answered switched off names its table in the outbox and says switched off, not Other or waiting for update" (tests/mocked/bb-save-switch.spec.js) |
