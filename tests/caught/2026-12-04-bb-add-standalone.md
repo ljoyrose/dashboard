@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better standalone (no hub) must still offer Add and say once that saving is not set up | node test in tests/breed-better/bb-animals.test.js: standalone (no host save routes): Add is offered, and the form says Saving is not set up yet with Save off @regression |

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | CD Hub first open loaded items-view.js (about 74 KB) although only Items and Compliance use it; cdhub crossed its load budget | "first open fetches no Items code; Items and Compliance load it once and still show, and its tables match its own list @regression" (tests/mocked/cdhub-lazy-load.spec.js) |

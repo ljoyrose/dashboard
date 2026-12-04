@@ -9,9 +9,9 @@
  * Look: no fill at rest, pale grey (--hov) on hover or tap, no outline; colour sits in lines and icons only.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'));
-  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels);
-}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'), require('../cdhub/staff/lib/detail-head.js'), require('./add-dog.js'));
+  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BLDDetailHead, root.BBAddDog);
+}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, DH, AddDog) {
   'use strict';
 
   var FILES = ['BLD-score_scheme.csv', 'BLD-score_band.csv', 'BLD-score_criterion.csv', 'BLD-score_point.csv', 'BLD-score_enrolment.csv',
@@ -274,7 +274,8 @@
     history: 'M12 8v4l2 2 M3.05 11a9 9 0 1 1 .5 4 M3 20v-5h5',
     dna: 'M14.8 14.8a4 4 0 1 0 -5.6 -5.6a4 4 0 0 0 5.6 5.6z M9.2 20.5a4 4 0 1 0 -5.7 -5.7 M14.8 3.5a4 4 0 0 0 5.7 5.7',
     eye: 'M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6',
-    mark: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
+    mark: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+    camera: 'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
   };
   var VTEXT = { pass: '--ljr-5-text', below_target: '--ljr-3-text', unverified: '--ljr-6-text', fail: '--ljr-2-text' };
   var BANDVAR = { red: '--ljr-2', orange: '--ljr-3', yellow: '--ljr-4', green: '--ljr-5', blue: '--ljr-6', purple: '--ljr-7', white: '--line', black: '--ink' };
@@ -590,6 +591,7 @@
       return '<button type="button" class="bb-f" data-bb-age="' + esc(g.key) + '" aria-pressed="' + (state.age === g.key) + '">' + esc(g.label) + (g.key ? ' <span class="cnt">' + n + '</span>' : '') + '</button>';
     }).join('') + '</div>' : '';
     return '<div class="bb-title"><h3 class="bb-h">All ' + esc(spWords(v).many.toLowerCase()) + '</h3><span class="bb-pts" id="bbShown">' + shownText(c) + '</span></div>'
+      + addHtml(v, c)
       + tools + h + sx + ag + '<div id="bbList">' + rowsHtml(v, c) + '</div>';
   }
   function shownText(c) { return shownRows(c).length + ' of ' + c.results.length + ' shown'; }
@@ -637,20 +639,32 @@
       + '<p class="bb-why">' + whyHtml(r) + '</p><p class="bb-pts bb-scored" data-meta="1">Scored on ' + day(r.as_of) + '</p></div>';
   }
 
-  /** The header on an animal's own tabs (main's look): Back to the list, previous and next as the list is filtered and sorted now,
-   *  then the name, verdict and points. Each button keeps the tab in the address. */
+  /** The header on an animal's own tabs (4 Dec 2026, the owner: "name of dog is tiny", "page doesn't even have his photo").
+   *  One row: Back, then a compact previous / "n of m" / next (as the list is filtered and sorted now; each keeps the tab).
+   *  Under it the animal itself: its dog card main photo, large (or a plain square and Add photo, which opens the dog card's
+   *  photo), the name as the page heading, sex and age, then the verdict and the score on one line. */
+  function sexWord(x) { x = t(x).toUpperCase(); return x === 'M' ? 'Male' : x === 'F' ? 'Female' : t(x); }
   function dogHead(v, r, c, tab) {
-    var esc = v.esc, list = shownRows(c), at = -1;
+    var esc = v.esc, list = shownRows(c), at = -1, d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     list.forEach(function (x, i) { if (x.subject_id === r.subject_id) at = i; });
     var prev = at > 0 ? list[at - 1] : null, next = at > -1 && at < list.length - 1 ? list[at + 1] : null;
-    var step = function (x, label, icon, after) {
-      return '<button type="button" class="bb-f"' + (x ? ' data-go="' + esc(href(tab, x.subject_id)) + '"' : '') + ' data-bb-open="' + esc(x ? x.subject_id : '') + '"' + (x ? ' aria-label="' + label + ': ' + esc(x.name) + '"' : ' disabled')
-        + '>' + (after ? label + ic(icon, 18) : ic(icon, 18) + label) + '</button>';
+    var step = function (x, label, icon) {
+      return '<button type="button" class="bb-f bb-ico"' + (x ? ' data-go="' + esc(href(tab, x.subject_id)) + '"' : '') + ' data-bb-open="' + esc(x ? x.subject_id : '') + '" aria-label="' + label + (x ? ': ' + esc(x.name) : '') + '"' + (x ? '' : ' disabled')
+        + '>' + ic(icon, 18) + '</button>';
     };
+    var sub = [sexWord(d.sex), age(r.dob, v.today)].filter(Boolean).join(' · ');
+    /* no photo: a plain square; in the hub it is the Add photo button, which opens this dog's card photo (Take / Upload) */
+    var photoBox = pic ? '<span class="bb-dpic"><img class="dogphoto off" alt="" data-photo-id="' + esc(pic) + '" referrerpolicy="no-referrer"></span>'
+      : v.photoFor ? '<button type="button" class="bb-dpic bb-dadd" data-go="dogs/' + esc(r.subject_id) + '" data-bb-photo="' + esc(r.subject_id) + '" aria-label="Add photo of ' + esc(r.name) + '">' + ic(ICON.camera, 24, 'var(--muted)') + '<span>Add photo</span></button>'
+      : '<span class="bb-dpic" aria-hidden="true">' + ic(ICON.camera, 24, 'var(--muted)') + '</span>';
+    var add = '';
     return '<div class="bb-nav"><button type="button" class="bb-f" data-bb-back="1" data-go="breed/dogs">' + ic(ICON.left, 18) + 'Back</button>'
-      + (list.length > 1 ? '<span class="bb-pn">' + step(prev, 'Previous', ICON.left) + '<span class="bb-pts">' + (at + 1) + ' of ' + list.length + '</span>' + step(next, 'Next', ICON.right, 1) + '</span>' : '')
+      + (list.length > 1 ? '<span class="bb-pn">' + step(prev, 'Previous', ICON.left) + '<span class="bb-pts">' + (at + 1) + ' of ' + list.length + '</span>' + step(next, 'Next', ICON.right) + '</span>' : '')
       + '</div>'
-      + '<div class="bb-head"><h3>' + esc(r.name) + '</h3>' + pill(r) + '<span class="bb-pts">' + total(r) + unv(r) + dueCount(r) + '</span></div>';
+      + '<div class="bb-head bb-dhead" data-subject-head data-bb-dog="' + esc(r.subject_id) + '"><span class="bb-dphoto">' + photoBox + add + '</span>'
+      + '<span class="bb-dtext"><h3 class="bb-dname" data-subject>' + esc(r.name) + '</h3>'
+      + (sub ? '<span class="bb-dsub">' + esc(sub) + '</span>' : '')
+      + '<span class="bb-dscore">' + pill(r) + '<span>' + total(r) + unv(r) + dueCount(r) + '</span></span></span></div>';
   }
 
   /** One section card on the dog page: icon, label and count in the header; things to do first; done lines folded under "show done". */
@@ -679,7 +693,16 @@
     if (dna) dna = dna.replace('data-bb-band="__dna"', 'data-bb-band="__dna"' + (state.open.__dna ? ' open' : ''));
     /* the owner, 4 Dec 2026: the score first, then the groups; the animal's details are a side note, last */
     return dogHead(v, r, c, 'score') + verdictHtml(r) + savedHtml(v, r) + dna
-      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + infoHtml(v, r);
+      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + galleryPart(v, r) + animalActsHtml(v, c, r.subject_id) + infoHtml(v, r);
+  }
+
+  /** The animal's photos below the scores (the shared list, staff/lib/gallery.js), shown even with none so one can be added.
+   *  In the hub, v.gallery is the dog card's own Photos with the hub's handlers. On a page of its own, v.photos is the
+   *  gallery adapter (list(id) -> BLDPhotos.forRecord result, plus addPhoto, setMain, remove; see gallery.js), bound in after(). */
+  function galleryPart(v, r) {
+    var p = v.photos, G = typeof BLDGallery !== 'undefined' ? BLDGallery : null;
+    var g = v.gallery ? v.gallery(r.subject_id) : p && G ? G.html({ id: r.subject_id, table: 'subject' }, p.list(r.subject_id), p, { dog: true, keep: true, basic: true, open: !!GAL_SAID[r.subject_id], msg: GAL_SAID[r.subject_id] || '' }) : '';
+    return g ? '<div class="bb-gal" data-bb-gallery>' + g + '</div>' : '<p class="bb-pts" data-bb-gallery>Photos are not set up yet.</p>';
   }
 
   function dueCount(r) {
@@ -723,6 +746,9 @@
     var unverified = l.gate_outcome === 'unverified' || (l.kind === 'points' && l.points === '');
     /* Open stays on this page. data-go would be caught by the hub and sent back to the dog list. */
     var openBtn = l.criterion_id ? ' <button type="button" class="bb-src" data-bb-edit="' + esc(l.criterion_id) + '">Open</button>' : '';
+    /* the certificate at a glance: View beside Open when this result has one (its own, or the dog's Fit to Breed one) */
+    var cert = r && l.evidence_id ? certsOf(v, l, r.subject_id).files.filter(function (f) { return f.url; })[0] : null;
+    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
     return '<div class="bb-line" data-bb-crit="' + esc(l.criterion_id) + '"><span class="bb-mk">' + mark + '</span><span class="bb-l">' + (l.kind === 'gate' ? star() : '') + esc(l.label_then) + '</span>' + res
       + '<span class="bb-why">' + why + openBtn + '</span>'
       + (unverified ? '<span class="bb-prove">' + esc(toProve(r, l)) + '</span>' : '') + '</div>';
@@ -737,15 +763,22 @@
     var m = /^\s*check_type_id\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
     return m ? t(m[1]) : '';
   }
+  /* A save to a table switched off on the save script (4 Dec 2026): the button stays live (the tap is kept on this phone and
+     held until the switch is on) and a note beside it says so. v.tableOff(table) gives the note, or '' when the table is on
+     or not known yet. */
+  function saveBtn(v, table, label) {
+    var off = v && v.tableOff ? v.tableOff(table) : '';
+    return '<button type="submit" class="bb-f">' + label + '</button>' + (off ? '<p class="bb-pts" data-bb-off="' + v.esc(table) + '">' + v.esc(off) + '</p>' : '');
+  }
   function checkForm(v, r, ctype, line) {
     var esc = v.esc, had = line && t(line.answer_then);
     return '<form class="card" data-bb-result="1" data-bb-ctype="' + esc(ctype) + '" data-bb-subject="' + esc(r.subject_id) + '">'
-      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + '<label class="bb-lab">Date' + dateShown(v, v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '" data-date-shown></label>'
       + '<label class="bb-lab">Result<select name="outcome" required>' + CHECK_OUTCOMES.map(function (o) {
         return '<option value="' + o[0] + '"' + (had === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
       }).join('') + '</select></label>'
       + '<label class="bb-lab">Note (needed for Concern or Not done)<input type="text" name="note" autocomplete="off"></label>'
-      + '<button type="submit" class="bb-f">Save result</button>';
+      + saveBtn(v, 'check_log', 'Save result');
   }
 
   /* Where a check's result is saved from Breed Better (29 Nov 2026): the job log (above), or the vet's Fit to Breed form
@@ -783,10 +816,10 @@
   function ftbForm(v, r, crit, target, line) {
     var esc = v.esc;
     return '<form class="card" data-bb-result="1" data-bb-ftb-field="' + esc(target.field) + '" data-bb-subject="' + esc(r.subject_id) + '">'
-      + '<label class="bb-lab">Date of the vet check<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '"></label>'
+      + '<label class="bb-lab">Date of the vet check' + dateShown(v, line && line.date_then || v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '" data-date-shown></label>'
       + answerControl(v, crit.id, line && t(line.answer_then))
       + '<label class="bb-lab">Note<input type="text" name="note" autocomplete="off"></label>'
-      + '<button type="submit" class="bb-f">Save result</button>';
+      + saveBtn(v, 'fit_to_breed', 'Save result');
   }
   /* Same result for many dogs (the owner 29 Nov 2026: all 27 dogs' vet check on one day): every enrolled dog the check
      applies to, all ticked; one date and one result; saved one dog at a time, each its own row. */
@@ -808,31 +841,43 @@
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
       + '<p class="bb-pts">' + esc('Untick any ' + sw.one + ' it doesn\'t apply to.') + '</p>'
       + '<form class="card" data-bb-many-form="' + esc(critId) + '">'
-      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + '<label class="bb-lab">Date' + dateShown(v, v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '" data-date-shown></label>'
       + result
       + '<fieldset class="bb-many-dogs"><legend>' + esc(sw.many) + ' (' + dogs.length + ')</legend>' + dogs.map(function (r) {
         return '<label class="bb-lab bb-chk"><input type="checkbox" name="dog" value="' + esc(r.subject_id) + '" checked> ' + esc(r.name) + '</label>';
       }).join('') + '</fieldset>'
-      + '<button type="submit" class="bb-f">' + esc('Save for the ticked ' + sw.many.toLowerCase()) + '</button>'
+      + saveBtn(v, target.kind === 'check' ? 'check_log' : 'fit_to_breed', esc('Save for the ticked ' + sw.many.toLowerCase()))
       + '<p class="' + (manyMsg.bad ? 'bb-err' : 'bb-pts') + '" data-bb-many-msg role="status">' + esc(manyMsg.text) + '</p></form></section>';
   }
 
   /* The certificate on the record a line reads (29 Nov 2026: "certificate shown on the item"): the files linked to that
      record (role certificate or evidence), each with View, and Add certificate (Take photo, Choose photo or PDF). The host
      page lists and adds the files (v.certFiles, v.certOffer); nothing here when it cannot. */
-  function certHtml(v, line) {
-    var esc = v.esc, table = t(line && line.evidence_table).replace(/^BLD-/, '').replace(/\.csv$/, ''), id = t(line && line.evidence_id);
+  function certsOf(v, line, sid) {
+    var table = t(line && line.evidence_table).replace(/^BLD-/, '').replace(/\.csv$/, ''), id = t(line && line.evidence_id);
+    return { table: table, id: id, files: table && id && v.certFiles ? v.certFiles(table, id, { subject: sid, date: line.date_then }) || [] : [] };
+  }
+  function certHtml(v, line, sid) {
+    var esc = v.esc, c = certsOf(v, line, sid), table = c.table, id = c.id;
     if (!table || !id || !v.certFiles) return '';
-    var files = v.certFiles(table, id) || [];
+    var files = c.files;
     return '<div class="card" data-bb-cert="' + esc(table + ':' + id) + '"><h4 class="bb-h">Certificate</h4>'
       + (files.length ? '<ul class="bb-certs">' + files.map(function (f) {
-        return '<li>' + esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '') + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
+        return '<li' + (f.other ? ' data-bb-cert-other' : '') + '>' + (f.other ? 'Certificate ' + esc(day(f.on)) : esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '')) + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No certificate kept with this record yet.</p>')
       + (v.certOffer && v.canWrite && v.canWrite() ? '<button type="button" class="bb-src" data-bb-cert-add="' + esc(table) + '" data-bb-cert-id="' + esc(id) + '">Add certificate</button><div data-bb-cert-host></div>' : '')
       + '</div>';
   }
 
   /** Add or edit one check's result. Replaces the dog page until Back. */
+  /* the shared detail header, with a plain fallback when the page has not loaded staff/lib/detail-head.js */
+  function head(v, o) {
+    if (DH) return DH.html(o, v.esc);
+    return '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button><h3 class="bb-h" data-subject>' + v.esc(o.title) + '</h3><p class="bb-pts">' + v.esc(o.sub) + '</p>';
+  }
+  function lab(col) { return DH ? DH.label(col) : t(col).replace(/_/g, ' '); }
+  /* the chosen date in words beside its label, "23 Feb 2023" (a phone's date box shows its own format); kept in step by the page */
+  function dateShown(v, iso) { if (DH && DH.css) DH.css(); return '<span class="dhead-date" data-date-words>' + v.esc(DH ? DH.dateText(iso) : t(iso)) + '</span>'; }
   function editHtml(v, r, criterionId) {
     var esc = v.esc;
     var line = (r.lines || []).filter(function (l) { return l.criterion_id === criterionId; })[0];
@@ -844,18 +889,61 @@
     var target = saveTarget(crit), ctype = target && target.kind === 'check' ? target.ctype : '';
     var have = line && t(line.answer_then);
     var title = (have ? 'Edit' : 'Add') + ' result';
-    var ansLabel = answer ? answer.replace(/_/g, ' ') : 'Result';
-    var dateLabel = date ? date.replace(/_/g, ' ') : 'Date';
+    /* field labels in sentence case, never raw column names (4 Dec 2026): "tested_on" -> "Tested on"; the status field reads "Status" */
+    var ansLabel = answer ? (answer === 'state' ? fieldLabel(answer) : lab(answer)) : 'Result';
+    var dateLabel = date ? lab(date) : 'Date';
+    var src = crit ? t(crit.evidence_source).replace(/\.csv$/, '') : '', own = src === 'BLD-subject_status';
+    var picks = answer ? closedSet(v, criterionId, src, answer) : [], cur = t(line && line.answer_then);
+    var when = t(line && line.date_then) || (own ? v.today : '');
+    /* the shared detail header (staff/lib/detail-head.js): the dog is the heading, with its photo; the check and what is
+       being done under it; Back in the same row (4 Dec 2026, the owner: the dog's name was the least visible thing) */
+    var d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     return '<section class="bb-edit" data-bb-edit-screen="' + esc(criterionId) + '" aria-label="' + esc(title + ': ' + label) + '">'
-      + '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button>'
-      + '<h3 class="bb-h">' + esc(label) + '</h3>'
-      + '<p class="bb-pts">' + esc(title) + ' for ' + esc(r.name) + '</p>'
+      + head(v, { title: r.name, sub: label + ' · ' + title.toLowerCase(), back: { attrs: { 'data-bb-edit-back': '1' } }, photoId: pic, expectPhoto: !!pic })
       + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">' + esc('Same result for many ' + spWords(v).many.toLowerCase()) + '</button></p>' : '')
-      + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1">'
-      + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '"></label>' : '')
-      + (answer ? '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(line && line.answer_then || '') + '" autocomplete="off"></label>' : '')
-      + '<button type="submit" class="bb-f">Save result</button>')
-      + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line) + '</section>';
+      + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1"' + (own ? ' data-bb-own="1" data-bb-subject="' + esc(r.subject_id) + '"' : '') + '>'
+      + (own ? '<p class="bb-pts" data-bb-own-status="1">' + esc(r.name + '\'s own status: it changes everywhere, not only in Breed Better.') + '</p>' : '')
+      + (answer ? (picks.length
+        ? '<fieldset class="bb-lab bb-choices"><legend>' + esc(ansLabel) + '</legend><div class="bb-filt" role="radiogroup">' + picks.map(function (w) {
+          return '<label class="bb-f bb-pick"><input type="radio" name="answer" value="' + esc(w) + '"' + (w.toLowerCase() === cur.toLowerCase() ? ' checked' : '') + '> ' + esc(w) + '</label>';
+        }).join('') + '</div></fieldset>'
+        : '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(cur) + '" autocomplete="off"></label>') : '')
+      + (date ? '<label class="bb-lab">' + esc(dateLabel) + dateShown(v, when) + '<input type="date" name="on" max="' + esc(v.today) + '" value="' + esc(when) + '" data-date-shown></label>' : '')
+      + (own ? ownSave(v, date) : '<button type="submit" class="bb-f">Save result</button>'))
+      + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line, r.subject_id) + '</section>';
+  }
+
+  /* The animal's own status (the owner, 4 Dec 2026): saved as a new subject_status row from a date, owner only, while the
+     save script's TABLE_ON_subject_status is on. Off, or not known yet: Save stays off and says why (never a dead end). */
+  function ownSave(v, hasDate) {
+    var on = v.statusOn ? v.statusOn() : false;
+    if (on !== true) return '<button type="submit" class="bb-f" disabled>Save</button><span class="bb-pts"> ' + (on === null ? 'Checking whether saving is on\u2026' : 'Changing the status is not switched on yet.') + '</span>';
+    return (hasDate ? '' : '<label class="bb-lab">From<input type="date" name="from" max="' + v.esc(v.today) + '" value="' + v.esc(v.today) + '"></label>')
+      + '<button type="submit" class="bb-f">Save</button>';
+  }
+  function ownSubmit(f, v, say) {
+    var picked = f.querySelector('input[name=answer]:checked') || f.querySelector('input[type=text][name=answer]');
+    var st = t(picked && picked.value), from = t((f.on && f.on.value) || (f.from && f.from.value));
+    if (!st) { say('Pick a status.', true); return; }
+    if (!from) { say('Pick the date.', true); return; }
+    var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+    say('Saving\u2026');
+    Promise.resolve(v.saveStatus({ subject_id: f.getAttribute('data-bb-subject'), state: st, from_date: from }))
+      .then(function () { state.edit = ''; state.editPushed = false; refresh(); },
+        function (err) { if (btn) btn.disabled = false; say(plainErr(err) || 'Not saved. Try again.', true); });
+  }
+
+  /* A field's words for the page (the owner: no column names): a few known ones, else the field in sentence case. */
+  var FIELD_WORDS = { state: 'Status', from_date: 'From', to_date: 'To', assessed_on: 'Date', tested_on: 'Date', happened_at: 'Date', on: 'Date' };
+  function fieldLabel(k) { return FIELD_WORDS[t(k)] || sentence(plainWord(t(k))); }
+  /** The values a result field can take, from her own rows: the check's answer rules first, else the values her records of
+      that kind already hold (up to 12). None: the page offers a text box. */
+  function closedSet(v, critId, src, field) {
+    var w = answerChoices(v, critId);
+    if (!w.numeric && w.words.length) return w.words;
+    var o = [];
+    (v.T[src + '.csv'] || []).forEach(function (x) { var y = t(x[field]); if (y && o.indexOf(y) < 0) o.push(y); });
+    return o.length && o.length <= 12 ? o.sort() : [];
   }
 
   /* ---- the five tabs at the bottom (owner's design): Score, Evidence, Dogs, Calendar, More ---- */
@@ -903,7 +991,6 @@
     var esc = v.esc, today = v.today, month = state.month || today.slice(0, 7);
     var items = calItems(c, today), soon = addDays(today, 30), mode = CAL_IN[state.cal] ? state.cal : 'due';
     var n = calCounts(items);
-    var next30 = items.filter(function (x) { return x.kind === 'due' && x.date >= today && x.date <= soon; }).length;
     var mine = items.filter(function (x) { return CAL_IN[mode][x.kind]; });
     var y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
     var first = new Date(Date.UTC(y, m - 1, 1)), lead = (first.getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -921,22 +1008,45 @@
     }
     var prev = addDays(month + '-01', -1).slice(0, 7), next = addDays(month + '-28', 7).slice(0, 7);
     var rows = mine.filter(function (x) { return x.date && (state.calDay ? x.date === state.calDay : x.date.slice(0, 7) === month); });
-    var undated = state.calDay ? [] : mine.filter(function (x) { return !x.date; });
     var row = function (x) {
       return '<button type="button" class="bb-dog bb-calrow" style="--v:var(' + CAL_COLOUR[x.kind] + ')"' + secAttrs(esc, x.id, x.band) + '><span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.dog) + ', ' + esc(x.check) + '</span>'
         + '<span class="bb-calw" style="color:var(' + CAL_COLOUR[x.kind] + ')">' + CAL_WORD[x.kind] + '</span></span>'
         + '<span class="bb-l2"><span>' + (x.date ? day(x.date) : 'No record yet') + '</span></span></span></button>';
     };
-    return '<h3 class="bb-h">Calendar</h3><p class="bb-pts">' + next30 + ' due in the next 30 days</p>'
+    /* DUE FIRST (4 Dec 2026, the owner: "0 due in the next 30 days" while the Due count said 220, and the month had no dots:
+       overdue items sat on past months and the never-recorded ones in a fold under the grid). Three counts, each a button to
+       its list; with Due (or All) on, the lists come first, by dog: Overdue (oldest first), No record, Due in 30 days.
+       The month grid stays below for browsing by date. */
+    var overdue = items.filter(function (x) { return x.kind === 'overdue'; }), missing = items.filter(function (x) { return x.kind === 'missing'; });
+    var soonList = items.filter(function (x) { return x.kind === 'due' && x.date >= today && x.date <= soon; });
+    var LISTS = [['overdue', 'Overdue', overdue], ['missing', 'No record', missing], ['soon', 'Due in 30 days', soonList]];
+    var summary = '<div class="bb-filt bb-calsum" role="group" aria-label="Due">' + LISTS.map(function (x) {
+      return '<button type="button" class="bb-f" data-bb-caljump="' + x[0] + '"' + (x[2].length ? '' : ' disabled') + '>' + x[1] + ' <span class="cnt">' + x[2].length + '</span></button>';
+    }).join('') + '</div>';
+    var byDog = function (xs) {
+      var groups = [], at = {};
+      xs.forEach(function (x) { if (!at[x.id]) { at[x.id] = { id: x.id, dog: x.dog, xs: [] }; groups.push(at[x.id]); } at[x.id].xs.push(x); });
+      return groups.map(function (g) {
+        return '<div class="bb-calgrp"><h4 class="bb-caldog">' + esc(g.dog) + '</h4>' + g.xs.map(function (x) {
+          return '<button type="button" class="bb-dog bb-calrow" style="--v:var(' + CAL_COLOUR[x.kind] + ')"' + secAttrs(esc, x.id, x.band) + '><span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.check) + '</span>'
+            + (x.date ? '<span class="bb-calw" style="color:var(' + CAL_COLOUR[x.kind] + ')">' + day(x.date) + '</span>' : '') + '</span></span></button>';
+        }).join('') + '</div>';
+      }).join('');
+    };
+    var lists = mode === 'done' ? '' : LISTS.filter(function (x) { return x[2].length; }).map(function (x) {
+      var key = 'cal-' + x[0];
+      return '<details class="bb-calsec bb-showdone' + (x[0] === 'missing' ? ' bb-calnone' : '') + '" data-bb-band="' + key + '"' + (state.open[key] === false ? '' : ' open') + '><summary>' + x[1] + ' <span class="cnt">' + x[2].length + '</span>' + chev() + '</summary>' + byDog(x[2]) + '</details>';
+    }).join('');
+    var none = '<p class="mut">' + (state.calDay ? day(state.calDay) : MONTH[m - 1] + ' ' + y) + ': none</p>';
+    return '<h3 class="bb-h">Calendar</h3>' + summary
       + '<div class="bb-filt" role="group" aria-label="Show">' + CAL_MODES.map(function (x) {
         return '<button type="button" class="bb-f" data-bb-cal="' + x[0] + '" aria-pressed="' + (mode === x[0]) + '">' + x[1] + ' <span class="cnt">' + n[x[0]] + '</span></button>';
-      }).join('') + '</div>'
+      }).join('') + '</div>' + lists
       + '<div class="card bb-month"><div class="bb-mhead"><button type="button" class="bb-f bb-ico" data-bb-month="' + prev + '" aria-label="Previous month">' + ic(ICON.left, 18) + '</button>'
       + '<span class="bb-strong">' + MONTH[m - 1] + ' ' + y + '</span><button type="button" class="bb-f bb-ico" data-bb-month="' + next + '" aria-label="Next month">' + ic(ICON.right, 18) + '</button></div>'
       + '<div class="bb-grid bb-wd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="bb-grid">' + cells + '</div></div>'
       + (state.calDay ? '<div class="bb-dayon"><span class="bb-pts">Showing ' + day(state.calDay) + '</span><button type="button" class="bb-f" data-bb-day="">Show the whole month</button></div>' : '')
-      + '<div class="bb-callist">' + (rows.length ? rows.map(row).join('') : '<p class="mut">Nothing here.</p>') + '</div>'
-      + (undated.length ? '<details class="bb-calnone bb-showdone" data-bb-band="cal-none"' + (state.open['cal-none'] ? ' open' : '') + '><summary>No record yet <span class="cnt">' + undated.length + '</span>' + chev() + '</summary>' + undated.map(row).join('') + '</details>' : '');
+      + '<div class="bb-callist">' + (rows.length ? rows.map(row).join('') : none) + '</div>';
   }
 
   /* ---- Evidence: every dated record and judged answer the calculator reads for one animal. Read only, newest first. ---- */
@@ -1044,7 +1154,7 @@
     var u = t(v.ownerPage);
     return /^https:\/\//.test(u)
       ? '<a class="bb-dog" href="' + v.esc(u) + '" target="_blank" rel="noopener"><span class="bb-name">Inspector links</span><span class="bb-pts">Make, copy or stop a read-only link (owner page)</span></a>'
-      : '<div class="bb-dog" aria-disabled="true"><span class="bb-name">Inspector links</span><span class="bb-pts">Owner page link not set up yet. Add it in Settings.</span></div>';
+      : '<button type="button" class="bb-dog" data-go="admin/owner-url"><span class="bb-name">Inspector links</span><span class="bb-pts">Owner page link not set up yet. Add it in Settings.</span></button>';
   }
   function moreHtml(v, c) {
     return '<h3 class="bb-h">More</h3>'
@@ -1061,7 +1171,7 @@
     return backMore() + '<h3 class="bb-h">Archive</h3><p class="bb-pts">Animals whose scoring has ended. Their records stay.</p>'
       + (c.ended.length ? c.ended.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (x) {
         return '<div class="card bb-arch"><span class="bb-strong">' + esc(x.name) + '</span><span class="bb-pts">' + (x.from ? 'From ' + day(x.from) : '') + (x.to ? (x.from ? ', to ' : 'To ') + day(x.to) : '') + (x.reason ? ': ' + esc(x.reason) : '') + '</span>'
-          + '<span class="bb-acts">' + enrolBtn(v, c, x.id) + '</span></div>';
+          + '<span class="bb-acts">' + switchHtml(v, c, x.id, true) + ' ' + editSubjectHtml(v, x.id) + msgHtml(x.id) + '</span></div>';
       }).join('') : '<p class="mut">None.</p>');
   }
   /* Owner setting (the owner, 15 Nov 2026): enrol young of an enrolled parent from their birth date. One dated rule row in the
@@ -1755,6 +1865,20 @@
       /* 3 Dec 2026 (the owner: "logo not correctly spaced with layout rules"): the heading, the Must pass line, the bar line and the
          pass rows share one 12px inset (the card rows' own) and the 8px gap; the logo sits inside it, centred on the title line. Screen only. */
       '@media screen{.bb-sec .bb-sechd,.bb-sec .bb-misshd{padding:6px 11px;gap:6px 8px;align-items:center}.bb-sec .bb-sechd>.bb-logo{margin:0;align-self:center}.bb-sec .bb-sechd>svg:last-child{margin-left:auto}.bb-sec .bb-secbar,.bb-sec .bb-gates li{padding-left:12px;padding-right:12px}}',
+    /* 4 Dec 2026, the dog page header: photo 96px (the dog card main photo), name at the heading size, sex and age, then the
+       verdict and score on one line; previous and next are 44px icon buttons. Screen only. */
+    '@media screen{.bb-dhead{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:12px;margin:12px 0}'
+      + '.bb-dphoto{display:flex;flex:none}'
+      + '.bb-dpic{width:96px;height:96px;border-radius:var(--radius);overflow:hidden;background:var(--hov);display:grid;place-items:center;border:1px solid var(--line);box-sizing:border-box}'
+      + '.bb-dpic img{width:100%;height:100%;object-fit:cover;display:block}'
+      + '#main button.bb-dpic,button.bb-dpic{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;cursor:pointer;color:var(--ink);font:inherit;font-size:var(--fs-small);font-weight:500;gap:4px}'
+      + '.bb-dtext{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}'
+      + '#bbRoot h3.bb-dname,.bb-dname{margin:0;font-size:var(--fs-head);font-weight:600;line-height:1.3;overflow-wrap:anywhere}'
+      + '.bb-dsub{color:var(--muted);font-size:var(--fs-small)}'
+      + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
+      + '.bb-nav .bb-pn{gap:4px}}',
+    /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
+    '@media screen{.bb-calsec{margin:0 0 12px}.bb-calgrp{margin:8px 0 0}.bb-caldog{margin:8px 0;font-size:var(--fs-head);font-weight:600}.bb-calsum{margin:0 0 8px}}',
     /* the five tabs, fixed at the bottom of Breed Better, directly above the house bar; the page pads so nothing hides under them */
     '#bbRoot{padding-bottom:calc(var(--bb-tabs-h) + 16px)}',
     '.bb-tabs{margin:0;position:fixed;left:0;right:0;bottom:calc(var(--house-tabs-h,70px) + env(safe-area-inset-bottom,0px));z-index:19;display:flex;justify-content:center;gap:4px;height:var(--bb-tabs-h);padding:4px 8px;box-sizing:border-box;background:var(--card);border-top:1px solid var(--line)}',
@@ -1787,6 +1911,7 @@
     v = withSetup(v);
     last = v; css();
     focusSoon();
+    if (v.photos && typeof BLDGallery !== 'undefined' && typeof document !== 'undefined') BLDGallery.bind(document, PHOTOS);
     /* the heading drops the label only when every scored animal's scheme is signed off; nothing scored keeps it */
     var res = compute(v).results, done = res.length && res.every(function (r) { return signedOff(r, v.today); });
     return '<h2 class="bb-top">' + LOGO + '<span>Breed Better</span>' + (done ? '' : ' ' + TESTING) + '</h2><div class="bb-rb" aria-hidden="true"></div><div id="bbRoot">' + inner(v) + '</div>';
@@ -2018,10 +2143,11 @@
     if (target.kind === 'ftb' && !answer) { say('Pick the result.', true); return; }
     var names = {}; (compute(v).results || []).forEach(function (r) { names[r.subject_id] = r.name; });
     var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
-    var done = 0, failed = [];
+    var done = 0, failed = [], held = 0;
     function one(i) {
       if (i >= ids.length) {
-        say('Saved ' + done + ' of ' + ids.length + '.' + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0);
+        var off = held && v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
+        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
         refresh(); return;
       }
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');
@@ -2029,7 +2155,11 @@
       if (target.kind === 'check') fields = checkFields(target.ctype, ids[i], on, outcome, note, v.today);
       else { fields = { subject_id: ids[i], assessed_on: on }; fields[target.field] = answer; if (note) fields.notes = note; }
       Promise.resolve(target.kind === 'check' ? v.saveCheck(fields) : v.saveFtb(fields)).then(function () { done++; one(i + 1); },
-        function (err) { failed.push((names[ids[i]] || ids[i]) + ' (' + (plainErr(err) || 'not saved') + ')'); one(i + 1); });
+        function (err) {
+          /* switched off on the save script (4 Dec 2026): the save is kept on this phone, held until Send now; the rest are
+             held the same way without being sent, one per dog */
+          if (v.tableOff && v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed')) { held++; one(i + 1); return; }
+          failed.push((names[ids[i]] || ids[i]) + ' (' + (plainErr(err) || 'not saved') + ')'); one(i + 1); });
     }
     one(0);
   }
@@ -2072,6 +2202,139 @@
       b.disabled = true;
       Promise.resolve(v.enrol(id, b.getAttribute('data-bb-scheme'), v.today)).then(function () {
         enrolMsg[id] = { ok: true, text: 'Enrolled ' + hhmm() }; refresh();
+      }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+      return true;
+    }
+    return false;
+  }
+
+  /* ---- Animals inside Breed Better (the owner, 4 Dec 2026): Add (an animal already held, or a new one) and enrol it from a
+     date; Edit its name, sex and date of birth; Archive (end the enrolment from a date, with a reason: never deleted) and
+     Re-enrol, as an Active / Archived switch. Saves go through the host, the same in the hub and standalone:
+     v.createSubject(fields, photo) -> {id}, v.editSubject(id, fields), v.enrol, v.unenrol. Without them it says so, once. ---- */
+  var addState = null, actState = { arch: '', edit: '', typed: {} };   /* typed: what she has typed, kept across a redraw */
+  function sexWords(v) {
+    var o = [];
+    (v.T['BLD-subject.csv'] || []).forEach(function (x) { var w = t(x.sex); if (w && o.indexOf(w) < 0) o.push(w); });
+    return o.length ? o.sort() : ['Female', 'Male'];
+  }
+  function addAdapter(v, c) {
+    var sexes = sexWords(v), enrolled = c ? c.byId : {};
+    return {
+      canWrite: function () { return !!(v.canWrite && v.canWrite() && v.enrol && v.createSubject); },
+      listCandidates: function () {
+        var st = {};
+        (v.T['BLD-subject_status.csv'] || []).forEach(function (x) { if (!st[x.subject_id] || t(x.from_date) >= t(st[x.subject_id].from_date)) st[x.subject_id] = x; });
+        return (v.T['BLD-subject.csv'] || []).filter(function (x) {
+          var s0 = st[x.id]; return !enrolled[x.id] && (!s0 || /^active$/i.test(t(s0.state)));
+        }).map(function (x) { return { id: x.id, name: t(x.name), sex: t(x.sex), dob: t(x.dob) }; })
+          .sort(function (a, b) { return a.name.localeCompare(b.name); });
+      },
+      species: function () {
+        var rows = (v.T['BLD-species.csv'] || []).filter(function (x) { return !/^no$/i.test(t(x.active)); });
+        var sch = (v.T['BLD-score_scheme.csv'] || [])[0] || {}, want = t(sch.species_id).toLowerCase();
+        rows.sort(function (a, b) { return ([t(b.id), t(b.code)].indexOf(want) >= 0 ? 1 : 0) - ([t(a.id), t(a.code)].indexOf(want) >= 0 ? 1 : 0); });
+        return (rows.length ? rows : [{ id: want || 'animal', common_name: cap(spWords(v).one) }]).map(function (x) { return { id: t(x.id), name: t(x.common_name) || t(x.id), sexes: sexes }; });
+      },
+      kinds: function () {
+        var o = []; (v.T['BLD-subject.csv'] || []).forEach(function (x) { var k = t(x.kind); if (k && o.indexOf(k) < 0) o.push(k); });
+        return o.sort();
+      },
+      noColour: true,
+      createSubject: function (f, photo) { return v.createSubject(f, photo); },
+      enrol: function (id, scheme, from) { return v.enrol(id, scheme, from); },
+      photos: !!v.subjectPhotos
+    };
+  }
+  function addHtml(v, c) {
+    if (!AddDog) return '';
+    if (!addState) return '<p class="bb-acts"><button type="button" class="bb-f" data-bb-add-open="1">Add</button></p>';
+    var ad = addAdapter(v, c);
+    if (!ad.listCandidates().length && addState.mode === 'pick') addState.mode = 'new';
+    return '<div class="card bb-addbox" data-bb-addbox="1"><div class="bb-sys-row"><span class="bb-strong">' + v.esc('Add ' + (/^[aeiou]/.test(spWords(v).one) ? 'an ' : 'a ') + spWords(v).one) + '</span>'
+      + '<button type="button" class="bb-f" data-bb-add-close="1">Close</button></div>'
+      + AddDog.html(ad, { mode: addState.mode, schemeId: enrolScheme(v, c, ''), today: v.today, words: spWords(v) }, addState) + '</div>';
+  }
+  function typed(k, dflt) { return actState.typed[k] !== undefined ? actState.typed[k] : dflt; }
+  function canEdit(v) { return !!(v.canWrite && v.canWrite() && v.editSubject); }
+  /** Active / Archived, the animal's place in Breed Better (not its own status). Archived asks for the last day and why. */
+  function switchHtml(v, c, id, archived) {
+    var esc = v.esc, can = canSave(v), open = actState.arch === id && !archived;
+    var out = '<div class="bb-filt" role="group" aria-label="In Breed Better">'
+      + '<button type="button" class="bb-f" data-bb-act="' + esc(id) + '" aria-pressed="' + !archived + '"' + (can ? '' : ' disabled') + '>Active</button>'
+      + '<button type="button" class="bb-f" data-bb-arch="' + esc(id) + '" aria-pressed="' + archived + '"' + (can ? '' : ' disabled') + '>Archived</button></div>';
+    if (open) out += '<div class="bb-unf" data-bb-arch-form="' + esc(id) + '"><label class="bb-lab">Last day<input type="date" data-bb-arch-to max="' + esc(v.today) + '" value="' + esc(typed('to', v.today)) + '"></label>'
+      + '<label class="bb-lab">Why<input type="text" data-bb-arch-why autocomplete="off" maxlength="200" value="' + esc(typed('why', '')) + '"></label>'
+      + '<button type="button" class="bb-f" data-bb-arch-go="' + esc(id) + '">Archive</button><button type="button" class="bb-f" data-bb-arch-x="1">Cancel</button></div>';
+    return out + (can ? '' : '<span class="bb-pts">' + NOSAVE + '</span>');
+  }
+  function editSubjectHtml(v, id) {
+    var esc = v.esc, x = (v.T['BLD-subject.csv'] || []).filter(function (s0) { return s0.id === id; })[0] || {};
+    if (actState.edit !== id) return '<button type="button" class="bb-f" data-bb-ed="' + esc(id) + '"' + (canEdit(v) ? '' : ' disabled') + '>Edit</button>';
+    return '<div class="card bb-unf" data-bb-ed-form="' + esc(id) + '">'
+      + '<label class="bb-lab">Name<input type="text" data-bb-ed-f="name" autocomplete="off" maxlength="80" value="' + esc(typed('name', t(x.name))) + '"></label>'
+      + '<label class="bb-lab">Sex<select data-bb-ed-f="sex">' + sexWords(v).map(function (w) { return '<option' + (typed('sex', t(x.sex)) === w ? ' selected' : '') + '>' + esc(w) + '</option>'; }).join('') + '</select></label>'
+      + '<label class="bb-lab">Date of birth<input type="date" data-bb-ed-f="dob" max="' + esc(v.today) + '" value="' + esc(typed('dob', t(x.dob))) + '"></label>'
+      + '<button type="button" class="bb-f" data-bb-ed-go="' + esc(id) + '">Save</button><button type="button" class="bb-f" data-bb-ed-x="1">Cancel</button></div>';
+  }
+  /** On the animal's Score page, after the groups: its place in Breed Better and Edit. */
+  function animalActsHtml(v, c, id) {
+    return '<div class="card bb-animal" data-bb-animal="' + v.esc(id) + '">' + switchHtml(v, c, id, false) + ' ' + editSubjectHtml(v, id) + msgHtml(id) + '</div>';
+  }
+  function animalClick(b) {
+    var v = last, id, c;
+    if (!v) return false;
+    if (b.hasAttribute('data-bb-add-open')) { addState = { mode: 'pick', fields: {} }; redraw(); return true; }
+    if (b.hasAttribute('data-bb-add-close')) { addState = null; redraw(); return true; }
+    if (addState && b.hasAttribute('data-ad-mode')) { addState.mode = b.getAttribute('data-ad-mode'); addState.message = ''; redraw(); return true; }
+    if (addState && b.hasAttribute('data-ad-pick')) { addState.picked = b.getAttribute('data-ad-pick'); redraw(); return true; }
+    if (addState && b.hasAttribute('data-ad-save')) {
+      c = compute(v);
+      var opts = { mode: addState.mode, schemeId: enrolScheme(v, c, ''), today: v.today, words: spWords(v) };
+      addState.busy = true; addState.message = ''; addState.errors = {}; redraw();
+      AddDog.save(addAdapter(v, c), opts, addState, addState.photo || null).then(function (nid) {
+        addState = null; enrolMsg[nid] = { ok: true, text: 'Added ' + hhmm() }; state.dog = nid; refresh();
+      }, function (err) { if (!addState) return; addState.busy = false; addState.errors = err.fields || {}; addState.message = (err && err.message) || 'Not saved.'; redraw(); });
+      return true;
+    }
+    if (b.hasAttribute('data-bb-arch')) { actState.typed = {}; actState.arch = b.getAttribute('data-bb-arch'); delete enrolMsg[actState.arch]; redraw(); return true; }
+    if (b.hasAttribute('data-bb-arch-x')) { actState.typed = {}; actState.arch = ''; redraw(); return true; }
+    if (b.hasAttribute('data-bb-arch-go')) {
+      id = b.getAttribute('data-bb-arch-go');
+      var box = b.closest('[data-bb-arch-form]'), to = t(box && box.querySelector('[data-bb-arch-to]').value), why = t(box && box.querySelector('[data-bb-arch-why]').value);
+      var en = compute(v).enrol[id];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(to)) { enrolMsg[id] = { ok: false, text: 'Pick the last day.' }; redraw(); return true; }
+      if (!why) { enrolMsg[id] = { ok: false, text: 'Say why.' }; redraw(); return true; }
+      if (!en) { actState.arch = ''; redraw(); return true; }
+      if (en.from && to < en.from) { enrolMsg[id] = { ok: false, text: 'The last day is before it was enrolled.' }; redraw(); return true; }
+      b.disabled = true;
+      Promise.resolve(v.unenrol(en, why, to)).then(function () {
+        actState.arch = ''; actState.typed = {}; enrolMsg[id] = { ok: true, text: 'Archived ' + hhmm() }; refresh();
+      }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+      return true;
+    }
+    if (b.hasAttribute('data-bb-act')) {
+      id = b.getAttribute('data-bb-act'); c = compute(v);
+      if (c.byId[id]) return true;   /* already active */
+      var sch = enrolScheme(v, c, id);
+      if (!sch) { enrolMsg[id] = { ok: false, text: 'No scheme in use to enrol into.' }; redraw(); return true; }
+      b.disabled = true;
+      Promise.resolve(v.enrol(id, sch, v.today)).then(function () {
+        enrolMsg[id] = { ok: true, text: 'Active again ' + hhmm() }; refresh();
+      }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+      return true;
+    }
+    if (b.hasAttribute('data-bb-ed')) { actState.typed = {}; actState.edit = b.getAttribute('data-bb-ed'); redraw(); return true; }
+    if (b.hasAttribute('data-bb-ed-x')) { actState.typed = {}; actState.edit = ''; redraw(); return true; }
+    if (b.hasAttribute('data-bb-ed-go')) {
+      id = b.getAttribute('data-bb-ed-go');
+      var f = {}, form = b.closest('[data-bb-ed-form]');
+      Array.prototype.forEach.call(form.querySelectorAll('[data-bb-ed-f]'), function (el) { f[el.getAttribute('data-bb-ed-f')] = t(el.value); });
+      if (!f.name) { enrolMsg[id] = { ok: false, text: 'Add a name.' }; redraw(); return true; }
+      if (f.dob && f.dob > v.today) { enrolMsg[id] = { ok: false, text: 'Date of birth is in the future.' }; redraw(); return true; }
+      b.disabled = true;
+      Promise.resolve(v.editSubject(id, f)).then(function () {
+        actState.edit = ''; actState.typed = {}; enrolMsg[id] = { ok: true, text: 'Saved ' + hhmm() }; refresh();
       }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
       return true;
     }
@@ -2165,14 +2428,30 @@
   /* typing or a new sort redraws the rows only, so the search box keeps focus */
   /* the hub loads the photos after each draw */
   function after() { if (last && typeof last.after === 'function') last.after(); }
+  /* on a page of its own the photo taps go to the page's adapter (v.photos), whichever page drew last; a redraw follows a save */
+  var PHOTOS = {
+    esc: function (x) { return last.photos.esc(x); },
+    msgHtml: function (x) { var p = last.photos; return p.msgHtml ? p.msgHtml(x) : p.esc(x); },
+    addPhoto: function (rec, f, src) { return last.photos.addPhoto(rec, f, src); },
+    setMain: function (rec, id) { return last.photos.setMain(rec, id); },
+    remove: function (rec, id) { return last.photos.remove(rec, id); },
+    redraw: function (rec, text) { GAL_SAID[rec.id] = text; redraw(); }
+  }, GAL_SAID = {};
   function redrawRows() {
     var el = document.getElementById('bbList'); if (el && last && memo) { el.innerHTML = rowsHtml(last, memo); after(); }
     var n = document.getElementById('bbShown'); if (n && memo) n.textContent = shownText(memo);
   }
-  function redraw() { var el = document.getElementById('bbRoot'); if (el && last) { el.innerHTML = inner(last); after(); } }
+  function redraw() { var el = document.getElementById('bbRoot'); if (el && last) { el.innerHTML = inner(last); after(); focusSoon(); } }
 
   if (typeof document !== 'undefined') {
     /* remember which sections are open, so a redraw keeps them */
+    /* a date box changed: its words beside the label follow ("23 Feb 2023") */
+    document.addEventListener('input', function (e) {
+      var i = e.target;
+      if (!i || !i.matches || !i.matches('#bbRoot input[data-date-shown]')) return;
+      var w = i.parentNode && i.parentNode.querySelector('[data-date-words]');
+      if (w) w.textContent = DH ? DH.dateText(i.value) : i.value;
+    });
     document.addEventListener('toggle', function (e) {
       var d = e.target;
       if (d && d.getAttribute && d.hasAttribute('data-bb-band')) state.open[d.getAttribute('data-bb-band')] = d.open;
@@ -2180,12 +2459,22 @@
     }, true);
     document.addEventListener('input', function (e) {
       if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-bb-search')) { state.q = e.target.value.trim(); redrawRows(); }
+      if (addState && e.target && e.target.hasAttribute && e.target.hasAttribute('data-ad-f') && e.target.closest('#bbRoot')) addState.fields[e.target.getAttribute('data-ad-f')] = e.target.value;
+      if (e.target && e.target.hasAttribute && (e.target.hasAttribute('data-bb-arch-to') || e.target.hasAttribute('data-bb-arch-why') || e.target.hasAttribute('data-bb-ed-f'))) {
+        actState.typed[e.target.hasAttribute('data-bb-arch-to') ? 'to' : e.target.hasAttribute('data-bb-arch-why') ? 'why' : e.target.getAttribute('data-bb-ed-f')] = e.target.value;
+      }
+      if (addState && e.target && e.target.hasAttribute && e.target.hasAttribute('data-ad-q') && e.target.closest('#bbRoot')) {
+        addState.q = e.target.value; redraw(); var q = document.getElementById('adQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+      }
       if (e.target && e.target.form && e.target.form.hasAttribute && e.target.form.hasAttribute('data-bb-sys-form')) liveTotal(e.target);   /* running totals as she types */
     });
     document.addEventListener('change', function (e) {
       var el = e.target;
       if (!el || !el.hasAttribute) return;
       if (el.hasAttribute('data-bb-sort')) { state.sort = el.value; redrawRows(); }
+      if (addState && el.hasAttribute('data-ad-f') && el.closest('#bbRoot')) { addState.fields[el.getAttribute('data-ad-f')] = el.value; if (el.getAttribute('data-ad-f') === 'species') redraw(); }
+      if (addState && el.hasAttribute('data-ad-photo')) addState.photo = (el.files && el.files[0]) || null;
+      if (el.hasAttribute('data-bb-ed-f') || el.hasAttribute('data-bb-arch-to')) actState.typed[el.hasAttribute('data-bb-arch-to') ? 'to' : el.getAttribute('data-bb-ed-f')] = el.value;
       if (el.hasAttribute('data-bb-calc-test')) { state.calc = { code: el.value }; redraw(); }
       if (el.hasAttribute('data-bb-evcheck')) { state.evCheck = el.value; redraw(); }
       if (el.form && el.form.hasAttribute && el.form.hasAttribute('data-bb-sys-form')) liveTotal(el);
@@ -2224,11 +2513,13 @@
         redraw();
         return;
       }
+      var ab = e.target.closest && e.target.closest('[data-bb-add-open],[data-bb-add-close],#bbRoot [data-ad-mode],#bbRoot [data-ad-pick],#bbRoot [data-ad-save],[data-bb-arch],[data-bb-arch-x],[data-bb-arch-go],[data-bb-act],[data-bb-ed],[data-bb-ed-x],[data-bb-ed-go]');
+      if (ab && !ab.disabled && last) { e.preventDefault(); e.stopPropagation(); animalClick(ab); return; }
       var eb = e.target.closest && e.target.closest('[data-bb-enrol],[data-bb-unenrol],[data-bb-unenrol-go],[data-bb-unenrol-x],[data-bb-auto],[data-bb-score-save]');
       if (eb && !eb.disabled) { e.preventDefault(); e.stopPropagation(); enrolClick(eb); return; }
       var hubGo = e.target.closest && e.target.closest('[data-go]');
       if (hubGo && !hubGo.hasAttribute('data-bb-dog') && !(hubGo.closest && hubGo.closest('#bbRoot'))) state.from = null;   /* left by the hub's own menu */
-      var b = e.target.closest && e.target.closest('[data-bb-dog],[data-bb-return],[data-bb-filter],[data-bb-open],[data-bb-back],[data-bb-tab],[data-bb-sex],[data-bb-age],[data-bb-cal],[data-bb-month],[data-bb-calc],[data-bb-edit],[data-bb-edit-back],[data-bb-many],[data-bb-many-back],[data-bb-sec],[data-bb-day],[data-bb-evkind],[data-bb-step]');
+      var b = e.target.closest && e.target.closest('[data-bb-dog],[data-bb-return],[data-bb-filter],[data-bb-open],[data-bb-back],[data-bb-tab],[data-bb-sex],[data-bb-age],[data-bb-cal],[data-bb-caljump],[data-bb-month],[data-bb-calc],[data-bb-edit],[data-bb-edit-back],[data-bb-many],[data-bb-many-back],[data-bb-sec],[data-bb-day],[data-bb-evkind],[data-bb-step]');
       if (!b) return;
       var viaHub = b.hasAttribute('data-go');
       if (!b.hasAttribute('data-bb-many')) state.many = '';   /* any other button leaves the many-dogs screen */
@@ -2271,6 +2562,7 @@
       else if (b.hasAttribute('data-bb-sex')) state.sex = b.getAttribute('data-bb-sex');
       else if (b.hasAttribute('data-bb-age')) state.age = b.getAttribute('data-bb-age');
       else if (b.hasAttribute('data-bb-cal')) { state.cal = b.getAttribute('data-bb-cal'); state.calDay = ''; }
+      else if (b.hasAttribute('data-bb-caljump')) { var cj = 'cal-' + b.getAttribute('data-bb-caljump'); if (state.cal === 'done') state.cal = 'due'; state.calDay = ''; state.open[cj] = true; state.focus = cj; }
       else if (b.hasAttribute('data-bb-day')) { var dd = b.getAttribute('data-bb-day'); state.calDay = dd && state.calDay !== dd ? dd : ''; }
       else if (b.hasAttribute('data-bb-evkind')) state.evKind = b.getAttribute('data-bb-evkind');
       else if (b.hasAttribute('data-bb-calc')) { var cv = b.getAttribute('data-bb-calc').split(':'); state.calc[cv[0]] = Number(cv[1]); }
@@ -2298,6 +2590,10 @@
       if (f.hasAttribute('data-bb-ftb-field')) { ftbSubmit(f); return; }
       var msg = f.querySelector('[data-bb-edit-msg]'), v = last, ctype = f.getAttribute('data-bb-ctype');
       function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
+      if (f.hasAttribute('data-bb-own')) {
+        if (!v || !v.saveStatus || !(v.canWrite && v.canWrite()) || !(v.statusOn && v.statusOn() === true)) { say('Changing the status is not switched on yet.', true); return; }
+        ownSubmit(f, v, say); return;
+      }
       if (!ctype || !v || !v.saveCheck || !(v.canWrite && v.canWrite())) {
         say(ctype ? 'Saving needs the save address on this phone.' : 'Saving this check from here is not set up yet. Record it where the result is kept.', true);
         return;
@@ -2338,6 +2634,7 @@
 
   return {
     scoreFields: scoreFields, withValues: withValues, ruleOn: ruleOn, autoKey: autoKey, autoOn: autoOn, autoNext: autoNext, enrolments: enrolments, endDay: endDay,
+    openAdd: function (mode) { addState = mode ? { mode: mode, fields: {} } : null; }, addAdapter: addAdapter,
     FILES: FILES, checkFields: checkFields, londonNoon: londonNoon, plainErr: plainErr, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
     open: open, setTab: setTab, setState: setState, getState: getState, age: age, months: months, ageGroups: ageGroups, inAge: inAge,
     bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, sentence: sentence, totalsFor: totalsFor, unfinished: unfinished, setupView: setupView, resolveRows: resolveRows, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,

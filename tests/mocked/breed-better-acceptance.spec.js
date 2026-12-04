@@ -197,7 +197,7 @@ asOwner.describe('Breed Better acceptance: owner page', () => {
     await open.click();
     const screen = page.locator('[data-bb-edit-screen]');
     await expect(screen).toBeVisible();
-    await expect(screen.locator('h3')).toContainText('Hips');
+    await expect(screen.locator('.dhead-sub')).toContainText('Hips');
     await expect(page.locator('#main h2')).toContainText('Breed Better');
     await screen.getByRole('button', { name: 'Back' }).click();
     await expect(page.locator('#bbRoot h3')).toContainText('Test Dog One');

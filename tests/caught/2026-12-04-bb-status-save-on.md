@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The Current status form had no working Save, so an animal's own status could not be changed from Breed Better | "with the status switch on, Save keeps her pick as a new status row from the date she picks @regression @live" (tests/mocked/bb-animals.spec.js) |
