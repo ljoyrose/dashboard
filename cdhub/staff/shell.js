@@ -401,14 +401,19 @@
   function drawDevice() {
     clearScreen(); setTabs('device');
     screen.appendChild(h('h2', { text: 'This phone' }));
-    screen.appendChild(helpSwitch());
+    /* 4 Dec 2026 (the owner: buttons touching): the help switch and the code button share one row with the house 8px gap */
+    var row = h('div', { class: 'dev-row' });
     if (!storeGet(CODE_KEY) && owner()) {
       screen.appendChild(h('p', { class: 'sub help', text: 'Signed in with your Google account, the same as CD Hub. Signing out of CD Hub signs out here too.' }));
-      screen.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Use a staff code instead', onclick: function () { BLDSave.ownerSkip(true); forget(); go('home'); } }));
+      row.appendChild(helpSwitch());
+      row.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Use a staff code instead', onclick: function () { BLDSave.ownerSkip(true); forget(); go('home'); } }));
+      screen.appendChild(row);
       return;
     }
     screen.appendChild(h('p', { class: 'sub help', text: 'This phone is set up with your staff code. If it is lost, tell the owner, who switches the code off everywhere.' }));
-    screen.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Remove my code from this phone', onclick: function () { forget(); go('home'); } }));
+    row.appendChild(helpSwitch());
+    row.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Remove my code from this phone', onclick: function () { forget(); go('home'); } }));
+    screen.appendChild(row);
   }
   function loadFail(again, tab) {
     clearScreen(); setTabs(tab || 'home');
