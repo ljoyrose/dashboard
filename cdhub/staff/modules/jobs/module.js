@@ -958,7 +958,7 @@
             busy = false; count();
             msg.className = 'msg ' + (fails.length || kept || queued || skipped ? 'warn' : 'good');
             msg.textContent = 'Saved ' + saved + ' of ' + items.length + '.' + (dup ? ' ' + dup + ' already in the records.' : '') + (queued ? ' ' + queued + ' waiting for approval.' : '')
-              + (kept ? ' ' + kept + ' kept on this phone and sent again by itself, so do not tick them again.' : '') + (fails.length ? ' Not saved: ' + fails.join('; ') + '.' : '') + skipped;
+              + (kept ? ' ' + kept + ' kept on this phone. They send by themselves.' : '') + (fails.length ? ' Not saved: ' + fails.join('; ') + '.' : '') + skipped;
             var now = dueRows(dueTargetsNow()).filter(function (x) { return x.type_key === r.type_key; })[0];
             ds.textContent = dueWords(now); head.setAttribute('aria-label', r.label + ': ' + dueWords(now));
             card.className = 'card due-job s-' + (!now ? 'ok' : now.late ? 'late' : 'today');
