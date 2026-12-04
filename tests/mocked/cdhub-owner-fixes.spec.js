@@ -1,5 +1,6 @@
 // Owner hub small fixes (13 Nov 2026): dates as "2 Mar 2026" on Compliance and Data checks; hover is a grey fill only.
 const { test, expect } = require('../support/test');
+const { partsFor } = require('../support/lazy');
 
 const signIn = async (page) => {
   await page.goto('cdhub/');
@@ -10,6 +11,7 @@ const signIn = async (page) => {
 
 test('Compliance and Data checks show mating, birth and litter dates as "2 Mar 2026", never ISO', async ({ page }) => {
   await signIn(page);
+  await partsFor(page, 'compliance');   // Compliance's on-demand parts, so the page below is drawn at once
   const text = await page.evaluate(() => {
     const L1 = { id: 'l1', dob: '2025-03-04' }, L2 = { id: 'l2', dob: '2025-09-10' };
     breedRuleRows = () => [{ rule_key: 'x', value: '12', effective_from: '2020-01-01' }];

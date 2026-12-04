@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The permissions-file repair must run by itself without the owner, but never on a refused request | node test in cdhub-write/tests/visibility-repair.test.js: it runs by itself after a save that worked, once; a refused request does not run it @regression |

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | An animal's own status could only be changed on the sheet; Breed Better's status form had no save | node test in cdhub-write/tests/status-save.test.js: the owner changes an animal's status: one new dated row in her own spelling, set_on in UTC; the old rows stay @regression |

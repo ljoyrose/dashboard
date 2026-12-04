@@ -524,7 +524,7 @@ test('a SOP with no wording in the master says it is not written yet', async ({ 
 test('no wording file: the SOP says the file is missing', async ({ page }) => {
   await openSops(page);
   await tapSop(page, 'Care Rounds');
-  await expect(sopBody(page, 'Care Rounds')).toContainText('not in the Drive folder yet');
+  await expect(sopBody(page, 'Care Rounds')).toContainText('SOP wording not added yet.');   // 4 Dec 2026: no folder names on screen
 });
 
 test('two wording files: the hub refuses to guess and names the file', async ({ page, world }) => {

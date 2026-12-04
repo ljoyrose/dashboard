@@ -1,0 +1,1 @@
+| 4 Dec 2026 | On a 6-weekly dog job (Mini groom, Ear strip) Select all ticked nothing when no dog was due yet, with no message | Select all on a 6-weekly dog job ticks every dog, due or not (tests/mocked/cdhub-job-select-all.spec.js) |

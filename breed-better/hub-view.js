@@ -9,9 +9,9 @@
  * Look: no fill at rest, pale grey (--hov) on hover or tap, no outline; colour sits in lines and icons only.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'));
-  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels);
-}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'), require('../cdhub/staff/lib/detail-head.js'));
+  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BLDDetailHead);
+}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, DH) {
   'use strict';
 
   var FILES = ['BLD-score_scheme.csv', 'BLD-score_band.csv', 'BLD-score_criterion.csv', 'BLD-score_point.csv', 'BLD-score_enrolment.csv',
@@ -272,7 +272,8 @@
     history: 'M12 8v4l2 2 M3.05 11a9 9 0 1 1 .5 4 M3 20v-5h5',
     dna: 'M14.8 14.8a4 4 0 1 0 -5.6 -5.6a4 4 0 0 0 5.6 5.6z M9.2 20.5a4 4 0 1 0 -5.7 -5.7 M14.8 3.5a4 4 0 0 0 5.7 5.7',
     eye: 'M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6',
-    mark: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
+    mark: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+    camera: 'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
   };
   var VTEXT = { pass: '--ljr-5-text', below_target: '--ljr-3-text', unverified: '--ljr-6-text', fail: '--ljr-2-text' };
   var BANDVAR = { red: '--ljr-2', orange: '--ljr-3', yellow: '--ljr-4', green: '--ljr-5', blue: '--ljr-6', purple: '--ljr-7', white: '--line', black: '--ink' };
@@ -627,20 +628,32 @@
       + '<p class="bb-why">' + whyHtml(r) + '</p><p class="bb-pts bb-scored">Scored on ' + day(r.as_of) + '</p></div>';
   }
 
-  /** The header on an animal's own tabs (main's look): Back to the list, previous and next as the list is filtered and sorted now,
-   *  then the name, verdict and points. Each button keeps the tab in the address. */
+  /** The header on an animal's own tabs (4 Dec 2026, the owner: "name of dog is tiny", "page doesn't even have his photo").
+   *  One row: Back, then a compact previous / "n of m" / next (as the list is filtered and sorted now; each keeps the tab).
+   *  Under it the animal itself: its dog card main photo, large (or a plain square and Add photo, which opens the dog card's
+   *  photo), the name as the page heading, sex and age, then the verdict and the score on one line. */
+  function sexWord(x) { x = t(x).toUpperCase(); return x === 'M' ? 'Male' : x === 'F' ? 'Female' : t(x); }
   function dogHead(v, r, c, tab) {
-    var esc = v.esc, list = shownRows(c), at = -1;
+    var esc = v.esc, list = shownRows(c), at = -1, d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     list.forEach(function (x, i) { if (x.subject_id === r.subject_id) at = i; });
     var prev = at > 0 ? list[at - 1] : null, next = at > -1 && at < list.length - 1 ? list[at + 1] : null;
-    var step = function (x, label, icon, after) {
-      return '<button type="button" class="bb-f"' + (x ? ' data-go="' + esc(href(tab, x.subject_id)) + '"' : '') + ' data-bb-open="' + esc(x ? x.subject_id : '') + '"' + (x ? ' aria-label="' + label + ': ' + esc(x.name) + '"' : ' disabled')
-        + '>' + (after ? label + ic(icon, 18) : ic(icon, 18) + label) + '</button>';
+    var step = function (x, label, icon) {
+      return '<button type="button" class="bb-f bb-ico"' + (x ? ' data-go="' + esc(href(tab, x.subject_id)) + '"' : '') + ' data-bb-open="' + esc(x ? x.subject_id : '') + '" aria-label="' + label + (x ? ': ' + esc(x.name) : '') + '"' + (x ? '' : ' disabled')
+        + '>' + ic(icon, 18) + '</button>';
     };
+    var sub = [sexWord(d.sex), age(r.dob, v.today)].filter(Boolean).join(' · ');
+    /* no photo: a plain square; in the hub it is the Add photo button, which opens this dog's card photo (Take / Upload) */
+    var photoBox = pic ? '<span class="bb-dpic"><img class="dogphoto off" alt="" data-photo-id="' + esc(pic) + '" referrerpolicy="no-referrer"></span>'
+      : v.photoFor ? '<button type="button" class="bb-dpic bb-dadd" data-go="dogs/' + esc(r.subject_id) + '" data-bb-photo="' + esc(r.subject_id) + '" aria-label="Add photo of ' + esc(r.name) + '">' + ic(ICON.camera, 24, 'var(--muted)') + '<span>Add photo</span></button>'
+      : '<span class="bb-dpic" aria-hidden="true">' + ic(ICON.camera, 24, 'var(--muted)') + '</span>';
+    var add = '';
     return '<div class="bb-nav"><button type="button" class="bb-f" data-bb-back="1" data-go="breed/dogs">' + ic(ICON.left, 18) + 'Back</button>'
-      + (list.length > 1 ? '<span class="bb-pn">' + step(prev, 'Previous', ICON.left) + '<span class="bb-pts">' + (at + 1) + ' of ' + list.length + '</span>' + step(next, 'Next', ICON.right, 1) + '</span>' : '')
+      + (list.length > 1 ? '<span class="bb-pn">' + step(prev, 'Previous', ICON.left) + '<span class="bb-pts">' + (at + 1) + ' of ' + list.length + '</span>' + step(next, 'Next', ICON.right) + '</span>' : '')
       + '</div>'
-      + '<div class="bb-head"><h3>' + esc(r.name) + '</h3>' + pill(r) + '<span class="bb-pts">' + total(r) + unv(r) + dueCount(r) + '</span></div>';
+      + '<div class="bb-head bb-dhead" data-subject-head data-bb-dog="' + esc(r.subject_id) + '"><span class="bb-dphoto">' + photoBox + add + '</span>'
+      + '<span class="bb-dtext"><h3 class="bb-dname" data-subject>' + esc(r.name) + '</h3>'
+      + (sub ? '<span class="bb-dsub">' + esc(sub) + '</span>' : '')
+      + '<span class="bb-dscore">' + pill(r) + '<span>' + total(r) + unv(r) + dueCount(r) + '</span></span></span></div>';
   }
 
   /** One section card on the dog page: icon, label and count in the header; things to do first; done lines folded under "show done". */
@@ -668,7 +681,16 @@
     var dna = Dna ? Dna.card(v.T, r.subject_id, esc) : '';
     if (dna) dna = dna.replace('data-bb-band="__dna"', 'data-bb-band="__dna"' + (state.open.__dna ? ' open' : ''));
     return dogHead(v, r, c, 'score') + infoHtml(v, r) + verdictHtml(r) + savedHtml(v, r) + dna
-      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('');
+      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + galleryPart(v, r);
+  }
+
+  /** The animal's photos below the scores (the shared list, staff/lib/gallery.js), shown even with none so one can be added.
+   *  In the hub, v.gallery is the dog card's own Photos with the hub's handlers. On a page of its own, v.photos is the
+   *  gallery adapter (list(id) -> BLDPhotos.forRecord result, plus addPhoto, setMain, remove; see gallery.js), bound in after(). */
+  function galleryPart(v, r) {
+    var p = v.photos, G = typeof BLDGallery !== 'undefined' ? BLDGallery : null;
+    var g = v.gallery ? v.gallery(r.subject_id) : p && G ? G.html({ id: r.subject_id, table: 'subject' }, p.list(r.subject_id), p, { dog: true, keep: true, basic: true, open: !!GAL_SAID[r.subject_id], msg: GAL_SAID[r.subject_id] || '' }) : '';
+    return g ? '<div class="bb-gal" data-bb-gallery>' + g + '</div>' : '<p class="bb-pts" data-bb-gallery>Photos are not set up yet.</p>';
   }
 
   function dueCount(r) {
@@ -712,6 +734,9 @@
     var unverified = l.gate_outcome === 'unverified' || (l.kind === 'points' && l.points === '');
     /* Open stays on this page. data-go would be caught by the hub and sent back to the dog list. */
     var openBtn = l.criterion_id ? ' <button type="button" class="bb-src" data-bb-edit="' + esc(l.criterion_id) + '">Open</button>' : '';
+    /* the certificate at a glance: View beside Open when this result has one (its own, or the dog's Fit to Breed one) */
+    var cert = r && l.evidence_id ? certsOf(v, l, r.subject_id).files.filter(function (f) { return f.url; })[0] : null;
+    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
     return '<div class="bb-line" data-bb-crit="' + esc(l.criterion_id) + '"><span class="bb-mk">' + mark + '</span><span class="bb-l">' + (l.kind === 'gate' ? star() : '') + esc(l.label_then) + '</span>' + res
       + '<span class="bb-why">' + why + openBtn + '</span>'
       + (unverified ? '<span class="bb-prove">' + esc(toProve(r, l)) + '</span>' : '') + '</div>';
@@ -726,15 +751,22 @@
     var m = /^\s*check_type_id\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
     return m ? t(m[1]) : '';
   }
+  /* A save to a table switched off on the save script (4 Dec 2026): the button stays live (the tap is kept on this phone and
+     held until the switch is on) and a note beside it says so. v.tableOff(table) gives the note, or '' when the table is on
+     or not known yet. */
+  function saveBtn(v, table, label) {
+    var off = v && v.tableOff ? v.tableOff(table) : '';
+    return '<button type="submit" class="bb-f">' + label + '</button>' + (off ? '<p class="bb-pts" data-bb-off="' + v.esc(table) + '">' + v.esc(off) + '</p>' : '');
+  }
   function checkForm(v, r, ctype, line) {
     var esc = v.esc, had = line && t(line.answer_then);
     return '<form class="card" data-bb-result="1" data-bb-ctype="' + esc(ctype) + '" data-bb-subject="' + esc(r.subject_id) + '">'
-      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + '<label class="bb-lab">Date' + dateShown(v, v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '" data-date-shown></label>'
       + '<label class="bb-lab">Result<select name="outcome" required>' + CHECK_OUTCOMES.map(function (o) {
         return '<option value="' + o[0] + '"' + (had === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
       }).join('') + '</select></label>'
       + '<label class="bb-lab">Note (needed for Concern or Not done)<input type="text" name="note" autocomplete="off"></label>'
-      + '<button type="submit" class="bb-f">Save result</button>';
+      + saveBtn(v, 'check_log', 'Save result');
   }
 
   /* Where a check's result is saved from Breed Better (29 Nov 2026): the job log (above), or the vet's Fit to Breed form
@@ -772,10 +804,10 @@
   function ftbForm(v, r, crit, target, line) {
     var esc = v.esc;
     return '<form class="card" data-bb-result="1" data-bb-ftb-field="' + esc(target.field) + '" data-bb-subject="' + esc(r.subject_id) + '">'
-      + '<label class="bb-lab">Date of the vet check<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '"></label>'
+      + '<label class="bb-lab">Date of the vet check' + dateShown(v, line && line.date_then || v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '" data-date-shown></label>'
       + answerControl(v, crit.id, line && t(line.answer_then))
       + '<label class="bb-lab">Note<input type="text" name="note" autocomplete="off"></label>'
-      + '<button type="submit" class="bb-f">Save result</button>';
+      + saveBtn(v, 'fit_to_breed', 'Save result');
   }
   /* Same result for many dogs (the owner 29 Nov 2026: all 27 dogs' vet check on one day): every enrolled dog the check
      applies to, all ticked; one date and one result; saved one dog at a time, each its own row. */
@@ -797,31 +829,43 @@
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
       + '<p class="bb-pts">Same result for many dogs. Untick any dog it does not apply to. Each dog is saved as its own record.</p>'
       + '<form class="card" data-bb-many-form="' + esc(critId) + '">'
-      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + '<label class="bb-lab">Date' + dateShown(v, v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '" data-date-shown></label>'
       + result
       + '<fieldset class="bb-many-dogs"><legend>Dogs (' + dogs.length + ')</legend>' + dogs.map(function (r) {
         return '<label class="bb-lab bb-chk"><input type="checkbox" name="dog" value="' + esc(r.subject_id) + '" checked> ' + esc(r.name) + '</label>';
       }).join('') + '</fieldset>'
-      + '<button type="submit" class="bb-f">Save for the ticked dogs</button>'
+      + saveBtn(v, target.kind === 'check' ? 'check_log' : 'fit_to_breed', 'Save for the ticked dogs')
       + '<p class="' + (manyMsg.bad ? 'bb-err' : 'bb-pts') + '" data-bb-many-msg role="status">' + esc(manyMsg.text) + '</p></form></section>';
   }
 
   /* The certificate on the record a line reads (29 Nov 2026: "certificate shown on the item"): the files linked to that
      record (role certificate or evidence), each with View, and Add certificate (Take photo, Choose photo or PDF). The host
      page lists and adds the files (v.certFiles, v.certOffer); nothing here when it cannot. */
-  function certHtml(v, line) {
-    var esc = v.esc, table = t(line && line.evidence_table).replace(/^BLD-/, '').replace(/\.csv$/, ''), id = t(line && line.evidence_id);
+  function certsOf(v, line, sid) {
+    var table = t(line && line.evidence_table).replace(/^BLD-/, '').replace(/\.csv$/, ''), id = t(line && line.evidence_id);
+    return { table: table, id: id, files: table && id && v.certFiles ? v.certFiles(table, id, { subject: sid, date: line.date_then }) || [] : [] };
+  }
+  function certHtml(v, line, sid) {
+    var esc = v.esc, c = certsOf(v, line, sid), table = c.table, id = c.id;
     if (!table || !id || !v.certFiles) return '';
-    var files = v.certFiles(table, id) || [];
+    var files = c.files;
     return '<div class="card" data-bb-cert="' + esc(table + ':' + id) + '"><h4 class="bb-h">Certificate</h4>'
       + (files.length ? '<ul class="bb-certs">' + files.map(function (f) {
-        return '<li>' + esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '') + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
+        return '<li' + (f.other ? ' data-bb-cert-other' : '') + '>' + (f.other ? 'Certificate ' + esc(day(f.on)) : esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '')) + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No certificate kept with this record yet.</p>')
       + (v.certOffer && v.canWrite && v.canWrite() ? '<button type="button" class="bb-src" data-bb-cert-add="' + esc(table) + '" data-bb-cert-id="' + esc(id) + '">Add certificate</button><div data-bb-cert-host></div>' : '')
       + '</div>';
   }
 
   /** Add or edit one check's result. Replaces the dog page until Back. */
+  /* the shared detail header, with a plain fallback when the page has not loaded staff/lib/detail-head.js */
+  function head(v, o) {
+    if (DH) return DH.html(o, v.esc);
+    return '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button><h3 class="bb-h" data-subject>' + v.esc(o.title) + '</h3><p class="bb-pts">' + v.esc(o.sub) + '</p>';
+  }
+  function lab(col) { return DH ? DH.label(col) : t(col).replace(/_/g, ' '); }
+  /* the chosen date in words beside its label, "23 Feb 2023" (a phone's date box shows its own format); kept in step by the page */
+  function dateShown(v, iso) { if (DH && DH.css) DH.css(); return '<span class="dhead-date" data-date-words>' + v.esc(DH ? DH.dateText(iso) : t(iso)) + '</span>'; }
   function editHtml(v, r, criterionId) {
     var esc = v.esc;
     var line = (r.lines || []).filter(function (l) { return l.criterion_id === criterionId; })[0];
@@ -833,18 +877,20 @@
     var target = saveTarget(crit), ctype = target && target.kind === 'check' ? target.ctype : '';
     var have = line && t(line.answer_then);
     var title = (have ? 'Edit' : 'Add') + ' result';
-    var ansLabel = answer ? answer.replace(/_/g, ' ') : 'Result';
-    var dateLabel = date ? date.replace(/_/g, ' ') : 'Date';
+    /* field labels in sentence case, never raw column names (4 Dec 2026): "tested_on" -> "Tested on" */
+    var ansLabel = answer ? lab(answer) : 'Result';
+    var dateLabel = date ? lab(date) : 'Date';
+    /* the shared detail header (staff/lib/detail-head.js): the dog is the heading, with its photo; the check and what is
+       being done under it; Back in the same row (4 Dec 2026, the owner: the dog's name was the least visible thing) */
+    var d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     return '<section class="bb-edit" data-bb-edit-screen="' + esc(criterionId) + '" aria-label="' + esc(title + ': ' + label) + '">'
-      + '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button>'
-      + '<h3 class="bb-h">' + esc(label) + '</h3>'
-      + '<p class="bb-pts">' + esc(title) + ' for ' + esc(r.name) + '</p>'
+      + head(v, { title: r.name, sub: label + ' \u00b7 ' + title.toLowerCase(), back: { attrs: { 'data-bb-edit-back': '1' } }, photoId: pic, expectPhoto: !!pic })
       + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">Same result for many dogs</button></p>' : '')
       + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1">'
-      + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '"></label>' : '')
+      + (date ? '<label class="bb-lab">' + esc(dateLabel) + dateShown(v, line && line.date_then) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '" data-date-shown></label>' : '')
       + (answer ? '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(line && line.answer_then || '') + '" autocomplete="off"></label>' : '')
       + '<button type="submit" class="bb-f">Save result</button>')
-      + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line) + '</section>';
+      + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line, r.subject_id) + '</section>';
   }
 
   /* ---- the five tabs at the bottom (owner's design): Score, Evidence, Dogs, Calendar, More ---- */
@@ -1700,6 +1746,18 @@
       /* 3 Dec 2026 (the owner: "logo not correctly spaced with layout rules"): the heading, the Must pass line, the bar line and the
          pass rows share one 12px inset (the card rows' own) and the 8px gap; the logo sits inside it, centred on the title line. Screen only. */
       '@media screen{.bb-sec .bb-sechd,.bb-sec .bb-misshd{padding:6px 11px;gap:6px 8px;align-items:center}.bb-sec .bb-sechd>.bb-logo{margin:0;align-self:center}.bb-sec .bb-sechd>svg:last-child{margin-left:auto}.bb-sec .bb-secbar,.bb-sec .bb-gates li{padding-left:12px;padding-right:12px}}',
+    /* 4 Dec 2026, the dog page header: photo 96px (the dog card main photo), name at the heading size, sex and age, then the
+       verdict and score on one line; previous and next are 44px icon buttons. Screen only. */
+    '@media screen{.bb-dhead{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:12px;margin:12px 0}'
+      + '.bb-dphoto{display:flex;flex:none}'
+      + '.bb-dpic{width:96px;height:96px;border-radius:var(--radius);overflow:hidden;background:var(--hov);display:grid;place-items:center;border:1px solid var(--line);box-sizing:border-box}'
+      + '.bb-dpic img{width:100%;height:100%;object-fit:cover;display:block}'
+      + '#main button.bb-dpic,button.bb-dpic{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;cursor:pointer;color:var(--ink);font:inherit;font-size:var(--fs-small);font-weight:500;gap:4px}'
+      + '.bb-dtext{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}'
+      + '#bbRoot h3.bb-dname,.bb-dname{margin:0;font-size:var(--fs-head);font-weight:600;line-height:1.3;overflow-wrap:anywhere}'
+      + '.bb-dsub{color:var(--muted);font-size:var(--fs-small)}'
+      + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
+      + '.bb-nav .bb-pn{gap:4px}}',
     /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
     '@media screen{.bb-calsec{margin:0 0 12px}.bb-calgrp{margin:8px 0 0}.bb-caldog{margin:8px 0;font-size:var(--fs-head);font-weight:600}.bb-calsum{margin:0 0 8px}}',
     /* the five tabs, fixed at the bottom of Breed Better, directly above the house bar; the page pads so nothing hides under them */
@@ -1734,6 +1792,7 @@
     v = withSetup(v);
     last = v; css();
     focusSoon();
+    if (v.photos && typeof BLDGallery !== 'undefined' && typeof document !== 'undefined') BLDGallery.bind(document, PHOTOS);
     /* the heading drops the label only when every scored animal's scheme is signed off; nothing scored keeps it */
     var res = compute(v).results, done = res.length && res.every(function (r) { return signedOff(r, v.today); });
     return '<h2 class="bb-top">' + LOGO + '<span>Breed Better</span>' + (done ? '' : ' ' + TESTING) + '</h2><div class="bb-rb" aria-hidden="true"></div><div id="bbRoot">' + inner(v) + '</div>';
@@ -1961,10 +2020,11 @@
     if (target.kind === 'ftb' && !answer) { say('Pick the result.', true); return; }
     var names = {}; (compute(v).results || []).forEach(function (r) { names[r.subject_id] = r.name; });
     var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
-    var done = 0, failed = [];
+    var done = 0, failed = [], held = 0;
     function one(i) {
       if (i >= ids.length) {
-        say('Saved ' + done + ' of ' + ids.length + '.' + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0);
+        var off = held && v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
+        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
         refresh(); return;
       }
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');
@@ -1972,7 +2032,11 @@
       if (target.kind === 'check') fields = checkFields(target.ctype, ids[i], on, outcome, note, v.today);
       else { fields = { subject_id: ids[i], assessed_on: on }; fields[target.field] = answer; if (note) fields.notes = note; }
       Promise.resolve(target.kind === 'check' ? v.saveCheck(fields) : v.saveFtb(fields)).then(function () { done++; one(i + 1); },
-        function (err) { failed.push((names[ids[i]] || ids[i]) + ' (' + (plainErr(err) || 'not saved') + ')'); one(i + 1); });
+        function (err) {
+          /* switched off on the save script (4 Dec 2026): the save is kept on this phone, held until Send now; the rest are
+             held the same way without being sent, one per dog */
+          if (v.tableOff && v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed')) { held++; one(i + 1); return; }
+          failed.push((names[ids[i]] || ids[i]) + ' (' + (plainErr(err) || 'not saved') + ')'); one(i + 1); });
     }
     one(0);
   }
@@ -2108,6 +2172,15 @@
   /* typing or a new sort redraws the rows only, so the search box keeps focus */
   /* the hub loads the photos after each draw */
   function after() { if (last && typeof last.after === 'function') last.after(); }
+  /* on a page of its own the photo taps go to the page's adapter (v.photos), whichever page drew last; a redraw follows a save */
+  var PHOTOS = {
+    esc: function (x) { return last.photos.esc(x); },
+    msgHtml: function (x) { var p = last.photos; return p.msgHtml ? p.msgHtml(x) : p.esc(x); },
+    addPhoto: function (rec, f, src) { return last.photos.addPhoto(rec, f, src); },
+    setMain: function (rec, id) { return last.photos.setMain(rec, id); },
+    remove: function (rec, id) { return last.photos.remove(rec, id); },
+    redraw: function (rec, text) { GAL_SAID[rec.id] = text; redraw(); }
+  }, GAL_SAID = {};
   function redrawRows() {
     var el = document.getElementById('bbList'); if (el && last && memo) { el.innerHTML = rowsHtml(last, memo); after(); }
     var n = document.getElementById('bbShown'); if (n && memo) n.textContent = shownText(memo);
@@ -2116,6 +2189,13 @@
 
   if (typeof document !== 'undefined') {
     /* remember which sections are open, so a redraw keeps them */
+    /* a date box changed: its words beside the label follow ("23 Feb 2023") */
+    document.addEventListener('input', function (e) {
+      var i = e.target;
+      if (!i || !i.matches || !i.matches('#bbRoot input[data-date-shown]')) return;
+      var w = i.parentNode && i.parentNode.querySelector('[data-date-words]');
+      if (w) w.textContent = DH ? DH.dateText(i.value) : i.value;
+    });
     document.addEventListener('toggle', function (e) {
       var d = e.target;
       if (d && d.getAttribute && d.hasAttribute('data-bb-band')) state.open[d.getAttribute('data-bb-band')] = d.open;

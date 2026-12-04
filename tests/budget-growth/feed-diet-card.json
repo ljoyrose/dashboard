@@ -1,0 +1,1 @@
+{"cdhub": 2011, "why": "Diet per dog (feeding PR 1b, branch claude/feed-diet-card): only the on-demand loader and the Food-line slot stay on the start path (+2011 bytes); diet-card.js, staff/lib/diet.js and BLD-diet.csv load when a dog card first needs them"}

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Hide on a stopped outbox bar left the whole bar up when older entries or refusals were waiting | "Hide on a stopped bar leaves one small chip saying what is held and why" (tests/mocked/cdhub-never-lose.spec.js) |

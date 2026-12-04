@@ -278,7 +278,7 @@
          shown as "not confirmed" and the person checks the records, then sends it or removes it.
        - A save the script refuses (a check failed) leaves the box and is listed as "Not saved" with the reason.
        - The staff code and any Google token are never kept with an entry: they are added again when it is sent. */
-    var OUTBOX_KEY = 'bld.outbox', REFUSED_KEY = 'bld.outbox.refused';
+    var OUTBOX_KEY = 'bld.outbox', REFUSED_KEY = 'bld.outbox.refused', ASIDE_KEY = 'bld.outbox.aside';
     /* STOP AFTER BUSY (3 Dec 2026, the owner via the overseer): an entry the save script answers "busy" 3 times in a row is
        not sent by itself again: each resend could take the script's lock and keep every other save waiting. The stop is
        kept on this phone (a reload or another tab does not start again) until Send now. The entry stays kept. */
@@ -340,11 +340,32 @@
       return item && item.unsure ? { ok: true, result: { status: 'saved', repeat: true, earlier_try: true } } : j;
     }
     function dropEntry(id) { var a = outboxRead(), b = a.filter(function (x) { return x.id !== id; }); if (b.length !== a.length) outboxWrite(b); }
+    /* REMOVED MEANS KEPT ASIDE (4 Dec 2026): what the person removes, dismisses or what no longer fits the refused list is
+       kept aside on this phone (ASIDE_KEY), whole, never sent from there and never dropped. Undo puts back what was set
+       aside in the last ASIDE_UNDO_MS; older stays kept, out of sight. */
+    var ASIDE_UNDO_MS = 8 * 86400000;
+    function setAside(list, from) {
+      if (!list.length) return;
+      var at = new Date().toISOString();
+      put(local, ASIDE_KEY, JSON.stringify(jsonList(ASIDE_KEY).concat(list.map(function (x) { var y = JSON.parse(JSON.stringify(x)); y.asideAt = at; y.asideFrom = from; return y; }))));
+    }
+    function asideRecent() { var now = Date.now(); return jsonList(ASIDE_KEY).filter(function (x) { return now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; }); }
+    function undoAside() {
+      var all = jsonList(ASIDE_KEY), now = Date.now(), back = all.filter(function (x) { return now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; });
+      [[OUTBOX_KEY, 'box'], [REFUSED_KEY, 'refused']].forEach(function (p) {
+        var have = {}, cur = jsonList(p[0]); cur.forEach(function (x) { have[x.id] = 1; });
+        var add = back.filter(function (x) { return x.asideFrom === p[1] && !have[x.id]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); delete y.asideAt; delete y.asideFrom; return y; });
+        if (add.length) put(local, p[0], JSON.stringify(cur.concat(add)));
+      });
+      put(local, ASIDE_KEY, JSON.stringify(all.filter(function (x) { return back.indexOf(x) < 0; })));
+      outboxNotify();
+    }
     function refuseEntry(id, j) {
       var item = outboxRead().filter(function (x) { return x.id === id; })[0];
       if (!item) return;
       var rf = jsonList(REFUSED_KEY).filter(function (x) { return x.id !== id; });
       rf.push({ id: id, at: item.at, table: item.body.table || '', action: item.body.action || '', fields: item.body.fields || {}, code: (j && j.code) || '', message: (j && j.message) || '' });
+      if (rf.length > 50) setAside(rf.slice(0, rf.length - 50), 'refused');   // the list shows 50; the rest are kept aside, not dropped
       put(local, REFUSED_KEY, JSON.stringify(rf.slice(-50)));
     }
     /** After an answer: saved (or already saved) and refused leave the box; anything else keeps it for another try. */
@@ -453,11 +474,14 @@
       needsSignIn: needsSignIn,
       /** 'busy' while sending is stopped after the script was busy 3 times in a row; '' otherwise. Send now ends it. */
       stopped: stoppedNow,
-      dismissRefused: function (id) { put(local, REFUSED_KEY, JSON.stringify(jsonList(REFUSED_KEY).filter(function (x) { return x.id !== id; }))); outboxNotify(); },
+      dismissRefused: function (id) { var rf = jsonList(REFUSED_KEY); setAside(rf.filter(function (x) { return x.id === id; }), 'refused'); put(local, REFUSED_KEY, JSON.stringify(rf.filter(function (x) { return x.id !== id; }))); outboxNotify(); },
+      /** What was removed or dismissed in the last 8 days (kept aside on this phone, never sent), and Undo for it. */
+      aside: asideRecent,
+      undoAside: undoAside,
       /** Send now. {old: true} also sends entries past 5 hours, after the person has checked the records. */
       flush: flush,
       /** The person checked the records and the entry is there (or not wanted): take it out of the box. */
-      remove: function (id) { dropEntry(id); },
+      remove: function (id) { setAside(outboxRead().filter(function (x) { return x.id === id; }), 'box'); dropEntry(id); },
       onChange: function (fn) { if (typeof fn === 'function') outboxFns.push(fn); },
       /** fn(item, answer) when a kept entry is sent again and saved (item.id = its request id, answer.result = the save's result). */
       onDelivered: function (fn) { if (typeof fn === 'function') deliveredFns.push(fn); },
@@ -528,7 +552,7 @@
         return { kind: 'off', canSave: false, text: 'Saving to "' + ((TABLES[tableKey] || {}).label || tableKey) + '" is not switched on yet.' };
       }
       if (tb && tb.mode !== 'direct') return { kind: 'pending', canSave: true, text: 'Saving on. The owner approves each entry.' };
-      return { kind: 'on', canSave: true, text: 'Saving on. If one is wrong, tell the owner.' };
+      return { kind: 'on', canSave: true, text: 'If a room is wrong, tell the owner.' };
     }
 
     /** Same rule and words as tempPairError_ in Specs.gs. The shared file is loaded when this page has it. */

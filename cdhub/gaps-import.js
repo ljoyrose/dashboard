@@ -5,7 +5,7 @@
  *   Non-daily jobs  done_on (or date), job, room, dog, litter, outcome, note, last_done, due_from, every_days, job_key, target_kind, target_id
  *   Presence        date, room, dog, present, note, dog_id, room_id
  *   Temperatures    date, room, thermometer, slot, min, max, room_empty, note, room_id, thermometer_id
- *   Location        date, dog, room, note, last_known_room, dog_id
+ *   Location        date, dog, room, note, last_known_room, dog_id, room_id
  * Every row is checked and sorted: ready to import, already on file, not filled in, or a problem with the reason.
  * Nothing is saved here; the page saves the ready rows on the owner's press. Ids win over names.
  * Reuses: whole-site jobs go through the daily records import (job-calendar.js parseImport / importFields); temperatures
@@ -16,7 +16,7 @@
  * day before the dog's latest move is a past stay (moved_in = moved_out = that day: it never changes the dog's room);
  * a day after it is a move (moved_in only: it becomes the dog's room). Occupancy has no how_recorded column, so none is
  * sent. Rows are checked, and saved, oldest first.
- * Loaded only when the owner chooses a file.
+ * Loaded only when the owner chooses a file or presses a Download a template button (template(kind)).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./staff/lib/due.js'), require('./job-calendar.js'));
@@ -320,5 +320,34 @@
       + '<button class="btn quiet" type="button" data-gaps-cancel>Cancel</button></p>';
   }
 
-  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
+  /* ---- Download a template: line 1 a plain rule (detect() leaves it out), line 2 the heading row. No example rows. */
+  var DATES = 'date as 17/11/2026 or 2026-11-17';
+  var TEMPLATES = {
+    daily: { head: 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id',
+      rule: 'Daily jobs: one row per job and day. Needed: ' + DATES + '; job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog or litter when the job is for one. Ids win over names.' },
+    nondaily: { head: 'done_on,job,room,dog,litter,outcome,note,last_done,due_from,every_days,job_key,target_kind,target_id',
+      rule: 'Non-daily jobs: one row per job done. Needed: done_on (' + DATES + '); job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog or litter when the job is for one, or target_kind (room, dog or litter) and target_id. Ids win over names.' },
+    presence: { head: 'date,room,dog,present,note,dog_id,room_id',
+      rule: 'Presence: one row per dog and day. Needed: ' + DATES + '; dog; present (present or not here - not here needs a note). Ids win over names.' },
+    temps: { head: 'date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id',
+      rule: 'Temperatures: one row per room, thermometer and slot. Needed: ' + DATES + '; room (its code); slot (overnight or day); min and max in degrees C (e.g. 18.5), or room_empty yes. Name the thermometer when the room has more than one. Ids win over names.' },
+    location: { head: 'date,dog,room,note,last_known_room,dog_id,room_id',
+      rule: 'Location: one row per dog and day it was in a room. Needed: ' + DATES + '; dog; room. Ids win over names.' }
+  };
+  /** {name, file, text} for one tab's template (by kind, or by its button's name), or null. Built only when the owner presses. */
+  function template(kind) {
+    for (var k in NAMES) if (NAMES[k] === kind) kind = k;
+    var t = TEMPLATES[kind]; if (!t) return null;
+    return { name: NAMES[kind], file: 'import-' + NAMES[kind].toLowerCase().replace(/[^a-z]+/g, '-') + '.csv', text: q(t.rule) + '\r\n' + t.head + '\r\n' };
+  }
+
+  /** The page's Download a template buttons: saves the CSV made here (nothing fetched or kept) and says what was saved. */
+  function download(name) {
+    var t = template(name); if (!t) return 'No template for ' + name + '.';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t.text], { type: 'text/csv' })); a.download = t.file;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    return 'Downloaded ' + t.file + '.';
+  }
+
+  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, template: template, download: download, KINDS: Object.keys(TEMPLATES), LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
 }));
