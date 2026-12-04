@@ -13,15 +13,25 @@ function drillProps_() {
   return (typeof DRILL_PROPS_ === 'object' && DRILL_PROPS_ !== null && !Array.isArray(DRILL_PROPS_)) ? DRILL_PROPS_ : null;
 }
 
+// SCRIPT PROPERTIES READ ONCE PER SAVE (4 Dec 2026, overseer; harness on 1.5.26: a list save asked the script properties
+// 4 times per item, TABLE_ON_ / TENANT_ID / MODE_ / TABLE_ON_check_value, 152 slow calls for 38 items, about 170 ms per
+// item live). While one save runs (PROP_MEMO_ set by doPost with READ_ONCE_, cleared in its finally), each property is
+// asked once and kept for that save only; this script's own writes (setProp_) update the kept value. The next save asks
+// again, so an owner's switch flip applies to the next save exactly as before.
+var PROP_MEMO_ = null;
 function prop_(name) {
   var d = drillProps_();
   if (d && Object.prototype.hasOwnProperty.call(d, name)) return String(d[name]);
+  if (PROP_MEMO_ && Object.prototype.hasOwnProperty.call(PROP_MEMO_, name)) return PROP_MEMO_[name];
   var v = PropertiesService.getScriptProperties().getProperty(name);
-  return v === null || v === undefined ? '' : String(v);
+  var out = v === null || v === undefined ? '' : String(v);
+  if (PROP_MEMO_) PROP_MEMO_[name] = out;
+  return out;
 }
 
 function setProp_(name, value) {
   PropertiesService.getScriptProperties().setProperty(name, value);
+  if (PROP_MEMO_) PROP_MEMO_[name] = value === null || value === undefined ? '' : String(value);
 }
 
 function hex_(bytes) {
