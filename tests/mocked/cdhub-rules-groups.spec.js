@@ -1,12 +1,14 @@
 // Rules by topic (the owner 17 Nov 2026, option A): one foldable card per topic, short rows, source behind the (i), search and
 // "Not set only". Invented rows only.
 const { test, expect } = require('../support/test');
+const { partsFor } = require('../support/lazy');
 
 test('Compliance rules come in topic groups; a group with gaps opens; search and Not set only filter the rows', async ({ page }) => {
   await page.goto('cdhub/');
   await expect(page.locator('#signinbtn')).toBeEnabled();
   await page.locator('#signinbtn').click();
   await expect(page.locator('#nav button[data-go]').first()).toBeVisible();
+  await partsFor(page, 'compliance');   // Compliance's on-demand parts, so the page is drawn at once
   await page.evaluate(() => {
     T['BLD-breeding_rule.csv'] = [
       { id: 'r1', rule_key: 'max_litters_per_dam', value: '6', effective_from: '2010-01-01', source: 'Pretend source' },
@@ -36,6 +38,7 @@ test('rules B: the owner\'s BLD-rule_group rows set the groups, their order and 
   await expect(page.locator('#signinbtn')).toBeEnabled();
   await page.locator('#signinbtn').click();
   await expect(page.locator('#nav button[data-go]').first()).toBeVisible();
+  await partsFor(page, 'compliance');   // Compliance's on-demand parts, so the page is drawn at once
   await page.evaluate(() => {
     T['BLD-breeding_rule.csv'] = [
       { id: 'r1', rule_key: 'fridge.max_c', value: '5', effective_from: '2026-01-01' },
