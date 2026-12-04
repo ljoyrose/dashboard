@@ -42,7 +42,7 @@
     var best = null;
     (rules || []).forEach(function (r) {
       if (r.rule_key !== key || !r.effective_from || r.effective_from > day || (r.to_date && r.to_date < day)) return;
-      if (!best || r.effective_from > best.effective_from) best = r;
+      if (!best || r.effective_from >= best.effective_from) best = r;   // a tie: the later row (same-day change, 4 Dec 2026)
     });
     return best;
   }
@@ -608,7 +608,7 @@
     born = /^\d{4}-\d{2}-\d{2}/.test(born || '') ? String(born).slice(0, 10) : londonDate(born);
     if (!born) return [];
     var best = null, k = 'job.by_age.' + typeKey;
-    (rules || []).forEach(function (r) { if (String(r.rule_key || '').trim() === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from > best.effective_from)) best = r; });
+    (rules || []).forEach(function (r) { if (String(r.rule_key || '').trim() === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
     if (!best) return [];
     var ages = {};
     String(best.value || '').split('|').forEach(function (part) {
