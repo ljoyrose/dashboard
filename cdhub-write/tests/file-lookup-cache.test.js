@@ -226,7 +226,7 @@ test('a file that passed the check is trusted for 10 minutes: the next lookup as
   const env = standardEnv();
   const ttl = ttls(env);
   env.ctx.store_findOne_(T);                              // full check: trusted from now
-  assert.equal(ttl['filetrust:' + T], 600);
+  assert.equal(ttl['filetrust:' + T], 3900);   // 4 Dec 2026, owner: about an hour, matches the hourly warm-up
   let opens = 0;
   const orig = env.ctx.DriveApp.getFileById;
   env.ctx.DriveApp.getFileById = (id) => { opens++; return orig(id); };
@@ -275,4 +275,18 @@ test('the warm-up always runs the full check, even on a trusted file', () => {
   const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
   assert.ok(st.sheetWarnings.some((x) => x.file === A), 'the warm-up saw it: ' + JSON.stringify(st.sheetWarnings));
   assert.equal(env.ctx.FIND_FULL_CHECK_, false, 'and switched the full check off again');
+});
+
+// 4 Dec 2026 (live: the hourly warm-up re-read 18 of 30 lists because each save wrote a lookup list's copy back with a
+// 2-minute life). A save keeps a lookup list's copy as long as the warm-up does; the check settings keep their 10 minutes.
+test('a save keeps a lookup list copy for 6 hours like the warm-up, and the check settings for 10 minutes @regression', () => {
+  const { req } = require('./harness');
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const ttl = ttls(env);
+  const r = JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(req(env, {})) } }).getContent());
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const small = Object.keys(ttl).filter((k) => k.indexOf('small:') === 0);
+  assert.ok(small.length > 0, 'a lookup list copy was kept: ' + JSON.stringify(ttl));
+  small.forEach((k) => assert.equal(ttl[k], 21600, k));
+  assert.equal(env.ctx.store_readSetting_.toString().indexOf('600') > 0, true);   // settings keep their own 10 minutes
 });
