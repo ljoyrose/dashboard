@@ -2399,7 +2399,7 @@ function dogDaysHtml(d){
  if(!m.daily.length&&!m.repeat.length&&!s.notes.length&&!msg) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
  var cal=!open?'':DDAY.view==='year'?BLDJobCal.dogYearHtml(v,d.id,DDAY.key,DDAY.year||v.today.slice(0,4)):BLDJobCal.dogCalHtml(v,d.id,DDAY.key,DDAY.ym||v.today.slice(0,7),DDAY.iso);
- var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,today:v.today,msg:msg&&!msg.atRow?esc(msg.label)+': '+saveHtml(msg.text):'',rowMsg:msg&&msg.atRow?{key:msg.key,html:saveHtml(msg.text)}:null,
+ var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,today:v.today,msg:msg&&!msg.atRow?esc(msg.label)+': '+saveHtml(msg.text):'',rowMsg:msg&&msg.atRow?{key:msg.key,html:saveHtml(msg.text)}:null,evPick:function(k,dg){ return evPickHtml(k,null,k+'|'+dg); },
   state:{view:DJ.mem||djView(),open:DJ.open[d.id]||{},cal:cal,calKey:open||''},
   extra:typeof window.BLDDogJobsExtra==='function'?window.BLDDogJobsExtra:null});   /* another screen's button under a daily line (health check, 2 Dec 2026) */
  var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
@@ -2453,11 +2453,14 @@ async function ddueDone(btn){
   extra.amount=a; }
  /* a room job about dogs: the dog's own room, never "Choose the room" (3 Dec 2026) */
  if(t&&t.target==='area'&&!(d&&d.area_id)){ msg.textContent='This dog has no room yet. Place it first. Nothing was sent.'; return; }
+ var evId=key+'|'+dog;   /* this dog's photos for this job (job evidence, 4 Dec 2026) */
+ if(evStop(key,null,evId)){ msg.textContent='Add a photo first: this job needs one. Nothing was sent.'; return; }
  var plan=BLDJobsView.savePlans(jobsV(), key, [{kind:'dog',id:dog,area_id:(d&&d.area_id)||''}], extra, new Date().toISOString());
  if(plan.error){ msg.textContent=plan.error+' Nothing was sent.'; return; }
  btn.disabled=true;
  var sent=await sendPlans('ddue:'+dog+':'+key, plan.plans, msg);
- DDUE_MSG[dog]={key:key,label:label,text:sent.message,atRow:true};
+ var evSaid=evAfter(key,todayISO(),sent.ids,sent.kept,evId);
+ DDUE_MSG[dog]={key:key,label:label,text:sent.message+evSaid,atRow:true};
  ddueRedraw(dog);
  if(!sent.ok){ var again=document.querySelector('.dc[data-dog="'+CSS.escape(dog)+'"] [data-ddue-done="'+CSS.escape(key)+'"]'); if(again) again.disabled=false; }
 }
@@ -8579,19 +8582,20 @@ function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO(
  if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
  var best=null; rows.forEach(function(r){ if(String(r.type_key||'').trim()!==key||!r.effective_from||r.effective_from>d) return; if(!best||r.effective_from>=best.effective_from) best=r; }); return best; }
 function evMode(key,day){ var P=window.BLDEvidencePhoto; return P&&P.evidenceMode?P.evidenceMode(evType(key,day)):''; }
-function evPickHtml(key,day){ var m=evMode(key,day); return m?BLDEvidencePhoto.pickHtml(key,EV_PICK[key]||[],m,esc):''; }
+/* id: whose photo list (default the job key; a dog card line uses key|dog, so each dog's Done has its own) */
+function evPickHtml(key,day,id){ var m=evMode(key,day); id=id||key; return m?BLDEvidencePhoto.pickHtml(id,EV_PICK[id]||[],m,esc):''; }
 function evRedraw(key){ Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')!==key) return;
  el.outerHTML=BLDEvidencePhoto.pickHtml(key,EV_PICK[key]||[],el.getAttribute('data-ev-mode')||'optional',esc); }); }
 /* Required and none added: say so beside the photo control and do not save. true = stop. */
-function evStop(key,day){ if(evMode(key,day)!=='required'||(EV_PICK[key]||[]).length) return false;
- Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')!==key) return;
+function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')!==id) return;
   var say=el.querySelector('[data-ev-say]'); if(say){ say.className='msg bad ev-say'; say.textContent='Add a photo first: this job needs one.'; } });
  return true; }
 /* After a Done save: ids = the rows saved now, rids = request ids of saves kept on this phone. The photos go to the photo
    outbox and the picker empties. Returns the words to add to the line ('' when there were none). */
-function evAfter(key,day,ids,rids){ var ph=EV_PICK[key]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean);
+function evAfter(key,day,ids,rids,id){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length)) return '';
- delete EV_PICK[key]; evRedraw(key);
+ delete EV_PICK[id]; evRedraw(id);
  ph.forEach(function(p,i){ pqAdd({fromTable:'check_log',ids:ids.slice(),rids:rids.slice(),date:day,file:Object.assign({},p.fields,{name:key+'-'+(i+1)+'.jpg',taken_on:todayLondon(),source:'Job done: '+key})}); });
  var n=ph.length; return ' '+n+' photo'+(n===1?'':'s')+(rids.length?' kept on this phone: '+(n===1?'it goes':'they go')+' with the save.':' on '+(n===1?'its':'their')+' way.'); }
 document.addEventListener('change',function(e){ var t=e.target; if(!(t&&t.matches&&t.matches('input[data-ev-file]'))) return;
