@@ -358,12 +358,20 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     expect(sent.length).toBe(1);
     expect(sent[0]).toMatchObject({ table: 'breeding_rule', action: 'add', fields: { rule_key: 'min_months_between_litters', value: '12', effective_from: '2020-01-01', source: 'licence condition' } });
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('12');
+    // a same-day change is a new row (4 Dec 2026); a date before a later version is refused before sending
     await page.locator('#brKey').selectOption('min_months_between_litters');
     await page.locator('#brVal').fill('18');
     await page.locator('#brFrom').fill('2020-01-01');
     await page.locator('#brSave').click();
-    await expect(page.locator('#brMsg')).toContainText('A change must start after that date.');
-    expect(sent.length).toBe(1);
+    await expect(page.locator('#brMsg')).toHaveText(/^Saved \d\d:\d\d$/);
+    expect(sent.length).toBe(2);
+    await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('18');
+    await page.locator('#brKey').selectOption('min_months_between_litters');
+    await page.locator('#brVal').fill('20');
+    await page.locator('#brFrom').fill('2019-06-01');
+    await page.locator('#brSave').click();
+    await expect(page.locator('#brMsg')).toContainText('A change must start on or after that date.');
+    expect(sent.length).toBe(2);
   });
 });
 

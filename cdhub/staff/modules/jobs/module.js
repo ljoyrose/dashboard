@@ -144,7 +144,7 @@
       function rule(key, typeKey, day) {
         function pick(k) {
           var best = null;
-          rules.forEach(function (r) { if (r.rule_key === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from > best.effective_from)) best = r; });
+          rules.forEach(function (r) { if (r.rule_key === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
           return best ? String(best.value || '').trim() : '';
         }
         return pick(key + '.' + typeKey) || pick(key);

@@ -179,7 +179,7 @@
       var f = t(r.effective_from || r.from_date);
       if (f && f > on) return;
       if (t(r.to_date) && t(r.to_date) < on) return;
-      if (!best || f > t(best.effective_from || best.from_date)) best = r;
+      if (!best || f >= t(best.effective_from || best.from_date)) best = r;
     });
     var n = best ? parseInt(best.value, 10) : NaN;
     return isNaN(n) ? null : n;   // no row = no amber (nothing invented)

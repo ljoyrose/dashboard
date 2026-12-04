@@ -1417,8 +1417,10 @@ var TABLES = {
       // not a column: "yes" keeps a value outside the usual range (overseer 12 Nov 2026: a council may allow it)
       confirm_unusual: { type: 'enum', values: ['yes'] }
     },
-    // the same rule given twice from the same date is a repeat tap
-    dupKey: ['rule_key', 'effective_from'], dupTimeCol: null,
+    // SAME DAY (owner 4 Dec 2026: a setting could not be corrected on the day it was set). The same rule, date, value and end
+    // again is a repeat: answered as saved, nothing written (dupRepeat). A different value from the same date is a new row;
+    // every reader takes the later row on a tie (rows are appended), so the newest change wins from that date.
+    dupKey: ['rule_key', 'effective_from', 'value', 'to_date'], dupTimeCol: null, dupRepeat: true,
     stamp: function (row, ctx) { row.set_at = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       if (row.to_date && row.effective_from && !errors.to_date && !errors.effective_from && row.to_date < row.effective_from) {
@@ -1439,13 +1441,14 @@ var TABLES = {
         }
       }
     },
-    // a new version must start after the latest one already saved for that rule (history is never rewritten)
+    // a new version starts on or after the latest one already saved for that rule (history is never rewritten: a change
+    // dated before a later version is refused; the same date is a same-day change, 4 Dec 2026)
     checkAgainst: function (clean, records, errors) {
       if (errors.rule_key || errors.effective_from) return;
       for (var i = 0; i < records.length; i++) {
         var r = records[i];
-        if (r.rule_key === clean.rule_key && (r.effective_from || '') >= clean.effective_from) {
-          errors.effective_from = 'This rule already has a version from ' + r.effective_from + '. A change must start after that date.';
+        if (r.rule_key === clean.rule_key && (r.effective_from || '') > clean.effective_from) {
+          errors.effective_from = 'This rule already has a version from ' + r.effective_from + '. A change must start on or after that date.';
           return;
         }
       }
