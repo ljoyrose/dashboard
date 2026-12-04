@@ -86,3 +86,37 @@ test('with the zone kept, every second around each clock change gives the same L
   });
   assert.ok(reads <= 1, 'property reads: ' + reads);
 });
+
+// 4 Dec 2026 (harness on 1.5.26: a list of 38 made ~1,900 Utilities.formatDate calls, most from the duplicate check's day
+// comparison). The London day is now worked out in the script; it must be the same day Google gave, so duplicate
+// verdicts across midnight and the clock changes are unchanged.
+test('the London day used by the duplicate check is the same as Google gave, every 10 minutes 2024-2028 and each minute around each clock change', () => {
+  const env = standardEnv();
+  const viaGoogle = (ms) => env.ctx.Utilities.formatDate(new Date(ms), 'Europe/London', 'yyyy-MM-dd');
+  const day = (ms) => env.ctx.todayLondon_(new Date(ms));
+  for (let ms = Date.UTC(2024, 0, 1); ms < Date.UTC(2028, 0, 1); ms += 600000) assert.equal(day(ms), londonIso(ms).slice(0, 10), new Date(ms).toISOString());
+  [Date.UTC(2026, 2, 29, 1), Date.UTC(2026, 9, 25, 1), Date.UTC(2027, 2, 28, 1), Date.UTC(2027, 9, 31, 1)].forEach((c) => {
+    for (let ms = c - 86400000; ms <= c + 86400000; ms += 60000) assert.equal(day(ms), viaGoogle(ms), new Date(ms).toISOString());
+  });
+  assert.equal(env.ctx.dupDay_('2026-07-01T23:30:00+00:00'), '2026-07-02', 'a summer late evening in UTC is the next London day');
+  assert.equal(env.ctx.dupDay_(''), '');
+});
+test('a list save makes no more date-formatting calls out for 38 taps than for 6 @regression', () => {
+  const env = standardEnv({ props: { TABLE_ON_check_type: 'true', TABLE_ON_check_log: 'true' } });
+  const fx = require('./fixtures');
+  const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'];
+  const LOG_H = ['id', 'tenant_id', 'check_type_id', 'area_id', 'subject_id', 'item', 'amount', 'outcome', 'happened_at', 'note', 'taken_at', 'taken_by', 'corrects_id', 'photo', 'how_recorded', 'litter_id', 'note_for_id', 'item_id', 'time_given', 'grant_id', 'counts_due', 'covered_ids', 'exceptions'];
+  const t = env.props.TENANT_ID;
+  env.addFile('BLD-check_type.csv', TYPE_H.join(',') + '\r\n' + TYPE_H.map((h) => ({ id: 'cty-p-1', tenant_id: t, type_key: 'round.presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'test' }[h] || '')).join(',') + '\r\n');
+  env.addFile('BLD-check_log.csv', fx.headerOnly(LOG_H));
+  const post = (b) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(b) } }).getContent());
+  const list = (tag, n) => ({ v: 1, request_id: 'r-dl-' + tag + '-01', code: env.codes.staff, action: 'add_many', items: Array.from({ length: n }, (x, i) => ({ request_id: 'r-dl-' + tag + '-' + String(i).padStart(4, '0'), table: 'check_log', fields: { check_type_id: 'cty-p-1', area_id: 'area-t1', subject_id: 'sub-test-a', item: 'pretend-' + tag + '-' + i, outcome: 'recorded', happened_at: new Date(env.nowMs).toISOString(), how_recorded: 'tapped' } })) });
+  let calls = 0;
+  const orig = env.ctx.Utilities.formatDate;
+  env.ctx.Utilities.formatDate = function (d, tz, p) { if (p === 'yyyy-MM-dd') calls++; return orig.call(this, d, tz, p); };
+  const a = post(list('six', 6)); assert.equal(a.ok, true, JSON.stringify(a));
+  const six = calls; calls = 0;
+  const b = post(list('many', 38)); assert.equal(b.ok, true, JSON.stringify(b));
+  b.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  assert.ok(calls <= six, 'day formatting calls: 38 taps ' + calls + ', 6 taps ' + six);
+});
