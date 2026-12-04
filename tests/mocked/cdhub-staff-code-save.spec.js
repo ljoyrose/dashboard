@@ -440,7 +440,7 @@ const CODE_KEYS = ['cdhub.sink.code', 'cdhub.staff.code', 'bld.staffCode', 'bld.
 test('owner device: the saving card shows no staff code box, says why, keeps no code from Use these, and can forget a kept one @regression', async ({ page, guard }) => {
   await openWithKeys(page, guard, { 'cdhub.google.saves': '1', 'cdhub.sink.code': CODE });
   const box = page.locator('#sinkcard');
-  await expect(box.locator('[data-owner-no-code]')).toHaveText('You are signed in as the owner, so this device saves as you and a staff code is not used here. To see the staff view, open the staff page on a staff phone.');
+  await expect(box.locator('[data-owner-no-code]')).toHaveText('Saves as you. Staff codes are not used here.');   // 4 Dec 2026: short and plain
   await expect(page.locator('#sinkcode')).toHaveCount(0);
   await expect(box.locator('[data-owner-code-kept]')).toContainText('A staff code is also kept on this device.');
 
