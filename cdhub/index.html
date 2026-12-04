@@ -4244,7 +4244,7 @@ async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
  var dog=inp.getAttribute('data-gal-add')||'', tb=galTable(inp.getAttribute('data-gal-table')), say=function(t){ gallerySay(dog,t,tb); };
  if(!TOKEN){ say('Sign in to add a photo.'); return; }
  var g=await sinkGate();
- if(!g.ok){ say(g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Could not reach the save script. Nothing was saved.'); return; }
+ if(!g.ok){ say(g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Not saved: no connection. Try again.'); return; }
  galleryAddBusy(dog,true,tb);
  try{
   var src=await getSrc();
@@ -5105,7 +5105,7 @@ async function photoSave(inp,getSrc,was){
  var id=inp.getAttribute('data-dog-photo')||'';
  if(!TOKEN){ photoMsg(inp,'Sign in to add a photo.'); return; }
  var g=await sinkGate();
- if(!g.ok){ photoMsg(inp, g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Could not reach the save script. Nothing was saved.'); return; }
+ if(!g.ok){ photoMsg(inp, g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Not saved: no connection. Try again.'); return; }
  photoMsg(inp,'');
  photoBusy(inp,true);
  try{
@@ -5127,7 +5127,7 @@ async function photoSave(inp,getSrc,was){
 async function photoSaveMany(inp,files){
  var id=inp.getAttribute('data-dog-photo')||'';
  var g=await sinkGate();
- if(!g.ok){ photoMsg(inp, g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Could not reach the save script. Nothing was saved.'); return; }
+ if(!g.ok){ photoMsg(inp, g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Not saved: no connection. Try again.'); return; }
  photoBusy(inp,true);
  var ok=0, mainSet=false, failed=[];
  for(var i=0;i<files.length;i++){
@@ -6625,10 +6625,7 @@ function forgetHere(){ STAFF_MEM='';
  [SINK_URL_KEY,SINK_CODE_KEY,STAFF_KEEP_KEY,SAVE_KEEP_KEY].forEach(function(k){ sinkSet(k,''); });
  setOffHere(true); }
 /* One line on the panel that says what this device holds. It never shows the code, only whether one is kept. */
-function deviceLine(){ var app=false; try{ app=!!((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true); }catch(e){}
- var yn=function(b){ return b?'yes':'no'; };
- /* plain words (the owner 17 Nov 2026, "yes all") */
- return 'On this device: '+(app?'opened as an app':'opened in the browser')+' \u00b7 '+(codeKept()?'your code is remembered':'no code remembered')+' \u00b7 '+(SINK_RE.test(sinkGet(SINK_URL_KEY))?'saving is set up':'saving is not set up yet'); }
+function deviceLine(){ return SINK_RE.test(sinkGet(SINK_URL_KEY))?'':'Saving is not set up on this device.'; }   /* 4 Dec 2026: only what to know; the card heading already says on or off */
 function askStaffCode(force){
  var have=force?'':staffCodeNow(); if(have) return Promise.resolve(have);
  if(STAFF_ASK) return STAFF_ASK;
@@ -6700,7 +6697,7 @@ var HUB_OWNER_SIGNIN_MSG='Your Google sign-in has ended. Sign in again to save a
 async function sinkGate(){
  await saveUrlLoad();   /* the Drive address first (read once per page) */
  var url=sinkGet(SINK_URL_KEY);
- if(!SINK_RE.test(url)) return {ok:false,code:'UNREACHABLE',message:'Could not reach the save script. Nothing is known to be saved.'};
+ if(!SINK_RE.test(url)) return {ok:false,code:'UNREACHABLE',message:'no connection. Try again.'};
  var gt=sinkGoogle();
  if(gt){ hubOwnerAskClose(); return {ok:true,url:url,code:staffCodeNow(),google:gt}; }   /* signed in: unchanged (the script uses Google; a code it falls back to is named on the top line) */
  if(hubOwnerDevice()&&!STAFF_TYPED) return {ok:false,code:'NO_CODE',owner:true,message:HUB_OWNER_SIGNIN_MSG};
@@ -6812,7 +6809,7 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
  var gone=function(){ if(live){ var i=SINK_LIVE.indexOf(live); if(i>=0) SINK_LIVE.splice(i,1); } };
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
-   function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'Could not reach the save script. Nothing is known to be saved: check your connection and try again.'}; }); }
+   function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'no connection. Try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026: the owner's round showed "Could not reach the save script" for most rooms, yet the
    script ran every save that reached it without an error. The others waited their turn behind 13-99 s saves and were
@@ -7708,13 +7705,14 @@ function sinkCard(){
  var hideCode=owner||(goog&&!remembered);
  return '<div class="card '+(on?'acc5':'acc2')+'" id="sinkcard"><h4>Saving on this device: '+(on?'on':'off')+'</h4>'
   +(!on&&!goog&&urlSet?'<p class="mut">The save address is already on this phone: type your staff code and tap Use these.</p>':'')
-  +(owner?'<p class="mut" data-owner-no-code>'+OWNER_NO_CODE_MSG+'</p>':goog?'<p class="mut">Signed in as the owner. A staff code is not needed.</p>':'')
+  +(owner?'<p class="mut" data-owner-no-code>'+OWNER_NO_CODE_MSG+'</p>':'')
   +(owner&&remembered?'<p class="mut" data-owner-code-kept>A staff code is also kept on this device. It is not used while you are signed in. <button type="button" class="btn" id="sinkforgetcode">Forget the staff code here</button></p>':'')
-  +'<p class="mut" data-device-line>'+deviceLine()+'</p>'+sinkUrlOldLine()
+  +sinkUrlOldLine()
   +'<div class="filt"><input id="sinkurl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/\u2026/exec" aria-label="Save script address" value="'+esc(sinkGet(SINK_URL_KEY))+'"'+(urlSet?' hidden style="display:none"':'')+'>'
   +(hideCode?'':'<input id="sinkcode" type="password" autocomplete="off" placeholder="your staff code" aria-label="Your staff code" value="'+(remembered?'\u2022\u2022\u2022\u2022\u2022\u2022':'')+'">')
   +(owner&&urlSet?'':'<button type="button" class="btn" id="sinkon">Use these</button> ')+'<button type="button" class="btn" id="sinkoff">Switch off here</button>'
-  +'<span class="mut" id="sinkmsg" role="status"></span></div></div>';
+  +'<span class="mut" id="sinkmsg" role="status"></span></div>'
+  +(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'</div>';   /* a side note: last */
 }
 /* Decide: the records waiting on the owner, each with one action. A medicine ask shows the record; anything else opens Do at that item. */
 function pageDecide(){
@@ -9687,7 +9685,7 @@ function goBody(id,push){
    var codeEl=document.getElementById('sinkcode');
    var u=(document.getElementById('sinkurl').value||'').trim(), c=codeEl?(codeEl.value||''):'', m=document.getElementById('sinkmsg');
    if(!u) u=sinkGet(SINK_URL_KEY);
-   if(!SINK_RE.test(u)){ m.textContent='That is not a save script address (it ends in /exec).'; return; }
+   if(!SINK_RE.test(u)){ m.textContent='That address is not right. Copy it again.'; return; }
    setOffHere(false);
    c=String(c).trim();
    /* An owner card (no code box) never keeps a staff code; its own line says why. A card drawn
