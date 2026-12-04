@@ -16,7 +16,7 @@
 //         "name of dog is tiny", "Cooper page doesn't even have his photo"). On where asked ({subject: true})
 //   dead  a status chip with a count or a flag (3 late, 1 due, missing, not yet, 2 of 5) that is not a button or link and
 //         sits in none: it must open the place to fix it (4 Dec 2026). On where asked ({dead: true}): CD Hub
-//   help  at most one help line (.help, [data-help]) shown per view, 20 words or fewer; no shown sentence names a file, table,
+//   help  at most one help line (.help, [data-help]) shown under each heading, 20 words or fewer; no shown sentence names a file, table,
 //         column or script (4 Dec 2026, the owner: "many sentences are not needed, others nonsense"). On where asked ({help: true})
 //   meta  a side note marked data-meta (as-of time, version, source, record checks) sits after the view's first main
 //         content (list, table, form, card) (4 Dec 2026, the owner: "a side note, not top of page"). On where asked ({meta: true})
@@ -183,8 +183,15 @@ function usabilityInPage(rootSel, opts) {
     add('dead', el, 'a status chip that opens nothing');
   });
   if (opts && opts.help) {
+    // one help line per heading: a view with folds (Compliance) has one under each fold's heading
+    const per = new Map(); let head = null;
+    root.querySelectorAll('h1, h2, h3, h4, summary, .help, [data-help]').forEach((e) => {
+      if (!e.matches('.help, [data-help]')) { head = e; return; }
+      if (!shown(e) || !(e.innerText || '').trim()) return;
+      const n = (per.get(head) || 0) + 1; per.set(head, n);
+      if (n === 2) add('help', e, '2 help lines under one heading');
+    });
     const helps = Array.from(root.querySelectorAll('.help, [data-help]')).filter((e) => shown(e) && (e.innerText || '').trim());
-    if (helps.length > 1) add('help', helps[1], helps.length + ' help lines in one view');
     helps.forEach((e) => { const n = (e.innerText || '').trim().split(/\s+/).length; if (n > 20) add('help', e, n + ' words'); });
     const INTERNAL = /\bBLD-|\.csv\b|\bsave script\b|\bcolumns?\b|\b[a-z]+_[a-z_]+\b|\b[a-z]+\.[a-z_]+\.[a-z_<>]+\b/;
     root.querySelectorAll('p, li, small, .mut, [role="status"]').forEach((e) => {

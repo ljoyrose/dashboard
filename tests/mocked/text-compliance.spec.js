@@ -13,7 +13,8 @@ test('the help and meta rules find a second help line, a long one, an internal w
   await page.setContent('<!doctype html><html><body></body></html>');
   const run = (html) => page.evaluate(([h, u]) => { const d = document.createElement('div'); d.id = 'zz'; d.innerHTML = h; document.body.appendChild(d); const out = (0, eval)('(' + u + ')')('#zz', { help: true, meta: true }); d.remove(); return out.filter((o) => o.rule === 'help' || o.rule === 'meta').map((o) => o.rule + ': ' + o.got); }, [html, U]);
   expect(await run('<p class="help">One short line.</p><ul><li>a</li><li>b</li><li>c</li></ul><p data-meta>As of 09:30</p>')).toEqual([]);
-  expect(await run('<p class="help">One.</p><p class="help">Two.</p>')).toEqual(['help: 2 help lines in one view']);
+  expect(await run('<p class="help">One.</p><p class="help">Two.</p>')).toEqual(['help: 2 help lines under one heading']);
+  expect(await run('<h3>Fold A</h3><p class="help">One.</p><h3>Fold B</h3><p class="help">Two.</p>')).toEqual([]);   // one under each heading
   expect(await run('<p class="help">' + 'word '.repeat(21) + '</p>')).toEqual(['help: 21 words']);
   expect(await run('<p class="mut">Add rows compliance.calendar.job in the BLD-rule sheet.</p>')).toEqual([expect.stringMatching(/^help: internal word/)]);
   expect(await run('<p data-meta>As of 09:30</p><ul style="display:block;height:60px"><li>a</li></ul>')).toEqual(['meta: above ul']);

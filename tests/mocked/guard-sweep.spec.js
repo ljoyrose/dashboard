@@ -9,7 +9,8 @@ const { usabilityInPage } = require('../support/usability-guard');
 const test = base.test.extend({ world: async ({}, use) => use(c27.install(buildWorld())) });
 const { expect } = base;
 const U = usabilityInPage.toString();
-const findings = (page, root) => page.evaluate(`(${U})('${root}', {help: true, meta: true})`)
+/* the help lines are measured as shown: the owner's "show help" setting puts the show-help class on the page */
+const findings = (page, root) => page.evaluate(() => document.documentElement.classList.add('show-help')).then(() => page.evaluate(`(${U})('${root}', {help: true, meta: true})`))
   .then((out) => out.filter((o) => o.rule === 'help' || o.rule === 'meta').map((o) => o.rule + ': ' + o.el + ' "' + o.text + '": ' + o.got));
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -19,11 +20,13 @@ test('hub views keep one short help line with no internal words, and side notes 
   await page.goto('cdhub/');
   await page.locator('#signinbtn').click();
   await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait', null, { timeout: 20000 });
+  const all = [];
   for (const view of ['round', 'dogs', 'items', 'sops', 'outstanding', 'compliance']) {
     await page.evaluate((v) => { history.replaceState(null, '', '#/' + v); go(v, false); }, view);
     await page.waitForTimeout(200);
-    expect(await findings(page, '#main'), view).toEqual([]);
+    (await findings(page, '#main')).forEach((f) => all.push(view + ' ' + f));
   }
+  expect(all).toEqual([]);
 });
 
 test('staff views keep one short help line with no internal words, and side notes after the main content @regression', async ({ page, allowedConsole }) => {
@@ -48,7 +51,7 @@ test('the sweep catches a long help line, an internal word and a side note above
   await page.waitForTimeout(200);
   await page.evaluate(() => {
     const m = document.getElementById('main');
-    m.insertAdjacentHTML('afterbegin', '<p class="mut" data-meta>As of 09:30</p><p data-help>one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone</p><p class="mut">Read from BLD-subject.csv</p>');
+    m.insertAdjacentHTML('afterbegin', '<p class="mut" data-meta>As of 09:30</p><p class="help">one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone</p><p class="mut">Read from BLD-subject.csv</p>');
   });
   const got = (await findings(page, '#main')).join('\n');
   expect(got).toMatch(/help: .*21 words/);
