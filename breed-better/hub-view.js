@@ -815,7 +815,7 @@
     var files = v.certFiles(table, id) || [];
     return '<div class="card" data-bb-cert="' + esc(table + ':' + id) + '"><h4 class="bb-h">Certificate</h4>'
       + (files.length ? '<ul class="bb-certs">' + files.map(function (f) {
-        return '<li>' + esc(f.name || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '') + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
+        return '<li>' + esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '') + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No certificate kept with this record yet.</p>')
       + (v.certOffer && v.canWrite && v.canWrite() ? '<button type="button" class="bb-src" data-bb-cert-add="' + esc(table) + '" data-bb-cert-id="' + esc(id) + '">Add certificate</button><div data-bb-cert-host></div>' : '')
       + '</div>';
