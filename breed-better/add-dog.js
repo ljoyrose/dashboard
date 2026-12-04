@@ -11,7 +11,8 @@
  *     enrol(subjectId, schemeId, fromDate)    -> Promise
  *     photoUrl(photo)                         -> optional, a picture address for a candidate's photo cell
  *   }
- *   opts = { mode: 'pick' | 'new', schemeId, today, litterId, damName }
+ *   opts = { mode: 'pick' | 'new', schemeId, today, litterId, damName, words }
+ *   words = { one, young, group }: the owner's species words; missing ones are the neutral animal, young, birth group
  *
  * Picking an existing animal links its record, so its photo (the subject's photo cell) comes with it. Nothing is copied.
  */
@@ -45,9 +46,10 @@
     state = state || {};
     var can = !!(adapter && adapter.canWrite && adapter.canWrite());
     var mode = state.mode || opts.mode || 'new';
+    var w = opts.words || {}, one = t(w.one) || 'animal', young = t(w.young) || 'young', group = t(w.group) || 'birth group';
     var tabs = adapter.listCandidates ? '<div class="bb-filt" role="group" aria-label="How">'
       + '<button type="button" class="bb-f" data-ad-mode="pick" aria-pressed="' + (mode === 'pick') + '">Already on file</button>'
-      + '<button type="button" class="bb-f" data-ad-mode="new" aria-pressed="' + (mode === 'new') + '">New ' + (opts.litterId ? 'pup' : 'dog') + '</button></div>' : '';
+      + '<button type="button" class="bb-f" data-ad-mode="new" aria-pressed="' + (mode === 'new') + '">' + esc('New ' + (opts.litterId ? young : one)) + '</button></div>' : '';
     var out = '<div class="card bb-add" data-ad-root="1">' + tabs;
     if (state.done) return out + '<p class="bb-strong">✓ ' + esc(state.done) + '</p></div>';
     if (mode === 'pick') {
@@ -62,7 +64,7 @@
     } else {
       var f = state.fields || {}, er = state.errors || {}, sp = (adapter.species && adapter.species()) || [];
       var cur = sp.filter(function (s) { return s.id === f.species; })[0] || sp[0] || { sexes: [] };
-      if (opts.litterId) out += '<p class="bb-pts">Pup from ' + esc(opts.damName || 'this litter') + '.</p>';
+      if (opts.litterId) out += '<p class="bb-pts">' + esc(young.charAt(0).toUpperCase() + young.slice(1) + ' from ' + (opts.damName || 'this ' + group) + '.') + '</p>';
       out += field('adSpecies', 'Species', '<select id="adSpecies" data-ad-f="species">' + sp.map(function (s) {
           return '<option value="' + esc(s.id) + '"' + (s === cur ? ' selected' : '') + '>' + esc(s.name) + '</option>';
         }).join('') + '</select>', er.species)
@@ -73,7 +75,7 @@
         + (adapter.kinds ? field('adKind', 'Kind', '<select id="adKind" data-ad-f="kind">' + adapter.kinds().map(function (x) {
           return '<option' + (f.kind === x ? ' selected' : '') + '>' + esc(x) + '</option>';
         }).join('') + '</select>') : '')
-        + field('adDob', 'DOB', '<input id="adDob" type="date" data-ad-f="dob" value="' + esc(f.dob) + '">', er.dob)
+        + field('adDob', 'Date of birth', '<input id="adDob" type="date" data-ad-f="dob" value="' + esc(f.dob) + '">', er.dob)
         + field('adColour', 'Colour', '<input id="adColour" data-ad-f="colour" value="' + esc(f.colour) + '">')
         + field('adChip', 'Chip', '<input id="adChip" data-ad-f="chip" inputmode="numeric" value="' + esc(f.chip) + '">')
         + field('adPhoto', 'Photo', '<input id="adPhoto" type="file" accept="image/*" data-ad-photo="1">');

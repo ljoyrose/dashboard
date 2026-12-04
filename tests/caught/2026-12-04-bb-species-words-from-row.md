@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The species words must come only from the owner's own species row | node test in tests/breed-better/no-dog-words.test.js: with the owner species row, the same screens use her words (Dogs, pups), and only from that row @regression |

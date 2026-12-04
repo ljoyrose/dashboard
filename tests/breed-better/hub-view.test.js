@@ -35,7 +35,7 @@ test('with no enrolment rows the page says not set up', () => {
 
 test('a draft scheme scores nothing and says so', () => {
   const v = { T: tables({ 'BLD-score_scheme.csv': [{ id: 's1', status: 'draft', effective_from: '2026-01-01' }] }), today: '2026-06-04', esc };
-  assert.match(View.page(v), /No active scheme/);
+  assert.match(View.page(v), /An enrolled animal has no scheme in use\./);
 });
 
 test('dates read like 2 Mar 2026', () => {
@@ -153,7 +153,7 @@ test('a later version of the enrolled scheme takes over on its own date; old rec
   assert.equal(later.byId.a1.scheme_id, 's2');
   assert.equal(later.byId.a1.gate_result, 'pass');
   assert.equal(later.byId.a1.lines[0].rules_then, true);
-  assert.match(View.lineHtml({ esc }, later.byId.a1.lines[0]), /rules then/);
+  assert.match(View.lineHtml({ esc }, later.byId.a1.lines[0]), /rules of that date/);
 });
 
 /* Mock-up screens (12 Nov 2026): list row, Information fold, verdict box, must-pass star */
@@ -309,7 +309,7 @@ test('More offers the per-puppy calculator', () => {
   View.setTab('dna');
   const html = View.page({ T, today: '2026-08-10', esc });
   View.setTab('dogs');
-  assert.match(html, /Probability per puppy[\s\S]*TESTR/);
+  assert.match(html, /Chances per young[\s\S]*TESTR/);
 });
 
 test('a band colour may be a kit word or a #hex; anything else is the line grey', () => {
@@ -464,7 +464,9 @@ test('with no age_group rows, the two age groups come from the existing adult-ag
   const T = { 'BLD-breeding_rule.csv': [R('dog.adult_from_months', '9', '2020-01-01'), R('dog.adult_from_months', '6', '2025-01-01'),
     R('dog.adult_from_months', '12', '2027-01-01')] };
   const g = View.ageGroups(T, '2026-11-15');
-  assert.deepEqual(g.map((x) => [x.key, x.label, x.from, x.to]), [['puppy', 'Puppy', 0, 6], ['adult', 'Adult', 6, Infinity]]);
+  assert.deepEqual(g.map((x) => [x.key, x.label, x.from, x.to]), [['puppy', 'Young', 0, 6], ['adult', 'Adult', 6, Infinity]]);   // the neutral word
+  T['BLD-species.csv'] = [{ id: 'sp-x', common_name: 'Example', young_word: 'kid' }];
+  assert.equal(View.ageGroups(T, '2026-11-15')[0].label, 'Kid');   // the owner's own species row names the young
   assert.equal(View.inAge(g[0], '2026-05-16', '2026-11-15'), true);   // 5 months
   assert.equal(View.inAge(g[1], '2026-05-15', '2026-11-15'), true);   // 6 months: adult
   assert.deepEqual(View.ageGroups(T, '2024-06-01').map((x) => x.to), [9, Infinity]);   // the rule in force that day

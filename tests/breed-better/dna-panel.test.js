@@ -42,7 +42,7 @@ test('results are worst first, with the marker row words; an unknown marker says
   const html = Dna.card(T, 'a1', esc);
   assert.match(html, /1 Clear[\s\S]*1 Carrier[\s\S]*1 Affected or at risk/);
   assert.match(html, /N\/r: carrier · 2 Mar 2026 · Lab A/);
-  assert.match(html, /test not in the marker list/);
+  assert.match(html, /test not set up/);
   assert.equal(Dna.card(T, 'a3', esc), '');
 });
 
