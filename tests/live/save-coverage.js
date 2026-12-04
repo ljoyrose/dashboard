@@ -76,7 +76,7 @@ const actions = {
   grant_end: 'cdhub-visits › End now needs a reason, sends grant_end',
   grant_type_save: 'cdhub-visits › no types yet: a suggestion fills the form; Save sends a dated row',
   grant_extend: 'cdhub-visits › Extend needs a reason and a later end, sends grant_extend',
-  score_save: { none: 'switched off live (TABLE_ON_score_assessment) and no test drives Save score yet', owner: 'owner (switch) / save audit follow-up' },
+  score_save: 'bb-save-score-switch › Save score can be pressed once saving scores is switched on',   // switched off live (TABLE_ON_score_assessment) until the owner says go; the button waits for it
   card_add: { none: 'no page sends it', owner: 'unowned' },
   subject_create: 'cdhub-litter-add-pup › Add pup on a litter card',
   subject_link: { none: 'no page sends it', owner: 'unowned' },

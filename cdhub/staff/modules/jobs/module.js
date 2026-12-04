@@ -53,7 +53,11 @@
     var box = c.save.outbox;
     PO = BLDPhotoOutbox.create({ db: 'staff-photo-outbox',
       send: { fileAdd: function (f, rid) { return c.save.act('file_add', f, rid); }, linkAdd: function (f, rid) { return c.save.linkAdd(f, rid); } },
-      inBox: function (rid) { return box.has ? box.has(rid) : true; } });
+      inBox: function (rid) { return box.has ? box.has(rid) : true; },
+      /* a save waiting for the owner's approval: is its row in the records yet? (read that day's rows, fresh) */
+      rowThere: function (table, id, day) {
+        return c.save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) { return r && r.ok ? (r.rows || []).some(function (x) { return x.id === id; }) : null; }, function () { return null; });
+      } });
     if (box.onDelivered) box.onDelivered(function (item, j) {
       if (!item || !item.body || item.body.table !== 'check_log') return;
       var r = (j && j.result) || {}; PO.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
@@ -364,7 +368,8 @@
           var recIds = dogs.length ? (real ? r.ids.slice() : []) : (r.id ? [r.id] : []);
           if (paper && recIds.length && r.status !== 'queued') diaryPhoto(job, recIds, BLDDue.londonDate(entry.happened_at) || today);
           var evSaid = '';
-          if (evPh.length) evSaid = r.status === 'queued' ? 'Photos not sent yet: this save waits for approval. They stay here; add them again once it is approved.'
+          if (evPh.length) evSaid = r.status === 'queued'
+            ? evSend(t, evPh, [], [], (r.ids && r.ids.length ? r.ids : (r.id ? [r.id] : [])).map(function (id) { return { table: 'check_log', id: id, day: today }; }))
             : evSend(t, evPh, r.ids && r.ids.length ? r.ids.slice() : (r.id ? [r.id] : []), []);
           var left = r.left_out ? r.left_out.isolation + r.left_out.no_room + r.left_out.off_site + r.left_out.repeat : 0;
           kept[job.type_key] = true;   // stays on today's list with its tick, not gone without a trace
@@ -377,12 +382,14 @@
       /* After a Done, offer a photo. The record is already saved; the photo is optional and joins each saved row
          (one per dog) as evidence. Switch: rule rows job.done_photo(.<type_key>), default on. */
       /* the picked photos go to the photo outbox: ids = rows saved now, rids = saves kept on this phone */
-      function evSend(t, ph, ids, rids) {
-        var po = photoOutbox(c), n = ph.length;
-        if (!po || (!ids.length && !rids.length)) return n + ' photo' + (n === 1 ? '' : 's') + ' not sent: add ' + (n === 1 ? 'it' : 'them') + ' again from the records.';
-        ph.forEach(function (p, i) { po.add({ fromTable: 'check_log', ids: ids, rids: rids, date: today, file: Object.assign({}, p.fields, { name: t.type_key + '-' + (i + 1) + '.jpg' }) }); });
+      function evSend(t, ph, ids, rids, awaits) {
+        var po = photoOutbox(c), n = ph.length; awaits = awaits || [];
+        if (!po || (!ids.length && !rids.length && !awaits.length)) return n + ' photo' + (n === 1 ? '' : 's') + ' not sent: they stay here; press Done again or add them from the records.';
+        ph.forEach(function (p, i) { po.add({ fromTable: 'check_log', ids: ids, rids: rids, awaits: awaits, date: today, file: Object.assign({}, p.fields, { name: t.type_key + '-' + (i + 1) + '.jpg' }) }); });
         delete EVP[t.type_key];
-        return n + ' photo' + (n === 1 ? '' : 's') + (rids.length ? ' kept on this phone: ' + (n === 1 ? 'it goes' : 'they go') + ' with the save.' : ' on ' + (n === 1 ? 'its' : 'their') + ' way.');
+        var w = n + ' photo' + (n === 1 ? '' : 's');
+        if (awaits.length) return w + ' kept on this phone: ' + (n === 1 ? 'it joins' : 'they join') + ' the record once the owner approves it.';
+        return w + (rids.length ? ' kept on this phone: ' + (n === 1 ? 'it goes' : 'they go') + ' with the save.' : ' on ' + (n === 1 ? 'its' : 'their') + ' way.');
       }
       function donePhoto(job, t, entry, r) {
         var P = window.BLDEvidencePhoto;

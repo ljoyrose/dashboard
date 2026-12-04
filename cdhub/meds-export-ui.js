@@ -263,7 +263,7 @@
     }).join('');
     var atts = fl.atts.length ? '<h2>Attachments</h2><ul class="att">' + fl.atts.map(function (x, i) {
       var link = drive(x.f);
-      return '<li>A' + (i + 1) + ' ' + esc(x.f.name || 'file') + (x.date ? ', ' + esc(x.date) : '') + (x.f.mime ? ', ' + esc(x.f.mime === 'application/pdf' ? 'PDF' : x.f.mime) : '')
+      return '<li>A' + (i + 1) + ' ' + esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(x.f.name) : x.f.name) || 'file') + (x.date ? ', ' + esc(x.date) : '') + (x.f.mime ? ', ' + esc(x.f.mime === 'application/pdf' ? 'PDF' : x.f.mime) : '')
         + (link ? ': <a href="' + esc(link) + '">open in Drive</a>' : '') + (forPack || S.att === 'files' ? ' · in the ZIP as ' + esc(nm.atts[i]) : '') + '</li>';
     }).join('') + '</ul>' : '';
     var filters = [oneDog ? dogN : 'All dogs', (S.from || 'start') + ' to ' + (S.to || S.today), S.changes ? 'removed and amended shown' : 'removed and amended left out',
