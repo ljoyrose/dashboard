@@ -321,8 +321,8 @@ test('the dog page has Back, Previous and Next in list order, and the logo heade
   View.open('a1');
   const html = View.page({ T: tables(), today: '2026-06-14', esc });
   assert.match(html, /class="bb-top"><img class="bb-logo"/);
-  assert.match(html, /data-bb-open="" disabled>.*Previous/);
-  assert.match(html, /data-bb-open="a2" aria-label="Next: Beta">Next/);
+  assert.match(html, /data-bb-open="" aria-label="Previous" disabled>/);   // 4 Dec 2026: previous and next are compact icon buttons
+  assert.match(html, /data-bb-open="a2" aria-label="Next: Beta">/);
   assert.match(html, /1 of 2/);
   View.open('');
 });

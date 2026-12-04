@@ -168,7 +168,7 @@ test('every tab has its own address; an animal id alone opens its Score tab', ()
 test('the Score tab with no animal chosen opens the first in the list; the tabs stay on an animal page', () => {
   View.setState({ dog: '', tab: 'score' });
   const html = View.page(v());
-  assert.match(html, /<div class="bb-head"><h3>Test Dog A<\/h3>/);
+  assert.match(html, /<div class="bb-head bb-dhead" data-subject-head>[\s\S]*?<h3 class="bb-dname" data-subject>Test Dog A<\/h3>/);   // 4 Dec 2026: the photo and the name head the page
   assert.match(html, /<nav class="bb-tabs"[\s\S]*data-bb-tab="score" data-go="breed\/score\.f1" aria-current="page"/);
   View.open('');
 });

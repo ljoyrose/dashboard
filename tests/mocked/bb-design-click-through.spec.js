@@ -422,3 +422,40 @@ photoTest('the Breed Better list and Information show the dog card main photo, n
   await expect(page.locator('#bbRoot .bb-infobox img[data-photo-id]')).toHaveAttribute('data-photo-id', MAIN);
   await expect(page.locator('#bbRoot img[data-photo-id="' + OLD + '"]')).toHaveCount(0);
 });
+
+/* THE DOG PAGE HEADER (4 Dec 2026: the name was the least visible thing and there was no photo). The dog card main photo
+   sits large beside the name, which is the page heading; sex and age under it; the verdict and the score on one line;
+   previous and next are icon buttons. */
+photoTest('Breed Better dog page header shows the main photo large, the name as the heading, sex and age, verdict and score @regression', async ({ page }) => {
+  await openBB(page);
+  await page.evaluate((main) => {
+    T['BLD-files.csv'] = (T['BLD-files.csv'] || []).concat([{ id: 'fil-pretend-main', kind: 'photo', drive_file_id: main }]);
+    T['BLD-links.csv'] = (T['BLD-links.csv'] || []).concat([{ id: 'lnk-pretend-main', from_table: 'subject', from_id: 'sub-test-dog-1', role: 'main', to_table: 'files', to_id: 'fil-pretend-main', from_date: '2026-01-01' }]);
+  }, MAIN);
+  await page.goto('cdhub/#/breed/score.sub-test-dog-1');
+  const head = page.locator('#bbRoot [data-subject-head]');
+  await expect(head.locator('img[data-photo-id]')).toHaveAttribute('data-photo-id', MAIN);
+  const box = await head.locator('.bb-dpic').boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(88);
+  const name = head.locator('h3[data-subject]');
+  const nameText = (await name.textContent()).trim();
+  expect(nameText.length).toBeGreaterThan(0);
+  expect(await name.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight])).toEqual(['18px', '600']);
+  await expect(head.locator('.bb-dsub')).toContainText(/(Male|Female)/);
+  await expect(head.locator('.bb-dscore .bb-v')).toHaveCount(1);
+  await expect(head.locator('.bb-dscore')).toContainText(/\d+ of \d+/);
+  const steps = page.locator('#bbRoot .bb-nav .bb-pn button');
+  await expect(steps.first()).toHaveAttribute('aria-label', /^Previous/);
+  await expect(steps.last()).toHaveAttribute('aria-label', /^Next/);
+  expect(((await steps.first().textContent()) || '').trim()).toBe('');
+});
+
+photoTest('Breed Better dog page with no photo offers Add photo, which opens the dog card photo menu @regression', async ({ page }) => {
+  await openBB(page, '#/breed/score.sub-test-dog-2');
+  const add = page.locator('#bbRoot [data-subject-head] [data-bb-photo]');
+  await expect(add).toContainText('Add photo');
+  await add.click();
+  const card = page.locator('article.dc[data-dog="sub-test-dog-2"]');
+  await expect(card.locator('[data-photo-menu]')).toBeVisible();
+  await expect(card.locator('[data-photo-open]')).toHaveAttribute('aria-expanded', 'true');
+});
