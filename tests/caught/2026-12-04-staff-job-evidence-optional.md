@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The staff Jobs board could not take photos as evidence at a Done, only one optional photo after it | "Staff jobs: an optional job takes several photos by its Done, each kept and joined to the saved row; no evidence setting, no photo step @regression @live" (tests/mocked/staff-job-evidence.spec.js) |

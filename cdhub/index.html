@@ -711,6 +711,8 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
 .ddue .btn,.ddue input,.djobs .btn,.djobs .ddue-in input,.job-amt{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input,.djobs .ddue-in input,.job-amt{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
 /* SOP card list (4 Dec 2026): 44px rows and 8px gaps on every screen; the status sits beside the button */
+button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--house-btn);min-height:var(--house-btn);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}   /* a count that opens its list is a tap (4 Dec 2026) */
+.sopjobs>.dcs-row>button.pill[data-goto]{margin-left:auto}   /* the count sits at the row's end, the same place on every job (4 Dec 2026) */
 .sop-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sop-bar .find{min-height:44px;flex:1 1 10em;min-width:0}
 .sop-ticks{display:flex;flex-direction:column;gap:8px;margin:8px 0}.sop-ticks>.dcs-row{min-height:44px;gap:8px}.sop-ticks>label.dcs-row{cursor:pointer}
 .sop-ticks>[hidden]{display:none}.sop-done{color:var(--muted)}.sop-msg{flex:1 1 12em;min-width:0}
@@ -723,6 +725,14 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dj-seg button{flex:1;min-height:44px;border:0;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
 .dj-seg button[aria-pressed="true"]{background:var(--sel-fill);font-weight:600}
 .dj-seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+/* 4 Dec 2026 (the owner: "Grouped / One by one buttons not in style for spacing"): two house buttons 8px apart, words
+   centred, the chosen one in the house selected look (line and tick), as present / not here. 44px on a phone. */
+#main .dj-seg{gap:8px;border:0;border-radius:0;overflow:visible}
+#main .dj-seg button{flex:1 1 0;justify-content:center;text-align:center;min-width:0}
+#main .dj-seg button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px}
+#main .dj-seg button[aria-pressed="true"]::before{content:"\2713\00a0"}
+/* an empty message line in a card section takes no room (4 Dec 2026: a gap under Add BFF / Add frienemy); it still speaks when filled */
+@media screen{#main details.dcs p:empty{margin:0}}
 .dj-views{display:flex;flex-direction:column;gap:8px;min-width:0}
 .dj-sec{font-size:var(--fs-small);font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
 details.dj-grp{border:1px solid var(--press);border-radius:var(--radius);background:var(--card);min-width:0}
@@ -2848,8 +2858,8 @@ function pageToday(){
    return '<h3>In whelp '+cntPill(w.length)+'</h3><div class="card">'
     +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>bitch</th><th>day</th><th>first mated</th><th>working due</th><th>window</th><th>sire(s) \u00b7 method</th></tr></thead><tbody>'
     +w.map(function(x){
-      if(x.unknown) return '<tr><td><b>'+esc(x.dog.name)+'</b></td><td colspan="5"><span class="pill no">mating date not recorded</span> '+esc(x.matings)+' mating row(s), no date \u2014 no due date can be computed</td></tr>';
-      if(x.unset) return '<tr><td><b>'+esc(x.dog.name)+'</b></td><td colspan="5"><span class="pill w">not set</span> gestation timings \u2014 add them in Compliance</td></tr>';
+      if(x.unknown) return '<tr><td><b>'+esc(x.dog.name)+'</b></td><td colspan="5"><a class="pill no" href="#/dogs/'+esc(x.dog.id)+'" aria-label="Mating date not recorded: '+esc(x.dog.name)+', open the card">mating date not recorded</a> '+esc(x.matings)+' mating row(s), no date \u2014 no due date can be computed</td></tr>';
+      if(x.unset) return '<tr><td><b>'+esc(x.dog.name)+'</b></td><td colspan="5"><span class="pill w">not set</span> gestation timings \u2014 <a href="#/compliance">add them in Compliance</a></td></tr>';
       var close=x.day>=x.g.from;
       return '<tr><td><b>'+esc(x.dog.name)+'</b></td>'
        +'<td><span class="pill '+(close?'w':'i')+'">day '+x.day+'</span></td>'
@@ -3803,7 +3813,8 @@ function moxiLine(d){
 }
 /* card summary lines (the owner's dog card mock-up, 7 Nov 2026): dates as "2 Mar 2026" (13 Nov), fewest words */
 function wtChange(dl){ if(dl===null||dl===undefined||isNaN(dl)) return '';
- var r=Math.round(dl*10)/10; return (r>0?'↑ ':(r<0?'↓ ':'= '))+Math.abs(r).toFixed(1)+' · '; }
+ var r=Math.round(dl*10)/10; if(!r) return 'no change · ';   /* 4 Dec 2026 (the owner): "= 0.0" read oddly */
+ return (r>0?'↑ ':'↓ ')+Math.abs(r).toFixed(1)+' · '; }
 function lastOn(rows){ var last=''; (rows||[]).forEach(function(r){ if(r.on&&r.on>last) last=r.on; });
  return last?' <span class="mut">· last '+esc(dmyShort(last))+'</span>':''; }
 /* DNA: clear / carrier / affected from the lab's words, else the copy count. Anything else stays a plain pill. */
@@ -4136,7 +4147,10 @@ function friendsHtml(d){
 }
 /* The dog list is built only when the section opens: every card holding every dog's name made the page heavy and put one dog's name on all cards. */
 function friendFill(box){ var sel=box&&box.querySelector('[data-friend-pick]'); if(!sel||sel.options.length>1) return; var id=sel.getAttribute('data-friend-pick');
- (CD.dogs||[]).filter(function(o){ return o.id!==id; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
+ /* the owner 4 Dec 2026: only dogs on site today (the round's rule: status and dated stays), never the dog itself. A friend
+    already recorded who has left stays shown on the card; they are just not offered again. */
+ var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], rules=T['BLD-breeding_rule.csv']||[];
+ (CD.dogs||[]).filter(function(o){ return o.id!==id&&(typeof BLDDue==='undefined'||!BLDDue.onSite||BLDDue.onSite(o,occ,st,day,rules)); }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
 document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendFill(t); },true);
 function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.innerHTML=saveHtml(text); }
 /* Play groups (the owner 29 Nov 2026, from her whiteboard: who plays together). A group is a BLD-group row; a dog is in it
@@ -8185,9 +8199,9 @@ function compTempsHtml(){
  return compFold('compTemps','temps','Room temperatures'+cntPill(n),'<p class="mut" data-window="'+c.win.n+'">Last '+c.win.n+' days'+(c.win.set&&c.win.src?' ('+esc(c.win.src)+')':'')+' \u00b7 <a href="#/compliance" data-change-window="compliance.look_back_days">change</a>. A reading in a room marked empty is flagged but never counted.</p>'
   +'<ul class="ctemps">'
   +'<li data-k="ok"><span class="pill ok">'+c.ok+'</span> in range or covered</li>'
-  +'<li data-k="empty"><span class="pill w">'+c.empty.length+'</span> in an empty room, not counted'+(c.empty.length?'<ul class="ctl">'+c.empty.map(function(x){ return li(x,' \u2014 Room empty'); }).join('')+'</ul>':'')+'</li>'
-  +'<li data-k="bad"><span class="pill no">'+c.bad.length+'</span> out of range'+(c.bad.length?'<ul class="ctl">'+c.bad.map(function(x){ return li(x); }).join('')+'</ul>':'')+'</li>'
-  +'<li data-k="miss"><span class="pill no">'+c.miss.length+'</span> missing'+(c.on?'':' <span class="mut">(the thermometer list is not switched on yet)</span>')
+  +'<li data-k="empty">'+jumpPill('w',c.empty.length,'#compTemps [data-k=empty] .ctl','in an empty room')+' in an empty room, not counted'+(c.empty.length?'<ul class="ctl">'+c.empty.map(function(x){ return li(x,' \u2014 Room empty'); }).join('')+'</ul>':'')+'</li>'
+  +'<li data-k="bad">'+jumpPill('no',c.bad.length,'#compTemps [data-k=bad] .ctl','out of range')+' out of range'+(c.bad.length?'<ul class="ctl">'+c.bad.map(function(x){ return li(x); }).join('')+'</ul>':'')+'</li>'
+  +'<li data-k="miss">'+jumpPill('no',c.miss.length,'#compTemps [data-k=miss] .ctl','missing')+' missing'+(c.on?'':' <span class="mut">(the thermometer list is not switched on yet)</span>')
    +(c.miss.length?'<ul class="ctl">'+c.miss.map(function(x){ return '<li data-day="'+esc(x.day)+'"><b>'+roomLink(x.area,x.label)+'</b> '+esc(dmyShort(x.day))+' \u2014 '+esc(x.name)+', no reading <a class="cb" href="#/round" data-round-focus="'+esc(x.area)+'" data-round-what="temp" data-round-day="'+esc(x.day)+'">Add reading</a></li>'; }).join('')+'</ul>':'')+'</li>'
   +'</ul><p><a href="#/round">Open The round</a> \u00b7 <a href="./history.html">Temperature history</a> \u00b7 <a href="./history.html#report">Month report (PDF)</a></p>');
 }
@@ -8714,7 +8728,7 @@ function pageCompliance(){
  h+=checksCard()+gapsCardHtml();
  var pb='';
  if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+' litter'+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
- if(unset.length) pb+='<p><span class="pill w">'+unset.length+' of 3 rules not set</span> '+esc(unset.map(function(b){return b[1].toLowerCase();}).join(', '))+'. Those checks are not run until you set them.</p>';
+ if(unset.length) pb+='<p><button type="button" class="pill w" data-goto="#compRules" aria-label="'+unset.length+' of 3 rules not set, go to Your rules">'+unset.length+' of 3 rules not set</button> '+esc(unset.map(function(b){return b[1].toLowerCase();}).join(', '))+'. Those checks are not run until you set them.</p>';
  pb+=probs.length?'<ul class="notes" data-calm="off">'+probs.map(function(p){ return '<li><b><a href="#/dogs/'+esc(p.who)+'" data-dog-link>'+esc(nameOf(p.who)||p.who)+'</a></b> — '+esc(p.t)+'<br><span class="mut">'+esc(p.s)+'</span></li>'; }).join('')+'</ul>'
    :(unset.length<3?'<p class="mut">Nothing breaks the rules you have set.</p>':'');
  h+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
@@ -8782,13 +8796,13 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
  var by={}; c.items.forEach(function(x){ (by[x.areaLabel]=by[x.areaLabel]||[]).push(x); });
  var body=!c.on?'<p class="mut" id="stateOff">Not set up yet. External requirements (services, certificates, licence) will show here once their list exists.</p>'
   :'<ul class="ctemps" id="stateSum"><li data-k="ok"><span class="pill ok">'+n.ok+'</span> in date</li>'
-   +(c.win.set?'<li data-k="soon"><span class="pill w">'+n.soon+'</span> due within '+c.win.n+' days</li>'
+   +(c.win.set?'<li data-k="soon">'+jumpPill('w',n.soon,'#compState li[data-state=soon]','due soon')+' due within '+c.win.n+' days</li>'
      :'<li data-k="soon"><span class="pill w">not set</span> Days ahead that count as due soon \u00b7 <a href="#/compliance" data-change-window="compliance.due_soon_days">set it</a></li>')
-   +'<li data-k="none"><span class="pill">'+n.none+'</span> expiry not stated</li>'
-   +'<li data-k="late"><span class="pill no">'+n.late+'</span> overdue</li></ul>'
+   +'<li data-k="none">'+jumpPill('',n.none,'#compState li[data-state=none]','expiry not stated')+' expiry not stated</li>'
+   +'<li data-k="late">'+jumpPill('no',n.late,'#compState li[data-state=late]','overdue')+' overdue</li></ul>'
    +(c.items.length?'<p class="mut">'+n.ok+' of '+c.items.length+' in date ('+Math.round(100*n.ok/c.items.length)+'%). External requirements only; internal checks never count.</p>':'<p class="mut">No requirements listed yet.</p>')
    +Object.keys(by).sort().map(function(a){ return '<h4>'+esc(a)+'</h4><ul class="ctl">'+by[a].slice().sort(function(p,q){ return CRED_ORDER[p.state]-CRED_ORDER[q.state]||(p.label<q.label?-1:1); }).map(function(x){
-    return '<li data-cred="'+esc(x.id)+'" data-state="'+x.state+'"><b>'+esc(x.label)+'</b> <span class="pill '+pc[x.state]+'">'+(x.missing?'No record':word[x.state])+'</span>'
+    return '<li data-cred="'+esc(x.id)+'" data-state="'+x.state+'"><b>'+esc(x.label)+'</b> '+(x.state==='ok'?'<span class="pill ok">'+word.ok+'</span>':'<button type="button" class="pill '+pc[x.state]+'" data-renew="'+esc(x.id)+'" aria-label="'+esc((x.missing?'No record':word[x.state])+': '+x.label+', add a renewal')+'">'+(x.missing?'No record':word[x.state])+'</button>')
      +(x.to?' <span class="dpill'+(x.state==='late'?' late':(x.state==='soon'?' soon':''))+'">'+esc(dmyShort(x.to))+'</span>':'')
      +(x.sop?'<br><span class="mut">'+esc(x.sop)+'</span>':'')+(x.src&&hideSource(x.src)?'<br><span class="mut">'+esc(hideSource(x.src))+'</span>':'')+'</li>'; }).join('')+'</ul>'; }).join('')
    +compCredAddHtml();
@@ -8852,6 +8866,23 @@ var COMP_ADD={
  credential_version:{file:'BLD-credential_version.csv',word:'renewals',proof:{title:'Add certificate',hint:'A photo or PDF of the licence or certificate, or skip.',name:'certificate.jpg'},
   check:function(f){ if(!f.credential_id) return 'Choose what was renewed.'; if(!f.from_date) return 'Choose the date it starts.'; if(f.to_date&&f.to_date<f.from_date) return 'It cannot end before it starts.'; return ''; }}
 };
+/* A count that opens the place to fix it (4 Dec 2026, the owner: "it says missing but can't click through"). Nought stays
+   a plain chip: there is nothing to open. */
+function jumpPill(cls,n,sel,what){ if(!n) return '<span class="pill'+(cls?' '+cls:'')+'">'+n+'</span>';
+ return '<button type="button" class="pill'+(cls?' '+cls:'')+'" data-goto="'+String(sel).replace(/"/g,'&quot;')+'" aria-label="'+esc(n+' '+what+', go to the list')+'">'+n+'</button>'; }
+function jumpTo(sel){ var el=null; try{ el=document.querySelector(sel); }catch(e){} if(!el) return;
+ for(var d=el.closest('details'); d; d=d.parentElement&&d.parentElement.closest('details')) d.open=true;
+ el.scrollIntoView({block:'start',behavior:'smooth'});
+ var f=el.querySelector('input:not([disabled]):not([type=hidden]), button, a[href], select');
+ if(f&&!el.hasAttribute('data-sop-record')) f=null;   /* a list of records: the place, not the first link in it */
+ if(f) f.focus({preventScroll:true}); else { el.setAttribute('tabindex','-1'); el.focus({preventScroll:true}); } }
+document.addEventListener('click',function(ev){
+ var j=ev.target.closest&&ev.target.closest('[data-goto]'); if(j){ ev.preventDefault(); jumpTo(j.getAttribute('data-goto')); return; }
+ var r=ev.target.closest&&ev.target.closest('[data-renew]'); if(!r) return;
+ var box=document.querySelector('details.compadd[data-add="credential_version"]'); if(!box) return;
+ box.open=true; var sel=box.querySelector('select[name="credential_id"]'); if(sel) sel.value=r.getAttribute('data-renew');
+ box.scrollIntoView({block:'start',behavior:'smooth'}); var f=box.querySelector('input[name="from_date"]')||sel; if(f) f.focus({preventScroll:true});
+});
 function compAddBox(k,title,inner){ var open=COMP.addOpen===k?' open':'';
  return '<details class="compadd" data-add="'+k+'"'+open+'><summary class="btn">'+esc(title)+'</summary>'+inner
   +'<p><button type="button" class="btn" data-comp-save="'+k+'">Save</button></p><p class="mut" data-comp-msg="'+k+'" aria-live="polite"></p><div data-comp-proof="'+k+'"></div></details>'; }
