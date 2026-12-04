@@ -1138,7 +1138,7 @@ function ownerEditSpec_(tableKey) {
   if (!ownerEditEnabled_()) throw err_('EDIT_OFF', 'Editing an entry in place is switched off.');
   var spec = specFor_(String(tableKey || ''));
   // only the lists the owner edit is built for: never the approvals queue, the daily check log or anything else
-  if (!spec || spec.file === BLD.PENDING_FILE || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (!spec || spec.file === BLD.PENDING_FILE || appendOnly_(spec.file) || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   return spec;
 }
 

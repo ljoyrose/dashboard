@@ -93,6 +93,7 @@ function doPost(e) {
       store_cacheStart_();   // the cache keys every save needs, in one trip (Store.gs ONE CACHE TRIP, NOT THIRTY)
       var saved = sinkHandle_(req);
       if (saved && typeof saved === 'object') { saved.timing = SAVE_TIMING_; if (AUTH_VIA_CODE_) saved.saved_via = 'code'; }
+      visRepairOnce_();   // after a save that worked: the one-off permissions-file repair (Admin.gs); one property read once it has run; never throws
       return jsonOut_({ ok: true, result: saved });
     } finally { READ_ONCE_ = null; store_cacheEnd_(); lastTiming_(tSave); }
   } catch (ex) {

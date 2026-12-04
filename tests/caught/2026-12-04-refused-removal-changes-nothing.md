@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A removal refused by the append-only lock still cleared the table's remembered copies first (the guard ran after them) | node test in cdhub-write/tests/who-sees-what-save.test.js: a refused removal of the append-only file changes nothing: no row, no remembered copy cleared @regression |

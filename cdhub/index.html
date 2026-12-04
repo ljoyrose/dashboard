@@ -297,7 +297,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 #sopcard .sopgrp .mrow{margin-left:12px}
 .compfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px}.compfold>summary::-webkit-details-marker{display:none}
 /* the record checks that pass, folded under Details at the end of Data checks (4 Dec 2026): a house fold line. Screen only. */
-@media screen{#checksCard details.ck-more{margin:8px 0 0}#checksCard details.ck-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);color:var(--ink)}#checksCard details.ck-more>summary::-webkit-details-marker{display:none}}
+@media screen{details.ck-more{margin:8px 0 0}details.ck-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);color:var(--ink)}details.ck-more>summary::-webkit-details-marker{display:none}}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
 .gaps-n{margin:6px 0;padding-left:18px}.gaps-go{display:flex;flex-wrap:wrap;gap:8px}.gaps-go .btn{min-height:44px}
@@ -679,6 +679,9 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs[open]>summary::after{transform:rotate(90deg)}
 .dcs-bd{padding:8px 12px 10px;display:flex;flex-direction:column;gap:5px;font-size:var(--fs-small)}
 .dcs-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+label.dcs-row{flex-wrap:nowrap;align-items:flex-start;overflow-wrap:anywhere}label.dcs-row>input[type=checkbox],.job-amt-row>label>input[type=checkbox]{flex:0 0 auto;margin-top:2px}   /* a tick row: a long name wraps beside its box, never under it (owner 4 Dec 2026) */
+.job-amt-row>label{display:flex;align-items:flex-start;gap:6px;flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
+label.dcs-row+.frow,.job-amt-row+.frow,.sop-ticks+.frow{margin-top:12px}   /* Note on its own line, with space above */
 /* 3 Dec 2026 (the owner: "some are cut off as too wide"): a box never runs past its column. Every select, text box and text
    area fits its container (a long dog name in "Choose a dog" ran 280px off the card), and a label holding one may shrink with
    it. Screen only. */
@@ -2747,9 +2750,11 @@ function tempsCard(){
 /* foundation: checks (every data check as a ✓ / ✗ line; a check with a list to open has one Show button) */
 // A failed data check is broken: its count is the black badge (../toolkit.js DashKit.count), read out as "N failed".
 function ckId(k){ return 'ck-'+String(k).replace(/[^a-z0-9]+/gi,'-').toLowerCase(); }
-/* Checks of the records themselves (tables read, links, date formats, the sheet's heading row): a pass is a side note, so
-   it sits in Details at the bottom (4 Dec 2026, the owner: side notes last). A failure stays in the list: it needs a fix. */
+/* only show if problem (4 Dec 2026): passes fold into "All N checks OK"; record checks last */
 var CHECK_TECH={tables:1,joins:1,dates:1,'room temps sheet':1};
+function okFold(rows,n,others){ if(!n) return '';
+ return '<div class="mrow ckrow ok ck-sum" data-ck-ok="'+n+'"><span class="mk" aria-hidden="true">\u2713</span><span class="t">All '+n+(others?' others':' checks')+' OK</span></div>'
+  +'<details class="ck-more"><summary>Details</summary>'+rows+'</details>'; }
 var ckRow=function(x){
    /* skip: a rule check with no rule set is not run, so it shows a grey dash, never a green tick (17 Nov 2026) */
    return '<div id="'+ckId(x.k)+'" class="mrow ckrow'+(x.wait?' wait':x.skip?' notrun':x.ok?' ok':' bad')+'"'+(x.list?' data-open-row':'')+'><span class="mk'+(x.skip?' notrun':x.ok?'':' bad')+'" aria-hidden="true">'+(x.wait?'\u2026':x.skip?'\u2013':x.ok?'✓':'✗')+'</span>'
@@ -2757,10 +2762,11 @@ var ckRow=function(x){
     +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show the dogs: '+esc(CHECKNAME[x.k]||x.k)+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; };
 function checksCard(){
  var all0=checks(), bad=all0.filter(function(x){return !x.ok;}).length;
- var tech=all0.filter(function(x){ return CHECK_TECH[x.k]&&x.ok&&!x.wait; }), all=all0.filter(function(x){ return tech.indexOf(x)<0; });
+ var good=all0.filter(function(x){ return x.ok&&!x.wait&&!x.skip; }), all=all0.filter(function(x){ return good.indexOf(x)<0; });
+ good=good.filter(function(x){ return !CHECK_TECH[x.k]; }).concat(good.filter(function(x){ return CHECK_TECH[x.k]; }));
  return '<section class="mcard" id="checksCard" style="--hc:var(--ljr-6-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-check"/></svg>Data checks'+cntPill(bad,bad?DashKit.count.cls(bad,'failed').trim():'ok')+(bad?'<span class="sr"> failed</span>':'')+'</h3>'
   +all.map(ckRow).join('')
-  +(tech.length?'<details class="ck-more" data-meta><summary>Details</summary>'+tech.map(ckRow).join('')+'</details>':'')
+  +okFold(good.map(ckRow).join(''),good.length,all.length>0)
   +'</section>';
 }
 
@@ -2785,9 +2791,7 @@ function mainNums(ok){
   {label:'Unplaced',value:ok?listFor('unplaced').length:null,href:'#/today/unplaced'},
   {label:'Bitches',value:ok?c.bitches.length:null,href:'#/today/bitches',late:ok&&c.bitches.length!==c.active.length}];
 }
-/* Main answers "what needs me today?" (OV11 15 Nov 2026). Each person builds their own: which cards, in what order, are
-   owner-setting rows nav.home.<ROLE>.<card> (place 1, 2, 3...; 0 = off), dated, with a source. No rows = the starter.
-   A card is a count or its top 3, then "See all" to the full list in its own section: Main never repeats a whole list. */
+/* Main: cards and order per person from nav.home.<ROLE>.<card> rows (0 = off); no rows = the starter */
 var HOME_CARDS={
  needs:{label:'Needs you',view:'work',draw:function(){ return DashKit.hubMain({hub:'cdhub',rows:mainRows(),nums:mainNums(true),doHref:'#/work'}); }},
  unplaced:{label:'Not placed',view:'today',all:'#/today/unplaced',n:function(){ return listFor('unplaced').length; },
@@ -2887,10 +2891,7 @@ function pageToday(){
  +'<h3>The licence counts</h3>'+licenceBar(c);
  return h;
 }
-/* The licence counts as ONE bar (the owner, 12 Nov 2026: the 4 tiles and the "Both counts agree" fold were repetitive).
-   The bar is the adults here: breeding bitches on your working list, retired-but-entire bitches (they still count in law),
-   studs, and any other adult. A tick when the law's count and your list agree; an amber badge with the difference when not.
-   Each part opens its list, as the tiles did. */
+/* Licence counts: one bar of the adults here; a tick when law and list agree, else the difference */
 function licenceBar(c){
  var law=c.bitches.length, mine=c.active.length, gap=law-mine, retired=Math.max(gap,0), studs=c.studs.length, adults=c.adults.length;
  var bitchSeg=Math.min(mine,law), other=Math.max(adults-bitchSeg-retired-studs,0), tot=Math.max(adults,1);
@@ -2903,9 +2904,7 @@ function licenceBar(c){
   +seg(bitchSeg,'lb-b','breeding bitches','active')+seg(retired,'lb-r','retired, entire','bitches')+seg(studs,'lb-s','studs','studs')+seg(other,'lb-o','other','adults')
   +'</div></div>';
 }
-/* Live cabins for the Today checklist and The round. Retired rooms (room.in_use ended) are already left out of CD.areas.
-   The fields line is not a cabin (grouping Fields, code "Level 1 and level 5", or use Fields). It stays on Areas
-   and is not asked for a flap mode or a morning or evening cabin temperature. */
+/* Live cabins (Today checklist, The round): not the fields line, which has no flap mode or cabin temperatures */
 function normPlace(s){ return String(s==null?'':s).trim().toLowerCase().replace(/\s+/g,' '); }
 function isFieldsRow(a){
  if(!a) return false;
@@ -2941,10 +2940,11 @@ function todayChecklist(date,unplacedN){
   [c.bitches.length===c.active.length,'Licence counts agree','law '+c.bitches.length+', your list '+c.active.length,'today/bitches','Show the dogs']];
  var done=L.filter(function(x){return x[0];}).length;
  return '<section class="mcard" id="todayChecklist" style="--hc:var(--ljr-4-icon);margin-bottom:12px"><h3><svg class="ti" aria-hidden="true"><use href="#i-list-check"/></svg>Today checklist<span class="mut" style="margin-left:auto;font-weight:400">'+done+' of '+L.length+' done</span></h3>'
-  +L.map(function(x){ return '<div class="mrow ckrow"><span class="mk'+(x[0]?'':' bad')+'" aria-hidden="true">'+(x[0]?'✓':'✗')+'</span>'
+  +[L.filter(function(x){ return !x[0]; }),L.filter(function(x){ return x[0]; })].map(function(part,i){ var h=part.map(function(x){ return '<div class="mrow ckrow"><span class="mk'+(x[0]?'':' bad')+'" aria-hidden="true">'+(x[0]?'✓':'✗')+'</span>'
     +'<span class="t">'+esc(x[1])+'<span class="sr">'+(x[0]?' done':' not done')+'</span><small>'+esc(x[2])+'</small></span>'
     /* a line not done says where to do it (the owner 19 Nov 2026: no dead ends) */
-    +(x[0]?'':'<button type="button" class="btn house-open" data-go="'+x[3]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</button>')+'</div>'; }).join('')
+    +(x[0]?'':'<button type="button" class="btn house-open" data-go="'+x[3]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</button>')+'</div>'; }).join('');
+    return i?okFold(h,part.length,done<L.length):h; }).join('')
   +'<div class="mfoot"><span class="mut"></span><button type="button" class="btn" data-go="round">The round</button></div></section>';
 }
 
@@ -8665,7 +8665,8 @@ function gapsV(){ var v=jobsV();
  return v; }
 function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
 function gapsCardHtml(){
- return compFold('compGaps','gaps','Import missing records','<p class="mut help">Fill one tab of the template sheet, save it as CSV, choose it here. Nothing saves until you press Import.</p>'
+ return compFold('compGaps','gaps','Import missing records','<p class="mut help">Fill in a template, save it as CSV, choose it here. Nothing saves until you press Import.</p>'
+  +'<p class="gaps-go">Download a template:'+'Daily jobs,Non-daily jobs,Presence,Temperatures,Location'.replace(/([^,]+),?/g,'<button class="btn" data-gaps-tpl>$1</button>')+'</p>'
   +'<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-gaps-file hidden></label></p>'
   +'<div data-gaps-preview>'+gapsPreview()+'</div><p class="msg" data-gaps-msg role="status">'+GAPS.msg+'</p>'); }
 function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }
@@ -8682,10 +8683,12 @@ document.addEventListener('change',function(ev){
   if(a[0]){ GAPS.plan=a[0].plan(gapsV(),a[2]); gapsDraw(); } });
 });
 document.addEventListener('click',function(ev){
+ var t=ev.target.closest&&ev.target.closest('[data-gaps-tpl]'),m=document.querySelector('[data-gaps-msg]');
+ if(t) return gapsLoad('gaps-import.js','BLDGapsImport').then(function(G){ if(m) m.textContent=G?G.download(t.textContent):'Not loaded. Try again.'; });
  var c=ev.target.closest&&ev.target.closest('[data-gaps-cancel]'); if(!c) return;
  if(GAPS.busy){ GAPS.stop=true; c.disabled=true; c.textContent='Stopping…'; return; }
  GAPS.plan=null; GAPS.msg=''; gapsDraw();
- var m=document.querySelector('[data-gaps-msg]'); if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
+ if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
  var inp=document.querySelector('[data-gaps-file]'); if(inp) inp.value='';
 });
 document.addEventListener('click',async function(ev){
