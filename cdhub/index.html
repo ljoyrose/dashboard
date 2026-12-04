@@ -7049,6 +7049,23 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) hub
 var HUB_KIND={area_reading:'temperatures',check_log:'daily checks',occupancy:'room moves',occupancy_out:'dogs off site',weighing:'weights',
  vaccination:'vaccinations',vaccination_void:'vaccinations removed',dog_details:'dog details',subject_create:'new dogs',dog_photo:'dog photos',
  file_add:'files',link_add:'photo or file links',link_end:'photo or file links ended',dispense:'medicines',fit_to_breed:'Fit to Breed'};
+/* REMOVED MEANS KEPT ASIDE (4 Dec 2026: one tap on Remove dropped every save not yet confirmed, and those never reached the
+   records). Remove and Clear all ask first, with the count and what they are. What is removed is kept aside on this phone
+   (HUB_ASIDE), never sent from there; Undo puts it back as it was for HUB_ASIDE_MS. */
+var HUB_ASIDE='cdhub.outbox.aside', HUB_ASIDE_MS=8*86400000, hubAsk='';
+function hubKinds(list){ var by={}, order=[];
+ list.forEach(function(x){ var b=x.body||{}, k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table):(b.action||'other')); if(!by[k]){ by[k]=0; order.push(k); } by[k]++; });
+ return order.map(function(k){ return by[k]+' '+k; }).join(', '); }
+function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
+function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
+ hubPut(HUB_ASIDE,hubAsideList().concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
+function hubUndoAside(){ var a=hubAsideList();
+ [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
+  var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
+  if(back.length) hubPut(p[0],now.concat(back)); });
+ hubPut(HUB_ASIDE,[]); }
+function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
+ +'<button type="button" class="btn danger" data-outbox-ask-yes>Remove</button><button type="button" class="btn" data-outbox-ask-no>Keep</button></div>'; }
 function hubOldKinds(list){
  var by={}, order=[];
  list.forEach(function(x){ var b=x.body||{}, fix=b.action==='correct', k=(fix?'corrections of ':'')+(HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table).toLowerCase():(b.action||'other'))), d=String(x.at||'').slice(0,10);
@@ -7138,7 +7155,8 @@ function hubBoxDraw(){
  var oldBusy=!!hubFlushing&&hubFlushOld;
  if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). '+(oldItems.every(function(x){ return !hubOldCheckable(x.body); })?'Send checks it with the records: a repeat is refused, never saved twice.':'Check the records first.')+'</span>'
   +(hubOldMsg?'<span class="mut" data-outbox-old-msg>'+esc(hubOldMsg)+'</span>':oldWhy.length?'<span class="mut" data-outbox-old-msg>Last try: '+esc(oldWhy.join(' \u00b7 '))+'</span>':'')
-  +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>';
+  +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>'
+  +(hubAsk==='old'?hubAskRow(oldItems,'not sent'):'');
  if(old) h+=hubOldKinds(oldItems);
  hubGroups(rf).forEach(function(g){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
@@ -7150,7 +7168,9 @@ function hubBoxDraw(){
    +(hubWhy&&detail?'<p class="mut" data-outbox-detail>'+esc(detail)+'</p>':'');
  });
  h+=hubPhotoRow();
- if(rf.length) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
+ if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):'<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
+ var aside=hubAsideList().length;
+ if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+aside+' removed: kept aside on this phone, not sent.</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button></div>';
  if(hubStop&&h&&h.indexOf('data-outbox-chip-close')<0) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-chip-close>Hide</button></div>';   /* stopped: Hide is always there */
  box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); hubBoxSpace(box); }
 /* THE OUTBOX LINE NEVER COVERS THE PAGE (the owner 2 Dec 2026: "1 not sent yet…" lay over the end of a card, so the last
@@ -7172,10 +7192,15 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
   /* a send already under way (the timer) is waited for first, so the press is never swallowed by it */
   var goOld=function(){ hubFlushOld=true; return hubFlush({old:true,ask:true}); };
   Promise.resolve(hubFlushing).then(goOld,goOld).then(function(){ hubFlushOld=false; hubBoxDraw(); },function(){ hubFlushOld=false; hubOldMsg=hubOldMsg||'Not sent. Press Send again.'; hubBoxDraw(); }); }
- else if(t.hasAttribute('data-outbox-remove-old')){ var now=Date.now(); hubPut(HUB_BOX,hubList(HUB_BOX).filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; })); }
- else if(t.hasAttribute('data-outbox-clear')){ hubPut(HUB_REFUSED,[]); }
+ else if(t.hasAttribute('data-outbox-remove-old')){ hubAsk='old'; hubBoxDraw(); }
+ else if(t.hasAttribute('data-outbox-clear')){ hubAsk='refused'; hubBoxDraw(); }
+ else if(t.hasAttribute('data-outbox-ask-no')){ hubAsk=''; hubBoxDraw(); }
+ else if(t.hasAttribute('data-outbox-ask-yes')){ var now=Date.now(), was=hubAsk; hubAsk='';
+  if(was==='old'){ var all=hubList(HUB_BOX), gone=all.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }); hubSetAside(gone,'box'); hubPut(HUB_BOX,all.filter(function(x){ return gone.indexOf(x)<0; })); }
+  else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
+ else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
- else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'); hubPut(HUB_REFUSED,hubList(HUB_REFUSED).filter(function(x){ return ids.indexOf(x.id)<0; })); } });
+ else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&!hubStop){ if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); } });
