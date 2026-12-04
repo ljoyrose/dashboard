@@ -909,8 +909,9 @@ var TABLES = {
   // ones after them, as the S4.15 plan in section 18: dates from_date / to_date (scheme keeps its live effective_from),
   // source (criterion: the live authority column is its source), set_by, set_on; corrects_id (R8); change_reason and
   // end_reason (R5). tenant_id is stamped by the script from its own tenant, never from the page; on the four live
-  // sheets it comes last (they have none and live columns are never moved), on viewer_level it is second (R7).
-  // Nothing is pre-filled: a blank choice stays blank ("Not set up" on the page). Five switches, all OFF (R9).
+  // sheets it comes last (they have none and live columns are never moved; an R7 exception). set_on is a UTC date-time
+  // ending in Z (master section 14, 13 Nov 21:4x). Nothing is pre-filled: a blank choice stays blank ("Not set up" on the
+  // page). Four switches, all OFF (R9). Who sees what is NOT here: it is field_visibility (master 20.1 Q3).
   score_scheme: {
     key: 'score_scheme',
     file: 'BLD-score_scheme.csv',
@@ -941,7 +942,7 @@ var TABLES = {
       end_reason:         { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
-    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       setupDates_(row, errors, 'effective_from');
       if (row.end_reason) return;
@@ -984,7 +985,7 @@ var TABLES = {
       end_reason:     { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
-    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       setupDates_(row, errors, 'from_date');
       setupKey_(row, errors);
@@ -1037,7 +1038,7 @@ var TABLES = {
       end_reason:             { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
-    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors, lookups) {
       setupDates_(row, errors, 'from_date');
       setupKey_(row, errors);
@@ -1085,7 +1086,7 @@ var TABLES = {
       end_reason:    { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
-    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       setupDates_(row, errors, 'from_date');
       if (row.end_reason) return;
@@ -1095,52 +1096,6 @@ var TABLES = {
       if (!errors.points && row.points !== '' && Number(row.points) < 0) errors.points = 'Points are 0 or more.';
     },
     checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'answer', null); }
-  },
-
-  // What each kind of outside viewer may see (viewer-levels.js reads these rows; the owner 4 Dec 2026: her own set-up, not
-  // code). A row = one viewer type and the level it gets: level_key / level_label and shows (things joined by ;). Points,
-  // target, ranking, notes and programme answers are NEVER shown outside (the owner: "keep in code"), so a row naming
-  // one is refused here as well as ignored by the page. NEW table, R7 order, switch TABLE_ON_viewer_level OFF.
-  viewer_level: {
-    key: 'viewer_level',
-    file: 'BLD-viewer_level.csv',
-    idPrefix: 'vwl',
-    columns: ['id', 'tenant_id', 'viewer_type', 'viewer_label', 'level_key', 'level_label', 'shows', 'from_date', 'to_date',
-              'source', 'set_by', 'set_on', 'corrects_id', 'change_reason', 'end_reason'],
-    proposedColumns: [],
-    computedColumns: ['set_by', 'set_on'],
-    lookups: [],
-    perms: { add: ['OWNER'], correct: [] },
-    noCorrect: true,
-    alwaysPending: false,
-    defaultMode: 'direct',
-    input: {
-      viewer_type:   { type: 'text', max: 40, required: true },
-      viewer_label:  { type: 'text', max: 80 },
-      level_key:     { type: 'text', max: 40 },
-      level_label:   { type: 'text', max: 120 },
-      shows:         { type: 'text', max: 200 },
-      from_date:     { type: 'date', required: true },
-      to_date:       { type: 'date' },
-      source:        { type: 'text' },
-      corrects_id:   { type: 'text' },
-      change_reason: { type: 'text' },
-      end_reason:    { type: 'text' }
-    },
-    dupKey: ['id'], dupTimeCol: null,
-    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
-    checkRow: function (row, errors) {
-      setupDates_(row, errors, 'from_date');
-      if (!errors.viewer_type && !/^[a-z0-9][a-z0-9_\-]{0,39}$/.test(row.viewer_type)) errors.viewer_type = 'Use lower-case letters, numbers and _ only.';
-      if (row.end_reason) return;
-      if (!errors.level_key && !row.level_key) errors.level_key = 'Choose the level.';
-      else if (!errors.level_key && !/^[a-z0-9][a-z0-9_\-]{0,39}$/.test(row.level_key)) errors.level_key = 'Use lower-case letters, numbers and _ only.';
-      if (!errors.shows && row.shows) {
-        var bad = row.shows.split(';').map(function (x) { return x.trim(); }).filter(function (x) { return x && VIEWER_SHOWS_.indexOf(x) < 0; });
-        if (bad.length) errors.shows = 'Only records, grades, due dates and must-pass results can be shared.';
-      }
-    },
-    checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'viewer', 'viewer_type'); }
   },
 
   // ---------------------------------------------------------------- readings
@@ -2505,6 +2460,8 @@ var PROPOSED_TABLES = {
 };
 
 /** A kind word sent as a row value (dose_type, reason, kind_key): lower case, never free text. */
+/** Breed Better set-up (S1): set_on is a UTC date-time ending in Z (master BLD-SCHEMA section 14, 13 Nov 21:4x: datetime stored UTC). */
+function setupUtc_(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? String(iso || '') : d.toISOString().replace(/\.\d{3}Z$/, 'Z'); }
 /** Breed Better set-up (S1): a to_date is not before the row's own start date. */
 function setupDates_(row, errors, fromCol) {
   if (!errors.to_date && row.to_date && row[fromCol] && row.to_date < row[fromCol]) errors.to_date = 'The end date cannot be before the start date.';
@@ -2524,7 +2481,6 @@ function setupPairs_(v) {
  *  - two live versions of one key from the same date are refused (amend the first instead);
  *  - a removal (end_reason) needs a live row of that key to remove, when the table has keys.
  */
-var VIEWER_SHOWS_ = ['records', 'grades', 'due_dates', 'must_pass'];
 function setupAgainst_(row, records, errors, what, keyCol) {
   var hidden = {};
   records.forEach(function (r) { if (r.corrects_id) hidden[r.corrects_id] = true; });
