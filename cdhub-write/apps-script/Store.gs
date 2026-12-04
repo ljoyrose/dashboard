@@ -82,7 +82,7 @@ function store_cachePrefetch_(keys) {
 }
 /** Start of a save: every table's remembered file, trust, use note and lookup generation in one trip. */
 function store_cacheStart_() {
-  CMEMO_ = {}; CMEMO_LATER_ = {}; LKAT_ = {};
+  CMEMO_ = {}; CMEMO_LATER_ = {}; LKAT_ = {}; PARSED_ = {};
   var titles = [];
   var add = function (t) { if (t && titles.indexOf(t) < 0) titles.push(t); };
   try { Object.keys(TABLES).forEach(function (k) { var sp = TABLES[k]; if (!sp) return; add(sp.file); (sp.lookups || []).forEach(function (lk) { add(lk.file); }); }); } catch (e) { /* none known */ }   // the lists saves look ids up in (rooms, dogs, litters) too
@@ -93,7 +93,7 @@ function store_cacheStart_() {
 }
 /** End of a save: the notes kept for later go in one putAll per expiry, then the memo is dropped. */
 function store_cacheEnd_() {
-  var later = CMEMO_LATER_; CMEMO_ = null; CMEMO_LATER_ = null; LKAT_ = null;
+  var later = CMEMO_LATER_; CMEMO_ = null; CMEMO_LATER_ = null; LKAT_ = null; PARSED_ = null;
   if (!later) return;
   var byT = {};
   Object.keys(later).forEach(function (k) { var x = later[k]; (byT[x.t] = byT[x.t] || {})[k] = x.v; });
@@ -126,6 +126,19 @@ function store_changeTimesFor_(titles) {
   } catch (e) { /* the search failed: each file is asked on its own */ }
   timing_('in_updated', Date.now() - t0);
   timing_('in_updated_search', Date.now() - t0);
+}
+// EACH KEPT COPY PARSED ONCE PER SAVE (4 Dec 2026, overseer; drill on 1.5.21: lookups_rules grew 40-90 ms per list item,
+// 786 ms for 6 items and 1505 ms for 38, because every item turned each remembered set, the dog list above all, from
+// its text back into an object). While a save runs (PARSED_ set by store_cacheStart_), a kept copy's text is parsed the
+// first time and the same object reused while the text is the same. Callers only read these objects.
+var PARSED_ = null;
+function store_parseKept_(key, raw) {
+  if (!PARSED_) return JSON.parse(raw);
+  var m = PARSED_[key];
+  if (m && m.raw === raw) return m.o;
+  var o = JSON.parse(raw);
+  PARSED_[key] = { raw: raw, o: o };
+  return o;
 }
 /** A file's Drive change time: from this save's one search when it gave it, else asked of the file (and kept for the save). */
 function store_changeTime_(title, file) {
@@ -942,7 +955,7 @@ function store_readSmall_(title, keepSec, trustSec) {
   if (trustSec) {
     try {
       var c0 = store_cache_(), h0 = c0 && c0.get('small:' + file.getId());
-      if (h0) { var o0 = JSON.parse(h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records) return { records: o0.records, cached: true, trusted: true }; }
+      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records) return { records: o0.records, cached: true, trusted: true }; }
     } catch (e) { /* not trusted: check the change time below */ }
   }
   try { cache = store_cache_(); at = store_changeTime_(title, file); } catch (e) { cache = null; }   // Drive's last-change time (one search per save for lookup files)
@@ -952,7 +965,7 @@ function store_readSmall_(title, keepSec, trustSec) {
       var tC = Date.now();
       var hit = cache.get(key);
       timing_('in_cache_get', Date.now() - tC);
-      if (hit) { var o = JSON.parse(hit); if (o.at === at) return { records: o.records, cached: true }; }
+      if (hit) { var o = store_parseKept_(key, hit); if (o.at === at) return { records: o.records, cached: true }; }
     } catch (e) { /* unreadable: read the file */ }
   }
   var r = store_readOnce_(title, false);
@@ -1057,7 +1070,7 @@ function store_lookupCached_(cache, lk, tenantId) {
     var key = 'lk:' + file.getId() + ':' + gen + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId;
     var raw = cache.get(key);
     timing_('in_cache_get', Date.now() - tC);
-    if (raw) { var o = JSON.parse(raw); if (o.at === at && o.set) return { set: o.set, key: key, at: at }; }   // key and at too: a set read again on a miss, or kept warm, is put back under them
+    if (raw) { var o = store_parseKept_(key, raw); if (o.at === at && o.set) return { set: o.set, key: key, at: at }; }   // key and at too: a set read again on a miss, or kept warm, is put back under them
     return { key: key, at: at };
   } catch (e) { return {}; }
 }
