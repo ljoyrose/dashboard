@@ -1551,7 +1551,53 @@
           }).join('') + setupAdd(v, 'section', sc.id)
           + '<details class="bb-sys-details" data-meta="1"' + (state.open['sysd-' + sc.id] ? ' open' : '') + ' data-bb-band="sysd-' + esc(sc.id) + '"><summary class="bb-pts">Scheme details</summary>'
           + (details.length ? '<p class="bb-pts">' + details.join(' · ') + '</p>' : '') + autoHtml(v, sc) + '</details></div>';
-      }).join('');
+      }).join('') + wordsHtml(v, shown);
+  }
+  /* ---- The words for each species the schemes use (the owner: all set-up in the app). Her own BLD-species row; Amend fixes
+     a word in place (v.editSpecies -> the save script's record_edit, logged with why). Only these seven words. ---- */
+  var WORD_FIELDS = [['common_name', 'Name'], ['plural_word', 'Plural'], ['young_word', 'Young'], ['group_of_young_word', 'Group of young'],
+    ['adult_female_word', 'Female'], ['adult_male_word', 'Male'], ['birth_event_word', 'Birth']];
+  function speciesRows(T, schemes) {
+    var all = T['BLD-species.csv'] || [], out = [];
+    schemes.forEach(function (sc) {
+      var lc = t(sc.species_id).toLowerCase();
+      all.forEach(function (x) { if (lc && out.indexOf(x) < 0 && [t(x.id), t(x.code), t(x.common_name)].some(function (y) { return y.toLowerCase() === lc; })) out.push(x); });
+    });
+    return out;
+  }
+  function wordsHtml(v, schemes) {
+    var esc = v.esc, can = !!(v.canWrite && v.canWrite() && v.editSpecies);
+    return speciesRows(v.T, schemes).map(function (x) {
+      var id = t(x.id), open = actState.words === id;
+      var head = '<div class="bb-sys-row bb-sys-head"><span class="bb-strong">' + esc('Words: ' + (t(x.common_name) || id)) + '</span>'
+        + (open ? '' : '<button type="button" class="bb-f" data-bb-words-amend="' + esc(id) + '"' + (can ? '' : ' disabled') + '>Amend</button>') + '</div>';
+      var body = open
+        ? '<div class="bb-unf" data-bb-words-form="' + esc(id) + '">' + WORD_FIELDS.map(function (f) {
+          return '<label class="bb-lab">' + f[1] + '<input type="text" data-bb-words-f="' + f[0] + '" maxlength="40" autocomplete="off" value="' + esc(typed('w:' + f[0], t(x[f[0]]))) + '"></label>';
+        }).join('') + '<label class="bb-lab">Why<input type="text" data-bb-words-why maxlength="200" autocomplete="off" value="' + esc(typed('w:why', '')) + '"></label>'
+          + '<button type="button" class="bb-f" data-bb-words-go="' + esc(id) + '">Save</button><button type="button" class="bb-f" data-bb-words-x="1">Cancel</button></div>'
+        : '<p class="bb-pts">' + esc(WORD_FIELDS.map(function (f) { return t(x[f[0]]); }).filter(Boolean).join(' · ')) + '</p>';
+      return '<div class="card" data-bb-words="' + esc(id) + '">' + head + body + (can ? '' : '<span class="bb-pts">' + NOSAVE + '</span>') + msgHtml('w:' + id) + '</div>';
+    }).join('');
+  }
+  function wordsClick(b) {
+    var v = last, id;
+    if (!v) return false;
+    if (b.hasAttribute('data-bb-words-amend')) { actState.typed = {}; actState.words = b.getAttribute('data-bb-words-amend'); delete enrolMsg['w:' + actState.words]; redraw(); return true; }
+    if (b.hasAttribute('data-bb-words-x')) { actState.typed = {}; actState.words = ''; redraw(); return true; }
+    if (!b.hasAttribute('data-bb-words-go')) return false;
+    id = b.getAttribute('data-bb-words-go');
+    var row = (v.T['BLD-species.csv'] || []).filter(function (x) { return t(x.id) === id; })[0] || {}, form = b.closest('[data-bb-words-form]'), f = {};
+    Array.prototype.forEach.call(form.querySelectorAll('[data-bb-words-f]'), function (el) { var k = el.getAttribute('data-bb-words-f'), w = t(el.value); if (w !== t(row[k])) f[k] = w; });
+    var why = t(form.querySelector('[data-bb-words-why]').value);
+    if (!Object.keys(f).length) { enrolMsg['w:' + id] = { ok: false, text: 'Nothing changed.' }; redraw(); return true; }
+    if (f.common_name === '') { enrolMsg['w:' + id] = { ok: false, text: 'The name cannot be empty.' }; redraw(); return true; }
+    if (why.length < 3) { enrolMsg['w:' + id] = { ok: false, text: 'Say why.' }; redraw(); return true; }
+    b.disabled = true;
+    Promise.resolve(v.editSpecies(id, f, why)).then(function () {
+      actState.words = ''; actState.typed = {}; enrolMsg['w:' + id] = { ok: true, text: 'Saved ' + hhmm() }; refresh();
+    }, function (err) { enrolMsg['w:' + id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+    return true;
   }
   /** Who sees what: each outside viewer type and the level it gets. Read only: the owner's two levels, or the viewer level rows. */
   function viewersHtml(v) {
@@ -2103,7 +2149,7 @@
      date; Edit its name, sex and date of birth; Archive (end the enrolment from a date, with a reason: never deleted) and
      Re-enrol, as an Active / Archived switch. Saves go through the host, the same in the hub and standalone:
      v.createSubject(fields, photo) -> {id}, v.editSubject(id, fields), v.enrol, v.unenrol. Without them it says so, once. ---- */
-  var addState = null, actState = { arch: '', edit: '', typed: {} };   /* typed: what she has typed, kept across a redraw */
+  var addState = null, actState = { arch: '', edit: '', words: '', typed: {} };   /* typed: what she has typed, kept across a redraw */
   function sexWords(v) {
     var o = [];
     (v.T['BLD-subject.csv'] || []).forEach(function (x) { var w = t(x.sex); if (w && o.indexOf(w) < 0) o.push(w); });
@@ -2338,6 +2384,9 @@
       if (e.target && e.target.hasAttribute && (e.target.hasAttribute('data-bb-arch-to') || e.target.hasAttribute('data-bb-arch-why') || e.target.hasAttribute('data-bb-ed-f'))) {
         actState.typed[e.target.hasAttribute('data-bb-arch-to') ? 'to' : e.target.hasAttribute('data-bb-arch-why') ? 'why' : e.target.getAttribute('data-bb-ed-f')] = e.target.value;
       }
+      if (e.target && e.target.hasAttribute && (e.target.hasAttribute('data-bb-words-f') || e.target.hasAttribute('data-bb-words-why'))) {
+        actState.typed['w:' + (e.target.getAttribute('data-bb-words-f') || 'why')] = e.target.value;
+      }
       if (addState && e.target && e.target.hasAttribute && e.target.hasAttribute('data-ad-q') && e.target.closest('#bbRoot')) {
         addState.q = e.target.value; redraw(); var q = document.getElementById('adQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
       }
@@ -2390,6 +2439,8 @@
       }
       var ab = e.target.closest && e.target.closest('[data-bb-add-open],[data-bb-add-close],#bbRoot [data-ad-mode],#bbRoot [data-ad-pick],#bbRoot [data-ad-save],[data-bb-arch],[data-bb-arch-x],[data-bb-arch-go],[data-bb-act],[data-bb-ed],[data-bb-ed-x],[data-bb-ed-go]');
       if (ab && !ab.disabled && last) { e.preventDefault(); e.stopPropagation(); animalClick(ab); return; }
+      var wb = e.target.closest && e.target.closest('[data-bb-words-amend],[data-bb-words-x],[data-bb-words-go]');
+      if (wb && !wb.disabled && last) { e.preventDefault(); e.stopPropagation(); wordsClick(wb); return; }
       var eb = e.target.closest && e.target.closest('[data-bb-enrol],[data-bb-unenrol],[data-bb-unenrol-go],[data-bb-unenrol-x],[data-bb-auto],[data-bb-score-save]');
       if (eb && !eb.disabled) { e.preventDefault(); e.stopPropagation(); enrolClick(eb); return; }
       var hubGo = e.target.closest && e.target.closest('[data-go]');

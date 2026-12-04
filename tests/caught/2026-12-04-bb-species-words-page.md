@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The species words could not be changed in the app (owner rule: all set-up in-app) | "My system Words: Amend fixes a species word in place through record_edit, with why; a refusal keeps what she typed" (tests/mocked/bb-species-words.spec.js) |
