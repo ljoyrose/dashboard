@@ -45,7 +45,6 @@
 <script src="staff/lib/viewer-levels.js"></script>
 <script src="admin.js"></script>
 <script src="staff/lib/tables.js"></script>
-<script src="items-view.js"></script>
 <script src="work-actions.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
@@ -1027,10 +1026,13 @@ function wantLater(f){ if(WANT.indexOf(f)<0){ WANT.push(f); LATER[f]=1; } OPTION
 var LAZY={
  bb:{src:['../breed-better/score.js','../breed-better/dna-panel.js','../breed-better/hub-view.js'],ready:function(){return typeof BBHubView!=='undefined';},
   files:['BLD-score_scheme.csv','BLD-score_band.csv','BLD-score_criterion.csv','BLD-score_point.csv','BLD-score_enrolment.csv','BLD-fit_to_breed.csv','BLD-score_judgement.csv','BLD-score_assessment.csv','BLD-grade_band.csv','BLD-viewer_level.csv','BLD-check_value.csv']},
+ /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
+ items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},
+  files:['BLD-items.csv','BLD-item_kinds.csv','BLD-links.csv','BLD-check_field.csv','BLD-check_value.csv','BLD-readings.csv','BLD-reading_kinds.csv','BLD-reading_limits.csv','BLD-files.csv']},
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq']};   /* the dog card shows the Breed Better section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items']};   /* the dog card shows the Breed Better section and the household line */
 var LAZY_ERR='';
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
@@ -1045,7 +1047,6 @@ function lazyWait(id){
 }
 if(typeof AdminView!=='undefined') AdminView.FILES.forEach(wantLater);   /* Admin (owner-only): admin.js */
 if(typeof CDEnquiries!=='undefined') CDEnquiries.FILES.forEach(wantLater);
-if(typeof CDItems!=='undefined') CDItems.FILES.forEach(wantLater);   /* Items (owner): items-view.js, 14 Nov 2026 */
 /* Joins A (the owner 17 Nov 2026): dogs moved to the archive keep their history (vaccinations, vet visits, litters). The archive
    is read so those records point at a real dog; nothing is deleted. Read after the first screen; absent is fine. */
 wantLater('BLD-subject-Archive.csv');
@@ -4222,13 +4223,14 @@ async function pgSave(gid,box){
 /* 1 Dec 2026 (the owner: a dog with a main photo and no gallery had no Photos section, so neither the main photo nor the
    place to add more could be found): on a dog card the main photo is listed in Photos too, marked Main. */
 function galWithMain(ph){ return ph&&ph.main&&!ph.gallery.some(function(f){ return f.id===ph.main.id; })?Object.assign({},ph,{gallery:[ph.main].concat(ph.gallery)}):ph; }
-function galleryHtml(d,ph,table,open){
+/* keep: the gallery stays with no photos, so Take and Choose are there (Breed Better's animal view) */
+function galleryHtml(d,ph,table,open,keep){
  var dog=galIsDog(table), tb=galTable(table), lite=!dog;
  if(dog) ph=galWithMain(ph);
- if(!ph.gallery.length&&dog) return '';
+ if(!ph.gallery.length&&dog&&!keep) return '';
  var mainId=galMainId(ph,tb), word=ph.galleryLabel||'Photos', dates=photoDatesOn(todayISO()), photos=dog&&ph.gallery.some(function(f){ return f.kind==='photo'; });
  var tAttr=' data-gal-table="'+esc(tb)+'"';
- return '<details class="dcs gal" data-k="gallery" data-dog="'+esc(d.id)+'"'+tAttr+(open?' open':'')+'><summary><span class="dcs-label">'+esc(word)+' ('+ph.gallery.length+')</span></summary><div class="dcs-bd">'
+ return '<details class="dcs gal" data-k="gallery" data-dog="'+esc(d.id)+'"'+tAttr+(keep?' data-gal-keep':'')+(open?' open':'')+'><summary><span class="dcs-label">'+esc(word)+' ('+ph.gallery.length+')</span></summary><div class="dcs-bd">'
   +'<ul class="glist">'+ph.gallery.map(function(f){ return galleryItem(f,mainId,dates,false,lite); }).join('')+'</ul>'
   +(photos?'<button type="button" class="btn" data-gal-select="'+esc(d.id)+'">Select</button><span class="gal-bulk"><button type="button" class="btn" data-gal-bulk="'+esc(d.id)+'">Remove selected</button></span><button type="button" class="btn" data-photo-sort="'+esc(d.id)+'">Sort photos</button>':'')
   +'<div class="gal-add">'
@@ -4550,7 +4552,19 @@ function galleryRetile(li,f,mainId,dates,ended,lite){
  else if(fresh) loadGalleryThumb(fresh);
  li.replaceWith(neu); return neu;
 }
+/* the Breed Better animal header shows the same main photo: changed in place after Make main, Remove or a first photo */
+function bbHeadPhotoSync(dog,ph){
+ var h=document.querySelector('.bb-dhead[data-bb-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"]'), box=h&&h.querySelector('.bb-dpic'); if(!box) return;
+ var id=cardPhotoId(CD._byId[dog]||{id:dog},ph), img=box.querySelector('img.dogphoto');
+ if(!id){ if(img) img.remove(); return; }
+ if(img&&img.getAttribute('data-photo-id')===id) return;
+ if(!img){ var s=document.createElement('span'); s.className='bb-dpic'; img=document.createElement('img'); img.className='dogphoto off'; img.alt=''; img.setAttribute('referrerpolicy','no-referrer'); s.appendChild(img); box.replaceWith(s); }
+ img.setAttribute('data-photo-id',id);
+ var mem=PHOTO_MEM[id]; if(mem&&(mem.thumb||mem.full)){ photoShow(img,mem.thumb||mem.full,id); return; }
+ loadGalleryThumb(img);
+}
 function cardPhotoSync(dog,ph){
+ bbHeadPhotoSync(dog,ph);
  var card=document.querySelector('.dc[data-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"]'); if(!card) return;
  var img=card.querySelector('img.dogphoto'), btn=card.querySelector('[data-photo-open]'), paw=card.querySelector('[data-paw]');
  var id=cardPhotoId(CD._byId[dog]||{id:dog},ph);
@@ -4639,7 +4653,7 @@ function gallerySync(dog,table){
  if(isDog) cardPhotoSync(dog,ph); else recThumbSync(tb,dog,ph);
  if(isDog) ph=galWithMain(ph);
  var g=galBox(dog,tb); if(!g) return;
- if(!ph.gallery.length&&isDog){ g.remove(); return; }
+ if(!ph.gallery.length&&isDog&&!g.hasAttribute('data-gal-keep')){ g.remove(); return; }
  var label=g.querySelector(':scope > summary .dcs-label'); if(label) label.textContent=word+' ('+ph.gallery.length+')';
  var bd=g.querySelector(':scope > .dcs-bd'); if(!bd) return;
  var open=bd.querySelector(':scope > ul.glist');
@@ -9296,7 +9310,7 @@ function bbScoreOn(){
  var on=switchOn('TABLE_ON_score_assessment');
  if(on===null&&!SW.busy&&SINK_RE.test(sinkGet(SINK_URL_KEY))) sinkSwitches().then(function(){ if(String(SHOWN||'').split('/')[0]==='breed') go(SHOWN,false); });
  return on; }
-function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,tableOff:function(k){ return sinkTableOff(k)?sinkOffNote(k):''; },dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
+function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,tableOff:function(k){ return sinkTableOff(k)?sinkOffNote(k):''; },dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },gallery:function(id){ var d=CD._byId&&CD._byId[id]; return d?galleryHtml(d,dogPhotos(d),GAL_DOG,!!GAL_OPEN[galKey(id,GAL_DOG)],true):''; },after:function(){ loadDogPhotos(); recThumbsLoad(); },ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
  canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */
@@ -9356,7 +9370,7 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
   mainFile:function(id){ return BLDPhotos.mainOrLatest(recPhotos('items',id)); },
   edit:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m&&dogPhotoId(m.drive_file_id)?'<button type="button" class="btn" data-rec-edit="'+esc(id)+'" data-gal-table="items" data-file="'+esc(m.id)+'">Edit photo</button><span class="mut" data-rec-msg aria-live="polite"></span>':''; },
   crop:function(file){ return photoDecode(file).then(function(src){ return !src||src.error?src:photoCrop(src,file.size?photoBytes(file.size):'',{skip:true}); }); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
-if(typeof CDItems!=='undefined'){ PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']); }
+PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
 /* Money and Ideas: sections the owner named (14 Nov 2026) with nothing in them yet; shown only once the owner switches them on. */
 PAGES.money=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Money</h2><p class="mut">Nothing here yet.</p></section>'; };
 PAGES.ideas=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Ideas</h2><p class="mut">Nothing here yet.</p></section>'; };
