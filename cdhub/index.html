@@ -7059,19 +7059,20 @@ var HUB_KIND={area_reading:'temperatures',check_log:'daily checks',occupancy:'ro
  file_add:'files',link_add:'photo or file links',link_end:'photo or file links ended',dispense:'medicines',fit_to_breed:'Fit to Breed'};
 /* REMOVED MEANS KEPT ASIDE (4 Dec 2026: one tap on Remove dropped every save not yet confirmed, and those never reached the
    records). Remove and Clear all ask first, with the count and what they are. What is removed is kept aside on this phone
-   (HUB_ASIDE), never sent from there; Undo puts it back as it was for HUB_ASIDE_MS. */
+   (HUB_ASIDE), never sent from there and never dropped; Undo puts back what was set aside in the last HUB_ASIDE_MS, and
+   only that is shown. Older entries stay kept, out of sight. */
 var HUB_ASIDE='cdhub.outbox.aside', HUB_ASIDE_MS=8*86400000, hubAsk='';
 function hubKinds(list){ var by={}, order=[];
  list.forEach(function(x){ var b=x.body||{}, k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table):(b.action||'other')); if(!by[k]){ by[k]=0; order.push(k); } by[k]++; });
  return order.map(function(k){ return by[k]+' '+k; }).join(', '); }
 function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
- hubPut(HUB_ASIDE,hubAsideList().concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
+ hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
 function hubUndoAside(){ var a=hubAsideList();
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
   var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
- hubPut(HUB_ASIDE,[]); }
+ hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); }
 function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
  +'<button type="button" class="btn danger" data-outbox-ask-yes>Remove</button><button type="button" class="btn" data-outbox-ask-no>Keep</button></div>'; }
 function hubOldKinds(list){
