@@ -7233,7 +7233,7 @@ var TABLE_WORDS={fit_to_breed:'Fit to Breed',check_log:'Daily checks',area_readi
  weighing:'Weights',vaccination:'Vaccinations',dispense:'Medicines',inspection:'Inspections',finding:'Findings',credential:'Requirements',credential_version:'Renewals'};
 function tableWord(k){ k=String(k||''); if(TABLE_WORDS[k]) return TABLE_WORDS[k]; var w=k.replace(/_/g,' '); return w.charAt(0).toUpperCase()+w.slice(1); }
 function sinkTableOff(k){ var l=SINK_TABLES.learned[k]; return !!k&&typeof l==='number'&&Date.now()-l<SINK_OFF_MS; }
-function sinkOffWords(k){ return 'Can\u2019t save yet: '+tableWord(k)+' is switched off on the save script'; }
+function sinkOffNote(k){ return tableWord(k)+' is switched off on the save script: saves are kept on this phone and go when it\u2019s on'; }
 function sinkHeldWords(k){ return 'Kept on this phone: '+tableWord(k)+' is switched off on the save script'; }
 /* hold a kept entry: not sent by itself, only by Send now */
 function hubHold(id){ var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id){ x.held='off'; x.why='off'; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } return hit; }
@@ -9245,7 +9245,7 @@ function bbScoreOn(){
  var on=switchOn('TABLE_ON_score_assessment');
  if(on===null&&!SW.busy&&SINK_RE.test(sinkGet(SINK_URL_KEY))) sinkSwitches().then(function(){ if(String(SHOWN||'').split('/')[0]==='breed') go(SHOWN,false); });
  return on; }
-function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,tableOff:function(k){ return sinkTableOff(k)?sinkOffWords(k):''; },dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
+function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,tableOff:function(k){ return sinkTableOff(k)?sinkOffNote(k):''; },dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
  canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */

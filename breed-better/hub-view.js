@@ -658,11 +658,12 @@
     var m = /^\s*check_type_id\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
     return m ? t(m[1]) : '';
   }
-  /* A save to a table switched off on the save script is not offered (4 Dec 2026): the button says why and does nothing.
-     v.tableOff(table) gives those words, or '' when the table is on or not known yet. */
+  /* A save to a table switched off on the save script (4 Dec 2026): the button stays live (the tap is kept on this phone and
+     held until the switch is on) and a note beside it says so. v.tableOff(table) gives the note, or '' when the table is on
+     or not known yet. */
   function saveBtn(v, table, label) {
     var off = v && v.tableOff ? v.tableOff(table) : '';
-    return off ? '<button type="submit" class="bb-f" disabled data-bb-off="' + v.esc(table) + '">' + v.esc(off) + '</button>' : '<button type="submit" class="bb-f">' + label + '</button>';
+    return '<button type="submit" class="bb-f">' + label + '</button>' + (off ? '<p class="bb-pts" data-bb-off="' + v.esc(table) + '">' + v.esc(off) + '</p>' : '');
   }
   function checkForm(v, r, ctype, line) {
     var esc = v.esc, had = line && t(line.answer_then);
@@ -1483,7 +1484,7 @@
     function one(i) {
       if (i >= ids.length) {
         var off = held && v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
-        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + ': ' + (off || 'switched off on the save script').replace(/^Can\u2019t save yet: /, '') + '.' : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
+        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
         refresh(); return;
       }
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');

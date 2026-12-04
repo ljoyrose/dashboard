@@ -51,10 +51,10 @@ async function openCheck(page, sent, label) {
   return page.locator('[data-bb-edit-screen]');
 }
 const box = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => ({ table: x.body && x.body.table, held: x.held || '', dog: x.body && x.body.fields && x.body.fields.subject_id })));
-const OFF = 'Can’t save yet: Fit to Breed is switched off on the save script';
+const NOTE = 'Fit to Breed is switched off on the save script: saves are kept on this phone and go when it\u2019s on';
 const ftb = (sent) => sent.filter((b) => b.table === 'fit_to_breed' || (b.items || []).some((x) => x.table === 'fit_to_breed')).length;
 
-test('a save to a table switched off on the save script is sent once, every tap is kept and held, and Send now sends them: many dogs and one @regression', async ({ page }) => {
+test('a save to a table switched off on the save script is sent once, every tap is kept and held with the buttons live, and Send now sends them: many dogs and one @regression', async ({ page }) => {
   const sent = [];
   const screen = await openCheck(page, sent, 'Handling');
   await screen.getByRole('button', { name: 'Same result for many dogs' }).click();
@@ -64,20 +64,25 @@ test('a save to a table switched off on the save script is sent once, every tap 
   await many.locator('input[name="on"]').fill('2026-08-13');
   await many.locator('select[name="answer"]').selectOption('tolerant');
   await many.getByRole('button', { name: 'Save for the ticked dogs' }).click();
-  await expect(page.locator('[data-bb-many-msg]')).toHaveText(`Saved 0 of ${n}. Kept on this phone ${n}: Fit to Breed is switched off on the save script.`);
+  await expect(page.locator('[data-bb-many-msg]')).toHaveText(`Saved 0 of ${n}. Kept on this phone ${n}. ${NOTE}.`);
   expect(ftb(sent)).toBe(1);                                              // one try, not one per dog
   const kept = await box(page);
   expect(kept.filter((x) => x.table === 'fit_to_breed' && x.held === 'off')).toHaveLength(n);   // one held entry per dog: nothing lost
   expect(new Set(kept.map((x) => x.dog)).size).toBe(n);
-  const manyBtn = page.locator('[data-bb-many-screen] button[type="submit"]');
-  await expect(manyBtn).toBeDisabled();
-  await expect(manyBtn).toHaveText(OFF);
-  await page.locator('[data-bb-many-screen]').getByRole('button', { name: 'Back' }).click();
-  const one = page.locator('[data-bb-edit-screen] button[type="submit"]');
-  await expect(one).toBeDisabled();
-  await expect(one).toHaveText(OFF);
+  // the buttons stay live (the owner grades now; taps are kept) with the note beside them
+  const manyScreen = page.locator('[data-bb-many-screen]');
+  await expect(manyScreen.getByRole('button', { name: 'Save for the ticked dogs' })).toBeEnabled();
+  await expect(manyScreen.locator('[data-bb-off]')).toHaveText(NOTE);
+  await manyScreen.getByRole('button', { name: 'Back' }).click();
+  const edit = page.locator('[data-bb-edit-screen]');
+  await expect(edit.locator('[data-bb-off]')).toHaveText(NOTE);
+  const one = edit.getByRole('button', { name: 'Save result' });
+  await expect(one).toBeEnabled();
+  await one.click();   // a tap while known off: kept and held, not sent
+  await expect.poll(async () => (await box(page)).filter((x) => x.table === 'fit_to_breed' && x.held === 'off').length).toBe(n + 1);
+  expect(ftb(sent)).toBe(1);
   // any caller while it is known off: kept and held, not sent
-  const r = await page.evaluate(() => sinkPost('fit_to_breed', { subject_id: 'sub-test-dog-1', assessed_on: '2026-08-14', handling_finding: 'tolerant' }));
+  const r = await page.evaluate(() => sinkPost('fit_to_breed', { subject_id: 'sub-test-dog-1', assessed_on: '2026-08-15', handling_finding: 'tolerant' }));
   expect(r).toMatchObject({ ok: false, code: 'TABLE_OFF', kept: true, held: true });
   expect(await page.evaluate((x) => sinkMsg(x), r)).toBe('Kept on this phone: Fit to Breed is switched off on the save script');
   expect(ftb(sent)).toBe(1);
@@ -86,7 +91,7 @@ test('a save to a table switched off on the save script is sent once, every tap 
   expect(ftb(sent)).toBe(1);
   await page.evaluate(() => hubFlush({ ask: true }));
   await expect.poll(() => ftb(sent)).toBeGreaterThan(1);
-  expect((await box(page)).filter((x) => x.table === 'fit_to_breed')).toHaveLength(n + 1);   // still switched off: still kept
+  expect((await box(page)).filter((x) => x.table === 'fit_to_breed')).toHaveLength(n + 2);   // still switched off: still kept
   // a table that is on still saves
   const ok = await page.evaluate(() => sinkPost('check_log', { check_type_id: 'cty-plan-test', subject_id: 'sub-test-dog-2', happened_at: '2026-08-13', outcome: 'ok' }));
   expect(ok.ok).toBe(true);
