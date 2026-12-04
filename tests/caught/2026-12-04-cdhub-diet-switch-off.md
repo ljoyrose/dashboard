@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The dog card offered Save diet while the save script had diet switched off, so every save was refused (a dead end) | "diet saving switched off: the Food line stays, Amend shows it read-only with no Save diet or Remove diet @regression" (tests/mocked/cdhub-diet.spec.js) |

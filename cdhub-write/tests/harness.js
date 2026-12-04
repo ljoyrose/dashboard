@@ -208,7 +208,15 @@ function makeEnv(opts = {}) {
         }
         throw new Error('no folder');
       },
-      getFileById: (id) => { const f = env.drive.find((x) => x.id === id); if (!f) throw new Error('no file'); return wrap(f); }
+      getFileById: (id) => { env.fileFetches = (env.fileFetches || 0) + 1; const f = env.drive.find((x) => x.id === id); if (!f) throw new Error('no file'); return wrap(f); },
+      // 4 Dec 2026: Drive's search, for the files named by title in the BLD folder (one call, files with their details)
+      searchFiles: (q) => {
+        (env.driveSearches = env.driveSearches || []).push(q);
+        if (env.breakSearch) throw new Error('search failed');
+        const titles = Array.from(String(q).matchAll(/title = '([^']+)'/g)).map((m) => m[1]);
+        const m = env.drive.filter((f) => titles.includes(f.title) && !f.trashed).map(wrap); let i = 0;
+        return { hasNext: () => i < m.length, next: () => m[i++] };
+      }
     },
     SpreadsheetApp: {
       flush() {},

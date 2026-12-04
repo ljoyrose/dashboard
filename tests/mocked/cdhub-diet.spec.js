@@ -23,7 +23,12 @@ async function open(page, guard, diets, opts) {
   if (!(opts && opts.noWeight)) put(guard.world, 'BLD-weight.csv', WEIGHT);
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
-  const st = { bodies: [] };
+  const st = { bodies: [], asked: 0 };
+  // the save script's status (?status=1): TABLE_ON_diet on unless the test says off
+  await page.route((u) => u.href.startsWith(SINK) && u.searchParams.get('status') === '1', async (route) => {
+    st.asked++;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, version: 'pretend', switches: [{ name: 'TABLE_ON_diet', on: !(opts && opts.dietOff) }] }) });
+  });
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}');
     st.bodies.push(b);
@@ -167,4 +172,18 @@ test('while the diet code loads the card says Food: loading, and a failed load s
   await expect(card.locator('[data-diet-wait]')).toHaveCount(0);
   const f = await amend(card);
   await expect(f.locator('input[name=food]')).toHaveValue('Pretend kibble');
+});
+
+// No dead-end button (OV13, 4 Dec 2026): while the save script's status says TABLE_ON_diet is off, the card keeps its
+// Food line and Amend shows it read-only, with no Save diet or Remove diet; nothing is sent.
+test('diet saving switched off: the Food line stays, Amend shows it read-only with no Save diet or Remove diet @regression', async ({ page, guard }) => {
+  const { st, card } = await open(page, guard, KIBBLE, { dietOff: true });
+  await expect(card.locator('[data-k="diet"]')).toHaveText('Food: Pretend kibble · 120g × 2');
+  await card.locator('[data-dog-edit]').click();
+  await expect(card.locator('[data-k="diet-ro"]')).toHaveText('Food: Pretend kibble · 120g × 2');
+  await expect(card.locator('form.diet-form')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: /Save diet|Remove diet/ })).toHaveCount(0);
+  await expect(card.locator('[data-diet-ask]')).toHaveCount(0);
+  expect(st.asked).toBe(1);
+  expect(st.bodies.filter((b) => b.table === 'diet')).toEqual([]);
 });

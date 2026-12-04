@@ -82,7 +82,7 @@ function store_cachePrefetch_(keys) {
 }
 /** Start of a save: every table's remembered file, trust, use note and lookup generation in one trip. */
 function store_cacheStart_() {
-  CMEMO_ = {}; CMEMO_LATER_ = {};
+  CMEMO_ = {}; CMEMO_LATER_ = {}; LKAT_ = {}; PARSED_ = {};
   var titles = [];
   var add = function (t) { if (t && titles.indexOf(t) < 0) titles.push(t); };
   try { Object.keys(TABLES).forEach(function (k) { var sp = TABLES[k]; if (!sp) return; add(sp.file); (sp.lookups || []).forEach(function (lk) { add(lk.file); }); }); } catch (e) { /* none known */ }   // the lists saves look ids up in (rooms, dogs, litters) too
@@ -93,11 +93,61 @@ function store_cacheStart_() {
 }
 /** End of a save: the notes kept for later go in one putAll per expiry, then the memo is dropped. */
 function store_cacheEnd_() {
-  var later = CMEMO_LATER_; CMEMO_ = null; CMEMO_LATER_ = null;
+  var later = CMEMO_LATER_; CMEMO_ = null; CMEMO_LATER_ = null; LKAT_ = null; PARSED_ = null;
   if (!later) return;
   var byT = {};
   Object.keys(later).forEach(function (k) { var x = later[k]; (byT[x.t] = byT[x.t] || {})[k] = x.v; });
   Object.keys(byT).forEach(function (t) { try { CacheService.getScriptCache().putAll(byT[t], Number(t)); } catch (e) { /* only notes */ } });
+}
+// ONE SEARCH FOR THE CHANGE TIMES (4 Dec 2026, overseer; drill on 1.5.19: in_updated stayed 1.3-2.1 s on every check
+// save, flat whatever the list size: each lookup file (job types, rooms, dogs, litters, items) was fetched from Drive once
+// to ask its change time, about 0.3 s each). While a save runs (LKAT_ set by store_cacheStart_), the change times of the
+// lookup files it needs come from ONE Drive search of the BLD folder. A time is used only for the file this script already
+// trusts under that name (same id); anything the search does not give back is asked of the file itself, as before.
+// The same change time as before is compared, so nothing is fresher or staler than it was.
+var LKAT_ = null;
+function store_changeTimesFor_(titles) {
+  if (!LKAT_) return;
+  var want = (titles || []).filter(function (t, i) {
+    return t && titles.indexOf(t) === i && !Object.prototype.hasOwnProperty.call(LKAT_, t) && /^[A-Za-z0-9 ._()\-]+$/.test(t);
+  });
+  if (want.length < 2) return;   // one file: asking it directly is the same one call
+  var ids = {}, ask = [];
+  want.forEach(function (t) { try { var f = store_findOne_(t); if (f) { ids[t] = f.getId(); ask.push(t); } } catch (e) { /* asked one by one */ } });
+  if (ask.length < 2) return;
+  var t0 = Date.now();
+  try {
+    var q = "'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (" + ask.map(function (t) { return "title = '" + t + "'"; }).join(' or ') + ')';
+    var it = DriveApp.searchFiles(q);
+    while (it.hasNext()) {
+      var f = it.next(), name = f.getName();
+      if (ids[name] && ids[name] === f.getId()) LKAT_[name] = String(f.getLastUpdated().getTime());
+    }
+  } catch (e) { /* the search failed: each file is asked on its own */ }
+  timing_('in_updated', Date.now() - t0);
+  timing_('in_updated_search', Date.now() - t0);
+}
+// EACH KEPT COPY PARSED ONCE PER SAVE (4 Dec 2026, overseer; drill on 1.5.21: lookups_rules grew 40-90 ms per list item,
+// 786 ms for 6 items and 1505 ms for 38, because every item turned each remembered set, the dog list above all, from
+// its text back into an object). While a save runs (PARSED_ set by store_cacheStart_), a kept copy's text is parsed the
+// first time and the same object reused while the text is the same. Callers only read these objects.
+var PARSED_ = null;
+function store_parseKept_(key, raw) {
+  if (!PARSED_) return JSON.parse(raw);
+  var m = PARSED_[key];
+  if (m && m.raw === raw) return m.o;
+  var o = JSON.parse(raw);
+  PARSED_[key] = { raw: raw, o: o };
+  return o;
+}
+/** A file's Drive change time: from this save's one search when it gave it, else asked of the file (and kept for the save). */
+function store_changeTime_(title, file) {
+  if (LKAT_ && Object.prototype.hasOwnProperty.call(LKAT_, title)) return LKAT_[title];
+  var tU = Date.now();
+  var at = String(file.getLastUpdated().getTime());
+  timing_('in_updated', Date.now() - tU);
+  if (LKAT_) LKAT_[title] = at;
+  return at;
 }
 /** The remembered sets and lists a save will want, fetched in one trip (their file ids are known from the start trip). */
 function store_cachePrefetchFor_(titles, lookups, tenantId) {
@@ -910,19 +960,17 @@ function store_readSmall_(title, keepSec, trustSec) {
   if (trustSec) {
     try {
       var c0 = store_cache_(), h0 = c0 && c0.get('small:' + file.getId());
-      if (h0) { var o0 = JSON.parse(h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records) return { records: o0.records, cached: true, trusted: true }; }
+      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records) return { records: o0.records, cached: true, trusted: true }; }
     } catch (e) { /* not trusted: check the change time below */ }
   }
-  var tU = Date.now();
-  try { cache = store_cache_(); at = String(file.getLastUpdated().getTime()); } catch (e) { cache = null; }
-  timing_('in_updated', Date.now() - tU);   // Drive's last-change time: one call per small list (3 Dec 2026)
+  try { cache = store_cache_(); at = store_changeTime_(title, file); } catch (e) { cache = null; }   // Drive's last-change time (one search per save for lookup files)
   var key = 'small:' + file.getId();
   if (cache) {
     try {
       var tC = Date.now();
       var hit = cache.get(key);
       timing_('in_cache_get', Date.now() - tC);
-      if (hit) { var o = JSON.parse(hit); if (o.at === at) return { records: o.records, cached: true }; }
+      if (hit) { var o = store_parseKept_(key, hit); if (o.at === at) return { records: o.records, cached: true }; }
     } catch (e) { /* unreadable: read the file */ }
   }
   var r = store_readOnce_(title, false);
@@ -946,7 +994,9 @@ function store_lookups_(spec, tenantId, fields) {
   // only when it holds every id this save sends for it. One it lacks (a dog or room added a moment ago) reads the file
   // again before anything is refused; and a write by this script clears the remembered sets of that table at once.
   var out = {}, got = {}, cache = store_cache_();
-  store_cachePrefetchFor_([], (spec.lookups || []).filter(function (lk) { return !(lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()); }), tenantId);
+  var needed = (spec.lookups || []).filter(function (lk) { return !(lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()); });
+  store_cachePrefetchFor_([], needed, tenantId);
+  store_changeTimesFor_(needed.map(function (lk) { return lk.file; }));
   for (var i = 0; i < spec.lookups.length; i++) {
     var lk = spec.lookups[i];
     if (lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()) continue;
@@ -987,6 +1037,7 @@ function store_lookupHasAll_(set, want) {
 }
 /** A write by this script to a table: its remembered lookup sets are no longer used (the next save reads it again). */
 function store_lookupForget_(title) {
+  if (LKAT_) delete LKAT_[title];   // this save changed it: its change time is asked again
   try {
     var c = store_cache_(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600);
     var f = store_findOne_(title); if (f) c.remove('small:' + f.getId());   // and its whole-records copy (settings, small lists)
@@ -1018,15 +1069,13 @@ function store_lookupCached_(cache, lk, tenantId) {
   try {
     var file = store_findOne_(lk.file);
     if (!file) return {};
-    var tU = Date.now();
-    var at = String(file.getLastUpdated().getTime());
-    timing_('in_updated', Date.now() - tU);
+    var at = store_changeTime_(lk.file, file);
     var tC = Date.now();
     var gen = cache.get('lkgen:' + lk.file) || '0';
     var key = 'lk:' + file.getId() + ':' + gen + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId;
     var raw = cache.get(key);
     timing_('in_cache_get', Date.now() - tC);
-    if (raw) { var o = JSON.parse(raw); if (o.at === at && o.set) return { set: o.set, key: key, at: at }; }   // key and at too: a set read again on a miss, or kept warm, is put back under them
+    if (raw) { var o = store_parseKept_(key, raw); if (o.at === at && o.set) return { set: o.set, key: key, at: at }; }   // key and at too: a set read again on a miss, or kept warm, is put back under them
     return { key: key, at: at };
   } catch (e) { return {}; }
 }
