@@ -28,6 +28,7 @@ const tables = {
   score_criterion: { none: 'the save script only (S1, 4 Dec 2026); Breed Better > More > My system sends it from the set-up forms PR; switched off live', owner: 'feeding helper (Breed Better set-up)' },
   score_point: { none: 'the save script only (S1, 4 Dec 2026); Breed Better > More > My system sends it from the set-up forms PR; switched off live', owner: 'feeding helper (Breed Better set-up)' },
   field_visibility: { none: 'Who sees what editor sends it (Breed Better, 4 Dec 2026); switched off live', owner: 'feeding helper (Breed Better set-up)' },
+  subject_status: { none: 'Breed Better Current status form sends it (4 Dec 2026); switched off live', owner: 'feeding helper (Breed Better)' },
   med_batch: 'cdhub-meds-stock › a dose from a batch past its use-by is refused; Batch received saves one row',
   check_log: 'staff-jobs › a dog scan shows that dog\'s jobs, groups them, and one tap saves as scanned',
   readings: 'cdhub-items-clickthrough › kennel, UK: a PAT with an outside reading',
