@@ -48,7 +48,10 @@ var FIND_KEEP_S_ = 21600;
 // FIND_TRUST_S_ without asking Drive again: a light stand-in knows its id, name and type and fetches the file only when a
 // step needs more. If the next full check finds the file renamed, binned or gone, a warning names the table and lists the
 // saves that used it while trusted (?status=1 sheetWarnings), so they can be found and moved. The warm-up always checks.
-var FIND_TRUST_S_ = 600, FIND_FULL_CHECK_ = false, FIND_RIDS_ = [];
+// 4 Dec 2026, owner: about an hour, matches the hourly warm-up (65 min, so a trust never lapses just before the warm-up
+// renews it; live: the first save after 10 quiet minutes re-checked every file with Drive, several seconds). After a
+// planned change to a table by hand, run adminSaveWarmup once: it checks every file with Drive and renews the trust.
+var FIND_TRUST_S_ = 3900, FIND_FULL_CHECK_ = false, FIND_RIDS_ = [];
 // ONE CACHE TRIP, NOT THIRTY (4 Dec 2026, live: a check save spent 9.3 s in cache reads and much of 12.2 s finding files;
 // each remembered file cost 3 separate cache reads and a write, each lookup 2 more, each settings list 1, a dozen or more
 // round trips of 0.1-0.4 s). While a save runs (CMEMO_ set by doPost, like READ_ONCE_), the keys every save needs are
