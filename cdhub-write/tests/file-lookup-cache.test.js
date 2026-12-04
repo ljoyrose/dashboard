@@ -296,3 +296,16 @@ test('a save keeps a lookup list copy for 6 hours like the warm-up, and the chec
   assert.equal(setKeys.length, 1, JSON.stringify(ttl));
   assert.equal(ttl[setKeys[0]], 600);
 });
+
+test('a removed row clears the remembered lookup sets and the whole-records copy of its table, as a write does @regression', () => {
+  const env = standardEnv();
+  const T2 = 'BLD-area_reading.csv';
+  const id = env.ctx.store_findOne_(T2).getId();
+  const rd = env.ctx.store_read_(T2, true);
+  ['store_deleteRow_', 'store_removeRow_'].forEach((fn) => {
+    env.cache['lkgen:' + T2] = 'old'; env.cache['small:' + id] = '{"at":"x"}';
+    try { env.ctx[fn](T2, rd.header, rd.records.length, rd); } catch (e) { /* out of range: nothing removed, the copies still go */ }
+    assert.notEqual(env.cache['lkgen:' + T2], 'old', fn + ' bumps the lookup generation');
+    assert.equal('small:' + id in env.cache, false, fn + ' drops the whole-records copy');
+  });
+});

@@ -815,6 +815,7 @@ function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, befor
 }
 
 function store_deleteRow_(title, expectedHeader, index, read) {
+  store_lookupForget_(title);   // a removed row: its lookup sets and settings copy are stale from now (SAFE ON A MISS)
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
