@@ -447,7 +447,7 @@
   }
   /* the check_type columns a new version copies from the row in force (set_at, set_by and the id are the save's own) */
   var TYPE_COPY = ['type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency',
-    'active', 'note', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only'];
+    'active', 'note', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'];
 
   function fileHref(p) { p = t(p); if (/^https:\/\//.test(p)) return p; return /^[A-Za-z0-9_\-]{20,}$/.test(p) ? 'https://drive.google.com/file/d/' + p + '/view' : '#'; }
 
@@ -645,6 +645,7 @@
       if (d.due_soon_days !== '' && !/^\d{1,3}$/.test(d.due_soon_days)) return fail({ message: 'Use a whole number of days, 0 or more, or leave it blank.' });
       if (t(cur.effective_from) === v.today) return fail({ message: 'This test was already changed today. A test can change once a day: change it again tomorrow.' });
       var f = {}; TYPE_COPY.forEach(function (k) { if (t(cur[k]) !== '') f[k] = cur[k]; });
+      delete f.due_soon_days;   // blank clears it back to the general setting
       f.effective_from = v.today; f.source = 'Items: due soon changed';
       if (d.due_soon_days !== '') f.due_soon_days = d.due_soon_days;
       post(v, 'check_type', f).then(function (r) { if (!r || !r.ok) return fail(r); done('', 'Saved: due soon for ' + (cur.label || key) + (d.due_soon_days === '' ? ' follows the general setting.' : ' is ' + soonWords(d.due_soon_days, null) + '.')); }, fail);
