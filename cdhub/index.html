@@ -6725,7 +6725,11 @@ var sinkWaiting=0, sinkNoMany=false;
    2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
    SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
-function sinkWaitMs(body){ return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0); }
+/* A FILE WAITS LONGER (4 Dec 2026: a PDF's file_add took 15 s and its link 10 s on the script, plus the upload on 4G):
+   a body carrying file bytes waits 40 ms more for each KB sent (about 25 KB/s up). */
+var SINK_WAIT_PER_KB=40;
+function sinkWaitMs(body){ var d=body&&body.fields&&body.fields.data_base64;
+ return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0)+(typeof d==='string'?Math.ceil(d.length/1024)*SINK_WAIT_PER_KB:0); }
 /* TWO LANES (the owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save").
    Temperature readings go in one lane, everything else (a Present row, a job, a move) in the other. Each lane sends one
    request at a time and waits only for its own, so a slow round of temperatures never holds up a presence tap, nor the
@@ -8624,9 +8628,13 @@ document.addEventListener('click',async function(ev){
 /* After Done today, offer a photo (shared helper staff/lib/evidence-photo.js). The record is already saved; the photo
    joins each saved row as evidence. Switch: rule rows job.done_photo(.<type_key>), default on. */
 function hubPhotoSender(){
- function norm(j){ return j&&j.ok?{ok:true,id:(j.result||{}).id}:{ok:false,message:(j&&j.message)||'Not saved.'}; }
- return {fileAdd:function(f){ return sinkSend({action:'file_add',fields:f}).then(norm); },
-  linkAdd:function(f){ return sinkSend({action:'link_add',fields:f}).then(function(j){ if(j&&j.ok) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(j.result||{}).id||''},f)); return norm(j); }); }};
+ /* the code, kept and duplicate_of go through (4 Dec 2026: a link that landed with no answer in time read "Photo not kept"):
+    the offer sends the same request again and a DUPLICATE link or an already-stored file counts as kept */
+ function norm(j){ return j&&j.ok?{ok:true,id:(j.result||{}).id}:{ok:false,code:j&&j.code,kept:!!(j&&j.kept),signIn:!!(j&&j.signIn),duplicate_of:j&&j.duplicate_of,message:(j&&j.message)||'Not saved.'}; }
+ return {fileAdd:function(f,rid){ return sinkSend({action:'file_add',fields:f,request_id:rid}).then(norm); },
+  linkAdd:function(f,rid){ var had=pqLinkHad(f); if(had) return Promise.resolve({ok:true,id:had.id||''});
+   return sinkSend({action:'link_add',fields:f,request_id:rid}).then(function(j){ var id=j&&j.ok?(j.result||{}).id:j&&j.code==='DUPLICATE'?j.duplicate_of:null;
+    if(id!=null&&!pqLinkHad(f)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:id||''},f)); return norm(j); }); }};
 }
 /* Proof after a dog-card save (the owner 29 Nov 2026: "take image as well as upload" wherever proof is needed): the shared
    offer, Take photo / Choose photo or PDF / Skip, placed after `after`, joined to fromTable/id as evidence. Optional. */
