@@ -90,3 +90,18 @@ test('a later row with the same effective_from as the first wins (the live rows 
   const vv = { types, logs, today: '2026-12-03', esc: String, dmy: String, since: {} };
   assert.equal(line(C.dogSummary(vv, 'dog-a'), 'feeding').today, true);
 });
+
+test('the dog card does not list an all-dogs job beside the per-dog line it covers; the line says via; a health check stays @regression', () => {
+  const types = TYPES.concat([T('cty-hc-1', 'health_check_all', 'none', '1', { site_scope: 'per_dog', label: 'Health check: all dogs' })]);
+  const logs = [L('cty-exercise_all-1', '2026-12-04', { covered_ids: 'dog-a' }), L('cty-hc-1', '2026-12-04', { covered_ids: 'dog-a' })];
+  const s = C.dogSummary({ types, logs, today: '2026-12-04', esc: String, dmy: String, since: {} }, 'dog-a');
+  const keys = s.lines.map((l) => l.key);
+  assert.ok(!keys.includes(D.canonKey('exercise_all')), keys.join(','));
+  assert.ok(keys.includes(D.canonKey('health_check_all')));
+  const ex = line(s, 'exercise');
+  assert.equal(ex.today, true);
+  assert.equal(ex.via, 'exercise_all');
+  // its own record wins: no "via" when the dog was done on its own today
+  const own = C.dogSummary({ types, logs: logs.concat([L('cty-exercise-1', '2026-12-04', { subject_id: 'dog-a', area_id: 'a1' })]), today: '2026-12-04', esc: String, dmy: String, since: {} }, 'dog-a');
+  assert.equal(line(own, 'exercise').via, '');
+});

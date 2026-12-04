@@ -59,3 +59,11 @@ test('Done on a room job from the dog card uses the dog\'s room and shows Saved 
   await expect(c.locator('[data-djob="enrichment"] .dj-s')).toContainText('next');
   await expect(c.locator('[data-ddue-msg]')).toHaveText('');
 });
+
+test('the dog card lists the per-dog Exercise line once, with via the all-dogs job, and no separate all-dogs line @regression @live', async ({ page, guard }) => {
+  await open(page, guard, [`l1,t,ct-all,,,,,recorded,${TODAY}T15:24:00Z,,${TODAY}T15:24:00Z,Staff A,,,site_tap,,,,,,,sub-c1,`]);
+  const a = await card(page, 'sub-c1');
+  await expect(a.locator('[data-dj-daily="exercise"] .dj-stat')).toContainText('✓ today');
+  await expect(a.locator('[data-dj-daily="exercise"] [data-dj-via]')).toHaveText('via exercise and play: all dogs');
+  await expect(a.locator('[data-dj-daily="exerciseall"]')).toHaveCount(0);
+});

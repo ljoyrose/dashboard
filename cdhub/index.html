@@ -6936,6 +6936,11 @@ function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,f
    can be looked up (a temperature, a daily check) is looked for in the records. Found = it was saved: it leaves the box
    as saved. Not found, or could not check = it stays, and only Send (which checks again first) can send it. */
 var HUB_OLD_EVERY=10*60000, hubOldAt=0;
+/* SEND ON OLD ENTRIES SAYS WHAT HAPPENED (the owner 4 Dec 2026, 04:08: a correction kept from the day before, "1 not
+   confirmed", Send pressed and nothing visible happened; it had never reached the records). Each press now ends in words:
+   could not sign in, no signal, or the records could not be looked up, so it was not sent. Empty = nothing to say. */
+var hubOldMsg='', hubFlushOld=false;
+function hubOldCheckable(b){ b=b||{}; return (b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }
 function hubOldToCheck(now){ return hubList(HUB_BOX).filter(function(x){ var b=x.body||{};
  return now-Date.parse(x.at)>=HUB_BOX_AUTO&&!hubInFlight[x.id]&&(b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }); }
 async function hubCheckOld(g){
@@ -6957,7 +6962,9 @@ function hubFlush(o){
   /* by itself (every minute, on open, signal back): never asks for a code, and waits while no one is signed in */
   if(hubStop) return;
   if(!(o&&o.ask)&&!hubCanSend()){ hubQuietRenew(); return; }
-  var g=await hubGateLimited(); if(!g.ok||hubStop||hubFlushRun!==mine) return;
+  var g=await hubGateLimited();
+  if(!g.ok&&o&&o.old) hubOldMsg=HUB_SIGN_IN[g.code]||g.code==='NO_CODE'?'Not sent: sign in again, then press Send.':'Not sent: no signal. Press Send again when back online.';
+  if(!g.ok||hubStop||hubFlushRun!==mine) return;
   var auth=hubAuthNow(), jobs=[];
   for(var i=0;i<due.length;i++){ if(hubStop||hubFlushRun!==mine) break; var it=due[i]; if(hubInFlight[it.id]) continue;
    /* CHECK BEFORE RESEND (the owner 29 Nov 2026): first pressed 6 hours or more ago, the script may have forgotten its
@@ -6968,7 +6975,7 @@ function hubFlush(o){
     try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
     delete hubInFlight[it.id];
     if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); continue; }
-    if(st!=='missing'){ hubRetry(60000); continue; }
+    if(st!=='missing'){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
    }
    var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
    hubInFlight[it.id]=1; mine.ids.push(it.id); jobs.push({it:it,p:sinkFetch(b,g.url)}); }
@@ -7008,13 +7015,15 @@ var HUB_KIND={area_reading:'temperatures',check_log:'daily checks',occupancy:'ro
  file_add:'files',link_add:'photo or file links',link_end:'photo or file links ended',dispense:'medicines'};
 function hubOldKinds(list){
  var by={}, order=[];
- list.forEach(function(x){ var b=x.body||{}, k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table||b.action||'other'), d=String(x.at||'').slice(0,10);
-  var o=by[k]; if(!o){ o=by[k]={n:0,from:d,to:d,checked:b.table==='area_reading'||b.table==='check_log'}; order.push(k); }
+ list.forEach(function(x){ var b=x.body||{}, fix=b.action==='correct', k=(fix?'corrections of ':'')+(HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table||b.action||'other')), d=String(x.at||'').slice(0,10);
+  /* 4 Dec 2026: a correction is not looked up before a resend (only new readings and checks are); the records refuse a
+     second correction of the same row, so it is never saved twice. It said "looked up" before, which was not true. */
+  var o=by[k]; if(!o){ o=by[k]={n:0,from:d,to:d,checked:hubOldCheckable(b),fix:fix}; order.push(k); }
   o.n++; if(d&&d<o.from) o.from=d; if(d>o.to) o.to=d; });
  if(!order.length) return '';
  return '<details class="hob-row" data-outbox-kinds><summary>What they are</summary><ul>'+order.map(function(k){ var o=by[k];
   return '<li data-outbox-kind="'+esc(k)+'">'+o.n+' '+esc(k)+' \u00b7 '+esc(dmyShort(o.from))+(o.to!==o.from?' to '+esc(dmyShort(o.to)):'')
-   +(o.checked?' \u00b7 looked up in the records before any resend':' \u00b7 <b>not looked up: check these in the records before Send</b>')+'</li>'; }).join('')+'</ul></details>';
+   +(o.checked?' \u00b7 looked up in the records before any resend':o.fix?' \u00b7 sent as is: one already in the records is refused, never saved twice':' \u00b7 <b>not looked up: check these in the records before Send</b>')+'</li>'; }).join('')+'</ul></details>';
 }
 /* What waits and for how long, in the top line (2 Dec 2026: "1 not sent yet" said nothing about what or since when). */
 function hubRoomCode(id){ var all=(typeof CD!=='undefined'&&CD&&(CD.allAreas||CD.areas))||[], a=all.filter(function(x){ return x.id===id; })[0];
@@ -7079,8 +7088,13 @@ function hubBoxDraw(){
  else if(hubCodeWho&&hubSignInEnded()) h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in has ended. Sign in again to save as yourself.</span></div>';
  var later=fresh.filter(function(x){ return x.later; }).length;
  if(later) h+='<div class="hob-row"><span data-outbox-later="'+later+'">'+HUB_PRESENT_LATER+'. Kept on this phone.</span></div>';
- if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). Check the records first.</span><button type="button" class="btn" data-outbox-send-old>Send</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>';
- if(old) h+=hubOldKinds(items.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }));
+ var oldItems=items.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }), oldWhy=[];
+ oldItems.forEach(function(x){ var w=HUB_WHY_WORDS[x.why]; if(w&&oldWhy.indexOf(w)<0) oldWhy.push(w); });
+ var oldBusy=!!hubFlushing&&hubFlushOld;
+ if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). '+(oldItems.every(function(x){ return !hubOldCheckable(x.body); })?'Send checks it with the records: a repeat is refused, never saved twice.':'Check the records first.')+'</span>'
+  +(hubOldMsg?'<span class="mut" data-outbox-old-msg>'+esc(hubOldMsg)+'</span>':oldWhy.length?'<span class="mut" data-outbox-old-msg>Last try: '+esc(oldWhy.join(' \u00b7 '))+'</span>':'')
+  +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>';
+ if(old) h+=hubOldKinds(oldItems);
  hubGroups(rf).forEach(function(g){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|');
@@ -7108,7 +7122,10 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-stop')){ hubStopSending('you'); }
  else if(t.hasAttribute('data-outbox-chip')){ hubChipOpen=true; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-chip-close')){ hubChipOpen=false; hubBoxDraw(); }
- else if(t.hasAttribute('data-outbox-send-old')){ t.disabled=true; hubFlush({old:true,ask:true}).then(hubBoxDraw,hubBoxDraw); }
+ else if(t.hasAttribute('data-outbox-send-old')){ t.disabled=true; t.textContent='Sending…'; hubOldMsg='';
+  /* a send already under way (the timer) is waited for first, so the press is never swallowed by it */
+  var goOld=function(){ hubFlushOld=true; return hubFlush({old:true,ask:true}); };
+  Promise.resolve(hubFlushing).then(goOld,goOld).then(function(){ hubFlushOld=false; hubBoxDraw(); },function(){ hubFlushOld=false; hubOldMsg=hubOldMsg||'Not sent. Press Send again.'; hubBoxDraw(); }); }
  else if(t.hasAttribute('data-outbox-remove-old')){ var now=Date.now(); hubPut(HUB_BOX,hubList(HUB_BOX).filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; })); }
  else if(t.hasAttribute('data-outbox-clear')){ hubPut(HUB_REFUSED,[]); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }

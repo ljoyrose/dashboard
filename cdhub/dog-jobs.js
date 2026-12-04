@@ -23,6 +23,7 @@
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return '';
     return (+m[3]) + ' ' + MON[+m[2] - 1] + (m[1] !== String(today || '').slice(0, 4) ? ' ' + m[1] : '');
   }
+  function safe(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lower(s) { s = String(s || ''); return s.charAt(0).toLowerCase() + s.slice(1); }
 
   /**
@@ -97,7 +98,7 @@
     var missed = Math.max(0, (l.of || 0) - (l.done || 0));   /* of counts done and missed days only (not here and today are apart) */
     /* nothing in the last 30 days (a job that stopped, or a dog away): the last day it was done, with its year */
     var last = !l.of && l.last ? ' · last ' + day(l.last, '') : '';
-    return '<span class="dj-stat">' + (l.today ? '✓ today' : '<span class="dj-due">not yet today</span>') + (l.of ? ' · ' + l.done + '/' + l.of : '') + last
+    return '<span class="dj-stat">' + (l.today ? '✓ today' + (l.via ? ' <span class="mut" data-dj-via>via ' + safe(lower(l.via)) + '</span>' : '') : '<span class="dj-due">not yet today</span>') + (l.of ? ' · ' + l.done + '/' + l.of : '') + last
       + (l.away ? ' · <span data-dday-away>' + l.away + ' not here</span>' : '')
       + (missed ? ' · <span class="dday-miss" data-dj-missed>' + missed + ' missed</span>' : '') + '</span>';
   }
