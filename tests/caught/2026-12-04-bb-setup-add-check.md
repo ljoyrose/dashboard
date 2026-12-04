@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The owner could not add or change her own Breed Better checks and answers; the set-up was helper rows typed into the sheet | "Add check picks the record and its fields from lists, and saves one row with the match as field is value" (tests/mocked/bb-setup-forms.spec.js) |

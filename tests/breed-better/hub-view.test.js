@@ -241,8 +241,8 @@ test('My system shows the rules in force today in plain words, with the must-pas
   const html = View.page({ T: pointsTables(), today: '2026-08-14', esc });
   View.setTab('dogs');
   assert.match(html, /My system[\s\S]*Target 6/);
-  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*>ok: Pass</);
-  assert.match(html, /Hips[\s\S]*>ok: 4 points<[\s\S]*>anything else: 0 points</);
+  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*>Ok: Pass</);
+  assert.match(html, /Hips[\s\S]*>Ok: 4 points<[\s\S]*>Anything else: 0 points</);
   assert.doesNotMatch(html, /<input|<select/);
   assert.doesNotMatch(html.replace(/<[^>]*>/g, ' '), /\b(is|in|range):|\|/);   // no rule code in the words shown
 });
@@ -270,6 +270,10 @@ test('answer rules and record words read as plain words', () => {
   assert.equal(View.plainRule('any', false), 'anything');
   assert.equal(View.plainRule('nonsense'), 'an answer the page cannot read');
   assert.equal(View.plainWord('fit_with_conditions'), 'fit with conditions');
+  assert.equal(View.sentence(View.plainRule('is:NOT RECORDED')), 'Not recorded');
+  assert.equal(View.sentence(View.plainRule('is:natural')), 'Natural');
+  assert.equal(View.sentence(View.plainRule('any', true)), 'Anything else');
+  assert.equal(View.sentence(View.plainRule('is:OFA')), 'OFA');   // a single code keeps its capitals
 });
 
 test('the sex filter appears when there is more than one sex, with counts', () => {
@@ -577,6 +581,65 @@ test('Testing label: blank, not a date, or a future signed_off_on keeps it; a da
 test('Testing label: with nothing scored the heading keeps it, even if the scheme is signed off', () => {
   const v = { T: tables({ 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01', signed_off_on: '2026-02-01' }], 'BLD-score_enrolment.csv': [] }), today: '2026-06-22', esc };
   assert.match(View.page(v), /bb-test/);
+});
+
+/* Breed Better set-up forms F1 (4 Dec 2026): the owner's set-up rows are append-only. A fix keeps the original id; a later
+   version of a check ends the one before; a removal ends a key; the forms open only when the save script's switch is on. */
+test('set-up rows: a fix takes the place of its row under the original id, a fixed fix too, and an end keeps it ended @regression', () => {
+  const rows = [
+    { id: 'b1', scheme_id: 's1', key: 'health', label: 'Health', kind: 'points' },
+    { id: 'b2', scheme_id: 's1', key: 'temper', label: 'Temper', kind: 'points' },
+    { id: 'scb-1', scheme_id: 's1', key: 'health', label: 'Health checks', kind: 'points', corrects_id: 'b1', change_reason: 'clearer name' },
+    { id: 'scb-2', scheme_id: 's1', key: 'health', label: 'Health tests', kind: 'points', corrects_id: 'scb-1', change_reason: 'clearer again' },
+    { id: 'scb-3', scheme_id: 's1', key: 'temper', label: 'Temper', kind: 'points', corrects_id: 'b2', change_reason: 'not used', to_date: '2026-12-19', end_reason: 'Removed' }];
+  const out = View.resolveRows(rows, 'from_date', true);
+  assert.deepEqual(out.map((r) => [r.id, r.label, r.to_date || '']), [['b1', 'Health tests', ''], ['b2', 'Temper', '2026-12-19']]);   // an end keeps the row, ended (R5)
+  assert.equal(out[0].fixed_by, 'scb-2');
+});
+
+test('set-up rows: a later version of a check ends the one before the day before', () => {
+  const rows = [
+    { id: 'c1', scheme_id: 's1', key: 'hips', label: 'Hips' },
+    { id: 'scc-1', scheme_id: 's1', key: 'hips', label: 'Hips X-ray', from_date: '2026-12-10' },
+    { id: 'c2', scheme_id: 's1', key: 'eyes', label: 'Eyes' }];
+  const out = View.resolveRows(rows, 'from_date', true);
+  assert.deepEqual(out.map((r) => [r.id, r.from_date || '', r.to_date || '']), [['c1', '', '2026-12-09'], ['scc-1', '2026-12-10', ''], ['c2', '', '']]);
+  assert.equal(rows[0].to_date, undefined);   // the saved rows are never changed
+});
+
+test('My system: with the switches on and a save address, every list has Add, and every row Amend and End (the scheme has no End)', () => {
+  const T = pointsTables();
+  const v = { T, today: '2026-08-14', esc, canWrite: () => true, saveSetup: () => Promise.resolve(), setupOn: () => true };
+  View.setTab('system');
+  let html = View.page(v);
+  assert.match(html, /data-bb-sys-add="section:s1">Add section</);
+  assert.match(html, /data-bb-sys-amend="scheme:s1">Amend</);
+  assert.match(html, /data-bb-sys-add="check:g">Add check</);
+  assert.match(html, /data-bb-sys-add="answer:c">Add answer</);
+  assert.match(html, /data-bb-sys-end="check:c">End</);
+  assert.match(html, /data-bb-sys-end="answer:p">End</);
+  assert.match(html, /data-bb-sys-end="section:g">End</);
+  assert.doesNotMatch(html, /data-bb-sys-end="scheme:/);
+  const off = View.page(Object.assign({}, v, { setupOn: () => false }));
+  assert.match(off, /data-bb-sys-add="section:s1" disabled title="Saving set-up is not switched on yet\.">/);
+  const asking = View.page(Object.assign({}, v, { setupOn: () => null }));
+  assert.match(asking, /Checking whether saving set-up is on/);
+  View.setTab('dogs');
+});
+
+test('the score adds up to 100: groups total 100, each group\'s checks total its value; the Score page says when not @regression', () => {
+  const T = pointsTables();
+  const tot = View.totalsFor(T, 's1', '2026-08-14');
+  assert.equal(tot.ok, false);
+  assert.match(View.unfinished(tot), /^groups add up to \d+ of 100$/);
+  const bands = T['BLD-score_band.csv'].map((b) => (b.kind === 'points' ? Object.assign({}, b, { points_in_band: '100' }) : b));
+  const T2 = Object.assign({}, T, { 'BLD-score_band.csv': bands });
+  const tot2 = View.totalsFor(T2, 's1', '2026-08-14');
+  assert.equal(tot2.groupsOk, tot2.groups === 100);
+  View.setTab('score');
+  const html = View.page({ T, today: '2026-08-14', esc });
+  View.setTab('dogs');
+  assert.match(html, /data-bb-unfinished="s1"[^>]*><p>Set-up not finished: groups add up to \d+ of 100\.</);
 });
 
 /* 4 Dec 2026: Breed Better asks a date only; a saved check row is stored as a UTC time. The day is read in London time. */
