@@ -581,26 +581,25 @@ test('Testing label: with nothing scored the heading keeps it, even if the schem
 
 /* Breed Better set-up forms F1 (4 Dec 2026): the owner's set-up rows are append-only. A fix keeps the original id; a later
    version of a check ends the one before; a removal ends a key; the forms open only when the save script's switch is on. */
-test('set-up rows: a fix takes the place of its row under the original id, a fixed fix too, and a removal hides it @regression', () => {
+test('set-up rows: a fix takes the place of its row under the original id, a fixed fix too, and an end keeps it ended @regression', () => {
   const rows = [
     { id: 'b1', scheme_id: 's1', key: 'health', label: 'Health', kind: 'points' },
     { id: 'b2', scheme_id: 's1', key: 'temper', label: 'Temper', kind: 'points' },
     { id: 'scb-1', scheme_id: 's1', key: 'health', label: 'Health checks', kind: 'points', corrects_id: 'b1', change_reason: 'clearer name' },
     { id: 'scb-2', scheme_id: 's1', key: 'health', label: 'Health tests', kind: 'points', corrects_id: 'scb-1', change_reason: 'clearer again' },
-    { id: 'scb-3', scheme_id: 's1', key: 'temper', label: '', corrects_id: 'b2', change_reason: 'not used', end_reason: 'Removed' }];
-  const out = View.resolveRows(rows, 'effective_from', true);
-  assert.deepEqual(out.map((r) => [r.id, r.label]), [['b1', 'Health tests']]);
+    { id: 'scb-3', scheme_id: 's1', key: 'temper', label: 'Temper', kind: 'points', corrects_id: 'b2', change_reason: 'not used', to_date: '2026-12-19', end_reason: 'Removed' }];
+  const out = View.resolveRows(rows, 'from_date', true);
+  assert.deepEqual(out.map((r) => [r.id, r.label, r.to_date || '']), [['b1', 'Health tests', ''], ['b2', 'Temper', '2026-12-19']]);   // an end keeps the row, ended (R5)
   assert.equal(out[0].fixed_by, 'scb-2');
 });
 
-test('set-up rows: a later version of a check ends the one before the day before; a removal row ends the key', () => {
+test('set-up rows: a later version of a check ends the one before the day before', () => {
   const rows = [
     { id: 'c1', scheme_id: 's1', key: 'hips', label: 'Hips' },
     { id: 'scc-1', scheme_id: 's1', key: 'hips', label: 'Hips X-ray', from_date: '2026-12-10' },
-    { id: 'c2', scheme_id: 's1', key: 'eyes', label: 'Eyes' },
-    { id: 'scc-2', scheme_id: 's1', key: 'eyes', from_date: '2026-12-20', end_reason: 'Removed' }];
+    { id: 'c2', scheme_id: 's1', key: 'eyes', label: 'Eyes' }];
   const out = View.resolveRows(rows, 'from_date', true);
-  assert.deepEqual(out.map((r) => [r.id, r.from_date || '', r.to_date || '']), [['c1', '', '2026-12-09'], ['scc-1', '2026-12-10', ''], ['c2', '', '2026-12-19']]);
+  assert.deepEqual(out.map((r) => [r.id, r.from_date || '', r.to_date || '']), [['c1', '', '2026-12-09'], ['scc-1', '2026-12-10', ''], ['c2', '', '']]);
   assert.equal(rows[0].to_date, undefined);   // the saved rows are never changed
 });
 

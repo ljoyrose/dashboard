@@ -114,10 +114,10 @@
 
   /* ---- The owner's set-up rows as saved (S1, 4 Dec 2026): append-only. A row naming another in corrects_id takes its
      place, under the ORIGINAL id, so sections, checks and enrolments that point at it still do; a correcting row with
-     end_reason removes it. A check (or section) saved again from a later date is a new version of the same key: the
-     version before it ends the day before. A removal row (end_reason, no corrects_id) ends that key from its date.
+     end_reason ends it on its to_date (R5: remove means end). A check (or section) saved again from a later date is a new version of the same key: the
+     version before it ends the day before.
      Nothing here writes; the rows stay as saved. ---- */
-  var SETUP_FILES = { 'BLD-score_scheme.csv': 'effective_from', 'BLD-score_band.csv': 'effective_from', 'BLD-score_criterion.csv': 'from_date', 'BLD-score_point.csv': 'from_date' };
+  var SETUP_FILES = { 'BLD-score_scheme.csv': 'effective_from', 'BLD-score_band.csv': 'from_date', 'BLD-score_criterion.csv': 'from_date', 'BLD-score_point.csv': 'from_date' };
   var KEYED = { 'BLD-score_band.csv': 1, 'BLD-score_criterion.csv': 1 };
   function resolveRows(rows, fromCol, keyed) {
     var root = {}, latest = {};
@@ -131,7 +131,7 @@
     rows.forEach(function (r) {
       if (t(r.corrects_id)) return;
       var now = latest[t(r.id)];
-      if (now && t(now.end_reason)) return;
+      if (now && t(now.end_reason) && !t(now.to_date)) return;   /* an end with no last day (not saved by S1) hides it */
       if (!now) { out.push(r); return; }
       var c = {}; Object.keys(now).forEach(function (k) { c[k] = now[k]; });
       c.id = r.id; c.corrects_id = ''; c.fixed_by = t(now.id);
@@ -149,7 +149,7 @@
         if (next && t(next[fromCol]) && !t(r.to_date)) ends[t(r.id)] = addDays(t(next[fromCol]), -1);
       });
     });
-    return out.filter(function (r) { return !(t(r.end_reason) && t(r.key)); }).map(function (r) {
+    return out.map(function (r) {
       if (!ends[t(r.id)]) return r;
       var c = {}; Object.keys(r).forEach(function (k) { c[k] = r[k]; });
       c.to_date = ends[t(r.id)];
@@ -221,7 +221,7 @@
       }), named.species_id, t(named.breed), v.today);
       if (!scheme) { out.error = 'No active scheme for an enrolled animal: check BLD-score_scheme.'; return; }
       var inScheme = function (r) { return r.scheme_id === scheme.id; };
-      var bands = (T['BLD-score_band.csv'] || []).filter(function (b) { return inScheme(b) && t(b.kind); });
+      var bands = (T['BLD-score_band.csv'] || []).filter(function (b) { return inScheme(b) && t(b.kind) && Score.inForce(b, v.today); });
       var criteria = (T['BLD-score_criterion.csv'] || []).filter(inScheme);
       var ids = {}; criteria.forEach(function (c) { ids[c.id] = 1; });
       var points = (T['BLD-score_point.csv'] || []).filter(function (p) { return ids[p.criterion_id]; });
@@ -1173,7 +1173,7 @@
         + optHtml(v, 'kind', 'Kind', [['gate', 'Must pass'], ['points', 'Points'], ['status', 'Shown only']], r.kind, true)
         + boxHtml(v, 'colour', 'Colour (optional)', r.colour) + boxHtml(v, 'sort_order', 'Order (optional)', r.sort_order, 'number')
         + boxHtml(v, 'points_in_band', 'Points in this section (optional)', r.points_in_band, 'number')
-        + (row ? '' : boxHtml(v, 'effective_from', 'From', '', 'date', true));
+        + (row ? '' : boxHtml(v, 'from_date', 'From', '', 'date', true));
     }
     if (row) f += boxHtml(v, 'change_reason', 'Why the change', '', 'text', true);
     return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(row ? t(row.id) : parent) + '"' + (row ? ' data-bb-sys-fix="1"' : '') + '>'
@@ -1190,7 +1190,7 @@
     if (what === 'section') {
       if (fix) {
         var b = (T['BLD-score_band.csv'] || []).filter(function (x) { return t(x.id) === at; })[0] || {};
-        out.scheme_id = t(b.scheme_id); out.key = t(b.key); out.effective_from = t(b.effective_from) || v.today;
+        out.scheme_id = t(b.scheme_id); out.key = t(b.key); out.from_date = t(b.from_date) || v.today;
       } else {
         out.scheme_id = at;
         out.key = t(out.label).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'section';
@@ -1211,7 +1211,7 @@
     var head = backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts" id="bb-setup-off">A star means must pass. Rules today; past records keep the rules of their own date.</p>';
     if (!shown.length) return head + '<div class="card" data-bb-sys="none"><p class="mut">No scheme yet.</p>' + setupAdd(v, 'scheme', '') + '</div>';
     return head + shown.map(function (sc) {
-        var bands = sortBands((T['BLD-score_band.csv'] || []).filter(function (b) { return b.scheme_id === sc.id && t(b.kind); }));
+        var bands = sortBands((T['BLD-score_band.csv'] || []).filter(function (b) { return b.scheme_id === sc.id && t(b.kind) && Score.inForce(b, today); }));
         var crit = (T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.scheme_id === sc.id && Score.inForce(x, today); });
         var pts = T['BLD-score_point.csv'] || [];
         return '<div class="card" data-bb-sys="scheme"><div class="bb-sys-row"><span class="bb-strong">' + esc(t(sc.name) || 'Scheme') + (t(sc.breed) ? ', ' + esc(sc.breed) : '') + (t(sc.version) ? ', version ' + esc(sc.version) : '') + '</span>'

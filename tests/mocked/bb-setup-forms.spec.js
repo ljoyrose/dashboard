@@ -46,11 +46,11 @@ test('Add section saves one row from empty boxes once the switch is on @regressi
   await expect(form.locator('select[name="kind"]')).toHaveValue('');
   await form.locator('input[name="label"]').fill('Pretend section');
   await form.locator('select[name="kind"]').selectOption('points');
-  await form.locator('input[name="effective_from"]').fill('2026-12-04');
+  await form.locator('input[name="from_date"]').fill('2026-12-04');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].table).toBe('score_band');
-  expect(sent[0].fields).toEqual({ label: 'Pretend section', kind: 'points', effective_from: '2026-12-04', scheme_id: 's-test', key: 'pretend_section' });
+  expect(sent[0].fields).toEqual({ label: 'Pretend section', kind: 'points', from_date: '2026-12-04', scheme_id: 's-test', key: 'pretend_section' });
   await expect(root.locator('details.bb-band', { hasText: 'Pretend section' })).toHaveCount(1);
   await expect(root.locator('[data-bb-sys-add="section:s-test"]').locator('xpath=..')).toContainText(/Saved \d\d:\d\d/);
 });
