@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const { standardEnv, req, save } = require('./harness');
 
 const NOW = Date.UTC(2026, 11, 4, 10, 0, 0);
-const KEYS = ['score_scheme', 'score_band', 'score_criterion', 'score_point'];
+const KEYS = ['score_scheme', 'score_band', 'score_criterion', 'score_point', 'viewer_level'];
 function world(on) {
   const props = {};
   if (on !== false) KEYS.forEach((k) => { props['TABLE_ON_' + k] = 'true'; });
@@ -28,7 +28,7 @@ function scheme(env) {
   return r.result.id;
 }
 function band(env, sch, over) {
-  const r = owner(env, 'score_band', Object.assign({ scheme_id: sch, label: 'Pretend section', kind: 'points', effective_from: '2026-12-01' }, over));
+  const r = owner(env, 'score_band', Object.assign({ scheme_id: sch, label: 'Pretend section', kind: 'points', from_date: '2026-12-01' }, over));
   assert.equal(r.ok, true, JSON.stringify(r));
   return r.result.id;
 }
@@ -53,14 +53,15 @@ test('a scheme, a section, a check and an answer each save one row, and a blank 
   const sch = scheme(env);
   assert.match(sch, /^scs-/);
   const s = rows(env, 'BLD-score_scheme.csv')[0];
-  assert.deepEqual([s.target_points, s.target_is, s.unknown_points, s.section_colour, s.status], ['', '', '', '', '']);
-  assert.notEqual(s.set_by, ''); assert.notEqual(s.set_at, '');
+  assert.deepEqual([s.target_points, s.target_is, s.status], ['', '', '']);
+  assert.notEqual(s.set_by, ''); assert.notEqual(s.set_on, '');
+  assert.equal(s.tenant_id, env.ctx.PropertiesService.getScriptProperties().getProperty('TENANT_ID'));   // stamped by the script
   const bnd = band(env, sch);
   const c = check(env, sch, bnd);
   assert.equal(c.ok, true, JSON.stringify(c));
   const row = rows(env, 'BLD-score_criterion.csv')[0];
-  assert.deepEqual([row.reads, row.when_missing, row.lapsed_affects_verdict, row.unlisted_answer, row.guidance, row.authority, row.proof_label],
-    ['', '', '', '', '', '', '']);
+  assert.deepEqual([row.reads, row.when_missing, row.lapsed_affects_verdict, row.guidance, row.authority], ['', '', '', '', '']);
+  assert.notEqual(row.tenant_id, '');
   const p = owner(env, 'score_point', { criterion_id: c.result.id, answer_match: 'in:yes|ok', points: '5', from_date: '2026-12-01' });
   assert.equal(p.ok, true, JSON.stringify(p));
   assert.equal(rows(env, 'BLD-score_point.csv')[0].answer_match, 'in:yes|ok');
@@ -113,14 +114,40 @@ test('a change is a new version from a later date; the same date twice, a hide w
   assert.equal(all[0].label, 'Pretend check');   // the first row is never changed
 });
 
-test('a removal is a new row with end_reason, and needs a check of that name to remove', () => {
+test('remove means end (R5): a new row naming the live row, with its last day and a reason @regression', () => {
   const env = world();
   const sch = scheme(env), bnd = band(env, sch);
-  assert.ok(errs(check(env, sch, bnd, { key: 'never_added', label: '', from_date: '2026-12-20', end_reason: 'Removed' })).end_reason);
-  assert.equal(check(env, sch, bnd).ok, true);
-  const rm = check(env, sch, bnd, { label: '', from_date: '2026-12-20', end_reason: 'Removed' });
+  const c = check(env, sch, bnd);
+  assert.equal(c.ok, true);
+  assert.ok(errs(check(env, sch, bnd, { label: '', from_date: '2026-12-01', end_reason: 'Removed' })).corrects_id);
+  assert.ok(errs(check(env, sch, bnd, { corrects_id: c.result.id, change_reason: 'no longer used', from_date: '2026-12-01', end_reason: 'Removed' })).to_date);
+  const rm = check(env, sch, bnd, { corrects_id: c.result.id, change_reason: 'no longer used', from_date: '2026-12-01', to_date: '2026-12-19', end_reason: 'Removed' });
   assert.equal(rm.ok, true, JSON.stringify(rm));
   const all = rows(env, 'BLD-score_criterion.csv');
   assert.equal(all.length, 2);
-  assert.equal(all[1].end_reason, 'Removed');
+  assert.deepEqual([all[1].to_date, all[1].end_reason, all[1].corrects_id], ['2026-12-19', 'Removed', c.result.id]);
+  assert.equal(all[0].to_date, '');   // the first row is never changed
+});
+
+test('tenant_id is never taken from the page', () => {
+  const env = world();
+  const r = owner(env, 'score_scheme', { name: 'Pretend scheme', effective_from: '2026-12-01', tenant_id: 'someone-else' });
+  assert.equal(r.ok, false);
+  assert.ok(errs(r).tenant_id);
+});
+
+test('viewer levels: owner only, a dated row per viewer type; the never-shown things are refused @regression', () => {
+  const env = world();
+  const ok = owner(env, 'viewer_level', { viewer_type: 'inspector', viewer_label: 'Inspector', level_key: 'level_b', level_label: 'Records and must pass', shows: 'records;grades;must_pass', from_date: '2026-12-01' });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  const r = rows(env, 'BLD-viewer_level.csv')[0];
+  assert.deepEqual([r.viewer_type, r.level_key, r.shows], ['inspector', 'level_b', 'records;grades;must_pass']);
+  assert.notEqual(r.tenant_id, '');
+  for (const never of ['points', 'target', 'ranking', 'notes', 'programme']) {
+    assert.ok(errs(owner(env, 'viewer_level', { viewer_type: 'vet', level_key: 'level_a', shows: 'records;' + never, from_date: '2026-12-01' })).shows, never);
+  }
+  assert.ok(errs(owner(env, 'viewer_level', { viewer_type: 'Vet Type', level_key: 'level_a', from_date: '2026-12-01' })).viewer_type);
+  const staff = save(env, req(env, { table: 'viewer_level', fields: { viewer_type: 'vet', level_key: 'level_a', from_date: '2026-12-01' } }));
+  assert.equal(staff.ok, false);
+  assert.equal(rows(env, 'BLD-viewer_level.csv').length, 1);
 });
