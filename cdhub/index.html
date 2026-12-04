@@ -1021,7 +1021,7 @@ function wantLater(f){ if(WANT.indexOf(f)<0){ WANT.push(f); LATER[f]=1; } OPTION
 /* LAZY: heavier parts load the first time a page that uses them opens, not on first open (OV11, 15 Nov 2026).
    files = the tables each part reads; they must match the part's own FILES (tests/mocked/cdhub-lazy-load.spec.js checks). */
 var LAZY={
- bb:{src:['../breed-better/score.js','../breed-better/dna-panel.js','../breed-better/hub-view.js'],ready:function(){return typeof BBHubView!=='undefined';},
+ bb:{src:['../breed-better/score.js','../breed-better/dna-panel.js','../breed-better/add-dog.js','../breed-better/hub-view.js'],ready:function(){return typeof BBHubView!=='undefined';},
   files:['BLD-score_scheme.csv','BLD-score_band.csv','BLD-score_criterion.csv','BLD-score_point.csv','BLD-score_enrolment.csv','BLD-fit_to_breed.csv','BLD-score_judgement.csv','BLD-score_assessment.csv','BLD-grade_band.csv','BLD-viewer_level.csv','BLD-check_value.csv']},
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
@@ -9226,7 +9226,7 @@ function bbSaveSetup(table,f){
  return sinkPost(table,f).then(function(j){ var r=bbSaved(j), file='BLD-'+table+'.csv';
   (T[file]=T[file]||[]).push(Object.assign({id:r.id,set_on:r.at||''},f)); return r; }); }
 function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
- canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,setupOn:bbSetupOn,saveSetup:bbSaveSetup,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
+ canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,createSubject:bbCreateSubject,editSubject:bbEditSubject,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,setupOn:bbSetupOn,saveSetup:bbSaveSetup,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */
 function bbSaved(j){ if(!(j&&j.ok&&j.result&&j.result.status==='saved')) throw new Error(sinkMsg(j||{})); return j.result; }
@@ -9254,6 +9254,24 @@ function bbCertOffer(host,table,id,done){ var P=window.BLDEvidencePhoto; if(!P||
 function bbSetRule(key,value,from,source){
  return sinkPost('breeding_rule',{rule_key:key,value:value,effective_from:from,source:source}).then(function(j){
   var r=bbSaved(j); (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:r.id,rule_key:key,value:value,effective_from:from,source:source,to_date:''}); }); }
+/* Breed Better Add and Edit (the owner, 4 Dec 2026): a new animal through the owner-only subject_create (its first status row,
+   Active from today, comes with it); name, sex and date of birth through dog_details. The page's copy is updated too. */
+function bbCreateSubject(f){
+ var fields={name:String(f.name||'').trim(),sex:f.sex||'',dob:f.dob||'',kind:f.kind||'',species:f.species||'',host:'CD Hub, Breed Better'};
+ if(f.chip) fields.chip_number=String(f.chip).replace(/\s+/g,'');
+ return sinkAct('subject_create',fields).then(function(j){
+  if(!(j&&j.ok&&j.result&&j.result.status==='saved')){ var e=new Error(j&&j.kept?sinkMsg(j):notSavedMsg(j)); e.fields=(j&&j.fields)||(j&&j.details&&j.details.fields)||{}; throw e; }
+  var nid=j.result.id;
+  (T['BLD-subject.csv']=T['BLD-subject.csv']||[]).push({id:nid,name:fields.name,sex:fields.sex,dob:fields.dob,kind:fields.kind,neuter_status:'entire',species:fields.species});
+  (T['BLD-subject_status.csv']=T['BLD-subject_status.csv']||[]).push({id:'',subject_id:nid,state:'Active',from_date:todayLondon()});
+  CD._pups=null; CD._cnt=null; build();
+  return {id:nid}; }); }
+function bbEditSubject(id,f){
+ var send={subject_id:id}; ['name','sex','dob'].forEach(function(k){ if(f[k]!=null) send[k]=f[k]; });
+ return sinkAct('dog_details',send).then(function(j){
+  if(!(j&&j.ok)) throw new Error(sinkMsg(j||{}));
+  (T['BLD-subject.csv']||[]).forEach(function(x){ if(x.id===id){ ['name','sex','dob'].forEach(function(k){ if(send[k]!=null) x[k]=send[k]; }); } });
+  var dd=CD._byId&&CD._byId[id]; if(dd){ ['name','sex','dob'].forEach(function(k){ if(send[k]!=null) dd[k]=send[k]; }); } }); }
 function bbEnrol(sid,scheme,from){
  return sinkAct('link_add',{from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,source:'CD Hub, Enrol'}).then(function(j){
   var r=bbSaved(j); (T['BLD-links.csv']=T['BLD-links.csv']||[]).push({id:r.id,from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,to_date:''}); }); }

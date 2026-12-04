@@ -9,9 +9,9 @@
  * Look: no fill at rest, pale grey (--hov) on hover or tap, no outline; colour sits in lines and icons only.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'));
-  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels);
-}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'), require('./add-dog.js'));
+  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BBAddDog);
+}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, AddDog) {
   'use strict';
 
   var FILES = ['BLD-score_scheme.csv', 'BLD-score_band.csv', 'BLD-score_criterion.csv', 'BLD-score_point.csv', 'BLD-score_enrolment.csv',
@@ -590,6 +590,7 @@
       return '<button type="button" class="bb-f" data-bb-age="' + esc(g.key) + '" aria-pressed="' + (state.age === g.key) + '">' + esc(g.label) + (g.key ? ' <span class="cnt">' + n + '</span>' : '') + '</button>';
     }).join('') + '</div>' : '';
     return '<div class="bb-title"><h3 class="bb-h">All ' + esc(spWords(v).many.toLowerCase()) + '</h3><span class="bb-pts" id="bbShown">' + shownText(c) + '</span></div>'
+      + addHtml(v, c)
       + tools + h + sx + ag + '<div id="bbList">' + rowsHtml(v, c) + '</div>';
   }
   function shownText(c) { return shownRows(c).length + ' of ' + c.results.length + ' shown'; }
@@ -679,7 +680,7 @@
     if (dna) dna = dna.replace('data-bb-band="__dna"', 'data-bb-band="__dna"' + (state.open.__dna ? ' open' : ''));
     /* the owner, 4 Dec 2026: the score first, then the groups; the animal's details are a side note, last */
     return dogHead(v, r, c, 'score') + verdictHtml(r) + savedHtml(v, r) + dna
-      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + infoHtml(v, r);
+      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + animalActsHtml(v, c, r.subject_id) + infoHtml(v, r);
   }
 
   function dueCount(r) {
@@ -844,18 +845,38 @@
     var target = saveTarget(crit), ctype = target && target.kind === 'check' ? target.ctype : '';
     var have = line && t(line.answer_then);
     var title = (have ? 'Edit' : 'Add') + ' result';
-    var ansLabel = answer ? answer.replace(/_/g, ' ') : 'Result';
-    var dateLabel = date ? date.replace(/_/g, ' ') : 'Date';
+    var ansLabel = answer ? fieldLabel(answer) : 'Result';
+    var dateLabel = date ? fieldLabel(date) : 'Date';
+    var src = crit ? t(crit.evidence_source).replace(/\.csv$/, '') : '', own = src === 'BLD-subject_status';
+    var picks = answer ? closedSet(v, criterionId, src, answer) : [], cur = t(line && line.answer_then);
     return '<section class="bb-edit" data-bb-edit-screen="' + esc(criterionId) + '" aria-label="' + esc(title + ': ' + label) + '">'
       + '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button>'
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
       + '<p class="bb-pts">' + esc(title) + ' for ' + esc(r.name) + '</p>'
       + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">' + esc('Same result for many ' + spWords(v).many.toLowerCase()) + '</button></p>' : '')
       + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1">'
-      + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '"></label>' : '')
-      + (answer ? '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(line && line.answer_then || '') + '" autocomplete="off"></label>' : '')
-      + '<button type="submit" class="bb-f">Save result</button>')
+      + (own ? '<p class="bb-pts" data-bb-own-status="1">' + esc(r.name + '\'s own status: it changes everywhere, not only in Breed Better.') + '</p>' : '')
+      + (answer ? (picks.length
+        ? '<fieldset class="bb-lab bb-choices"><legend>' + esc(ansLabel) + '</legend><div class="bb-filt" role="radiogroup">' + picks.map(function (w) {
+          return '<label class="bb-f bb-pick"><input type="radio" name="answer" value="' + esc(w) + '"' + (w.toLowerCase() === cur.toLowerCase() ? ' checked' : '') + '> ' + esc(w) + '</label>';
+        }).join('') + '</div></fieldset>'
+        : '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(cur) + '" autocomplete="off"></label>') : '')
+      + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>' : '')
+      + (own ? '<button type="submit" class="bb-f" disabled>Save</button><span class="bb-pts"> Changing the status is not set up yet.</span>' : '<button type="submit" class="bb-f">Save result</button>'))
       + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line) + '</section>';
+  }
+
+  /* A field's words for the page (the owner: no column names): a few known ones, else the field in sentence case. */
+  var FIELD_WORDS = { state: 'Status', from_date: 'From', to_date: 'To', assessed_on: 'Date', tested_on: 'Date', happened_at: 'Date', on: 'Date' };
+  function fieldLabel(k) { return FIELD_WORDS[t(k)] || sentence(plainWord(t(k))); }
+  /** The values a result field can take, from her own rows: the check's answer rules first, else the values her records of
+      that kind already hold (up to 12). None: the page offers a text box. */
+  function closedSet(v, critId, src, field) {
+    var w = answerChoices(v, critId);
+    if (!w.numeric && w.words.length) return w.words;
+    var o = [];
+    (v.T[src + '.csv'] || []).forEach(function (x) { var y = t(x[field]); if (y && o.indexOf(y) < 0) o.push(y); });
+    return o.length && o.length <= 12 ? o.sort() : [];
   }
 
   /* ---- the five tabs at the bottom (owner's design): Score, Evidence, Dogs, Calendar, More ---- */
@@ -1061,7 +1082,7 @@
     return backMore() + '<h3 class="bb-h">Archive</h3><p class="bb-pts">Animals whose scoring has ended. Their records stay.</p>'
       + (c.ended.length ? c.ended.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (x) {
         return '<div class="card bb-arch"><span class="bb-strong">' + esc(x.name) + '</span><span class="bb-pts">' + (x.from ? 'From ' + day(x.from) : '') + (x.to ? (x.from ? ', to ' : 'To ') + day(x.to) : '') + (x.reason ? ': ' + esc(x.reason) : '') + '</span>'
-          + '<span class="bb-acts">' + enrolBtn(v, c, x.id) + '</span></div>';
+          + '<span class="bb-acts">' + switchHtml(v, c, x.id, true) + ' ' + editSubjectHtml(v, x.id) + msgHtml(x.id) + '</span></div>';
       }).join('') : '<p class="mut">None.</p>');
   }
   /* Owner setting (the owner, 15 Nov 2026): enrol young of an enrolled parent from their birth date. One dated rule row in the
@@ -2077,6 +2098,139 @@
     }
     return false;
   }
+
+  /* ---- Animals inside Breed Better (the owner, 4 Dec 2026): Add (an animal already held, or a new one) and enrol it from a
+     date; Edit its name, sex and date of birth; Archive (end the enrolment from a date, with a reason: never deleted) and
+     Re-enrol, as an Active / Archived switch. Saves go through the host, the same in the hub and standalone:
+     v.createSubject(fields, photo) -> {id}, v.editSubject(id, fields), v.enrol, v.unenrol. Without them it says so, once. ---- */
+  var addState = null, actState = { arch: '', edit: '', typed: {} };   /* typed: what she has typed, kept across a redraw */
+  function sexWords(v) {
+    var o = [];
+    (v.T['BLD-subject.csv'] || []).forEach(function (x) { var w = t(x.sex); if (w && o.indexOf(w) < 0) o.push(w); });
+    return o.length ? o.sort() : ['Female', 'Male'];
+  }
+  function addAdapter(v, c) {
+    var sexes = sexWords(v), enrolled = c ? c.byId : {};
+    return {
+      canWrite: function () { return !!(v.canWrite && v.canWrite() && v.enrol && v.createSubject); },
+      listCandidates: function () {
+        var st = {};
+        (v.T['BLD-subject_status.csv'] || []).forEach(function (x) { if (!st[x.subject_id] || t(x.from_date) >= t(st[x.subject_id].from_date)) st[x.subject_id] = x; });
+        return (v.T['BLD-subject.csv'] || []).filter(function (x) {
+          var s0 = st[x.id]; return !enrolled[x.id] && (!s0 || /^active$/i.test(t(s0.state)));
+        }).map(function (x) { return { id: x.id, name: t(x.name), sex: t(x.sex), dob: t(x.dob) }; })
+          .sort(function (a, b) { return a.name.localeCompare(b.name); });
+      },
+      species: function () {
+        var rows = (v.T['BLD-species.csv'] || []).filter(function (x) { return !/^no$/i.test(t(x.active)); });
+        var sch = (v.T['BLD-score_scheme.csv'] || [])[0] || {}, want = t(sch.species_id).toLowerCase();
+        rows.sort(function (a, b) { return ([t(b.id), t(b.code)].indexOf(want) >= 0 ? 1 : 0) - ([t(a.id), t(a.code)].indexOf(want) >= 0 ? 1 : 0); });
+        return (rows.length ? rows : [{ id: want || 'animal', common_name: cap(spWords(v).one) }]).map(function (x) { return { id: t(x.id), name: t(x.common_name) || t(x.id), sexes: sexes }; });
+      },
+      kinds: function () {
+        var o = []; (v.T['BLD-subject.csv'] || []).forEach(function (x) { var k = t(x.kind); if (k && o.indexOf(k) < 0) o.push(k); });
+        return o.sort();
+      },
+      noColour: true,
+      createSubject: function (f, photo) { return v.createSubject(f, photo); },
+      enrol: function (id, scheme, from) { return v.enrol(id, scheme, from); },
+      photos: !!v.subjectPhotos
+    };
+  }
+  function addHtml(v, c) {
+    if (!AddDog) return '';
+    if (!addState) return '<p class="bb-acts"><button type="button" class="bb-f" data-bb-add-open="1">Add</button></p>';
+    var ad = addAdapter(v, c);
+    if (!ad.listCandidates().length && addState.mode === 'pick') addState.mode = 'new';
+    return '<div class="card bb-addbox" data-bb-addbox="1"><div class="bb-sys-row"><span class="bb-strong">' + v.esc('Add ' + (/^[aeiou]/.test(spWords(v).one) ? 'an ' : 'a ') + spWords(v).one) + '</span>'
+      + '<button type="button" class="bb-f" data-bb-add-close="1">Close</button></div>'
+      + AddDog.html(ad, { mode: addState.mode, schemeId: enrolScheme(v, c, ''), today: v.today, words: spWords(v) }, addState) + '</div>';
+  }
+  function typed(k, dflt) { return actState.typed[k] !== undefined ? actState.typed[k] : dflt; }
+  function canEdit(v) { return !!(v.canWrite && v.canWrite() && v.editSubject); }
+  /** Active / Archived, the animal's place in Breed Better (not its own status). Archived asks for the last day and why. */
+  function switchHtml(v, c, id, archived) {
+    var esc = v.esc, can = canSave(v), open = actState.arch === id && !archived;
+    var out = '<div class="bb-filt" role="group" aria-label="In Breed Better">'
+      + '<button type="button" class="bb-f" data-bb-act="' + esc(id) + '" aria-pressed="' + !archived + '"' + (can ? '' : ' disabled') + '>Active</button>'
+      + '<button type="button" class="bb-f" data-bb-arch="' + esc(id) + '" aria-pressed="' + archived + '"' + (can ? '' : ' disabled') + '>Archived</button></div>';
+    if (open) out += '<div class="bb-unf" data-bb-arch-form="' + esc(id) + '"><label class="bb-lab">Last day<input type="date" data-bb-arch-to max="' + esc(v.today) + '" value="' + esc(typed('to', v.today)) + '"></label>'
+      + '<label class="bb-lab">Why<input type="text" data-bb-arch-why autocomplete="off" maxlength="200" value="' + esc(typed('why', '')) + '"></label>'
+      + '<button type="button" class="bb-f" data-bb-arch-go="' + esc(id) + '">Archive</button><button type="button" class="bb-f" data-bb-arch-x="1">Cancel</button></div>';
+    return out + (can ? '' : '<span class="bb-pts">' + NOSAVE + '</span>');
+  }
+  function editSubjectHtml(v, id) {
+    var esc = v.esc, x = (v.T['BLD-subject.csv'] || []).filter(function (s0) { return s0.id === id; })[0] || {};
+    if (actState.edit !== id) return '<button type="button" class="bb-f" data-bb-ed="' + esc(id) + '"' + (canEdit(v) ? '' : ' disabled') + '>Edit</button>';
+    return '<div class="card bb-unf" data-bb-ed-form="' + esc(id) + '">'
+      + '<label class="bb-lab">Name<input type="text" data-bb-ed-f="name" autocomplete="off" maxlength="80" value="' + esc(typed('name', t(x.name))) + '"></label>'
+      + '<label class="bb-lab">Sex<select data-bb-ed-f="sex">' + sexWords(v).map(function (w) { return '<option' + (typed('sex', t(x.sex)) === w ? ' selected' : '') + '>' + esc(w) + '</option>'; }).join('') + '</select></label>'
+      + '<label class="bb-lab">Date of birth<input type="date" data-bb-ed-f="dob" max="' + esc(v.today) + '" value="' + esc(typed('dob', t(x.dob))) + '"></label>'
+      + '<button type="button" class="bb-f" data-bb-ed-go="' + esc(id) + '">Save</button><button type="button" class="bb-f" data-bb-ed-x="1">Cancel</button></div>';
+  }
+  /** On the animal's Score page, after the groups: its place in Breed Better and Edit. */
+  function animalActsHtml(v, c, id) {
+    return '<div class="card bb-animal" data-bb-animal="' + v.esc(id) + '">' + switchHtml(v, c, id, false) + ' ' + editSubjectHtml(v, id) + msgHtml(id) + '</div>';
+  }
+  function animalClick(b) {
+    var v = last, id, c;
+    if (!v) return false;
+    if (b.hasAttribute('data-bb-add-open')) { addState = { mode: 'pick', fields: {} }; redraw(); return true; }
+    if (b.hasAttribute('data-bb-add-close')) { addState = null; redraw(); return true; }
+    if (addState && b.hasAttribute('data-ad-mode')) { addState.mode = b.getAttribute('data-ad-mode'); addState.message = ''; redraw(); return true; }
+    if (addState && b.hasAttribute('data-ad-pick')) { addState.picked = b.getAttribute('data-ad-pick'); redraw(); return true; }
+    if (addState && b.hasAttribute('data-ad-save')) {
+      c = compute(v);
+      var opts = { mode: addState.mode, schemeId: enrolScheme(v, c, ''), today: v.today, words: spWords(v) };
+      addState.busy = true; addState.message = ''; addState.errors = {}; redraw();
+      AddDog.save(addAdapter(v, c), opts, addState, addState.photo || null).then(function (nid) {
+        addState = null; enrolMsg[nid] = { ok: true, text: 'Added ' + hhmm() }; state.dog = nid; refresh();
+      }, function (err) { if (!addState) return; addState.busy = false; addState.errors = err.fields || {}; addState.message = (err && err.message) || 'Not saved.'; redraw(); });
+      return true;
+    }
+    if (b.hasAttribute('data-bb-arch')) { actState.typed = {}; actState.arch = b.getAttribute('data-bb-arch'); delete enrolMsg[actState.arch]; redraw(); return true; }
+    if (b.hasAttribute('data-bb-arch-x')) { actState.typed = {}; actState.arch = ''; redraw(); return true; }
+    if (b.hasAttribute('data-bb-arch-go')) {
+      id = b.getAttribute('data-bb-arch-go');
+      var box = b.closest('[data-bb-arch-form]'), to = t(box && box.querySelector('[data-bb-arch-to]').value), why = t(box && box.querySelector('[data-bb-arch-why]').value);
+      var en = compute(v).enrol[id];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(to)) { enrolMsg[id] = { ok: false, text: 'Pick the last day.' }; redraw(); return true; }
+      if (!why) { enrolMsg[id] = { ok: false, text: 'Say why.' }; redraw(); return true; }
+      if (!en) { actState.arch = ''; redraw(); return true; }
+      if (en.from && to < en.from) { enrolMsg[id] = { ok: false, text: 'The last day is before it was enrolled.' }; redraw(); return true; }
+      b.disabled = true;
+      Promise.resolve(v.unenrol(en, why, to)).then(function () {
+        actState.arch = ''; actState.typed = {}; enrolMsg[id] = { ok: true, text: 'Archived ' + hhmm() }; refresh();
+      }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+      return true;
+    }
+    if (b.hasAttribute('data-bb-act')) {
+      id = b.getAttribute('data-bb-act'); c = compute(v);
+      if (c.byId[id]) return true;   /* already active */
+      var sch = enrolScheme(v, c, id);
+      if (!sch) { enrolMsg[id] = { ok: false, text: 'No scheme in use to enrol into.' }; redraw(); return true; }
+      b.disabled = true;
+      Promise.resolve(v.enrol(id, sch, v.today)).then(function () {
+        enrolMsg[id] = { ok: true, text: 'Active again ' + hhmm() }; refresh();
+      }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+      return true;
+    }
+    if (b.hasAttribute('data-bb-ed')) { actState.typed = {}; actState.edit = b.getAttribute('data-bb-ed'); redraw(); return true; }
+    if (b.hasAttribute('data-bb-ed-x')) { actState.typed = {}; actState.edit = ''; redraw(); return true; }
+    if (b.hasAttribute('data-bb-ed-go')) {
+      id = b.getAttribute('data-bb-ed-go');
+      var f = {}, form = b.closest('[data-bb-ed-form]');
+      Array.prototype.forEach.call(form.querySelectorAll('[data-bb-ed-f]'), function (el) { f[el.getAttribute('data-bb-ed-f')] = t(el.value); });
+      if (!f.name) { enrolMsg[id] = { ok: false, text: 'Add a name.' }; redraw(); return true; }
+      if (f.dob && f.dob > v.today) { enrolMsg[id] = { ok: false, text: 'Date of birth is in the future.' }; redraw(); return true; }
+      b.disabled = true;
+      Promise.resolve(v.editSubject(id, f)).then(function () {
+        actState.edit = ''; actState.typed = {}; enrolMsg[id] = { ok: true, text: 'Saved ' + hhmm() }; refresh();
+      }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+      return true;
+    }
+    return false;
+  }
   function unenrolHtml(v, e) {
     if (!e) return '';
     var esc = v.esc, id = e.subject_id;
@@ -2180,12 +2334,22 @@
     }, true);
     document.addEventListener('input', function (e) {
       if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-bb-search')) { state.q = e.target.value.trim(); redrawRows(); }
+      if (addState && e.target && e.target.hasAttribute && e.target.hasAttribute('data-ad-f') && e.target.closest('#bbRoot')) addState.fields[e.target.getAttribute('data-ad-f')] = e.target.value;
+      if (e.target && e.target.hasAttribute && (e.target.hasAttribute('data-bb-arch-to') || e.target.hasAttribute('data-bb-arch-why') || e.target.hasAttribute('data-bb-ed-f'))) {
+        actState.typed[e.target.hasAttribute('data-bb-arch-to') ? 'to' : e.target.hasAttribute('data-bb-arch-why') ? 'why' : e.target.getAttribute('data-bb-ed-f')] = e.target.value;
+      }
+      if (addState && e.target && e.target.hasAttribute && e.target.hasAttribute('data-ad-q') && e.target.closest('#bbRoot')) {
+        addState.q = e.target.value; redraw(); var q = document.getElementById('adQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+      }
       if (e.target && e.target.form && e.target.form.hasAttribute && e.target.form.hasAttribute('data-bb-sys-form')) liveTotal(e.target);   /* running totals as she types */
     });
     document.addEventListener('change', function (e) {
       var el = e.target;
       if (!el || !el.hasAttribute) return;
       if (el.hasAttribute('data-bb-sort')) { state.sort = el.value; redrawRows(); }
+      if (addState && el.hasAttribute('data-ad-f') && el.closest('#bbRoot')) { addState.fields[el.getAttribute('data-ad-f')] = el.value; if (el.getAttribute('data-ad-f') === 'species') redraw(); }
+      if (addState && el.hasAttribute('data-ad-photo')) addState.photo = (el.files && el.files[0]) || null;
+      if (el.hasAttribute('data-bb-ed-f') || el.hasAttribute('data-bb-arch-to')) actState.typed[el.hasAttribute('data-bb-arch-to') ? 'to' : el.getAttribute('data-bb-ed-f')] = el.value;
       if (el.hasAttribute('data-bb-calc-test')) { state.calc = { code: el.value }; redraw(); }
       if (el.hasAttribute('data-bb-evcheck')) { state.evCheck = el.value; redraw(); }
       if (el.form && el.form.hasAttribute && el.form.hasAttribute('data-bb-sys-form')) liveTotal(el);
@@ -2224,6 +2388,8 @@
         redraw();
         return;
       }
+      var ab = e.target.closest && e.target.closest('[data-bb-add-open],[data-bb-add-close],#bbRoot [data-ad-mode],#bbRoot [data-ad-pick],#bbRoot [data-ad-save],[data-bb-arch],[data-bb-arch-x],[data-bb-arch-go],[data-bb-act],[data-bb-ed],[data-bb-ed-x],[data-bb-ed-go]');
+      if (ab && !ab.disabled && last) { e.preventDefault(); e.stopPropagation(); animalClick(ab); return; }
       var eb = e.target.closest && e.target.closest('[data-bb-enrol],[data-bb-unenrol],[data-bb-unenrol-go],[data-bb-unenrol-x],[data-bb-auto],[data-bb-score-save]');
       if (eb && !eb.disabled) { e.preventDefault(); e.stopPropagation(); enrolClick(eb); return; }
       var hubGo = e.target.closest && e.target.closest('[data-go]');
@@ -2338,6 +2504,7 @@
 
   return {
     scoreFields: scoreFields, withValues: withValues, ruleOn: ruleOn, autoKey: autoKey, autoOn: autoOn, autoNext: autoNext, enrolments: enrolments, endDay: endDay,
+    openAdd: function (mode) { addState = mode ? { mode: mode, fields: {} } : null; }, addAdapter: addAdapter,
     FILES: FILES, checkFields: checkFields, londonNoon: londonNoon, plainErr: plainErr, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
     open: open, setTab: setTab, setState: setState, getState: getState, age: age, months: months, ageGroups: ageGroups, inAge: inAge,
     bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, sentence: sentence, totalsFor: totalsFor, unfinished: unfinished, setupView: setupView, resolveRows: resolveRows, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,

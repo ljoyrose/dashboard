@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The owner could not edit an enrolled animal's name, sex or date of birth from Breed Better | "Edit an enrolled animal: name, sex and date of birth go through dog_details" (tests/mocked/bb-animals.spec.js) |

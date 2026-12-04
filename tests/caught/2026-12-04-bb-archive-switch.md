@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Archive had no date, a refused Archive lost the date typed, and the Archive list had no Edit | "Archive ends the enrolment from her date with a reason; in the Archive, Active enrols it again and Edit is there" (tests/mocked/bb-animals.spec.js) |
