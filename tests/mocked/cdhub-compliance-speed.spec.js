@@ -13,7 +13,7 @@ const fullRead = async (page) => {
   await page.waitForFunction(() => window.LOAD && LOAD.state === 'ok' && LOAD.later === 'ok' && !LOAD.copy && !READING);
   await expect.poll(() => page.evaluate(async () => !!((await copyGet()) || {}).mod)).toBe(true);
 };
-// every Drive file read (not the folder list): name, start and end in ms
+// every Drive file read (not the folder list): name, start and end in ms. delay: ms for each read, or (index) => ms
 async function watchReads(page, world, delay) {
   const reads = [];
   let lists = 0;
@@ -25,7 +25,8 @@ async function watchReads(page, world, delay) {
     const f = world.files.find((x) => x.id === decodeURIComponent(m[1]));
     const r = { name: f ? f.name : m[1], s: Date.now() - t0, e: 0 };
     reads.push(r);
-    if (delay) await new Promise((res) => setTimeout(res, delay));
+    const ms = typeof delay === 'function' ? delay(reads.length - 1) : delay;
+    if (ms) await new Promise((res) => setTimeout(res, ms));
     r.e = Date.now() - t0;
     return route.fallback();
   });
@@ -35,7 +36,11 @@ const openCompliance = (page) => page.evaluate(() => { location.hash = '#/compli
 
 test.describe('CD Hub: Compliance speed', () => {
   test('reads run in parallel: later files start before the first-screen files have all finished', async ({ page, guard }) => {
-    const w = await watchReads(page, guard.world, 120);
+    // 4 Dec 2026 (failed about 2 runs in 3: every read took 120 ms, so the first screen's reads all ended within a few ms of
+    // each other and "a later file starts before they all finish" came down to 9 ms). The first read (a first-screen file:
+    // the queue starts those first) is held 2 s, so one queue starts the later files while it is still reading; two waves
+    // would start them only after it ends. The margin is now about 2 s, not a few ms.
+    const w = await watchReads(page, guard.world, (i) => (i === 0 ? 2000 : 120));
     await page.goto('cdhub/');
     await signIn(page);
     await page.waitForFunction(() => LOAD.later === 'ok' && !READING);
@@ -44,7 +49,9 @@ test.describe('CD Hub: Compliance speed', () => {
     expect(first.length).toBeGreaterThan(3);
     expect(late.length).toBeGreaterThan(3);
     const firstEnd = Math.max(...first.map((r) => r.e)), lateStart = Math.min(...late.map((r) => r.s));
-    expect(lateStart).toBeLessThan(firstEnd);   // one queue, not two waves
+    expect(first.some((r) => r === w.reads[0])).toBe(true);   // the held read is a first-screen file
+    expect(lateStart).toBeLessThan(w.reads[0].e - 500);   // one queue, not two waves: later files start well before it ends
+    expect(lateStart).toBeLessThan(firstEnd);
     // at most READ_AT_ONCE under way at once, and more than one
     let peak = 0;
     for (const r of w.reads) peak = Math.max(peak, w.reads.filter((x) => x.s <= r.s && x.e > r.s).length);
