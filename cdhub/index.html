@@ -1721,11 +1721,9 @@ function build(){
   Object.keys(DSP).forEach(function(k){ DSP[k].sort(byDateDesc); });
   CD.dispense=DSP;
 
-  /* 4 Dec 2026 (the owner: "remove all CDDY and IVDD results, it's beta only"): a marker row with status hidden or beta,
-     and its results, are not shown. Nothing is deleted. Codes match without case, as in Breed Better (dna-panel.js). */
+  /* codes match without case, as in Breed Better (dna-panel.js) */
   CD.markers={}; (T['BLD-dna_marker.csv']||[]).forEach(function(r){ if(r.code) CD.markers[String(r.code).trim().toLowerCase()]=r; });
   var DNA={}; (T['BLD-dna_result.csv']||[]).forEach(function(r){
-    var mk=CD.markers[String(r.marker_code||'').trim().toLowerCase()]; if(mk&&/^(hidden|beta)$/i.test(String(mk.status||'').trim())) return;
     (DNA[r.subject_id]=DNA[r.subject_id]||[]).push({code:r.marker_code,genotype:r.genotype,
       copies:r.copies,interp:r.interpretation,need:r.ruling_needed,lab:r.lab||'',on:r.tested_on||''}); });
   CD.dna=DNA;

@@ -61,35 +61,19 @@ test('the calculator offers only tests it can work, and shows the row breeding r
   assert.doesNotMatch(html, /TESTX/);
 });
 
-/* 4 Dec 2026, the owner: "remove all CDDY and IVDD results, it's beta only, remove all". Hidden = a marker row with status
-   hidden or beta; the result rows stay in the sheet. Invented codes and ids only. */
+/* 4 Dec 2026: a result is read only against its marker row. Invented codes and ids only. */
 const H = {
   'BLD-dna_marker.csv': [
-    { code: 'TESTR', name: 'Recessive example', inheritance_mode: 'autosomal recessive', copies_0: 'clear', copies_1: 'carrier', copies_2: 'affected' },
-    { code: 'BETA1', name: 'Beta example', inheritance_mode: 'autosomal dominant risk factor', copies_1: 'at risk example wording', breeding_rule: 'beta pairing rule', status: 'beta' },
-    { code: 'COL-UNCONF-1', name: 'Unconfirmed column', status: 'hidden' }],
+    { code: 'TESTR', name: 'Recessive example', inheritance_mode: 'autosomal recessive', copies_0: 'clear', copies_1: 'carrier', copies_2: 'affected' }],
   'BLD-dna_result.csv': [
-    { subject_id: 's1', marker_code: 'TESTR', copies: '1' }, { subject_id: 's1', marker_code: 'beta1', copies: '1' },
-    { subject_id: 's1', marker_code: 'COL-UNCONF-1', interpretation: 'Clear' }, { subject_id: 's1', marker_code: 'NOT-LISTED', copies: '0', interpretation: 'Clear' },
-    { subject_id: 's2', marker_code: 'TESTR', copies: '1' }, { subject_id: 's2', marker_code: 'BETA1', copies: '1' }, { subject_id: 's2', marker_code: 'NOT-LISTED', copies: '1' }]
+    { subject_id: 's1', marker_code: 'TESTR', copies: '1' }, { subject_id: 's1', marker_code: 'NOT-LISTED', copies: '0', interpretation: 'Clear' },
+    { subject_id: 's2', marker_code: 'TESTR', copies: '1' }, { subject_id: 's2', marker_code: 'NOT-LISTED', copies: '1' }]
 };
-
-test('a hidden or beta marker and every result for it are not shown, in the card, set-up or calculator @regression', () => {
-  const r = Dna.results(H, 's1');
-  assert.deepEqual(r.map((x) => [x.code, x.kind]), [['TESTR', 'carrier'], ['NOT-LISTED', 'unknown']]);
-  const card = Dna.card(H, 's1', esc), screen = Dna.screen(H, {}, esc, '2026-12-04');
-  for (const html of [card, screen]) {
-    assert.doesNotMatch(html, /BETA1|COL-UNCONF-1|at risk example wording|beta pairing rule/);
-  }
-  assert.deepEqual(Dna.calcMarkers(H).map((m) => m.code), ['TESTR']);
-  assert.equal(Dna.hidden(H['BLD-dna_marker.csv'][1]), true);
-  assert.equal(Dna.hidden(H['BLD-dna_marker.csv'][0]), false);
-});
 
 test('a test not in the marker list is Not read, never Clear or Carrier, and never paired @regression', () => {
   const nl = Dna.results(H, 's1').find((x) => x.code === 'NOT-LISTED');
   assert.equal(nl.kind, 'unknown'); assert.equal(nl.copies, null); assert.equal(nl.meaning, '');
   assert.match(Dna.card(H, 's1', esc), /Not read[^]*test not in the marker list/);
   const odds = Dna.pupOdds(H, 's1', 's2');
-  assert.deepEqual(odds.map((o) => o.code), ['TESTR']);   // the beta and unlisted tests give no pup chances
+  assert.deepEqual(odds.map((o) => o.code), ['TESTR']);   // an unlisted test gives no pup chances
 });

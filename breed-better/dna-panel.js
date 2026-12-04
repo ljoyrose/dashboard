@@ -5,8 +5,6 @@
  * Works the same in the standalone app, the BLD suite and the CD Hub: it only needs the two tables.
  * Grade-to-colour bands for health results (hips, elbows, patella, eyes ...) come from BLD-grade_band rows, never from code:
  * each row names a test, an answer rule (the calculator's forms: is:, in:, range:, any) and a level (good, watch or poor).
- * Hidden tests (the owner 4 Dec 2026: "remove all CDDY and IVDD results, it's beta only"): a marker row whose status is
- * hidden or beta, and every result for it, is never shown, scored or paired. Nothing is deleted; the rows stay in the sheets.
  * A result whose test is not in the marker list is "Not read", never Clear or Carrier: the lab's words alone are not enough.
  */
 (function (root, factory) {
@@ -22,9 +20,7 @@
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function day(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t(d)); if (m && typeof BLDDates !== 'undefined') return BLDDates.long(t(d)); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : t(d); }
 
-  /** A marker row the owner has hidden (status hidden or beta): not shown, scored or paired. */
-  function hidden(m) { return /^(hidden|beta)$/i.test(t(m && m.status)); }
-  /** Marker rows by code (case kept, matched without case). Hidden rows are kept here so their results can be left out. */
+  /** Marker rows by code (case kept, matched without case). */
   function markers(T) {
     var out = {};
     (T['BLD-dna_marker.csv'] || []).forEach(function (m) { if (t(m.code)) out[t(m.code).toLowerCase()] = m; });
@@ -51,9 +47,7 @@
   /** One animal's DNA results, worst first, each with the marker's own words. */
   function results(T, id) {
     var M = markers(T);
-    return (T['BLD-dna_result.csv'] || []).filter(function (r) {
-      return r.subject_id === id && !hidden(M[t(r.marker_code).toLowerCase()]);
-    }).map(function (r) {
+    return (T['BLD-dna_result.csv'] || []).filter(function (r) { return r.subject_id === id; }).map(function (r) {
       var m = M[t(r.marker_code).toLowerCase()] || null, c = m ? copiesOf(r) : null, k = kindOf(m, c);
       return {
         code: t(r.marker_code), name: m ? t(m.name) : '', copies: c, kind: k, genotype: t(r.genotype),
@@ -172,7 +166,7 @@
     ['gene', 'Gene or locus'], ['alleles', 'Allele names'], ['at_risk', 'Reduced penetrance (at risk)'], ['generations', 'Generations allowed by parentage'],
     ['copies_0', 'No copies'], ['copies_1', 'One copy'], ['copies_2', 'Two copies'], ['breeding_rule', 'Breeding rule'], ['source', 'Source of the rule'], ['scored', 'In the score']];
   function setupHtml(T, esc) {
-    var ms = (T['BLD-dna_marker.csv'] || []).filter(function (m) { return t(m.code) && !hidden(m); });
+    var ms = (T['BLD-dna_marker.csv'] || []).filter(function (m) { return t(m.code); });
     return '<div class="card bb-setup"><h4 class="bb-h4">Set-up</h4><p class="bb-pts">A test is a row. Read only here: rules are row values with a source.</p>'
       + (ms.length ? ms.map(function (m) {
         return '<details class="bb-done" data-bb-band="dna-' + esc(t(m.code)) + '"><summary><span class="bb-strong">' + esc(t(m.code)) + '</span>' + (t(m.name) ? ' <span class="bb-pts">' + esc(t(m.name)) + '</span>' : '') + '</summary>'
@@ -201,7 +195,7 @@
   function calcMarkers(T) {
     return (T['BLD-dna_marker.csv'] || []).filter(function (m) {
       var mode = t(m.inheritance_mode);
-      return t(m.code) && !hidden(m) && mode && !/x[- ]?linked|mitochond|y[- ]?linked/i.test(mode);
+      return t(m.code) && mode && !/x[- ]?linked|mitochond|y[- ]?linked/i.test(mode);
     });
   }
   function calc(T, pick, esc) {
@@ -255,6 +249,6 @@
       return { code: t(m.code), name: t(m.name) || t(m.code), kinds: kinds };
     });
   }
-  return { hidden: hidden, pupOdds: pupOdds, markers: markers, copiesOf: copiesOf, kindOf: kindOf, results: results, worst: worst, card: card, key: key, perPuppy: perPuppy, calcMarkers: calcMarkers, calc: calc, css: css,
+  return { pupOdds: pupOdds, markers: markers, copiesOf: copiesOf, kindOf: kindOf, results: results, worst: worst, card: card, key: key, perPuppy: perPuppy, calcMarkers: calcMarkers, calc: calc, css: css,
     gradeBands: gradeBands, bandFor: bandFor, grades: grades, bandsHtml: bandsHtml, setupHtml: setupHtml, screen: screen, matchRule: matchRule };
 }));
