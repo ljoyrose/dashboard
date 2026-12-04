@@ -25,3 +25,19 @@ test('Room temperatures drop a corrected reading from its slot and the swap list
   expect(got.swaps).not.toContain('rdg-zz-a1');
   expect(got.tie).toBe('rdg-zz-b2');
 });
+
+test('Room temperatures still fold when an old cached area-temp-line.js has no inForce @regression', async ({ page }) => {
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.waitForFunction(() => typeof foldAreaReadings === 'function' && typeof LOAD !== 'undefined' && LOAD.state === 'ok');
+  const got = await page.evaluate(() => {
+    const keep = BLDAreaTempLine.inForce; delete BLDAreaTempLine.inForce;
+    try {
+      ROUND = {};
+      foldAreaReadings([{ id: 'rdg-zz-c1', area_id: 'area-zx', reading_type: 'temperature', min_c: '11', max_c: '14', period_start: '2030-01-06 12:00', taken_at: '2030-01-06 15:00' }]);
+      const a = ROUND[roundKey('2030-01-06', 'area-zx')] || {};
+      return a.t_pm ? a.t_pm.id : '';
+    } catch (e) { return 'threw: ' + e.message; } finally { BLDAreaTempLine.inForce = keep; }
+  });
+  expect(got).toBe('rdg-zz-c1');
+});

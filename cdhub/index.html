@@ -6348,7 +6348,7 @@ function areaHeaderProblem(rows){ if(!rows||!rows.length) return '';
 function tempSwapped(min,max){ var lo=tempNum(min), hi=tempNum(max); return typeof lo==='number'&&typeof hi==='number'&&hi<lo; }
 function foldAreaReadings(rows){
  CD.tempHeaderBad=areaHeaderProblem(rows);
- rows=BLDAreaTempLine.inForce(rows.filter(function(r){ return r.id!=='id'&&r.area_id!=='area_id'; }));
+ rows=((window.BLDAreaTempLine||{}).inForce||function(x){ return x; })(rows.filter(function(r){ return r.id!=='id'&&r.area_id!=='area_id'; }));
  CD.tempSwaps=rows.filter(function(r){ return tempSwapped(r.min_c,r.max_c); })
   .map(function(r){ return {id:r.id||'',area:r.area_id||'',date:String(r.period_start||r.taken_at||'').slice(0,10),min:r.min_c,max:r.max_c}; });
  CD.tempUnread=rows.filter(function(r){ return r.area_id&&!(roomEmpty(r)&&tempNum(r.min_c)===null&&tempNum(r.max_c)===null)&&tempUnreadable(r.min_c,r.max_c); })
