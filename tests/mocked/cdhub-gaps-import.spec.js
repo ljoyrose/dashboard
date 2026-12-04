@@ -210,6 +210,9 @@ test('Import missing records, Location: an older save script imports nothing and
 
 test('Import missing records, Download a template: each button saves its tab as CSV made on the page, and that file reads back as the same tab @live', async ({ page, guard }) => {
   await openGaps(page, guard);
+  // Compliance loads checks-register.js on demand (index.html ckrLib1). Against the live site it can land after the
+  // template click and be counted as a fetch for the file; wait for it so `asked` only sees what the download needs.
+  await page.waitForFunction(() => !!window.BLDChecksRegister);
   const row = page.locator('#compGaps');
   await expect(row.locator('[data-gaps-tpl]')).toHaveText(['Daily jobs', 'Non-daily jobs', 'Presence', 'Temperatures', 'Location']);
   for (const [name, file, head] of [['Daily jobs', 'import-daily-jobs.csv', 'date,job,room,dog,litter,outcome'], ['Location', 'import-location.csv', 'date,dog,room,note,last_known_room,dog_id,room_id']]) {
@@ -227,6 +230,9 @@ test('Import missing records, Download a template: each button saves its tab as 
     expect(asked).toEqual([]);   // made on the page: nothing fetched for it
     await expect(page.locator('[data-gaps-msg]')).toContainText(file);
     await choose(page, file, text);
+    // The file is read and planned after its scripts load (slower against the live site); its redraw would clear the
+    // next template's message, so wait for the plan before the next button.
+    await page.waitForFunction(() => !!(window.GAPS && window.GAPS.plan));
     await expect(page.locator('[data-gaps-preview]')).not.toContainText('heading row was not found');
   }
 });
