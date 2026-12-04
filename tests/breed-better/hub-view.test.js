@@ -466,6 +466,24 @@ test('Save score: shown only when the hub can save; sends what the page worked o
   View.open('');
 });
 
+test('Save score waits for the save script: greyed out with a plain reason until saving scores is switched on', () => {
+  const T = tables({});
+  View.setTab('dogs');
+  const r = View.compute({ T, today: '2026-11-20', esc }).results[0];
+  View.open(r.subject_id);
+  const v = (on) => ({ T, today: '2026-11-20', esc, canWrite: () => true, saveScore: () => Promise.resolve(), scoreOn: () => on });
+  const btn = (html) => (html.match(/<button[^>]*data-bb-score-save[^>]*>/) || [''])[0];
+  assert.match(btn(View.page(v(false))), /disabled/);
+  assert.match(View.page(v(false)), /Saving scores is not switched on yet\./);
+  assert.match(btn(View.page(v(null))), /disabled/);
+  assert.match(View.page(v(null)), /Checking whether saving scores is on/);
+  assert.match(btn(View.page(v('error'))), /disabled/);
+  assert.match(View.page(v('error')), /Could not check whether saving scores is on/);
+  assert.doesNotMatch(btn(View.page(v(true))), /disabled/);
+  assert.doesNotMatch(View.page(v(true)), /data-bb-score-why/);
+  View.open('');
+});
+
 test('Checks records score: a check_log row carries the values typed on its form (Fit to Breed, a hip X-ray), any industry', () => {
   const logs = [{ id: 'clg-1', check_type_id: 'cty-ftb', subject_id: 'a1', outcome: 'ok', happened_at: '2026-08-13T12:00:00Z' },
     { id: 'clg-2', check_type_id: 'cty-hips', subject_id: 'a1', outcome: 'ok', happened_at: '2026-09-01T10:00:00Z', grade: '' }];
