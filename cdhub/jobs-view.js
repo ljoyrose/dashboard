@@ -125,9 +125,7 @@
     (v.links || []).forEach(function (k) {
       if (k.from_table !== 'check_log' || k.to_table !== 'files' || (k.to_date && k.to_date <= v.today)) return;
       var f = files[k.to_id], url = f && fileUrl(f);
-      var pid = String(f.drive_file_id || '').trim();
-      if (url) (out[k.from_id] = out[k.from_id] || []).push({ role: String(k.role || 'file').replace(/_/g, ' '), name: f.name || '', url: url,
-        photoId: /^[A-Za-z0-9_-]{20,}$/.test(pid) && /^image\//.test(String(f.mime || 'image/')) ? pid : '' });
+      if (url) (out[k.from_id] = out[k.from_id] || []).push({ role: String(k.role || 'file').replace(/_/g, ' '), name: f.name || '', url: url });
     });
     return out;
   }
@@ -625,7 +623,11 @@
      calendars; a file that is not a picture shows as a link. */
   var SHOW_PICS = 12;
   function picsHtml(v, key) {
-    var e = v.esc, ids = {}, docs = filesByLog(v), list = [], seen = {}, replaced = {};
+    var e = v.esc, ids = {}, docs = filesByLog(v), list = [], seen = {}, replaced = {}, pic = {};
+    (v.files || []).forEach(function (f) {   // a picture's Drive id, to show it (not a PDF or a link)
+      var id = String(f.drive_file_id || '').trim(), url = fileUrl(f);
+      if (url && /^[A-Za-z0-9_-]{20,}$/.test(id) && /^image\//.test(String(f.mime || 'image/'))) pic[url] = id;
+    });
     (v.types || []).forEach(function (t) { if (t.type_key === key) ids[t.id] = 1; });
     (v.logs || []).forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
     (v.logs || []).filter(function (l) { return ids[l.check_type_id] && !replaced[l.id] && docs[l.id]; })
@@ -636,7 +638,7 @@
     return '<div class="sop-pics" data-sop-pics="' + e(key) + '"><p class="mut">' + list.length + ' photo' + (list.length === 1 ? '' : 's') + (list.length > SHOW_PICS ? ', the latest ' + SHOW_PICS + ' shown' : '') + '</p><div class="jcal-pics">'
       + shown.map(function (x) {
         return '<a href="' + e(x.f.url) + '" target="_blank" rel="noopener noreferrer" data-sop-pic title="' + e(x.f.name) + '">'
-          + (x.f.photoId ? '<img data-cal-photo-id="' + e(x.f.photoId) + '" alt="' + e(x.f.role + ', ' + (v.dmy ? v.dmy(x.on) : x.on)) + '">' : '') + '<span>' + e(v.dmy ? v.dmy(x.on) : x.on) + '</span></a>';
+          + (pic[x.f.url] ? '<img data-cal-photo-id="' + e(pic[x.f.url]) + '" alt="' + e(x.f.role + ', ' + (v.dmy ? v.dmy(x.on) : x.on)) + '">' : '') + '<span>' + e(v.dmy ? v.dmy(x.on) : x.on) + '</span></a>';
       }).join('') + '</div></div>';
   }
   /* "3 ticked · 2 of 12 done": ticked = to save now; done = already recorded for this period */
