@@ -161,37 +161,37 @@ test('numbers: a decimal comma is read as a point; junk is not a number', () => 
   assert.equal(V.inLimit({ high: '0.1' }, '1e5'), null);
 });
 
-/* Fixed split (owner decision 4 Dec 2026): a test every 31 days or less is due soon only on its last day (1); longer
-   tests and the expiry date keep items.due_soon_days (30). Rows missing: everything keeps 30. Invented rows. */
-function splitT(every, rules) {
+/* Due soon per test (owner 4 Dec 2026: "a setting in the item in the app, not a code decision"). The test's own
+   due_soon_days (its check_type row in force) is its window; blank = items.due_soon_days (30); 0 = never amber. The expiry
+   keeps items.due_soon_days. Invented rows. */
+function soonT(own, extra) {
   const T = T0();
-  T['BLD-check_type.csv'].push({ id: 'cty-9', type_key: 'look', label: 'Look', target: 'item', item_kind: 'extinguisher_co2', every_days: String(every), effective_from: '2025-01-01' });
+  T['BLD-check_type.csv'].push(Object.assign({ id: 'cty-9', type_key: 'look', label: 'Look', target: 'item', item_kind: 'extinguisher_co2', every_days: '31', effective_from: '2025-01-01' }, own === undefined ? {} : { due_soon_days: own }));
   T['BLD-check_log.csv'].push({ id: 'clg-9', check_type_id: 'cty-9', item_id: 'itm-2', outcome: 'ok', happened_at: '2026-12-01T12:00:00Z' });
   T['BLD-items.csv'][1].expires_on = '2030-01-01';
-  T['BLD-check_log.csv'][1].happened_at = '2026-12-01T12:00:00Z';   // the yearly service done the same day: ok for a year
-  if (rules !== false) T['BLD-breeding_rule.csv'].push(
-    { rule_key: 'items.due_soon_short_every_days', value: '31', effective_from: '2026-12-01' },
-    { rule_key: 'items.due_soon_short_days', value: '1', effective_from: '2026-12-01' });
+  T['BLD-check_log.csv'][1].happened_at = '2026-12-01T12:00:00Z';   // the yearly service the same day: in date
+  (extra || []).forEach((r) => T['BLD-check_type.csv'].push(r));
   return T;
 }
 const look = (T, on) => V.status(T, V.current(T).find((x) => x.id === 'itm-2'), on).lines.find((l) => l.key === 'look').st;
-test('fixed split: weekly and monthly tests are due soon only the day before; 32 days and yearly keep 30 days', () => {
-  assert.equal(look(splitT(7), '2026-12-02'), 'ok', 'weekly, next 8 Dec');
-  assert.equal(look(splitT(7), '2026-12-07'), 'soon', 'weekly, the day before');
-  assert.equal(look(splitT(30), '2026-12-02'), 'ok', 'monthly 30, the day after it was done');
-  assert.equal(look(splitT(31), '2026-12-02'), 'ok', 'monthly 31: the owner’s case (done 1 Dec, next 1 Jan)');
-  assert.equal(look(splitT(31), '2026-12-31'), 'soon');
-  assert.equal(look(splitT(31), '2026-12-30'), 'ok');
-  assert.equal(look(splitT(32), '2026-12-03'), 'soon', '32 days keeps the 30-day window (next 2 Jan)');
-  assert.equal(look(splitT(32), '2026-12-02'), 'ok');
-  assert.equal(look(splitT(365), '2027-11-02'), 'soon', 'yearly keeps 30 days');
-  assert.equal(look(splitT(365), '2027-10-31'), 'ok');
+test('due soon per test: a monthly look with its own 1 day is not due soon the day after it was done; blank keeps the general 30 @regression', () => {
+  assert.equal(look(soonT('1'), '2026-12-02'), 'ok', 'own 1 day: the owner\u2019s case (done 1 Dec, next 1 Jan)');
+  assert.equal(look(soonT('1'), '2026-12-31'), 'soon', 'the day before');
+  assert.equal(look(soonT('1'), '2026-12-30'), 'ok');
+  assert.equal(look(soonT(''), '2026-12-02'), 'soon', 'blank: the general 30 days');
+  assert.equal(look(soonT(), '2026-12-02'), 'soon', 'no column: as before');
+  assert.equal(look(soonT('7'), '2026-12-25'), 'soon'); assert.equal(look(soonT('7'), '2026-12-24'), 'ok');
 });
-test('fixed split: either short row missing, every test keeps items.due_soon_days; the expiry keeps it too', () => {
-  assert.equal(look(splitT(31, false), '2026-12-02'), 'soon', 'no short rows: as before');
-  const one = splitT(31); one['BLD-breeding_rule.csv'] = one['BLD-breeding_rule.csv'].filter((r) => r.rule_key !== 'items.due_soon_short_days');
-  assert.equal(look(one, '2026-12-02'), 'soon', 'short_days missing');
-  const T = splitT(7); T['BLD-items.csv'][1].expires_on = '2026-12-20';
-  assert.equal(V.status(T, V.current(T).find((x) => x.id === 'itm-2'), '2026-12-02').expiry, 'soon', 'expiry within 30 days');
-  assert.equal(look(splitT(31), '2026-11-30'), 'ok', 'a row not yet in force (from 1 Dec) is not used before then');
+test('due soon per test: 0 is never amber; overdue still shows; the expiry keeps the general window @regression', () => {
+  assert.equal(look(soonT('0'), '2026-12-31'), 'ok', '0: never due soon');
+  assert.equal(look(soonT('0'), '2027-01-02'), 'due', 'past the next date it is still due');
+  const T = soonT('1'); T['BLD-items.csv'][1].expires_on = '2026-12-20';
+  assert.equal(V.status(T, V.current(T).find((x) => x.id === 'itm-2'), '2026-12-02').expiry, 'soon', 'expiry within the general 30 days');
+});
+test('due soon per test: a new version of the test from a day changes the window from that day on @regression', () => {
+  const later = { id: 'cty-9b', type_key: 'look', label: 'Look', target: 'item', item_kind: 'extinguisher_co2', every_days: '31', effective_from: '2026-12-10', due_soon_days: '1' };
+  const T = soonT('', [later]);
+  assert.equal(look(T, '2026-12-05'), 'soon', 'before 10 Dec: blank, the general 30');
+  assert.equal(look(T, '2026-12-12'), 'ok', 'from 10 Dec: 1 day');
+  assert.equal(V.status(T, V.current(T).find((x) => x.id === 'itm-2'), '2026-12-12').lines.find((l) => l.key === 'look').own, '1');
 });

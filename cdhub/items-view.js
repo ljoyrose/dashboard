@@ -8,8 +8,8 @@
  * force on the day: TEMPS, OV11 14 Nov), other answers are BLD-check_field / BLD-check_value rows, the room is a shared
  * BLD-links row (role placed_in, set by rule rows link_kind.<role>; STAFF owns links and its link_add / link_end saves), proof photos and
  * certificates are BLD-files rows joined by links (evidence, certificate, main; DOGCARD's file_add), in use / archived is
- * a BLD-requirement row (need_type item.in_use), "due soon" is the rule row items.due_soon_days (a test every
- * items.due_soon_short_every_days days or less uses items.due_soon_short_days instead). Status is worked out on
+ * a BLD-requirement row (need_type item.in_use), "due soon" is the test's own due_soon_days (its check_type row), else
+ * the rule row items.due_soon_days. Status is worked out on
  * read, never stored.
  * Works in a browser (window.CDItems) and in Node (module.exports) so the maths can be tested.
  */
@@ -173,13 +173,14 @@
   }
 
   function dueSoonDays(T, on) { return ruleDays(T, on, 'items.due_soon_days'); }
-  /* FIXED SPLIT (owner decision 4 Dec 2026: a monthly look done 1 Dec showed Due soon at once). A test that runs every
-     items.due_soon_short_every_days days or less (31) uses items.due_soon_short_days (1) as its due-soon window; every other
-     test, and the expiry date, keep items.due_soon_days. Either short row missing: every test keeps the long window. */
-  function testWindow(T, on, every, soon) {
-    var upTo = ruleDays(T, on, 'items.due_soon_short_every_days'), short = ruleDays(T, on, 'items.due_soon_short_days');
-    if (upTo === null || short === null || isNaN(every)) return soon;
-    return every <= upTo ? short : soon;
+  /* PER TEST (owner 4 Dec 2026: "a setting in the item in the app, not a code decision"). The test's own due_soon_days, on
+     its check_type row in force, is its due-soon window: shared by every item of that kind. Blank: items.due_soon_days.
+     0: never amber for that test. The expiry date always keeps items.due_soon_days. */
+  function testSoon(ty, soon) {
+    var own = t(ty && ty.due_soon_days);
+    if (own === '') return soon;
+    var n = parseInt(own, 10);
+    return isNaN(n) || n < 0 ? soon : n;
   }
   /** A whole-number rule row in force on a day (latest effective_from on or before it); null when there is none. */
   function ruleDays(T, on, key) {
@@ -209,9 +210,9 @@
       else if (!pass) st = isNaN(parseInt(ty.every_days, 10)) ? 'none' : 'due';
       else if (!next) st = 'ok';
       else if (next < on) st = 'due';
-      else if ((win = testWindow(T, on, every, soon)) !== null && addDays(on, win) >= next) st = 'soon';
+      else if ((win = testSoon(ty, soon)) !== null && win > 0 && addDays(on, win) >= next) st = 'soon';
       else st = 'ok';
-      lines.push({ key: ty.type_key, label: ty.label, sop: ty.sop || '', last: last ? last.on : '', next: next, st: st });
+      lines.push({ key: ty.type_key, label: ty.label, sop: ty.sop || '', last: last ? last.on : '', next: next, st: st, own: t(ty.due_soon_days) });
     });
     var exp = t(it.expires_on), est = '';
     if (exp) est = exp < on ? 'expired' : (soon !== null && addDays(on, soon) >= exp ? 'soon' : 'ok');
@@ -220,7 +221,7 @@
     // which tests were never done (16 Nov 2026: an extinguisher with a service but no monthly look said "never tested")
     var never = lines.filter(function (l) { return !l.last && l.st === 'due'; }).map(function (l) { return l.label; });
     var all = never.length && never.length === lines.length;
-    return { st: worst, lines: lines, next: nexts[0] || '', never: all ? true : never.length ? never : false, expiry: est };
+    return { st: worst, lines: lines, next: nexts[0] || '', never: all ? true : never.length ? never : false, expiry: est, soon: soon };
   }
 
   /** Every item with its kind, room, use and status on a day, best to worst. */
@@ -412,7 +413,13 @@
     if (x.s.lines.length) {
       h += '<h3>Tests</h3><table><thead><tr><th>test</th><th>last</th><th>next</th><th></th></tr></thead><tbody>' + x.s.lines.map(function (l) {
         return '<tr><td>' + e(l.label) + '</td><td>' + e(l.last ? v.dmy(l.last) : '—') + '</td><td>' + e(l.next ? v.dmy(l.next) : '—') + '</td><td>' + pill(l.st) + '</td></tr>';
-      }).join('') + '</tbody></table>';
+      }).join('') + '</tbody></table>'
+        // each test's due-soon window, under the table so it fits a phone (owner 4 Dec 2026)
+        + '<div class="itm-soon">' + x.s.lines.map(function (l) {
+          return '<div class="dcs-row" data-itm-soon="' + e(l.key) + '"><b>' + e(l.label) + '</b><span class="mut">Due soon: ' + e(soonWords(l.own, x.s.soon)) + '</span>'
+            + (x.archived ? '' : '<button type="button" class="btn" data-itm-form="soon:' + e(l.key) + '" aria-label="' + e('Change due soon: ' + l.label) + '">Change</button>') + '</div>';
+        }).join('') + '</div>';
+      if (S.form.indexOf('soon:') === 0) h += soonForm(v, x, S.form.slice(5));
     }
     h += '<h3>Records</h3>' + (recs.length ? recs.map(function (r) {
       return '<div class="dcs-row"><span class="mut">' + e(v.dmy(r.on)) + '</span><b>' + e(r.type.label) + '</b>' + (r.outcome === 'ok' ? '<span class="pill itm-g">Pass</span>' : r.outcome === 'concern' ? '<span class="pill no">Fail</span>' : '<span class="pill">' + e(r.outcome) + '</span>')
@@ -422,6 +429,25 @@
     }).join('') : '<p class="mut">No records.</p>');
     return h + '</section>';
   }
+
+  /* Due soon per test (owner 4 Dec 2026): what the Tests table says, and the form that changes it. The value is on the test
+     (its check_type row), so it changes every item of that kind; a change is a new check_type row from today. */
+  function soonWords(own, soon) {
+    if (own === '') return soon === null ? 'not set' : soon + ' days before (general)';
+    var n = parseInt(own, 10);
+    return n === 0 ? 'never' : n + (n === 1 ? ' day' : ' days') + ' before';
+  }
+  function soonForm(v, x, key) {
+    var e = v.esc, line = x.s.lines.filter(function (l) { return l.key === key; })[0] || { label: key, own: '' };
+    return '<form class="itm-form" data-itm-save="soon" data-key="' + e(key) + '"><h3>Due soon: ' + e(line.label) + '</h3>'
+      + '<p class="mut">Days before the next ' + e(line.label) + ' that it shows as due soon. This changes the test for every '
+      + e(x.kind || 'item') + ', not only this one. Blank: the general setting' + (x.s.soon === null ? '' : ' (' + x.s.soon + ' days)') + '. 0: never shown as due soon.</p>'
+      + '<label>Days before<input name="due_soon_days" type="number" inputmode="numeric" min="0" max="999" step="1" value="' + e(line.own) + '"></label>'
+      + '<div class="itm-btns"><button type="submit" class="btn yes">Save</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
+  }
+  /* the check_type columns a new version copies from the row in force (set_at, set_by and the id are the save's own) */
+  var TYPE_COPY = ['type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency',
+    'active', 'note', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only'];
 
   function fileHref(p) { p = t(p); if (/^https:\/\//.test(p)) return p; return /^[A-Za-z0-9_\-]{20,}$/.test(p) ? 'https://drive.google.com/file/d/' + p + '/view' : '#'; }
 
@@ -613,6 +639,17 @@
     var ITEM = ['item_no', 'name', 'kind_key', 'make', 'model', 'serial_no', 'size', 'made_on', 'expires_on', 'note'];
     var pick = function () { var f = {}; ITEM.forEach(function (k) { if (d[k]) f[k] = d[k]; }); return f; };
     var place = function (id, area, from, why2) { return linkAdd(v, { from_table: 'items', from_id: id, to_table: 'area', to_id: area, role: PLACE, from_date: from, source: why2 }); };
+    if (kind === 'soon') {
+      var key = form.getAttribute('data-key'), cur = typeOn(v.T, key, v.today);
+      if (!cur) return fail({ message: 'That test is not set up.' });
+      if (d.due_soon_days !== '' && !/^\d{1,3}$/.test(d.due_soon_days)) return fail({ message: 'Use a whole number of days, 0 or more, or leave it blank.' });
+      if (t(cur.effective_from) === v.today) return fail({ message: 'This test was already changed today. A test can change once a day: change it again tomorrow.' });
+      var f = {}; TYPE_COPY.forEach(function (k) { if (t(cur[k]) !== '') f[k] = cur[k]; });
+      f.effective_from = v.today; f.source = 'Items: due soon changed';
+      if (d.due_soon_days !== '') f.due_soon_days = d.due_soon_days;
+      post(v, 'check_type', f).then(function (r) { if (!r || !r.ok) return fail(r); done('', 'Saved: due soon for ' + (cur.label || key) + (d.due_soon_days === '' ? ' follows the general setting.' : ' is ' + soonWords(d.due_soon_days, null) + '.')); }, fail);
+      return;
+    }
     if (kind === 'add') {
       post(v, 'items', pick()).then(function (r) {
         if (!r || !r.ok) return fail(r);
