@@ -28,7 +28,7 @@ const PEND = 'BLD-_pending.csv';
 const RULE_H = fx.BREEDING_RULE_HEADER.join(',');
 const H = {
   guest_reading: 'id,tenant_id,area_id,min_c,max_c,spot_c,precision_dp,period_start,taken_at,taken_by,read_method,camera_value_changed,mitigation_note,note',
-  check_type: 'id,tenant_id,type_key,label,target,asks_item,item_label,asks_amount,amount_unit,note_label,note_required,asks_outcome,frequency,active,effective_from,source,note,set_at,set_by,every_days,group,includes,sop,evidence,site_scope,not_in_areas,only_in_areas,item_kind,only_groups',
+  check_type: 'id,tenant_id,type_key,label,target,asks_item,item_label,asks_amount,amount_unit,note_label,note_required,asks_outcome,frequency,active,effective_from,source,note,set_at,set_by,every_days,group,includes,sop,evidence,site_scope,not_in_areas,only_in_areas,item_kind,only_groups,adults_only,due_soon_days',
   check_field: 'id,tenant_id,type_key,field_key,label,kind,choices,required,sort,active,effective_from,set_at,set_by,unit,limit_low,limit_high,source',
   check_value: 'id,tenant_id,check_log_id,check_field_id,field_key,value',
   check_log: 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded,litter_id,note_for_id,item_id,time_given,grant_id,counts_due,covered_ids,exceptions',
@@ -214,6 +214,10 @@ const MANUAL = {
   med_batch: 'medicine batches received, off until TABLE_ON_med_batch (2 Dec 2026); covered by tests/med-course-save.test.js',
   prescription: 'vet prescriptions, off until TABLE_ON_prescription (1 Dec 2026); covered by tests/med-course-save.test.js',
   diet: 'what each dog eats (food, grams, meals a day), off until TABLE_ON_diet (3 Dec 2026); covered by tests/diet-save.test.js',
+  score_scheme: 'Breed Better set-up, owner only, off until TABLE_ON_score_scheme (4 Dec 2026); covered by tests/bb-setup-save.test.js',
+  score_band: 'Breed Better set-up, owner only, off until TABLE_ON_score_band (4 Dec 2026); covered by tests/bb-setup-save.test.js',
+  score_criterion: 'Breed Better set-up, owner only, off until TABLE_ON_score_criterion (4 Dec 2026); covered by tests/bb-setup-save.test.js',
+  score_point: 'Breed Better set-up, owner only, off until TABLE_ON_score_point (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   med_course: 'medicine course plans, off until TABLE_ON_med_course (1 Dec 2026); covered by tests/med-course-save.test.js',
   finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',

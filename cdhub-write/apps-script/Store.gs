@@ -48,10 +48,71 @@ var FIND_KEEP_S_ = 21600;
 // FIND_TRUST_S_ without asking Drive again: a light stand-in knows its id, name and type and fetches the file only when a
 // step needs more. If the next full check finds the file renamed, binned or gone, a warning names the table and lists the
 // saves that used it while trusted (?status=1 sheetWarnings), so they can be found and moved. The warm-up always checks.
-var FIND_TRUST_S_ = 600, FIND_FULL_CHECK_ = false, FIND_RIDS_ = [];
+// 4 Dec 2026, owner: about an hour, matches the hourly warm-up (65 min, so a trust never lapses just before the warm-up
+// renews it; live: the first save after 10 quiet minutes re-checked every file with Drive, several seconds). After a
+// planned change to a table by hand, run adminSaveWarmup once: it checks every file with Drive and renews the trust.
+var FIND_TRUST_S_ = 3900, FIND_FULL_CHECK_ = false, FIND_RIDS_ = [];
+// ONE CACHE TRIP, NOT THIRTY (4 Dec 2026, live: a check save spent 9.3 s in cache reads and much of 12.2 s finding files;
+// each remembered file cost 3 separate cache reads and a write, each lookup 2 more, each settings list 1, a dozen or more
+// round trips of 0.1-0.4 s). While a save runs (CMEMO_ set by doPost, like READ_ONCE_), the keys every save needs are
+// fetched in ONE getAll at the start, a lookup's sets in one more, and the per-file use notes are written in ONE putAll at
+// the end. Same keys, same values, same expiry: nothing new is stored. Outside a save nothing changes.
+var CMEMO_ = null, CMEMO_LATER_ = null;
+function store_cache_() {
+  var raw = null;
+  try { raw = CacheService.getScriptCache(); } catch (e) { return null; }
+  if (!CMEMO_) return raw;
+  var has = function (k) { return Object.prototype.hasOwnProperty.call(CMEMO_, k); };
+  return {
+    get: function (k) { if (has(k)) return CMEMO_[k]; var v = raw.get(k); CMEMO_[k] = v; return v; },
+    put: function (k, v, t) { CMEMO_[k] = String(v); if (CMEMO_LATER_) delete CMEMO_LATER_[k]; raw.put(k, v, t); },
+    remove: function (k) { CMEMO_[k] = null; if (CMEMO_LATER_) delete CMEMO_LATER_[k]; raw.remove(k); },
+    later: function (k, v, t) { CMEMO_[k] = String(v); if (CMEMO_LATER_) CMEMO_LATER_[k] = { v: String(v), t: t }; else raw.put(k, v, t); }
+  };
+}
+/** Fetch the keys not yet known in this save in ONE round trip (a key the cache does not hold is known as null). */
+function store_cachePrefetch_(keys) {
+  if (!CMEMO_ || !keys || !keys.length) return;
+  var miss = keys.filter(function (k, i) { return k && keys.indexOf(k) === i && !Object.prototype.hasOwnProperty.call(CMEMO_, k); });
+  if (!miss.length) return;
+  var t0 = Date.now(), got = {};
+  try { got = CacheService.getScriptCache().getAll(miss) || {}; } catch (e) { return; }   // unknown keys are read one by one, as before
+  miss.forEach(function (k) { CMEMO_[k] = Object.prototype.hasOwnProperty.call(got, k) ? got[k] : null; });
+  timing_('in_cache_batch', Date.now() - t0);
+}
+/** Start of a save: every table's remembered file, trust, use note and lookup generation in one trip. */
+function store_cacheStart_() {
+  CMEMO_ = {}; CMEMO_LATER_ = {};
+  var titles = [];
+  var add = function (t) { if (t && titles.indexOf(t) < 0) titles.push(t); };
+  try { Object.keys(TABLES).forEach(function (k) { var sp = TABLES[k]; if (!sp) return; add(sp.file); (sp.lookups || []).forEach(function (lk) { add(lk.file); }); }); } catch (e) { /* none known */ }   // the lists saves look ids up in (rooms, dogs, litters) too
+  try { if (BLD.PENDING_FILE && titles.indexOf(BLD.PENDING_FILE) < 0) titles.push(BLD.PENDING_FILE); } catch (e) { /* none */ }
+  var keys = [];
+  titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t); });
+  store_cachePrefetch_(keys);
+}
+/** End of a save: the notes kept for later go in one putAll per expiry, then the memo is dropped. */
+function store_cacheEnd_() {
+  var later = CMEMO_LATER_; CMEMO_ = null; CMEMO_LATER_ = null;
+  if (!later) return;
+  var byT = {};
+  Object.keys(later).forEach(function (k) { var x = later[k]; (byT[x.t] = byT[x.t] || {})[k] = x.v; });
+  Object.keys(byT).forEach(function (t) { try { CacheService.getScriptCache().putAll(byT[t], Number(t)); } catch (e) { /* only notes */ } });
+}
+/** The remembered sets and lists a save will want, fetched in one trip (their file ids are known from the start trip). */
+function store_cachePrefetchFor_(titles, lookups, tenantId) {
+  if (!CMEMO_) return;
+  var keys = [];
+  (titles || []).forEach(function (t) { var id = CMEMO_['fileid:' + t]; if (id) keys.push('small:' + id); });
+  (lookups || []).forEach(function (lk) {
+    var id = CMEMO_['fileid:' + lk.file]; if (!id) return;
+    var gen = CMEMO_['lkgen:' + lk.file] || '0';
+    keys.push('lk:' + id + ':' + gen + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId);
+  });
+  store_cachePrefetch_(keys);
+}
 function store_findOne1_(title) {
-  var cache = null, key = 'fileid:' + title;
-  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
+  var cache = store_cache_(), key = 'fileid:' + title;
   var known = cache ? cache.get(key) : null;
   if (known && !FIND_FULL_CHECK_) {
     var t = null;
@@ -85,7 +146,7 @@ function store_trustUse_(cache, title) {
   try {
     var k = 'filetrustlog:' + title, list = JSON.parse(cache.get(k) || '[]');
     FIND_RIDS_.forEach(function (r) { if (r && list.indexOf(r) < 0) list.push(r); });
-    cache.put(k, JSON.stringify(list.slice(-50)), FIND_TRUST_S_ * 3);
+    if (cache.later) cache.later(k, JSON.stringify(list.slice(-50)), FIND_TRUST_S_ * 3); else cache.put(k, JSON.stringify(list.slice(-50)), FIND_TRUST_S_ * 3);   // one putAll at the end of a save
   } catch (e) { /* only a note */ }
 }
 /** The remembered file was renamed, binned or is gone: keep a warning with the requests that used it while trusted. */
@@ -123,7 +184,7 @@ function store_lazyFile_(id, title, mime) {
 }
 /** Remember where a title's file is. Only a speed-up: a failure to remember changes nothing. */
 function store_rememberFile_(title, file, cache) {
-  if (cache === undefined) { try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; } }
+  if (cache === undefined) cache = store_cache_();
   if (!cache) return;
   try { cache.put('fileid:' + title, file.getId(), FIND_KEEP_S_); } catch (e) { /* only a speed-up */ }
 }
@@ -509,7 +570,9 @@ function store_read_(title, must) {
     return null;
   }
   if (store_isSheet_(file)) return store_readSheet_(file);
+  var tB = Date.now();
   var text = file.getBlob().getDataAsString('UTF-8');
+  timing_('in_blob', Date.now() - tB);   // a CSV list's text from Drive (3 Dec 2026)
   var parsed = csvRecords_(text);
   return { file: file, text: text, size: file.getSize(), header: parsed.header, records: parsed.records };
 }
@@ -752,6 +815,7 @@ function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, befor
 }
 
 function store_deleteRow_(title, expectedHeader, index, read) {
+  store_lookupForget_(title);   // a removed row: its lookup sets and settings copy are stale from now (SAFE ON A MISS)
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
@@ -823,22 +887,43 @@ function store_createEmpty_(title, header) {
  * Drive shows it, and never more than 2 minutes late. Returns { records } or null when the file does not exist.
  * A list too big to remember (over about 90 KB) is read every time, as before.
  */
-function store_readSmall_(title, keepSec) {
+// KEPT AS LONG AS THE WARM-UP KEEPS IT (4 Dec 2026, overseer yes; live: the hourly warm-up re-read 18 of 30 lists, 139.6 s,
+// because every save wrote each lookup list's copy back with a 2-minute life, so by the next warm-up they had all gone, and
+// the next save after that read the list again). A list's copy is checked against the file's change time on every use and
+// any write by this script clears it at once, so a longer life changes nothing anyone sees. The check settings keep their
+// own 10 minutes (store_readSetting_).
+var SMALL_KEEP_S_ = 21600;
+// SETTINGS TRUSTED 10 MINUTES (4 Dec 2026, owner yes via the overseer; live: in_updated 1.0-2.7 s on every check save,
+// one Drive change-time call per list). trustSec: a copy this script wrote less than trustSec ago is used without asking
+// Drive. Only the check settings pass it (store_readSetting_): they are set up in the app, whose writes clear the copy at
+// once, so a hand edit in the sheet applies within 10 minutes, the documented rule. Lookup lists (dogs, rooms) never pass
+// it and keep the change-time check. A copy carries when it was written (t); one without t is never trusted this way.
+function store_readSmall_(title, keepSec, trustSec) {
   var file = store_findOne_(title);
   if (!file) return null;
   var cache = null, at = '';
-  try { cache = CacheService.getScriptCache(); at = String(file.getLastUpdated().getTime()); } catch (e) { cache = null; }
+  if (trustSec) {
+    try {
+      var c0 = store_cache_(), h0 = c0 && c0.get('small:' + file.getId());
+      if (h0) { var o0 = JSON.parse(h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records) return { records: o0.records, cached: true, trusted: true }; }
+    } catch (e) { /* not trusted: check the change time below */ }
+  }
+  var tU = Date.now();
+  try { cache = store_cache_(); at = String(file.getLastUpdated().getTime()); } catch (e) { cache = null; }
+  timing_('in_updated', Date.now() - tU);   // Drive's last-change time: one call per small list (3 Dec 2026)
   var key = 'small:' + file.getId();
   if (cache) {
     try {
+      var tC = Date.now();
       var hit = cache.get(key);
+      timing_('in_cache_get', Date.now() - tC);
       if (hit) { var o = JSON.parse(hit); if (o.at === at) return { records: o.records, cached: true }; }
     } catch (e) { /* unreadable: read the file */ }
   }
   var r = store_readOnce_(title, false);
   if (!r) return null;
   if (cache && at) {
-    try { var text = JSON.stringify({ at: at, records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || 120); }
+    try { var text = JSON.stringify({ at: at, t: Date.now(), records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || SMALL_KEEP_S_); }
     catch (e) { /* remembering is only a speed-up */ }
   }
   return { records: r.records };
@@ -855,8 +940,8 @@ function store_lookups_(spec, tenantId, fields) {
   // SAFE ON A MISS (1 Dec 2026): Drive can report a sheet's change up to half an hour late, so a remembered set is used
   // only when it holds every id this save sends for it. One it lacks (a dog or room added a moment ago) reads the file
   // again before anything is refused; and a write by this script clears the remembered sets of that table at once.
-  var out = {}, got = {}, cache = null;
-  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
+  var out = {}, got = {}, cache = store_cache_();
+  store_cachePrefetchFor_([], (spec.lookups || []).filter(function (lk) { return !(lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()); }), tenantId);
   for (var i = 0; i < spec.lookups.length; i++) {
     var lk = spec.lookups[i];
     if (lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()) continue;
@@ -898,7 +983,7 @@ function store_lookupHasAll_(set, want) {
 /** A write by this script to a table: its remembered lookup sets are no longer used (the next save reads it again). */
 function store_lookupForget_(title) {
   try {
-    var c = CacheService.getScriptCache(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600);
+    var c = store_cache_(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600);
     var f = store_findOne_(title); if (f) c.remove('small:' + f.getId());   // and its whole-records copy (settings, small lists)
   } catch (e) { /* only a speed-up */ }
 }
@@ -918,7 +1003,7 @@ function store_warmSmall_(title) {
 }
 function store_readSetting_(title, must) {
   var r = null;
-  try { r = store_readSmall_(title, 600); } catch (e) { r = null; }
+  try { r = store_readSmall_(title, 600, 600); } catch (e) { r = null; }   // trusted 10 min without the Drive change time
   if (!r && must) return store_readOnce_(title, true);
   return r;
 }
@@ -928,10 +1013,14 @@ function store_lookupCached_(cache, lk, tenantId) {
   try {
     var file = store_findOne_(lk.file);
     if (!file) return {};
+    var tU = Date.now();
     var at = String(file.getLastUpdated().getTime());
+    timing_('in_updated', Date.now() - tU);
+    var tC = Date.now();
     var gen = cache.get('lkgen:' + lk.file) || '0';
     var key = 'lk:' + file.getId() + ':' + gen + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId;
     var raw = cache.get(key);
+    timing_('in_cache_get', Date.now() - tC);
     if (raw) { var o = JSON.parse(raw); if (o.at === at && o.set) return { set: o.set, key: key, at: at }; }   // key and at too: a set read again on a miss, or kept warm, is put back under them
     return { key: key, at: at };
   } catch (e) { return {}; }

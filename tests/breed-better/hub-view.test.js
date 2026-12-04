@@ -236,14 +236,40 @@ test('the archive lists animals whose enrolment has ended, with dates', () => {
   assert.match(html, /Archive[\s\S]*Beta[\s\S]*From 1 Jan 2025, to 2 Mar 2026/);
 });
 
-test('My system shows the rules in force today, read only, with the must-pass star', () => {
+test('My system shows the rules in force today in plain words, with the must-pass star and no rule code @regression', () => {
   View.setTab('system');
   const html = View.page({ T: pointsTables(), today: '2026-08-14', esc });
   View.setTab('dogs');
   assert.match(html, /My system[\s\S]*Target 6/);
-  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*is:ok: Pass/);
-  assert.match(html, /Hips[\s\S]*is:ok: 4 points/);
+  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*>ok: Pass</);
+  assert.match(html, /Hips[\s\S]*>ok: 4 points<[\s\S]*>anything else: 0 points</);
   assert.doesNotMatch(html, /<input|<select/);
+  assert.doesNotMatch(html.replace(/<[^>]*>/g, ' '), /\b(is|in|range):|\|/);   // no rule code in the words shown
+});
+
+test('every set-up list shows where Add and Amend will be, disabled with the reason, until saving set-up is switched on @regression', () => {
+  View.setTab('system');
+  const html = View.page({ T: pointsTables(), today: '2026-08-14', esc });
+  View.setTab('dogs');
+  for (const want of ['scheme:s1', 'section:g', 'check:c', 'answer:p']) assert.match(html, new RegExp('data-bb-sys-amend="' + want + '" disabled'));
+  for (const want of ['section:s1', 'check:g', 'answer:c']) assert.match(html, new RegExp('data-bb-sys-add="' + want + '" disabled[^>]*>Add [a-z]+</button> <span class="bb-pts">Saving set-up is not switched on yet\\.'));
+  assert.doesNotMatch(html, /Rules are read only here/);
+  View.setTab('system');
+  const empty = View.page({ T: { 'BLD-score_scheme.csv': [] }, today: '2026-08-14', esc });
+  View.setTab('dogs');
+  assert.match(empty, /No scheme yet\.[\s\S]*data-bb-sys-add="scheme:" disabled/);
+});
+
+test('answer rules and record words read as plain words', () => {
+  assert.equal(View.plainRule('in:yes|ok'), 'yes or ok');
+  assert.equal(View.plainRule('in:mild|cosmetic|routine'), 'mild, cosmetic or routine');
+  assert.equal(View.plainRule('range:4-5'), '4 to 5');
+  assert.equal(View.plainRule('range:0-0'), '0');
+  assert.equal(View.plainRule('is:some_concern'), 'some concern');
+  assert.equal(View.plainRule('any', true), 'anything else');
+  assert.equal(View.plainRule('any', false), 'anything');
+  assert.equal(View.plainRule('nonsense'), 'an answer the page cannot read');
+  assert.equal(View.plainWord('fit_with_conditions'), 'fit with conditions');
 });
 
 test('the sex filter appears when there is more than one sex, with counts', () => {
@@ -321,8 +347,8 @@ test('the dog page has Back, Previous and Next in list order, and the logo heade
   View.open('a1');
   const html = View.page({ T: tables(), today: '2026-06-14', esc });
   assert.match(html, /class="bb-top"><img class="bb-logo"/);
-  assert.match(html, /data-bb-open="" disabled>.*Previous/);
-  assert.match(html, /data-bb-open="a2" aria-label="Next: Beta">Next/);
+  assert.match(html, /data-bb-open="" aria-label="Previous" disabled>/);   // 4 Dec 2026: previous and next are compact icon buttons
+  assert.match(html, /data-bb-open="a2" aria-label="Next: Beta">/);
   assert.match(html, /1 of 2/);
   View.open('');
 });
@@ -466,6 +492,24 @@ test('Save score: shown only when the hub can save; sends what the page worked o
   View.open('');
 });
 
+test('Save score waits for the save script: greyed out with a plain reason until saving scores is switched on', () => {
+  const T = tables({});
+  View.setTab('dogs');
+  const r = View.compute({ T, today: '2026-11-20', esc }).results[0];
+  View.open(r.subject_id);
+  const v = (on) => ({ T, today: '2026-11-20', esc, canWrite: () => true, saveScore: () => Promise.resolve(), scoreOn: () => on });
+  const btn = (html) => (html.match(/<button[^>]*data-bb-score-save[^>]*>/) || [''])[0];
+  assert.match(btn(View.page(v(false))), /disabled/);
+  assert.match(View.page(v(false)), /Saving scores is not switched on yet\./);
+  assert.match(btn(View.page(v(null))), /disabled/);
+  assert.match(View.page(v(null)), /Checking whether saving scores is on/);
+  assert.match(btn(View.page(v('error'))), /disabled/);
+  assert.match(View.page(v('error')), /Could not check whether saving scores is on/);
+  assert.doesNotMatch(btn(View.page(v(true))), /disabled/);
+  assert.doesNotMatch(View.page(v(true)), /data-bb-score-why/);
+  View.open('');
+});
+
 test('Checks records score: a check_log row carries the values typed on its form (Fit to Breed, a hip X-ray), any industry', () => {
   const logs = [{ id: 'clg-1', check_type_id: 'cty-ftb', subject_id: 'a1', outcome: 'ok', happened_at: '2026-08-13T12:00:00Z' },
     { id: 'clg-2', check_type_id: 'cty-hips', subject_id: 'a1', outcome: 'ok', happened_at: '2026-09-01T10:00:00Z', grade: '' }];
@@ -533,4 +577,13 @@ test('Testing label: blank, not a date, or a future signed_off_on keeps it; a da
 test('Testing label: with nothing scored the heading keeps it, even if the scheme is signed off', () => {
   const v = { T: tables({ 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01', signed_off_on: '2026-02-01' }], 'BLD-score_enrolment.csv': [] }), today: '2026-06-22', esc };
   assert.match(View.page(v), /bb-test/);
+});
+
+/* 4 Dec 2026: Breed Better asks a date only; a saved check row is stored as a UTC time. The day is read in London time. */
+test('a record day is read in London time: a check saved at 00:30 London in summer is that day, not the day before @regression', () => {
+  const S = require('../../breed-better/score.js');
+  assert.equal(S.recDay('2026-08-13T23:30:00Z'), '2026-08-14');
+  assert.equal(S.recDay('2026-12-13T23:30:00Z'), '2026-12-13');
+  assert.equal(S.recDay('2026-08-13'), '2026-08-13');
+  assert.equal(S.recDay('2026-08-13T09:00:00'), '2026-08-13');
 });

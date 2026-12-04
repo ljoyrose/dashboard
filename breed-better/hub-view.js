@@ -9,9 +9,9 @@
  * Look: no fill at rest, pale grey (--hov) on hover or tap, no outline; colour sits in lines and icons only.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'));
-  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels);
-}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'), require('../cdhub/staff/lib/detail-head.js'));
+  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BLDDetailHead);
+}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, DH) {
   'use strict';
 
   var FILES = ['BLD-score_scheme.csv', 'BLD-score_band.csv', 'BLD-score_criterion.csv', 'BLD-score_point.csv', 'BLD-score_enrolment.csv',
@@ -204,7 +204,8 @@
     history: 'M12 8v4l2 2 M3.05 11a9 9 0 1 1 .5 4 M3 20v-5h5',
     dna: 'M14.8 14.8a4 4 0 1 0 -5.6 -5.6a4 4 0 0 0 5.6 5.6z M9.2 20.5a4 4 0 1 0 -5.7 -5.7 M14.8 3.5a4 4 0 0 0 5.7 5.7',
     eye: 'M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6',
-    mark: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
+    mark: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+    camera: 'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
   };
   var VTEXT = { pass: '--ljr-5-text', below_target: '--ljr-3-text', unverified: '--ljr-6-text', fail: '--ljr-2-text' };
   var BANDVAR = { red: '--ljr-2', orange: '--ljr-3', yellow: '--ljr-4', green: '--ljr-5', blue: '--ljr-6', purple: '--ljr-7', white: '--line', black: '--ink' };
@@ -559,20 +560,32 @@
       + '<p class="bb-why">' + whyHtml(r) + '</p><p class="bb-pts bb-scored">Scored on ' + day(r.as_of) + '</p></div>';
   }
 
-  /** The header on an animal's own tabs (main's look): Back to the list, previous and next as the list is filtered and sorted now,
-   *  then the name, verdict and points. Each button keeps the tab in the address. */
+  /** The header on an animal's own tabs (4 Dec 2026, the owner: "name of dog is tiny", "page doesn't even have his photo").
+   *  One row: Back, then a compact previous / "n of m" / next (as the list is filtered and sorted now; each keeps the tab).
+   *  Under it the animal itself: its dog card main photo, large (or a plain square and Add photo, which opens the dog card's
+   *  photo), the name as the page heading, sex and age, then the verdict and the score on one line. */
+  function sexWord(x) { x = t(x).toUpperCase(); return x === 'M' ? 'Male' : x === 'F' ? 'Female' : t(x); }
   function dogHead(v, r, c, tab) {
-    var esc = v.esc, list = shownRows(c), at = -1;
+    var esc = v.esc, list = shownRows(c), at = -1, d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     list.forEach(function (x, i) { if (x.subject_id === r.subject_id) at = i; });
     var prev = at > 0 ? list[at - 1] : null, next = at > -1 && at < list.length - 1 ? list[at + 1] : null;
-    var step = function (x, label, icon, after) {
-      return '<button type="button" class="bb-f"' + (x ? ' data-go="' + esc(href(tab, x.subject_id)) + '"' : '') + ' data-bb-open="' + esc(x ? x.subject_id : '') + '"' + (x ? ' aria-label="' + label + ': ' + esc(x.name) + '"' : ' disabled')
-        + '>' + (after ? label + ic(icon, 18) : ic(icon, 18) + label) + '</button>';
+    var step = function (x, label, icon) {
+      return '<button type="button" class="bb-f bb-ico"' + (x ? ' data-go="' + esc(href(tab, x.subject_id)) + '"' : '') + ' data-bb-open="' + esc(x ? x.subject_id : '') + '" aria-label="' + label + (x ? ': ' + esc(x.name) : '') + '"' + (x ? '' : ' disabled')
+        + '>' + ic(icon, 18) + '</button>';
     };
+    var sub = [sexWord(d.sex), age(r.dob, v.today)].filter(Boolean).join(' · ');
+    /* no photo: a plain square; in the hub it is the Add photo button, which opens this dog's card photo (Take / Upload) */
+    var photoBox = pic ? '<span class="bb-dpic"><img class="dogphoto off" alt="" data-photo-id="' + esc(pic) + '" referrerpolicy="no-referrer"></span>'
+      : v.photoFor ? '<button type="button" class="bb-dpic bb-dadd" data-go="dogs/' + esc(r.subject_id) + '" data-bb-photo="' + esc(r.subject_id) + '" aria-label="Add photo of ' + esc(r.name) + '">' + ic(ICON.camera, 24, 'var(--muted)') + '<span>Add photo</span></button>'
+      : '<span class="bb-dpic" aria-hidden="true">' + ic(ICON.camera, 24, 'var(--muted)') + '</span>';
+    var add = '';
     return '<div class="bb-nav"><button type="button" class="bb-f" data-bb-back="1" data-go="breed/dogs">' + ic(ICON.left, 18) + 'Back</button>'
-      + (list.length > 1 ? '<span class="bb-pn">' + step(prev, 'Previous', ICON.left) + '<span class="bb-pts">' + (at + 1) + ' of ' + list.length + '</span>' + step(next, 'Next', ICON.right, 1) + '</span>' : '')
+      + (list.length > 1 ? '<span class="bb-pn">' + step(prev, 'Previous', ICON.left) + '<span class="bb-pts">' + (at + 1) + ' of ' + list.length + '</span>' + step(next, 'Next', ICON.right) + '</span>' : '')
       + '</div>'
-      + '<div class="bb-head"><h3>' + esc(r.name) + '</h3>' + pill(r) + '<span class="bb-pts">' + total(r) + unv(r) + dueCount(r) + '</span></div>';
+      + '<div class="bb-head bb-dhead" data-subject-head data-bb-dog="' + esc(r.subject_id) + '"><span class="bb-dphoto">' + photoBox + add + '</span>'
+      + '<span class="bb-dtext"><h3 class="bb-dname" data-subject>' + esc(r.name) + '</h3>'
+      + (sub ? '<span class="bb-dsub">' + esc(sub) + '</span>' : '')
+      + '<span class="bb-dscore">' + pill(r) + '<span>' + total(r) + unv(r) + dueCount(r) + '</span></span></span></div>';
   }
 
   /** One section card on the dog page: icon, label and count in the header; things to do first; done lines folded under "show done". */
@@ -600,7 +613,16 @@
     var dna = Dna ? Dna.card(v.T, r.subject_id, esc) : '';
     if (dna) dna = dna.replace('data-bb-band="__dna"', 'data-bb-band="__dna"' + (state.open.__dna ? ' open' : ''));
     return dogHead(v, r, c, 'score') + infoHtml(v, r) + verdictHtml(r) + savedHtml(v, r) + dna
-      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('');
+      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + galleryPart(v, r);
+  }
+
+  /** The animal's photos below the scores (the shared list, staff/lib/gallery.js), shown even with none so one can be added.
+   *  In the hub, v.gallery is the dog card's own Photos with the hub's handlers. On a page of its own, v.photos is the
+   *  gallery adapter (list(id) -> BLDPhotos.forRecord result, plus addPhoto, setMain, remove; see gallery.js), bound in after(). */
+  function galleryPart(v, r) {
+    var p = v.photos, G = typeof BLDGallery !== 'undefined' ? BLDGallery : null;
+    var g = v.gallery ? v.gallery(r.subject_id) : p && G ? G.html({ id: r.subject_id, table: 'subject' }, p.list(r.subject_id), p, { dog: true, keep: true, basic: true, open: !!GAL_SAID[r.subject_id], msg: GAL_SAID[r.subject_id] || '' }) : '';
+    return g ? '<div class="bb-gal" data-bb-gallery>' + g + '</div>' : '<p class="bb-pts" data-bb-gallery>Photos are not set up yet.</p>';
   }
 
   function dueCount(r) {
@@ -627,7 +649,7 @@
   function cap(s) { s = t(s); return s.charAt(0).toUpperCase() + s.slice(1); }
     w = w || words;
     if (l.kind === 'gate') { res = vpill(l.gate_outcome, w); mark = ic(ICON[l.gate_outcome] || ICON.unverified, 16, 'var(' + (VTEXT[l.gate_outcome] || '--muted') + ')'); }
-    else if (l.kind === 'status') res = '<span class="bb-pts">' + esc(l.answer_then) + '</span>';
+    else if (l.kind === 'status') res = '<span class="bb-pts">' + esc(plainWord(l.answer_then)) + '</span>';
     else {
       res = l.points === '' ? vpill('unverified', w) : '<span class="bb-pts">' + fmt(l.points) + ' of ' + l.points_max + '</span>';
       mark = ic(l.points === '' ? ICON.unverified : ICON.pass, 16, 'var(' + (l.points === '' ? VTEXT.unverified : '--muted') + ')');
@@ -637,13 +659,16 @@
     if (l.weight !== undefined && l.weight < 1) when += ' · at ' + l.age_months + ' months, ' + (l.weight === 0.5 ? 'half' : Math.round(l.weight * 100) + '%') + ' points';
     if (l.judged_by) when += ' · judged by ' + esc(l.judged_by);
     /* a held-back record says what it holds, in the record's own word: "Preliminary" */
-    var why = l.unknown_reason === 'not_accepted' && l.held_then ? esc(cap(l.held_then)) + (l.answer_then ? ': ' + esc(l.answer_then) : '') + when
-      : l.unknown_reason ? (REASON[l.unknown_reason] || '') + when : (l.answer_then ? 'Recorded: ' + esc(l.answer_then) + when : '');
+    var why = l.unknown_reason === 'not_accepted' && l.held_then ? esc(cap(plainWord(l.held_then))) + (l.answer_then ? ': ' + esc(plainWord(l.answer_then)) : '') + when
+      : l.unknown_reason ? (REASON[l.unknown_reason] || '') + when : (l.answer_then ? 'Recorded: ' + esc(plainWord(l.answer_then)) + when : '');
     if (l.due_date && !l.due) why += ' · due ' + esc(day(l.due_date));
     res += dueHtml(l);
     var unverified = l.gate_outcome === 'unverified' || (l.kind === 'points' && l.points === '');
     /* Open stays on this page. data-go would be caught by the hub and sent back to the dog list. */
     var openBtn = l.criterion_id ? ' <button type="button" class="bb-src" data-bb-edit="' + esc(l.criterion_id) + '">Open</button>' : '';
+    /* the certificate at a glance: View beside Open when this result has one (its own, or the dog's Fit to Breed one) */
+    var cert = r && l.evidence_id ? certsOf(v, l, r.subject_id).files.filter(function (f) { return f.url; })[0] : null;
+    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
     return '<div class="bb-line" data-bb-crit="' + esc(l.criterion_id) + '"><span class="bb-mk">' + mark + '</span><span class="bb-l">' + (l.kind === 'gate' ? star() : '') + esc(l.label_then) + '</span>' + res
       + '<span class="bb-why">' + why + openBtn + '</span>'
       + (unverified ? '<span class="bb-prove">' + esc(toProve(r, l)) + '</span>' : '') + '</div>';
@@ -658,15 +683,22 @@
     var m = /^\s*check_type_id\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
     return m ? t(m[1]) : '';
   }
+  /* A save to a table switched off on the save script (4 Dec 2026): the button stays live (the tap is kept on this phone and
+     held until the switch is on) and a note beside it says so. v.tableOff(table) gives the note, or '' when the table is on
+     or not known yet. */
+  function saveBtn(v, table, label) {
+    var off = v && v.tableOff ? v.tableOff(table) : '';
+    return '<button type="submit" class="bb-f">' + label + '</button>' + (off ? '<p class="bb-pts" data-bb-off="' + v.esc(table) + '">' + v.esc(off) + '</p>' : '');
+  }
   function checkForm(v, r, ctype, line) {
     var esc = v.esc, had = line && t(line.answer_then);
     return '<form class="card" data-bb-result="1" data-bb-ctype="' + esc(ctype) + '" data-bb-subject="' + esc(r.subject_id) + '">'
-      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + '<label class="bb-lab">Date' + dateShown(v, v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '" data-date-shown></label>'
       + '<label class="bb-lab">Result<select name="outcome" required>' + CHECK_OUTCOMES.map(function (o) {
         return '<option value="' + o[0] + '"' + (had === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
       }).join('') + '</select></label>'
       + '<label class="bb-lab">Note (needed for Concern or Not done)<input type="text" name="note" autocomplete="off"></label>'
-      + '<button type="submit" class="bb-f">Save result</button>';
+      + saveBtn(v, 'check_log', 'Save result');
   }
 
   /* Where a check's result is saved from Breed Better (29 Nov 2026): the job log (above), or the vet's Fit to Breed form
@@ -704,10 +736,10 @@
   function ftbForm(v, r, crit, target, line) {
     var esc = v.esc;
     return '<form class="card" data-bb-result="1" data-bb-ftb-field="' + esc(target.field) + '" data-bb-subject="' + esc(r.subject_id) + '">'
-      + '<label class="bb-lab">Date of the vet check<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '"></label>'
+      + '<label class="bb-lab">Date of the vet check' + dateShown(v, line && line.date_then || v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '" data-date-shown></label>'
       + answerControl(v, crit.id, line && t(line.answer_then))
       + '<label class="bb-lab">Note<input type="text" name="note" autocomplete="off"></label>'
-      + '<button type="submit" class="bb-f">Save result</button>';
+      + saveBtn(v, 'fit_to_breed', 'Save result');
   }
   /* Same result for many dogs (the owner 29 Nov 2026: all 27 dogs' vet check on one day): every enrolled dog the check
      applies to, all ticked; one date and one result; saved one dog at a time, each its own row. */
@@ -729,31 +761,43 @@
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
       + '<p class="bb-pts">Same result for many dogs. Untick any dog it does not apply to. Each dog is saved as its own record.</p>'
       + '<form class="card" data-bb-many-form="' + esc(critId) + '">'
-      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + '<label class="bb-lab">Date' + dateShown(v, v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '" data-date-shown></label>'
       + result
       + '<fieldset class="bb-many-dogs"><legend>Dogs (' + dogs.length + ')</legend>' + dogs.map(function (r) {
         return '<label class="bb-lab bb-chk"><input type="checkbox" name="dog" value="' + esc(r.subject_id) + '" checked> ' + esc(r.name) + '</label>';
       }).join('') + '</fieldset>'
-      + '<button type="submit" class="bb-f">Save for the ticked dogs</button>'
+      + saveBtn(v, target.kind === 'check' ? 'check_log' : 'fit_to_breed', 'Save for the ticked dogs')
       + '<p class="' + (manyMsg.bad ? 'bb-err' : 'bb-pts') + '" data-bb-many-msg role="status">' + esc(manyMsg.text) + '</p></form></section>';
   }
 
   /* The certificate on the record a line reads (29 Nov 2026: "certificate shown on the item"): the files linked to that
      record (role certificate or evidence), each with View, and Add certificate (Take photo, Choose photo or PDF). The host
      page lists and adds the files (v.certFiles, v.certOffer); nothing here when it cannot. */
-  function certHtml(v, line) {
-    var esc = v.esc, table = t(line && line.evidence_table).replace(/^BLD-/, '').replace(/\.csv$/, ''), id = t(line && line.evidence_id);
+  function certsOf(v, line, sid) {
+    var table = t(line && line.evidence_table).replace(/^BLD-/, '').replace(/\.csv$/, ''), id = t(line && line.evidence_id);
+    return { table: table, id: id, files: table && id && v.certFiles ? v.certFiles(table, id, { subject: sid, date: line.date_then }) || [] : [] };
+  }
+  function certHtml(v, line, sid) {
+    var esc = v.esc, c = certsOf(v, line, sid), table = c.table, id = c.id;
     if (!table || !id || !v.certFiles) return '';
-    var files = v.certFiles(table, id) || [];
+    var files = c.files;
     return '<div class="card" data-bb-cert="' + esc(table + ':' + id) + '"><h4 class="bb-h">Certificate</h4>'
       + (files.length ? '<ul class="bb-certs">' + files.map(function (f) {
-        return '<li>' + esc(f.name || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '') + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
+        return '<li' + (f.other ? ' data-bb-cert-other' : '') + '>' + (f.other ? 'Certificate ' + esc(day(f.on)) : esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '')) + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No certificate kept with this record yet.</p>')
       + (v.certOffer && v.canWrite && v.canWrite() ? '<button type="button" class="bb-src" data-bb-cert-add="' + esc(table) + '" data-bb-cert-id="' + esc(id) + '">Add certificate</button><div data-bb-cert-host></div>' : '')
       + '</div>';
   }
 
   /** Add or edit one check's result. Replaces the dog page until Back. */
+  /* the shared detail header, with a plain fallback when the page has not loaded staff/lib/detail-head.js */
+  function head(v, o) {
+    if (DH) return DH.html(o, v.esc);
+    return '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button><h3 class="bb-h" data-subject>' + v.esc(o.title) + '</h3><p class="bb-pts">' + v.esc(o.sub) + '</p>';
+  }
+  function lab(col) { return DH ? DH.label(col) : t(col).replace(/_/g, ' '); }
+  /* the chosen date in words beside its label, "23 Feb 2023" (a phone's date box shows its own format); kept in step by the page */
+  function dateShown(v, iso) { if (DH && DH.css) DH.css(); return '<span class="dhead-date" data-date-words>' + v.esc(DH ? DH.dateText(iso) : t(iso)) + '</span>'; }
   function editHtml(v, r, criterionId) {
     var esc = v.esc;
     var line = (r.lines || []).filter(function (l) { return l.criterion_id === criterionId; })[0];
@@ -765,18 +809,20 @@
     var target = saveTarget(crit), ctype = target && target.kind === 'check' ? target.ctype : '';
     var have = line && t(line.answer_then);
     var title = (have ? 'Edit' : 'Add') + ' result';
-    var ansLabel = answer ? answer.replace(/_/g, ' ') : 'Result';
-    var dateLabel = date ? date.replace(/_/g, ' ') : 'Date';
+    /* field labels in sentence case, never raw column names (4 Dec 2026): "tested_on" -> "Tested on" */
+    var ansLabel = answer ? lab(answer) : 'Result';
+    var dateLabel = date ? lab(date) : 'Date';
+    /* the shared detail header (staff/lib/detail-head.js): the dog is the heading, with its photo; the check and what is
+       being done under it; Back in the same row (4 Dec 2026, the owner: the dog's name was the least visible thing) */
+    var d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     return '<section class="bb-edit" data-bb-edit-screen="' + esc(criterionId) + '" aria-label="' + esc(title + ': ' + label) + '">'
-      + '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button>'
-      + '<h3 class="bb-h">' + esc(label) + '</h3>'
-      + '<p class="bb-pts">' + esc(title) + ' for ' + esc(r.name) + '</p>'
+      + head(v, { title: r.name, sub: label + ' \u00b7 ' + title.toLowerCase(), back: { attrs: { 'data-bb-edit-back': '1' } }, photoId: pic, expectPhoto: !!pic })
       + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">Same result for many dogs</button></p>' : '')
       + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1">'
-      + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '"></label>' : '')
+      + (date ? '<label class="bb-lab">' + esc(dateLabel) + dateShown(v, line && line.date_then) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '" data-date-shown></label>' : '')
       + (answer ? '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(line && line.answer_then || '') + '" autocomplete="off"></label>' : '')
       + '<button type="submit" class="bb-f">Save result</button>')
-      + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line) + '</section>';
+      + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line, r.subject_id) + '</section>';
   }
 
   /* ---- the five tabs at the bottom (owner's design): Score, Evidence, Dogs, Calendar, More ---- */
@@ -824,7 +870,6 @@
     var esc = v.esc, today = v.today, month = state.month || today.slice(0, 7);
     var items = calItems(c, today), soon = addDays(today, 30), mode = CAL_IN[state.cal] ? state.cal : 'due';
     var n = calCounts(items);
-    var next30 = items.filter(function (x) { return x.kind === 'due' && x.date >= today && x.date <= soon; }).length;
     var mine = items.filter(function (x) { return CAL_IN[mode][x.kind]; });
     var y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
     var first = new Date(Date.UTC(y, m - 1, 1)), lead = (first.getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -842,22 +887,45 @@
     }
     var prev = addDays(month + '-01', -1).slice(0, 7), next = addDays(month + '-28', 7).slice(0, 7);
     var rows = mine.filter(function (x) { return x.date && (state.calDay ? x.date === state.calDay : x.date.slice(0, 7) === month); });
-    var undated = state.calDay ? [] : mine.filter(function (x) { return !x.date; });
     var row = function (x) {
       return '<button type="button" class="bb-dog bb-calrow" style="--v:var(' + CAL_COLOUR[x.kind] + ')"' + secAttrs(esc, x.id, x.band) + '><span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.dog) + ', ' + esc(x.check) + '</span>'
         + '<span class="bb-calw" style="color:var(' + CAL_COLOUR[x.kind] + ')">' + CAL_WORD[x.kind] + '</span></span>'
         + '<span class="bb-l2"><span>' + (x.date ? day(x.date) : 'No record yet') + '</span></span></span></button>';
     };
-    return '<h3 class="bb-h">Calendar</h3><p class="bb-pts">' + next30 + ' due in the next 30 days</p>'
+    /* DUE FIRST (4 Dec 2026, the owner: "0 due in the next 30 days" while the Due count said 220, and the month had no dots:
+       overdue items sat on past months and the never-recorded ones in a fold under the grid). Three counts, each a button to
+       its list; with Due (or All) on, the lists come first, by dog: Overdue (oldest first), No record, Due in 30 days.
+       The month grid stays below for browsing by date. */
+    var overdue = items.filter(function (x) { return x.kind === 'overdue'; }), missing = items.filter(function (x) { return x.kind === 'missing'; });
+    var soonList = items.filter(function (x) { return x.kind === 'due' && x.date >= today && x.date <= soon; });
+    var LISTS = [['overdue', 'Overdue', overdue], ['missing', 'No record', missing], ['soon', 'Due in 30 days', soonList]];
+    var summary = '<div class="bb-filt bb-calsum" role="group" aria-label="Due">' + LISTS.map(function (x) {
+      return '<button type="button" class="bb-f" data-bb-caljump="' + x[0] + '"' + (x[2].length ? '' : ' disabled') + '>' + x[1] + ' <span class="cnt">' + x[2].length + '</span></button>';
+    }).join('') + '</div>';
+    var byDog = function (xs) {
+      var groups = [], at = {};
+      xs.forEach(function (x) { if (!at[x.id]) { at[x.id] = { id: x.id, dog: x.dog, xs: [] }; groups.push(at[x.id]); } at[x.id].xs.push(x); });
+      return groups.map(function (g) {
+        return '<div class="bb-calgrp"><h4 class="bb-caldog">' + esc(g.dog) + '</h4>' + g.xs.map(function (x) {
+          return '<button type="button" class="bb-dog bb-calrow" style="--v:var(' + CAL_COLOUR[x.kind] + ')"' + secAttrs(esc, x.id, x.band) + '><span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.check) + '</span>'
+            + (x.date ? '<span class="bb-calw" style="color:var(' + CAL_COLOUR[x.kind] + ')">' + day(x.date) + '</span>' : '') + '</span></span></button>';
+        }).join('') + '</div>';
+      }).join('');
+    };
+    var lists = mode === 'done' ? '' : LISTS.filter(function (x) { return x[2].length; }).map(function (x) {
+      var key = 'cal-' + x[0];
+      return '<details class="bb-calsec bb-showdone' + (x[0] === 'missing' ? ' bb-calnone' : '') + '" data-bb-band="' + key + '"' + (state.open[key] === false ? '' : ' open') + '><summary>' + x[1] + ' <span class="cnt">' + x[2].length + '</span>' + chev() + '</summary>' + byDog(x[2]) + '</details>';
+    }).join('');
+    var none = '<p class="mut">' + (state.calDay ? day(state.calDay) : MONTH[m - 1] + ' ' + y) + ': none</p>';
+    return '<h3 class="bb-h">Calendar</h3>' + summary
       + '<div class="bb-filt" role="group" aria-label="Show">' + CAL_MODES.map(function (x) {
         return '<button type="button" class="bb-f" data-bb-cal="' + x[0] + '" aria-pressed="' + (mode === x[0]) + '">' + x[1] + ' <span class="cnt">' + n[x[0]] + '</span></button>';
-      }).join('') + '</div>'
+      }).join('') + '</div>' + lists
       + '<div class="card bb-month"><div class="bb-mhead"><button type="button" class="bb-f bb-ico" data-bb-month="' + prev + '" aria-label="Previous month">' + ic(ICON.left, 18) + '</button>'
       + '<span class="bb-strong">' + MONTH[m - 1] + ' ' + y + '</span><button type="button" class="bb-f bb-ico" data-bb-month="' + next + '" aria-label="Next month">' + ic(ICON.right, 18) + '</button></div>'
       + '<div class="bb-grid bb-wd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="bb-grid">' + cells + '</div></div>'
       + (state.calDay ? '<div class="bb-dayon"><span class="bb-pts">Showing ' + day(state.calDay) + '</span><button type="button" class="bb-f" data-bb-day="">Show the whole month</button></div>' : '')
-      + '<div class="bb-callist">' + (rows.length ? rows.map(row).join('') : '<p class="mut">Nothing here.</p>') + '</div>'
-      + (undated.length ? '<details class="bb-calnone bb-showdone" data-bb-band="cal-none"' + (state.open['cal-none'] ? ' open' : '') + '><summary>No record yet <span class="cnt">' + undated.length + '</span>' + chev() + '</summary>' + undated.map(row).join('') + '</details>' : '');
+      + '<div class="bb-callist">' + (rows.length ? rows.map(row).join('') : none) + '</div>';
   }
 
   /* ---- Evidence: every dated record and judged answer the calculator reads for one animal. Read only, newest first. ---- */
@@ -913,7 +981,7 @@
     return dogHead(v, r, c, 'evidence') + '<p class="bb-strong bb-sub">' + esc(r.name) + '\'s evidence</p><p class="bb-pts">Every dated record the score reads, newest first. Never overwritten: a new result is a new record.</p>'
       + f + sel + '<div class="bb-evlist">' + (shown.length ? shown.map(function (x) {
         return '<div class="card bb-ev" data-bb-ev="' + esc(x.key) + '"><span class="bb-evic">' + ic(x.doc ? ICON.folder : x.kind === 'judged' ? ICON.eye : ICON.list, 18) + '</span>'
-          + '<span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.answer || 'Recorded') + '</span><span class="bb-pts">' + (x.date ? day(x.date) : 'No date') + '</span></span>'
+          + '<span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(plainWord(x.answer) || 'Recorded') + '</span><span class="bb-pts">' + (x.date ? day(x.date) : 'No date') + '</span></span>'
           + '<span class="bb-pts">' + esc(x.kindLabel) + (x.doc ? ' · document on file' : '') + '</span>'
           + '<span class="bb-pts">Used by: ' + esc(x.checks.join(', ')) + '</span></span></div>';
       }).join('') : '<p class="mut">No records yet.</p>') + '</div>';
@@ -951,7 +1019,7 @@
       + (rows.length ? rows.map(function (h) {
         return '<div class="card bb-hist" data-bb-hist="' + h.date + '"><div class="bb-l1"><span class="bb-strong">' + day(h.date) + '</span>'
           + (h.verdict && (r.words || words)[h.verdict] ? '<span>' + vpill(h.verdict, r.words) + ' <span class="bb-pts">' + fmt(h.earned) + ' of ' + esc(String(h.available)) + (h.saved ? ', saved' : '') + '</span></span>' : '') + '</div>'
-          + h.entries.map(function (x) { return '<p class="bb-pts">' + esc(x.checks.join(', ')) + (x.answer ? ': ' + esc(x.answer) : '') + '</p>'; }).join('') + '</div>';
+          + h.entries.map(function (x) { return '<p class="bb-pts">' + esc(x.checks.join(', ')) + (x.answer ? ': ' + esc(plainWord(x.answer)) : '') + '</p>'; }).join('') + '</div>';
       }).join('') : '<p class="mut">No dated records yet.</p>');
   }
 
@@ -965,7 +1033,7 @@
     var u = t(v.ownerPage);
     return /^https:\/\//.test(u)
       ? '<a class="bb-dog" href="' + v.esc(u) + '" target="_blank" rel="noopener"><span class="bb-name">Inspector links</span><span class="bb-pts">Make, copy or stop a read-only link (owner page)</span></a>'
-      : '<div class="bb-dog" aria-disabled="true"><span class="bb-name">Inspector links</span><span class="bb-pts">Owner page link not set up yet. Add it in Settings.</span></div>';
+      : '<button type="button" class="bb-dog" data-go="admin/owner-url"><span class="bb-name">Inspector links</span><span class="bb-pts">Owner page link not set up yet. Add it in Settings.</span></button>';
   }
   function moreHtml(v, c) {
     return '<h3 class="bb-h">More</h3>'
@@ -1029,32 +1097,63 @@
       + (can ? '' : ' <span class="bb-pts">' + NOSAVE + '</span>') + msgHtml(id) + '</div>';
   }
 
-  /** The rules in force today, read only: sections, checks, must pass, answers and points, target, and where each rule came from. */
+  /* ---- Plain words for the owner's own rules (the owner 4 Dec 2026: no rule code on the page). An answer rule is shown as
+     what it means: "yes or ok", "4 to 5", "anything else". A record word keeps its own spelling, with _ shown as a space. ---- */
+  function plainWord(w) { return t(w).replace(/_/g, ' '); }
+  function listWords(xs) { xs = xs.map(plainWord).filter(Boolean); return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' or ' + xs[xs.length - 1] : (xs[0] || ''); }
+  /** One answer rule in plain words. others: true when the check has other answers, so "any" reads "anything else". */
+  function plainRule(rule, others) {
+    var r = t(rule), m;
+    if (r === 'any') return others ? 'anything else' : 'anything';
+    if ((m = /^is:(.+)$/.exec(r))) return plainWord(m[1]);
+    if ((m = /^in:(.+)$/.exec(r))) return listWords(m[1].split('|'));
+    if ((m = /^range:(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)$/.exec(r))) return m[1] === m[2] ? m[1] : m[1] + ' to ' + m[2];
+    return 'an answer the page cannot read';
+  }
+  /** What an answer gives, in plain words: its points, or Pass / Fail / Unverified (the scheme's own words when set). */
+  function plainGives(p) { return t(p.gate_outcome) ? (words[t(p.gate_outcome)] || plainWord(p.gate_outcome)) : (t(p.points) === '' ? '' : t(p.points) + ' points'); }
+
+  /* ---- My system (the owner 4 Dec 2026: "the user of the app should only have options for set-up, or their own notes").
+     Her scheme, sections, checks and answers, each with Amend, and Add at the end of each list. Saving set-up is not
+     switched on yet, so every button is shown disabled with the reason beside it: she can see where each one will be. ---- */
+  var SETUP_OFF = 'Saving set-up is not switched on yet.';
+  function setupBtn(attr, val, text) {
+    return '<button type="button" class="bb-f" ' + attr + '="' + val + '" disabled aria-describedby="bb-setup-off">' + text + '</button>';
+  }
+  function setupAdd(v, what, parent) {
+    return '<p class="bb-sys-add">' + setupBtn('data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + what) + ' <span class="bb-pts">' + SETUP_OFF + '</span></p>';
+  }
+  function setupAmend(v, what, id) { return setupBtn('data-bb-sys-amend', v.esc(what + ':' + id), 'Amend'); }
+
+  /** The rules in force today: sections, checks, must pass, answers and points, target, and where each rule came from. */
   function systemHtml(v) {
     var esc = v.esc, T = v.T, today = v.today, schemes = (T['BLD-score_scheme.csv'] || []);
     var ids = {}; enrolments(T).forEach(function (e) { ids[e.scheme_id] = 1; });
     var shown = schemes.filter(function (s) { return ids[s.id] && /^active$/i.test(t(s.status)) && (!t(s.to_date) || s.to_date >= today); });
-    if (!shown.length) return backMore() + '<p class="mut">No scheme in force today.</p>';
-    return backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts">Rules are read only here. A star means must pass. Rules today; past records keep the rules of their own date.</p>'
-      + shown.map(function (sc) {
+    var head = backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts" id="bb-setup-off">' + SETUP_OFF + ' A star means must pass. Rules today; past records keep the rules of their own date.</p>';
+    if (!shown.length) return head + '<div class="card" data-bb-sys="none"><p class="mut">No scheme yet.</p>' + setupAdd(v, 'scheme', '') + '</div>';
+    return head + shown.map(function (sc) {
         var bands = sortBands((T['BLD-score_band.csv'] || []).filter(function (b) { return b.scheme_id === sc.id && t(b.kind); }));
         var crit = (T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.scheme_id === sc.id && Score.inForce(x, today); });
         var pts = T['BLD-score_point.csv'] || [];
-        return '<div class="card"><span class="bb-strong">' + esc(t(sc.name) || 'Scheme') + (t(sc.breed) ? ', ' + esc(sc.breed) : '') + (t(sc.version) ? ', version ' + esc(sc.version) : '') + '</span>'
+        return '<div class="card" data-bb-sys="scheme"><div class="bb-sys-row"><span class="bb-strong">' + esc(t(sc.name) || 'Scheme') + (t(sc.breed) ? ', ' + esc(sc.breed) : '') + (t(sc.version) ? ', version ' + esc(sc.version) : '') + '</span>'
+          + setupAmend(v, 'scheme', sc.id) + '</div>'
           + autoHtml(v, sc)
-          + '<p class="bb-pts">' + (t(sc.target_points) ? 'Target ' + esc(sc.target_points) + (t(sc.target_is) ? ' (' + esc(sc.target_is) + ')' : '') + '. ' : '') + (t(sc.source) ? 'Source: ' + esc(sc.source) : '') + '</p>'
+          + '<p class="bb-pts">' + (t(sc.target_points) ? 'Target ' + esc(sc.target_points) + (t(sc.target_is) ? ' (' + esc(plainWord(sc.target_is)) + ')' : '') + '. ' : '') + (t(sc.source) ? 'Source: ' + esc(sc.source) : '') + '</p>'
           + bands.map(function (b) {
             var cs = crit.filter(function (x) { return x.band_id === b.id; });
-            if (!cs.length) return '';
             return '<details class="card bb-band" style="--bb:' + bandColour(b) + '" data-bb-band="sys-' + esc(b.id) + '"' + (state.open['sys-' + b.id] ? ' open' : '') + '><summary><span class="bb-sic">' + ic(secIcon(b), 18, bandColour(b)) + '</span>' + esc(b.label) + ' <span class="cnt">' + cs.length + '</span>' + chev() + '</summary>'
+              + '<div class="bb-sys-row">' + setupAmend(v, 'section', b.id) + '</div>'
               + cs.map(function (x) {
                 var rows = pts.filter(function (p) { return p.criterion_id === x.id && Score.inForce(p, today); });
-                return '<div class="bb-line"><span class="bb-l">' + (t(b.kind) === 'gate' ? star() : '') + esc(x.label) + '</span>'
-                  + '<span class="bb-why">' + rows.map(function (p) {
-                    return esc(t(p.answer_match)) + ': ' + (t(p.gate_outcome) ? esc((words[t(p.gate_outcome)] || p.gate_outcome)) : esc(t(p.points)) + ' points');
-                  }).join(' · ') + (t(x.valid_months) ? ' · lasts ' + esc(x.valid_months) + ' months' : '') + (t(x.authority) ? ' · ' + esc(x.authority) : '') + '</span></div>';
-              }).join('') + '</details>';
-          }).join('') + '</div>';
+                return '<div class="bb-line" data-bb-sys-check="' + esc(x.id) + '"><span class="bb-l">' + (t(b.kind) === 'gate' ? star() : '') + esc(x.label) + '</span>' + setupAmend(v, 'check', x.id)
+                  + '<span class="bb-why">' + (t(x.valid_months) ? 'Lasts ' + esc(x.valid_months) + ' months' : '') + (t(x.authority) ? (t(x.valid_months) ? ' · ' : '') + esc(x.authority) : '') + '</span>'
+                  + '<ul class="bb-sys-ans">' + rows.map(function (p) {
+                    return '<li data-bb-sys-answer="' + esc(p.id) + '"><span>' + esc(plainRule(p.answer_match, rows.length > 1)) + ': ' + esc(plainGives(p)) + '</span> ' + setupAmend(v, 'answer', p.id) + '</li>';
+                  }).join('') + '</ul>'
+                  + setupAdd(v, 'answer', x.id) + '</div>';
+              }).join('') + setupAdd(v, 'check', b.id) + '</details>';
+          }).join('') + setupAdd(v, 'section', sc.id) + '</div>';
       }).join('');
   }
   /** Who sees what: each outside viewer type and the level it gets. Read only: the owner's two levels, or the viewer level rows. */
@@ -1083,7 +1182,9 @@
   function inner(v) { return fromHtml(v) + innerBody(v); }
   function innerBody(v) {
     var c = compute(v);
-    if (!c.setUp) return '<p class="mut">Not set up yet.</p>';
+    /* nothing set up yet: My system is where it starts (empty, with Add scheme), not a dead end */
+    if (!c.setUp) return state.tab === 'system' ? systemHtml(v)
+      : '<p class="mut">Not set up yet.</p><p><button type="button" class="bb-f" data-bb-tab="system" data-go="breed/system">My system</button></p>';
     var err = c.error ? '<div class="card acc2"><p>' + v.esc(c.error) + '</p></div>' : '';
     words = c.words || VERDICT;
     var tab = state.tab, body;
@@ -1164,6 +1265,7 @@
     '.bb-mk{display:inline-flex;width:16px}.bb-prove{flex:1 1 100%;padding-left:24px;font-size:var(--fs-small);color:var(--ink)}',
     '.bb-showdone>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;color:var(--muted);font-size:var(--fs-small);border-top:1px solid var(--line)}',
     '.bb-src{min-height:24px;padding:0 8px;font-size:var(--fs-small);color:var(--ink)}@media (max-width:544px){.bb-src{min-height:44px}}',
+    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
     '.bb-chip{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;margin-top:4px}',
     '.bb-h{margin:0 0 4px;font-weight:600}.bb-h4{margin:16px 0 8px;font-size:var(--fs-body);font-weight:600;display:flex;gap:8px;align-items:center}',
     '.bb-edit{display:flex;flex-direction:column;gap:8px;align-items:flex-start}',
@@ -1270,6 +1372,20 @@
       /* 3 Dec 2026 (the owner: "logo not correctly spaced with layout rules"): the heading, the Must pass line, the bar line and the
          pass rows share one 12px inset (the card rows' own) and the 8px gap; the logo sits inside it, centred on the title line. Screen only. */
       '@media screen{.bb-sec .bb-sechd,.bb-sec .bb-misshd{padding:6px 11px;gap:6px 8px;align-items:center}.bb-sec .bb-sechd>.bb-logo{margin:0;align-self:center}.bb-sec .bb-sechd>svg:last-child{margin-left:auto}.bb-sec .bb-secbar,.bb-sec .bb-gates li{padding-left:12px;padding-right:12px}}',
+    /* 4 Dec 2026, the dog page header: photo 96px (the dog card main photo), name at the heading size, sex and age, then the
+       verdict and score on one line; previous and next are 44px icon buttons. Screen only. */
+    '@media screen{.bb-dhead{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:12px;margin:12px 0}'
+      + '.bb-dphoto{display:flex;flex:none}'
+      + '.bb-dpic{width:96px;height:96px;border-radius:var(--radius);overflow:hidden;background:var(--hov);display:grid;place-items:center;border:1px solid var(--line);box-sizing:border-box}'
+      + '.bb-dpic img{width:100%;height:100%;object-fit:cover;display:block}'
+      + '#main button.bb-dpic,button.bb-dpic{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;cursor:pointer;color:var(--ink);font:inherit;font-size:var(--fs-small);font-weight:500;gap:4px}'
+      + '.bb-dtext{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}'
+      + '#bbRoot h3.bb-dname,.bb-dname{margin:0;font-size:var(--fs-head);font-weight:600;line-height:1.3;overflow-wrap:anywhere}'
+      + '.bb-dsub{color:var(--muted);font-size:var(--fs-small)}'
+      + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
+      + '.bb-nav .bb-pn{gap:4px}}',
+    /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
+    '@media screen{.bb-calsec{margin:0 0 12px}.bb-calgrp{margin:8px 0 0}.bb-caldog{margin:8px 0;font-size:var(--fs-head);font-weight:600}.bb-calsum{margin:0 0 8px}}',
     /* the five tabs, fixed at the bottom of Breed Better, directly above the house bar; the page pads so nothing hides under them */
     '#bbRoot{padding-bottom:calc(var(--bb-tabs-h) + 16px)}',
     '.bb-tabs{margin:0;position:fixed;left:0;right:0;bottom:calc(var(--house-tabs-h,70px) + env(safe-area-inset-bottom,0px));z-index:19;display:flex;justify-content:center;gap:4px;height:var(--bb-tabs-h);padding:4px 8px;box-sizing:border-box;background:var(--card);border-top:1px solid var(--line)}',
@@ -1301,6 +1417,7 @@
   function page(v) {
     last = v; css();
     focusSoon();
+    if (v.photos && typeof BLDGallery !== 'undefined' && typeof document !== 'undefined') BLDGallery.bind(document, PHOTOS);
     /* the heading drops the label only when every scored animal's scheme is signed off; nothing scored keeps it */
     var res = compute(v).results, done = res.length && res.every(function (r) { return signedOff(r, v.today); });
     return '<h2 class="bb-top">' + LOGO + '<span>Breed Better</span>' + (done ? '' : ' ' + TESTING) + '</h2><div class="bb-rb" aria-hidden="true"></div><div id="bbRoot">' + inner(v) + '</div>';
@@ -1438,6 +1555,28 @@
     Promise.resolve(v.saveFtb(fields)).then(function () { state.edit = ''; state.editPushed = false; refresh(); },
       function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); });
   }
+  /* 4 Dec 2026 (the owner: "remove time from requirements, not needed"): Breed Better asks for a date only. A check row
+     needs a time with its zone, so the app fills it behind the scenes: now when the date is today, else 12:00 London on that
+     day with confirm_unusual (the owner chose an earlier day on purpose). The owner never sees or types a time. */
+  function londonNoon(day) {
+    var p = String(day || '').split('-').map(Number);
+    if (p.length < 3 || !(p[0] > 0)) return '';
+    var guess = Date.UTC(p[0], p[1] - 1, p[2], 12, 0), g = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(guess)).forEach(function (x) { g[x.type] = Number(x.value); });
+    return new Date(guess - (Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute) - guess)).toISOString();
+  }
+  function checkFields(ctype, subjectId, on, outcome, note, today, nowIso) {
+    var f = { check_type_id: ctype, subject_id: subjectId, outcome: outcome, note: note, how_recorded: 'typed' };
+    if (!on || on === today) f.happened_at = nowIso || new Date().toISOString();
+    else { f.happened_at = londonNoon(on); f.confirm_unusual = 'yes'; }
+    return f;
+  }
+  /** A refusal about a time or time zone is never shown: the owner only ever picks a date. */
+  function plainErr(err) {
+    var m = (err && err.message) || '';
+    return /time zone|date and time/i.test(m) ? 'Not saved: check the date and try again.' : m;
+  }
   function manySubmit(f) {
     var v = last, critId = f.getAttribute('data-bb-many-form'), msg = f.querySelector('[data-bb-many-msg]');
     function say(text, bad) { manyMsg = { text: text, bad: !!bad }; if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
@@ -1451,18 +1590,23 @@
     if (target.kind === 'ftb' && !answer) { say('Pick the result.', true); return; }
     var names = {}; (compute(v).results || []).forEach(function (r) { names[r.subject_id] = r.name; });
     var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
-    var done = 0, failed = [];
+    var done = 0, failed = [], held = 0;
     function one(i) {
       if (i >= ids.length) {
-        say('Saved ' + done + ' of ' + ids.length + '.' + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0);
+        var off = held && v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
+        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
         refresh(); return;
       }
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');
       var fields;
-      if (target.kind === 'check') fields = { check_type_id: target.ctype, subject_id: ids[i], happened_at: on, outcome: outcome, note: note, how_recorded: 'typed' };
+      if (target.kind === 'check') fields = checkFields(target.ctype, ids[i], on, outcome, note, v.today);
       else { fields = { subject_id: ids[i], assessed_on: on }; fields[target.field] = answer; if (note) fields.notes = note; }
       Promise.resolve(target.kind === 'check' ? v.saveCheck(fields) : v.saveFtb(fields)).then(function () { done++; one(i + 1); },
-        function (err) { failed.push((names[ids[i]] || ids[i]) + ' (' + ((err && err.message) || 'not saved') + ')'); one(i + 1); });
+        function (err) {
+          /* switched off on the save script (4 Dec 2026): the save is kept on this phone, held until Send now; the rest are
+             held the same way without being sent, one per dog */
+          if (v.tableOff && v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed')) { held++; one(i + 1); return; }
+          failed.push((names[ids[i]] || ids[i]) + ' (' + (plainErr(err) || 'not saved') + ')'); one(i + 1); });
     }
     one(0);
   }
@@ -1537,10 +1681,15 @@
   }
   function savedHtml(v, r) {
     if (!v.saveScore) return '';
-    var esc = v.esc, id = 'score:' + r.subject_id, a = lastSaved(v.T, r), can = !!(v.canWrite && v.canWrite());
+    var esc = v.esc, id = 'score:' + r.subject_id, a = lastSaved(v.T, r), hub = !!(v.canWrite && v.canWrite());
+    /* 4 Dec 2026: the save script keeps scores only once TABLE_ON_score_assessment is on. The button waits for the script's
+       own answer (v.scoreOn: true, false, null while asking, 'error'), so it is never pressed only to be turned down. */
+    var on = typeof v.scoreOn === 'function' ? v.scoreOn() : true, can = hub && on === true;
+    var why = !hub ? NOSAVE : on === false ? 'Saving scores is not switched on yet.' : on === null ? 'Checking whether saving scores is on\u2026'
+      : on === true ? '' : 'Could not check whether saving scores is on. Try again later.';
     return '<p class="bb-saved"><button type="button" class="bb-f" data-bb-score-save="' + esc(r.subject_id) + '"' + (can ? '' : ' disabled') + '>Save score</button>'
       + '<span class="bb-pts">' + (a ? 'Last saved ' + esc(day(t(a.period))) + ', ' + esc(((r.words && r.words[t(a.verdict)]) || VERDICT[t(a.verdict)] || t(a.verdict))) + ', ' + esc(t(a.points_earned)) + ' of ' + esc(t(a.points_available)) : 'Not saved yet') + '</span>'
-      + (can ? '' : ' <span class="bb-pts">' + NOSAVE + '</span>') + '</p>' + msgHtml(id);
+      + (can ? '' : ' <span class="bb-pts" data-bb-score-why>' + why + '</span>') + '</p>' + msgHtml(id);
   }
   /* the scheme to enrol into: the one this animal was last in, else the one scheme in force today (newest if several) */
   function enrolScheme(v, c, id) {
@@ -1593,14 +1742,30 @@
   /* typing or a new sort redraws the rows only, so the search box keeps focus */
   /* the hub loads the photos after each draw */
   function after() { if (last && typeof last.after === 'function') last.after(); }
+  /* on a page of its own the photo taps go to the page's adapter (v.photos), whichever page drew last; a redraw follows a save */
+  var PHOTOS = {
+    esc: function (x) { return last.photos.esc(x); },
+    msgHtml: function (x) { var p = last.photos; return p.msgHtml ? p.msgHtml(x) : p.esc(x); },
+    addPhoto: function (rec, f, src) { return last.photos.addPhoto(rec, f, src); },
+    setMain: function (rec, id) { return last.photos.setMain(rec, id); },
+    remove: function (rec, id) { return last.photos.remove(rec, id); },
+    redraw: function (rec, text) { GAL_SAID[rec.id] = text; redraw(); }
+  }, GAL_SAID = {};
   function redrawRows() {
     var el = document.getElementById('bbList'); if (el && last && memo) { el.innerHTML = rowsHtml(last, memo); after(); }
     var n = document.getElementById('bbShown'); if (n && memo) n.textContent = shownText(memo);
   }
-  function redraw() { var el = document.getElementById('bbRoot'); if (el && last) { el.innerHTML = inner(last); after(); } }
+  function redraw() { var el = document.getElementById('bbRoot'); if (el && last) { el.innerHTML = inner(last); after(); focusSoon(); } }
 
   if (typeof document !== 'undefined') {
     /* remember which sections are open, so a redraw keeps them */
+    /* a date box changed: its words beside the label follow ("23 Feb 2023") */
+    document.addEventListener('input', function (e) {
+      var i = e.target;
+      if (!i || !i.matches || !i.matches('#bbRoot input[data-date-shown]')) return;
+      var w = i.parentNode && i.parentNode.querySelector('[data-date-words]');
+      if (w) w.textContent = DH ? DH.dateText(i.value) : i.value;
+    });
     document.addEventListener('toggle', function (e) {
       var d = e.target;
       if (d && d.getAttribute && d.hasAttribute('data-bb-band')) state.open[d.getAttribute('data-bb-band')] = d.open;
@@ -1629,7 +1794,7 @@
       if (eb && !eb.disabled) { e.preventDefault(); e.stopPropagation(); enrolClick(eb); return; }
       var hubGo = e.target.closest && e.target.closest('[data-go]');
       if (hubGo && !hubGo.hasAttribute('data-bb-dog') && !(hubGo.closest && hubGo.closest('#bbRoot'))) state.from = null;   /* left by the hub's own menu */
-      var b = e.target.closest && e.target.closest('[data-bb-dog],[data-bb-return],[data-bb-filter],[data-bb-open],[data-bb-back],[data-bb-tab],[data-bb-sex],[data-bb-age],[data-bb-cal],[data-bb-month],[data-bb-calc],[data-bb-edit],[data-bb-edit-back],[data-bb-many],[data-bb-many-back],[data-bb-sec],[data-bb-day],[data-bb-evkind],[data-bb-step]');
+      var b = e.target.closest && e.target.closest('[data-bb-dog],[data-bb-return],[data-bb-filter],[data-bb-open],[data-bb-back],[data-bb-tab],[data-bb-sex],[data-bb-age],[data-bb-cal],[data-bb-caljump],[data-bb-month],[data-bb-calc],[data-bb-edit],[data-bb-edit-back],[data-bb-many],[data-bb-many-back],[data-bb-sec],[data-bb-day],[data-bb-evkind],[data-bb-step]');
       if (!b) return;
       var viaHub = b.hasAttribute('data-go');
       if (!b.hasAttribute('data-bb-many')) state.many = '';   /* any other button leaves the many-dogs screen */
@@ -1672,6 +1837,7 @@
       else if (b.hasAttribute('data-bb-sex')) state.sex = b.getAttribute('data-bb-sex');
       else if (b.hasAttribute('data-bb-age')) state.age = b.getAttribute('data-bb-age');
       else if (b.hasAttribute('data-bb-cal')) { state.cal = b.getAttribute('data-bb-cal'); state.calDay = ''; }
+      else if (b.hasAttribute('data-bb-caljump')) { var cj = 'cal-' + b.getAttribute('data-bb-caljump'); if (state.cal === 'done') state.cal = 'due'; state.calDay = ''; state.open[cj] = true; state.focus = cj; }
       else if (b.hasAttribute('data-bb-day')) { var dd = b.getAttribute('data-bb-day'); state.calDay = dd && state.calDay !== dd ? dd : ''; }
       else if (b.hasAttribute('data-bb-evkind')) state.evKind = b.getAttribute('data-bb-evkind');
       else if (b.hasAttribute('data-bb-calc')) { var cv = b.getAttribute('data-bb-calc').split(':'); state.calc[cv[0]] = Number(cv[1]); }
@@ -1707,9 +1873,9 @@
       if (outcome !== 'ok' && !note) { say('Add a note: say briefly what the concern is or why it was not done.', true); return; }
       var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
       say('Saving\u2026');
-      Promise.resolve(v.saveCheck({ check_type_id: ctype, subject_id: f.getAttribute('data-bb-subject'), happened_at: on, outcome: outcome, note: note, how_recorded: 'typed' }))
+      Promise.resolve(v.saveCheck(checkFields(ctype, f.getAttribute('data-bb-subject'), on, outcome, note, v.today)))
         .then(function () { state.edit = ''; state.editPushed = false; refresh(); },
-          function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); });
+          function (err) { if (btn) btn.disabled = false; say(plainErr(err) || 'Not saved. Try again.', true); });
     }, true);
     window.addEventListener('popstate', backToCard);
     window.addEventListener('hashchange', backToCard);
@@ -1738,9 +1904,9 @@
 
   return {
     scoreFields: scoreFields, withValues: withValues, ruleOn: ruleOn, autoKey: autoKey, autoOn: autoOn, autoNext: autoNext, enrolments: enrolments, endDay: endDay,
-    FILES: FILES, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
+    FILES: FILES, checkFields: checkFields, londonNoon: londonNoon, plainErr: plainErr, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
     open: open, setTab: setTab, setState: setState, getState: getState, age: age, months: months, ageGroups: ageGroups, inAge: inAge,
-    bandStats: bandStats, bandCount: bandCount, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
+    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
     calItems: calItems, calCounts: calCounts, evidenceItems: evidenceItems, historyRows: historyRows, mustPassFor: mustPassFor, cssText: cssText,
     toProve: toProve, href: href,
     SORTS: SORTS, sortRows: function (rows, k) { return rows.slice().sort(SORT_FN[k] || SORT_FN.verdict); }

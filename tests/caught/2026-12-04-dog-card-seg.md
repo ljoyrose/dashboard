@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Dog card Grouped / One by one touched, sat to the left and showed no chosen state; the weight line read "= 0.0" | "Dog card: Grouped / One by one are 8px apart, centred and the chosen one is marked; a weight with no change says so @regression @live" (tests/mocked/cdhub-dog-card-seg.spec.js) |

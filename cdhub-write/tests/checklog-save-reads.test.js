@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { standardEnv, req } = require('./harness');
 const fx = require('./fixtures');
 
-const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups'];
+const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'];
 const LOG_H = ['id', 'tenant_id', 'check_type_id', 'area_id', 'subject_id', 'item', 'amount', 'outcome', 'happened_at', 'note', 'taken_at', 'taken_by', 'corrects_id', 'photo', 'how_recorded', 'litter_id', 'note_for_id', 'item_id', 'time_given', 'grant_id', 'counts_due', 'covered_ids', 'exceptions'];
 const SET_H = ['id', 'tenant_id', 'type_key', 'record_as', 'every_days', 'frequency', 'site_scope', 'session_row', 'from_date', 'to_date', 'source', 'set_by', 'set_at'];
 
@@ -59,4 +59,87 @@ test('a list the save writes is read fresh afterwards in the same save', () => {
   const b = env.ctx.store_readOnce_('BLD-check_setting.csv', false);
   assert.notEqual(a, b);
   env.ctx.READ_ONCE_ = null;
+});
+
+// 3 Dec 2026 (live 15:28: a check save spent 13.4 s in prefetch, before the lock, and the named reads inside it added up to
+// 3.9 s; nothing said whether the settings, the lookups, Drive's change times, the cache or a list's text took the rest).
+test('a check save times each part of the read before the lock: settings, lookups, change times, cache and list text @regression', () => {
+  const env = env0();
+  const r = post(env, req(env, { table: 'check_log', action: 'add_session', fields: { check_type_id: 'cty-round_presence-1', dog_ids: 'sub-test-a|sub-test-b', exceptions: 'sub-test-b:not_here', outcome: 'recorded', how_recorded: 'tapped' } }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const t = r.result.timing;
+  ['prefetch', 'pf_settings', 'pf_lookups', 'in_updated', 'in_cache_get', 'in_blob'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' ' + JSON.stringify(t)));
+  assert.ok(t.pf_settings + t.pf_lookups <= t.prefetch, 'the parts fit inside prefetch: ' + JSON.stringify(t));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.ok(JSON.stringify(st.lastSaveTimings).includes('pf_settings'), 'kept for ?status=1');
+});
+
+// 4 Dec 2026 (live 05:22: a list save of 2 check items wrote nothing, and ?status=1 could not say why: an item turned down
+// inside a list was never listed with the refusals). Each refused item is listed; the list's timing counts the outcomes.
+test('a list save lists each item it turns down with the refusals, and counts saved, repeated and refused items @regression', () => {
+  const env = env0();
+  const items = [
+    { request_id: 'r-many-good-0001', table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', subject_id: 'sub-test-a', outcome: 'recorded', how_recorded: 'tapped' } },
+    { request_id: 'r-many-bad-00001', table: 'check_log', fields: { check_type_id: 'cty-no-such-type', subject_id: 'sub-test-b', outcome: 'recorded', how_recorded: 'tapped' } }
+  ];
+  const r = post(env, { v: 1, request_id: 'r-many-list-0001', code: env.codes.staff, action: 'add_many', items });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const [a, b] = r.result.items;
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.equal(b.ok, false, JSON.stringify(b));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  const ref = st.lastRefusals.find((x) => x.request_id === 'r-many-bad-00001');
+  assert.ok(ref, 'the refused item is listed: ' + JSON.stringify(st.lastRefusals));
+  assert.equal(ref.action, 'add_many:add');
+  assert.equal(ref.table, 'check_log');
+  assert.equal(ref.code, b.code);
+  const t = st.lastSaveTimings[0];
+  assert.equal(t.table, 'add_many');
+  assert.deepEqual([t.items_saved, t.items_repeat, t.items_refused], [1, 0, 1], JSON.stringify(t));
+  // the same list again: the saved item is a repeat, never a second row
+  const again = post(env, { v: 1, request_id: 'r-many-list-0002', code: env.codes.staff, action: 'add_many', items: items.slice(0, 1) });
+  assert.equal(again.result.items[0].result.repeat, true);
+  const st2 = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.deepEqual([st2.lastSaveTimings[0].items_saved, st2.lastSaveTimings[0].items_repeat], [0, 1]);
+});
+
+// 4 Dec 2026 (live: a check save spent 9.3 s in cache reads and much of 12.2 s finding files: a dozen or more separate
+// cache round trips, 0.1-0.4 s each). The keys a save needs come in one getAll at the start and one per group after; the
+// per-file use notes go in one putAll at the end. The answers are the same.
+test('a warm check save makes a handful of cache trips, not dozens, and saves the same @regression', () => {
+  const env = env0();
+  const body = (d) => req(env, { table: 'check_log', action: 'add_session', fields: { check_type_id: 'cty-round_presence-1', dog_ids: d, outcome: 'recorded', how_recorded: 'tapped' } });
+  const a = post(env, body('sub-test-a'));
+  assert.equal(a.ok, true, JSON.stringify(a));
+  Object.keys(env.cacheCalls).forEach((k) => { env.cacheCalls[k] = 0; });
+  env.nowMs += 60 * 60000;   // an hour on: a new round, not a repeat
+  const b = post(env, body('sub-test-b'));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  const c = env.cacheCalls, trips = c.get + c.getAll;
+  assert.ok(trips <= 8, 'cache reads in one warm save: ' + JSON.stringify(c));
+  assert.ok(c.put + c.putAll <= 8, 'cache writes in one warm save: ' + JSON.stringify(c));
+});
+
+// 4 Dec 2026 (owner yes via the overseer; live: in_updated 1.0-2.7 s on every check save, one Drive change-time call per
+// list). The check settings trust their copy for 10 minutes without asking Drive; a write by the script still clears it at
+// once; after 10 minutes the change time is asked again. Lookup lists always ask.
+test('the check settings trust their copy for 10 minutes without asking Drive for its change time; a script write still clears it @regression', () => {
+  const env = env0();
+  let asked = 0;
+  const real = env.ctx.store_findOne_;
+  env.ctx.store_findOne_ = (t) => { const f = real(t); if (!f || t !== 'BLD-check_setting.csv') return f; const g = Object.create(f); g.getLastUpdated = () => { asked++; return f.getLastUpdated(); }; g.getId = () => f.getId(); return g; };
+  const reads = countReads(env);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);   // first read: asks Drive and keeps the copy
+  const a0 = asked;
+  assert.ok(a0 >= 1);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);   // inside 10 minutes: trusted, Drive not asked
+  assert.equal(asked, a0, 'no change-time call inside 10 minutes');
+  assert.equal(reads['BLD-check_setting.csv'], 1);
+  env.ctx.store_lookupForget_('BLD-check_setting.csv');          // a script write clears it at once
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(reads['BLD-check_setting.csv'], 2, 'read again after a write');
+  const a1 = asked;
+  env.nowMs += 11 * 60000;                                       // 11 minutes on: Drive is asked again
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.ok(asked > a1, 'after 10 minutes the change time is asked again');
 });

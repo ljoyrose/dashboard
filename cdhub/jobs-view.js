@@ -179,7 +179,7 @@
     notes.forEach(function (l) { var k = l.note; if (seenNote[k]) return; seenNote[k] = 1;
       var lateOn = showLate(v, v.today || String(l.taken_at || '').slice(0, 10));
       h += '<p class="note" data-owner-note>Owner\u2019s note: ' + e(l.note) + (l.taken_at && lateOn ? ' <span class="mut">(entered ' + e(v.dmy ? v.dmy(String(l.taken_at).slice(0, 10)) : String(l.taken_at).slice(0, 10)) + (l.taken_by ? ' by ' + e(l.taken_by) : '') + ')</span>' : '') + '</p>'; });
-    h += '<p class="mut">From saved records. Counts are dogs, rooms or litters.</p><div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>SOP</th><th>job</th><th>done</th><th>due</th><th>late</th><th>last</th></tr></thead><tbody>'
+    h += '<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>SOP</th><th>job</th><th>done</th><th>due</th><th>late</th><th>last</th></tr></thead><tbody>'
       + rows.map(function (r) {
         var sop = r.sop ? (v.sopHref ? '<a href="' + e(v.sopHref(r.sop)) + '">' + e(r.sop) + '</a>' : e(r.sop)) : '—';
         var done = NONE_NOW[r.none_now] ? '<td data-n="done"><span class="mut">' + NONE_NOW[r.none_now] + '</span></td>'
@@ -324,7 +324,7 @@
       var kind = Due.perDogSite(t) || Due.perDogRoom(t) || t.target === 'dog' ? 'dog' : t.target === 'area' ? 'room' : t.target === 'litter' ? 'litter' : t.target === 'either' ? 'mixed' : 'site';
       var n = r.late;
       if (Due.perDogSite(t)) {
-        var young = Due.excludeJuvenile(v.rules || [], t.type_key, v.today, v.settings || []);
+        var young = Due.leavePupsOut ? Due.leavePupsOut(t, v.rules || [], v.today, v.settings || []) : Due.excludeJuvenile(v.rules || [], t.type_key, v.today, v.settings || []);
         var covered = {};
         Due.dogsFor(t, { dogs: dogsNow(v).map(function (d) { return dogOne(v, d); }) }).forEach(function (x) { covered[x.id] = 1; });
         n = dogsNow(v).filter(function (d) {
@@ -561,7 +561,7 @@
     var flash = v.doneNote && v.doneNote.key === row.key ? (v.doneNote.html || '') : '';
     return '<div class="frow" data-job-box="' + e(row.key) + '">' + dayInput(e, 'data-job-day', row.key, v.today, row.label)
       + '<button type="button" class="btn" data-job-done="' + e(row.key) + '" aria-label="Done: ' + e(row.label) + '">\u2713</button></div>'
-      + pick + '<p class="mut" data-job-msg="' + e(row.key) + '" role="status">' + flash + '</p>';
+      + (v.evPick ? v.evPick(row.key) : '') + pick + '<p class="mut" data-job-msg="' + e(row.key) + '" role="status">' + flash + '</p>';
   }
   /** Record / Done under a job. Due dogs or rooms start ticked. When none are due, the same control stays so an earlier day can still be recorded. */
   function recordHtml(v, row) {
@@ -577,28 +577,81 @@
         + '<button type="button" class="btn" data-sop-save="' + e(row.key) + '">' + e(verb) + '</button></div>'
         + '<p class="mut" data-sop-msg="' + e(row.key) + '" role="status"></p></div>';
     }
-    var many = items.length > 1;
+    /* SOP card list (owner 4 Dec 2026): when some are due, the ones already done (or covered by an all-dogs record) stay in
+       the list, shown ticked and marked done, so no one wonders where a dog went. They are not sent again. */
+    var done = [];
+    if (pre && needsPick(t)) {
+      var openIds = {}; items.forEach(function (p) { openIds[p.kind + ':' + p.id] = 1; });
+      done = pickList(v, t).filter(function (p) { return p.kind !== 'site' && !openIds[p.kind + ':' + p.id]; });
+    }
+    var many = items.length > 1 || (items.length === 1 && done.length > 0);
     var text = pre && many ? 'Mark all due as done today' : verb;
     var perAmt = many && yes(t.asks_amount) ? { attr: 'data-sop-amount-for', unit: t.amount_unit || '' } : null;
+    var total = items.length + done.length;
+    var bar = many ? '<div class="frow sop-bar" data-sop-bar="' + e(row.key) + '">'
+      + (items.length > 1 ? '<button type="button" class="btn quiet" data-sop-all="' + e(row.key) + '">Select all</button><button type="button" class="btn quiet" data-sop-clear="' + e(row.key) + '">Clear</button>' : '')
+      + (total >= FIND_FROM ? '<input type="search" class="find" data-sop-find="' + e(row.key) + '" placeholder="Find" aria-label="Find in this list: ' + e(row.label) + '">' : '')
+      + '<span class="mut" data-sop-count="' + e(row.key) + '" aria-live="polite">' + e(countText(pre ? items.length : 0, done.length, total)) + '</span></div>' : '';
+    /* "✓ done" when the dog (room, litter) has a record of this job of its own; "✓ via all dogs" when it is covered by an
+       all-dogs (whole-site) record instead (site cover, #1163) */
+    var own = {};
+    if (done.length) {
+      var ids = {}; (v.types || []).forEach(function (x) { if (x.type_key === t.type_key) ids[x.id] = 1; });
+      (v.logs || []).forEach(function (l) { if (ids[l.check_type_id]) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
+    }
+    var doneRows = done.map(function (p) {
+      var how = own[p.id] ? '\u2713 done' : '\u2713 via all dogs';
+      return '<label class="dcs-row sop-done" data-sop-row><input type="checkbox" checked disabled data-sop-was="' + e(row.key) + '"> ' + e(p.label) + ' <span class="mut" data-sop-how>' + how + '</span></label>';
+    }).join('');
     var ticks = many ? items.map(function (p) {
       var on = pre ? ' checked' : '';
       var tick = '<input type="checkbox" data-sop-tick="' + e(row.key) + '" data-kind="' + e(p.kind) + '"' + (p.area_id ? ' data-area="' + e(p.area_id) + '"' : '') + ' value="' + e(p.id) + '"' + on + '> ' + e(p.label);
-      if (!perAmt) return '<label class="dcs-row">' + tick + '</label>';
+      if (!perAmt) return '<label class="dcs-row" data-sop-row>' + tick + '</label>';
       var word = perAmt.unit ? 'Amount (' + perAmt.unit + ')' : 'Amount';
-      return '<div class="dcs-row job-amt-row"><label>' + tick + '</label><input class="job-amt" inputmode="decimal" data-sop-amount-for="' + e(row.key) + '" data-for="' + e(p.id) + '" data-label="' + e(p.label) + '" aria-label="' + e(word + ': ' + p.label) + '" placeholder="' + e(word) + '"></div>';
+      return '<div class="dcs-row job-amt-row" data-sop-row><label>' + tick + '</label><input class="job-amt" inputmode="decimal" data-sop-amount-for="' + e(row.key) + '" data-for="' + e(p.id) + '" data-label="' + e(p.label) + '" aria-label="' + e(word + ': ' + p.label) + '" placeholder="' + e(word) + '"></div>';
     }).join('') : '';
+    if (many) ticks = bar + '<div class="sop-ticks" data-sop-ticks="' + e(row.key) + '">' + ticks + doneRows + '</div>';
     var one = many ? '' : ' data-one-kind="' + e(items[0].kind) + '" data-one-id="' + e(items[0].id || '') + '"' + (items[0].area_id ? ' data-one-area="' + e(items[0].area_id) + '"' : '');
     var who = (!many && items[0].kind !== 'site') ? '<span class="mut">' + e(items[0].label) + '</span>' : '';
     return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t, 'sop', !!perAmt)
-      + '<div class="frow">' + day + '<button type="button" class="btn" data-sop-save="' + e(row.key) + '">' + e(text) + '</button></div>'
-      + '<p class="mut" data-sop-msg="' + e(row.key) + '" role="status"></p></div>';
+      + '<div class="frow">' + day + '<button type="button" class="btn" data-sop-save="' + e(row.key) + '">' + e(text) + '</button>'
+      + '<span class="mut sop-msg" data-sop-msg="' + e(row.key) + '" role="status"></span></div>'
+      + (v.evPick ? v.evPick(row.key) : '') + (v.sopPics ? picsHtml(v, row.key) : '') + '</div>';
   }
+  /* The job's photos (owner 4 Dec 2026: a gallery on each SOP job). Files linked to this job's records (any version of the
+     job), newest first, the latest SHOW_PICS. A picture is filled from Drive by the page (data-cal-photo-id), as on the
+     calendars; a file that is not a picture shows as a link. */
+  var SHOW_PICS = 12;
+  function picsHtml(v, key) {
+    var e = v.esc, ids = {}, docs = filesByLog(v), list = [], seen = {}, replaced = {}, pic = {};
+    (v.files || []).forEach(function (f) {   // a picture's Drive id, to show it (not a PDF or a link)
+      var id = String(f.drive_file_id || '').trim(), url = fileUrl(f);
+      if (url && /^[A-Za-z0-9_-]{20,}$/.test(id) && /^image\//.test(String(f.mime || 'image/'))) pic[url] = id;
+    });
+    (v.types || []).forEach(function (t) { if (t.type_key === key) ids[t.id] = 1; });
+    (v.logs || []).forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
+    (v.logs || []).filter(function (l) { return ids[l.check_type_id] && !replaced[l.id] && docs[l.id]; })
+      .sort(function (a, b) { return String(b.happened_at || b.taken_at).localeCompare(String(a.happened_at || a.taken_at)); })
+      .forEach(function (l) { docs[l.id].forEach(function (f) { if (seen[f.url]) return; seen[f.url] = 1; list.push({ f: f, on: Due.londonDate(l.happened_at || l.taken_at) || '' }); }); });
+    if (!list.length) return '';
+    var shown = list.slice(0, SHOW_PICS);
+    return '<div class="sop-pics" data-sop-pics="' + e(key) + '"><p class="mut">' + list.length + ' photo' + (list.length === 1 ? '' : 's') + (list.length > SHOW_PICS ? ', the latest ' + SHOW_PICS + ' shown' : '') + '</p><div class="jcal-pics">'
+      + shown.map(function (x) {
+        return '<a href="' + e(x.f.url) + '" target="_blank" rel="noopener noreferrer" data-sop-pic title="' + e(x.f.name) + '">'
+          + (pic[x.f.url] ? '<img data-cal-photo-id="' + e(pic[x.f.url]) + '" alt="' + e(x.f.role + ', ' + (v.dmy ? v.dmy(x.on) : x.on)) + '">' : '') + '<span>' + e(v.dmy ? v.dmy(x.on) : x.on) + '</span></a>';
+      }).join('') + '</div></div>';
+  }
+  /* "3 ticked · 2 of 12 done": ticked = to save now; done = already recorded for this period */
+  var FIND_FROM = 10;
+  function countText(ticked, doneN, total) { return ticked + ' ticked \u00b7 ' + doneN + ' of ' + total + ' done'; }
 
   function sopHtml(v, name) {
     var e = v.esc, rows = summary(v).filter(function (r) { return r.sop === name; });
     if (!rows.length) return '';
     return '<div class="sopjobs" data-sopjobs="' + e(name) + '">' + rows.map(function (r) {
-      var state = r.late ? '<span class="pill no">' + r.late + ' late</span>' : r.due ? '<span class="pill w">' + r.due + ' due</span>' : NONE_NOW[r.none_now] ? '<span class="mut" data-none>' + NONE_NOW[r.none_now] + '</span>' : '';
+      /* the count opens the list to fix it (4 Dec 2026: "1 due" and "7 late" were dead ends) */
+      var go = ' type="button" data-goto="[data-sop-record=&quot;' + e(r.key) + '&quot;]" aria-label="' + e((r.late ? r.late + ' late' : r.due + ' due') + ': ' + r.label + ', go to the list') + '"';
+      var state = r.late ? '<button class="pill no"' + go + '>' + r.late + ' late</button>' : r.due ? '<button class="pill w"' + go + '>' + r.due + ' due</button>' : NONE_NOW[r.none_now] ? '<span class="mut" data-none>' + NONE_NOW[r.none_now] + '</span>' : '';
       return '<div class="dcs-row"><b>' + e(r.label) + '</b><span class="mut" data-every>' + e(timing(r)) + '</span><span class="mut">' + e(r.last_done ? 'last ' + v.dmy(r.last_done) : 'not recorded') + '</span>' + state + '</div>' + recordHtml(v, r);
     }).join('') + '</div>';
   }
@@ -610,9 +663,9 @@
       + (shown.length ? shown.map(function (r) {
         return '<div class="dcs-row"><span class="mut">' + e(v.dmy(Due.londonDate(r.at) || String(r.at).slice(0, 10))) + '</span><b>' + e(r.label) + '</b>' + (r.outcome === 'ok' ? '' : '<span class="pill">' + e(OUTCOME[r.outcome] || r.outcome) + '</span>')
           + [r.item, r.amount, r.note, r.by, howLabel(v, r.how, Due.londonDate(r.at) || String(r.at).slice(0, 10)), r.part, r.noTime && showLate(v, Due.londonDate(r.at) || String(r.at).slice(0, 10)) ? 'time not given' : ''].filter(Boolean).map(function (x) { return '<span class="mut">' + e(x) + '</span>'; }).join('')
-          + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e(f.name) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
+          + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
       }).join('') : '<span class="mut">No records</span>') + '</div></details>';
   }
 
-  return { summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml };
+  return { summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));

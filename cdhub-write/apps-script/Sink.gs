@@ -247,21 +247,27 @@ function sinkPrefetch_(spec, req, nowMs) {
     var tenant = prop_(BLD.PROP.TENANT_ID);
     if (!tenant || !spec) return;
     var f = (req && req.fields && typeof req.fields === 'object') ? req.fields : {};
+    var tStep = Date.now();
+    // 3 Dec 2026 (live 15:28: a check save spent 13.4 s here and the named reads added up to 3.9 s): each part is timed.
+    var step = function (name) { var n = Date.now(); timing_(name, n - tStep); tStep = n; };
     if (spec.key === 'check_log') {
+      store_cachePrefetchFor_([TABLES.check_type.file, 'BLD-check_setting.csv'].concat(TABLES.check_field ? [TABLES.check_field.file] : []), [], tenant);   // their remembered copies in one trip
       store_readSetting_(TABLES.check_type.file, false);
       store_readSetting_('BLD-check_setting.csv', false);
       if (TABLES.check_field) store_readSetting_(TABLES.check_field.file, false);
       if (req.action === 'add_site' || req.action === 'add_session') store_readOnce_(TABLES.occupancy.file, false);   // who is in which room (site_rooms)
+      step('pf_settings');
     }
     var pre = Object.create(spec);
     pre.lookups = (spec.lookups || []).filter(function (lk) { return lk.file !== spec.file; });
-    if (pre.lookups.length) store_lookups_(pre, tenant, f);
-    if (spec.ageCap) ageCap_(spec, tenant, nowMs, f);
+    if (pre.lookups.length) { store_lookups_(pre, tenant, f); step('pf_lookups'); }
+    if (spec.ageCap) { ageCap_(spec, tenant, nowMs, f); step('pf_age_cap'); }
     // 3 Dec 2026: the band rows and the rooms' dogs a reading is judged against, read before the lock
     if (spec.judgeRow) {
       store_readSetting_(TEMP_BAND_FILE_, false);
       var ps = Date.parse(f.period_start || '');
       tempYoungest_(tenant, store_isoOf_(isNaN(ps) ? new Date(nowMs) : new Date(ps)).slice(0, 10));
+      step('pf_judge');
     }
   } catch (e) { /* only a speed-up: the save inside the lock reads what it needs */ }
   timing_('prefetch', Date.now() - t0);
@@ -445,6 +451,16 @@ function sinkHandleMany_(req, now, nowMs) {
   // 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many' and no write, so nobody could tell which table or how
   // long the one append took): the list keeps table 'add_many' and also names the tables its items went to.
   if (SAVE_TIMING_) { SAVE_TIMING_.table = 'add_many'; SAVE_TIMING_.items = items.length; if (manyTables.length) SAVE_TIMING_.item_tables = manyTables.join(','); }
+  // 4 Dec 2026 (live 05:22: a list of 2 check items wrote nothing and ?status=1 could not say why): each item turned
+  // down is listed with the refusals, and the list's timing counts saved, repeated and refused items (numbers only).
+  var nSaved = 0, nRepeat = 0, nRefused = 0;
+  out.forEach(function (o, i) {
+    if (o && o.ok) { if (o.result && o.result.repeat) nRepeat++; else nSaved++; return; }
+    nRefused++;
+    var it = items[i] || {};
+    lastRefusal_({ action: 'add_many:' + (it.action || 'add'), table: it.table, fields: it.fields, request_id: it.request_id }, o);
+  });
+  if (SAVE_TIMING_) { SAVE_TIMING_.items_saved = nSaved; SAVE_TIMING_.items_repeat = nRepeat; SAVE_TIMING_.items_refused = nRefused; }
   return { status: 'many', items: out };
 }
 
@@ -647,7 +663,13 @@ function lateSlot_(spec, fields, nowMs) {
 /** Could a row above the last rows be inside the repeat window? Rows are appended in taken_at order, so only if the
  *  FIRST of the last rows is itself inside it, or its time cannot be read (then the full check runs, as before). */
 function windowReachesTail_(spec, read, nowMs) {
-  var first = (read.records || [])[0], t = first ? Date.parse(first[spec.dupTimeCol]) : NaN;
+  // 4 Dec 2026 (live: every check_log save read the whole id and repeat columns, in_full_cols 10-12 s): 197 of the last
+  // 200 rows had a blank taken_at (an earlier backfill of whole-site taps), so the FIRST tail row never parsed and the
+  // window was taken to reach the tail. A blank time is never a repeat (newestDuplicate_ skips it), and every row above
+  // the tail that has a time was written before the tail's rows that have one. So the oldest tail row WITH a time
+  // decides; a tail with no time at all still reads everything, as before.
+  var recs = read.records || [], t = NaN;
+  for (var i = 0; i < recs.length && isNaN(t); i++) t = Date.parse(recs[i][spec.dupTimeCol]);
   return isNaN(t) || Math.abs(nowMs - t) < BLD.LIMITS.DUP_WINDOW_MIN * 60000;
 }
 

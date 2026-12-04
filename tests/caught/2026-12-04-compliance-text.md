@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Compliance carried internal notes (save script, table rows, rule keys) and an as-of line above its content | "Compliance says only what to know or do; the as-of line and passing record checks sit last" (tests/mocked/text-compliance.spec.js) |

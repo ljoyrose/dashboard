@@ -239,7 +239,7 @@
       + (vet.length ? '<p data-jcal-vet><b>Vet</b></p><ul>' + vet.map(function (r) { return '<li>' + (r.id ? '<a href="#/dogs/' + e(r.id) + '" data-jcal-dog="' + e(r.id) + '">' + e(r.dog) + '</a>' : e(r.dog)) + (r.time ? ' · ' + e(r.time) : '') + (r.kind && r.kind !== 'appointment' ? ' · ' + e(r.kind) : '') + (r.reason ? ' · ' + e(r.reason) : '') + '</li>'; }).join('') + '</ul>' : '')
       + (notes.length ? '<p class="mut">' + notes.filter(function (n, i, a) { return a.indexOf(n) === i; }).map(e).join('<br>') + '</p>' : '')
       + (pics.length ? '<div class="jcal-pics">' + pics.map(function (f) {
-          return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-jcal-photo title="' + e(f.name) + '">'
+          return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-jcal-photo title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">'
             + (f.photoId ? '<img data-cal-photo-id="' + e(f.photoId) + '" alt="' + e(f.role + ': ' + f.name) + '">' : '') + '<span>' + e(f.role) + '</span></a>'; }).join('') + '</div>' : '')
       + '</div>';
   }
@@ -280,7 +280,7 @@
       + (canSave ? '<div class="jcal-imp" data-jcal-imp hidden></div>' : '')
       + '<p class="mut jcal-key"><span class="jd done" data-jcal-legend="done">' + TICK + '</span> done <span class="jd part" data-jcal-legend="part"></span> part done <span class="jd missed" data-jcal-legend="missed"></span> missed'
       + (keys.some(function (k) { return showsVet(typeOf(v, k)); }) && (v.vetVisits || []).length ? ' <b class="jvet jkey">' + VET + '</b> vet visit' : '') + '</p>';
-    if (!keys.length) return h + '<p class="mut">No calendars chosen. Add rows compliance.calendar.&lt;job&gt; in Settings.</p></section>';
+    if (!keys.length) return h + '<p class="mut">No calendars chosen. <a href="#/admin">Choose them in Settings</a>.</p></section>';
     var all = canSave ? allDoneToday(v) : null;
     if (all && all.jobs.length) h += '<div class="jcal-all" data-jcal-all-box><button class="btn" type="button" data-jcal-all>' + TICK + '<span>All done today (' + all.jobs.length + ')</span></button>'
       + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
@@ -291,7 +291,7 @@
       return '<div class="jcal" data-jcal="' + e(k) + '"><div class="jcal-t"><b>' + e(c.label) + '</b>'
         + (today ? (doneToday ? '<span class="jcal-ok">' + TICK + ' Done today</span>'
           : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (today.state === 'part' ? 'Mark all done' : 'Done today') + '</button>' : '') : '')
-        + '</div><div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
+        + '</div>' + (today && !doneToday && canSave && v.evPick ? v.evPick(k) : '') + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
         + c.cells.map(function (x) {
           if (x.state === 'blank') return '<span class="jd blank"></span>';
           var ph = x.lines.some(function (l) { return (docs[l.id] || []).length; }), vn = c.vetCal && vets[x.iso] ? vets[x.iso].length : 0;
@@ -325,7 +325,7 @@
       out (it keeps its own Done today) and named in skipped. Returns {jobs:[keys], items:[{key, action, fields}], skipped:[labels]}. */
   function needsInput(t) {
     var yes = function (x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); };
-    return yes(t.note_required) || yes(t.asks_item) || yes(t.asks_amount);
+    return yes(t.note_required) || yes(t.asks_item) || yes(t.asks_amount) || /^required$/i.test(String(t.evidence == null ? '' : t.evidence).trim());   // a photo needed: its own Done
   }
   function allDoneToday(v) {
     var out = { jobs: [], items: [], skipped: [] };
@@ -459,7 +459,7 @@
     return 'date,job,outcome,note\r\n' + chosen(v).map(function (k) { return y + ',"' + String((types[k] || {}).label || k).replace(/"/g, '""') + '",done,'; }).join('\r\n') + '\r\n';
   }
   function importPanel(v) {
-    return '<p>Add past daily records from a spreadsheet: one row per job and day. Columns: <b>date</b>, <b>job</b>, <b>outcome</b> (done, concern or not done; blank = done), <b>note</b>. Each record is marked <i>imported</i>.</p>'
+    return '<p>One row per job and day: <b>date</b>, <b>job</b>, <b>outcome</b>, <b>note</b>.</p>'
       + '<div class="jcal-imp-row"><a class="btn quiet" download="daily-records.csv" href="data:text/csv;charset=utf-8,' + encodeURIComponent(template(v)) + '" data-jcal-template>Download a starter file</a>'
       + '<label class="btn">Choose file<input type="file" accept=".csv,text/csv" data-jcal-file hidden></label></div>'
       + '<div data-jcal-preview></div>';
@@ -495,12 +495,13 @@
   function dogIndex(v) {
     var logs = withDoses(v);
     if (DIDX.logs === logs && DIDX.n === logs.length && DIDX.types === v.types) return DIDX.out;
-    var keyOf = {}, label = {}, every = {}, round = {}, group = {}, since = {}, replaced = {}, dogs = {}, any = {}, site = {}, rowOf = {};
+    var keyOf = {}, label = {}, every = {}, round = {}, group = {}, since = {}, replaced = {}, dogs = {}, any = {}, site = {}, rowOf = {}, tgt = {}, incl = {};
     (v.types || []).forEach(function (t) {
       if (!t || !t.id) return;
       var k = Due.canonKey(t.type_key || t.id); if (NOTE_TYPES[k]) return;
       keyOf[t.id] = k; rowOf[t.id] = t; if (Due.isRound(t.type_key)) round[k] = 1;
-      if (!since[k] || String(t.effective_from || '') >= since[k]) { since[k] = String(t.effective_from || ''); label[k] = t.label || t.type_key || 'Check'; every[k] = Due.everyDays(t.every_days); group[k] = String(t.group || '').trim(); }
+      if (!since[k] || String(t.effective_from || '') >= since[k]) { since[k] = String(t.effective_from || ''); label[k] = t.label || t.type_key || 'Check'; every[k] = Due.everyDays(t.every_days); group[k] = String(t.group || '').trim();
+        tgt[k] = String(t.target || ''); incl[k] = String(t.includes || '').split('|').map(function (x) { return Due.canonKey(x.trim()); }).filter(Boolean); }
     });
     logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
     logs.forEach(function (l) {
@@ -512,7 +513,7 @@
       var inc = Due.includesOn ? Due.includesOn(v.types, rowOf[l.check_type_id], d).map(Due.canonKey).filter(function (x) { return x && x !== k && !NOTE_TYPES[x]; }) : [];
       if (inc.length && SKIP[l.outcome]) inc = [];
       inc.forEach(function (x) { (any[x] = any[x] || {})[d] = 1; });
-      if (inc.length && Due.siteWide(l) && String((rowOf[l.check_type_id] || {}).target || '') === 'none') { inc.forEach(function (x) { (site[x] = site[x] || {})[d] = 1; }); return; }
+      if (inc.length && Due.siteWide(l) && String((rowOf[l.check_type_id] || {}).target || '') === 'none') { inc.forEach(function (x) { (site[x] = site[x] || {})[d] = k; }); return; }
       var ex = {}, line = { by: Plain.plain(l.taken_by || ''), at: l.happened_at || l.taken_at || '', note: Show.human(l.note) };
       String(l.exceptions || '').split('|').forEach(function (p) {
         var b = String(p).split(':'), id = String(b[0] || '').trim();
@@ -523,7 +524,7 @@
       function cover(id, word, e) {
         inc.forEach(function (x) {
           var c = slot(id, x);
-          if (word === 'not_here') c.away[d] = 1; else if (!e || word === 'concern') c.days[d] = 1;
+          if (word === 'not_here') c.away[d] = 1; else if (!e || word === 'concern') { c.days[d] = 1; (c.via = c.via || {})[d] = k; }
           (c.lines[d] = c.lines[d] || []).push({ by: line.by, at: line.at, note: '', word: word ? (NOTE_WORD[word] || word.replace(/_/g, ' ')) : '' });
           if (!c.first || d < c.first) c.first = d;
           if (d > c.last) c.last = d;
@@ -534,9 +535,9 @@
       function mark(id, own) {
         id = String(id || '').trim(); if (!id) return;
         var s = slot(id), e = ex[id], word = e ? e.word : (own && SKIP[l.outcome] ? l.outcome : own && l.outcome === 'concern' ? 'concern' : '');
-        if (word === 'concern') { s.days[d] = 1; s.flag[d] = 1; }
+        if (word === 'concern') { s.days[d] = 1; s.flag[d] = 1; (s.own = s.own || {})[d] = 1; }
         else if (word === 'not_here') s.away[d] = 1;
-        else if (!e && !(own && SKIP[l.outcome])) s.days[d] = 1;
+        else if (!e && !(own && SKIP[l.outcome])) { s.days[d] = 1; (s.own = s.own || {})[d] = 1; }
         if (word) s.notes.push({ key: k, iso: d, at: line.at, word: NOTE_WORD[word] || word.replace(/_/g, ' '), text: e ? e.text : line.note, by: line.by });
         (s.lines[d] = s.lines[d] || []).push({ by: line.by, at: line.at, note: e ? e.text : line.note, word: word ? (NOTE_WORD[word] || word.replace(/_/g, ' ')) : '' });
         if (!s.first || d < s.first) s.first = d;
@@ -548,7 +549,7 @@
       Object.keys(ex).forEach(function (id) { if (!seen[id]) { seen[id] = 1; mark(id, false); } });
       if (l.subject_id && !seen[l.subject_id]) mark(l.subject_id, true);
     });
-    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, site: site, label: label, every: every, round: round, group: group } };
+    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, site: site, label: label, every: every, round: round, group: group, tgt: tgt, incl: incl } };
     return DIDX.out;
   }
   function addDays(iso, n) { var t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
@@ -561,10 +562,10 @@
     var mine = ix.dogs[dogId] || {}, out = {}, away = {}, from = realDay((v.since || {})[dogId]);
     Object.keys(mine).forEach(function (k) { out[k] = mine[k]; Object.keys(mine[k].away).forEach(function (d) { away[d] = 1; }); });
     Object.keys(ix.site || {}).forEach(function (k) {
-      var s0 = mine[k], s = { days: Object.assign({}, s0 && s0.days), away: s0 ? s0.away : {}, flag: s0 ? s0.flag : {}, lines: s0 ? s0.lines : {}, notes: s0 ? s0.notes : [], first: s0 ? s0.first : '', last: s0 ? s0.last : '' }, n = 0;
+      var s0 = mine[k], s = { days: Object.assign({}, s0 && s0.days), via: Object.assign({}, s0 && s0.via), own: s0 ? s0.own || {} : {}, away: s0 ? s0.away : {}, flag: s0 ? s0.flag : {}, lines: s0 ? s0.lines : {}, notes: s0 ? s0.notes : [], first: s0 ? s0.first : '', last: s0 ? s0.last : '' }, n = 0;
       Object.keys(ix.site[k]).forEach(function (d) {
         if (away[d] || (from && d < from) || d > v.today) return;
-        s.days[d] = 1; n++;
+        s.days[d] = 1; if (!s.own[d]) s.via[d] = ix.site[k][d]; n++;
         if (!s.first || d < s.first) s.first = d;
         if (d > s.last) s.last = d;
       });
@@ -595,6 +596,9 @@
     var ix = dogIndex(v), mine = dogSlots(ix, v, dogId), today = v.today, out = [], asNeeded = [];
     Object.keys(mine).forEach(function (k) {
       if (ix.every[k] > 1) return;
+      /* 4 Dec 2026 (the owner): an all-dogs job that covers this dog's own daily line is not a second line; the line says it
+         was done via the all-dogs job. With no per-dog line to cover (a health check), the all-dogs line stays. */
+      if ((ix.tgt || {})[k] === 'none' && ((ix.incl || {})[k] || []).some(function (x) { return x !== k && mine[x]; })) return;
       if (ix.every[k] !== 1 && !ix.round[k]) { if (mine[k].last) asNeeded.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', last: mine[k].last }); return; }
       var s = mine[k], from = s.first > addDays(today, -29) ? s.first : addDays(today, -29), done = 0, of = 0, away = 0, lastMissed = '';
       for (var iso = from; iso <= today; iso = addDays(iso, 1)) {
@@ -611,7 +615,8 @@
       Object.keys(s.flag).forEach(function (iso) { if (iso >= y0 && iso <= today) yearN++; });
       s.notes.forEach(function (n) { if (n.word === 'concern' && n.iso >= c30 && n.iso <= today && (!concern || n.iso > concern.iso || (n.iso === concern.iso && String(n.at) > String(concern.at)))) concern = { iso: n.iso, text: n.text || '', at: n.at }; });
       if (concern) delete concern.at;
-      out.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', today: !!s.days[today], done: done, of: of, away: away, lastMissed: lastMissed, last: s.last,
+      var viaK = s.via && s.via[today] && !(s.own && s.own[today]) ? s.via[today] : '';
+      out.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', today: !!s.days[today], via: viaK ? (ix.label[viaK] || viaK) : '', done: done, of: of, away: away, lastMissed: lastMissed, last: s.last,
         strip: strip, concern: concern, concernsYear: yearN });
     });
     var byLabel = function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; };

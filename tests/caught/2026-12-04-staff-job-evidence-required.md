@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A staff job whose evidence is required could be marked done with no photo | "Staff jobs: a required job will not save Done without a photo, then saves with one @regression" (tests/mocked/staff-job-evidence.spec.js) |
