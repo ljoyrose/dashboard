@@ -92,6 +92,7 @@ function doPost(e) {
       READ_ONCE_ = {};   // lists the save only reads are opened once (Store.gs READ ONCE PER SAVE)
       var saved = sinkHandle_(req);
       if (saved && typeof saved === 'object') { saved.timing = SAVE_TIMING_; if (AUTH_VIA_CODE_) saved.saved_via = 'code'; }
+      visRepairOnce_();   // after a save that worked: the one-off permissions-file repair (Admin.gs); one property read once it has run; never throws
       return jsonOut_({ ok: true, result: saved });
     } finally { READ_ONCE_ = null; lastTiming_(tSave); }
   } catch (ex) {

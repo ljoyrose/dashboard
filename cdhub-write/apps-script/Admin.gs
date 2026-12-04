@@ -171,6 +171,7 @@ function adminDailyBackup() {
     Logger.log('Copied ' + title + ' to ' + BACKUP_FOLDER_NAME + '/' + name);
   });
   backupTrashOld_(dest);
+  visRepairOnce_();   // after today's copies: the one-off permissions-file repair (below), if it has not run yet
 }
 
 var PRE_DAILY_RE = /^(.+)\.pre-daily-(\d{4}-\d{2}-\d{2})\.bak$/;
@@ -371,4 +372,84 @@ function isRoomMove_(queued) {
   var row = null;
   try { row = JSON.parse(queued.payload_json || '{}'); } catch (e) { row = null; }
   return !!row && !String(row.off_site_kind || '') && !!String(row.area_id || '');
+}
+
+/* ---------------------------------------------------------------- one-off repair of the permissions file
+ * Overseer ruling A (4 Dec 2026). The live BLD-field_visibility.csv is a plain CSV that no connector can edit, so the
+ * script repairs it ONCE, by itself (on the next save, or the daily backup), under the save lock:
+ *  - runs only while the Script Property VIS_REPAIR_DONE is empty AND the header is exactly the live 13 cells
+ *    (… set_on, reason, then 2 blank cells): a header that already has row_id … source is never touched again;
+ *  - 8 rows (fv-demo245 … fv-demo252) had their reason, which holds commas, written unquoted, so it spilled into the 2
+ *    blank cells. Exactly those rows are rewritten with the reason joined back and properly quoted; the 2 cells stay blank;
+ *  - the header gains row_id, role_code, from_date, to_date, source after the 2 blank cells (master 20.1 Q3);
+ *  - every other byte of the file is kept exactly as it was (each other row is copied, not re-written);
+ *  - first a copy BAK_RR_BLD-field_visibility_<date>_pre-repair in BLD-backups; no copy, no repair;
+ *  - written once, read back; a mismatch puts the old text back. Anything unexpected changes nothing and is noted in
+ *    VIS_REPAIR_DONE ("skipped: …") so it is not retried on every save. Delete that property to let it try again.
+ */
+var VIS_REPAIR_ = {
+  PROP: 'VIS_REPAIR_DONE',
+  OLD_HEADER: ['id', 'tenant_id', 'table_name', 'field_name', 'audience_id', 'visible', 'condition', 'redaction', 'set_by', 'set_on', 'reason', '', ''],
+  ADD: ['row_id', 'role_code', 'from_date', 'to_date', 'source'],
+  SPILLED: ['fv-demo245', 'fv-demo246', 'fv-demo247', 'fv-demo248', 'fv-demo249', 'fv-demo250', 'fv-demo251', 'fv-demo252']
+};
+
+/** Cheap when done: one property read. Never throws (a save must not fail because of it). */
+function visRepairOnce_() {
+  try {
+    if (prop_(VIS_REPAIR_.PROP)) return 'done before';
+    return withLock_(visRepair_);
+  } catch (e) { Logger.log('Permissions file repair did not run: ' + (e.userMessage || e)); return 'not run'; }
+}
+
+function visRepair_() {
+  if (prop_(VIS_REPAIR_.PROP)) return 'done before';
+  var title = BLD.VISIBILITY_FILE, day = todayLondon_();
+  var skip = function (why) { setProp_(VIS_REPAIR_.PROP, 'skipped ' + day + ': ' + why); Logger.log('Permissions file repair skipped: ' + why); return 'skipped: ' + why; };
+  var file = store_findOne_(title);
+  if (!file) return skip('the file was not found');
+  if (store_isSheet_(file)) return skip('the file is a Google Sheet, not a CSV');
+  var text = file.getBlob().getDataAsString('UTF-8');
+  var rows = csvParse_(text).filter(function (r) { return !(r.length === 1 && r[0] === ''); });
+  var spans = csvSpans_(text);
+  if (!rows.length || rows.length !== spans.length) return skip('the file could not be read safely');
+  var head = rows[0], want = VIS_REPAIR_.OLD_HEADER;
+  if (head.join('\u0001') === want.concat(VIS_REPAIR_.ADD).join('\u0001')) return skip('the header already has row_id to source');
+  if (head.join('\u0001') !== want.join('\u0001')) return skip('the header is not the expected 13 cells');
+  var spilled = [], targets = {};
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (r.length > want.length) return skip('a row has more cells than the header');
+    if (r.length > 11 && (r[11] || r[12])) { spilled.push(r[0]); targets[i] = r; }
+  }
+  if (spilled.slice().sort().join(',') !== VIS_REPAIR_.SPILLED.join(',')) return skip('the spilled rows are not exactly ' + VIS_REPAIR_.SPILLED[0] + ' to ' + VIS_REPAIR_.SPILLED[VIS_REPAIR_.SPILLED.length - 1]);
+
+  /* the new text: the header and the 8 rows rebuilt; every other byte copied as it is */
+  var out = '', at = 0;
+  spans.forEach(function (s, k) {
+    var line = null;
+    if (k === 0) line = csvLine_(want.concat(VIS_REPAIR_.ADD));
+    else if (targets[k]) { var r = targets[k]; line = csvLine_(r.slice(0, 10).concat([r.slice(10, 13).join(','), '', ''])); }
+    if (line === null) return;
+    out += text.slice(at, s.start) + line; at = s.end;
+  });
+  var next = out + text.slice(at);
+
+  /* a copy first */
+  var folder = store_folder_(), it = folder.getFoldersByName(BACKUP_FOLDER_NAME);
+  var dest = it.hasNext() ? it.next() : folder.createFolder(BACKUP_FOLDER_NAME);
+  var bak = 'BAK_RR_BLD-field_visibility_' + day + '_pre-repair';
+  if (!dest.getFilesByName(bak).hasNext()) file.makeCopy(bak, dest);
+  if (!dest.getFilesByName(bak).hasNext()) return 'not run: the copy could not be made';
+
+  if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== textHash_(text)) return 'not run: the file changed while reading';
+  file.setContent(next);
+  if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== textHash_(next)) {
+    file.setContent(text);
+    var back = textHash_(file.getBlob().getDataAsString('UTF-8')) === textHash_(text);
+    return skip('the written file did not read back the same; the old text was ' + (back ? 'put back' : 'NOT put back, restore from ' + bak));
+  }
+  setProp_(VIS_REPAIR_.PROP, 'repaired ' + day + ': header + ' + spilled.length + ' rows, copy ' + bak);
+  Logger.log('Permissions file repaired: header + ' + spilled.length + ' rows. Copy: ' + BACKUP_FOLDER_NAME + '/' + bak);
+  return 'repaired';
 }
