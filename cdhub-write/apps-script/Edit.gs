@@ -62,7 +62,7 @@ function editStart_(req, action) {
   var who = authSaver_(req);
   if (who.role === ROLE_INSPECTOR || who.role === ROLE_GUEST) throw err_('NOT_ALLOWED', 'This code can only look.');
   var spec = specFor_(String(req.table || ''));
-  if (!spec || spec.file === BLD.PENDING_FILE || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (!spec || spec.file === BLD.PENDING_FILE || appendOnly_(spec.file) || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   if (!tableOn_(spec)) throw err_('TABLE_OFF', 'Saving to ' + spec.file + ' is switched off.');
   var now = new Date(), day = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
@@ -220,7 +220,7 @@ function editRetentionCheck_(s, row) {
 
 /** Remove ONE record. Same safeguards as store_replaceRow_: allow-list, header, unchanged since read, read-back. */
 function store_removeRow_(title, expectedHeader, index, read) {
-  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || title === EDIT_.AUDIT_FILE) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || title === EDIT_.AUDIT_FILE || appendOnly_(title)) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   if (!sameHeader_(read.header, expectedHeader)) throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was changed.');
   if (index < 0 || index >= read.records.length) throw err_('UNEXPECTED_LAYOUT', title + ' is laid out in a way the delete cannot handle safely, so nothing was changed.');
   if (read.kind === 'sheet') {

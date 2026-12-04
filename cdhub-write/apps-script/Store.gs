@@ -549,6 +549,7 @@ function store_appendMany_(title, expectedHeader, rows, read) {
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (rows && rows.some(function (r) { return visRowRefused_(title, expectedHeader, r); })) throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of Breed Better can be set here. Staff and owner access is not changed from the app.');   // hard lock (Specs.gs)
   if (!sameHeader_(read.header, expectedHeader)) {
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
@@ -614,6 +615,9 @@ function store_append_(title, expectedHeader, rowValues, read) {
   if (allowedFiles_().indexOf(title) < 0) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
+  if (visRowRefused_(title, expectedHeader, rowValues)) {   // hard lock: never a staff, owner or platform row (Specs.gs)
+    throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of Breed Better can be set here. Staff and owner access is not changed from the app.');
+  }
   if (!sameHeader_(read.header, expectedHeader)) {
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
@@ -664,7 +668,7 @@ function store_commit_(file, title, before, beforeHash, after, unchangedOk) {
 function store_replaceRow_(title, expectedHeader, index, rowValues, read) {
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
-  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) {
+  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || appendOnly_(title)) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
   if (!sameHeader_(read.header, expectedHeader)) {
@@ -703,6 +707,7 @@ function store_replaceRow_(title, expectedHeader, index, rowValues, read) {
  * A CSV file (small tables) uses the full read and store_deleteRow_ as before.
  */
 function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, before) {
+  if (appendOnly_(title)) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');   // hard lock (Specs.gs)
   var file = store_findOne_(title);
   if (!file) throw err_('FILE_MISSING', title + ' does not exist.');
   if (!store_isSheet_(file)) {
@@ -714,7 +719,7 @@ function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, befor
     store_deleteRow_(title, expectedHeader, idx, read);
     return 'deleted';
   }
-  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || appendOnly_(title)) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   store_forget_(title);
   var sh = store_tab_(file), lr = sh.getLastRow(), lc = sh.getLastColumn();
   if (lr < 2 || !lc) return mustHave ? 'no correction' : 'not found';
@@ -755,7 +760,7 @@ function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, befor
 
 function store_deleteRow_(title, expectedHeader, index, read) {
   store_forget_(title);
-  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE) {
+  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || appendOnly_(title)) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
   if (!sameHeader_(read.header, expectedHeader)) {

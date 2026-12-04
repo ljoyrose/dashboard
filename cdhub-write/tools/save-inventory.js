@@ -26,7 +26,7 @@ const LIVE = {
   check_type: 'ON', check_field: 'ON', check_value: 'ON', check_log: 'ON', readings: 'off', items: 'off', item_kinds: 'off',
   occupancy: 'ON', occupancy_out: 'ON', area_access: 'ON', qr_tag: 'ON', occupancy_check: 'ON', breeding_rule: 'ON',
   person: 'off', household: 'off', household_member: 'off', subject_owner: 'off', sale: 'off', fit_to_breed: 'off (new 29 Nov 2026)', inspection: 'off (new 29 Nov 2026)', finding: 'off (new 29 Nov 2026)', credential: 'off (new 29 Nov 2026)', credential_version: 'off (new 29 Nov 2026)',
-  dispense: 'off (new 1 Dec 2026)', med_course: 'off (new 1 Dec 2026)', prescription: 'off (new 1 Dec 2026)', med_batch: 'off (new 2 Dec 2026)', diet: 'off (new 3 Dec 2026)', score_scheme: 'off (new 4 Dec 2026)', score_band: 'off (new 4 Dec 2026)', score_criterion: 'off (new 4 Dec 2026)', score_point: 'off (new 4 Dec 2026)', dog_details: 'off (POST got TABLE_OFF)', staff: 'off (proposed: refused)'
+  dispense: 'off (new 1 Dec 2026)', med_course: 'off (new 1 Dec 2026)', prescription: 'off (new 1 Dec 2026)', med_batch: 'off (new 2 Dec 2026)', diet: 'off (new 3 Dec 2026)', score_scheme: 'off (new 4 Dec 2026)', score_band: 'off (new 4 Dec 2026)', score_criterion: 'off (new 4 Dec 2026)', score_point: 'off (new 4 Dec 2026)', field_visibility: 'off (save new 4 Dec 2026; file live)', dog_details: 'off (POST got TABLE_OFF)', staff: 'off (proposed: refused)'
 };
 const UNKNOWN = 'unknown (not in status)';
 
@@ -57,6 +57,7 @@ const RISK = {
   score_band: 'Breed Better sections (name, kind, colour, order); owner only; append-only, dated.',
   score_criterion: 'Breed Better checks (name, section, which record, the owner choices, her own note); owner only; append-only: a change is a new version from a later from_date with the same key.',
   score_point: 'Breed Better answers and their points or pass/fail; owner only; append-only, dated with from_date.',
+  field_visibility: 'Who sees what of Breed Better (table_name score_view) for OUTSIDE audiences only; staff, owner and platform rows are refused, so read rights cannot change here; never-shared things refused; dated (Q3).',
   med_course: 'Medicine course plans (what, dose, times of day, start, days or end); append-only: a change or stop early is a new row with corrects_id and a reason.',
   dispense: 'Medicines given; append-only. No content repeat check (twice a day is real); a resend is answered from the request cache (6 h). given_by is who saves, except an owner import (source import:) keeps the file\'s; saved_by (optional last column) records who saved. Until on, the hub writes the file directly as before.',
   check_setting: 'Owner settings for how each check is recorded. Dated. Off until the table exists.',

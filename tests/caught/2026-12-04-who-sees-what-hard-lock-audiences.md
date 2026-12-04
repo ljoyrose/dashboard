@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A row for staff, the owner or the platform written to the permissions file would change what a staff code may read | node test in cdhub-write/tests/who-sees-what-save.test.js: no path can append a staff, owner or platform row, or a row for anything but score_view, even straight into the store @regression |
