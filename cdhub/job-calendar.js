@@ -291,7 +291,7 @@
       return '<div class="jcal" data-jcal="' + e(k) + '"><div class="jcal-t"><b>' + e(c.label) + '</b>'
         + (today ? (doneToday ? '<span class="jcal-ok">' + TICK + ' Done today</span>'
           : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (today.state === 'part' ? 'Mark all done' : 'Done today') + '</button>' : '') : '')
-        + '</div><div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
+        + '</div>' + (today && !doneToday && canSave && v.evPick ? v.evPick(k) : '') + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
         + c.cells.map(function (x) {
           if (x.state === 'blank') return '<span class="jd blank"></span>';
           var ph = x.lines.some(function (l) { return (docs[l.id] || []).length; }), vn = c.vetCal && vets[x.iso] ? vets[x.iso].length : 0;
@@ -325,7 +325,7 @@
       out (it keeps its own Done today) and named in skipped. Returns {jobs:[keys], items:[{key, action, fields}], skipped:[labels]}. */
   function needsInput(t) {
     var yes = function (x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); };
-    return yes(t.note_required) || yes(t.asks_item) || yes(t.asks_amount);
+    return yes(t.note_required) || yes(t.asks_item) || yes(t.asks_amount) || /^required$/i.test(String(t.evidence == null ? '' : t.evidence).trim());   // a photo needed: its own Done
   }
   function allDoneToday(v) {
     var out = { jobs: [], items: [], skipped: [] };
