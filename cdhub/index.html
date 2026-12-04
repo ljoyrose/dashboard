@@ -9162,8 +9162,29 @@ var SECTIONS=[['map','Live feed'],['decide','Decide'],['work','Outstanding'],['s
 function label(id){ for(var i=0;i<SECTIONS.length;i++) if(SECTIONS[i][0]===id) return SECTIONS[i][1]; return id; }
 
 function cntPill(n,cls){ return '<span class="cnt'+(String(n).length>2?' wide':'')+(cls?' '+cls:'')+'">'+(n===0||n==='0'?'':n)+'</span>'; }
+/* The save script's switches, from its side-effect-free status (?status=1: names and on/off only, no code, no data).
+   Asked once a page load, again after 5 minutes. switchOn: true/false, null while asking, 'error' when it could not be asked. */
+var SW={list:null,at:0,busy:null,err:false};
+function sinkSwitches(){
+ if(SW.list&&Date.now()-SW.at<300000) return Promise.resolve(SW.list);
+ if(SW.busy) return SW.busy;
+ var u=sinkGet(SINK_URL_KEY);
+ if(!SINK_RE.test(u)) return Promise.resolve(null);   /* no save address yet: not asked, not an error */
+ var ask=fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){
+   if(!j||!Array.isArray(j.switches)) throw new Error('no switches'); SW.list=j.switches; SW.at=Date.now(); SW.err=false; return SW.list; });
+ var wait=new Promise(function(ok,no){ setTimeout(function(){ no(new Error('timeout')); },15000); });
+ SW.busy=Promise.race([ask,wait]).catch(function(){ SW.err=true; return null; }).then(function(x){ SW.busy=null; return x; });
+ return SW.busy; }
+function switchOn(name){
+ if(SW.list&&Date.now()-SW.at<300000){ return SW.list.some(function(s){ return s&&s.name===name&&s.on===true; }); }
+ if(SW.err&&!SW.busy) return 'error';
+ return null; }
+function bbScoreOn(){
+ var on=switchOn('TABLE_ON_score_assessment');
+ if(on===null&&!SW.busy&&SINK_RE.test(sinkGet(SINK_URL_KEY))) sinkSwitches().then(function(){ if(String(SHOWN||'').split('/')[0]==='breed') go(SHOWN,false); });
+ return on; }
 function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
- canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
+ canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */
 function bbSaved(j){ if(!(j&&j.ok&&j.result&&j.result.status==='saved')) throw new Error(sinkMsg(j||{})); return j.result; }
