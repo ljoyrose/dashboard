@@ -90,12 +90,13 @@ function doPost(e) {
     var tSave = Date.now();
     try {
       READ_ONCE_ = {};   // lists the save only reads are opened once (Store.gs READ ONCE PER SAVE)
+      PROP_MEMO_ = {};   // script properties asked once in this save (Auth.gs SCRIPT PROPERTIES READ ONCE PER SAVE)
       store_cacheStart_();   // the cache keys every save needs, in one trip (Store.gs ONE CACHE TRIP, NOT THIRTY)
       var saved = sinkHandle_(req);
       if (saved && typeof saved === 'object') { saved.timing = SAVE_TIMING_; if (AUTH_VIA_CODE_) saved.saved_via = 'code'; }
       visRepairOnce_();   // after a save that worked: the one-off permissions-file repair (Admin.gs); one property read once it has run; never throws
       return jsonOut_({ ok: true, result: saved });
-    } finally { READ_ONCE_ = null; store_cacheEnd_(); lastTiming_(tSave); }
+    } finally { READ_ONCE_ = null; PROP_MEMO_ = null; store_cacheEnd_(); lastTiming_(tSave); }
   } catch (ex) {
     var errOut = errorBody_(ex);
     lastRefusal_(req, errOut);
