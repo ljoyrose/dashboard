@@ -620,7 +620,7 @@
    *  Make main and Remove), shown even with none so a photo can be added. With no save route there is nothing to add with. */
   function galleryPart(v, r) {
     var g = v.gallery ? v.gallery(r.subject_id) : '';
-    return g ? '<div class="bb-gal" data-bb-gallery>' + g + '</div>' : '<p class="bb-pts" data-bb-gallery>Adding photos is not set up yet.</p>';
+    return g ? '<div class="bb-gal" data-bb-gallery>' + g + '</div>' : '<p class="bb-pts" data-bb-gallery>Photos are not set up yet.</p>';
   }
 
   function dueCount(r) {

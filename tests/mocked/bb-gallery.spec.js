@@ -72,7 +72,7 @@ test('the Breed Better animal view shows the dog card Photos below the scores, a
   expect(wide).toBe(true);
 });
 
-test('with no photos the Breed Better animal view still offers Take photo and Choose photo, and with no save route it says adding photos is not set up yet @regression', async ({ page }) => {
+test('with no photos the Breed Better animal view still offers Take photo and Choose photo, and with no save route it says photos are not set up yet @regression', async ({ page }) => {
   await openDog(page, []);
   const g = page.locator('#bbRoot [data-bb-gallery] details.gal');
   await expect(g.locator('> summary')).toHaveText('Photos (0)');
@@ -81,6 +81,6 @@ test('with no photos the Breed Better animal view still offers Take photo and Ch
   await expect(g.locator('[data-gal-choose]')).toBeVisible();
   await expect(g.locator('[data-gal-select]')).toHaveCount(0);
   const plain = await page.evaluate(() => { const v = bbV(); delete v.gallery; return BBHubView.page(v); });
-  expect(plain).toContain('Adding photos is not set up yet.');
+  expect(plain).toContain('Photos are not set up yet.');
   expect(plain).not.toContain('details class="dcs gal"');
 });
