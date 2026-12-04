@@ -987,7 +987,7 @@
     var u = t(v.ownerPage);
     return /^https:\/\//.test(u)
       ? '<a class="bb-dog" href="' + v.esc(u) + '" target="_blank" rel="noopener"><span class="bb-name">Inspector links</span><span class="bb-pts">Make, copy or stop a read-only link (owner page)</span></a>'
-      : '<div class="bb-dog" aria-disabled="true"><span class="bb-name">Inspector links</span><span class="bb-pts">Owner page link not set up yet. Add it in Settings.</span></div>';
+      : '<button type="button" class="bb-dog" data-go="admin/owner-url"><span class="bb-name">Inspector links</span><span class="bb-pts">Owner page link not set up yet. Add it in Settings.</span></button>';
   }
   function moreHtml(v, c) {
     return '<h3 class="bb-h">More</h3>'

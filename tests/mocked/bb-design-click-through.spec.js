@@ -457,5 +457,15 @@ test('Breed Better Calendar counts jump to their lists above the month, and no t
     const dead = (await page.evaluate(`(${U})('#bbRoot', {dead: true})`)).filter((o) => o.rule === 'dead').map((o) => o.el + ' "' + o.text + '"');
     expect(dead, h).toEqual([]);
     await expect(root(page), h).not.toContainText('Nothing here');
+    // "... in Settings" always opens Settings: never plain text
+    const settingsText = await page.evaluate(() => Array.from(document.querySelectorAll('#bbRoot *')).filter((e) => Array.from(e.childNodes).some((n) => n.nodeType === 3 && /in Settings/i.test(n.textContent)))
+      .filter((e) => !e.closest('a[href], button:not([disabled]), [data-go]')).map((e) => e.textContent.trim()));
+    expect(settingsText, h).toEqual([]);
   }
+  // More > Inspector links with no owner page address: opens Settings at the owner page address box
+  await page.goto('cdhub/#/breed/more');
+  const ins = page.locator('#bbRoot [data-go="admin/owner-url"]', { hasText: 'Inspector links' });
+  await ins.click();
+  await expect(page).toHaveURL(/#\/admin/);   // Settings; the box itself is checked in cdhub-admin.spec.js (an owner world)
+  await expect(page.locator('#main h2')).toContainText('Settings');
 });
