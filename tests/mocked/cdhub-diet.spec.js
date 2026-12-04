@@ -110,3 +110,61 @@ test('Remove diet sends a new row with a reason; the line goes and the history k
   await expect(f2.locator('[data-k="diet-row"]').first()).toContainText('Removed');
   await expect(f2.locator('[data-k="diet-row"]')).toHaveCount(2);
 });
+
+// Speed (OV13, 4 Dec 2026: nothing may slow the app). The diet code (diet-card.js, staff/lib/diet.js) and BLD-diet.csv
+// are not on the start path: the hub opens without them, and the first dog card fetches them once. Until they land the
+// card says "Food: loading…", never a blank; a failed load says so with Try again, never a dead end.
+function watch(page) {
+  const urls = [];
+  page.on('request', (r) => urls.push(r.url()));
+  return urls;
+}
+const isCode = (u) => /\/cdhub\/(staff\/lib\/diet|diet-card)\.js$/.test(new URL(u).pathname);
+const readsFile = (urls, id) => urls.filter((u) => u.indexOf('/files/' + encodeURIComponent(id)) >= 0 && !/\/permissions/.test(u));
+
+test('the hub start loads neither the diet code nor BLD-diet.csv; opening a dog card loads both once @regression', async ({ page, guard }) => {
+  await page.clock.setFixedTime(new Date('2026-12-03T09:30:00Z'));
+  put(guard.world, 'BLD-subject.csv', SUBJECT); put(guard.world, 'BLD-subject_status.csv', STATUS);
+  put(guard.world, 'BLD-diet.csv', csv(DIET_HEAD, KIBBLE));
+  put(guard.world, 'BLD-breeding_rule.csv', RULES);
+  const urls = watch(page);
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForLoadState('networkidle');
+  const id = await page.evaluate(() => window._driveIds['BLD-diet.csv']);
+  expect(id, 'the diet file is in the folder').toBeTruthy();
+  expect(urls.filter(isCode), 'no diet code on first open').toEqual([]);
+  expect(readsFile(urls, id), 'BLD-diet.csv not read on first open').toEqual([]);
+  expect(await page.evaluate(() => typeof window.BLDDiet + typeof window.CDDiet + String(DIET.rows))).toBe('undefinedundefinednull');
+  await page.evaluate(() => go('dogs/sub-x1'));
+  const card = page.locator('#rows article.dc');
+  await expect(card.locator('[data-k="diet"]')).toHaveText('Food: Pretend kibble · 120g × 2');
+  expect(urls.filter(isCode).map((u) => new URL(u).pathname.split('/').pop()).sort()).toEqual(['diet-card.js', 'diet.js']);
+  expect(readsFile(urls, id).length, 'BLD-diet.csv read once').toBe(1);
+  await page.evaluate(() => go('map'));
+  await page.evaluate(() => go('dogs/sub-x1'));
+  await expect(card.locator('[data-k="diet"]')).toHaveText('Food: Pretend kibble · 120g × 2');
+  expect(urls.filter(isCode)).toHaveLength(2);
+  expect(readsFile(urls, id)).toHaveLength(1);
+});
+
+test('while the diet code loads the card says Food: loading, and a failed load says so and Try again brings the line @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource: net::ERR_FAILED/);   // the refused diet-card.js: that is the point of this test
+  let hold, fail = true;
+  const held = new Promise((r) => { hold = r; });
+  await page.route(/\/cdhub\/diet-card\.js$/, async (route) => {
+    if (fail) { fail = false; await held; return route.abort(); }
+    return route.continue();
+  });
+  const { card } = await open(page, guard, KIBBLE);
+  await expect(card.locator('[data-diet-wait]')).toHaveText('Food: loading…');
+  hold();
+  const wait = card.locator('[data-diet-wait]');
+  await expect(wait).toContainText('Food could not load.');
+  const again = wait.getByRole('button', { name: 'Try again' });
+  expect((await again.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await again.click();
+  await expect(card.locator('[data-k="diet"]')).toHaveText('Food: Pretend kibble · 120g × 2');
+  await expect(card.locator('[data-diet-wait]')).toHaveCount(0);
+  const f = await amend(card);
+  await expect(f.locator('input[name=food]')).toHaveValue('Pretend kibble');
+});
