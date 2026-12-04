@@ -625,7 +625,9 @@
     var e = v.esc, rows = summary(v).filter(function (r) { return r.sop === name; });
     if (!rows.length) return '';
     return '<div class="sopjobs" data-sopjobs="' + e(name) + '">' + rows.map(function (r) {
-      var state = r.late ? '<span class="pill no">' + r.late + ' late</span>' : r.due ? '<span class="pill w">' + r.due + ' due</span>' : NONE_NOW[r.none_now] ? '<span class="mut" data-none>' + NONE_NOW[r.none_now] + '</span>' : '';
+      /* the count opens the list to fix it (4 Dec 2026: "1 due" and "7 late" were dead ends) */
+      var go = ' type="button" data-goto="[data-sop-record=&quot;' + e(r.key) + '&quot;]" aria-label="' + e((r.late ? r.late + ' late' : r.due + ' due') + ': ' + r.label + ', go to the list') + '"';
+      var state = r.late ? '<button class="pill no"' + go + '>' + r.late + ' late</button>' : r.due ? '<button class="pill w"' + go + '>' + r.due + ' due</button>' : NONE_NOW[r.none_now] ? '<span class="mut" data-none>' + NONE_NOW[r.none_now] + '</span>' : '';
       return '<div class="dcs-row"><b>' + e(r.label) + '</b><span class="mut" data-every>' + e(timing(r)) + '</span><span class="mut">' + e(r.last_done ? 'last ' + v.dmy(r.last_done) : 'not recorded') + '</span>' + state + '</div>' + recordHtml(v, r);
     }).join('') + '</div>';
   }
@@ -637,7 +639,7 @@
       + (shown.length ? shown.map(function (r) {
         return '<div class="dcs-row"><span class="mut">' + e(v.dmy(Due.londonDate(r.at) || String(r.at).slice(0, 10))) + '</span><b>' + e(r.label) + '</b>' + (r.outcome === 'ok' ? '' : '<span class="pill">' + e(OUTCOME[r.outcome] || r.outcome) + '</span>')
           + [r.item, r.amount, r.note, r.by, howLabel(v, r.how, Due.londonDate(r.at) || String(r.at).slice(0, 10)), r.part, r.noTime && showLate(v, Due.londonDate(r.at) || String(r.at).slice(0, 10)) ? 'time not given' : ''].filter(Boolean).map(function (x) { return '<span class="mut">' + e(x) + '</span>'; }).join('')
-          + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e(f.name) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
+          + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
       }).join('') : '<span class="mut">No records</span>') + '</div></details>';
   }
 

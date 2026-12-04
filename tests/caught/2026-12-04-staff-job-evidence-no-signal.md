@@ -1,0 +1,1 @@
+| 4 Dec 2026 | On the staff page a photo for a Done with no signal could not wait for the save and was lost | "Staff jobs: with no signal the Done and its photos wait on the phone, and the photos join the row once it is sent @regression" (tests/mocked/staff-job-evidence.spec.js) |

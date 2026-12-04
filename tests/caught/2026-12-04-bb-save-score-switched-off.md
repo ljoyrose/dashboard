@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better let the owner press Save score while the save script had saving scores switched off, so the press was only turned down (TABLE_OFF) | "Save score is greyed out with a plain reason while saving scores is switched off" (tests/mocked/bb-save-score-switch.spec.js) |
