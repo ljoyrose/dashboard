@@ -10,6 +10,10 @@
 //         style for spacing"); one joined control (buttons with no side lines of their own) is fine
 //   wide  a control, label, picture or table that runs past its card or the screen (3 Dec 2026, the owner: "some are cut off
 //         as too wide"); one inside a box that scrolls sideways is fine, and a fixed bar is measured against the screen
+//   subject a detail, edit or record view (one with its own Back button) must show its subject's name in its largest
+//         heading, marked data-subject (staff/lib/detail-head.js), at least as big and bold (600) as any other heading in
+//         the view; a header marked data-expect-photo (the subject has a main photo) must show it (4 Dec 2026, the owner:
+//         "name of dog is tiny", "Cooper page doesn't even have his photo"). On where asked ({subject: true})
 //   dead  a status chip with a count or a flag (3 late, 1 due, missing, not yet, 2 of 5) that is not a button or link and
 //         sits in none: it must open the place to fix it (4 Dec 2026). On where asked ({dead: true}): CD Hub
 // Screen-reader-only text, hidden things and anything scrolled out of view inside a scroll box are skipped. Inline links in a
@@ -174,6 +178,24 @@ function usabilityInPage(rootSel, opts) {
     if (!shown(el)) return;
     add('dead', el, 'a status chip that opens nothing');
   });
+  // subject (4 Dec 2026): a view with its own Back (a button or link reading just "Back") shows its subject as its largest heading
+  if (opts && opts.subject) {
+    const backs = Array.from(root.querySelectorAll('button, a[href], [role="button"]')).filter((b) => /^back$/i.test((b.innerText || '').replace(/[\u2190<‹]/g, '').trim()) && shown(b));
+    if (backs.length) {
+      const subj = Array.from(root.querySelectorAll('[data-subject]')).filter((e) => shown(e) && (e.innerText || '').trim());
+      const heads = Array.from(root.querySelectorAll('h1, h2, h3, h4')).filter((h) => shown(h) && !h.matches('[data-subject]'));
+      const px = (e) => parseFloat(getComputedStyle(e).fontSize) || 0, wt = (e) => parseInt(getComputedStyle(e).fontWeight, 10) || 400;
+      if (!subj.length) add('subject', backs[0], 'a view with Back and no subject heading');
+      else {
+        const s0 = subj[0], big = heads.filter((h) => px(h) > px(s0));
+        if (big.length) add('subject', s0, 'smaller than ' + name(big[0]) + ' "' + text(big[0]) + '"');
+        if (wt(s0) < 600) add('subject', s0, 'weight ' + wt(s0));
+      }
+    }
+    root.querySelectorAll('[data-subject-head][data-expect-photo]').forEach((h) => {
+      if (shown(h) && !Array.from(h.querySelectorAll('img')).some((i) => shown(i) || i.classList.contains('off'))) add('subject', h, 'its main photo is not shown');
+    });
+  }
   // one line per thing (an element can trip several rules: keep the first per rule)
   const seen = new Set();
   return out.filter((o) => { const k = o.rule + '|' + o.el + '|' + o.text + '|' + o.got; if (seen.has(k)) return false; seen.add(k); return true; });
