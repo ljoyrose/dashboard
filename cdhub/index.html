@@ -3006,7 +3006,7 @@ function showList(key){
  if(!key){ el.innerHTML=''; return; }
  var list=listFor(key);
  var areaName={}; CD.areas.forEach(function(a){ areaName[a.id]=a.code; });
- /* 4 Dec 2026 (usability guard, dead chip): the count of dogs not yet placed opens The round, where they are placed */
+ /* unplaced: the count opens The round (no dead ends) */
  var cnt=key==='unplaced'&&list.length?'<a class="cnt'+(String(list.length).length>2?' wide':'')+'" href="#/round" aria-label="'+list.length+' not yet placed: place them on The round">'+list.length+'</a>':cntPill(list.length);
  var h='<div class="card"><h4>'+esc(capFirst(LISTNAME[key]||key))+cnt+'</h4>'
   +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>dog</th><th>age</th><th>sex</th><th>status</th><th>colour</th><th>where (location)</th><th></th></tr></thead><tbody>';
@@ -8228,7 +8228,11 @@ document.addEventListener('click',function(ev){
  var all=ev.target.closest&&ev.target.closest('[data-job-all]');
  if(all){
   var host=all.closest('[data-job-pick]');
-  if(host) Array.prototype.forEach.call(host.querySelectorAll('[data-job-tick]'),function(el){ if(el.getAttribute('data-done')==='1') return; el.checked=true; });
+  /* Select all ticks every one shown, due or not (owner 4 Dec 2026: on a 6-weekly job most dogs are not due, and it ticked
+     nothing). The ones not due yet are said in one quiet line under the list. */
+  if(host){ var early=0; Array.prototype.forEach.call(host.querySelectorAll('[data-job-tick]'),function(el){ if(el.getAttribute('data-done')==='1') early++; el.checked=true; });
+   var note=host.querySelector('[data-job-all-note]'); if(!note){ note=document.createElement('p'); note.className='mut'; note.setAttribute('data-job-all-note',''); var fr=host.querySelector('.frow'); host.insertBefore(note,fr||null); }
+   note.textContent=early?early+' not due yet \u2013 ticked anyway.':''; note.hidden=!early; }
   delete SAVE_MEM['job:'+(all.getAttribute('data-job-all')||'')];
   return;
  }

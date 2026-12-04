@@ -1281,6 +1281,46 @@ var TABLES = {
     }
   },
 
+  // ---------------------------------------------------------------- an animal's own status (Breed Better, 4 Dec 2026)
+  // The animal's status everywhere (Active, Sold, Collected …), changed from Breed Better's result form. OWNER ONLY, append
+  // only: a change is a new dated row; an end is to_date + end_reason; no row is ever edited or removed (APPEND_ONLY_FILES_).
+  // The status words are hers: a row may only use a state her rows already hold. Live columns kept in their order; set_by,
+  // set_on (UTC) and end_reason follow. subject_create writes the first Active row (Dogcard.gs). Switch TABLE_ON_subject_status, OFF.
+  subject_status: {
+    key: 'subject_status',
+    file: 'BLD-subject_status.csv',
+    idPrefix: 'sst',
+    columns: ['id', 'tenant_id', 'subject_id', 'state', 'from_date', 'to_date', 'reason', 'end_reason', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id: { type: 'ref', lookup: 'subject', required: true },
+      state:      { type: 'text', max: 40, required: true },
+      from_date:  { type: 'date', required: true },
+      to_date:    { type: 'date' },
+      reason:     { type: 'text' },
+      end_reason: { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (!errors.to_date && row.to_date && !row.end_reason) errors.end_reason = 'Say why it ends.';
+    },
+    checkAgainst: function (row, records, errors) {
+      var words = {};
+      records.forEach(function (r) { var w = String(r.state || '').trim(); if (w) words[w.toLowerCase()] = w; });
+      var w = String(row.state || '').trim().toLowerCase();
+      if (!errors.state && !words[w]) errors.state = 'Pick a status from the list.';
+      else if (!errors.state) row.state = words[w];   /* her own spelling */
+    }
+  },
+
   // ---------------------------------------------------------------- readings
   // 14 Nov 2026 (READINGS = B; TEMPS plan AA_TEMPS_2026-11-14-0033 §1; ITEMS item tests): ONE record for any
   // measured value. What is measured is an owner row (BLD-reading_kinds: label, unit); limits are dated owner rows
@@ -2673,7 +2713,7 @@ var VIS_NEVER_AUDIENCE_ = ['aud-staff', 'aud-admin', 'aud-platform'];
 /* HARD LOCK (overseer ruling A, 4 Dec 2026), not switch-dependent: the permissions file is append-only for every path.
    No edit, archive, delete or replace of any row, ever; and an appended row must be a score_view row for an outside
    viewer. A staff, owner or platform row (they decide what a staff code may read) can never be written by the script. */
-var APPEND_ONLY_FILES_ = ['BLD-field_visibility.csv'];
+var APPEND_ONLY_FILES_ = ['BLD-field_visibility.csv', 'BLD-subject_status.csv'];
 function appendOnly_(title) { return APPEND_ONLY_FILES_.indexOf(String(title || '')) >= 0; }
 function visRowRefused_(title, header, values) {
   if (String(title || '') !== 'BLD-field_visibility.csv') return false;

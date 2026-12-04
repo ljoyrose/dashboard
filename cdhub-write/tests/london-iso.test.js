@@ -46,3 +46,43 @@ test('another time zone, or a year outside the rule, still asks Utilities', () =
   env.ctx.store_isoOf_(new Date(Date.UTC(1990, 5, 1)));
   assert.equal(calls, 1);
 });
+
+// 4 Dec 2026 (live 1.5.22: temperature saves 12-32 s, in_convert 5.7-23 s, holding the lock). BLD.TZ is worked out from the
+// tenant's locale row, and each read of it asked the script properties for the tenant. store_isoOf_ checks BLD.TZ for
+// every date cell, so a temperature save made about 600 slow property calls. Today's zone is now kept for a minute.
+test('turning 600 sheet dates into London text asks the script properties at most once, not once per date @regression', () => {
+  const env = standardEnv();
+  let reads = 0;
+  const realGet = env.ctx.PropertiesService.getScriptProperties;
+  env.ctx.PropertiesService.getScriptProperties = () => { const p = realGet(); return { getProperty: (k) => { reads++; return p.getProperty(k); }, setProperty: p.setProperty }; };
+  env.ctx.tzForget_();
+  const start = Date.UTC(2026, 11, 3, 14, 0, 0);
+  for (let i = 0; i < 600; i++) env.ctx.store_isoOf_(new Date(start - i * 3600000));
+  assert.ok(reads <= 1, 'property reads for 600 dates: ' + reads);
+});
+test('the kept zone follows a locale change at once and is worked out again after a minute or on a new day', () => {
+  const env = standardEnv();
+  env.ctx.tzForget_();
+  assert.equal(env.ctx.BLD.TZ, env.ctx.tzOn_());
+  let calls = 0;
+  const realOn = env.ctx.tzOn_;
+  env.ctx.tzOn_ = function () { calls++; return realOn.apply(this, arguments); };
+  env.ctx.BLD.TZ; env.ctx.BLD.TZ;
+  assert.equal(calls, 0, 'kept within the minute');
+  env.nowMs += 61000; env.ctx.BLD.TZ;
+  assert.equal(calls, 1, 'asked again after a minute');
+  env.ctx.tzForget_(); env.ctx.BLD.TZ;
+  assert.equal(calls, 2, 'asked again at once after the locale is forgotten');
+});
+test('with the zone kept, every second around each clock change gives the same London text, from one property read', () => {
+  const env = standardEnv();
+  let reads = 0;
+  const realGet = env.ctx.PropertiesService.getScriptProperties;
+  env.ctx.PropertiesService.getScriptProperties = () => { const p = realGet(); return { getProperty: (k) => { reads++; return p.getProperty(k); }, setProperty: p.setProperty }; };
+  env.ctx.tzForget_();
+  const iso = (ms) => env.ctx.store_isoOf_(new Date(ms));
+  [Date.UTC(2026, 2, 29, 1), Date.UTC(2026, 9, 25, 1), Date.UTC(2027, 2, 28, 1), Date.UTC(2027, 9, 31, 1)].forEach((c) => {
+    for (let ms = c - 3600000; ms <= c + 3600000; ms += 1000) assert.equal(iso(ms), londonIso(ms), new Date(ms).toISOString());
+  });
+  assert.ok(reads <= 1, 'property reads: ' + reads);
+});

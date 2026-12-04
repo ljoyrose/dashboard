@@ -10,7 +10,7 @@ test('Data checks show only the problems: all pass is one line with the right co
   const draw = (fail) => page.evaluate((f) => {
     const list = ['dob', 'chip', 'cabin', 'litters', 'tables'].map((k) => ({ k, ok: k !== f, msg: k === f ? 'needs a look' : 'fine' }));
     window.checks = () => list;
-    let host = document.getElementById('zz-ck'); if (!host) { host = document.createElement('div'); host.id = 'zz-ck'; document.getElementById('main').prepend(host); }
+    let host = document.getElementById('zz-ck'); if (!host) { host = document.createElement('div'); host.id = 'zz-ck'; document.body.prepend(host); }   // outside #main: the hub redraws #main after loading
     host.innerHTML = checksCard();
   }, fail);
   await draw('');
