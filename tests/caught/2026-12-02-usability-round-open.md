@@ -1,0 +1,1 @@
+| 2 Dec 2026 | On a folding phone's inner screen (600px) the Amend boxes were 38px wide and Empty was squeezed to 43px: The round's open states were never checked | "The round open, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: Amend open, the photo box open, nothing too small, nothing on top of anything" (tests/mocked/cdhub-usability-round.spec.js) |

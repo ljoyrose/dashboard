@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A dog's daily job history had no year view on the card | "Year view shows the job a year at a time; a month opens that month; Month opens this month" (tests/mocked/cdhub-dog-card-job-groups.spec.js) |

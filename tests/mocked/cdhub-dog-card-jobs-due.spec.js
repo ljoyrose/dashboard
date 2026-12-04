@@ -48,9 +48,10 @@ test('a dog with no grooming record shows Full groom as due with Done; the daily
   await expect(groom.getByRole('button', { name: 'Done: Full groom' })).toBeVisible();
   await expect(due.locator('[data-ddue="microchip_check"] [data-ddue-state]')).toHaveText('Late by 35 days');   // a breeding dog: checked 400 days ago, every 365
   await expect(due.locator('[data-ddue="weight_condition"]')).toHaveCount(0);   // weighed 3 days ago, every 28 days: not due
-  const daily = c.locator('[data-k="daily"]');
-  await expect(daily.locator('.dday-line')).toHaveCount(1);
-  await expect(daily.locator('.dday-line')).toContainText('Present');
+  // the approved grouped card (2 Dec 2026): the Every day group lists daily jobs only
+  const daily = c.locator('details.dj-grp[data-dj-grp="Daily checks"]');
+  await expect(daily.locator('.dj-daily')).toHaveCount(1);
+  await expect(daily.locator('.dj-daily')).toContainText('Present');
   await expect(daily).not.toContainText('Microchip');
   await expect(daily).not.toContainText('Weight');
   const b = await groom.getByRole('button', { name: 'Done: Full groom' }).boundingBox();
@@ -75,7 +76,7 @@ test('Done on the dog card sends one check_log add with the exact fields, and th
   expect(f.happened_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   const due = page.locator('#rows article.dc[data-dog="sub-j1"] [data-k="due"]');
   await expect(due.locator('[data-ddue="grooming"]')).toHaveCount(0);
-  await expect(due.locator('[data-ddue-msg]')).toContainText(/Full groom: Saved \d\d:\d\d/);
+  await expect(due.locator('[data-djob="grooming"] [data-ddue-rmsg]')).toContainText(/Saved \d\d:\d\d/);   // at the job's row (3 Dec 2026)
 });
 
 test('a weight job needs its amount before Done; the amount is sent @regression', async ({ page, guard }) => {
@@ -88,11 +89,11 @@ test('a weight job needs its amount before Done; the amount is sent @regression'
   const c = await card(page, 'sub-j2');
   const wt = c.locator('[data-ddue="weight_condition"]');
   await expect(wt.locator('[data-ddue-state]')).toHaveText('Never recorded, due since 29 Jan 2020');   // never weighed: counted from the job start (#1045), over 60 days late
-  await wt.getByRole('button', { name: 'Done: Weight and condition' }).click();
-  await expect(c.locator('[data-ddue-msg]')).toContainText('type the amount first. Nothing was sent.');
+  await wt.getByRole('button', { name: 'Add kg: Weight and condition' }).click();   // the approved card: "Add kg" (2 Dec 2026)
+  await expect(wt.locator('[data-ddue-rmsg]')).toContainText('Type the amount first. Nothing was sent.');   // next to the button (3 Dec 2026)
   expect(bodies).toHaveLength(0);
   await wt.getByRole('textbox', { name: 'Amount (kg): Weight and condition' }).fill('13,4');
-  await wt.getByRole('button', { name: 'Done: Weight and condition' }).click();
+  await wt.getByRole('button', { name: 'Add kg: Weight and condition' }).click();
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0].fields).toMatchObject({ check_type_id: 'ct-wt', subject_id: 'sub-j2', outcome: 'ok', how_recorded: 'tapped', amount: '13.4' });
 });

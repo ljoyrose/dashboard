@@ -478,6 +478,12 @@
    */
   var STILL_TILTS = [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10], STILL_NEED = AGREE;
   function readThermoGray(gray, W, H) {
+    // FLAT FIRST (2 Dec 2026: a blank picture went through every tilt of every crop, about 4s more to say "not read").
+    // A box's contrast (its standard deviation) is at most half the picture's range, so a range under 16 can never reach
+    // readBox's contrast of 8: nothing readable is turned away here, it is only said sooner (the tilts are skipped).
+    var lo = 255, hi = 0;
+    for (var k = 0; k < gray.length; k++) { var gv = gray[k]; if (gv < lo) lo = gv; if (gv > hi) hi = gv; }
+    if (hi - lo < 16) return { max: null, min: null, confidence: 0, reason: 'too dark or too flat', debug: whyNot(gray, W, H, {}) };   // the same support line as any picture not read (tilt 0 only: cheap)
     // every tilt is read; the pair must come up at 3 tilts and no other pair at 2 (measured 29 Nov 2026 on 336 drawn
     // screens: needing only 2 agreeing tilts gave 8 wrong pairs, a dot or minus lost the same way at several angles; 3 gave none)
     var count = {}, sure = {}, first = null;

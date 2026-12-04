@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A kept Present tap waited 22 minutes on the owner's phone: each automatic send first looked up to 20 old entries in the records, one read after another, before today's entry went | "a kept Present tap is sent before old entries are looked up" (tests/mocked/cdhub-never-lose.spec.js) |

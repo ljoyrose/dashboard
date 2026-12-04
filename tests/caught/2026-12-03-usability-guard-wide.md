@@ -1,0 +1,1 @@
+| 3 Dec 2026 | Boxes and buttons could run past their card (a long name in Choose a dog, 280px) and no guard saw it | "usability guard: a box past its card is found as too wide; a scrolling table and a fixed bar are not @regression" (tests/mocked/usability-guard-wide.spec.js) |

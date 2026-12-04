@@ -159,7 +159,7 @@ test('every staff proof spot offers Take photo and Choose photo or PDF: a Done, 
   const groom = page.locator('[data-job="groom"]');
   await offersBoth(groom.locator('[data-ev-photo]'));
   await groom.locator('[data-ev-photo] input[type=file]').setInputFiles({ name: 'certificate.pdf', mimeType: 'application/pdf', buffer: PDF });
-  await expect(groom.getByText('✓ Photo kept with the record.')).toBeVisible();
+  await expect(groom.getByText('✓ File kept with the record.')).toBeVisible();
   const fa = sent.find((b) => b.action === 'file_add');
   expect(fa.fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'groom.pdf' });
   expect(fa.fields.data_base64).toBe(PDF.toString('base64'));
@@ -218,6 +218,6 @@ test('a staff proof spot follows the Settings file rows: a Word file is offered 
   expect(sent.map((b) => b.action)).toEqual(['add']);
   // a small Word file: kept as it is
   await box.locator('input[type=file]').setInputFiles({ name: 'note.docx', mimeType: DOCX, buffer: Buffer.from('PK pretend word file') });
-  await expect(box.getByText('✓ Photo kept with the record.')).toBeVisible();
+  await expect(box.getByText('✓ File kept with the record.')).toBeVisible();
   expect(sent.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'upload', mime: DOCX });
 });

@@ -1,0 +1,1 @@
+| 3 Dec 2026 | Areas other places were tall cards each, and a place that takes no dogs could say Limit by age | "Areas: other places are one table row each (place, AM, PM, Add reading) and say no Limit by age where no dogs go @regression" (tests/mocked/cdhub-areas-layout.spec.js) |

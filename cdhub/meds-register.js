@@ -15,6 +15,7 @@
   else root.BLDMedsRegister = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
   var MedRows = (typeof module === 'object' && module.exports) ? require('./meds-rows.js') : ((typeof self !== 'undefined' && self.BLDMedRows) || {});
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
 
@@ -61,7 +62,7 @@
       .replace(/\s{2,}/g, ' ').replace(/^[\s.,;:·|]+|[\s,;:·|]+$/g, '').trim();
   }
   /* Who did it: a name. A visitor's record says visit:<link id>; that prints as "Visitor (shared link)". */
-  function who(s) { s = str(s); return /^visit:/i.test(s) ? 'Visitor (shared link)' : clean(s); }
+  function who(s) { s = str(s); return /^visit:/i.test(s) ? 'Visitor (shared link)' : Plain.plain(clean(s)); }
 
   function pick(r, cols) { for (var i = 0; i < cols.length; i++) { var v = str(r[cols[i]]); if (v) return v; } return ''; }
 
@@ -182,10 +183,10 @@
   function cell(line, key, iso) {
     if (key === 'date') return line.date ? (iso ? line.date : ymd(line.date)) : NR;
     if (key === 'dog') return line.dog || (line.sid ? 'Dog not on the current list' : NR);
-    if (key === 'note') return line.note || '';
+    if (key === 'note') return Plain.plain(line.note || '');
     if (key === 'time' && line.noTime) return '';
     var v = line[key] || '';
-    if (v) return v;
+    if (v) return Plain.plain(v);
     return REQUIRED[key] ? NR : '';
   }
 
@@ -200,7 +201,7 @@
 
   /* CSV: quoted when needed; a cell starting = + - @ is prefixed with ' so a spreadsheet does not run it. */
   function csvCell(v) {
-    v = String(v == null ? '' : v);
+    v = Plain.plain(v);
     if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
     return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
@@ -222,21 +223,21 @@
     return '﻿' + out.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
   }
 
-  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function esc(s) { return String(Plain.plain(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   /* One month is one A4 landscape sheet, shrunk to fit (the temperature history rule). A year is one sheet per month. */
   function sheetHtml(head, lines, ym) {
-    var g = gaps(lines), gk = COLUMNS.map(function (c) { return c[0]; }).filter(function (k) { return g[k]; });
+    if (!lines || !lines.length) return '';
+    var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
+    var g = gaps(lines), gk = cols.map(function (c) { return c[0]; }).filter(function (k) { return g[k]; });
     var title = 'Medicines register · ' + monthWords(ym || head.month);
-    var body = lines.length
-      ? '<table><thead><tr>' + COLUMNS.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
-        + lines.map(function (l) {
-          return '<tr>' + COLUMNS.map(function (c) {
-            var v = cell(l, c[0]);
-            return '<td' + (v === NR ? ' class="nr"' : '') + '>' + esc(v) + '</td>';
-          }).join('') + '</tr>';
-        }).join('') + '</tbody></table>'
-      : '<p>No records this month.</p>';
+    var body = '<table><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
+      + lines.map(function (l) {
+        return '<tr>' + cols.map(function (c) {
+          var v = cell(l, c[0]);
+          return '<td' + (v === NR ? ' class="nr"' : '') + '>' + esc(v) + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table>';
     var kennel = str(head.kennel);
     return '<section class="meds-sheet" data-meds-month="' + esc(ym || head.month) + '">'
       + '<h1>' + esc(title) + '</h1>'

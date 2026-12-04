@@ -5,6 +5,7 @@ const path = require('path');
 const { test, expect } = require('../support/test');
 const { tabClick } = require('../support/tabs');
 const { IDS } = require('../support/world');
+const Y = require('../../cdhub/yearly-print.js');
 
 const signIn = async (page) => {
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -65,7 +66,7 @@ test('one month of health checks prints a grid, a sparse type prints a list, and
   await page.locator('input[name="ypType"][value="check:parasites"]').check();
   await page.locator('#ypMonth').selectOption('1');
   await page.locator('#ypPrint').click();
-  await expect(page.locator('#ypReport [data-layout="list"]')).toContainText('Spring dose');
+  await expect(page.locator('#ypReport [data-layout="list"]')).not.toContainText('Spring dose');
   await expect(page.locator('#ypReport [data-layout="list"]')).toContainText('February 2026');
 
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#ypCsv').click()]);
@@ -76,36 +77,33 @@ test('one month of health checks prints a grid, a sparse type prints a list, and
   expect(csv).toContain('Spring dose');
 });
 
-test('declaration print keeps months with rows and leaves guidance notes off', async ({ page, guard }) => {
+test('a yearly print leaves out declarations, empty months and notes', async ({ page, guard }) => {
   setFile(guard.world, 'BLD-declaration.csv',
-    'id,tenant_id,declaration_key,declared_on,outcome,recorded_by,note,text,source_text\n'
-    + 'r1,t,sample.one,2026-02-02,done,User,A DECLARATION IS NEVER EDITED. INTERVAL DELIBERATELY LEFT EMPTY.,INTERNAL GUIDANCE TEXT,specification note\n'
-    + 'r2,t,sample.two,2026-02-03,done,User,short remark,,\n');
+    'id,tenant_id,declaration_key,declared_on,outcome,recorded_by,note,text\n'
+    + 'r1,t,sample.one,2026-02-02,done,User,A DECLARATION IS NEVER EDITED,,\n');
+  setFile(guard.world, 'BLD-weight.csv',
+    'id,subject_id,performed_on,weight_kg,unit,note\n'
+    + 'w1,sub-test-dog-1,2026-02-05,12,kg,steady remark\n');
   await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
   await page.goto('cdhub/#/yearly');
   await signIn(page);
   await expect(page.locator('#ypMonth')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('input[name="ypType"][value="declaration"]')).toHaveCount(0);
   await page.locator('#ypNone').click();
   await page.locator('#ypPeriod').selectOption('year');
   await page.locator('#ypYear').selectOption('2026');
-  await page.locator('input[name="ypType"][value="declaration"]').check();
+  await page.locator('input[name="ypType"][value="weight"]').check();
   await page.locator('#ypPrint').click();
   await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
   const pages = page.locator('#ypReport [data-yp-page]');
   await expect(pages).toHaveCount(1);
   await expect(pages).toHaveAttribute('data-month', '2026-02');
-  await expect(pages).toHaveAttribute('data-yp-id', 'declaration');
-  await expect(pages).toContainText('Sample one');
-  await expect(pages).toContainText('User');
-  await expect(pages).toContainText('done');
-  await expect(pages).toContainText('short remark');
   await expect(pages).toContainText('Checked by');
   await expect(pages).toContainText('Signed');
+  await expect(pages).not.toContainText('steady remark');
   await expect(pages).not.toContainText('No records');
-  await expect(pages).not.toContainText('NEVER EDITED');
-  await expect(pages).not.toContainText('DELIBERATELY');
-  await expect(pages).not.toContainText('INTERNAL GUIDANCE');
-  await expect(pages).not.toContainText('specification');
+  await expect(pages).not.toContainText('Declarations');
+  await expect(pages.locator('th', { hasText: 'Note' })).toHaveCount(0);
 });
 
 test('screenshots: a health-check month, a sparse month, and a medicines month', async ({ page }) => {
@@ -224,7 +222,7 @@ test('an empty medicines month says no records and optional fields stay blank @r
   expect(MedsReg.cell(line, 'batch')).toBe('');
   expect(MedsReg.cell(line, 'expiry')).toBe('');
   const html = MedsReg.toHtml({ kennel: '', month: '2026-03', printed: '1 Mar 2026' }, []);
-  expect(html).toContain('No records this month.');
+  expect(html).not.toContain('No records this month.');
   expect(html).not.toContain('Kennel not recorded');
   expect(html).not.toContain('not recorded</span>');
 });
@@ -375,4 +373,10 @@ test('the yearly print page loads with no console errors @regression', async ({ 
   await expect(page.locator('h2').first()).toHaveText('Yearly print');
   await expect(page.locator('#ypPrint')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('yearly who leaves off an authorship suffix and keeps a visitor label', () => {
+  expect(Y.who('Sample Person (written by Tool)')).toBe('Sample Person');
+  expect(Y.who('Sample Person (via Tool)')).toBe('Sample Person');
+  expect(Y.who('visit:lnk-1')).toBe('Visitor (shared link)');
 });

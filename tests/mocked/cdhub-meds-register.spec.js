@@ -5,6 +5,7 @@ const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
 const { tabClick } = require('../support/tabs');
 const R = require('../../cdhub/meds-register.js');
+const Done = require('../../cdhub/staff/lib/done-state.js');
 
 const signIn = async (page) => {
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -126,12 +127,13 @@ test.describe('Medicines register: the rules', () => {
     const html = R.toHtml({ kennel: 'Sample <Kennel>', month: '2026-02', printed: '21 Nov 2026 10:00', named: 'Owner A' }, lines);
     expect(html).toContain('<title>Medicines register · February 2026</title>');
     expect(html).toContain('Sample &lt;Kennel&gt;');
-    R.COLUMNS.forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
+    R.COLUMNS.filter((c) => c[0] !== 'note').forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
+    expect(html).not.toContain('<th scope="col">Note</th>');
     expect(html).not.toContain('Batch 3 of 3');
     expect(html).not.toContain('Recorded in');
     expect(html).not.toContain('dog card');
     expect(html).toContain('Owner A');
-    expect(R.toHtml({ kennel: 'K', month: '2026-05', printed: '' }, [])).toContain('No records this month.');
+    expect(R.toHtml({ kennel: 'K', month: '2026-05', printed: '' }, [])).not.toContain('No records this month.');
   });
 });
 
@@ -269,9 +271,8 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await card.locator('#medsMonth').selectOption('2026-04');
     await page.waitForFunction(() => !!window.BLDMedsRegister);   // fetched when Compliance opens
     const [pop] = await Promise.all([context.waitForEvent('page'), card.locator('#medsPrint').click()]);
-    await expect(pop.locator('h1')).toHaveText('Medicines register · April 2026');
-    await expect(pop.locator('body')).toContainText('No records this month.');
-    await expect(pop.locator('.meta').first()).toContainText('Entries: 0');
+    await expect(pop.locator('h1')).toHaveCount(0);
+    await expect(pop.locator('body')).not.toContainText('No records this month.');
     await pop.close();
     const [dl] = await Promise.all([page.waitForEvent('download'), card.locator('#medsCsv').click()]);
     const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^\ufeff/, '').trim().split('\r\n');
@@ -289,7 +290,8 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await expect(page.locator('#medsMonth option')).toHaveText([label(now, 0)]);
     await page.waitForFunction(() => !!window.BLDMedsRegister);   // fetched when Compliance opens
     const [pop] = await Promise.all([context.waitForEvent('page'), page.locator('#medsPrint').click()]);
-    await expect(pop.locator('body')).toContainText('No records this month.');
+    await expect(pop.locator('body')).not.toContainText('No records this month.');
+    await expect(pop.locator('h1')).toHaveCount(0);
     await pop.close();
   });
 
@@ -319,6 +321,28 @@ test('a parasite dose joins the medicines register once, and a vet procedure dru
   expect(lines.map((l) => l.id)).toEqual(['clg-par-1', 'dsp-same']);
   expect(R.cell(lines[0], 'note')).not.toMatch(/backfill/i);
   expect(R.toHtml({ kennel: 'Sample Kennel', month: '2026-11', printed: '25 Nov 2026' }, lines)).not.toMatch(/Propofol|backfill/i);
+});
+
+test('a parenthesised authorship suffix is left off the medicines print, the CSV and the name', () => {
+  const [named, visit] = R.build([
+    { id: 's', subject_id: 'sub-test-dog-1', given_on: '2026-02-03', product: 'Med C', dose_volume: '1 tablet', given_by: 'Sample Person (written by Tool)', note: 'with food (imported by Tool) (via Tool)' },
+    { id: 'v', subject_id: 'sub-test-dog-1', given_on: '2026-02-04', product: 'Med C', dose_volume: '1 tablet', given_by: 'visit:lnk-1' }
+  ], { month: '2026-02', dog });
+  expect(named.given_by).toBe('Sample Person');
+  expect(R.cell(named, 'note')).toBe('with food');
+  expect(visit.given_by).toBe('Visitor (shared link)');
+  const head = { kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' };
+  const html = R.toHtml(head, [named, visit]);
+  const csv = R.toCsv(head, [named, visit]);
+  expect(html).toContain('Sample Person');
+  expect(html).toContain('Visitor (shared link)');
+  expect(html).not.toMatch(/written by|imported by|\(via /);
+  expect(csv).not.toMatch(/written by|imported by|\(via /);
+  expect(csv).toContain('Sample Person');
+  const words = Done.text({ outcome: 'ok', at: '2026-02-03T12:00:00Z', who: 'Sample Person (entered by Tool)', extra: 'board (via Tool)' });
+  expect(words).toContain('Sample Person');
+  expect(words).not.toMatch(/entered by|\(via /);
+  expect(Done.by({ ok: true, who: 'Sample Person (imported by Tool)', at: '2026-02-03T12:00:00Z' })).not.toMatch(/imported by/);
 });
 
 test('the medicines register does not show where it was recorded, and a blank name is the default name @regression', () => {
@@ -396,4 +420,38 @@ test('medicines register: Show lists the month on screen, a dog opens its card, 
   await card.locator('#medsMonth').selectOption('2026-02');
   await lines.nth(1).locator('a[data-meds-dog]').click();
   await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-1/);
+});
+
+test('medicines print, CSV and the dog card leave off an authorship suffix', async ({ page, guard, context }) => {
+  setFile(guard.world, 'BLD-dispense.csv', [
+    'id,tenant_id,subject_id,given_on,product,dose_volume,given_by,note',
+    'dsp-s,ten-test,sub-test-dog-1,2026-02-03,Med C,1 tablet,Sample Person (written by Tool),with food (imported by Tool)'
+  ].join('\n') + '\n');
+  await page.goto('cdhub/');
+  await signIn(page);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  const card = page.locator('#compMeds');
+  await card.locator('#medsMonth').selectOption('2026-02');
+  await card.locator('#medsShow').click();
+  const line = card.locator('[data-meds-lines] li');
+  await expect(line).toContainText('Sample Person');
+  await expect(line).not.toContainText('written by');
+  await page.waitForFunction(() => !!window.BLDMedsRegister);
+  const [pop] = await Promise.all([context.waitForEvent('page'), card.locator('#medsPrint').click()]);
+  await expect(pop.locator('body')).toContainText('Sample Person');
+  await expect(pop.locator('body')).not.toContainText('written by');
+  await expect(pop.locator('body')).not.toContainText('imported by');
+  await pop.close();
+  const [dl] = await Promise.all([page.waitForEvent('download'), card.locator('#medsCsv').click()]);
+  const csv = fs.readFileSync(await dl.path(), 'utf8');
+  expect(csv).toContain('Sample Person');
+  expect(csv).toContain('with food');
+  expect(csv).not.toMatch(/written by|imported by/);
+  await line.locator('a[data-meds-dog]').click();
+  await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-1/);
+  const dose = page.locator('[data-k="dose"]');
+  await expect(dose).toContainText('Sample Person');
+  await expect(dose).toContainText('with food');
+  await expect(dose).not.toContainText('written by');
+  await expect(dose).not.toContainText('imported by');
 });

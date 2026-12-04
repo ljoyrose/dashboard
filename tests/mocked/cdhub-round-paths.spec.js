@@ -165,7 +165,7 @@ test.describe('CD Hub: The round controls', () => {
     const savedMin = page.locator('.tmin[data-area="area-1"][data-slot="am"]');
     await savedMin.fill('11.0');
     await savedMin.blur();
-    await expect(page.locator('.tmsg[data-area="area-1"][data-slot="am"]')).toContainText('already saved');
+    await expect(page.locator('.tmsg[data-area="area-1"][data-slot="am"]')).toContainText('Saved. Amend to correct it (the original is kept).');   // signed in as the owner
 
     await page.locator('#rdate').fill('2026-11-11');
     await page.locator('#rdate').dispatchEvent('change');

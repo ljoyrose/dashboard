@@ -1,0 +1,3 @@
+id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by
+brl-starter-file-types,ten-REPLACE-ME,file.types,image/jpeg|image/png|image/heic|application/pdf|text/csv,2026-01-01,Starter row for a new install,Photos and PDFs and CSV spreadsheets (a medicines import keeps its CSV as proof); add Word or Excel types if wanted,,
+brl-starter-file-max-bytes,ten-REPLACE-ME,file.max_bytes,10485760,2026-01-01,Starter row for a new install,10 MB per file,,

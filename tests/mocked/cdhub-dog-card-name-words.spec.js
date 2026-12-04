@@ -1,5 +1,5 @@
 // The dog name on a computer with three, four and five cards a row (2 Dec 2026): five a row left the name 18px beside
-// Amend and broke it mid-word ("Do / g A"). Now words wrap whole and Amend drops under the name when there is no room;
+// Amend and broke it mid-word ("Do / g A"). Now words wrap whole and Amend stays at the right of the name row under 1024px (3 Dec 2026);
 // a single word longer than the line ends in an ellipsis with the whole name as its title. Invented dogs only.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { csv, put } = require('../support/dog-photo-world');

@@ -26,18 +26,55 @@ test('a file found by name is remembered: the second lookup does not search the 
   assert.equal(searches(), 1);
 });
 
-test('a remembered file that was renamed or binned is not used: the folder is searched again', () => {
+test('a remembered file that was renamed or binned is not used once its trusted window ends: the folder is searched again', () => {
   const env = standardEnv();
   const searches = counting(env);
   const first = env.ctx.store_findOne_(T);
   const f = env.file(T)[0];
   f.title = 'zz_' + T;                                   // renamed away
+  delete env.cache['filetrust:' + T];                    // (3 Dec 2026: a checked file is trusted for 10 minutes; the window has ended)
   assert.equal(env.ctx.store_findOne_(T), null);
   assert.equal(searches(), 2);
   f.title = T; f.trashed = true;                         // back under the name, but in the bin
+  delete env.cache['filetrust:' + T];
   env.ctx.store_findOne_(T);
   assert.equal(searches(), 3);
   assert.ok(first);
+});
+
+// 2 Dec 2026 (live V31): finding files still took 1.5-3 s of every reading save and 15.7 s (10 folder searches) on a cold
+// job-log save. A found id was kept 5 minutes only, so the 4-hourly warm-up could not keep it, and each step checked it again.
+function ttls(env) {
+  const got = {};
+  const orig = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => { const c = orig(); const put = c.put; c.put = (k, v, s) => { got[k] = s; return put(k, v, s); }; return c; };
+  return got;
+}
+test('a title with no file is searched for again on the next save, so a file added by hand works at once', () => {
+  const env = standardEnv();
+  const searches = counting(env);
+  assert.equal(env.ctx.store_findOne_('BLD-not-here.csv'), null);
+  assert.equal(env.ctx.store_findOne_('BLD-not-here.csv'), null);
+  assert.equal(searches(), 2);
+});
+test('a found file id is kept for 6 hours, so the 4-hourly warm-up keeps it current @regression', () => {
+  const env = standardEnv();
+  const ttl = ttls(env);
+  assert.ok(env.ctx.store_findOne_(T));
+  assert.equal(ttl['fileid:' + T], 21600);
+});
+test('within one save a file is checked once, however many steps ask for it', () => {
+  const env = standardEnv();
+  env.ctx.store_findOne_(T);                              // remembered from an earlier save
+  delete env.cache['filetrust:' + T];                     // and its trusted window has ended, so this save checks it
+  let opens = 0;
+  const orig = env.ctx.DriveApp.getFileById;
+  env.ctx.DriveApp.getFileById = (id) => { opens++; return orig(id); };
+  env.ctx.READ_ONCE_ = {};
+  const a = env.ctx.store_findOne_(T), b = env.ctx.store_findOne_(T), c = env.ctx.store_findOne_(T);
+  env.ctx.READ_ONCE_ = null;
+  assert.equal(opens, 1);
+  assert.ok(a === b && b === c);
 });
 
 test('two files with one name are still refused when the folder is searched', () => {
@@ -141,4 +178,101 @@ test('a save says how long finding files and opening sheets took inside its step
   assert.equal(b.ok, true, JSON.stringify(b));
   // files found are remembered; a table that does not exist (here the thermometer and retention lists) is searched for again
   assert.ok((b.result.timing.files_searched || 0) < t.files_searched, 'a save straight after remembers the files it found: ' + JSON.stringify(b.result.timing));
+});
+
+// 3 Dec 2026 (live V32-V34: read_tail took 1-1.8 s more than in_find_file, in_open_sheet and the rows read add up to,
+// and nothing said where: the row count, the header, the filter check or turning the rows into text).
+test('a save says how long the row count, the header, the filter check and the rows as text took inside read_tail @regression', () => {
+  const { req } = require('./harness');
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  ['BLD-area_reading.csv', 'BLD-_pending.csv'].forEach((t) => {
+    const f = env.file(t)[0];
+    f.sheet = env.ctx.csvParse_(f.content).filter((r) => !(r.length === 1 && r[0] === ''));
+    f.fmt = {}; f.maxRows = 1000; delete f.content;
+  });
+  const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
+  const a = post(req(env, {}));
+  assert.equal(a.ok, true, JSON.stringify(a));
+  const t = a.result.timing;
+  assert.equal(typeof t.read_tail, 'number', 'a reading save reads only the last rows: ' + JSON.stringify(t));
+  ['in_last_row', 'in_head', 'in_filter_check', 'in_text'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' ' + JSON.stringify(t)));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.ok(JSON.stringify(st).includes('in_last_row'), 'the split is kept for ?status=1 with the save timings');
+});
+
+// 2 Dec 2026 (live: a 3,000-row recent read of the temperatures took 104 s, all of it in read_recent, and nothing said
+// whether it was the shown values, the real dates or turning them into records).
+test('a recent read says how long the rows, the dates and turning them into records took @regression', () => {
+  const { req } = require('./harness');
+  const env = standardEnv({ props: { MODE_area_reading: 'direct', READ_ENABLED: 'true' } });
+  ['BLD-area_reading.csv', 'BLD-_pending.csv'].forEach((t) => {
+    const f = env.file(t)[0];
+    f.sheet = env.ctx.csvParse_(f.content).filter((r) => !(r.length === 1 && r[0] === ''));
+    f.fmt = {}; f.maxRows = 1000; delete f.content;
+  });
+  const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
+  assert.equal(post(req(env, { fields: { area_id: 'area-t1', min_c: '11.3', max_c: '14.2', period_start: new Date(env.nowMs - 3600000).toISOString().slice(0, 13) + ':00:00+00:00' } })).ok, true);
+  const from = new Date(env.nowMs - 31 * 86400000).toISOString().slice(0, 10);
+  const r = post({ v: 1, action: 'read', code: env.codes.staff, table: 'area_reading', filter: { from } });
+  assert.equal(r.ok, true, JSON.stringify(r).slice(0, 300));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  const t = st.lastReadTimings[0];
+  ['in_rows', 'in_dates', 'in_convert'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' ' + JSON.stringify(t)));
+});
+
+// 3 Dec 2026 (live V32: warm saves searched no folder, yet finding files still took 1.7-2.7 s - the name-and-bin check on
+// each remembered file, about 0.4 s a file). Owner yes via the overseer: a checked file is trusted for 10 minutes.
+test('a file that passed the check is trusted for 10 minutes: the next lookup asks Drive nothing, and fetches the file only when a step needs it @regression', () => {
+  const env = standardEnv();
+  const ttl = ttls(env);
+  env.ctx.store_findOne_(T);                              // full check: trusted from now
+  assert.equal(ttl['filetrust:' + T], 600);
+  let opens = 0;
+  const orig = env.ctx.DriveApp.getFileById;
+  env.ctx.DriveApp.getFileById = (id) => { opens++; return orig(id); };
+  const f = env.ctx.store_findOne_(T);
+  assert.equal(opens, 0, 'no Drive call for a trusted file');
+  assert.equal(f.getName(), T);
+  assert.equal(f.getId(), env.file(T)[0].id);
+  assert.equal(f.getMimeType(), orig(env.file(T)[0].id).getMimeType());
+  opens = 0;
+  f.getBlob(); f.getLastUpdated();
+  assert.equal(opens, 1, 'the real file is fetched once, when a step needs more than id, name and type');
+});
+
+test('a file renamed while trusted: the next full check warns on ?status=1, naming the table and the saves that used it', () => {
+  const env = standardEnv();
+  env.ctx.store_findOne_(T);                              // checked: trusted
+  env.ctx.FIND_RIDS_ = ['pretend-rid-1'];
+  env.ctx.store_findOne_(T);                              // a save inside the window
+  env.ctx.FIND_RIDS_ = ['pretend-rid-2', 'pretend-rid-3'];   // a list save: its own id and its items' ids
+  env.ctx.store_findOne_(T);
+  env.ctx.FIND_RIDS_ = [];
+  env.file(T)[0].title = 'zz_' + T;                       // renamed by hand
+  delete env.cache['filetrust:' + T];                     // the window ends: the next lookup checks
+  assert.equal(env.ctx.store_findOne_(T), null);
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  const w = st.sheetWarnings.find((x) => x.file === T);
+  assert.ok(w, JSON.stringify(st.sheetWarnings));
+  assert.deepEqual(w.request_ids, ['pretend-rid-1', 'pretend-rid-2', 'pretend-rid-3']);
+  assert.match(w.message, /renamed, moved to the bin or removed/);
+});
+
+test('a save request records its own id and its list items\' ids for the trusted-window note', () => {
+  const { req } = require('./harness');
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const r = req(env, {});
+  env.ctx.doPost({ postData: { contents: JSON.stringify(r) } });
+  assert.deepEqual(Array.from(env.ctx.FIND_RIDS_), [r.request_id]);
+});
+
+test('the warm-up always runs the full check, even on a trusted file', () => {
+  const env = standardEnv();
+  const A = 'BLD-area.csv';
+  env.ctx.store_findOne_(A);                              // checked: trusted
+  env.file(A)[0].title = 'zz_' + A;                       // renamed by hand inside the window
+  env.ctx.adminSaveWarmup();
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.ok(st.sheetWarnings.some((x) => x.file === A), 'the warm-up saw it: ' + JSON.stringify(st.sheetWarnings));
+  assert.equal(env.ctx.FIND_FULL_CHECK_, false, 'and switched the full check off again');
 });

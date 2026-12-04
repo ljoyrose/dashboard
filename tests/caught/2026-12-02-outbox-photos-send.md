@@ -1,0 +1,1 @@
+| 2 Dec 2026 | A photo that could not be sent was not counted in the outbox line and had no Send now | "a photo that could not be sent counts in the outbox line; Send now sends it and the line goes" (tests/mocked/cdhub-outbox-photos.spec.js) |

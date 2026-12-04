@@ -87,12 +87,19 @@
     var P = helper();
     return video && video.videoWidth ? P.toJpeg(video, video.videoWidth, video.videoHeight) : '';
   }
-  /** Read MAX and MIN off a still picture: the whole picture, then centred crops (the thermometer may be small in it). */
+  /* The places tried on a still picture, in order: the whole picture and centred crops, then (2 Dec 2026, a room photo that
+     could not be read) windows 60% of the picture away from the centre, for a display held off to one side. Measured on
+     drawn screens in a 4000x3000 picture: a display 45% of the width or more, anywhere in the picture, is read; none of
+     the new windows ever gave a wrong number. A larger working size than 480 px did not help. A display much smaller in the
+     picture still needs the photo taken closer (the screen's tip says so). */
+  var CROPS = [[0, 0, 1, 1], [0.1, 0.1, 0.8, 0.8], [0.2, 0.2, 0.6, 0.6], [0.1, 0.25, 0.8, 0.5],
+    [0, 0, 0.6, 0.6], [0.4, 0, 0.6, 0.6], [0, 0.4, 0.6, 0.6], [0.4, 0.4, 0.6, 0.6], [0.2, 0, 0.6, 0.6], [0, 0.2, 0.6, 0.6], [0.4, 0.2, 0.6, 0.6], [0.2, 0.4, 0.6, 0.6]];
+  /** Read MAX and MIN off a still picture: the whole picture, then centred crops, then off-centre windows (CROPS). */
   function readStill(img, R, out) {
     var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
     out = out || {}; out.why = [];
     var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = null;
-    [[0, 0, 1, 1], [0.1, 0.1, 0.8, 0.8], [0.2, 0.2, 0.6, 0.6], [0.1, 0.25, 0.8, 0.5]].some(function (b) {
+    CROPS.some(function (b) {
       var sw = W0 * b[2], sh = H0 * b[3], W = 480, H = Math.max(40, Math.round(W * sh / sw));
       c.width = W; c.height = H;
       g.drawImage(img, W0 * b[0], H0 * b[1], sw, sh, 0, 0, W, H);
@@ -137,5 +144,5 @@
     rd.readAsDataURL(f);
   }
 
-  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill };
+  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
 }));

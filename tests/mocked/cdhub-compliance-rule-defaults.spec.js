@@ -3,6 +3,7 @@
 // Invented rows only.
 const { tabClick } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { londonDay: londonDayFromToday } = require('../support/london-day');
 
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const tab = async (page, id) => {
@@ -15,7 +16,7 @@ function put(world, name, content) {
   const like = world.files.find((x) => x.name === 'BLD-area.csv' && !x.trashed);
   world.file('fx-' + name, name, content, { parents: like.parents, driveId: like.driveId, mimeType: like.mimeType });
 }
-const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); };
+const day = (n) => londonDayFromToday(n);   // whole London calendar days (tests/support/london-day.js)
 const RULE_H = 'id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by';
 
 test.describe('CD Hub: Compliance rules with no row are not set', () => {

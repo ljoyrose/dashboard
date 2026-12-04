@@ -54,7 +54,10 @@
       box.textContent = ''; box.hidden = !items.length && !rf.length;
       if (fresh.length) {
         var signIn = !!(save.outbox.needsSignIn && save.outbox.needsSignIn());   // 22 Nov 2026: the sign-in has ended
-        var p1 = el(doc, 'p', '', fresh.length + (signIn ? ' waiting: sign in again to send. ' : ' waiting to send. ') + 'Kept on this phone: do not type again.');
+        var stopped = !!(save.outbox.stopped && save.outbox.stopped());   // 3 Dec 2026: busy 3 times, so it stopped trying
+        var p1 = el(doc, 'p', '', fresh.length + (stopped ? ' held: the records were busy 3 times, so sending stopped. Press Send now when ready. '
+          : signIn ? ' waiting: sign in again to send. ' : ' waiting to send. ') + 'Kept on this phone: do not type again.');
+        if (stopped) p1.setAttribute('data-outbox-busy-stop', '');
         p1.setAttribute('data-outbox-waiting', String(fresh.length));
         if (signIn) p1.setAttribute('data-outbox-sign-in', '');
         var go = btn(doc, busy ? 'Sending...' : 'Send now', false, function () {

@@ -1559,3 +1559,84 @@ test('outbox: a save answered GOOGLE_UNREACHABLE is kept and sent again with the
   assert.deepEqual(adds.map((b) => b.request_id), ['rq-gunreach-01', 'rq-gunreach-01']);
   assert.equal(s.outbox.count(), 0);
 });
+
+// 2 Dec 2026 (staff-codes audit): a tap while saving was off (still checking, script not reached, saving or the list
+// switched off) was answered "off" and not kept, though the same answer from the script is kept and sent again.
+test('a tap while saving is off is kept on the phone and sent by itself once saving is on @regression', async () => {
+  const local = memStore();
+  const off = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: false, tables: [{ key: 'area_reading', file: 'BLD-area_reading.csv', on: true, mode: 'direct' }], proposed: [] }) };
+    return { json: async () => ({ ok: false, code: 'SAVE_OFF', message: 'Saving is switched off.' }) };
+  };
+  const a = BLDSave.create({ fetch: off, localStorage: local, sessionStorage: null });
+  a.setScriptUrl(GOOD_URL); a.setCode('ABC');
+  await a.checkStatus(); a.setLookups({ area: [{ id: 'area-t1' }] });
+  assert.equal(a.banner('area_reading').canSave, false);
+  const r = await a.submit('area_reading', { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' }, { requestId: 'r-off-00001' });
+  assert.equal(r.code, 'SAVE_OFF');
+  assert.equal(r.kept, true, JSON.stringify(r));
+  assert.equal(a.outbox.count(), 1);
+  // saving is on again: the kept tap goes by itself, with its own request id
+  const posts = [];
+  const on = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [{ key: 'area_reading', file: 'BLD-area_reading.csv', on: true, mode: 'direct' }], proposed: [] }) };
+    posts.push(JSON.parse(init.body)); return { json: async () => ({ ok: true, result: { status: 'saved', id: 'rdg-1' } }) };
+  };
+  const b = BLDSave.create({ fetch: on, localStorage: local, sessionStorage: null });
+  b.setScriptUrl(GOOD_URL); b.setCode('ABC');
+  assert.equal(await b.outbox.flush(), 0);
+  assert.deepEqual(posts.map((p) => p.request_id), ['r-off-00001']);
+});
+test('a tap on a list that is only a proposal, or with no save address, is still not kept', async () => {
+  const local = memStore();
+  const srv = fakeServer();
+  const a = BLDSave.create({ fetch: srv.f, localStorage: local, sessionStorage: null });
+  const none = await a.submit('area_reading', { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' });
+  assert.equal(none.code, 'SAVE_OFF'); assert.ok(!none.kept);
+  a.setScriptUrl(GOOD_URL); a.setCode('ABC');
+  await a.checkStatus();
+  const prop = await a.submit('occupancy_check', {});
+  assert.equal(prop.code, 'SAVE_OFF'); assert.ok(!prop.kept);
+  assert.equal(a.outbox.count(), 0);
+});
+
+// 3 Dec 2026 (the owner via the overseer; live: an entry kept resending into a busy save script, taking its lock each
+// time): after 3 "busy" answers in a row an entry is not sent by itself again until Send now. The stop is kept on the
+// phone, so a new page (reload, another tab) does not start again; the entry stays kept and Send now still delivers it.
+test('outbox: after 3 busy answers in a row it stops sending by itself, also after a reload, until Send now @regression', async () => {
+  const local = memStore();
+  let reply = { ok: false, code: 'BUSY', message: 'Someone else is saving right now.' };
+  const posts = [];
+  const f = async (url, init = {}) => { if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) }; posts.push(JSON.parse(init.body).request_id); return { json: async () => reply }; };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  await s.act('link_end', { id: 'r1' }, 'r-busy-00001');
+  assert.equal(s.outbox.count(), 1);
+  for (let i = 0; i < 3; i++) await s.outbox.flush({ auto: true });
+  assert.equal(s.outbox.stopped(), 'busy');
+  const n = posts.length;
+  assert.equal(await s.outbox.flush({ auto: true }), 1, 'kept');
+  assert.equal(posts.length, n, 'nothing sent by itself once stopped');
+  const again = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });   // a reload
+  again.setScriptUrl(GOOD_URL); again.setCode('ABC');
+  assert.equal(again.outbox.stopped(), 'busy');
+  assert.equal(await again.outbox.flush({ auto: true }), 1);
+  assert.equal(posts.length, n, 'still nothing after a reload');
+  reply = { ok: true, result: { id: 'x' } };
+  assert.equal(await again.outbox.flush(), 0, 'Send now delivers it');
+  assert.equal(again.outbox.stopped(), '');
+});
+
+test('outbox: a busy answer followed by another answer starts the count again', async () => {
+  const local = memStore();
+  let reply = { ok: false, code: 'SAVE_OFF' };
+  const f = async (url, init = {}) => { if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) }; return { json: async () => reply }; };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  await s.act('link_end', { id: 'r1' }, 'r-busy-00002');
+  await new Promise((r) => setTimeout(r, 5));
+  for (const code of ['BUSY', 'BUSY', 'SAVE_OFF', 'BUSY', 'BUSY']) { reply = { ok: false, code }; await s.outbox.flush({ auto: true }); }
+  assert.equal(s.outbox.stopped(), '', 'busy, busy, off, busy, busy is not 3 in a row');
+  reply = { ok: false, code: 'BUSY' }; await s.outbox.flush({ auto: true });
+  assert.equal(s.outbox.stopped(), 'busy', 'the third in a row stops it');
+});

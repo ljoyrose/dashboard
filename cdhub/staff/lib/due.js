@@ -36,7 +36,7 @@
   var GONE_STATE = { sold: 1, collected: 1, deceased: 1 };
   var OCCUPIED_KEY = { daily_clean: 1, isolation_clean: 1, iso_clean: 1 };
   var ROOM_ONLY_KEY = { deep_clean: 1, room_disinfected: 1, full_clean: 1, room_emptied: 1 };
-  var OWN_TABLE = { weight: 'weight', weighing: 'weight', weights: 'weight', weight_condition: 'weight', 'weight and condition': 'weight', medicine: 'dispense', medicines: 'dispense', meds: 'dispense', dispense: 'dispense', vaccination: 'vaccination', vaccinations: 'vaccination', vaccine: 'vaccination', microchip: 'microchip', microchips: 'microchip' };
+  var OWN_TABLE = { weight: 'weight', weighing: 'weight', weights: 'weight', weight_condition: 'weight', 'weight and condition': 'weight', medicine: 'dispense', medicines: 'dispense', meds: 'dispense', dispense: 'dispense', parasites: 'parasites', parasite: 'parasites', vaccination: 'vaccination', vaccinations: 'vaccination', vaccine: 'vaccination', microchip: 'microchip', microchips: 'microchip' };
 
   function ruleRow(rules, key, day) {
     var best = null;
@@ -153,10 +153,26 @@
     var lab = String(job.label || '').trim().toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
     return OWN_TABLE[lab] || '';
   }
+  /* A job kept in BLD-dispense (3 Dec 2026): the medicine job counts every live dose; the parasites job the doses of a wormer,
+     flea or tick product (BLDMedRows.parasiteProduct, when the page has it). Not counted: a dose replaced by an Amend (another
+     row's corrects_id), a Remove (end_reason), a course dose not given, and a copy of a job record (its note names a clg- id:
+     the job record itself counts). Other tables pass through. */
+  var COPY_RE = /\bclg-(?=[a-z0-9-]*\d)[a-z0-9-]+/i;
+  function ownRows(records, table) {
+    records = records || {};
+    if (table !== 'dispense' && table !== 'parasites') return records[table] || [];
+    var all = records.dispense || [], gone = {}, MR = typeof BLDMedRows !== 'undefined' ? BLDMedRows : null;
+    all.forEach(function (r) { if (r && String(r.corrects_id || '').trim()) gone[String(r.corrects_id).trim()] = 1; });
+    return all.filter(function (r) {
+      if (!r || gone[String(r.id || '').trim()] || String(r.end_reason || '').trim() || String(r.outcome || '').trim() === 'not_given') return false;
+      if (COPY_RE.test(String(r.note || ''))) return false;
+      return table === 'dispense' || !!(MR && MR.parasiteProduct && MR.parasiteProduct(r.product));
+    });
+  }
   function ownDate(table, row) {
     if (!row || ymd(row.voided_on)) return '';
     if (table === 'weight') return ymd(row.performed_on || row.on || row.taken_at);
-    if (table === 'dispense' || table === 'vaccination') return ymd(row.given_on || row.performed_on);
+    if (table === 'dispense' || table === 'parasites' || table === 'vaccination') return ymd(row.given_on || row.performed_on);
     if (table === 'microchip') return ymd(row.fitted_on || row.implanted_on || row.chipped_on || row.registered_on || row.performed_on || row.given_on || row.from_date);
     return '';
   }
@@ -198,6 +214,35 @@
   }
   function includesOf(row) {
     return String(row.includes || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  /**
+   * What a saved row covers (3 Dec 2026, the owner: one site tap covers the per-dog and room jobs it includes). The
+   * includes of the row of the same type_key in force on the day it was done (newest effective_from on or before it),
+   * so a later row dated back fills past days; with none in force then, the saved row's own includes.
+   */
+  function includesOn(types, version, date) {
+    var best = null, key = version && version.type_key;
+    if (key) (types || []).forEach(function (t) {
+      if (!t || t.type_key !== key || !t.effective_from || String(t.effective_from).slice(0, 10) > date) return;
+      if (!best || String(t.effective_from) >= String(best.effective_from)) best = t;   // the same date: the later row wins
+    });
+    return includesOf(best || version || {});
+  }
+  /** A row for the whole site: no dog, room or litter, and no list of dogs. */
+  function siteWide(log) {
+    return !log.subject_id && !log.area_id && !log.litter_id && !String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim();
+  }
+  /** Days a dog was marked not here (an exception word not_here on any row): a site row never covers it then. */
+  function notHereDays(logs, dogId) {
+    var out = {};
+    if (!dogId) return out;
+    (logs || []).forEach(function (l) {
+      String(l.exceptions || '').split('|').forEach(function (p) {
+        var b = String(p).split(':');
+        if (String(b[0] || '').trim() === dogId && String(b[1] || '').trim() === 'not_here') { var d = londonDate(l.happened_at || l.taken_at); if (d) out[d] = 1; }
+      });
+    });
+    return out;
   }
 
   /** type_key with dots and underscores ignored, so round.presence and round_presence are one check. */
@@ -585,7 +630,7 @@
     function mark(key, date, by) { if (!done[key] || date > done[key].date) done[key] = { date: date, by: by }; else if (date === done[key].date && !by) done[key].by = ''; }
     function coveredOf(log) { return String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean); }
     function exceptionIds(log) { var m = {}; String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) m[id] = 1; }); return m; }
-    var sessionUse = {}, sessionAt = {};
+    var sessionUse = {}, sessionAt = {}, away = notHereDays(standing(logs), target.subject_id), since = realDay(target.since || '');
     standing(logs).forEach(function (log) {
       if (!String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
       var date = londonDate(log.happened_at || log.taken_at);
@@ -621,12 +666,18 @@
         }
         if (target.subject_id && cov.indexOf(target.subject_id) >= 0 && !exm[target.subject_id]) {
           mark(key, date, '');
-          includesOf(version).forEach(function (k) { mark(aliasType(k), date, key); });
+          includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });
         }
+        if (siteCoversRoom(version, target)) includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });
         return;   // the dogs are on the list; a blank subject_id is not its own done
       }
       if ((cov.length || String(log.exceptions || '').trim()) && !log.subject_id) return;   // an older session row for that day
-      if (siteCoversRoom(version, target)) { includesOf(version).forEach(function (k) { mark(aliasType(k), date, key); }); return; }
+      if (siteCoversRoom(version, target)) { includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); }); return; }
+      /* a whole-site row covers each dog's included jobs that day, unless the dog was not here or had not come yet */
+      if (target.subject_id && version.target === 'none' && siteWide(log)) {
+        if (!away[date] && !(since && date < since)) includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });
+        if (!sameTarget(log, target, version)) return;
+      }
       if (perDogSite(version) && target.dogs) {
         var m = dogDone[key] = dogDone[key] || {};
         if (log.subject_id && (!m[log.subject_id] || date > m[log.subject_id])) m[log.subject_id] = date;
@@ -641,7 +692,7 @@
         }
       }
       mark(key, date, '');
-      includesOf(version).forEach(function (k) { mark(aliasType(k), date, key); });   // the row in force when the job was done
+      includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });   // the row in force when the job was done
     });
     function liveDogs(j) {
       var dogs = dogsFor(j, target);
@@ -673,7 +724,7 @@
       return fromDay(start, target.since || (target.litter_id ? target.born : '') || (target.subject_id ? target.dob : ''));
     }
     function foldOwn(j) {
-      var table = ownKey(j), rows = records[table] || [];
+      var table = ownKey(j), rows = ownRows(records, table);
       if (!table || !rows.length) return;
       if (perDogSite(j) && target.dogs) {
         var m = dogDone[j.type_key] = dogDone[j.type_key] || {};
@@ -839,5 +890,5 @@
     });
   }
 
-  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound };
+  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
 }));

@@ -164,7 +164,7 @@
     function freshGoogle() { return ownerMode() && !googleFn() && ownerExpired() ? refreshOwnerToken() : Promise.resolve(googleFn()); }
     /* the script refused the Google sign-in (run out or not checkable just now): renew once and send again. Nothing was
        saved by the refused request, and the same request id goes again, so it can never save twice. */
-    function googleRefused(j) { return ownerMode() && j && j.ok === false && (j.code === 'GOOGLE_NOT_OWNER' || j.code === 'NO_CODE' || j.code === 'GOOGLE_UNREACHABLE'); }
+    function googleRefused(j) { return ownerMode() && j && j.ok === false && (j.code === 'GOOGLE_NOT_OWNER' || j.code === 'GOOGLE_SIGNIN_EXPIRED' || j.code === 'NO_CODE' || j.code === 'GOOGLE_UNREACHABLE'); }
     function sendJson(body) {
       return freshGoogle().then(function () {
         withGoogle(body);
@@ -275,6 +275,12 @@
        - A save the script refuses (a check failed) leaves the box and is listed as "Not saved" with the reason.
        - The staff code and any Google token are never kept with an entry: they are added again when it is sent. */
     var OUTBOX_KEY = 'bld.outbox', REFUSED_KEY = 'bld.outbox.refused';
+    /* STOP AFTER BUSY (3 Dec 2026, the owner via the overseer): an entry the save script answers "busy" 3 times in a row is
+       not sent by itself again: each resend could take the script's lock and keep every other save waiting. The stop is
+       kept on this phone (a reload or another tab does not start again) until Send now. The entry stays kept. */
+    var STOP_KEY = 'bld.outbox.stopped', BUSY_STOP = 3;
+    function stoppedNow() { return get(local, STOP_KEY) || ''; }
+    function setStopped(why) { put(local, STOP_KEY, why || ''); }
     var OUTBOX_AUTO_MS = 23 * 3600000;   // sent again by itself for 23 h; after 6 h (the script's longest memory of request ids) each is checked against the records first (kept-check.js)
     // Answers that mean "not this time" (no signal, script busy or switched off, not set up yet): the entry stays kept
     // and is tried again. No answer at all, or one with no code, counts the same. Every other answer from the script is
@@ -284,7 +290,7 @@
        script says this sign-in may not save (or no one is signed in), nothing was wrong with the entry, so it is never refused for
        that: it stays kept and waits until someone signs in again or enters a code, then goes by itself. It is not sent
        again with the same sign-in. A wrong staff code is still refused and said plainly ("not recognised"). */
-    var SIGN_IN = { GOOGLE_NOT_OWNER: 1, NO_CODE: 1 };
+    var SIGN_IN = { GOOGLE_NOT_OWNER: 1, GOOGLE_SIGNIN_EXPIRED: 1, NO_CODE: 1 };   // GOOGLE_SIGNIN_EXPIRED (3 Dec 2026): the script's "sign in again"
     var SIGNIN_MSG = 'Not sent yet: sign in again (or enter your code). It is kept on this phone and goes by itself once you do, so do not type it again.';
     var authWait = null;   // the sign-in that was turned down; nothing is sent with it again
     function authNow() { return getCode() + '|' + googleFn(); }
@@ -345,8 +351,15 @@
       a.forEach(function (x) { if (x.id === id && !x.checkFirst) { x.checkFirst = true; x.unsure = true; hit = true; } });
       if (hit) put(local, OUTBOX_KEY, JSON.stringify(a));
     }
+    function busyCount(id, j) {
+      var a = outboxRead(), n = 0;
+      a.forEach(function (x) { if (x.id === id) { x.busyN = j && j.code === 'BUSY' ? (x.busyN || 0) + 1 : 0; n = x.busyN; } });
+      outboxWrite(a);
+      return n;
+    }
     function settle(id, j, auth) {
       if (j && (j.ok || j.code === 'DUPLICATE' || alreadyEnded(j))) { authWait = null; dropEntry(id); return true; }
+      if (j && !j.ok && busyCount(id, j) >= BUSY_STOP) { setStopped('busy'); if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } outboxNotify(); return false; }
       if (j && !j.ok && j.code === 'UNEXPECTED') { markCheckFirst(id); scheduleRetry(60000); return false; }
       if (refused(j)) { refuseEntry(id, j); dropEntry(id); return true; }
       if (j && !j.ok && SIGN_IN[j.code] && auth != null) { authWait = auth; outboxNotify(); }
@@ -361,7 +374,7 @@
       var B = root_().BLDSave;
       if (googleFn !== ownerToken || !B || typeof B.refreshOwnerToken !== 'function' || Date.now() - renewAt < 300000 || !outboxRead().length) return;
       renewAt = Date.now();
-      try { Promise.resolve(B.refreshOwnerToken()).then(function (t) { if (t && hasAuth() && authNow() !== authWait) flush(); }, function () { /* stays kept */ }); }
+      try { Promise.resolve(B.refreshOwnerToken()).then(function (t) { if (t && hasAuth() && authNow() !== authWait) flush({ auto: true }); }, function () { /* stays kept */ }); }
       catch (e) { /* stays kept */ }
     }
     /** true while kept entries wait for someone to sign in again (or enter a code). */
@@ -413,6 +426,8 @@
     function flush(o) {
       if (flushing) return flushing;
       var now = Date.now(), all = outboxRead();
+      if (o && o.auto) { if (stoppedNow()) return Promise.resolve(all.length); }
+      else if (stoppedNow()) setStopped('');   // Send now: the person asked, so the stop ends
       var due = all.filter(function (x) { return (o && o.old) || now - Date.parse(x.at) < OUTBOX_AUTO_MS; });
       // temps first (28 Nov 2026): kept temperature readings are sent before any other kept entry, each group oldest first
       var hot = function (x) { return !!(x.body && x.body.table === 'area_reading'); };
@@ -430,6 +445,8 @@
       refused: function () { return jsonList(REFUSED_KEY); },
       /** true while kept entries wait for someone to sign in again (or enter a code). */
       needsSignIn: needsSignIn,
+      /** 'busy' while sending is stopped after the script was busy 3 times in a row; '' otherwise. Send now ends it. */
+      stopped: stoppedNow,
       dismissRefused: function (id) { put(local, REFUSED_KEY, JSON.stringify(jsonList(REFUSED_KEY).filter(function (x) { return x.id !== id; }))); outboxNotify(); },
       /** Send now. {old: true} also sends entries past 5 hours, after the person has checked the records. */
       flush: flush,
@@ -441,20 +458,20 @@
     // comes back. An empty box sets no timer. Tests pass their own fetch and get no timers.
     var autoOn = opts.autoFlush !== false && !opts.fetch && typeof document !== 'undefined', retryTimer = null;
     function scheduleRetry(ms) {
-      if (!autoOn || retryTimer || !outboxRead().length) return;
-      retryTimer = setTimeout(function () { retryTimer = null; flush().then(function (n) { if (n > 0) scheduleRetry(60000); }); }, ms);
+      if (!autoOn || retryTimer || !outboxRead().length || stoppedNow()) return;
+      retryTimer = setTimeout(function () { retryTimer = null; flush({ auto: true }).then(function (n) { if (n > 0 && !stoppedNow()) scheduleRetry(60000); }); }, ms);
     }
     if (autoOn) {
       scheduleRetry(4000);
-      if (win.addEventListener) win.addEventListener('online', function () { flush(); });
+      if (win.addEventListener) win.addEventListener('online', function () { flush({ auto: true }); });
     }
     // 27 Nov 2026 (readings reached the script hours late, in bursts at the next app open): a phone that locks or puts
     // the page in the background stops its timers and may drop a save in flight. When the page is shown again (back to
     // the tab, phone unlocked, page restored from the back/forward cache) the kept entries are sent at once instead of
     // waiting for a slowed timer. flush() sends each entry at most once at a time, so this never doubles a save.
     var wakeDoc = opts.document || (autoOn ? document : null), wakeWin = opts.window || (autoOn ? win : null);
-    if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (!wakeDoc.hidden) flush(); });
-    if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pageshow', function () { flush(); });
+    if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (!wakeDoc.hidden) flush({ auto: true }); });
+    if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pageshow', function () { flush({ auto: true }); });
     /* SEND ON HIDE (27 Nov 2026): a save in flight when the phone locks or the page goes to the background can be dropped,
        and nothing else is sent until the page is shown again. As the page is hidden, every kept entry is handed to the
        browser with keepalive, which it delivers even after the page is hidden. Same request id, so the script answers a
@@ -466,7 +483,7 @@
     // save twice. Those wait for the next normal send, which checks the records first (kept-check.js).
     var HIDE_MAX_AGE_MS = 6 * 3600000;
     function sendOnHide() {
-      if (!scriptUrl || !doFetch || !hasAuth() || authWait === authNow()) return 0;
+      if (!scriptUrl || !doFetch || !hasAuth() || authWait === authNow() || stoppedNow()) return 0;
       var now = Date.now(), a = outboxRead(), total = 0, n = 0, marked = false;
       a.forEach(function (x) {
         if (now - Date.parse(x.at) >= Math.min(OUTBOX_AUTO_MS, HIDE_MAX_AGE_MS)) return;
@@ -588,12 +605,30 @@
      *   {ok:false, code, message, fields?}
      * Pass the SAME requestId when retrying after a network failure: the server will not save twice.
      */
+    /* KEPT WHILE SAVING IS OFF (2 Dec 2026, staff-codes audit: a tap while the page was still checking, the script could
+       not be reached, or saving or the list was switched off was answered "off" and not kept, though the same answer
+       from the script is kept). Such a tap is now kept on this phone and sent by itself later. Not kept: a list that is
+       only a proposal, and a phone with no save address set up ("Nothing you type here is kept" stays true there). */
+    var OFF_KEPT_MSG = 'Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.';
+    function keepWhileOff(tableKey) {
+      if (!scriptUrl) return false;
+      if (status.proposed && status.proposed.indexOf(tableKey) >= 0 && !status.tables[tableKey]) return false;
+      return true;
+    }
+    function plainPersonFields(fields) {
+      if (!fields || typeof BLDPlain === 'undefined') return fields;
+      Object.keys(fields).forEach(function (k) {
+        if (/(?:^|_)by$|^who$|^attributed_to$/.test(k) && typeof fields[k] === 'string') fields[k] = BLDPlain.plain(fields[k]);
+      });
+      return fields;
+    }
     function submit(tableKey, fields, o) {
       o = o || {};
+      fields = plainPersonFields(fields);
       var spec = TABLES[tableKey];
       if (!spec) return Promise.resolve({ ok: false, code: 'BAD_REQUEST', message: 'Unknown table.' });
       var b = banner(tableKey);
-      if (!b.canSave) return Promise.resolve({ ok: false, code: 'SAVE_OFF', message: b.text });
+      if (!b.canSave && !keepWhileOff(tableKey)) return Promise.resolve({ ok: false, code: 'SAVE_OFF', message: b.text });
       var signedIn = hasAuth();
       var v = validate(tableKey, fields);
       if (!v.ok) return Promise.resolve({ ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors });
@@ -603,6 +638,11 @@
       };
       if (action === 'correct') { body.corrects_id = o.correctsId || ''; body.reason = o.reason || ''; }
       if (o.values && action === 'add') body.values = o.values;   // a check's form answers {field_key: value}, saved with the record
+      if (!b.canSave) {
+        if (!keepEntry(body)) return Promise.resolve({ ok: false, code: 'SAVE_OFF', message: b.text });
+        scheduleRetry(60000);
+        return Promise.resolve({ ok: false, code: 'SAVE_OFF', kept: true, requestId: body.request_id, message: OFF_KEPT_MSG });
+      }
       if (!doFetch) return Promise.resolve({ ok: false, code: 'NETWORK', message: 'This browser cannot send the save.' });
       // the Google token is added when the save is SENT, not when it joins the line: a save waiting its turn behind
       // slow ones could otherwise go with a token that ran out meanwhile (22 Nov 2026). text/plain: no pre-flight needed.
@@ -648,10 +688,22 @@
       var all = function (a) { return Promise.resolve(list.map(function () { return Object.assign({}, a); })); };
       if (!spec) return all({ ok: false, code: 'BAD_REQUEST', message: 'Unknown table.' });
       var b = banner(tableKey);
-      if (!b.canSave) return all({ ok: false, code: 'SAVE_OFF', message: b.text });
+      if (!b.canSave && !keepWhileOff(tableKey)) return all({ ok: false, code: 'SAVE_OFF', message: b.text });
+      if (!b.canSave) {   // kept while saving is off (see keepWhileOff): each item checked, then kept with its own id
+        list.forEach(function (x, i) {
+          if (x) x.fields = plainPersonFields(x.fields);
+          var v = validate(tableKey, (x && x.fields) || {});
+          if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
+          var body = { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields };
+          out[i] = keepEntry(body) ? { ok: false, code: 'SAVE_OFF', kept: true, requestId: body.request_id, message: OFF_KEPT_MSG } : { ok: false, code: 'SAVE_OFF', message: b.text };
+        });
+        scheduleRetry(60000);
+        return Promise.resolve(out);
+      }
       if (!doFetch) return all({ ok: false, code: 'NETWORK', message: 'This browser cannot send the save.' });
       var go = [];
       list.forEach(function (x, i) {
+        if (x) x.fields = plainPersonFields(x.fields);
         var v = validate(tableKey, (x && x.fields) || {});
         if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
         go.push({ i: i, body: { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields } });

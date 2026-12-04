@@ -1,0 +1,1 @@
+| 2 Dec 2026 | The outbox line ("1 not sent yet…") covered the end of a card, so the last buttons could not be reached | "${width}px, ${name}: with a save waiting, the outbox line covers nothing at the end of the page" (tests/mocked/cdhub-outbox-room.spec.js) |
