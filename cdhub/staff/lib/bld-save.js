@@ -295,7 +295,9 @@
     var authWait = null;   // the sign-in that was turned down; nothing is sent with it again
     function authNow() { return getCode() + '|' + googleFn(); }
     function refused(j) { return !!(j && !j.ok && j.code && !RETRY_ON[j.code] && !SIGN_IN[j.code]); }
-    var outboxFns = [], inFlight = {};
+    var outboxFns = [], inFlight = {}, deliveredFns = [];
+    /* a kept entry has been sent and saved: tell the screens (4 Dec 2026, job evidence photos wait for their save by request id) */
+    function delivered(item, j) { deliveredFns.forEach(function (f) { try { f(item, j); } catch (e) { /* a screen's listener must not stop saving */ } }); }
     function jsonList(k) { try { var a = JSON.parse(get(local, k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
     function outboxRead() { return jsonList(OUTBOX_KEY); }
     function outboxNotify() { outboxFns.forEach(function (f) { try { f(outboxRead().length, jsonList(REFUSED_KEY)); } catch (e) { /* a screen's listener must not stop saving */ } }); }
@@ -414,7 +416,7 @@
         if (state === 'unknown') { scheduleRetry(60000); return; }
         var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
         return oneAtATime(function () { return postOnce(body); })
-          .then(function (j) { settle(item.id, answerFor(item.id, j), auth); }, function () { markUnsure(item.id); scheduleRetry(60000); });
+          .then(function (j) { var a = answerFor(item.id, j); settle(item.id, a, auth); if (a && a.ok) delivered(item, a); }, function () { markUnsure(item.id); scheduleRetry(60000); });
       });
       inFlight[item.id] = p;
       var off = function () { delete inFlight[item.id]; };
@@ -452,7 +454,11 @@
       flush: flush,
       /** The person checked the records and the entry is there (or not wanted): take it out of the box. */
       remove: function (id) { dropEntry(id); },
-      onChange: function (fn) { if (typeof fn === 'function') outboxFns.push(fn); }
+      onChange: function (fn) { if (typeof fn === 'function') outboxFns.push(fn); },
+      /** fn(item, answer) when a kept entry is sent again and saved (item.id = its request id, answer.result = the save's result). */
+      onDelivered: function (fn) { if (typeof fn === 'function') deliveredFns.push(fn); },
+      /** true while the entry with this request id is still kept on this phone. */
+      has: function (id) { return outboxRead().some(function (x) { return x.id === id; }); }
     };
     // On a real page: try the box soon after opening, then every minute while something waits, and when the signal
     // comes back. An empty box sets no timer. Tests pass their own fetch and get no timers.

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Dog card job lines (grooming) could not take photos as evidence at their Done | "Dog card: an optional job line takes several photos beside Done, each joined to the saved row; a job with no setting shows none @regression @live" (tests/mocked/cdhub-dog-card-evidence.spec.js) |

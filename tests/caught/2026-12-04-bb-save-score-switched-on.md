@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Once saving scores is switched on in the save script, Save score must still be pressable and send one score_save | "Save score can be pressed once saving scores is switched on" (tests/mocked/bb-save-score-switch.spec.js) |

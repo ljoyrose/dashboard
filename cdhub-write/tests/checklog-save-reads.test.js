@@ -73,3 +73,32 @@ test('a check save times each part of the read before the lock: settings, lookup
   const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
   assert.ok(JSON.stringify(st.lastSaveTimings).includes('pf_settings'), 'kept for ?status=1');
 });
+
+// 4 Dec 2026 (live 05:22: a list save of 2 check items wrote nothing, and ?status=1 could not say why: an item turned down
+// inside a list was never listed with the refusals). Each refused item is listed; the list's timing counts the outcomes.
+test('a list save lists each item it turns down with the refusals, and counts saved, repeated and refused items @regression', () => {
+  const env = env0();
+  const items = [
+    { request_id: 'r-many-good-0001', table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', subject_id: 'sub-test-a', outcome: 'recorded', how_recorded: 'tapped' } },
+    { request_id: 'r-many-bad-00001', table: 'check_log', fields: { check_type_id: 'cty-no-such-type', subject_id: 'sub-test-b', outcome: 'recorded', how_recorded: 'tapped' } }
+  ];
+  const r = post(env, { v: 1, request_id: 'r-many-list-0001', code: env.codes.staff, action: 'add_many', items });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const [a, b] = r.result.items;
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.equal(b.ok, false, JSON.stringify(b));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  const ref = st.lastRefusals.find((x) => x.request_id === 'r-many-bad-00001');
+  assert.ok(ref, 'the refused item is listed: ' + JSON.stringify(st.lastRefusals));
+  assert.equal(ref.action, 'add_many:add');
+  assert.equal(ref.table, 'check_log');
+  assert.equal(ref.code, b.code);
+  const t = st.lastSaveTimings[0];
+  assert.equal(t.table, 'add_many');
+  assert.deepEqual([t.items_saved, t.items_repeat, t.items_refused], [1, 0, 1], JSON.stringify(t));
+  // the same list again: the saved item is a repeat, never a second row
+  const again = post(env, { v: 1, request_id: 'r-many-list-0002', code: env.codes.staff, action: 'add_many', items: items.slice(0, 1) });
+  assert.equal(again.result.items[0].result.repeat, true);
+  const st2 = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.deepEqual([st2.lastSaveTimings[0].items_saved, st2.lastSaveTimings[0].items_repeat], [0, 1]);
+});
