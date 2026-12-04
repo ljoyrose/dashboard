@@ -534,3 +534,12 @@ test('Testing label: with nothing scored the heading keeps it, even if the schem
   const v = { T: tables({ 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01', signed_off_on: '2026-02-01' }], 'BLD-score_enrolment.csv': [] }), today: '2026-06-22', esc };
   assert.match(View.page(v), /bb-test/);
 });
+
+/* 4 Dec 2026: Breed Better asks a date only; a saved check row is stored as a UTC time. The day is read in London time. */
+test('a record day is read in London time: a check saved at 00:30 London in summer is that day, not the day before @regression', () => {
+  const S = require('../../breed-better/score.js');
+  assert.equal(S.recDay('2026-08-13T23:30:00Z'), '2026-08-14');
+  assert.equal(S.recDay('2026-12-13T23:30:00Z'), '2026-12-13');
+  assert.equal(S.recDay('2026-08-13'), '2026-08-13');
+  assert.equal(S.recDay('2026-08-13T09:00:00'), '2026-08-13');
+});
