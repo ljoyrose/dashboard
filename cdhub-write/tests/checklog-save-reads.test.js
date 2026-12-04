@@ -143,3 +143,76 @@ test('the check settings trust their copy for 10 minutes without asking Drive fo
   env.ctx.store_readSetting_('BLD-check_setting.csv', false);
   assert.ok(asked > a1, 'after 10 minutes the change time is asked again');
 });
+
+// 4 Dec 2026 (drill on 1.5.19: in_updated 1.3-2.1 s on every check save, one Drive fetch per lookup file to ask its change
+// time). The lookup files' change times now come from ONE Drive search per save; the same times are compared as before.
+function fetchesOn(env) {
+  const byId = {}; env.drive.forEach((x) => { byId[x.id] = x.title; });
+  const fetched = [], g = env.ctx.DriveApp.getFileById;
+  env.ctx.DriveApp.getFileById = (id) => { fetched.push(byId[id]); return g(id); };
+  env.driveSearches = [];
+  return fetched;
+}
+function present(env, subject) {
+  return req(env, { table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', area_id: 'area-t1', subject_id: subject, item: 'present', outcome: 'recorded', happened_at: new Date(env.nowMs).toISOString(), how_recorded: 'tapped' } });
+}
+test('a warm check save asks Drive the lookup files change times in one search and fetches none of them @regression', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-a')).ok, true);
+  const fetched = fetchesOn(env);
+  const r = post(env, present(env, 'sub-test-b'));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(env.driveSearches.length, 1, JSON.stringify(env.driveSearches));
+  ['BLD-check_type.csv', 'BLD-area.csv', 'BLD-subject.csv'].forEach((t) => {
+    assert.match(env.driveSearches[0], new RegExp("title = '" + t.replace('.', '\\.') + "'"));
+    assert.equal(fetched.includes(t), false, t + ' fetched: ' + JSON.stringify(fetched));
+  });
+  assert.ok('in_updated_search' in r.result.timing, JSON.stringify(r.result.timing));
+});
+test('a lookup file changed between saves is still read again, and a failed search falls back to asking each file', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-a')).ok, true);
+  // a room added by hand: the remembered room set is replaced, not trusted
+  const area = env.file('BLD-area.csv')[0];
+  const reads = countReads(env);
+  area.content = area.content.replace(/\r\n$/, '') + '\r\narea-pretend-9,' + env.props.TENANT_ID + ',Pretend room\r\n';
+  const r = post(env, present(env, 'sub-test-b'));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(reads['BLD-area.csv'] >= 1, true, 'the changed room list was read again: ' + JSON.stringify(reads));
+  // Drive search fails: the save still works, each lookup file is asked on its own
+  env.breakSearch = true;
+  const fetched = fetchesOn(env);
+  const r2 = post(env, present(env, 'sub-test-c'));
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  assert.ok(fetched.includes('BLD-area.csv'), JSON.stringify(fetched));
+});
+
+// 4 Dec 2026 (drill on 1.5.21: lookups_rules grew 40-90 ms per list item): each kept lookup copy is parsed once per
+// save, not once per item, so the work on them is the same for a list of 6 as for a list of 30.
+function keptParses(env) {
+  const real = env.ctx.JSON, n = { c: 0 };
+  env.ctx.JSON = { stringify: real.stringify.bind(real), parse: (t, r) => { if (typeof t === 'string' && t.indexOf('{"at":') === 0) n.c++; return real.parse(t, r); } };
+  return n;
+}
+function presentList(env, tag, count) {
+  const items = [];
+  for (let i = 0; i < count; i++) {
+    items.push({ request_id: 'r-' + tag + '-' + String(i).padStart(4, '0'), table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', area_id: 'area-t1', subject_id: 'sub-test-a', item: 'pretend-' + tag + '-' + i, outcome: 'recorded', happened_at: new Date(env.nowMs).toISOString(), how_recorded: 'tapped' } });
+  }
+  return { v: 1, request_id: 'r-list-' + tag + '-01', code: env.codes.staff, action: 'add_many', items };
+}
+test('a list save parses each kept lookup copy once, so a list of 30 does no more of it than a list of 6 @regression', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-b')).ok, true);   // the lookup copies are kept
+  const n = keptParses(env);
+  const six = post(env, presentList(env, 'six', 6));
+  assert.equal(six.ok, true, JSON.stringify(six));
+  six.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  const for6 = n.c; n.c = 0;
+  const thirty = post(env, presentList(env, 'thirty', 30));
+  assert.equal(thirty.ok, true, JSON.stringify(thirty));
+  thirty.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  assert.ok(for6 > 0, 'kept copies were used');
+  assert.equal(n.c, for6, 'parses for 30 items (' + n.c + ') equal those for 6 (' + for6 + ')');
+  assert.equal(env.file('BLD-check_log.csv')[0].content.split('\r\n').filter(Boolean).length, 1 + 1 + 6 + 30);
+});
