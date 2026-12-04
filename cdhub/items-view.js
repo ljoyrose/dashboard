@@ -575,6 +575,21 @@
 
   /** Send readings rows for a saved test; each has its own request id (<test>-r<n>) so a resend is safe. Rows that
       fail wait in S.retry for the Retry button, which resends only them, never the test row. Resolves the count left. */
+  /* The time on a test record (4 Dec 2026): now for today; for an earlier day 12:00 London on that day, with confirm_unusual,
+     since an old date is normal here (a service or a certificate). Before, an earlier day was noon UTC and only marked when
+     over 7 days by the calendar, so a day exactly 7 days back could still be stopped by the save script. */
+  function londonNoon(on) {
+    var p = String(on || '').split('-').map(Number);
+    if (p.length < 3 || !(p[0] > 0)) return '';
+    var guess = Date.UTC(p[0], p[1] - 1, p[2], 12, 0), g = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(guess)).forEach(function (x) { g[x.type] = Number(x.value); });
+    return new Date(guess - (Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute) - guess)).toISOString();
+  }
+  function testAt(on, today, nowIso) {
+    if (!on || on === today) return { at: nowIso || new Date().toISOString(), earlier: false };
+    return { at: londonNoon(on), earlier: true };
+  }
   function sendReads(v, logId, reads) {
     return Promise.all(reads.map(function (x) {
       return post(v, 'readings', x.fields, { request_id: x.rid }).then(function (r) { return r && (r.ok || r.code === 'DUPLICATE') ? null : x; }, function () { return x; });   // DUPLICATE = already saved (STAFF readings save)
@@ -652,10 +667,10 @@
         }
       });
       if (Object.keys(d).some(function (k) { return k.indexOf('r_') === 0 && d[k] !== '' && num(d[k]) === ''; })) return fail({ message: 'Type each reading as a number, e.g. 0.09.' });
-      var at = d.on === v.today ? new Date().toISOString() : d.on + 'T12:00:00Z';
+      var when = testAt(d.on, v.today), at = when.at;
       var lf = { check_type_id: ty.id, item_id: S.open, outcome: d.outcome, happened_at: at, how_recorded: 'typed' };
       if (d.note || d.by) lf.note = [d.by ? 'by ' + d.by : '', d.note].filter(Boolean).join('. ');
-      if (d.on < addDays(v.today, -7)) lf.confirm_unusual = 'yes';   // an Earlier entry: the owner chose the date
+      if (when.earlier) lf.confirm_unusual = 'yes';   // an Earlier entry: the owner chose the date
       if (d.outcome === 'concern' && !d.note) return fail({ message: 'Say briefly what failed.' });
       var rid = 'itm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       post(v, 'check_log', lf, { values: values, request_id: rid }).then(function (r) {
@@ -669,6 +684,7 @@
           x.rid = rid + '-r' + (n + 1);
           x.fields = { kind_id: x.kind_id, item_id: S.open, check_log_id: logId, value: x.value, unit_id: k.unit_id || '', precision_dp: k.precision_dp || '',
             limit_id: (L && L.id) || '', in_range: inr === null ? '' : String(inr), taken_at: at, how_entered: 'typed', source: 'staff' };
+          if (when.earlier) x.fields.confirm_unusual = 'yes';
           if (v.who) x.fields.taken_by = v.who;
         });
         S.testOn = '';
@@ -801,5 +817,5 @@
     if (a) { S.filter = a.getAttribute('data-itm-go'); S.open = ''; S.form = ''; }
   }, true);
 
-  return { FILES: FILES, complianceHtml: complianceHtml, current: current, inUse: inUse, placeOn: placeOn, filesFor: filesFor, testsFor: testsFor, fieldsOn: fieldsOn, readingKindsFor: readingKindsFor, limitOn: limitOn, inLimit: inLimit, _sendReads: sendReads, num: num, _fileAdd: fileAdd, records: records, status: status, list: list, csv: csv, page: page, bind: bind, open: function (id) { S.open = id || ''; S.form = ''; }, _state: S };
+  return { testAt: testAt, londonNoon: londonNoon, FILES: FILES, complianceHtml: complianceHtml, current: current, inUse: inUse, placeOn: placeOn, filesFor: filesFor, testsFor: testsFor, fieldsOn: fieldsOn, readingKindsFor: readingKindsFor, limitOn: limitOn, inLimit: inLimit, _sendReads: sendReads, num: num, _fileAdd: fileAdd, records: records, status: status, list: list, csv: csv, page: page, bind: bind, open: function (id) { S.open = id || ''; S.form = ''; }, _state: S };
 }));
