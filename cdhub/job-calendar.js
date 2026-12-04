@@ -280,7 +280,7 @@
       + (canSave ? '<div class="jcal-imp" data-jcal-imp hidden></div>' : '')
       + '<p class="mut jcal-key"><span class="jd done" data-jcal-legend="done">' + TICK + '</span> done <span class="jd part" data-jcal-legend="part"></span> part done <span class="jd missed" data-jcal-legend="missed"></span> missed'
       + (keys.some(function (k) { return showsVet(typeOf(v, k)); }) && (v.vetVisits || []).length ? ' <b class="jvet jkey">' + VET + '</b> vet visit' : '') + '</p>';
-    if (!keys.length) return h + '<p class="mut">No calendars chosen. Add rows compliance.calendar.&lt;job&gt; in Settings.</p></section>';
+    if (!keys.length) return h + '<p class="mut">No calendars chosen. <a href="#/admin">Choose them in Settings</a>.</p></section>';
     var all = canSave ? allDoneToday(v) : null;
     if (all && all.jobs.length) h += '<div class="jcal-all" data-jcal-all-box><button class="btn" type="button" data-jcal-all>' + TICK + '<span>All done today (' + all.jobs.length + ')</span></button>'
       + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
@@ -459,7 +459,7 @@
     return 'date,job,outcome,note\r\n' + chosen(v).map(function (k) { return y + ',"' + String((types[k] || {}).label || k).replace(/"/g, '""') + '",done,'; }).join('\r\n') + '\r\n';
   }
   function importPanel(v) {
-    return '<p>Add past daily records from a spreadsheet: one row per job and day. Columns: <b>date</b>, <b>job</b>, <b>outcome</b> (done, concern or not done; blank = done), <b>note</b>. Each record is marked <i>imported</i>.</p>'
+    return '<p>One row per job and day: <b>date</b>, <b>job</b>, <b>outcome</b>, <b>note</b>.</p>'
       + '<div class="jcal-imp-row"><a class="btn quiet" download="daily-records.csv" href="data:text/csv;charset=utf-8,' + encodeURIComponent(template(v)) + '" data-jcal-template>Download a starter file</a>'
       + '<label class="btn">Choose file<input type="file" accept=".csv,text/csv" data-jcal-file hidden></label></div>'
       + '<div data-jcal-preview></div>';

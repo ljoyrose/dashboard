@@ -1640,3 +1640,31 @@ test('outbox: a busy answer followed by another answer starts the count again', 
   reply = { ok: false, code: 'BUSY' }; await s.outbox.flush({ auto: true });
   assert.equal(s.outbox.stopped(), 'busy', 'the third in a row stops it');
 });
+
+test('outbox: OK, Remove and a full refused list keep entries aside on the phone, never sent; Undo puts them back', async () => {
+  const local = memStore(), at = new Date(Date.now() - 24 * 3600000).toISOString();
+  const rf = Array.from({ length: 50 }, (_, i) => ({ id: 'r-rf-' + i, at, table: 't', action: 'add', fields: { n: i }, code: 'INVALID', message: 'm' }));
+  local.setItem('bld.outbox.refused', JSON.stringify(rf));
+  local.setItem('bld.outbox', JSON.stringify([
+    { id: 'r-old-00001', at, body: { v: 1, request_id: 'r-old-00001', action: 'link_end', fields: { id: 'a' } } },
+    { id: 'r-new-00002', at: new Date().toISOString(), body: { v: 1, request_id: 'r-new-00002', action: 'link_end', fields: { id: 'b' } } }
+  ]));
+  const posts = [];
+  const f = async (url, init = {}) => { const b = JSON.parse(init.body); posts.push(b.request_id); return { json: async () => (b.request_id === 'r-new-00002' ? { ok: false, code: 'INVALID', message: 'no' } : { ok: true, result: {} }) }; };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  await s.outbox.flush();                                  // the new one is refused: the list is full, so the oldest goes aside
+  assert.equal(s.outbox.refused().length, 50);
+  s.outbox.dismissRefused('r-rf-3');                       // OK on one refused entry
+  s.outbox.remove('r-old-00001');                          // Remove on an old entry
+  const aside = JSON.parse(local.getItem('bld.outbox.aside'));
+  assert.deepEqual(aside.map((x) => x.id), ['r-rf-0', 'r-rf-3', 'r-old-00001']);
+  assert.ok(aside.every((x) => x.asideAt && x.asideFrom));
+  assert.deepEqual(s.outbox.aside().map((x) => x.id), ['r-rf-0', 'r-rf-3', 'r-old-00001']);
+  await s.outbox.flush({ old: true });
+  assert.ok(!posts.includes('r-old-00001'), 'nothing kept aside is sent');
+  s.outbox.undoAside();
+  assert.deepEqual(s.outbox.items().map((x) => x.id), ['r-old-00001']);
+  assert.ok(s.outbox.refused().some((x) => x.id === 'r-rf-3') && s.outbox.refused().some((x) => x.id === 'r-rf-0'));
+  assert.equal(s.outbox.aside().length, 0);
+});

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Items used one 30-day due-soon window for every test, so a monthly look done on 1 Dec showed Due soon the same day; the window is now set per test in the app | due soon per test: a monthly look with its own 1 day (cdhub-write/tests/items-view.test.js) |
