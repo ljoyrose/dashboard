@@ -1239,6 +1239,48 @@ var TABLES = {
     checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'answer', null); }
   },
 
+  // ---------------------------------------------------------------- who sees what (Breed Better, 4 Dec 2026)
+  // Master BLD-SCHEMA 20.1 Q3 (Lisa 15 Nov): who sees what lives in the LIVE field_visibility rows, no new table. This save
+  // writes ONLY the rows that say what an outside viewer sees of Breed Better: table_name score_view, one of the four things
+  // that can be shared, for an outside audience. It can NEVER write a row for staff, the owner or the platform
+  // (aud-staff, aud-admin, aud-platform): those rows decide what a staff code may read (Read.gs), so this path cannot change
+  // anyone's read rights. Points, target, ranking, notes and programme answers are never shared (the owner: keep in code).
+  // Dated (Q3): a change is a new row from a later from_date; an end is to_date + reason. The live header keeps its two blank
+  // cells after reason (8 live rows have text spilled into them), and Q3's columns follow them. Switch TABLE_ON_field_visibility, OFF.
+  field_visibility: {
+    key: 'field_visibility',
+    file: 'BLD-field_visibility.csv',
+    idPrefix: 'fv',
+    columns: ['id', 'tenant_id', 'table_name', 'field_name', 'audience_id', 'visible', 'condition', 'redaction', 'set_by', 'set_on', 'reason', '', '',
+              'row_id', 'role_code', 'from_date', 'to_date', 'source'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [{ name: 'audience', file: 'BLD-audience.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      table_name:  { type: 'enum', values: ['score_view'], required: true },
+      field_name:  { type: 'text', max: 40, required: true },
+      audience_id: { type: 'ref', lookup: 'audience', required: true },
+      visible:     { type: 'enum', values: ['yes', 'no'], required: true },
+      from_date:   { type: 'date', required: true },
+      to_date:     { type: 'date' },
+      reason:      { type: 'text' },
+      source:      { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (!errors.audience_id && VIS_NEVER_AUDIENCE_.indexOf(row.audience_id) >= 0) errors.audience_id = 'Only an outside viewer can be set here. Staff and owner access is not changed from Breed Better.';
+      if (!errors.field_name && VIS_NEVER_SHARED_.indexOf(row.field_name) >= 0) errors.field_name = 'Points, the target, ranking, notes and programme answers are never shown outside.';
+      else if (!errors.field_name && VIS_SHAREABLE_.indexOf(row.field_name) < 0) errors.field_name = 'Only records, grades, due dates and must-pass results can be shared.';
+      if (!errors.to_date && row.to_date && !row.reason) errors.reason = 'Say why it ends.';
+    }
+  },
+
   // ---------------------------------------------------------------- readings
   // 14 Nov 2026 (READINGS = B; TEMPS plan AA_TEMPS_2026-11-14-0033 §1; ITEMS item tests): ONE record for any
   // measured value. What is measured is an owner row (BLD-reading_kinds: label, unit); limits are dated owner rows
@@ -2625,6 +2667,20 @@ function setupPairs_(v) {
  *  - two live versions of one key from the same date are refused (amend the first instead);
  *  - a removal (end_reason) needs a live row of that key to remove, when the table has keys.
  */
+var VIS_SHAREABLE_ = ['records', 'grades', 'due_dates', 'must_pass'];
+var VIS_NEVER_SHARED_ = ['points', 'target', 'ranking', 'notes', 'programme'];
+var VIS_NEVER_AUDIENCE_ = ['aud-staff', 'aud-admin', 'aud-platform'];
+/* HARD LOCK (overseer ruling A, 4 Dec 2026), not switch-dependent: the permissions file is append-only for every path.
+   No edit, archive, delete or replace of any row, ever; and an appended row must be a score_view row for an outside
+   viewer. A staff, owner or platform row (they decide what a staff code may read) can never be written by the script. */
+var APPEND_ONLY_FILES_ = ['BLD-field_visibility.csv'];
+function appendOnly_(title) { return APPEND_ONLY_FILES_.indexOf(String(title || '')) >= 0; }
+function visRowRefused_(title, header, values) {
+  if (String(title || '') !== 'BLD-field_visibility.csv') return false;
+  var a = header.indexOf('audience_id'), t = header.indexOf('table_name');
+  var aud = a < 0 ? '' : String(values[a] || '').trim(), tab = t < 0 ? '' : String(values[t] || '').trim();
+  return !aud || VIS_NEVER_AUDIENCE_.indexOf(aud) >= 0 || tab !== 'score_view';
+}
 function setupAgainst_(row, records, errors, what, keyCol) {
   var hidden = {};
   records.forEach(function (r) { if (r.corrects_id) hidden[r.corrects_id] = true; });

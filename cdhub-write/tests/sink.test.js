@@ -102,7 +102,7 @@ test('rows of another tenant are not accepted as lookups', () => {
 test('a file that is not on the allow-list is refused, and no live table is touched', () => {
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
   const snapshot = JSON.stringify(env.drive);
-  ['BLD-subject.csv', 'BLD-area.csv', 'BLD-field_visibility.csv', 'BLD-subject_status.csv', 'BLD-inspect_link.csv', 'BLD-inspect_access.csv', 'BLD-declaration.csv', 'inspect_link', '../BLD-area_reading.csv', 'area_reading.csv ', '', 'constructor', '__proto__']
+  ['BLD-subject.csv', 'BLD-area.csv', 'BLD-subject_status.csv', 'BLD-inspect_link.csv', 'BLD-inspect_access.csv', 'BLD-declaration.csv', 'inspect_link', '../BLD-area_reading.csv', 'area_reading.csv ', '', 'constructor', '__proto__']
     .forEach((name) => {
       const r = save(env, req(env, { table: name }));
       assert.equal(r.ok, false, name);
@@ -116,8 +116,15 @@ test('a file that is not on the allow-list is refused, and no live table is touc
   assert.throws(() => env.ctx.store_append_('BLD-subject.csv', ['id'], ['x'], { header: ['id'], file: {}, text: '', size: 0 }),
     (e) => e.code === 'FILE_NOT_ALLOWED');
   assert.deepEqual(Array.from(env.ctx.allowedFiles_()).sort(), [
-    'BLD-_pending.csv', 'BLD-area_access.csv', 'BLD-area_link.csv', 'BLD-area_reading.csv', 'BLD-audit_log.csv', 'BLD-breeding_rule.csv', 'BLD-check_field.csv', 'BLD-check_log.csv', 'BLD-check_setting.csv', 'BLD-check_type.csv', 'BLD-check_value.csv', 'BLD-code_vaults.csv', 'BLD-credential.csv', 'BLD-credential_version.csv', 'BLD-diet.csv', 'BLD-dispense.csv', 'BLD-feed_products.csv', 'BLD-feeding_plan_lines.csv', 'BLD-feeding_plans.csv', 'BLD-finding.csv', 'BLD-fit_to_breed.csv', 'BLD-grant_right_link.csv', 'BLD-grant_scope.csv', 'BLD-guest_reading.csv', 'BLD-household.csv', 'BLD-household_member.csv', 'BLD-inspect_access.csv', 'BLD-inspect_link.csv', 'BLD-inspect_link_field.csv', 'BLD-inspect_link_subject.csv', 'BLD-inspection.csv', 'BLD-item_kinds.csv', 'BLD-items.csv', 'BLD-med_batch.csv', 'BLD-med_course.csv', 'BLD-occupancy.csv', 'BLD-occupancy_check.csv', 'BLD-person.csv', 'BLD-prescription.csv', 'BLD-qr_tag.csv', 'BLD-readings.csv', 'BLD-requirement.csv', 'BLD-retention_setting.csv', 'BLD-sale.csv', 'BLD-score_band.csv', 'BLD-score_criterion.csv', 'BLD-score_point.csv', 'BLD-score_scheme.csv', 'BLD-sensor_reading.csv', 'BLD-subject_owner.csv', 'BLD-thermometer.csv', 'BLD-vaccination.csv', 'BLD-weight.csv'
+    'BLD-_pending.csv', 'BLD-area_access.csv', 'BLD-area_link.csv', 'BLD-area_reading.csv', 'BLD-audit_log.csv', 'BLD-breeding_rule.csv', 'BLD-check_field.csv', 'BLD-check_log.csv', 'BLD-check_setting.csv', 'BLD-check_type.csv', 'BLD-check_value.csv', 'BLD-code_vaults.csv', 'BLD-credential.csv', 'BLD-credential_version.csv', 'BLD-diet.csv', 'BLD-dispense.csv', 'BLD-feed_products.csv', 'BLD-feeding_plan_lines.csv', 'BLD-feeding_plans.csv', 'BLD-field_visibility.csv', 'BLD-finding.csv', 'BLD-fit_to_breed.csv', 'BLD-grant_right_link.csv', 'BLD-grant_scope.csv', 'BLD-guest_reading.csv', 'BLD-household.csv', 'BLD-household_member.csv', 'BLD-inspect_access.csv', 'BLD-inspect_link.csv', 'BLD-inspect_link_field.csv', 'BLD-inspect_link_subject.csv', 'BLD-inspection.csv', 'BLD-item_kinds.csv', 'BLD-items.csv', 'BLD-med_batch.csv', 'BLD-med_course.csv', 'BLD-occupancy.csv', 'BLD-occupancy_check.csv', 'BLD-person.csv', 'BLD-prescription.csv', 'BLD-qr_tag.csv', 'BLD-readings.csv', 'BLD-requirement.csv', 'BLD-retention_setting.csv', 'BLD-sale.csv', 'BLD-score_band.csv', 'BLD-score_criterion.csv', 'BLD-score_point.csv', 'BLD-score_scheme.csv', 'BLD-sensor_reading.csv', 'BLD-subject_owner.csv', 'BLD-thermometer.csv', 'BLD-vaccination.csv', 'BLD-weight.csv'
   ]);
+  // The permissions file (who reads what) is on the list ONLY as append-only (overseer ruling A, 4 Dec 2026): with its
+  // switch off nothing is written; the edit, archive, delete and replace paths refuse it whatever the switches say; and
+  // no row for staff, the owner or the platform can ever be appended (tests/who-sees-what-save.test.js has every path).
+  assert.deepEqual(Array.from(env.ctx.APPEND_ONLY_FILES_), ['BLD-field_visibility.csv']);
+  const vis = save(env, req(env, { table: 'field_visibility', code: env.codes.owner, fields: {} }));
+  assert.equal(vis.code, 'TABLE_OFF');
+  assert.equal(JSON.stringify(env.drive), snapshot);
 });
 
 test('the exact file name is accepted as an alias for the table key', () => {
@@ -428,7 +435,7 @@ test('the proposed staff table and the retired round_event are NOT on the allow-
     const r = save(env, req(env, { table: t, code: env.codes.owner, fields: {} }));
     assert.equal(r.code, 'FILE_NOT_ALLOWED', t);
   });
-  assert.deepEqual(Array.from(Object.keys(env.ctx.TABLES)), ['area_reading', 'guest_reading', 'sensor_reading', 'thermometer', 'requirement', 'area_link', 'check_type', 'check_field', 'check_value', 'check_log', 'dispense', 'med_course', 'prescription', 'med_batch', 'diet', 'feed_products', 'feeding_plans', 'feeding_plan_lines', 'score_scheme', 'score_band', 'score_criterion', 'score_point', 'readings', 'items', 'item_kinds', 'occupancy', 'occupancy_out', 'area_access', 'qr_tag', 'code_vaults', 'occupancy_check', 'check_setting', 'retention_setting', 'breeding_rule', 'person', 'household', 'household_member', 'subject_owner', 'sale', 'fit_to_breed', 'inspection', 'finding', 'credential', 'credential_version']);
+  assert.deepEqual(Array.from(Object.keys(env.ctx.TABLES)), ['area_reading', 'guest_reading', 'sensor_reading', 'thermometer', 'requirement', 'area_link', 'check_type', 'check_field', 'check_value', 'check_log', 'dispense', 'med_course', 'prescription', 'med_batch', 'diet', 'feed_products', 'feeding_plans', 'feeding_plan_lines', 'score_scheme', 'score_band', 'score_criterion', 'score_point', 'field_visibility', 'readings', 'items', 'item_kinds', 'occupancy', 'occupancy_out', 'area_access', 'qr_tag', 'code_vaults', 'occupancy_check', 'check_setting', 'retention_setting', 'breeding_rule', 'person', 'household', 'household_member', 'subject_owner', 'sale', 'fit_to_breed', 'inspection', 'finding', 'credential', 'credential_version']);
   assert.deepEqual(Array.from(Object.keys(env.ctx.PROPOSED_TABLES)), ['staff', 'parties', 'products', 'lots', 'stock_movements', 'courses', 'doses', 'prescriptions', 'product_dose_bands', 'certificate_kinds', 'certificates']);
   assert.deepEqual(Array.from(Object.keys(env.ctx.RETIRED_TABLES)), ['round_event']);
   assert.equal(env.writes.length, 0);
@@ -604,14 +611,14 @@ test('backup when on: one copy per existing file per day, in BLD-backups, nothin
   const live = JSON.stringify(env.drive);
   env.ctx.adminDailyBackup();
   assert.deepEqual(env.copies.map((c) => c.name).sort(),
-    ['BLD-_pending.csv.pre-daily-2026-10-15.bak', 'BLD-area_reading.csv.pre-daily-2026-10-15.bak', 'BLD-occupancy.csv.pre-daily-2026-10-15.bak', 'BLD-occupancy_check.csv.pre-daily-2026-10-15.bak', 'BLD-person.csv.pre-daily-2026-10-15.bak']);
+    ['BLD-_pending.csv.pre-daily-2026-10-15.bak', 'BLD-area_reading.csv.pre-daily-2026-10-15.bak', 'BLD-field_visibility.csv.pre-daily-2026-10-15.bak', 'BLD-occupancy.csv.pre-daily-2026-10-15.bak', 'BLD-occupancy_check.csv.pre-daily-2026-10-15.bak', 'BLD-person.csv.pre-daily-2026-10-15.bak']);
   assert.equal(JSON.stringify(env.drive), live);            // the live files are untouched
-  env.ctx.adminDailyBackup();                               // same day again: nothing new
-  assert.equal(env.copies.length, 5);
+  env.ctx.adminDailyBackup();                               // same day again: nothing new (the permissions file is backed up too, 4 Dec 2026)
+  assert.equal(env.copies.length, 6);
   env.nowMs += 24 * 3600000;
   env.ctx.adminDailyBackup();                               // next day: the same files again, the old ones stay
-  assert.equal(env.copies.length, 10);
-  assert.equal(env.subfolders['BLD-backups'].files.length, 10);
+  assert.equal(env.copies.length, 12);
+  assert.equal(env.subfolders['BLD-backups'].files.length, 12);
   assert.equal(env.writes.length, 0);
 });
 
@@ -634,7 +641,7 @@ test('backup tidy: older .pre-daily-<date>.bak copies go to trash, newest per fi
     'BLD-person.csv.pre-daily-2026-10-15.bak', 'BLD-occupancy.csv.pre-daily-2026-10-15.bak'].forEach((t) => assert.ok(live.includes(t), t));
   assert.ok(env.logs.some((l) => /Could not move to trash \(kept\): BLD-person.csv.pre-daily-2026-10-12.bak/.test(l)));
   assert.equal(env.writes.length, 0);
-  assert.equal(sf.files.length, 16);                                // nothing removed for ever
+  assert.equal(sf.files.length, 17);                                // nothing removed for ever (16 + today's permissions-file copy)
 });
 
 test('backup tidy by hand: same rule, copies nothing; no folder = nothing', () => {
@@ -657,7 +664,7 @@ test('backup schedule installs once and removes without touching copies', () => 
   env.ctx.adminDailyBackup();
   env.ctx.adminRemoveDailyBackup();
   assert.equal(env.triggers.length, 0);
-  assert.equal(env.copies.length, 5);
+  assert.equal(env.copies.length, 6);
 });
 
 test('bad requests are not understood, not crashed on', () => {
@@ -680,9 +687,9 @@ test('status check shows switches only: no codes, no ids, no data', () => {
   assert.equal(out.saveEnabled, true);
   const s = JSON.stringify(out);
   assert.ok(!s.includes(env.codes.staff) && !s.includes(fx.TENANT) && !s.includes('FOLDER-TEST'));
-  assert.deepEqual(Array.from(out.tables).map((t) => t.key), ['area_reading', 'guest_reading', 'sensor_reading', 'thermometer', 'requirement', 'area_link', 'check_type', 'check_field', 'check_value', 'check_log', 'dispense', 'med_course', 'prescription', 'med_batch', 'diet', 'feed_products', 'feeding_plans', 'feeding_plan_lines', 'score_scheme', 'score_band', 'score_criterion', 'score_point', 'readings', 'items', 'item_kinds', 'occupancy', 'occupancy_out', 'area_access', 'qr_tag', 'code_vaults', 'occupancy_check', 'check_setting', 'retention_setting', 'breeding_rule', 'person', 'household', 'household_member', 'subject_owner', 'sale', 'fit_to_breed', 'inspection', 'finding', 'credential', 'credential_version']);
-  assert.deepEqual(Array.from(out.tables).map((t) => t.on), [true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]);        // occupancy, the daily check and breeding rules have their own switches, OFF
-  assert.deepEqual(Array.from(out.tables).map((t) => t.mode), ['direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'pending', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'pending', 'pending', 'pending', 'pending', 'pending', 'direct', 'direct', 'direct', 'direct', 'direct']);   // temperature and occupancy moves straight in; occupancy_out and enquiry rows still queue
+  assert.deepEqual(Array.from(out.tables).map((t) => t.key), ['area_reading', 'guest_reading', 'sensor_reading', 'thermometer', 'requirement', 'area_link', 'check_type', 'check_field', 'check_value', 'check_log', 'dispense', 'med_course', 'prescription', 'med_batch', 'diet', 'feed_products', 'feeding_plans', 'feeding_plan_lines', 'score_scheme', 'score_band', 'score_criterion', 'score_point', 'field_visibility', 'readings', 'items', 'item_kinds', 'occupancy', 'occupancy_out', 'area_access', 'qr_tag', 'code_vaults', 'occupancy_check', 'check_setting', 'retention_setting', 'breeding_rule', 'person', 'household', 'household_member', 'subject_owner', 'sale', 'fit_to_breed', 'inspection', 'finding', 'credential', 'credential_version']);
+  assert.deepEqual(Array.from(out.tables).map((t) => t.on), [true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]);        // occupancy, the daily check and breeding rules have their own switches, OFF
+  assert.deepEqual(Array.from(out.tables).map((t) => t.mode), ['direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'pending', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'pending', 'pending', 'pending', 'pending', 'pending', 'direct', 'direct', 'direct', 'direct', 'direct']);   // temperature and occupancy moves straight in; occupancy_out and enquiry rows still queue
   assert.equal(out.readEnabled, false);                                                    // reading is OFF by default
   assert.deepEqual(Array.from(out.proposed), ['staff', 'parties', 'products', 'lots', 'stock_movements', 'courses', 'doses', 'prescriptions', 'product_dose_bands', 'certificate_kinds', 'certificates']);
   // approval page is only for owners
