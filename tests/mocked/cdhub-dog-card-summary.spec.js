@@ -24,6 +24,9 @@ const DNA = csv('id,subject_id,marker_code,genotype,copies,interpretation,ruling
   'd2,sub-x1,VWD,N/M,1,Carrier,,Pretend Lab,2025-03-01',
   'd3,sub-x1,DM,M/M,2,,,Pretend Lab,2025-03-01'
 ]);
+// 4 Dec 2026: a result is read only against its marker row; a test not in the list is "Not read"; a hidden or beta
+// marker (the owner: "remove all CDDY and IVDD results, it's beta only") and its results are not shown. Invented codes.
+const MARKER = csv('id,code,name,status', ['mk1,PRA,Pretend marker one,', 'mk2,VWD,Pretend marker two,', 'mk3,DM,Pretend marker three,', 'mk4,HIDX,Pretend beta marker,beta']);
 const LITTER = csv('id,dam_subject_id,sire_subject_id,born_on,notes', [
   'lit-1,sub-x1,sub-x2,2023-11-20,',
   'lit-2,sub-x1,sub-x2,2025-06-02,'
@@ -73,6 +76,7 @@ test.describe('CD Hub dog card summary', () => {
     put(w, 'BLD-weight.csv', WEIGHT);
     put(w, 'BLD-dispense.csv', DISPENSE);
     put(w, 'BLD-dna_result.csv', DNA);
+    put(w, 'BLD-dna_marker.csv', MARKER);
     put(w, 'BLD-litter.csv', LITTER);
     await HUBS.cdhub.open(page, guard);
 
@@ -242,11 +246,25 @@ test.describe('CD Hub dog card summary', () => {
 
   test('DNA kind reads the lab words first, then the copy count', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
-    const k = await page.evaluate(() => [
-      dnaKind({ interp: 'Not affected' }), dnaKind({ interp: 'Non-carrier' }), dnaKind({ interp: 'At risk' }),
-      dnaKind({ copies: '1' }), dnaKind({ copies: '' , interp: 'B/b colour' })
-    ]);
+    const k = await page.evaluate(() => { CD.markers = { tst: { code: 'TST' } };
+      return [dnaKind({ code: 'TST', interp: 'Not affected' }), dnaKind({ code: 'TST', interp: 'Non-carrier' }), dnaKind({ code: 'TST', interp: 'At risk' }),
+        dnaKind({ code: 'tst', copies: '1' }), dnaKind({ code: 'TST', copies: '', interp: 'B/b colour' })]; });
     expect(k).toEqual(['clear', 'clear', 'affected', 'carrier', '']);
+  });
+
+  test('a DNA test not in the marker list says Not read, never Clear; a hidden (beta) marker and its results are not shown @regression @live', async ({ page, guard }) => {
+    const w = guard.world;
+    put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS);
+    put(w, 'BLD-dna_marker.csv', MARKER);
+    put(w, 'BLD-dna_result.csv', csv('id,subject_id,marker_code,genotype,copies,interpretation,ruling_needed,lab,tested_on', [
+      'd1,sub-x1,PRA,N/N,0,Clear,,Pretend Lab,2025-03-01', 'd2,sub-x1,UNLISTED-1,N/N,0,Clear,,Pretend Lab,2025-03-01', 'd3,sub-x1,hidx,N/M,1,Carrier,,Pretend Lab,2025-03-01']));
+    await HUBS.cdhub.open(page, guard);
+    await page.evaluate(() => go('dogs/sub-x1'));
+    const dna = page.locator('#rows article.dc [data-k="dna"]');
+    await expect(dna.locator('[data-dna="clear"]')).toHaveText('PRA clear');
+    await expect(dna.locator('[data-dna="other"]')).toHaveText('UNLISTED-1 Not read');
+    await expect(dna).not.toContainText('HIDX');
+    await expect(dna.locator('.pill')).toHaveCount(2);
   });
 });
 

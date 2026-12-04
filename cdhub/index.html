@@ -1711,8 +1711,11 @@ function build(){
   Object.keys(DSP).forEach(function(k){ DSP[k].sort(byDateDesc); });
   CD.dispense=DSP;
 
-  CD.markers={}; (T['BLD-dna_marker.csv']||[]).forEach(function(r){ CD.markers[r.code]=r; });
+  /* 4 Dec 2026 (the owner: "remove all CDDY and IVDD results, it's beta only"): a marker row with status hidden or beta,
+     and its results, are not shown. Nothing is deleted. Codes match without case, as in Breed Better (dna-panel.js). */
+  CD.markers={}; (T['BLD-dna_marker.csv']||[]).forEach(function(r){ if(r.code) CD.markers[String(r.code).trim().toLowerCase()]=r; });
   var DNA={}; (T['BLD-dna_result.csv']||[]).forEach(function(r){
+    var mk=CD.markers[String(r.marker_code||'').trim().toLowerCase()]; if(mk&&/^(hidden|beta)$/i.test(String(mk.status||'').trim())) return;
     (DNA[r.subject_id]=DNA[r.subject_id]||[]).push({code:r.marker_code,genotype:r.genotype,
       copies:r.copies,interp:r.interpretation,need:r.ruling_needed,lab:r.lab||'',on:r.tested_on||''}); });
   CD.dna=DNA;
@@ -3804,20 +3807,22 @@ function wtChange(dl){ if(dl===null||dl===undefined||isNaN(dl)) return '';
 function lastOn(rows){ var last=''; (rows||[]).forEach(function(r){ if(r.on&&r.on>last) last=r.on; });
  return last?' <span class="mut">· last '+esc(dmyShort(last))+'</span>':''; }
 /* DNA: clear / carrier / affected from the lab's words, else the copy count. Anything else stays a plain pill. */
-function dnaKind(r){ var t=String(r.interp||'')+' '+String(r.genotype||'');
+function dnaMarker(r){ return (CD.markers||{})[String(r.code||'').trim().toLowerCase()]; }
+/* a test not in the marker list is "Not read": with no model, the lab's words are not read as clear or carrier (4 Dec 2026) */
+function dnaKind(r){ if(!dnaMarker(r)) return ''; var t=String(r.interp||'')+' '+String(r.genotype||'');
  if(/\b(not|non)[- ]?(affected|carrier)/i.test(t)||/clear|normal|negative/i.test(t)) return 'clear';
  if(/affected|at[- ]?risk/i.test(t)) return 'affected';
  if(/carrier/i.test(t)) return 'carrier';
  var c=String(r.copies==null?'':r.copies).trim(); return c==='0'?'clear':(c==='1'?'carrier':(c==='2'?'affected':'')); }
-function dnaPill(r){ var k=dnaKind(r), m=(CD.markers||{})[r.code]||{};
+function dnaPill(r){ var k=dnaKind(r), m=dnaMarker(r)||{};
  var tip=[m.name||'',r.genotype||'',r.lab||'',r.on?dmyShort(r.on):''].filter(Boolean).join(' · ');
- return '<span class="pill dna'+(k?' d-'+k:'')+'" data-dna="'+esc(k||'other')+'" title="'+esc(tip)+'">'+esc(r.code||'?')+' '+esc(k||r.genotype||r.interp||'')+'</span>'; }
+ return '<span class="pill dna'+(k?' d-'+k:'')+'" data-dna="'+esc(k||'other')+'" title="'+esc(tip)+'">'+esc(r.code||'?')+' '+esc(k||(dnaMarker(r)?r.genotype||r.interp||'':'Not read'))+'</span>'; }
 function dnaRow(d){ var x=d.dna||[]; if(!x.length) return '';
  return '<details class="dcs dnac"><summary>'
   +'<svg class="ricon" aria-hidden="true"><use href="#i-activity"/></svg>'
   +'<span class="dcs-label" data-k="dna">'+x.map(dnaPill).join(' ')+'</span>'
   +'</summary><div class="dcs-bd">'
-  +x.map(function(r){ var m=(CD.markers||{})[r.code]||{};
+  +x.map(function(r){ var m=dnaMarker(r)||{};
     return '<div class="dcs-row">'+dnaPill(r)+'<span class="mut">'+esc([m.name||'',r.genotype||'',r.lab||'',r.on?dmyShort(r.on):''].filter(Boolean).join(' · '))+'</span></div>'; }).join('')
   +'</div></details>'; }
 /* vaccinations (licence check item): count, the last one, and the next due date written on the card */

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A DNA result whose test was not in the marker list showed Clear or Carrier from the lab words alone, and beta tests the owner removed still showed | "a DNA test not in the marker list says Not read, never Clear" (tests/mocked/cdhub-dog-card-summary.spec.js) |
