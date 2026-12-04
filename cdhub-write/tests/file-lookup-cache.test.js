@@ -288,5 +288,24 @@ test('a save keeps a lookup list copy for 6 hours like the warm-up, and the chec
   const small = Object.keys(ttl).filter((k) => k.indexOf('small:') === 0);
   assert.ok(small.length > 0, 'a lookup list copy was kept: ' + JSON.stringify(ttl));
   small.forEach((k) => assert.equal(ttl[k], 21600, k));
-  assert.equal(env.ctx.store_readSetting_.toString().indexOf('600') > 0, true);   // settings keep their own 10 minutes
+  // the check settings keep their own 10 minutes: their copy is written with a 600 s life
+  Object.keys(ttl).forEach((k) => { delete ttl[k]; });
+  env.addFile('BLD-check_setting.csv', 'id,tenant_id,type_key\r\n');
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  const setKeys = Object.keys(ttl).filter((k) => k.indexOf('small:') === 0);
+  assert.equal(setKeys.length, 1, JSON.stringify(ttl));
+  assert.equal(ttl[setKeys[0]], 600);
+});
+
+test('a removed row clears the remembered lookup sets and the whole-records copy of its table, as a write does @regression', () => {
+  const env = standardEnv();
+  const T2 = 'BLD-area_reading.csv';
+  const id = env.ctx.store_findOne_(T2).getId();
+  const rd = env.ctx.store_read_(T2, true);
+  ['store_deleteRow_', 'store_removeRow_'].forEach((fn) => {
+    env.cache['lkgen:' + T2] = 'old'; env.cache['small:' + id] = '{"at":"x"}';
+    try { env.ctx[fn](T2, rd.header, rd.records.length, rd); } catch (e) { /* out of range: nothing removed, the copies still go */ }
+    assert.notEqual(env.cache['lkgen:' + T2], 'old', fn + ' bumps the lookup generation');
+    assert.equal('small:' + id in env.cache, false, fn + ' drops the whole-records copy');
+  });
 });
