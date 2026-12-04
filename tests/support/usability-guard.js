@@ -8,9 +8,11 @@
 //   col   the same control at different places across repeated rows of one list (lined up on its left or its right edge)
 //   wide  a control, label, picture or table that runs past its card or the screen (3 Dec 2026, the owner: "some are cut off
 //         as too wide"); one inside a box that scrolls sideways is fine, and a fixed bar is measured against the screen
+//   dead  a status chip with a count or a flag (3 late, 1 due, missing, not yet, 2 of 5) that is not a button or link and
+//         sits in none: it must open the place to fix it (4 Dec 2026). On where asked ({dead: true}): CD Hub
 // Screen-reader-only text, hidden things and anything scrolled out of view inside a scroll box are skipped. Inline links in a
 // sentence are not tap targets here (they wrap with the text).
-function usabilityInPage(rootSel) {
+function usabilityInPage(rootSel, opts) {
   const root = document.querySelector(rootSel || '#main') || document.body;
   const vw = document.documentElement.clientWidth, touch = matchMedia('(pointer: coarse), (any-pointer: coarse)').matches;
   const H = touch || vw <= 767 ? 44 : 36, out = [];   // a finger 44px at any width; a mouse 36px (the house rule, 2 Dec 2026)
@@ -141,6 +143,19 @@ function usabilityInPage(rootSel) {
     const pr = p ? p.getBoundingClientRect() : { left: 0, right: vw };
     const right = Math.min(pr.right, vw), left = Math.max(pr.left, 0), past = Math.round(Math.max(r.right - right, left - r.left));
     if (past > 1) add('wide', e, past + 'px past ' + (p ? name(p) : 'the screen'));
+  });
+  // dead (4 Dec 2026, the owner: "it says missing but can't click through"): a status chip that counts or flags something
+  // (late, due, missing, not yet, N of M ...) must open the place to fix it, so it is a button or link, or sits inside one.
+  const CHIP = '.pill, .chip, .badge, .tag, .cnt, .count, [data-count], [class*="pill"], [class*="badge"]';
+  const STATUS = /(\b\d+\s*(late|due|missing|overdue|to do|left|not (yet|done|recorded))\b)|(\b\d+\s+of\s+\d+\b)|(\b(missing|overdue|not yet)\b)/i;
+  if (opts && opts.dead) root.querySelectorAll(CHIP).forEach((el) => {
+    if (el.closest(TAP + ', label, [data-go], [onclick]') || el.querySelector(TAP)) return;
+    // a chip that is only a number ("3", then "missing" after it) is read with the line it starts; nought opens nothing to fix
+    let t = (el.innerText || '').trim(); if (!t || /^0\b/.test(t)) return;
+    if (/^\d+$/.test(t)) t = (el.parentElement ? el.parentElement.innerText : t).trim().split('\n')[0];
+    if (!STATUS.test(t)) return;
+    if (!shown(el)) return;
+    add('dead', el, 'a status chip that opens nothing');
   });
   // one line per thing (an element can trip several rules: keep the first per rule)
   const seen = new Set();
