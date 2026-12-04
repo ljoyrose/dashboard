@@ -172,3 +172,48 @@ test('My system shows the running totals, and they update as she types a group\'
   await form.locator('input[name="points_in_band"]').fill('70');
   await expect(form.locator('[data-bb-sys-live="points_in_band"]')).toHaveText('Groups: 70 of 100');
 });
+
+test('Move a check from a points group to a must-pass group: it keeps its key and settings, its answers travel and give pass or fail @regression @live', async ({ page }) => {
+  const sent = [];
+  const root = await open(page, true, sent);
+  await root.locator('details[data-bb-band="sys-b-health"] summary').click();
+  await root.locator('[data-bb-sys-move="check:c-hips-pts"]').click();
+  const form = root.locator('form[data-bb-sys-moving]');
+  await form.locator('select[name="band_id"]').selectOption('b-gate');
+  // the top-points answer starts as pass and "anything else" as fail; the others wait for her
+  await expect(form.locator('select[name="ans0_gate"]')).toHaveValue('pass');
+  await expect(form.locator('select[name="ans1_gate"]')).toHaveValue('');
+  await expect(form.locator('select[name="ans2_gate"]')).toHaveValue('fail');
+  await expect(form.locator('input[name="ans0_pts"]')).toBeHidden();
+  await form.locator('input[name="version_from"]').fill('2026-12-10');
+  await form.locator('input[name="change_reason"]').fill('hips now must pass');
+  await form.getByRole('button', { name: 'Move' }).click();
+  await expect(form.locator('[data-bb-sys-msg]')).toContainText('pass, fail or not decided');
+  expect(sent).toHaveLength(0);
+  await form.locator('select[name="ans1_gate"]').selectOption('pass');
+  await form.getByRole('button', { name: 'Move' }).click();
+  await expect.poll(() => sent.length).toBe(4);
+  expect(sent[0]).toMatchObject({ table: 'score_criterion', fields: { key: 'hips_pts', label: 'Hips grade', band_id: 'b-gate', from_date: '2026-12-10', evidence_match: 'test=hips' } });
+  expect(sent[0].fields.corrects_id).toBeUndefined();
+  expect(sent.slice(1).map((b) => [b.fields.criterion_id, b.fields.answer_match, b.fields.gate_outcome, b.fields.points])).toEqual([
+    ['scx-1', 'is:Excellent', 'pass', undefined], ['scx-1', 'is:Good', 'pass', undefined], ['scx-1', 'any', 'fail', undefined]]);
+});
+
+test('Move a check from a must-pass group to a points group: the answers keep their words and she fills the points', async ({ page }) => {
+  const sent = [];
+  const root = await open(page, true, sent);
+  await root.locator('details[data-bb-band="sys-b-gate"] summary').click();
+  await root.locator('[data-bb-sys-move="check:c-hips-gate"]').click();
+  const form = root.locator('form[data-bb-sys-moving]');
+  await form.locator('select[name="band_id"]').selectOption('b-health');
+  await expect(form.locator('input[name="ans0_pts"]')).toHaveValue('');
+  await form.locator('input[name="version_from"]').fill('2026-12-10');
+  await form.locator('input[name="change_reason"]').fill('scored instead');
+  await form.getByRole('button', { name: 'Move' }).click();
+  await expect(form.locator('[data-bb-sys-msg]')).toContainText('Give the points for each answer');
+  await form.locator('input[name="ans0_pts"]').fill('15');
+  await form.locator('input[name="ans1_pts"]').fill('0');
+  await form.getByRole('button', { name: 'Move' }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent.slice(1).map((b) => [b.fields.answer_match, b.fields.points, b.fields.gate_outcome])).toEqual([['in:Excellent|Good', '15', undefined], ['any', '0', undefined]]);
+});
