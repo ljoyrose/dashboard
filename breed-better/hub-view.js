@@ -627,7 +627,7 @@
   function cap(s) { s = t(s); return s.charAt(0).toUpperCase() + s.slice(1); }
     w = w || words;
     if (l.kind === 'gate') { res = vpill(l.gate_outcome, w); mark = ic(ICON[l.gate_outcome] || ICON.unverified, 16, 'var(' + (VTEXT[l.gate_outcome] || '--muted') + ')'); }
-    else if (l.kind === 'status') res = '<span class="bb-pts">' + esc(l.answer_then) + '</span>';
+    else if (l.kind === 'status') res = '<span class="bb-pts">' + esc(plainWord(l.answer_then)) + '</span>';
     else {
       res = l.points === '' ? vpill('unverified', w) : '<span class="bb-pts">' + fmt(l.points) + ' of ' + l.points_max + '</span>';
       mark = ic(l.points === '' ? ICON.unverified : ICON.pass, 16, 'var(' + (l.points === '' ? VTEXT.unverified : '--muted') + ')');
@@ -637,8 +637,8 @@
     if (l.weight !== undefined && l.weight < 1) when += ' · at ' + l.age_months + ' months, ' + (l.weight === 0.5 ? 'half' : Math.round(l.weight * 100) + '%') + ' points';
     if (l.judged_by) when += ' · judged by ' + esc(l.judged_by);
     /* a held-back record says what it holds, in the record's own word: "Preliminary" */
-    var why = l.unknown_reason === 'not_accepted' && l.held_then ? esc(cap(l.held_then)) + (l.answer_then ? ': ' + esc(l.answer_then) : '') + when
-      : l.unknown_reason ? (REASON[l.unknown_reason] || '') + when : (l.answer_then ? 'Recorded: ' + esc(l.answer_then) + when : '');
+    var why = l.unknown_reason === 'not_accepted' && l.held_then ? esc(cap(plainWord(l.held_then))) + (l.answer_then ? ': ' + esc(plainWord(l.answer_then)) : '') + when
+      : l.unknown_reason ? (REASON[l.unknown_reason] || '') + when : (l.answer_then ? 'Recorded: ' + esc(plainWord(l.answer_then)) + when : '');
     if (l.due_date && !l.due) why += ' · due ' + esc(day(l.due_date));
     res += dueHtml(l);
     var unverified = l.gate_outcome === 'unverified' || (l.kind === 'points' && l.points === '');
@@ -913,7 +913,7 @@
     return dogHead(v, r, c, 'evidence') + '<p class="bb-strong bb-sub">' + esc(r.name) + '\'s evidence</p><p class="bb-pts">Every dated record the score reads, newest first. Never overwritten: a new result is a new record.</p>'
       + f + sel + '<div class="bb-evlist">' + (shown.length ? shown.map(function (x) {
         return '<div class="card bb-ev" data-bb-ev="' + esc(x.key) + '"><span class="bb-evic">' + ic(x.doc ? ICON.folder : x.kind === 'judged' ? ICON.eye : ICON.list, 18) + '</span>'
-          + '<span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.answer || 'Recorded') + '</span><span class="bb-pts">' + (x.date ? day(x.date) : 'No date') + '</span></span>'
+          + '<span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(plainWord(x.answer) || 'Recorded') + '</span><span class="bb-pts">' + (x.date ? day(x.date) : 'No date') + '</span></span>'
           + '<span class="bb-pts">' + esc(x.kindLabel) + (x.doc ? ' · document on file' : '') + '</span>'
           + '<span class="bb-pts">Used by: ' + esc(x.checks.join(', ')) + '</span></span></div>';
       }).join('') : '<p class="mut">No records yet.</p>') + '</div>';
@@ -951,7 +951,7 @@
       + (rows.length ? rows.map(function (h) {
         return '<div class="card bb-hist" data-bb-hist="' + h.date + '"><div class="bb-l1"><span class="bb-strong">' + day(h.date) + '</span>'
           + (h.verdict && (r.words || words)[h.verdict] ? '<span>' + vpill(h.verdict, r.words) + ' <span class="bb-pts">' + fmt(h.earned) + ' of ' + esc(String(h.available)) + (h.saved ? ', saved' : '') + '</span></span>' : '') + '</div>'
-          + h.entries.map(function (x) { return '<p class="bb-pts">' + esc(x.checks.join(', ')) + (x.answer ? ': ' + esc(x.answer) : '') + '</p>'; }).join('') + '</div>';
+          + h.entries.map(function (x) { return '<p class="bb-pts">' + esc(x.checks.join(', ')) + (x.answer ? ': ' + esc(plainWord(x.answer)) : '') + '</p>'; }).join('') + '</div>';
       }).join('') : '<p class="mut">No dated records yet.</p>');
   }
 
@@ -1029,32 +1029,63 @@
       + (can ? '' : ' <span class="bb-pts">' + NOSAVE + '</span>') + msgHtml(id) + '</div>';
   }
 
-  /** The rules in force today, read only: sections, checks, must pass, answers and points, target, and where each rule came from. */
+  /* ---- Plain words for the owner's own rules (the owner 4 Dec 2026: no rule code on the page). An answer rule is shown as
+     what it means: "yes or ok", "4 to 5", "anything else". A record word keeps its own spelling, with _ shown as a space. ---- */
+  function plainWord(w) { return t(w).replace(/_/g, ' '); }
+  function listWords(xs) { xs = xs.map(plainWord).filter(Boolean); return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' or ' + xs[xs.length - 1] : (xs[0] || ''); }
+  /** One answer rule in plain words. others: true when the check has other answers, so "any" reads "anything else". */
+  function plainRule(rule, others) {
+    var r = t(rule), m;
+    if (r === 'any') return others ? 'anything else' : 'anything';
+    if ((m = /^is:(.+)$/.exec(r))) return plainWord(m[1]);
+    if ((m = /^in:(.+)$/.exec(r))) return listWords(m[1].split('|'));
+    if ((m = /^range:(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)$/.exec(r))) return m[1] === m[2] ? m[1] : m[1] + ' to ' + m[2];
+    return 'an answer the page cannot read';
+  }
+  /** What an answer gives, in plain words: its points, or Pass / Fail / Unverified (the scheme's own words when set). */
+  function plainGives(p) { return t(p.gate_outcome) ? (words[t(p.gate_outcome)] || plainWord(p.gate_outcome)) : (t(p.points) === '' ? '' : t(p.points) + ' points'); }
+
+  /* ---- My system (the owner 4 Dec 2026: "the user of the app should only have options for set-up, or their own notes").
+     Her scheme, sections, checks and answers, each with Amend, and Add at the end of each list. Saving set-up is not
+     switched on yet, so every button is shown disabled with the reason beside it: she can see where each one will be. ---- */
+  var SETUP_OFF = 'Saving set-up is not switched on yet.';
+  function setupBtn(attr, val, text) {
+    return '<button type="button" class="bb-f" ' + attr + '="' + val + '" disabled aria-describedby="bb-setup-off">' + text + '</button>';
+  }
+  function setupAdd(v, what, parent) {
+    return '<p class="bb-sys-add">' + setupBtn('data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + what) + ' <span class="bb-pts">' + SETUP_OFF + '</span></p>';
+  }
+  function setupAmend(v, what, id) { return setupBtn('data-bb-sys-amend', v.esc(what + ':' + id), 'Amend'); }
+
+  /** The rules in force today: sections, checks, must pass, answers and points, target, and where each rule came from. */
   function systemHtml(v) {
     var esc = v.esc, T = v.T, today = v.today, schemes = (T['BLD-score_scheme.csv'] || []);
     var ids = {}; enrolments(T).forEach(function (e) { ids[e.scheme_id] = 1; });
     var shown = schemes.filter(function (s) { return ids[s.id] && /^active$/i.test(t(s.status)) && (!t(s.to_date) || s.to_date >= today); });
-    if (!shown.length) return backMore() + '<p class="mut">No scheme in force today.</p>';
-    return backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts">Rules are read only here. A star means must pass. Rules today; past records keep the rules of their own date.</p>'
-      + shown.map(function (sc) {
+    var head = backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts" id="bb-setup-off">' + SETUP_OFF + ' A star means must pass. Rules today; past records keep the rules of their own date.</p>';
+    if (!shown.length) return head + '<div class="card" data-bb-sys="none"><p class="mut">No scheme yet.</p>' + setupAdd(v, 'scheme', '') + '</div>';
+    return head + shown.map(function (sc) {
         var bands = sortBands((T['BLD-score_band.csv'] || []).filter(function (b) { return b.scheme_id === sc.id && t(b.kind); }));
         var crit = (T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.scheme_id === sc.id && Score.inForce(x, today); });
         var pts = T['BLD-score_point.csv'] || [];
-        return '<div class="card"><span class="bb-strong">' + esc(t(sc.name) || 'Scheme') + (t(sc.breed) ? ', ' + esc(sc.breed) : '') + (t(sc.version) ? ', version ' + esc(sc.version) : '') + '</span>'
+        return '<div class="card" data-bb-sys="scheme"><div class="bb-sys-row"><span class="bb-strong">' + esc(t(sc.name) || 'Scheme') + (t(sc.breed) ? ', ' + esc(sc.breed) : '') + (t(sc.version) ? ', version ' + esc(sc.version) : '') + '</span>'
+          + setupAmend(v, 'scheme', sc.id) + '</div>'
           + autoHtml(v, sc)
-          + '<p class="bb-pts">' + (t(sc.target_points) ? 'Target ' + esc(sc.target_points) + (t(sc.target_is) ? ' (' + esc(sc.target_is) + ')' : '') + '. ' : '') + (t(sc.source) ? 'Source: ' + esc(sc.source) : '') + '</p>'
+          + '<p class="bb-pts">' + (t(sc.target_points) ? 'Target ' + esc(sc.target_points) + (t(sc.target_is) ? ' (' + esc(plainWord(sc.target_is)) + ')' : '') + '. ' : '') + (t(sc.source) ? 'Source: ' + esc(sc.source) : '') + '</p>'
           + bands.map(function (b) {
             var cs = crit.filter(function (x) { return x.band_id === b.id; });
-            if (!cs.length) return '';
             return '<details class="card bb-band" style="--bb:' + bandColour(b) + '" data-bb-band="sys-' + esc(b.id) + '"' + (state.open['sys-' + b.id] ? ' open' : '') + '><summary><span class="bb-sic">' + ic(secIcon(b), 18, bandColour(b)) + '</span>' + esc(b.label) + ' <span class="cnt">' + cs.length + '</span>' + chev() + '</summary>'
+              + '<div class="bb-sys-row">' + setupAmend(v, 'section', b.id) + '</div>'
               + cs.map(function (x) {
                 var rows = pts.filter(function (p) { return p.criterion_id === x.id && Score.inForce(p, today); });
-                return '<div class="bb-line"><span class="bb-l">' + (t(b.kind) === 'gate' ? star() : '') + esc(x.label) + '</span>'
-                  + '<span class="bb-why">' + rows.map(function (p) {
-                    return esc(t(p.answer_match)) + ': ' + (t(p.gate_outcome) ? esc((words[t(p.gate_outcome)] || p.gate_outcome)) : esc(t(p.points)) + ' points');
-                  }).join(' · ') + (t(x.valid_months) ? ' · lasts ' + esc(x.valid_months) + ' months' : '') + (t(x.authority) ? ' · ' + esc(x.authority) : '') + '</span></div>';
-              }).join('') + '</details>';
-          }).join('') + '</div>';
+                return '<div class="bb-line" data-bb-sys-check="' + esc(x.id) + '"><span class="bb-l">' + (t(b.kind) === 'gate' ? star() : '') + esc(x.label) + '</span>' + setupAmend(v, 'check', x.id)
+                  + '<span class="bb-why">' + (t(x.valid_months) ? 'Lasts ' + esc(x.valid_months) + ' months' : '') + (t(x.authority) ? (t(x.valid_months) ? ' · ' : '') + esc(x.authority) : '') + '</span>'
+                  + '<ul class="bb-sys-ans">' + rows.map(function (p) {
+                    return '<li data-bb-sys-answer="' + esc(p.id) + '"><span>' + esc(plainRule(p.answer_match, rows.length > 1)) + ': ' + esc(plainGives(p)) + '</span> ' + setupAmend(v, 'answer', p.id) + '</li>';
+                  }).join('') + '</ul>'
+                  + setupAdd(v, 'answer', x.id) + '</div>';
+              }).join('') + setupAdd(v, 'check', b.id) + '</details>';
+          }).join('') + setupAdd(v, 'section', sc.id) + '</div>';
       }).join('');
   }
   /** Who sees what: each outside viewer type and the level it gets. Read only: the owner's two levels, or the viewer level rows. */
@@ -1083,7 +1114,9 @@
   function inner(v) { return fromHtml(v) + innerBody(v); }
   function innerBody(v) {
     var c = compute(v);
-    if (!c.setUp) return '<p class="mut">Not set up yet.</p>';
+    /* nothing set up yet: My system is where it starts (empty, with Add scheme), not a dead end */
+    if (!c.setUp) return state.tab === 'system' ? systemHtml(v)
+      : '<p class="mut">Not set up yet.</p><p><button type="button" class="bb-f" data-bb-tab="system" data-go="breed/system">My system</button></p>';
     var err = c.error ? '<div class="card acc2"><p>' + v.esc(c.error) + '</p></div>' : '';
     words = c.words || VERDICT;
     var tab = state.tab, body;
@@ -1164,6 +1197,7 @@
     '.bb-mk{display:inline-flex;width:16px}.bb-prove{flex:1 1 100%;padding-left:24px;font-size:var(--fs-small);color:var(--ink)}',
     '.bb-showdone>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;color:var(--muted);font-size:var(--fs-small);border-top:1px solid var(--line)}',
     '.bb-src{min-height:24px;padding:0 8px;font-size:var(--fs-small);color:var(--ink)}@media (max-width:544px){.bb-src{min-height:44px}}',
+    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
     '.bb-chip{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;margin-top:4px}',
     '.bb-h{margin:0 0 4px;font-weight:600}.bb-h4{margin:16px 0 8px;font-size:var(--fs-body);font-weight:600;display:flex;gap:8px;align-items:center}',
     '.bb-edit{display:flex;flex-direction:column;gap:8px;align-items:flex-start}',
@@ -1740,7 +1774,7 @@
     scoreFields: scoreFields, withValues: withValues, ruleOn: ruleOn, autoKey: autoKey, autoOn: autoOn, autoNext: autoNext, enrolments: enrolments, endDay: endDay,
     FILES: FILES, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
     open: open, setTab: setTab, setState: setState, getState: getState, age: age, months: months, ageGroups: ageGroups, inAge: inAge,
-    bandStats: bandStats, bandCount: bandCount, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
+    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
     calItems: calItems, calCounts: calCounts, evidenceItems: evidenceItems, historyRows: historyRows, mustPassFor: mustPassFor, cssText: cssText,
     toProve: toProve, href: href,
     SORTS: SORTS, sortRows: function (rows, k) { return rows.slice().sort(SORT_FN[k] || SORT_FN.verdict); }
