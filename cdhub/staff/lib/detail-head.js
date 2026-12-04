@@ -10,7 +10,8 @@
  *       expectPhoto true when the subject has a main photo: the guard then checks it is shown
  *   BLDDetailHead.label(col)     a column name as a field label in sentence case: "tested_on" -> "Tested on"
  *   BLDDetailHead.dateText(iso)  "23 Feb 2023" (BLDDates.long when the page has it), '' for no date
- * The look is house.css (.dhead, screen only). Works in a browser (window.BLDDetailHead) and in Node (tests).
+ * The look (.dhead, screen only) is added to the page by this file the first time a header is drawn, so pages that never
+ * show one (the other hubs) load nothing more. House tokens only. Works in a browser (window.BLDDetailHead) and in Node (tests).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -32,8 +33,21 @@
     return D && D.long ? D.long(m[0]) : Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1];
   }
 
+  var CSS = '@media screen{.dhead{display:flex;align-items:center;gap:12px;margin:0 0 var(--house-head-gap,16px);min-width:0}'
+    + '.dhead-back{flex:none;min-height:44px}'
+    + '.dhead-pic{flex:none;width:48px;height:48px;border-radius:var(--radius);overflow:hidden;background:var(--hov);border:1px solid var(--line);box-sizing:border-box;display:grid;place-items:center}'
+    + '.dhead-pic img{width:100%;height:100%;object-fit:cover;display:block}'
+    + '.dhead-t{min-width:0;flex:1 1 auto}'
+    + 'h3.dhead-name,.dhead-name{margin:0;font-size:var(--fs-head);font-weight:600;line-height:1.3;overflow-wrap:anywhere}'
+    + '.dhead-sub{margin:2px 0 0;color:var(--muted);font-size:var(--fs-small)}'
+    + '.dhead-date{color:var(--muted);font-size:var(--fs-small);font-weight:400;margin-left:8px}}';
+  function css() {
+    if (typeof document === 'undefined' || document.getElementById('dhead-css')) return;
+    var st = document.createElement('style'); st.id = 'dhead-css'; st.textContent = CSS; (document.head || document.documentElement).appendChild(st);
+  }
+
   function html(o, esc) {
-    o = o || {}; esc = esc || plainEsc;
+    o = o || {}; esc = esc || plainEsc; css();
     var back = o.back || {}, attrs = back.attrs || {};
     var a = Object.keys(attrs).map(function (k) { return ' ' + k + '="' + esc(attrs[k]) + '"'; }).join('');
     var pic = o.photoId ? '<span class="dhead-pic"><img class="dogphoto off" alt="" data-photo-id="' + esc(o.photoId) + '" referrerpolicy="no-referrer"></span>'
@@ -45,5 +59,5 @@
       + (t(o.sub) ? '<p class="dhead-sub">' + esc(o.sub) + '</p>' : '') + '</div></div>';
   }
 
-  return { html: html, label: label, dateText: dateText };
+  return { html: html, label: label, dateText: dateText, css: css };
 }));
