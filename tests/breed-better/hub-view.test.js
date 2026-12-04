@@ -661,3 +661,36 @@ test('My system says Groups, the owner word, never Sections: Groups X of 100, Ad
   const words = html.replace(/<[^>]*>/g, ' ');
   assert.doesNotMatch(words, /\bsections?\b/i);
 });
+
+test('a moved item scores in its NEW group with its moved answers from the move date; the old group loses its value; a score before the move still uses the old group @regression', () => {
+  /* the rows exactly as the move saves them: a new version of the item (its key; an item with no key is keyed by its id),
+     then each answer under the NEW version id the save returned. The old rows are never changed. */
+  const T = Object.assign(pointsTables(), {
+    'BLD-score_enrolment.csv': [{ id: 'e1', scheme_id: 's1', subject_id: 'a1' }],
+    'BLD-exam.csv': [{ id: 'x', subject_id: 'a1', r: 'ok', on: '2026-01-02' }],
+    'BLD-eyes.csv': [{ id: 'y', subject_id: 'a1', r: 'ok', on: '2026-01-02' }]
+  });
+  T['BLD-score_band.csv'] = T['BLD-score_band.csv'].map((b) => (b.id === 'h' ? Object.assign({}, b, { points_in_band: '9' }) : b));
+  const before = JSON.stringify(T);
+  T['BLD-score_criterion.csv'] = T['BLD-score_criterion.csv'].concat([{ id: 'scx-1', key: 'h1', scheme_id: 's1', band_id: 'g', label: 'Hips', evidence_source: 'BLD-exam', answer_field: 'r', date_field: 'on', from_date: '2026-12-04', change_reason: 'must pass now' }]);
+  T['BLD-score_point.csv'] = T['BLD-score_point.csv'].concat([
+    { id: 'scp-1', criterion_id: 'scx-1', answer_match: 'is:ok', gate_outcome: 'pass', from_date: '2026-12-04' },
+    { id: 'scp-2', criterion_id: 'scx-1', answer_match: 'any', gate_outcome: 'fail', from_date: '2026-12-04' }]);
+  assert.notEqual(JSON.stringify(T), before);
+
+  const on = (day) => { const S = View.setupView(T); return { S, r: View.compute({ T: S, today: day, esc }).byId.a1 }; };
+  const line = (r, id) => r.lines.find((l) => l.criterion_id === id);
+
+  const after = on('2026-12-04');
+  assert.equal(line(after.r, 'h1'), undefined);                                  // the old placement has ended
+  assert.deepEqual([line(after.r, 'scx-1').band_id, line(after.r, 'scx-1').gate_outcome], ['g', 'pass']);   // new group, moved answers
+  assert.equal(after.r.points_available, 5);                                       // Health keeps only Eyes
+  assert.equal(View.totalsFor(after.S, 's1', '2026-12-04').bands.find((b) => b.id === 'h').items, 5);
+
+  const earlier = on('2026-12-03');
+  assert.equal(line(earlier.r, 'scx-1'), undefined);
+  assert.deepEqual([line(earlier.r, 'h1').band_id, line(earlier.r, 'h1').points], ['h', 4]);
+  assert.equal(earlier.r.points_available, 9);
+  assert.equal(View.totalsFor(earlier.S, 's1', '2026-12-03').bands.find((b) => b.id === 'h').items, 9);
+  assert.equal(T['BLD-score_criterion.csv'].find((c) => c.id === 'h1').to_date, undefined);   // saved rows untouched
+});

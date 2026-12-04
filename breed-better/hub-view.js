@@ -140,7 +140,9 @@
     if (!keyed) return out;
     /* versions of one key: each ends the day before the next starts (a row with no date is the first) */
     var groups = {};
-    out.forEach(function (r) { if (t(r.key)) (groups[t(r.scheme_id) + '|' + t(r.key)] = groups[t(r.scheme_id) + '|' + t(r.key)] || []).push(r); });
+    /* a row with no key is keyed by its own id, as the calculator reads it (score.js keyOf): a move or a change from a date
+       of such a row saves its id as the key, so both versions are one item */
+    out.forEach(function (r) { var k = t(r.scheme_id) + '|' + (t(r.key) || t(r.id)); (groups[k] = groups[k] || []).push(r); });
     var ends = {};
     Object.keys(groups).forEach(function (g) {
       var vs = groups[g].slice().sort(function (a, b) { return t(a[fromCol]).localeCompare(t(b[fromCol])); });
@@ -1343,7 +1345,7 @@
     if (start && form.version_from <= start) return { error: 'The move must start after ' + day(start) + '.' };
     if (!form.change_reason) return { error: 'Say why it moves.' };
     var out = {}; SETUP_COLS.check.forEach(function (k) { if (t(cur[k])) out[k] = t(cur[k]); });
-    delete out.to_date; out.band_id = t(to.id); out.from_date = form.version_from; out.authority = out.authority || '';
+    delete out.to_date; out.key = t(cur.key) || t(cur.id); out.band_id = t(to.id); out.from_date = form.version_from; out.authority = out.authority || '';
     if (!out.authority) delete out.authority;
     var answers = (v.T['BLD-score_point.csv'] || []).filter(function (p) { return t(p.criterion_id) === t(cur.id) && Score.inForce(p, v.today); });
     var bad = false;
@@ -1423,7 +1425,7 @@
       } else if (form.how === 'date') {
         if (!form.version_from) return { error: 'Pick the date the change starts.' };
         if (form.version_from <= startOf(cur)) return { error: 'The change must start after ' + day(startOf(cur)) + '.' };
-        delete out.corrects_id; delete out.to_date; out.from_date = form.version_from;
+        delete out.corrects_id; delete out.to_date; out.key = t(cur.key) || t(cur.id); out.from_date = form.version_from;
         res.saves.push({ table: SETUP_TABLE[what], fields: out, copyAnswersFrom: t(cur.id) });
         return res;
       } else {
