@@ -6334,12 +6334,11 @@ function keptReadings(date){
       +'</tbody></table>'
     :'<p class="mut">No readings for '+esc(dmy(date))+'.</p>')
 +'</section>'; }
-/* indoor: BLD-area_reading.csv rows -> ROUND[date__area].t_am / t_pm (before 12:00 = morning). A later row for the same slot wins (corrections). */
+/* indoor: BLD-area_reading rows -> ROUND[date__area].t_am/t_pm (before 12:00 = am); corrected rows drop, a later row wins */
 /* Room empty (the owner, 11 Nov 2026): BLD-area_reading.room_empty = yes. An out-of-range reading is still flagged, with "Room empty",
    and never counted as non-compliant. An empty mark with no reading counts as covered. */
 function roomEmpty(r){ return /^yes$/i.test(String(r&&r.room_empty||'').trim()); }
-/* A saved value must be a plain number (OV11 15 Nov 2026): "25,3" or other text in the sheet is never read as 25 (parseFloat
-   would). A reading with one side blank or not a number is state 'unread', shown and counted as a problem like a swap. */
+/* A value must be a plain number: "25,3" is never read as 25. One side blank or not a number = 'unread', a problem like a swap. */
 function tempNum(v){ v=String(v==null?'':v).trim(); if(!v) return null; return /^-?\d+(\.\d+)?$/.test(v)?parseFloat(v):undefined; }
 function tempUnreadable(min,max){ var a=tempNum(min), b=tempNum(max); if(a===null&&b===null) return false; return a===undefined||b===undefined||a===null||b===null; }
 /* Header guard (TEMPS 15 Nov 2026): a sort or filter in the sheet moved the heading row off row 1 and saves stopped.
@@ -6351,12 +6350,12 @@ function areaHeaderProblem(rows){ if(!rows||!rows.length) return '';
 function tempSwapped(min,max){ var lo=tempNum(min), hi=tempNum(max); return typeof lo==='number'&&typeof hi==='number'&&hi<lo; }
 function foldAreaReadings(rows){
  CD.tempHeaderBad=areaHeaderProblem(rows);
- rows=rows.filter(function(r){ return r.id!=='id'&&r.area_id!=='area_id'; });
+ rows=((window.BLDAreaTempLine||{}).inForce||function(x){ return x; })(rows.filter(function(r){ return r.id!=='id'&&r.area_id!=='area_id'; }));
  CD.tempSwaps=rows.filter(function(r){ return tempSwapped(r.min_c,r.max_c); })
   .map(function(r){ return {id:r.id||'',area:r.area_id||'',date:String(r.period_start||r.taken_at||'').slice(0,10),min:r.min_c,max:r.max_c}; });
  CD.tempUnread=rows.filter(function(r){ return r.area_id&&!(roomEmpty(r)&&tempNum(r.min_c)===null&&tempNum(r.max_c)===null)&&tempUnreadable(r.min_c,r.max_c); })
   .map(function(r){ return {id:r.id||'',area:r.area_id||'',date:String(r.period_start||r.taken_at||'').slice(0,10),min:r.min_c,max:r.max_c}; });
- rows.slice().sort(function(a,b){ return String(a.taken_at||'')<String(b.taken_at||'')?-1:1; }).forEach(function(r){
+ rows.slice().sort(function(a,b){ a=String(a.taken_at||''); b=String(b.taken_at||''); return a<b?-1:a>b?1:0; }).forEach(function(r){
   var at=String(r.period_start||r.taken_at||''); if(!r.area_id||at.length<10) return;   /* period_start = the slot the Round saved (Nov 2026) */
   var k=roundKey(at.slice(0,10),r.area_id), hr=parseInt(at.slice(11,13),10);
   var cur=ROUND[k]||(ROUND[k]={areaId:r.area_id,date:at.slice(0,10),subjects:null,access:''});
