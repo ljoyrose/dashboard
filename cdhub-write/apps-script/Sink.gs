@@ -450,6 +450,16 @@ function sinkHandleMany_(req, now, nowMs) {
   // 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many' and no write, so nobody could tell which table or how
   // long the one append took): the list keeps table 'add_many' and also names the tables its items went to.
   if (SAVE_TIMING_) { SAVE_TIMING_.table = 'add_many'; SAVE_TIMING_.items = items.length; if (manyTables.length) SAVE_TIMING_.item_tables = manyTables.join(','); }
+  // 4 Dec 2026 (live 05:22: a list of 2 check items wrote nothing and ?status=1 could not say why): each item turned
+  // down is listed with the refusals, and the list's timing counts saved, repeated and refused items (numbers only).
+  var nSaved = 0, nRepeat = 0, nRefused = 0;
+  out.forEach(function (o, i) {
+    if (o && o.ok) { if (o.result && o.result.repeat) nRepeat++; else nSaved++; return; }
+    nRefused++;
+    var it = items[i] || {};
+    lastRefusal_({ action: 'add_many:' + (it.action || 'add'), table: it.table, fields: it.fields, request_id: it.request_id }, o);
+  });
+  if (SAVE_TIMING_) { SAVE_TIMING_.items_saved = nSaved; SAVE_TIMING_.items_repeat = nRepeat; SAVE_TIMING_.items_refused = nRefused; }
   return { status: 'many', items: out };
 }
 
