@@ -394,3 +394,21 @@ test('medicines count skips replaced, removed and not-given doses', () => {
   const n = Y.entryCounts(c, { period: 'month', year: 2026, month: 2, today: '2026-03-31' });
   assert.equal(n.medicines, 2);   // m2 (the amendment) and m6 (given late)
 });
+
+/* 4 Dec 2026, the owner: "remove all CDDY and IVDD results, it's beta only". A hidden or beta marker's results are not
+   printed; a listed marker's are. Invented codes only. */
+test('the DNA results print leaves out a hidden or beta test and keeps the rest @regression', () => {
+  const tables = {
+    'BLD-dna_marker.csv': [{ code: 'KEEP1', status: '' }, { code: 'HIDE1', status: 'hidden' }, { code: 'BETA1', status: 'Beta' }],
+    'BLD-dna_result.csv': [
+      { id: 'r1', subject_id: 'd-a', marker_code: 'KEEP1', genotype: 'N/N', tested_on: '2026-01-04' },
+      { id: 'r2', subject_id: 'd-a', marker_code: 'hide1', genotype: 'N/M', tested_on: '2026-01-04' },
+      { id: 'r3', subject_id: 'd-a', marker_code: 'BETA1', genotype: 'N/M', tested_on: '2026-01-04' }]
+  };
+  const built = Y.build({ period: 'year', year: 2026, ids: ['dna_result'], today: TODAY }, ctx({ tables: tables }));
+  const html = built.pages.map((p) => p.html).join('');
+  assert.match(html, /KEEP1/);
+  assert.doesNotMatch(html, /HIDE1|hide1|BETA1/);
+  const csv = Y.toCsv({ period: 'year', year: 2026, ids: ['dna_result'], today: TODAY }, ctx({ tables: tables }));
+  assert.doesNotMatch(csv, /hide1|BETA1/);
+});

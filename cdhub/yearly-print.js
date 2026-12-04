@@ -558,6 +558,13 @@
     return { date: w.date, time: w.time, what: what, who: whoV, outcome: outcome, note: note, _undated: !w.date };
   }
 
+  /* 4 Dec 2026 (the owner: "remove all CDDY and IVDD results, it's beta only"): a result whose BLD-dna_marker row has status
+     hidden or beta is not printed, as in Breed Better and on the dog card. Nothing is deleted. Codes match without case. */
+  function dnaHidden(ctx, code) {
+    var c = str(code).toLowerCase(), hid = false;
+    rowsOf(ctx, 'BLD-dna_marker.csv').forEach(function (m) { if (str(m.code).toLowerCase() === c && /^(hidden|beta)$/i.test(str(m.status))) hid = true; });
+    return hid;
+  }
   function tableLines(source, ctx) {
     var id = source.id, rows = [];
     if (id === 'items') return itemLines(ctx);
@@ -569,7 +576,7 @@
     else if (id === 'vaccination') rows = rowsOf(ctx, 'BLD-vaccination.csv');
     else if (id === 'health_screen') rows = rowsOf(ctx, 'BLD-health_screen.csv');
     else if (id === 'clinical_note') rows = rowsOf(ctx, 'BLD-clinical_note.csv');
-    else if (id === 'dna_result') rows = rowsOf(ctx, 'BLD-dna_result.csv');
+    else if (id === 'dna_result') rows = rowsOf(ctx, 'BLD-dna_result.csv').filter(function (r) { return !dnaHidden(ctx, r.marker_code); });
     else if (id === 'litter') rows = rowsOf(ctx, 'BLD-litter.csv');
     else if (id === 'mating') rows = rowsOf(ctx, 'BLD-mating.csv');
     else if (id === 'sale') rows = rowsOf(ctx, 'BLD-sale.csv');
