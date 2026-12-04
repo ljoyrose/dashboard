@@ -66,7 +66,7 @@ test('evidence.js sends only through the save script (file_add, then link_add) a
   }
   assert.match(helper, /act\('file_add'/);
   // the link role defaults to evidence; a caller may name another (a dog document passes document; Breed Better certificates)
-  assert.match(helper, /linkAdd\(\{ from_table: o\.fromTable, from_id: id, role: o\.role \|\| 'evidence'/);
+  assert.match(helper, /linkAdd, \{ from_table: o\.fromTable, from_id: id, role: o\.role \|\| 'evidence'/);   // sent through patient(): the same request again when no answer came
   assert.match(src, /fromTable: o\.fromTable \|\| 'area_reading'/);
 });
 

@@ -25,6 +25,10 @@
   var OWNER_SKIP_KEY = 'bld.owner.skip';   // this tab chose "Use a staff code instead" (sessionStorage)
   var READ_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
   var TIMEOUT_MS = 150000;  // live saves took 17-127 s (17 Nov 2026); a shorter wait said "could not reach" for saves that landed
+  /* A FILE WAITS LONGER (4 Dec 2026: a PDF's file_add took 15 s and its link 10 s on the script, plus the upload on 4G).
+     A body that carries file bytes waits TIMEOUT_MS plus 40 ms for each KB sent (about 25 KB/s up). */
+  var WAIT_PER_KB = 40;
+  function waitMs(body) { var d = body && body.fields && body.fields.data_base64; return TIMEOUT_MS + (typeof d === 'string' ? Math.ceil(d.length / 1024) * WAIT_PER_KB : 0); }
 
   /* ----- mirror of the server rules, for instant feedback only. The server is the judge. ----- */
   var TEMP_RE = /^-?\d{1,2}(\.\d)?$/;   // 1 decimal place (the owner, 7 Nov 2026)
@@ -257,9 +261,9 @@
       });
     }
 
-    function withTimeout(p) {
+    function withTimeout(p, ms) {
       return new Promise(function (resolve, reject) {
-        var t = setTimeout(function () { reject(new Error('timeout')); }, TIMEOUT_MS);
+        var t = setTimeout(function () { reject(new Error('timeout')); }, ms || TIMEOUT_MS);
         p.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
       });
     }
@@ -393,7 +397,7 @@
         method: 'POST', redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // keeps it a "simple" request: no pre-flight needed
         body: JSON.stringify(body)
-      })).then(function (r) { return r.json(); }); });
+      }), waitMs(body)).then(function (r) { return r.json(); }); });
     }
     /* CHECK BEFORE RESEND (the owner 29 Nov 2026: 62 kept readings "not confirmed"). The script remembers a request id for
        6 hours at most, so an entry first pressed longer ago may already be saved and a resend would save it twice.
@@ -524,7 +528,7 @@
         return { kind: 'off', canSave: false, text: 'Saving to "' + ((TABLES[tableKey] || {}).label || tableKey) + '" is not switched on yet.' };
       }
       if (tb && tb.mode !== 'direct') return { kind: 'pending', canSave: true, text: 'Saving on. The owner approves each entry.' };
-      return { kind: 'on', canSave: true, text: 'Saving on. If one is wrong, tell the owner.' };
+      return { kind: 'on', canSave: true, text: 'If a room is wrong, tell the owner.' };
     }
 
     /** Same rule and words as tempPairError_ in Specs.gs. The shared file is loaded when this page has it. */

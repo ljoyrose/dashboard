@@ -14,6 +14,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var SIZES = ['small', 'medium', 'large'];
+  function orList(alts) { var p = String(alts).split(' or '); return p.length > 2 ? p.slice(0, -1).join(', ') + ' or ' + p[p.length - 1] : p.join(' or '); }
   function word(s) {
     s = String(s || '').toLowerCase();
     if (/small|<\s*10/.test(s)) return 'small';
@@ -311,7 +312,8 @@
     if (!counted.length) res.status = 'ok';
     else if (limit !== null && counted.length > limit) res.status = 'over';
     else res.status = noSize || missing.length || limit === null ? 'unknown' : 'ok';
-    if (res.status === 'over') res.message = (res.mix || counted.length + ' dogs') + ' is over the limit. This room takes ' + (res.alternatives || 'no dogs of this size') + (res.alternatives.indexOf(' or ') > 0 ? ', one or the other. Every dog counts as the largest size here.' : '.');
+    /* plain and short (4 Dec 2026, the owner: "many sentences are not needed"): "Over the limit: 3 medium. Takes 3 small, 2 medium or 1 large." */
+    if (res.status === 'over') res.message = 'Over the limit: ' + (res.mix || counted.length + ' dogs') + '. Takes ' + (res.alternatives ? orList(res.alternatives) : 'no dogs of this size') + '.';
     else res.message = res.notes.join(' ');
     return res;
   }
