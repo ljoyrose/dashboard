@@ -6825,6 +6825,7 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
    Send now. After HUB_BUSY_STOP "busy" answers in a row for one entry the phone stops by itself, so it never keeps the
    script's lock busy. 'you' = stopped by a tap, 'busy' = stopped after busy answers. */
 var HUB_STOP_KEY='cdhub.outbox.stopped', HUB_BUSY_STOP=3, hubChipOpen=false;
+function hubHidden(v){ try{ if(v===undefined) return sessionStorage.getItem('cdhub.outbox.hidden')==='1'; if(v) sessionStorage.setItem('cdhub.outbox.hidden','1'); else sessionStorage.removeItem('cdhub.outbox.hidden'); }catch(e){} return !!v; }
 function hubStopRead(){ try{ return localStorage.getItem(HUB_STOP_KEY)||''; }catch(e){ return ''; } }
 function hubStopSave(why){ try{ if(why) localStorage.setItem(HUB_STOP_KEY,why); else localStorage.removeItem(HUB_STOP_KEY); }catch(e){} }
 if(hubStopRead()) hubStop=true;
@@ -7135,8 +7136,10 @@ function hubBoxDraw(){
  var held=hubStop&&fresh.length, stopWhy=hubStopRead();
  /* R4: why it waits, from the last answer for each entry (plain words, each once) */
  var whys=[]; fresh.forEach(function(x){ var w=x.why==='busy'&&stopWhy==='busy'?'Busy '+HUB_BUSY_STOP+' times: stopped trying':HUB_WHY_WORDS[x.why]; if(w&&whys.indexOf(w)<0) whys.push(w); });
- var pqN=typeof PQ!=='undefined'&&PQ?PQ.length:0, chip=hubStop&&!hubChipOpen&&(items.length>0||rf.length>0);
- if(chip){ box.innerHTML='<div class="hob-row"><button type="button" class="hob-chip" data-outbox-chip aria-expanded="false" title="Show what is kept">'+esc(hubChipText(items,rf.length,pqN))+' \u00b7 paused</button></div>';
+ /* Hide (4 Dec 2026): the box as its chip for this visit, still sending; it opens when there is something to do */
+ var pqN=typeof PQ!=='undefined'&&PQ?PQ.length:0, act=signIn||rf.length>0||!!hubAsk;
+ var hid=!hubStop&&!act&&hubHidden(), chip=(hubStop&&!hubChipOpen||hid)&&(items.length>0||rf.length>0);
+ if(chip){ box.innerHTML='<div class="hob-row"><button type="button" class="hob-chip" data-outbox-chip aria-expanded="false" title="Show what is kept">'+esc(hid?items.length+' waiting \u00b7 '+(fresh.length?'sending':'not confirmed'):hubChipText(items,rf.length,pqN)+' \u00b7 paused')+'</button></div>';
   box.hidden=false; box.classList.add('hob-small'); hubBoxSpace(box); return; }
  else if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+(held?' data-outbox-held':'')+'>'
   +(held?fresh.length+' held on this phone, not sent. Press Send now when ready.'
@@ -7171,6 +7174,7 @@ function hubBoxDraw(){
  if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):'<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
  var aside=hubAsideList().length;
  if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+aside+' removed: kept aside on this phone, not sent.</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button></div>';
+ if(!hubStop&&h&&items.length&&!act) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-hide>Hide</button></div>';
  if(hubStop&&h&&h.indexOf('data-outbox-chip-close')<0) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-chip-close>Hide</button></div>';   /* stopped: Hide is always there */
  box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); hubBoxSpace(box); }
 /* THE OUTBOX LINE NEVER COVERS THE PAGE (the owner 2 Dec 2026: "1 not sent yet…" lay over the end of a card, so the last
@@ -7186,7 +7190,8 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  if(t.hasAttribute('data-outbox-send')){ t.disabled=true; t.textContent='Sending…'; hubFlush({ask:true}).then(hubBoxDraw,hubBoxDraw); hubBoxDraw(); }   /* the line says sending at once, not "held" */
  else if(t.hasAttribute('data-outbox-photos-send')){ t.disabled=true; t.textContent='Sending…'; pqRun().then(hubBoxDraw,hubBoxDraw); }
  else if(t.hasAttribute('data-outbox-stop')){ hubStopSending('you'); }
- else if(t.hasAttribute('data-outbox-chip')){ hubChipOpen=true; hubBoxDraw(); }
+ else if(t.hasAttribute('data-outbox-chip')){ hubChipOpen=true; hubHidden(false); hubBoxDraw(); }
+ else if(t.hasAttribute('data-outbox-hide')){ hubHidden(true); hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-chip-close')){ hubChipOpen=false; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-send-old')){ t.disabled=true; t.textContent='Sending…'; hubOldMsg='';
   /* a send already under way (the timer) is waited for first, so the press is never swallowed by it */
