@@ -2747,9 +2747,7 @@ function tempsCard(){
 /* foundation: checks (every data check as a ✓ / ✗ line; a check with a list to open has one Show button) */
 // A failed data check is broken: its count is the black badge (../toolkit.js DashKit.count), read out as "N failed".
 function ckId(k){ return 'ck-'+String(k).replace(/[^a-z0-9]+/gi,'-').toLowerCase(); }
-/* ONLY SHOW IF PROBLEM (4 Dec 2026, the owner: "Only show if problem, apply to all"): a check that fails shows in full;
-   the ones that pass are one line, "All N checks OK", with Details to open them. The record checks (tables, links,
-   dates, the sheet's heading row) go last inside Details. */
+/* only show if problem (4 Dec 2026): passes fold into "All N checks OK"; record checks last */
 var CHECK_TECH={tables:1,joins:1,dates:1,'room temps sheet':1};
 function okFold(rows,n,others){ if(!n) return '';
  return '<div class="mrow ckrow ok ck-sum" data-ck-ok="'+n+'"><span class="mk" aria-hidden="true">\u2713</span><span class="t">All '+n+(others?' others':' checks')+' OK</span></div>'
@@ -2790,9 +2788,7 @@ function mainNums(ok){
   {label:'Unplaced',value:ok?listFor('unplaced').length:null,href:'#/today/unplaced'},
   {label:'Bitches',value:ok?c.bitches.length:null,href:'#/today/bitches',late:ok&&c.bitches.length!==c.active.length}];
 }
-/* Main answers "what needs me today?" (OV11 15 Nov 2026). Each person builds their own: which cards, in what order, are
-   owner-setting rows nav.home.<ROLE>.<card> (place 1, 2, 3...; 0 = off), dated, with a source. No rows = the starter.
-   A card is a count or its top 3, then "See all" to the full list in its own section: Main never repeats a whole list. */
+/* Main: cards and order per person from nav.home.<ROLE>.<card> rows (0 = off); no rows = the starter */
 var HOME_CARDS={
  needs:{label:'Needs you',view:'work',draw:function(){ return DashKit.hubMain({hub:'cdhub',rows:mainRows(),nums:mainNums(true),doHref:'#/work'}); }},
  unplaced:{label:'Not placed',view:'today',all:'#/today/unplaced',n:function(){ return listFor('unplaced').length; },
@@ -2892,10 +2888,7 @@ function pageToday(){
  +'<h3>The licence counts</h3>'+licenceBar(c);
  return h;
 }
-/* The licence counts as ONE bar (the owner, 12 Nov 2026: the 4 tiles and the "Both counts agree" fold were repetitive).
-   The bar is the adults here: breeding bitches on your working list, retired-but-entire bitches (they still count in law),
-   studs, and any other adult. A tick when the law's count and your list agree; an amber badge with the difference when not.
-   Each part opens its list, as the tiles did. */
+/* Licence counts: one bar of the adults here; a tick when law and list agree, else the difference */
 function licenceBar(c){
  var law=c.bitches.length, mine=c.active.length, gap=law-mine, retired=Math.max(gap,0), studs=c.studs.length, adults=c.adults.length;
  var bitchSeg=Math.min(mine,law), other=Math.max(adults-bitchSeg-retired-studs,0), tot=Math.max(adults,1);
@@ -2908,9 +2901,7 @@ function licenceBar(c){
   +seg(bitchSeg,'lb-b','breeding bitches','active')+seg(retired,'lb-r','retired, entire','bitches')+seg(studs,'lb-s','studs','studs')+seg(other,'lb-o','other','adults')
   +'</div></div>';
 }
-/* Live cabins for the Today checklist and The round. Retired rooms (room.in_use ended) are already left out of CD.areas.
-   The fields line is not a cabin (grouping Fields, code "Level 1 and level 5", or use Fields). It stays on Areas
-   and is not asked for a flap mode or a morning or evening cabin temperature. */
+/* Live cabins (Today checklist, The round): not the fields line, which has no flap mode or cabin temperatures */
 function normPlace(s){ return String(s==null?'':s).trim().toLowerCase().replace(/\s+/g,' '); }
 function isFieldsRow(a){
  if(!a) return false;
@@ -2950,7 +2941,7 @@ function todayChecklist(date,unplacedN){
     +'<span class="t">'+esc(x[1])+'<span class="sr">'+(x[0]?' done':' not done')+'</span><small>'+esc(x[2])+'</small></span>'
     /* a line not done says where to do it (the owner 19 Nov 2026: no dead ends) */
     +(x[0]?'':'<button type="button" class="btn house-open" data-go="'+x[3]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</button>')+'</div>'; }).join('');
-    return i?okFold(h,part.length,done<L.length):h; }).join('')   /* only show if problem: the done lines fold (4 Dec 2026) */
+    return i?okFold(h,part.length,done<L.length):h; }).join('')
   +'<div class="mfoot"><span class="mut"></span><button type="button" class="btn" data-go="round">The round</button></div></section>';
 }
 
