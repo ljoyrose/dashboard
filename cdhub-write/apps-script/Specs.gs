@@ -340,7 +340,7 @@ var TABLES = {
       only_in_areas:  { type: 'text' },                                             // a room job for these rooms only (e.g. isolation), by |; blank = every room
       item_kind:      { type: 'text' },                                             // 14 Nov 2026 (ITEMS): target item only: the item_kinds.kind_key it tests; blank = every item
       only_groups:    { type: 'text' },                                              // 15 Nov 2026 (FTB): dog jobs for these groups only (BLD-links member_of → group), by |; blank = every dog
-      adults_only:    { type: 'bool' },                                               // 4 Dec 2026 (owner): TRUE leaves young dogs (pups not yet grown) out of this job; blank = every dog
+      adults_only:    { type: 'bool' },                                              // 4 Dec 2026 (owner): TRUE leaves young dogs (pups not yet grown) out of this job; blank = every dog
       due_soon_days:  { type: 'count' }                                              // 4 Dec 2026 (owner, Items): days before the next test that count as due soon; blank = items.due_soon_days; 0 = never
     },
     dupKey: ['type_key', 'effective_from'], dupTimeCol: null,
