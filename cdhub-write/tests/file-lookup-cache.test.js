@@ -288,5 +288,11 @@ test('a save keeps a lookup list copy for 6 hours like the warm-up, and the chec
   const small = Object.keys(ttl).filter((k) => k.indexOf('small:') === 0);
   assert.ok(small.length > 0, 'a lookup list copy was kept: ' + JSON.stringify(ttl));
   small.forEach((k) => assert.equal(ttl[k], 21600, k));
-  assert.equal(env.ctx.store_readSetting_.toString().indexOf('600') > 0, true);   // settings keep their own 10 minutes
+  // the check settings keep their own 10 minutes: their copy is written with a 600 s life
+  Object.keys(ttl).forEach((k) => { delete ttl[k]; });
+  env.addFile('BLD-check_setting.csv', 'id,tenant_id,type_key\r\n');
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  const setKeys = Object.keys(ttl).filter((k) => k.indexOf('small:') === 0);
+  assert.equal(setKeys.length, 1, JSON.stringify(ttl));
+  assert.equal(ttl[setKeys[0]], 600);
 });
