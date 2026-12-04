@@ -22,6 +22,8 @@
  *   link_kind.evidence.from_tables (must include each from_table used: area_reading, check_log), or no row = any.
  *
  * API (window.BLDEvidencePhoto; module.exports in Node):
+ *   evidenceMode(type)                'required' / 'optional' / '' from a check_type row's evidence column
+ *   pickHtml(id, photos, mode, esc)   the "+ Photo" control for one job's Done (several photos, removable); readPhotos(files, o)
  *   ruleOn(rules, key, day, dflt)     the switch `key` on `day`; dflt when no row is in force
  *   doneOn(rules, typeKey, day)       offer a photo after this job's Done?
  *   staffSender(save)                 a sender from a BLDSave instance (save.act)
@@ -100,6 +102,10 @@
   }
 
   var CSS = '.ev-row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}' +
+    '.ev-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}.ev-pick .ev-add{position:relative}' +
+    '.ev-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}' +
+    '.ev-th{display:inline-flex;align-items:center;gap:4px}.ev-th img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#ccc)}' +
+    '.ev-pick .ev-rm{min-width:var(--house-btn,44px);justify-content:center}' +
     '.ev-cam{position:relative;width:100%;aspect-ratio:3/4;max-height:60vh;background:var(--ljr-ink,#2C2C2A);border-radius:18px;overflow:hidden;margin:8px 0}' +
     '.ev-cam video{width:100%;height:100%;object-fit:cover;display:block}';
   function style() {
@@ -119,6 +125,63 @@
     var list = ty ? String(ty.value || '').split('|').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean) : [];
     var n = mb ? parseInt(String(mb.value || ''), 10) : 0;
     return { types: list.length ? list : null, maxBytes: n > 0 ? n : 0 };
+  }
+
+  /* ---- JOB EVIDENCE (the owner 4 Dec 2026: "a group of items with frequency and evidence as normal, nothing specific") ----
+     A job's check_type row in force says evidence = optional or required (any other value, or none: no photo step here).
+     Its Done offers "+ Photo": as many photos as wanted, no labels. Required: Done waits for at least one. The pictures are
+     read here (a JPEG at most 1600 px, plus a small preview); the page keeps them and, after the save, sends them through
+     its photo outbox (file_add, then a link from each saved row, role evidence), so a lost signal never loses one. */
+  function evidenceMode(type) {
+    var v = String(type && type.evidence != null ? type.evidence : '').trim().toLowerCase();
+    return v === 'required' || v === 'optional' ? v : '';
+  }
+  function thumbOf(src, w, hgt) {
+    var s = Math.min(1, 96 / Math.max(w, hgt)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(hgt * s));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    var url = c.toDataURL('image/jpeg', 0.6); c.width = 0; c.height = 0; return url;
+  }
+  /** One picture file -> {fields (a file_add row: kind photo, image/jpeg), thumb (a small data: URL)}. */
+  function readPhoto(file, o) {
+    o = o || {};
+    return new Promise(function (ok, no) {
+      var rd = new FileReader(), img = new Image();   // read in memory, as offer() does: nothing is written to the phone
+      rd.onload = function () {
+        img.onload = function () {
+          img.onload = img.onerror = null;
+          try {
+            var w = img.naturalWidth, hh = img.naturalHeight, b64 = toJpeg(img, w, hh), th = thumbOf(img, w, hh);
+            ok({ thumb: th, fields: { kind: 'photo', mime: 'image/jpeg', data_base64: b64, name: o.name || 'photo.jpg', taken_on: o.day || '', source: o.source || 'Job done' } });
+          } catch (e) { no(e); }
+          img.src = '';
+        };
+        img.onerror = function () { img.onload = img.onerror = null; no(new Error('unreadable')); };
+        img.src = rd.result;
+      };
+      rd.onerror = function () { no(new Error('unreadable')); };
+      rd.readAsDataURL(file);
+    });
+  }
+  /** Several files, one after another -> {photos: [...], failed: n}. */
+  function readPhotos(files, o) {
+    var out = [], failed = 0;
+    return Array.prototype.slice.call(files || []).reduce(function (p, f) {
+      return p.then(function () { return readPhoto(f, o).then(function (x) { out.push(x); }, function () { failed++; }); });
+    }, Promise.resolve()).then(function () { return { photos: out, failed: failed }; });
+  }
+  /** The "+ Photo" control for one job, as markup (the page redraws it from its own list). esc: the page's escaper. */
+  function pickHtml(id, photos, mode, esc) {
+    style();
+    esc = esc || function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    var n = (photos || []).length, words = n ? n + ' photo' + (n === 1 ? '' : 's') : (mode === 'required' ? 'A photo is needed for Done' : 'Photo optional');
+    return '<div class="ev-pick" data-ev-pick="' + esc(id) + '" data-ev-mode="' + esc(mode) + '">'
+      + '<label class="btn ev-add">+ Photo<input type="file" accept="image/*" multiple class="ev-sr" data-ev-file="' + esc(id) + '" aria-label="Add a photo"></label>'
+      + (photos || []).map(function (p, i) {
+        return '<span class="ev-th"><img src="' + esc(p.thumb) + '" alt="Photo ' + (i + 1) + '" width="44" height="44">'
+          + '<button type="button" class="btn ev-rm" data-ev-rm="' + esc(id) + '" data-ev-i="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button></span>';
+      }).join('')
+      + '<span class="mut ev-say" data-ev-say role="status">' + esc(words) + '</span></div>';
   }
 
   function offer(host, o) {
@@ -243,5 +306,6 @@
     return stop;
   }
 
-  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer, useRules: useRules, useRows: useRows, fileRules: fileRules, toJpeg: toJpeg };
+  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer, useRules: useRules, useRows: useRows, fileRules: fileRules, toJpeg: toJpeg,
+    evidenceMode: evidenceMode, readPhoto: readPhoto, readPhotos: readPhotos, pickHtml: pickHtml };
 }));
