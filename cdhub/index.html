@@ -6905,9 +6905,10 @@ function hubCheckFirst(id){ var a=hubList(HUB_BOX), hit=false; a.forEach(functio
 /* HONEST WHY (the owner 4 Dec 2026: 17 daily checks said "No signal" for 6 minutes while other saves got through).
    "No signal" is only a request that could not leave the phone. A request the phone gave up waiting for is a slow
    script; an answer that is not the script's (Google's error page) is a script error. */
-var HUB_WHY_WORDS={signin:'Sign in again',busy:'Busy, retrying',signal:'No signal',slow:'No answer yet: the save script is slow',script:'Save script error, retrying',update:'Waiting for update'};
+var HUB_WHY_WORDS={signin:'Sign in again',busy:'Busy, retrying',signal:'No signal',slow:'No answer yet: the save script is slow',script:'Save script error, retrying',update:'Waiting for update',off:'Switched off on the save script'};
 function hubWhyOf(j){ var c=(j&&j.code)||'NETWORK';
  if(HUB_SIGN_IN[c]) return 'signin';
+ if(c==='TABLE_OFF') return 'off';
  if(c==='BUSY') return 'busy';
  if(c==='BAD_ANSWER') return 'script';
  if(c==='NETWORK'&&j&&j.timeout&&navigator.onLine!==false) return 'slow';
@@ -6996,7 +6997,7 @@ function hubFlush(o){
   if(hubFlushStale(Date.now())) hubLetGo(); else { hubBoxDraw(); return hubFlushing.then(function(){ return hubFlush(o); },function(){ return hubFlush(o); }); } }
  if(hubFlushing) return hubFlushing;
  if(o&&o.ask){ hubStop=false; hubStopSave(''); }
- var now=Date.now(), due=hubList(HUB_BOX).filter(function(x){ return (o&&o.old)||now-Date.parse(x.at)<HUB_BOX_AUTO; });
+ var now=Date.now(), due=hubList(HUB_BOX).filter(function(x){ return ((o&&o.old)||now-Date.parse(x.at)<HUB_BOX_AUTO)&&(!x.held||(o&&o.ask)); });   /* a held entry (switched off) goes only on Send now */
  due=due.filter(function(x){ return sinkHot(x.body); }).concat(due.filter(function(x){ return !sinkHot(x.body); }));   /* temps first, each group oldest first */
  var checkOld=!(o&&o.old)&&!!window.BLDKeptCheck&&now-hubOldAt>=HUB_OLD_EVERY&&hubOldToCheck(now).length>0;
  if(!due.length&&!checkOld) return Promise.resolve(hubList(HUB_BOX).length);
@@ -7023,7 +7024,7 @@ function hubFlush(o){
    var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
    hubInFlight[it.id]=1; mine.ids.push(it.id); jobs.push({it:it,p:sinkFetch(b,g.url)}); }
   for(var k=0;k<jobs.length;k++){ var job=jobs[k];
-   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubMedOld(job.it,j)) continue; if(hubSettle(job.it.id,j,auth)&&j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } }
+   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubMedOld(job.it,j)) continue; if(sinkNoteOff(job.it.body,j)){ hubHold(job.it.id); continue; } if(hubSettle(job.it.id,j,auth)&&j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } }
    catch(e){ hubRetry(60000); }
    finally{ delete hubInFlight[job.it.id]; } }
   /* 2 Dec 2026 (the owner's phone: a Present tap waited 22 minutes behind look-ups of old entries, up to 20 reads of the
@@ -7060,10 +7061,10 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) hub
    any resend; the other kinds are not, so they are listed for a person to check first. */
 var HUB_KIND={area_reading:'temperatures',check_log:'daily checks',occupancy:'room moves',occupancy_out:'dogs off site',weighing:'weights',
  vaccination:'vaccinations',vaccination_void:'vaccinations removed',dog_details:'dog details',subject_create:'new dogs',dog_photo:'dog photos',
- file_add:'files',link_add:'photo or file links',link_end:'photo or file links ended',dispense:'medicines'};
+ file_add:'files',link_add:'photo or file links',link_end:'photo or file links ended',dispense:'medicines',fit_to_breed:'Fit to Breed'};
 function hubOldKinds(list){
  var by={}, order=[];
- list.forEach(function(x){ var b=x.body||{}, fix=b.action==='correct', k=(fix?'corrections of ':'')+(HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table||b.action||'other')), d=String(x.at||'').slice(0,10);
+ list.forEach(function(x){ var b=x.body||{}, fix=b.action==='correct', k=(fix?'corrections of ':'')+(HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table).toLowerCase():(b.action||'other'))), d=String(x.at||'').slice(0,10);
   /* 4 Dec 2026: a correction is not looked up before a resend (only new readings and checks are); the records refuse a
      second correction of the same row, so it is never saved twice. It said "looked up" before, which was not true. */
   var o=by[k]; if(!o){ o=by[k]={n:0,from:d,to:d,checked:hubOldCheckable(b),fix:fix}; order.push(k); }
@@ -7083,7 +7084,7 @@ function hubWhatOf(b){ b=b||{}; var f=b.fields||{};
  if(b.table==='check_log'&&/round[._]presence/.test(String(f.check_type_id||''))) return 'Round: present / not here';
  if(b.table==='area_reading') return 'Temperatures';
  if(b.table==='check_log') return 'Daily check';
- var k=HUB_KIND[b.table]||HUB_KIND[b.action]||'Other'; return k.charAt(0).toUpperCase()+k.slice(1); }
+ var k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table):'Other'); return k.charAt(0).toUpperCase()+k.slice(1); }
 function hubAgeText(ms){ var m=Math.floor(ms/60000); if(m<1) return 'under a minute'; if(m<60) return m+' min'; var h=Math.floor(m/60); return h+' h '+(m%60)+' min'; }
 function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
  items.forEach(function(x){ var w=hubWhatOf(x.body); if(!by[w]){ by[w]=0; order.push(w); } by[w]++; var t=Date.parse(x.at); if(!isNaN(t)&&t<oldest) oldest=t; });
@@ -7245,9 +7246,30 @@ function stripAuthBody(body){
  stripAuthFields(body.fields);
  if(Array.isArray(body.items)) body.items.forEach(function(it){ if(it) stripAuthFields(it.fields); });
 }
+/* SAVE SWITCHES (4 Dec 2026: 30 Fit to Breed records were made while fit_to_breed was switched off on the save script;
+   each was refused TABLE_OFF and retried for ever as "Other · Waiting for update"). Never lose a tap: a save answered
+   "switched off" stays on this phone, HELD (not tried again by itself), named by its table and "Switched off on the save
+   script"; it goes when Send now is pressed. For the next 10 minutes saves to that table are not sent at all, only held
+   the same way, and the buttons that save to it say why. Learned from the answer only (no extra request). */
+var SINK_TABLES_KEY='cdhub.sink.tables', SINK_OFF_MS=10*60000, SINK_TABLES=(function(){ try{ var o=JSON.parse(localStorage.getItem(SINK_TABLES_KEY)||'null'); return o&&o.learned?o:{learned:{}}; }catch(e){ return {learned:{}}; } })();
+var TABLE_WORDS={fit_to_breed:'Fit to Breed',check_log:'Daily checks',area_reading:'Temperatures',health_screen:'Health screens',occupancy:'Room moves',
+ weighing:'Weights',vaccination:'Vaccinations',dispense:'Medicines',inspection:'Inspections',finding:'Findings',credential:'Requirements',credential_version:'Renewals'};
+function tableWord(k){ k=String(k||''); if(TABLE_WORDS[k]) return TABLE_WORDS[k]; var w=k.replace(/_/g,' '); return w.charAt(0).toUpperCase()+w.slice(1); }
+function sinkTableOff(k){ var l=SINK_TABLES.learned[k]; return !!k&&typeof l==='number'&&Date.now()-l<SINK_OFF_MS; }
+function sinkOffNote(k){ return tableWord(k)+' is switched off on the save script: saves are kept on this phone and go when it\u2019s on'; }
+function sinkHeldWords(k){ return 'Kept on this phone: '+tableWord(k)+' is switched off on the save script'; }
+/* hold a kept entry: not sent by itself, only by Send now */
+function hubHold(id){ var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id){ x.held='off'; x.why='off'; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } return hit; }
+function sinkHeldAnswer(b,kept){ return kept?{ok:false,code:'TABLE_OFF',kept:true,off:true,held:true,requestId:b.request_id,message:sinkHeldWords(b.table)}:hubNotKept({code:'TABLE_OFF',requestId:b.request_id,why:tableWord(b.table)+' is switched off on the save script'}); }
+/* known off: not sent; kept and held */
+function sinkOffAnswer(b){ if(!(b&&b.table&&sinkTableOff(b.table))) return null;
+ b.v=1; b.request_id=b.request_id||sinkRid(); delete b.code; delete b.google_token;
+ var k=hubKeep(b); if(k) hubHold(b.request_id); hubBoxDraw(); return sinkHeldAnswer(b,k); }
+function sinkNoteOff(b,j){ if(b&&b.table&&j&&j.ok===false&&j.code==='TABLE_OFF'){ SINK_TABLES.learned[b.table]=Date.now(); try{ localStorage.setItem(SINK_TABLES_KEY,JSON.stringify(SINK_TABLES)); }catch(e){} return true; } return false; }
 async function sinkSend(body){
  stripAuthBody(body);
  if(DEMO) return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'};
+ var off=sinkOffAnswer(body); if(off) return off;   /* switched off on the save script: not sent, not kept */
  var g=await sinkGate();
  if(!g.ok&&g.code==='NO_CODE'){   /* no one signed in (the sign-in ended) and no code given: kept, not lost (22 Nov 2026) */
   body.v=1; body.request_id=body.request_id||sinkRid(); delete body.code; delete body.google_token;
@@ -7263,6 +7285,7 @@ async function sinkSend(body){
  hubInFlight[rid]=1;
  try{
   var j=hubAnswer(rid,await sinkFetch(body,g.url)); hubUnsure(rid,j);
+  if(sinkNoteOff(body,j)){ var hk=held&&hubHold(rid); hubBoxDraw(); return sinkHeldAnswer(body,hk); }   /* switched off: kept and held for Send now */
   if(sinkGoogleRefused(j,g)){ SINK_GOOGLE_NO=true; hubGoogleOk(false); delete hubInFlight[rid]; return sinkSend(body); }   /* not an owner account: ask the code instead */
   if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok){ if(g.code) keepStaffCode(g.code); keepSaveUrl(g.url); hubNoteWho(j,g); }
   var later0=hubUnknownAction(rid,j);
@@ -7285,6 +7308,9 @@ function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_
 async function sinkSendMany(bodies){
  bodies.forEach(stripAuthBody);
  if(DEMO) return bodies.map(function(){ return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'}; });
+ var offs=bodies.map(sinkOffAnswer);   /* switched off on the save script: those are not sent or kept; the rest go */
+ if(offs.some(Boolean)){ var rest=bodies.filter(function(b,i){ return !offs[i]; }), got=rest.length?await sinkSendMany(rest):[], k=0;
+  return offs.map(function(o){ return o||got[k++]; }); }
  var g=await sinkGate();
  bodies.forEach(function(b){ b.v=1; b.request_id=b.request_id||sinkRid(); delete b.code; delete b.google_token; });
  if(!g.ok&&g.code==='NO_CODE'){
@@ -7306,6 +7332,7 @@ async function sinkSendMany(bodies){
   return bodies.map(function(b,i){ var rid=b.request_id, x=by[rid], j=whole[rid];
    var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields}):(j||{ok:false,code:'NETWORK'});
    a=hubAnswer(rid,a); hubUnsure(rid,a);
+   if(sinkNoteOff(b,a)){ return sinkHeldAnswer(b,held[i]&&hubHold(rid)); }
    var settled=hubSettle(rid,a,auth);
    if(settled||a.ok) return a;
    if(!held[i]) return hubNotKept({code:a.code||'NETWORK',requestId:rid,message:a.message});
@@ -7320,6 +7347,8 @@ async function sinkPost(table,fields,rid){
 var SAVING_MSG='Saving\u2026 (can take up to a minute)';
 function sinkMsg(r,kind){
  if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
+ if(r&&r.off) return r.message;
+ if(r&&r.kept&&r.code==='TABLE_OFF') return 'Kept on this phone: switched off on the save script';
  if(r&&r.kept&&r.later) return HUB_PRESENT_LATER;
  if(r&&r.kept&&r.signIn) return 'Not sent yet: sign in again';
  if(r&&r.kept&&r.code==='UNEXPECTED') return 'Not sent yet (not confirmed): the records are checked before it goes again. Do not type it again.';
@@ -9259,7 +9288,7 @@ function bbScoreOn(){
  var on=switchOn('TABLE_ON_score_assessment');
  if(on===null&&!SW.busy&&SINK_RE.test(sinkGet(SINK_URL_KEY))) sinkSwitches().then(function(){ if(String(SHOWN||'').split('/')[0]==='breed') go(SHOWN,false); });
  return on; }
-function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
+function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,tableOff:function(k){ return sinkTableOff(k)?sinkOffNote(k):''; },dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
  canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */

@@ -671,6 +671,13 @@
     var m = /^\s*check_type_id\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
     return m ? t(m[1]) : '';
   }
+  /* A save to a table switched off on the save script (4 Dec 2026): the button stays live (the tap is kept on this phone and
+     held until the switch is on) and a note beside it says so. v.tableOff(table) gives the note, or '' when the table is on
+     or not known yet. */
+  function saveBtn(v, table, label) {
+    var off = v && v.tableOff ? v.tableOff(table) : '';
+    return '<button type="submit" class="bb-f">' + label + '</button>' + (off ? '<p class="bb-pts" data-bb-off="' + v.esc(table) + '">' + v.esc(off) + '</p>' : '');
+  }
   function checkForm(v, r, ctype, line) {
     var esc = v.esc, had = line && t(line.answer_then);
     return '<form class="card" data-bb-result="1" data-bb-ctype="' + esc(ctype) + '" data-bb-subject="' + esc(r.subject_id) + '">'
@@ -679,7 +686,7 @@
         return '<option value="' + o[0] + '"' + (had === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
       }).join('') + '</select></label>'
       + '<label class="bb-lab">Note (needed for Concern or Not done)<input type="text" name="note" autocomplete="off"></label>'
-      + '<button type="submit" class="bb-f">Save result</button>';
+      + saveBtn(v, 'check_log', 'Save result');
   }
 
   /* Where a check's result is saved from Breed Better (29 Nov 2026): the job log (above), or the vet's Fit to Breed form
@@ -720,7 +727,7 @@
       + '<label class="bb-lab">Date of the vet check<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '"></label>'
       + answerControl(v, crit.id, line && t(line.answer_then))
       + '<label class="bb-lab">Note<input type="text" name="note" autocomplete="off"></label>'
-      + '<button type="submit" class="bb-f">Save result</button>';
+      + saveBtn(v, 'fit_to_breed', 'Save result');
   }
   /* Same result for many dogs (the owner 29 Nov 2026: all 27 dogs' vet check on one day): every enrolled dog the check
      applies to, all ticked; one date and one result; saved one dog at a time, each its own row. */
@@ -747,7 +754,7 @@
       + '<fieldset class="bb-many-dogs"><legend>Dogs (' + dogs.length + ')</legend>' + dogs.map(function (r) {
         return '<label class="bb-lab bb-chk"><input type="checkbox" name="dog" value="' + esc(r.subject_id) + '" checked> ' + esc(r.name) + '</label>';
       }).join('') + '</fieldset>'
-      + '<button type="submit" class="bb-f">Save for the ticked dogs</button>'
+      + saveBtn(v, target.kind === 'check' ? 'check_log' : 'fit_to_breed', 'Save for the ticked dogs')
       + '<p class="' + (manyMsg.bad ? 'bb-err' : 'bb-pts') + '" data-bb-many-msg role="status">' + esc(manyMsg.text) + '</p></form></section>';
   }
 
@@ -1556,10 +1563,11 @@
     if (target.kind === 'ftb' && !answer) { say('Pick the result.', true); return; }
     var names = {}; (compute(v).results || []).forEach(function (r) { names[r.subject_id] = r.name; });
     var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
-    var done = 0, failed = [];
+    var done = 0, failed = [], held = 0;
     function one(i) {
       if (i >= ids.length) {
-        say('Saved ' + done + ' of ' + ids.length + '.' + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0);
+        var off = held && v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
+        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
         refresh(); return;
       }
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');
@@ -1567,7 +1575,11 @@
       if (target.kind === 'check') fields = checkFields(target.ctype, ids[i], on, outcome, note, v.today);
       else { fields = { subject_id: ids[i], assessed_on: on }; fields[target.field] = answer; if (note) fields.notes = note; }
       Promise.resolve(target.kind === 'check' ? v.saveCheck(fields) : v.saveFtb(fields)).then(function () { done++; one(i + 1); },
-        function (err) { failed.push((names[ids[i]] || ids[i]) + ' (' + (plainErr(err) || 'not saved') + ')'); one(i + 1); });
+        function (err) {
+          /* switched off on the save script (4 Dec 2026): the save is kept on this phone, held until Send now; the rest are
+             held the same way without being sent, one per dog */
+          if (v.tableOff && v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed')) { held++; one(i + 1); return; }
+          failed.push((names[ids[i]] || ids[i]) + ' (' + (plainErr(err) || 'not saved') + ')'); one(i + 1); });
     }
     one(0);
   }
