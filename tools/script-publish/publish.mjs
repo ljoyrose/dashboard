@@ -126,7 +126,7 @@ async function call(fetchFn, url, opts, what) {
  * The publish, step by step. env holds the six secrets; fetchFn is fetch (tests pass a pretend one); log prints a line.
  * Returns { status: 'published' | 'unchanged' | 'dry-run', version, versionNumber, previous }.
  */
-export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = () => {}, statusTries = 6, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = () => {}, statusTries = 10, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const missing = NEEDED.filter((k) => !env[k]);
   if (missing.length) throw new Error('Missing secrets: ' + missing.join(', ') + ' (see the one-time setup)');
   const want = repoVersion(dir), repo = repoFiles(dir);
@@ -186,7 +186,7 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   });
   log('Web-app deployment now on version ' + versionNumber + ' (same address, same access)');
 
-  const seen = await statusVersion(fetchFn, env.GAS_STATUS_URL, statusTries, wait);
+  const seen = await statusVersion(fetchFn, env.GAS_STATUS_URL, statusTries, wait, want);
   if (seen === want) {
     log('?status=1 says VERSION ' + seen + ': published.');
     if (owner) await moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, sha, log, { cfg, previous });
@@ -275,17 +275,23 @@ export async function rollback({ env, fetchFn, version, log = () => {} }) {
   return { status: 'rolled-back', versionNumber: n, previous };
 }
 
-/** The version ?status=1 reports, or '' when it cannot be read. Retries: a new version can take a moment to serve. */
-async function statusVersion(fetchFn, url, tries, wait) {
+/**
+ * The version ?status=1 reports. With `want`, it keeps asking until that version is served or the tries run out, and returns
+ * the last version it read ('' if none was readable): straight after the switch Apps Script serves the old version for a short
+ * while (4 Dec 2026: 1.5.17 read once, then rolled back, though 1.5.18 was live moments later). 10 tries 12 s apart = about
+ * 108 s. Without `want` (the unchanged check), the first readable version.
+ */
+async function statusVersion(fetchFn, url, tries, wait, want) {
   const u = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'status=1';
+  let last = '';
   for (let i = 0; i < tries; i++) {
     try {
       const r = await fetchFn(u, { redirect: 'follow' });
-      if (r.ok) { const j = JSON.parse(await r.text()); if (j && j.version) return String(j.version); }
+      if (r.ok) { const j = JSON.parse(await r.text()); if (j && j.version) { last = String(j.version); if (!want || last === want) return last; } }
     } catch (e) { /* not readable yet */ }
-    if (i < tries - 1) await wait(10000);
+    if (i < tries - 1) await wait(12000);
   }
-  return '';
+  return last;
 }
 
 // The commit the run checked out. PUBLISH_SHA first: a workflow cannot set GITHUB_SHA (the runner overrides it with the
