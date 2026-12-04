@@ -208,6 +208,7 @@ function store_fileMoved_(cache, title) {
     var p = PropertiesService.getScriptProperties(), list = JSON.parse(p.getProperty('FILE_MOVED_WARNINGS') || '[]');
     list.push({ file: title, at: new Date().toISOString(), request_ids: ids });
     p.setProperty('FILE_MOVED_WARNINGS', JSON.stringify(list.slice(-10)));
+    if (PROP_MEMO_) delete PROP_MEMO_.FILE_MOVED_WARNINGS;   // asked again if read later in this save
   } catch (e) { Logger.log('file moved: ' + title); }
 }
 /** The warnings above, for ?status=1 (newest last). */
