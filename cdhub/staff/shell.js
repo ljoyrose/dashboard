@@ -294,8 +294,7 @@
   /** Owners: one button, the CD Hub Google sign-in. */
   function ownerBox() {
     var box = h('div', { class: 'owner-in' }, [
-      h('button', { class: 'btn', type: 'button', 'data-owner-signin': '', text: 'Owner: sign in with Google', onclick: ownerSignIn }),
-      h('p', { class: 'sub help', text: 'The same sign-in as CD Hub. No code needed.' })
+      h('button', { class: 'btn', type: 'button', 'data-owner-signin': '', text: 'Owner: sign in with Google', onclick: ownerSignIn })
     ]);
     if (ownerNote) box.appendChild(h('p', { class: 'msg bad', role: 'status', text: ownerNote }));
     return box;
@@ -410,7 +409,7 @@
       screen.appendChild(row);
       return;
     }
-    screen.appendChild(h('p', { class: 'sub help', text: 'This phone is set up with your staff code. If it is lost, tell the owner, who switches the code off everywhere.' }));
+    screen.appendChild(h('p', { class: 'sub help', text: 'Phone lost? Tell the owner.' }));
     row.appendChild(helpSwitch());
     row.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Remove my code from this phone', onclick: function () { forget(); go('home'); } }));
     screen.appendChild(row);
