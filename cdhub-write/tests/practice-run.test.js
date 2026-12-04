@@ -220,6 +220,7 @@ const MANUAL = {
   score_point: 'Breed Better set-up, owner only, off until TABLE_ON_score_point (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   field_visibility: 'who sees what of Breed Better (outside viewers only), owner only, off until TABLE_ON_field_visibility (4 Dec 2026); covered by tests/who-sees-what-save.test.js',
   subject_status: 'an animal\'s own status, owner only, append only, off until TABLE_ON_subject_status (4 Dec 2026); covered by tests/status-save.test.js',
+  species: 'the species words, an owner fix in place (record_edit), off until TABLE_ON_species and RECORD_EDIT_ON (4 Dec 2026); covered by tests/species-words.test.js',
   med_course: 'medicine course plans, off until TABLE_ON_med_course (1 Dec 2026); covered by tests/med-course-save.test.js',
   finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',

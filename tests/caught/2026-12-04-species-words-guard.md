@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A species edit must never touch id, code, numbers or active, nor add rows, nor be open to staff | node test in cdhub-write/tests/species-words.test.js: never the id, code, the numbers or active; staff cannot; nothing can be added; off until both switches are on @regression |

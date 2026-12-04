@@ -72,10 +72,11 @@ function editStart_(req, action) {
   return { who: who, spec: spec, tenant: tenant, now: now, day: day, rowId: rowId };
 }
 
+/** The row to change. A table of shared reference rows (spec.sharedRows: no tenant_id column, e.g. the species words) is found by id. */
 function editFind_(s) {
   var t = store_read_(s.spec.file, true);
   if (!sameHeader_(t.header, s.spec.columns)) throw err_('HEADER_MISMATCH', s.spec.file + ' does not have the columns the save system expects, so nothing was changed.');
-  for (var i = 0; i < t.records.length; i++) if (t.records[i].id === s.rowId && t.records[i].tenant_id === s.tenant) return { t: t, idx: i, cur: t.records[i] };
+  for (var i = 0; i < t.records.length; i++) if (t.records[i].id === s.rowId && (s.spec.sharedRows ? t.header.indexOf('tenant_id') < 0 : t.records[i].tenant_id === s.tenant)) return { t: t, idx: i, cur: t.records[i] };
   throw err_('NOT_FOUND', 'That entry was not found in ' + s.spec.file + '.');
 }
 

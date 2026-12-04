@@ -1180,6 +1180,39 @@ var TABLES = {
     }
   },
 
+  // ---------------------------------------------------------------- the species words (Breed Better, 4 Dec 2026)
+  // The words the pages use for each species (owner rule: all set-up in the app). Master "permanent id + editable name": the
+  // owner fixes a word in place through record_edit (Edit.gs), which keeps the old and new words, who and when, and the reason
+  // in the audit log. Only the seven word cells can change: never id, code, the numbers, added_by/added_on or active. No row
+  // is added or removed here. The species rows are shared reference rows with no tenant_id (sharedRows); the tenant must still
+  // be set. plural_word is new, at the end of the live header. Switches: TABLE_ON_species and RECORD_EDIT_ON, both OFF.
+  species: {
+    key: 'species',
+    file: 'BLD-species.csv',
+    idPrefix: 'sp',
+    columns: ['id', 'code', 'common_name', 'scientific_name', 'young_word', 'group_of_young_word', 'adult_female_word', 'adult_male_word',
+              'birth_event_word', 'gestation_days_typical', 'added_by', 'added_on', 'active', 'notes', 'plural_word'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [],
+    perms: { add: [], correct: [] },
+    noCorrect: true,
+    ownerEditable: true,
+    sharedRows: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      common_name:         { type: 'text', max: 40, required: true },
+      plural_word:         { type: 'text', max: 40 },
+      young_word:          { type: 'text', max: 40 },
+      group_of_young_word: { type: 'text', max: 40 },
+      adult_female_word:   { type: 'text', max: 40 },
+      adult_male_word:     { type: 'text', max: 40 },
+      birth_event_word:    { type: 'text', max: 40 }
+    },
+    dupKey: ['id'], dupTimeCol: null
+  },
+
   // ---------------------------------------------------------------- readings
   // 14 Nov 2026 (READINGS = B; TEMPS plan AA_TEMPS_2026-11-14-0033 §1; ITEMS item tests): ONE record for any
   // measured value. What is measured is an owner row (BLD-reading_kinds: label, unit); limits are dated owner rows

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The species words could only be changed on the sheet (owner rule: all set-up in the app) | node test in cdhub-write/tests/species-words.test.js: the owner changes a species word in place: only that row's word cells change, and the audit log keeps old and new words and why @regression |
