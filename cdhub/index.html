@@ -712,6 +712,7 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
 .ddue .btn,.ddue input,.djobs .btn,.djobs .ddue-in input,.job-amt{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input,.djobs .ddue-in input,.job-amt{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
 /* SOP card list (4 Dec 2026): 44px rows and 8px gaps on every screen; the status sits beside the button */
+.sop-pics{margin:8px 0}.sop-pics .mut{margin:0}
 button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--house-btn);min-height:var(--house-btn);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}   /* a count that opens its list is a tap (4 Dec 2026) */
 .sopjobs>.dcs-row>button.pill[data-goto]{margin-left:auto}   /* the count sits at the row's end, the same place on every job (4 Dec 2026) */
 .sop-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sop-bar .find{min-height:44px;flex:1 1 10em;min-width:0}
@@ -7937,8 +7938,11 @@ function sopLinks(c){
 }
 function sopCtx(){ return {today:todayISO(),types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],tables:T,kennel:kennelNow(),dogName:function(id){ var d=regDog(id); return d&&d.name||''; }}; }
 function sopExtra(r){ return typeof BLDSopRecords==='undefined'?'':BLDSopRecords.extraHtml(sopCtx(), r); }
+/* SOP card jobs (owner 4 Dec 2026): every job has "+ Photo" (several, removable; required when the job's evidence says so)
+   and its own photo gallery. The photos wait in EV_PICK by job key, as on Compliance, and go with the Done save. */
+function sopV(){ var v=jobsV(); v.evPick=function(k){ return window.BLDEvidencePhoto?BLDEvidencePhoto.pickHtml(k,EV_PICK[k]||[],evMode(k)||'optional',esc):''; }; v.sopPics=true; return v; }
 function sopCardHtml(r){
- var head=(r.role?'<div class="sopmeta">'+sopIcon('user')+'Applies to: '+esc(sopRoleLabel(r.role))+'</div>':'')+BLDJobsView.sopHtml(jobsV(),r.short_name);
+ var head=(r.role?'<div class="sopmeta">'+sopIcon('user')+'Applies to: '+esc(sopRoleLabel(r.role))+'</div>':'')+BLDJobsView.sopHtml(sopV(),r.short_name);
  var extra=sopExtra(r);
  if(SOP.cardsErr) return head+'<p class="note">'+esc(SOP.cardsErr)+'</p>'+extra;
  if(!SOP.cards) return head+'<p class="note">Reading the SOP…</p>'+extra;
@@ -8000,13 +8004,15 @@ async function sopRecord(btn){
  var plan=BLDJobsView.tapPlans(v, key, picked, readExtra(box,'sop'), day, new Date().toISOString());
  var skip=skippedWords(box, plan.skipped);
  if(plan.error){ if(msg) msg.textContent=plan.error+(skip?' '+skip:''); return; }
+ if(evStop(key,day)) return;
  btn.disabled=true;
  var sent=await sendPlans('sop:'+key, plan.plans, msg);
+ var evSaid=evAfter(key,day,sent.ids,sent.kept);
  drawSops();
  /* the card is drawn again: the result goes beside the new button, a good save too (4 Dec 2026: "Saving…" with no ✓ after) */
  var again=document.querySelector('[data-sop-record="'+CSS.escape(key)+'"] [data-sop-msg]');
- if(again) again.innerHTML=saveHtml(sent.message)+(skip?' <span data-skipped>'+esc(skip)+'</span>':'');
- hubDonePhoto(document.querySelector('[data-sop-record="'+CSS.escape(key)+'"]'), key, sent.ids, day, 'check_log', key);
+ if(again) again.innerHTML=saveHtml(sent.message)+(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')+(skip?' <span data-skipped>'+esc(skip)+'</span>':'');
+ if(!evSaid) hubDonePhoto(document.querySelector('[data-sop-record="'+CSS.escape(key)+'"]'), key, sent.ids, day, 'check_log', key);   /* photos already sent: no second offer */
 }
 /* Checked today: an SOP with no check in force. The first time also adds the check_type row, then one check_log. */
 async function sopChecked(btn){
@@ -8109,7 +8115,7 @@ function sopPrint(a){
 function drawSops(){
  if(drawSops.busy) return;
  drawSops.busy=1;
- try{ drawSopsBody(); }
+ try{ drawSopsBody(); if(typeof loadCalPhotos==='function') loadCalPhotos(); }   /* the SOP jobs' photo galleries */
  finally{ drawSops.busy=0; }
 }
 function drawSopsBody(){
