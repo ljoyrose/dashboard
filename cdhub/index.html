@@ -1535,7 +1535,7 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); return; }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); dietPaint(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
@@ -1630,7 +1630,7 @@ async function load(){
   var byTitle={};
   /* Same listing the reads use. Saves look a file up by its name here. A missing or doubled name is not a save. */
   window._driveIds={};
-  window._driveFiles=files.map(function(f){ return {id:f.id,name:f.name,mimeType:f.mimeType||''}; });
+  window._driveFiles=files.map(function(f){ return {id:f.id,name:f.name,mimeType:f.mimeType||'',modifiedTime:f.modifiedTime||''}; });
   setTimeout(function(){ try{ saveUrlLoad(true); }catch(e){} },0);   /* the Drive save address, read now so the first save does not wait for it */
   files.forEach(function(f){ (byTitle[f.name]=byTitle[f.name]||[]).push(f); window._driveIds[f.name]=f.id; });
   var dup=Object.keys(byTitle).filter(function(t){return byTitle[t].length>1;});
@@ -3742,6 +3742,20 @@ function dEditForm(d){
   +'</div><div class="dcs-row"><button type="submit" class="btn yes">Save amendment</button><button type="button" class="btn" data-dedit-cancel>Cancel</button></div>'
   +'<p class="mut" data-dedit-msg role="status"></p></form>';
 }
+/* DIET (feeding 1b): its code and BLD-diet.csv load when a dog card first needs them, not on first open (OV13 4 Dec 2026) */
+var DIET={st:'',rows:null,list:null};
+function dietOn(){ return typeof CDDiet!=='undefined'&&DIET.rows!==null; }
+function dietRead(){ var k='BLD-diet.csv',f=(window._driveFiles||[]).filter(function(x){ return x.name===k; })[0],st=fileStamp(f);
+ if(!f) return Promise.resolve([]);
+ if(st&&READ_MOD[k]===st&&typeof READ_TXT[k]=='string'&&!freshNeeded(k)) return Promise.resolve(parseCSV(READ_TXT[k]));
+ return readOnceMore(function(){ return readDriveFile(f); }).then(function(t){ if(t&&t.rows) return t.rows; READ_TXT[k]=t=String(t||''); if(st) READ_MOD[k]=st; return parseCSV(t.replace(/^﻿/,'')); }); }
+function dietNeed(){ var l=window._driveFiles; if(/wait|err/.test(DIET.st)||!l||!l.length||(dietOn()&&DIET.list===l)) return; DIET.st='wait'; DIET.list=l;
+ Promise.all([BLDLazy.load(['staff/lib/diet.js','diet-card.js']),dietRead()]).then(function(r){ DIET.rows=r[1]; DIET.st='ok'; dietPaint(); },function(){ DIET.st=dietOn()?'ok':'err'; dietPaint(); }); }
+function dietWait(f){ return '<div class="meta" data-diet-wait="'+(f||'')+'">'+(DIET.st=='err'?'<span>Food could not load.</span><button type="button" class="btn" style="min-height:44px" data-diet-retry>Try again</button>':'<span class="mut">Food: loading…</span>')+'</div>'; }
+function dietSlot(d){ dietNeed(); return dietOn()?CDDiet.cardLine(d):dietWait(); }
+function dietFormSlot(d){ dietNeed(); return dietOn()?CDDiet.form(d):dietWait('form'); }
+function dietPaint(){ document.querySelectorAll('[data-diet-wait]').forEach(function(el){ var a=el.closest('article.dc'),d=a&&CD._byId[a.getAttribute('data-dog')]; if(d) el.outerHTML=el.getAttribute('data-diet-wait')?dietFormSlot(d):dietSlot(d); }); }
+document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('[data-diet-retry]')){ DIET.st=''; dietPaint(); } });
 /* A correction is a new row whose corrects_id points at the old one. The list shows only rows nothing else corrects. */
 function liveWeights(rows){ var replaced={}; (rows||[]).forEach(function(r){ if(r.corrects) replaced[r.corrects]=1; });
  return (rows||[]).filter(function(r){ return !r.id||!replaced[r.id]; }); }
@@ -5236,7 +5250,7 @@ document.addEventListener('submit',async function(ev){
 document.addEventListener('click',async function(ev){
  var eb=ev.target&&ev.target.closest?ev.target.closest('[data-dog-edit],[data-dog-edit-at],[data-dedit-cancel]'):null;
  if(eb){ var art=eb.closest('article.dc'), host=art&&art.querySelector('[data-dog-edit-host]'), ed=art&&CD._byId[art.getAttribute('data-dog')]; if(!host||!ed) return;
-  var open=(eb.hasAttribute('data-dog-edit')||eb.hasAttribute('data-dog-edit-at'))&&host.hidden; host.innerHTML=open?dEditForm(ed):''; host.hidden=!open;
+  var open=(eb.hasAttribute('data-dog-edit')||eb.hasAttribute('data-dog-edit-at'))&&host.hidden; host.innerHTML=open?dEditForm(ed)+dietFormSlot(ed):''; host.hidden=!open;
   var tb=art.querySelector('[data-dog-edit]'); if(tb) tb.setAttribute('aria-expanded',open?'true':'false');
   if(open){ var nm=host.querySelector('input[name="'+(eb.getAttribute('data-focus')||'name')+'"]')||host.querySelector('input[name=name]'); if(nm) nm.focus(); } return; }
  var b=ev.target&&ev.target.closest?ev.target.closest('[data-vax-void],[data-vax-del]'):null; if(!b) return;
@@ -5385,6 +5399,7 @@ function drawDogs(){
         +'<span class="coat" data-k="colour"><span class="mut" aria-hidden="true">·</span>'+swatch(d)+(d.colour?'<span>'+esc(colourLabel(d))+'</span>':'<span class="mut">colour not recorded</span>')+'</span>'
         +((d.breed&&d.breed!=='Australian Cobberdog')?'<span class="mut">· <b>'+esc(d.breed)+'</b></span>':'')
       +'</div>'
+      +dietSlot(d)
       +'<div class="meta">'
         /* where the dog is: one icon on the place line (the owner 15 Nov 2026: the old corner badge sat over More and did nothing on a tap) */
         +'<span class="whor" role="img" aria-label="'+esc(who)+'" title="'+esc(who)+'"><svg class="ricon" aria-hidden="true"><use href="#i-'+(away?'user':'home')+'"/></svg></span>'
@@ -7051,19 +7066,20 @@ var HUB_KIND={area_reading:'temperatures',check_log:'daily checks',occupancy:'ro
  file_add:'files',link_add:'photo or file links',link_end:'photo or file links ended',dispense:'medicines',fit_to_breed:'Fit to Breed'};
 /* REMOVED MEANS KEPT ASIDE (4 Dec 2026: one tap on Remove dropped every save not yet confirmed, and those never reached the
    records). Remove and Clear all ask first, with the count and what they are. What is removed is kept aside on this phone
-   (HUB_ASIDE), never sent from there; Undo puts it back as it was for HUB_ASIDE_MS. */
+   (HUB_ASIDE), never sent from there and never dropped; Undo puts back what was set aside in the last HUB_ASIDE_MS, and
+   only that is shown. Older entries stay kept, out of sight. */
 var HUB_ASIDE='cdhub.outbox.aside', HUB_ASIDE_MS=8*86400000, hubAsk='';
 function hubKinds(list){ var by={}, order=[];
  list.forEach(function(x){ var b=x.body||{}, k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table):(b.action||'other')); if(!by[k]){ by[k]=0; order.push(k); } by[k]++; });
  return order.map(function(k){ return by[k]+' '+k; }).join(', '); }
 function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
- hubPut(HUB_ASIDE,hubAsideList().concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
+ hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
 function hubUndoAside(){ var a=hubAsideList();
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
   var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
- hubPut(HUB_ASIDE,[]); }
+ hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); }
 function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
  +'<button type="button" class="btn danger" data-outbox-ask-yes>Remove</button><button type="button" class="btn" data-outbox-ask-no>Keep</button></div>'; }
 function hubOldKinds(list){
