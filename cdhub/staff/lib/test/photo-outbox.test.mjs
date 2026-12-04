@@ -56,3 +56,17 @@ test('a save that left the box with no row (refused) lets its photo go', async (
   assert.equal(s.calls.length, 0);
   assert.equal(box.count(), 0);
 });
+
+test('a photo for a save waiting for approval waits for its row, joins it once approved, and is never let go while it waits', async () => {
+  const s = sender({});
+  let approved = false;
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, awaitMs: 0, rowThere: async (table, id) => (approved ? id === 'chk-q' : false) });
+  await box.add({ awaits: [{ table: 'check_log', id: 'chk-q', day: '2026-12-04' }], date: '2026-12-04', file: {} });
+  assert.equal(s.calls.length, 0);
+  assert.equal(box.count(), 1); assert.equal(box.awaiting(), 1);
+  await box.run(); await box.run();                       // still not approved (or rejected): kept, never dropped
+  assert.equal(box.count(), 1);
+  approved = true; await box.run();
+  assert.deepEqual(s.calls.map((c) => c.slice(0, 2)), [['file', s.calls[0][1]], ['link', 'chk-q']]);
+  assert.equal(box.count(), 0);
+});

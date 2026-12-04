@@ -64,7 +64,8 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     expect(saves[0].action).toBe('add');
     expect(saves[0].fields).toMatchObject({ check_type_id: 'cty-plan-test', outcome: 'ok', how_recorded: 'typed' });
     expect(saves[0].fields.subject_id).toBeTruthy();
-    expect(saves[0].fields.happened_at).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // 4 Dec 2026: a date only on the form; the row gets a time with its zone (a plain date was refused by the live script)
+    expect(saves[0].fields.happened_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/);
     // the new row counts at once: the line now has its result
     await expect(page.locator('.bb-line', { hasText: 'Fits the plan' })).not.toContainText('Missing');
   });
@@ -96,7 +97,7 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     const saves = sent.filter((b) => b.table === 'check_log');
     expect(saves).toHaveLength(n - 1);
     expect(new Set(saves.map((b) => b.fields.subject_id)).size).toBe(n - 1);
-    for (const b of saves) expect(b.fields).toMatchObject({ check_type_id: 'cty-plan-test', happened_at: '2026-08-13', outcome: 'ok', note: 'Mentally fit to breed' });
+    for (const b of saves) expect(b.fields).toMatchObject({ check_type_id: 'cty-plan-test', happened_at: '2026-08-13T11:00:00.000Z', confirm_unusual: 'yes', outcome: 'ok', note: 'Mentally fit to breed' });   // 12:00 London
     await many.getByRole('button', { name: 'Back' }).click();
     await expect(page.locator('[data-bb-many-screen]')).toHaveCount(0);
   });
