@@ -1028,7 +1028,7 @@ function wantLater(f){ if(WANT.indexOf(f)<0){ WANT.push(f); LATER[f]=1; } OPTION
 /* LAZY: heavier parts load the first time a page that uses them opens, not on first open (OV11, 15 Nov 2026).
    files = the tables each part reads; they must match the part's own FILES (tests/mocked/cdhub-lazy-load.spec.js checks). */
 var LAZY={
- bb:{src:['../breed-better/score.js','../breed-better/dna-panel.js','bb-host.js','../breed-better/hub-view.js'],ready:function(){return typeof BBHubView!=='undefined';},
+ bb:{src:['../breed-better/score.js','../breed-better/dna-panel.js','../breed-better/add-dog.js','bb-host.js','../breed-better/hub-view.js'],ready:function(){return typeof BBHubView!=='undefined';},
   files:['BLD-score_scheme.csv','BLD-score_band.csv','BLD-score_criterion.csv','BLD-score_point.csv','BLD-score_enrolment.csv','BLD-fit_to_breed.csv','BLD-score_judgement.csv','BLD-score_assessment.csv','BLD-grade_band.csv','BLD-viewer_level.csv','BLD-check_value.csv']},
  /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
  items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},

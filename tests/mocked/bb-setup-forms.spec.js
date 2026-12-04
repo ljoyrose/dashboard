@@ -65,8 +65,7 @@ test('Amend on the scheme shows her own values and saves a fix of that row with 
   await form.locator('input[name="change_reason"]').fill('clearer name');
   await form.getByRole('button', { name: 'Save' }).click();
   // the invented scheme does not add up to 100, so "in use" is refused, with the totals, and nothing is sent
-  await expect(form.locator('[data-bb-sys-msg]')).toContainText('In use can be Yes once the groups add up to 100');
-  await expect(form.locator('[data-bb-sys-msg]')).toContainText('groups add up to 0 of 100');
+  await expect(form.locator('[data-bb-sys-msg]')).toHaveText('Groups make 0 of 100. In use: Yes needs exactly 100.');
   expect(sent).toHaveLength(0);
   await form.locator('select[name="status"]').selectOption('draft');
   await form.getByRole('button', { name: 'Save' }).click();
@@ -163,7 +162,7 @@ test('End a section asks for its last day and why, and saves an end row naming i
 test('My system shows the running totals, and they update as she types a group\'s value @regression @live', async ({ page }) => {
   const sent = [];
   const root = await open(page, true, sent);
-  await expect(root.locator('[data-bb-sys-total="s-test"]')).toContainText('Groups: 0 of 100. Not finished: groups add up to 0 of 100.');
+  await expect(root.locator('[data-bb-sys-total="s-test"]')).toHaveText('Groups: 0 of 100. Not finished.');
   await expect(root.locator('[data-bb-sys-band-total="b-health"]')).toHaveText('15 of 0');
   await root.locator('details[data-bb-band="sys-b-health"] summary').click();
   await root.locator('[data-bb-sys-amend="section:b-health"]').click();
