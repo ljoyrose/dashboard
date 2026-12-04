@@ -1,1 +1,1 @@
-| 4 Dec 2026 | The Current status form showed column names and a free text box for a field with a known set of values | "the Current status result form offers her status words, not a text box, with a date and plain labels" (tests/mocked/bb-animals.spec.js) |
+| 4 Dec 2026 | The Current status form showed column names and a free text box for a field with a known set of values | "the Current status result form offers her status words, not a text box, with plain labels; Save stays off while the switch is off" (tests/mocked/bb-animals.spec.js) |

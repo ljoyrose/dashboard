@@ -15,9 +15,9 @@ const test = base.extend({ world: async ({}, use) => {
 } });
 test.use({ viewport: { width: 390, height: 844 } });
 
-async function open(page, sent, hash) {
+async function open(page, sent, hash, switches) {
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
-    if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, saveEnabled: true, tables: [], switches: [] }) });
+    if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, saveEnabled: true, tables: [], switches: switches || [] }) });
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: (b.action === 'subject_create' ? 'sub-new-' : 'lnk-') + sent.length, at: '2026-12-04T10:00:00Z' } }) });
   });
@@ -90,7 +90,7 @@ test('Archive ends the enrolment from her date with a reason; in the Archive, Ac
   expect(act(sent, 'link_add').pop().fields).toMatchObject({ from_id: 'sub-test-dog-2', role: 'enrolled_in', to_id: 's-test' });
 });
 
-test('the Current status result form offers her status words, not a text box, with a date and plain labels @regression @live', async ({ page }) => {
+test('the Current status result form offers her status words, not a text box, with plain labels; Save stays off while the switch is off @regression @live', async ({ page }) => {
   const sent = [];
   const root = await open(page, sent, 'score.sub-test-dog-1');
   await root.locator('details.bb-band', { hasText: 'Status' }).locator('summary').click();
@@ -102,6 +102,28 @@ test('the Current status result form offers her status words, not a text box, wi
   await expect(screen.locator('input[type="date"][name="on"]')).toHaveCount(0);   // this check has no date field
   await expect(screen).toContainText('own status: it changes everywhere, not only in Breed Better.');
   await expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-  await expect(screen).toContainText('Changing the status is not set up yet.');
+  await expect(screen).toContainText('Changing the status is not switched on yet.');
   await expect(screen).not.toContainText(/\bstate\b|from date/);
+});
+
+// The owner, 4 Dec 2026: with the save script's TABLE_ON_subject_status on, Save works. The animal's own status is one new
+// subject_status row from the date she picks (owner only, append only); the screen closes and the new status shows.
+test('with the status switch on, Save keeps her pick as a new status row from the date she picks @regression @live', async ({ page, world }) => {
+  const st = world.files.find((x) => x.name === 'BLD-subject_status.csv' && !x.trashed);
+  st.content = 'subject_id,state,from_date\r\nsub-test-dog-1,active,2026-01-01\r\nsub-test-dog-2,active,2026-01-01\r\nsub-test-pup-1,retired,2026-01-01\r\n';
+  st.size = String(st.content.length);
+  const sent = [];
+  const root = await open(page, sent, 'score.sub-test-dog-1', [{ name: 'TABLE_ON_subject_status', on: true }]);
+  await root.locator('details.bb-band', { hasText: 'Status' }).locator('summary').click();
+  await root.locator('[data-bb-edit="c-status"]').click();
+  const screen = root.locator('[data-bb-edit-screen="c-status"]');
+  await screen.getByRole('radio', { name: 'retired' }).check();
+  await screen.locator('input[type="date"][name="from"]').fill('2026-12-01');
+  const save = screen.getByRole('button', { name: 'Save' });
+  await expect(save).toBeEnabled();
+  expect((await save.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await save.click();
+  await expect.poll(() => sent.filter((b) => b.table === 'subject_status').length).toBe(1);
+  expect(sent.filter((b) => b.table === 'subject_status')[0].fields).toEqual({ subject_id: 'sub-test-dog-1', state: 'retired', from_date: '2026-12-01' });
+  await expect(root.locator('[data-bb-edit-screen="c-status"]')).toHaveCount(0);
 });

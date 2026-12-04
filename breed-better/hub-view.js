@@ -854,7 +854,7 @@
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
       + '<p class="bb-pts">' + esc(title) + ' for ' + esc(r.name) + '</p>'
       + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">' + esc('Same result for many ' + spWords(v).many.toLowerCase()) + '</button></p>' : '')
-      + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1">'
+      + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1"' + (own ? ' data-bb-own="1" data-bb-subject="' + esc(r.subject_id) + '"' : '') + '>'
       + (own ? '<p class="bb-pts" data-bb-own-status="1">' + esc(r.name + '\'s own status: it changes everywhere, not only in Breed Better.') + '</p>' : '')
       + (answer ? (picks.length
         ? '<fieldset class="bb-lab bb-choices"><legend>' + esc(ansLabel) + '</legend><div class="bb-filt" role="radiogroup">' + picks.map(function (w) {
@@ -862,8 +862,28 @@
         }).join('') + '</div></fieldset>'
         : '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(cur) + '" autocomplete="off"></label>') : '')
       + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>' : '')
-      + (own ? '<button type="submit" class="bb-f" disabled>Save</button><span class="bb-pts"> Changing the status is not set up yet.</span>' : '<button type="submit" class="bb-f">Save result</button>'))
+      + (own ? ownSave(v, date) : '<button type="submit" class="bb-f">Save result</button>'))
       + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line) + '</section>';
+  }
+
+  /* The animal's own status (the owner, 4 Dec 2026): saved as a new subject_status row from a date, owner only, while the
+     save script's TABLE_ON_subject_status is on. Off, or not known yet: Save stays off and says why (never a dead end). */
+  function ownSave(v, hasDate) {
+    var on = v.statusOn ? v.statusOn() : false;
+    if (on !== true) return '<button type="submit" class="bb-f" disabled>Save</button><span class="bb-pts"> ' + (on === null ? 'Checking whether saving is on\u2026' : 'Changing the status is not switched on yet.') + '</span>';
+    return (hasDate ? '' : '<label class="bb-lab">From<input type="date" name="from" max="' + v.esc(v.today) + '" value="' + v.esc(v.today) + '"></label>')
+      + '<button type="submit" class="bb-f">Save</button>';
+  }
+  function ownSubmit(f, v, say) {
+    var picked = f.querySelector('input[name=answer]:checked') || f.querySelector('input[type=text][name=answer]');
+    var st = t(picked && picked.value), from = t((f.on && f.on.value) || (f.from && f.from.value));
+    if (!st) { say('Pick a status.', true); return; }
+    if (!from) { say('Pick the date.', true); return; }
+    var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+    say('Saving\u2026');
+    Promise.resolve(v.saveStatus({ subject_id: f.getAttribute('data-bb-subject'), state: st, from_date: from }))
+      .then(function () { state.edit = ''; state.editPushed = false; refresh(); },
+        function (err) { if (btn) btn.disabled = false; say(plainErr(err) || 'Not saved. Try again.', true); });
   }
 
   /* A field's words for the page (the owner: no column names): a few known ones, else the field in sentence case. */
@@ -2464,6 +2484,10 @@
       if (f.hasAttribute('data-bb-ftb-field')) { ftbSubmit(f); return; }
       var msg = f.querySelector('[data-bb-edit-msg]'), v = last, ctype = f.getAttribute('data-bb-ctype');
       function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
+      if (f.hasAttribute('data-bb-own')) {
+        if (!v || !v.saveStatus || !(v.canWrite && v.canWrite()) || !(v.statusOn && v.statusOn() === true)) { say('Changing the status is not switched on yet.', true); return; }
+        ownSubmit(f, v, say); return;
+      }
       if (!ctype || !v || !v.saveCheck || !(v.canWrite && v.canWrite())) {
         say(ctype ? 'Saving needs the save address on this phone.' : 'Saving this check from here is not set up yet. Record it where the result is kept.', true);
         return;
