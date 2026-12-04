@@ -300,7 +300,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 @media screen{#checksCard details.ck-more{margin:8px 0 0}#checksCard details.ck-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);color:var(--ink)}#checksCard details.ck-more>summary::-webkit-details-marker{display:none}}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
-.gaps-n{margin:6px 0;padding-left:18px}.gaps-go{display:flex;flex-wrap:wrap;gap:8px}.gaps-go .btn{min-height:44px}
+.gaps-n{margin:6px 0;padding-left:18px}.gaps-go,.gaps-tpls{display:flex;flex-wrap:wrap;gap:8px}.gaps-go .btn,.gaps-tpls .btn{min-height:44px}.gaps-tpls{align-items:center;margin:6px 0}
 .compadd .frow>label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;max-width:100%;min-width:0}.compadd .frow>label>input,.compadd .frow>label>select{flex:1 1 10em;min-width:0;max-width:100%}   /* a Compliance form box fits a 360px phone (2 Dec 2026) */
 .compadd{margin:8px 0}.compadd>summary{display:inline-flex;align-items:center;list-style:none;cursor:pointer}.compadd>summary::-webkit-details-marker{display:none}.compadd[open]>summary{margin-bottom:8px}
 /* 17 Nov 2026: these folds (Compliance, Items, Jobs, Settings) drew a small black triangle while the card beside them has the house
@@ -8665,7 +8665,8 @@ function gapsV(){ var v=jobsV();
  return v; }
 function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
 function gapsCardHtml(){
- return compFold('compGaps','gaps','Import missing records','<p class="mut help">Fill one tab of the template sheet, save it as CSV, choose it here. Nothing saves until you press Import.</p>'
+ return compFold('compGaps','gaps','Import missing records','<p class="mut help">Download a template, fill it in, save it as CSV, choose it here. Nothing saves until you press Import.</p>'
+  +'<p class="gaps-tpls" data-gaps-tpls><span>Download a template:</span>'+[['daily','Daily jobs'],['nondaily','Non-daily jobs'],['presence','Presence'],['temps','Temperatures'],['location','Location']].map(function(k){ return '<button type="button" class="btn" data-gaps-tpl="'+k[0]+'">'+k[1]+'</button>'; }).join('')+'</p>'
   +'<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-gaps-file hidden></label></p>'
   +'<div data-gaps-preview>'+gapsPreview()+'</div><p class="msg" data-gaps-msg role="status">'+GAPS.msg+'</p>'); }
 function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }
@@ -8680,6 +8681,14 @@ document.addEventListener('change',function(ev){
  }).then(function(a){
   if(m) m.textContent=a[0]?'':'The import could not load. Check the connection and try again.';
   if(a[0]){ GAPS.plan=a[0].plan(gapsV(),a[2]); gapsDraw(); } });
+});
+document.addEventListener('click',function(ev){   /* Download a template: the CSV is made here on press, nothing is fetched or stored */
+ var b=ev.target.closest&&ev.target.closest('[data-gaps-tpl]'); if(!b) return;
+ var m=document.querySelector('[data-gaps-msg]');
+ gapsLoad('gaps-import.js','BLDGapsImport').then(function(G){
+  var t=G&&G.template&&G.template(b.getAttribute('data-gaps-tpl'));
+  if(!t){ if(m) m.textContent='The template could not load. Check the connection and try again.'; return; }
+  saveBlob(new Blob([t.text],{type:'text/csv;charset=utf-8'}),t.file); if(m) m.textContent='Downloaded the '+t.name+' template ('+t.file+').'; });
 });
 document.addEventListener('click',function(ev){
  var c=ev.target.closest&&ev.target.closest('[data-gaps-cancel]'); if(!c) return;
