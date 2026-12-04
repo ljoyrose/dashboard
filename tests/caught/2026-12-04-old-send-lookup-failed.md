@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Send on old readings whose records look-up failed did nothing visible | "Send on old readings when the records cannot be looked up says so, and sends nothing" (tests/mocked/cdhub-never-lose.spec.js) |
