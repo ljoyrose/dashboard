@@ -753,7 +753,7 @@
     var files = v.certFiles(table, id) || [];
     return '<div class="card" data-bb-cert="' + esc(table + ':' + id) + '"><h4 class="bb-h">Certificate</h4>'
       + (files.length ? '<ul class="bb-certs">' + files.map(function (f) {
-        return '<li>' + esc(f.name || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '') + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
+        return '<li>' + esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '') + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No certificate kept with this record yet.</p>')
       + (v.certOffer && v.canWrite && v.canWrite() ? '<button type="button" class="bb-src" data-bb-cert-add="' + esc(table) + '" data-bb-cert-id="' + esc(id) + '">Add certificate</button><div data-bb-cert-host></div>' : '')
       + '</div>';
@@ -1444,6 +1444,28 @@
     Promise.resolve(v.saveFtb(fields)).then(function () { state.edit = ''; state.editPushed = false; refresh(); },
       function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); });
   }
+  /* 4 Dec 2026 (the owner: "remove time from requirements, not needed"): Breed Better asks for a date only. A check row
+     needs a time with its zone, so the app fills it behind the scenes: now when the date is today, else 12:00 London on that
+     day with confirm_unusual (the owner chose an earlier day on purpose). The owner never sees or types a time. */
+  function londonNoon(day) {
+    var p = String(day || '').split('-').map(Number);
+    if (p.length < 3 || !(p[0] > 0)) return '';
+    var guess = Date.UTC(p[0], p[1] - 1, p[2], 12, 0), g = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(guess)).forEach(function (x) { g[x.type] = Number(x.value); });
+    return new Date(guess - (Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute) - guess)).toISOString();
+  }
+  function checkFields(ctype, subjectId, on, outcome, note, today, nowIso) {
+    var f = { check_type_id: ctype, subject_id: subjectId, outcome: outcome, note: note, how_recorded: 'typed' };
+    if (!on || on === today) f.happened_at = nowIso || new Date().toISOString();
+    else { f.happened_at = londonNoon(on); f.confirm_unusual = 'yes'; }
+    return f;
+  }
+  /** A refusal about a time or time zone is never shown: the owner only ever picks a date. */
+  function plainErr(err) {
+    var m = (err && err.message) || '';
+    return /time zone|date and time/i.test(m) ? 'Not saved: check the date and try again.' : m;
+  }
   function manySubmit(f) {
     var v = last, critId = f.getAttribute('data-bb-many-form'), msg = f.querySelector('[data-bb-many-msg]');
     function say(text, bad) { manyMsg = { text: text, bad: !!bad }; if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
@@ -1451,30 +1473,29 @@
     if (!target || !(v.canWrite && v.canWrite()) || !(target.kind === 'check' ? v.saveCheck : v.saveFtb)) { say('Saving needs the save address on this phone.', true); return; }
     var on = t(f.on && f.on.value), ids = Array.prototype.filter.call(f.querySelectorAll('input[name=dog]'), function (x) { return x.checked; }).map(function (x) { return x.value; });
     var outcome = f.outcome ? t(f.outcome.value) : '', note = f.note ? t(f.note.value) : '', answer = f.answer ? t(f.answer.value) : '';
-    var offWords = v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
-    if (offWords) { say(offWords, true); return; }   /* switched off on the save script: nothing is made */
     if (!on) { say('Pick the date.', true); return; }
     if (!ids.length) { say('Tick at least one dog.', true); return; }
     if (target.kind === 'check' && outcome !== 'ok' && !note) { say('Add a note: say briefly what the concern is or why it was not done.', true); return; }
     if (target.kind === 'ftb' && !answer) { say('Pick the result.', true); return; }
     var names = {}; (compute(v).results || []).forEach(function (r) { names[r.subject_id] = r.name; });
     var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
-    var done = 0, failed = [];
+    var done = 0, failed = [], held = 0;
     function one(i) {
       if (i >= ids.length) {
-        say('Saved ' + done + ' of ' + ids.length + '.' + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0);
+        var off = held && v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
+        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + ': ' + (off || 'switched off on the save script').replace(/^Can\u2019t save yet: /, '') + '.' : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
         refresh(); return;
       }
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');
       var fields;
-      if (target.kind === 'check') fields = { check_type_id: target.ctype, subject_id: ids[i], happened_at: on, outcome: outcome, note: note, how_recorded: 'typed' };
+      if (target.kind === 'check') fields = checkFields(target.ctype, ids[i], on, outcome, note, v.today);
       else { fields = { subject_id: ids[i], assessed_on: on }; fields[target.field] = answer; if (note) fields.notes = note; }
       Promise.resolve(target.kind === 'check' ? v.saveCheck(fields) : v.saveFtb(fields)).then(function () { done++; one(i + 1); },
         function (err) {
-          /* switched off on the save script: stop here, nothing more is made (4 Dec 2026: 30 records for one tap) */
-          var off = v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
-          if (off) { say((done ? 'Saved ' + done + '. ' : '') + off, true); refresh(); return; }
-          failed.push((names[ids[i]] || ids[i]) + ' (' + ((err && err.message) || 'not saved') + ')'); one(i + 1); });
+          /* switched off on the save script (4 Dec 2026): the save is kept on this phone, held until Send now; the rest are
+             held the same way without being sent, one per dog */
+          if (v.tableOff && v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed')) { held++; one(i + 1); return; }
+          failed.push((names[ids[i]] || ids[i]) + ' (' + (plainErr(err) || 'not saved') + ')'); one(i + 1); });
     }
     one(0);
   }
@@ -1549,10 +1570,15 @@
   }
   function savedHtml(v, r) {
     if (!v.saveScore) return '';
-    var esc = v.esc, id = 'score:' + r.subject_id, a = lastSaved(v.T, r), can = !!(v.canWrite && v.canWrite());
+    var esc = v.esc, id = 'score:' + r.subject_id, a = lastSaved(v.T, r), hub = !!(v.canWrite && v.canWrite());
+    /* 4 Dec 2026: the save script keeps scores only once TABLE_ON_score_assessment is on. The button waits for the script's
+       own answer (v.scoreOn: true, false, null while asking, 'error'), so it is never pressed only to be turned down. */
+    var on = typeof v.scoreOn === 'function' ? v.scoreOn() : true, can = hub && on === true;
+    var why = !hub ? NOSAVE : on === false ? 'Saving scores is not switched on yet.' : on === null ? 'Checking whether saving scores is on\u2026'
+      : on === true ? '' : 'Could not check whether saving scores is on. Try again later.';
     return '<p class="bb-saved"><button type="button" class="bb-f" data-bb-score-save="' + esc(r.subject_id) + '"' + (can ? '' : ' disabled') + '>Save score</button>'
       + '<span class="bb-pts">' + (a ? 'Last saved ' + esc(day(t(a.period))) + ', ' + esc(((r.words && r.words[t(a.verdict)]) || VERDICT[t(a.verdict)] || t(a.verdict))) + ', ' + esc(t(a.points_earned)) + ' of ' + esc(t(a.points_available)) : 'Not saved yet') + '</span>'
-      + (can ? '' : ' <span class="bb-pts">' + NOSAVE + '</span>') + '</p>' + msgHtml(id);
+      + (can ? '' : ' <span class="bb-pts" data-bb-score-why>' + why + '</span>') + '</p>' + msgHtml(id);
   }
   /* the scheme to enrol into: the one this animal was last in, else the one scheme in force today (newest if several) */
   function enrolScheme(v, c, id) {
@@ -1719,9 +1745,9 @@
       if (outcome !== 'ok' && !note) { say('Add a note: say briefly what the concern is or why it was not done.', true); return; }
       var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
       say('Saving\u2026');
-      Promise.resolve(v.saveCheck({ check_type_id: ctype, subject_id: f.getAttribute('data-bb-subject'), happened_at: on, outcome: outcome, note: note, how_recorded: 'typed' }))
+      Promise.resolve(v.saveCheck(checkFields(ctype, f.getAttribute('data-bb-subject'), on, outcome, note, v.today)))
         .then(function () { state.edit = ''; state.editPushed = false; refresh(); },
-          function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); });
+          function (err) { if (btn) btn.disabled = false; say(plainErr(err) || 'Not saved. Try again.', true); });
     }, true);
     window.addEventListener('popstate', backToCard);
     window.addEventListener('hashchange', backToCard);
@@ -1750,7 +1776,7 @@
 
   return {
     scoreFields: scoreFields, withValues: withValues, ruleOn: ruleOn, autoKey: autoKey, autoOn: autoOn, autoNext: autoNext, enrolments: enrolments, endDay: endDay,
-    FILES: FILES, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
+    FILES: FILES, checkFields: checkFields, londonNoon: londonNoon, plainErr: plainErr, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
     open: open, setTab: setTab, setState: setState, getState: getState, age: age, months: months, ageGroups: ageGroups, inAge: inAge,
     bandStats: bandStats, bandCount: bandCount, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
     calItems: calItems, calCounts: calCounts, evidenceItems: evidenceItems, historyRows: historyRows, mustPassFor: mustPassFor, cssText: cssText,

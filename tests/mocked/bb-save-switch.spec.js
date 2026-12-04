@@ -1,6 +1,7 @@
 // SAVE SWITCHES (4 Dec 2026: 30 Fit to Breed records were made while fit_to_breed was switched off on the save script; each
-// was refused TABLE_OFF and kept on the phone for ever). The first "switched off" answer is not kept and says so; then saves
-// to that table are not sent, kept or offered. A kept entry refused later names its table and says why. Invented rows only.
+// was refused TABLE_OFF and retried for ever as "Other · Waiting for update"). Never lose a tap: a save answered "switched
+// off" is kept, HELD (not sent by itself), named by its table; while the table is known off nothing more is sent, only held,
+// and the buttons say why; Send now sends the held ones. Invented rows only.
 const fs = require('fs');
 const path = require('path');
 const { test: base, expect } = require('../support/test');
@@ -28,7 +29,9 @@ async function openCheck(page, sent, label) {
     if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saveEnabled: true, readEnabled: true, tables: [] }) });
     const b = JSON.parse(route.request().postData() || '{}');
     sent.push(b);
-    if (b.table === 'fit_to_breed') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'TABLE_OFF', message: 'That table is switched off.' }) });
+    const off = { ok: false, code: 'TABLE_OFF', message: 'That table is switched off.' };
+    if (b.action === 'add_many') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { items: b.items.map((x) => (x.table === 'fit_to_breed' ? Object.assign({ request_id: x.request_id }, off) : { request_id: x.request_id, ok: true, result: { status: 'saved', id: 'clg-new' } })) } }) });
+    if (b.table === 'fit_to_breed') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(off) });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'clg-new' } }) });
   });
   await page.addInitScript(() => {
@@ -47,21 +50,25 @@ async function openCheck(page, sent, label) {
   await line.getByRole('button', { name: 'Open' }).click();
   return page.locator('[data-bb-edit-screen]');
 }
-const box = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.body && x.body.table));
+const box = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => ({ table: x.body && x.body.table, held: x.held || '', dog: x.body && x.body.fields && x.body.fields.subject_id })));
 const OFF = 'Can’t save yet: Fit to Breed is switched off on the save script';
+const ftb = (sent) => sent.filter((b) => b.table === 'fit_to_breed' || (b.items || []).some((x) => x.table === 'fit_to_breed')).length;
 
-test('a save to a table switched off on the save script makes one try, keeps nothing, and is then not offered: many dogs and one @regression', async ({ page }) => {
+test('a save to a table switched off on the save script is sent once, every tap is kept and held, and Send now sends them: many dogs and one @regression', async ({ page }) => {
   const sent = [];
   const screen = await openCheck(page, sent, 'Handling');
   await screen.getByRole('button', { name: 'Same result for many dogs' }).click();
   const many = page.locator('[data-bb-many-screen]');
-  expect(await many.locator('input[name="dog"]').count()).toBeGreaterThan(1);
+  const n = await many.locator('input[name="dog"]').count();
+  expect(n).toBeGreaterThan(1);
   await many.locator('input[name="on"]').fill('2026-08-13');
   await many.locator('select[name="answer"]').selectOption('tolerant');
   await many.getByRole('button', { name: 'Save for the ticked dogs' }).click();
-  await expect(page.locator('[data-bb-many-msg]')).toHaveText(OFF);
-  expect(sent.filter((b) => b.table === 'fit_to_breed')).toHaveLength(1);   // one try, not one per dog
-  expect(await box(page)).not.toContain('fit_to_breed');                    // nothing kept on the phone
+  await expect(page.locator('[data-bb-many-msg]')).toHaveText(`Saved 0 of ${n}. Kept on this phone ${n}: Fit to Breed is switched off on the save script.`);
+  expect(ftb(sent)).toBe(1);                                              // one try, not one per dog
+  const kept = await box(page);
+  expect(kept.filter((x) => x.table === 'fit_to_breed' && x.held === 'off')).toHaveLength(n);   // one held entry per dog: nothing lost
+  expect(new Set(kept.map((x) => x.dog)).size).toBe(n);
   const manyBtn = page.locator('[data-bb-many-screen] button[type="submit"]');
   await expect(manyBtn).toBeDisabled();
   await expect(manyBtn).toHaveText(OFF);
@@ -69,28 +76,37 @@ test('a save to a table switched off on the save script makes one try, keeps not
   const one = page.locator('[data-bb-edit-screen] button[type="submit"]');
   await expect(one).toBeDisabled();
   await expect(one).toHaveText(OFF);
-  // any caller of the shared save: not sent and not kept while it is off
-  const r = await page.evaluate(() => sinkPost('fit_to_breed', { subject_id: 'sub-test-dog-1', assessed_on: '2026-08-13', handling_finding: 'tolerant' }));
-  expect(r).toMatchObject({ ok: false, code: 'TABLE_OFF', kept: false });
-  expect(await page.evaluate((x) => sinkMsg(x), r)).toBe(OFF);
-  expect(sent.filter((b) => b.table === 'fit_to_breed')).toHaveLength(1);
+  // any caller while it is known off: kept and held, not sent
+  const r = await page.evaluate(() => sinkPost('fit_to_breed', { subject_id: 'sub-test-dog-1', assessed_on: '2026-08-14', handling_finding: 'tolerant' }));
+  expect(r).toMatchObject({ ok: false, code: 'TABLE_OFF', kept: true, held: true });
+  expect(await page.evaluate((x) => sinkMsg(x), r)).toBe('Kept on this phone: Fit to Breed is switched off on the save script');
+  expect(ftb(sent)).toBe(1);
+  // the automatic resend leaves held entries alone; Send now sends them
+  await page.evaluate(() => hubFlush());
+  expect(ftb(sent)).toBe(1);
+  await page.evaluate(() => hubFlush({ ask: true }));
+  await expect.poll(() => ftb(sent)).toBeGreaterThan(1);
+  expect((await box(page)).filter((x) => x.table === 'fit_to_breed')).toHaveLength(n + 1);   // still switched off: still kept
   // a table that is on still saves
   const ok = await page.evaluate(() => sinkPost('check_log', { check_type_id: 'cty-plan-test', subject_id: 'sub-test-dog-2', happened_at: '2026-08-13', outcome: 'ok' }));
   expect(ok.ok).toBe(true);
 });
 
-test('a kept save answered switched off names its table in the outbox and says switched off, not Other or waiting for update @regression', async ({ page }) => {
+test('a kept save answered switched off is held, names its table in the outbox and says switched off, not Other or waiting for update @regression', async ({ page }) => {
   const sent = [];
   await page.addInitScript(() => {
-    localStorage.setItem('cdhub.outbox', JSON.stringify([{ id: 'rid-kept-ftb-1', at: new Date().toISOString(), body: { v: 1, request_id: 'rid-kept-ftb-1', table: 'fit_to_breed', action: 'add', fields: { subject_id: 'sub-test-dog-2', assessed_on: '2026-08-13', handling_finding: 'tolerant' } } }]));
+    if (!localStorage.getItem('zz-once')) { localStorage.setItem('zz-once', '1'); localStorage.setItem('cdhub.outbox', JSON.stringify([{ id: 'rid-kept-ftb-1', at: new Date().toISOString(), body: { v: 1, request_id: 'rid-kept-ftb-1', table: 'fit_to_breed', action: 'add', fields: { subject_id: 'sub-test-dog-2', assessed_on: '2026-08-13', handling_finding: 'tolerant' } } }])); }
   });
   await openCheck(page, sent, 'Handling');
   await page.evaluate(() => hubFlush());
   await expect.poll(() => sent.filter((b) => b.request_id === 'rid-kept-ftb-1').length).toBeGreaterThan(0);
-  await expect.poll(() => page.evaluate(() => { const a = JSON.parse(localStorage.getItem('cdhub.outbox') || '[]'); return a[0] && HUB_WHY_WORDS[a[0].why]; })).toBe('Switched off on the save script');
+  await expect.poll(() => page.evaluate(() => { const a = JSON.parse(localStorage.getItem('cdhub.outbox') || '[]'); return a[0] && [a[0].held, HUB_WHY_WORDS[a[0].why]].join('|'); })).toBe('off|Switched off on the save script');
   expect(await page.evaluate(() => hubWhatOf(JSON.parse(localStorage.getItem('cdhub.outbox'))[0].body))).toBe('Fit to Breed');
   const bar = page.locator('#hub-outbox');
   await expect(bar).toContainText('Fit to Breed');
   await expect(bar).not.toContainText('Other');
   await expect(bar).not.toContainText('Waiting for update');
+  const n = sent.length;
+  await page.evaluate(() => hubFlush());   // held: not sent again by itself
+  expect(sent.length).toBe(n);
 });
