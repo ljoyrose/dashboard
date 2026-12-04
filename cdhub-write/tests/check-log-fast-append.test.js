@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { standardEnv, req, save } = require('./harness');
 const fx = require('./fixtures');
 
-const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups'];
+const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'];
 const LOG_H = ['id', 'tenant_id', 'check_type_id', 'area_id', 'subject_id', 'item', 'amount', 'outcome', 'happened_at', 'note', 'taken_at', 'taken_by', 'corrects_id', 'photo', 'how_recorded', 'litter_id', 'note_for_id', 'item_id', 'time_given', 'grant_id', 'counts_due', 'covered_ids', 'exceptions'];
 const LOG = 'BLD-check_log.csv';
 const NOW = Date.UTC(2026, 10, 25, 16, 0, 0);   // 16:00 GMT, 25 Nov 2026
@@ -135,4 +135,26 @@ test('a table with a filter on is named on ?status=1 after a save, and drops off
   const r2 = post(req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') }));
   assert.equal(r2.ok, true, JSON.stringify(r2));
   assert.deepEqual(status().sheetWarnings, []);
+});
+
+// 4 Dec 2026 (live: every check_log save spent 10-12 s reading the whole id and repeat columns): the last 200 rows began
+// with a long run of rows with no taken_at (an earlier backfill), so the first tail row never parsed as a time and the
+// window was taken to reach the tail. The oldest tail row WITH a time decides; a repeat inside 30 minutes is still caught.
+test('a job log whose last rows start with blank taken_at reads only the last rows, and a repeat is still caught @regression', () => {
+  const { env, typeId, before } = bigLog();
+  const sheet = env.file(LOG)[0].sheet, at = LOG_H.indexOf('taken_at');
+  for (let i = sheet.length - 200; i < sheet.length - 3; i++) sheet[i][at] = '';   // blank times at the top of the tail
+  const r = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(env.rows(LOG).length, before + 1);
+  const tall = (e) => e.ranges.filter((x) => x[0] === LOG && x[3] > 200 && x[4] === 1);   // a whole column
+  assert.equal(tall(env).length, 0, 'no whole column read: ' + JSON.stringify(tall(env)));
+  const again = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(again.code, 'DUPLICATE', JSON.stringify(again));
+  // a tail with no time at all still reads everything (it cannot tell how old the rows above are)
+  const all = bigLog();
+  all.env.file(LOG)[0].sheet.slice(1).forEach((rw) => { rw[at] = ''; });
+  const r2 = save(all.env, req(all.env, { table: 'check_log', fields: fields(all.typeId, 'sub-test-b') }));
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  assert.ok(tall(all.env).length > 0, 'falls back to reading the whole columns');
 });

@@ -106,3 +106,24 @@ test('no path can append a staff, owner or platform row, or a row for anything b
   assert.equal(codeOf(env, () => env.ctx.store_append_(F, H, line('aud-vet', 'subject'), read)), 'NOT_ALLOWED');
   assert.equal(JSON.stringify(env.rows('BLD-field_visibility.csv')), before);
 });
+
+// Order in store_removeRow_ (overseer, 4 Dec 2026): the allow-list and append-only guard runs FIRST, so a refused
+// removal throws before anything else happens; only an allowed removal clears the table's remembered copies (1.5.17).
+test('a refused removal of the append-only file changes nothing: no row, no remembered copy cleared @regression', () => {
+  const env = allOn();
+  const F = 'BLD-field_visibility.csv', H = env.ctx.TABLES.field_visibility.columns;
+  const before = JSON.stringify(env.rows(F));
+  const cleared = [];
+  const real = { forget: env.ctx.store_forget_, lookup: env.ctx.store_lookupForget_ };
+  env.ctx.store_forget_ = (t) => { cleared.push('forget:' + t); return real.forget(t); };
+  env.ctx.store_lookupForget_ = (t) => { cleared.push('lookup:' + t); return real.lookup(t); };
+  const read = { header: H, records: rows(env), kind: 'sheet', text: '', rowNums: [1, 2] };
+  assert.equal(codeOf(env, () => env.ctx.store_removeRow_(F, H, 0, read)), 'FILE_NOT_ALLOWED');
+  assert.deepEqual(cleared, []);
+  assert.equal(JSON.stringify(env.rows(F)), before);
+  // the same call on an allowed table gets past the guard and clears its copies first (so the check above means something)
+  const ok = 'BLD-check_log.csv';
+  assert.ok(env.ctx.allowedFiles_().indexOf(ok) >= 0 && !env.ctx.appendOnly_(ok));
+  assert.equal(codeOf(env, () => env.ctx.store_removeRow_(ok, ['not', 'its', 'header'], 0, { header: ['id'], records: [], kind: 'sheet' })), 'HEADER_MISMATCH');
+  assert.deepEqual(cleared, ['lookup:' + ok, 'forget:' + ok]);
+});

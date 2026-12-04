@@ -1,0 +1,1 @@
+| 4 Dec 2026 | One tap on Remove dropped every save not yet confirmed, with no question | "Remove on saves not confirmed asks first with the count and kinds, and Keep keeps every one" (tests/mocked/cdhub-outbox-remove-safe.spec.js) |

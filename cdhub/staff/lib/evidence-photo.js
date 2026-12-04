@@ -71,8 +71,8 @@
   /** A sender from a BLDSave instance: act() already resolves {ok, id, message}. */
   function staffSender(save) {
     return {
-      fileAdd: function (fields) { return save.act('file_add', fields, save.newRequestId()); },
-      linkAdd: function (fields) { return save.linkAdd(fields, save.newRequestId()); }
+      fileAdd: function (fields, rid) { return save.act('file_add', fields, rid || save.newRequestId()); },
+      linkAdd: function (fields, rid) { return save.linkAdd(fields, rid || save.newRequestId()); }
     };
   }
 
@@ -270,14 +270,40 @@
       rd.readAsDataURL(f);
     });
 
+    /* NO ANSWER IS NOT "NOT KEPT" (4 Dec 2026: a certificate PDF's file_add took 15 s and its link 10 s; the file and the
+       link were both saved, yet the phone said "Photo not kept"). With no answer in time, the SAME request (same request id)
+       is sent again after a pause: the script stores a file's bytes once (same sha256: the stored row's id comes back) and
+       answers a link already there with DUPLICATE and its id, so a resend finds what landed and never makes a second
+       row or Drive file. Until then the words say it is still sending. */
+    var waits = o.retryWaits || [5000, 15000, 30000];
+    var NO_ANSWER = { NETWORK: 1, TIMEOUT: 1, BAD_ANSWER: 1, BUSY: 1, UNREACHABLE: 1, GOOGLE_UNREACHABLE: 1, FOLDER_UNREACHABLE: 1, CHANGED_DURING_WRITE: 1, LOG_FAILED: 1 };
+    function rid() { return 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+    function patient(fn, fields, pending) {
+      var id = rid(), n = 0;
+      function go() {
+        return fn(fields, id).then(function (r) {
+          if (r && r.ok) return r;
+          if (r && r.code === 'DUPLICATE') return { ok: true, id: r.duplicate_of || '' };   // a link already there
+          if (r && !r.signIn && (r.kept || NO_ANSWER[r.code]) && n < waits.length) {
+            pending();
+            return new Promise(function (res) { setTimeout(res, waits[n++]); }).then(go);
+          }
+          throw r;
+        });
+      }
+      return go();
+    }
     /* one file, then one link per record; a retry re-uses the kept file and links only what is still missing */
     function send(b64, mime) {
       var pdf = mime === 'application/pdf', raw = !!mime && mime !== 'image/jpeg', pic = !mime || /^image\//.test(mime);
+      var sendingWords = 'Sending the ' + (pic ? 'photo' : 'file') + '. It can take up to a minute.';
+      function pending() { if (busy) setMsg(msg, sendingWords); }
       busy = true; setMsg(msg, 'Keeping ' + (pic ? 'photo' : 'file') + '...');
+      var slow = setTimeout(pending, o.slowMs != null ? o.slowMs : 4000);
       [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = true; });
       var first = fileId ? Promise.resolve({ ok: true, id: fileId })
-        : o.send.fileAdd({ kind: pic ? 'photo' : 'upload', mime: raw ? mime : 'image/jpeg', data_base64: b64,
-          name: raw ? String(o.name || 'photo.jpg').replace(/\.[a-z0-9]+$/i, '') + '.' + (MIME_EXT[mime] || (pdf ? 'pdf' : 'bin')) : (o.name || 'photo.jpg'), taken_on: o.day, source: o.source || 'Done' });
+        : patient(o.send.fileAdd, { kind: pic ? 'photo' : 'upload', mime: raw ? mime : 'image/jpeg', data_base64: b64,
+          name: raw ? String(o.name || 'photo.jpg').replace(/\.[a-z0-9]+$/i, '') + '.' + (MIME_EXT[mime] || (pdf ? 'pdf' : 'bin')) : (o.name || 'photo.jpg'), taken_on: o.day, source: o.source || 'Done' }, pending);
       // taken_on is the day the file is added (when a picture was taken or a document chosen); the record's own day goes on
       // the link (from_date), so a dose dated 25 Nov with proof added on 2 Dec has file taken_on 2 Dec and link from 25 Nov.
       first.then(function (r) {
@@ -286,20 +312,20 @@
         return ids.reduce(function (p, id) {
           return p.then(function () {
             if (linked[id]) return null;
-            return o.send.linkAdd({ from_table: o.fromTable, from_id: id, role: o.role || 'evidence', to_table: 'files', to_id: fileId, from_date: o.day, source: o.linkSource || undefined }).then(function (x) {
+            return patient(o.send.linkAdd, { from_table: o.fromTable, from_id: id, role: o.role || 'evidence', to_table: 'files', to_id: fileId, from_date: o.day, source: o.linkSource || undefined }, pending).then(function (x) {
               if (!x || !x.ok) throw x;
               linked[id] = true;
             });
           });
         }, Promise.resolve());
       }).then(function () {
-        busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.hidden = true; });
+        clearTimeout(slow); busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.hidden = true; });
         setMsg(msg, o.kept || (pic ? '✓ Photo kept with the record.' : '✓ File kept with the record.'), 'good');   // 2 Dec 2026: a PDF or other document is a file, not a photo
         if (o.onKept) o.onKept(fileId);
       }).catch(function (r) {
-        busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = false; });
+        clearTimeout(slow); busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = false; });
         /* no answer (the save outbox keeps it): the photo is not joined to the record yet, so say so and let the person send it again */
-        if (r && r.kept) { setMsg(msg, (pic ? 'Photo' : 'File') + ' not joined to the record yet: no answer. The record is saved. Try again when there is signal, or skip.', 'warn'); return; }
+        if (r && (r.kept || NO_ANSWER[r.code])) { setMsg(msg, (pic ? 'Photo' : 'File') + ' not joined to the record yet: no answer. The record is saved. Try again when there is signal, or skip.', 'warn'); return; }
         setMsg(msg, notKept((r && r.message) || ''), 'bad');
       });
     }
