@@ -9029,7 +9029,7 @@ function compAccessHtml(){ var u=ownerPageUrl(), ok=!!u, saving=SINK_RE.test(sin
  return compFold('compAccess','access','Who has access',
   '<p class="mut help">Staff and guest codes: see who has one and Revoke it on the owner page.</p>'+(typeof AdminView!=='undefined'&&AdminView.on(T)?'<p><button type="button" class="btn" data-go="admin" data-adm-pre="codes">Codes, inspector and vet: Admin</button></p>':'')
   +(ok?'<p><a class="btn" id="accOpen" href="'+esc(u+'?page=approve')+'" target="_blank" rel="noopener">Open owner page</a></p>'
-     :saving?'<p class="mut" id="accOff">Owner page link not set up yet. <a href="#/admin">Add it in Settings</a>.</p>'
+     :saving?'<p class="mut" id="accOff">Owner page link not set up yet. <a href="#/admin/owner-url">Add it in Settings</a>.</p>'
      :'<p class="mut" id="accOff">Saving is not set up in this browser yet. Set it up at the top of <a href="#/round">The round</a>.</p>')); }
 function bindRehearsal(){
  var st=document.getElementById('rhStart'), en=document.getElementById('rhEnd'), ad=document.getElementById('rhAdd'), re=function(){ go('compliance',false); };
@@ -9548,6 +9548,8 @@ function goBody(id,push){
  chipsDraw(id);
  if(id==='compliance') bindCompliance();
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
+ /* #/admin/owner-url (4 Dec 2026, the owner could not find where to add the owner page address): open its fold, scroll to it, focus the box */
+ if(id==='admin'&&sub==='owner-url') ownerUrlFocus(20);
  if(id==='work'&&typeof CDWork!=='undefined') CDWork.bind(main,workV());
  if(id==='items'&&typeof CDItems!=='undefined'&&!main.dataset.itmBound){ main.dataset.itmBound='1'; CDItems.bind(main, itmV); }
  if(id==='items') recThumbsLoad(main);
@@ -9713,6 +9715,10 @@ function goBody(id,push){
  var hb=document.getElementById('hubBack'); HubNav.back.sync(hb); setTimeout(function(){ HubNav.back.sync(hb); },0);
 }
 /* History for a move. The wait card calls this too, so Back has one step per move. */
+/* Settings may still be drawing (its parts load first): look again every 150 ms, up to n times */
+function ownerUrlFocus(n){ var f=document.querySelector('[data-owner-url-form]'), i=f&&f.querySelector('#admOwnerUrl');
+ if(!i){ if(n>0) setTimeout(function(){ ownerUrlFocus(n-1); },150); return; }
+ setTimeout(function(){ for(var d=f.closest('details');d;d=d.parentElement&&d.parentElement.closest('details')) d.open=true; if(f.scrollIntoView) f.scrollIntoView({block:'center'}); i.focus({preventScroll:true}); },0); }
 function goPush(id,sub,full,push,prevShown,leaveY){
  var at=sub&&(id==='today'||id==='dogs'||id==='areas'||id==='enquiries'||id==='sops'||id==='breed'||id==='yearly')?full:id;
  if(push!==false && location.hash!=='#/'+at){

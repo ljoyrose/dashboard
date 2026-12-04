@@ -147,7 +147,7 @@
       return '<a href="' + esc(u + '?page=approve&section=inspect') + '" target="_blank" rel="noopener" data-inspect-links>' + icon + '<span class="htl">Inspector links</span></a>';
     }
     if (saveAddress()) {
-      return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> Owner page link not set up yet. <a class="cb" href="' + (opts.links === 'href' ? './index.html#/admin' : '#/admin') + '">Add it in Settings</a></div>';
+      return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> Owner page link not set up yet. <a class="cb" href="' + (opts.links === 'href' ? './index.html#/admin/owner-url' : '#/admin/owner-url') + '">Add it in Settings</a></div>';
     }
     var setup = '<a class="cb" href="' + (opts.links === 'href' ? './index.html#/round' : '#/round') + '">Set it up</a>';
     return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> No save address in this browser. ' + setup + '</div>';
