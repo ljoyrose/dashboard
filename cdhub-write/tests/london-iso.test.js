@@ -74,3 +74,15 @@ test('the kept zone follows a locale change at once and is worked out again afte
   env.ctx.tzForget_(); env.ctx.BLD.TZ;
   assert.equal(calls, 2, 'asked again at once after the locale is forgotten');
 });
+test('with the zone kept, every second around each clock change gives the same London text, from one property read', () => {
+  const env = standardEnv();
+  let reads = 0;
+  const realGet = env.ctx.PropertiesService.getScriptProperties;
+  env.ctx.PropertiesService.getScriptProperties = () => { const p = realGet(); return { getProperty: (k) => { reads++; return p.getProperty(k); }, setProperty: p.setProperty }; };
+  env.ctx.tzForget_();
+  const iso = (ms) => env.ctx.store_isoOf_(new Date(ms));
+  [Date.UTC(2026, 2, 29, 1), Date.UTC(2026, 9, 25, 1), Date.UTC(2027, 2, 28, 1), Date.UTC(2027, 9, 31, 1)].forEach((c) => {
+    for (let ms = c - 3600000; ms <= c + 3600000; ms += 1000) assert.equal(iso(ms), londonIso(ms), new Date(ms).toISOString());
+  });
+  assert.ok(reads <= 1, 'property reads: ' + reads);
+});
