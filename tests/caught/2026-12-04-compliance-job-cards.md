@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Compliance jobs broke at two sizes: at about 860px the table cut off at the edge and scrolled sideways, and at 390px every job was a tall stack of one fact per line | job cards at 390px: no sideways scroll, Done and + Photo on one row, one facts line (tests/mocked/cdhub-job-cards.spec.js) |
