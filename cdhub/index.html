@@ -723,6 +723,14 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dj-seg button{flex:1;min-height:44px;border:0;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
 .dj-seg button[aria-pressed="true"]{background:var(--sel-fill);font-weight:600}
 .dj-seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+/* 4 Dec 2026 (the owner: "Grouped / One by one buttons not in style for spacing"): two house buttons 8px apart, words
+   centred, the chosen one in the house selected look (line and tick), as present / not here. 44px on a phone. */
+#main .dj-seg{gap:8px;border:0;border-radius:0;overflow:visible}
+#main .dj-seg button{flex:1 1 0;justify-content:center;text-align:center;min-width:0}
+#main .dj-seg button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px}
+#main .dj-seg button[aria-pressed="true"]::before{content:"\2713\00a0"}
+/* an empty message line in a card section takes no room (4 Dec 2026: a gap under Add BFF / Add frienemy); it still speaks when filled */
+@media screen{#main details.dcs p:empty{margin:0}}
 .dj-views{display:flex;flex-direction:column;gap:8px;min-width:0}
 .dj-sec{font-size:var(--fs-small);font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
 details.dj-grp{border:1px solid var(--press);border-radius:var(--radius);background:var(--card);min-width:0}
@@ -3800,7 +3808,8 @@ function moxiLine(d){
 }
 /* card summary lines (the owner's dog card mock-up, 7 Nov 2026): dates as "2 Mar 2026" (13 Nov), fewest words */
 function wtChange(dl){ if(dl===null||dl===undefined||isNaN(dl)) return '';
- var r=Math.round(dl*10)/10; return (r>0?'↑ ':(r<0?'↓ ':'= '))+Math.abs(r).toFixed(1)+' · '; }
+ var r=Math.round(dl*10)/10; if(!r) return 'no change · ';   /* 4 Dec 2026 (the owner): "= 0.0" read oddly */
+ return (r>0?'↑ ':'↓ ')+Math.abs(r).toFixed(1)+' · '; }
 function lastOn(rows){ var last=''; (rows||[]).forEach(function(r){ if(r.on&&r.on>last) last=r.on; });
  return last?' <span class="mut">· last '+esc(dmyShort(last))+'</span>':''; }
 /* DNA: clear / carrier / affected from the lab's words, else the copy count. Anything else stays a plain pill. */
@@ -4131,7 +4140,10 @@ function friendsHtml(d){
 }
 /* The dog list is built only when the section opens: every card holding every dog's name made the page heavy and put one dog's name on all cards. */
 function friendFill(box){ var sel=box&&box.querySelector('[data-friend-pick]'); if(!sel||sel.options.length>1) return; var id=sel.getAttribute('data-friend-pick');
- (CD.dogs||[]).filter(function(o){ return o.id!==id; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
+ /* the owner 4 Dec 2026: only dogs on site today (the round's rule: status and dated stays), never the dog itself. A friend
+    already recorded who has left stays shown on the card; they are just not offered again. */
+ var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], rules=T['BLD-breeding_rule.csv']||[];
+ (CD.dogs||[]).filter(function(o){ return o.id!==id&&(typeof BLDDue==='undefined'||!BLDDue.onSite||BLDDue.onSite(o,occ,st,day,rules)); }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
 document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendFill(t); },true);
 function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.innerHTML=saveHtml(text); }
 /* Play groups (the owner 29 Nov 2026, from her whiteboard: who plays together). A group is a BLD-group row; a dog is in it
