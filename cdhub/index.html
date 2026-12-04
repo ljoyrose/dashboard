@@ -7288,12 +7288,15 @@ function sinkOffNote(k){ return tableWord(k)+' is switched off on the save scrip
 function sinkHeldWords(k){ return 'Kept on this phone: '+tableWord(k)+' is switched off on the save script'; }
 /* hold a kept entry: not sent by itself, only by Send now */
 function hubHold(id){ var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id){ x.held='off'; x.why='off'; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } return hit; }
-function sinkHeldAnswer(b,kept){ return kept?{ok:false,code:'TABLE_OFF',kept:true,off:true,held:true,requestId:b.request_id,message:sinkHeldWords(b.table)}:hubNotKept({code:'TABLE_OFF',requestId:b.request_id,why:tableWord(b.table)+' is switched off on the save script'}); }
+/* a save named by its action: its one table, so switched off it is held too */
+var SINK_ACTION_TABLE={score_save:'score_assessment'};
+function sinkTableOf(b){ return b&&(b.table||SINK_ACTION_TABLE[b.action])||''; }
+function sinkHeldAnswer(b,kept){ return kept?{ok:false,code:'TABLE_OFF',kept:true,off:true,held:true,requestId:b.request_id,message:sinkHeldWords(sinkTableOf(b))}:hubNotKept({code:'TABLE_OFF',requestId:b.request_id,why:tableWord(sinkTableOf(b))+' is switched off on the save script'}); }
 /* known off: not sent; kept and held */
-function sinkOffAnswer(b){ if(!(b&&b.table&&sinkTableOff(b.table))) return null;
+function sinkOffAnswer(b){ if(!sinkTableOff(sinkTableOf(b))) return null;
  b.v=1; b.request_id=b.request_id||sinkRid(); delete b.code; delete b.google_token;
  var k=hubKeep(b); if(k) hubHold(b.request_id); hubBoxDraw(); return sinkHeldAnswer(b,k); }
-function sinkNoteOff(b,j){ if(b&&b.table&&j&&j.ok===false&&j.code==='TABLE_OFF'){ SINK_TABLES.learned[b.table]=Date.now(); try{ localStorage.setItem(SINK_TABLES_KEY,JSON.stringify(SINK_TABLES)); }catch(e){} return true; } return false; }
+function sinkNoteOff(b,j){ var t=sinkTableOf(b); if(t&&j&&j.ok===false&&j.code==='TABLE_OFF'){ SINK_TABLES.learned[t]=Date.now(); try{ localStorage.setItem(SINK_TABLES_KEY,JSON.stringify(SINK_TABLES)); }catch(e){} return true; } return false; }
 async function sinkSend(body){
  stripAuthBody(body);
  if(DEMO) return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'};
