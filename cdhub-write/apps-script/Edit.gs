@@ -62,7 +62,7 @@ function editStart_(req, action) {
   var who = authSaver_(req);
   if (who.role === ROLE_INSPECTOR || who.role === ROLE_GUEST) throw err_('NOT_ALLOWED', 'This code can only look.');
   var spec = specFor_(String(req.table || ''));
-  if (!spec || spec.file === BLD.PENDING_FILE || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (!spec || spec.file === BLD.PENDING_FILE || appendOnly_(spec.file) || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   if (!tableOn_(spec)) throw err_('TABLE_OFF', 'Saving to ' + spec.file + ' is switched off.');
   var now = new Date(), day = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
@@ -142,6 +142,15 @@ function sinkRecordEdit_(req) {
       before[name] = String(f.cur[name] || ''); after[name] = v.clean[name]; next[name] = v.clean[name]; changed.push(name);
     }
     if (s.spec.checkRow) s.spec.checkRow(next, errors, lookups);
+    // 3 Dec 2026 (owner request 3): an edited reading is judged again; a computed column that changes is logged with it
+    if (s.spec.judgeRow && changed.length) {
+      var was = {};
+      (s.spec.computedColumns || []).forEach(function (c) { was[c] = String(next[c] || ''); });
+      s.spec.judgeRow(next, { tenant: s.tenant });
+      (s.spec.computedColumns || []).forEach(function (c) {
+        if (String(next[c] || '') !== was[c]) { before[c] = was[c]; after[c] = String(next[c] || ''); changed.push(c); }
+      });
+    }
     var reason = editReason_(req, editRule_('edit.reason_required', s.spec.key, s.day) === 'yes', errors);
     editStop_(errors);
     if (!changed.length) throw err_('NOTHING_CHANGED', 'Nothing was different from what is already there, so nothing was changed.');
@@ -211,7 +220,9 @@ function editRetentionCheck_(s, row) {
 
 /** Remove ONE record. Same safeguards as store_replaceRow_: allow-list, header, unchanged since read, read-back. */
 function store_removeRow_(title, expectedHeader, index, read) {
-  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || title === EDIT_.AUDIT_FILE) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || title === EDIT_.AUDIT_FILE || appendOnly_(title)) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  store_lookupForget_(title);   // a removed row: its lookup sets and settings copy are stale from now (SAFE ON A MISS)
+  store_forget_(title);
   if (!sameHeader_(read.header, expectedHeader)) throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was changed.');
   if (index < 0 || index >= read.records.length) throw err_('UNEXPECTED_LAYOUT', title + ' is laid out in a way the delete cannot handle safely, so nothing was changed.');
   if (read.kind === 'sheet') {

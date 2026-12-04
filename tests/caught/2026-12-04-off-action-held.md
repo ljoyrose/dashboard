@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A score save answered switched off was sent again every minute and not held, then went from view on the phone | "a score save answered switched off is kept and held, not sent again by itself, and the next one is held without sending" (tests/mocked/cdhub-off-action-held.spec.js) |

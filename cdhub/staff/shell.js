@@ -13,7 +13,7 @@
   'use strict';
   var CODE_KEY = 'bld.device.code', SCAN_PREFIX = 's/', SETUP_PREFIX = 'setup=', JOIN_PREFIX = 'join=', JOIN_URL = '&url=', TAG_RE = /^[A-Z2-9]{4,12}$/;
   var LAZY = {
-    jobs: { files: ['lib/due.js', '../checks/checks.js', '../med-course.js', 'modules/jobs/module.js'] },
+    jobs: { files: ['lib/due.js', '../checks/checks.js', '../med-course.js', '../meds-rows.js', 'modules/jobs/module.js'] },
     report: { files: ['lib/due.js', '../checks/checks.js', 'modules/jobs/module.js'] },
     moves: { files: ['lib/scan.js', 'modules/moves.js'] },
     where: { files: ['modules/moves.js', 'modules/where.js'] },
@@ -294,8 +294,7 @@
   /** Owners: one button, the CD Hub Google sign-in. */
   function ownerBox() {
     var box = h('div', { class: 'owner-in' }, [
-      h('button', { class: 'btn', type: 'button', 'data-owner-signin': '', text: 'Owner: sign in with Google', onclick: ownerSignIn }),
-      h('p', { class: 'sub help', text: 'The same sign-in as CD Hub. No code needed.' })
+      h('button', { class: 'btn', type: 'button', 'data-owner-signin': '', text: 'Owner: sign in with Google', onclick: ownerSignIn })
     ]);
     if (ownerNote) box.appendChild(h('p', { class: 'msg bad', role: 'status', text: ownerNote }));
     return box;
@@ -401,14 +400,19 @@
   function drawDevice() {
     clearScreen(); setTabs('device');
     screen.appendChild(h('h2', { text: 'This phone' }));
-    screen.appendChild(helpSwitch());
+    /* 4 Dec 2026 (the owner: buttons touching): the help switch and the code button share one row with the house 8px gap */
+    var row = h('div', { class: 'dev-row' });
     if (!storeGet(CODE_KEY) && owner()) {
       screen.appendChild(h('p', { class: 'sub help', text: 'Signed in with your Google account, the same as CD Hub. Signing out of CD Hub signs out here too.' }));
-      screen.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Use a staff code instead', onclick: function () { BLDSave.ownerSkip(true); forget(); go('home'); } }));
+      row.appendChild(helpSwitch());
+      row.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Use a staff code instead', onclick: function () { BLDSave.ownerSkip(true); forget(); go('home'); } }));
+      screen.appendChild(row);
       return;
     }
-    screen.appendChild(h('p', { class: 'sub help', text: 'This phone is set up with your staff code. If it is lost, tell the owner, who switches the code off everywhere.' }));
-    screen.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Remove my code from this phone', onclick: function () { forget(); go('home'); } }));
+    screen.appendChild(h('p', { class: 'sub help', text: 'Phone lost? Tell the owner.' }));
+    row.appendChild(helpSwitch());
+    row.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Remove my code from this phone', onclick: function () { forget(); go('home'); } }));
+    screen.appendChild(row);
   }
   function loadFail(again, tab) {
     clearScreen(); setTabs(tab || 'home');

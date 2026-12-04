@@ -1,0 +1,1 @@
+| 3 Dec 2026 | Done on a room job (Enrichment) on the dog card said "Choose the room. Nothing was sent." far down the card | "Done on a room job from the dog card uses the dog" (tests/mocked/cdhub-dog-card-site-cover.spec.js) |

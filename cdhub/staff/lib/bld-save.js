@@ -25,6 +25,10 @@
   var OWNER_SKIP_KEY = 'bld.owner.skip';   // this tab chose "Use a staff code instead" (sessionStorage)
   var READ_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
   var TIMEOUT_MS = 150000;  // live saves took 17-127 s (17 Nov 2026); a shorter wait said "could not reach" for saves that landed
+  /* A FILE WAITS LONGER (4 Dec 2026: a PDF's file_add took 15 s and its link 10 s on the script, plus the upload on 4G).
+     A body that carries file bytes waits TIMEOUT_MS plus 40 ms for each KB sent (about 25 KB/s up). */
+  var WAIT_PER_KB = 40;
+  function waitMs(body) { var d = body && body.fields && body.fields.data_base64; return TIMEOUT_MS + (typeof d === 'string' ? Math.ceil(d.length / 1024) * WAIT_PER_KB : 0); }
 
   /* ----- mirror of the server rules, for instant feedback only. The server is the judge. ----- */
   var TEMP_RE = /^-?\d{1,2}(\.\d)?$/;   // 1 decimal place (the owner, 7 Nov 2026)
@@ -257,9 +261,9 @@
       });
     }
 
-    function withTimeout(p) {
+    function withTimeout(p, ms) {
       return new Promise(function (resolve, reject) {
-        var t = setTimeout(function () { reject(new Error('timeout')); }, TIMEOUT_MS);
+        var t = setTimeout(function () { reject(new Error('timeout')); }, ms || TIMEOUT_MS);
         p.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
       });
     }
@@ -274,7 +278,13 @@
          shown as "not confirmed" and the person checks the records, then sends it or removes it.
        - A save the script refuses (a check failed) leaves the box and is listed as "Not saved" with the reason.
        - The staff code and any Google token are never kept with an entry: they are added again when it is sent. */
-    var OUTBOX_KEY = 'bld.outbox', REFUSED_KEY = 'bld.outbox.refused';
+    var OUTBOX_KEY = 'bld.outbox', REFUSED_KEY = 'bld.outbox.refused', ASIDE_KEY = 'bld.outbox.aside';
+    /* STOP AFTER BUSY (3 Dec 2026, the owner via the overseer): an entry the save script answers "busy" 3 times in a row is
+       not sent by itself again: each resend could take the script's lock and keep every other save waiting. The stop is
+       kept on this phone (a reload or another tab does not start again) until Send now. The entry stays kept. */
+    var STOP_KEY = 'bld.outbox.stopped', BUSY_STOP = 3;
+    function stoppedNow() { return get(local, STOP_KEY) || ''; }
+    function setStopped(why) { put(local, STOP_KEY, why || ''); }
     var OUTBOX_AUTO_MS = 23 * 3600000;   // sent again by itself for 23 h; after 6 h (the script's longest memory of request ids) each is checked against the records first (kept-check.js)
     // Answers that mean "not this time" (no signal, script busy or switched off, not set up yet): the entry stays kept
     // and is tried again. No answer at all, or one with no code, counts the same. Every other answer from the script is
@@ -289,7 +299,9 @@
     var authWait = null;   // the sign-in that was turned down; nothing is sent with it again
     function authNow() { return getCode() + '|' + googleFn(); }
     function refused(j) { return !!(j && !j.ok && j.code && !RETRY_ON[j.code] && !SIGN_IN[j.code]); }
-    var outboxFns = [], inFlight = {};
+    var outboxFns = [], inFlight = {}, deliveredFns = [];
+    /* a kept entry has been sent and saved: tell the screens (4 Dec 2026, job evidence photos wait for their save by request id) */
+    function delivered(item, j) { deliveredFns.forEach(function (f) { try { f(item, j); } catch (e) { /* a screen's listener must not stop saving */ } }); }
     function jsonList(k) { try { var a = JSON.parse(get(local, k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
     function outboxRead() { return jsonList(OUTBOX_KEY); }
     function outboxNotify() { outboxFns.forEach(function (f) { try { f(outboxRead().length, jsonList(REFUSED_KEY)); } catch (e) { /* a screen's listener must not stop saving */ } }); }
@@ -328,11 +340,32 @@
       return item && item.unsure ? { ok: true, result: { status: 'saved', repeat: true, earlier_try: true } } : j;
     }
     function dropEntry(id) { var a = outboxRead(), b = a.filter(function (x) { return x.id !== id; }); if (b.length !== a.length) outboxWrite(b); }
+    /* REMOVED MEANS KEPT ASIDE (4 Dec 2026): what the person removes, dismisses or what no longer fits the refused list is
+       kept aside on this phone (ASIDE_KEY), whole, never sent from there and never dropped. Undo puts back what was set
+       aside in the last ASIDE_UNDO_MS; older stays kept, out of sight. */
+    var ASIDE_UNDO_MS = 8 * 86400000;
+    function setAside(list, from) {
+      if (!list.length) return;
+      var at = new Date().toISOString();
+      put(local, ASIDE_KEY, JSON.stringify(jsonList(ASIDE_KEY).concat(list.map(function (x) { var y = JSON.parse(JSON.stringify(x)); y.asideAt = at; y.asideFrom = from; return y; }))));
+    }
+    function asideRecent() { var now = Date.now(); return jsonList(ASIDE_KEY).filter(function (x) { return now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; }); }
+    function undoAside() {
+      var all = jsonList(ASIDE_KEY), now = Date.now(), back = all.filter(function (x) { return now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; });
+      [[OUTBOX_KEY, 'box'], [REFUSED_KEY, 'refused']].forEach(function (p) {
+        var have = {}, cur = jsonList(p[0]); cur.forEach(function (x) { have[x.id] = 1; });
+        var add = back.filter(function (x) { return x.asideFrom === p[1] && !have[x.id]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); delete y.asideAt; delete y.asideFrom; return y; });
+        if (add.length) put(local, p[0], JSON.stringify(cur.concat(add)));
+      });
+      put(local, ASIDE_KEY, JSON.stringify(all.filter(function (x) { return back.indexOf(x) < 0; })));
+      outboxNotify();
+    }
     function refuseEntry(id, j) {
       var item = outboxRead().filter(function (x) { return x.id === id; })[0];
       if (!item) return;
       var rf = jsonList(REFUSED_KEY).filter(function (x) { return x.id !== id; });
       rf.push({ id: id, at: item.at, table: item.body.table || '', action: item.body.action || '', fields: item.body.fields || {}, code: (j && j.code) || '', message: (j && j.message) || '' });
+      if (rf.length > 50) setAside(rf.slice(0, rf.length - 50), 'refused');   // the list shows 50; the rest are kept aside, not dropped
       put(local, REFUSED_KEY, JSON.stringify(rf.slice(-50)));
     }
     /** After an answer: saved (or already saved) and refused leave the box; anything else keeps it for another try. */
@@ -345,8 +378,15 @@
       a.forEach(function (x) { if (x.id === id && !x.checkFirst) { x.checkFirst = true; x.unsure = true; hit = true; } });
       if (hit) put(local, OUTBOX_KEY, JSON.stringify(a));
     }
+    function busyCount(id, j) {
+      var a = outboxRead(), n = 0;
+      a.forEach(function (x) { if (x.id === id) { x.busyN = j && j.code === 'BUSY' ? (x.busyN || 0) + 1 : 0; n = x.busyN; } });
+      outboxWrite(a);
+      return n;
+    }
     function settle(id, j, auth) {
       if (j && (j.ok || j.code === 'DUPLICATE' || alreadyEnded(j))) { authWait = null; dropEntry(id); return true; }
+      if (j && !j.ok && busyCount(id, j) >= BUSY_STOP) { setStopped('busy'); if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } outboxNotify(); return false; }
       if (j && !j.ok && j.code === 'UNEXPECTED') { markCheckFirst(id); scheduleRetry(60000); return false; }
       if (refused(j)) { refuseEntry(id, j); dropEntry(id); return true; }
       if (j && !j.ok && SIGN_IN[j.code] && auth != null) { authWait = auth; outboxNotify(); }
@@ -361,7 +401,7 @@
       var B = root_().BLDSave;
       if (googleFn !== ownerToken || !B || typeof B.refreshOwnerToken !== 'function' || Date.now() - renewAt < 300000 || !outboxRead().length) return;
       renewAt = Date.now();
-      try { Promise.resolve(B.refreshOwnerToken()).then(function (t) { if (t && hasAuth() && authNow() !== authWait) flush(); }, function () { /* stays kept */ }); }
+      try { Promise.resolve(B.refreshOwnerToken()).then(function (t) { if (t && hasAuth() && authNow() !== authWait) flush({ auto: true }); }, function () { /* stays kept */ }); }
       catch (e) { /* stays kept */ }
     }
     /** true while kept entries wait for someone to sign in again (or enter a code). */
@@ -378,7 +418,7 @@
         method: 'POST', redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // keeps it a "simple" request: no pre-flight needed
         body: JSON.stringify(body)
-      })).then(function (r) { return r.json(); }); });
+      }), waitMs(body)).then(function (r) { return r.json(); }); });
     }
     /* CHECK BEFORE RESEND (the owner 29 Nov 2026: 62 kept readings "not confirmed"). The script remembers a request id for
        6 hours at most, so an entry first pressed longer ago may already be saved and a resend would save it twice.
@@ -401,7 +441,7 @@
         if (state === 'unknown') { scheduleRetry(60000); return; }
         var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
         return oneAtATime(function () { return postOnce(body); })
-          .then(function (j) { settle(item.id, answerFor(item.id, j), auth); }, function () { markUnsure(item.id); scheduleRetry(60000); });
+          .then(function (j) { var a = answerFor(item.id, j); settle(item.id, a, auth); if (a && a.ok) delivered(item, a); }, function () { markUnsure(item.id); scheduleRetry(60000); });
       });
       inFlight[item.id] = p;
       var off = function () { delete inFlight[item.id]; };
@@ -413,6 +453,8 @@
     function flush(o) {
       if (flushing) return flushing;
       var now = Date.now(), all = outboxRead();
+      if (o && o.auto) { if (stoppedNow()) return Promise.resolve(all.length); }
+      else if (stoppedNow()) setStopped('');   // Send now: the person asked, so the stop ends
       var due = all.filter(function (x) { return (o && o.old) || now - Date.parse(x.at) < OUTBOX_AUTO_MS; });
       // temps first (28 Nov 2026): kept temperature readings are sent before any other kept entry, each group oldest first
       var hot = function (x) { return !!(x.body && x.body.table === 'area_reading'); };
@@ -430,31 +472,40 @@
       refused: function () { return jsonList(REFUSED_KEY); },
       /** true while kept entries wait for someone to sign in again (or enter a code). */
       needsSignIn: needsSignIn,
-      dismissRefused: function (id) { put(local, REFUSED_KEY, JSON.stringify(jsonList(REFUSED_KEY).filter(function (x) { return x.id !== id; }))); outboxNotify(); },
+      /** 'busy' while sending is stopped after the script was busy 3 times in a row; '' otherwise. Send now ends it. */
+      stopped: stoppedNow,
+      dismissRefused: function (id) { var rf = jsonList(REFUSED_KEY); setAside(rf.filter(function (x) { return x.id === id; }), 'refused'); put(local, REFUSED_KEY, JSON.stringify(rf.filter(function (x) { return x.id !== id; }))); outboxNotify(); },
+      /** What was removed or dismissed in the last 8 days (kept aside on this phone, never sent), and Undo for it. */
+      aside: asideRecent,
+      undoAside: undoAside,
       /** Send now. {old: true} also sends entries past 5 hours, after the person has checked the records. */
       flush: flush,
       /** The person checked the records and the entry is there (or not wanted): take it out of the box. */
-      remove: function (id) { dropEntry(id); },
-      onChange: function (fn) { if (typeof fn === 'function') outboxFns.push(fn); }
+      remove: function (id) { setAside(outboxRead().filter(function (x) { return x.id === id; }), 'box'); dropEntry(id); },
+      onChange: function (fn) { if (typeof fn === 'function') outboxFns.push(fn); },
+      /** fn(item, answer) when a kept entry is sent again and saved (item.id = its request id, answer.result = the save's result). */
+      onDelivered: function (fn) { if (typeof fn === 'function') deliveredFns.push(fn); },
+      /** true while the entry with this request id is still kept on this phone. */
+      has: function (id) { return outboxRead().some(function (x) { return x.id === id; }); }
     };
     // On a real page: try the box soon after opening, then every minute while something waits, and when the signal
     // comes back. An empty box sets no timer. Tests pass their own fetch and get no timers.
     var autoOn = opts.autoFlush !== false && !opts.fetch && typeof document !== 'undefined', retryTimer = null;
     function scheduleRetry(ms) {
-      if (!autoOn || retryTimer || !outboxRead().length) return;
-      retryTimer = setTimeout(function () { retryTimer = null; flush().then(function (n) { if (n > 0) scheduleRetry(60000); }); }, ms);
+      if (!autoOn || retryTimer || !outboxRead().length || stoppedNow()) return;
+      retryTimer = setTimeout(function () { retryTimer = null; flush({ auto: true }).then(function (n) { if (n > 0 && !stoppedNow()) scheduleRetry(60000); }); }, ms);
     }
     if (autoOn) {
       scheduleRetry(4000);
-      if (win.addEventListener) win.addEventListener('online', function () { flush(); });
+      if (win.addEventListener) win.addEventListener('online', function () { flush({ auto: true }); });
     }
     // 27 Nov 2026 (readings reached the script hours late, in bursts at the next app open): a phone that locks or puts
     // the page in the background stops its timers and may drop a save in flight. When the page is shown again (back to
     // the tab, phone unlocked, page restored from the back/forward cache) the kept entries are sent at once instead of
     // waiting for a slowed timer. flush() sends each entry at most once at a time, so this never doubles a save.
     var wakeDoc = opts.document || (autoOn ? document : null), wakeWin = opts.window || (autoOn ? win : null);
-    if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (!wakeDoc.hidden) flush(); });
-    if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pageshow', function () { flush(); });
+    if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (!wakeDoc.hidden) flush({ auto: true }); });
+    if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pageshow', function () { flush({ auto: true }); });
     /* SEND ON HIDE (27 Nov 2026): a save in flight when the phone locks or the page goes to the background can be dropped,
        and nothing else is sent until the page is shown again. As the page is hidden, every kept entry is handed to the
        browser with keepalive, which it delivers even after the page is hidden. Same request id, so the script answers a
@@ -466,7 +517,7 @@
     // save twice. Those wait for the next normal send, which checks the records first (kept-check.js).
     var HIDE_MAX_AGE_MS = 6 * 3600000;
     function sendOnHide() {
-      if (!scriptUrl || !doFetch || !hasAuth() || authWait === authNow()) return 0;
+      if (!scriptUrl || !doFetch || !hasAuth() || authWait === authNow() || stoppedNow()) return 0;
       var now = Date.now(), a = outboxRead(), total = 0, n = 0, marked = false;
       a.forEach(function (x) {
         if (now - Date.parse(x.at) >= Math.min(OUTBOX_AUTO_MS, HIDE_MAX_AGE_MS)) return;
@@ -501,7 +552,7 @@
         return { kind: 'off', canSave: false, text: 'Saving to "' + ((TABLES[tableKey] || {}).label || tableKey) + '" is not switched on yet.' };
       }
       if (tb && tb.mode !== 'direct') return { kind: 'pending', canSave: true, text: 'Saving on. The owner approves each entry.' };
-      return { kind: 'on', canSave: true, text: 'Saving on. If one is wrong, tell the owner.' };
+      return { kind: 'on', canSave: true, text: 'If a room is wrong, tell the owner.' };
     }
 
     /** Same rule and words as tempPairError_ in Specs.gs. The shared file is loaded when this page has it. */

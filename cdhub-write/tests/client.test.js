@@ -1599,3 +1599,72 @@ test('a tap on a list that is only a proposal, or with no save address, is still
   assert.equal(prop.code, 'SAVE_OFF'); assert.ok(!prop.kept);
   assert.equal(a.outbox.count(), 0);
 });
+
+// 3 Dec 2026 (the owner via the overseer; live: an entry kept resending into a busy save script, taking its lock each
+// time): after 3 "busy" answers in a row an entry is not sent by itself again until Send now. The stop is kept on the
+// phone, so a new page (reload, another tab) does not start again; the entry stays kept and Send now still delivers it.
+test('outbox: after 3 busy answers in a row it stops sending by itself, also after a reload, until Send now @regression', async () => {
+  const local = memStore();
+  let reply = { ok: false, code: 'BUSY', message: 'Someone else is saving right now.' };
+  const posts = [];
+  const f = async (url, init = {}) => { if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) }; posts.push(JSON.parse(init.body).request_id); return { json: async () => reply }; };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  await s.act('link_end', { id: 'r1' }, 'r-busy-00001');
+  assert.equal(s.outbox.count(), 1);
+  for (let i = 0; i < 3; i++) await s.outbox.flush({ auto: true });
+  assert.equal(s.outbox.stopped(), 'busy');
+  const n = posts.length;
+  assert.equal(await s.outbox.flush({ auto: true }), 1, 'kept');
+  assert.equal(posts.length, n, 'nothing sent by itself once stopped');
+  const again = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });   // a reload
+  again.setScriptUrl(GOOD_URL); again.setCode('ABC');
+  assert.equal(again.outbox.stopped(), 'busy');
+  assert.equal(await again.outbox.flush({ auto: true }), 1);
+  assert.equal(posts.length, n, 'still nothing after a reload');
+  reply = { ok: true, result: { id: 'x' } };
+  assert.equal(await again.outbox.flush(), 0, 'Send now delivers it');
+  assert.equal(again.outbox.stopped(), '');
+});
+
+test('outbox: a busy answer followed by another answer starts the count again', async () => {
+  const local = memStore();
+  let reply = { ok: false, code: 'SAVE_OFF' };
+  const f = async (url, init = {}) => { if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) }; return { json: async () => reply }; };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  await s.act('link_end', { id: 'r1' }, 'r-busy-00002');
+  await new Promise((r) => setTimeout(r, 5));
+  for (const code of ['BUSY', 'BUSY', 'SAVE_OFF', 'BUSY', 'BUSY']) { reply = { ok: false, code }; await s.outbox.flush({ auto: true }); }
+  assert.equal(s.outbox.stopped(), '', 'busy, busy, off, busy, busy is not 3 in a row');
+  reply = { ok: false, code: 'BUSY' }; await s.outbox.flush({ auto: true });
+  assert.equal(s.outbox.stopped(), 'busy', 'the third in a row stops it');
+});
+
+test('outbox: OK, Remove and a full refused list keep entries aside on the phone, never sent; Undo puts them back', async () => {
+  const local = memStore(), at = new Date(Date.now() - 24 * 3600000).toISOString();
+  const rf = Array.from({ length: 50 }, (_, i) => ({ id: 'r-rf-' + i, at, table: 't', action: 'add', fields: { n: i }, code: 'INVALID', message: 'm' }));
+  local.setItem('bld.outbox.refused', JSON.stringify(rf));
+  local.setItem('bld.outbox', JSON.stringify([
+    { id: 'r-old-00001', at, body: { v: 1, request_id: 'r-old-00001', action: 'link_end', fields: { id: 'a' } } },
+    { id: 'r-new-00002', at: new Date().toISOString(), body: { v: 1, request_id: 'r-new-00002', action: 'link_end', fields: { id: 'b' } } }
+  ]));
+  const posts = [];
+  const f = async (url, init = {}) => { const b = JSON.parse(init.body); posts.push(b.request_id); return { json: async () => (b.request_id === 'r-new-00002' ? { ok: false, code: 'INVALID', message: 'no' } : { ok: true, result: {} }) }; };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  await s.outbox.flush();                                  // the new one is refused: the list is full, so the oldest goes aside
+  assert.equal(s.outbox.refused().length, 50);
+  s.outbox.dismissRefused('r-rf-3');                       // OK on one refused entry
+  s.outbox.remove('r-old-00001');                          // Remove on an old entry
+  const aside = JSON.parse(local.getItem('bld.outbox.aside'));
+  assert.deepEqual(aside.map((x) => x.id), ['r-rf-0', 'r-rf-3', 'r-old-00001']);
+  assert.ok(aside.every((x) => x.asideAt && x.asideFrom));
+  assert.deepEqual(s.outbox.aside().map((x) => x.id), ['r-rf-0', 'r-rf-3', 'r-old-00001']);
+  await s.outbox.flush({ old: true });
+  assert.ok(!posts.includes('r-old-00001'), 'nothing kept aside is sent');
+  s.outbox.undoAside();
+  assert.deepEqual(s.outbox.items().map((x) => x.id), ['r-old-00001']);
+  assert.ok(s.outbox.refused().some((x) => x.id === 'r-rf-3') && s.outbox.refused().some((x) => x.id === 'r-rf-0'));
+  assert.equal(s.outbox.aside().length, 0);
+});

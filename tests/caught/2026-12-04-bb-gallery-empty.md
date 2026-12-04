@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A dog with no photos had no place on the Breed Better animal view to add one | "with no photos the Breed Better animal view still offers Take photo and Choose photo, and with no save route it says photos are not set up yet" (tests/mocked/bb-gallery.spec.js) |

@@ -195,7 +195,7 @@ test.describe('CD Hub: The round controls', () => {
 
     const flap = page.locator('.racc[data-area="area-1"]');
     await flap.selectOption('limited');
-    await expect(page.locator('.rsave[data-area="area-1"]')).toHaveText('Not saved: Could not reach the save script. Nothing is known to be saved.');
+    await expect(page.locator('.rsave[data-area="area-1"]')).toHaveText('Not saved: no connection. Try again.');
     await expect(flap).toHaveValue('free');
 
     await page.locator('[data-move-dog="sub-test-dog-1"]').click();
@@ -244,7 +244,7 @@ test.describe('CD Hub: The round controls', () => {
     await expect(page.locator('#sinkcard')).toContainText('Saving on this device: off');
     await page.locator('#sinkurl').fill('https://example.test/not-a-script');
     await page.locator('#sinkon').click();
-    await expect(page.locator('#sinkmsg')).toContainText('not a save script address');
+    await expect(page.locator('#sinkmsg')).toContainText('That address is not right');
     await page.locator('#sinkurl').fill('https://script.google.com/macros/s/AKfyTEST_only_123/exec');
     await page.locator('#sinkcode').fill('');
     await page.locator('#sinkon').click();

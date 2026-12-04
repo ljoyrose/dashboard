@@ -42,6 +42,29 @@
   function isOn(r) { return String(r.active).toLowerCase() !== 'false'; }
   /* how a late entry came in: one at a time (paper) or several days at once (bulk). Owner-only; staff never see it */
   var PAPER_HOW = 'paper', BULK_HOW = 'bulk';
+  /* JOB EVIDENCE PHOTOS (the owner 4 Dec 2026: "a group of items with frequency and evidence as normal, nothing specific").
+     A job whose check_type row says evidence = optional or required shows "+ Photo" by its Done (several photos, each
+     removable). Required: Done waits for one. After the save the photos go to this phone's photo outbox (lib/photo-outbox.js,
+     IndexedDB): kept in Drive, then joined to each saved row as evidence. A save kept on this phone (no signal) keeps its
+     photos too; they join the row once the save is delivered. One outbox for the page. */
+  var PO = null;
+  function photoOutbox(c) {
+    if (PO || !window.BLDPhotoOutbox || !c || !c.save || !c.save.outbox) return PO;
+    var box = c.save.outbox;
+    PO = BLDPhotoOutbox.create({ db: 'staff-photo-outbox',
+      send: { fileAdd: function (f, rid) { return c.save.act('file_add', f, rid); }, linkAdd: function (f, rid) { return c.save.linkAdd(f, rid); } },
+      inBox: function (rid) { return box.has ? box.has(rid) : true; },
+      /* a save waiting for the owner's approval: is its row in the records yet? (read that day's rows, fresh) */
+      rowThere: function (table, id, day) {
+        return c.save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) { return r && r.ok ? (r.rows || []).some(function (x) { return x.id === id; }) : null; }, function () { return null; });
+      } });
+    if (box.onDelivered) box.onDelivered(function (item, j) {
+      if (!item || !item.body || item.body.table !== 'check_log') return;
+      var r = (j && j.result) || {}; PO.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
+    });
+    PO.load();
+    return PO;
+  }
   /* the photo helper the temperature round uses (one file + evidence links, through the save script), loaded when needed */
   var EV_SRC = (document.currentScript && document.currentScript.src || '').replace(/jobs\/[^/]*$/, 'temperature/evidence.js'), evP = null;
   function loadEvidence() {
@@ -119,11 +142,13 @@
       /* a weights-table row is a done for the weight jobs (Weight, Weight and condition); not readable = judged from job records only */
       var dueOpts = { rules: rules, settings: settings };
       if (v[10] && v[10].ok) dueOpts.records = { weight: v[10].rows || [] };
+      /* doses (3 Dec 2026): a dose given counts for the medicine job, a wormer, flea or tick dose for the parasites job (BLDDue.ownRows) */
+      if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; }
       var today0 = c.today();
       function rule(key, typeKey, day) {
         function pick(k) {
           var best = null;
-          rules.forEach(function (r) { if (r.rule_key === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from > best.effective_from)) best = r; });
+          rules.forEach(function (r) { if (r.rule_key === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
           return best ? String(best.value || '').trim() : '';
         }
         return pick(key + '.' + typeKey) || pick(key);
@@ -179,6 +204,7 @@
         });
         return m;
       }
+      var EVP = {};   // job key -> photos picked for its next Done (kept across redraws of this screen)
       var kept = {}, paperDone = {};   // paperDone: type_key -> the last row saved from paper on this screen (an earlier day still gets its tick)
       function here(l) {
         if (target.litter_id) return l.litter_id === target.litter_id;
@@ -314,6 +340,8 @@
           opts.action = 'add_site'; entry.dog_ids = ticked.join('|');
         } else if (BLDDue.perDogSite(t) && target.subject_id) { opts.action = 'add_site'; entry.dog_ids = target.subject_id; }
         if (site && !noteFor) { opts.action = 'add_site'; entry.how_recorded = paper ? PAPER_HOW : 'site_tap'; }
+        var evPh = state.evMode && !noteFor && ['ok', 'recorded', 'concern'].indexOf(outcome) >= 0 ? (EVP[t.type_key] || []) : [];
+        if (state.evMode === 'required' && !noteFor && (outcome === 'ok' || outcome === 'recorded') && !evPh.length) { stop('Add a photo first: this job needs one.'); return; }
         panelMsg.className = 'msg'; panelMsg.textContent = ''; BLDDone.saving(state.card);
         /* 20 Nov 2026 (OV12): saves on this phone go one at a time, so a waiting save says "Waiting, 2 ahead" */
         opts.onTurn = function (n) { BLDDone.saving(state.card, BLDDone.turn(n)); };
@@ -325,6 +353,7 @@
             if (r.code === 'DUPLICATE' && !paper) { state.rid = null; repeatTick(job, t, entry); return; }
             BLDDone.fail(state.card, r.code === 'DUPLICATE' ? (paper ? 'Not saved: this job was saved in the last 30 minutes. Try again later.' : 'Already saved a moment ago, so not saved twice. To add to it, use Note.')
               : 'Not saved: ' + (fe ? (q ? q.field.label + ': ' : '') + r.fields[fe] : (r.message || 'try again.')));
+            if (r.kept && evPh.length) say(evSend(t, evPh, [], [r.requestId]), 'warn');   // the photos wait on this phone with the save
             if (r.code !== 'NETWORK') state.rid = null; return;
           }
           (state.form || []).forEach(function (x) { x.input.value = ''; });
@@ -338,9 +367,13 @@
           // after an Earlier save that has real record ids, offer the page it came from. Optional; the record is saved either way.
           var recIds = dogs.length ? (real ? r.ids.slice() : []) : (r.id ? [r.id] : []);
           if (paper && recIds.length && r.status !== 'queued') diaryPhoto(job, recIds, BLDDue.londonDate(entry.happened_at) || today);
+          var evSaid = '';
+          if (evPh.length) evSaid = r.status === 'queued'
+            ? evSend(t, evPh, [], [], (r.ids && r.ids.length ? r.ids : (r.id ? [r.id] : [])).map(function (id) { return { table: 'check_log', id: id, day: today }; }))
+            : evSend(t, evPh, r.ids && r.ids.length ? r.ids.slice() : (r.id ? [r.id] : []), []);
           var left = r.left_out ? r.left_out.isolation + r.left_out.no_room + r.left_out.off_site + r.left_out.repeat : 0;
           kept[job.type_key] = true;   // stays on today's list with its tick, not gone without a trace
-          say(left ? 'Left out: ' + left + '.' : '', 'warn');
+          say([left ? 'Left out: ' + left + '.' : '', evSaid].filter(Boolean).join(' '), left ? 'warn' : 'good');
           draw();
           if (!paper) donePhoto(job, t, entry, r);   // an Earlier entry gets the diary-page photo instead (PR 755)
         });
@@ -348,8 +381,19 @@
 
       /* After a Done, offer a photo. The record is already saved; the photo is optional and joins each saved row
          (one per dog) as evidence. Switch: rule rows job.done_photo(.<type_key>), default on. */
+      /* the picked photos go to the photo outbox: ids = rows saved now, rids = saves kept on this phone */
+      function evSend(t, ph, ids, rids, awaits) {
+        var po = photoOutbox(c), n = ph.length; awaits = awaits || [];
+        if (!po || (!ids.length && !rids.length && !awaits.length)) return n + ' photo' + (n === 1 ? '' : 's') + ' not sent: they stay here; press Done again or add them from the records.';
+        ph.forEach(function (p, i) { po.add({ fromTable: 'check_log', ids: ids, rids: rids, awaits: awaits, date: today, file: Object.assign({}, p.fields, { name: t.type_key + '-' + (i + 1) + '.jpg' }) }); });
+        delete EVP[t.type_key];
+        var w = n + ' photo' + (n === 1 ? '' : 's');
+        if (awaits.length) return w + ' kept on this phone: ' + (n === 1 ? 'it joins' : 'they join') + ' the record once the owner approves it.';
+        return w + (rids.length ? ' kept on this phone: ' + (n === 1 ? 'it goes' : 'they go') + ' with the save.' : ' on ' + (n === 1 ? 'its' : 'their') + ' way.');
+      }
       function donePhoto(job, t, entry, r) {
         var P = window.BLDEvidencePhoto;
+        if (P && P.evidenceMode && P.evidenceMode(t)) return;   // the job has its own "+ Photo" (evidence optional / required)
         // a problem found (concern) is offered a photo too (the owner 29 Nov 2026: proof wherever it is needed)
         if (!P || r.status === 'queued' || ['ok', 'recorded', 'concern'].indexOf(entry.outcome) < 0) return;
         var ids = r.ids && r.ids.length ? r.ids : [r.id];
@@ -408,6 +452,25 @@
         if (a.amount) input('amount', t.amount_unit ? 'Amount (' + t.amount_unit + ')' : 'Amount');
         input('note', t.note_label || 'Note');
         var done = a.outcome ? 'ok' : 'recorded', roomList = null;
+        var EP = window.BLDEvidencePhoto, evMode = EP && EP.evidenceMode ? EP.evidenceMode(t) : '', evHost = null;
+        state.evMode = evMode;
+        if (evMode) {
+          evHost = h('div', { class: 'job-ev', 'data-ev-host': t.type_key });
+          var evDraw = function () { evHost.innerHTML = EP.pickHtml(t.type_key, EVP[t.type_key] || [], evMode); };
+          evHost.addEventListener('change', function (e) {
+            var f = e.target; if (!f || !f.matches || !f.matches('[data-ev-file]')) return;
+            var files = Array.prototype.slice.call(f.files || []); f.value = ''; if (!files.length) return;
+            EP.readPhotos(files, { day: today, source: 'Job done: ' + (t.label || t.type_key) }).then(function (r) {
+              EVP[t.type_key] = (EVP[t.type_key] || []).concat(r.photos); evDraw();
+              if (r.failed) { var sy = evHost.querySelector('[data-ev-say]'); if (sy) { sy.className = 'msg bad ev-say'; sy.textContent = r.failed + ' could not be read here. Take the photo again.'; } }
+            });
+          });
+          evHost.addEventListener('click', function (e) {
+            var b = e.target.closest && e.target.closest('[data-ev-rm]'); if (!b) return;
+            (EVP[t.type_key] || []).splice(+b.getAttribute('data-ev-i'), 1); evDraw();
+          });
+          evDraw();
+        }
         if (BLDDue.perDogRoom(t) && target.area_id) {   // all ticked: untick only a dog that missed out
           var roomDid = doneToday(t.type_key);
           state.ticks = roomDogs.map(function (x) { return h('input', { type: 'checkbox', value: x.id, checked: !roomDid[x.id], onchange: function () { state.rid = null; } }); });
@@ -482,6 +545,7 @@
           } })
         ]);
         var kids = roomList ? [head, roomList] : [head];
+        if (evHost) kids.push(evHost);
         if (one && state.ticks && state.ticks.length) kids.push(h('button', { class: 'job-prob', type: 'button', 'data-one-dogs': '1', text: 'Dogs', 'aria-label': 'Dogs: ' + job.label + ' (untick a dog left out)', onclick: function () { panel.hidden = false; } }));
         if (one && t.type_key === 'health_check_all' && state.dogIds && state.dogIds.length) kids = kids.concat(oneDogCheck(state.dogIds));
         if (a.outcome) kids.push(h('button', { class: 'job-prob', type: 'button', text: 'Problem/Note?', 'aria-label': 'Problem: ' + job.label, onclick: function () { panel.hidden = false; problems.hidden = false; } }));
@@ -894,7 +958,7 @@
             busy = false; count();
             msg.className = 'msg ' + (fails.length || kept || queued || skipped ? 'warn' : 'good');
             msg.textContent = 'Saved ' + saved + ' of ' + items.length + '.' + (dup ? ' ' + dup + ' already in the records.' : '') + (queued ? ' ' + queued + ' waiting for approval.' : '')
-              + (kept ? ' ' + kept + ' kept on this phone and sent again by itself, so do not tick them again.' : '') + (fails.length ? ' Not saved: ' + fails.join('; ') + '.' : '') + skipped;
+              + (kept ? ' ' + kept + ' kept on this phone. They send by themselves.' : '') + (fails.length ? ' Not saved: ' + fails.join('; ') + '.' : '') + skipped;
             var now = dueRows(dueTargetsNow()).filter(function (x) { return x.type_key === r.type_key; })[0];
             ds.textContent = dueWords(now); head.setAttribute('aria-label', r.label + ': ' + dueWords(now));
             card.className = 'card due-job s-' + (!now ? 'ok' : now.late ? 'late' : 'today');

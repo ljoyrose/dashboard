@@ -22,6 +22,8 @@
  *   link_kind.evidence.from_tables (must include each from_table used: area_reading, check_log), or no row = any.
  *
  * API (window.BLDEvidencePhoto; module.exports in Node):
+ *   evidenceMode(type)                'required' / 'optional' / '' from a check_type row's evidence column
+ *   pickHtml(id, photos, mode, esc)   the "+ Photo" control for one job's Done (several photos, removable); readPhotos(files, o)
  *   ruleOn(rules, key, day, dflt)     the switch `key` on `day`; dflt when no row is in force
  *   doneOn(rules, typeKey, day)       offer a photo after this job's Done?
  *   staffSender(save)                 a sender from a BLDSave instance (save.act)
@@ -69,8 +71,8 @@
   /** A sender from a BLDSave instance: act() already resolves {ok, id, message}. */
   function staffSender(save) {
     return {
-      fileAdd: function (fields) { return save.act('file_add', fields, save.newRequestId()); },
-      linkAdd: function (fields) { return save.linkAdd(fields, save.newRequestId()); }
+      fileAdd: function (fields, rid) { return save.act('file_add', fields, rid || save.newRequestId()); },
+      linkAdd: function (fields, rid) { return save.linkAdd(fields, rid || save.newRequestId()); }
     };
   }
 
@@ -100,6 +102,10 @@
   }
 
   var CSS = '.ev-row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}' +
+    '.ev-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}.ev-pick .ev-add{position:relative}' +
+    '.ev-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}' +
+    '.ev-th{display:inline-flex;align-items:center;gap:4px}.ev-th img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}' +
+    '.ev-pick .ev-rm{min-width:var(--house-btn,44px);justify-content:center}' +
     '.ev-cam{position:relative;width:100%;aspect-ratio:3/4;max-height:60vh;background:var(--ljr-ink,#2C2C2A);border-radius:18px;overflow:hidden;margin:8px 0}' +
     '.ev-cam video{width:100%;height:100%;object-fit:cover;display:block}';
   function style() {
@@ -119,6 +125,63 @@
     var list = ty ? String(ty.value || '').split('|').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean) : [];
     var n = mb ? parseInt(String(mb.value || ''), 10) : 0;
     return { types: list.length ? list : null, maxBytes: n > 0 ? n : 0 };
+  }
+
+  /* ---- JOB EVIDENCE (the owner 4 Dec 2026: "a group of items with frequency and evidence as normal, nothing specific") ----
+     A job's check_type row in force says evidence = optional or required (any other value, or none: no photo step here).
+     Its Done offers "+ Photo": as many photos as wanted, no labels. Required: Done waits for at least one. The pictures are
+     read here (a JPEG at most 1600 px, plus a small preview); the page keeps them and, after the save, sends them through
+     its photo outbox (file_add, then a link from each saved row, role evidence), so a lost signal never loses one. */
+  function evidenceMode(type) {
+    var v = String(type && type.evidence != null ? type.evidence : '').trim().toLowerCase();
+    return v === 'required' || v === 'optional' ? v : '';
+  }
+  function thumbOf(src, w, hgt) {
+    var s = Math.min(1, 96 / Math.max(w, hgt)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(hgt * s));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    var url = c.toDataURL('image/jpeg', 0.6); c.width = 0; c.height = 0; return url;
+  }
+  /** One picture file -> {fields (a file_add row: kind photo, image/jpeg), thumb (a small data: URL)}. */
+  function readPhoto(file, o) {
+    o = o || {};
+    return new Promise(function (ok, no) {
+      var rd = new FileReader(), img = new Image();   // read in memory, as offer() does: nothing is written to the phone
+      rd.onload = function () {
+        img.onload = function () {
+          img.onload = img.onerror = null;
+          try {
+            var w = img.naturalWidth, hh = img.naturalHeight, b64 = toJpeg(img, w, hh), th = thumbOf(img, w, hh);
+            ok({ thumb: th, fields: { kind: 'photo', mime: 'image/jpeg', data_base64: b64, name: o.name || 'photo.jpg', taken_on: o.day || '', source: o.source || 'Job done' } });
+          } catch (e) { no(e); }
+          img.src = '';
+        };
+        img.onerror = function () { img.onload = img.onerror = null; no(new Error('unreadable')); };
+        img.src = rd.result;
+      };
+      rd.onerror = function () { no(new Error('unreadable')); };
+      rd.readAsDataURL(file);
+    });
+  }
+  /** Several files, one after another -> {photos: [...], failed: n}. */
+  function readPhotos(files, o) {
+    var out = [], failed = 0;
+    return Array.prototype.slice.call(files || []).reduce(function (p, f) {
+      return p.then(function () { return readPhoto(f, o).then(function (x) { out.push(x); }, function () { failed++; }); });
+    }, Promise.resolve()).then(function () { return { photos: out, failed: failed }; });
+  }
+  /** The "+ Photo" control for one job, as markup (the page redraws it from its own list). esc: the page's escaper. */
+  function pickHtml(id, photos, mode, esc) {
+    style();
+    esc = esc || function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    var n = (photos || []).length, words = n ? n + ' photo' + (n === 1 ? '' : 's') : (mode === 'required' ? 'A photo is needed for Done' : 'Photo optional');
+    return '<div class="ev-pick" data-ev-pick="' + esc(id) + '" data-ev-mode="' + esc(mode) + '">'
+      + '<label class="btn ev-add">+ Photo<input type="file" accept="image/*" multiple class="ev-sr" data-ev-file="' + esc(id) + '" aria-label="Add a photo"></label>'
+      + (photos || []).map(function (p, i) {
+        return '<span class="ev-th"><img src="' + esc(p.thumb) + '" alt="Photo ' + (i + 1) + '" width="44" height="44">'
+          + '<button type="button" class="btn ev-rm" data-ev-rm="' + esc(id) + '" data-ev-i="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button></span>';
+      }).join('')
+      + '<span class="mut ev-say" data-ev-say role="status">' + esc(words) + '</span></div>';
   }
 
   function offer(host, o) {
@@ -207,14 +270,40 @@
       rd.readAsDataURL(f);
     });
 
+    /* NO ANSWER IS NOT "NOT KEPT" (4 Dec 2026: a certificate PDF's file_add took 15 s and its link 10 s; the file and the
+       link were both saved, yet the phone said "Photo not kept"). With no answer in time, the SAME request (same request id)
+       is sent again after a pause: the script stores a file's bytes once (same sha256: the stored row's id comes back) and
+       answers a link already there with DUPLICATE and its id, so a resend finds what landed and never makes a second
+       row or Drive file. Until then the words say it is still sending. */
+    var waits = o.retryWaits || [5000, 15000, 30000];
+    var NO_ANSWER = { NETWORK: 1, TIMEOUT: 1, BAD_ANSWER: 1, BUSY: 1, UNREACHABLE: 1, GOOGLE_UNREACHABLE: 1, FOLDER_UNREACHABLE: 1, CHANGED_DURING_WRITE: 1, LOG_FAILED: 1 };
+    function rid() { return 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+    function patient(fn, fields, pending) {
+      var id = rid(), n = 0;
+      function go() {
+        return fn(fields, id).then(function (r) {
+          if (r && r.ok) return r;
+          if (r && r.code === 'DUPLICATE') return { ok: true, id: r.duplicate_of || '' };   // a link already there
+          if (r && !r.signIn && (r.kept || NO_ANSWER[r.code]) && n < waits.length) {
+            pending();
+            return new Promise(function (res) { setTimeout(res, waits[n++]); }).then(go);
+          }
+          throw r;
+        });
+      }
+      return go();
+    }
     /* one file, then one link per record; a retry re-uses the kept file and links only what is still missing */
     function send(b64, mime) {
       var pdf = mime === 'application/pdf', raw = !!mime && mime !== 'image/jpeg', pic = !mime || /^image\//.test(mime);
+      var sendingWords = 'Sending the ' + (pic ? 'photo' : 'file') + '. It can take up to a minute.';
+      function pending() { if (busy) setMsg(msg, sendingWords); }
       busy = true; setMsg(msg, 'Keeping ' + (pic ? 'photo' : 'file') + '...');
+      var slow = setTimeout(pending, o.slowMs != null ? o.slowMs : 4000);
       [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = true; });
       var first = fileId ? Promise.resolve({ ok: true, id: fileId })
-        : o.send.fileAdd({ kind: pic ? 'photo' : 'upload', mime: raw ? mime : 'image/jpeg', data_base64: b64,
-          name: raw ? String(o.name || 'photo.jpg').replace(/\.[a-z0-9]+$/i, '') + '.' + (MIME_EXT[mime] || (pdf ? 'pdf' : 'bin')) : (o.name || 'photo.jpg'), taken_on: o.day, source: o.source || 'Done' });
+        : patient(o.send.fileAdd, { kind: pic ? 'photo' : 'upload', mime: raw ? mime : 'image/jpeg', data_base64: b64,
+          name: raw ? String(o.name || 'photo.jpg').replace(/\.[a-z0-9]+$/i, '') + '.' + (MIME_EXT[mime] || (pdf ? 'pdf' : 'bin')) : (o.name || 'photo.jpg'), taken_on: o.day, source: o.source || 'Done' }, pending);
       // taken_on is the day the file is added (when a picture was taken or a document chosen); the record's own day goes on
       // the link (from_date), so a dose dated 25 Nov with proof added on 2 Dec has file taken_on 2 Dec and link from 25 Nov.
       first.then(function (r) {
@@ -223,25 +312,26 @@
         return ids.reduce(function (p, id) {
           return p.then(function () {
             if (linked[id]) return null;
-            return o.send.linkAdd({ from_table: o.fromTable, from_id: id, role: o.role || 'evidence', to_table: 'files', to_id: fileId, from_date: o.day, source: o.linkSource || undefined }).then(function (x) {
+            return patient(o.send.linkAdd, { from_table: o.fromTable, from_id: id, role: o.role || 'evidence', to_table: 'files', to_id: fileId, from_date: o.day, source: o.linkSource || undefined }, pending).then(function (x) {
               if (!x || !x.ok) throw x;
               linked[id] = true;
             });
           });
         }, Promise.resolve());
       }).then(function () {
-        busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.hidden = true; });
+        clearTimeout(slow); busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.hidden = true; });
         setMsg(msg, o.kept || (pic ? '✓ Photo kept with the record.' : '✓ File kept with the record.'), 'good');   // 2 Dec 2026: a PDF or other document is a file, not a photo
         if (o.onKept) o.onKept(fileId);
       }).catch(function (r) {
-        busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = false; });
+        clearTimeout(slow); busy = false; [keepBtn, takeBtn, chooseBtn, skipBtn].filter(Boolean).forEach(function (b) { b.disabled = false; });
         /* no answer (the save outbox keeps it): the photo is not joined to the record yet, so say so and let the person send it again */
-        if (r && r.kept) { setMsg(msg, (pic ? 'Photo' : 'File') + ' not joined to the record yet: no answer. The record is saved. Try again when there is signal, or skip.', 'warn'); return; }
+        if (r && (r.kept || NO_ANSWER[r.code])) { setMsg(msg, (pic ? 'Photo' : 'File') + ' not joined to the record yet: no answer. The record is saved. Try again when there is signal, or skip.', 'warn'); return; }
         setMsg(msg, notKept((r && r.message) || ''), 'bad');
       });
     }
     return stop;
   }
 
-  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer, useRules: useRules, useRows: useRows, fileRules: fileRules, toJpeg: toJpeg };
+  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer, useRules: useRules, useRows: useRows, fileRules: fileRules, toJpeg: toJpeg,
+    evidenceMode: evidenceMode, readPhoto: readPhoto, readPhotos: readPhotos, pickHtml: pickHtml };
 }));

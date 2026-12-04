@@ -247,16 +247,28 @@ function sinkPrefetch_(spec, req, nowMs) {
     var tenant = prop_(BLD.PROP.TENANT_ID);
     if (!tenant || !spec) return;
     var f = (req && req.fields && typeof req.fields === 'object') ? req.fields : {};
+    var tStep = Date.now();
+    // 3 Dec 2026 (live 15:28: a check save spent 13.4 s here and the named reads added up to 3.9 s): each part is timed.
+    var step = function (name) { var n = Date.now(); timing_(name, n - tStep); tStep = n; };
     if (spec.key === 'check_log') {
+      store_cachePrefetchFor_([TABLES.check_type.file, 'BLD-check_setting.csv'].concat(TABLES.check_field ? [TABLES.check_field.file] : []), [], tenant);   // their remembered copies in one trip
       store_readSetting_(TABLES.check_type.file, false);
       store_readSetting_('BLD-check_setting.csv', false);
       if (TABLES.check_field) store_readSetting_(TABLES.check_field.file, false);
       if (req.action === 'add_site' || req.action === 'add_session') store_readOnce_(TABLES.occupancy.file, false);   // who is in which room (site_rooms)
+      step('pf_settings');
     }
     var pre = Object.create(spec);
     pre.lookups = (spec.lookups || []).filter(function (lk) { return lk.file !== spec.file; });
-    if (pre.lookups.length) store_lookups_(pre, tenant, f);
-    if (spec.ageCap) ageCap_(spec, tenant, nowMs, f);
+    if (pre.lookups.length) { store_lookups_(pre, tenant, f); step('pf_lookups'); }
+    if (spec.ageCap) { ageCap_(spec, tenant, nowMs, f); step('pf_age_cap'); }
+    // 3 Dec 2026: the band rows and the rooms' dogs a reading is judged against, read before the lock
+    if (spec.judgeRow) {
+      store_readSetting_(TEMP_BAND_FILE_, false);
+      var ps = Date.parse(f.period_start || '');
+      tempYoungest_(tenant, store_isoOf_(isNaN(ps) ? new Date(nowMs) : new Date(ps)).slice(0, 10));
+      step('pf_judge');
+    }
   } catch (e) { /* only a speed-up: the save inside the lock reads what it needs */ }
   timing_('prefetch', Date.now() - t0);
 }
@@ -297,6 +309,7 @@ function sinkHandle_(req) {
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
   if (SAVE_TIMING_) SAVE_TIMING_.table = spec.key;
+  if (spec.key === 'occupancy') tempYoungestForget_(todayLondon_(now));   // a room move: the next reading counts the rooms' dogs again
   return result;
 }
 
@@ -332,6 +345,14 @@ function sinkSpecFor_(req, who) {
  * for 6 hours like a single save, so any later resend of one item gets its first answer). One item refused does not stop
  * the rest. Returns {items:[{request_id, ok, result} or {request_id, ok:false, code, message, fields}]} in the order sent.
  */
+/** The saved-request notes for a list, in one cache trip (each key 'rid:' + id). If the batch read fails, each id is
+ *  read on its own, as before: a resend must still be found. */
+function sinkRidGetAll_(cache, rids) {
+  var keys = rids.map(function (r) { return 'rid:' + r; });
+  if (!keys.length) return {};
+  try { return cache.getAll(keys) || {}; }
+  catch (e) { var o = {}; keys.forEach(function (k) { var v = cache.get(k); if (v) o[k] = v; }); return o; }
+}
 function sinkHandleMany_(req, now, nowMs) {
   var items = req.items;
   if (!Array.isArray(items) || !items.length || items.length > BLD.LIMITS.MAX_BATCH_ITEMS) {
@@ -342,13 +363,24 @@ function sinkHandleMany_(req, now, nowMs) {
   timing_('sign_in', Date.now() - tAuth);
   if (who.role === ROLE_INSPECTOR) throw err_('NOT_ALLOWED', 'An inspector link can only look. It cannot save anything.');
   var cache = CacheService.getScriptCache(), out = [], todo = [], manyTables = [];
+  // 4 Dec 2026 (drill: 0.2-0.4 s of work per item; two single cache trips per item): the saved-request check is one
+  // getAll before the lock and one inside it. An id sent twice in one list is answered from its first item (repeat),
+  // never processed twice.
+  var valid = [], firstOf = {}, follow = {};
   items.forEach(function (it, i) {
     var rid = String((it && it.request_id) || '');
     if (!it || typeof it !== 'object' || !/^[A-Za-z0-9_\-]{8,64}$/.test(rid)) { out[i] = { request_id: rid, ok: false, code: 'BAD_REQUEST', message: 'The entry had no valid reference.' }; return; }
-    var known = cache.get('rid:' + rid);
+    if (Object.prototype.hasOwnProperty.call(firstOf, rid)) { follow[i] = firstOf[rid]; return; }
+    firstOf[rid] = i; valid.push(i);
+  });
+  var tRid = Date.now();
+  var knownPre = sinkRidGetAll_(cache, valid.map(function (i) { return String(items[i].request_id); }));
+  valid.forEach(function (i) {
+    var rid = String(items[i].request_id), known = knownPre['rid:' + rid];
     if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
     todo.push(i);
   });
+  timing_('rid_check', Date.now() - tRid);
   // read before the lock for each table this list saves to (sinkPrefetch_), at most once per table
   var pre = {};
   todo.forEach(function (i) {
@@ -394,10 +426,13 @@ function sinkHandleMany_(req, now, nowMs) {
       var tailWanted = fast && !!spec.dupTimeCol && !lateSlot_(spec, one.fields, nowMs);
       return held.read.fast === fast && held.read.tailWanted === tailWanted;
     }
+    var tRidIn = Date.now();
+    var knownIn = sinkRidGetAll_(cache, todo.map(function (i) { return String(items[i].request_id); }));   // saved by another save while this one waited
+    timing_('rid_check', Date.now() - tRidIn);
     todo.forEach(function (i) {
       var it = items[i], rid = String(it.request_id);
       try {
-        var known = cache.get('rid:' + rid);
+        var known = knownIn['rid:' + rid];
         if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
         // 29 Nov 2026 (the owner's daily records import, one whole-site save per row at 17-37 s each): an item may be a
         // whole-site tap (add_site) too. It is checked and written exactly as a single add_site, on its own (never staged),
@@ -405,7 +440,9 @@ function sinkHandleMany_(req, now, nowMs) {
         var act = it.action === 'add_site' ? 'add_site' : 'add';
         var one = { v: 1, request_id: rid, action: act, table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
         if (act === 'add' && it.values && typeof it.values === 'object') one.values = it.values;   // a check's form answers go with their item (22 Nov 2026)
+        var tSpec = Date.now();
         var spec = sinkSpecFor_(one, who);
+        timing_('item_spec', Date.now() - tSpec);
         if (spec && spec.key && manyTables.indexOf(spec.key) < 0) manyTables.push(spec.key);
         if (act === 'add_site') {
           if (held.defer.length) flushStaged_();
@@ -434,9 +471,25 @@ function sinkHandleMany_(req, now, nowMs) {
     flushStaged_();
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn ? tIn - tLock : 0); timing_('work', tIn ? Date.now() - tIn : 0);
+  Object.keys(follow).forEach(function (k) {   // the same id again in this list: the first item's answer, as a repeat
+    var o = out[follow[k]], rid = String(items[k].request_id);
+    if (o && o.ok) { var a = JSON.parse(JSON.stringify(o.result || {})); a.repeat = true; out[k] = { request_id: rid, ok: true, result: a }; }
+    else { var b = JSON.parse(JSON.stringify(o || { ok: false, code: 'BAD_REQUEST', message: 'The entry had no valid reference.' })); b.request_id = rid; out[k] = b; }
+  });
+  if (todo.some(function (i) { return items[i] && items[i].table === 'occupancy'; })) tempYoungestForget_(todayLondon_(now));   // room moves: count again
   // 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many' and no write, so nobody could tell which table or how
   // long the one append took): the list keeps table 'add_many' and also names the tables its items went to.
   if (SAVE_TIMING_) { SAVE_TIMING_.table = 'add_many'; SAVE_TIMING_.items = items.length; if (manyTables.length) SAVE_TIMING_.item_tables = manyTables.join(','); }
+  // 4 Dec 2026 (live 05:22: a list of 2 check items wrote nothing and ?status=1 could not say why): each item turned
+  // down is listed with the refusals, and the list's timing counts saved, repeated and refused items (numbers only).
+  var nSaved = 0, nRepeat = 0, nRefused = 0;
+  out.forEach(function (o, i) {
+    if (o && o.ok) { if (o.result && o.result.repeat) nRepeat++; else nSaved++; return; }
+    nRefused++;
+    var it = items[i] || {};
+    lastRefusal_({ action: 'add_many:' + (it.action || 'add'), table: it.table, fields: it.fields, request_id: it.request_id }, o);
+  });
+  if (SAVE_TIMING_) { SAVE_TIMING_.items_saved = nSaved; SAVE_TIMING_.items_repeat = nRepeat; SAVE_TIMING_.items_refused = nRefused; }
   return { status: 'many', items: out };
 }
 
@@ -639,7 +692,13 @@ function lateSlot_(spec, fields, nowMs) {
 /** Could a row above the last rows be inside the repeat window? Rows are appended in taken_at order, so only if the
  *  FIRST of the last rows is itself inside it, or its time cannot be read (then the full check runs, as before). */
 function windowReachesTail_(spec, read, nowMs) {
-  var first = (read.records || [])[0], t = first ? Date.parse(first[spec.dupTimeCol]) : NaN;
+  // 4 Dec 2026 (live: every check_log save read the whole id and repeat columns, in_full_cols 10-12 s): 197 of the last
+  // 200 rows had a blank taken_at (an earlier backfill of whole-site taps), so the FIRST tail row never parsed and the
+  // window was taken to reach the tail. A blank time is never a repeat (newestDuplicate_ skips it), and every row above
+  // the tail that has a time was written before the tail's rows that have one. So the oldest tail row WITH a time
+  // decides; a tail with no time at all still reads everything, as before.
+  var recs = read.records || [], t = NaN;
+  for (var i = 0; i < recs.length && isNaN(t); i++) t = Date.parse(recs[i][spec.dupTimeCol]);
   return isNaN(t) || Math.abs(nowMs - t) < BLD.LIMITS.DUP_WINDOW_MIN * 60000;
 }
 
@@ -762,6 +821,8 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   }
   if (req.action === 'add') {
     var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
+    // a repeat of a setting already in force (dupRepeat): answered as saved, nothing written (4 Dec 2026)
+    if (dup && spec.dupRepeat) return { status: 'saved', table: spec.key, file: spec.file, id: dup.id || '', at: '', who: who.who, repeat: true };
     if (dup) {
       throw err_('DUPLICATE', 'This looks like the same entry as one already saved' + (dup.id ? ' (' + dup.id + ')' : '') +
         '. If that one is wrong, tell the owner.', { duplicate_of: dup.id || '' });
@@ -778,6 +839,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var row = buildRow_(spec, v.clean, {
     rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', role: who.role, correctsId: correctsId
   });
+  if (spec.judgeRow) { var tJudge = Date.now(); spec.judgeRow(row, { tenant: tenant }); timing_('judge', Date.now() - tJudge); }
 
   if (!needPending) {
     // a form's answers go in first: if the check_log row then fails, the answers point at no record and are never
@@ -1076,7 +1138,7 @@ function ownerEditSpec_(tableKey) {
   if (!ownerEditEnabled_()) throw err_('EDIT_OFF', 'Editing an entry in place is switched off.');
   var spec = specFor_(String(tableKey || ''));
   // only the lists the owner edit is built for: never the approvals queue, the daily check log or anything else
-  if (!spec || spec.file === BLD.PENDING_FILE || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (!spec || spec.file === BLD.PENDING_FILE || appendOnly_(spec.file) || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   return spec;
 }
 

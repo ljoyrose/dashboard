@@ -56,6 +56,26 @@ test.describe('CD Hub lazy load', () => {
     for (const f of r.bb[0].concat(r.enq[0])) expect(r.want, f).toContain(f);
   });
 
+  // 4 Dec 2026: items-view.js (about 74 KB) loaded on every first open although only Items and Compliance use it.
+  test('first open fetches no Items code; Items and Compliance load it once and still show, and its tables match its own list @regression', async ({ page }) => {
+    const got = [];
+    own(page, got);
+    await page.goto('cdhub/');
+    await signIn(page);
+    await page.waitForLoadState('load');
+    expect(got.filter((x) => /\/cdhub\/items-view\.js$/.test(x.path))).toHaveLength(0);
+    await page.evaluate(() => go('compliance'));
+    await expect(page.locator('#cdWait')).toHaveCount(0);
+    await expect(page.locator('#main h2').first()).toBeVisible();
+    await page.evaluate(() => go('items'));
+    await expect(page.locator('#cdWait')).toHaveCount(0);
+    await expect(page.locator('#main h2').first()).toContainText('Items');
+    expect(got.filter((x) => /\/cdhub\/items-view\.js$/.test(x.path))).toHaveLength(1);
+    const r = await page.evaluate(() => ({ lazy: LAZY.items.files, own: CDItems.FILES, want: WANT }));
+    expect(r.lazy.slice().sort()).toEqual(r.own.slice().sort());
+    for (const f of r.lazy) expect(r.want, f).toContain(f);
+  });
+
   test('a part that fails to load says so; the next open tries again and the page shows', async ({ page, allowedConsole }) => {
     allowedConsole.push(/Failed to load resource: the server responded with a status of 500/);
     let fail = true;

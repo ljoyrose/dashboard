@@ -25,6 +25,9 @@ async function open(page, guard, weight) {
 }
 async function saves(page, answer) {
   const bodies = [];
+  // the save script's status (?status=1), asked when Edit opens the diet part: no switches on, so no diet form
+  await page.route((u) => u.href.startsWith(SINK) && u.searchParams.get('status') === '1',
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, version: 'pretend', switches: [] }) }));
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); bodies.push(b);
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer ? answer(b) : { ok: true, result: { status: 'saved', id: 'new-1' } }) });

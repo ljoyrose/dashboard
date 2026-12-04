@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The orange outbox box could not be made small while it was still sending | "Hide while sending keeps sending, chip shows count, reopens on sign-in expiry" (tests/mocked/cdhub-outbox-hide.spec.js) |

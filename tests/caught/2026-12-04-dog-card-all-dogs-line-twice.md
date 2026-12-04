@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The dog card listed "Exercise and play: all dogs" as its own daily line beside the per-dog "Exercise and play" line it covers | "the dog card lists the per-dog Exercise line once, with via the all-dogs job" (tests/mocked/cdhub-dog-card-site-cover.spec.js) |

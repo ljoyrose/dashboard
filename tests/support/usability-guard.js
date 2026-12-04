@@ -6,9 +6,23 @@
 //   over  two controls on top of each other, or text drawn over a control
 //   label a label more than a short reach from its own control, or below or to the right of it
 //   col   the same control at different places across repeated rows of one list (lined up on its left or its right edge)
+//   touch two buttons side by side with under 4px between them (4 Dec 2026, the owner: "Grouped / One by one ... not in
+//         style for spacing"); one joined control (buttons with no side lines of their own) is fine
+//   wide  a control, label, picture or table that runs past its card or the screen (3 Dec 2026, the owner: "some are cut off
+//         as too wide"); one inside a box that scrolls sideways is fine, and a fixed bar is measured against the screen
+//   subject a detail, edit or record view (its own Back, a "Back to X" in a detail header, or marked data-detail) must show its subject's name in its largest
+//         heading, marked data-subject (staff/lib/detail-head.js), at least as big and bold (600) as any other heading in
+//         the view; a header marked data-expect-photo (the subject has a main photo) must show it (4 Dec 2026, the owner:
+//         "name of dog is tiny", "Cooper page doesn't even have his photo"). On where asked ({subject: true})
+//   dead  a status chip with a count or a flag (3 late, 1 due, missing, not yet, 2 of 5) that is not a button or link and
+//         sits in none: it must open the place to fix it (4 Dec 2026). On where asked ({dead: true}): CD Hub
+//   help  at most one help line (.help, [data-help]) shown under each heading, 20 words or fewer; no shown sentence names a file, table,
+//         column or script (4 Dec 2026, the owner: "many sentences are not needed, others nonsense"). On where asked ({help: true})
+//   meta  a side note marked data-meta (as-of time, version, source, record checks) sits after the view's first main
+//         content (list, table, form, card) (4 Dec 2026, the owner: "a side note, not top of page"). On where asked ({meta: true})
 // Screen-reader-only text, hidden things and anything scrolled out of view inside a scroll box are skipped. Inline links in a
 // sentence are not tap targets here (they wrap with the text).
-function usabilityInPage(rootSel) {
+function usabilityInPage(rootSel, opts) {
   const root = document.querySelector(rootSel || '#main') || document.body;
   const vw = document.documentElement.clientWidth, touch = matchMedia('(pointer: coarse), (any-pointer: coarse)').matches;
   const H = touch || vw <= 767 ? 44 : 36, out = [];   // a finger 44px at any width; a mouse 36px (the house rule, 2 Dec 2026)
@@ -125,6 +139,97 @@ function usabilityInPage(rootSel) {
       if (hi - lo > 2 && rhi - rlo > 2) add('col', v.find((o) => o.x === hi).c, k + ' at ' + lo + '…' + hi + 'px across ' + v.length + ' rows');
     });
   });
+  // touch: house buttons side by side want the 8px gap
+  const tapsT = [...root.querySelectorAll('button, a.btn, a.cb, label.btn, [role="button"]')].filter((e) => shown(e));
+  const sideLine = (e) => { const cs = getComputedStyle(e); return parseFloat(cs.borderLeftWidth) > 0 || parseFloat(cs.borderRightWidth) > 0; };
+  for (let i = 0; i < tapsT.length; i++) {
+    const a = tapsT[i], ra = a.getBoundingClientRect();
+    for (let k = i + 1; k < tapsT.length; k++) {
+      const b = tapsT[k]; if (a.contains(b) || b.contains(a)) continue;
+      const rb = b.getBoundingClientRect(), overlapY = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+      if (overlapY < 0.6 * Math.min(ra.height, rb.height)) continue;
+      const gap = rb.left >= ra.left ? rb.left - ra.right : ra.left - rb.right;
+      if (gap < -1 || gap >= 4) continue;
+      if (!sideLine(a) && !sideLine(b)) continue;   // one joined control, drawn as one
+      add('touch', b, Math.round(gap * 10) / 10 + 'px from ' + name(a) + ' "' + text(a) + '"');
+    }
+  }
+  // wide: past the nearest card or clipping box, or past the screen
+  const cardish = (e) => getComputedStyle(e).overflowX !== 'visible' || /(^|\s)(card|dc|mcard)(\s|$)/.test(typeof e.className === 'string' ? e.className : '') || e.tagName === 'SECTION';
+  root.querySelectorAll('button, a, input:not([type=checkbox]):not([type=radio]), select, textarea, label, img, table').forEach((e) => {
+    if (!shown(e)) return;
+    const r = e.getBoundingClientRect();
+    if (r.right <= 0 || r.left >= vw) return;   // wholly off the screen on purpose (a skip link until it has focus): not cut off
+    let fixed = false; for (let x = e; x && x !== document.body; x = x.parentElement) if (getComputedStyle(x).position === 'fixed') { fixed = true; break; }
+    let p = fixed ? null : e.parentElement; while (p && p !== document.body && p !== root.parentElement && !cardish(p)) p = p.parentElement;
+    if (p === document.body || p === root.parentElement) p = null;
+    const ov = p ? getComputedStyle(p).overflowX : 'visible';
+    if (ov === 'auto' || ov === 'scroll') return;   // a sideways scroll box shows the rest on a swipe
+    const pr = p ? p.getBoundingClientRect() : { left: 0, right: vw };
+    const right = Math.min(pr.right, vw), left = Math.max(pr.left, 0), past = Math.round(Math.max(r.right - right, left - r.left));
+    if (past > 1) add('wide', e, past + 'px past ' + (p ? name(p) : 'the screen'));
+  });
+  // dead (4 Dec 2026, the owner: "it says missing but can't click through"): a status chip that counts or flags something
+  // (late, due, missing, not yet, N of M ...) must open the place to fix it, so it is a button or link, or sits inside one.
+  const CHIP = '.pill, .chip, .badge, .tag, .cnt, .count, [data-count], [class*="pill"], [class*="badge"]';
+  const STATUS = /(\b\d+\s*(late|due|missing|overdue|to do|left|not (yet|done|recorded))\b)|(\b\d+\s+of\s+\d+\b)|(\b(missing|overdue|not yet)\b)/i;
+  if (opts && opts.dead) root.querySelectorAll(CHIP).forEach((el) => {
+    if (el.closest(TAP + ', label, [data-go], [onclick]') || el.querySelector(TAP)) return;
+    // a chip that is only a number ("3", then "missing" after it) is read with the line it starts; nought opens nothing to fix
+    let t = (el.innerText || '').trim(); if (!t || /^0\b/.test(t)) return;
+    if (/^\d+$/.test(t)) t = (el.parentElement ? el.parentElement.innerText : t).trim().split('\n')[0];
+    if (!STATUS.test(t)) return;
+    if (!shown(el)) return;
+    add('dead', el, 'a status chip that opens nothing');
+  });
+  if (opts && opts.help) {
+    // one help line per heading: a view with folds (Compliance) has one under each fold's heading
+    const per = new Map(); let head = null;
+    root.querySelectorAll('h1, h2, h3, h4, summary, .help, [data-help]').forEach((e) => {
+      if (!e.matches('.help, [data-help]')) { head = e; return; }
+      if (!shown(e) || !(e.innerText || '').trim()) return;
+      const n = (per.get(head) || 0) + 1; per.set(head, n);
+      if (n === 2) add('help', e, '2 help lines under one heading');
+    });
+    const helps = Array.from(root.querySelectorAll('.help, [data-help]')).filter((e) => shown(e) && (e.innerText || '').trim());
+    helps.forEach((e) => { const n = (e.innerText || '').trim().split(/\s+/).length; if (n > 20) add('help', e, n + ' words'); });
+    const INTERNAL = /\bBLD-|\.csv\b|\bsave script\b|\bcolumns?\b|\b[a-z]+_[a-z_]+\b|\b[a-z]+\.[a-z_]+\.[a-z_<>]+\b/;
+    root.querySelectorAll('p, li, small, .mut, [role="status"]').forEach((e) => {
+      if (!shown(e) || e.closest('table, select, input, textarea, code')) return;
+      const t = (e.innerText || '').trim(); const m = INTERNAL.exec(t);
+      if (m) add('help', e, 'internal word "' + m[0] + '"');
+    });
+  }
+  if (opts && opts.meta) {
+    const MAIN = 'ul, ol, table, form, article, .card, .mcard, details:not([data-meta])';
+    const main = Array.from(root.querySelectorAll(MAIN)).find((e) => shown(e) && !e.closest('[data-meta]') && e.getBoundingClientRect().height > 40);
+    if (main) root.querySelectorAll('[data-meta]').forEach((m) => {
+      if (!shown(m) && !m.matches('details')) return;
+      if (main.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_PRECEDING) add('meta', m, 'above ' + name(main));
+    });
+  }
+  // subject (4 Dec 2026): a view with its own Back (a button or link reading just "Back") shows its subject as its largest heading
+  if (opts && opts.subject) {
+    // a detail view: a plain "Back", a "Back to X" inside a detail header, or a part marked data-detail (a list page's own
+    // "Back to the list" is not one)
+    const word = (b) => (b.innerText || '').replace(/[\u2190<‹]/g, '').trim();
+    const backs = Array.from(root.querySelectorAll('button, a[href], [role="button"]')).filter((b) => shown(b) && (/^back$/i.test(word(b)) || (/^back to \S/i.test(word(b)) && b.closest('[data-subject-head]'))));
+    const details = Array.from(root.querySelectorAll('[data-detail]')).filter(shown);
+    if (backs.length || details.length) {
+      const subj = Array.from(root.querySelectorAll('[data-subject]')).filter((e) => shown(e) && (e.innerText || '').trim());
+      const heads = Array.from(root.querySelectorAll('h1, h2, h3, h4')).filter((h) => shown(h) && !h.matches('[data-subject]'));
+      const px = (e) => parseFloat(getComputedStyle(e).fontSize) || 0, wt = (e) => parseInt(getComputedStyle(e).fontWeight, 10) || 400;
+      if (!subj.length) add('subject', backs[0] || details[0], 'a view with Back and no subject heading');
+      else {
+        const s0 = subj[0], big = heads.filter((h) => px(h) > px(s0));
+        if (big.length) add('subject', s0, 'smaller than ' + name(big[0]) + ' "' + text(big[0]) + '"');
+        if (wt(s0) < 600) add('subject', s0, 'weight ' + wt(s0));
+      }
+    }
+    root.querySelectorAll('[data-subject-head][data-expect-photo]').forEach((h) => {
+      if (shown(h) && !Array.from(h.querySelectorAll('img')).some((i) => shown(i) || i.classList.contains('off'))) add('subject', h, 'its main photo is not shown');
+    });
+  }
   // one line per thing (an element can trip several rules: keep the first per rule)
   const seen = new Set();
   return out.filter((o) => { const k = o.rule + '|' + o.el + '|' + o.text + '|' + o.got; if (seen.has(k)) return false; seen.add(k); return true; });
