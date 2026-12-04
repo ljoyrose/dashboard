@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Lists of checks showed every passing check in full, so the problems were hard to find | "Data checks show only the problems: all pass is one line with the right count, one fail shows in full beside All N-1 others OK, and Details opens" (tests/mocked/cdhub-checks-problems-only.spec.js) |

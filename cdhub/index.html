@@ -297,7 +297,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 #sopcard .sopgrp .mrow{margin-left:12px}
 .compfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px}.compfold>summary::-webkit-details-marker{display:none}
 /* the record checks that pass, folded under Details at the end of Data checks (4 Dec 2026): a house fold line. Screen only. */
-@media screen{#checksCard details.ck-more{margin:8px 0 0}#checksCard details.ck-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);color:var(--ink)}#checksCard details.ck-more>summary::-webkit-details-marker{display:none}}
+@media screen{details.ck-more{margin:8px 0 0}details.ck-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);color:var(--ink)}details.ck-more>summary::-webkit-details-marker{display:none}}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
 .gaps-n{margin:6px 0;padding-left:18px}.gaps-go{display:flex;flex-wrap:wrap;gap:8px}.gaps-go .btn{min-height:44px}
@@ -2747,9 +2747,13 @@ function tempsCard(){
 /* foundation: checks (every data check as a ✓ / ✗ line; a check with a list to open has one Show button) */
 // A failed data check is broken: its count is the black badge (../toolkit.js DashKit.count), read out as "N failed".
 function ckId(k){ return 'ck-'+String(k).replace(/[^a-z0-9]+/gi,'-').toLowerCase(); }
-/* Checks of the records themselves (tables read, links, date formats, the sheet's heading row): a pass is a side note, so
-   it sits in Details at the bottom (4 Dec 2026, the owner: side notes last). A failure stays in the list: it needs a fix. */
+/* ONLY SHOW IF PROBLEM (4 Dec 2026, the owner: "Only show if problem, apply to all"): a check that fails shows in full;
+   the ones that pass are one line, "All N checks OK", with Details to open them. The record checks (tables, links,
+   dates, the sheet's heading row) go last inside Details. */
 var CHECK_TECH={tables:1,joins:1,dates:1,'room temps sheet':1};
+function okFold(rows,n,others){ if(!n) return '';
+ return '<div class="mrow ckrow ok ck-sum" data-ck-ok="'+n+'"><span class="mk" aria-hidden="true">\u2713</span><span class="t">All '+n+(others?' others':' checks')+' OK</span></div>'
+  +'<details class="ck-more"><summary>Details</summary>'+rows+'</details>'; }
 var ckRow=function(x){
    /* skip: a rule check with no rule set is not run, so it shows a grey dash, never a green tick (17 Nov 2026) */
    return '<div id="'+ckId(x.k)+'" class="mrow ckrow'+(x.wait?' wait':x.skip?' notrun':x.ok?' ok':' bad')+'"'+(x.list?' data-open-row':'')+'><span class="mk'+(x.skip?' notrun':x.ok?'':' bad')+'" aria-hidden="true">'+(x.wait?'\u2026':x.skip?'\u2013':x.ok?'✓':'✗')+'</span>'
@@ -2757,10 +2761,11 @@ var ckRow=function(x){
     +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show the dogs: '+esc(CHECKNAME[x.k]||x.k)+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; };
 function checksCard(){
  var all0=checks(), bad=all0.filter(function(x){return !x.ok;}).length;
- var tech=all0.filter(function(x){ return CHECK_TECH[x.k]&&x.ok&&!x.wait; }), all=all0.filter(function(x){ return tech.indexOf(x)<0; });
+ var good=all0.filter(function(x){ return x.ok&&!x.wait&&!x.skip; }), all=all0.filter(function(x){ return good.indexOf(x)<0; });
+ good=good.filter(function(x){ return !CHECK_TECH[x.k]; }).concat(good.filter(function(x){ return CHECK_TECH[x.k]; }));
  return '<section class="mcard" id="checksCard" style="--hc:var(--ljr-6-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-check"/></svg>Data checks'+cntPill(bad,bad?DashKit.count.cls(bad,'failed').trim():'ok')+(bad?'<span class="sr"> failed</span>':'')+'</h3>'
   +all.map(ckRow).join('')
-  +(tech.length?'<details class="ck-more" data-meta><summary>Details</summary>'+tech.map(ckRow).join('')+'</details>':'')
+  +okFold(good.map(ckRow).join(''),good.length,all.length>0)
   +'</section>';
 }
 
@@ -2941,10 +2946,11 @@ function todayChecklist(date,unplacedN){
   [c.bitches.length===c.active.length,'Licence counts agree','law '+c.bitches.length+', your list '+c.active.length,'today/bitches','Show the dogs']];
  var done=L.filter(function(x){return x[0];}).length;
  return '<section class="mcard" id="todayChecklist" style="--hc:var(--ljr-4-icon);margin-bottom:12px"><h3><svg class="ti" aria-hidden="true"><use href="#i-list-check"/></svg>Today checklist<span class="mut" style="margin-left:auto;font-weight:400">'+done+' of '+L.length+' done</span></h3>'
-  +L.map(function(x){ return '<div class="mrow ckrow"><span class="mk'+(x[0]?'':' bad')+'" aria-hidden="true">'+(x[0]?'✓':'✗')+'</span>'
+  +[L.filter(function(x){ return !x[0]; }),L.filter(function(x){ return x[0]; })].map(function(part,i){ var h=part.map(function(x){ return '<div class="mrow ckrow"><span class="mk'+(x[0]?'':' bad')+'" aria-hidden="true">'+(x[0]?'✓':'✗')+'</span>'
     +'<span class="t">'+esc(x[1])+'<span class="sr">'+(x[0]?' done':' not done')+'</span><small>'+esc(x[2])+'</small></span>'
     /* a line not done says where to do it (the owner 19 Nov 2026: no dead ends) */
-    +(x[0]?'':'<button type="button" class="btn house-open" data-go="'+x[3]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</button>')+'</div>'; }).join('')
+    +(x[0]?'':'<button type="button" class="btn house-open" data-go="'+x[3]+'" aria-label="'+esc(x[4]+': '+x[1])+'">'+esc(x[4])+'</button>')+'</div>'; }).join('');
+    return i?okFold(h,part.length,done<L.length):h; }).join('')   /* only show if problem: the done lines fold (4 Dec 2026) */
   +'<div class="mfoot"><span class="mut"></span><button type="button" class="btn" data-go="round">The round</button></div></section>';
 }
 
