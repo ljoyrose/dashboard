@@ -110,3 +110,26 @@ test('All done today for many items goes as lists of at most 6, one after anothe
   expect(ans.every((a) => a.ok)).toBe(true);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(0);
 });
+
+// 4 Dec 2026 (overseer: assume All done today was pressed more than once). Each item's request id is fixed by the day, job
+// and dog, so a second press while the first is still kept on this phone queues nothing new, and never a second row.
+test('All done today pressed again while the first is still kept on this phone sends nothing new and keeps one of each @regression @live', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource|net::ERR_FAILED/);
+  const sent = await open(page, guard, 'abort');
+  const n = await page.evaluate(() => BLDJobCal.allDoneToday(jobsV()).items.length);
+  await page.locator('[data-jcal-all]').click();
+  await page.locator('[data-jcal-all-yes]').click();
+  await expect(page.locator('[data-jcal-all-msg]')).toContainText('Nothing marked done.');
+  const first = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id).sort());
+  expect(first).toHaveLength(n);
+  const before = sent.length;
+  await page.locator('[data-jcal-all]').click();
+  await page.locator('[data-jcal-all-yes]').click();
+  await expect(page.locator('[data-jcal-all-msg]')).toContainText('Already kept on this phone');
+  expect(sent.length).toBe(before);                                                  // nothing new sent
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id).sort());
+  expect(after).toEqual(first);                                                      // one of each, same ids
+  // the ids are fixed by the day, job and dog: the same plan gives the same ids
+  const same = await page.evaluate(() => { const v = jobsV(), p = BLDJobCal.allDoneToday(v); return p.items.map((it) => jcalRid(v.today, it)).sort(); });
+  expect(same).toEqual(first);
+});

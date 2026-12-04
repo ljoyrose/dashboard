@@ -6748,7 +6748,13 @@ async function sinkDrain(L){ try { while(L.q.length){
 window.addEventListener('beforeunload',function(e){ if(sinkWaiting>0){ e.preventDefault(); e.returnValue=''; return ''; } });
 /* Two people saving at once (the owner 16 Nov 2026): BUSY means the script wrote nothing, so the same save (same request id)
    is sent again after a short random pause, up to 3 times, before the person is told. */
+/* 4 Dec 2026 (overseer): a long list from THIS phone holds the script's lock, and this phone's other lane was answered
+   BUSY three times and gave up (then the outbox stopped after 3 busy). While another request from this phone is still
+   on its way, a BUSY is our own list: wait for it to answer, then try again, without using up a try. */
+function sinkOwnBusy(){ return SINK_LIVE.some(function(r){ return r.save; }); }
 function sinkFetchBusy(body,url,n){ return sinkFetchNow(body,url).then(function(j){
+ if(j&&j.ok===false&&j.code==='BUSY'&&sinkOwnBusy()){ var until=Date.now()+sinkWaitMs({items:new Array(SINK_MANY_MAX)});
+  return (function wait(){ return new Promise(function(r){ setTimeout(r,500); }).then(function(){ return sinkOwnBusy()&&Date.now()<until?wait():null; }); })().then(function(){ return sinkFetchBusy(body,url,n); }); }
  if(j&&j.ok===false&&j.code==='BUSY'&&n<3) return new Promise(function(r){ setTimeout(r,1500+Math.floor(Math.random()*2500)); }).then(function(){ return sinkFetchBusy(body,url,n+1); });
  return j; }); }
 /* FRESH AFTER A SAVE (1 Dec 2026: the owner added a pup's photo, refreshed, and it was gone. The photo WAS saved: the
@@ -6774,7 +6780,7 @@ function freshAfterSave(body){
 var SINK_LIVE=[];
 function sinkAbortBefore(t){ SINK_LIVE.slice().forEach(function(r){ if(r.at<t){ try{ r.ac.abort(); }catch(e){} } }); }
 function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },sinkWaitMs(body)):0;
- var live=ac?{ac:ac,at:Date.now()}:null; if(live) SINK_LIVE.push(live);
+ var live=ac?{ac:ac,at:Date.now(),save:!(body&&body.action==='read')}:null; if(live) SINK_LIVE.push(live);
  var gone=function(){ if(live){ var i=SINK_LIVE.indexOf(live); if(i>=0) SINK_LIVE.splice(i,1); } };
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
@@ -7229,6 +7235,10 @@ async function sinkSend(body){
    list of 17 held the save lane for up to 6 minutes (the phone waits 150 s + 12 s an item, near the script's own
    6-minute limit) and nothing landed; lists of 6 each answer well inside it, and what one list saves stays saved if a
    later one has no answer. Each item keeps its own request id and gets its own answer. Returns one answer per item. */
+/* A fixed request id for one All done today item: day, action, job and dog or room (8-64 letters, digits, - or _). */
+function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
+ for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
+ return 'jd'+String(day||'').replace(/-/g,'')+'-'+(h>>>0).toString(36)+(h2>>>0).toString(36); }
 async function sinkSendMany(bodies){
  bodies.forEach(stripAuthBody);
  if(DEMO) return bodies.map(function(){ return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'}; });
@@ -8468,8 +8478,14 @@ document.addEventListener('click',async function(ev){
    msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length?' '+esc('Not included (they need a note, an amount or a photo; tick each one): '+plan.skipped.join(', ')+'.'):'')
     +' <button class="btn" type="button" data-jcal-all-yes>Yes, mark '+esc(nj)+' done</button> <button class="btn quiet" type="button" data-jcal-all-no>Cancel</button>';
    return; }
+  /* PRESSED TWICE, SAVED ONCE (4 Dec 2026, overseer): each item's request id is fixed by the day, the job and the dog or
+     room, so a second press (or a press while the first is still waiting on this phone) is the SAME entry: one already
+     kept here is not queued again, and one the script saved answers as a repeat, never a second row. */
+  var kept={}; hubList(HUB_BOX).forEach(function(x){ kept[x.id]=1; });
+  var bodies=plan.items.map(function(it){ return {table:'check_log',action:it.action,request_id:jcalRid(jobsV().today,it),fields:JSON.parse(JSON.stringify(it.fields))}; })
+   .filter(function(b){ return !kept[b.request_id]&&!hubInFlight[b.request_id]; });
+  if(!bodies.length){ msg.textContent='Already kept on this phone and sending: nothing new to send.'; return; }
   box.querySelectorAll('button').forEach(function(x){ x.disabled=true; }); msg.textContent=SAVING_MSG;
-  var bodies=plan.items.map(function(it){ return {table:'check_log',action:it.action,fields:JSON.parse(JSON.stringify(it.fields))}; });
   var ans=await sinkSendMany(bodies), okN=0, at=new Date().toISOString(), rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[];
   ans.forEach(function(r,i){ var dup=!!(r&&r.ok===false&&r.code==='DUPLICATE'); if(!(r&&(r.ok||dup))) return; okN++;
    var res=(r.ok&&r.result)||{}, f=bodies[i].fields, when=res.at||at, who=res.who||'';

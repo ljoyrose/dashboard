@@ -1045,3 +1045,33 @@ test('a save script that answers too late says the script is slow, and one that 
   await expect(why).toHaveText('Save script error, retrying');
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox')))).toHaveLength(1);   // still kept
 });
+
+// 4 Dec 2026 (overseer: BUSY retries wore out while one long list from this phone held the script's lock, then the outbox
+// stopped after 3 busy). A BUSY while this phone's own other save is on its way waits for it, without using up a try.
+test('a save answered BUSY while another save from this phone is on its way waits for it, then goes, without wearing out its tries @regression @live', async ({ page }) => {
+  let hotDone = false, busy = 0;
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    if (body.table === 'area_reading') {   // the long save holding the lock: 15 s
+      await new Promise((r) => setTimeout(r, 15000)); hotDone = true;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rdg-long' } }) });
+    }
+    if (!hotDone) { busy++; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'BUSY', message: 'Someone else is saving right now.' }) }); }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'chk-after' } }) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate(([url, a, b]) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    window.hubRetry = () => {};
+    localStorage.setItem('cdhub.outbox', JSON.stringify([a, b]));
+  }, [SINK,
+    KEPT('cd-long-0000001', { table: 'area_reading', action: 'add', fields: { area_id: 'area-1', period_start: '2026-12-04T00:00:00+00:00', min_c: '12.0', max_c: '18.0' } }),
+    KEPT('cd-chk-00000001', { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-pretend', outcome: 'ok' } })]);
+  await expect.poll(() => page.evaluate(() => hubCanSend())).toBe(true);
+  await page.evaluate(() => hubFlush());
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.outbox')), { timeout: 30000 }).toBeNull();   // both saved
+  expect(busy).toBeGreaterThanOrEqual(1);
+  expect(busy).toBeLessThanOrEqual(2);   // it waited, rather than knocking every 2-4 s
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox.stopped'))).toBeNull();
+});
