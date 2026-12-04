@@ -141,7 +141,7 @@ var AdminView = (function () {
     var box = btn.closest('[data-owner-url-form]'), inp = box && box.querySelector('#admOwnerUrl'), msg = box && box.querySelector('[data-owner-url-msg]');
     var u = String(inp && inp.value || '').trim();
     function say(t) { if (msg) msg.textContent = t; }
-    if (u && !EXEC_RE.test(u)) { say('That is not a save script address. It starts https://script.google.com/ and ends /exec.'); return false; }
+    if (u && !EXEC_RE.test(u)) { say('That address is not right. Copy it again.'); return false; }
     if (u && u === scriptUrl()) { say('That is the save address. The owner page needs its own address: the owner deployment.'); return false; }
     try { if (u) localStorage.setItem(OWNER_URL_KEY, u); else localStorage.removeItem(OWNER_URL_KEY); } catch (e) { say('This browser could not keep it.'); return false; }
     return true;
