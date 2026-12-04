@@ -904,17 +904,21 @@ var TABLES = {
   // scheme, sections (bands), checks (criteria) and answers (points) are saved from Breed Better > More > My system.
   // Owner only. Append-only: a change is a NEW row (a check or answer from a later from_date, same key / criterion);
   // a wrong row is hidden by a new row naming it in corrects_id with a change_reason; a removal is a new row with
-  // end_reason. Nothing is edited or deleted, so an old score can always be worked out again. Each table keeps its live
-  // columns in their live order, with the new ones after them. Nothing is pre-filled here: a blank choice stays blank
-  // ("Not set up" on the page). Four switches, TABLE_ON_score_scheme / _band / _criterion / _point, all OFF.
+  // to_date and an end_reason (R5). Nothing is edited or deleted, so an old score can always be worked out again.
+  // BLD-SCHEMA conformance (4 Dec 2026): each live table keeps its live columns in their live order (R6) with the new
+  // ones after them, as the S4.15 plan in section 18: dates from_date / to_date (scheme keeps its live effective_from),
+  // source (criterion: the live authority column is its source), set_by, set_on; corrects_id (R8); change_reason and
+  // end_reason (R5). tenant_id is stamped by the script from its own tenant, never from the page; on the four live
+  // sheets it comes last (they have none and live columns are never moved), on viewer_level it is second (R7).
+  // Nothing is pre-filled: a blank choice stays blank ("Not set up" on the page). Five switches, all OFF (R9).
   score_scheme: {
     key: 'score_scheme',
     file: 'BLD-score_scheme.csv',
     idPrefix: 'scs',
     columns: ['id', 'name', 'species_id', 'breed', 'version', 'effective_from', 'status', 'source', 'target_points', 'target_is', 'verdict_words',
-              'to_date', 'unknown_points', 'section_colour', 'section_colour_pct', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+              'to_date', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on', 'tenant_id'],
     proposedColumns: [],
-    computedColumns: ['set_by', 'set_at'],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
     lookups: [],
     perms: { add: ['OWNER'], correct: [] },
     noCorrect: true,
@@ -932,15 +936,12 @@ var TABLES = {
       target_is:          { type: 'enum', values: ['points', 'percent'] },
       verdict_words:      { type: 'text' },
       to_date:            { type: 'date' },
-      unknown_points:     { type: 'enum', values: ['wait', 'zero'] },
-      section_colour:     { type: 'enum', values: ['off', 'all_earned', 'percent'] },
-      section_colour_pct: { type: 'count' },
       corrects_id:        { type: 'text' },
       change_reason:      { type: 'text' },
       end_reason:         { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
-    stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
+    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       setupDates_(row, errors, 'effective_from');
       if (row.end_reason) return;
@@ -949,7 +950,6 @@ var TABLES = {
       if (!errors.target_points && row.target_points !== '' && !(Number(row.target_points) >= 0)) errors.target_points = 'The target is 0 or more.';
       if (!errors.target_is && row.target_points !== '' && !row.target_is) errors.target_is = 'Say whether the target is points or a percent.';
       if (!errors.target_points && row.target_is === 'percent' && Number(row.target_points) > 100) errors.target_points = 'A percent target is 100 or less.';
-      if (!errors.section_colour_pct && row.section_colour === 'percent' && !(+row.section_colour_pct >= 1 && +row.section_colour_pct <= 100)) errors.section_colour_pct = 'Give the percent, 1 to 100.';
     },
     checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'scheme', null); }
   },
@@ -959,9 +959,9 @@ var TABLES = {
     file: 'BLD-score_band.csv',
     idPrefix: 'scb',
     columns: ['id', 'scheme_id', 'key', 'label', 'colour', 'sort_order', 'kind', 'points_in_band', 'icon',
-              'effective_from', 'to_date', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+              'from_date', 'to_date', 'source', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on', 'tenant_id'],
     proposedColumns: [],
-    computedColumns: ['set_by', 'set_at'],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
     lookups: [{ name: 'score_scheme', file: 'BLD-score_scheme.csv', idCol: 'id' }],
     perms: { add: ['OWNER'], correct: [] },
     noCorrect: true,
@@ -976,16 +976,17 @@ var TABLES = {
       kind:           { type: 'enum', values: ['gate', 'points', 'status'] },
       points_in_band: { type: 'number' },
       icon:           { type: 'text', max: 40 },
-      effective_from: { type: 'date', required: true },
+      from_date:      { type: 'date', required: true },
       to_date:        { type: 'date' },
+      source:         { type: 'text' },
       corrects_id:    { type: 'text' },
       change_reason:  { type: 'text' },
       end_reason:     { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
-    stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
+    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
-      setupDates_(row, errors, 'effective_from');
+      setupDates_(row, errors, 'from_date');
       setupKey_(row, errors);
       if (row.end_reason) return;
       if (!errors.label && !row.label) errors.label = 'Give the section a name.';
@@ -1001,9 +1002,9 @@ var TABLES = {
     idPrefix: 'scc',
     columns: ['id', 'scheme_id', 'band_id', 'key', 'label', 'evidence_source', 'subject_field', 'evidence_match', 'answer_field', 'date_field', 'reads',
               'applies_to', 'valid_months', 'when_missing', 'guidance', 'authority', 'lapsed_affects_verdict', 'due_soon_days', 'age_weight',
-              'from_date', 'to_date', 'proof_label', 'unlisted_answer', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+              'from_date', 'to_date', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on', 'tenant_id'],
     proposedColumns: [],
-    computedColumns: ['set_by', 'set_at'],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
     lookups: [{ name: 'score_scheme', file: 'BLD-score_scheme.csv', idCol: 'id' },
               { name: 'score_band', file: 'BLD-score_band.csv', idCol: 'id', valCol: 'scheme_id', onlyIfField: 'band_id' }],
     perms: { add: ['OWNER'], correct: [] },
@@ -1031,14 +1032,12 @@ var TABLES = {
       age_weight:             { type: 'text', max: 200 },
       from_date:              { type: 'date', required: true },
       to_date:                { type: 'date' },
-      proof_label:            { type: 'text' },
-      unlisted_answer:        { type: 'enum', values: ['unknown', 'zero', 'fail'] },
       corrects_id:            { type: 'text' },
       change_reason:          { type: 'text' },
       end_reason:             { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
-    stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
+    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors, lookups) {
       setupDates_(row, errors, 'from_date');
       setupKey_(row, errors);
@@ -1064,9 +1063,9 @@ var TABLES = {
     file: 'BLD-score_point.csv',
     idPrefix: 'scp',
     columns: ['id', 'criterion_id', 'answer_match', 'points', 'gate_outcome', 'note',
-              'from_date', 'to_date', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+              'from_date', 'to_date', 'source', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on', 'tenant_id'],
     proposedColumns: [],
-    computedColumns: ['set_by', 'set_at'],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
     lookups: [{ name: 'score_criterion', file: 'BLD-score_criterion.csv', idCol: 'id' }],
     perms: { add: ['OWNER'], correct: [] },
     noCorrect: true,
@@ -1080,12 +1079,13 @@ var TABLES = {
       note:          { type: 'text' },
       from_date:     { type: 'date', required: true },
       to_date:       { type: 'date' },
+      source:        { type: 'text' },
       corrects_id:   { type: 'text' },
       change_reason: { type: 'text' },
       end_reason:    { type: 'text' }
     },
     dupKey: ['id'], dupTimeCol: null,
-    stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
+    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       setupDates_(row, errors, 'from_date');
       if (row.end_reason) return;
@@ -1095,6 +1095,52 @@ var TABLES = {
       if (!errors.points && row.points !== '' && Number(row.points) < 0) errors.points = 'Points are 0 or more.';
     },
     checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'answer', null); }
+  },
+
+  // What each kind of outside viewer may see (viewer-levels.js reads these rows; the owner 4 Dec 2026: her own set-up, not
+  // code). A row = one viewer type and the level it gets: level_key / level_label and shows (things joined by ;). Points,
+  // target, ranking, notes and programme answers are NEVER shown outside (the owner: "keep in code"), so a row naming
+  // one is refused here as well as ignored by the page. NEW table, R7 order, switch TABLE_ON_viewer_level OFF.
+  viewer_level: {
+    key: 'viewer_level',
+    file: 'BLD-viewer_level.csv',
+    idPrefix: 'vwl',
+    columns: ['id', 'tenant_id', 'viewer_type', 'viewer_label', 'level_key', 'level_label', 'shows', 'from_date', 'to_date',
+              'source', 'set_by', 'set_on', 'corrects_id', 'change_reason', 'end_reason'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      viewer_type:   { type: 'text', max: 40, required: true },
+      viewer_label:  { type: 'text', max: 80 },
+      level_key:     { type: 'text', max: 40 },
+      level_label:   { type: 'text', max: 120 },
+      shows:         { type: 'text', max: 200 },
+      from_date:     { type: 'date', required: true },
+      to_date:       { type: 'date' },
+      source:        { type: 'text' },
+      corrects_id:   { type: 'text' },
+      change_reason: { type: 'text' },
+      end_reason:    { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (!errors.viewer_type && !/^[a-z0-9][a-z0-9_\-]{0,39}$/.test(row.viewer_type)) errors.viewer_type = 'Use lower-case letters, numbers and _ only.';
+      if (row.end_reason) return;
+      if (!errors.level_key && !row.level_key) errors.level_key = 'Choose the level.';
+      else if (!errors.level_key && !/^[a-z0-9][a-z0-9_\-]{0,39}$/.test(row.level_key)) errors.level_key = 'Use lower-case letters, numbers and _ only.';
+      if (!errors.shows && row.shows) {
+        var bad = row.shows.split(';').map(function (x) { return x.trim(); }).filter(function (x) { return x && VIEWER_SHOWS_.indexOf(x) < 0; });
+        if (bad.length) errors.shows = 'Only records, grades, due dates and must-pass results can be shared.';
+      }
+    },
+    checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'viewer', 'viewer_type'); }
   },
 
   // ---------------------------------------------------------------- readings
@@ -2478,16 +2524,19 @@ function setupPairs_(v) {
  *  - two live versions of one key from the same date are refused (amend the first instead);
  *  - a removal (end_reason) needs a live row of that key to remove, when the table has keys.
  */
+var VIEWER_SHOWS_ = ['records', 'grades', 'due_dates', 'must_pass'];
 function setupAgainst_(row, records, errors, what, keyCol) {
   var hidden = {};
   records.forEach(function (r) { if (r.corrects_id) hidden[r.corrects_id] = true; });
   var fromCol = row.from_date !== undefined ? 'from_date' : 'effective_from';
+  // R5: remove means end. An end is a new row naming the live row it ends (corrects_id), with its to_date and a reason.
+  if (row.end_reason && !row.to_date && !errors.to_date) errors.to_date = 'Say the last day it applies.';
+  if (row.end_reason && !row.corrects_id && !errors.corrects_id) errors.corrects_id = 'Say which ' + what + ' this ends.';
   if (!row.corrects_id) {
     if (row.change_reason) errors.change_reason = 'Say which ' + what + ' row this hides.';
     if (keyCol && row[keyCol]) {
       var same = records.filter(function (r) { return r[keyCol] === row[keyCol] && (r.scheme_id || '') === (row.scheme_id || '') && !hidden[r.id] && !r.corrects_id; });
-      if (row.end_reason && !same.some(function (r) { return !r.end_reason; })) errors.end_reason = 'There is no ' + what + ' with that name to remove.';
-      if (!errors[fromCol] && same.some(function (r) { return (r[fromCol] || '') === row[fromCol] && !r.end_reason === !row.end_reason; })) errors[fromCol] = 'There is already a version from that date. Amend it instead.';
+      if (!errors[fromCol] && same.some(function (r) { return (r[fromCol] || '') === row[fromCol]; })) errors[fromCol] = 'There is already a version from that date. Amend it instead.';
     }
     return;
   }

@@ -218,6 +218,7 @@ const MANUAL = {
   score_band: 'Breed Better set-up, owner only, off until TABLE_ON_score_band (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   score_criterion: 'Breed Better set-up, owner only, off until TABLE_ON_score_criterion (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   score_point: 'Breed Better set-up, owner only, off until TABLE_ON_score_point (4 Dec 2026); covered by tests/bb-setup-save.test.js',
+  viewer_level: 'what each outside viewer may see, owner only, off until TABLE_ON_viewer_level (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   med_course: 'medicine course plans, off until TABLE_ON_med_course (1 Dec 2026); covered by tests/med-course-save.test.js',
   finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
