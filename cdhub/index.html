@@ -6778,7 +6778,7 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
  var gone=function(){ if(live){ var i=SINK_LIVE.indexOf(live); if(i>=0) SINK_LIVE.splice(i,1); } };
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
-   function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'Could not reach the save script. Nothing is known to be saved: check your connection and try again.'}; }); }
+   function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'Could not reach the save script. Nothing is known to be saved: check your connection and try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026: the owner's round showed "Could not reach the save script" for most rooms, yet the
    script ran every save that reached it without an error. The others waited their turn behind 13-99 s saves and were
@@ -6868,10 +6868,15 @@ function hubUnknownAction(id,j){ if(!(j&&!j.ok&&j.code==='BAD_REQUEST'&&/unknown
    stays kept, is never sent again blindly, and before the next try is looked up in the records (kept-check.js). */
 function hubCheckFirst(id){ var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id&&!x.checkFirst){ x.checkFirst=true; x.unsure=true; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } }
 /* WHY IT WAITS (R4): the last answer for a kept entry, in plain words on the bar. */
-var HUB_WHY_WORDS={signin:'Sign in again',busy:'Busy, retrying',signal:'No signal',update:'Waiting for update'};
+/* HONEST WHY (the owner 4 Dec 2026: 17 daily checks said "No signal" for 6 minutes while other saves got through).
+   "No signal" is only a request that could not leave the phone. A request the phone gave up waiting for is a slow
+   script; an answer that is not the script's (Google's error page) is a script error. */
+var HUB_WHY_WORDS={signin:'Sign in again',busy:'Busy, retrying',signal:'No signal',slow:'No answer yet: the save script is slow',script:'Save script error, retrying',update:'Waiting for update'};
 function hubWhyOf(j){ var c=(j&&j.code)||'NETWORK';
  if(HUB_SIGN_IN[c]) return 'signin';
  if(c==='BUSY') return 'busy';
+ if(c==='BAD_ANSWER') return 'script';
+ if(c==='NETWORK'&&j&&j.timeout&&navigator.onLine!==false) return 'slow';
  if(c==='NETWORK'||c==='TIMEOUT'||c==='UNREACHABLE'||c==='BAD_ANSWER'||c==='GOOGLE_UNREACHABLE'||c==='FOLDER_UNREACHABLE') return 'signal';
  return 'update'; }
 function hubNote(id,j){ var a=hubList(HUB_BOX), why=hubWhyOf(j), n=0;
@@ -7002,7 +7007,12 @@ function hubLetGo(){ var r=hubFlushRun; if(!r) return; hubFlushRun=null; hubFlus
 /* The save address and the sign-in check before a send: never more than 20 s (a Drive read with no answer held every send). */
 function hubGateLimited(){ var t; return Promise.race([sinkGate(),new Promise(function(r){ t=setTimeout(function(){ r({ok:false,code:'NETWORK'}); },20000); })]).then(function(g){ clearTimeout(t); return g; }); }
 /* Kept entries are tried every 30 s while the page is shown, besides on open, signal back and page shown again. */
-function hubTick(){ if(document.hidden||hubStop||!hubList(HUB_BOX).length) return; if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); }
+/* THE WAIT IS REAL (4 Dec 2026: "waiting under a minute" stayed for 6 minutes while a send was under way: nothing redrew
+   the line). Every 30 s the age on the line is worked out again, sending or not; only that text changes. */
+function hubAgeRefresh(){ var el=document.querySelector('#hub-outbox [data-outbox-what]'); if(!el) return; var now=Date.now();
+ var fresh=hubList(HUB_BOX).filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; }); if(fresh.length) el.textContent=hubWhatWaits(fresh,now); }
+setInterval(hubAgeRefresh,30000);
+function hubTick(){ hubAgeRefresh(); if(document.hidden||hubStop||!hubList(HUB_BOX).length) return; if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); }
 setInterval(hubTick,30000);
 document.addEventListener('visibilitychange',function(){ if(document.hidden) hubHiddenAt=Date.now(); });
 /* The line at the top of every page: what this phone still holds to send, and anything the records refused. Fewest words. */
@@ -7214,10 +7224,11 @@ async function sinkSend(body){
  }catch(e){ if(!held) return hubNotKept({code:'NETWORK',requestId:rid}); hubRetry(60000); return {ok:false,code:'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; }
  finally{ delete hubInFlight[rid]; }
 }
-/* ONE LIST SAVE FOR MANY ITEMS (3 Dec 2026, the owner: "All done today" on Daily records). Each item is kept on this
-   phone first, as a single save is, then all go as ONE add_many request (not SINK_MANY_MAX chunks; the script takes up to
-   200). Each item keeps its own request id and gets its own answer. No answer, or a refusal of the whole list: nothing is
-   marked done, and the outbox keeps every item to send again. Returns one answer per item, in order. */
+/* ONE TAP, LISTS OF 6 (3 Dec 2026, the owner: "All done today" on Daily records). Each item is kept on this phone first,
+   as a single save is, then they go as add_many lists of at most SINK_MANY_MAX (6), one after another. 4 Dec 2026: one
+   list of 17 held the save lane for up to 6 minutes (the phone waits 150 s + 12 s an item, near the script's own
+   6-minute limit) and nothing landed; lists of 6 each answer well inside it, and what one list saves stays saved if a
+   later one has no answer. Each item keeps its own request id and gets its own answer. Returns one answer per item. */
 async function sinkSendMany(bodies){
  bodies.forEach(stripAuthBody);
  if(DEMO) return bodies.map(function(){ return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'}; });
@@ -7229,14 +7240,17 @@ async function sinkSendMany(bodies){
  if(!g.ok) return bodies.map(function(){ return g; });
  var held=bodies.map(function(b){ return hubKeep(b); });
  bodies.forEach(function(b){ hubInFlight[b.request_id]=1; });
- var many={v:1,request_id:sinkRid(),code:g.code||'',action:'add_many',items:bodies.map(function(b){ var it={request_id:b.request_id,table:b.table,fields:b.fields}; if(b.action&&b.action!=='add') it.action=b.action; return it; })};
- if(g.google) many.google_token=g.google;
- var auth=(g.code||'')+'|'+(g.google||''), j;
- try{ j=await sinkFetch(many,g.url); }catch(e){ j={ok:false,code:'NETWORK'}; }
- try{
-  var by={}; if(j&&j.ok&&j.result&&Array.isArray(j.result.items)) j.result.items.forEach(function(x){ if(x&&x.request_id) by[x.request_id]=x; });
+ var auth=(g.code||'')+'|'+(g.google||''), lists=[], by={}, whole={};
+ for(var c=0;c<bodies.length;c+=SINK_MANY_MAX) lists.push(bodies.slice(c,c+SINK_MANY_MAX));
+ for(var li=0;li<lists.length;li++){ var part=lists[li], j;
+  var many={v:1,request_id:sinkRid(),code:g.code||'',action:'add_many',items:part.map(function(b){ var it={request_id:b.request_id,table:b.table,fields:b.fields}; if(b.action&&b.action!=='add') it.action=b.action; return it; })};
+  if(g.google) many.google_token=g.google;
+  try{ j=await sinkFetch(many,g.url); }catch(e){ j={ok:false,code:'NETWORK'}; }
+  if(j&&j.ok&&j.result&&Array.isArray(j.result.items)) j.result.items.forEach(function(x){ if(x&&x.request_id) by[x.request_id]=x; });
   if(j&&j.ok&&g.code) keepStaffCode(g.code); if(j&&j.ok) keepSaveUrl(g.url);
-  return bodies.map(function(b,i){ var rid=b.request_id, x=by[rid];
+  part.forEach(function(b){ whole[b.request_id]=j; }); }
+ try{
+  return bodies.map(function(b,i){ var rid=b.request_id, x=by[rid], j=whole[rid];
    var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields}):(j||{ok:false,code:'NETWORK'});
    a=hubAnswer(rid,a); hubUnsure(rid,a);
    var settled=hubSettle(rid,a,auth);

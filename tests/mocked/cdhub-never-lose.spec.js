@@ -999,3 +999,49 @@ test('Send on old readings when the records cannot be looked up says so, and sen
   expect(sent.filter((b) => b.action === 'add' || b.action === 'add_many')).toHaveLength(0);
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox')))).toHaveLength(1);
 });
+
+// 4 Dec 2026 (the owner's phone 05:18-05:24: 17 daily checks said "waiting under a minute" for 6 minutes, and "No signal"
+// while other saves got through). The age on the line is worked out again every 30 s even while a send is under way, and
+// the why says what really happened: no answer in time is a slow script, a page that is not the script's is a script error.
+test('the waiting time on the line keeps counting while a send is under way @regression @live', async ({ page }) => {
+  await page.route(SINK, () => {});   // the script never answers
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate(([url, a]) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    window.hubRetry = () => {};
+    a.at = new Date(Date.now() - 4 * 60000 - 5000).toISOString();   // pressed 4 minutes ago
+    localStorage.setItem('cdhub.outbox', JSON.stringify([a]));
+  }, [SINK, KEPT('cd-wait-000001', { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-pretend', outcome: 'ok' } })]);
+  await expect.poll(() => page.evaluate(() => hubCanSend())).toBe(true);
+  await page.evaluate(() => { hubFlush(); hubBoxDraw(); });   // under way, never answered
+  const what = page.locator('#hub-outbox [data-outbox-what]');
+  await expect(what).toContainText('waiting 4 min');
+  // ten minutes on: the kept entry is now 14 minutes old
+  await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('cdhub.outbox')); a[0].at = new Date(Date.now() - 14 * 60000).toISOString(); localStorage.setItem('cdhub.outbox', JSON.stringify(a)); hubTick(); });
+  await expect(what).toContainText('waiting 14 min');
+});
+
+test('a save script that answers too late says the script is slow, and one that answers with an error page says so, not "No signal" @regression @live', async ({ page }) => {
+  let mode = 'hang';
+  await page.route(SINK, async (route) => {
+    if (mode === 'hang') return;   // no answer: the phone gives up after its wait
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Pretend error page</body></html>' });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate(([url, a]) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    window.hubRetry = () => {};
+    SINK_WAIT_BASE = 300;   // the phone's wait, short for the test
+    localStorage.setItem('cdhub.outbox', JSON.stringify([a]));
+  }, [SINK, KEPT('cd-slow-000001', { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-pretend', outcome: 'ok' } })]);
+  await expect.poll(() => page.evaluate(() => hubCanSend())).toBe(true);
+  const why = page.locator('#hub-outbox [data-outbox-why-waits]');
+  await page.evaluate(() => hubFlush());
+  await expect(why).toHaveText('No answer yet: the save script is slow');
+  mode = 'html';
+  await page.evaluate(() => hubFlush());
+  await expect(why).toHaveText('Save script error, retrying');
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox')))).toHaveLength(1);   // still kept
+});

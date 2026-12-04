@@ -97,3 +97,16 @@ test('All done today leaves out a dog already wormed today on the dog card: a pa
   expect(r.before.length).toBeGreaterThanOrEqual(2);
   expect(r.after).toEqual(r.before.slice(1));   // the wormed dog drops out; the others are still to do
 });
+
+// 4 Dec 2026 (the owner's phone: All done today for 17 items went as one list; the phone waits up to 6 minutes for it, near
+// the script's own limit, the save lane held nothing else meanwhile, and nothing landed). Lists of 6, one after another.
+test('All done today for many items goes as lists of at most 6, one after another, and every item gets its own answer @regression @live', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const ans = await page.evaluate(() => sinkSendMany(Array.from({ length: 17 }, (_, i) => ({ table: 'check_log', action: 'add', fields: { check_type_id: 'j2', subject_id: 'sub-pretend-' + i, outcome: 'ok', how_recorded: 'site_tap' } }))));
+  expect(sent.map((b) => b.action)).toEqual(['add_many', 'add_many', 'add_many']);
+  expect(sent.map((b) => b.items.length)).toEqual([6, 6, 5]);
+  expect(new Set(sent.flatMap((b) => b.items.map((x) => x.request_id))).size).toBe(17);
+  expect(ans).toHaveLength(17);
+  expect(ans.every((a) => a.ok)).toBe(true);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(0);
+});

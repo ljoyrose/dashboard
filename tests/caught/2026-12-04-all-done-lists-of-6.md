@@ -1,0 +1,1 @@
+| 4 Dec 2026 | All done today for 17 items went as one list the phone waited up to 6 minutes for, and nothing landed | "All done today for many items goes as lists of at most 6, one after another" (tests/mocked/cdhub-jobcal-all-done.spec.js) |
