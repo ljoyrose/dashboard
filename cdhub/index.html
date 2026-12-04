@@ -710,6 +710,10 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
 .ddue .btn,.ddue input,.djobs .btn,.djobs .ddue-in input,.job-amt{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input,.djobs .ddue-in input,.job-amt{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
+/* SOP card list (4 Dec 2026): 44px rows and 8px gaps on every screen; the status sits beside the button */
+.sop-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sop-bar .find{min-height:44px;flex:1 1 10em;min-width:0}
+.sop-ticks{display:flex;flex-direction:column;gap:8px;margin:8px 0}.sop-ticks>.dcs-row{min-height:44px;gap:8px}.sop-ticks>label.dcs-row{cursor:pointer}
+.sop-ticks>[hidden]{display:none}.sop-done{color:var(--muted)}.sop-msg{flex:1 1 12em;min-width:0}
 .job-amt-row .job-amt{width:8em;min-height:44px}.job-amt-row label{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .ddue-msg{margin:4px 0 0}.ddue-msg:empty{display:none}
 @media print{.ddue .ddue-act,.ddue-msg{display:none!important}}
@@ -7935,8 +7939,9 @@ async function sopRecord(btn){
  btn.disabled=true;
  var sent=await sendPlans('sop:'+key, plan.plans, msg);
  drawSops();
+ /* the card is drawn again: the result goes beside the new button, a good save too (4 Dec 2026: "Saving…" with no ✓ after) */
  var again=document.querySelector('[data-sop-record="'+CSS.escape(key)+'"] [data-sop-msg]');
- if(again&&(!sent.ok||skip)) again.innerHTML=saveHtml(sent.message)+(skip?' <span data-skipped>'+esc(skip)+'</span>':'');
+ if(again) again.innerHTML=saveHtml(sent.message)+(skip?' <span data-skipped>'+esc(skip)+'</span>':'');
  hubDonePhoto(document.querySelector('[data-sop-record="'+CSS.escape(key)+'"]'), key, sent.ids, day, 'check_log', key);
 }
 /* Checked today: an SOP with no check in force. The first time also adds the check_type row, then one check_log. */
@@ -8001,9 +8006,28 @@ document.addEventListener('click',function(ev){
  var b=ev.target.closest&&ev.target.closest('[data-job-done]');
  if(b&&!b.disabled) jobDone(b);
 });
+/* SOP card list controls (owner 4 Dec 2026): Select all and Clear act on the rows shown (Find narrows them); the count
+   line says how many are ticked and how many are already done. A changed tick starts a new save (SAVE_MEM). */
+function sopCount(box){ var c=box&&box.querySelector('[data-sop-count]'); if(!c) return;
+ var t=box.querySelectorAll('[data-sop-tick]:checked').length, d=box.querySelectorAll('[data-sop-was]').length, n=box.querySelectorAll('[data-sop-tick]').length+d;
+ c.textContent=BLDJobsView.countText(t,d,n); }
+document.addEventListener('click',function(ev){
+ var b=ev.target.closest&&ev.target.closest('[data-sop-all],[data-sop-clear]'); if(!b) return;
+ var box=b.closest('[data-sop-record]'); if(!box) return;
+ var on=b.hasAttribute('data-sop-all');
+ Array.prototype.forEach.call(box.querySelectorAll('[data-sop-tick]'),function(el){ var r=el.closest('[data-sop-row]'); if(on&&r&&r.hidden) return; el.checked=on; });
+ delete SAVE_MEM['sop:'+(b.getAttribute('data-sop-all')||b.getAttribute('data-sop-clear')||'')];
+ sopCount(box);
+});
+document.addEventListener('input',function(ev){
+ var f=ev.target.closest&&ev.target.closest('[data-sop-find]'); if(!f) return;
+ var box=f.closest('[data-sop-record]'), q=f.value.trim().toLowerCase(); if(!box) return;
+ Array.prototype.forEach.call(box.querySelectorAll('[data-sop-row]'),function(r){ r.hidden=!!q&&r.textContent.toLowerCase().indexOf(q)<0; });
+});
 document.addEventListener('change',function(ev){
  var el=ev.target;
  if(!el||!el.getAttribute) return;
+ if(el.hasAttribute('data-sop-tick')) sopCount(el.closest('[data-sop-record]'));
  var job=el.getAttribute('data-job-day')||el.getAttribute('data-job-tick')||'';
  var sop=el.getAttribute('data-sop-day')||el.getAttribute('data-sop-tick')||'';
  if(job) delete SAVE_MEM['job:'+job];

@@ -495,12 +495,13 @@
   function dogIndex(v) {
     var logs = withDoses(v);
     if (DIDX.logs === logs && DIDX.n === logs.length && DIDX.types === v.types) return DIDX.out;
-    var keyOf = {}, label = {}, every = {}, round = {}, group = {}, since = {}, replaced = {}, dogs = {}, any = {}, site = {}, rowOf = {};
+    var keyOf = {}, label = {}, every = {}, round = {}, group = {}, since = {}, replaced = {}, dogs = {}, any = {}, site = {}, rowOf = {}, tgt = {}, incl = {};
     (v.types || []).forEach(function (t) {
       if (!t || !t.id) return;
       var k = Due.canonKey(t.type_key || t.id); if (NOTE_TYPES[k]) return;
       keyOf[t.id] = k; rowOf[t.id] = t; if (Due.isRound(t.type_key)) round[k] = 1;
-      if (!since[k] || String(t.effective_from || '') >= since[k]) { since[k] = String(t.effective_from || ''); label[k] = t.label || t.type_key || 'Check'; every[k] = Due.everyDays(t.every_days); group[k] = String(t.group || '').trim(); }
+      if (!since[k] || String(t.effective_from || '') >= since[k]) { since[k] = String(t.effective_from || ''); label[k] = t.label || t.type_key || 'Check'; every[k] = Due.everyDays(t.every_days); group[k] = String(t.group || '').trim();
+        tgt[k] = String(t.target || ''); incl[k] = String(t.includes || '').split('|').map(function (x) { return Due.canonKey(x.trim()); }).filter(Boolean); }
     });
     logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
     logs.forEach(function (l) {
@@ -512,7 +513,7 @@
       var inc = Due.includesOn ? Due.includesOn(v.types, rowOf[l.check_type_id], d).map(Due.canonKey).filter(function (x) { return x && x !== k && !NOTE_TYPES[x]; }) : [];
       if (inc.length && SKIP[l.outcome]) inc = [];
       inc.forEach(function (x) { (any[x] = any[x] || {})[d] = 1; });
-      if (inc.length && Due.siteWide(l) && String((rowOf[l.check_type_id] || {}).target || '') === 'none') { inc.forEach(function (x) { (site[x] = site[x] || {})[d] = 1; }); return; }
+      if (inc.length && Due.siteWide(l) && String((rowOf[l.check_type_id] || {}).target || '') === 'none') { inc.forEach(function (x) { (site[x] = site[x] || {})[d] = k; }); return; }
       var ex = {}, line = { by: Plain.plain(l.taken_by || ''), at: l.happened_at || l.taken_at || '', note: Show.human(l.note) };
       String(l.exceptions || '').split('|').forEach(function (p) {
         var b = String(p).split(':'), id = String(b[0] || '').trim();
@@ -523,7 +524,7 @@
       function cover(id, word, e) {
         inc.forEach(function (x) {
           var c = slot(id, x);
-          if (word === 'not_here') c.away[d] = 1; else if (!e || word === 'concern') c.days[d] = 1;
+          if (word === 'not_here') c.away[d] = 1; else if (!e || word === 'concern') { c.days[d] = 1; (c.via = c.via || {})[d] = k; }
           (c.lines[d] = c.lines[d] || []).push({ by: line.by, at: line.at, note: '', word: word ? (NOTE_WORD[word] || word.replace(/_/g, ' ')) : '' });
           if (!c.first || d < c.first) c.first = d;
           if (d > c.last) c.last = d;
@@ -534,9 +535,9 @@
       function mark(id, own) {
         id = String(id || '').trim(); if (!id) return;
         var s = slot(id), e = ex[id], word = e ? e.word : (own && SKIP[l.outcome] ? l.outcome : own && l.outcome === 'concern' ? 'concern' : '');
-        if (word === 'concern') { s.days[d] = 1; s.flag[d] = 1; }
+        if (word === 'concern') { s.days[d] = 1; s.flag[d] = 1; (s.own = s.own || {})[d] = 1; }
         else if (word === 'not_here') s.away[d] = 1;
-        else if (!e && !(own && SKIP[l.outcome])) s.days[d] = 1;
+        else if (!e && !(own && SKIP[l.outcome])) { s.days[d] = 1; (s.own = s.own || {})[d] = 1; }
         if (word) s.notes.push({ key: k, iso: d, at: line.at, word: NOTE_WORD[word] || word.replace(/_/g, ' '), text: e ? e.text : line.note, by: line.by });
         (s.lines[d] = s.lines[d] || []).push({ by: line.by, at: line.at, note: e ? e.text : line.note, word: word ? (NOTE_WORD[word] || word.replace(/_/g, ' ')) : '' });
         if (!s.first || d < s.first) s.first = d;
@@ -548,7 +549,7 @@
       Object.keys(ex).forEach(function (id) { if (!seen[id]) { seen[id] = 1; mark(id, false); } });
       if (l.subject_id && !seen[l.subject_id]) mark(l.subject_id, true);
     });
-    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, site: site, label: label, every: every, round: round, group: group } };
+    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, site: site, label: label, every: every, round: round, group: group, tgt: tgt, incl: incl } };
     return DIDX.out;
   }
   function addDays(iso, n) { var t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
@@ -561,10 +562,10 @@
     var mine = ix.dogs[dogId] || {}, out = {}, away = {}, from = realDay((v.since || {})[dogId]);
     Object.keys(mine).forEach(function (k) { out[k] = mine[k]; Object.keys(mine[k].away).forEach(function (d) { away[d] = 1; }); });
     Object.keys(ix.site || {}).forEach(function (k) {
-      var s0 = mine[k], s = { days: Object.assign({}, s0 && s0.days), away: s0 ? s0.away : {}, flag: s0 ? s0.flag : {}, lines: s0 ? s0.lines : {}, notes: s0 ? s0.notes : [], first: s0 ? s0.first : '', last: s0 ? s0.last : '' }, n = 0;
+      var s0 = mine[k], s = { days: Object.assign({}, s0 && s0.days), via: Object.assign({}, s0 && s0.via), own: s0 ? s0.own || {} : {}, away: s0 ? s0.away : {}, flag: s0 ? s0.flag : {}, lines: s0 ? s0.lines : {}, notes: s0 ? s0.notes : [], first: s0 ? s0.first : '', last: s0 ? s0.last : '' }, n = 0;
       Object.keys(ix.site[k]).forEach(function (d) {
         if (away[d] || (from && d < from) || d > v.today) return;
-        s.days[d] = 1; n++;
+        s.days[d] = 1; if (!s.own[d]) s.via[d] = ix.site[k][d]; n++;
         if (!s.first || d < s.first) s.first = d;
         if (d > s.last) s.last = d;
       });
@@ -595,6 +596,9 @@
     var ix = dogIndex(v), mine = dogSlots(ix, v, dogId), today = v.today, out = [], asNeeded = [];
     Object.keys(mine).forEach(function (k) {
       if (ix.every[k] > 1) return;
+      /* 4 Dec 2026 (the owner): an all-dogs job that covers this dog's own daily line is not a second line; the line says it
+         was done via the all-dogs job. With no per-dog line to cover (a health check), the all-dogs line stays. */
+      if ((ix.tgt || {})[k] === 'none' && ((ix.incl || {})[k] || []).some(function (x) { return x !== k && mine[x]; })) return;
       if (ix.every[k] !== 1 && !ix.round[k]) { if (mine[k].last) asNeeded.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', last: mine[k].last }); return; }
       var s = mine[k], from = s.first > addDays(today, -29) ? s.first : addDays(today, -29), done = 0, of = 0, away = 0, lastMissed = '';
       for (var iso = from; iso <= today; iso = addDays(iso, 1)) {
@@ -611,7 +615,8 @@
       Object.keys(s.flag).forEach(function (iso) { if (iso >= y0 && iso <= today) yearN++; });
       s.notes.forEach(function (n) { if (n.word === 'concern' && n.iso >= c30 && n.iso <= today && (!concern || n.iso > concern.iso || (n.iso === concern.iso && String(n.at) > String(concern.at)))) concern = { iso: n.iso, text: n.text || '', at: n.at }; });
       if (concern) delete concern.at;
-      out.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', today: !!s.days[today], done: done, of: of, away: away, lastMissed: lastMissed, last: s.last,
+      var viaK = s.via && s.via[today] && !(s.own && s.own[today]) ? s.via[today] : '';
+      out.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', today: !!s.days[today], via: viaK ? (ix.label[viaK] || viaK) : '', done: done, of: of, away: away, lastMissed: lastMissed, last: s.last,
         strip: strip, concern: concern, concernsYear: yearN });
     });
     var byLabel = function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; };
