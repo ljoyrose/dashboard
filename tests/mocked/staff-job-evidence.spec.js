@@ -91,3 +91,29 @@ test('Staff jobs: with no signal the Done and its photos wait on the phone, and 
   const savedId = 'clg-' + (sent.lastIndexOf(adds[adds.length - 1]) + 1);
   did(sent, 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: savedId, role: 'evidence' }));
 });
+
+test('Staff jobs: photos for a Done that waits for approval stay on the phone and join the record once it is approved @regression', async ({ page }) => {
+  await page.clock.install();
+  const sent = [], approved = { rows: [] };
+  await page.route(SCRIPT, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'queue' }] } });
+    const b = JSON.parse(route.request().postData());
+    if (String(b.action).indexOf('read') === 0) return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: b.table === 'check_log' ? approved.rows : (TABLES[b.table] || []), tables: TABLES } } });
+    sent.push(b);
+    if (b.action === 'file_add') return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'fil-q' } } });
+    if (b.action === 'link_add') return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'lnk-q' } } });
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'queued', id: 'clg-q', pending_id: 'pnd-1', at: new Date().toISOString() } } });
+  });
+  await page.addInitScript(([c, u]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKE-CODE-1', SCRIPT]);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-job="groom"]');
+  await card.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  await expect(page.locator('body')).toContainText('2 photos kept on this phone: they join the record once the owner approves it.');
+  await page.clock.runFor(30 * 60000);                                                // not approved yet: nothing sent, nothing dropped
+  expect(did(sent, 'file_add')).toHaveLength(0);
+  approved.rows = [{ id: 'clg-q', check_type_id: 'cty-groom', subject_id: 'dog-1', outcome: 'ok' }];   // the owner approves
+  // each photo looks again every 10 minutes: move the clock a minute at a time until both have joined
+  await expect.poll(async () => { await page.clock.runFor(60000); return did(sent, 'link_add').length; }, { timeout: 30000, intervals: [100] }).toBe(2);
+  did(sent, 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-q', role: 'evidence' }));
+});
