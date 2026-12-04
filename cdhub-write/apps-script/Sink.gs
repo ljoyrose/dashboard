@@ -345,6 +345,14 @@ function sinkSpecFor_(req, who) {
  * for 6 hours like a single save, so any later resend of one item gets its first answer). One item refused does not stop
  * the rest. Returns {items:[{request_id, ok, result} or {request_id, ok:false, code, message, fields}]} in the order sent.
  */
+/** The saved-request notes for a list, in one cache trip (each key 'rid:' + id). If the batch read fails, each id is
+ *  read on its own, as before: a resend must still be found. */
+function sinkRidGetAll_(cache, rids) {
+  var keys = rids.map(function (r) { return 'rid:' + r; });
+  if (!keys.length) return {};
+  try { return cache.getAll(keys) || {}; }
+  catch (e) { var o = {}; keys.forEach(function (k) { var v = cache.get(k); if (v) o[k] = v; }); return o; }
+}
 function sinkHandleMany_(req, now, nowMs) {
   var items = req.items;
   if (!Array.isArray(items) || !items.length || items.length > BLD.LIMITS.MAX_BATCH_ITEMS) {
@@ -355,13 +363,24 @@ function sinkHandleMany_(req, now, nowMs) {
   timing_('sign_in', Date.now() - tAuth);
   if (who.role === ROLE_INSPECTOR) throw err_('NOT_ALLOWED', 'An inspector link can only look. It cannot save anything.');
   var cache = CacheService.getScriptCache(), out = [], todo = [], manyTables = [];
+  // 4 Dec 2026 (drill: 0.2-0.4 s of work per item; two single cache trips per item): the saved-request check is one
+  // getAll before the lock and one inside it. An id sent twice in one list is answered from its first item (repeat),
+  // never processed twice.
+  var valid = [], firstOf = {}, follow = {};
   items.forEach(function (it, i) {
     var rid = String((it && it.request_id) || '');
     if (!it || typeof it !== 'object' || !/^[A-Za-z0-9_\-]{8,64}$/.test(rid)) { out[i] = { request_id: rid, ok: false, code: 'BAD_REQUEST', message: 'The entry had no valid reference.' }; return; }
-    var known = cache.get('rid:' + rid);
+    if (Object.prototype.hasOwnProperty.call(firstOf, rid)) { follow[i] = firstOf[rid]; return; }
+    firstOf[rid] = i; valid.push(i);
+  });
+  var tRid = Date.now();
+  var knownPre = sinkRidGetAll_(cache, valid.map(function (i) { return String(items[i].request_id); }));
+  valid.forEach(function (i) {
+    var rid = String(items[i].request_id), known = knownPre['rid:' + rid];
     if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
     todo.push(i);
   });
+  timing_('rid_check', Date.now() - tRid);
   // read before the lock for each table this list saves to (sinkPrefetch_), at most once per table
   var pre = {};
   todo.forEach(function (i) {
@@ -407,10 +426,13 @@ function sinkHandleMany_(req, now, nowMs) {
       var tailWanted = fast && !!spec.dupTimeCol && !lateSlot_(spec, one.fields, nowMs);
       return held.read.fast === fast && held.read.tailWanted === tailWanted;
     }
+    var tRidIn = Date.now();
+    var knownIn = sinkRidGetAll_(cache, todo.map(function (i) { return String(items[i].request_id); }));   // saved by another save while this one waited
+    timing_('rid_check', Date.now() - tRidIn);
     todo.forEach(function (i) {
       var it = items[i], rid = String(it.request_id);
       try {
-        var known = cache.get('rid:' + rid);
+        var known = knownIn['rid:' + rid];
         if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
         // 29 Nov 2026 (the owner's daily records import, one whole-site save per row at 17-37 s each): an item may be a
         // whole-site tap (add_site) too. It is checked and written exactly as a single add_site, on its own (never staged),
@@ -418,7 +440,9 @@ function sinkHandleMany_(req, now, nowMs) {
         var act = it.action === 'add_site' ? 'add_site' : 'add';
         var one = { v: 1, request_id: rid, action: act, table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
         if (act === 'add' && it.values && typeof it.values === 'object') one.values = it.values;   // a check's form answers go with their item (22 Nov 2026)
+        var tSpec = Date.now();
         var spec = sinkSpecFor_(one, who);
+        timing_('item_spec', Date.now() - tSpec);
         if (spec && spec.key && manyTables.indexOf(spec.key) < 0) manyTables.push(spec.key);
         if (act === 'add_site') {
           if (held.defer.length) flushStaged_();
@@ -447,6 +471,11 @@ function sinkHandleMany_(req, now, nowMs) {
     flushStaged_();
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn ? tIn - tLock : 0); timing_('work', tIn ? Date.now() - tIn : 0);
+  Object.keys(follow).forEach(function (k) {   // the same id again in this list: the first item's answer, as a repeat
+    var o = out[follow[k]], rid = String(items[k].request_id);
+    if (o && o.ok) { var a = JSON.parse(JSON.stringify(o.result || {})); a.repeat = true; out[k] = { request_id: rid, ok: true, result: a }; }
+    else { var b = JSON.parse(JSON.stringify(o || { ok: false, code: 'BAD_REQUEST', message: 'The entry had no valid reference.' })); b.request_id = rid; out[k] = b; }
+  });
   if (todo.some(function (i) { return items[i] && items[i].table === 'occupancy'; })) tempYoungestForget_(todayLondon_(now));   // room moves: count again
   // 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many' and no write, so nobody could tell which table or how
   // long the one append took): the list keeps table 'add_many' and also names the tables its items went to.
