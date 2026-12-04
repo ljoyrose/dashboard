@@ -99,7 +99,7 @@ function areaCard(c, d, id, x) {
   var acc = BLDCapacity.accessOn(x.access, id, day);
   var r = BLDCapacity.spaceNeed({ m2: row.area_value, unit: row.area_unit_id, space: BLDCapacity.spaceRules(x.rules, day), access: acc, dogs: rows });
   var m2 = function (v) { return v == null ? '' : String(Math.round(v * 100) / 100) + ' m²'; };
-  var verdict = r.status === 'ok' ? 'OK' : r.status === 'over' ? 'Over' : 'Not known: ' + r.why;
+  var verdict = r.status === 'ok' ? 'OK' : r.status === 'over' ? 'Over' : /^no space rule for /.test(r.why || '') ? 'No space rule set for this mix.' : 'Not known: ' + r.why;
   return c.h('div', { class: 'card', 'data-where-area': id, 'data-status': r.status }, [
     c.h('div', { class: 'nm', text: area.label }),
     c.h('p', { class: 'sub', 'data-k': 'space', text: 'Floor ' + (m2(r.floor_m2) || 'not set') + ' · Needed ' + (r.need_m2 != null ? m2(r.need_m2) : 'not known') + ' · ' + verdict }),

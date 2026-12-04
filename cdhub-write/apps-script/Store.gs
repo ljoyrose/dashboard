@@ -886,6 +886,12 @@ function store_createEmpty_(title, header) {
  * Drive shows it, and never more than 2 minutes late. Returns { records } or null when the file does not exist.
  * A list too big to remember (over about 90 KB) is read every time, as before.
  */
+// KEPT AS LONG AS THE WARM-UP KEEPS IT (4 Dec 2026, overseer yes; live: the hourly warm-up re-read 18 of 30 lists, 139.6 s,
+// because every save wrote each lookup list's copy back with a 2-minute life, so by the next warm-up they had all gone, and
+// the next save after that read the list again). A list's copy is checked against the file's change time on every use and
+// any write by this script clears it at once, so a longer life changes nothing anyone sees. The check settings keep their
+// own 10 minutes (store_readSetting_).
+var SMALL_KEEP_S_ = 21600;
 function store_readSmall_(title, keepSec) {
   var file = store_findOne_(title);
   if (!file) return null;
@@ -905,7 +911,7 @@ function store_readSmall_(title, keepSec) {
   var r = store_readOnce_(title, false);
   if (!r) return null;
   if (cache && at) {
-    try { var text = JSON.stringify({ at: at, records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || 120); }
+    try { var text = JSON.stringify({ at: at, records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || SMALL_KEEP_S_); }
     catch (e) { /* remembering is only a speed-up */ }
   }
   return { records: r.records };

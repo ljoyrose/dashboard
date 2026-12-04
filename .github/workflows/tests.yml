@@ -42,6 +42,10 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false # every shard finishes, so the merged report lists every failure
+      # 4 Dec 2026: a pull request holds at most 4 runners at once; the nightly run keeps all 8. The account has about 20
+      # hosted runners in total, and uncapped PR runs (8 shards each) left the main-branch publish gate waiting up to 49 min
+      # for a runner while its shards run only 13-23 min. Every shard still runs; a PR run just takes about two waves.
+      max-parallel: ${{ github.event_name == 'pull_request' && 4 || 8 }}
       matrix:
         include:
           # rest: every spec but the click-crawl, desktop and phone. crawl: tests/mocked/cdhub-crawl.spec.js only.
