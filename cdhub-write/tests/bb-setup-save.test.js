@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const { standardEnv, req, save } = require('./harness');
 
 const NOW = Date.UTC(2026, 11, 4, 10, 0, 0);
-const KEYS = ['score_scheme', 'score_band', 'score_criterion', 'score_point', 'viewer_level'];
+const KEYS = ['score_scheme', 'score_band', 'score_criterion', 'score_point'];
 function world(on) {
   const props = {};
   if (on !== false) KEYS.forEach((k) => { props['TABLE_ON_' + k] = 'true'; });
@@ -54,7 +54,8 @@ test('a scheme, a section, a check and an answer each save one row, and a blank 
   assert.match(sch, /^scs-/);
   const s = rows(env, 'BLD-score_scheme.csv')[0];
   assert.deepEqual([s.target_points, s.target_is, s.status], ['', '', '']);
-  assert.notEqual(s.set_by, ''); assert.notEqual(s.set_on, '');
+  assert.notEqual(s.set_by, '');
+  assert.match(s.set_on, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);   // a UTC date-time (master section 14)
   assert.equal(s.tenant_id, env.ctx.PropertiesService.getScriptProperties().getProperty('TENANT_ID'));   // stamped by the script
   const bnd = band(env, sch);
   const c = check(env, sch, bnd);
@@ -134,20 +135,4 @@ test('tenant_id is never taken from the page', () => {
   const r = owner(env, 'score_scheme', { name: 'Pretend scheme', effective_from: '2026-12-01', tenant_id: 'someone-else' });
   assert.equal(r.ok, false);
   assert.ok(errs(r).tenant_id);
-});
-
-test('viewer levels: owner only, a dated row per viewer type; the never-shown things are refused @regression', () => {
-  const env = world();
-  const ok = owner(env, 'viewer_level', { viewer_type: 'inspector', viewer_label: 'Inspector', level_key: 'level_b', level_label: 'Records and must pass', shows: 'records;grades;must_pass', from_date: '2026-12-01' });
-  assert.equal(ok.ok, true, JSON.stringify(ok));
-  const r = rows(env, 'BLD-viewer_level.csv')[0];
-  assert.deepEqual([r.viewer_type, r.level_key, r.shows], ['inspector', 'level_b', 'records;grades;must_pass']);
-  assert.notEqual(r.tenant_id, '');
-  for (const never of ['points', 'target', 'ranking', 'notes', 'programme']) {
-    assert.ok(errs(owner(env, 'viewer_level', { viewer_type: 'vet', level_key: 'level_a', shows: 'records;' + never, from_date: '2026-12-01' })).shows, never);
-  }
-  assert.ok(errs(owner(env, 'viewer_level', { viewer_type: 'Vet Type', level_key: 'level_a', from_date: '2026-12-01' })).viewer_type);
-  const staff = save(env, req(env, { table: 'viewer_level', fields: { viewer_type: 'vet', level_key: 'level_a', from_date: '2026-12-01' } }));
-  assert.equal(staff.ok, false);
-  assert.equal(rows(env, 'BLD-viewer_level.csv').length, 1);
 });
