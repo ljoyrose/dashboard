@@ -126,7 +126,7 @@ var AdminView = (function () {
   function ownerPage(v, label, section) {
     var u = ownerUrl();
     if (u) return '<a class="btn" href="' + v.esc(u + '?page=approve' + (section ? '&section=' + section : '')) + '" target="_blank" rel="noopener">' + (label || 'Open owner page') + '</a>';
-    return scriptUrl() ? '<span class="mut" data-owner-url-missing>Owner page link not set up yet. Add it in Settings.</span>'
+    return scriptUrl() ? '<span class="mut" data-owner-url-missing>Owner page link not set up yet. <button type="button" class="cb" data-go="admin/owner-url">Add it in Settings</button></span>'
       : '<span class="mut">No save address in this browser. <button type="button" class="cb" data-go="round">Set it up</button></span>';
   }
   function ownerUrlForm(v) {

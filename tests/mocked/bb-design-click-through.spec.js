@@ -265,7 +265,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
     test('Calendar: n due in the next 30 days, Due / Done / All with counts, pager, a tapped day and clearing it, a row opens that check', async ({ page }) => {
       await openBB(page, '#/breed/calendar');
       await expect(root(page).locator('h3')).toHaveText('Calendar');
-      await expect(root(page)).toContainText('2 due in the next 30 days');
+      await expect(page.locator('#bbRoot [data-bb-caljump="soon"] .cnt')).toHaveText('2');   // 4 Dec 2026: three counts, each a button
       const f = (k) => page.locator('#bbRoot [data-bb-cal="' + k + '"]');
       await expect(f('due')).toHaveAttribute('aria-pressed', 'true');
       const num = async (k) => Number((await f(k).locator('.cnt').textContent()).trim());
@@ -295,9 +295,8 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await page.getByRole('button', { name: 'Previous month' }).click();
       await expect(root(page)).toContainText('October 2026');
       await page.getByRole('button', { name: 'Next month' }).click();
-      // the undated: never recorded at all
-      await expect(root(page)).toContainText('No record yet');
-      await page.locator('#bbRoot details.bb-calnone > summary').click();
+      // the undated: never recorded at all, listed above the month and open
+      await expect(page.locator('#bbRoot details.bb-calnone > summary')).toContainText('No record');
       await expect(page.locator('#bbRoot details.bb-calnone .bb-calrow').first()).toBeVisible();
       await page.locator('#bbRoot .bb-calrow', { hasText: 'Test Dog Two, Eyes' }).click();
       await expect(page).toHaveURL(/#\/breed\/score\.sub-test-dog-2$/);
@@ -421,4 +420,52 @@ photoTest('the Breed Better list and Information show the dog card main photo, n
   await page.goto('cdhub/#/breed/score.sub-test-dog-1');
   await expect(page.locator('#bbRoot .bb-infobox img[data-photo-id]')).toHaveAttribute('data-photo-id', MAIN);
   await expect(page.locator('#bbRoot img[data-photo-id="' + OLD + '"]')).toHaveCount(0);
+});
+
+/* NO DEAD ENDS IN BREED BETTER (4 Dec 2026, the owner: Calendar said "0 due in the next 30 days" while Due said 220, and the
+   month had no dots). Each Calendar count is a button to its list, the lists sit above the month, and every count, filter
+   and row in Score, Evidence, Dogs, Calendar and More opens something or says none: the usability guard's dead rule. */
+const { usabilityInPage } = require('../support/usability-guard');
+test('Breed Better Calendar counts jump to their lists above the month, and no tab has a dead count @regression', async ({ page }) => {
+  await openBB(page, '#/breed/calendar');
+  const jumps = page.locator('#bbRoot [data-bb-caljump]');
+  await expect(jumps).toHaveText([/^Overdue \d+$/, /^No record \d+$/, /^Due in 30 days \d+$/]);
+  for (const k of ['overdue', 'missing', 'soon']) {
+    const b = page.locator('#bbRoot [data-bb-caljump="' + k + '"]');
+    const n = Number((await b.locator('.cnt').textContent()).trim());
+    expect(n, k).toBeGreaterThan(0);
+    await page.locator('#bbRoot details[data-bb-band="cal-' + k + '"] > summary').click();   // closed by hand: the count opens it again
+    await expect(page.locator('#bbRoot details[data-bb-band="cal-' + k + '"]')).not.toHaveAttribute('open', '');
+    await b.click();
+    const sec = page.locator('#bbRoot details[data-bb-band="cal-' + k + '"]');
+    await expect(sec).toHaveAttribute('open', '');
+    await expect(sec.locator('.bb-calrow')).toHaveCount(n);
+    await expect(sec.locator('.bb-calrow').first()).toBeInViewport();
+    await expect(sec.locator('h4.bb-caldog').first()).toBeVisible();
+  }
+  const listAbove = await page.evaluate(() => document.querySelector('#bbRoot .bb-calsec').compareDocumentPosition(document.querySelector('#bbRoot .bb-month')) & Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(listAbove).toBeTruthy();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await expect(root(page)).not.toContainText('Nothing here');
+  await expect(page.locator('#bbRoot .bb-callist')).toContainText('January 2027: none');
+  const U = usabilityInPage.toString();
+  for (const h of ['#/breed/score.sub-test-dog-2', '#/breed/evidence.sub-test-dog-2', '#/breed/dogs', '#/breed/calendar', '#/breed/more']) {
+    await page.goto('cdhub/' + h);
+    await expect(page.locator('#bbRoot nav.bb-tabs')).toBeVisible();
+    await page.evaluate(() => document.querySelectorAll('#bbRoot details').forEach((d) => { d.open = true; }));
+    const dead = (await page.evaluate(`(${U})('#bbRoot', {dead: true})`)).filter((o) => o.rule === 'dead').map((o) => o.el + ' "' + o.text + '"');
+    expect(dead, h).toEqual([]);
+    await expect(root(page), h).not.toContainText('Nothing here');
+    // "... in Settings" always opens Settings: never plain text
+    const settingsText = await page.evaluate(() => Array.from(document.querySelectorAll('#bbRoot *')).filter((e) => Array.from(e.childNodes).some((n) => n.nodeType === 3 && /in Settings/i.test(n.textContent)))
+      .filter((e) => !e.closest('a[href], button:not([disabled]), [data-go]')).map((e) => e.textContent.trim()));
+    expect(settingsText, h).toEqual([]);
+  }
+  // More > Inspector links with no owner page address: opens Settings at the owner page address box
+  await page.goto('cdhub/#/breed/more');
+  const ins = page.locator('#bbRoot [data-go="admin/owner-url"]', { hasText: 'Inspector links' });
+  await ins.click();
+  await expect(page).toHaveURL(/#\/admin/);   // Settings; the box itself is checked in cdhub-admin.spec.js (an owner world)
+  await expect(page.locator('#main h2')).toContainText('Settings');
 });

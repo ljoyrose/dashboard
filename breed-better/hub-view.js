@@ -892,7 +892,6 @@
     var esc = v.esc, today = v.today, month = state.month || today.slice(0, 7);
     var items = calItems(c, today), soon = addDays(today, 30), mode = CAL_IN[state.cal] ? state.cal : 'due';
     var n = calCounts(items);
-    var next30 = items.filter(function (x) { return x.kind === 'due' && x.date >= today && x.date <= soon; }).length;
     var mine = items.filter(function (x) { return CAL_IN[mode][x.kind]; });
     var y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
     var first = new Date(Date.UTC(y, m - 1, 1)), lead = (first.getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -910,22 +909,45 @@
     }
     var prev = addDays(month + '-01', -1).slice(0, 7), next = addDays(month + '-28', 7).slice(0, 7);
     var rows = mine.filter(function (x) { return x.date && (state.calDay ? x.date === state.calDay : x.date.slice(0, 7) === month); });
-    var undated = state.calDay ? [] : mine.filter(function (x) { return !x.date; });
     var row = function (x) {
       return '<button type="button" class="bb-dog bb-calrow" style="--v:var(' + CAL_COLOUR[x.kind] + ')"' + secAttrs(esc, x.id, x.band) + '><span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.dog) + ', ' + esc(x.check) + '</span>'
         + '<span class="bb-calw" style="color:var(' + CAL_COLOUR[x.kind] + ')">' + CAL_WORD[x.kind] + '</span></span>'
         + '<span class="bb-l2"><span>' + (x.date ? day(x.date) : 'No record yet') + '</span></span></span></button>';
     };
-    return '<h3 class="bb-h">Calendar</h3><p class="bb-pts">' + next30 + ' due in the next 30 days</p>'
+    /* DUE FIRST (4 Dec 2026, the owner: "0 due in the next 30 days" while the Due count said 220, and the month had no dots:
+       overdue items sat on past months and the never-recorded ones in a fold under the grid). Three counts, each a button to
+       its list; with Due (or All) on, the lists come first, by dog: Overdue (oldest first), No record, Due in 30 days.
+       The month grid stays below for browsing by date. */
+    var overdue = items.filter(function (x) { return x.kind === 'overdue'; }), missing = items.filter(function (x) { return x.kind === 'missing'; });
+    var soonList = items.filter(function (x) { return x.kind === 'due' && x.date >= today && x.date <= soon; });
+    var LISTS = [['overdue', 'Overdue', overdue], ['missing', 'No record', missing], ['soon', 'Due in 30 days', soonList]];
+    var summary = '<div class="bb-filt bb-calsum" role="group" aria-label="Due">' + LISTS.map(function (x) {
+      return '<button type="button" class="bb-f" data-bb-caljump="' + x[0] + '"' + (x[2].length ? '' : ' disabled') + '>' + x[1] + ' <span class="cnt">' + x[2].length + '</span></button>';
+    }).join('') + '</div>';
+    var byDog = function (xs) {
+      var groups = [], at = {};
+      xs.forEach(function (x) { if (!at[x.id]) { at[x.id] = { id: x.id, dog: x.dog, xs: [] }; groups.push(at[x.id]); } at[x.id].xs.push(x); });
+      return groups.map(function (g) {
+        return '<div class="bb-calgrp"><h4 class="bb-caldog">' + esc(g.dog) + '</h4>' + g.xs.map(function (x) {
+          return '<button type="button" class="bb-dog bb-calrow" style="--v:var(' + CAL_COLOUR[x.kind] + ')"' + secAttrs(esc, x.id, x.band) + '><span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.check) + '</span>'
+            + (x.date ? '<span class="bb-calw" style="color:var(' + CAL_COLOUR[x.kind] + ')">' + day(x.date) + '</span>' : '') + '</span></span></button>';
+        }).join('') + '</div>';
+      }).join('');
+    };
+    var lists = mode === 'done' ? '' : LISTS.filter(function (x) { return x[2].length; }).map(function (x) {
+      var key = 'cal-' + x[0];
+      return '<details class="bb-calsec bb-showdone' + (x[0] === 'missing' ? ' bb-calnone' : '') + '" data-bb-band="' + key + '"' + (state.open[key] === false ? '' : ' open') + '><summary>' + x[1] + ' <span class="cnt">' + x[2].length + '</span>' + chev() + '</summary>' + byDog(x[2]) + '</details>';
+    }).join('');
+    var none = '<p class="mut">' + (state.calDay ? day(state.calDay) : MONTH[m - 1] + ' ' + y) + ': none</p>';
+    return '<h3 class="bb-h">Calendar</h3>' + summary
       + '<div class="bb-filt" role="group" aria-label="Show">' + CAL_MODES.map(function (x) {
         return '<button type="button" class="bb-f" data-bb-cal="' + x[0] + '" aria-pressed="' + (mode === x[0]) + '">' + x[1] + ' <span class="cnt">' + n[x[0]] + '</span></button>';
-      }).join('') + '</div>'
+      }).join('') + '</div>' + lists
       + '<div class="card bb-month"><div class="bb-mhead"><button type="button" class="bb-f bb-ico" data-bb-month="' + prev + '" aria-label="Previous month">' + ic(ICON.left, 18) + '</button>'
       + '<span class="bb-strong">' + MONTH[m - 1] + ' ' + y + '</span><button type="button" class="bb-f bb-ico" data-bb-month="' + next + '" aria-label="Next month">' + ic(ICON.right, 18) + '</button></div>'
       + '<div class="bb-grid bb-wd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="bb-grid">' + cells + '</div></div>'
       + (state.calDay ? '<div class="bb-dayon"><span class="bb-pts">Showing ' + day(state.calDay) + '</span><button type="button" class="bb-f" data-bb-day="">Show the whole month</button></div>' : '')
-      + '<div class="bb-callist">' + (rows.length ? rows.map(row).join('') : '<p class="mut">Nothing here.</p>') + '</div>'
-      + (undated.length ? '<details class="bb-calnone bb-showdone" data-bb-band="cal-none"' + (state.open['cal-none'] ? ' open' : '') + '><summary>No record yet <span class="cnt">' + undated.length + '</span>' + chev() + '</summary>' + undated.map(row).join('') + '</details>' : '');
+      + '<div class="bb-callist">' + (rows.length ? rows.map(row).join('') : none) + '</div>';
   }
 
   /* ---- Evidence: every dated record and judged answer the calculator reads for one animal. Read only, newest first. ---- */
@@ -1033,7 +1055,7 @@
     var u = t(v.ownerPage);
     return /^https:\/\//.test(u)
       ? '<a class="bb-dog" href="' + v.esc(u) + '" target="_blank" rel="noopener"><span class="bb-name">Inspector links</span><span class="bb-pts">Make, copy or stop a read-only link (owner page)</span></a>'
-      : '<div class="bb-dog" aria-disabled="true"><span class="bb-name">Inspector links</span><span class="bb-pts">Owner page link not set up yet. Add it in Settings.</span></div>';
+      : '<button type="button" class="bb-dog" data-go="admin/owner-url"><span class="bb-name">Inspector links</span><span class="bb-pts">Owner page link not set up yet. Add it in Settings.</span></button>';
   }
   function moreHtml(v, c) {
     return '<h3 class="bb-h">More</h3>'
@@ -1678,6 +1700,8 @@
       /* 3 Dec 2026 (the owner: "logo not correctly spaced with layout rules"): the heading, the Must pass line, the bar line and the
          pass rows share one 12px inset (the card rows' own) and the 8px gap; the logo sits inside it, centred on the title line. Screen only. */
       '@media screen{.bb-sec .bb-sechd,.bb-sec .bb-misshd{padding:6px 11px;gap:6px 8px;align-items:center}.bb-sec .bb-sechd>.bb-logo{margin:0;align-self:center}.bb-sec .bb-sechd>svg:last-child{margin-left:auto}.bb-sec .bb-secbar,.bb-sec .bb-gates li{padding-left:12px;padding-right:12px}}',
+    /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
+    '@media screen{.bb-calsec{margin:0 0 12px}.bb-calgrp{margin:8px 0 0}.bb-caldog{margin:8px 0;font-size:var(--fs-head);font-weight:600}.bb-calsum{margin:0 0 8px}}',
     /* the five tabs, fixed at the bottom of Breed Better, directly above the house bar; the page pads so nothing hides under them */
     '#bbRoot{padding-bottom:calc(var(--bb-tabs-h) + 16px)}',
     '.bb-tabs{margin:0;position:fixed;left:0;right:0;bottom:calc(var(--house-tabs-h,70px) + env(safe-area-inset-bottom,0px));z-index:19;display:flex;justify-content:center;gap:4px;height:var(--bb-tabs-h);padding:4px 8px;box-sizing:border-box;background:var(--card);border-top:1px solid var(--line)}',
@@ -2088,7 +2112,7 @@
     var el = document.getElementById('bbList'); if (el && last && memo) { el.innerHTML = rowsHtml(last, memo); after(); }
     var n = document.getElementById('bbShown'); if (n && memo) n.textContent = shownText(memo);
   }
-  function redraw() { var el = document.getElementById('bbRoot'); if (el && last) { el.innerHTML = inner(last); after(); } }
+  function redraw() { var el = document.getElementById('bbRoot'); if (el && last) { el.innerHTML = inner(last); after(); focusSoon(); } }
 
   if (typeof document !== 'undefined') {
     /* remember which sections are open, so a redraw keeps them */
@@ -2143,7 +2167,7 @@
       if (eb && !eb.disabled) { e.preventDefault(); e.stopPropagation(); enrolClick(eb); return; }
       var hubGo = e.target.closest && e.target.closest('[data-go]');
       if (hubGo && !hubGo.hasAttribute('data-bb-dog') && !(hubGo.closest && hubGo.closest('#bbRoot'))) state.from = null;   /* left by the hub's own menu */
-      var b = e.target.closest && e.target.closest('[data-bb-dog],[data-bb-return],[data-bb-filter],[data-bb-open],[data-bb-back],[data-bb-tab],[data-bb-sex],[data-bb-age],[data-bb-cal],[data-bb-month],[data-bb-calc],[data-bb-edit],[data-bb-edit-back],[data-bb-many],[data-bb-many-back],[data-bb-sec],[data-bb-day],[data-bb-evkind],[data-bb-step]');
+      var b = e.target.closest && e.target.closest('[data-bb-dog],[data-bb-return],[data-bb-filter],[data-bb-open],[data-bb-back],[data-bb-tab],[data-bb-sex],[data-bb-age],[data-bb-cal],[data-bb-caljump],[data-bb-month],[data-bb-calc],[data-bb-edit],[data-bb-edit-back],[data-bb-many],[data-bb-many-back],[data-bb-sec],[data-bb-day],[data-bb-evkind],[data-bb-step]');
       if (!b) return;
       var viaHub = b.hasAttribute('data-go');
       if (!b.hasAttribute('data-bb-many')) state.many = '';   /* any other button leaves the many-dogs screen */
@@ -2186,6 +2210,7 @@
       else if (b.hasAttribute('data-bb-sex')) state.sex = b.getAttribute('data-bb-sex');
       else if (b.hasAttribute('data-bb-age')) state.age = b.getAttribute('data-bb-age');
       else if (b.hasAttribute('data-bb-cal')) { state.cal = b.getAttribute('data-bb-cal'); state.calDay = ''; }
+      else if (b.hasAttribute('data-bb-caljump')) { var cj = 'cal-' + b.getAttribute('data-bb-caljump'); if (state.cal === 'done') state.cal = 'due'; state.calDay = ''; state.open[cj] = true; state.focus = cj; }
       else if (b.hasAttribute('data-bb-day')) { var dd = b.getAttribute('data-bb-day'); state.calDay = dd && state.calDay !== dd ? dd : ''; }
       else if (b.hasAttribute('data-bb-evkind')) state.evKind = b.getAttribute('data-bb-evkind');
       else if (b.hasAttribute('data-bb-calc')) { var cv = b.getAttribute('data-bb-calc').split(':'); state.calc[cv[0]] = Number(cv[1]); }
