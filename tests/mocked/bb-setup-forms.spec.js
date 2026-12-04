@@ -64,9 +64,17 @@ test('Amend on the scheme shows her own values and saves a fix of that row with 
   await form.locator('input[name="name"]').fill('Invented test scheme, renamed');
   await form.locator('input[name="change_reason"]').fill('clearer name');
   await form.getByRole('button', { name: 'Save' }).click();
+  // the invented scheme does not add up to 100, so "in use" is refused, with the totals, and nothing is sent
+  await expect(form.locator('[data-bb-sys-msg]')).toContainText('In use can be Yes once the groups add up to 100');
+  await expect(form.locator('[data-bb-sys-msg]')).toContainText('groups add up to 0 of 100');
+  expect(sent).toHaveLength(0);
+  await form.locator('select[name="status"]').selectOption('draft');
+  await form.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].table).toBe('score_scheme');
-  expect(sent[0].fields).toMatchObject({ name: 'Invented test scheme, renamed', corrects_id: 's-test', change_reason: 'clearer name', effective_from: '2026-01-01', status: 'active' });
+  expect(sent[0].fields).toMatchObject({ name: 'Invented test scheme, renamed', corrects_id: 's-test', change_reason: 'clearer name', effective_from: '2026-01-01' });
+  expect(sent[0].fields.status).toBeUndefined();   // "Not yet": still building, so never scored
+  await expect(root.locator('[data-bb-sys="scheme"]')).toContainText('Not in use yet.');   // a part-built scheme stays in My system to keep building
   await expect(root.locator('[data-bb-sys="scheme"] .bb-strong').first()).toContainText('Invented test scheme, renamed');
 });
 
@@ -150,4 +158,17 @@ test('End a section asks for its last day and why, and saves an end row naming i
   await form.getByRole('button', { name: 'End' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ table: 'score_band', fields: { corrects_id: 'b-health', to_date: '2026-12-31', end_reason: 'no longer scored', change_reason: 'no longer scored', scheme_id: 's-test', key: 'health', label: 'Health' } });
+});
+
+test('My system shows the running totals, and they update as she types a group\'s value @regression @live', async ({ page }) => {
+  const sent = [];
+  const root = await open(page, true, sent);
+  await expect(root.locator('[data-bb-sys-total="s-test"]')).toContainText('Groups: 0 of 100. Not finished: groups add up to 0 of 100.');
+  await expect(root.locator('[data-bb-sys-band-total="b-health"]')).toHaveText('15 of 0');
+  await root.locator('details[data-bb-band="sys-b-health"] summary').click();
+  await root.locator('[data-bb-sys-amend="section:b-health"]').click();
+  const form = root.locator('form[data-bb-sys-form="section"]');
+  await expect(form.locator('[data-bb-sys-live="points_in_band"]')).toHaveText('Groups: 0 of 100');
+  await form.locator('input[name="points_in_band"]').fill('70');
+  await expect(form.locator('[data-bb-sys-live="points_in_band"]')).toHaveText('Groups: 70 of 100');
 });

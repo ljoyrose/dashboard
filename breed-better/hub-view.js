@@ -1253,16 +1253,31 @@
       + boxHtml(v, 'words', 'Word or words (separate with commas)', ap.words)
       + boxHtml(v, 'lo', 'From number', ap.lo, 'number') + boxHtml(v, 'hi', 'To number', ap.hi, 'number')
       + (gate ? optHtml(v, 'gate_outcome', 'Gives', [['pass', words.pass || 'Pass'], ['fail', words.fail || 'Fail'], ['unverified', 'Not decided']], r && r.gate_outcome, true)
-        : boxHtml(v, 'points', 'Points', r && r.points, 'number') + optHtml(v, 'gate_outcome', 'Or (optional)', [['unverified', 'Recorded, cannot be scored yet']], r && r.gate_outcome, false))
+        : boxHtml(v, 'points', 'Points', r && r.points, 'number') + liveItems(v, crit, band, r) + optHtml(v, 'gate_outcome', 'Or (optional)', [['unverified', 'Recorded, cannot be scored yet']], r && r.gate_outcome, false))
       + boxHtml(v, 'note', 'Note (optional)', r && r.note)
       + (r ? boxHtml(v, 'change_reason', 'Why the change', '', 'text', true) : '');
+  }
+  /* the running totals in a form, worked out again as she types (data-bb-sys-live): base + this box */
+  function liveGroups(v, schemeId, bandId) {
+    var tot = totalsFor(v.T, schemeId, v.today), base = tidyN(tot.groups - tot.bands.filter(function (b) { return b.id === bandId; }).reduce(function (s0, b) { return s0 + b.value; }, 0));
+    return '<p class="bb-pts" data-bb-sys-live="points_in_band" data-base="' + base + '" data-of="' + TOTAL + '" data-word="Groups">Groups: ' + fmt(tot.groups) + ' of ' + TOTAL + '</p>';
+  }
+  function liveItems(v, crit, band, r) {
+    if (!crit || !band) return '';
+    var bt = totalsFor(v.T, band.scheme_id, v.today).bands.filter(function (b) { return b.id === t(band.id); })[0];
+    if (!bt) return '';
+    var mine = itemValue(v.T, crit.id, v.today);
+    var others = (v.T['BLD-score_point.csv'] || []).filter(function (p) { return t(p.criterion_id) === t(crit.id) && (!r || t(p.id) !== t(r.id)) && Score.inForce(p, v.today); })
+      .reduce(function (m, p) { var n = Number(p.points); return isNaN(n) || t(p.points) === '' ? m : Math.max(m, n); }, 0);
+    return '<p class="bb-pts" data-bb-sys-live="points" data-base="' + tidyN(bt.items - mine) + '" data-floor="' + others + '" data-of="' + bt.value + '" data-word="' + v.esc(bt.label) + '">'
+      + v.esc(bt.label) + ': ' + fmt(bt.items) + ' of ' + fmt(bt.value) + '</p>';
   }
   function setupForm(v, what, row, parent) {
     var r = row || {}, f = '';
     if (what === 'scheme') {
       f = boxHtml(v, 'name', 'Name', r.name, 'text', true) + boxHtml(v, 'breed', 'Breed (optional)', r.breed)
         + boxHtml(v, 'effective_from', 'Starts on', r.effective_from, 'date', true)
-        + optHtml(v, 'status', 'In use', [['active', 'Yes'], ['retired', 'No']], r.status, true)
+        + optHtml(v, 'status', 'In use', [['active', 'Yes'], ['draft', 'Not yet (still building)'], ['retired', 'No longer']], row && !t(r.status) ? 'draft' : r.status, true)
         + boxHtml(v, 'target_points', 'Target (optional)', r.target_points, 'number')
         + optHtml(v, 'target_is', 'Target counts as', [['points', 'Points'], ['percent', 'Percent of the points the animal can earn']], r.target_is, false);
       if (row) f += boxHtml(v, 'change_reason', 'Why the change', '', 'text', true);
@@ -1270,7 +1285,7 @@
       f = boxHtml(v, 'label', 'Name', r.label, 'text', true)
         + optHtml(v, 'kind', 'Kind', [['gate', 'Must pass'], ['points', 'Points'], ['status', 'Shown only']], r.kind, true)
         + boxHtml(v, 'colour', 'Colour (optional)', r.colour) + boxHtml(v, 'sort_order', 'Order (optional)', r.sort_order, 'number')
-        + boxHtml(v, 'points_in_band', 'Points in this section (optional)', r.points_in_band, 'number')
+        + boxHtml(v, 'points_in_band', 'Points in this section (optional)', r.points_in_band, 'number') + liveGroups(v, row ? r.scheme_id : parent, row ? t(r.id) : '')
         + (row ? boxHtml(v, 'change_reason', 'Why the change', '', 'text', true) : boxHtml(v, 'from_date', 'From', '', 'date', true));
     } else if (what === 'check') f = checkForm2(v, row, parent);
     else if (what === 'answer') f = answerForm2(v, row, parent);
@@ -1322,6 +1337,14 @@
         else { out.scheme_id = at; var tk = {}; (T['BLD-score_band.csv'] || []).forEach(function (b) { tk[t(b.key)] = 1; }); out.key = keyFrom(out.label, tk); }
       }
       if (what === 'scheme' && fix) ['species_id', 'version', 'source', 'verdict_words'].forEach(function (k) { if (t(cur[k]) && !out[k]) out[k] = t(cur[k]); });
+      if (what === 'scheme') {
+        if (out.status === 'draft') delete out.status;
+        /* "in use" only once the score adds up: groups to 100, each group's checks to its value (no scaling, no helper numbers) */
+        if (out.status === 'active') {
+          var tot = totalsFor(T, fix ? at : '', v.today), u = unfinished(tot);
+          if (!fix || u) return { error: 'In use can be Yes once the groups add up to ' + TOTAL + ' and each group\'s checks add up to its value. Now: ' + (fix ? u : 'no groups yet') + '. Save it as "Not yet" to keep building.' };
+        }
+      }
     } else if (what === 'check') {
       if (fix) keep();
       ['label', 'band_id', 'evidence_source', 'answer_field', 'date_field', 'reads', 'when_missing', 'valid_months', 'lapsed_affects_verdict', 'due_soon_days', 'guidance', 'authority']
@@ -1366,10 +1389,39 @@
     return res;
   }
 
+  /* ---- The score adds up to 100 (the owner 4 Dec 2026: "create the score system which must add up to 100 and edit value in
+     groups and items. The actual point of BB is this."). A group's value is its "Points in this section"; an item's value is
+     its highest-scoring answer. Must-pass and shown-only groups carry no points. Worked out, never stored, never scaled. ---- */
+  var TOTAL = 100;
+  function tidyN(n) { return Math.round(n * 1e6) / 1e6; }
+  function itemValue(T, critId, day) {
+    return (T['BLD-score_point.csv'] || []).filter(function (p) { return t(p.criterion_id) === t(critId) && Score.inForce(p, day); })
+      .reduce(function (m, p) { var n = Number(p.points); return isNaN(n) || t(p.points) === '' ? m : Math.max(m, n); }, 0);
+  }
+  /** { groups, groupsOk, bands: [{ id, label, value, items, ok }], ok } for one scheme on one day. */
+  function totalsFor(T, schemeId, day) {
+    var bands = (T['BLD-score_band.csv'] || []).filter(function (b) { return t(b.scheme_id) === t(schemeId) && t(b.kind) === 'points' && Score.inForce(b, day); });
+    var crit = (T['BLD-score_criterion.csv'] || []).filter(function (c) { return t(c.scheme_id) === t(schemeId) && Score.inForce(c, day); });
+    var out = bands.map(function (b) {
+      var value = Number(b.points_in_band) || 0;
+      var items = tidyN(crit.filter(function (c) { return t(c.band_id) === t(b.id); }).reduce(function (sum, c) { return sum + itemValue(T, c.id, day); }, 0));
+      return { id: t(b.id), label: t(b.label) || 'Section', value: value, items: items, ok: items === value };
+    });
+    var groups = tidyN(out.reduce(function (sum, b) { return sum + b.value; }, 0));
+    return { groups: groups, groupsOk: groups === TOTAL, bands: out, ok: groups === TOTAL && out.every(function (b) { return b.ok; }) };
+  }
+  /** Plain words for what is not finished, or '' when the score adds up. */
+  function unfinished(tot) {
+    if (!tot.groupsOk) return 'groups add up to ' + fmt(tot.groups) + ' of ' + TOTAL;
+    var off = tot.bands.filter(function (b) { return !b.ok; });
+    return off.length ? off.map(function (b) { return b.label + ' adds up to ' + fmt(b.items) + ' of ' + fmt(b.value); }).join('; ') : '';
+  }
+
   /** The rules in force today: sections, checks, must pass, answers and points, target, and where each rule came from. */
   function systemHtml(v) {
     var esc = v.esc, T = v.T, today = v.today, schemes = (T['BLD-score_scheme.csv'] || []);
-    var shown = schemes.filter(function (s) { return /^active$/i.test(t(s.status)) && (!t(s.to_date) || s.to_date >= today); });
+    /* in use, and not yet in use (a scheme she is still building); never one no longer in use */
+    var shown = schemes.filter(function (s) { return (/^active$/i.test(t(s.status)) || !t(s.status)) && (!t(s.to_date) || s.to_date >= today); });
     var head = backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts" id="bb-setup-off">A star means must pass. Rules today; past records keep the rules of their own date.</p>';
     if (!shown.length) return head + '<div class="card" data-bb-sys="none"><p class="mut">No scheme yet.</p>' + setupAdd(v, 'scheme', '') + '</div>';
     return head + shown.map(function (sc) {
@@ -1379,10 +1431,16 @@
         return '<div class="card" data-bb-sys="scheme"><div class="bb-sys-row"><span class="bb-strong">' + esc(t(sc.name) || 'Scheme') + (t(sc.breed) ? ', ' + esc(sc.breed) : '') + (t(sc.version) ? ', version ' + esc(sc.version) : '') + '</span>'
           + setupAmend(v, 'scheme', sc.id) + '</div>' + setupAmendForm(v, 'scheme', sc)
           + autoHtml(v, sc)
+          + (function () { var tot = totalsFor(T, sc.id, today), u = unfinished(tot);
+            return '<p class="bb-sys-total' + (tot.ok ? '' : ' bb-err') + '" data-bb-sys-total="' + esc(sc.id) + '">Groups: ' + fmt(tot.groups) + ' of ' + TOTAL + (tot.ok ? '' : '. Not finished: ' + esc(u) + '.') + '</p>'
+              + (t(sc.status) ? '' : '<p class="bb-pts">Not in use yet.</p>'); })()
           + '<p class="bb-pts">' + (t(sc.target_points) ? 'Target ' + esc(sc.target_points) + (t(sc.target_is) ? ' (' + esc(plainWord(sc.target_is)) + ')' : '') + '. ' : '') + (t(sc.source) ? 'Source: ' + esc(sc.source) : '') + '</p>'
           + bands.map(function (b) {
             var cs = crit.filter(function (x) { return x.band_id === b.id; });
-            return '<details class="card bb-band" style="--bb:' + bandColour(b) + '" data-bb-band="sys-' + esc(b.id) + '"' + (state.open['sys-' + b.id] ? ' open' : '') + '><summary><span class="bb-sic">' + ic(secIcon(b), 18, bandColour(b)) + '</span>' + esc(b.label) + ' <span class="cnt">' + cs.length + '</span>' + chev() + '</summary>'
+            var bt = t(b.kind) === 'points' ? totalsFor(T, sc.id, today).bands.filter(function (x) { return x.id === t(b.id); })[0] : null;
+            return '<details class="card bb-band" style="--bb:' + bandColour(b) + '" data-bb-band="sys-' + esc(b.id) + '"' + (state.open['sys-' + b.id] ? ' open' : '') + '><summary><span class="bb-sic">' + ic(secIcon(b), 18, bandColour(b)) + '</span>' + esc(b.label)
+              + (bt ? ' <span class="bb-pts' + (bt.ok ? '' : ' bb-err') + '" data-bb-sys-band-total="' + esc(b.id) + '">' + fmt(bt.items) + ' of ' + fmt(bt.value) + '</span>' : '')
+              + ' <span class="cnt">' + cs.length + '</span>' + chev() + '</summary>'
               + '<div class="bb-sys-row">' + setupAmend(v, 'section', b.id) + '</div>' + setupAmendForm(v, 'section', b)
               + cs.map(function (x) {
                 var rows = pts.filter(function (p) { return p.criterion_id === x.id && Score.inForce(p, today); });
@@ -1427,6 +1485,13 @@
     if (!c.setUp) return state.tab === 'system' ? systemHtml(v)
       : '<p class="mut">Not set up yet.</p><p><button type="button" class="bb-f" data-bb-tab="system" data-go="breed/system">My system</button></p>';
     var err = c.error ? '<div class="card acc2"><p>' + v.esc(c.error) + '</p></div>' : '';
+    /* a scheme that does not add up says so on every page; the scores below are still the rows' own */
+    var seenSc = {};
+    (c.results || []).forEach(function (r) {
+      var sc = r.scheme; if (!sc || seenSc[sc.id]) return; seenSc[sc.id] = 1;
+      var u = unfinished(totalsFor(v.T, sc.id, v.today));
+      if (u) err += '<div class="card acc2" data-bb-unfinished="' + v.esc(sc.id) + '"><p>Set-up not finished: ' + v.esc(u) + '.</p></div>';
+    });
     words = c.words || VERDICT;
     var tab = state.tab, body;
     if (state.many) {
@@ -1781,6 +1846,16 @@
     while (moved) { moved = false; for (var i = 0; i < rows.length; i++) if (t(rows[i].corrects_id) === cur) { cur = t(rows[i].id); moved = true; break; } }
     return cur;
   }
+  /** Update a form's running total from the box being typed in. */
+  function liveTotal(el) {
+    var live = el.form.querySelector('[data-bb-sys-live="' + el.name + '"]');
+    if (!live) return;
+    var n = Number(el.value); if (isNaN(n)) n = 0;
+    var base = Number(live.getAttribute('data-base')) || 0, floor = Number(live.getAttribute('data-floor')) || 0, of = Number(live.getAttribute('data-of')) || 0;
+    var sum = tidyN(base + (live.hasAttribute('data-floor') ? Math.max(floor, n) : n));
+    live.textContent = live.getAttribute('data-word') + ': ' + fmt(sum) + ' of ' + fmt(of);
+    live.className = sum === of ? 'bb-pts' : 'bb-pts bb-err';
+  }
   function setupSubmit(f) {
     var v = last, msg = f.querySelector('[data-bb-sys-msg]');
     function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
@@ -2002,6 +2077,7 @@
     }, true);
     document.addEventListener('input', function (e) {
       if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-bb-search')) { state.q = e.target.value.trim(); redrawRows(); }
+      if (e.target && e.target.form && e.target.form.hasAttribute && e.target.form.hasAttribute('data-bb-sys-form')) liveTotal(e.target);   /* running totals as she types */
     });
     document.addEventListener('change', function (e) {
       var el = e.target;
@@ -2009,6 +2085,7 @@
       if (el.hasAttribute('data-bb-sort')) { state.sort = el.value; redrawRows(); }
       if (el.hasAttribute('data-bb-calc-test')) { state.calc = { code: el.value }; redraw(); }
       if (el.hasAttribute('data-bb-evcheck')) { state.evCheck = el.value; redraw(); }
+      if (el.form && el.form.hasAttribute && el.form.hasAttribute('data-bb-sys-form')) liveTotal(el);
       if (el.hasAttribute('data-bb-sys-src')) {
         var fmap = {}; try { fmap = JSON.parse(el.getAttribute('data-bb-sys-fmap') || '{}'); } catch (x) { fmap = {}; }
         var flds = fmap[el.value] || [], frm = el.form;
@@ -2156,7 +2233,7 @@
     scoreFields: scoreFields, withValues: withValues, ruleOn: ruleOn, autoKey: autoKey, autoOn: autoOn, autoNext: autoNext, enrolments: enrolments, endDay: endDay,
     FILES: FILES, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
     open: open, setTab: setTab, setState: setState, getState: getState, age: age, months: months, ageGroups: ageGroups, inAge: inAge,
-    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, sentence: sentence, setupView: setupView, resolveRows: resolveRows, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
+    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, sentence: sentence, totalsFor: totalsFor, unfinished: unfinished, setupView: setupView, resolveRows: resolveRows, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
     calItems: calItems, calCounts: calCounts, evidenceItems: evidenceItems, historyRows: historyRows, mustPassFor: mustPassFor, cssText: cssText,
     toProve: toProve, href: href,
     SORTS: SORTS, sortRows: function (rows, k) { return rows.slice().sort(SORT_FN[k] || SORT_FN.verdict); }

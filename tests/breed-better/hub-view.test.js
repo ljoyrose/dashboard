@@ -626,3 +626,18 @@ test('My system: with the switches on and a save address, every list has Add, an
   assert.match(asking, /Checking whether saving set-up is on/);
   View.setTab('dogs');
 });
+
+test('the score adds up to 100: groups total 100, each group\'s checks total its value; the Score page says when not @regression', () => {
+  const T = pointsTables();
+  const tot = View.totalsFor(T, 's1', '2026-08-14');
+  assert.equal(tot.ok, false);
+  assert.match(View.unfinished(tot), /^groups add up to \d+ of 100$/);
+  const bands = T['BLD-score_band.csv'].map((b) => (b.kind === 'points' ? Object.assign({}, b, { points_in_band: '100' }) : b));
+  const T2 = Object.assign({}, T, { 'BLD-score_band.csv': bands });
+  const tot2 = View.totalsFor(T2, 's1', '2026-08-14');
+  assert.equal(tot2.groupsOk, tot2.groups === 100);
+  View.setTab('score');
+  const html = View.page({ T, today: '2026-08-14', esc });
+  View.setTab('dogs');
+  assert.match(html, /data-bb-unfinished="s1"[^>]*><p>Set-up not finished: groups add up to \d+ of 100\.</);
+});
