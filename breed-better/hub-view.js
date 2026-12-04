@@ -582,7 +582,7 @@
     return '<div class="bb-nav"><button type="button" class="bb-f" data-bb-back="1" data-go="breed/dogs">' + ic(ICON.left, 18) + 'Back</button>'
       + (list.length > 1 ? '<span class="bb-pn">' + step(prev, 'Previous', ICON.left) + '<span class="bb-pts">' + (at + 1) + ' of ' + list.length + '</span>' + step(next, 'Next', ICON.right) + '</span>' : '')
       + '</div>'
-      + '<div class="bb-head bb-dhead" data-subject-head><span class="bb-dphoto">' + photoBox + add + '</span>'
+      + '<div class="bb-head bb-dhead" data-subject-head data-bb-dog="' + esc(r.subject_id) + '"><span class="bb-dphoto">' + photoBox + add + '</span>'
       + '<span class="bb-dtext"><h3 class="bb-dname" data-subject>' + esc(r.name) + '</h3>'
       + (sub ? '<span class="bb-dsub">' + esc(sub) + '</span>' : '')
       + '<span class="bb-dscore">' + pill(r) + '<span>' + total(r) + unv(r) + dueCount(r) + '</span></span></span></div>';
@@ -613,7 +613,14 @@
     var dna = Dna ? Dna.card(v.T, r.subject_id, esc) : '';
     if (dna) dna = dna.replace('data-bb-band="__dna"', 'data-bb-band="__dna"' + (state.open.__dna ? ' open' : ''));
     return dogHead(v, r, c, 'score') + infoHtml(v, r) + verdictHtml(r) + savedHtml(v, r) + dna
-      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('');
+      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + galleryPart(v, r);
+  }
+
+  /** The animal's photos below the scores. In the hub, v.gallery is the dog card's own Photos (the same rows, Take, Choose,
+   *  Make main and Remove), shown even with none so a photo can be added. With no save route there is nothing to add with. */
+  function galleryPart(v, r) {
+    var g = v.gallery ? v.gallery(r.subject_id) : '';
+    return g ? '<div class="bb-gal" data-bb-gallery>' + g + '</div>' : '<p class="bb-pts" data-bb-gallery>Adding photos is not set up yet.</p>';
   }
 
   function dueCount(r) {
