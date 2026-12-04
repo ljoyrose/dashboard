@@ -73,7 +73,7 @@ const H = {
 test('a test not in the marker list is Not read, never Clear or Carrier, and never paired @regression', () => {
   const nl = Dna.results(H, 's1').find((x) => x.code === 'NOT-LISTED');
   assert.equal(nl.kind, 'unknown'); assert.equal(nl.copies, null); assert.equal(nl.meaning, '');
-  assert.match(Dna.card(H, 's1', esc), /Not read[^]*test not in the marker list/);
+  assert.match(Dna.card(H, 's1', esc), /Not read[^]*test not set up/);
   const odds = Dna.pupOdds(H, 's1', 's2');
   assert.deepEqual(odds.map((o) => o.code), ['TESTR']);   // an unlisted test gives no pup chances
 });
