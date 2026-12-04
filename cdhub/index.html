@@ -4131,7 +4131,10 @@ function friendsHtml(d){
 }
 /* The dog list is built only when the section opens: every card holding every dog's name made the page heavy and put one dog's name on all cards. */
 function friendFill(box){ var sel=box&&box.querySelector('[data-friend-pick]'); if(!sel||sel.options.length>1) return; var id=sel.getAttribute('data-friend-pick');
- (CD.dogs||[]).filter(function(o){ return o.id!==id; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
+ /* the owner 4 Dec 2026: only dogs on site today (the round's rule: status and dated stays), never the dog itself. A friend
+    already recorded who has left stays shown on the card; they are just not offered again. */
+ var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], rules=T['BLD-breeding_rule.csv']||[];
+ (CD.dogs||[]).filter(function(o){ return o.id!==id&&(typeof BLDDue==='undefined'||!BLDDue.onSite||BLDDue.onSite(o,occ,st,day,rules)); }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
 document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendFill(t); },true);
 function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.innerHTML=saveHtml(text); }
 /* Play groups (the owner 29 Nov 2026, from her whiteboard: who plays together). A group is a BLD-group row; a dog is in it
