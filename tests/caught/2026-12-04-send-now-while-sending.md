@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Send now while an earlier send was waiting said Sending on the button but held on the bar | "Send now while an earlier send is still waiting ends the stop at once" (tests/mocked/cdhub-never-lose.spec.js) |

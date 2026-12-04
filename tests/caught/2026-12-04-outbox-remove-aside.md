@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Removed saves were deleted from the phone and could not be brought back | "removed saves are kept aside on this phone, never sent from there, and Undo puts them back as not confirmed" (tests/mocked/cdhub-outbox-remove-safe.spec.js) |

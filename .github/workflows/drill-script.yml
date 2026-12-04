@@ -1,0 +1,68 @@
+name: Save drill test copy (by hand only)
+# Save drill (owner approved 4 Dec 2026): builds or updates the throwaway TEST copy of the save script as its OWN Apps Script
+# project (tools/script-publish/drill.mjs). It never reads or moves the live script, its versions or deployments; drill.mjs
+# refuses the live id. Run by hand only, on main, in the apps-script-prod environment (the same Google sign-in as the live
+# publish). The test settings and the reply key come in as run inputs and are hidden from the log; the test project's id and
+# address are printed only encrypted to the caller's key. Removed with the test copy when the drill is finished.
+on:
+  workflow_dispatch:
+    inputs:
+      drill_props:
+        description: 'Test copy settings: base64 JSON (test folders, tenant ten-drill, switches, fake code hash). Hidden from the log.'
+        type: string
+        required: true
+      reply_key:
+        description: 'Base64 RSA public key (PEM) the reply is encrypted to.'
+        type: string
+        required: true
+      drill_script_id:
+        description: 'Empty on the first run; afterwards the test project id from the decrypted reply. Hidden from the log.'
+        type: string
+        default: ''
+      drill_deployment_id:
+        description: 'Empty on the first run; afterwards the test deployment id from the decrypted reply. Hidden from the log.'
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: drill-script
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    name: Build the save-drill test copy
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    environment: apps-script-prod
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Hide the inputs and the live ids from the log
+        env:
+          P: ${{ inputs.drill_props }}
+          S: ${{ inputs.drill_script_id }}
+          D: ${{ inputs.drill_deployment_id }}
+          L: ${{ secrets.GAS_SCRIPT_ID }}
+        run: |
+          for v in "$P" "$S" "$D" "$L"; do [ -n "$v" ] && echo "::add-mask::$v"; done
+          true
+
+      - name: Build the test copy (never the live script)
+        env:
+          GAS_CLIENT_ID: ${{ secrets.GAS_CLIENT_ID }}
+          GAS_CLIENT_SECRET: ${{ secrets.GAS_CLIENT_SECRET }}
+          GAS_REFRESH_TOKEN: ${{ secrets.GAS_REFRESH_TOKEN }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          DRILL_PROPS: ${{ inputs.drill_props }}
+          DRILL_REPLY_KEY: ${{ inputs.reply_key }}
+          DRILL_SCRIPT_ID: ${{ inputs.drill_script_id }}
+          DRILL_DEPLOYMENT_ID: ${{ inputs.drill_deployment_id }}
+        run: |
+          set -o pipefail
+          node tools/script-publish/drill.mjs | tee -a "$GITHUB_STEP_SUMMARY"

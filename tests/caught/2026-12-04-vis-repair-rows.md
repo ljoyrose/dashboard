@@ -1,0 +1,1 @@
+| 4 Dec 2026 | 8 permissions rows had their reason spilled into the 2 blank header cells, and the header lacked row_id to source; no connector can edit the plain CSV | node test in cdhub-write/tests/visibility-repair.test.js: the repair: a copy first, then exactly the 8 spilled rows rejoined and quoted, the header gains row_id to source, every other byte the same @regression |

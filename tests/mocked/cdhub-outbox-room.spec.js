@@ -21,7 +21,7 @@ async function open(page, width, waiting) {
 const lastAndBanner = (page) => page.evaluate(() => {
   window.scrollTo(0, document.documentElement.scrollHeight);
   const b = document.getElementById('hub-outbox'), br = b && !b.hidden && b.offsetHeight ? b.getBoundingClientRect() : null;
-  const last = Array.from(document.querySelectorAll('#main button, #main input, #main a, #main summary')).filter((e) => e.offsetParent).pop();
+  const last = Array.from(document.querySelectorAll('#main button, #main input, #main a, #main summary')).filter((e) => e.offsetParent && (!e.checkVisibility || e.checkVisibility())).pop();   // not what a shut fold hides
   return { top: br ? Math.round(br.top) : null, last: Math.round(last.getBoundingClientRect().bottom), pad: getComputedStyle(document.body).paddingBottom };
 });
 

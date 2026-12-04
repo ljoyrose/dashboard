@@ -23,10 +23,11 @@ function world() {
 }
 const test = base.extend({ world: async ({}, use) => use(world()) });
 
-async function openCheck(page, sent, label = 'Fits the plan') {
+async function openCheck(page, sent, label = 'Fits the plan', answer = null) {
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saveEnabled: true, readEnabled: true, tables: [] }) });
     sent.push(JSON.parse(route.request().postData() || '{}'));
+    if (answer) return answer(route, sent[sent.length - 1]);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'clg-new' } }) });
   });
   await page.addInitScript(() => {
@@ -44,7 +45,7 @@ async function openCheck(page, sent, label = 'Fits the plan') {
   if (!(await line.first().isVisible())) await band.locator('details summary', { hasText: 'Show done' }).first().click();   // a line with a result sits under Show done
   await line.getByRole('button', { name: 'Open' }).click();
   const screen = page.locator('[data-bb-edit-screen]');
-  await expect(screen.locator('h3')).toHaveText(label);
+  await expect(screen.locator('.dhead-sub')).toContainText(label);   // 4 Dec 2026: the dog heads the screen, the check is under it
   return screen;
 }
 
@@ -52,7 +53,8 @@ test.describe('Breed Better: Save result for a job-log check', () => {
   test('Breed Better Save result: a job-log check saves one check_log row and shows no internal code @regression @live', async ({ page }) => {
     const sent = [];
     const screen = await openCheck(page, sent);
-    await expect(screen).toContainText('Add result for Test Dog Two');
+    await expect(screen.locator('[data-subject]')).toHaveText('Test Dog Two');
+    await expect(screen.locator('.dhead-sub')).toHaveText('Fits the plan \u00b7 add result');
     await expect(screen).not.toContainText('check_type_id');
     await expect(screen).not.toContainText('cty-plan-test');
     await expect(screen.locator('select[name="outcome"] option')).toHaveText(['Yes / OK', 'Concern', 'Not done']);
@@ -64,7 +66,8 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     expect(saves[0].action).toBe('add');
     expect(saves[0].fields).toMatchObject({ check_type_id: 'cty-plan-test', outcome: 'ok', how_recorded: 'typed' });
     expect(saves[0].fields.subject_id).toBeTruthy();
-    expect(saves[0].fields.happened_at).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // 4 Dec 2026: a date only on the form; the row gets a time with its zone (a plain date was refused by the live script)
+    expect(saves[0].fields.happened_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/);
     // the new row counts at once: the line now has its result
     await expect(page.locator('.bb-line', { hasText: 'Fits the plan' })).not.toContainText('Missing');
   });
@@ -96,7 +99,7 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     const saves = sent.filter((b) => b.table === 'check_log');
     expect(saves).toHaveLength(n - 1);
     expect(new Set(saves.map((b) => b.fields.subject_id)).size).toBe(n - 1);
-    for (const b of saves) expect(b.fields).toMatchObject({ check_type_id: 'cty-plan-test', happened_at: '2026-08-13', outcome: 'ok', note: 'Mentally fit to breed' });
+    for (const b of saves) expect(b.fields).toMatchObject({ check_type_id: 'cty-plan-test', happened_at: '2026-08-13T11:00:00.000Z', confirm_unusual: 'yes', outcome: 'ok', note: 'Mentally fit to breed' });   // 12:00 London
     await many.getByRole('button', { name: 'Back' }).click();
     await expect(page.locator('[data-bb-many-screen]')).toHaveCount(0);
   });
@@ -143,5 +146,49 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     expect(link[0].fields).toMatchObject({ from_table: 'health_screen', from_id: 'hs-2', role: 'certificate', to_table: 'files' });
     await expect(page.locator('[data-bb-cert]')).toContainText('Certificate');
     await expect(page.locator('[data-bb-cert] li')).toHaveCount(1);
+  });
+
+  /* A SLOW SCRIPT (4 Dec 2026): the file and its link are both saved, but the phone gets no answer in time for either.
+     The same request goes again; the fake script, like the real one, stores the bytes once (same sha256: the stored
+     row's id comes back) and answers a link already there with DUPLICATE. One file row, one link row, and the words
+     never say "not kept". */
+  test('Breed Better certificate with no answer in time: sent again with the same request, kept once, never not kept @regression', async ({ page, allowedConsole }) => {
+    test.setTimeout(90000);
+    allowedConsole.push(/ERR_TIMED_OUT/);   // the browser logs the request that got no answer; that is the point of this test
+    const sent = [], files = {}, links = {}, seen = { file: 0, link: 0 };
+    const screen = await openCheck(page, sent, 'Hips grade', async (route, b) => {
+      const ok = (result) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result }) });
+      if (b.action === 'file_add') {
+        seen.file++;
+        const had = files[b.fields.data_base64];
+        if (had) return ok({ status: 'saved', id: had, already: true });
+        files[b.fields.data_base64] = 'fil-slow1';
+        await new Promise((r) => setTimeout(r, 4500));   // slower than the phone's first words
+        return route.abort('timedout');                  // saved, but no answer reaches the phone
+      }
+      if (b.action === 'link_add') {
+        seen.link++;
+        const key = [b.fields.from_table, b.fields.from_id, b.fields.role, b.fields.to_id].join('|');
+        if (links[key]) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'DUPLICATE', message: 'That link is already there.', duplicate_of: links[key] }) });
+        links[key] = 'lnk-slow1';
+        return route.abort('timedout');
+      }
+      return ok({ status: 'saved', id: 'clg-new' });
+    });
+    const cert = screen.locator('[data-bb-cert]');
+    await cert.getByRole('button', { name: 'Add certificate' }).click();
+    await cert.locator('input[type="file"]').setInputFiles({ name: 'hips.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% invented slow test file\n') });
+    await expect(cert).toContainText('Sending the file. It can take up to a minute.');
+    await expect(cert).not.toContainText('not kept');
+    await expect(cert).toContainText('Certificate kept with the record.', { timeout: 60000 });
+    await expect(cert).not.toContainText('not kept');
+    const fileSends = sent.filter((b) => b.action === 'file_add'), linkSends = sent.filter((b) => b.action === 'link_add');
+    expect(fileSends.length).toBe(2);
+    expect(fileSends[1].request_id).toBe(fileSends[0].request_id);   // the same request again, not a new upload
+    expect(linkSends.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(linkSends.map((b) => b.request_id)).size).toBe(1);
+    expect(Object.keys(files)).toHaveLength(1);                       // one stored file
+    expect(Object.keys(links)).toHaveLength(1);                       // one link row
+    expect(linkSends[0].fields).toMatchObject({ to_id: 'fil-slow1', role: 'certificate' });
   });
 });

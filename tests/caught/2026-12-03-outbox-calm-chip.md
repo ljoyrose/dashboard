@@ -1,0 +1,1 @@
+| 3 Dec 2026 | A stopped outbox was a big bar across the page, and started sending again after a reload | "stopped: a small calm chip that opens on tap, stays stopped after a reload" (tests/mocked/cdhub-never-lose.spec.js) |

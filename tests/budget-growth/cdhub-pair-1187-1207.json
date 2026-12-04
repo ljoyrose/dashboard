@@ -1,0 +1,1 @@
+{"cdhub": 11550, "why": "4 Dec 2026: #1187 (adults-only UI) and #1207 (outbox hide chip) each fitted alone; merged together cdhub measured 1592655 on main 1b570bc3, over 1442990 + 10%. Limit set just above today's size (base 1454540, limit about 1.60 MB), not a fresh +10%: nothing may slow the app further. A trim PR lowers it again."}

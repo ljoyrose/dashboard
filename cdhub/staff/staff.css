@@ -77,3 +77,6 @@ textarea.inp{padding:10px 14px}
 /* Show help switch (the owner 18 Nov 2026): on = ✓ and the selected side line */
 .btn[role="switch"][aria-checked="true"]{box-shadow:inset 3px 0 0 var(--ink)}
 .btn[role="switch"][aria-checked="true"]::before{content:"\2713\00a0"}
+
+/* 4 Dec 2026: a row of buttons keeps the house 8px gap (This phone: Show help and the code button) */
+.dev-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}

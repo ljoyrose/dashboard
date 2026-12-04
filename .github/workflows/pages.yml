@@ -3,7 +3,7 @@ name: Publish site (after tests)
 # The live site is published ONLY after the tests pass on the very commit being published.
 # (Before this, GitHub Pages published whatever landed on main without waiting for the tests.)
 #
-# Needs ONE click from Lisa, once: Settings > Pages > Build and deployment > Source = "GitHub Actions" (see TESTS.md).
+# Needs ONE click from the owner, once: Settings > Pages > Build and deployment > Source = "GitHub Actions" (see TESTS.md).
 # Until then the "publish" job notices Pages is still on branch publishing, says so in its summary, and does nothing,
 # so merging this file changes nothing about the live site by itself.
 #
@@ -117,7 +117,7 @@ jobs:
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
             {
-              echo "### ⏳ Waiting for Lisa's one click"
+              echo "### ⏳ Waiting for the owner's one click"
               echo ""
               echo "The tests passed, but GitHub Pages is still publishing straight from the branch (build type: \`$type\`), so nothing was published by this workflow."
               echo "Settings > Pages > Build and deployment > Source > **GitHub Actions**. Then run **Publish site (after tests)** once."

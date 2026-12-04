@@ -51,10 +51,14 @@
     function draw() {
       var items = save.outbox.items(), rf = save.outbox.refused();
       var fresh = items.filter(function (x) { return !x.old; }), old = items.filter(function (x) { return x.old; });
-      box.textContent = ''; box.hidden = !items.length && !rf.length;
+      var asideN = save.outbox.aside ? save.outbox.aside().length : 0;
+      box.textContent = ''; box.hidden = !items.length && !rf.length && !asideN;
       if (fresh.length) {
         var signIn = !!(save.outbox.needsSignIn && save.outbox.needsSignIn());   // 22 Nov 2026: the sign-in has ended
-        var p1 = el(doc, 'p', '', fresh.length + (signIn ? ' waiting: sign in again to send. ' : ' waiting to send. ') + 'Kept on this phone: do not type again.');
+        var stopped = !!(save.outbox.stopped && save.outbox.stopped());   // 3 Dec 2026: busy 3 times, so it stopped trying
+        var p1 = el(doc, 'p', '', fresh.length + (stopped ? ' held: the records were busy 3 times, so sending stopped. Press Send now when ready. '
+          : signIn ? ' waiting: sign in again to send. ' : ' waiting to send. ') + 'Kept on this phone: do not type again.');
+        if (stopped) p1.setAttribute('data-outbox-busy-stop', '');
         p1.setAttribute('data-outbox-waiting', String(fresh.length));
         if (signIn) p1.setAttribute('data-outbox-sign-in', '');
         var go = btn(doc, busy ? 'Sending...' : 'Send now', false, function () {
@@ -77,6 +81,14 @@
         var ok = btn(doc, 'OK', true, function () { save.outbox.dismissRefused(x.id); });
         var r2 = el(doc, 'div', 'row'); r2.appendChild(p2); r2.appendChild(ok); box.appendChild(r2);
       });
+      var aside = asideN;
+      if (aside) {
+        var p3 = el(doc, 'p', '', aside + ' removed: kept aside on this phone, not sent.');
+        p3.setAttribute('data-outbox-aside', String(aside));
+        var undo = btn(doc, 'Undo', true, function () { save.outbox.undoAside(); });
+        undo.setAttribute('data-outbox-undo', '');
+        var r3 = el(doc, 'div', 'row'); r3.appendChild(p3); r3.appendChild(undo); box.appendChild(r3);
+      }
       place();
     }
     save.outbox.onChange(draw); draw();

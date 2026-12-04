@@ -199,7 +199,7 @@ test('save address: an empty first read is tried again, and the found address is
   const card = page.locator('.dc[data-dog="sub-test-pup-1"]');
   await card.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
-  await expect(page.locator('[data-move-msg]')).toContainText('Could not reach the save script');
+  await expect(page.locator('[data-move-msg]')).toContainText('no connection');
   expect(sent).toHaveLength(0);
 
   setFile(guard.world, 'BLD-save-webapp.json', JSON.stringify({ url: SINK }));
@@ -239,7 +239,7 @@ async function panelIsOn(page) {
   const box = page.locator('#sinkcard');
   await expect(box).toContainText('Saving on this device: on');
   await expect(page.locator('#sinkcode')).toHaveValue('••••••');
-  await expect(box.locator('[data-device-line]')).toHaveText('On this device: opened in the browser · your code is remembered · saving is set up');
+  await expect(box.locator('[data-device-line]')).toHaveCount(0);   // 4 Dec 2026: saving set up says nothing more (the heading says on)
   expect(await box.evaluate((e) => e.outerHTML)).not.toContain(CODE);
 }
 
@@ -256,7 +256,7 @@ test('Switch off here forgets the code and the address on this device, and the n
   await panelIsOn(page);
   await page.locator('#sinkoff').click();
   await expect(page.locator('#sinkcard')).toContainText('Saving on this device: off');
-  await expect(page.locator('#sinkcard [data-device-line]')).toHaveText('On this device: opened in the browser · no code remembered · saving is not set up yet');
+  await expect(page.locator('#sinkcard [data-device-line]')).toHaveText('Saving is not set up on this device.');
   await expect(page.locator('#sinkcode')).toHaveValue('');
   expect(await page.evaluate(() => ['cdhub.staff.code', 'cdhub.save.url', 'cdhub.sink.code', 'cdhub.sink.url'].map((k) => localStorage.getItem(k)))).toEqual([null, null, null, null]);
   expect(await page.evaluate(() => staffCodeNow())).toBe('');
@@ -357,7 +357,7 @@ for (const [from, keys] of Object.entries(OLD_SETUPS)) {
 test('an old "Switch off here" (cdhub.sink.off) is still honoured: saving stays off and the staff page copy is not reused', async ({ page, guard }) => {
   const sent = await openWithKeys(page, guard, { 'bld.device.code': CODE, 'bld.scriptUrl': SINK, 'cdhub.sink.off': '1' });
   await expect(page.locator('#sinkcard')).toContainText('Saving on this device: off');
-  await expect(page.locator('#sinkcard [data-device-line]')).toHaveText('On this device: opened in the browser · no code remembered · saving is set up');
+  await expect(page.locator('#sinkcard [data-device-line]')).toHaveCount(0);
   await expect(page.locator('#sinkcode')).toHaveValue('');
   expect(await page.evaluate(() => staffCodeNow())).toBe('');
   expect(sent).toHaveLength(0);
@@ -440,7 +440,7 @@ const CODE_KEYS = ['cdhub.sink.code', 'cdhub.staff.code', 'bld.staffCode', 'bld.
 test('owner device: the saving card shows no staff code box, says why, keeps no code from Use these, and can forget a kept one @regression', async ({ page, guard }) => {
   await openWithKeys(page, guard, { 'cdhub.google.saves': '1', 'cdhub.sink.code': CODE });
   const box = page.locator('#sinkcard');
-  await expect(box.locator('[data-owner-no-code]')).toHaveText('You are signed in as the owner, so this device saves as you and a staff code is not used here. To see the staff view, open the staff page on a staff phone.');
+  await expect(box.locator('[data-owner-no-code]')).toHaveText('Saves as you. Staff codes are not used here.');   // 4 Dec 2026: short and plain
   await expect(page.locator('#sinkcode')).toHaveCount(0);
   await expect(box.locator('[data-owner-code-kept]')).toContainText('A staff code is also kept on this device.');
 

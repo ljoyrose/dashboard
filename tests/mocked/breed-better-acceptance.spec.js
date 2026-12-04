@@ -197,7 +197,7 @@ asOwner.describe('Breed Better acceptance: owner page', () => {
     await open.click();
     const screen = page.locator('[data-bb-edit-screen]');
     await expect(screen).toBeVisible();
-    await expect(screen.locator('h3')).toContainText('Hips');
+    await expect(screen.locator('.dhead-sub')).toContainText('Hips');
     await expect(page.locator('#main h2')).toContainText('Breed Better');
     await screen.getByRole('button', { name: 'Back' }).click();
     await expect(page.locator('#bbRoot h3')).toContainText('Test Dog One');
@@ -255,7 +255,7 @@ asOwner.describe('Breed Better acceptance: dog card chip', () => {
       const chip = card(page, e.name).locator('.bb-chip');
       await expect(chip).toHaveCount(1);
       await expect(chip).toContainText(e.verdict);
-      await expect(chip).toContainText(e.points.split(',')[0]);
+      await expect(card(page, e.name).locator('section.bb-sec .bb-secbar')).toContainText(e.points.split(',')[0]);   // the figure, once, on the bar line (3 Dec 2026)
     }
   });
 
@@ -288,7 +288,7 @@ notEnrolled.describe('Breed Better acceptance: animal not enrolled', () => {
     await expect(out).toHaveClass(/bb-out/);
     await expect(out.locator('.bb-sechd')).toContainText('Not in Breed Better');
     await expect(out.locator('.bb-secpts, .bb-bar')).toHaveCount(0);
-    await expect(card(page, 'Test Dog One').locator('section.bb-sec:not(.bb-out) .bb-secpts')).toHaveCount(1);
+    await expect(card(page, 'Test Dog One').locator('section.bb-sec:not(.bb-out) .bb-bar')).toHaveCount(1);   // the figure shows once, on the bar line (3 Dec 2026)
     await tabClick(page, '#nav button[data-go="breed"]');
     await expect(page.locator('#bbRoot')).not.toContainText('Test Pup One');
   });
