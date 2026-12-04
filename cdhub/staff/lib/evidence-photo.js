@@ -104,7 +104,7 @@
   var CSS = '.ev-row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}' +
     '.ev-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}.ev-pick .ev-add{position:relative}' +
     '.ev-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}' +
-    '.ev-th{display:inline-flex;align-items:center;gap:4px}.ev-th img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#ccc)}' +
+    '.ev-th{display:inline-flex;align-items:center;gap:4px}.ev-th img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}' +
     '.ev-pick .ev-rm{min-width:var(--house-btn,44px);justify-content:center}' +
     '.ev-cam{position:relative;width:100%;aspect-ratio:3/4;max-height:60vh;background:var(--ljr-ink,#2C2C2A);border-radius:18px;overflow:hidden;margin:8px 0}' +
     '.ev-cam video{width:100%;height:100%;object-fit:cover;display:block}';
