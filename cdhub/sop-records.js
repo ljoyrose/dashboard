@@ -245,6 +245,16 @@
     return line;
   }
 
+  /* 4 Dec 2026 (the owner: CDDY and IVDD are beta only): a DNA result whose BLD-dna_marker row has status hidden or beta is
+     left out, as in Breed Better, on the dog card and in the yearly print. Nothing is deleted. Codes match without case. */
+  function dnaHiddenCodes(tables) {
+    var hid = {};
+    ((tables && tables['BLD-dna_marker.csv']) || []).forEach(function (m) {
+      if (m && /^(hidden|beta)$/i.test(str(m.status))) hid[str(m.code).toLowerCase()] = 1;
+    });
+    return hid;
+  }
+
   /** This month's lines for the Checks register print: the SOP's check_log rows, then the other tables it is stored in. */
   function printPack(ctx, name, opts) {
     ctx = ctx || {}; opts = opts || {};
@@ -257,10 +267,11 @@
       if (!inMonth(r, ym)) return;
       lines.push(logLine(r, types[r.check_type_id], ctx));
     });
-    var tables = ctx.tables || {};
+    var tables = ctx.tables || {}, hidDna = dnaHiddenCodes(tables);
     (specOf(name).files || []).forEach(function (file) {
       (tables[file] || []).forEach(function (r) {
         if (!r || !inMonth(r, ym)) return;
+        if (file === 'BLD-dna_result.csv' && hidDna[str(r.marker_code).toLowerCase()]) return;
         lines.push(fileLine(file, r, ctx));
       });
     });

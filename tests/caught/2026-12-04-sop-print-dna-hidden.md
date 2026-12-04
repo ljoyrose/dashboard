@@ -1,0 +1,1 @@
+| 4 Dec 2026 | SOPs → Health Screening → Print records still listed DNA results for markers hidden as beta only, though Breed Better, the dog card and the yearly print leave them out | "Health Screening print leaves out DNA results" (tests/mocked/cdhub-sop-records.spec.js) |

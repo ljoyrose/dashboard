@@ -90,6 +90,25 @@ test('Print records for a month keeps that month’s mating and leaves last mont
   expect(R.yearlyIds('Mating Plan', cat)).toEqual(['check:mating_plan', 'mating', 'check:custom']);
 });
 
+test('Health Screening print leaves out DNA results for a hidden or beta marker and keeps the rest @regression', () => {
+  const ctx = {
+    today: '2026-12-04', types: [], logs: [], dogName: () => 'Dog A',
+    tables: {
+      'BLD-dna_marker.csv': [{ code: 'MKA', status: 'active' }, { code: 'mkb', status: 'Beta' }, { code: 'MKC', status: 'hidden' }],
+      'BLD-dna_result.csv': [
+        { id: 'r1', subject_id: 'd1', marker_code: 'MKA', tested_on: '2026-12-01' },
+        { id: 'r2', subject_id: 'd1', marker_code: 'MKB', tested_on: '2026-12-01' },
+        { id: 'r3', subject_id: 'd1', marker_code: 'mkc', tested_on: '2026-12-01' },
+        { id: 'r4', subject_id: 'd1', marker_code: 'MKD', tested_on: '2026-12-01' }
+      ]
+    }
+  };
+  const pack = R.printPack(ctx, 'Health Screening', { month: '2026-12' });
+  expect(pack.lines).toHaveLength(2);
+  expect(pack.lines.every((l) => l.check === 'DNA result')).toBe(true);
+  expect(ctx.tables['BLD-dna_result.csv']).toHaveLength(4);   // nothing removed from the rows
+});
+
 test.describe('CD Hub: SOP record and print', () => {
   const URL_ = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
 
