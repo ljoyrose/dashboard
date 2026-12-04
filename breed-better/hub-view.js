@@ -415,7 +415,7 @@
       if (!best || from > t(best.effective_from) || (from === t(best.effective_from) && t(r.set_at) >= t(best.set_at))) best = r;
     });
     var n = best ? Number(t(best.value)) : 0;
-    return n > 0 ? [{ key: 'puppy', label: cap(spWordsT(T).young), from: 0, to: n }, { key: 'adult', label: 'Adult', from: n, to: Infinity }] : [];
+    return n > 0 ? [{ key: 'puppy', label: cap(spWordsT(T, today).young), from: 0, to: n }, { key: 'adult', label: 'Adult', from: n, to: Infinity }] : [];
   }
   /* Records typed on the Checks screen (15 Nov 2026, OV11: the phone entry for Fit to Breed, health screens and judged
      answers is the existing Checks form, any industry): each check_log row carries the values typed on its form
@@ -550,18 +550,29 @@
   /* The words for the animals, from the owner's own species row (BLD-species: common_name, plural_word, young_word,
      group_of_young_word), never written into the page (the owner, 4 Dec 2026: "cross-species ready"; no dog words in Breed Better).
      The species is the scheme's; a word the row does not have is the neutral one: animal, animals, young, birth group. */
-  function spWordsT(T) {
-    T = T || {};
+  /* Her own words come first (the overseer's ruling, 4 Dec 2026: tenant-scoped dated owner setting rows in BLD-breeding_rule,
+     rule_key species.<species id>.<word>, the newest in force wins); then the platform's BLD-species row; then the neutral word.
+     BLD-species itself is reference data, never written from here. */
+  function speciesWord(T, today, row, spId, field) {
+    var r = today && spId ? ruleOn(T, 'species.' + spId + '.' + field, today) : null;
+    return t(r && r.value) || t(row[field]);
+  }
+  function speciesOf(T) {
     var sch = (T['BLD-score_scheme.csv'] || [])[0] || {}, id = t(sch.species_id);
     var all = T['BLD-species.csv'] || [], lc = id.toLowerCase();
     var row = all.filter(function (x) { return lc && [t(x.id), t(x.code), t(x.common_name)].some(function (y) { return y.toLowerCase() === lc; }); })[0]
       || (all.length === 1 ? all[0] : {});   /* one species held: it is that one */
-    var one = t(row.common_name).toLowerCase();
-    return { one: one || 'animal', named: !!one, find: one ? 'Find ' + (/^[aeiou]/.test(one) ? 'an ' : 'a ') + one : 'Find',
-      many: t(row.plural_word) || (t(row.common_name) ? cap(t(row.common_name)) + 's' : 'Animals'),
-      young: t(row.young_word).toLowerCase() || 'young', group: t(row.group_of_young_word).toLowerCase() || 'birth group' };
+    return { row: row, id: t(row.id) || id };
   }
-  function spWords(v) { return spWordsT(v && v.T); }
+  function spWordsT(T, today) {
+    T = T || {};
+    var sp = speciesOf(T), w = function (f) { return speciesWord(T, today, sp.row, sp.id, f); };
+    var name = w('common_name'), one = name.toLowerCase();
+    return { one: one || 'animal', named: !!one, find: one ? 'Find ' + (/^[aeiou]/.test(one) ? 'an ' : 'a ') + one : 'Find',
+      many: w('plural_word') || (name ? cap(name) + 's' : 'Animals'),
+      young: w('young_word').toLowerCase() || 'young', group: w('group_of_young_word').toLowerCase() || 'birth group' };
+  }
+  function spWords(v) { return spWordsT(v && v.T, v && v.today); }
   function cap(w) { w = t(w); return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }
 
   function listHtml(v, c) {
@@ -1553,30 +1564,32 @@
           + (details.length ? '<p class="bb-pts">' + details.join(' · ') + '</p>' : '') + autoHtml(v, sc) + '</details></div>';
       }).join('') + wordsHtml(v, shown);
   }
-  /* ---- The words for each species the schemes use (the owner: all set-up in the app). Her own BLD-species row; Amend fixes
-     a word in place (v.editSpecies -> the save script's record_edit, logged with why). Only these seven words. ---- */
+  /* ---- The words for each species the schemes use (the owner: all set-up in the app). Shown as the pages use them: her own
+     setting rows, else the platform's BLD-species row. Amend saves each changed word as a new dated owner setting row
+     (species.<id>.<word>, v.setRule); BLD-species is never written. Only these seven words. ---- */
   var WORD_FIELDS = [['common_name', 'Name'], ['plural_word', 'Plural'], ['young_word', 'Young'], ['group_of_young_word', 'Group of young'],
     ['adult_female_word', 'Female'], ['adult_male_word', 'Male'], ['birth_event_word', 'Birth']];
   function speciesRows(T, schemes) {
-    var all = T['BLD-species.csv'] || [], out = [];
+    var all = T['BLD-species.csv'] || [], out = [], seen = {};
     schemes.forEach(function (sc) {
-      var lc = t(sc.species_id).toLowerCase();
-      all.forEach(function (x) { if (lc && out.indexOf(x) < 0 && [t(x.id), t(x.code), t(x.common_name)].some(function (y) { return y.toLowerCase() === lc; })) out.push(x); });
+      var lc = t(sc.species_id).toLowerCase(); if (!lc) return;
+      var row = all.filter(function (x) { return [t(x.id), t(x.code), t(x.common_name)].some(function (y) { return y.toLowerCase() === lc; }); })[0] || { id: t(sc.species_id) };
+      if (!seen[t(row.id)]) { seen[t(row.id)] = 1; out.push(row); }
     });
     return out;
   }
   function wordsHtml(v, schemes) {
-    var esc = v.esc, can = !!(v.canWrite && v.canWrite() && v.editSpecies);
+    var esc = v.esc, can = !!(v.canWrite && v.canWrite() && v.setRule);
     return speciesRows(v.T, schemes).map(function (x) {
-      var id = t(x.id), open = actState.words === id;
-      var head = '<div class="bb-sys-row bb-sys-head"><span class="bb-strong">' + esc('Words: ' + (t(x.common_name) || id)) + '</span>'
+      var id = t(x.id), open = actState.words === id, word = function (f) { return speciesWord(v.T, v.today, x, id, f); };
+      var head = '<div class="bb-sys-row bb-sys-head"><span class="bb-strong">' + esc('Words: ' + (word('common_name') || id)) + '</span>'
         + (open ? '' : '<button type="button" class="bb-f" data-bb-words-amend="' + esc(id) + '"' + (can ? '' : ' disabled') + '>Amend</button>') + '</div>';
       var body = open
         ? '<div class="bb-unf" data-bb-words-form="' + esc(id) + '">' + WORD_FIELDS.map(function (f) {
-          return '<label class="bb-lab">' + f[1] + '<input type="text" data-bb-words-f="' + f[0] + '" maxlength="40" autocomplete="off" value="' + esc(typed('w:' + f[0], t(x[f[0]]))) + '"></label>';
+          return '<label class="bb-lab">' + f[1] + '<input type="text" data-bb-words-f="' + f[0] + '" maxlength="40" autocomplete="off" value="' + esc(typed('w:' + f[0], word(f[0]))) + '"></label>';
         }).join('') + '<label class="bb-lab">Why<input type="text" data-bb-words-why maxlength="200" autocomplete="off" value="' + esc(typed('w:why', '')) + '"></label>'
           + '<button type="button" class="bb-f" data-bb-words-go="' + esc(id) + '">Save</button><button type="button" class="bb-f" data-bb-words-x="1">Cancel</button></div>'
-        : '<p class="bb-pts">' + esc(WORD_FIELDS.map(function (f) { return t(x[f[0]]); }).filter(Boolean).join(' · ')) + '</p>';
+        : '<p class="bb-pts">' + esc(WORD_FIELDS.map(function (f) { return word(f[0]); }).filter(Boolean).join(' · ')) + '</p>';
       return '<div class="card" data-bb-words="' + esc(id) + '">' + head + body + (can ? '' : '<span class="bb-pts">' + NOSAVE + '</span>') + msgHtml('w:' + id) + '</div>';
     }).join('');
   }
@@ -1588,13 +1601,14 @@
     if (!b.hasAttribute('data-bb-words-go')) return false;
     id = b.getAttribute('data-bb-words-go');
     var row = (v.T['BLD-species.csv'] || []).filter(function (x) { return t(x.id) === id; })[0] || {}, form = b.closest('[data-bb-words-form]'), f = {};
-    Array.prototype.forEach.call(form.querySelectorAll('[data-bb-words-f]'), function (el) { var k = el.getAttribute('data-bb-words-f'), w = t(el.value); if (w !== t(row[k])) f[k] = w; });
+    Array.prototype.forEach.call(form.querySelectorAll('[data-bb-words-f]'), function (el) { var k = el.getAttribute('data-bb-words-f'), w = t(el.value); if (w !== speciesWord(v.T, v.today, row, id, k)) f[k] = w; });
     var why = t(form.querySelector('[data-bb-words-why]').value);
     if (!Object.keys(f).length) { enrolMsg['w:' + id] = { ok: false, text: 'Nothing changed.' }; redraw(); return true; }
-    if (f.common_name === '') { enrolMsg['w:' + id] = { ok: false, text: 'The name cannot be empty.' }; redraw(); return true; }
+    if (Object.keys(f).some(function (k) { return f[k] === ''; })) { enrolMsg['w:' + id] = { ok: false, text: 'A word cannot be empty.' }; redraw(); return true; }
     if (why.length < 3) { enrolMsg['w:' + id] = { ok: false, text: 'Say why.' }; redraw(); return true; }
     b.disabled = true;
-    Promise.resolve(v.editSpecies(id, f, why)).then(function () {
+    /* one dated owner setting row per word that changed, one after another (a failure stops the rest and says so) */
+    Object.keys(f).reduce(function (p, k) { return p.then(function () { return v.setRule('species.' + id + '.' + k, f[k], v.today, 'Breed Better My system: ' + why); }); }, Promise.resolve()).then(function () {
       actState.words = ''; actState.typed = {}; enrolMsg['w:' + id] = { ok: true, text: 'Saved ' + hhmm() }; refresh();
     }, function (err) { enrolMsg['w:' + id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
     return true;

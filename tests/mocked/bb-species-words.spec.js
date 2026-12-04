@@ -1,5 +1,6 @@
 // The species words in the app (the owner, 4 Dec 2026: all set-up in-app). My system shows a Words card for the species the
-// scheme uses; Amend fixes a word in place through the save script's record_edit, with why. A refusal keeps what she typed.
+// scheme uses; Amend saves each changed word as her own dated owner setting row (species.<id>.<word>, BLD-breeding_rule);
+// the platform's BLD-species row is never written. A refusal keeps what she typed.
 // Phone width 390. Invented rows only; pretend save script.
 const fs = require('fs');
 const path = require('path');
@@ -15,12 +16,12 @@ const test = base.extend({ world: async ({}, use) => {
 } });
 test.use({ viewport: { width: 390, height: 844 } });
 
-test('My system Words: Amend fixes a species word in place through record_edit, with why; a refusal keeps what she typed @regression @live', async ({ page }) => {
+test('My system Words: Amend saves each changed word as her own dated setting row, with why; a refusal keeps what she typed @regression @live', async ({ page }) => {
   const sent = [];
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, saveEnabled: true, tables: [], switches: [] }) });
     sent.push(JSON.parse(route.request().postData() || '{}'));
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'edited', id: 'sp-dog' } }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'br-' + sent.length } }) });
   });
   await page.addInitScript(() => {
     localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/AKfyTEST_only_123/exec');
@@ -42,8 +43,10 @@ test('My system Words: Amend fixes a species word in place through record_edit, 
   expect(sent).toHaveLength(0);
   await card.getByLabel('Why', { exact: true }).fill('her own words');
   await card.getByRole('button', { name: 'Save' }).click();
-  await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ action: 'record_edit', table: 'species', record_id: 'sp-dog', reason: 'her own words', fields: { young_word: 'pup', plural_word: 'Dogs' } });
-  expect(Object.keys(sent[0].fields).sort()).toEqual(['plural_word', 'young_word']);   // only what changed
+  await expect.poll(() => sent.length).toBe(2);   // only the two words that changed
+  expect(sent.map((b) => [b.table, b.fields.rule_key, b.fields.value])).toEqual([
+    ['breeding_rule', 'species.sp-dog.plural_word', 'Dogs'], ['breeding_rule', 'species.sp-dog.young_word', 'pup']]);
+  expect(sent[0].fields).toMatchObject({ effective_from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), source: 'Breed Better My system: her own words' });
+  expect(sent.some((b) => b.table === 'species' || b.action === 'record_edit')).toBe(false);
   await expect(card).toContainText('Dog · Dogs · pup · litter');
 });

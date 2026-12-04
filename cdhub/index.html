@@ -9226,7 +9226,7 @@ function bbSaveSetup(table,f){
  return sinkPost(table,f).then(function(j){ var r=bbSaved(j), file='BLD-'+table+'.csv';
   (T[file]=T[file]||[]).push(Object.assign({id:r.id,set_on:r.at||''},f)); return r; }); }
 function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
- canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,createSubject:bbCreateSubject,editSubject:bbEditSubject,editSpecies:bbEditSpecies,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,setupOn:bbSetupOn,saveSetup:bbSaveSetup,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
+ canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,createSubject:bbCreateSubject,editSubject:bbEditSubject,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,setupOn:bbSetupOn,saveSetup:bbSaveSetup,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */
 function bbSaved(j){ if(!(j&&j.ok&&j.result&&j.result.status==='saved')) throw new Error(sinkMsg(j||{})); return j.result; }
@@ -9272,11 +9272,6 @@ function bbEditSubject(id,f){
   if(!(j&&j.ok)) throw new Error(sinkMsg(j||{}));
   (T['BLD-subject.csv']||[]).forEach(function(x){ if(x.id===id){ ['name','sex','dob'].forEach(function(k){ if(send[k]!=null) x[k]=send[k]; }); } });
   var dd=CD._byId&&CD._byId[id]; if(dd){ ['name','sex','dob'].forEach(function(k){ if(send[k]!=null) dd[k]=send[k]; }); } }); }
-/* the species words (the owner, 4 Dec 2026): an owner fix in place through the save script's record_edit, logged with why */
-function bbEditSpecies(id,f,reason){
- return sinkSend({action:'record_edit',table:'species',record_id:id,fields:f,reason:reason}).then(function(j){
-  if(!(j&&j.ok)) throw new Error(sinkMsg(j||{}));
-  (T['BLD-species.csv']||[]).forEach(function(x){ if(x.id===id) Object.keys(f).forEach(function(k){ x[k]=f[k]; }); }); }); }
 function bbEnrol(sid,scheme,from){
  return sinkAct('link_add',{from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,source:'CD Hub, Enrol'}).then(function(j){
   var r=bbSaved(j); (T['BLD-links.csv']=T['BLD-links.csv']||[]).push({id:r.id,from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,to_date:''}); }); }
