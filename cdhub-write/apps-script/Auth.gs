@@ -15,23 +15,27 @@ function drillProps_() {
 
 // SCRIPT PROPERTIES READ ONCE PER SAVE (4 Dec 2026, overseer; harness on 1.5.26: a list save asked the script properties
 // 4 times per item, TABLE_ON_ / TENANT_ID / MODE_ / TABLE_ON_check_value, 152 slow calls for 38 items, about 170 ms per
-// item live). While one save runs (PROP_MEMO_ set by doPost with READ_ONCE_, cleared in its finally), each property is
-// asked once and kept for that save only; this script's own writes (setProp_) update the kept value. The next save asks
-// again, so an owner's switch flip applies to the next save exactly as before.
+// item live). While one save runs (PROP_MEMO_ set by doPost with READ_ONCE_, cleared in its finally), the SWITCHES only
+// (TABLE_ON_*, MODE_*, TENANT_ID: read by every save, never written by one) are asked once and kept for that save; the
+// next save asks again, so an owner's switch flip applies to the next save exactly as before. Every other property
+// (the code register, the salt, the moves date, repair flags) is read-modify-written by saves and other runs, so it is
+// always asked afresh: a kept copy could write back an old register and undo another run's change (overseer, 4 Dec).
 var PROP_MEMO_ = null;
+var PROP_MEMO_KEYS_ = /^(TABLE_ON_|MODE_)[A-Za-z0-9_]+$|^TENANT_ID$/;
 function prop_(name) {
   var d = drillProps_();
   if (d && Object.prototype.hasOwnProperty.call(d, name)) return String(d[name]);
-  if (PROP_MEMO_ && Object.prototype.hasOwnProperty.call(PROP_MEMO_, name)) return PROP_MEMO_[name];
+  var keep = !!PROP_MEMO_ && PROP_MEMO_KEYS_.test(name);
+  if (keep && Object.prototype.hasOwnProperty.call(PROP_MEMO_, name)) return PROP_MEMO_[name];
   var v = PropertiesService.getScriptProperties().getProperty(name);
   var out = v === null || v === undefined ? '' : String(v);
-  if (PROP_MEMO_) PROP_MEMO_[name] = out;
+  if (keep) PROP_MEMO_[name] = out;
   return out;
 }
 
 function setProp_(name, value) {
   PropertiesService.getScriptProperties().setProperty(name, value);
-  if (PROP_MEMO_) PROP_MEMO_[name] = value === null || value === undefined ? '' : String(value);
+  if (PROP_MEMO_ && PROP_MEMO_KEYS_.test(name)) PROP_MEMO_[name] = value === null || value === undefined ? '' : String(value);
 }
 
 function hex_(bytes) {

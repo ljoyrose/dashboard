@@ -257,11 +257,23 @@ test('a switch turned off between two saves applies to the second save, and a re
   assert.equal(post(env, present(env, 'sub-test-b')).ok, true, 'switched back on: the next save sees it');
   assert.equal(env.ctx.PROP_MEMO_, null);
 });
-test('a property this script writes during a save is seen at once by the rest of that save', () => {
+test('a switch this script writes during a save is seen at once by the rest of that save', () => {
   const env = env0();
   env.ctx.PROP_MEMO_ = {};
-  assert.equal(env.ctx.prop_('PRETEND_FLAG'), '');
-  env.ctx.setProp_('PRETEND_FLAG', 'yes');
-  assert.equal(env.ctx.prop_('PRETEND_FLAG'), 'yes');
+  assert.equal(env.ctx.prop_('TABLE_ON_pretend'), '');
+  env.ctx.setProp_('TABLE_ON_pretend', 'true');
+  assert.equal(env.ctx.prop_('TABLE_ON_pretend'), 'true');
+  env.ctx.PROP_MEMO_ = null;
+});
+test('the code register changed by another run during a save is read fresh, never from a kept copy @regression', () => {
+  const env = env0();
+  env.ctx.PROP_MEMO_ = {};
+  const first = env.ctx.prop_('STAFF_REGISTRY');
+  env.props.STAFF_REGISTRY = first + ' ';   // another run revokes a code between two reads in this save
+  assert.equal(env.ctx.prop_('STAFF_REGISTRY'), first + ' ', 'the second read sees the other run\'s change');
+  ['CODE_SALT', 'MOVES_QUEUE_UNTIL', 'VIS_REPAIR_DONE', 'FILE_MOVED_WARNINGS'].forEach((k) => {
+    env.props[k] = 'pretend-1'; assert.equal(env.ctx.prop_(k), 'pretend-1');
+    env.props[k] = 'pretend-2'; assert.equal(env.ctx.prop_(k), 'pretend-2', k + ' is always read fresh');
+  });
   env.ctx.PROP_MEMO_ = null;
 });
