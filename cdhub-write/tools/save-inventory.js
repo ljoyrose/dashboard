@@ -26,7 +26,7 @@ const LIVE = {
   check_type: 'ON', check_field: 'ON', check_value: 'ON', check_log: 'ON', readings: 'off', items: 'off', item_kinds: 'off',
   occupancy: 'ON', occupancy_out: 'ON', area_access: 'ON', qr_tag: 'ON', occupancy_check: 'ON', breeding_rule: 'ON',
   person: 'off', household: 'off', household_member: 'off', subject_owner: 'off', sale: 'off', fit_to_breed: 'off (new 29 Nov 2026)', inspection: 'off (new 29 Nov 2026)', finding: 'off (new 29 Nov 2026)', credential: 'off (new 29 Nov 2026)', credential_version: 'off (new 29 Nov 2026)',
-  dispense: 'off (new 1 Dec 2026)', med_course: 'off (new 1 Dec 2026)', prescription: 'off (new 1 Dec 2026)', med_batch: 'off (new 2 Dec 2026)', diet: 'off (new 3 Dec 2026)', score_scheme: 'off (new 4 Dec 2026)', score_band: 'off (new 4 Dec 2026)', score_criterion: 'off (new 4 Dec 2026)', score_point: 'off (new 4 Dec 2026)', dog_details: 'off (POST got TABLE_OFF)', staff: 'off (proposed: refused)'
+  dispense: 'off (new 1 Dec 2026)', med_course: 'off (new 1 Dec 2026)', prescription: 'off (new 1 Dec 2026)', med_batch: 'off (new 2 Dec 2026)', diet: 'off (new 3 Dec 2026)', feed_products: 'off (new 4 Dec 2026)', feeding_plans: 'off (new 4 Dec 2026)', feeding_plan_lines: 'off (new 4 Dec 2026)', score_scheme: 'off (new 4 Dec 2026)', score_band: 'off (new 4 Dec 2026)', score_criterion: 'off (new 4 Dec 2026)', score_point: 'off (new 4 Dec 2026)', dog_details: 'off (POST got TABLE_OFF)', staff: 'off (proposed: refused)'
 };
 const UNKNOWN = 'unknown (not in status)';
 
@@ -53,6 +53,9 @@ const RISK = {
   med_batch: 'Medicine batches received (medicine, batch, use-by, quantity, received on, supplier); what is left is worked out from the doses; append-only.',
   prescription: 'Vet prescriptions for a dog (vet, date, medicine, dose, course length, repeats, valid until); the photo or PDF is a links row; append-only.',
   diet: 'What each dog eats (food, grams per meal, meals a day, note, from date); append-only: a change is a new row from a later date, a removal a new row with end_reason.',
+  feed_products: 'The foods (name, brand, form, nutrition, from date); append-only; owner and staff.',
+  feeding_plans: 'One animal or birth group feeding plan from a date (feeds a day); a change is a new plan from a later date; an end is to_date + reason.',
+  feeding_plan_lines: 'What goes into a plan (food, amount, unit, meal); fixes and ends are new rows naming the line.',
   score_scheme: 'Breed Better scheme set-up (name, start, target and its kind, the owner choices); owner only; append-only: a change is a new row, a wrong row is hidden by corrects_id.',
   score_band: 'Breed Better sections (name, kind, colour, order); owner only; append-only, dated.',
   score_criterion: 'Breed Better checks (name, section, which record, the owner choices, her own note); owner only; append-only: a change is a new version from a later from_date with the same key.',
