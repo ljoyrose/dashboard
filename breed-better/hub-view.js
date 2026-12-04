@@ -140,7 +140,9 @@
     if (!keyed) return out;
     /* versions of one key: each ends the day before the next starts (a row with no date is the first) */
     var groups = {};
-    out.forEach(function (r) { if (t(r.key)) (groups[t(r.scheme_id) + '|' + t(r.key)] = groups[t(r.scheme_id) + '|' + t(r.key)] || []).push(r); });
+    /* a row with no key is keyed by its own id, as the calculator reads it (score.js keyOf): a move or a change from a date
+       of such a row saves its id as the key, so both versions are one item */
+    out.forEach(function (r) { var k = t(r.scheme_id) + '|' + (t(r.key) || t(r.id)); (groups[k] = groups[k] || []).push(r); });
     var ends = {};
     Object.keys(groups).forEach(function (g) {
       var vs = groups[g].slice().sort(function (a, b) { return t(a[fromCol]).localeCompare(t(b[fromCol])); });
@@ -1105,7 +1107,7 @@
   }
   function moreHtml(v, c) {
     return '<h3 class="bb-h">More</h3>'
-      + moreRow('system', ICON.sliders, 'My system', '<span class="bb-pts">Sections, checks and points</span>')
+      + moreRow('system', ICON.sliders, 'My system', '<span class="bb-pts">Groups, checks and points</span>')
       + moreRow('archive', ICON.archive, 'Archive', '<span class="cnt">' + c.ended.length + '</span>')
       + moreRow('history', ICON.history, 'History', '', c)
       + (Dna ? moreRow('dna', ICON.dna, 'DNA panel', '<span class="bb-pts">Grades, probability per puppy, set-up</span>') : '')
@@ -1191,6 +1193,8 @@
   /* which table each kind saves to, and whether its form is built yet (scheme and section: F1; check and answer: next) */
   var SETUP_TABLE = { scheme: 'score_scheme', section: 'score_band', check: 'score_criterion', answer: 'score_point' };
   var SETUP_FORM = { scheme: 1, section: 1, check: 1, answer: 1 };
+  /* the word she sees for each kind: "Groups" is her own word (owner, 4 Dec 2026) */
+  var SETUP_WORD = { scheme: 'scheme', section: 'group', check: 'check', answer: 'answer' };
   /** '' when this kind can be saved now, else the plain reason it cannot. Asks the save script's switch (v.setupOn). */
   function setupWhy(v, what) {
     if (typeof v.setupOn === 'function' && !(v.canWrite && v.canWrite())) return NOSAVE;
@@ -1208,17 +1212,18 @@
   }
   function setupAdd(v, what, parent) {
     var why = setupWhy(v, what), open = state.sys && state.sys.add && state.sys.what === what && state.sys.at === parent;
-    return '<div class="bb-sys-add">' + (open ? setupForm(v, what, null, parent) : setupBtn(v, 'data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + what, what) + (why ? ' <span class="bb-pts">' + v.esc(why) + '</span>' : ''))
+    return '<div class="bb-sys-add">' + (open ? setupForm(v, what, null, parent) : setupBtn(v, 'data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + SETUP_WORD[what], what) + (why ? ' <span class="bb-pts">' + v.esc(why) + '</span>' : ''))
       + msgHtml('sys:' + what + ':' + parent) + '</div>';
   }
   function setupAmend(v, what, id) {
     return '<span class="bb-sys-btns">' + setupBtn(v, 'data-bb-sys-amend', v.esc(what + ':' + id), 'Amend', what)
+      + (what === 'check' ? ' ' + setupBtn(v, 'data-bb-sys-move', v.esc(what + ':' + id), 'Move', what) : '')
       + (what === 'scheme' ? '' : ' ' + setupBtn(v, 'data-bb-sys-end', v.esc(what + ':' + id), 'End', what)) + '</span>';
   }
   /** The open Amend form for this row, if any. */
   function setupAmendForm(v, what, row) {
     var open = state.sys && !state.sys.add && state.sys.what === what && state.sys.at === t(row.id);
-    return (open ? (state.sys.end ? endForm(v, what, row) : setupForm(v, what, row, '')) : '') + msgHtml('sys:' + what + ':' + t(row.id));
+    return (open ? (state.sys.end ? endForm(v, what, row) : state.sys.move ? moveForm(v, row) : setupForm(v, what, row, '')) : '') + msgHtml('sys:' + what + ':' + t(row.id));
   }
 
   /* ---- The set-up forms (F1: scheme and section). Empty boxes on Add; on Amend, her own values as saved. Choices have
@@ -1299,7 +1304,7 @@
     var subjFields = sourceFields(v, 'BLD-subject');
     var fmap = {}; sourceList(v).forEach(function (k) { fmap[k] = sourceFields(v, k); });
     return boxHtml(v, 'label', 'Name', r && r.label, 'text', true)
-      + optHtml(v, 'band_id', 'Section', sections.map(function (b) { return [t(b.id), t(b.label) || 'Section']; }), (r && r.band_id) || parent, true)
+      + optHtml(v, 'band_id', 'Group', sections.map(function (b) { return [t(b.id), t(b.label) || 'Group']; }), (r && r.band_id) || parent, true)
       + '<label class="bb-lab">Record it reads<select name="evidence_source" required data-bb-sys-src="1" data-bb-sys-fmap="' + v.esc(JSON.stringify(fmap)) + '"><option value="">Choose</option>'
       + sourceList(v).map(function (k) { return '<option value="' + v.esc(k) + '"' + (src === k ? ' selected' : '') + '>' + v.esc(sourceWords(k)) + '</option>'; }).join('') + '</select></label>'
       + fieldSelect(v, 'answer_field', 'Field holding the answer', fields, r && r.answer_field)
@@ -1353,22 +1358,78 @@
       f = boxHtml(v, 'label', 'Name', r.label, 'text', true)
         + optHtml(v, 'kind', 'Kind', [['gate', 'Must pass'], ['points', 'Points'], ['status', 'Shown only']], r.kind, true)
         + boxHtml(v, 'colour', 'Colour (optional)', r.colour) + boxHtml(v, 'sort_order', 'Order (optional)', r.sort_order, 'number')
-        + boxHtml(v, 'points_in_band', 'Points in this section (optional)', r.points_in_band, 'number') + liveGroups(v, row ? r.scheme_id : parent, row ? t(r.id) : '')
+        + boxHtml(v, 'points_in_band', 'Points in this group (optional)', r.points_in_band, 'number') + liveGroups(v, row ? r.scheme_id : parent, row ? t(r.id) : '')
         + (row ? boxHtml(v, 'change_reason', 'Why the change', '', 'text', true) : boxHtml(v, 'from_date', 'From', '', 'date', true));
     } else if (what === 'check') f = checkForm2(v, row, parent);
     else if (what === 'answer') f = answerForm2(v, row, parent);
     return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(row ? t(row.id) : parent) + '"' + (row ? ' data-bb-sys-fix="1"' : '') + '>'
-      + '<h4 class="bb-h4">' + (row ? 'Amend ' : 'Add ') + v.esc(what) + '</h4>' + f
+      + '<h4 class="bb-h4">' + (row ? 'Amend ' : 'Add ') + v.esc(SETUP_WORD[what]) + '</h4>' + f
       + '<p class="bb-sys-acts"><button type="submit" class="bb-f">Save</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
       + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
   }
   /** End (R5: remove means end): the last day it applies and why. The row stays; past scores still read it. */
   function endForm(v, what, row) {
     return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(t(row.id)) + '" data-bb-sys-fix="1" data-bb-sys-ending="1">'
-      + '<h4 class="bb-h4">End ' + v.esc(what) + '</h4>'
+      + '<h4 class="bb-h4">End ' + v.esc(SETUP_WORD[what]) + '</h4>'
       + boxHtml(v, 'to_date', 'Last day it applies', '', 'date', true) + boxHtml(v, 'end_reason', 'Why it ends', '', 'text', true)
       + '<p class="bb-sys-acts"><button type="submit" class="bb-f">End</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
       + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
+  }
+  /* ---- Move a check to another group (the owner 4 Dec 2026: "if an item changes group, e.g. from structural to must-have, it
+     moves and takes its parts with it"). The check keeps its key, name and settings, and its answers travel with it: the
+     current version ends the day before the chosen date and a new version starts in the new group, with each answer
+     again under it. Points group -> must-pass group: each answer gives pass / fail / not decided (the top-points answers
+     start as pass and "anything else" as fail; she confirms). Must-pass -> points: the words stay and she fills the points.
+     Past scores keep the old group and its points. ---- */
+  function moveForm(v, row) {
+    var esc = v.esc, from = rowById(v, 'section', row.band_id), fromKind = t(from && from.kind);
+    var targets = (v.T['BLD-score_band.csv'] || []).filter(function (b) { return t(b.scheme_id) === t(row.scheme_id) && t(b.id) !== t(row.band_id) && /^(gate|points)$/.test(t(b.kind)) && Score.inForce(b, v.today); });
+    var answers = (v.T['BLD-score_point.csv'] || []).filter(function (p) { return t(p.criterion_id) === t(row.id) && Score.inForce(p, v.today); });
+    var top = answers.reduce(function (m, p) { var n = Number(p.points); return t(p.points) === '' || isNaN(n) ? m : Math.max(m, n); }, -Infinity);
+    var rows = answers.map(function (p, i) {
+      var startGate = fromKind === 'gate' ? t(p.gate_outcome) : (t(p.answer_match) === 'any' ? 'fail' : (t(p.points) !== '' && Number(p.points) === top ? 'pass' : ''));
+      var startPts = fromKind === 'points' ? t(p.points) : '';
+      return '<div class="bb-mv-ans"><span class="bb-name">' + esc(sentence(plainRule(p.answer_match, answers.length > 1))) + '</span>'
+        + '<span class="bb-mv-gate">' + optHtml(v, 'ans' + i + '_gate', 'Gives', [['pass', words.pass || 'Pass'], ['fail', words.fail || 'Fail'], ['unverified', 'Not decided']], startGate, false) + '</span>'
+        + '<span class="bb-mv-pts">' + boxHtml(v, 'ans' + i + '_pts', 'Points', startPts, 'number') + '</span></div>';
+    }).join('');
+    return '<form class="card bb-sys-form" data-bb-sys-form="check" data-bb-sys-at="' + esc(t(row.id)) + '" data-bb-sys-fix="1" data-bb-sys-moving="1" data-target-kind="">'
+      + '<h4 class="bb-h4">Move ' + esc(t(row.label) || 'check') + '</h4>'
+      + '<label class="bb-lab">To group<select name="band_id" required data-bb-mv-to="1"><option value="" data-kind="">Choose</option>' + targets.map(function (b) {
+        return '<option value="' + esc(t(b.id)) + '" data-kind="' + esc(t(b.kind)) + '">' + esc(t(b.label) || 'Group') + (t(b.kind) === 'gate' ? ' (must pass)' : '') + '</option>';
+      }).join('') + '</select></label>'
+      + boxHtml(v, 'version_from', 'From', '', 'date', true) + boxHtml(v, 'change_reason', 'Why', '', 'text', true)
+      + (answers.length ? '<fieldset class="bb-sys-pairs"><legend>Its answers in the new group</legend>' + rows + '</fieldset>' : '')
+      + '<p class="bb-sys-acts"><button type="submit" class="bb-f">Move</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
+      + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
+  }
+  /** The saves for a move: the new version of the check in its new group, then each answer again with what it gives there. */
+  function moveSaves(v, f, form) {
+    var at = f.getAttribute('data-bb-sys-at'), cur = rowById(v, 'check', at);
+    var to = rowById(v, 'section', form.band_id), toKind = t(to && to.kind), fromKind = t((rowById(v, 'section', cur.band_id) || {}).kind);
+    if (!to) return { error: 'Choose the group it moves to.' };
+    if (!form.version_from) return { error: 'Pick the date it moves.' };
+    var start = t(cur.from_date) || schemeStart(v, cur.scheme_id);
+    if (start && form.version_from <= start) return { error: 'The move must start after ' + day(start) + '.' };
+    if (!form.change_reason) return { error: 'Say why it moves.' };
+    var out = {}; SETUP_COLS.check.forEach(function (k) { if (t(cur[k])) out[k] = t(cur[k]); });
+    delete out.to_date; out.key = t(cur.key) || t(cur.id); out.band_id = t(to.id); out.from_date = form.version_from; out.authority = out.authority || '';
+    if (!out.authority) delete out.authority;
+    var answers = (v.T['BLD-score_point.csv'] || []).filter(function (p) { return t(p.criterion_id) === t(cur.id) && Score.inForce(p, v.today); });
+    var bad = false;
+    var moved = answers.map(function (p, i) {
+      var a = {}; SETUP_COLS.answer.forEach(function (k) { if (t(p[k])) a[k] = t(p[k]); });
+      delete a.to_date; delete a.points; delete a.gate_outcome; a.from_date = form.version_from;
+      if (toKind === 'gate') { a.gate_outcome = form['ans' + i + '_gate'] || ''; if (!a.gate_outcome) bad = true; }
+      else {
+        var pts = form['ans' + i + '_pts'];
+        if (pts === undefined || t(pts) === '') { if (fromKind === 'points' && t(p.gate_outcome) === 'unverified') a.gate_outcome = 'unverified'; else bad = true; }
+        else a.points = t(pts);
+      }
+      return a;
+    });
+    if (bad) return { error: toKind === 'gate' ? 'Say what each answer gives: pass, fail or not decided.' : 'Give the points for each answer.' };
+    return { what: 'check', at: at, saves: [{ table: 'score_criterion', fields: out, answers: moved }] };
   }
   function keyFrom(label, taken) {
     var base = t(label).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 36) || 'item', k = base, n = 2;
@@ -1381,6 +1442,7 @@
     var what = f.getAttribute('data-bb-sys-form'), at = f.getAttribute('data-bb-sys-at'), fix = f.hasAttribute('data-bb-sys-fix'), end = f.hasAttribute('data-bb-sys-ending');
     var form = {};
     Array.prototype.forEach.call(f.querySelectorAll('input[name],select[name]'), function (el) { var x = t(el.value); if (x) form[el.name] = x; });
+    if (f.hasAttribute('data-bb-sys-moving')) return moveSaves(v, f, form);
     var T = v.T, cur = fix ? rowById(v, what, at) : null, out = {};
     var keep = function () { SETUP_COLS[what].forEach(function (k) { if (cur && t(cur[k])) out[k] = t(cur[k]); }); };
     var res = { what: what, at: at, saves: [] };
@@ -1431,7 +1493,7 @@
       } else if (form.how === 'date') {
         if (!form.version_from) return { error: 'Pick the date the change starts.' };
         if (form.version_from <= startOf(cur)) return { error: 'The change must start after ' + day(startOf(cur)) + '.' };
-        delete out.corrects_id; delete out.to_date; out.from_date = form.version_from;
+        delete out.corrects_id; delete out.to_date; out.key = t(cur.key) || t(cur.id); out.from_date = form.version_from;
         res.saves.push({ table: SETUP_TABLE[what], fields: out, copyAnswersFrom: t(cur.id) });
         return res;
       } else {
@@ -1458,7 +1520,7 @@
   }
 
   /* ---- The score adds up to 100 (the owner 4 Dec 2026: "create the score system which must add up to 100 and edit value in
-     groups and items. The actual point of BB is this."). A group's value is its "Points in this section"; an item's value is
+     groups and items. The actual point of BB is this."). A group's value is its "Points in this group"; an item's value is
      its highest-scoring answer. Must-pass and shown-only groups carry no points. Worked out, never stored, never scaled. ---- */
   var TOTAL = 100;
   function tidyN(n) { return Math.round(n * 1e6) / 1e6; }
@@ -1473,7 +1535,7 @@
     var out = bands.map(function (b) {
       var value = Number(b.points_in_band) || 0;
       var items = tidyN(crit.filter(function (c) { return t(c.band_id) === t(b.id); }).reduce(function (sum, c) { return sum + itemValue(T, c.id, day); }, 0));
-      return { id: t(b.id), label: t(b.label) || 'Section', value: value, items: items, ok: items === value };
+      return { id: t(b.id), label: t(b.label) || 'Group', value: value, items: items, ok: items === value };
     });
     var groups = tidyN(out.reduce(function (sum, b) { return sum + b.value; }, 0));
     return { groups: groups, groupsOk: groups === TOTAL, bands: out, ok: groups === TOTAL && out.every(function (b) { return b.ok; }) };
@@ -1639,7 +1701,7 @@
     '.bb-mk{display:inline-flex;width:16px}.bb-prove{flex:1 1 100%;padding-left:24px;font-size:var(--fs-small);color:var(--ink)}',
     '.bb-showdone>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;color:var(--muted);font-size:var(--fs-small);border-top:1px solid var(--line)}',
     '.bb-src{min-height:24px;padding:0 8px;font-size:var(--fs-small);color:var(--ink)}@media (max-width:544px){.bb-src{min-height:44px}}',
-    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bb-sys-form{flex:1 1 100%}.bb-sys-pairs{border:1px solid var(--line);border-radius:var(--radius);padding:8px;margin:8px 0}.bb-sys-pair{display:flex;flex-wrap:wrap;gap:8px}.bb-sys-btns{display:inline-flex;gap:8px;flex-wrap:nowrap}.bb-sys-ans li{flex-wrap:wrap}.bb-sys-acts{display:flex;gap:8px;flex-wrap:wrap}',
+    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bb-sys-form{flex:1 1 100%}.bb-sys-pairs{border:1px solid var(--line);border-radius:var(--radius);padding:8px;margin:8px 0}.bb-sys-pair{display:flex;flex-wrap:wrap;gap:8px}.bb-sys-btns{display:inline-flex;gap:8px;flex-wrap:wrap}.bb-mv-ans{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 0}[data-target-kind=""] .bb-mv-gate,[data-target-kind=""] .bb-mv-pts,[data-target-kind="gate"] .bb-mv-pts,[data-target-kind="points"] .bb-mv-gate{display:none}.bb-sys-ans li{flex-wrap:wrap}.bb-sys-acts{display:flex;gap:8px;flex-wrap:wrap}',
     '.bb-chip{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;margin-top:4px}',
     '.bb-h{margin:0 0 4px;font-weight:600}.bb-h4{margin:16px 0 8px;font-size:var(--fs-body);font-weight:600;display:flex;gap:8px;align-items:center}',
     '.bb-edit{display:flex;flex-direction:column;gap:8px;align-items:flex-start}',
@@ -1954,6 +2016,10 @@
       chain = chain.then(function () {
         return Promise.resolve(v.saveSetup(sv.table, sv.fields)).then(function (r) {
           done++;
+          if (sv.answers) {
+            if (!(r && r.id)) throw new Error('The check was saved, but its answers could not be moved. Add them again under it.');
+            return sv.answers.reduce(function (c3, a) { return c3.then(function () { var fa = Object.assign({}, a, { criterion_id: r.id }); return v.saveSetup('score_point', fa); }); }, Promise.resolve());
+          }
           if (!sv.copyAnswersFrom) return null;
           var newId = r && r.id;
           if (!newId) throw new Error('The check was saved, but its answers could not be copied. Add them again under the new version.');
@@ -2212,6 +2278,10 @@
       if (el.hasAttribute('data-bb-calc-test')) { state.calc = { code: el.value }; redraw(); }
       if (el.hasAttribute('data-bb-evcheck')) { state.evCheck = el.value; redraw(); }
       if (el.form && el.form.hasAttribute && el.form.hasAttribute('data-bb-sys-form')) liveTotal(el);
+      if (el.hasAttribute('data-bb-mv-to') && el.form) {
+        var opt = el.options[el.selectedIndex];
+        el.form.setAttribute('data-target-kind', (opt && opt.getAttribute('data-kind')) || '');
+      }
       if (el.hasAttribute('data-bb-sys-src')) {
         var fmap = {}; try { fmap = JSON.parse(el.getAttribute('data-bb-sys-fmap') || '{}'); } catch (x) { fmap = {}; }
         var flds = fmap[el.value] || [], frm = el.form;
@@ -2230,14 +2300,14 @@
         if (hostEl && !hostEl.firstChild) { cb.hidden = true; last.certOffer(hostEl, cb.getAttribute('data-bb-cert-add'), cb.getAttribute('data-bb-cert-id'), function () { memo = null; redraw(); }); }
         return;
       }
-      var sb = e.target.closest && e.target.closest('[data-bb-sys-add],[data-bb-sys-amend],[data-bb-sys-end],[data-bb-sys-cancel]');
+      var sb = e.target.closest && e.target.closest('[data-bb-sys-add],[data-bb-sys-amend],[data-bb-sys-end],[data-bb-sys-move],[data-bb-sys-cancel]');
       if (sb && !sb.disabled && last) {
         e.preventDefault(); e.stopPropagation();
         if (sb.hasAttribute('data-bb-sys-cancel')) state.sys = null;
         else {
-          var add = sb.hasAttribute('data-bb-sys-add'), ending = sb.hasAttribute('data-bb-sys-end');
-          var val = sb.getAttribute(add ? 'data-bb-sys-add' : ending ? 'data-bb-sys-end' : 'data-bb-sys-amend'), at = val.indexOf(':');
-          state.sys = { what: val.slice(0, at), at: val.slice(at + 1), add: add, end: ending };
+          var add = sb.hasAttribute('data-bb-sys-add'), ending = sb.hasAttribute('data-bb-sys-end'), moving = sb.hasAttribute('data-bb-sys-move');
+          var val = sb.getAttribute(add ? 'data-bb-sys-add' : ending ? 'data-bb-sys-end' : moving ? 'data-bb-sys-move' : 'data-bb-sys-amend'), at = val.indexOf(':');
+          state.sys = { what: val.slice(0, at), at: val.slice(at + 1), add: add, end: ending, move: moving };
           if (!add) state.sys.fixId = fixTarget(last, state.sys.what, state.sys.at);
         }
         redraw();

@@ -1,1 +1,1 @@
-| 4 Dec 2026 | The owner could not add or change her own Breed Better sections and scheme from the app; every set-up row was typed into the sheet | "Add section saves one row from empty boxes once the switch is on" (tests/mocked/bb-setup-forms.spec.js) |
+| 4 Dec 2026 | The owner could not add or change her own Breed Better groups and scheme from the app; every set-up row was typed into the sheet | "Add group saves one row from empty boxes once the switch is on" (tests/mocked/bb-setup-forms.spec.js) |
