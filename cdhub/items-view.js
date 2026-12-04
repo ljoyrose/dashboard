@@ -8,7 +8,8 @@
  * force on the day: TEMPS, OV11 14 Nov), other answers are BLD-check_field / BLD-check_value rows, the room is a shared
  * BLD-links row (role placed_in, set by rule rows link_kind.<role>; STAFF owns links and its link_add / link_end saves), proof photos and
  * certificates are BLD-files rows joined by links (evidence, certificate, main; DOGCARD's file_add), in use / archived is
- * a BLD-requirement row (need_type item.in_use), "due soon" is the rule row items.due_soon_days. Status is worked out on
+ * a BLD-requirement row (need_type item.in_use), "due soon" is the rule row items.due_soon_days (a test every
+ * items.due_soon_short_every_days days or less uses items.due_soon_short_days instead). Status is worked out on
  * read, never stored.
  * Works in a browser (window.CDItems) and in Node (module.exports) so the maths can be tested.
  */
@@ -171,11 +172,21 @@
       .sort(function (a, b) { return b.on.localeCompare(a.on); });
   }
 
-  function dueSoonDays(T, on) {
+  function dueSoonDays(T, on) { return ruleDays(T, on, 'items.due_soon_days'); }
+  /* FIXED SPLIT (owner decision 4 Dec 2026: a monthly look done 1 Dec showed Due soon at once). A test that runs every
+     items.due_soon_short_every_days days or less (31) uses items.due_soon_short_days (1) as its due-soon window; every other
+     test, and the expiry date, keep items.due_soon_days. Either short row missing: every test keeps the long window. */
+  function testWindow(T, on, every, soon) {
+    var upTo = ruleDays(T, on, 'items.due_soon_short_every_days'), short = ruleDays(T, on, 'items.due_soon_short_days');
+    if (upTo === null || short === null || isNaN(every)) return soon;
+    return every <= upTo ? short : soon;
+  }
+  /** A whole-number rule row in force on a day (latest effective_from on or before it); null when there is none. */
+  function ruleDays(T, on, key) {
     var best = null;
     rows(T, 'BLD-breeding_rule.csv').forEach(function (r) {
       var k = r.rule_key || r.key || r.rule || '';
-      if (k !== 'items.due_soon_days') return;
+      if (k !== key) return;
       var f = t(r.effective_from || r.from_date);
       if (f && f > on) return;
       if (t(r.to_date) && t(r.to_date) < on) return;
@@ -193,12 +204,12 @@
       var last = mine[0], pass = mine.filter(function (r) { return r.outcome === 'ok'; })[0];
       var every = parseInt((pass ? typeOn(T, ty.type_key, pass.on) || ty : ty).every_days, 10);
       var next = pass && !isNaN(every) ? addDays(pass.on, every) : '';
-      var st;
+      var st, win;
       if (last && last.outcome === 'concern') st = 'fail';
       else if (!pass) st = isNaN(parseInt(ty.every_days, 10)) ? 'none' : 'due';
       else if (!next) st = 'ok';
       else if (next < on) st = 'due';
-      else if (soon !== null && addDays(on, soon) >= next) st = 'soon';
+      else if ((win = testWindow(T, on, every, soon)) !== null && addDays(on, win) >= next) st = 'soon';
       else st = 'ok';
       lines.push({ key: ty.type_key, label: ty.label, sop: ty.sop || '', last: last ? last.on : '', next: next, st: st });
     });

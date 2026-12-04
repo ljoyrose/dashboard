@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Items used one 30-day due-soon window for every test, so a monthly look done on 1 Dec showed Due soon the same day | fixed split: weekly and monthly tests are due soon only the day before (cdhub-write/tests/items-view.test.js) |
