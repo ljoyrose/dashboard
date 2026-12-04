@@ -9183,8 +9183,17 @@ function bbScoreOn(){
  var on=switchOn('TABLE_ON_score_assessment');
  if(on===null&&!SW.busy&&SINK_RE.test(sinkGet(SINK_URL_KEY))) sinkSwitches().then(function(){ if(String(SHOWN||'').split('/')[0]==='breed') go(SHOWN,false); });
  return on; }
+/* Breed Better set-up (S1, 4 Dec 2026): each table's own switch, from the same status read as Save score */
+function bbSetupOn(key){
+ var on=switchOn('TABLE_ON_'+key);
+ if(on===null&&!SW.busy&&SINK_RE.test(sinkGet(SINK_URL_KEY))) sinkSwitches().then(function(){ if(String(SHOWN||'').split('/')[0]==='breed') go(SHOWN,false); });
+ return on; }
+/* one set-up row through the table save; the saved row is added to the page's copy so My system shows it at once */
+function bbSaveSetup(table,f){
+ return sinkPost(table,f).then(function(j){ var r=bbSaved(j), file='BLD-'+table+'.csv';
+  (T[file]=T[file]||[]).push(Object.assign({id:r.id,set_at:r.at||''},f)); }); }
 function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
- canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
+ canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,setupOn:bbSetupOn,saveSetup:bbSaveSetup,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */
 function bbSaved(j){ if(!(j&&j.ok&&j.result&&j.result.status==='saved')) throw new Error(sinkMsg(j||{})); return j.result; }

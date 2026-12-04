@@ -578,3 +578,43 @@ test('Testing label: with nothing scored the heading keeps it, even if the schem
   const v = { T: tables({ 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01', signed_off_on: '2026-02-01' }], 'BLD-score_enrolment.csv': [] }), today: '2026-06-22', esc };
   assert.match(View.page(v), /bb-test/);
 });
+
+/* Breed Better set-up forms F1 (4 Dec 2026): the owner's set-up rows are append-only. A fix keeps the original id; a later
+   version of a check ends the one before; a removal ends a key; the forms open only when the save script's switch is on. */
+test('set-up rows: a fix takes the place of its row under the original id, a fixed fix too, and a removal hides it @regression', () => {
+  const rows = [
+    { id: 'b1', scheme_id: 's1', key: 'health', label: 'Health', kind: 'points' },
+    { id: 'b2', scheme_id: 's1', key: 'temper', label: 'Temper', kind: 'points' },
+    { id: 'scb-1', scheme_id: 's1', key: 'health', label: 'Health checks', kind: 'points', corrects_id: 'b1', change_reason: 'clearer name' },
+    { id: 'scb-2', scheme_id: 's1', key: 'health', label: 'Health tests', kind: 'points', corrects_id: 'scb-1', change_reason: 'clearer again' },
+    { id: 'scb-3', scheme_id: 's1', key: 'temper', label: '', corrects_id: 'b2', change_reason: 'not used', end_reason: 'Removed' }];
+  const out = View.resolveRows(rows, 'effective_from', true);
+  assert.deepEqual(out.map((r) => [r.id, r.label]), [['b1', 'Health tests']]);
+  assert.equal(out[0].fixed_by, 'scb-2');
+});
+
+test('set-up rows: a later version of a check ends the one before the day before; a removal row ends the key', () => {
+  const rows = [
+    { id: 'c1', scheme_id: 's1', key: 'hips', label: 'Hips' },
+    { id: 'scc-1', scheme_id: 's1', key: 'hips', label: 'Hips X-ray', from_date: '2026-12-10' },
+    { id: 'c2', scheme_id: 's1', key: 'eyes', label: 'Eyes' },
+    { id: 'scc-2', scheme_id: 's1', key: 'eyes', from_date: '2026-12-20', end_reason: 'Removed' }];
+  const out = View.resolveRows(rows, 'from_date', true);
+  assert.deepEqual(out.map((r) => [r.id, r.from_date || '', r.to_date || '']), [['c1', '', '2026-12-09'], ['scc-1', '2026-12-10', ''], ['c2', '', '2026-12-19']]);
+  assert.equal(rows[0].to_date, undefined);   // the saved rows are never changed
+});
+
+test('My system: with the switches on and a save address, Add section opens an empty form and Amend her own values; scheme and section only', () => {
+  const T = pointsTables();
+  const v = { T, today: '2026-08-14', esc, canWrite: () => true, saveSetup: () => Promise.resolve(), setupOn: () => true };
+  View.setTab('system');
+  let html = View.page(v);
+  assert.match(html, /data-bb-sys-add="section:s1">Add section</);
+  assert.match(html, /data-bb-sys-amend="scheme:s1">Amend</);
+  assert.match(html, /data-bb-sys-add="check:g" disabled title="Not ready yet: comes in the next update\.">/);
+  const off = View.page(Object.assign({}, v, { setupOn: () => false }));
+  assert.match(off, /data-bb-sys-add="section:s1" disabled title="Saving set-up is not switched on yet\.">/);
+  const asking = View.page(Object.assign({}, v, { setupOn: () => null }));
+  assert.match(asking, /Checking whether saving set-up is on/);
+  View.setTab('dogs');
+});

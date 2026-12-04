@@ -112,6 +112,74 @@
     return out.filter(function (e) { return e.src === 'link' || !linked[e.subject_id + '|' + e.scheme_id]; });
   }
 
+  /* ---- The owner's set-up rows as saved (S1, 4 Dec 2026): append-only. A row naming another in corrects_id takes its
+     place, under the ORIGINAL id, so sections, checks and enrolments that point at it still do; a correcting row with
+     end_reason removes it. A check (or section) saved again from a later date is a new version of the same key: the
+     version before it ends the day before. A removal row (end_reason, no corrects_id) ends that key from its date.
+     Nothing here writes; the rows stay as saved. ---- */
+  var SETUP_FILES = { 'BLD-score_scheme.csv': 'effective_from', 'BLD-score_band.csv': 'effective_from', 'BLD-score_criterion.csv': 'from_date', 'BLD-score_point.csv': 'from_date' };
+  var KEYED = { 'BLD-score_band.csv': 1, 'BLD-score_criterion.csv': 1 };
+  function resolveRows(rows, fromCol, keyed) {
+    var root = {}, latest = {};
+    rows.forEach(function (r) {
+      var c = t(r.corrects_id);
+      if (!c) return;
+      var top = root[c] || c;
+      root[t(r.id)] = top; latest[top] = r;
+    });
+    var out = [];
+    rows.forEach(function (r) {
+      if (t(r.corrects_id)) return;
+      var now = latest[t(r.id)];
+      if (now && t(now.end_reason)) return;
+      if (!now) { out.push(r); return; }
+      var c = {}; Object.keys(now).forEach(function (k) { c[k] = now[k]; });
+      c.id = r.id; c.corrects_id = ''; c.fixed_by = t(now.id);
+      out.push(c);
+    });
+    if (!keyed) return out;
+    /* versions of one key: each ends the day before the next starts (a row with no date is the first) */
+    var groups = {};
+    out.forEach(function (r) { if (t(r.key)) (groups[t(r.scheme_id) + '|' + t(r.key)] = groups[t(r.scheme_id) + '|' + t(r.key)] || []).push(r); });
+    var ends = {};
+    Object.keys(groups).forEach(function (g) {
+      var vs = groups[g].slice().sort(function (a, b) { return t(a[fromCol]).localeCompare(t(b[fromCol])); });
+      vs.forEach(function (r, i) {
+        var next = vs[i + 1];
+        if (next && t(next[fromCol]) && !t(r.to_date)) ends[t(r.id)] = addDays(t(next[fromCol]), -1);
+      });
+    });
+    return out.filter(function (r) { return !(t(r.end_reason) && t(r.key)); }).map(function (r) {
+      if (!ends[t(r.id)]) return r;
+      var c = {}; Object.keys(r).forEach(function (k) { c[k] = r[k]; });
+      c.to_date = ends[t(r.id)];
+      if (fromCol !== 'from_date' && !c.from_date && t(c[fromCol])) c.from_date = c[fromCol];
+      return c;
+    });
+  }
+  var setupMemo = null;
+  /** T with the four set-up tables read as above. The same object back while no set-up row has changed. */
+  function setupView(T) {
+    if (!T) return T;
+    var sig = Object.keys(SETUP_FILES).map(function (f) { return (T[f] || []).length; }).join(',');
+    var held = Object.keys(SETUP_FILES).map(function (f) { return T[f]; });
+    if (!(setupMemo && setupMemo.sig === sig && setupMemo.held.every(function (x, i) { return x === held[i]; }))) {
+      var res = {};
+      Object.keys(SETUP_FILES).forEach(function (f) { if (T[f]) res[f] = resolveRows(T[f], SETUP_FILES[f], !!KEYED[f]); });
+      setupMemo = { sig: sig, held: held, res: res };
+    }
+    /* a fresh copy each time (other tables can be added to T at any moment); the read set-up rows are kept */
+    var out = {}; Object.keys(T).forEach(function (k) { out[k] = T[k]; });
+    Object.keys(setupMemo.res).forEach(function (f) { out[f] = setupMemo.res[f]; });
+    return out;
+  }
+  function withSetup(v) {
+    if (!v || !v.T || v.setupRead) return v;
+    var c = {}; Object.keys(v).forEach(function (k) { c[k] = v[k]; });
+    c.rawT = v.T; c.T = setupView(v.T); c.setupRead = true;
+    return c;
+  }
+
   /** One result per enrolled animal, best first. { results, error, byId } */
   function compute(v) {
     var T = v.T, key = v.today + '|' + FILES.concat(['BLD-subject.csv', 'BLD-health_screen.csv', 'BLD-dna_result.csv', 'BLD-litter.csv', 'BLD-subject_status.csv', 'BLD-links.csv', 'BLD-breeding_rule.csv'])
@@ -1049,33 +1117,111 @@
      Her scheme, sections, checks and answers, each with Amend, and Add at the end of each list. Saving set-up is not
      switched on yet, so every button is shown disabled with the reason beside it: she can see where each one will be. ---- */
   var SETUP_OFF = 'Saving set-up is not switched on yet.';
-  function setupBtn(attr, val, text) {
-    return '<button type="button" class="bb-f" ' + attr + '="' + val + '" disabled aria-describedby="bb-setup-off">' + text + '</button>';
+  /* which table each kind saves to, and whether its form is built yet (scheme and section: F1; check and answer: next) */
+  var SETUP_TABLE = { scheme: 'score_scheme', section: 'score_band', check: 'score_criterion', answer: 'score_point' };
+  var SETUP_FORM = { scheme: 1, section: 1 };
+  /** '' when this kind can be saved now, else the plain reason it cannot. Asks the save script's switch (v.setupOn). */
+  function setupWhy(v, what) {
+    if (typeof v.setupOn === 'function' && !(v.canWrite && v.canWrite())) return NOSAVE;
+    var on = typeof v.setupOn === 'function' ? v.setupOn(SETUP_TABLE[what]) : false;
+    if (on === null) return 'Checking whether saving set-up is on…';
+    if (on === 'error') return 'Could not check whether saving set-up is on. Try again later.';
+    if (on !== true) return SETUP_OFF;
+    if (!(v.canWrite && v.canWrite() && v.saveSetup)) return NOSAVE;
+    if (!SETUP_FORM[what]) return 'Not ready yet: comes in the next update.';
+    return '';
+  }
+  function setupBtn(v, attr, val, text, what) {
+    var why = setupWhy(v, what);
+    return '<button type="button" class="bb-f" ' + attr + '="' + val + '"' + (why ? ' disabled title="' + v.esc(why) + '"' : '') + '>' + text + '</button>';
   }
   function setupAdd(v, what, parent) {
-    return '<p class="bb-sys-add">' + setupBtn('data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + what) + ' <span class="bb-pts">' + SETUP_OFF + '</span></p>';
+    var why = setupWhy(v, what), open = state.sys && state.sys.add && state.sys.what === what && state.sys.at === parent;
+    return '<div class="bb-sys-add">' + (open ? setupForm(v, what, null, parent) : setupBtn(v, 'data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + what, what) + (why ? ' <span class="bb-pts">' + v.esc(why) + '</span>' : ''))
+      + msgHtml('sys:' + what + ':' + parent) + '</div>';
   }
-  function setupAmend(v, what, id) { return setupBtn('data-bb-sys-amend', v.esc(what + ':' + id), 'Amend'); }
+  function setupAmend(v, what, id) {
+    return setupBtn(v, 'data-bb-sys-amend', v.esc(what + ':' + id), 'Amend', what);
+  }
+  /** The open Amend form for this row, if any. */
+  function setupAmendForm(v, what, row) {
+    var open = state.sys && !state.sys.add && state.sys.what === what && state.sys.at === t(row.id);
+    return (open ? setupForm(v, what, row, '') : '') + msgHtml('sys:' + what + ':' + t(row.id));
+  }
+
+  /* ---- The set-up forms (F1: scheme and section). Empty boxes on Add; on Amend, her own values as saved. Choices have
+     no default: "Choose" until she picks. Amend fixes the row in place (past scores use the fix too), with a reason. ---- */
+  function optHtml(v, name, label, opts, had, required) {
+    return '<label class="bb-lab">' + v.esc(label) + '<select name="' + name + '"' + (required ? ' required' : '') + '><option value="">Choose</option>' + opts.map(function (o) {
+      return '<option value="' + o[0] + '"' + (t(had) === o[0] ? ' selected' : '') + '>' + v.esc(o[1]) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  function boxHtml(v, name, label, had, type, required) {
+    return '<label class="bb-lab">' + v.esc(label) + '<input type="' + (type || 'text') + '" name="' + name + '" autocomplete="off"' + (type === 'number' ? ' inputmode="decimal" step="any" min="0"' : '')
+      + (required ? ' required' : '') + ' value="' + v.esc(t(had)) + '"></label>';
+  }
+  function setupForm(v, what, row, parent) {
+    var r = row || {}, f = '';
+    if (what === 'scheme') {
+      f = boxHtml(v, 'name', 'Name', r.name, 'text', true) + boxHtml(v, 'breed', 'Breed (optional)', r.breed)
+        + boxHtml(v, 'effective_from', 'Starts on', r.effective_from, 'date', true)
+        + optHtml(v, 'status', 'In use', [['active', 'Yes'], ['retired', 'No']], r.status, true)
+        + boxHtml(v, 'target_points', 'Target (optional)', r.target_points, 'number')
+        + optHtml(v, 'target_is', 'Target counts as', [['points', 'Points'], ['percent', 'Percent of the points the animal can earn']], r.target_is, false);
+    } else if (what === 'section') {
+      f = boxHtml(v, 'label', 'Name', r.label, 'text', true)
+        + optHtml(v, 'kind', 'Kind', [['gate', 'Must pass'], ['points', 'Points'], ['status', 'Shown only']], r.kind, true)
+        + boxHtml(v, 'colour', 'Colour (optional)', r.colour) + boxHtml(v, 'sort_order', 'Order (optional)', r.sort_order, 'number')
+        + boxHtml(v, 'points_in_band', 'Points in this section (optional)', r.points_in_band, 'number')
+        + (row ? '' : boxHtml(v, 'effective_from', 'From', '', 'date', true));
+    }
+    if (row) f += boxHtml(v, 'change_reason', 'Why the change', '', 'text', true);
+    return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(row ? t(row.id) : parent) + '"' + (row ? ' data-bb-sys-fix="1"' : '') + '>'
+      + '<h4 class="bb-h4">' + (row ? 'Amend ' : 'Add ') + v.esc(what) + '</h4>' + f
+      + '<p class="bb-sys-acts"><button type="submit" class="bb-f">Save</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
+      + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
+  }
+  /** The fields to send for one form: only what she filled in, plus the row's links (scheme, the row it fixes). */
+  function setupFields(v, f) {
+    var what = f.getAttribute('data-bb-sys-form'), at = f.getAttribute('data-bb-sys-at'), fix = f.hasAttribute('data-bb-sys-fix');
+    var out = {};
+    Array.prototype.forEach.call(f.querySelectorAll('input[name],select[name]'), function (el) { var x = t(el.value); if (x) out[el.name] = x; });
+    var T = v.T;
+    if (what === 'section') {
+      if (fix) {
+        var b = (T['BLD-score_band.csv'] || []).filter(function (x) { return t(x.id) === at; })[0] || {};
+        out.scheme_id = t(b.scheme_id); out.key = t(b.key); out.effective_from = t(b.effective_from) || v.today;
+      } else {
+        out.scheme_id = at;
+        out.key = t(out.label).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'section';
+      }
+    }
+    if (what === 'scheme' && fix) {
+      var s0 = (T['BLD-score_scheme.csv'] || []).filter(function (x) { return t(x.id) === at; })[0] || {};
+      ['species_id', 'version', 'source', 'verdict_words'].forEach(function (k) { if (t(s0[k]) && !out[k]) out[k] = t(s0[k]); });
+    }
+    if (fix) out.corrects_id = (state.sys && state.sys.fixId) || at;
+    return { table: SETUP_TABLE[what], fields: out, what: what, at: at };
+  }
 
   /** The rules in force today: sections, checks, must pass, answers and points, target, and where each rule came from. */
   function systemHtml(v) {
     var esc = v.esc, T = v.T, today = v.today, schemes = (T['BLD-score_scheme.csv'] || []);
-    var ids = {}; enrolments(T).forEach(function (e) { ids[e.scheme_id] = 1; });
-    var shown = schemes.filter(function (s) { return ids[s.id] && /^active$/i.test(t(s.status)) && (!t(s.to_date) || s.to_date >= today); });
-    var head = backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts" id="bb-setup-off">' + SETUP_OFF + ' A star means must pass. Rules today; past records keep the rules of their own date.</p>';
+    var shown = schemes.filter(function (s) { return /^active$/i.test(t(s.status)) && (!t(s.to_date) || s.to_date >= today); });
+    var head = backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts" id="bb-setup-off">A star means must pass. Rules today; past records keep the rules of their own date.</p>';
     if (!shown.length) return head + '<div class="card" data-bb-sys="none"><p class="mut">No scheme yet.</p>' + setupAdd(v, 'scheme', '') + '</div>';
     return head + shown.map(function (sc) {
         var bands = sortBands((T['BLD-score_band.csv'] || []).filter(function (b) { return b.scheme_id === sc.id && t(b.kind); }));
         var crit = (T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.scheme_id === sc.id && Score.inForce(x, today); });
         var pts = T['BLD-score_point.csv'] || [];
         return '<div class="card" data-bb-sys="scheme"><div class="bb-sys-row"><span class="bb-strong">' + esc(t(sc.name) || 'Scheme') + (t(sc.breed) ? ', ' + esc(sc.breed) : '') + (t(sc.version) ? ', version ' + esc(sc.version) : '') + '</span>'
-          + setupAmend(v, 'scheme', sc.id) + '</div>'
+          + setupAmend(v, 'scheme', sc.id) + '</div>' + setupAmendForm(v, 'scheme', sc)
           + autoHtml(v, sc)
           + '<p class="bb-pts">' + (t(sc.target_points) ? 'Target ' + esc(sc.target_points) + (t(sc.target_is) ? ' (' + esc(plainWord(sc.target_is)) + ')' : '') + '. ' : '') + (t(sc.source) ? 'Source: ' + esc(sc.source) : '') + '</p>'
           + bands.map(function (b) {
             var cs = crit.filter(function (x) { return x.band_id === b.id; });
             return '<details class="card bb-band" style="--bb:' + bandColour(b) + '" data-bb-band="sys-' + esc(b.id) + '"' + (state.open['sys-' + b.id] ? ' open' : '') + '><summary><span class="bb-sic">' + ic(secIcon(b), 18, bandColour(b)) + '</span>' + esc(b.label) + ' <span class="cnt">' + cs.length + '</span>' + chev() + '</summary>'
-              + '<div class="bb-sys-row">' + setupAmend(v, 'section', b.id) + '</div>'
+              + '<div class="bb-sys-row">' + setupAmend(v, 'section', b.id) + '</div>' + setupAmendForm(v, 'section', b)
               + cs.map(function (x) {
                 var rows = pts.filter(function (p) { return p.criterion_id === x.id && Score.inForce(p, today); });
                 return '<div class="bb-line" data-bb-sys-check="' + esc(x.id) + '"><span class="bb-l">' + (t(b.kind) === 'gate' ? star() : '') + esc(x.label) + '</span>' + setupAmend(v, 'check', x.id)
@@ -1197,7 +1343,7 @@
     '.bb-mk{display:inline-flex;width:16px}.bb-prove{flex:1 1 100%;padding-left:24px;font-size:var(--fs-small);color:var(--ink)}',
     '.bb-showdone>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;color:var(--muted);font-size:var(--fs-small);border-top:1px solid var(--line)}',
     '.bb-src{min-height:24px;padding:0 8px;font-size:var(--fs-small);color:var(--ink)}@media (max-width:544px){.bb-src{min-height:44px}}',
-    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bb-sys-form{flex:1 1 100%}.bb-sys-acts{display:flex;gap:8px;flex-wrap:wrap}',
     '.bb-chip{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;margin-top:4px}',
     '.bb-h{margin:0 0 4px;font-weight:600}.bb-h4{margin:16px 0 8px;font-size:var(--fs-body);font-weight:600;display:flex;gap:8px;align-items:center}',
     '.bb-edit{display:flex;flex-direction:column;gap:8px;align-items:flex-start}',
@@ -1333,6 +1479,7 @@
 
   /** The whole page. v = { T, today, esc } */
   function page(v) {
+    v = withSetup(v);
     last = v; css();
     focusSoon();
     /* the heading drops the label only when every scored animal's scheme is signed off; nothing scored keeps it */
@@ -1342,6 +1489,7 @@
 
   /** The score on a dog card, as one small button. Empty when that animal is not enrolled. */
   function chip(v, id) {
+    v = withSetup(v);
     last = v; css();
     var r = compute(v).byId[id];
     if (!r) return '';
@@ -1359,6 +1507,7 @@
    *  Unfolds in place to the checks grouped by section, must pass first, things to do first in each.
    *  Every line opens that animal's Score tab at that check's section. */
   function section(v, id) {
+    v = withSetup(v);
     last = v; css();
     var c = compute(v), r = c.byId[id];
     if (c.young[id]) return '';
@@ -1448,6 +1597,8 @@
      v.enrol(subjectId, schemeId, fromDate), v.unenrol(enrolment, reason, toDate), then v.refresh(). Nothing is deleted:
      un-enrol fills the enrolment's to date with a reason; the animal moves to the Archive, where Enrol brings it back. ---- */
   var enrolMsg = {};
+  /* the open set-up form: { what, at, add } (My system) */
+  state.sys = null;
   function canSave(v) { return !!(v.canWrite && v.canWrite() && v.enrol && v.unenrol); }
   function msgHtml(id) {
     var m = enrolMsg[id];
@@ -1459,6 +1610,26 @@
   function hhmm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   /* un-enrol ends the enrolment yesterday, so today it is already out; an enrolment that began today ends today */
   function endDay(e, today) { var y = addDays(today, -1); return e.from && y < e.from ? today : y; }
+  /* Amend names the newest saved row for that id: the original, or the last row that fixed it (S1 refuses a second fix of
+     the same row). */
+  function fixTarget(v, what, id) {
+    var rows = (v.rawT || v.T)[{ scheme: 'BLD-score_scheme.csv', section: 'BLD-score_band.csv', check: 'BLD-score_criterion.csv', answer: 'BLD-score_point.csv' }[what]] || [];
+    var cur = id, moved = true;
+    while (moved) { moved = false; for (var i = 0; i < rows.length; i++) if (t(rows[i].corrects_id) === cur) { cur = t(rows[i].id); moved = true; break; } }
+    return cur;
+  }
+  function setupSubmit(f) {
+    var v = last, msg = f.querySelector('[data-bb-sys-msg]');
+    function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
+    var p = setupFields(v, f), why = setupWhy(v, p.what);
+    if (why) { say(why, true); return; }
+    var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+    say('Saving…');
+    var id = 'sys:' + p.what + ':' + p.at;
+    Promise.resolve(v.saveSetup(p.table, p.fields)).then(function () {
+      state.sys = null; enrolMsg[id] = { ok: true, text: 'Saved ' + hhmm() }; setupMemo = null; refresh();
+    }, function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); });
+  }
   function ftbSubmit(f) {
     var v = last, msg = f.querySelector('[data-bb-edit-msg]');
     function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
@@ -1664,6 +1835,18 @@
         if (hostEl && !hostEl.firstChild) { cb.hidden = true; last.certOffer(hostEl, cb.getAttribute('data-bb-cert-add'), cb.getAttribute('data-bb-cert-id'), function () { memo = null; redraw(); }); }
         return;
       }
+      var sb = e.target.closest && e.target.closest('[data-bb-sys-add],[data-bb-sys-amend],[data-bb-sys-cancel]');
+      if (sb && !sb.disabled && last) {
+        e.preventDefault(); e.stopPropagation();
+        if (sb.hasAttribute('data-bb-sys-cancel')) state.sys = null;
+        else {
+          var add = sb.hasAttribute('data-bb-sys-add'), val = sb.getAttribute(add ? 'data-bb-sys-add' : 'data-bb-sys-amend'), at = val.indexOf(':');
+          state.sys = { what: val.slice(0, at), at: val.slice(at + 1), add: add };
+          if (!add) state.sys.fixId = fixTarget(last, state.sys.what, state.sys.at);
+        }
+        redraw();
+        return;
+      }
       var eb = e.target.closest && e.target.closest('[data-bb-enrol],[data-bb-unenrol],[data-bb-unenrol-go],[data-bb-unenrol-x],[data-bb-auto],[data-bb-score-save]');
       if (eb && !eb.disabled) { e.preventDefault(); e.stopPropagation(); enrolClick(eb); return; }
       var hubGo = e.target.closest && e.target.closest('[data-go]');
@@ -1732,6 +1915,7 @@
     document.addEventListener('submit', function (e) {
       var f = e.target;
       if (f && f.hasAttribute && f.hasAttribute('data-bb-many-form')) { e.preventDefault(); manySubmit(f); return; }
+      if (f && f.hasAttribute && f.hasAttribute('data-bb-sys-form')) { e.preventDefault(); setupSubmit(f); return; }
       if (!f || !f.getAttribute || !f.hasAttribute('data-bb-result')) return;
       e.preventDefault();
       if (f.hasAttribute('data-bb-ftb-field')) { ftbSubmit(f); return; }
@@ -1779,7 +1963,7 @@
     scoreFields: scoreFields, withValues: withValues, ruleOn: ruleOn, autoKey: autoKey, autoOn: autoOn, autoNext: autoNext, enrolments: enrolments, endDay: endDay,
     FILES: FILES, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
     open: open, setTab: setTab, setState: setState, getState: getState, age: age, months: months, ageGroups: ageGroups, inAge: inAge,
-    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
+    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, setupView: setupView, resolveRows: resolveRows, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
     calItems: calItems, calCounts: calCounts, evidenceItems: evidenceItems, historyRows: historyRows, mustPassFor: mustPassFor, cssText: cssText,
     toProve: toProve, href: href,
     SORTS: SORTS, sortRows: function (rows, k) { return rows.slice().sort(SORT_FN[k] || SORT_FN.verdict); }
