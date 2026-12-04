@@ -1,6 +1,7 @@
 // Compliance temperatures: no dead ends (1 Dec 2026). A missing reading offers "Add reading", which opens The round on
 // that day with the cursor in that room's temperature box. Invented rows only.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { partsFor } = require('../support/lazy');
 
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const AREA = csv('id,tenant_id,code,grouping,group_sort,area_value,area_unit_id,m2_confirmed,m2_note,use,source', [
@@ -23,6 +24,7 @@ test('compliance temperatures: a missing reading offers Add reading on The round
   put(guard.world, 'BLD-requirement.csv', REQ);
   await page.clock.setFixedTime(new Date(new Date().toISOString().slice(0, 10) + 'T09:00:00Z'));
   await HUBS.cdhub.open(page, guard);
+  await partsFor(page, 'compliance');   // Compliance's on-demand parts, so the page is drawn at once
   const day = await page.evaluate(() => {
     const t = todayISO();
     T['BLD-area_reading.csv'] = [];
