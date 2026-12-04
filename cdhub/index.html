@@ -8163,7 +8163,11 @@ document.addEventListener('click',function(ev){
  var all=ev.target.closest&&ev.target.closest('[data-job-all]');
  if(all){
   var host=all.closest('[data-job-pick]');
-  if(host) Array.prototype.forEach.call(host.querySelectorAll('[data-job-tick]'),function(el){ if(el.getAttribute('data-done')==='1') return; el.checked=true; });
+  /* Select all ticks every one shown, due or not (owner 4 Dec 2026: on a 6-weekly job most dogs are not due, and it ticked
+     nothing). The ones not due yet are said in one quiet line under the list. */
+  if(host){ var early=0; Array.prototype.forEach.call(host.querySelectorAll('[data-job-tick]'),function(el){ if(el.getAttribute('data-done')==='1') early++; el.checked=true; });
+   var note=host.querySelector('[data-job-all-note]'); if(!note){ note=document.createElement('p'); note.className='mut'; note.setAttribute('data-job-all-note',''); var fr=host.querySelector('.frow'); host.insertBefore(note,fr||null); }
+   note.textContent=early?early+' not due yet \u2013 ticked anyway.':''; note.hidden=!early; }
   delete SAVE_MEM['job:'+(all.getAttribute('data-job-all')||'')];
   return;
  }
