@@ -244,7 +244,7 @@ asOwner('owner page links use the owner page address from Settings; with none th
   await expect(page.locator('[data-owner-url-msg]')).toContainText('That is the save address');
   await box.fill('https://example.com/not-a-script');
   await page.locator('[data-owner-url-save]').click();
-  await expect(page.locator('[data-owner-url-msg]')).toContainText('not a save script address');
+  await expect(page.locator('[data-owner-url-msg]')).toContainText('That address is not right');
   await box.fill('https://script.google.com/macros/s/SAMPLE-owner-page/exec');
   await page.locator('[data-owner-url-save]').click();
   await expect(page.locator('.adm-script a', { hasText: 'Script page' })).toHaveAttribute('href', 'https://script.google.com/macros/s/SAMPLE-owner-page/exec?page=approve');

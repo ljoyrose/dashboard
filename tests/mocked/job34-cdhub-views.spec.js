@@ -61,7 +61,7 @@ test.describe('CD Hub: Today lists', () => {
     await panel.locator('.placesel').first().selectOption({ index: 1 });
     page.once('dialog', (d) => d.accept());
     await place.click();
-    await expect(msg).toHaveText('Not saved: Could not reach the save script. Nothing is known to be saved.');
+    await expect(msg).toHaveText('Not saved: no connection. Try again.');
     await panel.locator('#tclose').click();
     await expect(panel).toBeEmpty();
   });
@@ -161,13 +161,13 @@ test.describe('CD Hub: entry boxes on The round and Areas (saving not set up, so
     const ra = await racc.getAttribute('data-area');
     const rv = await racc.locator('option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
     await racc.selectOption(rv[rv.length - 1]);
-    await expect(page.locator(`.rsave[data-area="${ra}"]`)).toHaveText('Not saved: Could not reach the save script. Nothing is known to be saved.');
+    await expect(page.locator(`.rsave[data-area="${ra}"]`)).toHaveText('Not saved: no connection. Try again.');
     await tab(page, 'areas');
     const aacc = page.locator('.aacc').first();
     const aa = await aacc.getAttribute('data-area');
     const av = await aacc.locator('option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
     await aacc.selectOption(av[av.length - 1]);
-    await expect(page.locator(`.asave[data-area="${aa}"]`)).toContainText('Could not reach the save script');
+    await expect(page.locator(`.asave[data-area="${aa}"]`)).toContainText('no connection');
   });
 });
 
