@@ -9,9 +9,9 @@
  * Look: no fill at rest, pale grey (--hov) on hover or tap, no outline; colour sits in lines and icons only.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'));
-  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels);
-}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'), require('../cdhub/staff/lib/detail-head.js'));
+  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BLDDetailHead);
+}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, DH) {
   'use strict';
 
   var FILES = ['BLD-score_scheme.csv', 'BLD-score_band.csv', 'BLD-score_criterion.csv', 'BLD-score_point.csv', 'BLD-score_enrolment.csv',
@@ -681,7 +681,7 @@
   function checkForm(v, r, ctype, line) {
     var esc = v.esc, had = line && t(line.answer_then);
     return '<form class="card" data-bb-result="1" data-bb-ctype="' + esc(ctype) + '" data-bb-subject="' + esc(r.subject_id) + '">'
-      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + '<label class="bb-lab">Date' + dateShown(v, v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '" data-date-shown></label>'
       + '<label class="bb-lab">Result<select name="outcome" required>' + CHECK_OUTCOMES.map(function (o) {
         return '<option value="' + o[0] + '"' + (had === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
       }).join('') + '</select></label>'
@@ -724,7 +724,7 @@
   function ftbForm(v, r, crit, target, line) {
     var esc = v.esc;
     return '<form class="card" data-bb-result="1" data-bb-ftb-field="' + esc(target.field) + '" data-bb-subject="' + esc(r.subject_id) + '">'
-      + '<label class="bb-lab">Date of the vet check<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '"></label>'
+      + '<label class="bb-lab">Date of the vet check' + dateShown(v, line && line.date_then || v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(line && line.date_then || v.today) + '" data-date-shown></label>'
       + answerControl(v, crit.id, line && t(line.answer_then))
       + '<label class="bb-lab">Note<input type="text" name="note" autocomplete="off"></label>'
       + saveBtn(v, 'fit_to_breed', 'Save result');
@@ -749,7 +749,7 @@
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
       + '<p class="bb-pts">Same result for many dogs. Untick any dog it does not apply to. Each dog is saved as its own record.</p>'
       + '<form class="card" data-bb-many-form="' + esc(critId) + '">'
-      + '<label class="bb-lab">Date<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '"></label>'
+      + '<label class="bb-lab">Date' + dateShown(v, v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '" data-date-shown></label>'
       + result
       + '<fieldset class="bb-many-dogs"><legend>Dogs (' + dogs.length + ')</legend>' + dogs.map(function (r) {
         return '<label class="bb-lab bb-chk"><input type="checkbox" name="dog" value="' + esc(r.subject_id) + '" checked> ' + esc(r.name) + '</label>';
@@ -774,6 +774,14 @@
   }
 
   /** Add or edit one check's result. Replaces the dog page until Back. */
+  /* the shared detail header, with a plain fallback when the page has not loaded staff/lib/detail-head.js */
+  function head(v, o) {
+    if (DH) return DH.html(o, v.esc);
+    return '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button><h3 class="bb-h" data-subject>' + v.esc(o.title) + '</h3><p class="bb-pts">' + v.esc(o.sub) + '</p>';
+  }
+  function lab(col) { return DH ? DH.label(col) : t(col).replace(/_/g, ' '); }
+  /* the chosen date in words beside its label, "23 Feb 2023" (a phone's date box shows its own format); kept in step by the page */
+  function dateShown(v, iso) { if (DH && DH.css) DH.css(); return '<span class="dhead-date" data-date-words>' + v.esc(DH ? DH.dateText(iso) : t(iso)) + '</span>'; }
   function editHtml(v, r, criterionId) {
     var esc = v.esc;
     var line = (r.lines || []).filter(function (l) { return l.criterion_id === criterionId; })[0];
@@ -785,15 +793,17 @@
     var target = saveTarget(crit), ctype = target && target.kind === 'check' ? target.ctype : '';
     var have = line && t(line.answer_then);
     var title = (have ? 'Edit' : 'Add') + ' result';
-    var ansLabel = answer ? answer.replace(/_/g, ' ') : 'Result';
-    var dateLabel = date ? date.replace(/_/g, ' ') : 'Date';
+    /* field labels in sentence case, never raw column names (4 Dec 2026): "tested_on" -> "Tested on" */
+    var ansLabel = answer ? lab(answer) : 'Result';
+    var dateLabel = date ? lab(date) : 'Date';
+    /* the shared detail header (staff/lib/detail-head.js): the dog is the heading, with its photo; the check and what is
+       being done under it; Back in the same row (4 Dec 2026, the owner: the dog's name was the least visible thing) */
+    var d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     return '<section class="bb-edit" data-bb-edit-screen="' + esc(criterionId) + '" aria-label="' + esc(title + ': ' + label) + '">'
-      + '<button type="button" class="bb-f" data-bb-edit-back="1">Back</button>'
-      + '<h3 class="bb-h">' + esc(label) + '</h3>'
-      + '<p class="bb-pts">' + esc(title) + ' for ' + esc(r.name) + '</p>'
+      + head(v, { title: r.name, sub: label + ' \u00b7 ' + title.toLowerCase(), back: { attrs: { 'data-bb-edit-back': '1' } }, photoId: pic, expectPhoto: !!pic })
       + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">Same result for many dogs</button></p>' : '')
       + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1">'
-      + (date ? '<label class="bb-lab">' + esc(dateLabel) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '"></label>' : '')
+      + (date ? '<label class="bb-lab">' + esc(dateLabel) + dateShown(v, line && line.date_then) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '" data-date-shown></label>' : '')
       + (answer ? '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(line && line.answer_then || '') + '" autocomplete="off"></label>' : '')
       + '<button type="submit" class="bb-f">Save result</button>')
       + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line) + '</section>';
@@ -1723,6 +1733,13 @@
 
   if (typeof document !== 'undefined') {
     /* remember which sections are open, so a redraw keeps them */
+    /* a date box changed: its words beside the label follow ("23 Feb 2023") */
+    document.addEventListener('input', function (e) {
+      var i = e.target;
+      if (!i || !i.matches || !i.matches('#bbRoot input[data-date-shown]')) return;
+      var w = i.parentNode && i.parentNode.querySelector('[data-date-words]');
+      if (w) w.textContent = DH ? DH.dateText(i.value) : i.value;
+    });
     document.addEventListener('toggle', function (e) {
       var d = e.target;
       if (d && d.getAttribute && d.hasAttribute('data-bb-band')) state.open[d.getAttribute('data-bb-band')] = d.open;
