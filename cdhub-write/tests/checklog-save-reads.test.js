@@ -119,3 +119,27 @@ test('a warm check save makes a handful of cache trips, not dozens, and saves th
   assert.ok(trips <= 8, 'cache reads in one warm save: ' + JSON.stringify(c));
   assert.ok(c.put + c.putAll <= 8, 'cache writes in one warm save: ' + JSON.stringify(c));
 });
+
+// 4 Dec 2026 (owner yes via the overseer; live: in_updated 1.0-2.7 s on every check save, one Drive change-time call per
+// list). The check settings trust their copy for 10 minutes without asking Drive; a write by the script still clears it at
+// once; after 10 minutes the change time is asked again. Lookup lists always ask.
+test('the check settings trust their copy for 10 minutes without asking Drive for its change time; a script write still clears it @regression', () => {
+  const env = env0();
+  let asked = 0;
+  const real = env.ctx.store_findOne_;
+  env.ctx.store_findOne_ = (t) => { const f = real(t); if (!f || t !== 'BLD-check_setting.csv') return f; const g = Object.create(f); g.getLastUpdated = () => { asked++; return f.getLastUpdated(); }; g.getId = () => f.getId(); return g; };
+  const reads = countReads(env);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);   // first read: asks Drive and keeps the copy
+  const a0 = asked;
+  assert.ok(a0 >= 1);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);   // inside 10 minutes: trusted, Drive not asked
+  assert.equal(asked, a0, 'no change-time call inside 10 minutes');
+  assert.equal(reads['BLD-check_setting.csv'], 1);
+  env.ctx.store_lookupForget_('BLD-check_setting.csv');          // a script write clears it at once
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(reads['BLD-check_setting.csv'], 2, 'read again after a write');
+  const a1 = asked;
+  env.nowMs += 11 * 60000;                                       // 11 minutes on: Drive is asked again
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.ok(asked > a1, 'after 10 minutes the change time is asked again');
+});

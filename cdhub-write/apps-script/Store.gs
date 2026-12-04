@@ -892,10 +892,21 @@ function store_createEmpty_(title, header) {
 // any write by this script clears it at once, so a longer life changes nothing anyone sees. The check settings keep their
 // own 10 minutes (store_readSetting_).
 var SMALL_KEEP_S_ = 21600;
-function store_readSmall_(title, keepSec) {
+// SETTINGS TRUSTED 10 MINUTES (4 Dec 2026, owner yes via the overseer; live: in_updated 1.0-2.7 s on every check save,
+// one Drive change-time call per list). trustSec: a copy this script wrote less than trustSec ago is used without asking
+// Drive. Only the check settings pass it (store_readSetting_): they are set up in the app, whose writes clear the copy at
+// once, so a hand edit in the sheet applies within 10 minutes, the documented rule. Lookup lists (dogs, rooms) never pass
+// it and keep the change-time check. A copy carries when it was written (t); one without t is never trusted this way.
+function store_readSmall_(title, keepSec, trustSec) {
   var file = store_findOne_(title);
   if (!file) return null;
   var cache = null, at = '';
+  if (trustSec) {
+    try {
+      var c0 = store_cache_(), h0 = c0 && c0.get('small:' + file.getId());
+      if (h0) { var o0 = JSON.parse(h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records) return { records: o0.records, cached: true, trusted: true }; }
+    } catch (e) { /* not trusted: check the change time below */ }
+  }
   var tU = Date.now();
   try { cache = store_cache_(); at = String(file.getLastUpdated().getTime()); } catch (e) { cache = null; }
   timing_('in_updated', Date.now() - tU);   // Drive's last-change time: one call per small list (3 Dec 2026)
@@ -911,7 +922,7 @@ function store_readSmall_(title, keepSec) {
   var r = store_readOnce_(title, false);
   if (!r) return null;
   if (cache && at) {
-    try { var text = JSON.stringify({ at: at, records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || SMALL_KEEP_S_); }
+    try { var text = JSON.stringify({ at: at, t: Date.now(), records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || SMALL_KEEP_S_); }
     catch (e) { /* remembering is only a speed-up */ }
   }
   return { records: r.records };
@@ -991,7 +1002,7 @@ function store_warmSmall_(title) {
 }
 function store_readSetting_(title, must) {
   var r = null;
-  try { r = store_readSmall_(title, 600); } catch (e) { r = null; }
+  try { r = store_readSmall_(title, 600, 600); } catch (e) { r = null; }   // trusted 10 min without the Drive change time
   if (!r && must) return store_readOnce_(title, true);
   return r;
 }
