@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Every allowed read looked up the owner's name (a Drive change-time search) to build a refusal it never sent; the refusal is now built only when a read is refused (script 1.5.29) | node test in cdhub-write/tests/read-refusal-lazy.test.js: an allowed read does not look up the owner name; a refused read still names the owner @regression |
