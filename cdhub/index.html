@@ -8665,7 +8665,8 @@ function gapsV(){ var v=jobsV();
  return v; }
 function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
 function gapsCardHtml(){
- return compFold('compGaps','gaps','Import missing records','<p class="mut help">Fill one tab of the template sheet, save it as CSV, choose it here. Nothing saves until you press Import.</p>'
+ return compFold('compGaps','gaps','Import missing records','<p class="mut help">Fill in a template, save it as CSV, choose it here. Nothing saves until you press Import.</p>'
+  +'<p class="gaps-go">Download a template:'+'Daily jobs,Non-daily jobs,Presence,Temperatures,Location'.replace(/([^,]+),?/g,'<button class="btn" data-gaps-tpl>$1</button>')+'</p>'
   +'<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-gaps-file hidden></label></p>'
   +'<div data-gaps-preview>'+gapsPreview()+'</div><p class="msg" data-gaps-msg role="status">'+GAPS.msg+'</p>'); }
 function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }
@@ -8682,10 +8683,12 @@ document.addEventListener('change',function(ev){
   if(a[0]){ GAPS.plan=a[0].plan(gapsV(),a[2]); gapsDraw(); } });
 });
 document.addEventListener('click',function(ev){
+ var t=ev.target.closest&&ev.target.closest('[data-gaps-tpl]'),m=document.querySelector('[data-gaps-msg]');
+ if(t) return gapsLoad('gaps-import.js','BLDGapsImport').then(function(G){ if(m) m.textContent=G?G.download(t.textContent):'Not loaded. Try again.'; });
  var c=ev.target.closest&&ev.target.closest('[data-gaps-cancel]'); if(!c) return;
  if(GAPS.busy){ GAPS.stop=true; c.disabled=true; c.textContent='Stopping…'; return; }
  GAPS.plan=null; GAPS.msg=''; gapsDraw();
- var m=document.querySelector('[data-gaps-msg]'); if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
+ if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
  var inp=document.querySelector('[data-gaps-file]'); if(inp) inp.value='';
 });
 document.addEventListener('click',async function(ev){
