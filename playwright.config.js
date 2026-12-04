@@ -50,6 +50,9 @@ module.exports = defineConfig({
       testDir: './tests/live',
       use: { ...devices['Desktop Chrome'], baseURL: LIVE },
     },
+    // Save drill (4 Dec 2026): only with DRILL=1, against the throwaway TEST copy of the save script (tests/drill). Never in
+    // npm test or CI's runs; it needs DRILL_URL and DRILL_CODE, which are never in the repo.
+    ...(process.env.DRILL ? [{ name: 'drill', testDir: './tests/drill', grep: /@drill\b/, retries: 0, use: { ...devices['Desktop Chrome'], baseURL: LOCAL } }] : []),
     // Live feature check (live-after-deploy.yml): the @live tests from the main suite, run against the DEPLOYED pages.
     // Only the site's own files come from the live site; Google sign-in, Drive and the save script stay pretend (tests/support/test.js).
     // Only defined when LIVE_FEATURES=1, so `npm test` and CI's mocked/phone runs never open the live site.

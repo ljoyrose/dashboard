@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A slow or failing save script was shown as No signal while other saves got through | "a save script that answers too late says the script is slow, and one that answers with an error page says so" (tests/mocked/cdhub-never-lose.spec.js) |
