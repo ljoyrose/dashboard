@@ -1,6 +1,6 @@
 'use strict';
 // Breed Better is cross-species (the owner, 4 Dec 2026): no hard-coded dog words in its text. The words for the animals
-// come from the owner's own species row (BLD-species: common_name, plural_word, young_word, group_word); without one, the
+// come from the owner's own species row (BLD-species: common_name, plural_word, young_word, group_of_young_word); without one, the
 // neutral words (animal, animals, young, birth group). Two checks: every screen as rendered, and every quoted text in the
 // three Breed Better files (so a message shown only after a tap is covered too). Invented rows only, no dog names.
 const test = require('node:test');
@@ -45,7 +45,9 @@ function T(extra) {
 }
 const TABS = ['score', 'evidence', 'dogs', 'cal', 'more', 'system', 'archive', 'history', 'dna', 'viewers'];
 function screens(t) {
-  const v = { T: t, today: '2026-11-13', esc, canWrite: () => true, saveSetup: () => Promise.resolve(), setupOn: () => true };
+  // the hub's own record of each animal (the Information fold): its sex, colour, chip and births as a mother
+  const dogs = { f1: { id: 'f1', sex: 'Female', colour: { name: 'Gold' }, chip: '900000000000001', state: 'Active', littersAsDam: [{}, {}] } };
+  const v = { T: t, today: '2026-11-13', esc, dogs, canWrite: () => true, saveSetup: () => Promise.resolve(), setupOn: () => true };
   const out = {};
   TABS.forEach((k) => { View.setState({ dog: 'f1', edit: '', many: '' }); View.setTab(k); out[k] = View.page(v); });
   out.section = View.section(v, 'f1');
@@ -61,15 +63,17 @@ test('no screen of Breed Better says dog, pup, litter, sire, dam or any other do
   assert.match(visible(all.score), /Animals/);                                            // the list tab
   assert.match(visible(all.more), /Grades, chances per young, set-up/);
   assert.match(visible(all.dna), /Chances per young[\s\S]*Father[\s\S]*Mother/);
+  assert.match(visible(all.score), /2 birth groups/);
   assert.match(visible(all.add), /New young[\s\S]*Young from this birth group\.[\s\S]*New animal/);
 });
 
 test('with the owner species row, the same screens use her words (Dogs, pups), and only from that row @regression', () => {
-  const t = T({ 'BLD-species.csv': [{ id: 'sp-x', common_name: 'Dog', plural_word: 'Dogs', young_word: 'pup', group_word: 'litter' }] });
+  const t = T({ 'BLD-species.csv': [{ id: 'sp-x', common_name: 'Dog', plural_word: 'Dogs', young_word: 'pup', group_of_young_word: 'litter' }] });
   const all = screens(t);
   assert.match(visible(all.dogs), /All dogs/);
   assert.match(visible(all.more), /Grades, chances per pup, set-up/);
   assert.match(visible(all.dna), /Chances per pup/);
+  assert.match(visible(all.score), /2 litters/);
   assert.equal(View.ageGroups(t, '2026-11-13')[0].label, 'Pup');
   const add = AddDog.html({ canWrite: () => true, species: () => [], listCandidates: () => [] }, { mode: 'new', litterId: 'b1', words: { one: 'dog', young: 'pup', group: 'litter' } }, { mode: 'new' });
   assert.match(visible(add), /New pup[\s\S]*Pup from this litter\./);
@@ -91,4 +95,39 @@ test('no quoted text in the Breed Better files holds a dog word (messages shown 
     });
   });
   assert.deepEqual(found, []);
+});
+
+// Layout (the owner, 4 Dec 2026: "version being high on scroll is not normal… it's a side note"): on every screen the
+// thing she came for comes first; side notes (data-meta: details, dates, versions, settings) come after it.
+test('on every Breed Better screen, side notes (data-meta) come after the main content (data-main) @regression', () => {
+  const all = screens(T({ 'BLD-score_scheme.csv': [{ id: 's1', name: 'Invented', species_id: 'sp-x', status: 'active', effective_from: '2026-01-01', version: '2', target_points: '60', target_is: 'percent' },
+    { id: 's0', name: 'Invented', species_id: 'sp-x', status: 'retired', effective_from: '2025-01-01', to_date: '2025-12-31', version: '1' }] }));
+  let checked = 0;
+  Object.keys(all).forEach((k) => {
+    const html = all[k], meta = html.indexOf('data-meta="1"');
+    if (meta < 0) return;
+    const main = html.indexOf('data-main="1"');
+    assert.ok(main >= 0 && main < meta, k + ': a side note comes before the main content');
+    checked++;
+  });
+  assert.ok(checked >= 2, 'the score and My system screens carry side notes');
+  // My system: name, then the total, then the groups; the version only under Scheme details, and only with more than one
+  const sys = visible(all.system);
+  assert.match(sys, /Invented[\s\S]*Groups: 100 of 100[\s\S]*Target 60%[\s\S]*Group G[\s\S]*Scheme details[\s\S]*Version 2/);
+  assert.doesNotMatch(sys.slice(0, sys.indexOf('Scheme details')), /version/i);
+});
+
+// Records are not screen text (the owner, 4 Dec 2026): a row's source, note or reason, "Owner setting" and setting keys stay off.
+test('no Breed Better screen shows a source line, "Owner setting" or a setting key @regression', () => {
+  const t = T({ 'BLD-score_scheme.csv': [{ id: 's1', name: 'Invented', species_id: 'sp-x', status: 'active', effective_from: '2026-01-01', target_points: '60', target_is: 'percent', source: 'Invented source note 1 Jan' }],
+    'BLD-breeding_rule.csv': [{ rule_key: 'link_kind.enrolled_in.inherit_at_birth', value: 's1', effective_from: '2026-11-01', source: 'Owner setting, Breed Better My system' }],
+    'BLD-dna_marker.csv': [{ code: 'TESTR', name: 'Recessive example', inheritance_mode: 'autosomal recessive', source: 'Invented paper' }] });
+  t['BLD-score_criterion.csv'][0].authority = 'Invented authority';
+  const all = screens(t);
+  Object.keys(all).forEach((k) => {
+    const text = visible(all[k]);
+    assert.doesNotMatch(text, /Source:|Owner setting|Invented source|Invented paper|Invented authority/, k);
+    assert.doesNotMatch(text, /\b[a-z_]+\.[a-z_]+\.[a-z_]+\b/, k);   // a setting key such as link_kind.enrolled_in.inherit_at_birth
+  });
+  assert.match(visible(all.system), /On since 1 Nov 2026/);
 });

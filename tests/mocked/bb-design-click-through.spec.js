@@ -346,7 +346,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await page.locator('#bbRoot [data-bb-tab="more"]').first().click();
       await go('Archive', /#\/breed\/archive$/, 'Animals whose scoring has ended');
       await page.locator('#bbRoot [data-bb-tab="more"]').first().click();
-      await go('History', /#\/breed\/history\.sub-test-dog-1$/, 'Nothing is changed');
+      await go('History', /#\/breed\/history\.sub-test-dog-1$/, 'History');
       await expect(page.locator('#bbRoot .bb-hist').first()).toContainText('3 Oct 2026');
       await expect(page.locator('#bbRoot .bb-hist').first().locator('.bb-v')).toHaveText('Pass');
       await shot(page, 'history', w);

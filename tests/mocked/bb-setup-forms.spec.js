@@ -65,8 +65,7 @@ test('Amend on the scheme shows her own values and saves a fix of that row with 
   await form.locator('input[name="change_reason"]').fill('clearer name');
   await form.getByRole('button', { name: 'Save' }).click();
   // the invented scheme does not add up to 100, so "in use" is refused, with the totals, and nothing is sent
-  await expect(form.locator('[data-bb-sys-msg]')).toContainText('In use can be Yes only when the groups make 100');
-  await expect(form.locator('[data-bb-sys-msg]')).toContainText('groups add up to 0 of 100');
+  await expect(form.locator('[data-bb-sys-msg]')).toHaveText('Groups make 0 of 100. In use: Yes needs exactly 100.');
   expect(sent).toHaveLength(0);
   await form.locator('select[name="status"]').selectOption('draft');
   await form.getByRole('button', { name: 'Save' }).click();

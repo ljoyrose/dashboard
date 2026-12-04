@@ -52,11 +52,11 @@ test('probability per puppy follows each parent passing the variant at copies / 
   assert.deepEqual(Dna.perPuppy(2, 0), { 0: 0, 1: 1, 2: 0 });
 });
 
-test('the calculator offers only tests it can work, and shows the row breeding rule and source', () => {
+test('the calculator offers only tests it can work, and shows the row breeding rule, never its source', () => {
   assert.deepEqual(Dna.calcMarkers(T).map((m) => m.code), ['TESTR', 'TESTD']);
   const html = Dna.calc(T, { code: 'TESTR', sire: 1, dam: 1 }, esc);
   assert.match(html, /clear[\s\S]*25%[\s\S]*carrier[\s\S]*50%[\s\S]*affected[\s\S]*25%/);
   assert.match(html, /Never carrier x carrier\./);
-  assert.match(html, /Source: example source/);
+  assert.doesNotMatch(html, /Source|example source/);   // the row's source is a record, not screen text
   assert.doesNotMatch(html, /TESTX/);
 });

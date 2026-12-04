@@ -196,7 +196,7 @@ test('the dog page has the Information fold, the verdict box and a star on must-
   const v = { T: pointsTables(), today: '2026-08-14', esc, dogs: hubDogs, photoId: (x) => x };
   const html = View.page(v);
   View.open('');
-  assert.match(html, /Information[\s\S]*Born 15 Jan 2023[\s\S]*Chocolate[\s\S]*Chip \.\.\.4821[\s\S]*2 litters/);
+  assert.match(html, /Information[\s\S]*Born 15 Jan 2023[\s\S]*Chocolate[\s\S]*Chip \.\.\.4821[\s\S]*2 birth groups/);
   assert.match(html, /4 earned<\/span><span>5 to prove<\/span><span>0 lost/);
   assert.match(html, /bb-tmark" style="left:66\.6/);
   assert.match(html, /aria-label="Must pass"[\s\S]*Check/);
@@ -412,7 +412,7 @@ test('a pup not enrolled shows its DNA chances from its parents', () => {
 test('the auto-enrol setting is one dated link-kind rule row listing schemes; no row reads as off', () => {
   const key = View.autoKey();
   assert.equal(key, 'link_kind.enrolled_in.inherit_at_birth');
-  const T = { 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01' }, { id: 's2' }], 'BLD-breeding_rule.csv': [{ rule_key: key, value: 's1', effective_from: '2026-11-15', source: 'Lisa' }, { rule_key: key, value: 'none', effective_from: '2026-12-01' }, { rule_key: key, value: '*', effective_from: '2027-01-01' }] };
+  const T = { 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01' }, { id: 's2' }], 'BLD-breeding_rule.csv': [{ rule_key: key, value: 's1', effective_from: '2026-11-15', source: 'Owner' }, { rule_key: key, value: 'none', effective_from: '2026-12-01' }, { rule_key: key, value: '*', effective_from: '2027-01-01' }] };
   assert.equal(View.ruleOn(T, key, '2026-11-14'), null);
   assert.equal(View.autoOn(T, 's1', '2026-11-14'), false);
   assert.equal(View.autoOn(T, 's1', '2026-11-20'), true);
@@ -427,7 +427,8 @@ test('the auto-enrol setting is one dated link-kind rule row listing schemes; no
   View.setTab('system');
   const html = View.page({ T: tables(T), today: '2026-11-20', esc });
   assert.match(html, /data-bb-auto-v="on" aria-pressed="true" disabled>On/);
-  assert.match(html, /Since 15 Nov 2026\. Lisa/);
+  assert.match(html, /On since 15 Nov 2026/);
+  assert.doesNotMatch(html, /Owner setting|Source:/);   // the row's source is a record, not screen text
   View.setTab('dogs');
 });
 

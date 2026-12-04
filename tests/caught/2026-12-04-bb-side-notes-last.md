@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Version, dates and settings sat above the main content on Breed Better screens (the owner: a side note, not top of page) | node test in tests/breed-better/no-dog-words.test.js: on every Breed Better screen, side notes (data-meta) come after the main content (data-main) @regression |

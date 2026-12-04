@@ -200,7 +200,7 @@ test('History re-works the score as on each record date, newest first, and store
   View.open('history.f1');
   const html = View.page(v());
   View.open('');
-  assert.match(html, /History[\s\S]*Worked out from the records, by date\. Nothing is changed\./);
+  assert.match(html, /History/);
   assert.match(html, /1 Sep 2026[\s\S]*Looks answer: Yes/);
 });
 

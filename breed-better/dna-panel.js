@@ -152,21 +152,21 @@
   /** Grade to colour: every banded test with its bands, from the rows. */
   function bandsHtml(T, esc, today) {
     var gs = gradeBands(T, today);
-    return '<div class="card bb-gradebands"><h4 class="bb-h4">Grade to colour</h4><p class="bb-pts">Colours come from the grade set-up. Health results are always tested, never taken from the parents.</p>'
+    return '<div class="card bb-gradebands"><h4 class="bb-h4">Grade to colour</h4><p class="bb-pts">Health results are always tested, never taken from the parents.</p>'
       + (gs.length ? gs.map(function (g) {
         return '<div class="bb-line" data-bb-gtest="' + esc(g.test) + '"><span class="bb-l"><span class="bb-strong">' + esc(g.label) + '</span>' + (g.scale ? ' <span class="bb-pts">' + esc(g.scale) + '</span>' : '') + '</span>'
           + '<span class="bb-gbands">' + g.bands.map(function (b) { return chipFor(b, b.label, esc); }).join('') + '</span>'
-          + (g.source ? '<span class="bb-why">Source: ' + esc(g.source) + '</span>' : '') + '</div>';
+          + '</div>';
       }).join('') : '<p class="mut">No grade bands set up yet.</p>') + '</div>';
   }
 
   /* ---- set-up: a test is a row. Read only here; the fields are shown as the row holds them. ---- */
   var SETUP = [['species_id', 'Species'], ['breeds', 'Breeds'], ['kind', 'Kind'], ['group_label', 'Category'], ['inheritance_mode', 'Inheritance'],
     ['gene', 'Gene or locus'], ['alleles', 'Allele names'], ['at_risk', 'Reduced penetrance (at risk)'], ['generations', 'Generations allowed by parentage'],
-    ['copies_0', 'No copies'], ['copies_1', 'One copy'], ['copies_2', 'Two copies'], ['breeding_rule', 'Breeding rule'], ['source', 'Source of the rule'], ['scored', 'In the score']];
+    ['copies_0', 'No copies'], ['copies_1', 'One copy'], ['copies_2', 'Two copies'], ['breeding_rule', 'Breeding rule'], ['scored', 'In the score']];
   function setupHtml(T, esc) {
     var ms = (T['BLD-dna_marker.csv'] || []).filter(function (m) { return t(m.code); });
-    return '<div class="card bb-setup"><h4 class="bb-h4">Set-up</h4><p class="bb-pts">Each test is a set-up row with its source. Read only here.</p>'
+    return '<div class="card bb-setup"><h4 class="bb-h4">Set-up</h4>'
       + (ms.length ? ms.map(function (m) {
         return '<details class="bb-done" data-bb-band="dna-' + esc(t(m.code)) + '"><summary><span class="bb-strong">' + esc(t(m.code)) + '</span>' + (t(m.name) ? ' <span class="bb-pts">' + esc(t(m.name)) + '</span>' : '') + '</summary>'
           + '<dl class="bb-dl">' + SETUP.filter(function (f) { return t(m[f[0]]); }).map(function (f) { return '<dt>' + f[1] + '</dt><dd>' + esc(t(m[f[0]])) + '</dd>'; }).join('') + '</dl></details>';
@@ -209,7 +209,7 @@
       }).join('') + '</div>';
     };
     var s = pick.sire === undefined ? 0 : pick.sire, d = pick.dam === undefined ? 0 : pick.dam, p = perPuppy(s, d);
-    return '<h3 class="bb-h">' + esc('Chances per ' + young) + '</h3><p class="bb-pts">Pick a test, then each parent\'s copies. Worked out from the test\'s set-up row.</p>'
+    return '<h3 class="bb-h">' + esc('Chances per ' + young) + '</h3><p class="bb-pts">Pick a test, then each parent\'s copies.</p>'
       + '<label class="bb-lab">Test<select data-bb-calc-test="1">' + ms.map(function (x) {
         return '<option value="' + esc(t(x.code)) + '"' + (x === m ? ' selected' : '') + '>' + esc(t(x.code)) + (t(x.name) ? ', ' + esc(t(x.name)) : '') + '</option>';
       }).join('') + '</select></label>'
@@ -220,7 +220,7 @@
           + '<span class="bb-ocbar"><i style="width:' + pc + '%;background:var(' + COLOUR[k] + ')"></i></span><span class="bb-big">' + pc + '%</span></div>';
       }).join('')
       + (t(m.breeding_rule) ? '<p class="bb-why"><span class="bb-strong">Breeding rule:</span> ' + esc(t(m.breeding_rule)) + '</p>' : '')
-      + '<p class="bb-pts">' + esc(t(m.inheritance_mode)) + (t(m.source) ? '. Source: ' + esc(t(m.source)) : '') + '</p></div>';
+      + '<p class="bb-pts">' + esc(t(m.inheritance_mode)) + '</p></div>';
   }
 
   function css() {
