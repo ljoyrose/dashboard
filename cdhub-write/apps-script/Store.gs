@@ -49,9 +49,67 @@ var FIND_KEEP_S_ = 21600;
 // step needs more. If the next full check finds the file renamed, binned or gone, a warning names the table and lists the
 // saves that used it while trusted (?status=1 sheetWarnings), so they can be found and moved. The warm-up always checks.
 var FIND_TRUST_S_ = 600, FIND_FULL_CHECK_ = false, FIND_RIDS_ = [];
+// ONE CACHE TRIP, NOT THIRTY (4 Dec 2026, live: a check save spent 9.3 s in cache reads and much of 12.2 s finding files;
+// each remembered file cost 3 separate cache reads and a write, each lookup 2 more, each settings list 1, a dozen or more
+// round trips of 0.1-0.4 s). While a save runs (CMEMO_ set by doPost, like READ_ONCE_), the keys every save needs are
+// fetched in ONE getAll at the start, a lookup's sets in one more, and the per-file use notes are written in ONE putAll at
+// the end. Same keys, same values, same expiry: nothing new is stored. Outside a save nothing changes.
+var CMEMO_ = null, CMEMO_LATER_ = null;
+function store_cache_() {
+  var raw = null;
+  try { raw = CacheService.getScriptCache(); } catch (e) { return null; }
+  if (!CMEMO_) return raw;
+  var has = function (k) { return Object.prototype.hasOwnProperty.call(CMEMO_, k); };
+  return {
+    get: function (k) { if (has(k)) return CMEMO_[k]; var v = raw.get(k); CMEMO_[k] = v; return v; },
+    put: function (k, v, t) { CMEMO_[k] = String(v); if (CMEMO_LATER_) delete CMEMO_LATER_[k]; raw.put(k, v, t); },
+    remove: function (k) { CMEMO_[k] = null; if (CMEMO_LATER_) delete CMEMO_LATER_[k]; raw.remove(k); },
+    later: function (k, v, t) { CMEMO_[k] = String(v); if (CMEMO_LATER_) CMEMO_LATER_[k] = { v: String(v), t: t }; else raw.put(k, v, t); }
+  };
+}
+/** Fetch the keys not yet known in this save in ONE round trip (a key the cache does not hold is known as null). */
+function store_cachePrefetch_(keys) {
+  if (!CMEMO_ || !keys || !keys.length) return;
+  var miss = keys.filter(function (k, i) { return k && keys.indexOf(k) === i && !Object.prototype.hasOwnProperty.call(CMEMO_, k); });
+  if (!miss.length) return;
+  var t0 = Date.now(), got = {};
+  try { got = CacheService.getScriptCache().getAll(miss) || {}; } catch (e) { return; }   // unknown keys are read one by one, as before
+  miss.forEach(function (k) { CMEMO_[k] = Object.prototype.hasOwnProperty.call(got, k) ? got[k] : null; });
+  timing_('in_cache_batch', Date.now() - t0);
+}
+/** Start of a save: every table's remembered file, trust, use note and lookup generation in one trip. */
+function store_cacheStart_() {
+  CMEMO_ = {}; CMEMO_LATER_ = {};
+  var titles = [];
+  var add = function (t) { if (t && titles.indexOf(t) < 0) titles.push(t); };
+  try { Object.keys(TABLES).forEach(function (k) { var sp = TABLES[k]; if (!sp) return; add(sp.file); (sp.lookups || []).forEach(function (lk) { add(lk.file); }); }); } catch (e) { /* none known */ }   // the lists saves look ids up in (rooms, dogs, litters) too
+  try { if (BLD.PENDING_FILE && titles.indexOf(BLD.PENDING_FILE) < 0) titles.push(BLD.PENDING_FILE); } catch (e) { /* none */ }
+  var keys = [];
+  titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t); });
+  store_cachePrefetch_(keys);
+}
+/** End of a save: the notes kept for later go in one putAll per expiry, then the memo is dropped. */
+function store_cacheEnd_() {
+  var later = CMEMO_LATER_; CMEMO_ = null; CMEMO_LATER_ = null;
+  if (!later) return;
+  var byT = {};
+  Object.keys(later).forEach(function (k) { var x = later[k]; (byT[x.t] = byT[x.t] || {})[k] = x.v; });
+  Object.keys(byT).forEach(function (t) { try { CacheService.getScriptCache().putAll(byT[t], Number(t)); } catch (e) { /* only notes */ } });
+}
+/** The remembered sets and lists a save will want, fetched in one trip (their file ids are known from the start trip). */
+function store_cachePrefetchFor_(titles, lookups, tenantId) {
+  if (!CMEMO_) return;
+  var keys = [];
+  (titles || []).forEach(function (t) { var id = CMEMO_['fileid:' + t]; if (id) keys.push('small:' + id); });
+  (lookups || []).forEach(function (lk) {
+    var id = CMEMO_['fileid:' + lk.file]; if (!id) return;
+    var gen = CMEMO_['lkgen:' + lk.file] || '0';
+    keys.push('lk:' + id + ':' + gen + ':' + lk.idCol + ':' + (lk.valCol || '') + ':' + tenantId);
+  });
+  store_cachePrefetch_(keys);
+}
 function store_findOne1_(title) {
-  var cache = null, key = 'fileid:' + title;
-  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
+  var cache = store_cache_(), key = 'fileid:' + title;
   var known = cache ? cache.get(key) : null;
   if (known && !FIND_FULL_CHECK_) {
     var t = null;
@@ -85,7 +143,7 @@ function store_trustUse_(cache, title) {
   try {
     var k = 'filetrustlog:' + title, list = JSON.parse(cache.get(k) || '[]');
     FIND_RIDS_.forEach(function (r) { if (r && list.indexOf(r) < 0) list.push(r); });
-    cache.put(k, JSON.stringify(list.slice(-50)), FIND_TRUST_S_ * 3);
+    if (cache.later) cache.later(k, JSON.stringify(list.slice(-50)), FIND_TRUST_S_ * 3); else cache.put(k, JSON.stringify(list.slice(-50)), FIND_TRUST_S_ * 3);   // one putAll at the end of a save
   } catch (e) { /* only a note */ }
 }
 /** The remembered file was renamed, binned or is gone: keep a warning with the requests that used it while trusted. */
@@ -123,7 +181,7 @@ function store_lazyFile_(id, title, mime) {
 }
 /** Remember where a title's file is. Only a speed-up: a failure to remember changes nothing. */
 function store_rememberFile_(title, file, cache) {
-  if (cache === undefined) { try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; } }
+  if (cache === undefined) cache = store_cache_();
   if (!cache) return;
   try { cache.put('fileid:' + title, file.getId(), FIND_KEEP_S_); } catch (e) { /* only a speed-up */ }
 }
@@ -830,7 +888,7 @@ function store_readSmall_(title, keepSec) {
   if (!file) return null;
   var cache = null, at = '';
   var tU = Date.now();
-  try { cache = CacheService.getScriptCache(); at = String(file.getLastUpdated().getTime()); } catch (e) { cache = null; }
+  try { cache = store_cache_(); at = String(file.getLastUpdated().getTime()); } catch (e) { cache = null; }
   timing_('in_updated', Date.now() - tU);   // Drive's last-change time: one call per small list (3 Dec 2026)
   var key = 'small:' + file.getId();
   if (cache) {
@@ -861,8 +919,8 @@ function store_lookups_(spec, tenantId, fields) {
   // SAFE ON A MISS (1 Dec 2026): Drive can report a sheet's change up to half an hour late, so a remembered set is used
   // only when it holds every id this save sends for it. One it lacks (a dog or room added a moment ago) reads the file
   // again before anything is refused; and a write by this script clears the remembered sets of that table at once.
-  var out = {}, got = {}, cache = null;
-  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
+  var out = {}, got = {}, cache = store_cache_();
+  store_cachePrefetchFor_([], (spec.lookups || []).filter(function (lk) { return !(lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()); }), tenantId);
   for (var i = 0; i < spec.lookups.length; i++) {
     var lk = spec.lookups[i];
     if (lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()) continue;
@@ -904,7 +962,7 @@ function store_lookupHasAll_(set, want) {
 /** A write by this script to a table: its remembered lookup sets are no longer used (the next save reads it again). */
 function store_lookupForget_(title) {
   try {
-    var c = CacheService.getScriptCache(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600);
+    var c = store_cache_(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600);
     var f = store_findOne_(title); if (f) c.remove('small:' + f.getId());   // and its whole-records copy (settings, small lists)
   } catch (e) { /* only a speed-up */ }
 }
