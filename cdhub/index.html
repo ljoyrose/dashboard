@@ -3006,7 +3006,9 @@ function showList(key){
  if(!key){ el.innerHTML=''; return; }
  var list=listFor(key);
  var areaName={}; CD.areas.forEach(function(a){ areaName[a.id]=a.code; });
- var h='<div class="card"><h4>'+esc(capFirst(LISTNAME[key]||key))+cntPill(list.length)+'</h4>'
+ /* 4 Dec 2026 (usability guard, dead chip): the count of dogs not yet placed opens The round, where they are placed */
+ var cnt=key==='unplaced'&&list.length?'<a class="cnt'+(String(list.length).length>2?' wide':'')+'" href="#/round" aria-label="'+list.length+' not yet placed: place them on The round">'+list.length+'</a>':cntPill(list.length);
+ var h='<div class="card"><h4>'+esc(capFirst(LISTNAME[key]||key))+cnt+'</h4>'
   +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>dog</th><th>age</th><th>sex</th><th>status</th><th>colour</th><th>where (location)</th><th></th></tr></thead><tbody>';
  list.slice().sort(function(a,b){return shownDogName(a)<shownDogName(b)?-1:1;}).forEach(function(d){
   var m=months(d.dob), st=statusOf(d);
