@@ -179,7 +179,7 @@
     notes.forEach(function (l) { var k = l.note; if (seenNote[k]) return; seenNote[k] = 1;
       var lateOn = showLate(v, v.today || String(l.taken_at || '').slice(0, 10));
       h += '<p class="note" data-owner-note>Owner\u2019s note: ' + e(l.note) + (l.taken_at && lateOn ? ' <span class="mut">(entered ' + e(v.dmy ? v.dmy(String(l.taken_at).slice(0, 10)) : String(l.taken_at).slice(0, 10)) + (l.taken_by ? ' by ' + e(l.taken_by) : '') + ')</span>' : '') + '</p>'; });
-    h += '<p class="mut">From saved records. Counts are dogs, rooms or litters.</p><div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>SOP</th><th>job</th><th>done</th><th>due</th><th>late</th><th>last</th></tr></thead><tbody>'
+    h += '<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>SOP</th><th>job</th><th>done</th><th>due</th><th>late</th><th>last</th></tr></thead><tbody>'
       + rows.map(function (r) {
         var sop = r.sop ? (v.sopHref ? '<a href="' + e(v.sopHref(r.sop)) + '">' + e(r.sop) + '</a>' : e(r.sop)) : '—';
         var done = NONE_NOW[r.none_now] ? '<td data-n="done"><span class="mut">' + NONE_NOW[r.none_now] + '</span></td>'
@@ -324,7 +324,7 @@
       var kind = Due.perDogSite(t) || Due.perDogRoom(t) || t.target === 'dog' ? 'dog' : t.target === 'area' ? 'room' : t.target === 'litter' ? 'litter' : t.target === 'either' ? 'mixed' : 'site';
       var n = r.late;
       if (Due.perDogSite(t)) {
-        var young = Due.excludeJuvenile(v.rules || [], t.type_key, v.today, v.settings || []);
+        var young = Due.leavePupsOut ? Due.leavePupsOut(t, v.rules || [], v.today, v.settings || []) : Due.excludeJuvenile(v.rules || [], t.type_key, v.today, v.settings || []);
         var covered = {};
         Due.dogsFor(t, { dogs: dogsNow(v).map(function (d) { return dogOne(v, d); }) }).forEach(function (x) { covered[x.id] = 1; });
         n = dogsNow(v).filter(function (d) {
@@ -615,7 +615,31 @@
     var who = (!many && items[0].kind !== 'site') ? '<span class="mut">' + e(items[0].label) + '</span>' : '';
     return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t, 'sop', !!perAmt)
       + '<div class="frow">' + day + '<button type="button" class="btn" data-sop-save="' + e(row.key) + '">' + e(text) + '</button>'
-      + '<span class="mut sop-msg" data-sop-msg="' + e(row.key) + '" role="status"></span></div></div>';
+      + '<span class="mut sop-msg" data-sop-msg="' + e(row.key) + '" role="status"></span></div>'
+      + (v.evPick ? v.evPick(row.key) : '') + (v.sopPics ? picsHtml(v, row.key) : '') + '</div>';
+  }
+  /* The job's photos (owner 4 Dec 2026: a gallery on each SOP job). Files linked to this job's records (any version of the
+     job), newest first, the latest SHOW_PICS. A picture is filled from Drive by the page (data-cal-photo-id), as on the
+     calendars; a file that is not a picture shows as a link. */
+  var SHOW_PICS = 12;
+  function picsHtml(v, key) {
+    var e = v.esc, ids = {}, docs = filesByLog(v), list = [], seen = {}, replaced = {}, pic = {};
+    (v.files || []).forEach(function (f) {   // a picture's Drive id, to show it (not a PDF or a link)
+      var id = String(f.drive_file_id || '').trim(), url = fileUrl(f);
+      if (url && /^[A-Za-z0-9_-]{20,}$/.test(id) && /^image\//.test(String(f.mime || 'image/'))) pic[url] = id;
+    });
+    (v.types || []).forEach(function (t) { if (t.type_key === key) ids[t.id] = 1; });
+    (v.logs || []).forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
+    (v.logs || []).filter(function (l) { return ids[l.check_type_id] && !replaced[l.id] && docs[l.id]; })
+      .sort(function (a, b) { return String(b.happened_at || b.taken_at).localeCompare(String(a.happened_at || a.taken_at)); })
+      .forEach(function (l) { docs[l.id].forEach(function (f) { if (seen[f.url]) return; seen[f.url] = 1; list.push({ f: f, on: Due.londonDate(l.happened_at || l.taken_at) || '' }); }); });
+    if (!list.length) return '';
+    var shown = list.slice(0, SHOW_PICS);
+    return '<div class="sop-pics" data-sop-pics="' + e(key) + '"><p class="mut">' + list.length + ' photo' + (list.length === 1 ? '' : 's') + (list.length > SHOW_PICS ? ', the latest ' + SHOW_PICS + ' shown' : '') + '</p><div class="jcal-pics">'
+      + shown.map(function (x) {
+        return '<a href="' + e(x.f.url) + '" target="_blank" rel="noopener noreferrer" data-sop-pic title="' + e(x.f.name) + '">'
+          + (pic[x.f.url] ? '<img data-cal-photo-id="' + e(pic[x.f.url]) + '" alt="' + e(x.f.role + ', ' + (v.dmy ? v.dmy(x.on) : x.on)) + '">' : '') + '<span>' + e(v.dmy ? v.dmy(x.on) : x.on) + '</span></a>';
+      }).join('') + '</div></div>';
   }
   /* "3 ticked · 2 of 12 done": ticked = to save now; done = already recorded for this period */
   var FIND_FROM = 10;

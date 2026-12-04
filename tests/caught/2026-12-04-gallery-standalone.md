@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better could only show or add photos inside the hub; a page of its own had no way to change them | "on a page with no hub the shared Photos list sends Make main, remove and a new photo to the page adapter, once per tap" (tests/mocked/bb-gallery.spec.js) |

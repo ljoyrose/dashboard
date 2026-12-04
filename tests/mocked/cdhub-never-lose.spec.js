@@ -886,7 +886,7 @@ test('stopped: a small calm chip that opens on tap, stays stopped after a reload
   await page.locator('#signinbtn').click();
   await page.evaluate((a) => { localStorage.setItem('cdhub.outbox', JSON.stringify([a])); hubStopSending('you'); }, CORRECT);
   const bar = page.locator('#hub-outbox');
-  await expect(bar.locator('[data-outbox-chip]')).toHaveText('1 kept · paused');
+  await expect(bar.locator('[data-outbox-chip]')).toHaveText('1 held · 1 temperature · paused');
   await expect(bar).toHaveClass(/hob-small/);
   await expect(bar.locator('[data-outbox-send], [data-outbox-stop]')).toHaveCount(0);
   const box = await bar.boundingBox(), vw = page.viewportSize().width;
@@ -900,13 +900,14 @@ test('stopped: a small calm chip that opens on tap, stays stopped after a reload
   await page.reload();
   if (await page.locator('#signinbtn').isVisible()) await page.locator('#signinbtn').click();
   await page.waitForTimeout(1500);
-  await expect(page.locator('#hub-outbox [data-outbox-chip]')).toHaveText('1 kept · paused');   // still stopped
+  await expect(page.locator('#hub-outbox [data-outbox-chip]')).toHaveText('1 held · 1 temperature · paused');   // still stopped
   expect(posts).toBe(0);   // nothing was sent by itself
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('#hub-outbox')).toBeHidden();
 });
 
 test('the bar says why an entry waits, and after 3 busy answers in a row stops trying by itself @regression', async ({ page, allowedConsole }) => {
+  test.setTimeout(60000);   // 4 Dec 2026: 3 sends x (1 + 3 busy retries, each after a real 1.5-4 s pause) is 13-36 s, past the 30 s default under load
   allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);   // the first try is cut off: "No signal"
   const sent = [];
   let mode = 'drop';
@@ -929,7 +930,7 @@ test('the bar says why an entry waits, and after 3 busy answers in a row stops t
   await expect(bar.locator('[data-outbox-why-waits]')).toHaveText('No signal');
   mode = 'busy';
   for (let i = 0; i < 3; i++) { await page.evaluate(() => hubFlush()); }
-  await expect(bar.locator('[data-outbox-chip]')).toHaveText('1 kept · paused');   // stopped by itself
+  await expect(bar.locator('[data-outbox-chip]')).toHaveText('1 held · 1 busy, retrying · 1 temperature · paused');   // stopped by itself (4 Dec 2026: the chip says what is held and why)
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox.stopped'))).toBe('busy');
   const n = sent.length;
   await page.evaluate(() => hubFlush());   // the timer, a reload or the signal coming back: nothing goes
@@ -1074,4 +1075,62 @@ test('a save answered BUSY while another save from this phone is on its way wait
   expect(busy).toBeGreaterThanOrEqual(1);
   expect(busy).toBeLessThanOrEqual(2);   // it waited, rather than knocking every 2-4 s
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox.stopped'))).toBeNull();
+});
+
+// The owner 4 Dec 2026, 06:06: "Hide is not really doing much". With older entries and refusals waiting, Hide left the
+// whole bar up. Hidden, the line is ONE small chip that says what is held and why; nothing is removed.
+test('Hide on a stopped bar leaves one small chip saying what is held and why, even with older entries and refusals, and removes nothing @regression @live', async ({ page }) => {
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate(() => {
+    const now = Date.now(), at = (h) => new Date(now - h * 3600000).toISOString();
+    const chk = (k, h, code) => ({ id: 'cd-hide-' + k + '0000001', at: at(h), why: code === 'TABLE_OFF' ? 'update' : 'signal', code, body: { v: 1, request_id: 'cd-hide-' + k + '0000001', table: 'check_log', action: 'add', fields: { check_type_id: 'cty-pretend', outcome: 'ok' } } });
+    localStorage.setItem('cdhub.outbox', JSON.stringify([chk('a', 0.1, 'TABLE_OFF'), chk('b', 0.2, 'TABLE_OFF'), chk('c', 0.3, 'NETWORK'), chk('d', 9, 'TABLE_OFF')]));   // d is over 5 hours old
+    localStorage.setItem('cdhub.outbox.refused', JSON.stringify([{ id: 'cd-hide-r0000001', table: 'check_log', fields: { check_type_id: 'cty-pretend' }, code: 'INVALID', message: 'Pretend reason' }]));
+    hubStopSending();
+  });
+  const bar = page.locator('#hub-outbox');
+  const chip = bar.locator('[data-outbox-chip]');
+  await expect(chip).toHaveText('4 held · 3 switched off · 1 no signal · 4 daily checks · 1 not saved · paused');
+  await expect(bar).toHaveClass(/hob-small/);
+  await expect(bar.locator('[data-outbox-old], [data-outbox-refused], [data-outbox-waiting]')).toHaveCount(0);   // only the chip
+  await chip.click();
+  await expect(bar.locator('[data-outbox-old]')).toBeVisible();
+  await bar.locator('[data-outbox-chip-close]').first().click();   // Hide
+  await expect(chip).toBeVisible();
+  await expect(bar.locator('[data-outbox-old]')).toHaveCount(0);
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox')))).toHaveLength(4);   // nothing removed
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox.refused')))).toHaveLength(1);
+});
+
+// The owner 4 Dec 2026, 06:06: "Sending…" on the button while the bar said "held on this phone, not sent". Send now while an
+// earlier send was still waiting returned before it ended the stop. Now the stop ends at once and the line agrees.
+test('Send now while an earlier send is still waiting ends the stop at once: the line says sending, not held, and the entry goes @regression @live', async ({ page }) => {
+  let release; const gate = new Promise((r) => { release = r; });
+  let n = 0;
+  await page.route(SINK, async (route) => {
+    n++;
+    if (n === 1) await gate;   // the first send waits
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'chk-ok' } }) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate(([url, a]) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    window.hubRetry = () => {};
+    localStorage.setItem('cdhub.outbox', JSON.stringify([a]));
+  }, [SINK, KEPT('cd-send-0000001', { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-pretend', outcome: 'ok' } })]);
+  await expect.poll(() => page.evaluate(() => hubCanSend())).toBe(true);
+  await page.evaluate(() => { hubFlush(); });
+  await expect.poll(() => n).toBe(1);   // under way
+  await page.evaluate(() => { hubStopSending(); hubChipOpen = true; hubBoxDraw(); });
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-held]')).toBeVisible();
+  await bar.locator('[data-outbox-send]').click();
+  await expect(bar.locator('[data-outbox-held]')).toHaveCount(0);   // no longer "held"
+  await expect(bar.locator('[data-outbox-send]')).toHaveText('Sending…');
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox.stopped'))).toBeNull();
+  release();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.outbox')), { timeout: 15000 }).toBeNull();
+  await expect(bar).toBeHidden();
 });
