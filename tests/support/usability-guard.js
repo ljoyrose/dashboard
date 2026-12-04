@@ -6,6 +6,8 @@
 //   over  two controls on top of each other, or text drawn over a control
 //   label a label more than a short reach from its own control, or below or to the right of it
 //   col   the same control at different places across repeated rows of one list (lined up on its left or its right edge)
+//   touch two buttons side by side with under 4px between them (4 Dec 2026, the owner: "Grouped / One by one ... not in
+//         style for spacing"); one joined control (buttons with no side lines of their own) is fine
 //   wide  a control, label, picture or table that runs past its card or the screen (3 Dec 2026, the owner: "some are cut off
 //         as too wide"); one inside a box that scrolls sideways is fine, and a fixed bar is measured against the screen
 // Screen-reader-only text, hidden things and anything scrolled out of view inside a scroll box are skipped. Inline links in a
@@ -127,6 +129,21 @@ function usabilityInPage(rootSel) {
       if (hi - lo > 2 && rhi - rlo > 2) add('col', v.find((o) => o.x === hi).c, k + ' at ' + lo + '…' + hi + 'px across ' + v.length + ' rows');
     });
   });
+  // touch: house buttons side by side want the 8px gap
+  const tapsT = [...root.querySelectorAll('button, a.btn, a.cb, label.btn, [role="button"]')].filter((e) => shown(e));
+  const sideLine = (e) => { const cs = getComputedStyle(e); return parseFloat(cs.borderLeftWidth) > 0 || parseFloat(cs.borderRightWidth) > 0; };
+  for (let i = 0; i < tapsT.length; i++) {
+    const a = tapsT[i], ra = a.getBoundingClientRect();
+    for (let k = i + 1; k < tapsT.length; k++) {
+      const b = tapsT[k]; if (a.contains(b) || b.contains(a)) continue;
+      const rb = b.getBoundingClientRect(), overlapY = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+      if (overlapY < 0.6 * Math.min(ra.height, rb.height)) continue;
+      const gap = rb.left >= ra.left ? rb.left - ra.right : ra.left - rb.right;
+      if (gap < -1 || gap >= 4) continue;
+      if (!sideLine(a) && !sideLine(b)) continue;   // one joined control, drawn as one
+      add('touch', b, Math.round(gap * 10) / 10 + 'px from ' + name(a) + ' "' + text(a) + '"');
+    }
+  }
   // wide: past the nearest card or clipping box, or past the screen
   const cardish = (e) => getComputedStyle(e).overflowX !== 'visible' || /(^|\s)(card|dc|mcard)(\s|$)/.test(typeof e.className === 'string' ? e.className : '') || e.tagName === 'SECTION';
   root.querySelectorAll('button, a, input:not([type=checkbox]):not([type=radio]), select, textarea, label, img, table').forEach((e) => {
