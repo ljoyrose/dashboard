@@ -106,5 +106,5 @@
     });
     return { lines: lines, limit: lim };
   }
-  return { lineFor: lineFor, limitFor: limitFor };
+  return { lineFor: lineFor, limitFor: limitFor, inForce: inForce };
 }));

@@ -216,3 +216,64 @@ test('a list save parses each kept lookup copy once, so a list of 30 does no mor
   assert.equal(n.c, for6, 'parses for 30 items (' + n.c + ') equal those for 6 (' + for6 + ')');
   assert.equal(env.file('BLD-check_log.csv')[0].content.split('\r\n').filter(Boolean).length, 1 + 1 + 6 + 30);
 });
+
+// 4 Dec 2026 (harness on 1.5.26: a list save asked the script properties 4 times per item, 152 slow calls for 38 items).
+// Each property is now asked once per save; the next save asks again, so a switch flip applies to the next save.
+function propReads(env) {
+  const n = {}, real = env.ctx.PropertiesService.getScriptProperties;
+  env.ctx.PropertiesService.getScriptProperties = () => { const p = real(); return { getProperty: (k) => { n[k] = (n[k] || 0) + 1; return p.getProperty(k); }, setProperty: p.setProperty }; };
+  return n;
+}
+function presentListAt(env, tag, count) {
+  const items = [];
+  for (let i = 0; i < count; i++) items.push({ request_id: 'r-' + tag + '-' + String(i).padStart(4, '0'), table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', area_id: 'area-t1', subject_id: 'sub-test-a', item: 'pretend-' + tag + '-' + i, outcome: 'recorded', happened_at: new Date(env.nowMs).toISOString(), how_recorded: 'tapped' } });
+  return { v: 1, request_id: 'r-plist-' + tag + '-01', code: env.codes.staff, action: 'add_many', items };
+}
+test('a list save asks each script property once, so a list of 38 asks no more than a list of 6 @regression', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-b')).ok, true);
+  const counts = propReads(env);
+  const a = post(env, presentListAt(env, 'psix', 6));
+  const six = Object.assign({}, counts); Object.keys(counts).forEach((k) => { delete counts[k]; });
+  assert.equal(a.ok, true, JSON.stringify(a));
+  a.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  const many = counts;
+  const b = post(env, presentListAt(env, 'pmany', 38));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  b.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  ['TABLE_ON_check_log', 'TENANT_ID', 'MODE_check_log', 'TABLE_ON_check_value'].forEach((k) => {
+    assert.equal(many[k] || 0, six[k] || 0, k + ': 38 items asked ' + (many[k] || 0) + ', 6 items asked ' + (six[k] || 0));
+  });
+});
+test('a switch turned off between two saves applies to the second save, and a refused save leaves nothing kept', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-a')).ok, true);
+  env.props.TABLE_ON_check_log = 'false';
+  const off = post(env, present(env, 'sub-test-b'));
+  assert.equal(off.ok, false, JSON.stringify(off));
+  assert.equal(off.code, 'TABLE_OFF');
+  assert.equal(env.ctx.PROP_MEMO_, null, 'nothing kept after a refused save');
+  env.props.TABLE_ON_check_log = 'true';
+  assert.equal(post(env, present(env, 'sub-test-b')).ok, true, 'switched back on: the next save sees it');
+  assert.equal(env.ctx.PROP_MEMO_, null);
+});
+test('a switch this script writes during a save is seen at once by the rest of that save', () => {
+  const env = env0();
+  env.ctx.PROP_MEMO_ = {};
+  assert.equal(env.ctx.prop_('TABLE_ON_pretend'), '');
+  env.ctx.setProp_('TABLE_ON_pretend', 'true');
+  assert.equal(env.ctx.prop_('TABLE_ON_pretend'), 'true');
+  env.ctx.PROP_MEMO_ = null;
+});
+test('the code register changed by another run during a save is read fresh, never from a kept copy @regression', () => {
+  const env = env0();
+  env.ctx.PROP_MEMO_ = {};
+  const first = env.ctx.prop_('STAFF_REGISTRY');
+  env.props.STAFF_REGISTRY = first + ' ';   // another run revokes a code between two reads in this save
+  assert.equal(env.ctx.prop_('STAFF_REGISTRY'), first + ' ', 'the second read sees the other run\'s change');
+  ['CODE_SALT', 'MOVES_QUEUE_UNTIL', 'VIS_REPAIR_DONE', 'FILE_MOVED_WARNINGS'].forEach((k) => {
+    env.props[k] = 'pretend-1'; assert.equal(env.ctx.prop_(k), 'pretend-1');
+    env.props[k] = 'pretend-2'; assert.equal(env.ctx.prop_(k), 'pretend-2', k + ' is always read fresh');
+  });
+  env.ctx.PROP_MEMO_ = null;
+});
