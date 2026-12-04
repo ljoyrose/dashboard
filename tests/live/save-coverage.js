@@ -19,6 +19,7 @@ const tables = {
   dispense: 'cdhub-meds-save-path › a medicine dose is saved through the save script, not by rewriting the Drive file',
   med_course: 'cdhub-meds-course › Start a course: twice a day for 7 days saves one plan row, not doses',
   prescription: 'cdhub-meds-prescription › Add prescription saves one row with every field and then offers Take photo',
+  diet: { none: 'the dog card Amend sends it from feeding PR 1b (page); this PR is the save script only', owner: 'feeding helper' },
   feed_products: { none: 'the save script only (feeding design tables, 4 Dec 2026); the dog card sends it from the feeding page PR; switched off live', owner: 'feeding helper' },
   feeding_plans: { none: 'the save script only (feeding design tables, 4 Dec 2026); the dog card sends it from the feeding page PR; switched off live', owner: 'feeding helper' },
   feeding_plan_lines: { none: 'the save script only (feeding design tables, 4 Dec 2026); the dog card sends it from the feeding page PR; switched off live', owner: 'feeding helper' },
