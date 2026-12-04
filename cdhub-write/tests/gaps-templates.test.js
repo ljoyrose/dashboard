@@ -35,6 +35,7 @@ function filled(kind) {
 test('there are five templates, one per tab, and an unknown one is null', () => {
   assert.deepEqual(G.KINDS, ['daily', 'nondaily', 'presence', 'temps', 'location']);
   assert.equal(G.template('nope'), null);
+  assert.equal(G.template('Non-daily jobs').file, 'import-non-daily-jobs.csv');   // the page's buttons give the name
 });
 
 for (const kind of ['daily', 'nondaily', 'presence', 'temps', 'location']) {

@@ -334,11 +334,20 @@
     location: { head: 'date,dog,room,note,last_known_room,dog_id,room_id',
       rule: 'Location: one row per dog and day it was in a room. Needed: ' + DATES + '; dog; room. Ids win over names.' }
   };
-  /** {name, file, text} for one tab's template, or null for an unknown kind. Built only when the owner presses. */
+  /** {name, file, text} for one tab's template (by kind, or by its button's name), or null. Built only when the owner presses. */
   function template(kind) {
+    for (var k in NAMES) if (NAMES[k] === kind) kind = k;
     var t = TEMPLATES[kind]; if (!t) return null;
     return { name: NAMES[kind], file: 'import-' + NAMES[kind].toLowerCase().replace(/[^a-z]+/g, '-') + '.csv', text: q(t.rule) + '\r\n' + t.head + '\r\n' };
   }
 
-  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, template: template, KINDS: Object.keys(TEMPLATES), LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
+  /** The page's Download a template buttons: saves the CSV made here (nothing fetched or kept) and says what was saved. */
+  function download(name) {
+    var t = template(name); if (!t) return 'No template for ' + name + '.';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t.text], { type: 'text/csv' })); a.download = t.file;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    return 'Downloaded ' + t.file + '.';
+  }
+
+  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, template: template, download: download, KINDS: Object.keys(TEMPLATES), LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
 }));

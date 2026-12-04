@@ -210,13 +210,13 @@ test('Import missing records, Location: an older save script imports nothing and
 
 test('Import missing records, Download a template: each button saves its tab as CSV made on the page, and that file reads back as the same tab @live', async ({ page, guard }) => {
   await openGaps(page, guard);
-  const row = page.locator('[data-gaps-tpls]');
-  await expect(row.locator('button')).toHaveText(['Daily jobs', 'Non-daily jobs', 'Presence', 'Temperatures', 'Location']);
-  for (const [kind, file, head] of [['daily', 'import-daily-jobs.csv', 'date,job,room,dog,litter,outcome'], ['location', 'import-location.csv', 'date,dog,room,note,last_known_room,dog_id,room_id']]) {
+  const row = page.locator('#compGaps');
+  await expect(row.locator('[data-gaps-tpl]')).toHaveText(['Daily jobs', 'Non-daily jobs', 'Presence', 'Temperatures', 'Location']);
+  for (const [name, file, head] of [['Daily jobs', 'import-daily-jobs.csv', 'date,job,room,dog,litter,outcome'], ['Location', 'import-location.csv', 'date,dog,room,note,last_known_room,dog_id,room_id']]) {
     const asked = [];
     const watch = (r) => { if (!r.url().startsWith('blob:') && !/gaps-import\.js/.test(r.url())) asked.push(r.url()); };
     page.on('request', watch);
-    const [dl] = await Promise.all([page.waitForEvent('download'), row.locator(`[data-gaps-tpl="${kind}"]`).click()]);
+    const [dl] = await Promise.all([page.waitForEvent('download'), row.locator('[data-gaps-tpl]', { hasText: new RegExp(`^${name}$`) }).click()]);
     page.off('request', watch);
     expect(dl.suggestedFilename()).toBe(file);
     const text = require('fs').readFileSync(await dl.path(), 'utf8');
