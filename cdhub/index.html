@@ -1071,7 +1071,7 @@ function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords
  var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], req=CD.req||[], subjects=CD.dogs||[];
  var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day, T['BLD-breeding_rule.csv']||[]); });
  var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false}; });
- return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null}; }
+ return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
 var COMP={shut:{},asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
 function compOpen(k){ return COMP.shut[k]?'':' open'; }
@@ -6834,7 +6834,7 @@ function hubPut(k,a){ var ok=true; try{ if(a.length) localStorage.setItem(k,JSON
    "Not saved", never "kept" (29 Nov 2026: a photo that got no answer said it was kept, and was lost). */
 function hubKeep(body){ var b; try{ b=JSON.parse(JSON.stringify(body)); }catch(e){ return false; } delete b.code; delete b.google_token;
  if(JSON.stringify(b).length>60000) return false;
- if(/^pq[a-z0-9]+-[fl]$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
+ if(/^pq[a-z0-9]+-(f|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
  var all=hubList(HUB_BOX), was=all.filter(function(x){ return x.id===b.request_id; })[0], a=all.filter(function(x){ return x.id!==b.request_id; });
  var item={id:b.request_id,body:b,at:new Date().toISOString()}; if(was&&was.unsure) item.unsure=true; a.push(item); return hubPut(HUB_BOX,a); }
 /* SAVED, NOT "NOT SAVED" (OV13 22 Nov 2026: saves took 19-60 s; the first try saved, its answer never came, the resend
@@ -6896,6 +6896,7 @@ function hubStopSending(why){ hubStop=true; hubChipOpen=false; hubStopSave(why==
 /* A kept entry was delivered later: the round shows it as saved without a reload. */
 function hubDelivered(item,j){
  var f=item.body.fields||{};
+ if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
  medsImportDelivered(item,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
@@ -7404,29 +7405,48 @@ function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return (j.fromT
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
-function pqAdd(o){ var j={id:pqId(),at:new Date().toISOString(),fromTable:o.fromTable||'area_reading',area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:o.fileId||'',err:'',file:o.file};   /* fileId: a file already kept (one file linked to many records) */
+function pqAdd(o){ var j={id:pqId(),at:new Date().toISOString(),fromTable:o.fromTable||'area_reading',area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:o.fileId||'',err:'',file:o.file,ids:o.ids||null,rids:o.rids||null,linked:[]};   /* fileId: a file already kept (one file linked to many records) */
  PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
   for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j) continue;
-   if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
-   if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
+   /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
+      is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
+   if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
+    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
+    if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
+   if(j.ids){ if(!j.ids.length){ if(j.rids&&j.rids.length) continue; PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
+   else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
+   else if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
-   var lf={from_table:j.fromTable||'area_reading',from_id:j.fromId,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
    /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026: a proof photo's file landed, the link did not, and it was written by hand;
       the phone still held the photo and would send the link again). A link already in the records, or the save script's
-      DUPLICATE ("That link is already there"), counts as done: the photo leaves the outbox and the line says Photo kept. */
-   var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'});
-   if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
-   if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); continue; }
-   if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
+      DUPLICATE ("That link is already there"), counts as done: the photo leaves the outbox and the line says Photo kept.
+      One file, one link per row (a job done for several dogs: one row each); the first link keeps its old request id. */
+   var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
+   for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue;
+    var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
+    var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')});
+    if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
+    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); failed=true; break; }
+    if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
+    j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
+   if(failed||(j.rids&&j.rids.length)) continue;   /* more rows still to join: the photo stays kept */
    PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; if(PQ.length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
 /* The open link already in the records for this photo (same from, to and role), or null. */
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
+/* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
+   Small (ids only), kept 14 days. */
+var PQ_RID_KEY='cdhub.pq.rids';
+function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}'); return m&&typeof m==='object'?m:{}; }catch(e){ return {}; } }
+function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
+ Object.keys(m).forEach(function(k){ if(now-(m[k].at||0)>14*864e5) delete m[k]; });
+ try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
+ if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) pqRun(); }
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
  (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
@@ -7894,19 +7914,19 @@ function pushCheckLog(logs, fields, res){
 }
 async function sendPlans(memKey, plans, msg){
  var sig=JSON.stringify(plans.map(function(p){ return {a:p.action,f:p.fields}; }));
- var mem=saveMem(memKey, sig), logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), bad='', last=null, added=0, ids=[];
+ var mem=saveMem(memKey, sig), logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), bad='', last=null, added=0, ids=[], kept=[];
  for(var i=mem.from;i<plans.length;i++){
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
   if(msg){ msg.removeAttribute('data-saved'); msg.textContent=plans.length>1?('Saving '+(i+1)+' of '+plans.length+'\u2026'):SAVING_MSG; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:'check_log',action:plans[i].action,fields:plans[i].fields,request_id:rid});
   last=r;
-  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
+  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(r&&r.kept) kept.push(rid); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   pushCheckLog(logs, plans[i].fields, r.result||{}); added++; mem.from=i+1;
   if(r.result.status==='saved') ids=ids.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
  }
  if(msg){ msg.removeAttribute('data-rid'); showSave(msg, bad||sinkMsg(last||{},'')); }
  if(!bad) delete SAVE_MEM[memKey];
- return {ok:!bad, added:added, ids:ids.filter(Boolean), message:bad||(last?sinkMsg(last,''):'')};
+ return {ok:!bad, added:added, ids:ids.filter(Boolean), kept:kept, message:bad||(last?sinkMsg(last,''):'')};
 }
 /* A ticked row's own amount box (a job that asks an amount, several ticked: 1 Dec 2026). Not there = undefined (the shared box). */
 function tickAmount(el){ var row=el.closest('.job-amt-row'), box=row&&row.querySelector('.job-amt'); return box?box.value.trim().replace(',','.'):undefined; }
@@ -7972,6 +7992,7 @@ async function sopChecked(btn){
 /* Jobs table: a tick and a day. A dog, room or litter job opens its chooser first. The save matches a Board tap. */
 async function jobDone(btn){
  var key=btn.getAttribute('data-job-done'), cell=btn.closest('td'); if(!cell) return;
+ if(evStop(key)) return;
  var box=cell.querySelector('[data-job-box]'), pick=cell.querySelector('[data-job-pick]'), msg=cell.querySelector('[data-job-msg]');
  if(pick&&pick.hasAttribute('hidden')){ pick.hidden=false; if(msg) msg.textContent=''; return; }
  var picked=[];
@@ -7983,8 +8004,9 @@ async function jobDone(btn){
  if(plan.error){ if(msg) msg.textContent=plan.error+(skip?' '+skip:''); return; }
  btn.disabled=true;
  var sent=await sendPlans('job:'+key, plan.plans, msg);
- if(!sent.ok&&!sent.added){ btn.disabled=false; if(msg&&skip) msg.insertAdjacentHTML('beforeend',' <span data-skipped>'+esc(skip)+'</span>'); return; }
- COMP.doneNote={key:key, html:saveHtml(sent.message)+(skip?' <span data-skipped>'+esc(skip)+'</span>':'')};
+ var evSaid=evAfter(key,day,sent.ids,sent.kept);
+ if(!sent.ok&&!sent.added){ btn.disabled=false; if(msg&&(skip||evSaid)) msg.insertAdjacentHTML('beforeend',(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')+(skip?' <span data-skipped>'+esc(skip)+'</span>':'')); return; }
+ COMP.doneNote={key:key, html:saveHtml(sent.message)+(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')+(skip?' <span data-skipped>'+esc(skip)+'</span>':'')};
  go('compliance', false);
  COMP.doneNote=null;
  var note=document.querySelector('[data-job-msg="'+CSS.escape(key)+'"]');
@@ -8429,7 +8451,7 @@ document.addEventListener('click',async function(ev){
   if(!plan.jobs.length){ msg.textContent='Every job is already done for today.'; return; }
   var n=plan.jobs.length, nj=n+' job'+(n===1?'':'s');
   if(ab.hasAttribute('data-jcal-all')){
-   msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length?' '+esc('Not included (they need a note or an amount, tick each one): '+plan.skipped.join(', ')+'.'):'')
+   msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length?' '+esc('Not included (they need a note, an amount or a photo; tick each one): '+plan.skipped.join(', ')+'.'):'')
     +' <button class="btn" type="button" data-jcal-all-yes>Yes, mark '+esc(nj)+' done</button> <button class="btn quiet" type="button" data-jcal-all-no>Cancel</button>';
    return; }
   box.querySelectorAll('button').forEach(function(x){ x.disabled=true; }); msg.textContent=SAVING_MSG;
@@ -8450,6 +8472,7 @@ document.addEventListener('click',async function(ev){
   return; }
  var b=ev.target.closest&&ev.target.closest('[data-jcal-done]'); if(!b||b.disabled) return;
  var key=b.getAttribute('data-jcal-done'), v=jobsV(), f=BLDJobCal.doneFields(v,key); if(!f) return;
+ if(evStop(key,v.today)) return;
  b.disabled=true; b.textContent='Saving\u2026';
  var r=await sinkSend({table:'check_log',action:'add_site',fields:f});
  /* "Already in the records" (DUPLICATE) is a save: an earlier press got there first (owner 1 Dec 2026: the day stayed
@@ -8460,9 +8483,11 @@ document.addEventListener('click',async function(ev){
   var rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[];
   if(res.session) rows.push({id:res.id||'',check_type_id:f.check_type_id,subject_id:'',covered_ids:res.covered_ids||f.dog_ids||'',exceptions:f.exceptions||'',outcome:f.outcome,how_recorded:'site_tap',taken_at:at,taken_by:who});
   else ids.forEach(function(d,i){ rows.push({id:(res.ids&&res.ids[i])||((res.id||'jcal')+'-'+i),check_type_id:f.check_type_id,subject_id:d,outcome:f.outcome,how_recorded:'site_tap',taken_at:at,taken_by:who}); });
+  var evIds=res.ids&&res.ids.length?res.ids:[res.id], evSaid=r.ok?evAfter(key,v.today,evIds,[]):'';
   var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml();
+  if(evSaid){ var cd=document.querySelector('[data-jcal="'+CSS.escape(key)+'"]'); if(cd){ var pm=document.createElement('p'); pm.className='msg good'; pm.setAttribute('data-ev-done',key); pm.setAttribute('role','status'); pm.textContent='Saved.'+evSaid; cd.appendChild(pm); } }
   donePhotoHub(key,res);
- } else { b.disabled=false; b.textContent='Done today'; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},''); b.closest('.jcal').appendChild(p); }
+ } else { b.disabled=false; b.textContent='Done today'; var kept=r&&r.kept?evAfter(key,v.today,[],[r.requestId]):''; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},'')+kept; b.closest('.jcal').appendChild(p); }
 });
 /* Import missing records (Compliance): one tab of the template sheet as CSV. gaps-import.js sorts every row (to import,
    already on file, not filled in, problem); nothing is saved before the press. Saves go through the outbox in the Import
@@ -8560,11 +8585,45 @@ function donePhotoHub(key,res){
  var card=[].slice.call(document.querySelectorAll('[data-jcal]')).filter(function(x){return x.getAttribute('data-jcal')===key;})[0];
  hubDonePhoto(card,key,ids,todayISO(),'check_log',key);
 }
+/* JOB EVIDENCE PHOTOS (the owner 4 Dec 2026: "cross industry... a group of items with frequency and evidence as normal,
+   nothing specific"). Driven only by the job's check_type row in force: evidence = optional or required. Its Done shows
+   "+ Photo" (as many as wanted, each removable, no labels). Required: Done waits for one. The photos stay in EV_PICK (this
+   page) until the Done save answers, then go to the photo outbox (IndexedDB, pqAdd): file_add, then a link from each saved
+   row, role evidence. A save kept on this phone (no answer) keeps its photos too: they wait for it by request id and join
+   the row once it is delivered. A save that is not kept leaves the photos where they were, to press Done again. */
+var EV_PICK={};
+function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO();
+ if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
+ var best=null; rows.forEach(function(r){ if(String(r.type_key||'').trim()!==key||!r.effective_from||r.effective_from>d) return; if(!best||r.effective_from>=best.effective_from) best=r; }); return best; }
+function evMode(key,day){ var P=window.BLDEvidencePhoto; return P&&P.evidenceMode?P.evidenceMode(evType(key,day)):''; }
+function evPickHtml(key,day){ var m=evMode(key,day); return m?BLDEvidencePhoto.pickHtml(key,EV_PICK[key]||[],m,esc):''; }
+function evRedraw(key){ Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')!==key) return;
+ el.outerHTML=BLDEvidencePhoto.pickHtml(key,EV_PICK[key]||[],el.getAttribute('data-ev-mode')||'optional',esc); }); }
+/* Required and none added: say so beside the photo control and do not save. true = stop. */
+function evStop(key,day){ if(evMode(key,day)!=='required'||(EV_PICK[key]||[]).length) return false;
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')!==key) return;
+  var say=el.querySelector('[data-ev-say]'); if(say){ say.className='msg bad ev-say'; say.textContent='Add a photo first: this job needs one.'; } });
+ return true; }
+/* After a Done save: ids = the rows saved now, rids = request ids of saves kept on this phone. The photos go to the photo
+   outbox and the picker empties. Returns the words to add to the line ('' when there were none). */
+function evAfter(key,day,ids,rids){ var ph=EV_PICK[key]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean);
+ if(!ph.length||(!ids.length&&!rids.length)) return '';
+ delete EV_PICK[key]; evRedraw(key);
+ ph.forEach(function(p,i){ pqAdd({fromTable:'check_log',ids:ids.slice(),rids:rids.slice(),date:day,file:Object.assign({},p.fields,{name:key+'-'+(i+1)+'.jpg',taken_on:todayLondon(),source:'Job done: '+key})}); });
+ var n=ph.length; return ' '+n+' photo'+(n===1?'':'s')+(rids.length?' kept on this phone: '+(n===1?'it goes':'they go')+' with the save.':' on '+(n===1?'its':'their')+' way.'); }
+document.addEventListener('change',function(e){ var t=e.target; if(!(t&&t.matches&&t.matches('input[data-ev-file]'))) return;
+ var key=t.getAttribute('data-ev-file'), files=Array.prototype.slice.call(t.files||[]); t.value=''; if(!files.length||!window.BLDEvidencePhoto) return;
+ BLDEvidencePhoto.readPhotos(files,{day:todayLondon(),source:'Job done: '+key}).then(function(r){ EV_PICK[key]=(EV_PICK[key]||[]).concat(r.photos); evRedraw(key);
+  if(r.failed) Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')!==key) return; var say=el.querySelector('[data-ev-say]'); if(say){ say.className='msg bad ev-say'; say.textContent=r.failed+' could not be read here. Take the photo again.'; } }); }); });
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-ev-rm]'); if(!b) return;
+ var key=b.getAttribute('data-ev-rm'), i=+b.getAttribute('data-ev-i'); (EV_PICK[key]||[]).splice(i,1); evRedraw(key);
+ var add=document.querySelector('[data-ev-pick="'+CSS.escape(key)+'"] [data-ev-file]'); if(add) try{ add.focus(); }catch(x){} });
 /* One photo offer after any Done on the hub: into host, joined to each saved id in fromTable. Off when the owner's
    job.done_photo(.<key>) row says no (Outstanding uses key work). Returns true when the offer is drawn. */
 function hubDonePhoto(host,key,ids,day,fromTable,name){
  var P=window.BLDEvidencePhoto; ids=(ids||[]).filter(Boolean);
  if(!P||!host||!ids.length||!P.doneOn(T['BLD-breeding_rule.csv']||[],key,day)) return false;
+ if(evMode(key,day)) return false;   /* the job has its own "+ Photo" (evidence optional / required) */
  var wrap=document.createElement('div'); wrap.setAttribute('data-done-photo',key); host.appendChild(wrap);
  P.offer(wrap,{send:hubPhotoSender(),fromTable:fromTable,fromIds:ids,day:day,past:day!==todayISO(),name:name+'.jpg',source:'Job done: '+key,title:'Add photo',hint:'A photo of the job done, or skip.'});
  return true;

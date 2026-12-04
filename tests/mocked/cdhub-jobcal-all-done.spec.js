@@ -48,7 +48,7 @@ test('Daily records: All done today sends every job not done today as ONE list s
   await all.click();
   const msg = page.locator('[data-jcal-all-msg]');
   await expect(msg).toContainText('Mark 2 jobs done for today?');
-  await expect(msg).toContainText('Not included (they need a note or an amount, tick each one): Pretend water bowls.');
+  await expect(msg).toContainText('Not included (they need a note, an amount or a photo; tick each one): Pretend water bowls.');
   expect(sent).toHaveLength(0);                                                    // nothing goes before Yes
   await page.locator('[data-jcal-all-yes]').click();
   await expect(page.locator('[data-jcal="food_bowls"]').locator(`[data-day="${today}"]`)).toHaveClass(/\bdone\b/);
