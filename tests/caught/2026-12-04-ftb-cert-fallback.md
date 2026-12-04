@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Fit to Breed grades saved as new rows would show no certificate: the vet certificates are kept with the dogs check records | "a Fit to Breed result with no certificate of its own shows the same dog certificate dated the same day or earlier, never a later one or one from another dog" (tests/mocked/bb-cert-fallback.spec.js) |
