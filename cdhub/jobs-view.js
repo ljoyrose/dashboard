@@ -324,7 +324,7 @@
       var kind = Due.perDogSite(t) || Due.perDogRoom(t) || t.target === 'dog' ? 'dog' : t.target === 'area' ? 'room' : t.target === 'litter' ? 'litter' : t.target === 'either' ? 'mixed' : 'site';
       var n = r.late;
       if (Due.perDogSite(t)) {
-        var young = Due.excludeJuvenile(v.rules || [], t.type_key, v.today, v.settings || []);
+        var young = Due.leavePupsOut ? Due.leavePupsOut(t, v.rules || [], v.today, v.settings || []) : Due.excludeJuvenile(v.rules || [], t.type_key, v.today, v.settings || []);
         var covered = {};
         Due.dogsFor(t, { dogs: dogsNow(v).map(function (d) { return dogOne(v, d); }) }).forEach(function (x) { covered[x.id] = 1; });
         n = dogsNow(v).filter(function (d) {
