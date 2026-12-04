@@ -1101,6 +1101,9 @@
      what it means: "yes or ok", "4 to 5", "anything else". A record word keeps its own spelling, with _ shown as a space. ---- */
   function plainWord(w) { return t(w).replace(/_/g, ' '); }
   function listWords(xs) { xs = xs.map(plainWord).filter(Boolean); return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' or ' + xs[xs.length - 1] : (xs[0] || ''); }
+  /** A word as a person writes it: an all-capitals phrase is lowered ("NOT RECORDED" reads "Not recorded"; a single code such as
+     "OFA" is kept), then the first letter is a capital. */
+  function sentence(w) { w = t(w); if (/\s/.test(w) && w === w.toUpperCase() && /[A-Z]{2}/.test(w)) w = w.toLowerCase(); return w.charAt(0).toUpperCase() + w.slice(1); }
   /** One answer rule in plain words. others: true when the check has other answers, so "any" reads "anything else". */
   function plainRule(rule, others) {
     var r = t(rule), m;
@@ -1227,7 +1230,7 @@
                 return '<div class="bb-line" data-bb-sys-check="' + esc(x.id) + '"><span class="bb-l">' + (t(b.kind) === 'gate' ? star() : '') + esc(x.label) + '</span>' + setupAmend(v, 'check', x.id)
                   + '<span class="bb-why">' + (t(x.valid_months) ? 'Lasts ' + esc(x.valid_months) + ' months' : '') + (t(x.authority) ? (t(x.valid_months) ? ' · ' : '') + esc(x.authority) : '') + '</span>'
                   + '<ul class="bb-sys-ans">' + rows.map(function (p) {
-                    return '<li data-bb-sys-answer="' + esc(p.id) + '"><span>' + esc(plainRule(p.answer_match, rows.length > 1)) + ': ' + esc(plainGives(p)) + '</span> ' + setupAmend(v, 'answer', p.id) + '</li>';
+                    return '<li data-bb-sys-answer="' + esc(p.id) + '"><span>' + esc(sentence(plainRule(p.answer_match, rows.length > 1))) + ': ' + esc(plainGives(p)) + '</span> ' + setupAmend(v, 'answer', p.id) + '</li>';
                   }).join('') + '</ul>'
                   + setupAdd(v, 'answer', x.id) + '</div>';
               }).join('') + setupAdd(v, 'check', b.id) + '</details>';
@@ -1963,7 +1966,7 @@
     scoreFields: scoreFields, withValues: withValues, ruleOn: ruleOn, autoKey: autoKey, autoOn: autoOn, autoNext: autoNext, enrolments: enrolments, endDay: endDay,
     FILES: FILES, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
     open: open, setTab: setTab, setState: setState, getState: getState, age: age, months: months, ageGroups: ageGroups, inAge: inAge,
-    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, setupView: setupView, resolveRows: resolveRows, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
+    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, sentence: sentence, setupView: setupView, resolveRows: resolveRows, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
     calItems: calItems, calCounts: calCounts, evidenceItems: evidenceItems, historyRows: historyRows, mustPassFor: mustPassFor, cssText: cssText,
     toProve: toProve, href: href,
     SORTS: SORTS, sortRows: function (rows, k) { return rows.slice().sort(SORT_FN[k] || SORT_FN.verdict); }

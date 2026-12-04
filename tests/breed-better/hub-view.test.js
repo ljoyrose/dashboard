@@ -241,8 +241,8 @@ test('My system shows the rules in force today in plain words, with the must-pas
   const html = View.page({ T: pointsTables(), today: '2026-08-14', esc });
   View.setTab('dogs');
   assert.match(html, /My system[\s\S]*Target 6/);
-  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*>ok: Pass</);
-  assert.match(html, /Hips[\s\S]*>ok: 4 points<[\s\S]*>anything else: 0 points</);
+  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*>Ok: Pass</);
+  assert.match(html, /Hips[\s\S]*>Ok: 4 points<[\s\S]*>Anything else: 0 points</);
   assert.doesNotMatch(html, /<input|<select/);
   assert.doesNotMatch(html.replace(/<[^>]*>/g, ' '), /\b(is|in|range):|\|/);   // no rule code in the words shown
 });
@@ -270,6 +270,10 @@ test('answer rules and record words read as plain words', () => {
   assert.equal(View.plainRule('any', false), 'anything');
   assert.equal(View.plainRule('nonsense'), 'an answer the page cannot read');
   assert.equal(View.plainWord('fit_with_conditions'), 'fit with conditions');
+  assert.equal(View.sentence(View.plainRule('is:NOT RECORDED')), 'Not recorded');
+  assert.equal(View.sentence(View.plainRule('is:natural')), 'Natural');
+  assert.equal(View.sentence(View.plainRule('any', true)), 'Anything else');
+  assert.equal(View.sentence(View.plainRule('is:OFA')), 'OFA');   // a single code keeps its capitals
 });
 
 test('the sex filter appears when there is more than one sex, with counts', () => {
