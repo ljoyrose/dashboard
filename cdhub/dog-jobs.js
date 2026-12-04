@@ -120,10 +120,12 @@
     if (r.asksAmount) ask += '<label class="ddue-in">' + e(r.unit ? 'Amount (' + r.unit + ')' : 'Amount') + ' <input inputmode="decimal" data-ddue-amount="' + e(r.key) + '" aria-label="' + e((r.unit ? 'Amount (' + r.unit + ')' : 'Amount') + ': ' + r.label) + '"></label>';
     if (r.asksNote) ask += '<label class="ddue-in">' + e(r.noteLabel || 'Note') + ' <input data-ddue-note="' + e(r.key) + '" aria-label="' + e((r.noteLabel || 'Note') + ': ' + r.label) + '"></label>';
     var word = r.asksAmount && r.unit && !r.asksItem ? 'Add ' + r.unit : 'Done';
-    return '<span class="ddue-act">' + ask + '<button type="button" class="btn" data-ddue-done="' + e(r.key) + '" aria-label="' + e(word + ': ' + r.label) + '">' + e(word) + '</button></span>';
+    /* job evidence photos (4 Dec 2026): the hub's "+ Photo" for a job whose evidence is optional or required, beside Done */
+    var ev = EVPICK ? EVPICK(r.key, dog) || '' : '';
+    return '<span class="ddue-act">' + ask + ev + '<button type="button" class="btn" data-ddue-done="' + e(r.key) + '" aria-label="' + e(word + ': ' + r.label) + '">' + e(word) + '</button></span>';
   }
   /* the last save's words for one job, shown at its own button (3 Dec 2026: "no messages far down the card") */
-  var ROWMSG = null;
+  var ROWMSG = null, EVPICK = null;
   function rowMsg(r) { return ROWMSG && ROWMSG.key === r.key ? '<span class="ddue-rmsg" data-ddue-rmsg role="status">' + ROWMSG.html + '</span>' : ''; }
   function row(e, r, dog, open) {
     var name = r.hasDays ? '<button type="button" class="dj-n dday-line' + (r.asNeeded ? ' dday-asn' : '') + '" data-dday-key="' + e(r.ck) + '" data-dday-dog="' + e(dog) + '" aria-expanded="' + (open === r.ck ? 'true' : 'false') + '">' + e(r.label) + '</button>'
@@ -149,7 +151,7 @@
    * group opens when it has a late or due job.
    */
   function html(m, o) {
-    ROWMSG = o.rowMsg || null;
+    ROWMSG = o.rowMsg || null; EVPICK = typeof o.evPick === 'function' ? o.evPick : null;
     var e = o.esc, dog = o.dog, st = o.state || {}, view = st.view === 'one' ? 'one' : 'grouped', open = st.calKey || '', today = o.today, dmy = o.dmy;
     var sw = '<div class="dj-sw"><span class="dj-swl mut" id="djl-' + e(dog) + '">Show jobs</span><span class="dj-seg" role="group" aria-labelledby="djl-' + e(dog) + '">'
       + '<button type="button" data-dj-view="grouped" aria-pressed="' + (view === 'grouped') + '">Grouped</button>'

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better "Programme and looks" saves sent a plain date in happened_at; the live save script refused them ("Use a date and time with its time zone"), because the browser test stubbed the save | cdhub-write/tests/bb-save-contract.test.js |

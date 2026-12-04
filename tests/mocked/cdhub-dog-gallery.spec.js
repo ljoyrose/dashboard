@@ -52,7 +52,7 @@ test('dog card: main photo from the main link, a gallery of photos, files and li
   await expect(gal.locator('> .dcs-bd > .glist > .gi')).toHaveCount(4);
   await expect(gal.locator('> .dcs-bd > .glist > .gi').first()).toHaveAttribute('data-kind', 'link');   // newest first
   await expect(gal.locator('.gi[data-kind="link"] a')).toHaveAttribute('href', 'https://example.org/pretend-video');
-  await expect(gal.locator('.gi[data-kind="upload"] a')).toHaveText('Pretend cert.pdf');
+  await expect(gal.locator('.gi[data-kind="upload"] a')).toHaveText('Pretend cert');   // the name as shown: no ending (4 Dec 2026)
   await expect(gal.locator('.gi[data-file="fil-1"] [data-k="main"]')).toHaveText('Main');
   await expect(gal.locator('.gi[data-file="fil-2"] img.galph')).toHaveAttribute('data-photo-id', 'DRIVEoldPhoto002');   // loaded once opened
   await expect(gal.locator('details[data-k="ended"]')).toHaveCount(0);

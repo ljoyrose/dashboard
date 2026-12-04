@@ -9,10 +9,15 @@
  * A photo is too big for the save outbox (one localStorage value), which is why it has its own store.
  *
  *   var box = BLDPhotoOutbox.create({ db, send: {fileAdd(fields, rid), linkAdd(fields, rid)}, inBox(rid), onChange(n) })
- *   box.add({ fromTable, ids, rids, date, file })   ids: rows saved now; rids: request ids of saves kept on this phone
+ *   box.add({ fromTable, ids, rids, awaits, date, file })   ids: rows saved now; rids: request ids of saves kept on this phone;
+ *                                                    awaits: [{table, id, day}] rows waiting for the owner's approval
  *   box.ridSaved(rid, ids)                           a kept save was delivered: the rows it made
  *   box.run()  box.count()  box.load()
  * send.* resolve {ok, id, code, kept, message}; DUPLICATE on a link counts as joined.
+ * WAITING FOR APPROVAL (the owner 4 Dec 2026: "never lose a tap or a photo"): a save that goes to the owner's approvals queue
+ * already has the id its row will have. Its photos wait for that row: o.rowThere(table, id, day) -> Promise true / false / null
+ * is asked at most every 10 minutes; once the row is in the records the photos join it. A save that is rejected never gets
+ * its row: its photos stay kept here, marked as waiting for approval, and are never deleted by this box.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -24,7 +29,7 @@
     o = o || {};
     var DB = o.db || 'staff-photo-outbox', RID_KEY = DB + '.rids', idb = o.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
     var store = o.localStorage || (typeof localStorage !== 'undefined' ? localStorage : null);
-    var jobs = [], busy = null, timer = 0;
+    var jobs = [], busy = null, timer = 0, AWAIT_MS = o.awaitMs != null ? o.awaitMs : 10 * 60000;
     function changed() { if (o.onChange) try { o.onChange(jobs.length); } catch (e) { /* a screen's listener must not stop sending */ } }
     function open() {
       return new Promise(function (res, rej) {
@@ -50,7 +55,7 @@
 
     function add(a) {
       var j = { id: newId(), at: new Date().toISOString(), fromTable: a.fromTable || 'check_log', ids: (a.ids || []).filter(Boolean), rids: (a.rids || []).filter(Boolean),
-        date: a.date || '', file: a.file, fileId: '', linked: [], err: '' };
+        awaits: (a.awaits || []).filter(function (w) { return w && w.id; }), date: a.date || '', file: a.file, fileId: '', linked: [], err: '', checkedAt: 0 };
       jobs.push(j); changed();
       return put(j).then(function () { return run(); }).then(function () { return j; });
     }
@@ -69,7 +74,16 @@
         j.rids.forEach(function (r) { var s = m[r]; if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); }); else if (!o.inBox || o.inBox(r)) left.push(r); });
         if (left.length !== j.rids.length) { j.rids = left; await put(j); }
       }
-      if (!j.ids.length) return !j.rids.length;   // nothing to join yet (waiting), or never (every save refused: let it go)
+      j.awaits = j.awaits || [];
+      if (j.awaits.length && o.rowThere && Date.now() - (j.checkedAt || 0) >= AWAIT_MS) {   // rows waiting for the owner's approval
+        j.checkedAt = Date.now(); var still = [];
+        for (var w = 0; w < j.awaits.length; w++) {
+          var there = null; try { there = await o.rowThere(j.awaits[w].table || j.fromTable, j.awaits[w].id, j.awaits[w].day || j.date); } catch (e) { there = null; }
+          if (there === true) { if (j.ids.indexOf(j.awaits[w].id) < 0) j.ids.push(j.awaits[w].id); } else still.push(j.awaits[w]);
+        }
+        j.awaits = still; await put(j);
+      }
+      if (!j.ids.length) return !j.rids.length && !j.awaits.length;   // nothing to join yet (waiting), or never (every save refused: let it go)
       if (!j.fileId) {
         var f = await o.send.fileAdd(j.file, j.id + '-f');
         if (!(f && f.ok && f.id)) { j.err = why(f); changed(); return false; }
@@ -81,7 +95,7 @@
         if (!ok(l)) { j.err = why(l); changed(); return false; }
         j.linked.push(j.ids[k]); await put(j);
       }
-      return !j.rids.length;
+      return !j.rids.length && !(j.awaits || []).length;   // rows still to come: the photo stays
     }
     function run() {
       if (busy) return busy;
@@ -103,7 +117,9 @@
         changed(); if (jobs.length) run();
       }, function () {});
     }
-    return { add: add, ridSaved: ridSaved, run: run, load: load, count: function () { return jobs.length; }, jobs: function () { return jobs.slice(); } };
+    /** photos kept for saves still waiting for the owner's approval (a rejected save's photos stay counted here) */
+    function awaiting() { return jobs.filter(function (j) { return (j.awaits || []).length; }).length; }
+    return { add: add, ridSaved: ridSaved, run: run, load: load, awaiting: awaiting, count: function () { return jobs.length; }, jobs: function () { return jobs.slice(); } };
   }
   return { create: create };
 }));

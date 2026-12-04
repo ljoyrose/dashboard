@@ -232,7 +232,11 @@ asOwner('owner page links use the owner page address from Settings; with none th
   await open(page);
   await tabClick(page, '#nav button[data-go="admin"]');
   await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-hub-save/exec'); localStorage.removeItem('cdhub.owner.url'); go('admin', false); });
-  await expect(page.locator('.adm-script')).toContainText('Owner page link not set up yet. Add it in Settings.');
+  await expect(page.locator('.adm-script')).toContainText('Owner page link not set up yet. Add it in Settings');
+  await expect(page.locator('.adm-script [data-go="admin/owner-url"]')).toHaveText('Add it in Settings');   // 4 Dec 2026: a button to the box, never plain text
+  await page.locator('.adm-script [data-go="admin/owner-url"]').click();
+  await expect(page.locator('#admOwnerUrl')).toBeFocused();
+  await expect(page.locator('#admOwnerUrl')).toBeInViewport();
   await expect(page.locator('a[href*="page=approve"]')).toHaveCount(0);   // never a link that turns the owner away
   const box = page.locator('#admOwnerUrl');
   await box.fill('https://script.google.com/macros/s/SAMPLE-hub-save/exec');
