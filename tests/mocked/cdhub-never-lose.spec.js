@@ -924,6 +924,7 @@ test('the bar says why an entry waits, and after 3 busy answers in a row stops t
     localStorage.setItem('cdhub.outbox', JSON.stringify([a]));
   }, [SINK, CORRECT]);
   const bar = page.locator('#hub-outbox');
+  await expect.poll(() => page.evaluate(() => hubCanSend())).toBe(true);   // signed in before the first send (it raced the sign-in)
   await page.evaluate(() => hubFlush());
   await expect(bar.locator('[data-outbox-why-waits]')).toHaveText('No signal');
   mode = 'busy';
@@ -936,4 +937,65 @@ test('the bar says why an entry waits, and after 3 busy answers in a row stops t
   await bar.locator('[data-outbox-chip]').click();
   await expect(bar.locator('[data-outbox-why-waits]')).toHaveText('Busy 3 times: stopped trying');
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).length).toBe(1);   // still kept
+});
+
+// The owner 4 Dec 2026, 04:08: a temperature correction kept since the afternoon before showed "1 not confirmed (over 5
+// hours)", said it was "looked up in the records" (a correction never is), and pressing Send showed nothing although it
+// could not go: the sign-in had ended overnight. Send now always ends in words, and the correction goes once signed in.
+test('Send on an old kept correction says why it did not go, never claims a records look-up, and sends it once signed in @regression @live', async ({ page }) => {
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rdg-fix', at: new Date().toISOString() } }) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: false, code: 'GOOGLE_SIGNIN_EXPIRED' });   // the overnight sign-in has ended
+    const at = new Date(Date.now() - 13 * 3600000).toISOString();
+    localStorage.setItem('cdhub.outbox', JSON.stringify([{ id: 'cd-fix-0000000001', at, body: { v: 1, request_id: 'cd-fix-0000000001', table: 'area_reading', action: 'correct', corrects_id: 'rdg-pretend-1', reason: 'typed wrong', fields: { area_id: 'area-1', period_start: '2026-12-03T00:00:00+00:00', min_c: '11.0', max_c: '17.0' } } }]));
+    window.__url = url;
+    hubBoxDraw();
+  }, SINK);
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-old="1"]')).toContainText('a repeat is refused');
+  await bar.locator('[data-outbox-kinds] summary').click();
+  const kind = bar.locator('[data-outbox-kind]');
+  await expect(kind).toContainText('corrections of temperatures');
+  await expect(kind).not.toContainText('looked up in the records');
+  await bar.locator('[data-outbox-send-old]').click();
+  await expect(bar.locator('[data-outbox-old-msg]')).toContainText('sign in again');
+  await expect(bar.locator('[data-outbox-send-old]')).toBeEnabled();
+  expect(sent.filter((b) => b.action === 'correct')).toHaveLength(0);
+  // signed in again: Send delivers it, once, with the same request id
+  await page.evaluate(() => { window.sinkGate = async () => ({ ok: true, url: window.__url, code: 'river-staff-441' }); });
+  await bar.locator('[data-outbox-send-old]').click();
+  await expect(bar).toBeHidden();
+  const fixes = sent.filter((b) => b.action === 'correct');
+  expect(fixes.map((b) => b.request_id)).toEqual(['cd-fix-0000000001']);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
+});
+
+test('Send on old readings when the records cannot be looked up says so, and sends nothing @regression', async ({ page }) => {
+  const sent = [];
+  await page.route(SINK, async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    sent.push(body);
+    const out = body.action === 'read' ? { ok: false, code: 'READ_OFF', message: 'Reading is switched off.' } : { ok: true, result: { status: 'saved', id: 'rdg-x' } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.evaluate((url) => {
+    window.sinkGate = async () => ({ ok: true, url, code: 'river-staff-441' });
+    const at = new Date(Date.now() - 30 * 3600000).toISOString();
+    localStorage.setItem('cdhub.outbox', JSON.stringify([{ id: 'cd-old-z000001', at, body: { v: 1, request_id: 'cd-old-z000001', table: 'area_reading', action: 'add', fields: { area_id: 'area-1', period_start: '2026-11-27T00:00:00+00:00', min_c: '12.0', max_c: '18.0' } } }]));
+    hubBoxDraw();
+  }, SINK);
+  const bar = page.locator('#hub-outbox');
+  await bar.locator('[data-outbox-send-old]').click();
+  await expect(bar.locator('[data-outbox-old-msg]')).toContainText('could not be looked up');
+  expect(sent.filter((b) => b.action === 'add' || b.action === 'add_many')).toHaveLength(0);
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox')))).toHaveLength(1);
 });
