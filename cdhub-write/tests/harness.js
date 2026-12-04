@@ -35,7 +35,7 @@ function makeEnv(opts = {}) {
     nowMs: opts.nowMs || DEFAULT_NOW,
     props: Object.assign({}, opts.props || {}),
     fetches: [], google: opts.google || null, ranges: [],
-    cache: {},
+    cache: {}, cacheCalls: { get: 0, put: 0, remove: 0, getAll: 0, putAll: 0 },
     email: opts.email || '',
     drive: [],          // [{id,title,content}]
     writes: [],         // every setContent: {title, old, next}
@@ -150,9 +150,12 @@ function makeEnv(opts = {}) {
       setProperty: (k, v) => { env.props[k] = String(v); }
     }) },
     CacheService: { getScriptCache: () => ({
-      get: (k) => (k in env.cache ? env.cache[k] : null),
-      put: (k, v) => { env.cache[k] = String(v); },
-      remove: (k) => { delete env.cache[k]; }
+      get: (k) => { env.cacheCalls.get++; return k in env.cache ? env.cache[k] : null; },
+      put: (k, v) => { env.cacheCalls.put++; env.cache[k] = String(v); },
+      remove: (k) => { env.cacheCalls.remove++; delete env.cache[k]; },
+      // 4 Dec 2026: one round trip for many keys, as Apps Script's CacheService.getAll / putAll
+      getAll: (keys) => { env.cacheCalls.getAll++; const o = {}; keys.forEach((k) => { if (k in env.cache) o[k] = env.cache[k]; }); return o; },
+      putAll: (o) => { env.cacheCalls.putAll++; Object.keys(o).forEach((k) => { env.cache[k] = String(o[k]); }); }
     }) },
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
