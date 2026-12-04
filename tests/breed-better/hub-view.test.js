@@ -236,14 +236,40 @@ test('the archive lists animals whose enrolment has ended, with dates', () => {
   assert.match(html, /Archive[\s\S]*Beta[\s\S]*From 1 Jan 2025, to 2 Mar 2026/);
 });
 
-test('My system shows the rules in force today, read only, with the must-pass star', () => {
+test('My system shows the rules in force today in plain words, with the must-pass star and no rule code @regression', () => {
   View.setTab('system');
   const html = View.page({ T: pointsTables(), today: '2026-08-14', esc });
   View.setTab('dogs');
   assert.match(html, /My system[\s\S]*Target 6/);
-  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*is:ok: Pass/);
-  assert.match(html, /Hips[\s\S]*is:ok: 4 points/);
+  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*>ok: Pass</);
+  assert.match(html, /Hips[\s\S]*>ok: 4 points<[\s\S]*>anything else: 0 points</);
   assert.doesNotMatch(html, /<input|<select/);
+  assert.doesNotMatch(html.replace(/<[^>]*>/g, ' '), /\b(is|in|range):|\|/);   // no rule code in the words shown
+});
+
+test('every set-up list shows where Add and Amend will be, disabled with the reason, until saving set-up is switched on @regression', () => {
+  View.setTab('system');
+  const html = View.page({ T: pointsTables(), today: '2026-08-14', esc });
+  View.setTab('dogs');
+  for (const want of ['scheme:s1', 'section:g', 'check:c', 'answer:p']) assert.match(html, new RegExp('data-bb-sys-amend="' + want + '" disabled'));
+  for (const want of ['section:s1', 'check:g', 'answer:c']) assert.match(html, new RegExp('data-bb-sys-add="' + want + '" disabled[^>]*>Add [a-z]+</button> <span class="bb-pts">Saving set-up is not switched on yet\\.'));
+  assert.doesNotMatch(html, /Rules are read only here/);
+  View.setTab('system');
+  const empty = View.page({ T: { 'BLD-score_scheme.csv': [] }, today: '2026-08-14', esc });
+  View.setTab('dogs');
+  assert.match(empty, /No scheme yet\.[\s\S]*data-bb-sys-add="scheme:" disabled/);
+});
+
+test('answer rules and record words read as plain words', () => {
+  assert.equal(View.plainRule('in:yes|ok'), 'yes or ok');
+  assert.equal(View.plainRule('in:mild|cosmetic|routine'), 'mild, cosmetic or routine');
+  assert.equal(View.plainRule('range:4-5'), '4 to 5');
+  assert.equal(View.plainRule('range:0-0'), '0');
+  assert.equal(View.plainRule('is:some_concern'), 'some concern');
+  assert.equal(View.plainRule('any', true), 'anything else');
+  assert.equal(View.plainRule('any', false), 'anything');
+  assert.equal(View.plainRule('nonsense'), 'an answer the page cannot read');
+  assert.equal(View.plainWord('fit_with_conditions'), 'fit with conditions');
 });
 
 test('the sex filter appears when there is more than one sex, with counts', () => {
