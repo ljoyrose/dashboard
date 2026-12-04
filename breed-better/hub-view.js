@@ -1559,10 +1559,15 @@
   }
   function savedHtml(v, r) {
     if (!v.saveScore) return '';
-    var esc = v.esc, id = 'score:' + r.subject_id, a = lastSaved(v.T, r), can = !!(v.canWrite && v.canWrite());
+    var esc = v.esc, id = 'score:' + r.subject_id, a = lastSaved(v.T, r), hub = !!(v.canWrite && v.canWrite());
+    /* 4 Dec 2026: the save script keeps scores only once TABLE_ON_score_assessment is on. The button waits for the script's
+       own answer (v.scoreOn: true, false, null while asking, 'error'), so it is never pressed only to be turned down. */
+    var on = typeof v.scoreOn === 'function' ? v.scoreOn() : true, can = hub && on === true;
+    var why = !hub ? NOSAVE : on === false ? 'Saving scores is not switched on yet.' : on === null ? 'Checking whether saving scores is on\u2026'
+      : on === true ? '' : 'Could not check whether saving scores is on. Try again later.';
     return '<p class="bb-saved"><button type="button" class="bb-f" data-bb-score-save="' + esc(r.subject_id) + '"' + (can ? '' : ' disabled') + '>Save score</button>'
       + '<span class="bb-pts">' + (a ? 'Last saved ' + esc(day(t(a.period))) + ', ' + esc(((r.words && r.words[t(a.verdict)]) || VERDICT[t(a.verdict)] || t(a.verdict))) + ', ' + esc(t(a.points_earned)) + ' of ' + esc(t(a.points_available)) : 'Not saved yet') + '</span>'
-      + (can ? '' : ' <span class="bb-pts">' + NOSAVE + '</span>') + '</p>' + msgHtml(id);
+      + (can ? '' : ' <span class="bb-pts" data-bb-score-why>' + why + '</span>') + '</p>' + msgHtml(id);
   }
   /* the scheme to enrol into: the one this animal was last in, else the one scheme in force today (newest if several) */
   function enrolScheme(v, c, id) {
