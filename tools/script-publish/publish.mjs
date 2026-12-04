@@ -24,7 +24,15 @@ export const NEEDED = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN'
 export const OPTIONAL = ['GAS_OWNER_DEPLOYMENT_ID'];
 
 /** The repo's script files as Apps Script API files: .gs = SERVER_JS, .html = HTML, appsscript.json = JSON. */
+/** Save-drill files (ZZ_*.gs, anything named drill) belong only to the throwaway TEST project: never to the live one. */
+export const DRILL_FILE = /^ZZ_|drill/i;
+export function refuseDrillFiles(files, where) {
+  const bad = (files || []).map((f) => (typeof f === 'string' ? f : f.name)).filter((n) => DRILL_FILE.test(n || ''));
+  if (bad.length) throw new Error('A save-drill file must never go to the live script (' + where + '): ' + bad.join(', '));
+}
+
 export function repoFiles(dir) {
+  refuseDrillFiles(fs.readdirSync(dir), 'repo folder');
   return fs.readdirSync(dir).filter((f) => /\.(gs|html)$/.test(f) || f === 'appsscript.json').sort().map((f) => {
     const source = fs.readFileSync(path.join(dir, f), 'utf8');
     if (f === 'appsscript.json') return { name: 'appsscript', type: 'JSON', source };
@@ -41,6 +49,8 @@ export function repoVersion(dir) {
 
 /** Repo files replace the live ones of the same name; a live file the repo does not have is KEPT (never deleted). */
 export function mergeContent(live, repo) {
+  refuseDrillFiles(repo, 'upload list');
+  refuseDrillFiles(live, 'live project');
   const key = (f) => f.type + ':' + f.name, mine = new Map(repo.map((f) => [key(f), f]));
   const kept = (live || []).filter((f) => !mine.has(key(f)));
   return { files: repo.concat(kept.map((f) => ({ name: f.name, type: f.type, source: f.source }))), kept: kept.map((f) => f.name) };
