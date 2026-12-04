@@ -78,4 +78,7 @@ test('the subject rule finds a view with Back whose subject is missing, smaller 
   expect(await run('<div data-subject-head data-expect-photo><button>Back</button><h3 data-subject style="font-size:18px;font-weight:600">Dog A</h3></div>')).toEqual(['its main photo is not shown']);
   expect(await run('<div data-subject-head data-expect-photo><button>Back</button><img class="dogphoto off" alt=""><h3 data-subject style="font-size:18px;font-weight:600">Dog A</h3></div>')).toEqual([]);
   expect(await run('<button>Back to the list</button><h3 style="font-size:18px">Dogs</h3>')).toEqual([]);   // only a view with its own plain Back
+  expect(await run('<section data-detail><h3 style="font-size:18px">Elbows X-ray</h3></section>')).toEqual(['a view with Back and no subject heading']);   // marked a detail view
+  expect(await run('<div data-subject-head><button>Back to Dogs</button><h3 style="font-size:18px">Elbows X-ray</h3></div>')).toEqual(['a view with Back and no subject heading']);   // Back to X in a detail header
+  expect(await run('<div data-subject-head><button>Back to Dogs</button><h3 data-subject style="font-size:18px;font-weight:600">Dog A</h3></div>')).toEqual([]);
 });
