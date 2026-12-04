@@ -643,6 +643,11 @@ test('the score adds up to 100: groups total 100, each group\'s checks total its
   const html = View.page({ T, today: '2026-08-14', esc });
   View.setTab('dogs');
   assert.match(html, /data-bb-unfinished="s1"[^>]*><p>Set-up not finished: groups add up to \d+ of 100\.</);
+  View.setTab('system');   // My system says it once, on the scheme card, not twice
+  const sys = View.page({ T, today: '2026-08-14', esc });
+  View.setTab('dogs');
+  assert.doesNotMatch(sys, /data-bb-unfinished/);
+  assert.match(sys, /Groups: \d+ of 100\. Not finished\./);
 });
 
 /* 4 Dec 2026: Breed Better asks a date only; a saved check row is stored as a UTC time. The day is read in London time. */
