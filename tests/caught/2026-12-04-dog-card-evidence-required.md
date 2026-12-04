@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A dog card job line whose evidence is required could be marked done with no photo | "Dog card: a required job line will not save Done without a photo and says so at the button; each dog keeps its own photos @regression" (tests/mocked/cdhub-dog-card-evidence.spec.js) |
