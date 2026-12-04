@@ -259,7 +259,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await tab(page, 'shape');
     await expect(page.locator('#checksCard')).toContainText('Time between litters');
     await expect(page.locator('#checksCard')).toContainText('1 Feb 2025 → 1 Nov 2025 (273 days, rule 12 months)');
-    await expect(page.locator('#checksCard')).toContainText('all 3 set');
+    await expect(page.locator('#checksCard')).toContainText('All 3 set.');
     await tab(page, 'compliance');
     await expect(page.locator('#compProblems')).toContainText('Litters too close: 273 days apart');
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('12');

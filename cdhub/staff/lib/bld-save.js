@@ -528,7 +528,7 @@
         return { kind: 'off', canSave: false, text: 'Saving to "' + ((TABLES[tableKey] || {}).label || tableKey) + '" is not switched on yet.' };
       }
       if (tb && tb.mode !== 'direct') return { kind: 'pending', canSave: true, text: 'Saving on. The owner approves each entry.' };
-      return { kind: 'on', canSave: true, text: 'Saving on. If one is wrong, tell the owner.' };
+      return { kind: 'on', canSave: true, text: 'If a room is wrong, tell the owner.' };
     }
 
     /** Same rule and words as tempPairError_ in Specs.gs. The shared file is loaded when this page has it. */

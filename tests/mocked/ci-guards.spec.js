@@ -203,6 +203,15 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
 
   // 27 Nov 2026: one job ran about 53 of its 60 minutes (#814 was cut off at 60), so the suite runs in shards.
   // Every shard runs the whole mocked+phone command with its own --shard=i/N; one job merges and carries the required name.
+  // 4 Dec 2026: uncapped PR test runs held the account's runners, and the publish gate on main waited up to 49 min to start.
+  test('a pull request test run holds at most 4 runners, while the publish gate on main runs all 8 shards at once @regression', () => {
+    const tests = read('.github/workflows/tests.yml');
+    const shardJob = tests.slice(tests.indexOf('\n  shards:'), tests.indexOf('    steps:', tests.indexOf('\n  shards:')));
+    expect(shardJob).toContain("max-parallel: ${{ github.event_name == 'pull_request' && 4 || 8 }}");
+    const gate = pages().slice(pages().indexOf('\n  gate-shards:'), pages().indexOf('    steps:', pages().indexOf('\n  gate-shards:')));
+    expect(gate).not.toMatch(/max-parallel/);
+  });
+
   test('the suite runs in at least 3 shards (a crawl lane and a rest lane), each with at least 2x its share of time, merged into the one required check', () => {
     const tests = read('.github/workflows/tests.yml');
     // Matrix rows: { lane: rest|crawl, shard: i, of: N, projects: '...' }. Each lane must list shards 1..N with none missing
