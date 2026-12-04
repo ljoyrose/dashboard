@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better edit result showed the check as the heading and the dog's name small and grey; field labels were raw column names | "Breed Better edit result: the dog heads the screen with Back in the row, labels in sentence case, dates in words, form above the fold" (tests/mocked/detail-head.spec.js) |

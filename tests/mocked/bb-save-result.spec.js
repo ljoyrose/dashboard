@@ -44,7 +44,7 @@ async function openCheck(page, sent, label = 'Fits the plan') {
   if (!(await line.first().isVisible())) await band.locator('details summary', { hasText: 'Show done' }).first().click();   // a line with a result sits under Show done
   await line.getByRole('button', { name: 'Open' }).click();
   const screen = page.locator('[data-bb-edit-screen]');
-  await expect(screen.locator('h3')).toHaveText(label);
+  await expect(screen.locator('.dhead-sub')).toContainText(label);   // 4 Dec 2026: the dog heads the screen, the check is under it
   return screen;
 }
 
@@ -52,7 +52,8 @@ test.describe('Breed Better: Save result for a job-log check', () => {
   test('Breed Better Save result: a job-log check saves one check_log row and shows no internal code @regression @live', async ({ page }) => {
     const sent = [];
     const screen = await openCheck(page, sent);
-    await expect(screen).toContainText('Add result for Test Dog Two');
+    await expect(screen.locator('[data-subject]')).toHaveText('Test Dog Two');
+    await expect(screen.locator('.dhead-sub')).toHaveText('Fits the plan \u00b7 add result');
     await expect(screen).not.toContainText('check_type_id');
     await expect(screen).not.toContainText('cty-plan-test');
     await expect(screen.locator('select[name="outcome"] option')).toHaveText(['Yes / OK', 'Concern', 'Not done']);
