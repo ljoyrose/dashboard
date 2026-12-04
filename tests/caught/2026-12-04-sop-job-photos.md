@@ -1,0 +1,1 @@
+| 4 Dec 2026 | An SOP job had no photo gallery: its photos could not be seen on the card, and only one photo could be added after Done | "SOP job photos: the gallery shows the job" (tests/mocked/cdhub-sop-photos.spec.js) |
