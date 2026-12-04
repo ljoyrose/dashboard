@@ -35,6 +35,7 @@
 <script src="staff/lib/list-sort.js"></script>
 <script src="staff/lib/links.js"></script>
 <script src="staff/lib/photos.js"></script>
+<script src="staff/lib/gallery.js"></script>
 <script src="staff/lib/photo-load.js"></script>
 <script src="jobs-view.js"></script>
 <script src="staff/lib/lazy.js"></script>
@@ -4054,7 +4055,7 @@ function galKey(id,t){ return galIsDog(t)?id:galTable(t)+':'+id; }
 function recPhotos(table,id){ return BLDPhotos.forRecord(T['BLD-links.csv']||[],T['BLD-files.csv']||[],T['BLD-breeding_rule.csv']||[],galTable(table),id,todayISO()); }
 function dogPhotos(d){ return recPhotos(GAL_DOG,d.id); }
 /* the file the gallery marks Main: the open main link on a dog; on other records the main, else the latest gallery photo */
-function galMainId(ph,table){ if(galIsDog(table)) return ph.main&&ph.main.id; var m=BLDPhotos.mainOrLatest(ph); return m&&m.id; }
+function galMainId(ph,table){ return BLDGallery.mainId(ph,galIsDog(table)); }
 /* The card shows the open main link. The old photo cell is used only when there is no open main, and never when that file has ended. */
 function cardPhotoId(d,ph){
  var main=ph&&ph.main&&dogPhotoId(ph.main.drive_file_id);
@@ -4070,34 +4071,9 @@ function cardPhotoId(d,ph){
    as before. Sorting never changes; only the label is hidden. */
 var PHOTO_DATES_ME='photos.show_dates.owner', PHOTO_DATES_ALL='photos.show_dates';
 function photoDatesOn(iso){ var r=breedRule(PHOTO_DATES_ME,iso)||breedRule(PHOTO_DATES_ALL,iso); return !r||String(r.value)!=='0'; }
-/* Remove, Make main and Put back . Nothing is deleted:
-   Remove ends the photo's gallery link (it moves to Ended), Put back adds a new gallery link from today, Make main adds a
-   main link (the script ends the old main one). ended = true for an item in the Ended list. */
-function galleryTools(f,main,ended){
- if(!f.link_id) return '';
- if(ended) return ' <button type="button" class="cb" data-gal-back="'+esc(f.id)+'">Put back</button>';
- if(f.kind==='photo') return main?'':' <span class="gtools"><button type="button" class="cb" data-gal-main="'+esc(f.id)+'">Make main</button></span>';
- return ' <span class="gtools"><button type="button" class="cb" data-gal-end="'+esc(f.link_id)+'" aria-label="Remove this from the gallery">\u00d7 Remove</button></span>';
-}
-/* the × and ✎ that sit on a gallery photo (not in the Ended list) */
-function galleryPhotoMarks(f,ended,lite){
- if(ended||!f.link_id) return '';
- if(lite) return '<button type="button" class="ged" data-gal-edit="'+esc(f.id)+'" aria-label="Crop or adjust this photo" title="Crop or adjust">\u270e</button>'
-  +'<button type="button" class="gx" data-gal-end="'+esc(f.link_id)+'" aria-label="Remove this photo from the gallery" title="Remove">\u00d7</button>';
- return '<button type="button" class="gpick" data-gal-pick="'+esc(f.id)+'" aria-pressed="false" aria-label="Select this photo">\u2713</button>'
-  +'<button type="button" class="ged" data-gal-edit="'+esc(f.id)+'" aria-label="Crop or adjust this photo" title="Crop or adjust">\u270e</button>'
-  +'<button type="button" class="gx" data-gal-end="'+esc(f.link_id)+'" aria-label="Remove this photo from the gallery" title="Remove">\u00d7</button>';
-}
-function galleryItem(f,mainId,dates,ended,lite){
- var when=dmyShort(String(f.taken_on||f.set_on||f.created_at||'').slice(0,10)), main=mainId&&f.id===mainId;
- var cap=(dates===false?'':'<span class="mut" data-k="photo-date">'+esc(when)+'</span>')+(main?' <span class="pill" data-k="main">Main</span>':'')+galleryTools(f,main,ended);
- if(f.kind==='link'){ var u=BLDPhotos.safeUrl(f.url); if(!u) return '';
-  var host=u.replace(/^https?:\/\//i,'').split(/[\/?#]/)[0];
-  return '<li class="gi" data-file="'+esc(f.id)+'" data-kind="link"><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(fileShown(f.name)||host)+'</a> '+cap+'</li>'; }
- var id=dogPhotoId(f.drive_file_id); if(!id) return '';
- if(f.kind==='photo') return '<li class="gi" data-file="'+esc(f.id)+'" data-link="'+esc(f.link_id||'')+'" data-kind="photo"><span class="gph"><img class="galph off" alt="" loading="lazy" decoding="async" data-gal-id="'+esc(id)+'" referrerpolicy="no-referrer">'+galleryPhotoMarks(f,ended,lite)+'</span>'+cap+'</li>';
- return '<li class="gi" data-file="'+esc(f.id)+'" data-kind="upload"><a href="https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view" target="_blank" rel="noopener noreferrer">'+esc(fileShown(f.name)||'File')+'</a> '+cap+'</li>';
-}
+/* The Photos list itself is staff/lib/gallery.js (BLDGallery), shared with Breed Better; this is the hub's adapter */
+function galA(dates){ return {esc:esc,photoId:dogPhotoId,dateText:dmyShort,fileName:fileShown,msgHtml:saveHtml,dates:dates}; }
+function galleryItem(f,mainId,dates,ended,lite){ return BLDGallery.item(f,mainId,dates,ended,lite,galA(dates)); }
 /* a file's name as shown: no machine tag, no ending (the owner 4 Dec 2026); the Drive file is never renamed */
 function fileShown(n){ return window.BLDFileName?BLDFileName.shown(n):String(n||''); }
 /* Dog video clips (25 Nov 2026). The file stays with the video host; the card stores only the share link. */
@@ -4212,21 +4188,11 @@ async function pgSave(gid,box){
 /* data-dog holds the record id; data-gal-table names its table (a dog, or e.g. an item). */
 /* 1 Dec 2026 (the owner: a dog with a main photo and no gallery had no Photos section, so neither the main photo nor the
    place to add more could be found): on a dog card the main photo is listed in Photos too, marked Main. */
-function galWithMain(ph){ return ph&&ph.main&&!ph.gallery.some(function(f){ return f.id===ph.main.id; })?Object.assign({},ph,{gallery:[ph.main].concat(ph.gallery)}):ph; }
+function galWithMain(ph){ return BLDGallery.withMain(ph); }
 /* keep: the gallery stays with no photos, so Take and Choose are there (Breed Better's animal view) */
 function galleryHtml(d,ph,table,open,keep){
- var dog=galIsDog(table), tb=galTable(table), lite=!dog;
- if(dog) ph=galWithMain(ph);
- if(!ph.gallery.length&&dog&&!keep) return '';
- var mainId=galMainId(ph,tb), word=ph.galleryLabel||'Photos', dates=photoDatesOn(todayISO()), photos=dog&&ph.gallery.some(function(f){ return f.kind==='photo'; });
- var tAttr=' data-gal-table="'+esc(tb)+'"';
- return '<details class="dcs gal" data-k="gallery" data-dog="'+esc(d.id)+'"'+tAttr+(keep?' data-gal-keep':'')+(open?' open':'')+'><summary><span class="dcs-label">'+esc(word)+' ('+ph.gallery.length+')</span></summary><div class="dcs-bd">'
-  +'<ul class="glist">'+ph.gallery.map(function(f){ return galleryItem(f,mainId,dates,false,lite); }).join('')+'</ul>'
-  +(photos?'<button type="button" class="btn" data-gal-select="'+esc(d.id)+'">Select</button><span class="gal-bulk"><button type="button" class="btn" data-gal-bulk="'+esc(d.id)+'">Remove selected</button></span><button type="button" class="btn" data-photo-sort="'+esc(d.id)+'">Sort photos</button>':'')
-  +'<div class="gal-add">'
-  +'<label class="btn" data-gal-take>Take photo<input type="file" accept="image/*" capture="environment" class="sr" aria-label="Take a photo for Photos" data-gal-add="'+esc(d.id)+'"'+tAttr+' data-photo-src="camera"></label>'
-  +'<label class="btn" data-gal-choose>Choose photo<input type="file" accept="image/*" class="sr" aria-label="Choose a photo for Photos" data-gal-add="'+esc(d.id)+'"'+tAttr+' data-photo-src="upload"></label></div>'
-  +'<p class="mut" data-gal-msg role="status">'+saveHtml(GAL_MSG[galKey(d.id,tb)]||'')+'</p></div></details>';
+ var tb=galTable(table), dates=photoDatesOn(todayISO());
+ return BLDGallery.html({id:d.id,table:tb},ph,galA(dates),{dog:galIsDog(tb),open:open,keep:keep,msg:GAL_MSG[galKey(d.id,tb)]||''});
 }
 /* Take photo / Choose photo inside Photos (the owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, out of
    sight when Photos is open lower down). The picture is cropped and shrunk as for the card photo (800 x 800 JPEG, at most

@@ -84,3 +84,32 @@ test('with no photos the Breed Better animal view still offers Take photo and Ch
   expect(plain).toContain('Photos are not set up yet.');
   expect(plain).not.toContain('details class="dcs gal"');
 });
+
+test('on a page with no hub the shared Photos list sends Make main, remove and a new photo to the page adapter, once per tap @regression', async ({ page }) => {
+  await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><div id="root"></div>');
+  await page.addScriptTag({ path: path.resolve(__dirname, '..', '..', 'cdhub', 'staff', 'lib', 'gallery.js') });
+  await page.evaluate(() => {
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const ph = { main: { id: 'fil-1', kind: 'photo', drive_file_id: 'DRIVEa1', link_id: 'lm1' }, gallery: [{ id: 'fil-2', kind: 'photo', drive_file_id: 'DRIVEb2', link_id: 'lg2' }], ended: [] };
+    window.calls = []; window.said = [];
+    let free; window.release = () => free();
+    const a = { esc, photoId: (d) => d, dateText: (x) => x,
+      setMain: (rec, id) => { calls.push(['main', rec.id, id]); return new Promise((r) => { free = () => r({ ok: true }); }); },
+      remove: (rec, id) => { calls.push(['remove', rec.id, id]); return Promise.resolve({ ok: false, message: 'Not saved: no connection. Try again.' }); },
+      addPhoto: (rec, f, src) => { calls.push(['add', rec.id, f.name, src]); return Promise.resolve({ ok: true }); },
+      redraw: (rec, text) => said.push(text) };
+    document.getElementById('root').innerHTML = BLDGallery.html({ id: 'sub-a', table: 'subject' }, ph, a, { dog: true, keep: true, basic: true, open: true });
+    BLDGallery.bind(document, a);
+  });
+  const mk = page.locator('[data-gal-main="fil-2"]');
+  await mk.click();
+  await expect(mk).toBeDisabled();
+  await mk.click({ force: true });
+  await page.evaluate(() => release());
+  await expect.poll(() => page.evaluate(() => said)).toEqual(['✓ Saved']);
+  await page.locator('[data-gal-end="lg2"]').click();
+  await expect.poll(() => page.evaluate(() => said[1])).toBe('Not saved: no connection. Try again.');
+  await page.locator('[data-gal-choose] input').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(PNG, 'base64') });
+  await expect.poll(() => page.evaluate(() => calls)).toEqual([['main', 'sub-a', 'fil-2'], ['remove', 'sub-a', 'lg2'], ['add', 'sub-a', 'a.jpg', 'upload']]);
+  await expect(page.locator('[data-gal-select], [data-gal-edit], [data-photo-sort]')).toHaveCount(0);
+});
