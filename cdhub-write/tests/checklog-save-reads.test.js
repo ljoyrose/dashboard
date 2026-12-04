@@ -186,3 +186,33 @@ test('a lookup file changed between saves is still read again, and a failed sear
   assert.equal(r2.ok, true, JSON.stringify(r2));
   assert.ok(fetched.includes('BLD-area.csv'), JSON.stringify(fetched));
 });
+
+// 4 Dec 2026 (drill on 1.5.21: lookups_rules grew 40-90 ms per list item): each kept lookup copy is parsed once per
+// save, not once per item, so the work on them is the same for a list of 6 as for a list of 30.
+function keptParses(env) {
+  const real = env.ctx.JSON, n = { c: 0 };
+  env.ctx.JSON = { stringify: real.stringify.bind(real), parse: (t, r) => { if (typeof t === 'string' && t.indexOf('{"at":') === 0) n.c++; return real.parse(t, r); } };
+  return n;
+}
+function presentList(env, tag, count) {
+  const items = [];
+  for (let i = 0; i < count; i++) {
+    items.push({ request_id: 'r-' + tag + '-' + String(i).padStart(4, '0'), table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', area_id: 'area-t1', subject_id: 'sub-test-a', item: 'pretend-' + tag + '-' + i, outcome: 'recorded', happened_at: new Date(env.nowMs).toISOString(), how_recorded: 'tapped' } });
+  }
+  return { v: 1, request_id: 'r-list-' + tag + '-01', code: env.codes.staff, action: 'add_many', items };
+}
+test('a list save parses each kept lookup copy once, so a list of 30 does no more of it than a list of 6 @regression', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-b')).ok, true);   // the lookup copies are kept
+  const n = keptParses(env);
+  const six = post(env, presentList(env, 'six', 6));
+  assert.equal(six.ok, true, JSON.stringify(six));
+  six.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  const for6 = n.c; n.c = 0;
+  const thirty = post(env, presentList(env, 'thirty', 30));
+  assert.equal(thirty.ok, true, JSON.stringify(thirty));
+  thirty.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  assert.ok(for6 > 0, 'kept copies were used');
+  assert.equal(n.c, for6, 'parses for 30 items (' + n.c + ') equal those for 6 (' + for6 + ')');
+  assert.equal(env.file('BLD-check_log.csv')[0].content.split('\r\n').filter(Boolean).length, 1 + 1 + 6 + 30);
+});
