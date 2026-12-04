@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Setting readers disagreed on two rows from the same day (some kept the first, some the last); the later row now wins everywhere | rule readers: two rows from the same day, the later one wins (cdhub-write/tests/rule-ties.test.js) |

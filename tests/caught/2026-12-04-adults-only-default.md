@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Adults only must never drop a job from a pup when the check row has no such column or it is not yet in force | no adults_only column (or off): a pup keeps the job as before (cdhub-write/tests/adults-only.test.js) |

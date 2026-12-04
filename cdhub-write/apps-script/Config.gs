@@ -37,7 +37,7 @@
  * are not recorded. Corrections go through the screen.
  */
 var BLD = {
-  VERSION: '1.5.16',
+  VERSION: '1.5.27',
   TZ: 'Europe/London',
   PROP: {
     SAVE_ENABLED: 'SAVE_ENABLED',
@@ -134,6 +134,7 @@ function tzRows_(tenant) {
 
 /** Forget the cached locale rows (after the owner changes BLD-locale, or in tests). */
 function tzForget_(tenant) {
+  TZ_NOW_ = null;
   var key = 'tzrows:' + (tenant || '');
   delete TZ_MEMO_[key];
   try { CacheService.getScriptCache().remove(key); } catch (e) { /* unavailable */ }
@@ -158,4 +159,16 @@ function tzNotSet_() {
   return !tzRows_(tenant).some(function (r) { return !(r.from && r.from > d) && !(r.to && r.to < d); });
 }
 
-Object.defineProperty(BLD, 'TZ', { get: function () { return tzOn_(); }, enumerable: true });
+// TODAY'S ZONE WORKED OUT ONCE (4 Dec 2026; live 1.5.22: temperature saves took 12-32 s, in_convert 5.7-23 s, holding the
+// lock so a check save waited 8.6 s and one was refused BUSY). Each read of BLD.TZ ran tzOn_, which asks the script
+// properties for the tenant (a slow call out of the script), and a read turns every date cell into London text checking
+// BLD.TZ once per cell: about 600 property calls per temperature save. The zone is now kept for 60 seconds within the same
+// UTC day (a run lasts at most 6 minutes); tzForget_ clears it at once. Same zone, same text, far fewer calls.
+var TZ_NOW_ = null;
+Object.defineProperty(BLD, 'TZ', { get: function () {
+  var now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+  if (TZ_NOW_ && TZ_NOW_.day === day && now < TZ_NOW_.until && now >= TZ_NOW_.from) return TZ_NOW_.tz;
+  var tz = tzOn_();
+  TZ_NOW_ = { tz: tz, day: day, from: now, until: now + 60000 };
+  return tz;
+}, enumerable: true });

@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { standardEnv, req } = require('./harness');
 const fx = require('./fixtures');
 
-const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups'];
+const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'];
 const LOG_H = ['id', 'tenant_id', 'check_type_id', 'area_id', 'subject_id', 'item', 'amount', 'outcome', 'happened_at', 'note', 'taken_at', 'taken_by', 'corrects_id', 'photo', 'how_recorded', 'litter_id', 'note_for_id', 'item_id', 'time_given', 'grant_id', 'counts_due', 'covered_ids', 'exceptions'];
 const SET_H = ['id', 'tenant_id', 'type_key', 'record_as', 'every_days', 'frequency', 'site_scope', 'session_row', 'from_date', 'to_date', 'source', 'set_by', 'set_at'];
 
@@ -101,4 +101,179 @@ test('a list save lists each item it turns down with the refusals, and counts sa
   assert.equal(again.result.items[0].result.repeat, true);
   const st2 = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
   assert.deepEqual([st2.lastSaveTimings[0].items_saved, st2.lastSaveTimings[0].items_repeat], [0, 1]);
+});
+
+// 4 Dec 2026 (live: a check save spent 9.3 s in cache reads and much of 12.2 s finding files: a dozen or more separate
+// cache round trips, 0.1-0.4 s each). The keys a save needs come in one getAll at the start and one per group after; the
+// per-file use notes go in one putAll at the end. The answers are the same.
+test('a warm check save makes a handful of cache trips, not dozens, and saves the same @regression', () => {
+  const env = env0();
+  const body = (d) => req(env, { table: 'check_log', action: 'add_session', fields: { check_type_id: 'cty-round_presence-1', dog_ids: d, outcome: 'recorded', how_recorded: 'tapped' } });
+  const a = post(env, body('sub-test-a'));
+  assert.equal(a.ok, true, JSON.stringify(a));
+  Object.keys(env.cacheCalls).forEach((k) => { env.cacheCalls[k] = 0; });
+  env.nowMs += 60 * 60000;   // an hour on: a new round, not a repeat
+  const b = post(env, body('sub-test-b'));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  const c = env.cacheCalls, trips = c.get + c.getAll;
+  assert.ok(trips <= 8, 'cache reads in one warm save: ' + JSON.stringify(c));
+  assert.ok(c.put + c.putAll <= 8, 'cache writes in one warm save: ' + JSON.stringify(c));
+});
+
+// 4 Dec 2026 (owner yes via the overseer; live: in_updated 1.0-2.7 s on every check save, one Drive change-time call per
+// list). The check settings trust their copy for 10 minutes without asking Drive; a write by the script still clears it at
+// once; after 10 minutes the change time is asked again. Lookup lists always ask.
+test('the check settings trust their copy for 10 minutes without asking Drive for its change time; a script write still clears it @regression', () => {
+  const env = env0();
+  let asked = 0;
+  const real = env.ctx.store_findOne_;
+  env.ctx.store_findOne_ = (t) => { const f = real(t); if (!f || t !== 'BLD-check_setting.csv') return f; const g = Object.create(f); g.getLastUpdated = () => { asked++; return f.getLastUpdated(); }; g.getId = () => f.getId(); return g; };
+  const reads = countReads(env);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);   // first read: asks Drive and keeps the copy
+  const a0 = asked;
+  assert.ok(a0 >= 1);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);   // inside 10 minutes: trusted, Drive not asked
+  assert.equal(asked, a0, 'no change-time call inside 10 minutes');
+  assert.equal(reads['BLD-check_setting.csv'], 1);
+  env.ctx.store_lookupForget_('BLD-check_setting.csv');          // a script write clears it at once
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(reads['BLD-check_setting.csv'], 2, 'read again after a write');
+  const a1 = asked;
+  env.nowMs += 11 * 60000;                                       // 11 minutes on: Drive is asked again
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.ok(asked > a1, 'after 10 minutes the change time is asked again');
+});
+
+// 4 Dec 2026 (drill on 1.5.19: in_updated 1.3-2.1 s on every check save, one Drive fetch per lookup file to ask its change
+// time). The lookup files' change times now come from ONE Drive search per save; the same times are compared as before.
+function fetchesOn(env) {
+  const byId = {}; env.drive.forEach((x) => { byId[x.id] = x.title; });
+  const fetched = [], g = env.ctx.DriveApp.getFileById;
+  env.ctx.DriveApp.getFileById = (id) => { fetched.push(byId[id]); return g(id); };
+  env.driveSearches = [];
+  return fetched;
+}
+function present(env, subject) {
+  return req(env, { table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', area_id: 'area-t1', subject_id: subject, item: 'present', outcome: 'recorded', happened_at: new Date(env.nowMs).toISOString(), how_recorded: 'tapped' } });
+}
+test('a warm check save asks Drive the lookup files change times in one search and fetches none of them @regression', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-a')).ok, true);
+  const fetched = fetchesOn(env);
+  const r = post(env, present(env, 'sub-test-b'));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(env.driveSearches.length, 1, JSON.stringify(env.driveSearches));
+  ['BLD-check_type.csv', 'BLD-area.csv', 'BLD-subject.csv'].forEach((t) => {
+    assert.match(env.driveSearches[0], new RegExp("title = '" + t.replace('.', '\\.') + "'"));
+    assert.equal(fetched.includes(t), false, t + ' fetched: ' + JSON.stringify(fetched));
+  });
+  assert.ok('in_updated_search' in r.result.timing, JSON.stringify(r.result.timing));
+});
+test('a lookup file changed between saves is still read again, and a failed search falls back to asking each file', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-a')).ok, true);
+  // a room added by hand: the remembered room set is replaced, not trusted
+  const area = env.file('BLD-area.csv')[0];
+  const reads = countReads(env);
+  area.content = area.content.replace(/\r\n$/, '') + '\r\narea-pretend-9,' + env.props.TENANT_ID + ',Pretend room\r\n';
+  const r = post(env, present(env, 'sub-test-b'));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(reads['BLD-area.csv'] >= 1, true, 'the changed room list was read again: ' + JSON.stringify(reads));
+  // Drive search fails: the save still works, each lookup file is asked on its own
+  env.breakSearch = true;
+  const fetched = fetchesOn(env);
+  const r2 = post(env, present(env, 'sub-test-c'));
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  assert.ok(fetched.includes('BLD-area.csv'), JSON.stringify(fetched));
+});
+
+// 4 Dec 2026 (drill on 1.5.21: lookups_rules grew 40-90 ms per list item): each kept lookup copy is parsed once per
+// save, not once per item, so the work on them is the same for a list of 6 as for a list of 30.
+function keptParses(env) {
+  const real = env.ctx.JSON, n = { c: 0 };
+  env.ctx.JSON = { stringify: real.stringify.bind(real), parse: (t, r) => { if (typeof t === 'string' && t.indexOf('{"at":') === 0) n.c++; return real.parse(t, r); } };
+  return n;
+}
+function presentList(env, tag, count) {
+  const items = [];
+  for (let i = 0; i < count; i++) {
+    items.push({ request_id: 'r-' + tag + '-' + String(i).padStart(4, '0'), table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', area_id: 'area-t1', subject_id: 'sub-test-a', item: 'pretend-' + tag + '-' + i, outcome: 'recorded', happened_at: new Date(env.nowMs).toISOString(), how_recorded: 'tapped' } });
+  }
+  return { v: 1, request_id: 'r-list-' + tag + '-01', code: env.codes.staff, action: 'add_many', items };
+}
+test('a list save parses each kept lookup copy once, so a list of 30 does no more of it than a list of 6 @regression', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-b')).ok, true);   // the lookup copies are kept
+  const n = keptParses(env);
+  const six = post(env, presentList(env, 'six', 6));
+  assert.equal(six.ok, true, JSON.stringify(six));
+  six.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  const for6 = n.c; n.c = 0;
+  const thirty = post(env, presentList(env, 'thirty', 30));
+  assert.equal(thirty.ok, true, JSON.stringify(thirty));
+  thirty.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  assert.ok(for6 > 0, 'kept copies were used');
+  assert.equal(n.c, for6, 'parses for 30 items (' + n.c + ') equal those for 6 (' + for6 + ')');
+  assert.equal(env.file('BLD-check_log.csv')[0].content.split('\r\n').filter(Boolean).length, 1 + 1 + 6 + 30);
+});
+
+// 4 Dec 2026 (harness on 1.5.26: a list save asked the script properties 4 times per item, 152 slow calls for 38 items).
+// Each property is now asked once per save; the next save asks again, so a switch flip applies to the next save.
+function propReads(env) {
+  const n = {}, real = env.ctx.PropertiesService.getScriptProperties;
+  env.ctx.PropertiesService.getScriptProperties = () => { const p = real(); return { getProperty: (k) => { n[k] = (n[k] || 0) + 1; return p.getProperty(k); }, setProperty: p.setProperty }; };
+  return n;
+}
+function presentListAt(env, tag, count) {
+  const items = [];
+  for (let i = 0; i < count; i++) items.push({ request_id: 'r-' + tag + '-' + String(i).padStart(4, '0'), table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', area_id: 'area-t1', subject_id: 'sub-test-a', item: 'pretend-' + tag + '-' + i, outcome: 'recorded', happened_at: new Date(env.nowMs).toISOString(), how_recorded: 'tapped' } });
+  return { v: 1, request_id: 'r-plist-' + tag + '-01', code: env.codes.staff, action: 'add_many', items };
+}
+test('a list save asks each script property once, so a list of 38 asks no more than a list of 6 @regression', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-b')).ok, true);
+  const counts = propReads(env);
+  const a = post(env, presentListAt(env, 'psix', 6));
+  const six = Object.assign({}, counts); Object.keys(counts).forEach((k) => { delete counts[k]; });
+  assert.equal(a.ok, true, JSON.stringify(a));
+  a.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  const many = counts;
+  const b = post(env, presentListAt(env, 'pmany', 38));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  b.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  ['TABLE_ON_check_log', 'TENANT_ID', 'MODE_check_log', 'TABLE_ON_check_value'].forEach((k) => {
+    assert.equal(many[k] || 0, six[k] || 0, k + ': 38 items asked ' + (many[k] || 0) + ', 6 items asked ' + (six[k] || 0));
+  });
+});
+test('a switch turned off between two saves applies to the second save, and a refused save leaves nothing kept', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-a')).ok, true);
+  env.props.TABLE_ON_check_log = 'false';
+  const off = post(env, present(env, 'sub-test-b'));
+  assert.equal(off.ok, false, JSON.stringify(off));
+  assert.equal(off.code, 'TABLE_OFF');
+  assert.equal(env.ctx.PROP_MEMO_, null, 'nothing kept after a refused save');
+  env.props.TABLE_ON_check_log = 'true';
+  assert.equal(post(env, present(env, 'sub-test-b')).ok, true, 'switched back on: the next save sees it');
+  assert.equal(env.ctx.PROP_MEMO_, null);
+});
+test('a switch this script writes during a save is seen at once by the rest of that save', () => {
+  const env = env0();
+  env.ctx.PROP_MEMO_ = {};
+  assert.equal(env.ctx.prop_('TABLE_ON_pretend'), '');
+  env.ctx.setProp_('TABLE_ON_pretend', 'true');
+  assert.equal(env.ctx.prop_('TABLE_ON_pretend'), 'true');
+  env.ctx.PROP_MEMO_ = null;
+});
+test('the code register changed by another run during a save is read fresh, never from a kept copy @regression', () => {
+  const env = env0();
+  env.ctx.PROP_MEMO_ = {};
+  const first = env.ctx.prop_('STAFF_REGISTRY');
+  env.props.STAFF_REGISTRY = first + ' ';   // another run revokes a code between two reads in this save
+  assert.equal(env.ctx.prop_('STAFF_REGISTRY'), first + ' ', 'the second read sees the other run\'s change');
+  ['CODE_SALT', 'MOVES_QUEUE_UNTIL', 'VIS_REPAIR_DONE', 'FILE_MOVED_WARNINGS'].forEach((k) => {
+    env.props[k] = 'pretend-1'; assert.equal(env.ctx.prop_(k), 'pretend-1');
+    env.props[k] = 'pretend-2'; assert.equal(env.ctx.prop_(k), 'pretend-2', k + ' is always read fresh');
+  });
+  env.ctx.PROP_MEMO_ = null;
 });
