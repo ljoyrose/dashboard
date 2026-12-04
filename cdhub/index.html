@@ -295,6 +295,8 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 #sopcard .sopgrp>summary::-webkit-details-marker{display:none}@media(max-width:767px){#sopcard .sopgrp>summary{height:var(--house-btn-phone)}}#sopcard .sopgrp>summary .n{font-weight:400;color:var(--muted)}
 #sopcard .sopgrp .mrow{margin-left:12px}
 .compfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px}.compfold>summary::-webkit-details-marker{display:none}
+/* the record checks that pass, folded under Details at the end of Data checks (4 Dec 2026): a house fold line. Screen only. */
+@media screen{#checksCard details.ck-more{margin:8px 0 0}#checksCard details.ck-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);color:var(--ink)}#checksCard details.ck-more>summary::-webkit-details-marker{display:none}}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
 .gaps-n{margin:6px 0;padding-left:18px}.gaps-go{display:flex;flex-wrap:wrap;gap:8px}.gaps-go .btn{min-height:44px}
@@ -1065,7 +1067,7 @@ function hhmm(iso){ return new Date(iso).toLocaleTimeString('en-GB',{hour:'2-dig
 /* the "As of" line at the top of Compliance: copy = some rows are the copy on this device while the live check runs */
 function compAsOfHtml(){ var copy=!!(LOAD.copy||LOAD.laterCopy), at=LOAD.copy?LOAD.storedAt:(LOAD.laterCopy&&LOAD.copyAt?LOAD.copyAt:LOAD.storedAt);
  if(!at) return '';
- return '<p class="mut" id="compAsOf" role="status" data-state="'+(copy?'copy':'live')+'">As of '+esc(hhmm(at))
+ return '<p class="mut" id="compAsOf" role="status" data-meta data-state="'+(copy?'copy':'live')+'">As of '+esc(hhmm(at))
   +(copy?' (the copy on this device) \u00b7 checking the live records\u2026':' \u00b7 live')
   +' <button type="button" class="btn" data-reload="1" data-comp-refresh'+(READING?' disabled':'')+'>Refresh</button></p>'; }
 /* Litters still here: a pup on site, or the dam on site and no pups entered yet. Litter jobs (puppy microchips) count and record against these. */
@@ -2039,12 +2041,14 @@ function refAudit(){
     if(!idsOf[tgt][v]){ if(arch[tgt]&&arch[tgt][v]){ archived++; continue; } miss++; n++; if(!eg) eg=v; }
    }
    if(miss){ var k=f.replace(/^BLD-|\.csv$/g,'')+'.'+c;
-     if(!seen[k]){ seen[k]=1; bad.push(k+' ('+miss+', e.g. '+eg+')'); } }
+     if(!seen[k]){ seen[k]=1; bad.push(ruleWord(k)+' ('+miss+', e.g. '+eg+')'); } }
   });
  });
  return {bad:bad,n:n,checked:checked,archived:archived};
 }
 
+/* a rule's key in plain words for the line (4 Dec 2026: no internal keys on screen): sample.declaration -> Sample declaration */
+function ruleWord(k){ var w=String(k||'').replace(/[._]+/g,' ').trim(); return w.charAt(0).toUpperCase()+w.slice(1); }
 function ruleAudit(){
  var D=T['BLD-declaration.csv']||[], bad=[], keys={};
  D.forEach(function(r){ var k=(r.declaration_key||r.id||'').trim(); if(!k) return;
@@ -2056,23 +2060,23 @@ function ruleAudit(){
   var open=0;
   for(var i=0;i<v.length;i++){
    var f=(v[i].effective_from||'').trim(), t=(v[i].effective_to||'').trim();
-   if(!f){ bad.push(k+' v'+(v[i].version||'?')+' has no start date'); continue; }
+   if(!f){ bad.push(ruleWord(k)+': a version has no start date'); continue; }
    if(!t) open++;
-   if(t && t<f) bad.push(k+' v'+(v[i].version||'?')+' ends before it starts');
+   if(t && t<f) bad.push(ruleWord(k)+' v'+(v[i].version||'?')+' ends before it starts');
    if(i){ var pt=(v[i-1].effective_to||'').trim();
-    if(!pt) bad.push(k+': '+v[i-1].id+' never closed but '+v[i].id+' starts - two rules claim the same day');
-    else if(pt>=f) bad.push(k+': '+v[i-1].id+' and '+v[i].id+' overlap');
-    else if(addDays(pt,1)!==f) bad.push(k+': gap between '+pt+' and '+f+' - a record dated in it resolves to nothing'); }
+    if(!pt) bad.push(ruleWord(k)+': '+v[i-1].id+' never closed but '+v[i].id+' starts - two rules claim the same day');
+    else if(pt>=f) bad.push(ruleWord(k)+': '+v[i-1].id+' and '+v[i].id+' overlap');
+    else if(addDays(pt,1)!==f) bad.push(ruleWord(k)+': gap between '+pt+' and '+f+' - a record dated in it resolves to nothing'); }
   }
-  if(open>1) bad.push(k+' has '+open+' versions still open');
+  if(open>1) bad.push(ruleWord(k)+' has '+open+' versions still open');
 
   var nums=v.map(function(x){return parseInt(x.version,10);}).filter(function(x){return x>0;}).sort(function(a,b){return a-b;});
-  if(nums.length!==v.length) bad.push(k+' has a version with no number - the sequence cannot be checked');
+  if(nums.length!==v.length) bad.push(ruleWord(k)+': a version has no number');
   else{
-   if(nums[0]!==1) bad.push(k+' starts at v'+nums[0]+', not v1 - an earlier version was destroyed, not superseded');
+   if(nums[0]!==1) bad.push(ruleWord(k)+' starts at v'+nums[0]+', not v1 - an earlier version was destroyed, not superseded');
    for(var j=1;j<nums.length;j++){
-    if(nums[j]===nums[j-1]) bad.push(k+' has two rows numbered v'+nums[j]);
-    else if(nums[j]!==nums[j-1]+1) bad.push(k+' jumps v'+nums[j-1]+' to v'+nums[j]+' - a version was destroyed');
+    if(nums[j]===nums[j-1]) bad.push(ruleWord(k)+' has two rows numbered v'+nums[j]);
+    else if(nums[j]!==nums[j-1]+1) bad.push(ruleWord(k)+' jumps v'+nums[j-1]+' to v'+nums[j]+' - a version was destroyed');
    }
   }
  });
@@ -2327,7 +2331,7 @@ function checks(){
      +lc.slice(0,5).map(function(x){ return (nameOf(x.dam)||x.dam)+' litter '+x.n+' of '+x.max+' allowed ('+dmy(litDob(x.litter))+')'; }).join(', ')+(lc.length>5?' …':'')
      :'no bitch is over your most litters'});
  out.push({k:'breeding rules',ok:!unset.length,
-   msg:unset.length? unset.length+' of 3 not set yet: '+unset.join(', ')+'. Set them on Compliance.':'all 3 set; litters and matings are checked against the version in force on their own date'});
+   msg:unset.length? unset.length+' of 3 not set yet: '+unset.join(', ')+'. Set them on Compliance.':'All 3 set.'});
 
  var rl=roomAudit(todayISO());
  out.push({k:'room limits',ok:!rl.over.length&&!rl.unknown.length,rooms:rl.over.concat(rl.unknown).map(function(x){ return {id:x.areaId,label:x.label}; }),   /* each room named opens the room */
@@ -2352,7 +2356,6 @@ function checks(){
    var f=String(r.from_date||'').slice(0,10), t=String(r.to_date||'').slice(0,10);
    return String(r.time_zone||'').trim() && (!tzTen||!r.tenant_id||r.tenant_id===tzTen) && (!f||f<=tzDay) && (!t||t>=tzDay); })[0];
  out.push({k:'time zone',ok:!!tz,msg:tz?String(tz.time_zone).trim():'Time zone not set'});
- out.push({k:'saving',ok:true,msg:'A valid staff code saves through the save script, which checks the code and records who saved.'});
  return out;
 }
 function strip(){
@@ -2741,14 +2744,20 @@ function tempsCard(){
 /* foundation: checks (every data check as a ✓ / ✗ line; a check with a list to open has one Show button) */
 // A failed data check is broken: its count is the black badge (../toolkit.js DashKit.count), read out as "N failed".
 function ckId(k){ return 'ck-'+String(k).replace(/[^a-z0-9]+/gi,'-').toLowerCase(); }
-function checksCard(){
- var all=checks(), bad=all.filter(function(x){return !x.ok;}).length;
- return '<section class="mcard" id="checksCard" style="--hc:var(--ljr-6-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-check"/></svg>Data checks'+cntPill(bad,bad?DashKit.count.cls(bad,'failed').trim():'ok')+(bad?'<span class="sr"> failed</span>':'')+'</h3>'
-  +all.map(function(x){
+/* Checks of the records themselves (tables read, links, date formats, the sheet's heading row): a pass is a side note, so
+   it sits in Details at the bottom (4 Dec 2026, the owner: side notes last). A failure stays in the list: it needs a fix. */
+var CHECK_TECH={tables:1,joins:1,dates:1,'room temps sheet':1};
+var ckRow=function(x){
    /* skip: a rule check with no rule set is not run, so it shows a grey dash, never a green tick (17 Nov 2026) */
    return '<div id="'+ckId(x.k)+'" class="mrow ckrow'+(x.wait?' wait':x.skip?' notrun':x.ok?' ok':' bad')+'"'+(x.list?' data-open-row':'')+'><span class="mk'+(x.skip?' notrun':x.ok?'':' bad')+'" aria-hidden="true">'+(x.wait?'\u2026':x.skip?'\u2013':x.ok?'✓':'✗')+'</span>'
     +'<span class="t">'+esc(CHECKNAME[x.k]||capFirst(x.k))+'<span class="sr">'+(x.wait?' checking':x.skip?' not checked':x.ok?' passes':' fails')+'</span><small>'+esc(x.msg)+'</small>'+(x.fix&&!x.ok?'<small class="help">'+esc(x.fix)+'</small>':'')+(x.rooms&&x.rooms.length&&!x.ok?'<small class="help" data-ck-rooms>Open: '+x.rooms.slice(0,5).map(function(r){ return roomLink(r.id,r.label); }).join(', ')+'</small>':'')+'</span>'
-    +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show the dogs: '+esc(CHECKNAME[x.k]||x.k)+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; }).join('')
+    +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show the dogs: '+esc(CHECKNAME[x.k]||x.k)+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; };
+function checksCard(){
+ var all0=checks(), bad=all0.filter(function(x){return !x.ok;}).length;
+ var tech=all0.filter(function(x){ return CHECK_TECH[x.k]&&x.ok&&!x.wait; }), all=all0.filter(function(x){ return tech.indexOf(x)<0; });
+ return '<section class="mcard" id="checksCard" style="--hc:var(--ljr-6-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-check"/></svg>Data checks'+cntPill(bad,bad?DashKit.count.cls(bad,'failed').trim():'ok')+(bad?'<span class="sr"> failed</span>':'')+'</h3>'
+  +all.map(ckRow).join('')
+  +(tech.length?'<details class="ck-more" data-meta><summary>Details</summary>'+tech.map(ckRow).join('')+'</details>':'')
   +'</section>';
 }
 
@@ -8243,7 +8252,7 @@ function compTempsHtml(){
  var li=function(x,extra){ return '<li data-day="'+esc(x.day)+'"><b>'+roomLink(x.area,x.label)+'</b> '+(x.th?esc(x.th)+' ':'')+esc(dmyShort(x.day))+' '+(x.slot==='pm'?'evening':'morning')+' \u2014 '+esc((x.min||'?')+'\u2013'+(x.max||'?'))+' \u00b0C, '+esc(word[x.st]||x.st)+(x.from&&x.from.length?'<span class="mut" data-from> \u2014 from '+esc(x.from.join(', '))+'</span>':'')+(extra||'')+'</li>'; };
  if(!c.win.set) return compFold('compTemps','temps','Room temperatures','<p class="mut" data-window="unset" id="tempsUnset"><span class="pill w">not set</span> Days Compliance looks back \u00b7 <a href="#/compliance" data-change-window="compliance.look_back_days">set it</a>. Readings are not checked here until it is set.</p>'
   +'<p><a href="#/round">Open The round</a> \u00b7 <a href="./history.html">Temperature history</a> \u00b7 <a href="./history.html#report">Month report (PDF)</a></p>');
- return compFold('compTemps','temps','Room temperatures'+cntPill(n),'<p class="mut" data-window="'+c.win.n+'">Last '+c.win.n+' days'+(c.win.set&&c.win.src?' ('+esc(c.win.src)+')':'')+' \u00b7 <a href="#/compliance" data-change-window="compliance.look_back_days">change</a>. A reading in a room marked empty is flagged but never counted.</p>'
+ return compFold('compTemps','temps','Room temperatures'+cntPill(n),'<p class="mut" data-window="'+c.win.n+'">Last '+c.win.n+' days \u00b7 <a href="#/compliance" data-change-window="compliance.look_back_days">change</a></p>'
   +'<ul class="ctemps">'
   +'<li data-k="ok"><span class="pill ok">'+c.ok+'</span> in range or covered</li>'
   +'<li data-k="empty">'+jumpPill('w',c.empty.length,'#compTemps [data-k=empty] .ctl','in an empty room')+' in an empty room, not counted'+(c.empty.length?'<ul class="ctl">'+c.empty.map(function(x){ return li(x,' \u2014 Room empty'); }).join('')+'</ul>':'')+'</li>'
@@ -8296,8 +8305,8 @@ function compPhotosHtml(){
  var P=window.BLDPhotoReview; if(!P) return '';
  var list=P.items(prOpts()), su=P.setUp(T['BLD-breeding_rule.csv'],todayISO()), owner=!!sinkGoogle()&&su.ready, n=list.filter(function(x){ return x.state==='unchecked'||x.state==='checked'; }).length;
  return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),'<p class="mut help">Photos kept with a reading. An inspector sees a photo only after the reading is confirmed as matching it and you approve it. Withdraw stops it showing from then on.</p>'
-  +(su.ready?'':'<p id="prSetup"><span class="pill w">not set up</span> The two photo settings (reading matches photo, shown to inspector) are not added yet. Until then no photo can be checked or shown.</p>')
-  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut" data-pr-empty>No kept photos yet. A photo taken with a reading on The round is kept here. <a class="cb" href="#/round">Open The round</a></p>'));
+  +(su.ready?'':'<p id="prSetup">Photo checks are off. <a href="#/admin">Turn them on in Settings</a>.</p>')
+  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut" data-pr-empty>No photos yet. <a class="cb" href="#/round">Open The round</a></p>'));
 }
 function prLinkAdd(x,role){ return sinkSend({action:'link_add',fields:{from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),source:'CD Hub, Temperature photos'},request_id:sinkRid()}).then(function(k){
  if(!(k&&k.ok&&k.result&&k.result.status==='saved')) return {ok:false,msg:sinkMsg(k||{})};
@@ -8778,12 +8787,12 @@ function pageCompliance(){
  lg.forEach(function(x){ probs.push({who:x.dam,t:'Litters too close: '+(x.days===0?'same day':x.days+' days apart'),s:litName(x.prev)+' ('+dmy(litDob(x.prev))+') → '+litName(x.next)+' ('+dmy(litDob(x.next))+'). Your rule: '+x.months+' months.'}); });
  da.forEach(function(x){ probs.push({who:x.dam,t:'Mated too young',s:'Mated '+dmy(x.on)+(x.est?' (estimated from the litter, no mating row)':'')+', born '+dmy(x.dob)+'. Your rule: '+x.months+' months.'}); });
  lc.forEach(function(x){ probs.push({who:x.dam,t:'Too many litters',s:'Litter '+x.n+' ('+litName(x.litter)+', '+dmy(litDob(x.litter))+'). Your rule: '+x.max+'.'}); });
- var h='<h2>Compliance</h2><p class="sub help">Data checks, breeding rules and room limits.</p>'+compAsOfHtml();
+ var h='<h2>Compliance</h2><p class="sub help">Data checks, breeding rules and room limits.</p>';
  h+=jobCalHtml();
  var asAt=/^\d{4}-\d{2}-\d{2}$/.test(COMP.asAt)&&COMP.asAt<=today?COMP.asAt:today, past=asAt!==today;
  h+='<div class="frow" id="asAtRow"><label for="compAsAt">What was true on</label> <input id="compAsAt" type="date" max="'+today+'" value="'+asAt+'">'
   +(past?' <button type="button" class="btn" id="compAsAtToday">Back to today</button>':'')+'</div>'
-  +(past?'<p class="mut" id="asAtNote">Showing '+esc(dmy(asAt))+'. Worked out from dated rows as they are now; no verdicts are stored yet, so a row corrected later changes this answer.</p>':'');
+  +(past?'<p class="mut" id="asAtNote">Showing '+esc(dmy(asAt))+'.</p>':'');
  h+=compUrgentHtml(today)+compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt);
  h+=checksCard()+gapsCardHtml();
  var pb='';
@@ -8809,7 +8818,7 @@ function pageCompliance(){
   +'<input id="brFrom" type="date" value="'+today+'" aria-label="in force from"> '
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
- h+=compRehearsalHtml()+compAccessHtml();
+ h+=compRehearsalHtml()+compAccessHtml()+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
  return h;
 }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
@@ -8860,7 +8869,7 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
      :'<li data-k="soon"><span class="pill w">not set</span> Days ahead that count as due soon \u00b7 <a href="#/compliance" data-change-window="compliance.due_soon_days">set it</a></li>')
    +'<li data-k="none">'+jumpPill('',n.none,'#compState li[data-state=none]','expiry not stated')+' expiry not stated</li>'
    +'<li data-k="late">'+jumpPill('no',n.late,'#compState li[data-state=late]','overdue')+' overdue</li></ul>'
-   +(c.items.length?'<p class="mut">'+n.ok+' of '+c.items.length+' in date ('+Math.round(100*n.ok/c.items.length)+'%). External requirements only; internal checks never count.</p>':'<p class="mut">No requirements listed yet.</p>')
+   +(c.items.length?'<p class="mut">'+n.ok+' of '+c.items.length+' in date ('+Math.round(100*n.ok/c.items.length)+'%).</p>':'<p class="mut">No requirements listed yet.</p>')
    +Object.keys(by).sort().map(function(a){ return '<h4>'+esc(a)+'</h4><ul class="ctl">'+by[a].slice().sort(function(p,q){ return CRED_ORDER[p.state]-CRED_ORDER[q.state]||(p.label<q.label?-1:1); }).map(function(x){
     return '<li data-cred="'+esc(x.id)+'" data-state="'+x.state+'"><b>'+esc(x.label)+'</b> '+(x.state==='ok'?'<span class="pill ok">'+word.ok+'</span>':'<button type="button" class="pill '+pc[x.state]+'" data-renew="'+esc(x.id)+'" aria-label="'+esc((x.missing?'No record':word[x.state])+': '+x.label+', add a renewal')+'">'+(x.missing?'No record':word[x.state])+'</button>')
      +(x.to?' <span class="dpill'+(x.state==='late'?' late':(x.state==='soon'?' soon':''))+'">'+esc(dmyShort(x.to))+'</span>':'')
@@ -9016,7 +9025,7 @@ function bindCompAdd(){
 var REHEARSAL=null;
 function compRehearsalHtml(){ var r=REHEARSAL;
  return compFold('compRehearsal','rehearsal','Rehearsal',r
-  ?'<div id="rhOn"><p><span class="pill w">Rehearsal</span> Nothing is saved. Ending it discards everything: no count, no score, nowhere.</p>'
+  ?'<div id="rhOn"><p><span class="pill w">Rehearsal</span> Nothing is saved.</p>'
    +(r.notes.length?'<ul class="ctl" id="rhList">'+r.notes.map(function(n){ return '<li>'+esc(n)+'</li>'; }).join('')+'</ul>':'')
    +'<div class="frow"><input id="rhNote" type="text" placeholder="practice finding" aria-label="practice finding" style="min-width:14em"> <button type="button" id="rhAdd">Add</button></div>'
    +'<p><button type="button" class="btn" id="rhEnd">End and discard</button></p></div>'
@@ -9030,7 +9039,7 @@ function compAccessHtml(){ var u=ownerPageUrl(), ok=!!u, saving=SINK_RE.test(sin
   '<p class="mut help">Staff and guest codes: see who has one and Revoke it on the owner page.</p>'+(typeof AdminView!=='undefined'&&AdminView.on(T)?'<p><button type="button" class="btn" data-go="admin" data-adm-pre="codes">Codes, inspector and vet: Admin</button></p>':'')
   +(ok?'<p><a class="btn" id="accOpen" href="'+esc(u+'?page=approve')+'" target="_blank" rel="noopener">Open owner page</a></p>'
      :saving?'<p class="mut" id="accOff">Owner page link not set up yet. <a href="#/admin/owner-url">Add it in Settings</a>.</p>'
-     :'<p class="mut" id="accOff">Saving is not set up in this browser yet. Set it up at the top of <a href="#/round">The round</a>.</p>')); }
+     :'<p class="mut" id="accOff">Saving is not set up. <a href="#/round">Set it up on The round</a>.</p>')); }
 function bindRehearsal(){
  var st=document.getElementById('rhStart'), en=document.getElementById('rhEnd'), ad=document.getElementById('rhAdd'), re=function(){ go('compliance',false); };
  if(st) st.addEventListener('click',function(){ REHEARSAL={notes:[]}; re(); });
@@ -9554,7 +9563,7 @@ function goBody(id,push){
  if(id==='items'&&typeof CDItems!=='undefined'&&!main.dataset.itmBound){ main.dataset.itmBound='1'; CDItems.bind(main, itmV); }
  if(id==='items') recThumbsLoad(main);
  if(id==='compliance'&&sub==='compJobs') setTimeout(function(){ var r=document.getElementById('compJobs'), d=r&&r.querySelector('details.compfold'); if(d&&!d.open) d.open=true; if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'start'}); } },0);
- if(id==='compliance'&&/^ck-/.test(sub||'')) setTimeout(function(){ var r=document.getElementById(sub); if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'center'}); } },0);
+ if(id==='compliance'&&/^ck-/.test(sub||'')) setTimeout(function(){ var r=document.getElementById(sub); if(r){ var fd=r.closest('details'); if(fd) fd.open=true; r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'center'}); } },0);
  if(id==='sops'&&sub) setTimeout(function(){ var r=document.querySelector('[data-sop="'+CSS.escape(sub)+'"]'); if(r&&r.scrollIntoView) r.scrollIntoView({block:'start'}); },0);
  if(id==='dogs'){
   if(DOGQ){ var qb=document.getElementById('q'); qb.value=DOGQ; DOGQ=''; setTimeout(function(){ qb.dispatchEvent(new Event('input')); },0); }

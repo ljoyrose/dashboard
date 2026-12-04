@@ -12,6 +12,10 @@
 //         as too wide"); one inside a box that scrolls sideways is fine, and a fixed bar is measured against the screen
 //   dead  a status chip with a count or a flag (3 late, 1 due, missing, not yet, 2 of 5) that is not a button or link and
 //         sits in none: it must open the place to fix it (4 Dec 2026). On where asked ({dead: true}): CD Hub
+//   help  at most one help line (.help, [data-help]) shown per view, 20 words or fewer; no shown sentence names a file, table,
+//         column or script (4 Dec 2026, the owner: "many sentences are not needed, others nonsense"). On where asked ({help: true})
+//   meta  a side note marked data-meta (as-of time, version, source, record checks) sits after the view's first main
+//         content (list, table, form, card) (4 Dec 2026, the owner: "a side note, not top of page"). On where asked ({meta: true})
 // Screen-reader-only text, hidden things and anything scrolled out of view inside a scroll box are skipped. Inline links in a
 // sentence are not tap targets here (they wrap with the text).
 function usabilityInPage(rootSel, opts) {
@@ -174,6 +178,25 @@ function usabilityInPage(rootSel, opts) {
     if (!shown(el)) return;
     add('dead', el, 'a status chip that opens nothing');
   });
+  if (opts && opts.help) {
+    const helps = Array.from(root.querySelectorAll('.help, [data-help]')).filter((e) => shown(e) && (e.innerText || '').trim());
+    if (helps.length > 1) add('help', helps[1], helps.length + ' help lines in one view');
+    helps.forEach((e) => { const n = (e.innerText || '').trim().split(/\s+/).length; if (n > 20) add('help', e, n + ' words'); });
+    const INTERNAL = /\bBLD-|\.csv\b|\bsave script\b|\bcolumns?\b|\b[a-z]+_[a-z_]+\b|\b[a-z]+\.[a-z_]+\.[a-z_<>]+\b/;
+    root.querySelectorAll('p, li, small, .mut, [role="status"]').forEach((e) => {
+      if (!shown(e) || e.closest('table, select, input, textarea, code')) return;
+      const t = (e.innerText || '').trim(); const m = INTERNAL.exec(t);
+      if (m) add('help', e, 'internal word "' + m[0] + '"');
+    });
+  }
+  if (opts && opts.meta) {
+    const MAIN = 'ul, ol, table, form, article, .card, .mcard, details:not([data-meta])';
+    const main = Array.from(root.querySelectorAll(MAIN)).find((e) => shown(e) && !e.closest('[data-meta]') && e.getBoundingClientRect().height > 40);
+    if (main) root.querySelectorAll('[data-meta]').forEach((m) => {
+      if (!shown(m) && !m.matches('details')) return;
+      if (main.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_PRECEDING) add('meta', m, 'above ' + name(main));
+    });
+  }
   // one line per thing (an element can trip several rules: keep the first per rule)
   const seen = new Set();
   return out.filter((o) => { const k = o.rule + '|' + o.el + '|' + o.text + '|' + o.got; if (seen.has(k)) return false; seen.add(k); return true; });
