@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The SOP card dog list was a long column of tick boxes with no Select all, no Clear, no count and no Find, and dogs already done disappeared from it | "SOP dog list: Select all and Clear, a count" (tests/mocked/cdhub-sop-list.spec.js) |
