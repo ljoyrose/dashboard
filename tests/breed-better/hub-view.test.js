@@ -607,14 +607,19 @@ test('set-up rows: a later version of a check ends the one before the day before
   assert.equal(rows[0].to_date, undefined);   // the saved rows are never changed
 });
 
-test('My system: with the switches on and a save address, Add section opens an empty form and Amend her own values; scheme and section only', () => {
+test('My system: with the switches on and a save address, every list has Add, and every row Amend and End (the scheme has no End)', () => {
   const T = pointsTables();
   const v = { T, today: '2026-08-14', esc, canWrite: () => true, saveSetup: () => Promise.resolve(), setupOn: () => true };
   View.setTab('system');
   let html = View.page(v);
   assert.match(html, /data-bb-sys-add="section:s1">Add section</);
   assert.match(html, /data-bb-sys-amend="scheme:s1">Amend</);
-  assert.match(html, /data-bb-sys-add="check:g" disabled title="Not ready yet: comes in the next update\.">/);
+  assert.match(html, /data-bb-sys-add="check:g">Add check</);
+  assert.match(html, /data-bb-sys-add="answer:c">Add answer</);
+  assert.match(html, /data-bb-sys-end="check:c">End</);
+  assert.match(html, /data-bb-sys-end="answer:p">End</);
+  assert.match(html, /data-bb-sys-end="section:g">End</);
+  assert.doesNotMatch(html, /data-bb-sys-end="scheme:/);
   const off = View.page(Object.assign({}, v, { setupOn: () => false }));
   assert.match(off, /data-bb-sys-add="section:s1" disabled title="Saving set-up is not switched on yet\.">/);
   const asking = View.page(Object.assign({}, v, { setupOn: () => null }));

@@ -9191,7 +9191,7 @@ function bbSetupOn(key){
 /* one set-up row through the table save; the saved row is added to the page's copy so My system shows it at once */
 function bbSaveSetup(table,f){
  return sinkPost(table,f).then(function(j){ var r=bbSaved(j), file='BLD-'+table+'.csv';
-  (T[file]=T[file]||[]).push(Object.assign({id:r.id,set_on:r.at||''},f)); }); }
+  (T[file]=T[file]||[]).push(Object.assign({id:r.id,set_on:r.at||''},f)); return r; }); }
 function bbV(){var u=sinkGet(SINK_URL_KEY);return {T:T,today:todayISO(),esc:esc,dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },after:loadDogPhotos,ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
  canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,setupOn:bbSetupOn,saveSetup:bbSaveSetup,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }};}   /* ownerPage: Inspector links (BB More) */
 /* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.

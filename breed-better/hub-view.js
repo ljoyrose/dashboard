@@ -1122,7 +1122,7 @@
   var SETUP_OFF = 'Saving set-up is not switched on yet.';
   /* which table each kind saves to, and whether its form is built yet (scheme and section: F1; check and answer: next) */
   var SETUP_TABLE = { scheme: 'score_scheme', section: 'score_band', check: 'score_criterion', answer: 'score_point' };
-  var SETUP_FORM = { scheme: 1, section: 1 };
+  var SETUP_FORM = { scheme: 1, section: 1, check: 1, answer: 1 };
   /** '' when this kind can be saved now, else the plain reason it cannot. Asks the save script's switch (v.setupOn). */
   function setupWhy(v, what) {
     if (typeof v.setupOn === 'function' && !(v.canWrite && v.canWrite())) return NOSAVE;
@@ -1144,12 +1144,13 @@
       + msgHtml('sys:' + what + ':' + parent) + '</div>';
   }
   function setupAmend(v, what, id) {
-    return setupBtn(v, 'data-bb-sys-amend', v.esc(what + ':' + id), 'Amend', what);
+    return '<span class="bb-sys-btns">' + setupBtn(v, 'data-bb-sys-amend', v.esc(what + ':' + id), 'Amend', what)
+      + (what === 'scheme' ? '' : ' ' + setupBtn(v, 'data-bb-sys-end', v.esc(what + ':' + id), 'End', what)) + '</span>';
   }
   /** The open Amend form for this row, if any. */
   function setupAmendForm(v, what, row) {
     var open = state.sys && !state.sys.add && state.sys.what === what && state.sys.at === t(row.id);
-    return (open ? setupForm(v, what, row, '') : '') + msgHtml('sys:' + what + ':' + t(row.id));
+    return (open ? (state.sys.end ? endForm(v, what, row) : setupForm(v, what, row, '')) : '') + msgHtml('sys:' + what + ':' + t(row.id));
   }
 
   /* ---- The set-up forms (F1: scheme and section). Empty boxes on Add; on Amend, her own values as saved. Choices have
@@ -1163,6 +1164,99 @@
     return '<label class="bb-lab">' + v.esc(label) + '<input type="' + (type || 'text') + '" name="' + name + '" autocomplete="off"' + (type === 'number' ? ' inputmode="decimal" step="any" min="0"' : '')
       + (required ? ' required' : '') + ' value="' + v.esc(t(had)) + '"></label>';
   }
+  /* ---- Set-up forms, part 2 (4 Dec 2026): checks and answers, and End on sections, checks and answers. A check reads one
+     kind of record; its fields are picked from that record's own columns, never typed. Matches and "applies to" are shown and
+     chosen as "field is value", never as rule code. ---- */
+  var SETUP_FILE = { scheme: 'BLD-score_scheme.csv', section: 'BLD-score_band.csv', check: 'BLD-score_criterion.csv', answer: 'BLD-score_point.csv' };
+  /* the columns each table's save takes, so a fix or an end carries the row's other values unchanged */
+  var SETUP_COLS = {
+    scheme: ['name', 'species_id', 'breed', 'version', 'effective_from', 'status', 'source', 'target_points', 'target_is', 'verdict_words', 'to_date'],
+    section: ['scheme_id', 'key', 'label', 'colour', 'sort_order', 'kind', 'points_in_band', 'icon', 'from_date', 'to_date', 'source'],
+    check: ['scheme_id', 'band_id', 'key', 'label', 'evidence_source', 'subject_field', 'evidence_match', 'answer_field', 'date_field', 'reads', 'applies_to',
+      'valid_months', 'when_missing', 'guidance', 'authority', 'lapsed_affects_verdict', 'due_soon_days', 'age_weight', 'from_date', 'to_date'],
+    answer: ['criterion_id', 'answer_match', 'points', 'gate_outcome', 'note', 'from_date', 'to_date', 'source']
+  };
+  /* the records a check can read: those the score already knows, and any her checks already use */
+  var SETUP_SOURCES = ['judged', 'BLD-health_screen', 'BLD-fit_to_breed', 'BLD-check_log', 'BLD-litter', 'BLD-subject_status', 'BLD-dna_result', 'BLD-weight', 'BLD-vaccination'];
+  var NOT_FIELDS = { id: 1, tenant_id: 1, subject_id: 1, dam_subject_id: 1, sire_subject_id: 1, corrects_id: 1, set_by: 1, set_on: 1, set_at: 1, created_at: 1, updated_at: 1, taken_by: 1, entered_by: 1, entered_at: 1 };
+  function rowById(v, what, id) { return ((v.T[SETUP_FILE[what]]) || []).filter(function (x) { return t(x.id) === t(id); })[0] || null; }
+  function schemeStart(v, schemeId) { var s0 = rowById(v, 'scheme', schemeId); return (s0 && t(s0.effective_from)) || ''; }
+  function sourceWords(src) { return src === 'judged' ? 'Judged by me' : tableWords(t(src).replace(/\.csv$/, '')); }
+  function sourceList(v) {
+    var have = {}; (v.T['BLD-score_criterion.csv'] || []).forEach(function (c) { if (t(c.evidence_source)) have[t(c.evidence_source)] = 1; });
+    return SETUP_SOURCES.concat(Object.keys(have).filter(function (k) { return SETUP_SOURCES.indexOf(k) < 0; }));
+  }
+  /** The columns of one record type, from its rows (a record type with no rows has none to offer yet). */
+  function sourceFields(v, src) {
+    if (!src || src === 'judged') return [];
+    var rows = v.T[src + '.csv'] || [], seen = {}, out = [];
+    rows.slice(0, 200).forEach(function (r) { Object.keys(r).forEach(function (k) { if (!seen[k] && !NOT_FIELDS[k] && !/^_/.test(k)) { seen[k] = 1; out.push(k); } }); });
+    return out;
+  }
+  function subjectFieldOf(v, src) {
+    var r = (v.T[src + '.csv'] || [])[0] || {};
+    return Object.prototype.hasOwnProperty.call(r, 'subject_id') ? 'subject_id' : (Object.prototype.hasOwnProperty.call(r, 'dam_subject_id') ? 'dam_subject_id' : 'subject_id');
+  }
+  function pairsOf(spec) { return t(spec).split(';').map(t).filter(Boolean).map(function (p) { var i = p.indexOf('='); return i > 0 ? [t(p.slice(0, i)), t(p.slice(i + 1))] : ['', p]; }); }
+  function fieldSelect(v, name, label, fields, had) {
+    var opts = fields.slice(); if (t(had) && opts.indexOf(t(had)) < 0) opts.push(t(had));
+    return '<label class="bb-lab">' + v.esc(label) + '<select name="' + name + '" data-bb-sys-fields="1"><option value="">Choose</option>' + opts.map(function (k) {
+      return '<option value="' + v.esc(k) + '"' + (t(had) === k ? ' selected' : '') + '>' + v.esc(plainWord(k)) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  function pairRows(v, prefix, label, fields, had) {
+    var ps = pairsOf(had); while (ps.length < 2) ps.push(['', '']);
+    return '<fieldset class="bb-sys-pairs"><legend>' + v.esc(label) + '</legend>' + ps.slice(0, 2).map(function (pv, i) {
+      return '<div class="bb-sys-pair">' + fieldSelect(v, prefix + i + 'f', 'Field', fields, pv[0]) + boxHtml(v, prefix + i + 'v', 'is', pv[1]) + '</div>';
+    }).join('') + '</fieldset>';
+  }
+  function howHtml(v) {
+    return optHtml(v, 'how', 'How', [['fix', 'Fix a mistake (past scores change too)'], ['date', 'Change from a date (past scores keep the old rule)']], '', true)
+      + boxHtml(v, 'version_from', 'From (for a change from a date)', '', 'date') + boxHtml(v, 'change_reason', 'Why (for a fix)', '');
+  }
+  /** One answer rule as form parts: kind, words, range. */
+  function answerParts(rule) {
+    var r = t(rule), m;
+    if (r === 'any') return { kind: 'any', words: '', lo: '', hi: '' };
+    if ((m = /^is:(.+)$/.exec(r))) return { kind: 'word', words: m[1], lo: '', hi: '' };
+    if ((m = /^in:(.+)$/.exec(r))) return { kind: 'list', words: m[1].split('|').join(', '), lo: '', hi: '' };
+    if ((m = /^range:(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)$/.exec(r))) return { kind: 'range', words: '', lo: m[1], hi: m[2] };
+    return { kind: '', words: '', lo: '', hi: '' };
+  }
+  function checkForm2(v, r, parent) {
+    var band = r ? rowById(v, 'section', r.band_id) : rowById(v, 'section', parent);
+    var schemeId = t((r && r.scheme_id) || (band && band.scheme_id));
+    var sections = (v.T['BLD-score_band.csv'] || []).filter(function (b) { return t(b.scheme_id) === schemeId && t(b.kind); });
+    var src = t(r && r.evidence_source), fields = sourceFields(v, src);
+    var subjFields = sourceFields(v, 'BLD-subject');
+    var fmap = {}; sourceList(v).forEach(function (k) { fmap[k] = sourceFields(v, k); });
+    return boxHtml(v, 'label', 'Name', r && r.label, 'text', true)
+      + optHtml(v, 'band_id', 'Section', sections.map(function (b) { return [t(b.id), t(b.label) || 'Section']; }), (r && r.band_id) || parent, true)
+      + '<label class="bb-lab">Record it reads<select name="evidence_source" required data-bb-sys-src="1" data-bb-sys-fmap="' + v.esc(JSON.stringify(fmap)) + '"><option value="">Choose</option>'
+      + sourceList(v).map(function (k) { return '<option value="' + v.esc(k) + '"' + (src === k ? ' selected' : '') + '>' + v.esc(sourceWords(k)) + '</option>'; }).join('') + '</select></label>'
+      + fieldSelect(v, 'answer_field', 'Field holding the answer', fields, r && r.answer_field)
+      + fieldSelect(v, 'date_field', 'Field holding the date', fields, r && r.date_field)
+      + pairRows(v, 'm', 'Only records where (optional)', fields, r && r.evidence_match)
+      + optHtml(v, 'reads', 'Which record counts', [['latest', 'The newest'], ['lowest', 'The one scoring lowest'], ['count', 'How many there are']], r && r.reads, false)
+      + optHtml(v, 'when_missing', 'When nothing is recorded', [['unknown', 'Not known yet'], ['zero', 'Counts as zero'], ['skip', 'Leave this check out']], r && r.when_missing, false)
+      + boxHtml(v, 'valid_months', 'Lasts (months, optional)', r && r.valid_months, 'number')
+      + optHtml(v, 'lapsed_affects_verdict', 'When it runs out', [['TRUE', 'Not known until renewed'], ['FALSE', 'Keep the answer, mark it overdue']], r && r.lapsed_affects_verdict, false)
+      + boxHtml(v, 'due_soon_days', 'Warn this many days before (optional)', r && r.due_soon_days, 'number')
+      + pairRows(v, 'a', 'Only animals where (optional)', subjFields, r && r.applies_to)
+      + boxHtml(v, 'guidance', 'Note (optional)', r && r.guidance) + boxHtml(v, 'authority', 'Source (optional)', r && r.authority)
+      + (r ? howHtml(v) : boxHtml(v, 'from_date', 'From', '', 'date', true));
+  }
+  function answerForm2(v, r, parent) {
+    var critId = r ? t(r.criterion_id) : parent, crit = rowById(v, 'check', critId), band = crit && rowById(v, 'section', crit.band_id);
+    var gate = band && t(band.kind) === 'gate', ap = answerParts(r && r.answer_match);
+    return optHtml(v, 'kind', 'Answer', [['word', 'One word'], ['list', 'A list of words'], ['range', 'A number range'], ['any', 'Anything else']], ap.kind, true)
+      + boxHtml(v, 'words', 'Word or words (separate with commas)', ap.words)
+      + boxHtml(v, 'lo', 'From number', ap.lo, 'number') + boxHtml(v, 'hi', 'To number', ap.hi, 'number')
+      + (gate ? optHtml(v, 'gate_outcome', 'Gives', [['pass', words.pass || 'Pass'], ['fail', words.fail || 'Fail'], ['unverified', 'Not decided']], r && r.gate_outcome, true)
+        : boxHtml(v, 'points', 'Points', r && r.points, 'number') + optHtml(v, 'gate_outcome', 'Or (optional)', [['unverified', 'Recorded, cannot be scored yet']], r && r.gate_outcome, false))
+      + boxHtml(v, 'note', 'Note (optional)', r && r.note)
+      + (r ? boxHtml(v, 'change_reason', 'Why the change', '', 'text', true) : '');
+  }
   function setupForm(v, what, row, parent) {
     var r = row || {}, f = '';
     if (what === 'scheme') {
@@ -1171,40 +1265,105 @@
         + optHtml(v, 'status', 'In use', [['active', 'Yes'], ['retired', 'No']], r.status, true)
         + boxHtml(v, 'target_points', 'Target (optional)', r.target_points, 'number')
         + optHtml(v, 'target_is', 'Target counts as', [['points', 'Points'], ['percent', 'Percent of the points the animal can earn']], r.target_is, false);
+      if (row) f += boxHtml(v, 'change_reason', 'Why the change', '', 'text', true);
     } else if (what === 'section') {
       f = boxHtml(v, 'label', 'Name', r.label, 'text', true)
         + optHtml(v, 'kind', 'Kind', [['gate', 'Must pass'], ['points', 'Points'], ['status', 'Shown only']], r.kind, true)
         + boxHtml(v, 'colour', 'Colour (optional)', r.colour) + boxHtml(v, 'sort_order', 'Order (optional)', r.sort_order, 'number')
         + boxHtml(v, 'points_in_band', 'Points in this section (optional)', r.points_in_band, 'number')
-        + (row ? '' : boxHtml(v, 'from_date', 'From', '', 'date', true));
-    }
-    if (row) f += boxHtml(v, 'change_reason', 'Why the change', '', 'text', true);
+        + (row ? boxHtml(v, 'change_reason', 'Why the change', '', 'text', true) : boxHtml(v, 'from_date', 'From', '', 'date', true));
+    } else if (what === 'check') f = checkForm2(v, row, parent);
+    else if (what === 'answer') f = answerForm2(v, row, parent);
     return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(row ? t(row.id) : parent) + '"' + (row ? ' data-bb-sys-fix="1"' : '') + '>'
       + '<h4 class="bb-h4">' + (row ? 'Amend ' : 'Add ') + v.esc(what) + '</h4>' + f
       + '<p class="bb-sys-acts"><button type="submit" class="bb-f">Save</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
       + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
   }
-  /** The fields to send for one form: only what she filled in, plus the row's links (scheme, the row it fixes). */
+  /** End (R5: remove means end): the last day it applies and why. The row stays; past scores still read it. */
+  function endForm(v, what, row) {
+    return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(t(row.id)) + '" data-bb-sys-fix="1" data-bb-sys-ending="1">'
+      + '<h4 class="bb-h4">End ' + v.esc(what) + '</h4>'
+      + boxHtml(v, 'to_date', 'Last day it applies', '', 'date', true) + boxHtml(v, 'end_reason', 'Why it ends', '', 'text', true)
+      + '<p class="bb-sys-acts"><button type="submit" class="bb-f">End</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
+      + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
+  }
+  function keyFrom(label, taken) {
+    var base = t(label).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 36) || 'item', k = base, n = 2;
+    while (taken[k]) k = base + '_' + (n++);
+    return k;
+  }
+  /** The saves for one form: [{ table, fields }] (a change from a date is the new check, then each of its answers again).
+      { error } when something she must fill is missing. */
   function setupFields(v, f) {
-    var what = f.getAttribute('data-bb-sys-form'), at = f.getAttribute('data-bb-sys-at'), fix = f.hasAttribute('data-bb-sys-fix');
-    var out = {};
-    Array.prototype.forEach.call(f.querySelectorAll('input[name],select[name]'), function (el) { var x = t(el.value); if (x) out[el.name] = x; });
-    var T = v.T;
-    if (what === 'section') {
-      if (fix) {
-        var b = (T['BLD-score_band.csv'] || []).filter(function (x) { return t(x.id) === at; })[0] || {};
-        out.scheme_id = t(b.scheme_id); out.key = t(b.key); out.from_date = t(b.from_date) || v.today;
-      } else {
-        out.scheme_id = at;
-        out.key = t(out.label).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'section';
-      }
+    var what = f.getAttribute('data-bb-sys-form'), at = f.getAttribute('data-bb-sys-at'), fix = f.hasAttribute('data-bb-sys-fix'), end = f.hasAttribute('data-bb-sys-ending');
+    var form = {};
+    Array.prototype.forEach.call(f.querySelectorAll('input[name],select[name]'), function (el) { var x = t(el.value); if (x) form[el.name] = x; });
+    var T = v.T, cur = fix ? rowById(v, what, at) : null, out = {};
+    var keep = function () { SETUP_COLS[what].forEach(function (k) { if (cur && t(cur[k])) out[k] = t(cur[k]); }); };
+    var res = { what: what, at: at, saves: [] };
+    function startOf(row) {
+      if (what === 'scheme') return t(row.effective_from);
+      if (what === 'section') return t(row.from_date) || schemeStart(v, row.scheme_id);
+      if (what === 'check') return t(row.from_date) || schemeStart(v, row.scheme_id);
+      var c = rowById(v, 'check', row.criterion_id); return t(row.from_date) || (c && (t(c.from_date) || schemeStart(v, c.scheme_id))) || '';
     }
-    if (what === 'scheme' && fix) {
-      var s0 = (T['BLD-score_scheme.csv'] || []).filter(function (x) { return t(x.id) === at; })[0] || {};
-      ['species_id', 'version', 'source', 'verdict_words'].forEach(function (k) { if (t(s0[k]) && !out[k]) out[k] = t(s0[k]); });
+    if (end) {
+      keep(); out.to_date = form.to_date || ''; out.end_reason = form.end_reason || ''; out.change_reason = form.end_reason || '';
+      if (what === 'section') out.from_date = startOf(cur); else if (what === 'check' || what === 'answer') out.from_date = startOf(cur);
+      if (!out.to_date || !out.end_reason) return { error: 'Give the last day and why it ends.' };
+      out.corrects_id = (state.sys && state.sys.fixId) || at;
+      res.saves.push({ table: SETUP_TABLE[what], fields: out });
+      return res;
+    }
+    if (what === 'scheme' || what === 'section') {
+      Object.keys(form).forEach(function (k) { out[k] = form[k]; });
+      if (what === 'section') {
+        if (fix) { out.scheme_id = t(cur.scheme_id); out.key = t(cur.key); out.from_date = startOf(cur); }
+        else { out.scheme_id = at; var tk = {}; (T['BLD-score_band.csv'] || []).forEach(function (b) { tk[t(b.key)] = 1; }); out.key = keyFrom(out.label, tk); }
+      }
+      if (what === 'scheme' && fix) ['species_id', 'version', 'source', 'verdict_words'].forEach(function (k) { if (t(cur[k]) && !out[k]) out[k] = t(cur[k]); });
+    } else if (what === 'check') {
+      if (fix) keep();
+      ['label', 'band_id', 'evidence_source', 'answer_field', 'date_field', 'reads', 'when_missing', 'valid_months', 'lapsed_affects_verdict', 'due_soon_days', 'guidance', 'authority']
+        .forEach(function (k) { if (form[k]) out[k] = form[k]; else delete out[k]; });
+      var band = rowById(v, 'section', out.band_id);
+      out.scheme_id = t(band && band.scheme_id) || t(cur && cur.scheme_id);
+      var pairs = function (p) { return [0, 1].map(function (i) { return form[p + i + 'f'] && form[p + i + 'v'] ? form[p + i + 'f'] + '=' + form[p + i + 'v'] : ''; }).filter(Boolean).join(';'); };
+      var m = pairs('m'), a = pairs('a');
+      if (m) out.evidence_match = m; else delete out.evidence_match;
+      if (a) out.applies_to = a; else delete out.applies_to;
+      if (out.evidence_source && out.evidence_source !== 'judged') out.subject_field = t(cur && cur.subject_field) || subjectFieldOf(v, out.evidence_source);
+      else delete out.subject_field;
+      if (!fix) {
+        var taken = {}; (T['BLD-score_criterion.csv'] || []).forEach(function (c) { if (t(c.scheme_id) === out.scheme_id) taken[t(c.key)] = 1; });
+        out.key = keyFrom(out.label, taken); out.from_date = form.from_date || '';
+      } else if (form.how === 'date') {
+        if (!form.version_from) return { error: 'Pick the date the change starts.' };
+        if (form.version_from <= startOf(cur)) return { error: 'The change must start after ' + day(startOf(cur)) + '.' };
+        delete out.corrects_id; delete out.to_date; out.from_date = form.version_from;
+        res.saves.push({ table: SETUP_TABLE[what], fields: out, copyAnswersFrom: t(cur.id) });
+        return res;
+      } else {
+        if (form.how !== 'fix') return { error: 'Choose how: fix a mistake, or change from a date.' };
+        if (!form.change_reason) return { error: 'Say why, for a fix.' };
+        out.from_date = startOf(cur); out.change_reason = form.change_reason;
+      }
+    } else if (what === 'answer') {
+      if (fix) keep();
+      var kind = form.kind, wds = t(form.words).split(',').map(t).filter(Boolean);
+      if (kind === 'any') out.answer_match = 'any';
+      else if (kind === 'word' && wds.length) out.answer_match = 'is:' + wds.join(' ');
+      else if (kind === 'list' && wds.length) out.answer_match = 'in:' + wds.join('|');
+      else if (kind === 'range' && form.lo !== undefined && form.hi !== undefined && t(form.lo) !== '' && t(form.hi) !== '') out.answer_match = 'range:' + form.lo + '-' + form.hi;
+      else return { error: 'Give the answer: the word or words, or both numbers.' };
+      ['points', 'gate_outcome', 'note'].forEach(function (k) { if (form[k]) out[k] = form[k]; else delete out[k]; });
+      out.criterion_id = fix ? t(cur.criterion_id) : at;
+      out.from_date = fix ? startOf(cur) : startOf({ criterion_id: at });
+      if (fix) { if (!form.change_reason) return { error: 'Say why the change.' }; out.change_reason = form.change_reason; }
     }
     if (fix) out.corrects_id = (state.sys && state.sys.fixId) || at;
-    return { table: SETUP_TABLE[what], fields: out, what: what, at: at };
+    res.saves.push({ table: SETUP_TABLE[what], fields: out });
+    return res;
   }
 
   /** The rules in force today: sections, checks, must pass, answers and points, target, and where each rule came from. */
@@ -1227,10 +1386,11 @@
               + '<div class="bb-sys-row">' + setupAmend(v, 'section', b.id) + '</div>' + setupAmendForm(v, 'section', b)
               + cs.map(function (x) {
                 var rows = pts.filter(function (p) { return p.criterion_id === x.id && Score.inForce(p, today); });
+                var bits = [t(x.from_date) ? 'Since ' + day(t(x.from_date)) : '', t(x.to_date) ? 'Ends ' + day(t(x.to_date)) : '', t(x.valid_months) ? 'Lasts ' + esc(x.valid_months) + ' months' : '', t(x.authority) ? esc(x.authority) : ''].filter(Boolean);
                 return '<div class="bb-line" data-bb-sys-check="' + esc(x.id) + '"><span class="bb-l">' + (t(b.kind) === 'gate' ? star() : '') + esc(x.label) + '</span>' + setupAmend(v, 'check', x.id)
-                  + '<span class="bb-why">' + (t(x.valid_months) ? 'Lasts ' + esc(x.valid_months) + ' months' : '') + (t(x.authority) ? (t(x.valid_months) ? ' · ' : '') + esc(x.authority) : '') + '</span>'
+                  + '<span class="bb-why">' + bits.join(' · ') + '</span>' + setupAmendForm(v, 'check', x)
                   + '<ul class="bb-sys-ans">' + rows.map(function (p) {
-                    return '<li data-bb-sys-answer="' + esc(p.id) + '"><span>' + esc(sentence(plainRule(p.answer_match, rows.length > 1))) + ': ' + esc(plainGives(p)) + '</span> ' + setupAmend(v, 'answer', p.id) + '</li>';
+                    return '<li data-bb-sys-answer="' + esc(p.id) + '"><span>' + esc(sentence(plainRule(p.answer_match, rows.length > 1))) + ': ' + esc(plainGives(p)) + '</span> ' + setupAmend(v, 'answer', p.id) + setupAmendForm(v, 'answer', p) + '</li>';
                   }).join('') + '</ul>'
                   + setupAdd(v, 'answer', x.id) + '</div>';
               }).join('') + setupAdd(v, 'check', b.id) + '</details>';
@@ -1346,7 +1506,7 @@
     '.bb-mk{display:inline-flex;width:16px}.bb-prove{flex:1 1 100%;padding-left:24px;font-size:var(--fs-small);color:var(--ink)}',
     '.bb-showdone>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;color:var(--muted);font-size:var(--fs-small);border-top:1px solid var(--line)}',
     '.bb-src{min-height:24px;padding:0 8px;font-size:var(--fs-small);color:var(--ink)}@media (max-width:544px){.bb-src{min-height:44px}}',
-    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bb-sys-form{flex:1 1 100%}.bb-sys-acts{display:flex;gap:8px;flex-wrap:wrap}',
+    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bb-sys-form{flex:1 1 100%}.bb-sys-pairs{border:1px solid var(--line);border-radius:var(--radius);padding:8px;margin:8px 0}.bb-sys-pair{display:flex;flex-wrap:wrap;gap:8px}.bb-sys-btns{display:inline-flex;gap:8px;flex-wrap:nowrap}.bb-sys-ans li{flex-wrap:wrap}.bb-sys-acts{display:flex;gap:8px;flex-wrap:wrap}',
     '.bb-chip{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;margin-top:4px}',
     '.bb-h{margin:0 0 4px;font-weight:600}.bb-h4{margin:16px 0 8px;font-size:var(--fs-body);font-weight:600;display:flex;gap:8px;align-items:center}',
     '.bb-edit{display:flex;flex-direction:column;gap:8px;align-items:flex-start}',
@@ -1624,14 +1784,35 @@
   function setupSubmit(f) {
     var v = last, msg = f.querySelector('[data-bb-sys-msg]');
     function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
-    var p = setupFields(v, f), why = setupWhy(v, p.what);
+    var p = setupFields(v, f), why = setupWhy(v, p.what || f.getAttribute('data-bb-sys-form'));
     if (why) { say(why, true); return; }
+    if (p.error) { say(p.error, true); return; }
     var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
     say('Saving…');
-    var id = 'sys:' + p.what + ':' + p.at;
-    Promise.resolve(v.saveSetup(p.table, p.fields)).then(function () {
+    var id = 'sys:' + p.what + ':' + p.at, done = 0;
+    /* one save after another; a change from a date saves the new check, then each of its answers again under the new check */
+    var chain = Promise.resolve();
+    p.saves.forEach(function (sv) {
+      chain = chain.then(function () {
+        return Promise.resolve(v.saveSetup(sv.table, sv.fields)).then(function (r) {
+          done++;
+          if (!sv.copyAnswersFrom) return null;
+          var newId = r && r.id;
+          if (!newId) throw new Error('The check was saved, but its answers could not be copied. Add them again under the new version.');
+          var answers = ((v.T['BLD-score_point.csv']) || []).filter(function (a) { return t(a.criterion_id) === sv.copyAnswersFrom && Score.inForce(a, sv.fields.from_date); });
+          return answers.reduce(function (c2, a) {
+            return c2.then(function () {
+              var fa = {}; SETUP_COLS.answer.forEach(function (k) { if (t(a[k])) fa[k] = t(a[k]); });
+              fa.criterion_id = newId; fa.from_date = sv.fields.from_date; delete fa.to_date;
+              return v.saveSetup('score_point', fa);
+            });
+          }, Promise.resolve());
+        });
+      });
+    });
+    chain.then(function () {
       state.sys = null; enrolMsg[id] = { ok: true, text: 'Saved ' + hhmm() }; setupMemo = null; refresh();
-    }, function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); });
+    }, function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); if (done) { setupMemo = null; } });
   }
   function ftbSubmit(f) {
     var v = last, msg = f.querySelector('[data-bb-edit-msg]');
@@ -1828,6 +2009,14 @@
       if (el.hasAttribute('data-bb-sort')) { state.sort = el.value; redrawRows(); }
       if (el.hasAttribute('data-bb-calc-test')) { state.calc = { code: el.value }; redraw(); }
       if (el.hasAttribute('data-bb-evcheck')) { state.evCheck = el.value; redraw(); }
+      if (el.hasAttribute('data-bb-sys-src')) {
+        var fmap = {}; try { fmap = JSON.parse(el.getAttribute('data-bb-sys-fmap') || '{}'); } catch (x) { fmap = {}; }
+        var flds = fmap[el.value] || [], frm = el.form;
+        Array.prototype.forEach.call(frm ? frm.querySelectorAll('select[data-bb-sys-fields]') : [], function (sel) {
+          if (/^a\d+f$/.test(sel.name)) return;   /* the "only animals where" fields are the animal's own */
+          sel.innerHTML = '<option value="">Choose</option>' + flds.map(function (k) { return '<option value="' + last.esc(k) + '">' + last.esc(plainWord(k)) + '</option>'; }).join('');
+        });
+      }
     });
     /* capture, so the state is set before the hub's own click handler changes the address and draws the page */
     document.addEventListener('click', function (e) {
@@ -1838,13 +2027,14 @@
         if (hostEl && !hostEl.firstChild) { cb.hidden = true; last.certOffer(hostEl, cb.getAttribute('data-bb-cert-add'), cb.getAttribute('data-bb-cert-id'), function () { memo = null; redraw(); }); }
         return;
       }
-      var sb = e.target.closest && e.target.closest('[data-bb-sys-add],[data-bb-sys-amend],[data-bb-sys-cancel]');
+      var sb = e.target.closest && e.target.closest('[data-bb-sys-add],[data-bb-sys-amend],[data-bb-sys-end],[data-bb-sys-cancel]');
       if (sb && !sb.disabled && last) {
         e.preventDefault(); e.stopPropagation();
         if (sb.hasAttribute('data-bb-sys-cancel')) state.sys = null;
         else {
-          var add = sb.hasAttribute('data-bb-sys-add'), val = sb.getAttribute(add ? 'data-bb-sys-add' : 'data-bb-sys-amend'), at = val.indexOf(':');
-          state.sys = { what: val.slice(0, at), at: val.slice(at + 1), add: add };
+          var add = sb.hasAttribute('data-bb-sys-add'), ending = sb.hasAttribute('data-bb-sys-end');
+          var val = sb.getAttribute(add ? 'data-bb-sys-add' : ending ? 'data-bb-sys-end' : 'data-bb-sys-amend'), at = val.indexOf(':');
+          state.sys = { what: val.slice(0, at), at: val.slice(at + 1), add: add, end: ending };
           if (!add) state.sys.fixId = fixTarget(last, state.sys.what, state.sys.at);
         }
         redraw();

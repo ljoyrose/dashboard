@@ -78,3 +78,76 @@ test('with the switches off, Add and Amend cannot be pressed and say why', async
   await expect(root.locator('[data-bb-sys-amend="scheme:s-test"]')).toBeDisabled();
   expect(sent).toHaveLength(0);
 });
+
+test('Add check picks the record and its fields from lists, and saves one row with the match as field is value @regression @live', async ({ page }) => {
+  const sent = [];
+  const root = await open(page, true, sent);
+  await root.locator('details[data-bb-band="sys-b-health"] summary').click();
+  await root.locator('[data-bb-sys-add="check:b-health"]').click();
+  const form = root.locator('form[data-bb-sys-form="check"]');
+  await expect(form.locator('input[name="label"]')).toHaveValue('');
+  await expect(form.locator('select[name="reads"]')).toHaveValue('');
+  await expect(form.locator('select[name="when_missing"]')).toHaveValue('');
+  await form.locator('input[name="label"]').fill('Pretend eyes');
+  await form.locator('select[name="evidence_source"]').selectOption('BLD-health_screen');
+  await expect(form.locator('select[name="answer_field"] option')).toContainText(['Choose', 'test', 'grade', 'tested on']);
+  await form.locator('select[name="answer_field"]').selectOption('grade');
+  await form.locator('select[name="date_field"]').selectOption('tested_on');
+  await form.locator('select[name="m0f"]').selectOption('test');
+  await form.locator('input[name="m0v"]').fill('eyes');
+  await form.locator('select[name="reads"]').selectOption('latest');
+  await form.locator('select[name="when_missing"]').selectOption('unknown');
+  await form.locator('input[name="from_date"]').fill('2026-12-04');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].table).toBe('score_criterion');
+  expect(sent[0].fields).toEqual({ label: 'Pretend eyes', band_id: 'b-health', evidence_source: 'BLD-health_screen', answer_field: 'grade', date_field: 'tested_on',
+    reads: 'latest', when_missing: 'unknown', scheme_id: 's-test', evidence_match: 'test=eyes', subject_field: 'subject_id', key: 'pretend_eyes', from_date: '2026-12-04' });
+});
+
+test('Add answer saves a list of words as one rule, and the list reads in plain words', async ({ page }) => {
+  const sent = [];
+  const root = await open(page, true, sent);
+  await root.locator('details[data-bb-band="sys-b-health"] summary').click();
+  await root.locator('[data-bb-sys-add="answer:c-hips-pts"]').click();
+  const form = root.locator('form[data-bb-sys-form="answer"]');
+  await form.locator('select[name="kind"]').selectOption('list');
+  await form.locator('input[name="words"]').fill('Fair, Borderline');
+  await form.locator('input[name="points"]').fill('5');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ table: 'score_point', fields: { criterion_id: 'c-hips-pts', answer_match: 'in:Fair|Borderline', points: '5', from_date: '2026-01-01' } });
+  await expect(root.locator('[data-bb-sys-check="c-hips-pts"]')).toContainText('Fair or Borderline: 5 points');
+});
+
+test('Amend a check, change from a date: a new version is saved, then each of its answers again under it', async ({ page }) => {
+  const sent = [];
+  const root = await open(page, true, sent);
+  await root.locator('details[data-bb-band="sys-b-health"] summary').click();
+  await root.locator('[data-bb-sys-amend="check:c-hips-pts"]').click();
+  const form = root.locator('form[data-bb-sys-form="check"]');
+  await expect(form.locator('input[name="label"]')).toHaveValue('Hips grade');
+  await form.locator('input[name="label"]').fill('Hips grade, new wording');
+  await form.locator('select[name="how"]').selectOption('date');
+  await form.locator('input[name="version_from"]').fill('2026-12-10');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent.length).toBeGreaterThan(1);
+  expect(sent[0].table).toBe('score_criterion');
+  expect(sent[0].fields).toMatchObject({ key: 'hips_pts', label: 'Hips grade, new wording', from_date: '2026-12-10', evidence_match: 'test=hips' });
+  expect(sent[0].fields.corrects_id).toBeUndefined();
+  const answers = sent.slice(1);
+  expect(answers.every((b) => b.table === 'score_point' && b.fields.criterion_id === 'scx-1' && b.fields.from_date === '2026-12-10')).toBe(true);
+});
+
+test('End a section asks for its last day and why, and saves an end row naming it', async ({ page }) => {
+  const sent = [];
+  const root = await open(page, true, sent);
+  await root.locator('details[data-bb-band="sys-b-health"] summary').click();
+  await root.locator('[data-bb-sys-end="section:b-health"]').click();
+  const form = root.locator('form[data-bb-sys-ending]');
+  await form.locator('input[name="to_date"]').fill('2026-12-31');
+  await form.locator('input[name="end_reason"]').fill('no longer scored');
+  await form.getByRole('button', { name: 'End' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ table: 'score_band', fields: { corrects_id: 'b-health', to_date: '2026-12-31', end_reason: 'no longer scored', change_reason: 'no longer scored', scheme_id: 's-test', key: 'health', label: 'Health' } });
+});
