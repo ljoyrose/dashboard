@@ -251,6 +251,7 @@ function sinkPrefetch_(spec, req, nowMs) {
     // 3 Dec 2026 (live 15:28: a check save spent 13.4 s here and the named reads added up to 3.9 s): each part is timed.
     var step = function (name) { var n = Date.now(); timing_(name, n - tStep); tStep = n; };
     if (spec.key === 'check_log') {
+      store_cachePrefetchFor_([TABLES.check_type.file, 'BLD-check_setting.csv'].concat(TABLES.check_field ? [TABLES.check_field.file] : []), [], tenant);   // their remembered copies in one trip
       store_readSetting_(TABLES.check_type.file, false);
       store_readSetting_('BLD-check_setting.csv', false);
       if (TABLES.check_field) store_readSetting_(TABLES.check_field.file, false);
@@ -662,7 +663,13 @@ function lateSlot_(spec, fields, nowMs) {
 /** Could a row above the last rows be inside the repeat window? Rows are appended in taken_at order, so only if the
  *  FIRST of the last rows is itself inside it, or its time cannot be read (then the full check runs, as before). */
 function windowReachesTail_(spec, read, nowMs) {
-  var first = (read.records || [])[0], t = first ? Date.parse(first[spec.dupTimeCol]) : NaN;
+  // 4 Dec 2026 (live: every check_log save read the whole id and repeat columns, in_full_cols 10-12 s): 197 of the last
+  // 200 rows had a blank taken_at (an earlier backfill of whole-site taps), so the FIRST tail row never parsed and the
+  // window was taken to reach the tail. A blank time is never a repeat (newestDuplicate_ skips it), and every row above
+  // the tail that has a time was written before the tail's rows that have one. So the oldest tail row WITH a time
+  // decides; a tail with no time at all still reads everything, as before.
+  var recs = read.records || [], t = NaN;
+  for (var i = 0; i < recs.length && isNaN(t); i++) t = Date.parse(recs[i][spec.dupTimeCol]);
   return isNaN(t) || Math.abs(nowMs - t) < BLD.LIMITS.DUP_WINDOW_MIN * 60000;
 }
 
@@ -785,6 +792,8 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   }
   if (req.action === 'add') {
     var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
+    // a repeat of a setting already in force (dupRepeat): answered as saved, nothing written (4 Dec 2026)
+    if (dup && spec.dupRepeat) return { status: 'saved', table: spec.key, file: spec.file, id: dup.id || '', at: '', who: who.who, repeat: true };
     if (dup) {
       throw err_('DUPLICATE', 'This looks like the same entry as one already saved' + (dup.id ? ' (' + dup.id + ')' : '') +
         '. If that one is wrong, tell the owner.', { duplicate_of: dup.id || '' });

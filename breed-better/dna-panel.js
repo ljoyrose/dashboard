@@ -5,6 +5,7 @@
  * Works the same in the standalone app, the BLD suite and the CD Hub: it only needs the two tables.
  * Grade-to-colour bands for health results (hips, elbows, patella, eyes ...) come from BLD-grade_band rows, never from code:
  * each row names a test, an answer rule (the calculator's forms: is:, in:, range:, any) and a level (good, watch or poor).
+ * A result whose test is not in the marker list is "Not read", never Clear or Carrier: the lab's words alone are not enough.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -38,7 +39,7 @@
   /** Recessive: 1 copy carries, 2 affects. Any dominant or risk-factor mode: 1 copy is enough. From inheritance_mode. */
   function dominant(m) { return /dominant|risk factor/i.test(t(m && m.inheritance_mode)); }
   function kindOf(m, copies) {
-    if (copies === null || copies === undefined) return 'unknown';
+    if (!m || copies === null || copies === undefined) return 'unknown';   // no marker row: no model to read the copies by
     if (copies === 0) return 'clear';
     if (copies === 2 || dominant(m)) return 'affected';
     return 'carrier';
@@ -47,10 +48,10 @@
   function results(T, id) {
     var M = markers(T);
     return (T['BLD-dna_result.csv'] || []).filter(function (r) { return r.subject_id === id; }).map(function (r) {
-      var m = M[t(r.marker_code).toLowerCase()] || null, c = copiesOf(r), k = kindOf(m, c);
+      var m = M[t(r.marker_code).toLowerCase()] || null, c = m ? copiesOf(r) : null, k = kindOf(m, c);
       return {
         code: t(r.marker_code), name: m ? t(m.name) : '', copies: c, kind: k, genotype: t(r.genotype),
-        meaning: m && c !== null ? t(m['copies_' + c]) : t(r.interpretation), mode: m ? t(m.inheritance_mode) : '',
+        meaning: m && c !== null ? t(m['copies_' + c]) : m ? t(r.interpretation) : '', mode: m ? t(m.inheritance_mode) : '',
         rule: m ? t(m.breeding_rule) : '', source: m ? t(m.source) : '', lab: t(r.lab), on: t(r.tested_on), known: !!m
       };
     }).sort(function (a, b) { return RANK[a.kind] - RANK[b.kind] || a.code.localeCompare(b.code); });

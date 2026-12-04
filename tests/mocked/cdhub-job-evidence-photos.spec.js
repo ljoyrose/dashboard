@@ -30,7 +30,7 @@ async function open(page, guard, net) {
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
     if (net.down) return route.abort('failed');
-    const one = (x, i) => ({ request_id: x.request_id, ok: true, result: x.action === 'file_add' ? { id: 'file-' + sent.length + '-' + i } : x.action === 'link_add' ? { id: 'lnk-' + sent.length + '-' + i } : { status: 'saved', id: 'chk-' + sent.length + '-' + i, at: new Date().toISOString(), who: 'Pretend Staff' } });
+    const one = (x, i) => ({ request_id: x.request_id, ok: true, result: x.action === 'file_add' ? { id: 'file-' + sent.length + '-' + i } : x.action === 'link_add' ? { id: 'lnk-' + sent.length + '-' + i } : { status: net.queued ? 'queued' : 'saved', id: 'chk-' + sent.length + '-' + i, pending_id: net.queued ? 'pnd-' + sent.length : undefined, at: new Date().toISOString(), who: 'Pretend Staff' } });
     const body = b.action === 'add_many' ? { ok: true, result: { items: b.items.map(one) } } : one(b, 0);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
@@ -125,4 +125,21 @@ test('Job evidence: the Jobs table Done takes the same photos and joins them to 
   expect(saved.length).toBeGreaterThan(0);
   flat(sent).filter((x) => x.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', role: 'evidence' }));
   await expect(page.locator('[data-job-msg="food_bowls"] [data-ev-done]')).toContainText('2 photos on their way');
+});
+
+test('Job evidence: photos for a Done that waits for approval stay on the phone and join the record once it is approved @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, { queued: true });
+  const c = card(page, 'food_bowls');
+  await c.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
+  await c.locator('[data-jcal-done]').click();
+  await expect(c.locator('[data-ev-done]')).toContainText('2 photos kept on this phone: they join the record once the owner approves it.');
+  const rowId = flat(sent).length ? 'chk-1-0' : '';
+  expect(await page.evaluate(() => PQ.map((j) => j.awaits))).toEqual([[rowId], [rowId]]);
+  await page.evaluate(() => pqRun());
+  expect(flat(sent).filter((x) => x.action === 'file_add')).toHaveLength(0);       // only the row shown here for the queued save: wait
+  // a fresh read of the records after the owner approves: the row is there
+  await page.evaluate((id) => { T['BLD-check_log.csv'] = [{ id, check_type_id: 'j1', outcome: 'ok', how_recorded: 'site_tap' }]; return pqRun(); }, rowId);
+  await expect.poll(() => flat(sent).filter((x) => x.action === 'link_add').length).toBe(2);
+  flat(sent).filter((x) => x.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: rowId, role: 'evidence' }));
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
 });

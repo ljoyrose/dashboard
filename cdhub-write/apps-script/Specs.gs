@@ -305,9 +305,9 @@ var TABLES = {
     file: 'BLD-check_type.csv',
     idPrefix: 'cty',
     columns: ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency',
-              'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups'],
+              'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'],
     proposedColumns: ['type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency',
-                      'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups'],
+                      'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'],
     computedColumns: [],
     lookups: [],
     perms: { add: ['OWNER'], correct: [] },
@@ -339,7 +339,9 @@ var TABLES = {
       not_in_areas:   { type: 'text' },                                             // per_dog: room ids a whole-site tap never covers (isolation), by |, or none
       only_in_areas:  { type: 'text' },                                             // a room job for these rooms only (e.g. isolation), by |; blank = every room
       item_kind:      { type: 'text' },                                             // 14 Nov 2026 (ITEMS): target item only: the item_kinds.kind_key it tests; blank = every item
-      only_groups:    { type: 'text' }                                               // 15 Nov 2026 (FTB): dog jobs for these groups only (BLD-links member_of → group), by |; blank = every dog
+      only_groups:    { type: 'text' },                                              // 15 Nov 2026 (FTB): dog jobs for these groups only (BLD-links member_of → group), by |; blank = every dog
+      adults_only:    { type: 'bool' },                                              // 4 Dec 2026 (owner): TRUE leaves young dogs (pups not yet grown) out of this job; blank = every dog
+      due_soon_days:  { type: 'count' }                                              // 4 Dec 2026 (owner, Items): days before the next test that count as due soon; blank = items.due_soon_days; 0 = never
     },
     dupKey: ['type_key', 'effective_from'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_at = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
@@ -1701,8 +1703,10 @@ var TABLES = {
       // not a column: "yes" keeps a value outside the usual range (overseer 12 Nov 2026: a council may allow it)
       confirm_unusual: { type: 'enum', values: ['yes'] }
     },
-    // the same rule given twice from the same date is a repeat tap
-    dupKey: ['rule_key', 'effective_from'], dupTimeCol: null,
+    // SAME DAY (owner 4 Dec 2026: a setting could not be corrected on the day it was set). The same rule, date, value and end
+    // again is a repeat: answered as saved, nothing written (dupRepeat). A different value from the same date is a new row;
+    // every reader takes the later row on a tie (rows are appended), so the newest change wins from that date.
+    dupKey: ['rule_key', 'effective_from', 'value', 'to_date'], dupTimeCol: null, dupRepeat: true,
     stamp: function (row, ctx) { row.set_at = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       if (row.to_date && row.effective_from && !errors.to_date && !errors.effective_from && row.to_date < row.effective_from) {
@@ -1723,13 +1727,14 @@ var TABLES = {
         }
       }
     },
-    // a new version must start after the latest one already saved for that rule (history is never rewritten)
+    // a new version starts on or after the latest one already saved for that rule (history is never rewritten: a change
+    // dated before a later version is refused; the same date is a same-day change, 4 Dec 2026)
     checkAgainst: function (clean, records, errors) {
       if (errors.rule_key || errors.effective_from) return;
       for (var i = 0; i < records.length; i++) {
         var r = records[i];
-        if (r.rule_key === clean.rule_key && (r.effective_from || '') >= clean.effective_from) {
-          errors.effective_from = 'This rule already has a version from ' + r.effective_from + '. A change must start after that date.';
+        if (r.rule_key === clean.rule_key && (r.effective_from || '') > clean.effective_from) {
+          errors.effective_from = 'This rule already has a version from ' + r.effective_from + '. A change must start on or after that date.';
           return;
         }
       }
