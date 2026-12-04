@@ -170,11 +170,12 @@ test('every print QR uses the staff rule or the staff page @regression @live', a
   }
   const qr = await page.evaluate(() => window.__qr.slice());
   expect(qr.length).toBeGreaterThanOrEqual(kinds.length);
-  const staff = 'https://ljoyrose.github.io/dashboard/cdhub/staff/';
+  const staff = await page.evaluate(() => DASH_CONFIG.cdhub.qrBaseUrl);
   const host = new URL(page.url()).origin;
   for (const text of qr) {
     expect(text.indexOf(staff + '#'), text).toBe(0);
     expect(text).not.toContain('/print/');
+    expect(text).not.toContain('pages.dev');
     expect(text.indexOf(host), text).not.toBe(0);
   }
   const marks = qr.map((t) => new URL(t).hash.split(/[=/]/)[0]);

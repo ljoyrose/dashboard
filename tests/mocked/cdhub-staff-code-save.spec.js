@@ -431,3 +431,91 @@ test.describe('one copy for both pages', () => {
     expect(sent.map((b) => b.code)).toEqual([CODE]);
   });
 });
+
+// 2 Dec 2026 (the owner's desktop): signed in as the owner, she typed a staff code on The round's saving card to see the
+// staff view and pressed Use these. Nothing showed, and the code was kept on the device although it is never used there.
+// A device whose Google saves were accepted as the owner's now shows one plain line instead of the code box, keeps no code
+// from the card, and can forget a code it already holds without switching saving off.
+const CODE_KEYS = ['cdhub.sink.code', 'cdhub.staff.code', 'bld.staffCode', 'bld.device.code'];
+test('owner device: the saving card shows no staff code box, says why, keeps no code from Use these, and can forget a kept one @regression', async ({ page, guard }) => {
+  await openWithKeys(page, guard, { 'cdhub.google.saves': '1', 'cdhub.sink.code': CODE });
+  const box = page.locator('#sinkcard');
+  await expect(box.locator('[data-owner-no-code]')).toHaveText('You are signed in as the owner, so this device saves as you and a staff code is not used here. To see the staff view, open the staff page on a staff phone.');
+  await expect(page.locator('#sinkcode')).toHaveCount(0);
+  await expect(box.locator('[data-owner-code-kept]')).toContainText('A staff code is also kept on this device.');
+
+  await page.locator('#sinkforgetcode').click();
+  await expect(box.locator('[data-owner-code-kept]')).toHaveCount(0);
+  await expect(page.locator('#actingAs [data-acting-note]')).toHaveText('The staff code was removed from this device. Saving stays on.');
+  expect(await page.evaluate((ks) => ks.map((k) => localStorage.getItem(k)).concat([sessionStorage.getItem('cdhub.staff.session')]), CODE_KEYS)).toEqual([null, null, null, null, null]);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.save.off'))).toBeNull();   // saving was not switched off
+
+  // No address yet: the card asks for it only. Use these keeps the address and still no code.
+  await expect(page.locator('#sinkurl')).toBeVisible();
+  await expect(page.locator('#sinkcode')).toHaveCount(0);
+  await page.locator('#sinkurl').fill(SINK);
+  await page.locator('#sinkon').click();
+  await expect(box.locator('[data-owner-no-code]')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.sink.url'))).toBe(SINK);
+  expect(await page.evaluate((ks) => ks.map((k) => localStorage.getItem(k)).concat([sessionStorage.getItem('cdhub.staff.session')]), CODE_KEYS)).toEqual([null, null, null, null, null]);
+  await expect(page.locator('#sinkon')).toHaveCount(0);   // the address is set: nothing left for Use these to do here
+});
+
+test('a device signed in with Google but not yet accepted as the owner still shows the staff code box', async ({ page, guard }) => {
+  await openWithKeys(page, guard, { 'cdhub.sink.code': CODE, 'cdhub.sink.url': SINK });
+  await expect(page.locator('#sinkcode')).toHaveValue('••••••');
+  await expect(page.locator('#sinkcard [data-owner-no-code]')).toHaveCount(0);
+});
+
+// 2 Dec 2026 (the owner): "always show WHO the device is acting as, plainly and persistently, and acknowledge every switch".
+// One line under the header of every signed-in page says who saves; each change shows one short confirmation beside it.
+const who = (page) => page.locator('#actingAs [data-acting-who]');
+const note = (page) => page.locator('#actingAs [data-acting-note]');
+
+test('acting as: the owner sees the Owner line on every page, confirmed after signing in @regression', async ({ page, guard }) => {
+  rooms(guard.world);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'occ-new', who: 'Owner', at: '2026-11-13T10:00:00+00:00' } }) }));
+  await page.addInitScript(() => localStorage.setItem('cdhub.google.saves', '1'));
+  await page.goto('cdhub/');
+  await expect(page.locator('#actingAs')).toBeHidden();   // the sign-in screen: no one is acting yet
+  await page.locator('#signinbtn').click();
+  await expect(who(page)).toHaveText('Acting as: Owner');
+  await expect(note(page)).toHaveText('Now acting as Owner. Saves are recorded as you.');
+  for (const v of ['dogs', 'round']) {
+    await tabClick(page, `#nav button[data-go="${v}"]`);
+    await expect(who(page)).toHaveText('Acting as: Owner');
+  }
+  expect(await page.locator('#actingAs').evaluate((e) => e.textContent)).not.toMatch(/River|Moss|river-staff/);
+});
+
+test('acting as: a staff code that is accepted switches the line to Staff, with a confirmation and no name or code shown', async ({ page, guard }) => {
+  await saveOnce(page, guard);
+  await expect(who(page)).toHaveText('Acting as: Staff (staff code)');
+  await expect(note(page)).toHaveText('Now acting as Staff. Saves are recorded under this code.');
+  const line = await page.locator('#actingAs').evaluate((e) => e.textContent);
+  expect(line).not.toContain(CODE);
+  expect(line).not.toContain('River');
+});
+
+test('acting as: a refused staff code says so, and the device is not acting as staff', async ({ page, guard }) => {
+  await openDogs(page, guard);
+  const card = page.locator('.dc[data-dog="sub-test-pup-1"]');
+  await card.getByRole('button', { name: 'Place' }).click();
+  await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
+  await enterCode(page, 'not-a-real-code');
+  await expect(page.locator('[data-move-msg]')).toHaveText('Not saved: That staff code was not recognised.');
+  await expect(note(page)).toHaveText('That staff code was not accepted. Nothing was saved under it.');
+  await expect(who(page)).toHaveText('Acting as: no one yet (a save will ask for a staff code)');
+});
+
+test('acting as: Switch off here and signing out are both shown; signed out leaves only the sign-in screen', async ({ page, guard }) => {
+  await saveOnce(page, guard);
+  await tabClick(page, '#nav button[data-go="round"]');
+  await page.locator('#sinkoff').click();
+  await expect(who(page)).toHaveText('Acting as: no one (saving is switched off on this device)');
+  await expect(note(page)).toHaveText('Saving is switched off on this device. Nothing is saved until it is switched on again.');
+  await page.locator('#cdSignout').click();
+  await expect(page.locator('#signinbtn')).toBeVisible();
+  await expect(page.locator('#actingAs')).toBeHidden();
+});
+

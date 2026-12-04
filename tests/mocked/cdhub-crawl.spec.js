@@ -21,11 +21,13 @@ const { expect } = base;
 // and they are never walked, so this test gives the same answer before and after.
 const HIDDEN = ['buyers', 'shape', 'litters', 'vet'];
 const SLOTS = 16;   // the most start screens the hub may offer (today it offers fewer; the spare slots skip)
+const MONTH_SLOTS = 3;   // the most Dogs medicine months the Map may link to (two on the invented set: February and March)
 // The order the slots are written in sets which CI shard runs them (Playwright splits the tests in file order). Measured on
 // 2 Dec 2026 (publish run af109555, minutes per slot): 1 8.6, 6 7.1, 7 6.4, 3 3.6, 2 2.6, 12 2.1, 5 0.9, 13 0.7, 11 0.6,
 // the rest under 0.3. In number order one crawl shard got slots 1-10 (about 29 min of walking, 20 min long) and another
 // under 7. This order puts about 18 min in each of the four shards. Every slot is still walked; only the order changes.
 const SLOT_ORDER = [14, 1, 7, 2, 15, 16, 8, 4, 9, 10, 6, 3, 12, 5, 13, 11];
+if (SLOTS + MONTH_SLOTS > 24) throw new Error('the click map (tools/cdhub-click-map/make.js) adds up parts 0-24 only');
 if (SLOT_ORDER.length !== SLOTS || new Set(SLOT_ORDER).size !== SLOTS || SLOT_ORDER.some((n) => n < 1 || n > SLOTS)) throw new Error('SLOT_ORDER must hold 1..SLOTS once each');
 const OUT = path.join(__dirname, '..', '..', 'test-results', 'cdhub-crawl');
 const VIEWS = [
@@ -66,7 +68,8 @@ for (const view of VIEWS) {
       await context.addInitScript(inPage);
       await page.clock.setFixedTime(c27.NOW);
       // Folds are remembered between visits: start each crawl with nothing folded.
-      await page.addInitScript(() => { try { localStorage.removeItem('dash-fold'); localStorage.removeItem('dash-look'); } catch (e) { /* private mode */ } });
+      // The dog card's Grouped / One by one choice is remembered on the device too (2 Dec 2026): every load starts Grouped.
+      await page.addInitScript(() => { try { localStorage.removeItem('dash-fold'); localStorage.removeItem('dash-look'); Object.keys(localStorage).filter((k) => k.indexOf('cdhub.dogjobs.view.') === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* private mode */ } });
       // The Temperatures page reads one published sheet as CSV: answered here with invented rows.
       await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export/, (route) =>
         route.fulfill({ status: 200, contentType: 'text/csv', body: 'on_date,reading_kind,max_temp,min_temp\n2026-03-09,observed,11.0,3.0\n2026-03-10,observed,12.0,4.0\n' }));
@@ -87,18 +90,18 @@ for (const view of VIEWS) {
       const ids = await page.evaluate(() => Array.from(document.querySelectorAll('#nav [data-go]')).map((b) => b.dataset.go));
       return [...new Set(ids)].filter((id) => !HIDDEN.includes(id));
     };
-    for (const slot of SLOT_ORDER) {
-      test(`the hub, start screen ${slot}: every control on it and one and two taps in`, async ({ page, guard }) => {
-        test.setTimeout(900_000);
-        await signIn(page); await ready(page); await loaded(page);
-        const all = await startScreens(page);
-        expect(all.length, 'the bottom bar and More list offer screens').toBeGreaterThanOrEqual(5);
-        expect(all.length, 'more start screens than this walk has slots for: raise SLOTS in this file').toBeLessThanOrEqual(SLOTS);
-        test.skip(slot > all.length, 'the hub has ' + all.length + ' start screens today');
-        const root = all[slot - 1];
+    // A Dogs medicine month (#/dogs/feb) is the whole dog list again with that month's medicines: about 280 controls, about
+    // 6-8 minutes to walk. The Map's to-do list links to each month with a medicine to check, so the Map walk used to walk
+    // them all inside its own 15 minutes (2 Dec 2026: 13.2 min on desktop, 14.5 on a phone; 10 of them on two months).
+    // Each month the Map links to is now its own walk (MONTH_SLOTS below), so they run side by side; every other walk
+    // leaves a month screen to it. The Map still taps every link to a month.
+    const MONTH_RE = /^#\/dogs\/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|med)$/;
+    const monthScreens = (page) => page.evaluate(() => [...new Set(Array.from(document.querySelectorAll('#main a[href^="#/dogs/"], #main [data-go^="dogs/"]'))
+      .map((a) => (a.getAttribute('href') || '#/' + a.dataset.go).slice(2)))].filter((id) => /^dogs\/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|med)$/.test(id)));
+    const walk = (page, guard, root, all, noChrome) => {
         const hiddenState = (st) => HIDDEN.includes((st.hash || '').replace(/^#\//, '').split('/')[0]);
-        const r = await crawl({
-          name: 'hub ' + view.name + ' ' + root, page, guard, roots: [root], maxDepth: 2, maxStates: 8, noChrome: slot !== 1,
+        return crawl({
+          name: 'hub ' + view.name + ' ' + root, page, guard, roots: [root], maxDepth: 2, maxStates: 8, noChrome,
           open: async (id) => { await page.goto('about:blank'); await page.goto('cdhub/#/' + id); await ready(page); },
           redraw: async (id) => page.evaluate((i) => {
             if (typeof go !== 'function' || typeof LOAD === 'undefined' || LOAD.state !== 'ok') return false;
@@ -115,16 +118,41 @@ for (const view of VIEWS) {
           hidden: hiddenState,
           // a screen one tap in that has its own address (#/dogs/mar, #/today/adults) is opened by that address
           addr: (st) => (/^#\/[\w./%-]+$/.test(st.hash || '') ? st.hash.slice(2) : ''),
-          // another start screen: it has its own walk
-          elsewhere: (st) => all.some((id) => id !== root && st.hash === '#/' + id),
+          // another start screen, or a Dogs medicine month: each has its own walk
+          elsewhere: (st) => st.hash !== '#/' + root && (all.some((id) => st.hash === '#/' + id) || MONTH_RE.test(st.hash || '')),
           skip: (c) => (/sign\s?out/i.test(c.label + ' ' + c.sig) ? 'signing out ends the walk (it has its own check)' : ''),
           // Refresh reads the tables again and draws the same screen: with nothing new to read, nothing new shows.
           // A button for the list that is already showing has nothing more to show.
           deadOk: (c, aft) => { const m = /(?:^|&)(?:list|golist)=([\w-]+)/.exec(c.sig.split('|')[3] || ''); return /reload=/.test(c.sig) ? 'reads the tables again' : m && aft.st.hash.endsWith('/' + m[1]) ? 'already showing this list' : ''; },
           // The Look menu changes how the whole page looks and remembers it: the next tap starts from a fresh load.
-          dirty: (c) => /^<(button|input)[^>]*(data-look|name="look|data-house-look)/.test(c.tag) || /look/i.test(c.sig.split('|')[3] || ''),
+          // The dog card's Grouped / One by one switch is remembered the same way: after it, a fresh load (2 Dec 2026).
+          dirty: (c) => /^<(button|input)[^>]*(data-look|name="look|data-house-look|data-dj-view)/.test(c.tag) || /look/i.test(c.sig.split('|')[3] || ''),
         });
+    };
+    for (const slot of SLOT_ORDER) {
+      test(`the hub, start screen ${slot}: every control on it and one and two taps in`, async ({ page, guard }) => {
+        test.setTimeout(900_000);
+        await signIn(page); await ready(page); await loaded(page);
+        const all = await startScreens(page);
+        expect(all.length, 'the bottom bar and More list offer screens').toBeGreaterThanOrEqual(5);
+        expect(all.length, 'more start screens than this walk has slots for: raise SLOTS in this file').toBeLessThanOrEqual(SLOTS);
+        test.skip(slot > all.length, 'the hub has ' + all.length + ' start screens today');
+        const r = await walk(page, guard, all[slot - 1], all, slot !== 1);
         save('hub-' + view.name + '-' + slot, r); report(r); judge(r);
+      });
+    }
+    // The Dogs medicine months the Map links to, one walk each (found on the Map page, never listed here by hand).
+    for (let m = 1; m <= MONTH_SLOTS; m++) {
+      test(`the hub, medicine month ${m} from the Map: every control on it and one and two taps in`, async ({ page, guard }) => {
+        test.setTimeout(900_000);
+        await signIn(page); await ready(page); await loaded(page);
+        const all = await startScreens(page);
+        await page.goto('cdhub/#/map'); await ready(page);
+        const months = await monthScreens(page);
+        expect(months.length, 'more medicine months on the Map than this walk has slots for: raise MONTH_SLOTS in this file').toBeLessThanOrEqual(MONTH_SLOTS);
+        test.skip(m > months.length, 'the Map links to ' + months.length + ' medicine months today');
+        const r = await walk(page, guard, months[m - 1], all, true);
+        save('hub-' + view.name + '-' + (SLOTS + m), r); report(r); judge(r);   // parts 17-19: the click map adds up parts 0-24
       });
     }
 

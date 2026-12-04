@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Another screen (the per-dog health check) had no way to add its button to the dog card without editing the card | "another screen can add a button under a daily line through window.BLDDogJobsExtra" (tests/mocked/cdhub-dog-card-job-groups.spec.js) |

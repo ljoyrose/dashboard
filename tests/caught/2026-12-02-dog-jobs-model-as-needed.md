@@ -1,0 +1,1 @@
+| 2 Dec 2026 | Any as-needed job could crowd the dog card | node test in tests/dog-days/dog-jobs.test.js: an as-needed job: listed when it has a group or was done for this dog, never a dog note; medicine has no Done @regression |

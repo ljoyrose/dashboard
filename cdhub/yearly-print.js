@@ -9,7 +9,7 @@
  *   Daily jobs (every_days 1, or a per-dog / per-area job with no gap set) are a grid:
  *   dogs, areas or items down the side, days across, tick / part / concern / missed.
  *   The mark is a character, so it still reads in greyscale.
- *   Anything else is a list: date, what, who, outcome, note (or that table's own columns).
+ *   Anything else is a list: date, what, who, outcome (or that table's own columns).
  *
  * No staff code or licence number is read out. A column whose name is a secret is left off.
  */
@@ -18,8 +18,7 @@
   else root.BLDYearlyPrint = factory(root.BLDDue);
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
-  var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
-
+  var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var PAGE_W = 281, PAGE_H = 194, BODY_H = 168;
   var SECRET = /licen[cs]e|staff_?code|password|\bsecret\b|\btoken\b|\bpin\b/i;
@@ -29,7 +28,7 @@
   var DATE_KEYS = ['happened_at', 'taken_at', 'given_at', 'given_on', 'performed_on', 'born_on', 'whelped_on', 'mated_on', 'assessed_on', 'done_on', 'registered_on', 'implanted_on', 'chipped_on', 'raised_on', 'noticed_on', 'inspection_date', 'verified_on', 'declared_on', 'signed_on', 'period_start', 'on_date', 'moved_in', 'tested_on', 'screened_on', 'noted_on', 'completed_at', 'counted_on', 'recorded_on', 'sold_on', 'collected_on', 'handover_on', 'from_date'];
 
   function str(v) { return String(v == null ? '' : v).trim(); }
-  function e(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function e(s) { return String(Plain.plain(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function ymOf(y, m) { return y + '-' + pad2(m + 1); }
   function isoDay(y, m, d) { return ymOf(y, m) + '-' + pad2(d); }
@@ -52,30 +51,9 @@
       .replace(/\s+([.,;:])/g, '$1').replace(/([.,;:·|])(\s*[.,;:·|])+/g, '$1')
       .replace(/\s{2,}/g, ' ').replace(/^[\s.,;:·|]+|[\s,;:·|]+$/g, '').trim();
   }
-  function who(s) { s = str(s); return /^visit:/i.test(s) ? 'Visitor (shared link)' : clean(s); }
+  function who(s) { s = str(s); return /^visit:/i.test(s) ? 'Visitor (shared link)' : Plain.plain(clean(s)); }
   function secretKey(k) { return SECRET.test(String(k || '')); }
-  function guidanceText(s) {
-    s = str(s);
-    if (!s) return false;
-    if (/\b(never edited|deliberately left|interval deliberately|internal guidance|spec note|specification)\b/i.test(s)) return true;
-    var letters = s.replace(/[^A-Za-z]/g, '');
-    return letters.length >= 24 && letters === letters.toUpperCase();
-  }
-  function printableNote(s) {
-    var raw = Show.human(str(s));
-    if (!raw) return '';
-    var kept = [];
-    raw.split(/\s*(?:\||;|\n|\u2014)\s*|\.\s+/).forEach(function (bit) {
-      var p = bit.trim();
-      if (!p || guidanceText(p)) return;
-      kept.push(p);
-    });
-    return kept.join('. ').replace(/\s{2,}/g, ' ').trim();
-  }
-  function declarationNote(s) {
-    var n = printableNote(s);
-    return n && n.length <= 80 ? n : '';
-  }
+  function noteCol(c) { return c && (c[0] === 'note' || c[0] === 'notes'); }
 
   var FMT = null;
   function london(at) {
@@ -250,7 +228,6 @@
       src('inspection', 'Inspections', 'Visits and findings', 'BLD-inspection.csv', 'list', yp, csv),
       src('deviation', 'Deviations', 'Visits and findings', 'BLD-deviation.csv', 'list', yp, csv),
       src('verification', 'Verifications', 'Visits and findings', 'BLD-verification.csv', 'list', yp, csv),
-      src('declaration', 'Declarations', 'Visits and findings', 'BLD-declaration.csv', 'list', yp, csv),
       src('area_reading', 'Room temperatures', 'Temperatures', 'BLD-area_reading.csv', 'list',
         'Compliance > Yearly print, and Compliance > Room temperatures > Temperature history > Print / PDF (the room grid)',
         csv),
@@ -333,7 +310,7 @@
     rows.forEach(function (r) { if (isNoteFor(r)) (later[str(r.note_for_id)] = later[str(r.note_for_id)] || []).push(r); });
     return rows.filter(function (r) { return !isNoteFor(r); }).map(function (r) {
       var extra = (later[str(r.id)] || []).map(function (n) { return clean(n.note); }).filter(Boolean);
-      var note = Show.human([clean(r.note)].concat(extra).filter(Boolean).join(' '));
+      var note = [clean(r.note)].concat(extra).filter(Boolean).join(' ');
       var w = logWhen(r);
       return { row: r, dogs: dogsOf(r), concern: concernsOf(r), date: w.date, time: /^(false|part:)/i.test(str(r.time_given)) ? '' : w.time, note: note, outcome: str(r.outcome).toLowerCase() };
     });
@@ -402,7 +379,7 @@
   }
 
   function initials(s) {
-    var parts = str(s).split(/\s+/).filter(Boolean);
+    var parts = Plain.plain(str(s)).split(/\s+/).filter(Boolean);
     if (!parts.length) return '';
     return parts.map(function (p) { return p.charAt(0); }).join('').slice(0, 3).toUpperCase();
   }
@@ -548,10 +525,6 @@
         hit.forEach(function (l) {
           var whoBits = [initials(l.row.taken_by), l.time].filter(Boolean).join(' ');
           entries.push({ date: iso, name: byId[id].name, who: whoBits });
-          if ((l.outcome === 'concern' || l.outcome === 'part_done' || l.outcome === 'not_done') && l.note) {
-            var shown = printableNote(l.note);
-            if (shown) notes.push(ymd(iso) + ' \u00b7 ' + byId[id].name + ' \u00b7 ' + (RESULT[l.outcome] || l.outcome) + ' \u00b7 ' + shown);
-          }
         });
       });
     });
@@ -605,7 +578,6 @@
     else if (id === 'inspection') rows = rowsOf(ctx, 'BLD-inspection.csv');
     else if (id === 'deviation') rows = rowsOf(ctx, 'BLD-deviation.csv');
     else if (id === 'verification') rows = rowsOf(ctx, 'BLD-verification.csv');
-    else if (id === 'declaration') rows = rowsOf(ctx, 'BLD-declaration.csv');
     else if (id === 'area_reading') rows = rowsOf(ctx, 'BLD-area_reading.csv');
     else if (id === 'outdoor_temp') rows = rowsOf(ctx, 'BLD-outdoor_temp.csv');
     else if (id === 'occupancy') rows = rowsOf(ctx, 'BLD-occupancy.csv');
@@ -670,9 +642,9 @@
       base.note = pick(r, ['phrase', 'note']);
     } else if (id === 'visit') {
       if (str(r.status).toLowerCase() === 'booked' || str(r.status).toLowerCase() === 'cancelled') base._skip = true;
-      base.what = [dogName(ctx, r.subject_id), pick(r, ['kind']), pick(r, ['start_time'])].filter(Boolean).join(', ');
+      base.what = [dogName(ctx, r.subject_id), pick(r, ['kind']), pick(r, ['start_time']), pick(r, ['reason'])].filter(Boolean).join(', ');
       base.outcome = pick(r, ['status']);
-      base.note = pick(r, ['reason', 'note', 'notes']);
+      base.note = pick(r, ['note', 'notes']);
     } else if (id === 'occupancy') {
       base.what = [dogName(ctx, r.subject_id), areaName(ctx, r.area_id)].filter(Boolean).join(', ');
       base.note = [pick(r, ['moved_out']) ? 'moved out ' + pick(r, ['moved_out']) : '', pick(r, ['classification_note', 'note'])].filter(Boolean).join(' ');
@@ -680,15 +652,6 @@
       base.what = dogName(ctx, r.subject_id);
       base.outcome = [str(r.seen_with_dam) ? 'seen with dam ' + str(r.seen_with_dam) : '', str(r.vet_record_given) ? 'vet record ' + str(r.vet_record_given) : ''].filter(Boolean).join(', ');
       base.note = pick(r, ['notes', 'note']);
-    } else if (id === 'declaration') {
-      var wd = dateOf(r);
-      base.date = wd.date; base.time = wd.time; base._undated = !wd.date;
-      var what = [r.subject_id ? dogName(ctx, r.subject_id) : '', human(pick(r, ['declaration_key']))].filter(Boolean).join(', ');
-      base.what = guidanceText(what) ? '' : what;
-      base.who = who(pick(r, ['declared_by', 'signed_by', 'recorded_by', 'taken_by', 'verified_by']));
-      if (guidanceText(base.who)) base.who = '';
-      base.outcome = pick(r, ['outcome', 'result', 'status']);
-      if (guidanceText(base.outcome)) base.outcome = '';
     }
     return base;
   }
@@ -747,11 +710,8 @@
     return LIST5;
   }
   /** Printed columns: the item list gets a Photo column first when the page can give item photos (never in the CSV). */
-  function printCols(source, ctx, lines) {
-    var cols = columnsFor(source) || LIST5;
-    if (source && source.id === 'declaration' && !(lines || []).some(function (l) { return declarationNote(l.note); })) {
-      cols = cols.filter(function (c) { return c[0] !== 'note'; });
-    }
+  function printCols(source, ctx) {
+    var cols = (columnsFor(source) || LIST5).filter(function (c) { return !noteCol(c); });
     return source && source.id === 'items' && ctx && ctx.itemPhoto ? [['_photo', 'Photo']].concat(cols) : cols;
   }
 
@@ -834,8 +794,6 @@
       });
       h += '</ul>';
     }
-    if (!counts.tick && !counts.part && !counts.concern && !counts.miss) h += '<p data-yp-untracked>Not tracked yet this month.</p>';
-    if (g.notes.length) h += '<ul class="yp-notes">' + g.notes.map(function (n) { return '<li>' + e(n) + '</li>'; }).join('') + '</ul>';
     return h;
   }
 
@@ -852,15 +810,15 @@
     return h + '</tbody></table>';
   }
 
-  function showLine(l, source) {
+  function showLine(l) {
     var d = l.date && /^\d{4}-\d{2}-\d{2}$/.test(l.date) ? ymd(l.date) : (l.date || '');
-    var note = source && source.id === 'declaration' ? declarationNote(l.note) : printableNote(l.note);
-    return { date: d + (l.time ? ' ' + l.time : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', note: note, _photo: l._photo || '' };
+    return { date: d + (l.time ? ' ' + l.time : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', _photo: l._photo || '' };
   }
   function listPage(source, ym, lines, ctx, cols, cell) {
     if (!lines.length) return '';
     var title = monthWords(ym);
-    var shown = cell ? lines : lines.map(function (l) { return showLine(l, source); });
+    cols = (cols || []).filter(function (c) { return !noteCol(c); });
+    var shown = cell ? lines : lines.map(showLine);
     var body = listHtml(cols, shown, cell);
     var n = '<p class="yp-tot" data-yp-totals>Entries <b>' + lines.length + '</b></p>';
     return sheet(source, ym, 'list', ctx.kennel, source.label, title, body + n, ctx.printed);
@@ -995,14 +953,14 @@
       months.forEach(function (mo) {
         var lines = dated.filter(function (l) { return l.date.slice(0, 7) === mo.ym; });
         lines.sort(function (a, b) { return (a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1; });
-        var one = listPage(source, mo.ym, lines, ctx, printCols(source, ctx, lines), null);
+        var one = listPage(source, mo.ym, lines, ctx, printCols(source, ctx), null);
         if (!one) return;
         pages.push({ id: source.id, month: mo.ym, layout: 'list', html: one });
         html += one;
       });
       if (undated.length) {
         var u = sheet(source, 'undated', 'list', ctx.kennel, source.label, 'No date on the record',
-          listHtml(printCols(source, ctx, undated), undated.map(function (l) { return showLine(l, source); }), null)
+          listHtml(printCols(source, ctx), undated.map(showLine), null)
           + '<p class="yp-tot" data-yp-totals>Entries <b>' + undated.length + '</b></p>', ctx.printed);
         pages.push({ id: source.id, month: 'undated', layout: 'list', html: u });
         html += u;
@@ -1014,7 +972,7 @@
   /* ---- CSV ------------------------------------------------------------- */
 
   function csvCell(v) {
-    v = String(v == null ? '' : v);
+    v = Plain.plain(v);
     if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
     return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
@@ -1210,7 +1168,7 @@
     cat.forEach(function (s) { if (!by[s.group]) { by[s.group] = []; groups.push(s.group); } by[s.group].push(s); });
     var h = '<h2>Yearly print</h2><p class="sub help">One A4 landscape page for each month of each record, to save as a PDF. A daily check is a grid. Anything recorded now and then is a list. Nothing on this page is saved.</p>';
     h += '<div class="card"><div class="frow"><label for="ypPeriod">Period</label> <select id="ypPeriod" aria-label="Period"><option value="month" selected>One month</option><option value="year">Whole year</option></select> ';
-    h += '<label for="ypMonth">Month</label> <select id="ypMonth" aria-label="Month">' + MON.map(function (name, i) { return '<option value="' + i + '"' + (i === m ? ' selected' : '') + '>' + name + '</option>'; }).join('') + '</select> ';
+    h += '<span class="lblpair"><label for="ypMonth">Month</label> <select id="ypMonth" aria-label="Month">' + MON.map(function (name, i) { return '<option value="' + i + '"' + (i === m ? ' selected' : '') + '>' + name + '</option>'; }).join('') + '</select></span> ';   // the label stays beside its box (2 Dec 2026)
     h += '<label for="ypYear">Year</label> <select id="ypYear" aria-label="Year">' + years.map(function (yy) { return '<option value="' + yy + '"' + (yy === y ? ' selected' : '') + '>' + yy + '</option>'; }).join('') + '</select></div>';
     h += '<div class="frow"><button type="button" class="btn" id="ypPrint">Print / PDF</button> <button type="button" class="btn" id="ypCsv">Download CSV</button> <button type="button" class="btn" id="ypAll">Select all</button> <button type="button" class="btn" id="ypNone">None</button> <button type="button" class="btn" id="ypEntries">Select all with entries</button></div>';
     h += '<p class="mut" id="ypMsg" aria-live="polite">In the print window choose Save as PDF.</p></div>';

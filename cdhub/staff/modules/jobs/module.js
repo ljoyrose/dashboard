@@ -119,6 +119,8 @@
       /* a weights-table row is a done for the weight jobs (Weight, Weight and condition); not readable = judged from job records only */
       var dueOpts = { rules: rules, settings: settings };
       if (v[10] && v[10].ok) dueOpts.records = { weight: v[10].rows || [] };
+      /* doses (3 Dec 2026): a dose given counts for the medicine job, a wormer, flea or tick dose for the parasites job (BLDDue.ownRows) */
+      if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; }
       var today0 = c.today();
       function rule(key, typeKey, day) {
         function pick(k) {
@@ -483,6 +485,7 @@
         ]);
         var kids = roomList ? [head, roomList] : [head];
         if (one && state.ticks && state.ticks.length) kids.push(h('button', { class: 'job-prob', type: 'button', 'data-one-dogs': '1', text: 'Dogs', 'aria-label': 'Dogs: ' + job.label + ' (untick a dog left out)', onclick: function () { panel.hidden = false; } }));
+        if (one && t.type_key === 'health_check_all' && state.dogIds && state.dogIds.length) kids = kids.concat(oneDogCheck(state.dogIds));
         if (a.outcome) kids.push(h('button', { class: 'job-prob', type: 'button', text: 'Problem/Note?', 'aria-label': 'Problem: ' + job.label, onclick: function () { panel.hidden = false; problems.hidden = false; } }));
         /* "Earlier" + plus icon (the owner 13/11, AA_BLD-SCHEMA §14): one word for any late entry, from paper, an app or memory */
         kids.push(earlierBtn('job-prob job-paper-btn', 'Earlier: ' + job.label, function () { panel.hidden = false; paperRow.hidden = false; if (a.outcome) problems.hidden = false; }));
@@ -490,6 +493,42 @@
         var card = state.card = h('div', { class: 'card job s-' + job.status, 'data-job': job.type_key }, kids);
         showDone(card, t.type_key, dogIds);
         return card;
+      }
+      /* Check one dog (3 Dec 2026): the per-dog health check (cdhub/health-check-ui.js, the hub's panel, loaded on first use)
+         for a dog picked here. It saves through this page's save library; a photo is sent once the check is saved. */
+      var hcP = null;
+      function healthPanel() {
+        if (window.BLDHealthCheckUI) return Promise.resolve(window.BLDHealthCheckUI);
+        return hcP = hcP || new Promise(function (ok, no) {
+          var s = document.createElement('script'); s.src = '../health-check-ui.js';
+          s.onload = function () { if (window.BLDHealthCheckUI) ok(window.BLDHealthCheckUI); else { hcP = null; no(); } };
+          s.onerror = function () { hcP = null; no(); };
+          document.head.appendChild(s);
+        });
+      }
+      function healthCtx() {
+        var P = window.BLDEvidencePhoto, send = P && P.staffSender(c.save);
+        return { T: { 'BLD-check_type.csv': types, 'BLD-check_log.csv': logs, 'BLD-check_field.csv': (v[5] && v[5].rows) || [], 'BLD-breeding_rule.csv': rules,
+            'BLD-area.csv': (d.areas || []).map(function (x) { return { id: x.id, code: x.label }; }) },
+          dogs: d.dogs.map(function (x) { return { id: x.id, name: x.label, area_id: x.areaId }; }), today: today, owner: false, photoWaits: false,
+          roomName: function (r) { return r.code; }, rid: c.save.newRequestId,
+          send: function (b) { return c.save.submit('check_log', b.fields, { action: b.action, requestId: b.request_id }).then(function (r) { return r && r.ok ? { ok: true, result: r } : r; }); },
+          pqAdd: function (o) {
+            if (!send) return;
+            send.fileAdd(o.file).then(function (f) { if (f && f.ok && f.id) send.linkAdd({ from_table: o.fromTable, from_id: o.fromId, role: 'evidence', to_table: 'files', to_id: f.id, from_date: o.date }); });
+          } };
+      }
+      function oneDogCheck(dogIds) {
+        var sel = h('select', { class: 'inp', 'aria-label': 'Dog to check', 'data-hc-dog': '1' }, [h('option', { value: '', text: 'Pick a dog' })]
+          .concat(dogIds.map(function (id) { return h('option', { value: id, text: labelOf[id] || id }); })));
+        var msg = h('p', { class: 'msg', role: 'status' });
+        var go = h('button', { class: 'btn', type: 'button', text: 'Open the check', onclick: function () {
+          if (!sel.value) { msg.textContent = 'Pick a dog.'; return; }
+          msg.textContent = '';
+          healthPanel().then(function (UI) { UI.setContext(healthCtx); return UI.open({ dogId: sel.value }); }, function () { msg.textContent = 'The check could not load. Try again.'; });
+        } });
+        var box = h('div', { class: 'job-panel', hidden: true, 'data-hc-pick': '1' }, [sel, go, msg]);
+        return [h('button', { class: 'job-prob', type: 'button', text: 'Check one dog\u2026', 'aria-label': 'Check one dog: health check', onclick: function () { box.hidden = !box.hidden; } }), box];
       }
       /* one dog in a tick list: a dog with a line today shows a tick and the time */
       function dogRow(box, label, line) {
@@ -673,7 +712,7 @@
         var msg = h('div', { class: 'msg', role: 'status' });
         var name = labelOf[m.dog] || ((d.subjects.filter(function (x) { return x.id === m.dog; })[0]) || {}).label || 'Dog';
         function save(outcome, why, btn) {
-          var f = { subject_id: m.dog, given_on: today, product: m.c.product, dose_volume: m.c.dose_volume, route: m.c.route || '', source: 'staff phone',
+          var f = { subject_id: m.dog, given_on: today, product: m.c.product, dose_volume: m.c.dose_volume, route: String(m.c.route || '').toLowerCase(), source: 'staff phone',
             course_id: m.root, planned_at: m.s.at, outcome: outcome };
           if (why) f.outcome_reason = why;
           if (m.c.prescription_id) f.prescription_id = m.c.prescription_id;

@@ -60,3 +60,16 @@ test('a list the save writes is read fresh afterwards in the same save', () => {
   assert.notEqual(a, b);
   env.ctx.READ_ONCE_ = null;
 });
+
+// 3 Dec 2026 (live 15:28: a check save spent 13.4 s in prefetch, before the lock, and the named reads inside it added up to
+// 3.9 s; nothing said whether the settings, the lookups, Drive's change times, the cache or a list's text took the rest).
+test('a check save times each part of the read before the lock: settings, lookups, change times, cache and list text @regression', () => {
+  const env = env0();
+  const r = post(env, req(env, { table: 'check_log', action: 'add_session', fields: { check_type_id: 'cty-round_presence-1', dog_ids: 'sub-test-a|sub-test-b', exceptions: 'sub-test-b:not_here', outcome: 'recorded', how_recorded: 'tapped' } }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const t = r.result.timing;
+  ['prefetch', 'pf_settings', 'pf_lookups', 'in_updated', 'in_cache_get', 'in_blob'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' ' + JSON.stringify(t)));
+  assert.ok(t.pf_settings + t.pf_lookups <= t.prefetch, 'the parts fit inside prefetch: ' + JSON.stringify(t));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.ok(JSON.stringify(st.lastSaveTimings).includes('pf_settings'), 'kept for ?status=1');
+});

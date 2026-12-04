@@ -1,6 +1,7 @@
 // CD Hub dog card summary (the owner's dog card mock-up, 7 Nov 2026): weight change, last medication date,
 // DNA clear/carrier/affected pills, and litters as dam with a link. Invented rows only. Dates as "2 Mar 2026" (13 Nov 2026).
 const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { londonDay: londonDayFromToday } = require('../support/london-day');
 
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const SUBJECT = csv('id,tenant_id,name,sex,dob,kind,neuter_status,size_band', [
@@ -180,7 +181,7 @@ test.describe('CD Hub dog card summary', () => {
 
   test('a pup under puppy.under_weeks shows in the size_colour.puppy colour on its card and move chip; an adult keeps its size colour', async ({ page, guard }) => {
     const w = guard.world;
-    const day = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    const day = (n) => londonDayFromToday(-n);   // n whole London calendar days ago
     put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', [
       'sub-x1,t,Pretend Dam One,Female,2021-01-01,Breeding Female,entire', 'sub-p1,t,Pretend Pup One,Male,' + day(20) + ',Pup,entire',
       'sub-p2,t,Pretend Pup Two,Female,' + day(120) + ',Pup,entire']));

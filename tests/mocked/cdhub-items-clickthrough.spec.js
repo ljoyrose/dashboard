@@ -444,3 +444,23 @@ test.describe('CD Hub: items, click by click', () => {
     expect(names).toEqual(['Pick a room', 'C1', 'Pretend office']);
   });
 });
+
+// 2 Dec 2026: a proof photo's link was missed, then written by hand; a phone that sends it again must not fail or link twice.
+test('an item photo whose link is already there (DUPLICATE from the save script) still says Saved, never "not linked yet" @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    if (b.action !== 'link_add' || b.fields.role !== 'gallery') return route.fallback();
+    sent.push(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'DUPLICATE', message: 'That link is already there.' }) });
+  });
+  await page.locator('#itmPage .itm-row', { hasText: 'Pretend heater' }).click();
+  await card(page).locator('[data-itm-form="photo"]').click();
+  const f = page.locator('form[data-itm-save="photo"]');
+  await f.locator('input[type="file"][data-src="camera"]').setInputFiles({ name: 'heater.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await f.locator('button[type="submit"]').click();
+  await page.locator('.pcrop[role="dialog"] [data-crop-skip]').click();
+  await expect(card(page)).toContainText('Saved.');
+  await expect(card(page)).not.toContainText('not linked yet');
+  expect(sent.filter((b) => b.action === 'link_add' && b.fields.role === 'gallery')).toHaveLength(1);
+});

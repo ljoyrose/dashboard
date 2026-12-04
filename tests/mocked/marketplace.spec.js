@@ -851,7 +851,8 @@ test('v11.10 Fix 5: the same item sold twice = two cards, each with its order no
     await page.evaluate(() => { location.hash = '#/insights'; });   // the engine line moved from Main to Insights (2 Nov)
     const line = page.locator('#view [data-engine]');
     await expect(line).toHaveCount(1);
-    await expect(line).toContainText(/^Engine v11\.11 · TEST · last run \d\d:\d\d · no errors$/);
+    // 3 minutes ago is yesterday just after midnight: the page then names the day too ("Wed 2 Dec 23:59")
+    await expect(line).toContainText(/^Engine v11\.11 · TEST · last run (?:[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} )?\d\d:\d\d · no errors$/);
     await expect(line.locator('.red')).toHaveCount(0);
     await page.evaluate(() => { location.hash = '#/numbers'; });
     await expect(page.locator('#view [data-engine]')).toContainText('Engine v11.11 · TEST');

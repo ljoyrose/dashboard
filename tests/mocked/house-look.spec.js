@@ -22,6 +22,7 @@ const PAGES = { home: 'index.html', money: 'money/index.html', cdhub: 'cdhub/ind
 // Hover the first few controls of each kind on the view and check the hover rule. Returns problems like audit().
 async function hoverRule(page, phone) {
   if (phone) return []; // a phone has no hover
+  if (await page.evaluate(() => !matchMedia('(hover: hover)').matches)) return [];   // a touch screen has no hover either
   const picks = await page.evaluate(() => {
     document.querySelectorAll('[data-hq]').forEach((e) => e.removeAttribute('data-hq'));
     const rgb = (c) => { const m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(c); if (m) return [m[1] * 255, m[2] * 255, m[3] * 255]; return (c.match(/[\d.]+/g) || [0, 0, 0]).map(Number); };
@@ -150,4 +151,22 @@ test.describe('House look: one set of rules, every hub', () => {
       });
     }
   }
+
+  // TOUCH, NOT WIDTH (2 Dec 2026): a folding phone open is about 860px wide and still a finger. With a touch screen
+  // emulated, every button is the phone height (44px) at any width; the 36px height is for a mouse only.
+  test.describe('a touch screen', () => {
+    test.use({ hasTouch: true, isMobile: true });
+    for (const hub of Object.keys(HUBS)) {
+      for (const width of [412, 860]) {
+        test(`${hub}: warm light on a touch screen at ${width}px: every button is 44px @regression`, async ({ page, guard }) => {
+          test.setTimeout(180_000);
+          await page.setViewportSize({ width, height: 900 });
+          await setLook(page, { bg: 'warm', mode: 'device', scheme: 'light' });
+          expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'a touch screen').toBe(true);
+          const found = await runAll(page, guard, hub, 'warm-light', width < 768);
+          expect(found.map((f) => `${f.view}: ${f.rule}: ${f.what}: ${f.got}`)).toEqual([]);
+        });
+      }
+    }
+  });
 });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote } from '../publish.mjs';
+import { publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote, commitOf } from '../publish.mjs';
 
 const ENV = { GAS_CLIENT_ID: 'cid', GAS_CLIENT_SECRET: 'csec', GAS_REFRESH_TOKEN: 'rtok', GAS_SCRIPT_ID: 'SCRIPT1', GAS_DEPLOYMENT_ID: 'DEP1', GAS_STATUS_URL: 'https://example.test/exec' };
 
@@ -254,4 +254,70 @@ test('rollback whose move changes access is undone and fails', async () => {
   const g = google(); g.accessAfterMove = 'ANYONE';
   await assert.rejects(rollback({ env: ENV, fetchFn: g.fetch, version: '5' }), /Who can open the web-app deployment changed/);
   assert.equal(g.deployed, 7);
+});
+
+// 2 Dec 2026 (dry run 223): "Google sign-in failed (HTTP 401)" was printed, yet the Publish step and the run were green,
+// because the step piped publish.mjs into tee and GitHub's default shell (bash -e, no pipefail) kept tee's exit code.
+// The step's own script is run here exactly as GitHub runs it, with a publish that fails: the step must fail too.
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+function publishStepScript() {
+  const lines = fs.readFileSync(path.join(ROOT, '.github/workflows/script-publish.yml'), 'utf8').split('\n');
+  const at = lines.findIndex((l) => /- name: Publish \(/.test(l));
+  assert.ok(at >= 0, 'the Publish step is in script-publish.yml');
+  for (let i = at + 1; i < lines.length && !/^\s*- name:/.test(lines[i]); i++) {
+    const m = /^(\s*)run:\s*(.*)$/.exec(lines[i]);
+    if (!m) continue;
+    if (m[2] !== '|') return m[2];
+    const body = [];
+    for (let k = i + 1; k < lines.length && (lines[k].trim() === '' || lines[k].search(/\S/) > m[1].length); k++) body.push(lines[k].trim());
+    return body.join('\n');
+  }
+  throw new Error('the Publish step has no run line');
+}
+test('a publish that fails (for example a refused Google sign-in) fails the workflow step, not only prints an error @regression', () => {
+  const script = publishStepScript().replace(/\$\{\{[^}]*\}\}/g, '');
+  const summary = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gas-sum-')), 'summary.md');
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, GITHUB_STEP_SUMMARY: summary };   // no GAS_ secrets: publish.mjs exits 1
+  const r = spawnSync('bash', ['-e', '-c', script], { cwd: ROOT, env, encoding: 'utf8' });   // GitHub's default shell for a run step
+  assert.notEqual(r.status, 0, 'the step must fail when publish.mjs fails; stderr: ' + r.stderr);
+  assert.match(r.stderr, /::error::Missing secrets/);
+});
+
+test('a refused Google sign-in names Google\'s error code (which credential is wrong), never a secret or the description', async () => {
+  for (const code of ['invalid_grant', 'invalid_client', 'unauthorized_client']) {
+    const g = google();
+    const inner = g.fetch;
+    g.fetch = async (url, opts) => url.startsWith('https://oauth2.googleapis.com/token')
+      ? { ok: false, status: 401, text: async () => JSON.stringify({ error: code, error_description: 'Pretend detail csec rtok' }) }
+      : inner(url, opts);
+    const err = await publish({ env: ENV, fetchFn: g.fetch, dir: repoDir(), dryRun: true }).then(() => null, (e) => e);
+    assert.ok(err, code + ' must fail the publish');
+    assert.equal(err.message, 'Google sign-in failed (HTTP 401, ' + code + ')');
+    for (const v of Object.values(ENV)) assert.ok(!err.message.includes(v), 'no secret value in the message');
+    assert.ok(!/Pretend detail/.test(err.message), 'no error_description');
+  }
+});
+
+test('an Apps Script API refusal names its status; an answer with no plain code adds nothing', async () => {
+  const { googleErrorCode } = await import('../publish.mjs');
+  assert.equal(googleErrorCode(JSON.stringify({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'x' } })), 'PERMISSION_DENIED');
+  assert.equal(googleErrorCode('not json'), '');
+  assert.equal(googleErrorCode(JSON.stringify({ error: 'has spaces and a value 123 rtok' })), '');
+  assert.equal(googleErrorCode(JSON.stringify({ error: 'x'.repeat(41) })), '');
+  assert.equal(googleErrorCode(JSON.stringify({})), '');
+});
+
+test('the log and version note name the commit the run checked out, not the runner GITHUB_SHA (main head) @regression', () => {
+  const wf = fs.readFileSync(path.join(import.meta.dirname, '..', '..', '..', '.github', 'workflows', 'script-publish.yml'), 'utf8');
+  const step = wf.slice(wf.indexOf('- name: Publish ('));
+  const env = step.slice(step.indexOf('env:'), step.indexOf('run:'));
+  assert.doesNotMatch(env, /^\s+GITHUB_[A-Z_]+:/m, 'the runner overrides GITHUB_* env, so setting one here is silently ignored');
+  assert.match(env, /PUBLISH_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/);
+  const checkout = wf.match(/ref: (\$\{\{[^}]+\}\})/)[1];
+  assert.ok(env.includes('PUBLISH_SHA: ' + checkout), 'PUBLISH_SHA must be the same commit actions/checkout used');
+  assert.equal(commitOf({ PUBLISH_SHA: '9e4e474e39f4', GITHUB_SHA: '325a39a8f508' }), '9e4e474e39f4');
+  assert.equal(commitOf({ GITHUB_SHA: '325a39a8f508' }), '325a39a8f508');
+  assert.equal(commitOf({}), '');
 });

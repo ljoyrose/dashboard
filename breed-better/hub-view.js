@@ -1267,6 +1267,9 @@
       '.bb-gates{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}',
       '.bb-gates li{display:flex;align-items:center;gap:8px;min-height:32px;border-top:1px solid var(--line);font-size:var(--fs-small)}.bb-gates li:first-child{border-top:0}',
       '.bb-gl{flex:1;min-width:0}.bb-gw{color:var(--muted)}.bb-gates li[data-gate=fail] .bb-gw{color:var(--ljr-2-text)}',
+      /* 3 Dec 2026 (the owner: "logo not correctly spaced with layout rules"): the heading, the Must pass line, the bar line and the
+         pass rows share one 12px inset (the card rows' own) and the 8px gap; the logo sits inside it, centred on the title line. Screen only. */
+      '@media screen{.bb-sec .bb-sechd,.bb-sec .bb-misshd{padding:6px 11px;gap:6px 8px;align-items:center}.bb-sec .bb-sechd>.bb-logo{margin:0;align-self:center}.bb-sec .bb-sechd>svg:last-child{margin-left:auto}.bb-sec .bb-secbar,.bb-sec .bb-gates li{padding-left:12px;padding-right:12px}}',
     /* the five tabs, fixed at the bottom of Breed Better, directly above the house bar; the page pads so nothing hides under them */
     '#bbRoot{padding-bottom:calc(var(--bb-tabs-h) + 16px)}',
     '.bb-tabs{margin:0;position:fixed;left:0;right:0;bottom:calc(var(--house-tabs-h,70px) + env(safe-area-inset-bottom,0px));z-index:19;display:flex;justify-content:center;gap:4px;height:var(--bb-tabs-h);padding:4px 8px;box-sizing:border-box;background:var(--card);border-top:1px solid var(--line)}',
@@ -1340,7 +1343,8 @@
     return '<section class="bb-sec" data-k="bb" aria-label="Breed Better">'
       + '<button type="button" class="bb-chip bb-sechd" data-go="breed" data-bb-dog="' + esc(id) + '" aria-label="Breed Better: ' + esc((r.words && r.words[k]) || VERDICT[k] || '') + ', ' + total(r) + (off ? '' : '. Testing') + '. Open the Breed Better page">'
       + LOGO + '<span class="bb-sect">Breed Better</span>' + pill(r) + (off ? '' : TESTING)
-      + '<span class="bb-pts bb-secpts">' + total(r) + '</span>' + ic('M9 6l6 6l-6 6', 16) + '</button>'
+      /* 3 Dec 2026 (the owner): the figure shows once, on the bar line; the heading keeps only title, badges and the arrow */
+      + (all ? '' : '<span class="bb-pts bb-secpts">' + total(r) + '</span>') + ic('M9 6l6 6l-6 6', 16) + '</button>'
       + (all ? '<div class="bb-secbar"><div class="bb-barw"><div class="bb-bar" role="img" aria-label="' + r.points_earned + ' of ' + all + ' points' + (hasT ? ', target ' + r.target : '') + '">'
         + '<span style="width:' + pc.toFixed(1) + '%;background:var(' + VTEXT[k] + ')"></span></div>'
         + (tp !== null ? '<span class="bb-tmark" style="left:' + tp.toFixed(1) + '%" title="Target ' + r.target + '"></span>' : '') + '</div>'

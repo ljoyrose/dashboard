@@ -170,6 +170,9 @@
   --house-risk: var(--ljr-2-text); --house-risk-tint: var(--ljr-2-tint);
 }
 @media (max-width: 600px) { :root { --house-gutter: 16px; } }
+/* TOUCH, NOT WIDTH (2 Dec 2026: a folding phone is about 860px wide open and still a finger). Anything pressed with a
+   finger is 44px whatever the width; 36px is for a mouse or trackpad only. Screen only: print keeps its own sizes. */
+@media screen and (pointer: coarse), screen and (any-pointer: coarse) { :root { --house-btn: var(--house-btn-phone); } }
 :root.look-cool {
   --house-paper: #F2F4F6; --house-canvas: #E4E9EE; --house-card: #FFFFFF; --house-ink: #2B3035; --house-muted: #5B646D;
   --house-soft-line: #B9C3CC; --house-soft: #D9E0E6; --house-press: #7A8692;

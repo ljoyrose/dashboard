@@ -124,10 +124,11 @@ test.describe('Checks register: the rules', () => {
     const html = R.reportHtml({ kennel: 'Sample <Kennel>', month: '2026-02', printed: 'x' }, lines);
     expect(html).toContain('Checks register · February 2026');
     expect(html).toContain('Sample &lt;Kennel&gt;');
-    R.COLUMNS.forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
+    R.COLUMNS.filter((c) => c[0] !== 'note').forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
+    expect(html).not.toContain('<th scope="col">Note</th>');
     expect(html).toContain('Time 1 of 5');
     expect(html).toContain('Action taken 1 of 5');
-    expect(R.reportHtml({ kennel: 'K', month: '2026-04', printed: '' }, [])).toContain('No checks recorded in April 2026.');
+    expect(R.reportHtml({ kennel: 'K', month: '2026-04', printed: '' }, [])).toBe('');
   });
 });
 
@@ -189,8 +190,8 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     // 1 Dec 2026: one line per daily job on the card (never one per record); an exception is a Recent note
     const one = page.locator('.dc[data-dog="sub-test-dog-1"] [data-k="daily"]');
     const two = page.locator('.dc[data-dog="sub-test-dog-2"] [data-k="daily"]');
-    await expect(one.locator('.dday-line')).toHaveCount(1);
-    await expect(one.locator('.dday-line')).toContainText('last 3 Feb 2026');
+    await expect(one.locator('.dj-daily')).toHaveCount(1);
+    await expect(one.locator('.dj-daily')).toContainText('last 3 Feb 2026');
     await expect(two.locator('[data-k="daily-notes"]')).toContainText('not here');
   });
 
@@ -221,7 +222,7 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     await page.locator('#ckrMonth').selectOption('2026-04');
     await page.waitForFunction(() => !!window.BLDChecksRegister);
     await page.locator('#ckrPrint').click();
-    await expect(page.locator('#ckrReport')).toContainText('No checks recorded in April 2026.');
+    await expect(page.locator('#ckrReport')).not.toContainText('No checks recorded');
   });
 
 });
@@ -269,4 +270,16 @@ test('checks register: Show lists the month on screen, a dog opens its card, an 
   await card.locator('#ckrMonth').selectOption('2026-02');
   await lines.first().locator('a[data-ckr-dog]').click();
   await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-1/);
+});
+
+test('a parenthesised authorship suffix is left off the checks print and CSV', () => {
+  const row = { id: 'cl-s', check_type_id: 'ct-feed', subject_id: 'sub-test-dog-1', outcome: 'ok', happened_at: '2026-02-03T08:00:00Z', taken_by: 'Sample Person (entered by Tool)', note: 'ate well (via Tool)' };
+  const [l] = R.build([row], { month: '2026-02', types, subject });
+  expect(R.cell(l, 'by')).toBe('Sample Person');
+  expect(R.cell(l, 'note')).toBe('ate well');
+  const head = { kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' };
+  const html = R.reportHtml(head, [l], []);
+  expect(html).toContain('Sample Person');
+  expect(html).not.toMatch(/entered by|\(via /);
+  expect(R.toCsv(head, [l], [])).not.toMatch(/entered by|\(via /);
 });

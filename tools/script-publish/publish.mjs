@@ -93,10 +93,22 @@ export function hashTable(repo, versionNumber) {
   return ['', '| file | sha256 |', '|---|---|'].concat(repo.map((f) => '| ' + f.name + (f.type === 'HTML' ? '.html' : f.type === 'JSON' ? '.json' : '.gs') + ' | `' + fileHash(f) + '` |'), ['', 'Version: ' + versionNumber]);
 }
 
+/**
+ * Google's short error code from a failed answer, so the log says WHICH credential is wrong: the sign-in endpoint answers
+ * {"error":"invalid_grant"} (also invalid_client, unauthorized_client), the Apps Script API {"error":{"status":"PERMISSION_DENIED"}}.
+ * Only a plain code is ever returned (letters, digits, _ . -, at most 40): never error_description, never a value.
+ */
+export function googleErrorCode(text) {
+  let j = null;
+  try { j = JSON.parse(text); } catch (e) { return ''; }
+  const e = j && j.error, code = typeof e === 'string' ? e : (e && typeof e === 'object' ? (e.status || '') : '');
+  return /^[A-Za-z0-9_.-]{1,40}$/.test(String(code)) ? String(code) : '';
+}
+
 async function call(fetchFn, url, opts, what) {
   const r = await fetchFn(url, opts);
   const text = await r.text();
-  if (!r.ok) throw new Error(what + ' failed (HTTP ' + r.status + ')');
+  if (!r.ok) { const code = googleErrorCode(text); throw new Error(what + ' failed (HTTP ' + r.status + (code ? ', ' + code : '') + ')'); }
   try { return text ? JSON.parse(text) : {}; } catch (e) { throw new Error(what + ' answered something that is not JSON'); }
 }
 
@@ -266,12 +278,16 @@ async function statusVersion(fetchFn, url, tries, wait) {
   return '';
 }
 
+// The commit the run checked out. PUBLISH_SHA first: a workflow cannot set GITHUB_SHA (the runner overrides it with the
+// run's own commit, which for a workflow_run is main's head, not the commit whose tests passed).
+export function commitOf(env) { return (env && (env.PUBLISH_SHA || env.GITHUB_SHA)) || ''; }
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 if (isMain) {
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'cdhub-write', 'apps-script');
   const back = String(process.env.GAS_ROLLBACK_VERSION || '').trim();
   (back ? rollback({ env: process.env, fetchFn: fetch, version: back, log: (s) => console.log(s) })
-    : publish({ env: process.env, fetchFn: fetch, dir, sha: process.env.GITHUB_SHA, dryRun: process.argv.includes('--dry-run'), log: (s) => console.log(s) }))
+    : publish({ env: process.env, fetchFn: fetch, dir, sha: commitOf(process.env), dryRun: process.argv.includes('--dry-run'), log: (s) => console.log(s) }))
     .then((r) => { console.log('Result: ' + r.status); })
     .catch((e) => { console.error('::error::' + e.message); process.exit(1); });
 }

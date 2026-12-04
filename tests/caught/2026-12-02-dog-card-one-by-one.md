@@ -1,0 +1,1 @@
+| 2 Dec 2026 | There was no way to list a dog's jobs one by one, and no per-person choice of view | "One by one lists every job: needs doing late first, then up to date, then as needed; the choice is kept on this device for this person" (tests/mocked/cdhub-dog-card-job-groups.spec.js) |

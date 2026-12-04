@@ -81,6 +81,7 @@
   a.need.n4 { --mc: var(--r-ops); } a.need.n5 { --mc: var(--r-ok); }
   a.chip.stuck { --mc: var(--r-risk); } a.pill.alert.has { --mc: var(--r-risk); }
   label.date.over { --mc: var(--r-risk); } label.date.soon { --mc: var(--r-warn); }
+  @media screen { label.date { min-width: var(--house-btn); justify-content: center; } }   /* the date picker is a house tap even when it only shows the calendar icon (3 Dec 2026: 26px) */
   .stat { --mc: var(--sc); }
   /* Status pills that are also links (needs, stuck, alert, dates, stats) wear their status ring: the ring is the information.
      Yes / No / Off rest on their own colour line (the owner's approved picture) and keep it on hover, adding the pale tint. */
@@ -212,6 +213,9 @@
   .grp a { color: var(--ink); text-decoration: none; }
   .grp a:hover { text-decoration: underline; }
   .grp .links { margin-left: auto; }
+  /* 2 Dec 2026 (usability report): the app's name in a group heading and the Decide / Do / Docs links under it are house taps,
+     not 21-27px lines of text. Screen only. */
+  @media screen { .grp > a, .sect > a { display: inline-flex; align-items: center; min-height: var(--house-btn); } .sect > a { min-width: var(--house-btn); } }
 
   /* On/off switch: a 1px ring; ON = green ring + solid green knob (allowed solid: outlined it is too faint). */
   .sw { display: inline-block; width: 30px; height: 18px; border-radius: var(--radius); border: 1px solid var(--muted); position: relative; vertical-align: middle; flex: none; }

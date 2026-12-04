@@ -1,0 +1,19 @@
+// The round on a phone (3 Dec 2026, the owner: "no button alone on its own line"): a dog's chip and its present / not here
+// buttons share one line; the chip's words wrap inside it and every tap stays 44px. Invented dogs only (tests/fixtures/bld).
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { SINK } = require('../support/dog-photo-world');
+
+test('The round on a phone: a dog chip and present / not here share one line, 44px taps @regression @live', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 412, height: 900 });
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
+  const row = page.locator('#main .drow').filter({ has: page.locator('[data-move-dog="sub-test-dog-1"]') }).first();
+  const chip = row.locator('.dchip'), here = row.locator('button[data-here]'), not = row.locator('button[data-nothere]');
+  await expect(here).toBeVisible();
+  const c = await chip.boundingBox(), h = await here.boundingBox(), n = await not.boundingBox();
+  expect(h.y, 'present beside the chip').toBeLessThan(c.y + c.height);
+  expect(Math.abs(h.y - n.y)).toBeLessThan(2);
+  for (const b of [c, h, n]) expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(n.x + n.width).toBeLessThanOrEqual(412);
+});

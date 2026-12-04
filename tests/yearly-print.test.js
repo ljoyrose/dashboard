@@ -96,7 +96,7 @@ test('a sparse type is one list page, and a year is one page per started month',
   assert.match(month.html, /February 2026/);
   assert.match(month.html, /Dog A/);
   assert.match(month.html, /done/);
-  assert.match(month.html, /spot/);
+  assert.doesNotMatch(month.html, /spot/);
   assert.doesNotMatch(month.html, /clg-20261118-042020-vf20/);
   const year = Y.build({ period: 'year', year: 2026, month: 0, ids: ['check:parasites'], today: TODAY }, ctx({ logs: logs }));
   assert.deepEqual(year.pages.map((p) => p.month), ['2026-02']);
@@ -325,38 +325,28 @@ test('an all-subject grid lists only subjects on site in that month', () => {
   assert.match(html, /class="yp-stick"/);
 });
 
-test('a declaration month prints date, what, who and outcome, and drops guidance notes and empty months', () => {
+test('declarations are left off the print, and notes and empty months are left off', () => {
   const tables = {
     'BLD-declaration.csv': [
-      { id: 'r1', declaration_key: 'sample.one', declared_on: '2026-02-02', outcome: 'done', recorded_by: 'User', note: 'A DECLARATION IS NEVER EDITED. INTERVAL DELIBERATELY LEFT EMPTY.', text: 'INTERNAL GUIDANCE TEXT', source_text: 'specification note for the row' },
-      { id: 'r2', declaration_key: 'sample.two', declared_on: '2026-02-03', outcome: 'done', recorded_by: 'User', note: 'short remark' },
-      { id: 'r3', declaration_key: 'sample.three', declared_on: '2026-01-08', outcome: 'done', recorded_by: 'User', note: 'A DECLARATION IS NEVER EDITED', guidance: 'internal guidance' }
+      { id: 'r1', declaration_key: 'sample.one', declared_on: '2026-02-02', outcome: 'done', recorded_by: 'User', note: 'A DECLARATION IS NEVER EDITED. INTERVAL DELIBERATELY LEFT EMPTY.', text: 'INTERNAL GUIDANCE TEXT' }
     ],
     'BLD-weight.csv': [
       { id: 'w1', subject_id: 'd-a', performed_on: '2026-01-04', weight_kg: '12', note: 'steady' },
-      { id: 'w2', subject_id: 'd-a', performed_on: '2026-01-05', weight_kg: '12.1', note: 'INTERVAL DELIBERATELY LEFT EMPTY', source_text: 'specification note' }
+      { id: 'w2', subject_id: 'd-a', performed_on: '2026-01-05', weight_kg: '12.1', note: 'INTERVAL DELIBERATELY LEFT EMPTY' }
     ]
   };
-  const dec = Y.build({ period: 'year', year: 2026, ids: ['declaration'], today: TODAY }, ctx({ tables: tables }));
-  assert.deepEqual(dec.pages.map((p) => p.month), ['2026-01', '2026-02']);
-  const feb = dec.pages.find((p) => p.month === '2026-02').html;
-  const jan = dec.pages.find((p) => p.month === '2026-01').html;
-  assert.match(feb, /Sample one/);
-  assert.match(feb, /User/);
-  assert.match(feb, />done</);
-  assert.match(feb, /2 Feb 2026/);
-  assert.match(feb, /short remark/);
-  assert.match(feb, /Checked by/);
-  assert.match(feb, /Signed/);
-  assert.doesNotMatch(feb, /NEVER EDITED|DELIBERATELY|INTERNAL GUIDANCE|specification/);
-  assert.doesNotMatch(jan, />Note</);
-  assert.doesNotMatch(jan, /NEVER EDITED|internal guidance|No records in/);
-  assert.match(jan, /Sample three/);
-  assert.doesNotMatch(dec.html, /No records in/);
-  const weight = Y.build({ period: 'year', year: 2026, ids: ['weight'], today: TODAY }, ctx({ tables: tables }));
+  const c = ctx({ tables: tables });
+  assert.equal(Y.catalogue(c).some((s) => s.id === 'declaration'), false);
+  const dec = Y.build({ period: 'year', year: 2026, ids: ['declaration'], today: TODAY }, c);
+  assert.equal(dec.pages.length, 1);
+  assert.match(dec.html, /Nothing to print/);
+  const weight = Y.build({ period: 'year', year: 2026, ids: ['weight'], today: TODAY }, c);
   assert.deepEqual(weight.pages.map((p) => p.month), ['2026-01']);
-  assert.match(weight.html, /steady/);
-  assert.doesNotMatch(weight.html, /DELIBERATELY|specification|No records in/);
+  assert.match(weight.html, /12 kg/);
+  assert.match(weight.html, /Checked by/);
+  assert.match(weight.html, /Signed/);
+  assert.doesNotMatch(weight.html, /steady|DELIBERATELY|Declarations|No records/);
+  assert.equal(weight.html.includes('>Note<'), false);
 });
 
 test('zoom shrinks a page that is taller than one sheet and leaves a short page alone', () => {
@@ -375,7 +365,7 @@ test('medicines: a year is one A4 sheet per month and keeps dose, dog and who', 
   assert.match(html, /@page\{size:A4 landscape/);
   assert.equal((html.match(/class="meds-sheet"/g) || []).length, 1);
   assert.doesNotMatch(html, /January 2026/);
-  assert.match(Meds.toYearHtml({ kennel: '', year: '2026', printed: '' }, [{ month: '2026-01', lines: [] }, { month: '2026-02', lines: [] }]), /No records this month/);
+  assert.doesNotMatch(Meds.toYearHtml({ kennel: '', year: '2026', printed: '' }, [{ month: '2026-01', lines: [] }, { month: '2026-02', lines: [] }]), /No records this month|January 2026|February 2026/);
   assert.match(html, /Medicines register · February 2026/);
   assert.match(html, />Dose</);
   assert.match(html, /Dog A/);

@@ -28,19 +28,22 @@ async function open(page, guard) {
 }
 
 test.describe('Phone: dog card daily lines', () => {
-  test('a daily line with a last missed date wraps, every word shown, at 390px @regression @live', async ({ page, guard }) => {
+  // the approved grouped card (2 Dec 2026): the line is the job name, its counts and a 14-day strip; a miss is a count
+  // and a red day, so nothing long can be cut off. Every part ends inside the card at 390px.
+  test('a daily line with a miss wraps, every word shown, its 14-day strip inside the card, at 390px @regression @live', async ({ page, guard }) => {
     const card = await open(page, guard);
-    const line = card.locator('[data-k="daily"] .dday-line', { hasText: 'Health check' });
-    await expect(line).toContainText('last missed');
+    const line = card.locator('[data-dj-daily="healthcheckall"]');
+    await expect(line).toContainText('1 missed');
     const m = await line.evaluate((el) => {
-      const label = el.querySelector('.dcs-label'), miss = el.querySelector('.dday-miss:last-child'), c = el.closest('article.dc').getBoundingClientRect();
-      const b = el.getBoundingClientRect();
-      return { sw: label.scrollWidth, cw: label.clientWidth, missRight: miss.getBoundingClientRect().right, lineRight: b.right, cardRight: c.right, h: b.height };
+      const r = (x) => x.getBoundingClientRect(), c = r(el.closest('article.dc'));
+      const stat = el.querySelector('.dj-stat'), strip = el.querySelector('.dj-strip'), name = el.querySelector('.dj-n'), miss = el.querySelector('[data-dj-missed]');
+      return { sw: el.scrollWidth, cw: el.clientWidth, statRight: r(stat).right, stripRight: r(strip).right, missRight: r(miss).right, cardRight: c.right, h: r(name).height, cell: r(strip.firstElementChild).width };
     });
-    expect(m.sw, 'the label is not cut off').toBeLessThanOrEqual(m.cw);
-    expect(m.missRight, 'last missed ends inside the line').toBeLessThanOrEqual(m.lineRight + 0.5);
-    expect(m.missRight, 'last missed ends inside the card').toBeLessThanOrEqual(m.cardRight + 0.5);
-    expect(m.h, 'still a full tap target').toBeGreaterThanOrEqual(44);
+    expect(m.sw, 'nothing is cut off').toBeLessThanOrEqual(m.cw);
+    expect(m.missRight, 'the miss count ends inside the card').toBeLessThanOrEqual(m.cardRight + 0.5);
+    expect(m.stripRight, 'the strip ends inside the card').toBeLessThanOrEqual(m.cardRight + 0.5);
+    expect(m.cell, 'a day square big enough to read').toBeGreaterThanOrEqual(12);
+    expect(m.h, 'the name is a full tap target').toBeGreaterThanOrEqual(44);
   });
 
   test('the month calendar controls sit on one row under the title and nothing scrolls sideways at 390px @regression @live', async ({ page, guard }) => {

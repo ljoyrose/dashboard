@@ -70,7 +70,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(vax.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
     expect(await vax.locator('input[type=file]').getAttribute('accept')).toContain('application/pdf');
     await vax.locator('input[type=file]').setInputFiles({ name: 'card.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
-    await expect(vax).toContainText('Photo kept with the record');
+    await expect(vax).toContainText('File kept with the record');
     expect(bodies.find((b) => b.action === 'file_add').fields).toMatchObject({ kind: 'upload', mime: 'application/pdf', name: 'vaccination-card.pdf' });
     expect(bodies.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'vaccination', from_id: 'v-new', role: 'evidence', to_table: 'files', to_id: 'fil-9' });
     // a medicine given goes to the save script (1 Dec 2026), and its answer id is what the label photo is joined to
@@ -474,7 +474,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await here.click();
     await expect(here).toHaveAttribute('aria-pressed', 'true');
     // 28 Nov 2026: a tap is noted on the phone and the day's ONE row goes when the round is left (or 2 minutes after the last tap)
-    await expect(line).toContainText('Present: 1 dog, saves once');
+    await expect(line).toContainText('This room: 1 present · Round: 1 dog, saved together');
     await page.waitForTimeout(200); expect(bodies.length).toBe(0);
     await page.evaluate(() => presentSendAll());
     await expect.poll(() => bodies.length).toBe(1);

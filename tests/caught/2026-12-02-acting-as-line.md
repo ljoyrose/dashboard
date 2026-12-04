@@ -1,0 +1,1 @@
+| 2 Dec 2026 | On the owner's phone, signed in with Google, a typed staff code was not used and saves were recorded as the owner; nothing on the page said who the device was saving as, and switches happened in silence | "acting as: the owner sees the Owner line on every page" (tests/mocked/cdhub-staff-code-save.spec.js) |

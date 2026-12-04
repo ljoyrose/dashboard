@@ -1,0 +1,1 @@
+| 3 Dec 2026 | The other hubs (home, money, food, marketplace, factory, studio) only had a usability report that never failed, so a new small tap or squeezed box could land unseen | "usability guard: ${hub}, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px, every view, every fold open @regression" (tests/mocked/hubs-usability-guard.spec.js) |
