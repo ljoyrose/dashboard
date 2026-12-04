@@ -1,0 +1,1 @@
+| 4 Dec 2026 | On a phone, a dog with a long name in a job checklist dropped below its tick box and ran into the Note label | a dog with a 50-character name sits on the same row as its tick box (tests/mocked/cdhub-dog-tick-long-name.spec.js) |

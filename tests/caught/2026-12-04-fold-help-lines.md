@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Help lines inside the Compliance folds ran to 50 words and named internal setting keys | "Compliance folds: every help line is short, plain and names no internals" (tests/mocked/text-folds.spec.js) |

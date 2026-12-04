@@ -5,7 +5,17 @@
  * No code, name, email or URL is ever stored in the repository.
  */
 
+// Save drill (4 Dec 2026): the throwaway TEST copy of this script is a separate project whose extra file ZZ_Drill.gs
+// declares DRILL_PROPS_ (test folder ids, a fake staff code). That file is never in the repo and never uploaded to the live
+// project (publish.mjs refuses it), so on live DRILL_PROPS_ is undefined and every setting comes from Script Properties.
+// Nothing in this script ever assigns it: it cannot come from a request, a parameter or a sheet (ci guard + unit test).
+function drillProps_() {
+  return (typeof DRILL_PROPS_ === 'object' && DRILL_PROPS_ !== null && !Array.isArray(DRILL_PROPS_)) ? DRILL_PROPS_ : null;
+}
+
 function prop_(name) {
+  var d = drillProps_();
+  if (d && Object.prototype.hasOwnProperty.call(d, name)) return String(d[name]);
   var v = PropertiesService.getScriptProperties().getProperty(name);
   return v === null || v === undefined ? '' : String(v);
 }

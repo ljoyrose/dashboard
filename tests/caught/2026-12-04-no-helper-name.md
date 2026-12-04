@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Reassign offered the helper by name and a helper-owned work row could read Waiting on it | "a helper owner is never shown or offered: no Waiting on and no Reassign choice names it" (tests/mocked/cdhub-work-actions.spec.js) |

@@ -856,7 +856,8 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await signIn(page);
     await openTab(page, 'today');
     const card = page.locator('#todayChecklist');
-    await expect(card.locator('.mrow')).toHaveCount(6);
+    await expect(card.locator(':scope > .mrow.ckrow:not(.ck-sum)')).toHaveCount(5);   // only show if problem (4 Dec 2026): the 5 not done in full
+    await expect(card.locator('[data-ck-ok="1"]')).toHaveText('✓All 1 others OK');   // the done one folds into one line, with Details
     await expect(card).toContainText('1 of 6 done');
     await expect(card.locator('.mrow', { hasText: 'No cabin over its headcount' }).locator('.mk')).toHaveText('✓');
     await expect(card.locator('.mrow', { hasText: 'Morning temperature in every cabin' }).locator('.mk')).toHaveText('✗');
