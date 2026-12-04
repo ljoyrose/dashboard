@@ -1037,7 +1037,7 @@
   }
   function moreHtml(v, c) {
     return '<h3 class="bb-h">More</h3>'
-      + moreRow('system', ICON.sliders, 'My system', '<span class="bb-pts">Sections, checks and points</span>')
+      + moreRow('system', ICON.sliders, 'My system', '<span class="bb-pts">Groups, checks and points</span>')
       + moreRow('archive', ICON.archive, 'Archive', '<span class="cnt">' + c.ended.length + '</span>')
       + moreRow('history', ICON.history, 'History', '', c)
       + (Dna ? moreRow('dna', ICON.dna, 'DNA panel', '<span class="bb-pts">Grades, probability per puppy, set-up</span>') : '')
@@ -1123,6 +1123,8 @@
   /* which table each kind saves to, and whether its form is built yet (scheme and section: F1; check and answer: next) */
   var SETUP_TABLE = { scheme: 'score_scheme', section: 'score_band', check: 'score_criterion', answer: 'score_point' };
   var SETUP_FORM = { scheme: 1, section: 1, check: 1, answer: 1 };
+  /* the word she sees for each kind: "Groups" is her own word (owner, 4 Dec 2026) */
+  var SETUP_WORD = { scheme: 'scheme', section: 'group', check: 'check', answer: 'answer' };
   /** '' when this kind can be saved now, else the plain reason it cannot. Asks the save script's switch (v.setupOn). */
   function setupWhy(v, what) {
     if (typeof v.setupOn === 'function' && !(v.canWrite && v.canWrite())) return NOSAVE;
@@ -1140,7 +1142,7 @@
   }
   function setupAdd(v, what, parent) {
     var why = setupWhy(v, what), open = state.sys && state.sys.add && state.sys.what === what && state.sys.at === parent;
-    return '<div class="bb-sys-add">' + (open ? setupForm(v, what, null, parent) : setupBtn(v, 'data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + what, what) + (why ? ' <span class="bb-pts">' + v.esc(why) + '</span>' : ''))
+    return '<div class="bb-sys-add">' + (open ? setupForm(v, what, null, parent) : setupBtn(v, 'data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + SETUP_WORD[what], what) + (why ? ' <span class="bb-pts">' + v.esc(why) + '</span>' : ''))
       + msgHtml('sys:' + what + ':' + parent) + '</div>';
   }
   function setupAmend(v, what, id) {
@@ -1232,7 +1234,7 @@
     var subjFields = sourceFields(v, 'BLD-subject');
     var fmap = {}; sourceList(v).forEach(function (k) { fmap[k] = sourceFields(v, k); });
     return boxHtml(v, 'label', 'Name', r && r.label, 'text', true)
-      + optHtml(v, 'band_id', 'Section', sections.map(function (b) { return [t(b.id), t(b.label) || 'Section']; }), (r && r.band_id) || parent, true)
+      + optHtml(v, 'band_id', 'Group', sections.map(function (b) { return [t(b.id), t(b.label) || 'Group']; }), (r && r.band_id) || parent, true)
       + '<label class="bb-lab">Record it reads<select name="evidence_source" required data-bb-sys-src="1" data-bb-sys-fmap="' + v.esc(JSON.stringify(fmap)) + '"><option value="">Choose</option>'
       + sourceList(v).map(function (k) { return '<option value="' + v.esc(k) + '"' + (src === k ? ' selected' : '') + '>' + v.esc(sourceWords(k)) + '</option>'; }).join('') + '</select></label>'
       + fieldSelect(v, 'answer_field', 'Field holding the answer', fields, r && r.answer_field)
@@ -1286,19 +1288,19 @@
       f = boxHtml(v, 'label', 'Name', r.label, 'text', true)
         + optHtml(v, 'kind', 'Kind', [['gate', 'Must pass'], ['points', 'Points'], ['status', 'Shown only']], r.kind, true)
         + boxHtml(v, 'colour', 'Colour (optional)', r.colour) + boxHtml(v, 'sort_order', 'Order (optional)', r.sort_order, 'number')
-        + boxHtml(v, 'points_in_band', 'Points in this section (optional)', r.points_in_band, 'number') + liveGroups(v, row ? r.scheme_id : parent, row ? t(r.id) : '')
+        + boxHtml(v, 'points_in_band', 'Points in this group (optional)', r.points_in_band, 'number') + liveGroups(v, row ? r.scheme_id : parent, row ? t(r.id) : '')
         + (row ? boxHtml(v, 'change_reason', 'Why the change', '', 'text', true) : boxHtml(v, 'from_date', 'From', '', 'date', true));
     } else if (what === 'check') f = checkForm2(v, row, parent);
     else if (what === 'answer') f = answerForm2(v, row, parent);
     return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(row ? t(row.id) : parent) + '"' + (row ? ' data-bb-sys-fix="1"' : '') + '>'
-      + '<h4 class="bb-h4">' + (row ? 'Amend ' : 'Add ') + v.esc(what) + '</h4>' + f
+      + '<h4 class="bb-h4">' + (row ? 'Amend ' : 'Add ') + v.esc(SETUP_WORD[what]) + '</h4>' + f
       + '<p class="bb-sys-acts"><button type="submit" class="bb-f">Save</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
       + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
   }
   /** End (R5: remove means end): the last day it applies and why. The row stays; past scores still read it. */
   function endForm(v, what, row) {
     return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(t(row.id)) + '" data-bb-sys-fix="1" data-bb-sys-ending="1">'
-      + '<h4 class="bb-h4">End ' + v.esc(what) + '</h4>'
+      + '<h4 class="bb-h4">End ' + v.esc(SETUP_WORD[what]) + '</h4>'
       + boxHtml(v, 'to_date', 'Last day it applies', '', 'date', true) + boxHtml(v, 'end_reason', 'Why it ends', '', 'text', true)
       + '<p class="bb-sys-acts"><button type="submit" class="bb-f">End</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
       + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
@@ -1324,7 +1326,7 @@
     return '<form class="card bb-sys-form" data-bb-sys-form="check" data-bb-sys-at="' + esc(t(row.id)) + '" data-bb-sys-fix="1" data-bb-sys-moving="1" data-target-kind="">'
       + '<h4 class="bb-h4">Move ' + esc(t(row.label) || 'check') + '</h4>'
       + '<label class="bb-lab">To group<select name="band_id" required data-bb-mv-to="1"><option value="" data-kind="">Choose</option>' + targets.map(function (b) {
-        return '<option value="' + esc(t(b.id)) + '" data-kind="' + esc(t(b.kind)) + '">' + esc(t(b.label) || 'Section') + (t(b.kind) === 'gate' ? ' (must pass)' : '') + '</option>';
+        return '<option value="' + esc(t(b.id)) + '" data-kind="' + esc(t(b.kind)) + '">' + esc(t(b.label) || 'Group') + (t(b.kind) === 'gate' ? ' (must pass)' : '') + '</option>';
       }).join('') + '</select></label>'
       + boxHtml(v, 'version_from', 'From', '', 'date', true) + boxHtml(v, 'change_reason', 'Why', '', 'text', true)
       + (answers.length ? '<fieldset class="bb-sys-pairs"><legend>Its answers in the new group</legend>' + rows + '</fieldset>' : '')
@@ -1448,7 +1450,7 @@
   }
 
   /* ---- The score adds up to 100 (the owner 4 Dec 2026: "create the score system which must add up to 100 and edit value in
-     groups and items. The actual point of BB is this."). A group's value is its "Points in this section"; an item's value is
+     groups and items. The actual point of BB is this."). A group's value is its "Points in this group"; an item's value is
      its highest-scoring answer. Must-pass and shown-only groups carry no points. Worked out, never stored, never scaled. ---- */
   var TOTAL = 100;
   function tidyN(n) { return Math.round(n * 1e6) / 1e6; }
@@ -1463,7 +1465,7 @@
     var out = bands.map(function (b) {
       var value = Number(b.points_in_band) || 0;
       var items = tidyN(crit.filter(function (c) { return t(c.band_id) === t(b.id); }).reduce(function (sum, c) { return sum + itemValue(T, c.id, day); }, 0));
-      return { id: t(b.id), label: t(b.label) || 'Section', value: value, items: items, ok: items === value };
+      return { id: t(b.id), label: t(b.label) || 'Group', value: value, items: items, ok: items === value };
     });
     var groups = tidyN(out.reduce(function (sum, b) { return sum + b.value; }, 0));
     return { groups: groups, groupsOk: groups === TOTAL, bands: out, ok: groups === TOTAL && out.every(function (b) { return b.ok; }) };

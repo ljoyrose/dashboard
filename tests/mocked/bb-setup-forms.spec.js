@@ -1,4 +1,4 @@
-// Breed Better > More > My system set-up forms, part 1 (4 Dec 2026): with the save script's switches on, Add section opens
+// Breed Better > More > My system set-up forms, part 1 (4 Dec 2026): with the save script's switches on, Add group opens
 // empty boxes and saves one score_band row; Amend on the scheme shows her own values and saves a fix of that row with a
 // reason. With the switches off nothing can be pressed. Invented rows only; pretend save script.
 const fs = require('fs');
@@ -37,7 +37,7 @@ async function open(page, on, sent) {
   return root;
 }
 
-test('Add section saves one row from empty boxes once the switch is on @regression @live', async ({ page }) => {
+test('Add group saves one row from empty boxes once the switch is on @regression @live', async ({ page }) => {
   const sent = [];
   const root = await open(page, true, sent);
   await root.locator('[data-bb-sys-add="section:s-test"]').click();

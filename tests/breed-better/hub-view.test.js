@@ -612,7 +612,7 @@ test('My system: with the switches on and a save address, every list has Add, an
   const v = { T, today: '2026-08-14', esc, canWrite: () => true, saveSetup: () => Promise.resolve(), setupOn: () => true };
   View.setTab('system');
   let html = View.page(v);
-  assert.match(html, /data-bb-sys-add="section:s1">Add section</);
+  assert.match(html, /data-bb-sys-add="section:s1">Add group</);
   assert.match(html, /data-bb-sys-amend="scheme:s1">Amend</);
   assert.match(html, /data-bb-sys-add="check:g">Add check</);
   assert.match(html, /data-bb-sys-add="answer:c">Add answer</);
@@ -649,4 +649,15 @@ test('a record day is read in London time: a check saved at 00:30 London in summ
   assert.equal(S.recDay('2026-12-13T23:30:00Z'), '2026-12-13');
   assert.equal(S.recDay('2026-08-13'), '2026-08-13');
   assert.equal(S.recDay('2026-08-13T09:00:00'), '2026-08-13');
+});
+
+test('My system says Groups, the owner word, never Sections: Groups X of 100, Add group, and no visible Section words', () => {
+  const T = pointsTables();
+  const v = { T, today: '2026-08-14', esc, canWrite: () => true, saveSetup: () => Promise.resolve(), setupOn: () => true };
+  View.setTab('system');
+  const html = View.page(v);
+  assert.match(html, /Groups: [0-9.]+ of 100/);
+  assert.match(html, />Add group</);
+  const words = html.replace(/<[^>]*>/g, ' ');
+  assert.doesNotMatch(words, /\bsections?\b/i);
 });
