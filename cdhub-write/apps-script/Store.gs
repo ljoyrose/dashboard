@@ -36,9 +36,22 @@ function store_findOne0_(title) {
   // cold job-log save): the id is now kept for 6 hours (the 4-hourly warm-up keeps it current), and within one save a file
   // is checked once however many steps ask for it. A title with no file is NOT remembered across saves: a file added by
   // hand must work on the next save.
+  // 5 Dec 2026 (test copy, a second file with the same title: a list of 38 searched the folder 79 times, 34 s, before
+  // refusing every item): a two-files-one-name refusal is kept for the rest of the save too, so each later step gets the
+  // same refusal without searching again. Only that refusal; any other error is not kept, and a found file or no file
+  // is kept exactly as before.
   var once = READ_ONCE_ ? 'find\u0000' + title : '';
-  if (once && Object.prototype.hasOwnProperty.call(READ_ONCE_, once)) return READ_ONCE_[once];
-  var f = store_findOne1_(title);
+  if (once && Object.prototype.hasOwnProperty.call(READ_ONCE_, once)) {
+    var kept = READ_ONCE_[once];
+    if (kept && kept.findRefusal) throw kept.findRefusal;
+    return kept;
+  }
+  var f;
+  try { f = store_findOne1_(title); }
+  catch (e) {
+    if (once && e && e.code === 'DUPLICATE_TITLE') READ_ONCE_[once] = { findRefusal: e };
+    throw e;
+  }
   if (once) READ_ONCE_[once] = f;
   return f;
 }
