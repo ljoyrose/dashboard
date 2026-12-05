@@ -1,0 +1,1 @@
+| 3 Dec 2026 | A room with no reading for a slot that was due looked the same as any other on the round | "the round marks a due slot with no reading "No reading yet" (a clock and words), not a saved one, and not in print @regression @live" (tests/mocked/cdhub-temp-gap.spec.js) |
