@@ -309,3 +309,46 @@ test('a removed row clears the remembered lookup sets and the whole-records copy
     assert.equal('small:' + id in env.cache, false, fn + ' drops the whole-records copy');
   });
 });
+
+// 5 Dec 2026 (test copy, a second file with the same title in the folder: a list of 38 searched the folder 79 times,
+// 34 s, before refusing every item). The two-files refusal is kept for the rest of the save; a found file still is.
+test('two files with one name are refused once per save: 38 lookups search the folder no more than the first and all get the same refusal @regression', () => {
+  const env = standardEnv();
+  const searches = counting(env);
+  env.addFile(T, 'id\r\n');   // a second file with the same title
+  env.ctx.READ_ONCE_ = {};
+  const codes = [];
+  let first = 0;
+  for (let i = 0; i < 38; i++) {
+    try { env.ctx.store_findOne_(T); codes.push('found'); } catch (e) { codes.push(e.code + ':' + e.message); }
+    if (i === 0) first = searches();
+  }
+  env.ctx.READ_ONCE_ = null;
+  assert.ok(first >= 1);
+  assert.equal(searches(), first, 'folder searches for 38 lookups: ' + searches() + ', for the first alone: ' + first);
+  assert.equal(new Set(codes).size, 1, JSON.stringify(codes.slice(0, 2)));
+  assert.match(codes[0], /^DUPLICATE_TITLE:There are two files called /);
+  // the next save searches again (a renamed spare is picked up at once)
+  env.ctx.READ_ONCE_ = {};
+  assert.throws(() => env.ctx.store_findOne_(T), /two files/);
+  env.ctx.READ_ONCE_ = null;
+  assert.ok(searches() > first, 'the next save searches again');
+});
+test('a found file is still kept for the save, and a missing one is still not remembered across saves', () => {
+  const env = standardEnv();
+  const searches = counting(env);
+  env.ctx.READ_ONCE_ = {};
+  const a = env.ctx.store_findOne_(T), b = env.ctx.store_findOne_(T);
+  env.ctx.READ_ONCE_ = null;
+  assert.equal(a.getId(), b.getId());
+  assert.equal(searches(), 1);
+  env.ctx.READ_ONCE_ = {};
+  assert.equal(env.ctx.store_findOne_('BLD-pretend_missing.csv'), null);
+  assert.equal(env.ctx.store_findOne_('BLD-pretend_missing.csv'), null);
+  env.ctx.READ_ONCE_ = null;
+  const before = searches();
+  env.ctx.READ_ONCE_ = {};
+  env.ctx.store_findOne_('BLD-pretend_missing.csv');
+  env.ctx.READ_ONCE_ = null;
+  assert.equal(searches(), before + 1, 'a missing title is searched again on the next save');
+});
