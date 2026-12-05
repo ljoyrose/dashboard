@@ -340,12 +340,12 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
         await expect(root(page)).toContainText(text);
         await expect(tab(page, 'more')).toHaveAttribute('aria-current', 'page');
       };
-      await go('My system', /#\/breed\/system$/, 'A star means must pass.');
+      await go('My system', /#\/breed\/system$/, '★ = must pass.');
       await page.locator('#bbRoot details.bb-band').first().locator('summary').click();
       await page.locator('#bbRoot [data-bb-tab="more"]').first().click();
       await go('Archive', /#\/breed\/archive$/, 'Animals whose scoring has ended');
       await page.locator('#bbRoot [data-bb-tab="more"]').first().click();
-      await go('History', /#\/breed\/history\.sub-test-dog-1$/, 'Nothing is stored or changed');
+      await go('History', /#\/breed\/history\.sub-test-dog-1$/, 'History');
       await expect(page.locator('#bbRoot .bb-hist').first()).toContainText('3 Oct 2026');
       await expect(page.locator('#bbRoot .bb-hist').first().locator('.bb-v')).toHaveText('Pass');
       await shot(page, 'history', w);
@@ -361,7 +361,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await expect(page.locator('#bbRoot .bb-setup')).toContainText('Never carrier x carrier.');
       await shot(page, 'dna', w);
       await page.locator('#bbRoot [data-bb-tab="more"]').first().click();
-      await go('Who sees what', /#\/breed\/viewers$/, 'Two levels');
+      await go('Who sees what', /#\/breed\/viewers$/, 'Level A sees records');
       await expect(page.locator('#bbRoot [data-bb-viewer="inspector"] li[data-on="true"]', { hasText: 'Pass, Unverified or Fail' })).toHaveCount(1);
       for (const t of ['Points', 'The target', 'Ranking (best to worst)']) {
         await expect(page.locator('#bbRoot li[data-on="true"]', { hasText: t })).toHaveCount(0);

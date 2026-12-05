@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A dog word in a message shown only after a tap would escape a screen check | node test in tests/breed-better/no-dog-words.test.js: no quoted text in the Breed Better files holds a dog word (messages shown only after a tap included) @regression |

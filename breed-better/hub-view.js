@@ -9,9 +9,9 @@
  * Look: no fill at rest, pale grey (--hov) on hover or tap, no outline; colour sits in lines and icons only.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'), require('../cdhub/staff/lib/detail-head.js'));
-  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BLDDetailHead);
-}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, DH) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'), require('../cdhub/staff/lib/detail-head.js'), require('./add-dog.js'));
+  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BLDDetailHead, root.BBAddDog);
+}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, DH, AddDog) {
   'use strict';
 
   var FILES = ['BLD-score_scheme.csv', 'BLD-score_band.csv', 'BLD-score_criterion.csv', 'BLD-score_point.csv', 'BLD-score_enrolment.csv',
@@ -34,7 +34,7 @@
   var REASON = {
     no_source: 'Record type not set up yet', no_record: 'No record yet', not_judged: 'Not entered yet', expired: 'Out of date',
     undated: 'Record has no date', blank_answer: 'Blank on the record', no_rule_for_answer: 'Answer is not in the rules',
-    recorded_unverified: 'Recorded, cannot be scored yet', not_accepted: 'Not accepted yet'
+    recorded_unverified: 'Recorded, not scored yet', not_accepted: 'Not accepted yet'
   };
   /* reasons that mean "the current record is missing": they count as Due on the Calendar */
   var MISSING = { no_record: 1, not_judged: 1, undated: 1, blank_answer: 1 };
@@ -112,6 +112,76 @@
     return out.filter(function (e) { return e.src === 'link' || !linked[e.subject_id + '|' + e.scheme_id]; });
   }
 
+  /* ---- The owner's set-up rows as saved (S1, 4 Dec 2026): append-only. A row naming another in corrects_id takes its
+     place, under the ORIGINAL id, so sections, checks and enrolments that point at it still do; a correcting row with
+     end_reason ends it on its to_date (R5: remove means end). A check (or section) saved again from a later date is a new version of the same key: the
+     version before it ends the day before.
+     Nothing here writes; the rows stay as saved. ---- */
+  var SETUP_FILES = { 'BLD-score_scheme.csv': 'effective_from', 'BLD-score_band.csv': 'from_date', 'BLD-score_criterion.csv': 'from_date', 'BLD-score_point.csv': 'from_date' };
+  var KEYED = { 'BLD-score_band.csv': 1, 'BLD-score_criterion.csv': 1 };
+  function resolveRows(rows, fromCol, keyed) {
+    var root = {}, latest = {};
+    rows.forEach(function (r) {
+      var c = t(r.corrects_id);
+      if (!c) return;
+      var top = root[c] || c;
+      root[t(r.id)] = top; latest[top] = r;
+    });
+    var out = [];
+    rows.forEach(function (r) {
+      if (t(r.corrects_id)) return;
+      var now = latest[t(r.id)];
+      if (now && t(now.end_reason) && !t(now.to_date)) return;   /* an end with no last day (not saved by S1) hides it */
+      if (!now) { out.push(r); return; }
+      var c = {}; Object.keys(now).forEach(function (k) { c[k] = now[k]; });
+      c.id = r.id; c.corrects_id = ''; c.fixed_by = t(now.id);
+      out.push(c);
+    });
+    if (!keyed) return out;
+    /* versions of one key: each ends the day before the next starts (a row with no date is the first) */
+    var groups = {};
+    /* a row with no key is keyed by its own id, as the calculator reads it (score.js keyOf): a move or a change from a date
+       of such a row saves its id as the key, so both versions are one item */
+    out.forEach(function (r) { var k = t(r.scheme_id) + '|' + (t(r.key) || t(r.id)); (groups[k] = groups[k] || []).push(r); });
+    var ends = {};
+    Object.keys(groups).forEach(function (g) {
+      var vs = groups[g].slice().sort(function (a, b) { return t(a[fromCol]).localeCompare(t(b[fromCol])); });
+      vs.forEach(function (r, i) {
+        var next = vs[i + 1];
+        if (next && t(next[fromCol]) && !t(r.to_date)) ends[t(r.id)] = addDays(t(next[fromCol]), -1);
+      });
+    });
+    return out.map(function (r) {
+      if (!ends[t(r.id)]) return r;
+      var c = {}; Object.keys(r).forEach(function (k) { c[k] = r[k]; });
+      c.to_date = ends[t(r.id)];
+      if (fromCol !== 'from_date' && !c.from_date && t(c[fromCol])) c.from_date = c[fromCol];
+      return c;
+    });
+  }
+  var setupMemo = null;
+  /** T with the four set-up tables read as above. The same object back while no set-up row has changed. */
+  function setupView(T) {
+    if (!T) return T;
+    var sig = Object.keys(SETUP_FILES).map(function (f) { return (T[f] || []).length; }).join(',');
+    var held = Object.keys(SETUP_FILES).map(function (f) { return T[f]; });
+    if (!(setupMemo && setupMemo.sig === sig && setupMemo.held.every(function (x, i) { return x === held[i]; }))) {
+      var res = {};
+      Object.keys(SETUP_FILES).forEach(function (f) { if (T[f]) res[f] = resolveRows(T[f], SETUP_FILES[f], !!KEYED[f]); });
+      setupMemo = { sig: sig, held: held, res: res };
+    }
+    /* a fresh copy each time (other tables can be added to T at any moment); the read set-up rows are kept */
+    var out = {}; Object.keys(T).forEach(function (k) { out[k] = T[k]; });
+    Object.keys(setupMemo.res).forEach(function (f) { out[f] = setupMemo.res[f]; });
+    return out;
+  }
+  function withSetup(v) {
+    if (!v || !v.T || v.setupRead) return v;
+    var c = {}; Object.keys(v).forEach(function (k) { c[k] = v[k]; });
+    c.rawT = v.T; c.T = setupView(v.T); c.setupRead = true;
+    return c;
+  }
+
   /** One result per enrolled animal, best first. { results, error, byId } */
   function compute(v) {
     var T = v.T, key = v.today + '|' + FILES.concat(['BLD-subject.csv', 'BLD-health_screen.csv', 'BLD-dna_result.csv', 'BLD-litter.csv', 'BLD-subject_status.csv', 'BLD-links.csv', 'BLD-breeding_rule.csv'])
@@ -143,7 +213,7 @@
       if (out.enrol[e.subject_id]) return;   /* one score per animal: the first open enrolment */
       out.enrol[e.subject_id] = e;
       var subject = subjects[e.subject_id];
-      if (!subject) { out.error = 'An enrolled animal is not in the animal list: check BLD-score_enrolment.'; return; }
+      if (!subject) { out.error = 'An enrolled animal is missing from the animal list.'; return; }
       if (out.young[e.subject_id]) return;   /* still enrolled; shown once old enough */
       /* the enrolment names one scheme; a later version of it (same name, species and breed) takes over on its own date */
       var schemes = T['BLD-score_scheme.csv'] || [];
@@ -151,9 +221,9 @@
       var scheme = named && Score.pickScheme(schemes.filter(function (s) {
         return t(s.name).toLowerCase() === t(named.name).toLowerCase() && t(s.breed).toLowerCase() === t(named.breed).toLowerCase();
       }), named.species_id, t(named.breed), v.today);
-      if (!scheme) { out.error = 'No active scheme for an enrolled animal: check BLD-score_scheme.'; return; }
+      if (!scheme) { out.error = 'An enrolled animal has no scheme in use.'; return; }
       var inScheme = function (r) { return r.scheme_id === scheme.id; };
-      var bands = (T['BLD-score_band.csv'] || []).filter(function (b) { return inScheme(b) && t(b.kind); });
+      var bands = (T['BLD-score_band.csv'] || []).filter(function (b) { return inScheme(b) && t(b.kind) && Score.inForce(b, v.today); });
       var criteria = (T['BLD-score_criterion.csv'] || []).filter(inScheme);
       var ids = {}; criteria.forEach(function (c) { ids[c.id] = 1; });
       var points = (T['BLD-score_point.csv'] || []).filter(function (p) { return ids[p.criterion_id]; });
@@ -181,10 +251,10 @@
   function vpill(k, w) { return '<span class="bb-v bb-' + k + '">' + (w || words)[k] + '</span>'; }
   function pill(r) { return vpill(verdictOf(r), r.words); }
   function unv(r) { return r.points_unverified ? ', ' + r.points_unverified + ' ' + r.words.unverified.toLowerCase() : ''; }
-  /** "Target x%. This dog y%." when the scheme's target is a percent of points available. Both numbers are worked out. */
-  function pctLine(r) {
+  /** "Target x%. This animal y%." (the species word) when the scheme's target is a percent of points available. Both numbers are worked out. */
+  function pctLine(r, v) {
     if (!r.scheme || !/^percent\b/i.test(t(r.scheme.target_is)) || !t(r.scheme.target_points) || !r.points_available) return '';
-    return 'Target ' + t(r.scheme.target_points) + '%. This dog ' + Math.round(100 * r.points_earned / r.points_available) + '%.';
+    return 'Target ' + t(r.scheme.target_points) + '%. This ' + spWords(v || last).one + ' ' + Math.round(100 * r.points_earned / r.points_available) + '%.';
   }
 
   /* Drawing only: verdict icons, the must-pass star, tab and section icons. No rule lives here. */
@@ -346,7 +416,7 @@
       if (!best || from > t(best.effective_from) || (from === t(best.effective_from) && t(r.set_at) >= t(best.set_at))) best = r;
     });
     var n = best ? Number(t(best.value)) : 0;
-    return n > 0 ? [{ key: 'puppy', label: 'Puppy', from: 0, to: n }, { key: 'adult', label: 'Adult', from: n, to: Infinity }] : [];
+    return n > 0 ? [{ key: 'puppy', label: cap(spWordsT(T, today).young), from: 0, to: n }, { key: 'adult', label: 'Adult', from: n, to: Infinity }] : [];
   }
   /* Records typed on the Checks screen (15 Nov 2026, OV11: the phone entry for Fit to Breed, health screens and judged
      answers is the existing Checks form, any industry): each check_log row carries the values typed on its form
@@ -478,14 +548,33 @@
 
   /* Species words (Style, 12 Nov 2026): from the scheme's species row, never fixed. common_name gives "Find a dog";
      plural_word, when the row has one, names the tab. With no row, neutral words. */
-  function spWords(v) {
-    var sch = (v.T['BLD-score_scheme.csv'] || [])[0] || {}, id = t(sch.species_id);
-    var all = v.T['BLD-species.csv'] || [], lc = id.toLowerCase();
+  /* The words for the animals, from the owner's own species row (BLD-species: common_name, plural_word, young_word,
+     group_of_young_word), never written into the page (the owner, 4 Dec 2026: "cross-species ready"; no dog words in Breed Better).
+     The species is the scheme's; a word the row does not have is the neutral one: animal, animals, young, birth group. */
+  /* Her own words come first (the overseer's ruling, 4 Dec 2026: tenant-scoped dated owner setting rows in BLD-breeding_rule,
+     rule_key species.<species id>.<word>, the newest in force wins); then the platform's BLD-species row; then the neutral word.
+     BLD-species itself is reference data, never written from here. */
+  function speciesWord(T, today, row, spId, field) {
+    var r = today && spId ? ruleOn(T, 'species.' + spId + '.' + field, today) : null;
+    return t(r && r.value) || t(row[field]);
+  }
+  function speciesOf(T) {
+    var sch = (T['BLD-score_scheme.csv'] || [])[0] || {}, id = t(sch.species_id);
+    var all = T['BLD-species.csv'] || [], lc = id.toLowerCase();
     var row = all.filter(function (x) { return lc && [t(x.id), t(x.code), t(x.common_name)].some(function (y) { return y.toLowerCase() === lc; }); })[0]
       || (all.length === 1 ? all[0] : {});   /* one species held: it is that one */
-    var one = t(row.common_name).toLowerCase();
-    return { one: one, find: one ? 'Find ' + (/^[aeiou]/.test(one) ? 'an ' : 'a ') + one : 'Find', many: t(row.plural_word) || (t(row.common_name) ? t(row.common_name) + 's' : 'Animals') };
+    return { row: row, id: t(row.id) || id };
   }
+  function spWordsT(T, today) {
+    T = T || {};
+    var sp = speciesOf(T), w = function (f) { return speciesWord(T, today, sp.row, sp.id, f); };
+    var name = w('common_name'), one = name.toLowerCase();
+    return { one: one || 'animal', named: !!one, find: one ? 'Find ' + (/^[aeiou]/.test(one) ? 'an ' : 'a ') + one : 'Find',
+      many: w('plural_word') || (name ? cap(name) + 's' : 'Animals'),
+      young: w('young_word').toLowerCase() || 'young', group: w('group_of_young_word').toLowerCase() || 'birth group' };
+  }
+  function spWords(v) { return spWordsT(v && v.T, v && v.today); }
+  function cap(w) { w = t(w); return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }
 
   function listHtml(v, c) {
     var esc = v.esc, f = state.filter;
@@ -513,6 +602,7 @@
       return '<button type="button" class="bb-f" data-bb-age="' + esc(g.key) + '" aria-pressed="' + (state.age === g.key) + '">' + esc(g.label) + (g.key ? ' <span class="cnt">' + n + '</span>' : '') + '</button>';
     }).join('') + '</div>' : '';
     return '<div class="bb-title"><h3 class="bb-h">All ' + esc(spWords(v).many.toLowerCase()) + '</h3><span class="bb-pts" id="bbShown">' + shownText(c) + '</span></div>'
+      + addHtml(v, c)
       + tools + h + sx + ag + '<div id="bbList">' + rowsHtml(v, c) + '</div>';
   }
   function shownText(c) { return shownRows(c).length + ' of ' + c.results.length + ' shown'; }
@@ -521,9 +611,9 @@
   function infoHtml(v, r) {
     var esc = v.esc, d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     var chips = [t(d.sex), age(r.dob, v.today), r.dob ? 'Born ' + day(r.dob) : '', d.colour && t(d.colour.name), t(d.pat),
-      t(d.chip) ? 'Chip ...' + t(d.chip).slice(-4) : '', d.littersAsDam && d.littersAsDam.length ? d.littersAsDam.length + (d.littersAsDam.length === 1 ? ' litter' : ' litters') : '',
+      t(d.chip) ? 'Chip ...' + t(d.chip).slice(-4) : '', d.littersAsDam && d.littersAsDam.length ? d.littersAsDam.length + ' ' + spWords(v).group + (d.littersAsDam.length === 1 ? '' : 's') : '',
       t(d.state)].filter(Boolean);
-    return '<details class="card bb-infobox" data-bb-band="__info"' + (state.open.__info ? ' open' : '') + '><summary>' + ic(ICON.info, 18, 'var(--muted)')
+    return '<details class="card bb-infobox" data-meta="1" data-bb-band="__info"' + (state.open.__info ? ' open' : '') + '><summary>' + ic(ICON.info, 18, 'var(--muted)')
       + '<span class="bb-strong">Information</span><span class="bb-pts">' + esc([t(d.sex), age(r.dob, v.today)].filter(Boolean).join(', ')) + '</span>' + chev() + '</summary>'
       + '<div class="bb-infobd"><span class="bb-pic bb-pic88">' + (pic ? '<img class="dogphoto off" alt="" data-photo-id="' + esc(pic) + '" referrerpolicy="no-referrer">' : '') + '</span>'
       + '<span><span class="bb-strong">' + esc(r.name) + '</span><br><span class="bb-pts">' + esc(t(d.breed)) + '</span></span></div>'
@@ -551,13 +641,13 @@
         + (o.unv ? '<span class="bb-tp" style="width:' + (100 * o.unv / all) + '%;--c:' + bandColour(o.band) + '" title="' + o.band.label + ': ' + o.unv + ' ' + r.extra.to_prove + '"></span>' : '');
     }).join('') : '';
     var pl = pctLine(r);
-    return '<div class="card bb-vbox" style="--v:var(' + VTEXT[k] + ')"><div class="bb-vtop"><span class="bb-vl">' + ic(ICON[k], 28, 'var(' + VTEXT[k] + ')')
+    return '<div class="card bb-vbox" data-main="1" style="--v:var(' + VTEXT[k] + ')"><div class="bb-vtop"><span class="bb-vl">' + ic(ICON[k], 28, 'var(' + VTEXT[k] + ')')
       + '<span><span class="bb-pts">Breed Better verdict</span><br><span class="bb-vword">' + r.words[k] + '</span></span></span>'
       + '<span class="bb-vr"><span class="bb-huge">' + fmt(r.points_earned) + '</span><br><span class="bb-pts">of ' + all + ' points</span>'
       + (pl ? '<br><span class="bb-pts bb-pct">' + pl + '</span>' : hasTarget(r) ? '<br><span class="bb-pts">Target ' + r.target + '</span>' : '') + '</span></div>'
       + (all ? '<div class="bb-barw"><div class="bb-bar">' + bar + '</div>' + (hasTarget(r) ? '<span class="bb-tmark" style="left:' + Math.min(100, 100 * r.target / all) + '%" title="Target ' + r.target + '"></span>' : '') + '</div>' : '')
       + '<div class="bb-three"><span>' + fmt(r.points_earned) + ' earned</span><span>' + r.points_unverified + ' ' + r.extra.to_prove + '</span><span>' + fmt(lost) + ' lost</span></div>'
-      + '<p class="bb-why">' + whyHtml(r) + '</p><p class="bb-pts bb-scored">Scored on ' + day(r.as_of) + '</p></div>';
+      + '<p class="bb-why">' + whyHtml(r) + '</p><p class="bb-pts bb-scored" data-meta="1">Scored on ' + day(r.as_of) + '</p></div>';
   }
 
   /** The header on an animal's own tabs (4 Dec 2026, the owner: "name of dog is tiny", "page doesn't even have his photo").
@@ -612,8 +702,9 @@
     var esc = v.esc;
     var dna = Dna ? Dna.card(v.T, r.subject_id, esc) : '';
     if (dna) dna = dna.replace('data-bb-band="__dna"', 'data-bb-band="__dna"' + (state.open.__dna ? ' open' : ''));
-    return dogHead(v, r, c, 'score') + infoHtml(v, r) + verdictHtml(r) + savedHtml(v, r) + dna
-      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + galleryPart(v, r);
+    /* the owner, 4 Dec 2026: the score first, then the groups; the animal's details are a side note, last */
+    return dogHead(v, r, c, 'score') + verdictHtml(r) + savedHtml(v, r) + dna
+      + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + galleryPart(v, r) + animalActsHtml(v, c, r.subject_id) + infoHtml(v, r);
   }
 
   /** The animal's photos below the scores (the shared list, staff/lib/gallery.js), shown even with none so one can be added.
@@ -655,7 +746,7 @@
       mark = ic(l.points === '' ? ICON.unverified : ICON.pass, 16, 'var(' + (l.points === '' ? VTEXT.unverified : '--muted') + ')');
     }
     var when = l.date_then ? ' · ' + esc(day(l.date_then)) : '';
-    if (l.rules_then) when += ' · rules then';
+    if (l.rules_then) when += ' · rules of that date';
     if (l.weight !== undefined && l.weight < 1) when += ' · at ' + l.age_months + ' months, ' + (l.weight === 0.5 ? 'half' : Math.round(l.weight * 100) + '%') + ' points';
     if (l.judged_by) when += ' · judged by ' + esc(l.judged_by);
     /* a held-back record says what it holds, in the record's own word: "Preliminary" */
@@ -751,22 +842,22 @@
     var esc = v.esc;
     var crit = (v.T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.id === critId; })[0], target = saveTarget(crit);
     if (!crit || !target) return '';
-    var dogs = manyDogs(c, critId), label = t(crit.label) || 'Result';
+    var dogs = manyDogs(c, critId), label = t(crit.label) || 'Result', sw = spWords(v);
     var result = target.kind === 'check'
       ? '<label class="bb-lab">Result<select name="outcome" required>' + CHECK_OUTCOMES.map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'
-        + '<label class="bb-lab">Note, saved on every dog (needed for Concern or Not done)<input type="text" name="note" autocomplete="off"></label>'
-      : answerControl(v, critId, '') + '<label class="bb-lab">Note (saved on every dog)<input type="text" name="note" autocomplete="off"></label>';
-    return '<section class="bb-edit" data-bb-many-screen="' + esc(critId) + '" aria-label="' + esc('Same result for many dogs: ' + label) + '">'
+        + '<label class="bb-lab">' + esc('Note for each ' + sw.one + '. Needed for Concern or Not done.') + '<input type="text" name="note" autocomplete="off"></label>'
+      : answerControl(v, critId, '') + '<label class="bb-lab">' + esc('Note for each ' + sw.one) + '<input type="text" name="note" autocomplete="off"></label>';
+    return '<section class="bb-edit" data-bb-many-screen="' + esc(critId) + '" aria-label="' + esc('Same result for many ' + sw.many.toLowerCase() + ': ' + label) + '">'
       + '<button type="button" class="bb-f" data-bb-many-back="1">Back</button>'
       + '<h3 class="bb-h">' + esc(label) + '</h3>'
-      + '<p class="bb-pts">Same result for many dogs. Untick any dog it does not apply to. Each dog is saved as its own record.</p>'
+      + '<p class="bb-pts">' + esc('Untick any ' + sw.one + ' it doesn\'t apply to.') + '</p>'
       + '<form class="card" data-bb-many-form="' + esc(critId) + '">'
       + '<label class="bb-lab">Date' + dateShown(v, v.today) + '<input type="date" name="on" required max="' + esc(v.today) + '" value="' + esc(v.today) + '" data-date-shown></label>'
       + result
-      + '<fieldset class="bb-many-dogs"><legend>Dogs (' + dogs.length + ')</legend>' + dogs.map(function (r) {
+      + '<fieldset class="bb-many-dogs"><legend>' + esc(sw.many) + ' (' + dogs.length + ')</legend>' + dogs.map(function (r) {
         return '<label class="bb-lab bb-chk"><input type="checkbox" name="dog" value="' + esc(r.subject_id) + '" checked> ' + esc(r.name) + '</label>';
       }).join('') + '</fieldset>'
-      + saveBtn(v, target.kind === 'check' ? 'check_log' : 'fit_to_breed', 'Save for the ticked dogs')
+      + saveBtn(v, target.kind === 'check' ? 'check_log' : 'fit_to_breed', esc('Save for the ticked ' + sw.many.toLowerCase()))
       + '<p class="' + (manyMsg.bad ? 'bb-err' : 'bb-pts') + '" data-bb-many-msg role="status">' + esc(manyMsg.text) + '</p></form></section>';
   }
 
@@ -809,29 +900,70 @@
     var target = saveTarget(crit), ctype = target && target.kind === 'check' ? target.ctype : '';
     var have = line && t(line.answer_then);
     var title = (have ? 'Edit' : 'Add') + ' result';
-    /* field labels in sentence case, never raw column names (4 Dec 2026): "tested_on" -> "Tested on" */
-    var ansLabel = answer ? lab(answer) : 'Result';
+    /* field labels in sentence case, never raw column names (4 Dec 2026): "tested_on" -> "Tested on"; the status field reads "Status" */
+    var ansLabel = answer ? (answer === 'state' ? fieldLabel(answer) : lab(answer)) : 'Result';
     var dateLabel = date ? lab(date) : 'Date';
+    var src = crit ? t(crit.evidence_source).replace(/\.csv$/, '') : '', own = src === 'BLD-subject_status';
+    var picks = answer ? closedSet(v, criterionId, src, answer) : [], cur = t(line && line.answer_then);
+    var when = t(line && line.date_then) || (own ? v.today : '');
     /* the shared detail header (staff/lib/detail-head.js): the dog is the heading, with its photo; the check and what is
        being done under it; Back in the same row (4 Dec 2026, the owner: the dog's name was the least visible thing) */
     var d = hubDog(v, r.subject_id) || {}, pic = picOf(v, d);
     return '<section class="bb-edit" data-bb-edit-screen="' + esc(criterionId) + '" aria-label="' + esc(title + ': ' + label) + '">'
-      + head(v, { title: r.name, sub: label + ' \u00b7 ' + title.toLowerCase(), back: { attrs: { 'data-bb-edit-back': '1' } }, photoId: pic, expectPhoto: !!pic })
-      + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">Same result for many dogs</button></p>' : '')
-      + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1">'
-      + (date ? '<label class="bb-lab">' + esc(dateLabel) + dateShown(v, line && line.date_then) + '<input type="date" name="on" value="' + esc(line && line.date_then || '') + '" data-date-shown></label>' : '')
-      + (answer ? '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(line && line.answer_then || '') + '" autocomplete="off"></label>' : '')
-      + '<button type="submit" class="bb-f">Save result</button>')
+      + head(v, { title: r.name, sub: label + ' · ' + title.toLowerCase(), back: { attrs: { 'data-bb-edit-back': '1' } }, photoId: pic, expectPhoto: !!pic })
+      + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">' + esc('Same result for many ' + spWords(v).many.toLowerCase()) + '</button></p>' : '')
+      + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1"' + (own ? ' data-bb-own="1" data-bb-subject="' + esc(r.subject_id) + '"' : '') + '>'
+      + (own ? '<p class="bb-pts" data-bb-own-status="1">' + esc(r.name + '\'s own status: it changes everywhere, not only in Breed Better.') + '</p>' : '')
+      + (answer ? (picks.length
+        ? '<fieldset class="bb-lab bb-choices"><legend>' + esc(ansLabel) + '</legend><div class="bb-filt" role="radiogroup">' + picks.map(function (w) {
+          return '<label class="bb-f bb-pick"><input type="radio" name="answer" value="' + esc(w) + '"' + (w.toLowerCase() === cur.toLowerCase() ? ' checked' : '') + '> ' + esc(w) + '</label>';
+        }).join('') + '</div></fieldset>'
+        : '<label class="bb-lab">' + esc(ansLabel) + '<input type="text" name="answer" value="' + esc(cur) + '" autocomplete="off"></label>') : '')
+      + (date ? '<label class="bb-lab">' + esc(dateLabel) + dateShown(v, when) + '<input type="date" name="on" max="' + esc(v.today) + '" value="' + esc(when) + '" data-date-shown></label>' : '')
+      + (own ? ownSave(v, date) : '<button type="submit" class="bb-f">Save result</button>'))
       + '<p class="bb-pts" data-bb-edit-msg role="status"></p></form>' + certHtml(v, line, r.subject_id) + '</section>';
   }
 
+  /* The animal's own status (the owner, 4 Dec 2026): saved as a new subject_status row from a date, owner only, while the
+     save script's TABLE_ON_subject_status is on. Off, or not known yet: Save stays off and says why (never a dead end). */
+  function ownSave(v, hasDate) {
+    var on = v.statusOn ? v.statusOn() : false;
+    if (on !== true) return '<button type="submit" class="bb-f" disabled>Save</button><span class="bb-pts"> ' + (on === null ? 'Checking whether saving is on\u2026' : 'Changing the status is not switched on yet.') + '</span>';
+    return (hasDate ? '' : '<label class="bb-lab">From<input type="date" name="from" max="' + v.esc(v.today) + '" value="' + v.esc(v.today) + '"></label>')
+      + '<button type="submit" class="bb-f">Save</button>';
+  }
+  function ownSubmit(f, v, say) {
+    var picked = f.querySelector('input[name=answer]:checked') || f.querySelector('input[type=text][name=answer]');
+    var st = t(picked && picked.value), from = t((f.on && f.on.value) || (f.from && f.from.value));
+    if (!st) { say('Pick a status.', true); return; }
+    if (!from) { say('Pick the date.', true); return; }
+    var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+    say('Saving\u2026');
+    Promise.resolve(v.saveStatus({ subject_id: f.getAttribute('data-bb-subject'), state: st, from_date: from }))
+      .then(function () { state.edit = ''; state.editPushed = false; refresh(); },
+        function (err) { if (btn) btn.disabled = false; say(plainErr(err) || 'Not saved. Try again.', true); });
+  }
+
+  /* A field's words for the page (the owner: no column names): a few known ones, else the field in sentence case. */
+  var FIELD_WORDS = { state: 'Status', from_date: 'From', to_date: 'To', assessed_on: 'Date', tested_on: 'Date', happened_at: 'Date', on: 'Date' };
+  function fieldLabel(k) { return FIELD_WORDS[t(k)] || sentence(plainWord(t(k))); }
+  /** The values a result field can take, from her own rows: the check's answer rules first, else the values her records of
+      that kind already hold (up to 12). None: the page offers a text box. */
+  function closedSet(v, critId, src, field) {
+    var w = answerChoices(v, critId);
+    if (!w.numeric && w.words.length) return w.words;
+    var o = [];
+    (v.T[src + '.csv'] || []).forEach(function (x) { var y = t(x[field]); if (y && o.indexOf(y) < 0) o.push(y); });
+    return o.length && o.length <= 12 ? o.sort() : [];
+  }
+
   /* ---- the five tabs at the bottom (owner's design): Score, Evidence, Dogs, Calendar, More ---- */
-  var TABS = [['score', 'Score', ICON.award], ['evidence', 'Evidence', ICON.folder], ['dogs', 'Dogs', ICON.list], ['cal', 'Calendar', ICON.cal], ['more', 'More', ICON.more]];
+  var TABS = [['score', 'Score', ICON.award], ['evidence', 'Evidence', ICON.folder], ['dogs', 'Animals', ICON.list], ['cal', 'Calendar', ICON.cal], ['more', 'More', ICON.more]];
   /** The animal an animal tab opens: the one chosen (or last viewed), else the first in the list as it is now. */
   function dogFor(c) { return state.dog || (c && (shownRows(c)[0] || c.results[0] || {}).subject_id) || ''; }
   function tabsHtml(v, c) {
     var on = MORE_TABS[state.tab] ? 'more' : state.tab, esc = v ? v.esc : function (s) { return s; }, id = dogFor(c);
-    var many = v && v.T ? spWords(v).many : 'Dogs';   /* the Dogs tab takes the species word (Style, 12 Nov 2026) */
+    var many = spWords(v).many;   /* the Dogs tab takes the species word (Style, 12 Nov 2026) */
     return '<nav class="bb-tabs" aria-label="Breed Better">' + TABS.map(function (x) {
       var to = DOG_TABS[x[0]] && id ? href(x[0], id) : href(x[0]);
       return '<button type="button" class="bb-tab" data-bb-tab="' + x[0] + '" data-go="' + esc(to) + '"' + (on === x[0] ? ' aria-current="page"' : '') + '><span class="bb-tabic">' + ic(x[2], 20) + '</span><span class="bb-tabw">' + esc(x[0] === 'dogs' ? many : x[1]) + '</span></button>';
@@ -978,7 +1110,7 @@
     var sel = '<label class="bb-lab">Check<select data-bb-evcheck="1"><option value="">All checks</option>' + Object.keys(checks).map(function (id) {
       return '<option value="' + esc(id) + '"' + (state.evCheck === id ? ' selected' : '') + '>' + esc(checks[id]) + '</option>';
     }).join('') + '</select></label>';
-    return dogHead(v, r, c, 'evidence') + '<p class="bb-strong bb-sub">' + esc(r.name) + '\'s evidence</p><p class="bb-pts">Every dated record the score reads, newest first. Never overwritten: a new result is a new record.</p>'
+    return dogHead(v, r, c, 'evidence') + '<p class="bb-strong bb-sub">' + esc(r.name) + '\'s evidence</p>'
       + f + sel + '<div class="bb-evlist">' + (shown.length ? shown.map(function (x) {
         return '<div class="card bb-ev" data-bb-ev="' + esc(x.key) + '"><span class="bb-evic">' + ic(x.doc ? ICON.folder : x.kind === 'judged' ? ICON.eye : ICON.list, 18) + '</span>'
           + '<span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(plainWord(x.answer) || 'Recorded') + '</span><span class="bb-pts">' + (x.date ? day(x.date) : 'No date') + '</span></span>'
@@ -1014,7 +1146,7 @@
   }
   function historyHtml(v, r, c) {
     var esc = v.esc, rows = historyRows(v, r);
-    return backMore() + dogHead(v, r, c, 'history') + '<p class="bb-strong bb-sub">History</p><p class="bb-pts">Worked out from the records, as on each record\'s date. Nothing is stored or changed.</p>'
+    return backMore() + dogHead(v, r, c, 'history') + '<p class="bb-strong bb-sub">History</p>'
       + '<div class="card bb-hnow"><span class="bb-strong">Today</span> ' + vpill(verdictOf(r), r.words) + ' <span class="bb-pts">' + fmt(r.points_earned) + ' of ' + r.points_available + '</span></div>'
       + (rows.length ? rows.map(function (h) {
         return '<div class="card bb-hist" data-bb-hist="' + h.date + '"><div class="bb-l1"><span class="bb-strong">' + day(h.date) + '</span>'
@@ -1037,10 +1169,10 @@
   }
   function moreHtml(v, c) {
     return '<h3 class="bb-h">More</h3>'
-      + moreRow('system', ICON.sliders, 'My system', '<span class="bb-pts">Sections, checks and points</span>')
+      + moreRow('system', ICON.sliders, 'My system', '<span class="bb-pts">Groups, checks and points</span>')
       + moreRow('archive', ICON.archive, 'Archive', '<span class="cnt">' + c.ended.length + '</span>')
       + moreRow('history', ICON.history, 'History', '', c)
-      + (Dna ? moreRow('dna', ICON.dna, 'DNA panel', '<span class="bb-pts">Grades, probability per puppy, set-up</span>') : '')
+      + (Dna ? moreRow('dna', ICON.dna, 'DNA panel', '<span class="bb-pts">' + v.esc('Grades, chances per ' + spWords(v).young + ', set-up') + '</span>') : '')
       + (Levels ? moreRow('viewers', ICON.eye, 'Who sees what', '<span class="bb-pts">Inspector, vet, other breeder</span>') : '')
       + inspectorHtml(v);
   }
@@ -1050,7 +1182,7 @@
     return backMore() + '<h3 class="bb-h">Archive</h3><p class="bb-pts">Animals whose scoring has ended. Their records stay.</p>'
       + (c.ended.length ? c.ended.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (x) {
         return '<div class="card bb-arch"><span class="bb-strong">' + esc(x.name) + '</span><span class="bb-pts">' + (x.from ? 'From ' + day(x.from) : '') + (x.to ? (x.from ? ', to ' : 'To ') + day(x.to) : '') + (x.reason ? ': ' + esc(x.reason) : '') + '</span>'
-          + '<span class="bb-acts">' + enrolBtn(v, c, x.id) + '</span></div>';
+          + '<span class="bb-acts">' + switchHtml(v, c, x.id, true) + ' ' + editSubjectHtml(v, x.id) + msgHtml(x.id) + '</span></div>';
       }).join('') : '<p class="mut">None.</p>');
   }
   /* Owner setting (the owner, 15 Nov 2026): enrol young of an enrolled parent from their birth date. One dated rule row in the
@@ -1088,12 +1220,12 @@
   function autoHtml(v, sc) {
     var r = ruleOn(v.T, AUTO_KEY, v.today), on = autoOn(v.T, sc.id, v.today), id = 'auto:' + sc.id, esc = v.esc;
     var can = !!(v.canWrite && v.canWrite() && v.setRule);
-    return '<div class="bb-auto"><span class="bb-name">Enrol young of an enrolled parent at birth</span>'
+    return '<div class="bb-auto"><span class="bb-name">Enrol the young of an enrolled parent at birth</span>'
       + '<span class="bb-filt" role="group" aria-label="Enrol young at birth">'
       + ['on', 'off'].map(function (x) {
         return '<button type="button" class="bb-f" data-bb-auto="' + esc(sc.id) + '" data-bb-auto-v="' + x + '" aria-pressed="' + ((x === 'on') === on) + '"' + (can ? '' : ' disabled') + '>' + (x === 'on' ? 'On' : 'Off') + '</button>';
       }).join('') + '</span>'
-      + '<span class="bb-pts">' + (r ? 'Since ' + day(t(r.effective_from)) + (t(r.source) ? '. ' + esc(r.source) : '') : 'Not set: off') + '</span>'
+      + (r ? '<span class="bb-pts" data-meta="1">' + (on ? 'On' : 'Off') + ' since ' + day(t(r.effective_from)) + '</span>' : '')
       + (can ? '' : ' <span class="bb-pts">' + NOSAVE + '</span>') + msgHtml(id) + '</div>';
   }
 
@@ -1101,6 +1233,9 @@
      what it means: "yes or ok", "4 to 5", "anything else". A record word keeps its own spelling, with _ shown as a space. ---- */
   function plainWord(w) { return t(w).replace(/_/g, ' '); }
   function listWords(xs) { xs = xs.map(plainWord).filter(Boolean); return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' or ' + xs[xs.length - 1] : (xs[0] || ''); }
+  /** A word as a person writes it: an all-capitals phrase is lowered ("NOT RECORDED" reads "Not recorded"; a single code such as
+     "OFA" is kept), then the first letter is a capital. */
+  function sentence(w) { w = t(w); if (/\s/.test(w) && w === w.toUpperCase() && /[A-Z]{2}/.test(w)) w = w.toLowerCase(); return w.charAt(0).toUpperCase() + w.slice(1); }
   /** One answer rule in plain words. others: true when the check has other answers, so "any" reads "anything else". */
   function plainRule(rule, others) {
     var r = t(rule), m;
@@ -1117,50 +1252,461 @@
      Her scheme, sections, checks and answers, each with Amend, and Add at the end of each list. Saving set-up is not
      switched on yet, so every button is shown disabled with the reason beside it: she can see where each one will be. ---- */
   var SETUP_OFF = 'Saving set-up is not switched on yet.';
-  function setupBtn(attr, val, text) {
-    return '<button type="button" class="bb-f" ' + attr + '="' + val + '" disabled aria-describedby="bb-setup-off">' + text + '</button>';
+  /* which table each kind saves to, and whether its form is built yet (scheme and section: F1; check and answer: next) */
+  var SETUP_TABLE = { scheme: 'score_scheme', section: 'score_band', check: 'score_criterion', answer: 'score_point' };
+  var SETUP_FORM = { scheme: 1, section: 1, check: 1, answer: 1 };
+  /* the word she sees for each kind: "Groups" is her own word (owner, 4 Dec 2026) */
+  var SETUP_WORD = { scheme: 'scheme', section: 'group', check: 'check', answer: 'answer' };
+  /** '' when this kind can be saved now, else the plain reason it cannot. Asks the save script's switch (v.setupOn). */
+  function setupWhy(v, what) {
+    if (typeof v.setupOn === 'function' && !(v.canWrite && v.canWrite())) return NOSAVE;
+    var on = typeof v.setupOn === 'function' ? v.setupOn(SETUP_TABLE[what]) : false;
+    if (on === null) return 'Checking whether saving set-up is on…';
+    if (on === 'error') return 'Could not check whether saving set-up is on. Try again later.';
+    if (on !== true) return SETUP_OFF;
+    if (!(v.canWrite && v.canWrite() && v.saveSetup)) return NOSAVE;
+    if (!SETUP_FORM[what]) return 'Not ready yet.';
+    return '';
+  }
+  function setupBtn(v, attr, val, text, what) {
+    var why = setupWhy(v, what);
+    return '<button type="button" class="bb-f" ' + attr + '="' + val + '"' + (why ? ' disabled title="' + v.esc(why) + '"' : '') + '>' + text + '</button>';
   }
   function setupAdd(v, what, parent) {
-    return '<p class="bb-sys-add">' + setupBtn('data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + what) + ' <span class="bb-pts">' + SETUP_OFF + '</span></p>';
+    var why = setupWhy(v, what), open = state.sys && state.sys.add && state.sys.what === what && state.sys.at === parent;
+    return '<div class="bb-sys-add">' + (open ? setupForm(v, what, null, parent) : setupBtn(v, 'data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + SETUP_WORD[what], what) + (why ? ' <span class="bb-pts">' + v.esc(why) + '</span>' : ''))
+      + msgHtml('sys:' + what + ':' + parent) + '</div>';
   }
-  function setupAmend(v, what, id) { return setupBtn('data-bb-sys-amend', v.esc(what + ':' + id), 'Amend'); }
+  function setupAmend(v, what, id) {
+    return '<span class="bb-sys-btns">' + setupBtn(v, 'data-bb-sys-amend', v.esc(what + ':' + id), 'Amend', what)
+      + (what === 'check' ? ' ' + setupBtn(v, 'data-bb-sys-move', v.esc(what + ':' + id), 'Move', what) : '')
+      + (what === 'scheme' ? '' : ' ' + setupBtn(v, 'data-bb-sys-end', v.esc(what + ':' + id), 'End', what)) + '</span>';
+  }
+  /** The open Amend form for this row, if any. */
+  function setupAmendForm(v, what, row) {
+    var open = state.sys && !state.sys.add && state.sys.what === what && state.sys.at === t(row.id);
+    return (open ? (state.sys.end ? endForm(v, what, row) : state.sys.move ? moveForm(v, row) : setupForm(v, what, row, '')) : '') + msgHtml('sys:' + what + ':' + t(row.id));
+  }
+
+  /* ---- The set-up forms (F1: scheme and section). Empty boxes on Add; on Amend, her own values as saved. Choices have
+     no default: "Choose" until she picks. Amend fixes the row in place (past scores use the fix too), with a reason. ---- */
+  function optHtml(v, name, label, opts, had, required) {
+    return '<label class="bb-lab">' + v.esc(label) + '<select name="' + name + '"' + (required ? ' required' : '') + '><option value="">Choose</option>' + opts.map(function (o) {
+      return '<option value="' + o[0] + '"' + (t(had) === o[0] ? ' selected' : '') + '>' + v.esc(o[1]) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  function boxHtml(v, name, label, had, type, required) {
+    return '<label class="bb-lab">' + v.esc(label) + '<input type="' + (type || 'text') + '" name="' + name + '" autocomplete="off"' + (type === 'number' ? ' inputmode="decimal" step="any" min="0"' : '')
+      + (required ? ' required' : '') + ' value="' + v.esc(t(had)) + '"></label>';
+  }
+  /* ---- Set-up forms, part 2 (4 Dec 2026): checks and answers, and End on sections, checks and answers. A check reads one
+     kind of record; its fields are picked from that record's own columns, never typed. Matches and "applies to" are shown and
+     chosen as "field is value", never as rule code. ---- */
+  var SETUP_FILE = { scheme: 'BLD-score_scheme.csv', section: 'BLD-score_band.csv', check: 'BLD-score_criterion.csv', answer: 'BLD-score_point.csv' };
+  /* the columns each table's save takes, so a fix or an end carries the row's other values unchanged */
+  var SETUP_COLS = {
+    scheme: ['name', 'species_id', 'breed', 'version', 'effective_from', 'status', 'source', 'target_points', 'target_is', 'verdict_words', 'to_date'],
+    section: ['scheme_id', 'key', 'label', 'colour', 'sort_order', 'kind', 'points_in_band', 'icon', 'from_date', 'to_date', 'source'],
+    check: ['scheme_id', 'band_id', 'key', 'label', 'evidence_source', 'subject_field', 'evidence_match', 'answer_field', 'date_field', 'reads', 'applies_to',
+      'valid_months', 'when_missing', 'guidance', 'authority', 'lapsed_affects_verdict', 'due_soon_days', 'age_weight', 'from_date', 'to_date'],
+    answer: ['criterion_id', 'answer_match', 'points', 'gate_outcome', 'note', 'from_date', 'to_date', 'source']
+  };
+  /* the records a check can read: those the score already knows, and any her checks already use */
+  var SETUP_SOURCES = ['judged', 'BLD-health_screen', 'BLD-fit_to_breed', 'BLD-check_log', 'BLD-litter', 'BLD-subject_status', 'BLD-dna_result', 'BLD-weight', 'BLD-vaccination'];
+  var NOT_FIELDS = { id: 1, tenant_id: 1, subject_id: 1, dam_subject_id: 1, sire_subject_id: 1, corrects_id: 1, set_by: 1, set_on: 1, set_at: 1, created_at: 1, updated_at: 1, taken_by: 1, entered_by: 1, entered_at: 1 };
+  function rowById(v, what, id) { return ((v.T[SETUP_FILE[what]]) || []).filter(function (x) { return t(x.id) === t(id); })[0] || null; }
+  function schemeStart(v, schemeId) { var s0 = rowById(v, 'scheme', schemeId); return (s0 && t(s0.effective_from)) || ''; }
+  function sourceWords(src) { return src === 'judged' ? 'Judged by me' : tableWords(t(src).replace(/\.csv$/, '')); }
+  function sourceList(v) {
+    var have = {}; (v.T['BLD-score_criterion.csv'] || []).forEach(function (c) { if (t(c.evidence_source)) have[t(c.evidence_source)] = 1; });
+    return SETUP_SOURCES.concat(Object.keys(have).filter(function (k) { return SETUP_SOURCES.indexOf(k) < 0; }));
+  }
+  /** The columns of one record type, from its rows (a record type with no rows has none to offer yet). */
+  function sourceFields(v, src) {
+    if (!src || src === 'judged') return [];
+    var rows = v.T[src + '.csv'] || [], seen = {}, out = [];
+    rows.slice(0, 200).forEach(function (r) { Object.keys(r).forEach(function (k) { if (!seen[k] && !NOT_FIELDS[k] && !/^_/.test(k)) { seen[k] = 1; out.push(k); } }); });
+    return out;
+  }
+  function subjectFieldOf(v, src) {
+    var r = (v.T[src + '.csv'] || [])[0] || {};
+    return Object.prototype.hasOwnProperty.call(r, 'subject_id') ? 'subject_id' : (Object.prototype.hasOwnProperty.call(r, 'dam_subject_id') ? 'dam_subject_id' : 'subject_id');
+  }
+  function pairsOf(spec) { return t(spec).split(';').map(t).filter(Boolean).map(function (p) { var i = p.indexOf('='); return i > 0 ? [t(p.slice(0, i)), t(p.slice(i + 1))] : ['', p]; }); }
+  function fieldSelect(v, name, label, fields, had) {
+    var opts = fields.slice(); if (t(had) && opts.indexOf(t(had)) < 0) opts.push(t(had));
+    return '<label class="bb-lab">' + v.esc(label) + '<select name="' + name + '" data-bb-sys-fields="1"><option value="">Choose</option>' + opts.map(function (k) {
+      return '<option value="' + v.esc(k) + '"' + (t(had) === k ? ' selected' : '') + '>' + v.esc(plainWord(k)) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  function pairRows(v, prefix, label, fields, had) {
+    var ps = pairsOf(had); while (ps.length < 2) ps.push(['', '']);
+    return '<fieldset class="bb-sys-pairs"><legend>' + v.esc(label) + '</legend>' + ps.slice(0, 2).map(function (pv, i) {
+      return '<div class="bb-sys-pair">' + fieldSelect(v, prefix + i + 'f', 'Field', fields, pv[0]) + boxHtml(v, prefix + i + 'v', 'is', pv[1]) + '</div>';
+    }).join('') + '</fieldset>';
+  }
+  function howHtml(v) {
+    return optHtml(v, 'how', 'How', [['fix', 'Fix a mistake (past scores change too)'], ['date', 'Change from a date (past scores keep the old rule)']], '', true)
+      + boxHtml(v, 'version_from', 'From (for a change from a date)', '', 'date') + boxHtml(v, 'change_reason', 'Why (for a fix)', '');
+  }
+  /** One answer rule as form parts: kind, words, range. */
+  function answerParts(rule) {
+    var r = t(rule), m;
+    if (r === 'any') return { kind: 'any', words: '', lo: '', hi: '' };
+    if ((m = /^is:(.+)$/.exec(r))) return { kind: 'word', words: m[1], lo: '', hi: '' };
+    if ((m = /^in:(.+)$/.exec(r))) return { kind: 'list', words: m[1].split('|').join(', '), lo: '', hi: '' };
+    if ((m = /^range:(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)$/.exec(r))) return { kind: 'range', words: '', lo: m[1], hi: m[2] };
+    return { kind: '', words: '', lo: '', hi: '' };
+  }
+  function checkForm2(v, r, parent) {
+    var band = r ? rowById(v, 'section', r.band_id) : rowById(v, 'section', parent);
+    var schemeId = t((r && r.scheme_id) || (band && band.scheme_id));
+    var sections = (v.T['BLD-score_band.csv'] || []).filter(function (b) { return t(b.scheme_id) === schemeId && t(b.kind); });
+    var src = t(r && r.evidence_source), fields = sourceFields(v, src);
+    var subjFields = sourceFields(v, 'BLD-subject');
+    var fmap = {}; sourceList(v).forEach(function (k) { fmap[k] = sourceFields(v, k); });
+    return boxHtml(v, 'label', 'Name', r && r.label, 'text', true)
+      + optHtml(v, 'band_id', 'Group', sections.map(function (b) { return [t(b.id), t(b.label) || 'Group']; }), (r && r.band_id) || parent, true)
+      + '<label class="bb-lab">Record it reads<select name="evidence_source" required data-bb-sys-src="1" data-bb-sys-fmap="' + v.esc(JSON.stringify(fmap)) + '"><option value="">Choose</option>'
+      + sourceList(v).map(function (k) { return '<option value="' + v.esc(k) + '"' + (src === k ? ' selected' : '') + '>' + v.esc(sourceWords(k)) + '</option>'; }).join('') + '</select></label>'
+      + fieldSelect(v, 'answer_field', 'Field with the answer', fields, r && r.answer_field)
+      + fieldSelect(v, 'date_field', 'Field with the date', fields, r && r.date_field)
+      + pairRows(v, 'm', 'Only records where (optional)', fields, r && r.evidence_match)
+      + optHtml(v, 'reads', 'Which record counts', [['latest', 'The newest'], ['lowest', 'The one scoring lowest'], ['count', 'How many there are']], r && r.reads, false)
+      + optHtml(v, 'when_missing', 'When nothing is recorded', [['unknown', 'Not known yet'], ['zero', 'Counts as zero'], ['skip', 'Leave this check out']], r && r.when_missing, false)
+      + boxHtml(v, 'valid_months', 'Lasts (months, optional)', r && r.valid_months, 'number')
+      + optHtml(v, 'lapsed_affects_verdict', 'When it runs out', [['TRUE', 'Not known until renewed'], ['FALSE', 'Keep the answer, mark it overdue']], r && r.lapsed_affects_verdict, false)
+      + boxHtml(v, 'due_soon_days', 'Warn this many days before (optional)', r && r.due_soon_days, 'number')
+      + pairRows(v, 'a', 'Only animals where (optional)', subjFields, r && r.applies_to)
+      + boxHtml(v, 'guidance', 'Note (optional)', r && r.guidance) + boxHtml(v, 'authority', 'Source (optional)', r && r.authority)
+      + (r ? howHtml(v) : boxHtml(v, 'from_date', 'From', '', 'date', true));
+  }
+  function answerForm2(v, r, parent) {
+    var critId = r ? t(r.criterion_id) : parent, crit = rowById(v, 'check', critId), band = crit && rowById(v, 'section', crit.band_id);
+    var gate = band && t(band.kind) === 'gate', ap = answerParts(r && r.answer_match);
+    return optHtml(v, 'kind', 'Answer', [['word', 'One word'], ['list', 'A list of words'], ['range', 'A number range'], ['any', 'Anything else']], ap.kind, true)
+      + boxHtml(v, 'words', 'Word or words (separate with commas)', ap.words)
+      + boxHtml(v, 'lo', 'From number', ap.lo, 'number') + boxHtml(v, 'hi', 'To number', ap.hi, 'number')
+      + (gate ? optHtml(v, 'gate_outcome', 'Gives', [['pass', words.pass || 'Pass'], ['fail', words.fail || 'Fail'], ['unverified', 'Not decided']], r && r.gate_outcome, true)
+        : boxHtml(v, 'points', 'Points', r && r.points, 'number') + liveItems(v, crit, band, r) + optHtml(v, 'gate_outcome', 'Or (optional)', [['unverified', 'Recorded, not scored yet']], r && r.gate_outcome, false))
+      + boxHtml(v, 'note', 'Note (optional)', r && r.note)
+      + (r ? boxHtml(v, 'change_reason', 'Why the change', '', 'text', true) : '');
+  }
+  /* the running totals in a form, worked out again as she types (data-bb-sys-live): base + this box */
+  function liveGroups(v, schemeId, bandId) {
+    var tot = totalsFor(v.T, schemeId, v.today), base = tidyN(tot.groups - tot.bands.filter(function (b) { return b.id === bandId; }).reduce(function (s0, b) { return s0 + b.value; }, 0));
+    return '<p class="bb-pts" data-bb-sys-live="points_in_band" data-base="' + base + '" data-of="' + TOTAL + '" data-word="Groups">Groups: ' + fmt(tot.groups) + ' of ' + TOTAL + '</p>';
+  }
+  function liveItems(v, crit, band, r) {
+    if (!crit || !band) return '';
+    var bt = totalsFor(v.T, band.scheme_id, v.today).bands.filter(function (b) { return b.id === t(band.id); })[0];
+    if (!bt) return '';
+    var mine = itemValue(v.T, crit.id, v.today);
+    var others = (v.T['BLD-score_point.csv'] || []).filter(function (p) { return t(p.criterion_id) === t(crit.id) && (!r || t(p.id) !== t(r.id)) && Score.inForce(p, v.today); })
+      .reduce(function (m, p) { var n = Number(p.points); return isNaN(n) || t(p.points) === '' ? m : Math.max(m, n); }, 0);
+    return '<p class="bb-pts" data-bb-sys-live="points" data-base="' + tidyN(bt.items - mine) + '" data-floor="' + others + '" data-of="' + bt.value + '" data-word="' + v.esc(bt.label) + '">'
+      + v.esc(bt.label) + ': ' + fmt(bt.items) + ' of ' + fmt(bt.value) + '</p>';
+  }
+  function setupForm(v, what, row, parent) {
+    var r = row || {}, f = '';
+    if (what === 'scheme') {
+      f = boxHtml(v, 'name', 'Name', r.name, 'text', true) + boxHtml(v, 'breed', 'Breed (optional)', r.breed)
+        + boxHtml(v, 'effective_from', 'Starts on', r.effective_from, 'date', true)
+        + optHtml(v, 'status', 'In use', [['active', 'Yes'], ['draft', 'Not yet (still building)'], ['retired', 'No longer']], row && !t(r.status) ? 'draft' : r.status, true)
+        + boxHtml(v, 'target_points', 'Target (optional)', r.target_points, 'number')
+        + optHtml(v, 'target_is', 'Target counts as', [['points', 'Points'], ['percent', 'Percent of the points the animal can earn']], r.target_is, false);
+      if (row) f += boxHtml(v, 'change_reason', 'Why the change', '', 'text', true);
+    } else if (what === 'section') {
+      f = boxHtml(v, 'label', 'Name', r.label, 'text', true)
+        + optHtml(v, 'kind', 'Kind', [['gate', 'Must pass'], ['points', 'Points'], ['status', 'Shown, not scored']], r.kind, true)
+        + boxHtml(v, 'colour', 'Colour (optional)', r.colour) + boxHtml(v, 'sort_order', 'Order (optional)', r.sort_order, 'number')
+        + boxHtml(v, 'points_in_band', 'Points in this group (optional)', r.points_in_band, 'number') + liveGroups(v, row ? r.scheme_id : parent, row ? t(r.id) : '')
+        + (row ? boxHtml(v, 'change_reason', 'Why the change', '', 'text', true) : boxHtml(v, 'from_date', 'From', '', 'date', true));
+    } else if (what === 'check') f = checkForm2(v, row, parent);
+    else if (what === 'answer') f = answerForm2(v, row, parent);
+    return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(row ? t(row.id) : parent) + '"' + (row ? ' data-bb-sys-fix="1"' : '') + '>'
+      + '<h4 class="bb-h4">' + (row ? 'Amend ' : 'Add ') + v.esc(SETUP_WORD[what]) + '</h4>' + f
+      + '<p class="bb-sys-acts"><button type="submit" class="bb-f">Save</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
+      + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
+  }
+  /** End (R5: remove means end): the last day it applies and why. The row stays; past scores still read it. */
+  function endForm(v, what, row) {
+    return '<form class="card bb-sys-form" data-bb-sys-form="' + v.esc(what) + '" data-bb-sys-at="' + v.esc(t(row.id)) + '" data-bb-sys-fix="1" data-bb-sys-ending="1">'
+      + '<h4 class="bb-h4">End ' + v.esc(SETUP_WORD[what]) + '</h4>'
+      + boxHtml(v, 'to_date', 'Last day it applies', '', 'date', true) + boxHtml(v, 'end_reason', 'Why it ends', '', 'text', true)
+      + '<p class="bb-sys-acts"><button type="submit" class="bb-f">End</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
+      + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
+  }
+  /* ---- Move a check to another group (the owner 4 Dec 2026: "if an item changes group, e.g. from structural to must-have, it
+     moves and takes its parts with it"). The check keeps its key, name and settings, and its answers travel with it: the
+     current version ends the day before the chosen date and a new version starts in the new group, with each answer
+     again under it. Points group -> must-pass group: each answer gives pass / fail / not decided (the top-points answers
+     start as pass and "anything else" as fail; she confirms). Must-pass -> points: the words stay and she fills the points.
+     Past scores keep the old group and its points. ---- */
+  function moveForm(v, row) {
+    var esc = v.esc, from = rowById(v, 'section', row.band_id), fromKind = t(from && from.kind);
+    var targets = (v.T['BLD-score_band.csv'] || []).filter(function (b) { return t(b.scheme_id) === t(row.scheme_id) && t(b.id) !== t(row.band_id) && /^(gate|points)$/.test(t(b.kind)) && Score.inForce(b, v.today); });
+    var answers = (v.T['BLD-score_point.csv'] || []).filter(function (p) { return t(p.criterion_id) === t(row.id) && Score.inForce(p, v.today); });
+    var top = answers.reduce(function (m, p) { var n = Number(p.points); return t(p.points) === '' || isNaN(n) ? m : Math.max(m, n); }, -Infinity);
+    var rows = answers.map(function (p, i) {
+      var startGate = fromKind === 'gate' ? t(p.gate_outcome) : (t(p.answer_match) === 'any' ? 'fail' : (t(p.points) !== '' && Number(p.points) === top ? 'pass' : ''));
+      var startPts = fromKind === 'points' ? t(p.points) : '';
+      return '<div class="bb-mv-ans"><span class="bb-name">' + esc(sentence(plainRule(p.answer_match, answers.length > 1))) + '</span>'
+        + '<span class="bb-mv-gate">' + optHtml(v, 'ans' + i + '_gate', 'Gives', [['pass', words.pass || 'Pass'], ['fail', words.fail || 'Fail'], ['unverified', 'Not decided']], startGate, false) + '</span>'
+        + '<span class="bb-mv-pts">' + boxHtml(v, 'ans' + i + '_pts', 'Points', startPts, 'number') + '</span></div>';
+    }).join('');
+    return '<form class="card bb-sys-form" data-bb-sys-form="check" data-bb-sys-at="' + esc(t(row.id)) + '" data-bb-sys-fix="1" data-bb-sys-moving="1" data-target-kind="">'
+      + '<h4 class="bb-h4">Move ' + esc(t(row.label) || 'check') + '</h4>'
+      + '<label class="bb-lab">To group<select name="band_id" required data-bb-mv-to="1"><option value="" data-kind="">Choose</option>' + targets.map(function (b) {
+        return '<option value="' + esc(t(b.id)) + '" data-kind="' + esc(t(b.kind)) + '">' + esc(t(b.label) || 'Group') + (t(b.kind) === 'gate' ? ' (must pass)' : '') + '</option>';
+      }).join('') + '</select></label>'
+      + boxHtml(v, 'version_from', 'From', '', 'date', true) + boxHtml(v, 'change_reason', 'Why', '', 'text', true)
+      + (answers.length ? '<fieldset class="bb-sys-pairs"><legend>Its answers in the new group</legend>' + rows + '</fieldset>' : '')
+      + '<p class="bb-sys-acts"><button type="submit" class="bb-f">Move</button><button type="button" class="bb-f" data-bb-sys-cancel="1">Cancel</button></p>'
+      + '<p class="bb-pts" data-bb-sys-msg role="status"></p></form>';
+  }
+  /** The saves for a move: the new version of the check in its new group, then each answer again with what it gives there. */
+  function moveSaves(v, f, form) {
+    var at = f.getAttribute('data-bb-sys-at'), cur = rowById(v, 'check', at);
+    var to = rowById(v, 'section', form.band_id), toKind = t(to && to.kind), fromKind = t((rowById(v, 'section', cur.band_id) || {}).kind);
+    if (!to) return { error: 'Choose the group it moves to.' };
+    if (!form.version_from) return { error: 'Pick the date it moves.' };
+    var start = t(cur.from_date) || schemeStart(v, cur.scheme_id);
+    if (start && form.version_from <= start) return { error: 'The move must start after ' + day(start) + '.' };
+    if (!form.change_reason) return { error: 'Say why it moves.' };
+    var out = {}; SETUP_COLS.check.forEach(function (k) { if (t(cur[k])) out[k] = t(cur[k]); });
+    delete out.to_date; out.key = t(cur.key) || t(cur.id); out.band_id = t(to.id); out.from_date = form.version_from; out.authority = out.authority || '';
+    if (!out.authority) delete out.authority;
+    var answers = (v.T['BLD-score_point.csv'] || []).filter(function (p) { return t(p.criterion_id) === t(cur.id) && Score.inForce(p, v.today); });
+    var bad = false;
+    var moved = answers.map(function (p, i) {
+      var a = {}; SETUP_COLS.answer.forEach(function (k) { if (t(p[k])) a[k] = t(p[k]); });
+      delete a.to_date; delete a.points; delete a.gate_outcome; a.from_date = form.version_from;
+      if (toKind === 'gate') { a.gate_outcome = form['ans' + i + '_gate'] || ''; if (!a.gate_outcome) bad = true; }
+      else {
+        var pts = form['ans' + i + '_pts'];
+        if (pts === undefined || t(pts) === '') { if (fromKind === 'points' && t(p.gate_outcome) === 'unverified') a.gate_outcome = 'unverified'; else bad = true; }
+        else a.points = t(pts);
+      }
+      return a;
+    });
+    if (bad) return { error: toKind === 'gate' ? 'Say what each answer gives: pass, fail or not decided.' : 'Give the points for each answer.' };
+    return { what: 'check', at: at, saves: [{ table: 'score_criterion', fields: out, answers: moved }] };
+  }
+  function keyFrom(label, taken) {
+    var base = t(label).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 36) || 'item', k = base, n = 2;
+    while (taken[k]) k = base + '_' + (n++);
+    return k;
+  }
+  /** The saves for one form: [{ table, fields }] (a change from a date is the new check, then each of its answers again).
+      { error } when something she must fill is missing. */
+  function setupFields(v, f) {
+    var what = f.getAttribute('data-bb-sys-form'), at = f.getAttribute('data-bb-sys-at'), fix = f.hasAttribute('data-bb-sys-fix'), end = f.hasAttribute('data-bb-sys-ending');
+    var form = {};
+    Array.prototype.forEach.call(f.querySelectorAll('input[name],select[name]'), function (el) { var x = t(el.value); if (x) form[el.name] = x; });
+    if (f.hasAttribute('data-bb-sys-moving')) return moveSaves(v, f, form);
+    var T = v.T, cur = fix ? rowById(v, what, at) : null, out = {};
+    var keep = function () { SETUP_COLS[what].forEach(function (k) { if (cur && t(cur[k])) out[k] = t(cur[k]); }); };
+    var res = { what: what, at: at, saves: [] };
+    function startOf(row) {
+      if (what === 'scheme') return t(row.effective_from);
+      if (what === 'section') return t(row.from_date) || schemeStart(v, row.scheme_id);
+      if (what === 'check') return t(row.from_date) || schemeStart(v, row.scheme_id);
+      var c = rowById(v, 'check', row.criterion_id); return t(row.from_date) || (c && (t(c.from_date) || schemeStart(v, c.scheme_id))) || '';
+    }
+    if (end) {
+      keep(); out.to_date = form.to_date || ''; out.end_reason = form.end_reason || ''; out.change_reason = form.end_reason || '';
+      if (what === 'section') out.from_date = startOf(cur); else if (what === 'check' || what === 'answer') out.from_date = startOf(cur);
+      if (!out.to_date || !out.end_reason) return { error: 'Give the last day and why it ends.' };
+      out.corrects_id = (state.sys && state.sys.fixId) || at;
+      res.saves.push({ table: SETUP_TABLE[what], fields: out });
+      return res;
+    }
+    if (what === 'scheme' || what === 'section') {
+      Object.keys(form).forEach(function (k) { out[k] = form[k]; });
+      if (what === 'section') {
+        if (fix) { out.scheme_id = t(cur.scheme_id); out.key = t(cur.key); out.from_date = startOf(cur); }
+        else { out.scheme_id = at; var tk = {}; (T['BLD-score_band.csv'] || []).forEach(function (b) { tk[t(b.key)] = 1; }); out.key = keyFrom(out.label, tk); }
+      }
+      if (what === 'scheme' && fix) ['species_id', 'version', 'source', 'verdict_words'].forEach(function (k) { if (t(cur[k]) && !out[k]) out[k] = t(cur[k]); });
+      if (what === 'scheme') {
+        if (out.status === 'draft') delete out.status;
+        /* "in use" only once the score adds up: groups to 100, each group's checks to its value (no scaling, no helper numbers) */
+        if (out.status === 'active') {
+          var tot = totalsFor(T, fix ? at : '', v.today), u = unfinished(tot);
+          if (!fix || !tot.groupsOk) return { error: 'Groups make ' + fmt(fix ? tot.groups : 0) + ' of ' + TOTAL + '. In use: Yes needs exactly ' + TOTAL + '.' };
+          if (u) return { error: sentence(u) + '. In use: Yes needs each group\'s checks to match.' };
+        }
+      }
+    } else if (what === 'check') {
+      if (fix) keep();
+      ['label', 'band_id', 'evidence_source', 'answer_field', 'date_field', 'reads', 'when_missing', 'valid_months', 'lapsed_affects_verdict', 'due_soon_days', 'guidance', 'authority']
+        .forEach(function (k) { if (form[k]) out[k] = form[k]; else delete out[k]; });
+      var band = rowById(v, 'section', out.band_id);
+      out.scheme_id = t(band && band.scheme_id) || t(cur && cur.scheme_id);
+      var pairs = function (p) { return [0, 1].map(function (i) { return form[p + i + 'f'] && form[p + i + 'v'] ? form[p + i + 'f'] + '=' + form[p + i + 'v'] : ''; }).filter(Boolean).join(';'); };
+      var m = pairs('m'), a = pairs('a');
+      if (m) out.evidence_match = m; else delete out.evidence_match;
+      if (a) out.applies_to = a; else delete out.applies_to;
+      if (out.evidence_source && out.evidence_source !== 'judged') out.subject_field = t(cur && cur.subject_field) || subjectFieldOf(v, out.evidence_source);
+      else delete out.subject_field;
+      if (!fix) {
+        var taken = {}; (T['BLD-score_criterion.csv'] || []).forEach(function (c) { if (t(c.scheme_id) === out.scheme_id) taken[t(c.key)] = 1; });
+        out.key = keyFrom(out.label, taken); out.from_date = form.from_date || '';
+      } else if (form.how === 'date') {
+        if (!form.version_from) return { error: 'Pick the date the change starts.' };
+        if (form.version_from <= startOf(cur)) return { error: 'The change must start after ' + day(startOf(cur)) + '.' };
+        delete out.corrects_id; delete out.to_date; out.key = t(cur.key) || t(cur.id); out.from_date = form.version_from;
+        res.saves.push({ table: SETUP_TABLE[what], fields: out, copyAnswersFrom: t(cur.id) });
+        return res;
+      } else {
+        if (form.how !== 'fix') return { error: 'Choose how: fix a mistake, or change from a date.' };
+        if (!form.change_reason) return { error: 'Say why, for a fix.' };
+        out.from_date = startOf(cur); out.change_reason = form.change_reason;
+      }
+    } else if (what === 'answer') {
+      if (fix) keep();
+      var kind = form.kind, wds = t(form.words).split(',').map(t).filter(Boolean);
+      if (kind === 'any') out.answer_match = 'any';
+      else if (kind === 'word' && wds.length) out.answer_match = 'is:' + wds.join(' ');
+      else if (kind === 'list' && wds.length) out.answer_match = 'in:' + wds.join('|');
+      else if (kind === 'range' && form.lo !== undefined && form.hi !== undefined && t(form.lo) !== '' && t(form.hi) !== '') out.answer_match = 'range:' + form.lo + '-' + form.hi;
+      else return { error: 'Give the answer: the word or words, or both numbers.' };
+      ['points', 'gate_outcome', 'note'].forEach(function (k) { if (form[k]) out[k] = form[k]; else delete out[k]; });
+      out.criterion_id = fix ? t(cur.criterion_id) : at;
+      out.from_date = fix ? startOf(cur) : startOf({ criterion_id: at });
+      if (fix) { if (!form.change_reason) return { error: 'Say why the change.' }; out.change_reason = form.change_reason; }
+    }
+    if (fix) out.corrects_id = (state.sys && state.sys.fixId) || at;
+    res.saves.push({ table: SETUP_TABLE[what], fields: out });
+    return res;
+  }
+
+  /* ---- The score adds up to 100 (the owner 4 Dec 2026: "create the score system which must add up to 100 and edit value in
+     groups and items. The actual point of BB is this."). A group's value is its "Points in this group"; an item's value is
+     its highest-scoring answer. Must-pass and shown-only groups carry no points. Worked out, never stored, never scaled. ---- */
+  var TOTAL = 100;
+  function tidyN(n) { return Math.round(n * 1e6) / 1e6; }
+  function itemValue(T, critId, day) {
+    return (T['BLD-score_point.csv'] || []).filter(function (p) { return t(p.criterion_id) === t(critId) && Score.inForce(p, day); })
+      .reduce(function (m, p) { var n = Number(p.points); return isNaN(n) || t(p.points) === '' ? m : Math.max(m, n); }, 0);
+  }
+  /** { groups, groupsOk, bands: [{ id, label, value, items, ok }], ok } for one scheme on one day. */
+  function totalsFor(T, schemeId, day) {
+    var bands = (T['BLD-score_band.csv'] || []).filter(function (b) { return t(b.scheme_id) === t(schemeId) && t(b.kind) === 'points' && Score.inForce(b, day); });
+    var crit = (T['BLD-score_criterion.csv'] || []).filter(function (c) { return t(c.scheme_id) === t(schemeId) && Score.inForce(c, day); });
+    var out = bands.map(function (b) {
+      var value = Number(b.points_in_band) || 0;
+      var items = tidyN(crit.filter(function (c) { return t(c.band_id) === t(b.id); }).reduce(function (sum, c) { return sum + itemValue(T, c.id, day); }, 0));
+      return { id: t(b.id), label: t(b.label) || 'Group', value: value, items: items, ok: items === value };
+    });
+    var groups = tidyN(out.reduce(function (sum, b) { return sum + b.value; }, 0));
+    return { groups: groups, groupsOk: groups === TOTAL, bands: out, ok: groups === TOTAL && out.every(function (b) { return b.ok; }) };
+  }
+  /** Plain words for what is not finished, or '' when the score adds up. */
+  function unfinished(tot) {
+    if (!tot.groupsOk) return 'groups add up to ' + fmt(tot.groups) + ' of ' + TOTAL;
+    var off = tot.bands.filter(function (b) { return !b.ok; });
+    return off.length ? off.map(function (b) { return b.label + ' adds up to ' + fmt(b.items) + ' of ' + fmt(b.value); }).join('; ') : '';
+  }
 
   /** The rules in force today: sections, checks, must pass, answers and points, target, and where each rule came from. */
   function systemHtml(v) {
     var esc = v.esc, T = v.T, today = v.today, schemes = (T['BLD-score_scheme.csv'] || []);
-    var ids = {}; enrolments(T).forEach(function (e) { ids[e.scheme_id] = 1; });
-    var shown = schemes.filter(function (s) { return ids[s.id] && /^active$/i.test(t(s.status)) && (!t(s.to_date) || s.to_date >= today); });
-    var head = backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts" id="bb-setup-off">' + SETUP_OFF + ' A star means must pass. Rules today; past records keep the rules of their own date.</p>';
+    /* in use, and not yet in use (a scheme she is still building); never one no longer in use */
+    var shown = schemes.filter(function (s) { return (/^active$/i.test(t(s.status)) || !t(s.status)) && (!t(s.to_date) || s.to_date >= today); });
+    var head = backMore() + '<h3 class="bb-h">My system</h3><p class="bb-pts" id="bb-setup-off">★ = must pass. Changes count from their date.</p>';
     if (!shown.length) return head + '<div class="card" data-bb-sys="none"><p class="mut">No scheme yet.</p>' + setupAdd(v, 'scheme', '') + '</div>';
     return head + shown.map(function (sc) {
-        var bands = sortBands((T['BLD-score_band.csv'] || []).filter(function (b) { return b.scheme_id === sc.id && t(b.kind); }));
+        var bands = sortBands((T['BLD-score_band.csv'] || []).filter(function (b) { return b.scheme_id === sc.id && t(b.kind) && Score.inForce(b, today); }));
         var crit = (T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.scheme_id === sc.id && Score.inForce(x, today); });
         var pts = T['BLD-score_point.csv'] || [];
-        return '<div class="card" data-bb-sys="scheme"><div class="bb-sys-row"><span class="bb-strong">' + esc(t(sc.name) || 'Scheme') + (t(sc.breed) ? ', ' + esc(sc.breed) : '') + (t(sc.version) ? ', version ' + esc(sc.version) : '') + '</span>'
-          + setupAmend(v, 'scheme', sc.id) + '</div>'
-          + autoHtml(v, sc)
-          + '<p class="bb-pts">' + (t(sc.target_points) ? 'Target ' + esc(sc.target_points) + (t(sc.target_is) ? ' (' + esc(plainWord(sc.target_is)) + ')' : '') + '. ' : '') + (t(sc.source) ? 'Source: ' + esc(sc.source) : '') + '</p>'
+        /* the owner, 4 Dec 2026: name, then in use and the total, then the groups; version, dates and settings last */
+        var versions = schemes.filter(function (x) { return t(x.name) === t(sc.name); }).length;
+        var target = t(sc.target_points) ? 'Target ' + esc(sc.target_points) + (/^percent/i.test(t(sc.target_is)) ? '%' : ' points') : '';
+        var details = [t(sc.breed) ? 'Breed: ' + esc(sc.breed) : '', versions > 1 && t(sc.version) ? 'Version ' + esc(sc.version) : '', t(sc.effective_from) ? 'From ' + day(t(sc.effective_from)) : ''].filter(Boolean);
+        return '<div class="card" data-bb-sys="scheme"><div class="bb-sys-row bb-sys-head"><span class="bb-strong">' + esc(t(sc.name) || 'Scheme') + '</span>'
+          + setupAmend(v, 'scheme', sc.id) + '</div>' + setupAmendForm(v, 'scheme', sc)
+          + (function () { var tot = totalsFor(T, sc.id, today), u = unfinished(tot);
+            return '<p class="bb-sys-total' + (tot.ok ? '' : ' bb-err') + '" data-main="1" data-bb-sys-total="' + esc(sc.id) + '">Groups: ' + fmt(tot.groups) + ' of ' + TOTAL + (tot.ok ? '' : tot.groupsOk ? '. Not finished: ' + esc(u) + '.' : '. Not finished.')   /* the groups total is already said */ + '</p>'
+              + (t(sc.status) ? '' : '<p class="bb-pts">Not in use yet.</p>'); })()
+          + (target ? '<p class="bb-pts" data-bb-sys-target="1">' + target + '</p>' : '')
           + bands.map(function (b) {
             var cs = crit.filter(function (x) { return x.band_id === b.id; });
-            return '<details class="card bb-band" style="--bb:' + bandColour(b) + '" data-bb-band="sys-' + esc(b.id) + '"' + (state.open['sys-' + b.id] ? ' open' : '') + '><summary><span class="bb-sic">' + ic(secIcon(b), 18, bandColour(b)) + '</span>' + esc(b.label) + ' <span class="cnt">' + cs.length + '</span>' + chev() + '</summary>'
-              + '<div class="bb-sys-row">' + setupAmend(v, 'section', b.id) + '</div>'
+            var bt = t(b.kind) === 'points' ? totalsFor(T, sc.id, today).bands.filter(function (x) { return x.id === t(b.id); })[0] : null;
+            return '<details class="card bb-band" style="--bb:' + bandColour(b) + '" data-bb-band="sys-' + esc(b.id) + '"' + (state.open['sys-' + b.id] ? ' open' : '') + '><summary><span class="bb-sic">' + ic(secIcon(b), 18, bandColour(b)) + '</span>' + esc(b.label)
+              + (bt ? ' <span class="bb-pts' + (bt.ok ? '' : ' bb-err') + '" data-bb-sys-band-total="' + esc(b.id) + '">' + fmt(bt.items) + ' of ' + fmt(bt.value) + '</span>' : '')
+              + ' <span class="cnt">' + cs.length + '</span>' + chev() + '</summary>'
+              + '<div class="bb-sys-row">' + setupAmend(v, 'section', b.id) + '</div>' + setupAmendForm(v, 'section', b)
               + cs.map(function (x) {
                 var rows = pts.filter(function (p) { return p.criterion_id === x.id && Score.inForce(p, today); });
+                var bits = [t(x.from_date) ? 'Since ' + day(t(x.from_date)) : '', t(x.to_date) ? 'Ends ' + day(t(x.to_date)) : '', t(x.valid_months) ? 'Lasts ' + esc(x.valid_months) + ' months' : ''].filter(Boolean);
                 return '<div class="bb-line" data-bb-sys-check="' + esc(x.id) + '"><span class="bb-l">' + (t(b.kind) === 'gate' ? star() : '') + esc(x.label) + '</span>' + setupAmend(v, 'check', x.id)
-                  + '<span class="bb-why">' + (t(x.valid_months) ? 'Lasts ' + esc(x.valid_months) + ' months' : '') + (t(x.authority) ? (t(x.valid_months) ? ' · ' : '') + esc(x.authority) : '') + '</span>'
+                  + (bits.length ? '<span class="bb-why" data-meta="1">' + bits.join(' · ') + '</span>' : '') + setupAmendForm(v, 'check', x)
                   + '<ul class="bb-sys-ans">' + rows.map(function (p) {
-                    return '<li data-bb-sys-answer="' + esc(p.id) + '"><span>' + esc(plainRule(p.answer_match, rows.length > 1)) + ': ' + esc(plainGives(p)) + '</span> ' + setupAmend(v, 'answer', p.id) + '</li>';
+                    return '<li data-bb-sys-answer="' + esc(p.id) + '"><span>' + esc(sentence(plainRule(p.answer_match, rows.length > 1))) + ': ' + esc(plainGives(p)) + '</span> ' + setupAmend(v, 'answer', p.id) + setupAmendForm(v, 'answer', p) + '</li>';
                   }).join('') + '</ul>'
                   + setupAdd(v, 'answer', x.id) + '</div>';
               }).join('') + setupAdd(v, 'check', b.id) + '</details>';
-          }).join('') + setupAdd(v, 'section', sc.id) + '</div>';
-      }).join('');
+          }).join('') + setupAdd(v, 'section', sc.id)
+          + '<details class="bb-sys-details" data-meta="1"' + (state.open['sysd-' + sc.id] ? ' open' : '') + ' data-bb-band="sysd-' + esc(sc.id) + '"><summary class="bb-pts">Scheme details</summary>'
+          + (details.length ? '<p class="bb-pts">' + details.join(' · ') + '</p>' : '') + autoHtml(v, sc) + '</details></div>';
+      }).join('') + wordsHtml(v, shown);
+  }
+  /* ---- The words for each species the schemes use (the owner: all set-up in the app). Shown as the pages use them: her own
+     setting rows, else the platform's BLD-species row. Amend saves each changed word as a new dated owner setting row
+     (species.<id>.<word>, v.setRule); BLD-species is never written. Only these seven words. ---- */
+  var WORD_FIELDS = [['common_name', 'Name'], ['plural_word', 'Plural'], ['young_word', 'Young'], ['group_of_young_word', 'Group of young'],
+    ['adult_female_word', 'Female'], ['adult_male_word', 'Male'], ['birth_event_word', 'Birth']];
+  function speciesRows(T, schemes) {
+    var all = T['BLD-species.csv'] || [], out = [], seen = {};
+    schemes.forEach(function (sc) {
+      var lc = t(sc.species_id).toLowerCase(); if (!lc) return;
+      var row = all.filter(function (x) { return [t(x.id), t(x.code), t(x.common_name)].some(function (y) { return y.toLowerCase() === lc; }); })[0] || { id: t(sc.species_id) };
+      if (!seen[t(row.id)]) { seen[t(row.id)] = 1; out.push(row); }
+    });
+    return out;
+  }
+  function wordsHtml(v, schemes) {
+    var esc = v.esc, can = !!(v.canWrite && v.canWrite() && v.setRule);
+    return speciesRows(v.T, schemes).map(function (x) {
+      var id = t(x.id), open = actState.words === id, word = function (f) { return speciesWord(v.T, v.today, x, id, f); };
+      var head = '<div class="bb-sys-row bb-sys-head"><span class="bb-strong">' + esc('Words: ' + (word('common_name') || id)) + '</span>'
+        + (open ? '' : '<button type="button" class="bb-f" data-bb-words-amend="' + esc(id) + '"' + (can ? '' : ' disabled') + '>Amend</button>') + '</div>';
+      var body = open
+        ? '<div class="bb-unf" data-bb-words-form="' + esc(id) + '">' + WORD_FIELDS.map(function (f) {
+          return '<label class="bb-lab">' + f[1] + '<input type="text" data-bb-words-f="' + f[0] + '" maxlength="40" autocomplete="off" value="' + esc(typed('w:' + f[0], word(f[0]))) + '"></label>';
+        }).join('') + '<label class="bb-lab">Why<input type="text" data-bb-words-why maxlength="200" autocomplete="off" value="' + esc(typed('w:why', '')) + '"></label>'
+          + '<button type="button" class="bb-f" data-bb-words-go="' + esc(id) + '">Save</button><button type="button" class="bb-f" data-bb-words-x="1">Cancel</button></div>'
+        : '<p class="bb-pts">' + esc(WORD_FIELDS.map(function (f) { return word(f[0]); }).filter(Boolean).join(' · ')) + '</p>';
+      return '<div class="card" data-bb-words="' + esc(id) + '">' + head + body + (can ? '' : '<span class="bb-pts">' + NOSAVE + '</span>') + msgHtml('w:' + id) + '</div>';
+    }).join('');
+  }
+  function wordsClick(b) {
+    var v = last, id;
+    if (!v) return false;
+    if (b.hasAttribute('data-bb-words-amend')) { actState.typed = {}; actState.words = b.getAttribute('data-bb-words-amend'); delete enrolMsg['w:' + actState.words]; redraw(); return true; }
+    if (b.hasAttribute('data-bb-words-x')) { actState.typed = {}; actState.words = ''; redraw(); return true; }
+    if (!b.hasAttribute('data-bb-words-go')) return false;
+    id = b.getAttribute('data-bb-words-go');
+    var row = (v.T['BLD-species.csv'] || []).filter(function (x) { return t(x.id) === id; })[0] || {}, form = b.closest('[data-bb-words-form]'), f = {};
+    Array.prototype.forEach.call(form.querySelectorAll('[data-bb-words-f]'), function (el) { var k = el.getAttribute('data-bb-words-f'), w = t(el.value); if (w !== speciesWord(v.T, v.today, row, id, k)) f[k] = w; });
+    var why = t(form.querySelector('[data-bb-words-why]').value);
+    if (!Object.keys(f).length) { enrolMsg['w:' + id] = { ok: false, text: 'Nothing changed.' }; redraw(); return true; }
+    if (Object.keys(f).some(function (k) { return f[k] === ''; })) { enrolMsg['w:' + id] = { ok: false, text: 'A word cannot be empty.' }; redraw(); return true; }
+    if (why.length < 3) { enrolMsg['w:' + id] = { ok: false, text: 'Say why.' }; redraw(); return true; }
+    b.disabled = true;
+    /* one dated owner setting row per word that changed, one after another (a failure stops the rest and says so) */
+    Object.keys(f).reduce(function (p, k) { return p.then(function () { return v.setRule('species.' + id + '.' + k, f[k], v.today, 'Breed Better My system: ' + why); }); }, Promise.resolve()).then(function () {
+      actState.words = ''; actState.typed = {}; enrolMsg['w:' + id] = { ok: true, text: 'Saved ' + hhmm() }; refresh();
+    }, function (err) { enrolMsg['w:' + id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+    return true;
   }
   /** Who sees what: each outside viewer type and the level it gets. Read only: the owner's two levels, or the viewer level rows. */
   function viewersHtml(v) {
     var esc = v.esc, set = Levels.levels(v.T, v.today);
-    return backMore() + '<h3 class="bb-h">Who sees what</h3><p class="bb-pts">Read only. ' + (set.fromRows ? 'From the viewer level rows.' : 'Two levels: A, records only; B, records and Pass, Unverified or Fail on the must-pass checks.')
-      + ' Staff never see Breed Better. Points, the target and ranking are never shown outside.</p>'
+    return backMore() + '<h3 class="bb-h">Who sees what</h3><p class="bb-pts">Read only. ' + (set.fromRows ? '' : 'Level A sees records. Level B also sees Pass, Unverified or Fail on must-pass checks. ')
+      + 'Staff never see Breed Better. Points, target and ranking are never shown outside.</p>'
       + set.viewers.map(function (w) {
         var lv = set.byKey[w.level] || {};
         return '<div class="card bb-viewer" data-bb-viewer="' + esc(w.type) + '"><span class="bb-strong">' + esc(w.label) + '</span> <span class="bb-tag">' + esc(lv.label || w.level) + '</span>'
@@ -1186,6 +1732,13 @@
     if (!c.setUp) return state.tab === 'system' ? systemHtml(v)
       : '<p class="mut">Not set up yet.</p><p><button type="button" class="bb-f" data-bb-tab="system" data-go="breed/system">My system</button></p>';
     var err = c.error ? '<div class="card acc2"><p>' + v.esc(c.error) + '</p></div>' : '';
+    /* a scheme that does not add up says so on every page; the scores below are still the rows' own */
+    var seenSc = {};
+    (c.results || []).forEach(function (r) {
+      var sc = r.scheme; if (!sc || seenSc[sc.id]) return; seenSc[sc.id] = 1;
+      var u = unfinished(totalsFor(v.T, sc.id, v.today));
+      if (u && state.tab !== 'system') err += '<div class="card acc2" data-bb-unfinished="' + v.esc(sc.id) + '"><p>Set-up not finished: ' + v.esc(u) + '.</p></div>';
+    });
     words = c.words || VERDICT;
     var tab = state.tab, body;
     if (state.many) {
@@ -1205,7 +1758,7 @@
     else if (tab === 'more') body = moreHtml(v, c);
     else if (tab === 'archive') body = archiveHtml(v, c);
     else if (tab === 'system') body = systemHtml(v);
-    else if (tab === 'dna' && Dna) body = backMore() + Dna.screen(v.T, state.calc, v.esc, v.today);
+    else if (tab === 'dna' && Dna) body = backMore() + Dna.screen(v.T, state.calc, v.esc, v.today, spWords(v));
     else if (tab === 'viewers' && Levels) body = viewersHtml(v);
     else body = listHtml(v, c);
     return err + body + tabsHtml(v, c);
@@ -1265,7 +1818,7 @@
     '.bb-mk{display:inline-flex;width:16px}.bb-prove{flex:1 1 100%;padding-left:24px;font-size:var(--fs-small);color:var(--ink)}',
     '.bb-showdone>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;color:var(--muted);font-size:var(--fs-small);border-top:1px solid var(--line)}',
     '.bb-src{min-height:24px;padding:0 8px;font-size:var(--fs-small);color:var(--ink)}@media (max-width:544px){.bb-src{min-height:44px}}',
-    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+    '.bb-sys-row{display:flex;justify-content:flex-end;margin:4px 0}.bb-sys-head{justify-content:space-between;align-items:center;gap:8px}.bb-sys-head>.bb-strong{flex:1 1 auto;text-align:left}.bb-sys-ans{list-style:none;margin:0;padding:0 0 0 24px;flex:1 1 100%}.bb-sys-ans li{display:flex;align-items:center;justify-content:space-between;gap:8px}.bb-sys-add{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bb-sys-form{flex:1 1 100%}.bb-sys-pairs{border:1px solid var(--line);border-radius:var(--radius);padding:8px;margin:8px 0}.bb-sys-pair{display:flex;flex-wrap:wrap;gap:8px}.bb-sys-btns{display:inline-flex;gap:8px;flex-wrap:wrap}.bb-mv-ans{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 0}[data-target-kind=""] .bb-mv-gate,[data-target-kind=""] .bb-mv-pts,[data-target-kind="gate"] .bb-mv-pts,[data-target-kind="points"] .bb-mv-gate{display:none}.bb-sys-ans li{flex-wrap:wrap}.bb-sys-acts{display:flex;gap:8px;flex-wrap:wrap}',
     '.bb-chip{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;margin-top:4px}',
     '.bb-h{margin:0 0 4px;font-weight:600}.bb-h4{margin:16px 0 8px;font-size:var(--fs-body);font-weight:600;display:flex;gap:8px;align-items:center}',
     '.bb-edit{display:flex;flex-direction:column;gap:8px;align-items:flex-start}',
@@ -1415,6 +1968,7 @@
 
   /** The whole page. v = { T, today, esc } */
   function page(v) {
+    v = withSetup(v);
     last = v; css();
     focusSoon();
     if (v.photos && typeof BLDGallery !== 'undefined' && typeof document !== 'undefined') BLDGallery.bind(document, PHOTOS);
@@ -1425,6 +1979,7 @@
 
   /** The score on a dog card, as one small button. Empty when that animal is not enrolled. */
   function chip(v, id) {
+    v = withSetup(v);
     last = v; css();
     var r = compute(v).byId[id];
     if (!r) return '';
@@ -1442,6 +1997,7 @@
    *  Unfolds in place to the checks grouped by section, must pass first, things to do first in each.
    *  Every line opens that animal's Score tab at that check's section. */
   function section(v, id) {
+    v = withSetup(v);
     last = v; css();
     var c = compute(v), r = c.byId[id];
     if (c.young[id]) return '';
@@ -1498,8 +2054,8 @@
     if (!state.from) state.from = f;
     var inHistory = fromHistory();
     /* the history entry is ours: HubNav's button and Back. Otherwise (no entry yet), the old way back by address. */
-    if (nav() && inHistory) return '<button type="button" class="cb hback bb-ret" data-hub-back>\u2190 Back to ' + v.esc(f.label || 'the dog card') + '</button>';
-    return '<button type="button" class="bb-f bb-ret hback" data-bb-return="1">' + ic('M15 6l-6 6l6 6', 18) + 'Back to ' + v.esc(f.label || 'the dog card') + '</button>';
+    if (nav() && inHistory) return '<button type="button" class="cb hback bb-ret" data-hub-back>\u2190 Back to ' + v.esc(f.label || 'the card') + '</button>';
+    return '<button type="button" class="bb-f bb-ret hback" data-bb-return="1">' + ic('M15 6l-6 6l6 6', 18) + 'Back to ' + v.esc(f.label || 'the card') + '</button>';
   }
   function fromHistory() {
     var h = null, n = nav();
@@ -1531,6 +2087,8 @@
      v.enrol(subjectId, schemeId, fromDate), v.unenrol(enrolment, reason, toDate), then v.refresh(). Nothing is deleted:
      un-enrol fills the enrolment's to date with a reason; the animal moves to the Archive, where Enrol brings it back. ---- */
   var enrolMsg = {};
+  /* the open set-up form: { what, at, add } (My system) */
+  state.sys = null;
   function canSave(v) { return !!(v.canWrite && v.canWrite() && v.enrol && v.unenrol); }
   function msgHtml(id) {
     var m = enrolMsg[id];
@@ -1542,6 +2100,61 @@
   function hhmm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   /* un-enrol ends the enrolment yesterday, so today it is already out; an enrolment that began today ends today */
   function endDay(e, today) { var y = addDays(today, -1); return e.from && y < e.from ? today : y; }
+  /* Amend names the newest saved row for that id: the original, or the last row that fixed it (S1 refuses a second fix of
+     the same row). */
+  function fixTarget(v, what, id) {
+    var rows = (v.rawT || v.T)[{ scheme: 'BLD-score_scheme.csv', section: 'BLD-score_band.csv', check: 'BLD-score_criterion.csv', answer: 'BLD-score_point.csv' }[what]] || [];
+    var cur = id, moved = true;
+    while (moved) { moved = false; for (var i = 0; i < rows.length; i++) if (t(rows[i].corrects_id) === cur) { cur = t(rows[i].id); moved = true; break; } }
+    return cur;
+  }
+  /** Update a form's running total from the box being typed in. */
+  function liveTotal(el) {
+    var live = el.form.querySelector('[data-bb-sys-live="' + el.name + '"]');
+    if (!live) return;
+    var n = Number(el.value); if (isNaN(n)) n = 0;
+    var base = Number(live.getAttribute('data-base')) || 0, floor = Number(live.getAttribute('data-floor')) || 0, of = Number(live.getAttribute('data-of')) || 0;
+    var sum = tidyN(base + (live.hasAttribute('data-floor') ? Math.max(floor, n) : n));
+    live.textContent = live.getAttribute('data-word') + ': ' + fmt(sum) + ' of ' + fmt(of);
+    live.className = sum === of ? 'bb-pts' : 'bb-pts bb-err';
+  }
+  function setupSubmit(f) {
+    var v = last, msg = f.querySelector('[data-bb-sys-msg]');
+    function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
+    var p = setupFields(v, f), why = setupWhy(v, p.what || f.getAttribute('data-bb-sys-form'));
+    if (why) { say(why, true); return; }
+    if (p.error) { say(p.error, true); return; }
+    var btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+    say('Saving…');
+    var id = 'sys:' + p.what + ':' + p.at, done = 0;
+    /* one save after another; a change from a date saves the new check, then each of its answers again under the new check */
+    var chain = Promise.resolve();
+    p.saves.forEach(function (sv) {
+      chain = chain.then(function () {
+        return Promise.resolve(v.saveSetup(sv.table, sv.fields)).then(function (r) {
+          done++;
+          if (sv.answers) {
+            if (!(r && r.id)) throw new Error('The check was saved, but its answers could not be moved. Add them again under it.');
+            return sv.answers.reduce(function (c3, a) { return c3.then(function () { var fa = Object.assign({}, a, { criterion_id: r.id }); return v.saveSetup('score_point', fa); }); }, Promise.resolve());
+          }
+          if (!sv.copyAnswersFrom) return null;
+          var newId = r && r.id;
+          if (!newId) throw new Error('The check was saved, but its answers could not be copied. Add them again under the new version.');
+          var answers = ((v.T['BLD-score_point.csv']) || []).filter(function (a) { return t(a.criterion_id) === sv.copyAnswersFrom && Score.inForce(a, sv.fields.from_date); });
+          return answers.reduce(function (c2, a) {
+            return c2.then(function () {
+              var fa = {}; SETUP_COLS.answer.forEach(function (k) { if (t(a[k])) fa[k] = t(a[k]); });
+              fa.criterion_id = newId; fa.from_date = sv.fields.from_date; delete fa.to_date;
+              return v.saveSetup('score_point', fa);
+            });
+          }, Promise.resolve());
+        });
+      });
+    });
+    chain.then(function () {
+      state.sys = null; enrolMsg[id] = { ok: true, text: 'Saved ' + hhmm() }; setupMemo = null; refresh();
+    }, function (err) { if (btn) btn.disabled = false; say((err && err.message) || 'Not saved. Try again.', true); if (done) { setupMemo = null; } });
+  }
   function ftbSubmit(f) {
     var v = last, msg = f.querySelector('[data-bb-edit-msg]');
     function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
@@ -1585,7 +2198,7 @@
     var on = t(f.on && f.on.value), ids = Array.prototype.filter.call(f.querySelectorAll('input[name=dog]'), function (x) { return x.checked; }).map(function (x) { return x.value; });
     var outcome = f.outcome ? t(f.outcome.value) : '', note = f.note ? t(f.note.value) : '', answer = f.answer ? t(f.answer.value) : '';
     if (!on) { say('Pick the date.', true); return; }
-    if (!ids.length) { say('Tick at least one dog.', true); return; }
+    if (!ids.length) { say('Tick at least one ' + spWords(v).one + '.', true); return; }
     if (target.kind === 'check' && outcome !== 'ok' && !note) { say('Add a note: say briefly what the concern is or why it was not done.', true); return; }
     if (target.kind === 'ftb' && !answer) { say('Pick the result.', true); return; }
     var names = {}; (compute(v).results || []).forEach(function (r) { names[r.subject_id] = r.name; });
@@ -1654,6 +2267,139 @@
     }
     return false;
   }
+
+  /* ---- Animals inside Breed Better (the owner, 4 Dec 2026): Add (an animal already held, or a new one) and enrol it from a
+     date; Edit its name, sex and date of birth; Archive (end the enrolment from a date, with a reason: never deleted) and
+     Re-enrol, as an Active / Archived switch. Saves go through the host, the same in the hub and standalone:
+     v.createSubject(fields, photo) -> {id}, v.editSubject(id, fields), v.enrol, v.unenrol. Without them it says so, once. ---- */
+  var addState = null, actState = { arch: '', edit: '', words: '', typed: {} };   /* typed: what she has typed, kept across a redraw */
+  function sexWords(v) {
+    var o = [];
+    (v.T['BLD-subject.csv'] || []).forEach(function (x) { var w = t(x.sex); if (w && o.indexOf(w) < 0) o.push(w); });
+    return o.length ? o.sort() : ['Female', 'Male'];
+  }
+  function addAdapter(v, c) {
+    var sexes = sexWords(v), enrolled = c ? c.byId : {};
+    return {
+      canWrite: function () { return !!(v.canWrite && v.canWrite() && v.enrol && v.createSubject); },
+      listCandidates: function () {
+        var st = {};
+        (v.T['BLD-subject_status.csv'] || []).forEach(function (x) { if (!st[x.subject_id] || t(x.from_date) >= t(st[x.subject_id].from_date)) st[x.subject_id] = x; });
+        return (v.T['BLD-subject.csv'] || []).filter(function (x) {
+          var s0 = st[x.id]; return !enrolled[x.id] && (!s0 || /^active$/i.test(t(s0.state)));
+        }).map(function (x) { return { id: x.id, name: t(x.name), sex: t(x.sex), dob: t(x.dob) }; })
+          .sort(function (a, b) { return a.name.localeCompare(b.name); });
+      },
+      species: function () {
+        var rows = (v.T['BLD-species.csv'] || []).filter(function (x) { return !/^no$/i.test(t(x.active)); });
+        var sch = (v.T['BLD-score_scheme.csv'] || [])[0] || {}, want = t(sch.species_id).toLowerCase();
+        rows.sort(function (a, b) { return ([t(b.id), t(b.code)].indexOf(want) >= 0 ? 1 : 0) - ([t(a.id), t(a.code)].indexOf(want) >= 0 ? 1 : 0); });
+        return (rows.length ? rows : [{ id: want || 'animal', common_name: cap(spWords(v).one) }]).map(function (x) { return { id: t(x.id), name: t(x.common_name) || t(x.id), sexes: sexes }; });
+      },
+      kinds: function () {
+        var o = []; (v.T['BLD-subject.csv'] || []).forEach(function (x) { var k = t(x.kind); if (k && o.indexOf(k) < 0) o.push(k); });
+        return o.sort();
+      },
+      noColour: true,
+      createSubject: function (f, photo) { return v.createSubject(f, photo); },
+      enrol: function (id, scheme, from) { return v.enrol(id, scheme, from); },
+      photos: !!v.subjectPhotos
+    };
+  }
+  function addHtml(v, c) {
+    if (!AddDog) return '';
+    if (!addState) return '<p class="bb-acts"><button type="button" class="bb-f" data-bb-add-open="1">Add</button></p>';
+    var ad = addAdapter(v, c);
+    if (!ad.listCandidates().length && addState.mode === 'pick') addState.mode = 'new';
+    return '<div class="card bb-addbox" data-bb-addbox="1"><div class="bb-sys-row"><span class="bb-strong">' + v.esc('Add ' + (/^[aeiou]/.test(spWords(v).one) ? 'an ' : 'a ') + spWords(v).one) + '</span>'
+      + '<button type="button" class="bb-f" data-bb-add-close="1">Close</button></div>'
+      + AddDog.html(ad, { mode: addState.mode, schemeId: enrolScheme(v, c, ''), today: v.today, words: spWords(v) }, addState) + '</div>';
+  }
+  function typed(k, dflt) { return actState.typed[k] !== undefined ? actState.typed[k] : dflt; }
+  function canEdit(v) { return !!(v.canWrite && v.canWrite() && v.editSubject); }
+  /** Active / Archived, the animal's place in Breed Better (not its own status). Archived asks for the last day and why. */
+  function switchHtml(v, c, id, archived) {
+    var esc = v.esc, can = canSave(v), open = actState.arch === id && !archived;
+    var out = '<div class="bb-filt" role="group" aria-label="In Breed Better">'
+      + '<button type="button" class="bb-f" data-bb-act="' + esc(id) + '" aria-pressed="' + !archived + '"' + (can ? '' : ' disabled') + '>Active</button>'
+      + '<button type="button" class="bb-f" data-bb-arch="' + esc(id) + '" aria-pressed="' + archived + '"' + (can ? '' : ' disabled') + '>Archived</button></div>';
+    if (open) out += '<div class="bb-unf" data-bb-arch-form="' + esc(id) + '"><label class="bb-lab">Last day<input type="date" data-bb-arch-to max="' + esc(v.today) + '" value="' + esc(typed('to', v.today)) + '"></label>'
+      + '<label class="bb-lab">Why<input type="text" data-bb-arch-why autocomplete="off" maxlength="200" value="' + esc(typed('why', '')) + '"></label>'
+      + '<button type="button" class="bb-f" data-bb-arch-go="' + esc(id) + '">Archive</button><button type="button" class="bb-f" data-bb-arch-x="1">Cancel</button></div>';
+    return out + (can ? '' : '<span class="bb-pts">' + NOSAVE + '</span>');
+  }
+  function editSubjectHtml(v, id) {
+    var esc = v.esc, x = (v.T['BLD-subject.csv'] || []).filter(function (s0) { return s0.id === id; })[0] || {};
+    if (actState.edit !== id) return '<button type="button" class="bb-f" data-bb-ed="' + esc(id) + '"' + (canEdit(v) ? '' : ' disabled') + '>Edit</button>';
+    return '<div class="card bb-unf" data-bb-ed-form="' + esc(id) + '">'
+      + '<label class="bb-lab">Name<input type="text" data-bb-ed-f="name" autocomplete="off" maxlength="80" value="' + esc(typed('name', t(x.name))) + '"></label>'
+      + '<label class="bb-lab">Sex<select data-bb-ed-f="sex">' + sexWords(v).map(function (w) { return '<option' + (typed('sex', t(x.sex)) === w ? ' selected' : '') + '>' + esc(w) + '</option>'; }).join('') + '</select></label>'
+      + '<label class="bb-lab">Date of birth<input type="date" data-bb-ed-f="dob" max="' + esc(v.today) + '" value="' + esc(typed('dob', t(x.dob))) + '"></label>'
+      + '<button type="button" class="bb-f" data-bb-ed-go="' + esc(id) + '">Save</button><button type="button" class="bb-f" data-bb-ed-x="1">Cancel</button></div>';
+  }
+  /** On the animal's Score page, after the groups: its place in Breed Better and Edit. */
+  function animalActsHtml(v, c, id) {
+    return '<div class="card bb-animal" data-bb-animal="' + v.esc(id) + '">' + switchHtml(v, c, id, false) + ' ' + editSubjectHtml(v, id) + msgHtml(id) + '</div>';
+  }
+  function animalClick(b) {
+    var v = last, id, c;
+    if (!v) return false;
+    if (b.hasAttribute('data-bb-add-open')) { addState = { mode: 'pick', fields: {} }; redraw(); return true; }
+    if (b.hasAttribute('data-bb-add-close')) { addState = null; redraw(); return true; }
+    if (addState && b.hasAttribute('data-ad-mode')) { addState.mode = b.getAttribute('data-ad-mode'); addState.message = ''; redraw(); return true; }
+    if (addState && b.hasAttribute('data-ad-pick')) { addState.picked = b.getAttribute('data-ad-pick'); redraw(); return true; }
+    if (addState && b.hasAttribute('data-ad-save')) {
+      c = compute(v);
+      var opts = { mode: addState.mode, schemeId: enrolScheme(v, c, ''), today: v.today, words: spWords(v) };
+      addState.busy = true; addState.message = ''; addState.errors = {}; redraw();
+      AddDog.save(addAdapter(v, c), opts, addState, addState.photo || null).then(function (nid) {
+        addState = null; enrolMsg[nid] = { ok: true, text: 'Added ' + hhmm() }; state.dog = nid; refresh();
+      }, function (err) { if (!addState) return; addState.busy = false; addState.errors = err.fields || {}; addState.message = (err && err.message) || 'Not saved.'; redraw(); });
+      return true;
+    }
+    if (b.hasAttribute('data-bb-arch')) { actState.typed = {}; actState.arch = b.getAttribute('data-bb-arch'); delete enrolMsg[actState.arch]; redraw(); return true; }
+    if (b.hasAttribute('data-bb-arch-x')) { actState.typed = {}; actState.arch = ''; redraw(); return true; }
+    if (b.hasAttribute('data-bb-arch-go')) {
+      id = b.getAttribute('data-bb-arch-go');
+      var box = b.closest('[data-bb-arch-form]'), to = t(box && box.querySelector('[data-bb-arch-to]').value), why = t(box && box.querySelector('[data-bb-arch-why]').value);
+      var en = compute(v).enrol[id];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(to)) { enrolMsg[id] = { ok: false, text: 'Pick the last day.' }; redraw(); return true; }
+      if (!why) { enrolMsg[id] = { ok: false, text: 'Say why.' }; redraw(); return true; }
+      if (!en) { actState.arch = ''; redraw(); return true; }
+      if (en.from && to < en.from) { enrolMsg[id] = { ok: false, text: 'The last day is before it was enrolled.' }; redraw(); return true; }
+      b.disabled = true;
+      Promise.resolve(v.unenrol(en, why, to)).then(function () {
+        actState.arch = ''; actState.typed = {}; enrolMsg[id] = { ok: true, text: 'Archived ' + hhmm() }; refresh();
+      }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+      return true;
+    }
+    if (b.hasAttribute('data-bb-act')) {
+      id = b.getAttribute('data-bb-act'); c = compute(v);
+      if (c.byId[id]) return true;   /* already active */
+      var sch = enrolScheme(v, c, id);
+      if (!sch) { enrolMsg[id] = { ok: false, text: 'No scheme in use to enrol into.' }; redraw(); return true; }
+      b.disabled = true;
+      Promise.resolve(v.enrol(id, sch, v.today)).then(function () {
+        enrolMsg[id] = { ok: true, text: 'Active again ' + hhmm() }; refresh();
+      }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+      return true;
+    }
+    if (b.hasAttribute('data-bb-ed')) { actState.typed = {}; actState.edit = b.getAttribute('data-bb-ed'); redraw(); return true; }
+    if (b.hasAttribute('data-bb-ed-x')) { actState.typed = {}; actState.edit = ''; redraw(); return true; }
+    if (b.hasAttribute('data-bb-ed-go')) {
+      id = b.getAttribute('data-bb-ed-go');
+      var f = {}, form = b.closest('[data-bb-ed-form]');
+      Array.prototype.forEach.call(form.querySelectorAll('[data-bb-ed-f]'), function (el) { f[el.getAttribute('data-bb-ed-f')] = t(el.value); });
+      if (!f.name) { enrolMsg[id] = { ok: false, text: 'Add a name.' }; redraw(); return true; }
+      if (f.dob && f.dob > v.today) { enrolMsg[id] = { ok: false, text: 'Date of birth is in the future.' }; redraw(); return true; }
+      b.disabled = true;
+      Promise.resolve(v.editSubject(id, f)).then(function () {
+        actState.edit = ''; actState.typed = {}; enrolMsg[id] = { ok: true, text: 'Saved ' + hhmm() }; refresh();
+      }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
+      return true;
+    }
+    return false;
+  }
   function unenrolHtml(v, e) {
     if (!e) return '';
     var esc = v.esc, id = e.subject_id;
@@ -1701,7 +2447,7 @@
   }
   function enrolBtn(v, c, id) {
     var sch = enrolScheme(v, c, id);
-    if (!sch) return '<span class="bb-pts">No scheme in force to enrol into.</span>';
+    if (!sch) return '<span class="bb-pts">No scheme in use to enrol into.</span>';
     return '<button type="button" class="bb-f" data-bb-enrol="' + v.esc(id) + '" data-bb-scheme="' + v.esc(sch) + '"' + (canSave(v) ? '' : ' disabled') + '>Enrol</button>'
       + (canSave(v) ? '' : ' <span class="bb-pts">' + NOSAVE + '</span>') + msgHtml(id);
   }
@@ -1773,13 +2519,40 @@
     }, true);
     document.addEventListener('input', function (e) {
       if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-bb-search')) { state.q = e.target.value.trim(); redrawRows(); }
+      if (addState && e.target && e.target.hasAttribute && e.target.hasAttribute('data-ad-f') && e.target.closest('#bbRoot')) addState.fields[e.target.getAttribute('data-ad-f')] = e.target.value;
+      if (e.target && e.target.hasAttribute && (e.target.hasAttribute('data-bb-arch-to') || e.target.hasAttribute('data-bb-arch-why') || e.target.hasAttribute('data-bb-ed-f'))) {
+        actState.typed[e.target.hasAttribute('data-bb-arch-to') ? 'to' : e.target.hasAttribute('data-bb-arch-why') ? 'why' : e.target.getAttribute('data-bb-ed-f')] = e.target.value;
+      }
+      if (e.target && e.target.hasAttribute && (e.target.hasAttribute('data-bb-words-f') || e.target.hasAttribute('data-bb-words-why'))) {
+        actState.typed['w:' + (e.target.getAttribute('data-bb-words-f') || 'why')] = e.target.value;
+      }
+      if (addState && e.target && e.target.hasAttribute && e.target.hasAttribute('data-ad-q') && e.target.closest('#bbRoot')) {
+        addState.q = e.target.value; redraw(); var q = document.getElementById('adQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+      }
+      if (e.target && e.target.form && e.target.form.hasAttribute && e.target.form.hasAttribute('data-bb-sys-form')) liveTotal(e.target);   /* running totals as she types */
     });
     document.addEventListener('change', function (e) {
       var el = e.target;
       if (!el || !el.hasAttribute) return;
       if (el.hasAttribute('data-bb-sort')) { state.sort = el.value; redrawRows(); }
+      if (addState && el.hasAttribute('data-ad-f') && el.closest('#bbRoot')) { addState.fields[el.getAttribute('data-ad-f')] = el.value; if (el.getAttribute('data-ad-f') === 'species') redraw(); }
+      if (addState && el.hasAttribute('data-ad-photo')) addState.photo = (el.files && el.files[0]) || null;
+      if (el.hasAttribute('data-bb-ed-f') || el.hasAttribute('data-bb-arch-to')) actState.typed[el.hasAttribute('data-bb-arch-to') ? 'to' : el.getAttribute('data-bb-ed-f')] = el.value;
       if (el.hasAttribute('data-bb-calc-test')) { state.calc = { code: el.value }; redraw(); }
       if (el.hasAttribute('data-bb-evcheck')) { state.evCheck = el.value; redraw(); }
+      if (el.form && el.form.hasAttribute && el.form.hasAttribute('data-bb-sys-form')) liveTotal(el);
+      if (el.hasAttribute('data-bb-mv-to') && el.form) {
+        var opt = el.options[el.selectedIndex];
+        el.form.setAttribute('data-target-kind', (opt && opt.getAttribute('data-kind')) || '');
+      }
+      if (el.hasAttribute('data-bb-sys-src')) {
+        var fmap = {}; try { fmap = JSON.parse(el.getAttribute('data-bb-sys-fmap') || '{}'); } catch (x) { fmap = {}; }
+        var flds = fmap[el.value] || [], frm = el.form;
+        Array.prototype.forEach.call(frm ? frm.querySelectorAll('select[data-bb-sys-fields]') : [], function (sel) {
+          if (/^a\d+f$/.test(sel.name)) return;   /* the "only animals where" fields are the animal's own */
+          sel.innerHTML = '<option value="">Choose</option>' + flds.map(function (k) { return '<option value="' + last.esc(k) + '">' + last.esc(plainWord(k)) + '</option>'; }).join('');
+        });
+      }
     });
     /* capture, so the state is set before the hub's own click handler changes the address and draws the page */
     document.addEventListener('click', function (e) {
@@ -1790,6 +2563,23 @@
         if (hostEl && !hostEl.firstChild) { cb.hidden = true; last.certOffer(hostEl, cb.getAttribute('data-bb-cert-add'), cb.getAttribute('data-bb-cert-id'), function () { memo = null; redraw(); }); }
         return;
       }
+      var sb = e.target.closest && e.target.closest('[data-bb-sys-add],[data-bb-sys-amend],[data-bb-sys-end],[data-bb-sys-move],[data-bb-sys-cancel]');
+      if (sb && !sb.disabled && last) {
+        e.preventDefault(); e.stopPropagation();
+        if (sb.hasAttribute('data-bb-sys-cancel')) state.sys = null;
+        else {
+          var add = sb.hasAttribute('data-bb-sys-add'), ending = sb.hasAttribute('data-bb-sys-end'), moving = sb.hasAttribute('data-bb-sys-move');
+          var val = sb.getAttribute(add ? 'data-bb-sys-add' : ending ? 'data-bb-sys-end' : moving ? 'data-bb-sys-move' : 'data-bb-sys-amend'), at = val.indexOf(':');
+          state.sys = { what: val.slice(0, at), at: val.slice(at + 1), add: add, end: ending, move: moving };
+          if (!add) state.sys.fixId = fixTarget(last, state.sys.what, state.sys.at);
+        }
+        redraw();
+        return;
+      }
+      var ab = e.target.closest && e.target.closest('[data-bb-add-open],[data-bb-add-close],#bbRoot [data-ad-mode],#bbRoot [data-ad-pick],#bbRoot [data-ad-save],[data-bb-arch],[data-bb-arch-x],[data-bb-arch-go],[data-bb-act],[data-bb-ed],[data-bb-ed-x],[data-bb-ed-go]');
+      if (ab && !ab.disabled && last) { e.preventDefault(); e.stopPropagation(); animalClick(ab); return; }
+      var wb = e.target.closest && e.target.closest('[data-bb-words-amend],[data-bb-words-x],[data-bb-words-go]');
+      if (wb && !wb.disabled && last) { e.preventDefault(); e.stopPropagation(); wordsClick(wb); return; }
       var eb = e.target.closest && e.target.closest('[data-bb-enrol],[data-bb-unenrol],[data-bb-unenrol-go],[data-bb-unenrol-x],[data-bb-auto],[data-bb-score-save]');
       if (eb && !eb.disabled) { e.preventDefault(); e.stopPropagation(); enrolClick(eb); return; }
       var hubGo = e.target.closest && e.target.closest('[data-go]');
@@ -1859,11 +2649,16 @@
     document.addEventListener('submit', function (e) {
       var f = e.target;
       if (f && f.hasAttribute && f.hasAttribute('data-bb-many-form')) { e.preventDefault(); manySubmit(f); return; }
+      if (f && f.hasAttribute && f.hasAttribute('data-bb-sys-form')) { e.preventDefault(); setupSubmit(f); return; }
       if (!f || !f.getAttribute || !f.hasAttribute('data-bb-result')) return;
       e.preventDefault();
       if (f.hasAttribute('data-bb-ftb-field')) { ftbSubmit(f); return; }
       var msg = f.querySelector('[data-bb-edit-msg]'), v = last, ctype = f.getAttribute('data-bb-ctype');
       function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
+      if (f.hasAttribute('data-bb-own')) {
+        if (!v || !v.saveStatus || !(v.canWrite && v.canWrite()) || !(v.statusOn && v.statusOn() === true)) { say('Changing the status is not switched on yet.', true); return; }
+        ownSubmit(f, v, say); return;
+      }
       if (!ctype || !v || !v.saveCheck || !(v.canWrite && v.canWrite())) {
         say(ctype ? 'Saving needs the save address on this phone.' : 'Saving this check from here is not set up yet. Record it where the result is kept.', true);
         return;
@@ -1904,9 +2699,10 @@
 
   return {
     scoreFields: scoreFields, withValues: withValues, ruleOn: ruleOn, autoKey: autoKey, autoOn: autoOn, autoNext: autoNext, enrolments: enrolments, endDay: endDay,
+    openAdd: function (mode) { addState = mode ? { mode: mode, fields: {} } : null; }, addAdapter: addAdapter,
     FILES: FILES, checkFields: checkFields, londonNoon: londonNoon, plainErr: plainErr, bandColour: bandColour, secResult: secResult, secIcon: secIcon, compute: compute, showFromMonths: showFromMonths, page: page, chip: chip, section: section,
     open: open, setTab: setTab, setState: setState, getState: getState, age: age, months: months, ageGroups: ageGroups, inAge: inAge,
-    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
+    bandStats: bandStats, bandCount: bandCount, plainRule: plainRule, plainWord: plainWord, sentence: sentence, totalsFor: totalsFor, unfinished: unfinished, setupView: setupView, resolveRows: resolveRows, day: day, lineHtml: lineHtml, wordsFor: wordsFor, pctLine: pctLine, judgementsFor: judgementsFor,
     calItems: calItems, calCounts: calCounts, evidenceItems: evidenceItems, historyRows: historyRows, mustPassFor: mustPassFor, cssText: cssText,
     toProve: toProve, href: href,
     SORTS: SORTS, sortRows: function (rows, k) { return rows.slice().sort(SORT_FN[k] || SORT_FN.verdict); }

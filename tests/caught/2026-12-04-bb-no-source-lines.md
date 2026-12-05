@@ -1,0 +1,1 @@
+| 4 Dec 2026 | My system showed a row's source text with the owner's name and decision dates, and Owner setting lines | node test in tests/breed-better/no-dog-words.test.js: no Breed Better screen shows a source line, "Owner setting" or a setting key @regression |
