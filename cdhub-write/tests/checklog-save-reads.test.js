@@ -277,3 +277,39 @@ test('the code register changed by another run during a save is read fresh, neve
   });
   env.ctx.PROP_MEMO_ = null;
 });
+
+// 5 Dec 2026 (test copy 1.5.28: a list of 38 refusals spent ~4.7 s after the lock, outside every timer: each refused item
+// read and wrote the refusal list in the cache, and asked Google for the time). Now one read and one write per list.
+function badList(tag, n) {
+  return { v: 1, request_id: 'r-bad-' + tag + '-01', action: 'add_many', items: Array.from({ length: n }, (x, i) => ({ request_id: 'r-bad-' + tag + '-' + String(i).padStart(4, '0'), table: 'check_log', fields: { check_type_id: 'cty-no-such-type', subject_id: 'sub-test-a', outcome: 'recorded', how_recorded: 'tapped' } })) };
+}
+test('a list of 38 refusals is logged with one cache read and one write, the same newest 20 entries as one at a time @regression', () => {
+  const env = env0();
+  const keyCalls = { get: 0, put: 0 };
+  const real = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => { const c = real(); return Object.assign({}, c, { get: (k) => { if (k === 'save:refusals') keyCalls.get++; return c.get(k); }, put: (k, v, t) => { if (k === 'save:refusals') keyCalls.put++; return c.put(k, v, t); } }); };
+  const body = badList('many', 38); body.code = env.codes.staff;
+  const r = post(env, body);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  r.result.items.forEach((x) => assert.equal(x.ok, false, JSON.stringify(x)));
+  assert.deepEqual(keyCalls, { get: 1, put: 1 });
+  const listed = JSON.parse(env.cache['save:refusals']);
+  // the same entries the old path makes: one lastRefusal_ per refused item, in item order
+  delete env.cache['save:refusals'];
+  env.ctx.CacheService.getScriptCache = real;
+  r.result.items.forEach((o, i) => { const it = body.items[i]; env.ctx.lastRefusal_({ action: 'add_many:add', table: it.table, fields: it.fields, request_id: it.request_id }, o); });
+  assert.deepEqual(listed, JSON.parse(env.cache['save:refusals']));
+  assert.equal(listed.length, 20);
+  assert.equal(listed[0].request_id, 'r-bad-many-0037', 'newest first');
+  assert.ok('refusals_log' in JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastSaveTimings[0]);
+});
+test('a refusal list the cache cannot store never changes the answer of the save', () => {
+  const env = env0();
+  const real = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => { const c = real(); return Object.assign({}, c, { put: (k, v, t) => { if (k === 'save:refusals') throw new Error('cache full'); return c.put(k, v, t); } }); };
+  const body = badList('cachefail', 3); body.code = env.codes.staff;
+  const r = post(env, body);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.items.length, 3);
+  r.result.items.forEach((x) => assert.equal(x.ok, false, JSON.stringify(x)));
+});
