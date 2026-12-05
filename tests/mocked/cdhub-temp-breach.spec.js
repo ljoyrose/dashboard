@@ -1,0 +1,103 @@
+// Open temperature breaches (the owner 3 Dec 2026). A saved reading outside its room's band is an open item on Today and in
+// Decide ("<room code> below band 1.0 °C – act or correct") until it carries what was done (mitigation_note) or it is amended;
+// Today's checklist has "No temperature out of band" (a cross while one is open, with a link to the first); the band flag and
+// its action line show once a slot, not once for min and again for max. Invented rooms and readings (room codes only).
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { tabClick } = require('../support/tabs');
+
+const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_temp_breach/exec';
+
+async function open(page, guard) {
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) {} }, SCRIPT);
+  const sent = [];
+  let n = 0;
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rd-' + (++n), at: new Date().toISOString() } }) });
+  });
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => window.LOAD && LOAD.state === 'ok' && LOAD.later !== 'wait');
+  return sent;
+}
+const rooms = (page) => page.evaluate(() => walkList().map((c) => ({ id: c.area.id, code: c.cabin })));
+// a saved morning reading for a room today (more fields: mitigation_note, corrects_id, room_empty...)
+const reading = (page, row) => page.evaluate((r) => {
+  const t = todayISO();
+  T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([Object.assign({ period_start: t + 'T00:00:00+00:00', taken_at: t + 'T08:00:00Z' }, r)]);
+  CD._needs = null;
+}, row);
+
+test('a saved reading below the room band is an open item on Main, Do and Decide, and the Today checklist shows it with a way to the room @regression @live', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  await reading(page, { id: 'rd-low', area_id: r[1].id, min_c: '1.0', max_c: '1.0' });
+  await page.evaluate(() => go('map', false));   // Main: Needs you
+  await expect(page.locator('#main', { hasText: r[1].code + ' below band 1.0 °C – act or correct' }).getByRole('link', { name: /The round/ }).first()).toBeVisible();
+  await page.evaluate(() => go('work', false));   // Do: the same item, with a way to the room
+  const item = page.locator('#needsCard .mrow', { hasText: r[1].code + ' below band 1.0 °C – act or correct' });
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText('Morning reading');
+  await page.evaluate(() => go('today', false));
+  const line = page.locator('#todayChecklist .mrow', { hasText: 'No temperature out of band' });
+  await expect(line.locator('.mk')).toHaveText('✗');   // a cross as well as the colour
+  await expect(line.locator('small')).toHaveText('1 reading to act on or correct');
+  await page.evaluate(() => go('decide', false));
+  await expect(page.locator('#decideCard .mrow', { hasText: r[1].code + ' below band 1.0 °C – act or correct' })).toHaveCount(1);
+  await page.evaluate(() => go('today', false));
+  await page.locator('#todayChecklist .mrow', { hasText: 'No temperature out of band' }).getByRole('link', { name: 'The round: No temperature out of band' }).click();
+  await expect(page.locator(`#main .card[data-area="${r[1].id}"]`)).toHaveClass(/\brfocus\b/);
+});
+
+test('a breach closes once the reading carries what was done, or is amended; an empty room and a reading in band are never one', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  const open1 = () => page.evaluate(() => tempBreaches().map((b) => [b.code, b.dir, b.val, b.slot]));
+  await reading(page, { id: 'rd-a', area_id: r[0].id, min_c: '30.5', max_c: '31.0' });
+  expect(await open1()).toEqual([[r[0].code, 'above', '31.0', 'am']]);
+  await page.evaluate(() => { T['BLD-area_reading.csv'].find((x) => x.id === 'rd-a').mitigation_note = 'Fan on, window open'; });
+  expect(await open1()).toEqual([]);
+  await reading(page, { id: 'rd-b', area_id: r[1].id, min_c: '2.0', max_c: '3.0' });
+  expect(await open1()).toEqual([[r[1].code, 'below', '2.0', 'am']]);
+  await reading(page, { id: 'rd-b2', area_id: r[1].id, min_c: '12.0', max_c: '13.0', corrects_id: 'rd-b' });   // amended
+  expect(await open1()).toEqual([]);
+  await reading(page, { id: 'rd-c', area_id: r[0].id, min_c: '1.0', max_c: '1.0', room_empty: 'yes', period_start: (await page.evaluate(() => todayISO())) + 'T12:00:00+00:00' });
+  await reading(page, { id: 'rd-d', area_id: r[1].id, min_c: '18.0', max_c: '20.0', period_start: (await page.evaluate(() => todayISO())) + 'T12:00:00+00:00' });
+  expect(await open1()).toEqual([]);
+  await page.evaluate(() => go('today', false));
+  await expect(page.locator('#todayChecklist .mrow', { hasText: 'No temperature out of band' }).locator('.mk')).toHaveText('✓');
+});
+
+test('the band flag and its action line show once a slot, not once for min and again for max @regression @live', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  await page.evaluate((id) => {
+    CD.tempActions = [{ dir: 'below', at: 5, action: 'EMERGENCY: pretend action for a cold room' }];
+    ROUND[roundKey(todayISO(), id)] = Object.assign(ROUND[roundKey(todayISO(), id)] || {}, { t_am: { min: '1.0', max: '1.0', at: new Date().toISOString(), id: 'rd-x' } });
+  }, r[1].id);
+  await tabClick(page, '#nav button[data-go="round"]');
+  const msg = page.locator(`.tmsg[data-area="${r[1].id}"][data-slot="am"]`);
+  await expect(msg.locator('.pill.no', { hasText: 'below band' })).toHaveCount(1);
+  await expect(msg.getByText('EMERGENCY: pretend action for a cold room')).toHaveCount(1);
+});
+
+test('typed on the round: kept with What was done? it is not left open; kept with the note empty it is an open item on Today @live', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  await tabClick(page, '#nav button[data-go="round"]');
+  const type = async (id, v) => {
+    const mn = page.locator(`.tmin[data-area="${id}"][data-slot="am"]`), mx = page.locator(`.tmax[data-area="${id}"][data-slot="am"]`), msg = page.locator(`.tmsg[data-area="${id}"][data-slot="am"]`);
+    await mn.fill(v); await mn.blur(); await mx.fill(v); await mx.blur();
+    await msg.getByRole('button', { name: 'Keep' }).click();
+    return msg;
+  };
+  let msg = await type(r[0].id, '1.0');
+  await msg.locator('[data-tnote-in]').fill('Heater on');
+  await msg.getByRole('button', { name: 'Save reading' }).click();
+  await expect(msg).toContainText('Saved');
+  msg = await type(r[1].id, '2.0');
+  await msg.getByRole('button', { name: 'Save reading' }).click();
+  await expect(msg).toContainText('Saved');
+  await page.evaluate(() => go('work', false));
+  await expect(page.locator('#needsCard .mrow', { hasText: 'below band' })).toHaveCount(1);
+  await expect(page.locator('#needsCard .mrow', { hasText: r[1].code + ' below band 2.0 °C – act or correct' })).toHaveCount(1);
+});
