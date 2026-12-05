@@ -1,0 +1,107 @@
+// Printed due list for repeating jobs (owner 2 Dec 2026, mockup "Printed due list"): one A4 portrait sheet, Today or This
+// week, grouped by job with late first, a kg column for weighings and "Chip read OK?" for microchip checks, "Late since"
+// past 60 days (#1054), as-needed and daily jobs left out (#1067), then "Coming up (next 7 days)". Initials, no signatures.
+// Invented dogs, rooms and rows only.
+const { test, expect } = require('../support/test');
+const J = require('../../cdhub/jobs-view.js');
+
+const TODAY = '2026-12-02';
+const d = (n) => { const t = new Date(TODAY + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const TYPES = [
+  { id: 'ct-p', type_key: 'round.presence', label: 'Present', target: 'dog', effective_from: '2020-01-01', active: 'true', every_days: '1' },
+  { id: 'ct-wt', type_key: 'weight_condition', label: 'Weight and condition', target: 'dog', effective_from: '2020-01-01', active: 'true', every_days: '30' },
+  { id: 'ct-chip', type_key: 'microchip_check', label: 'Microchip checked', target: 'dog', effective_from: '2020-01-01', active: 'true', every_days: '365' },
+  { id: 'ct-dc', type_key: 'deep_clean', label: 'Deep clean', target: 'area', effective_from: '2020-01-01', active: 'true', every_days: '7' },
+  { id: 'ct-an', type_key: 'bath', label: 'Bath', target: 'dog', effective_from: '2020-01-01', active: 'true', every_days: '' }
+];
+const log = (id, t, dog, area, day) => ({ id, check_type_id: t, subject_id: dog || '', area_id: area || '', outcome: 'ok', happened_at: day + 'T09:00:00Z', taken_at: day + 'T09:00:00Z' });
+const LOGS = [log('w1', 'ct-wt', 'dA', '', d(-40)), log('w2', 'ct-wt', 'dB', '', d(-27)), log('c1', 'ct-chip', 'dA', '', d(-500)), log('c2', 'ct-chip', 'dB', '', d(-100)),
+  log('k1', 'ct-dc', '', 'r1', d(-10)), log('k2', 'ct-dc', '', 'r2', d(-3)), log('a1', 'ct-an', 'dA', '', d(-5)), log('p1', 'ct-p', 'dA', '', d(-1))];
+const V = () => ({ today: TODAY, types: TYPES, logs: LOGS, visits: [], rules: [], settings: [], links: [], litters: [],
+  dogs: [{ id: 'dA', name: 'Dog A', area_id: 'r1', dob: '2020-01-01' }, { id: 'dB', name: 'Dog B', area_id: 'r2', dob: '2020-01-01' }],
+  areas: [{ id: 'r1', code: 'Room 1' }, { id: 'r2', code: 'Room 2' }] });
+
+test('due list Today: late and due repeating jobs grouped by job, late first; daily and as-needed jobs left out @regression', () => {
+  const x = J.dueList(V(), { span: 'today' });
+  expect(x.groups.map((g) => g.label)).toEqual(['Deep clean', 'Microchip checked', 'Weight and condition']);
+  expect(x.groups.flatMap((g) => g.rows.map((r) => r.state))).toEqual(['Late by 3 days', 'Late since 20 Jul 2026', 'Late by 10 days']);
+  expect(x.groups.find((g) => g.key === 'weight_condition').column.label).toBe('kg');
+  expect(x.groups.find((g) => g.key === 'microchip_check').column.label).toBe('Chip read OK?');
+  expect(x.groups.find((g) => g.key === 'deep_clean').column).toBe(null);   // no notes on any print (owner, 2 Dec 2026)
+  expect(JSON.stringify(x)).not.toMatch(/Bath|Present/);
+  expect(x.coming.map((g) => g.label + ':' + g.rows.map((r) => r.name + ' ' + r.state).join(','))).toEqual(['Deep clean:Room 2 Due 6 Dec', 'Weight and condition:Dog B Due 5 Dec']);
+});
+
+test('due list This week takes in jobs due in the next 7 days, still late first in each job @regression', () => {
+  const x = J.dueList(V(), { span: 'week' });
+  const dc = x.groups.find((g) => g.key === 'deep_clean');
+  expect(dc.rows.map((r) => r.name + ' ' + r.state)).toEqual(['Room 1 Late by 3 days', 'Room 2 Due 6 Dec']);
+  expect(x.groups.find((g) => g.key === 'weight_condition').rows.map((r) => r.name + ' · ' + r.room)).toEqual(['Dog A · Room 1', 'Dog B · Room 2']);
+  expect([x.late, x.due]).toEqual([3, 2]);
+});
+
+test('due list sheet: title, Initials column (no signatures, no notes), Coming up only when there is something, print date and page count in the footer @regression', () => {
+  const html = J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, J.dueList(V(), { span: 'week' }));
+  expect(html).toContain('Due list · week of 2 Dec – 8 Dec 2026');
+  expect(html).toContain('<th class="dl-who">Initials</th>');
+  expect(html).not.toMatch(/Sign(ed|ature)/);
+  expect(html).not.toMatch(/>Notes?</);   // no notes column on any print
+  expect(html).not.toContain('Coming up');   // nothing coming up after this week: the section is left out, no "nothing" line
+  expect(J.dueListHtml({ printed: 'x' }, J.dueList(V(), { span: 'today' }))).toContain('Coming up (next 7 days, to 9 Dec)');
+  expect(html).toContain('Printed Wed 2 Dec 2026, 09:15');
+  expect(html).toContain('class="dl-pages"');
+  expect(J.DUE_LIST_CSS).toContain('size:A4 portrait');
+  expect(J.DUE_LIST_CSS).toMatch(/counter\(page\).*counter\(pages\)/);
+  const none = J.dueListHtml({ printed: 'x' }, J.dueList(Object.assign(V(), { logs: [] , types: [] }), { span: 'today' }));
+  expect(none).not.toMatch(/Nothing|No records|data-dl-job/);
+});
+
+// Part 2: the button on Compliance > Jobs prints the sheet inside the page. The job34 world's own dogs and rooms; invented job rows.
+const { test: hubTest, expect: hubExpect, HUBS } = require('../fixtures/job34/load');
+const { csv, put } = require('../support/dog-photo-world');
+const TYPE_H = 'id,tenant_id,type_key,label,target,effective_from,active,every_days';
+
+hubTest('Compliance > Jobs: Print due list (This week) prints the A4 sheet with kg, Chip read OK?, Initials and Coming up; no as-needed job @regression @live', async ({ page, guard }) => {
+  put(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
+    'ct-wt,t,weight_condition,Weight and condition,dog,2020-01-01,true,30',
+    'ct-chip,t,microchip_check,Microchip checked,dog,2020-01-01,true,365',
+    'ct-an,t,bath,Pretend bath,dog,2020-01-01,true,'
+  ]));
+  // one dog weighed 20 days ago: due again in 10 days, after this week, so it is under Coming up
+  const dog = guard.world.files.find((f) => f.name === 'BLD-subject.csv' && !f.trashed).content.split(/\r?\n/)[1].split(',')[0];
+  const ago = (n) => { const t = new Date(); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); };
+  put(guard.world, 'BLD-check_log.csv', csv('id,tenant_id,check_type_id,subject_id,outcome,happened_at,taken_at,taken_by,how_recorded', [`w1,t,ct-wt,${dog},ok,${ago(20)}T09:00:00Z,${ago(20)}T09:00:00Z,Staff A,tapped`]));
+  await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('compliance/compJobs'));
+  const card = page.locator('#compJobs');
+  await card.locator('#dlSpan').selectOption('week');
+  await card.locator('#dlPrint').click();
+  await hubExpect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
+  const rep = page.locator('#dlReport');
+  await hubExpect(rep.locator('h2')).toContainText('Due list · week of');
+  await hubExpect(rep.locator('[data-dl-job="weight_condition"] th').nth(3)).toHaveText('kg');
+  await hubExpect(rep.locator('[data-dl-job="microchip_check"] th').nth(3)).toHaveText('Chip read OK?');
+  await hubExpect(rep.locator('[data-dl-job="weight_condition"] tbody tr').first()).toContainText('Never recorded');
+  await hubExpect(rep.locator('th.dl-who').first()).toHaveText('Initials');
+  await hubExpect(rep.locator('[data-dl-coming]')).toContainText('Coming up (next 7 days');
+  await hubExpect(rep.locator('[data-dl-coming] ~ [data-dl-job="weight_condition"] tbody tr')).toHaveCount(1);
+  await hubExpect(rep.locator('.dl-foot')).toContainText('Printed ');
+  await hubExpect(rep).not.toContainText('Pretend bath');
+  await hubExpect(rep.locator('th', { hasText: /^Notes?$/ })).toHaveCount(0);   // no notes column on any print
+  await hubExpect(page.locator('body')).toHaveClass(/dl-printing/);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await hubExpect(page.locator('body')).not.toHaveClass(/dl-printing/);
+  await hubExpect(rep).toBeHidden();   // only on paper
+});
+
+hubTest('Compliance > Jobs: Print due list with nothing due prints nothing and says so; the sheet has no notes column @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['ct-an,t,bath,Pretend bath,dog,2020-01-01,true,']));
+  await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('compliance/compJobs'));
+  const card = page.locator('#compJobs');
+  await card.locator('#dlPrint').click();
+  await hubExpect(card.locator('#dlMsg')).toHaveText('Nothing due or late today. Nothing printed.');
+  expect(await page.evaluate(() => window.__printed || 0)).toBe(0);
+});
