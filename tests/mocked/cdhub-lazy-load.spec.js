@@ -1,6 +1,7 @@
 // CD Hub lazy load (menu PR 4, OV11 15 Nov 2026): Breed Better and Enquiries load the first time a page that uses them
 // opens, not on first open. First load must be lighter; each page still works; a failed part says so and tries again.
 const { test, expect } = require('../support/test');
+const { IDS } = require('../support/world');
 
 const signIn = async (page) => {
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -74,6 +75,69 @@ test.describe('CD Hub lazy load', () => {
     const r = await page.evaluate(() => ({ lazy: LAZY.items.files, own: CDItems.FILES, want: WANT }));
     expect(r.lazy.slice().sort()).toEqual(r.own.slice().sort());
     for (const f of r.lazy) expect(r.want, f).toContain(f);
+  });
+
+  // 4 Dec 2026: job-calendar.js (about 58 KB) loaded on every first open although only the dog card, Compliance and the yearly print use it.
+  test('first open fetches no job calendar code; Compliance and Dogs load it once, with its look @regression', async ({ page }) => {
+    const got = [];
+    own(page, got);
+    await page.goto('cdhub/');
+    await signIn(page);
+    await page.waitForLoadState('load');
+    const cal = () => got.filter((x) => /\/cdhub\/job-calendar\.js$/.test(x.path));
+    expect(cal()).toHaveLength(0);
+    expect(await page.evaluate(() => typeof BLDJobCal)).toBe('undefined');
+    await page.evaluate(() => go('compliance'));
+    await expect(page.locator('#cdWait')).toHaveCount(0);
+    await expect(page.locator('#main h2').first()).toBeVisible();
+    expect(await page.evaluate(() => typeof BLDJobCal)).toBe('object');
+    const css = await page.evaluate(() => [...document.querySelectorAll('style')].filter((s) => s.textContent === BLDJobCal.CSS).length);
+    expect(css, 'the calendar look is added once').toBe(1);
+    await page.evaluate(() => go('dogs'));
+    await expect(page.locator('#main #q')).toBeVisible();
+    expect(cal()).toHaveLength(1);
+  });
+
+  // 4 Dec 2026 (job calendar on demand): the yearly print reads the calendar's chosen jobs (calKeys). Opened cold straight to
+  // #/yearly, before any other view, it must wait for the calendar and print exactly what it printed when the calendar was there.
+  test('yearly print opened cold prints the same as with the calendar already loaded: same text, ticks, chosen jobs and pages @regression', async ({ page, guard }) => {
+    const setFile = (name, content) => {   // same as cdhub-yearly-print.spec.js
+      const f = guard.world.files.find((x) => x.name === name);
+      if (f) { f.content = content; f.size = String(content.length); }
+      else guard.world.file('bld-lz-' + name, name, content, { parents: [IDS.bld], driveId: 'drv-alpha1' });
+    };
+    setFile('BLD-check_type.csv', 'id,tenant_id,type_key,label,target,active,effective_from,every_days,site_scope\n'
+      + 'ct-h,t,health_check_all,Health check,none,true,2026-01-01,1,per_dog\n');
+    setFile('BLD-check_log.csv', 'id,tenant_id,check_type_id,subject_id,outcome,happened_at,taken_by,note\n'
+      + 'l1,t,ct-h,sub-test-dog-1,ok,2026-03-02T09:00:00Z,Sample Staff,\n');
+    await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+    const snap = async () => {
+      await expect(page.locator('#ypMonth')).toBeVisible({ timeout: 20000 });
+      await expect(page.locator('#cdWait')).toHaveCount(0);
+      const before = await page.evaluate(() => ({
+        text: document.getElementById('main').innerText,
+        ticked: [...document.querySelectorAll('input[name="ypType"]:checked')].map((x) => x.value),
+        calKeys: ypCtx(null).calKeys,
+      }));
+      await page.locator('#ypMonth').selectOption('2');
+      await page.locator('#ypYear').selectOption('2026');
+      await page.locator('input[name="ypType"][value="check:health_check_all"]').check();
+      await page.locator('#ypPrint').click();
+      await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
+      return { ...before, report: await page.locator('#ypReport').innerHTML() };
+    };
+    await page.goto('cdhub/#/yearly');   // cold: no view before it
+    await signIn(page);
+    const cold = await snap();
+    expect(await page.evaluate(() => typeof BLDJobCal)).toBe('object');
+    expect(cold.calKeys.length, 'the calendar chose at least one job').toBeGreaterThan(0);
+
+    await page.goto('cdhub/');
+    if (await page.locator('#signinbtn').isVisible()) await signIn(page);
+    await page.evaluate(() => BLDLazy.load(['job-calendar.js']));
+    await page.evaluate(() => go('yearly'));
+    const warm = await snap();
+    expect(cold).toEqual(warm);
   });
 
   test('a part that fails to load says so; the next open tries again and the page shows', async ({ page, allowedConsole }) => {
