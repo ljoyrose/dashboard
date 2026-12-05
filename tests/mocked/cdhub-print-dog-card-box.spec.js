@@ -176,7 +176,8 @@ test('every print QR uses the staff rule or the staff page @regression @live', a
     expect(text.indexOf(staff + '#'), text).toBe(0);
     expect(text).not.toContain('/print/');
     expect(text).not.toContain('pages.dev');
-    expect(text.indexOf(host), text).not.toBe(0);
+    // Live runs on the staff host itself, so a code that starts with this page's host is right there.
+    if (host !== new URL(staff).origin) expect(text.indexOf(host), text).not.toBe(0);
   }
   const marks = qr.map((t) => new URL(t).hash.split(/[=/]/)[0]);
   expect(marks).toContain('#s');
