@@ -28,7 +28,11 @@ function addDays_(ymd, n) {
   return t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2);
 }
 
-function todayLondon_(d) { return Utilities.formatDate(d || new Date(), BLD.TZ, 'yyyy-MM-dd'); }
+// TODAY WITHOUT A CALL OUT (4 Dec 2026, overseer; harness on 1.5.26: a list of 38 made ~1,900 Utilities.formatDate calls,
+// most from the duplicate check's dupDay_, one per candidate row compared). The day is the first ten characters of the
+// same London text store_isoOf_ gives (worked out in the script for Europe/London; any other zone still asks Utilities),
+// so it is the same yyyy-MM-dd as before.
+function todayLondon_(d) { return store_isoOf_(d || new Date()).slice(0, 10); }
 
 /**
  * Where does a new row go? Order: an explicit MODE_<key> wins. Otherwise, for dog moves (spec.movesQueue) the date
@@ -574,7 +578,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   var tOcc = Date.now();
   var occ = store_readOnce_(TABLES.occupancy.file, true).records.filter(function (r) { return r.tenant_id === tenant; });
   timing_('site_rooms', Date.now() - tOcc);
-  var today = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
+  var today = todayLondon_(now);
   var ids = {}, rows = [], made = [], kept = [], left = { isolation: 0, no_room: 0, off_site: 0, repeat: 0 };
   // A session row is one ordinary add (it reads the log itself). A per-dog tap reads the tail, not every column.
   var read = null, pool = null;
@@ -766,7 +770,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   (spec.moreColumns || []).forEach(function (c) {
     if (v.clean[c] && cols.indexOf(c) < 0 && !errors[c]) errors[c] = spec.file + ' has no ' + c + ' column yet, so this cannot be saved. ' + OwnerName_() + ' needs to add it to the file header.';
   });
-  var today = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
+  var today = todayLondon_(now);
   if (spec.key === 'check_log' && req.action === 'add') {
     var logTypeId = String((req.fields && req.fields.check_type_id) || '');
     var logKey = lookups.check_type_key && lookups.check_type_key[logTypeId];
