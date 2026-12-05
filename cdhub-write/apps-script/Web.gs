@@ -167,22 +167,42 @@ var READ_ONLY_TIMED_ = ['action:read', 'action:inspect_photo', 'action:code_chec
  * script cache for ?status=1: when, the reason code and message, which table, which room and slot, and the names of the
  * fields that need fixing. Never the staff code, the Google token, who it was, or any other field's value.
  */
+/** One refusal as its ?status=1 entry (null when the answer was not a refusal). `at` is the London time, to the second. */
+function refusalEntry_(req, out, at) {
+  if (!out || out.ok !== false) return null;
+  var r = (req && typeof req === 'object') ? req : {}, f = (r.fields && typeof r.fields === 'object') ? r.fields : {};
+  var keep = function (v, n) { v = String(v == null ? '' : v); return /@/.test(v) ? '' : v.slice(0, n); };
+  var x = {
+    at: at,
+    code: keep(out.code, 40), message: keep(out.message, 200),
+    action: keep(r.action, 30), table: keep(r.table, 40),
+    room: keep(f.area_id, 60), slot: keep(f.reading_type, 30), period: keep(f.period_start, 30),
+    request_id: /^[A-Za-z0-9_\-]{8,64}$/.test(String(r.request_id || '')) ? String(r.request_id) : ''   // 3 Dec 2026: to match a refusal to its save
+  };
+  if (out.fields && typeof out.fields === 'object') x.fix = Object.keys(out.fields).map(function (k) { return keep(k, 40) + ': ' + keep(out.fields[k], 120); });
+  if (out.duplicate_of) x.duplicate_of = keep(out.duplicate_of, 60);
+  return x;
+}
+function refusalNow_() { return Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(0, 19); }
 function lastRefusal_(req, out) {
   try {
     if (!out || out.ok !== false) return;
-    var r = (req && typeof req === 'object') ? req : {}, f = (r.fields && typeof r.fields === 'object') ? r.fields : {};
-    var keep = function (v, n) { v = String(v == null ? '' : v); return /@/.test(v) ? '' : v.slice(0, n); };
-    var x = {
-      at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(0, 19),
-      code: keep(out.code, 40), message: keep(out.message, 200),
-      action: keep(r.action, 30), table: keep(r.table, 40),
-      room: keep(f.area_id, 60), slot: keep(f.reading_type, 30), period: keep(f.period_start, 30),
-      request_id: /^[A-Za-z0-9_\-]{8,64}$/.test(String(r.request_id || '')) ? String(r.request_id) : ''   // 3 Dec 2026: to match a refusal to its save
-    };
-    if (out.fields && typeof out.fields === 'object') x.fix = Object.keys(out.fields).map(function (k) { return keep(k, 40) + ': ' + keep(out.fields[k], 120); });
-    if (out.duplicate_of) x.duplicate_of = keep(out.duplicate_of, 60);
+    var x = refusalEntry_(req, out, refusalNow_());
     var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:refusals') || '[]');
     list.unshift(x); c.put('save:refusals', JSON.stringify(list.slice(0, 20)), 86400);
+  } catch (e) { /* only a help */ }
+}
+/** A list save's refusals in ONE cache read and ONE write (5 Dec 2026, overseer; test copy 1.5.28: a list of 38 refusals
+ *  spent ~4.7 s after the lock, three slow calls per item: the time, a cache read and a cache write). Same entries, newest
+ *  first exactly as one lastRefusal_ per item in turn would leave them, newest 20 kept. Never throws: only a help. */
+function lastRefusalsMany_(pairs) {
+  try {
+    if (!pairs || !pairs.length) return;
+    var at = refusalNow_(), add = [];
+    pairs.forEach(function (p) { var x = refusalEntry_(p.req, p.out, at); if (x) add.unshift(x); });
+    if (!add.length) return;
+    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:refusals') || '[]');
+    c.put('save:refusals', JSON.stringify(add.concat(list).slice(0, 20)), 86400);
   } catch (e) { /* only a help */ }
 }
 function lastRefusals_() {
