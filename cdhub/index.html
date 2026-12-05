@@ -315,8 +315,16 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 @media (hover:hover){.compfold>summary:hover::after{background:var(--hov)}}
 .urg{display:inline-flex;align-items:center;gap:6px;font-weight:600}.urg-ring{box-sizing:border-box;width:20px;height:20px;border:2px solid var(--house-late);border-radius:50%;display:inline-grid;place-items:center;flex:none}.urg-ring>i{width:10px;height:10px;border-radius:50%;background:var(--c,var(--ljr-0))}.urg>svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}ul.urgl{list-style:none;margin:8px 0;padding:0}ul.urgl>li{margin:0 0 10px}
 ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ctemps .ctl{margin:4px 0 0;padding-left:20px;font-size:var(--fs-small)}
-#compJobs td[data-n] a{text-decoration:none;display:inline-flex;min-height:32px;align-items:center}
-@media screen{#compJobs td[data-n] a{min-height:var(--house-btn);min-width:var(--house-btn);justify-content:center;box-sizing:border-box}}   /* a house tap (2 Dec 2026: 9-33px wide) */
+/* Compliance jobs as cards (owner 4 Dec 2026): one column on a phone, two on a wide screen; nothing scrolls sideways */
+#compJobs .jcards{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media (min-width:720px){#compJobs .jcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#compJobs .jcard{min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:10px 12px}
+#compJobs .jc-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}#compJobs .jc-head b{overflow-wrap:anywhere}
+#compJobs .jc-st{margin-left:auto}
+#compJobs .jc-facts{margin:4px 0 8px;font-size:var(--fs-small)}
+#compJobs .jc-act{flex-wrap:nowrap;margin:0}#compJobs .jc-act input[type=date]{flex:1 1 auto;min-width:0;width:auto}
+#compJobs .jc-act .ev-pick{margin:0;flex:0 1 auto;min-width:0}#compJobs .jc-act .ev-pick[data-ev-mode="optional"]>.ev-add+.ev-say{display:none}
+#compJobs .jc-sop{display:inline-flex;align-items:center;min-height:var(--house-btn);font-size:var(--fs-small)}
 #sopcard .mrow .mut{flex:0 1 11em;overflow-wrap:anywhere}
 #sopcard .mrow .cb{flex:none;padding:0 10px}
 #sopcard .mrow:has(.sopopen){flex-wrap:wrap}
@@ -8139,7 +8147,7 @@ async function sopChecked(btn){
 }
 /* Jobs table: a tick and a day. A dog, room or litter job opens its chooser first. The save matches a Board tap. */
 async function jobDone(btn){
- var key=btn.getAttribute('data-job-done'), cell=btn.closest('td'); if(!cell) return;
+ var key=btn.getAttribute('data-job-done'), cell=btn.closest('.jcard')||btn.closest('td'); if(!cell) return;
  if(evStop(key)) return;
  var box=cell.querySelector('[data-job-box]'), pick=cell.querySelector('[data-job-pick]'), msg=cell.querySelector('[data-job-msg]');
  if(pick&&pick.hasAttribute('hidden')){ pick.hidden=false; if(msg) msg.textContent=''; return; }

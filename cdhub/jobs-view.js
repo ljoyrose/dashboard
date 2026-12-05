@@ -167,11 +167,6 @@
     var open = v.fold ? v.fold('jobs') : ' open';
     var h = '<section class="card" id="compJobs"><details class="compfold" data-fold="jobs"' + open + '><summary><h3>Jobs' + pill(late) + '</h3></summary>';
     if (!rows.length) return h + '<p class="mut">No job rows yet.</p></details></section>';
-    function cell(r, n, cls, k) {
-      var href = r.sop && v.sopHref ? v.sopHref(r.sop) : '';
-      var inner = n ? '<span class="pill ' + cls + '">' + n + '</span>' : '<span class="mut">0</span>';
-      return '<td data-n="' + k + '">' + (href ? '<a href="' + e(href) + '" aria-label="' + n + ' ' + k + ', open ' + e(r.sop) + '">' + inner + '</a>' : inner) + '</td>';
-    }
     // the owner 17 Nov 2026 (checks A): an owner's note covering a past period (how_recorded owner_note) is shown as written,
     // with the day it was entered, so anyone reading sees it was recorded afterwards.
     var notes = (v.logs || []).filter(function (l) { return String(l.how_recorded || '') === 'owner_note' && l.note; });
@@ -179,14 +174,19 @@
     notes.forEach(function (l) { var k = l.note; if (seenNote[k]) return; seenNote[k] = 1;
       var lateOn = showLate(v, v.today || String(l.taken_at || '').slice(0, 10));
       h += '<p class="note" data-owner-note>Owner\u2019s note: ' + e(l.note) + (l.taken_at && lateOn ? ' <span class="mut">(entered ' + e(v.dmy ? v.dmy(String(l.taken_at).slice(0, 10)) : String(l.taken_at).slice(0, 10)) + (l.taken_by ? ' by ' + e(l.taken_by) : '') + ')</span>' : '') + '</p>'; });
-    h += '<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>SOP</th><th>job</th><th>done</th><th>due</th><th>late</th><th>last</th></tr></thead><tbody>'
-      + rows.map(function (r) {
-        var sop = r.sop ? (v.sopHref ? '<a href="' + e(v.sopHref(r.sop)) + '">' + e(r.sop) + '</a>' : e(r.sop)) : '—';
-        var done = NONE_NOW[r.none_now] ? '<td data-n="done"><span class="mut">' + NONE_NOW[r.none_now] + '</span></td>'
-          : r.as_needed && !r.ok ? '<td data-n="done"><span class="mut">as needed</span></td>' : cell(r, r.ok, 'ok', 'done');
-        return '<tr data-job="' + e(r.key) + '"><td class="mut">' + sop + '</td><td><b>' + e(r.label) + '</b> <span class="mut" data-every>' + e(timing(r)) + '</span>' + rowDoneHtml(v, r) + '</td>' + done + cell(r, r.due, 'w', 'due') + cell(r, r.late, 'no', 'late')
-          + '<td class="mut" data-n="last">' + e(r.last_done ? v.dmy(r.last_done) : '—') + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
+    /* owner 4 Dec 2026 ("better layout, 2 sizes"): one card per job, no table. Heading (name, how often, status on the
+       right), then one short facts line, then the day, Done and + Photo on one row, then the SOP as a side note.
+       Two cards across on a wide screen; nothing scrolls sideways. */
+    h += '<ul class="jcards">' + rows.map(function (r) {
+      var n = r.late ? r.late + ' late' : r.due ? r.due + ' due' : '';   // the count is a tap: it goes to this job's Done
+      var st = n ? '<button type="button" class="pill ' + (r.late ? 'no' : 'w') + '" data-goto="#compJobs [data-job-done=&quot;' + e(r.key) + '&quot;]" aria-label="' + e(n + ': ' + r.label + ', go to Done') + '">' + n + '</button>' : '';
+      var done = NONE_NOW[r.none_now] ? NONE_NOW[r.none_now] : 'Done <span data-n="done">' + r.ok + '</span>';   // "as needed" is already in the heading
+      var facts = done + ' · Due <span data-n="due">' + r.due + '</span> · Late <span data-n="late">' + r.late + '</span> · Last <span data-n="last">' + e(r.last_done ? v.dmy(r.last_done) : '—') + '</span>';
+      var sop = r.sop ? (v.sopHref ? '<a class="jc-sop" href="' + e(v.sopHref(r.sop)) + '">' + e(r.sop) + '</a>' : '<span class="jc-sop mut">' + e(r.sop) + '</span>') : '';
+      return '<li class="jcard" data-job="' + e(r.key) + '"><div class="jc-head"><b>' + e(r.label) + '</b> <span class="mut" data-every>' + e(timing(r)) + '</span>'
+        + (st ? '<span class="jc-st">' + st + '</span>' : '') + '</div>'
+        + '<p class="mut jc-facts" data-facts>' + facts + '</p>' + rowDoneHtml(v, r, true) + sop + '</li>';
+    }).join('') + '</ul>';
     h += '<h4>By licence source</h4><div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>source</th><th>jobs</th><th>due</th><th>late</th></tr></thead><tbody>'
       + bySource(rows).sort(function (a, b) { return a.late - b.late || a.due - b.due || String(a.source).localeCompare(String(b.source)); }).map(function (s) {
         function n(x, cls) { return '<td>' + (x ? '<span class="pill ' + cls + '">' + x + '</span>' : '<span class="mut">0</span>') + '</td>'; }
@@ -547,7 +547,7 @@
     return all + ticks;
   }
   /** Date plus a tick on each Jobs row. Dog, room and litter jobs keep a chooser, hidden until the tick is pressed. */
-  function rowDoneHtml(v, row) {
+  function rowDoneHtml(v, row, inline) {
     var e = v.esc, t = typeInForce(v, row.key);
     if (!t) return '';
     var items = needsPick(t) ? pickList(v, t).filter(function (p) { return p.kind !== 'site'; }) : [];
@@ -559,9 +559,10 @@
       pick = '<div data-job-pick="' + e(row.key) + '" hidden>' + choiceHtml(e, 'data-job-tick', 'data-job-all', row.key, items, function (p) { return pre && p.due; }, perAmt) + recordFields(e, t, 'job', !!perAmt) + '</div>';
     }
     var flash = v.doneNote && v.doneNote.key === row.key ? (v.doneNote.html || '') : '';
-    return '<div class="frow" data-job-box="' + e(row.key) + '">' + dayInput(e, 'data-job-day', row.key, v.today, row.label)
-      + '<button type="button" class="btn" data-job-done="' + e(row.key) + '" aria-label="Done: ' + e(row.label) + '">\u2713</button></div>'
-      + (v.evPick ? v.evPick(row.key) : '') + pick + '<p class="mut" data-job-msg="' + e(row.key) + '" role="status">' + flash + '</p>';
+    var ev = v.evPick ? v.evPick(row.key) : '';   // inline: + Photo sits on the same row as the day and Done (job cards)
+    return '<div class="frow' + (inline ? ' jc-act' : '') + '" data-job-box="' + e(row.key) + '">' + dayInput(e, 'data-job-day', row.key, v.today, row.label)
+      + '<button type="button" class="btn" data-job-done="' + e(row.key) + '" aria-label="Done: ' + e(row.label) + '">\u2713</button>' + (inline ? ev + '</div>' : '</div>' + ev)
+      + pick + '<p class="mut" data-job-msg="' + e(row.key) + '" role="status">' + flash + '</p>';
   }
   /** Record / Done under a job. Due dogs or rooms start ticked. When none are due, the same control stays so an earlier day can still be recorded. */
   function recordHtml(v, row) {
