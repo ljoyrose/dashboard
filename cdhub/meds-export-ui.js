@@ -19,6 +19,9 @@
   function ctx() { var c = typeof GET === 'function' ? GET() : GET; return c || {}; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function str(v) { return String(v == null ? '' : v).trim(); }
+  /* species words from the hub page (spW, spMany in index.html); a neutral word when they are missing */
+  function sp() { var o = (typeof root.spW === 'function' ? root.spW('common_name', 'animal') : 'animal').toLowerCase();
+    return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, One: o.charAt(0).toUpperCase() + o.slice(1), many: (typeof root.spMany === 'function' ? root.spMany() : 'Animals').toLowerCase() }; }
   function dm(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? Number(m[3]) + ' ' + MON[+m[2] - 1] : ''; }
   function dmy(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? Number(m[3]) + ' ' + MON[+m[2] - 1] + ' ' + m[1] : ''; }
   function lib() {
@@ -97,7 +100,7 @@
     sel.prescriptions.forEach(function (p) { (p.proof || []).forEach(function (f) { atts.push({ f: f, date: p.from_date, dog: p.dog, product: p.product, for: 'prescription', id: p.id }); }); });
     return { photos: photos, atts: atts };
   }
-  function scopeWords() { return S.scope === 'dog' && S.dog ? (dogName(S.dog) || 'One dog') : 'All dogs'; }
+  function scopeWords() { var w = sp(); return S.scope === 'dog' && S.dog ? (dogName(S.dog) || 'One ' + w.one) : 'All ' + w.many; }
   function spanWords() { return (S.from ? dmy(S.from) : 'the first record') + ' to ' + (S.to ? dmy(S.to) : 'the last record'); }
   function estimate(fl) {
     var b = 20000;
@@ -112,7 +115,7 @@
       document.body.appendChild(panel); document.addEventListener('keydown', onKey, true);
       panel.addEventListener('click', onClick); panel.addEventListener('change', onChange);
     }
-    var sel = selection(), fl = filesOf(sel), c = sel.counts, nDoses = sel.doses.length, dogs = (ctx().dogs || []).slice().sort(function (a, b) { return str(a.name).localeCompare(str(b.name)); });
+    var w = sp(), sel = selection(), fl = filesOf(sel), c = sel.counts, nDoses = sel.doses.length, dogs = (ctx().dogs || []).slice().sort(function (a, b) { return str(a.name).localeCompare(str(b.name)); });
     var chip = function (name) { return '<button type="button" class="btn mxp-chip" data-mxp-range="' + name + '" aria-pressed="' + (S.range === name) + '">' + esc(rangeLabel(name)) + '</button>'; };
     var opt = function (name, val, on, text) { return '<label class="mxp-opt"><input type="radio" name="' + name + '" value="' + val + '"' + (on ? ' checked' : '') + '>' + text + '</label>'; };
     var counts = [nDoses + ' dose' + (nDoses === 1 ? '' : 's')];
@@ -122,10 +125,10 @@
     panel.innerHTML = '<div class="mxp-in" role="dialog" aria-modal="true" aria-labelledby="mxpT">'
       + '<div class="mxp-h"><button type="button" class="btn" data-mxp-close aria-label="Close">×</button><h2 id="mxpT">Export medicines</h2></div>'
       + '<div class="mxp-b">'
-      + '<fieldset><legend>Dogs</legend><div class="mxp-g2">'
-      + (S.fixedDog ? opt('mxp-who', 'dog', S.scope === 'dog', 'This dog (' + esc(dogName(S.fixedDog) || 'this dog') + ')') : opt('mxp-who', 'dog', S.scope === 'dog', 'One dog'))
-      + opt('mxp-who', 'all', S.scope === 'all', 'All dogs') + '</div>'
-      + (!S.fixedDog && S.scope === 'dog' ? '<label class="mxp-date">Dog<select data-mxp-dog><option value="">Choose a dog</option>' + dogs.map(function (d) { return '<option value="' + esc(d.id) + '"' + (d.id === S.dog ? ' selected' : '') + '>' + esc(d.name || d.id) + '</option>'; }).join('') + '</select></label>' : '')
+      + '<fieldset><legend>' + esc(w.many.charAt(0).toUpperCase() + w.many.slice(1)) + '</legend><div class="mxp-g2">'
+      + (S.fixedDog ? opt('mxp-who', 'dog', S.scope === 'dog', 'This ' + w.one + ' (' + esc(dogName(S.fixedDog) || 'this ' + w.one) + ')') : opt('mxp-who', 'dog', S.scope === 'dog', 'One ' + w.one))
+      + opt('mxp-who', 'all', S.scope === 'all', 'All ' + w.many) + '</div>'
+      + (!S.fixedDog && S.scope === 'dog' ? '<label class="mxp-date">' + w.One + '<select data-mxp-dog><option value="">Choose ' + w.a + '</option>' + dogs.map(function (d) { return '<option value="' + esc(d.id) + '"' + (d.id === S.dog ? ' selected' : '') + '>' + esc(d.name || d.id) + '</option>'; }).join('') + '</select></label>' : '')
       + '</fieldset>'
       + '<fieldset><legend>Dates</legend><div class="mxp-chips">' + ['this_month', 'last_3_months', 'this_year', 'all'].map(chip).join('') + '</div>'
       + '<div class="mxp-g2"><label class="mxp-date">From<input type="date" data-mxp-from value="' + esc(S.from) + '" max="' + esc(S.today) + '"></label>'
@@ -144,7 +147,7 @@
       + '<button type="button" class="btn" data-mxp-do="zip">Inspector pack (ZIP)</button></div></fieldset>'
       + '<p class="mxp-msg" data-mxp-msg role="status" aria-live="polite"></p>'
       + '<div class="mxp-holds"><b>The inspector pack holds</b><span>medicines-report.html (open it and print to PDF)</span><span>medicines.csv</span>'
-      + '<span>photos/ and attachments/, each file named date-dog-medicine</span><span>about.txt: who made it, when, and the filters used</span>'
+      + '<span>photos/ and attachments/, each file named date-name-medicine</span><span>about.txt: who made it, when, and the filters used</span>'
       + '<span data-k="mxp-size">Estimated size: ' + esc(estimate(fl)) + '</span></div>'
       + '</div></div>';
   }
@@ -165,7 +168,7 @@
     var b = e.target.closest && e.target.closest('[data-mxp-close],[data-mxp-range],[data-mxp-do]'); if (!b || busy) return;
     if (b.hasAttribute('data-mxp-close')) { close(); return; }
     if (b.hasAttribute('data-mxp-range')) { var r = S.E.quickRange(b.getAttribute('data-mxp-range'), S.today); S.range = b.getAttribute('data-mxp-range'); S.from = r.from; S.to = r.to; draw(); return; }
-    if (S.scope === 'dog' && !S.dog) { say('Choose a dog first.'); return; }
+    if (S.scope === 'dog' && !S.dog) { say('Choose ' + sp().a + ' first.'); return; }
     var what = b.getAttribute('data-mxp-do');
     if (what === 'csv') csv(); else if (what === 'pdf') pdf(); else if (what === 'zip') zip();
   }

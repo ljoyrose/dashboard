@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The owner could not move an item to another group (e.g. from scored to must pass) with its answers going with it | "Move a check from a points group to a must-pass group: it keeps its key and settings, its answers travel and give pass or fail" (tests/mocked/bb-setup-forms.spec.js) |

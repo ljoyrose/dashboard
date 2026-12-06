@@ -216,3 +216,154 @@ test('a list save parses each kept lookup copy once, so a list of 30 does no mor
   assert.equal(n.c, for6, 'parses for 30 items (' + n.c + ') equal those for 6 (' + for6 + ')');
   assert.equal(env.file('BLD-check_log.csv')[0].content.split('\r\n').filter(Boolean).length, 1 + 1 + 6 + 30);
 });
+
+// 4 Dec 2026 (harness on 1.5.26: a list save asked the script properties 4 times per item, 152 slow calls for 38 items).
+// Each property is now asked once per save; the next save asks again, so a switch flip applies to the next save.
+function propReads(env) {
+  const n = {}, real = env.ctx.PropertiesService.getScriptProperties;
+  env.ctx.PropertiesService.getScriptProperties = () => { const p = real(); return { getProperty: (k) => { n[k] = (n[k] || 0) + 1; return p.getProperty(k); }, setProperty: p.setProperty }; };
+  return n;
+}
+function presentListAt(env, tag, count) {
+  const items = [];
+  for (let i = 0; i < count; i++) items.push({ request_id: 'r-' + tag + '-' + String(i).padStart(4, '0'), table: 'check_log', fields: { check_type_id: 'cty-round_presence-1', area_id: 'area-t1', subject_id: 'sub-test-a', item: 'pretend-' + tag + '-' + i, outcome: 'recorded', happened_at: new Date(env.nowMs).toISOString(), how_recorded: 'tapped' } });
+  return { v: 1, request_id: 'r-plist-' + tag + '-01', code: env.codes.staff, action: 'add_many', items };
+}
+test('a list save asks each script property once, so a list of 38 asks no more than a list of 6 @regression', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-b')).ok, true);
+  const counts = propReads(env);
+  const a = post(env, presentListAt(env, 'psix', 6));
+  const six = Object.assign({}, counts); Object.keys(counts).forEach((k) => { delete counts[k]; });
+  assert.equal(a.ok, true, JSON.stringify(a));
+  a.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  const many = counts;
+  const b = post(env, presentListAt(env, 'pmany', 38));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  b.result.items.forEach((x) => assert.equal(x.ok, true, JSON.stringify(x)));
+  ['TABLE_ON_check_log', 'TENANT_ID', 'MODE_check_log', 'TABLE_ON_check_value'].forEach((k) => {
+    assert.equal(many[k] || 0, six[k] || 0, k + ': 38 items asked ' + (many[k] || 0) + ', 6 items asked ' + (six[k] || 0));
+  });
+});
+test('a switch turned off between two saves applies to the second save, and a refused save leaves nothing kept', () => {
+  const env = env0();
+  assert.equal(post(env, present(env, 'sub-test-a')).ok, true);
+  env.props.TABLE_ON_check_log = 'false';
+  const off = post(env, present(env, 'sub-test-b'));
+  assert.equal(off.ok, false, JSON.stringify(off));
+  assert.equal(off.code, 'TABLE_OFF');
+  assert.equal(env.ctx.PROP_MEMO_, null, 'nothing kept after a refused save');
+  env.props.TABLE_ON_check_log = 'true';
+  assert.equal(post(env, present(env, 'sub-test-b')).ok, true, 'switched back on: the next save sees it');
+  assert.equal(env.ctx.PROP_MEMO_, null);
+});
+test('a switch this script writes during a save is seen at once by the rest of that save', () => {
+  const env = env0();
+  env.ctx.PROP_MEMO_ = {};
+  assert.equal(env.ctx.prop_('TABLE_ON_pretend'), '');
+  env.ctx.setProp_('TABLE_ON_pretend', 'true');
+  assert.equal(env.ctx.prop_('TABLE_ON_pretend'), 'true');
+  env.ctx.PROP_MEMO_ = null;
+});
+test('the code register changed by another run during a save is read fresh, never from a kept copy @regression', () => {
+  const env = env0();
+  env.ctx.PROP_MEMO_ = {};
+  const first = env.ctx.prop_('STAFF_REGISTRY');
+  env.props.STAFF_REGISTRY = first + ' ';   // another run revokes a code between two reads in this save
+  assert.equal(env.ctx.prop_('STAFF_REGISTRY'), first + ' ', 'the second read sees the other run\'s change');
+  ['CODE_SALT', 'MOVES_QUEUE_UNTIL', 'VIS_REPAIR_DONE', 'FILE_MOVED_WARNINGS'].forEach((k) => {
+    env.props[k] = 'pretend-1'; assert.equal(env.ctx.prop_(k), 'pretend-1');
+    env.props[k] = 'pretend-2'; assert.equal(env.ctx.prop_(k), 'pretend-2', k + ' is always read fresh');
+  });
+  env.ctx.PROP_MEMO_ = null;
+});
+
+// 5 Dec 2026 (test copy 1.5.28: a list of 38 refusals spent ~4.7 s after the lock, outside every timer: each refused item
+// read and wrote the refusal list in the cache, and asked Google for the time). Now one read and one write per list.
+function badList(tag, n) {
+  return { v: 1, request_id: 'r-bad-' + tag + '-01', action: 'add_many', items: Array.from({ length: n }, (x, i) => ({ request_id: 'r-bad-' + tag + '-' + String(i).padStart(4, '0'), table: 'check_log', fields: { check_type_id: 'cty-no-such-type', subject_id: 'sub-test-a', outcome: 'recorded', how_recorded: 'tapped' } })) };
+}
+test('a list of 38 refusals is logged with one cache read and one write, the same newest 20 entries as one at a time @regression', () => {
+  const env = env0();
+  const keyCalls = { get: 0, put: 0 };
+  const real = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => { const c = real(); return Object.assign({}, c, { get: (k) => { if (k === 'save:refusals') keyCalls.get++; return c.get(k); }, put: (k, v, t) => { if (k === 'save:refusals') keyCalls.put++; return c.put(k, v, t); } }); };
+  const body = badList('many', 38); body.code = env.codes.staff;
+  const r = post(env, body);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  r.result.items.forEach((x) => assert.equal(x.ok, false, JSON.stringify(x)));
+  assert.deepEqual(keyCalls, { get: 1, put: 1 });
+  const listed = JSON.parse(env.cache['save:refusals']);
+  // the same entries the old path makes: one lastRefusal_ per refused item, in item order
+  delete env.cache['save:refusals'];
+  env.ctx.CacheService.getScriptCache = real;
+  r.result.items.forEach((o, i) => { const it = body.items[i]; env.ctx.lastRefusal_({ action: 'add_many:add', table: it.table, fields: it.fields, request_id: it.request_id }, o); });
+  assert.deepEqual(listed, JSON.parse(env.cache['save:refusals']));
+  assert.equal(listed.length, 20);
+  assert.equal(listed[0].request_id, 'r-bad-many-0037', 'newest first');
+  assert.ok('refusals_log' in JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastSaveTimings[0]);
+});
+test('a refusal list the cache cannot store never changes the answer of the save', () => {
+  const env = env0();
+  const real = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => { const c = real(); return Object.assign({}, c, { put: (k, v, t) => { if (k === 'save:refusals') throw new Error('cache full'); return c.put(k, v, t); } }); };
+  const body = badList('cachefail', 3); body.code = env.codes.staff;
+  const r = post(env, body);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.items.length, 3);
+  r.result.items.forEach((x) => assert.equal(x.ok, false, JSON.stringify(x)));
+});
+
+// 6 Dec 2026 (TEST runs on 1.5.31: a save more than 10 minutes after the last re-opened every check-settings sheet, 4-6 s
+// before the lock, because the copy expired with its trust). The harness cache keeps keys for ever, so these tests let
+// a key expire when its life has passed, as the real cache does.
+function expiringCache(env) {
+  const born = {}, life = {}, real = env.ctx.CacheService.getScriptCache;
+  const alive = (k) => !(k in life) || env.nowMs - born[k] < life[k] * 1000;
+  env.ctx.CacheService.getScriptCache = () => { const c = real(); return Object.assign({}, c, {
+    get: (k) => (alive(k) ? c.get(k) : null),
+    getAll: (ks) => { const o = c.getAll(ks); Object.keys(o).forEach((k) => { if (!alive(k)) delete o[k]; }); return o; },
+    put: (k, v, t) => { born[k] = env.nowMs; life[k] = t || 600; return c.put(k, v, t); },
+    putAll: (o, t) => { Object.keys(o).forEach((k) => { born[k] = env.nowMs; life[k] = t || 600; }); return c.putAll(o, t); }
+  }); };
+}
+function settingsProbe(env) {
+  const n = { asked: 0 };
+  const real = env.ctx.store_findOne_;
+  env.ctx.store_findOne_ = (t) => { const f = real(t); if (!f || t !== 'BLD-check_setting.csv') return f; const g = Object.create(f); g.getLastUpdated = () => { n.asked++; return f.getLastUpdated(); }; g.getId = () => f.getId(); return g; };
+  return n;
+}
+test('after 10 minutes an unchanged check settings sheet costs one change-time check and is not opened again @regression', () => {
+  const env = env0();
+  expiringCache(env);
+  const n = settingsProbe(env);
+  const reads = countReads(env);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(reads['BLD-check_setting.csv'], 1);
+  const a0 = n.asked;
+  env.nowMs += 5 * 60000;                                        // (a) inside 10 minutes: no Drive call, no read
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(n.asked, a0);
+  assert.equal(reads['BLD-check_setting.csv'], 1);
+  env.nowMs += 7 * 60000;                                        // (b) 12 minutes on, sheet unchanged: one check, no open
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(n.asked, a0 + 1, 'one change-time check');
+  assert.equal(reads['BLD-check_setting.csv'], 1, 'the sheet is not opened again');
+});
+test('after 10 minutes an edited check settings sheet is read again, and a script write clears the copy at once', () => {
+  const env = env0();
+  expiringCache(env);
+  const reads = countReads(env);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  const file = env.file('BLD-check_setting.csv')[0];
+  file.content = file.content + 'pretend-row-edited-by-hand\r\n';   // (c) edited by hand
+  env.nowMs += 11 * 60000;
+  const got = env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(reads['BLD-check_setting.csv'], 2, 'read again after the edit');
+  assert.ok(got.records.some((r) => JSON.stringify(r).indexOf('pretend-row-edited-by-hand') >= 0));
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);       // trusted copy again
+  assert.equal(reads['BLD-check_setting.csv'], 2);
+  env.ctx.store_lookupForget_('BLD-check_setting.csv');              // (d) a script write
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(reads['BLD-check_setting.csv'], 3, 'read again at once after a script write');
+});

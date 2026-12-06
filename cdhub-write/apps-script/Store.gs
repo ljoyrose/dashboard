@@ -36,9 +36,22 @@ function store_findOne0_(title) {
   // cold job-log save): the id is now kept for 6 hours (the 4-hourly warm-up keeps it current), and within one save a file
   // is checked once however many steps ask for it. A title with no file is NOT remembered across saves: a file added by
   // hand must work on the next save.
+  // 5 Dec 2026 (test copy, a second file with the same title: a list of 38 searched the folder 79 times, 34 s, before
+  // refusing every item): a two-files-one-name refusal is kept for the rest of the save too, so each later step gets the
+  // same refusal without searching again. Only that refusal; any other error is not kept, and a found file or no file
+  // is kept exactly as before.
   var once = READ_ONCE_ ? 'find\u0000' + title : '';
-  if (once && Object.prototype.hasOwnProperty.call(READ_ONCE_, once)) return READ_ONCE_[once];
-  var f = store_findOne1_(title);
+  if (once && Object.prototype.hasOwnProperty.call(READ_ONCE_, once)) {
+    var kept = READ_ONCE_[once];
+    if (kept && kept.findRefusal) throw kept.findRefusal;
+    return kept;
+  }
+  var f;
+  try { f = store_findOne1_(title); }
+  catch (e) {
+    if (once && e && e.code === 'DUPLICATE_TITLE') READ_ONCE_[once] = { findRefusal: e };
+    throw e;
+  }
   if (once) READ_ONCE_[once] = f;
   return f;
 }
@@ -208,6 +221,7 @@ function store_fileMoved_(cache, title) {
     var p = PropertiesService.getScriptProperties(), list = JSON.parse(p.getProperty('FILE_MOVED_WARNINGS') || '[]');
     list.push({ file: title, at: new Date().toISOString(), request_ids: ids });
     p.setProperty('FILE_MOVED_WARNINGS', JSON.stringify(list.slice(-10)));
+    if (PROP_MEMO_) delete PROP_MEMO_.FILE_MOVED_WARNINGS;   // asked again if read later in this save
   } catch (e) { Logger.log('file moved: ' + title); }
 }
 /** The warnings above, for ?status=1 (newest last). */
@@ -1057,9 +1071,17 @@ function store_warmSmall_(title) {
   if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }
   return store_readSmall_(title, 21600) ? 'read' : 'missing';
 }
+// KEPT 6 HOURS, TRUSTED 10 MINUTES (6 Dec 2026, overseer; TEST runs on 1.5.31: a save more than 10 minutes after the last
+// one re-opened every check-settings sheet, 4-6 s before the lock, because the copy was kept only as long as it was
+// trusted). The copy now stays 6 hours like the lookup lists. Inside 10 minutes it is used without asking Drive, as
+// before; after that its change time is compared, so an unchanged sheet costs one check and an edited one is read again
+// on the next save. A write by this script still clears it at once; a copy too big for the cache is not kept (read each time).
 function store_readSetting_(title, must) {
   var r = null;
-  try { r = store_readSmall_(title, 600, 600); } catch (e) { r = null; }   // trusted 10 min without the Drive change time
+  try { r = store_readSmall_(title, SMALL_KEEP_S_, 600); } catch (e) { r = null; }   // trusted 10 min without the Drive change time
+  // 6 Dec 2026: pf_settings_opened counts the settings files this save actually read (not served from the kept copy),
+  // so ?status=1 shows that an unchanged settings file was not opened again.
+  if ((r && !r.cached) || (!r && must)) { if (SAVE_TIMING_) SAVE_TIMING_.pf_settings_opened = (SAVE_TIMING_.pf_settings_opened || 0) + 1; }
   if (!r && must) return store_readOnce_(title, true);
   return r;
 }

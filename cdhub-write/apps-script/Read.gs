@@ -249,13 +249,15 @@ function sinkRead_(req) {
   if (who.role === ROLE_GUEST && key !== 'area' && key !== 'requirement') throw err_('NOT_ALLOWED', OwnerName_() + ' has not allowed you to see this list.');
   var rd = READABLE[key];
   var audiences = { role: audienceFor_(who.role), person: who.id ? 'person:' + who.id : '' };
-  var denied = err_('NOT_ALLOWED', OwnerName_() + ' has not allowed you to see this list.');
-  if (!audiences.role && !audiences.person) throw denied;
+  // 4 Dec 2026: the refusal is built only when a read is refused. Built up front, every allowed read paid the owner-name
+  // lookup (a Drive change-time search) for a message it never sent.
+  var denied = function () { return err_('NOT_ALLOWED', OwnerName_() + ' has not allowed you to see this list.'); };
+  if (!audiences.role && !audiences.person) throw denied();
 
   var tenant = prop_(BLD.PROP.TENANT_ID);
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
   var access = readAccess_(readPolicy_(tenant, todayLondon_(now)), rd, audiences);
-  if (!access) throw denied;
+  if (!access) throw denied();
 
   step('policy');
   var data = readRecent_(rd, req.filter), path = data ? (READ_TAIL_TRIED_ === 'above' ? 'tail_then_above' : 'tail') : (READ_TAIL_TRIED_ ? 'tail_then_full' : 'full');
@@ -265,7 +267,7 @@ function sinkRead_(req) {
   if (SAVE_TIMING_) { SAVE_TIMING_.read_path = path; SAVE_TIMING_.rows_read = (data.records || []).length; }
 
   var fields = data.header.filter(function (c) { return access.fields[c] === true && c !== 'tenant_id'; });
-  if (!fields.length) throw denied;
+  if (!fields.length) throw denied();
 
   var flt = readFilter_(req.filter, rd, data.header);
   var sc = access.scope, cutoff = sc.days ? nowMs - sc.days * 86400000 : 0;

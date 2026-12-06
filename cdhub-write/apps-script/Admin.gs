@@ -224,6 +224,13 @@ function adminInstallDailyBackup() {
  * Run adminInstallSaveWarmup once to schedule it; adminRemoveSaveWarmup stops it.
  */
 var WARM_KEY_ = 'save:warm', WARM_EVERY_H_ = 4;
+/** 6 Dec 2026: missing_names lists which files the warm-up could not find, so a missing count can be acted on. At most
+ *  20. Shown in the run's own log (Executions) and the editor's return value only: ?status=1 lastWarm stays counts only
+ *  (no file names on the public status), so it is taken out before the run is remembered. */
+function warmMissing_(out, title) {
+  out.missing_names = out.missing_names || [];
+  if (out.missing_names.length < 20 && out.missing_names.indexOf(title) < 0) out.missing_names.push(title);
+}
 function adminSaveWarmup() {
   var t0 = Date.now(), out = { at: new Date().toISOString(), kept: 0, read: 0, missing: 0, failed: 0, ms: 0 };
   var tenant = prop_(BLD.PROP.TENANT_ID), cache = null;
@@ -237,7 +244,7 @@ function adminSaveWarmup() {
       var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
       if (seen[id]) return; seen[id] = true;
       try {
-        if (!store_findOne_(lk.file)) { out.missing++; return; }   // a list this tenant does not have: nothing to keep
+        if (!store_findOne_(lk.file)) { out.missing++; warmMissing_(out, lk.file); return; }   // a list this tenant does not have: nothing to keep
         var hit = store_lookupCached_(cache, lk, tenant);
         if (hit.set && hit.key) { cache.put(hit.key, JSON.stringify({ at: hit.at, set: hit.set }), 21600); out.kept++; return; }
         store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
@@ -248,7 +255,7 @@ function adminSaveWarmup() {
   // 2 Dec 2026 (a cold whole-site save spent 6.7 s on its settings and 3.8 s on its form): the settings tables too
   [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE].forEach(function (title) {
     if (!title || seen['small|' + title]) return; seen['small|' + title] = true;
-    try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; } catch (e) { out.failed++; }
+    try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; if (st !== 'kept' && st !== 'read') warmMissing_(out, title); } catch (e) { out.failed++; }
   });
   // 3 Dec 2026 (live 1.5.2: the first check_log save of the afternoon searched the folder for 6 files, 7.6 s, though the
   // warm-up had run 2.7 h before): the files saves WRITE to were never looked up here, only the lists they check against.
@@ -259,7 +266,9 @@ function adminSaveWarmup() {
   });
   } finally { FIND_FULL_CHECK_ = false; }
   out.ms = Date.now() - t0;
-  try { cache.put(WARM_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }
+  if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));
+  var kept = {}; Object.keys(out).forEach(function (k) { if (k !== 'missing_names') kept[k] = out[k]; });
+  try { cache.put(WARM_KEY_, JSON.stringify(kept), 21600); } catch (e) { /* only a help */ }
   return out;
 }
 function adminInstallSaveWarmup() {

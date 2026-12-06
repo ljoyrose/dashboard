@@ -222,6 +222,7 @@ const MANUAL = {
   score_criterion: 'Breed Better set-up, owner only, off until TABLE_ON_score_criterion (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   score_point: 'Breed Better set-up, owner only, off until TABLE_ON_score_point (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   field_visibility: 'who sees what of Breed Better (outside viewers only), owner only, off until TABLE_ON_field_visibility (4 Dec 2026); covered by tests/who-sees-what-save.test.js',
+  subject_status: 'an animal\'s own status, owner only, append only, off until TABLE_ON_subject_status (4 Dec 2026); covered by tests/status-save.test.js',
   med_course: 'medicine course plans, off until TABLE_ON_med_course (1 Dec 2026); covered by tests/med-course-save.test.js',
   finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
@@ -349,7 +350,7 @@ test('status=1: no side effects (no waiting move applied, no file written) and e
   assert.equal(plain.ok, true);
   assert.deepEqual(changed(s1, sums(env)), []); assert.equal(env.writes.length, w1);
   assert.ok(!env.text('BLD-occupancy.csv').includes('occ-test-x'), 'a GET applied nothing');
-  delete env.cache['moves:ran'];
+  delete env.cache['moves:none'];   // a row added by hand waits for the 15-minute mark to run out (Web.gs ROOM MOVES ONLY WHEN SOME WAIT)
   post(env, { table: 'occupancy', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-e', area_id: 'area-t1' } });   // any save
   assert.ok(env.text('BLD-occupancy.csv').includes('occ-test-x'), 'the next save applied it');
 });

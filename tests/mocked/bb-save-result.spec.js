@@ -84,7 +84,7 @@ test.describe('Breed Better: Save result for a job-log check', () => {
   test('Breed Better same result for many dogs: one date and result, one check_log row per ticked dog @regression @live', async ({ page }) => {
     const sent = [];
     const screen = await openCheck(page, sent);
-    await screen.getByRole('button', { name: 'Same result for many dogs' }).click();
+    await screen.getByRole('button', { name: 'Same result for many animals' }).click();
     const many = page.locator('[data-bb-many-screen]');
     await expect(many.locator('h3')).toHaveText('Fits the plan');
     const boxes = many.locator('input[name="dog"]');
@@ -94,7 +94,7 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     await many.locator('input[name="on"]').fill('2026-08-13');
     await many.locator('select[name="outcome"]').selectOption('ok');
     await many.locator('input[name="note"]').fill('Mentally fit to breed');
-    await many.getByRole('button', { name: 'Save for the ticked dogs' }).click();
+    await many.getByRole('button', { name: 'Save for the ticked animals' }).click();
     await expect(many.locator('[data-bb-many-msg]')).toHaveText(`Saved ${n - 1} of ${n - 1}.`);
     const saves = sent.filter((b) => b.table === 'check_log');
     expect(saves).toHaveLength(n - 1);
@@ -108,13 +108,13 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     const sent = [];
     const screen = await openCheck(page, sent, 'Handling');
     await expect(screen.locator('select[name="answer"] option')).toHaveText(['Tolerant', 'Some concern']);
-    await screen.getByRole('button', { name: 'Same result for many dogs' }).click();
+    await screen.getByRole('button', { name: 'Same result for many animals' }).click();
     const many = page.locator('[data-bb-many-screen]');
     const n = await many.locator('input[name="dog"]').count();
     await many.locator('input[name="on"]').fill('2026-08-13');
     await many.locator('select[name="answer"]').selectOption('tolerant');
     await many.locator('input[name="note"]').fill('Vet statement');
-    await many.getByRole('button', { name: 'Save for the ticked dogs' }).click();
+    await many.getByRole('button', { name: 'Save for the ticked animals' }).click();
     await expect(many.locator('[data-bb-many-msg]')).toHaveText(`Saved ${n} of ${n}.`);
     let saves = sent.filter((b) => b.table === 'fit_to_breed');
     expect(saves).toHaveLength(n);

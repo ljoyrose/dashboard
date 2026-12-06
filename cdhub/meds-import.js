@@ -169,16 +169,16 @@
       // the dog: microchip first, then the exact stored name; never a near match
       if (v.chip) {
         var c = digits(v.chip), ids = dogs.byChip[c] || [];
-        if (!ids.length) reasons.push('No dog with microchip ending ' + (c.slice(-4) || v.chip));
-        else if (ids.length > 1) reasons.push('More than one dog has microchip ending ' + c.slice(-4));
+        if (!ids.length) reasons.push('No match for microchip ending ' + (c.slice(-4) || v.chip));
+        else if (ids.length > 1) reasons.push('More than one has microchip ending ' + c.slice(-4));
         else { sid = ids[0]; dog = dogs.byId[sid].name;
           if (v.dog && dogs.byId[sid].names.every(function (n) { return n.toLowerCase() !== v.dog.toLowerCase(); })) warnings.push('The microchip is ' + dog + "'s, not " + v.dog); }
       } else if (v.dog) {
         var byN = dogs.byName[v.dog.toLowerCase()] || [];
-        if (!byN.length) reasons.push('No dog called ' + v.dog);
-        else if (byN.length > 1) reasons.push('More than one dog is called ' + v.dog + '; add the microchip');
+        if (!byN.length) reasons.push('No match for the name ' + v.dog);
+        else if (byN.length > 1) reasons.push('More than one is called ' + v.dog + '; add the microchip');
         else { sid = byN[0]; dog = dogs.byId[sid].name; }
-      } else reasons.push('No dog (name or microchip)');
+      } else reasons.push('No match: no name or microchip');
       // the date
       var day = p.d.iso;
       if (!v.given_on) reasons.push('No date');

@@ -331,7 +331,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
       'lit-c,sub-test-dog-1,sub-test-dog-2,2025-01-01,Gamma pairing,born,invented']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'shape');
-    await expect(page.locator('#checksCard')).toContainText('Litters per bitch');
+    await expect(page.locator('#checksCard')).toContainText('Most litters');
     await expect(page.locator('#checksCard')).toContainText('litter 3 of 2 allowed (1 Jan 2025)');
     await tab(page, 'compliance');
     await expect(page.locator('#compProblems')).toContainText('Too many litters');

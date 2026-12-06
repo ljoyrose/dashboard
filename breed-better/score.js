@@ -323,6 +323,9 @@
       /* the record is graded by the rules in force on its own date; with none then, today's rules */
       var recDate = ev.row && text(c.date_field) ? recDay(ev.row[c.date_field]) : '';
       var g = recDate ? (versionOn(versions[k], recDate) || c) : c;
+      /* a version in a group of another kind (an item moved from points to must pass, or back) cannot grade for today's
+         group: its answers give points where a pass is needed. Today's version, with its moved answers, grades it. */
+      if (g !== c && (bands[g.band_id] || {}).kind !== band.kind) g = c;
       var ruleRows = recDate ? pointsOn(g, recDate) : todayRules;
       if (!ruleRows.length) { g = c; ruleRows = todayRules; }
       ev = applyValidity(ev, c, g, input.asOf);

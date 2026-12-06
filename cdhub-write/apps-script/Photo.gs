@@ -68,6 +68,7 @@ function store_setSubjectPhoto_(slot, fileId) {
 }
 
 function sinkDogPhoto_(req) {
+  var t0 = Date.now();
   if (!saveEnabled_()) throw err_('SAVE_OFF', 'Saving is switched off.');
   if (!req || typeof req !== 'object') throw err_('BAD_REQUEST', 'That request was not understood.');
   var rid = String(req.request_id || '');
@@ -77,7 +78,13 @@ function sinkDogPhoto_(req) {
   var cache = CacheService.getScriptCache();
   var cached = cache.get('rid:' + rid);
   if (cached) { var again = JSON.parse(cached); again.repeat = true; return again; }
-  var result = withLock_(function () { return sinkDogPhotoLocked_(req); });
+  // 6 Dec 2026 (TEST drill 1.5.31: a photo save took 4.5-4.7 s and only the file opens were timed): the wait for the
+  // lock, the work inside it and the Drive file creation are timed like the other saves.
+  var tLock = Date.now(), tIn = 0;
+  timing_('before_lock', tLock - t0);   // sign-in and the repeat check
+  var result;
+  try { result = withLock_(function () { tIn = Date.now(); return sinkDogPhotoLocked_(req); }); }
+  finally { timing_('lock_wait', tIn ? tIn - tLock : 0); timing_('work', tIn ? Date.now() - tIn : 0); }
   cache.put('rid:' + rid, JSON.stringify(result), BLD.LIMITS.REQUEST_CACHE_SEC);
   return result;
 }
@@ -91,21 +98,28 @@ function sinkDogPhotoLocked_(req) {
     return { status: 'saved', subject_id: subjectId, file_id: '' };
   }
   var mime = String(f.mime || '').toLowerCase();
-  if (PHOTO_MIMES_.indexOf(mime) < 0) throw err_('INVALID', 'Choose a picture.');
+  if (PHOTO_MIMES_.indexOf(mime) < 0) throw err_('INVALID', 'That file type can\'t be used. Choose a JPG, PNG, WEBP or GIF picture.');
   var b64 = String(f.image_base64 || '').replace(/\s/g, '');
   if (!b64 || b64.length > BLD.LIMITS.MAX_PHOTO_B64) throw err_('INVALID', b64 ? 'That picture is too large.' : 'Choose a picture.');
   var bytes;
   try { bytes = Utilities.base64Decode(b64); }
   catch (e) { throw err_('INVALID', 'That picture could not be read.'); }
   if (!bytes || bytes.length < 8) throw err_('INVALID', 'That picture could not be read.');
+  // 6 Dec 2026 (TEST drill: text sent as image/png was stored): the first bytes must be a JPG, PNG, WEBP or GIF picture
+  // of the type it says it is, the same check as file_add (Files.gs fileBytesMatch_).
+  if (!fileBytesMatch_(bytes, mime)) throw err_('INVALID', 'That file is not a JPG, PNG, WEBP or GIF picture. Choose a picture.');
   var slot = subjectPhotoSlot_(subjectId);   // refuse before any file is created
   var now = new Date();
   var ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : mime === 'image/gif' ? 'gif' : 'jpg';
   var name = 'dog-' + subjectId + '-' + Utilities.formatDate(now, BLD.TZ, 'yyyyMMdd-HHmmss') + '.' + ext;
+  var tCreate = Date.now();
   var created = dogPhotoFolder_().createFile(Utilities.newBlob(bytes, mime, name));
+  timing_('drive_create', Date.now() - tCreate);
   var fileId = created.getId();
+  var tWrite = Date.now();
   try {
     store_setSubjectPhoto_(slot, fileId);
+    timing_('write', Date.now() - tWrite);
   } catch (err) {
     try { created.setTrashed(true); } catch (x) { /* cell was not changed; the new file may still be in the folder */ }
     throw err;

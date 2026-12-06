@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The status file must never be edited or deleted by any path, only added to | node test in cdhub-write/tests/status-save.test.js: the status file is append only on every path: record edit, archive and delete and the store replace and delete are refused @regression |
