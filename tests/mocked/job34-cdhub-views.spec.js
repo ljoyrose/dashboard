@@ -105,7 +105,7 @@ test.describe('CD Hub: addresses and the browser buttons', () => {
     await expect(page.locator('#signinbtn')).toBeEnabled();
     await page.locator('#signinbtn').click();
     await expect(page.locator('#nav button[data-go="litters"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#main h2')).toHaveText('Litters');
+    await expect(page.locator('#main h2')).toHaveText(await page.evaluate(() => HubNav.VIEWS.litters.label));   // the species group word
   });
 
   test('browser Back and Forward move between sections and put focus on the heading', async ({ page, guard }) => {
