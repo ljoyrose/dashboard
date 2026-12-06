@@ -477,7 +477,8 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await here.click();
     await expect(here).toHaveAttribute('aria-pressed', 'true');
     // 28 Nov 2026: a tap is noted on the phone and the day's ONE row goes when the round is left (or 2 minutes after the last tap)
-    await expect(line).toContainText('This room: 1 present · Round: 1 dog, saved together');
+    const one = await page.evaluate(() => dogWord(1));   // the species word
+    await expect(line).toContainText('This room: 1 present · Round: 1 ' + one + ', saved together');
     await page.waitForTimeout(200); expect(bodies.length).toBe(0);
     await page.evaluate(() => presentSendAll());
     await expect.poll(() => bodies.length).toBe(1);
