@@ -2630,17 +2630,16 @@ function onSiteCard(){
  var row=function(t,v,s,k){ return '<a class="mrow go" href="#/today" data-golist="'+k+'" aria-label="'+t+(s?' '+s:'')+' '+v+'. Open the list"><span class="t">'+t+(s?' <small>'+s+'</small>':'')+'</span> <span class="v">'+v+'</span></a>'; };
  return '<section class="mcard" id="onSiteCard" style="--hc:var(--ljr-5-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-paw"/></svg>On site</h3>'
   +'<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap"><a class="big house-go" href="#/today" data-golist="here" aria-label="On site: '+c.here.length+'. Open the list">'+c.here.length+'</a></div>'
-  +row('Adults',c.adults.length,'','adults')+row(adultMonths()===null?'Puppies (adult age not set)':'Under '+adultMonths()+' months',c.pups.length,'','pups')
+  +row('Adults',c.adults.length,'','adults')+row(adultMonths()===null?'Young (adult age not set)':'Under '+adultMonths()+' months',c.pups.length,'','pups')
   +row('Breeding bitches in law',c.bitches.length,adultMonths()===null?'adult age not set':'female, entire, '+adultMonths()+' months and over','bitches')+row('Stud males',c.studs.length,'','studs')
   +row('Off site',c.offsite.length,'','offsite')
-  +'<div class="mfoot"><span class="mut"></span><button type="button" class="btn" data-go="dogs">Dogs</button></div></section>';
+  +'<div class="mfoot"><span class="mut"></span><button type="button" class="btn" data-go="dogs">'+esc(spMany())+'</button></div></section>';
 }
 /* A puppy still here: born in a litter, not collected or deceased, not off site, and (when the owner's adult-age row is
    set) under that age. */
 function pupOnSite(d){ var c=statusOf(d).code; if(!d.birthLitter||c==='CL'||c==='DE'||d.off) return false;
  var a=adultMonths(), m=months(d.dob); return a===null||m===null||m<a; }
-/* Current litters (SOP Puppy Handover: puppies stay until handed over): a litter counts while any of its puppies is
-   still on site. No day count; litters.recent_days was withdrawn 15 Nov 2026. */
+/* Current litters: a litter counts while any of its young is still on site (no day count since 15 Nov 2026). */
 function currentLitters(){
  var on={}; (CD.dogs||[]).forEach(function(d){ if(pupOnSite(d)) on[d.birthLitter]=1; });
  return (CD.litters||[]).filter(function(l){ return !!on[l.id]; });
@@ -2656,7 +2655,7 @@ function littersCard(title){
    return '<a class="mrow go" href="#/dogs/'+esc(x.dog.id)+'" data-whelp-dog><span class="t">'+esc(x.dog.name)+' in whelp<small>Day '+x.day+' of '+x.g.from+'\u2013'+x.g.to+' \u00b7 working due</small></span>'+dpill(x.due,tone)+'</a>'; }).join('');   /* the dog opens its card (no dead ends, 1 Dec 2026) */
  h+=recent.map(function(l){ var b=l.dob||l.born_on, d=daysBetween(b,date), p=pups[l.id]||0;
    return '<a class="mrow go" href="#/litters/'+esc(l.id)+'" data-litter-open><span class="t">'+esc(litName(l))
-    +'<small>Day '+d+(p?' · '+p+' pup'+(p===1?'':'s')+' linked':'')+'</small></span>'+dpill(b,'')+'</a>'; }).join('');   /* the litter opens its card */
+    +'<small>Day '+d+(p?' · '+p+' young linked':'')+'</small></span>'+dpill(b,'')+'</a>'; }).join('');   /* the litter opens its card */
 
  return h+'<div class="mfoot"><span class="mut">'+plural((CD.litters||[]).length,'litter')+' on file</span>'+(navHas('litters')?'<button type="button" class="btn" data-go="litters">Litters</button>':'')+'</div></section>';
 }
@@ -2771,7 +2770,7 @@ var ckRow=function(x){
    /* skip: a rule check with no rule set is not run, so it shows a grey dash, never a green tick (17 Nov 2026) */
    return '<div id="'+ckId(x.k)+'" class="mrow ckrow'+(x.wait?' wait':x.skip?' notrun':x.ok?' ok':' bad')+'"'+(x.list?' data-open-row':'')+'><span class="mk'+(x.skip?' notrun':x.ok?'':' bad')+'" aria-hidden="true">'+(x.wait?'\u2026':x.skip?'\u2013':x.ok?'✓':'✗')+'</span>'
     +'<span class="t">'+esc(CHECKNAME[x.k]||capFirst(x.k))+'<span class="sr">'+(x.wait?' checking':x.skip?' not checked':x.ok?' passes':' fails')+'</span><small>'+esc(x.msg)+'</small>'+(x.fix&&!x.ok?'<small class="help">'+esc(x.fix)+'</small>':'')+(x.rooms&&x.rooms.length&&!x.ok?'<small class="help" data-ck-rooms>Open: '+x.rooms.slice(0,5).map(function(r){ return roomLink(r.id,r.label); }).join(', ')+'</small>':'')+'</span>'
-    +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show the dogs: '+esc(CHECKNAME[x.k]||x.k)+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; };
+    +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show them: '+esc(CHECKNAME[x.k]||x.k)+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; };
 function checksCard(){
  var all0=checks(), bad=all0.filter(function(x){return !x.ok;}).length;
  var good=all0.filter(function(x){ return x.ok&&!x.wait&&!x.skip; }), all=all0.filter(function(x){ return good.indexOf(x)<0; });
@@ -2791,7 +2790,7 @@ function mainRows(){
   var href=x.med?'#/dogs/'+x.med:(x.list?'#/today/'+x.list:'#/'+x.go);
   return {kind:x.tone==='late'?'late':(x.date===today?'today':'wait'),pill:x.tone==='soon'?'Soon':(x.date&&x.tone!=='late'&&x.date!==today?dmy(x.date):''),
 
-   text:x.title,sub:String(x.sub||'').split(' \u00b7 ').map(function(p){ return p.length>60?p.replace(/:.*$/,''):p; }).join(' \u00b7 '),href:href,act:x.med?'Show the record':(x.list?'Show the dogs':(MAIN_ACT[x.go.split('/')[0]]||label(x.go.split('/')[0])))};
+   text:x.title,sub:String(x.sub||'').split(' \u00b7 ').map(function(p){ return p.length>60?p.replace(/:.*$/,''):p; }).join(' \u00b7 '),href:href,act:x.med?'Show the record':(x.list?'Show them':(MAIN_ACT[x.go.split('/')[0]]||label(x.go.split('/')[0])))};
  });
 }
 
@@ -2882,12 +2881,12 @@ function pageToday(){
  +'<div class="tiles">'
  +tileGo('b'+(temps.length>=cabins?'5':'2'),temps.length+' of '+cabins,'cabins with a temperature','enter on The round','round')
  +tileC('b'+(unplaced.length?'2':'5'),unplaced.length,dogWord(unplaced.length)+' not yet placed','','unplaced')
- +tileC('b6',c.here.length,'dogs here','','here')
+ +tileC('b6',c.here.length,spMany().toLowerCase()+' here','','here')
  +(sr?tileC('b4',Math.ceil(c.adults.length/sr.ft)+' FT',(sr.pt?Math.ceil(c.adults.length/sr.pt)+' PT':'')+' staffing',esc('1 per '+sr.ft+(sr.pt?', or 1 per '+sr.pt:'')+' adults')   /* the owner 17 Nov 2026: the rule's legal source made this the only long tile; it stays on the rules list */,'adults'):'')+'</div>'
  +(function(){ var w=inWhelp(date); if(!w.length) return '';
    /* kit: animal */
    return '<h3>In whelp '+cntPill(w.length)+'</h3><div class="card">'
-    +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>bitch</th><th>day</th><th>first mated</th><th>working due</th><th>window</th><th>sire(s) \u00b7 method</th></tr></thead><tbody>'
+    +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>'+esc(spW('adult_female_word','female'))+'</th><th>day</th><th>first mated</th><th>working due</th><th>window</th><th>sire(s) \u00b7 method</th></tr></thead><tbody>'
     +w.map(function(x){
       if(x.unknown) return '<tr><td><b>'+esc(x.dog.name)+'</b></td><td colspan="5"><a class="pill no" href="#/dogs/'+esc(x.dog.id)+'" aria-label="Mating date not recorded: '+esc(x.dog.name)+', open the card">mating date not recorded</a> '+esc(x.matings)+' mating row(s), no date \u2014 no due date can be computed</td></tr>';
       if(x.unset) return '<tr><td><b>'+esc(x.dog.name)+'</b></td><td colspan="5"><span class="pill w">not set</span> gestation timings \u2014 <a href="#/compliance">add them in Compliance</a></td></tr>';
@@ -2944,12 +2943,12 @@ function todayChecklist(date,unplacedN){
  var over=A.filter(function(a){ var acc=(ROUND[roundKey(date,a.id)]||{}).access||accessOf(a.id); return roomCheck(a.id,inCabin(a.id,date),acc,date).status==='over'; }).length;
  var c=counts();
  var L=[
-  [!unplacedN,'Every dog on site is in a cabin',unplacedN?unplacedN+' not yet placed':'all placed','today/unplaced','Show the dogs'],
+  [!unplacedN,'All on site are in a cabin',unplacedN?unplacedN+' not yet placed':'all placed','today/unplaced','Show them'],
   [N>0&&am===N,'Morning temperature in every cabin',am+' of '+N+' cabins','round','The round'],
   [N>0&&pm===N,'Evening temperature in every cabin',pm+' of '+N+' cabins','round','The round'],
   [N>0&&modes===N,'Every cabin has its flap mode',modes+' of '+N+' chosen','round','The round'],
   [!over,'No cabin over its headcount',over?over+' over':'all within','compliance','Compliance'],
-  [c.bitches.length===c.active.length,'Licence counts agree','law '+c.bitches.length+', your list '+c.active.length,'today/bitches','Show the dogs']];
+  [c.bitches.length===c.active.length,'Licence counts agree','law '+c.bitches.length+', your list '+c.active.length,'today/bitches','Show them']];
  var done=L.filter(function(x){return x[0];}).length;
  return '<section class="mcard" id="todayChecklist" style="--hc:var(--ljr-4-icon);margin-bottom:12px"><h3><svg class="ti" aria-hidden="true"><use href="#i-list-check"/></svg>Today checklist<span class="mut" style="margin-left:auto;font-weight:400">'+done+' of '+L.length+' done</span></h3>'
   +[L.filter(function(x){ return !x[0]; }),L.filter(function(x){ return x[0]; })].map(function(part,i){ var h=part.map(function(x){ return '<div class="mrow ckrow"><span class="mk'+(x[0]?'':' bad')+'" aria-hidden="true">'+(x[0]?'✓':'✗')+'</span>'
@@ -2975,8 +2974,8 @@ function listFor(key){
    return c.here.filter(function(d){return !placed[d.id]&&!d.area_id;}); }
  return c[key]||[];
 }
-var LISTNAME={unplaced:'dogs not yet placed',here:'dogs here',adults:'adult dogs here',bitches:'breeding bitches in law',active:'your working list',
- studs:'stud males',nodob:'no date of birth',nochip:'no microchip recorded',noarea:'not in a cabin',pups:'puppies',offsite:'off site'};
+var LISTNAME={unplaced:'not yet placed',here:'here',adults:'adults here',bitches:'breeding bitches in law',active:'your working list',
+ studs:'stud males',nodob:'no date of birth',nochip:'no microchip recorded',noarea:'not in a cabin',pups:'young',offsite:'off site'};
 function showList(key){
  var el=document.getElementById('tpanel'); if(!el) return;
  if(!key){ el.innerHTML=''; return; }
@@ -2985,7 +2984,7 @@ function showList(key){
  /* unplaced: the count opens The round (no dead ends) */
  var cnt=key==='unplaced'&&list.length?'<a class="cnt'+(String(list.length).length>2?' wide':'')+'" href="#/round" aria-label="'+list.length+' not yet placed: place them on The round">'+list.length+'</a>':cntPill(list.length);
  var h='<div class="card"><h4>'+esc(capFirst(LISTNAME[key]||key))+cnt+'</h4>'
-  +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>dog</th><th>age</th><th>sex</th><th>status</th><th>colour</th><th>where (location)</th><th></th></tr></thead><tbody>';
+  +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>name</th><th>age</th><th>sex</th><th>status</th><th>colour</th><th>where (location)</th><th></th></tr></thead><tbody>';
  list.slice().sort(function(a,b){return shownDogName(a)<shownDogName(b)?-1:1;}).forEach(function(d){
   var m=months(d.dob), st=statusOf(d);
   h+='<tr><td><b>'+esc(shownDogName(d))+'</b></td>'

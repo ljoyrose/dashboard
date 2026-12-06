@@ -1,7 +1,7 @@
 // Job screen on the staff page. Pretend rooms, dogs, tags and jobs; fake code and fake save address only.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404/] });
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // the no-signal test cuts sends off on purpose
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -24,7 +24,7 @@ const TABLES = {
   qr_tag: [{ tag: 'DOG2TAG2', kind: 'subject', ref_id: 'dog-1', active: 'true' }, { tag: 'ROOMTAG2', kind: 'area', ref_id: 'area-1', active: 'true' }, { tag: 'SITETAG2', kind: 'site', ref_id: 'site', active: 'true' }]
 };
 
-async function setup(page, over) {
+async function setup(page, over, net) {
   const data = Object.assign({}, TABLES, over || {}), sent = [];
   await page.route(SCRIPT, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'direct' }, { key: 'occupancy', on: true, mode: 'direct' }], version: 'test' } });
@@ -34,6 +34,7 @@ async function setup(page, over) {
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: data[b.table] || [], tables: data } } });
     }
     sent.push(b);
+    if (net && net.down) return route.abort('internetdisconnected');   // no signal: the save never reaches the script
     const site = b.action === 'add_site' && b.fields.dog_ids;
     return route.fulfill({ headers: CORS, json: { ok: true, result: Object.assign({ status: 'saved', id: 'clg-' + sent.length }, site ? { saved: 2, left_out: { isolation: 1, no_room: 0, off_site: 0, repeat: 0 } } : {}) } });
   });
@@ -971,4 +972,27 @@ test('one line for all dogs: untick a dog left out under Dogs, and only the tick
   await page.getByRole('button', { name: 'Yes, done: Health check: all dogs' }).click();
   await expect.poll(() => sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-health_check_all').length).toBe(1);
   expect(sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-health_check_all')[0].fields.dog_ids).toBe('dog-1');
+});
+
+test('no signal at Done: the job is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live', async ({ page }) => {
+  const net = { down: true };
+  const sent = await setup(page, null, net);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible();
+  await page.locator('[data-group="Grooming"]').click();
+  await page.getByRole('button', { name: 'Done: Nails' }).click();
+  await expect.poll(() => sent.length).toBeGreaterThan(0);                                   // it tried once
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length)).toBe(1);   // kept on the phone
+  const tries = sent.length, rid = sent[0].request_id || sent[0].requestId;
+  expect(rid, 'the save carries a request id').toBeTruthy();
+  // the signal comes back: nobody presses anything, the kept Done goes by itself
+  net.down = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length), { timeout: 15000 }).toBe(0);
+  const after = sent.slice(tries);
+  expect(after).toHaveLength(1);                                                              // sent once, not twice
+  expect(after[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-nails', subject_id: 'dog-1', outcome: 'ok' } });
+  expect(after[0].request_id || after[0].requestId).toBe(rid);                                // same id: the script cannot save it twice
+  await page.waitForTimeout(500);
+  expect(sent.slice(tries)).toHaveLength(1);
 });

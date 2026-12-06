@@ -88,3 +88,11 @@ test('Litters take the species group word with a right plural: litters for a dog
   await page.evaluate(() => go('litters', false));
   await expect(page.locator('#main h2').first()).toHaveText(label);   // live: Litters
 });
+
+test('Main and Today use the species words: the here tile and the list button @live', async ({ page }) => {
+  await signedIn(page);
+  const many = await page.evaluate(() => spMany());
+  await page.evaluate(() => go('today', false));
+  await expect(page.locator('#main')).toContainText(many.toLowerCase() + ' here');
+  await expect(page.locator('#main')).not.toContainText(/Show the dogs/i);
+});

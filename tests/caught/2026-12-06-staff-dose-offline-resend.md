@@ -1,0 +1,1 @@
+| 6 Dec 2026 | Register audit: no @live test pressed a staff course dose Given with no signal and checked the kept dose is sent by itself later, once | no signal at Given: the dose is kept on the phone and sent by itself (tests/mocked/staff-meds-due.spec.js) |

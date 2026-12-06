@@ -1,0 +1,1 @@
+| 6 Dec 2026 | Register audit: no @live test pressed a staff job Done with no signal and checked the kept job is sent by itself later, once | no signal at Done: the job is kept on the phone and sent by itself (tests/mocked/staff-jobs.spec.js) |
