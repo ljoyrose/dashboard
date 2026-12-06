@@ -279,7 +279,7 @@ test('the warm-up always runs the full check, even on a trusted file', () => {
 
 // 4 Dec 2026 (live: the hourly warm-up re-read 18 of 30 lists because each save wrote a lookup list's copy back with a
 // 2-minute life). A save keeps a lookup list's copy as long as the warm-up does; the check settings keep their 10 minutes.
-test('a save keeps a lookup list copy for 6 hours like the warm-up, and the check settings for 10 minutes @regression', () => {
+test('a save keeps a lookup list copy for 6 hours like the warm-up, and the check settings copy for 6 hours too @regression', () => {
   const { req } = require('./harness');
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
   const ttl = ttls(env);
@@ -288,13 +288,13 @@ test('a save keeps a lookup list copy for 6 hours like the warm-up, and the chec
   const small = Object.keys(ttl).filter((k) => k.indexOf('small:') === 0);
   assert.ok(small.length > 0, 'a lookup list copy was kept: ' + JSON.stringify(ttl));
   small.forEach((k) => assert.equal(ttl[k], 21600, k));
-  // the check settings keep their own 10 minutes: their copy is written with a 600 s life
+  // 6 Dec 2026: the check settings copy is kept 6 hours too (it is trusted without Drive for 10 minutes only)
   Object.keys(ttl).forEach((k) => { delete ttl[k]; });
   env.addFile('BLD-check_setting.csv', 'id,tenant_id,type_key\r\n');
   env.ctx.store_readSetting_('BLD-check_setting.csv', false);
   const setKeys = Object.keys(ttl).filter((k) => k.indexOf('small:') === 0);
   assert.equal(setKeys.length, 1, JSON.stringify(ttl));
-  assert.equal(ttl[setKeys[0]], 600);
+  assert.equal(ttl[setKeys[0]], 21600);
 });
 
 test('a removed row clears the remembered lookup sets and the whole-records copy of its table, as a write does @regression', () => {

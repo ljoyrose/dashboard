@@ -1071,9 +1071,14 @@ function store_warmSmall_(title) {
   if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }
   return store_readSmall_(title, 21600) ? 'read' : 'missing';
 }
+// KEPT 6 HOURS, TRUSTED 10 MINUTES (6 Dec 2026, overseer; TEST runs on 1.5.31: a save more than 10 minutes after the last
+// one re-opened every check-settings sheet, 4-6 s before the lock, because the copy was kept only as long as it was
+// trusted). The copy now stays 6 hours like the lookup lists. Inside 10 minutes it is used without asking Drive, as
+// before; after that its change time is compared, so an unchanged sheet costs one check and an edited one is read again
+// on the next save. A write by this script still clears it at once; a copy too big for the cache is not kept (read each time).
 function store_readSetting_(title, must) {
   var r = null;
-  try { r = store_readSmall_(title, 600, 600); } catch (e) { r = null; }   // trusted 10 min without the Drive change time
+  try { r = store_readSmall_(title, SMALL_KEEP_S_, 600); } catch (e) { r = null; }   // trusted 10 min without the Drive change time
   if (!r && must) return store_readOnce_(title, true);
   return r;
 }
