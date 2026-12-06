@@ -258,7 +258,7 @@ var AdminView = (function () {
       /* Adults only (owner 4 Dec 2026): a dog job can leave young dogs (pups not yet grown) out. It is on the job's own row
          (check_type adults_only), so a change saves a new version of the job from the From day. */
       var dogJob = t.target === 'dog' || t.target === 'either' || t.target === 'none' || t.target === 'area';
-      var adults = dogJob ? '<label>Young<select data-ck-adults>' + opt('', flagOn(t.adults_only) ? 'true' : '', 'All, young too') + opt('true', flagOn(t.adults_only) ? 'true' : '', 'Adults only: leave young out') + '</select></label>' : '';
+      var adults = dogJob ? '<label>Young ' + sp().many + '<select data-ck-adults>' + opt('', flagOn(t.adults_only) ? 'true' : '', 'Every ' + sp().one + ', pups too') + opt('true', flagOn(t.adults_only) ? 'true' : '', 'Adults only: leave pups out') + '</select></label>' : '';
       var daily = R.every(e.every_days) === 1;
       var rules = rows(v.T, 'BLD-breeding_rule.csv');
       var timesNow = daily && window.BLDDue ? window.BLDDue.ruleValue(rules, 'job.times_per_day.' + t.type_key, today) : '';
@@ -412,7 +412,7 @@ var AdminView = (function () {
     }
     if (id === 'display') {
       var on1 = v.photoDates ? v.photoDates() : true;
-      return '<p><b>Photo dates</b> under each photo in a gallery: <b>' + (on1 ? 'shown' : 'hidden') + '</b></p>'
+      return '<p><b>Photo dates</b> under each photo in a ' + sp().one + '\u2019s gallery: <b>' + (on1 ? 'shown' : 'hidden') + '</b></p>'
         + '<p><button type="button" class="btn" data-photo-dates="' + (on1 ? '0' : '1') + '" aria-pressed="' + (on1 ? 'true' : 'false') + '">' + (on1 ? 'Hide dates' : 'Show dates') + '</button> <span class="mut" data-photo-dates-msg role="status"></span></p>'
         + '<p class="mut help">Your own choice, from today. Order never changes. One change a day.</p>';
     }
@@ -579,7 +579,7 @@ var AdminView = (function () {
       function adultsStep() {
         var sel = box.querySelector('[data-ck-adults]');
         if (!sel || !type || (sel.value === 'true') === flagOn(type.adults_only)) { msg.textContent = word; return; }
-        if (String(type.effective_from || '') === from) { msg.textContent = 'Saved, but Young was not changed: this job already has a version from ' + from + '. Pick a later From day.'; return; }
+        if (String(type.effective_from || '') === from) { msg.textContent = 'Saved, but Young ' + sp().many + ' was not changed: this job already has a version from ' + from + '. Pick a later From day.'; return; }
         var row = {}; TYPE_COPY.forEach(function (k) { var x = type[k]; if (x != null && String(x).trim() !== '') row[k] = x; });
         row.adults_only = sel.value === 'true' ? 'true' : 'false'; row.effective_from = from; row.source = source || 'owner';
         v.save('check_type', row).then(function (rt) {
@@ -588,7 +588,7 @@ var AdminView = (function () {
             msg.textContent = rt.result.status === 'queued' ? 'Sent, waiting for approval.' : word;
           } else {
             var fk = rt && rt.fields && Object.keys(rt.fields)[0];
-            msg.textContent = 'Saved, but Young was not: ' + ((fk && rt.fields[fk]) || (rt && rt.message) || 'not saved.');
+            msg.textContent = 'Saved, but Young ' + sp().many + ' was not: ' + ((fk && rt.fields[fk]) || (rt && rt.message) || 'not saved.');
           }
         });
       }
