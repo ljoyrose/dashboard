@@ -47,7 +47,7 @@
       // size from the latest weight (as the cards); else the size on the record
       host.textContent = '';
       if (!d.ok) { host.appendChild(say(d.message, 'bad')); return; }
-      /* Refresh: reads where the dogs are again, only that list, then draws this screen again */
+      /* Refresh: re-reads occupancy only, then redraws */
       if (c.refreshOccupancy) {
         var refreshMsg = h('p', { role: 'status' });   // gets class msg only when it has words, so it is never the screen's first .msg
         host.appendChild(h('div', { class: 'moves-refresh', style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [
@@ -75,7 +75,7 @@
       /* judged by the rows in force today: capacity by from_date, flap by its dated row */
       var today = c.today();
       function flapOf(areaId) { return BLDCapacity.accessOn(access, areaId, today); }
-      function checkRoom(areaId, ids) { return BLDCapacity.check({ areaId: areaId, access: flapOf(areaId), capacity: capacity, dogs: ids.map(fact), date: today }); }
+      function checkRoom(areaId, ids) { return BLDCapacity.check({ areaId: areaId, access: flapOf(areaId), capacity: capacity, dogs: ids.map(fact), date: today, words: { one: one, many: many } }); }
       /* who may change a flap: the owner's setting rows (capacity_setting flap.who_may_change, a list of roles, the latest
          row wins). Starting default: the owner only. Anyone else sees the setting and who to ask. */
       var flapRoles = ((settings.filter(function (s) { return s.setting_key === 'flap.who_may_change'; }).pop() || {}).value || 'OWNER')
