@@ -23,6 +23,9 @@
   else root.BLDGapsImport = factory(root.BLDDue, root.BLDJobCal);
 }(typeof self !== 'undefined' ? self : this, function (Due, Cal) {
   'use strict';
+  /* species words from the hub page (spW, spMany in index.html); neutral words without them */
+  function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
+    return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var PREVIEW_ROWS = 50, PROBLEM_ROWS = 200;
   var NAMES = { daily: 'Daily jobs', nondaily: 'Non-daily jobs', presence: 'Presence', temps: 'Temperatures', location: 'Location' };
   var OUTCOME = { done: 'ok', ok: 'ok', concern: 'concern', 'not done': 'not_done', not_done: 'not_done' };
@@ -144,9 +147,9 @@
       if (t.target === 'dog' || t.target === 'either' || t.target === 'optional' || Due.perDogRoom(t)) { if (dog.hit) f.subject_id = dog.hit.id; }
       if (t.target === 'litter' || t.target === 'optional') { if (lit.hit) f.litter_id = lit.hit.id; }
       if (t.target === 'area' && !f.area_id) { x.why = 'say which room'; return; }
-      if (t.target === 'dog' && !f.subject_id) { x.why = 'say which dog'; return; }
+      if (t.target === 'dog' && !f.subject_id) { x.why = 'say which ' + sp().one; return; }
       if (t.target === 'litter' && !f.litter_id) { x.why = 'say which litter'; return; }
-      if (t.target === 'either' && !f.area_id && !f.subject_id) { x.why = 'say which room or dog'; return; }
+      if (t.target === 'either' && !f.area_id && !f.subject_id) { x.why = 'say which room or ' + sp().one; return; }
       if (note) f.note = note;
       if (daysOld(v, iso) >= 7) f.confirm_unusual = 'yes';
       x.who = [room.hit && (room.hit.code || room.hit.cabin), dog.hit && dog.hit.name, lit.hit && lit.hit.name].filter(Boolean).join(', ');
@@ -182,7 +185,7 @@
       if (w === 'not here' && !note) { x.why = 'not here needs a note'; return; }
       var dog = F.dog(get(r, 'dog_id'), get(r, 'dog')), room = F.room(get(r, 'room_id'), get(r, 'room'));
       if (dog.why || room.why) { x.why = dog.why || room.why; return; }
-      if (!dog.hit) { x.why = 'say which dog'; return; }
+      if (!dog.hit) { x.why = 'say which ' + sp().one; return; }
       x.who = dog.hit.name || dog.hit.id;
       var pt = v.presenceType(iso);
       if (!pt) { x.why = 'Present is not set up for that day'; return; }
@@ -266,17 +269,17 @@
       seen[key] = x.line;
       var mine = sim.filter(function (r) { return r.subject_id === t.dog; }), cur = stayOn(mine, t.iso), last = latestOf(mine), lastIn = last ? last.moved_in : '';
       if (cur && cur.area_id === t.room) { x.state = 'have'; x.why = cur.line ? 'covered by row ' + cur.line + ' in this file' : 'already on file'; return; }
-      if (last && !lastIn) { x.why = 'the room on file for this dog has no date'; return; }
+      if (last && !lastIn) { x.why = 'the room on file for this ' + sp().one + ' has no date'; return; }
       var f = { subject_id: t.dog, area_id: t.room, moved_in: t.iso };
       if (!last || t.iso > lastIn) {
-        if (gone(last)) { x.why = 'this dog is recorded as no longer on site'; return; }
+        if (gone(last)) { x.why = 'this ' + sp().one + ' is recorded as no longer on site'; return; }
         var shut = mine.filter(function (r) { return r.moved_out && r.moved_out >= t.iso && known(r); })[0];
         if (shut) { x.why = 'on file in ' + where(shut) + ' until ' + shut.moved_out; return; }
         x.word = 'move';
       } else if (t.iso < lastIn) {
         if (cur) { x.why = 'on file in ' + where(cur) + ' that day'; return; }
         f.moved_out = t.iso; x.word = 'past stay';
-      } else { x.why = 'the dog moved to ' + where(last) + ' that day'; return; }
+      } else { x.why = 'the ' + sp().one + ' moved to ' + where(last) + ' that day'; return; }
       sim.push({ subject_id: t.dog, area_id: t.room, moved_in: t.iso, moved_out: f.moved_out || '', off_site_kind: '', classification: '', line: x.line });
       x.state = 'ready'; x.table = 'occupancy'; x.action = 'add'; x.fields = f; x.seq = ++seq;
     });
