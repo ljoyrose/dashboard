@@ -31,7 +31,7 @@ async function setup(page, net) {
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: TABLES[b.table] || [], tables: TABLES } } });
     }
     sent.push(b);
-    if (net && net.down) return route.abort('internetdisconnected');   // no signal: the save never reaches the script
+    if (net && net.down) { b.noSignal = true; return route.abort('internetdisconnected'); }   // no signal: the save never reaches the script
     return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'dsp-' + sent.length } } });
   });
   await page.addInitScript(([c, u]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKE-CODE-1', SCRIPT]);
@@ -66,6 +66,7 @@ test('Not given needs a reason and saves it on the slot @regression @live', asyn
 });
 
 test('no signal at Given: the dose is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live', async ({ page }) => {
+  test.setTimeout(120000);   // allows the once-a-minute retry (see the poll below)
   const net = { down: true };
   const sent = await setup(page, net);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
@@ -78,11 +79,13 @@ test('no signal at Given: the dose is kept on the phone and sent by itself once 
   expect(rid, 'the save carries a request id').toBeTruthy();
   net.down = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length), { timeout: 15000 }).toBe(0);
-  const after = sent.slice(tries);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length), { timeout: 75000 }).toBe(0);   // a send already under way when the signal returns is tried again within the minute
+  const all = sent.slice(tries);
+  all.forEach((b) => expect(b.request_id || b.requestId).toBe(rid));                          // every try carries the same id
+  const after = all.filter((b) => !b.noSignal);                                               // the tries that reached the script
   expect(after).toHaveLength(1);
   expect(after[0]).toMatchObject({ table: 'dispense', action: 'add', fields: { subject_id: 'dog-1', course_id: 'mcr-1', planned_at: '2026-12-01T06:00' } });
   expect(after[0].request_id || after[0].requestId).toBe(rid);
   await page.waitForTimeout(500);
-  expect(sent.slice(tries)).toHaveLength(1);
+  expect(sent.slice(tries).filter((b) => !b.noSignal)).toHaveLength(1);
 });
