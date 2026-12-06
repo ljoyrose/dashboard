@@ -218,7 +218,8 @@ test.describe('CD Hub: navigation', () => {
     expect(await bar.evaluateAll((b) => b.map((x) => [x.dataset.go, x.dataset.slot]))).toEqual([['map', '1'], ['compliance', '2'], ['dogs', '4'], ['staff', '5']]);
     const more = page.locator('#nav .house-more > [data-slot]');
     expect(await more.evaluateAll((b) => b.map((x) => x.dataset.slot))).toEqual(await more.evaluateAll((b) => b.map((x) => x.dataset.slot).sort()));   // colour order
-    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Items', 'Yearly print', 'Litters', 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
+    const lit = await page.evaluate(() => HubNav.VIEWS.litters.label);   // the species group word
+    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
     await expect(page.locator('#nav .house-more a[href="./history.html"]')).toHaveText('Temps');
     await expect(page.locator('#nav button[data-reload], #nav button[data-signout]')).toHaveCount(0);
     await expect(page.locator('header button[data-reload]')).toHaveCount(1);
@@ -242,7 +243,7 @@ test.describe('CD Hub: navigation', () => {
     await tabClick(page, '#nav button[data-go="dogs"]');
     const chips = page.locator('#chips');
     await expect(chips).toBeVisible();
-    await expect(chips.locator('.hchip .hcl')).toHaveText(['Dogs', 'Litters', 'Areas', 'The round', 'SOPs', 'Temps']);
+    await expect(chips.locator('.hchip .hcl')).toHaveText(['Dogs', await page.evaluate(() => HubNav.VIEWS.litters.label), 'Areas', 'The round', 'SOPs', 'Temps']);
     await expect(chips.locator('[data-go="dogs"]')).toHaveAttribute('aria-current', 'page');
     await expect(chips.locator('[data-go="dogs"] .cnt')).toHaveText(/^\d+$/);
     await chips.locator('[data-go="areas"]').click();

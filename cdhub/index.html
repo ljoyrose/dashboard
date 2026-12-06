@@ -1780,7 +1780,7 @@ function build(){
       pat:p?p.name:'',pig:g?{name:g.name,code:g.code,hex:g.swatch_hex}:null,
       weights:W[r.id]||[],findings:HS[r.id]||[],littersAsDam:lits};
   });
-  HubNav.VIEWS.dogs.label=spMany();
+  HubNav.VIEWS.dogs.label=spMany(); HubNav.VIEWS.litters.label=capFirst(spGs());
 
 
   /* rooms in use today: a room with room.in_use rows in BLD-requirement is shown only on days a row covers (need rows, the owner 11 Nov 2026).
@@ -2248,6 +2248,8 @@ function spW(f,dflt,id){ var r=spRow(id||spSite()), k=r&&'species.'+r.id+'.'+f, 
  (k?T['BLD-breeding_rule.csv']||[]:[]).forEach(function(x){ var a=x.effective_from||''; if(x.rule_key===k&&a&&a<=d&&!(x.to_date&&x.to_date<d)&&(!o||a>=o.effective_from)) o=x; });   /* a word, so not breedRule (numbers only) */
  return String(o&&o.value||r&&r[f]||'').trim()||(!r&&f==='common_name'&&spSite())||dflt; }
 function spT(s){ return String(s).replace(/\{(\w)\}/g,function(x,k){ return {f:spW('adult_female_word','female'),g:spW('group_of_young_word','birth group'),B:capFirst(spW('birth_event_word','birth'))}[k]; }); }   /* {f} female, {g} litter, {B} Whelping */
+function spG(){ return spW('group_of_young_word','birth group'); }
+function spGs(){ var g=spG(); return g+(/(s|x|z|ch|sh)$/.test(g)?'es':'s'); }
 function spMany(){ var n=spW('common_name',''); return spW('plural_word',n?capFirst(n)+'s':'Animals'); }
 function addMonths(iso,n){ var y=+iso.slice(0,4), m=+iso.slice(5,7)-1+n, d=+iso.slice(8,10);
  y+=Math.floor(m/12); m=((m%12)+12)%12; var last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
@@ -6017,11 +6019,11 @@ function pageLitters(){
  /* 17 Nov 2026: the date of birth is dob or born_on (the live sheet uses dob; older copies born_on) and the name is pairing,
     else "Dam × Sire", so a litter never shows "no DOB" or a blank name whichever columns the sheet has. */
  var withDob=CD.litters.filter(function(l){return litDob(l);}).length;
- var h='<h2>Litters</h2><p class="sub">'+withDob+' of '+CD.litters.length+' have a date of birth.</p>'
+ var h='<h2>'+esc(capFirst(spGs()))+'</h2><p class="sub">'+withDob+' of '+CD.litters.length+' have a date of birth.</p>'
  +'<div id="litcard"></div>'
- +(CD.litters.length?'':'<p class="card" data-lit-empty>No litters on file yet. A litter, its dam, sire and pups show here once it is in the litter list.</p>')
+ +(CD.litters.length?'':'<p class="card" data-lit-empty>None on file yet. Add one to your '+esc(spG())+' list.</p>')
  +'<div class="mecards">'+littersCard('Due and new')+'</div>'
- +'<div class="tiles">'+tile('b7',CD.litters.length,CD.litters.length===1?'litter':'litters','')
+ +'<div class="tiles">'+tile('b7',CD.litters.length,CD.litters.length===1?spG():spGs(),'')
  +tile('b5',withDob,'born','')+tile('b2',CD.litters.length-withDob,'no date of birth','planned, in progress, or did not take')
  +tile('b6',CD.matings.length,CD.matings.length===1?'mating recorded':'matings recorded','including those that did not take')+'</div>'
  +fbar({id:'litters',what:'litters',q:'lq',count:'lcnt',clear:'lclr',sort:['lsort',BLDSort.options(LITTER_SORT),'young'],
@@ -6042,8 +6044,7 @@ function litterPups(){
   if(k && byRaw[k]) out[byRaw[k]]=(out[byRaw[k]]||0)+1; });
  CD._pups=out; return out;
 }
-/* One litter's card (30 Nov 2026, no dead ends): opened from a row, a pup count or a dog card. Dam, sire and every pup
-   link to their dog cards, and each pup's card links back here. "All litters" goes back to the list. */
+/* One litter's card: dam, sire and each young link to their cards and back (30 Nov 2026, no dead ends). */
 function litterPupList(l){
  var raw=(l.raw_name||'').toLowerCase().replace(/\s+/g,'');
  return (CD.dogs||[]).filter(function(d){ return d.birthLitter===l.id||(!d.birthLitter&&raw&&(d.descent||'').toLowerCase().replace(/\s+/g,'')===raw); })
@@ -6091,15 +6092,15 @@ document.addEventListener('submit',async function(ev){ var f=ev.target&&ev.targe
 function litterCardHtml(l){
  var b=litDob(l), pups=litterPupList(l), by=CD._byId||{};
  function dogLink(id,role){ if(!id) return '<span class="mut">'+role+' not recorded</span>';
-  return by[id]?'<a class="litdog" href="#/dogs/'+esc(id)+'" data-lit-dog="'+esc(id)+'">'+esc(shownDogName(by[id]))+'</a>':'<span>'+esc(nameOf(id))+'</span> <span class="mut">(no dog card)</span>'; }
+  return by[id]?'<a class="litdog" href="#/dogs/'+esc(id)+'" data-lit-dog="'+esc(id)+'">'+esc(shownDogName(by[id]))+'</a>':'<span>'+esc(nameOf(id))+'</span> <span class="mut">(no card)</span>'; }
  return '<section class="card litcard" data-litter="'+esc(l.id)+'" aria-label="Litter">'
-  +'<p class="litback"><a href="#/litters" data-lit-back>\u2190 All litters</a></p>'
+  +'<p class="litback"><a href="#/litters" data-lit-back>\u2190 All '+esc(spGs())+'</a></p>'
   +'<h3>'+esc(litName(l))+'</h3>'
   +'<p>Born: '+(b?esc(dmy(b)):'<span class="pill w">no date of birth</span>')+'</p>'
   +'<p>Dam: '+dogLink(l.dam_subject_id,'Dam')+' \u00b7 Sire: '+dogLink(l.sire_subject_id,'Sire')+'</p>'
   +'<h4>Pups ('+pups.length+')</h4>'
   +(pups.length?'<ul class="litpups">'+pups.map(function(d){ return '<li><a class="litdog" href="#/dogs/'+esc(d.id)+'" data-lit-pup="'+esc(d.id)+'">'+esc(shownDogName(d))+'</a>'+(d.sex?' <span class="mut">'+esc(d.sex)+'</span>':'')+' <span class="mut">'+esc(statusOf(d).label||'')+'</span></li>'; }).join('')+'</ul>'
-   :'<p class="mut" data-lit-nopups>No pups linked to this litter yet. Use Add pup below, or a pup shows here once its dog record names this litter as its birth litter.</p>')
+   :'<p class="mut" data-lit-nopups>None linked yet. Use Add pup below.</p>')
   +litterAddHtml(l)+notesHtml('litter',l.id)
   +(l.notes?'<p><b>Notes:</b> '+esc(l.notes)+'</p>':'')
   +'</section>';
@@ -6108,7 +6109,7 @@ function litterCardHtml(l){
    the values the dog rows already use. What was typed stays in the form until it is saved (LIT_DRAFT), and the line
    under the button says Saving, Saved, Not sent yet or Not saved. */
 var LIT_DRAFT={}, LIT_MSG={};
-/* where the litter list was when a litter was opened: Back or "All litters" returns there (30 Nov 2026, no dead ends) */
+/* the list's place when a litter opened: Back returns there (30 Nov 2026) */
 var LIT_Y=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('#lrows a[href^="#/litters/"]'); if(a) LIT_Y=window.scrollY; },true);
 function litUsed(col){ var o=[]; (T['BLD-subject.csv']||[]).forEach(function(r){ var v=String(r[col]||'').trim(); if(v&&o.indexOf(v)<0) o.push(v); }); return o.sort(); }
