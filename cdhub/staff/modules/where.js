@@ -12,14 +12,13 @@ StaffPage.register({ id: 'where', title: 'Where', icon: StaffPage.ctx.icons.dogs
   });
 } });
 
-/* Find a dog. Typing shows only the dogs whose name holds the text,
-   any case, anywhere in the name, each with its room as before. Clear shows them all again. Only hides cards on this
-   phone: nothing is saved or read. While a search is on, "All the rest unmoved" is hidden, because it confirms every dog,
-   including the ones the search hides; it comes back when the search is cleared. */
+/* Find by name (any case, anywhere in it). Only hides cards on this phone. While a search is on, "All the rest
+   unmoved" is hidden, because it confirms every card, the hidden ones too. */
 function findDog(host, c) {
   var cards = host.querySelector('.bs-cards');
   if (!cards || !cards.querySelector('[data-dog]')) return;   // no dogs: nothing to find
-  var input = c.h('input', { class: 'inp', type: 'search', id: 'where-find', 'aria-label': 'Find a dog', placeholder: 'Find a dog',
+  var find = 'Find a ' + String(c.save.w('n', 'dog')).toLowerCase();
+  var input = c.h('input', { class: 'inp', type: 'search', id: 'where-find', 'aria-label': find, placeholder: find,
     autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', style: 'font-size:16px;min-height:48px;width:100%' });
   var clearBtn = c.h('button', { class: 'btn quiet', type: 'button', 'data-where-clear': '1', text: 'Clear', hidden: true, style: 'display:none' });
   var none = c.h('p', { class: 'sub', id: 'where-none', role: 'status', 'aria-live': 'polite', hidden: true });
