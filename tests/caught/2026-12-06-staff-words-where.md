@@ -1,1 +1,1 @@
-| 6 Dec 2026 | The Where screen said dog in every message whatever the site's species | "Where screen: with no words it reads exactly as today; with stored words it uses them @regression @live" (tests/mocked/staff-words-kept.spec.js) |
+| 6 Dec 2026 | The Where screen said dog in every message whatever the site's species | "Where screen: with no words it reads exactly as today; with stored words it uses them, list name included @regression @live" (tests/mocked/staff-words-kept.spec.js) |

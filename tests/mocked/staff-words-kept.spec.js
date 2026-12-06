@@ -49,7 +49,7 @@ test('staff words: kept from the read, a reply without them keeps them, never ha
   expect(await screenText(page)).toBe(today);                              // reads exactly as today
 });
 
-test('Where screen: with no words it reads exactly as today; with stored words it uses them @regression @live', async ({ page }) => {
+test('Where screen: with no words it reads exactly as today; with stored words it uses them, list name included @regression @live', async ({ page }) => {
   const state = { words: null };
   await setup(page, state);
   await page.goto('cdhub/staff/#m/where');
@@ -57,12 +57,13 @@ test('Where screen: with no words it reads exactly as today; with stored words i
   await expect(page.locator('.bs-sub.help')).toHaveText('Tap Moved for any dog that moved. Then All the rest unmoved.');
   await page.getByLabel('Find an area').selectOption({ label: 'R1' });
   await expect(page.getByText('No dogs here today.')).toBeVisible();
+  await expect(page.getByText('Saving to "Where the dogs are" is not switched on yet.')).toBeVisible();
   state.words = { n: 'Wordx', p: 'wordys' };
   await page.reload();
   await expect(page.getByText('No wordys are loaded, so there is nothing to confirm.', { exact: false })).toBeVisible();
   await expect(page.locator('.bs-sub.help')).toHaveText('Tap Moved for any wordx that moved. Then All the rest unmoved.');
   await page.getByLabel('Find an area').selectOption({ label: 'R1' });
   await expect(page.getByText('No wordys here today.')).toBeVisible();
-  const own = (await page.locator('#screen').innerText()).replace(/Saving to "[^"]*" is not switched on yet\./, '');   // the save banner's list name is not this screen's text
-  expect(own).not.toMatch(/\bdogs?\b/i);
+  await expect(page.getByText('Saving to "Where the wordys are" is not switched on yet.')).toBeVisible();   // the list name too
+  await expect(page.locator('#screen')).not.toContainText(/\bdogs?\b/i);
 });
