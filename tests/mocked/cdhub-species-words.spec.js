@@ -55,6 +55,8 @@ test('Rooms and the round count animals in the species words: 1 cat, 2 cats, and
     return out.concat([dogWord(2) === spMany().toLowerCase()]);
   });
   expect(got).toEqual(['cat', 'cats', true]);
+});
+
 test('Jobs ask for the animal in the species word: a cat site says Tick a cat, and with no species the records give the word @live', async ({ page }) => {
   await signedIn(page);
   const got = await page.evaluate(() => {
