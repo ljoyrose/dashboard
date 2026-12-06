@@ -1,17 +1,8 @@
 /*!
  * BLDSave - the browser side of the BLD write path.
  *
- * What it does: validates a form entry for the person, then sends ONE request to the Apps Script
- * web app, which does the real checking and writes. This file never touches Drive and never needs
- * more than drive.readonly on the page.
- *
- * Ships OFF: with no Script URL, or while the script reports saving off, every save is refused
- * on the page and the banner says so in plain words.
- *
- * No data, codes, emails or Script URLs are stored in this file. The URL arrives at run time
- * (pasted by the owner on a device, or read from a small Drive config file she owns).
- *
- * Works in a browser (window.BLDSave) and in Node (module.exports) so it can be tested.
+ * Checks an entry, then sends ONE request to the Apps Script, which checks again and writes. Never touches Drive.
+ * Ships OFF: no Script URL, or saving off, refuses every save. No data, codes or URLs live in this file.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -204,8 +195,7 @@
           var t = {};
           (j.tables || []).forEach(function (x) { t[x.key] = { on: !!x.on, mode: x.mode, file: x.file }; });
           status = { checked: true, reachable: true, saveEnabled: !!j.saveEnabled, readEnabled: !!j.readEnabled, tables: t, proposed: j.proposed || [], version: j.version || '' };
-          // the tenant's time zone from its locale row: screens show days and times in it.
-          // Until the first status check the pages use London, the only tenant's zone today.
+          // the tenant's time zone (locale row); London until the first status check
           if (typeof j.timeZone === 'string' && /^[A-Za-z]+(\/[A-Za-z0-9_+\-]+){1,2}$|^UTC$/.test(j.timeZone)) {
             status.timeZone = j.timeZone;
             if (typeof self !== 'undefined') self.BLD_TZ = j.timeZone;
@@ -538,6 +528,11 @@
     var KEPT_MSG = 'No answer yet. It is kept on this phone and sent again by itself, so do not type it again.';
 
     /** Plain-English state for the banner and for disabling buttons. */
+    function word(k, d) { var v = lastWords[k]; return typeof v === 'string' && v ? v : d; }
+    function tableLabel(k) {   // in the species words; unchanged without
+      var one = String(word('n', 'dog')).toLowerCase(), many = String(word('p', one + 's')).toLowerCase();
+      return String((TABLES[k] || {}).label || k).replace(/\b([Dd])og(s?)\b/g, function (x, d, pl) { var t = pl ? many : one; return d === 'D' ? t.charAt(0).toUpperCase() + t.slice(1) : t; });
+    }
     function banner(tableKey) {
       var tb = status.tables[tableKey];
       if (!scriptUrl) return { kind: 'off', canSave: false, text: 'Saving is off. Nothing you type here is kept. The owner switches it on when it is ready.' };
@@ -545,10 +540,10 @@
       if (!status.checked) return { kind: 'checking', canSave: false, text: 'Checking whether saving is on...' };
       if (!status.saveEnabled) return { kind: 'off', canSave: false, text: 'Saving is off. Nothing you type here is kept. The owner switches it on when it is ready.' };
       if (tableKey && !tb && status.proposed && status.proposed.indexOf(tableKey) >= 0) {
-        return { kind: 'off', canSave: false, text: '"' + ((TABLES[tableKey] || {}).label || tableKey) + '" is only a proposal so far. Nothing can be saved to it until the owner agrees it.' };
+        return { kind: 'off', canSave: false, text: '"' + tableLabel(tableKey) + '" is only a proposal so far. Nothing can be saved to it until the owner agrees it.' };
       }
       if (tableKey && (!tb || !tb.on)) {
-        return { kind: 'off', canSave: false, text: 'Saving to "' + ((TABLES[tableKey] || {}).label || tableKey) + '" is not switched on yet.' };
+        return { kind: 'off', canSave: false, text: 'Saving to "' + tableLabel(tableKey) + '" is not switched on yet.' };
       }
       if (tb && tb.mode !== 'direct') return { kind: 'pending', canSave: true, text: 'Saving on. The owner approves each entry.' };
       return { kind: 'on', canSave: true, text: 'If a room is wrong, tell the owner.' };
@@ -983,7 +978,7 @@
       setCode: setCode, getCode: getCode, clearCode: clearCode, hasAuth: hasAuth, usingGoogle: function () { return !getCode() && !!googleFn(); },
       role: function () { return lastRole; },
       name: function () { return lastName; },
-      w: function (k, d) { var v = lastWords[k]; return typeof v === 'string' && v ? v : d; },
+      w: word,
       setLookups: setLookups, lookupSize: lookupSize,
       checkStatus: checkStatus, status: function () { return status; },
       timeZone: function () { return status.timeZone || ''; },
