@@ -161,3 +161,51 @@ test('saving switched off refuses the picture and writes nothing', () => {
   assert.equal(r.code, 'SAVE_OFF');
   assert.equal(env.photos, undefined);
 });
+
+// 6 Dec 2026 (TEST drill on 1.5.31: text sent as image/png was stored as a dog photo; a photo save took 4.5-4.7 s with
+// only the file opens timed). The first bytes must be the picture type it claims, and the save is timed.
+const b64 = (arr) => Buffer.from(arr).toString('base64');
+const pad = (head) => head.concat(new Array(24).fill(0));
+const FAKE = {
+  'image/png': b64(pad([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])),
+  'image/jpeg': b64(pad([0xFF, 0xD8, 0xFF, 0xE0])),
+  'image/gif': b64(pad([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])),
+  'image/webp': b64(pad([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]))
+};
+test('text sent as a picture is refused and nothing is stored or written @regression', () => {
+  const env = ready();
+  const before = env.text('BLD-subject.csv');
+  const r = post(env, photoBody(env, { fields: { subject_id: 'sub-test-a', mime: 'image/png', image_base64: Buffer.from('pretend text, not a picture at all').toString('base64') } }));
+  assert.strictEqual(r.ok, false, JSON.stringify(r));
+  assert.strictEqual(r.code, 'INVALID');
+  assert.match(r.message, /not a JPG, PNG, WEBP or GIF picture/);
+  assert.strictEqual((env.photos || []).length, 0);
+  assert.strictEqual(env.text('BLD-subject.csv'), before);
+});
+test('a JPG, PNG, WEBP or GIF picture of the type it says is stored; one claiming another type is refused', () => {
+  Object.keys(FAKE).forEach((mime, i) => {
+    const env = ready();
+    const ok = post(env, photoBody(env, { fields: { subject_id: 'sub-test-a', mime, image_base64: FAKE[mime] } }));
+    assert.strictEqual(ok.ok, true, mime + ' ' + JSON.stringify(ok));
+    assert.strictEqual((env.photos || []).length, 1, mime);
+    const other = Object.keys(FAKE)[(i + 1) % 4];
+    const bad = post(env, photoBody(env, { fields: { subject_id: 'sub-test-b', mime: other, image_base64: FAKE[mime] } }));
+    assert.strictEqual(bad.ok, false, mime + ' sent as ' + other);
+    assert.strictEqual(bad.code, 'INVALID');
+    assert.strictEqual((env.photos || []).length, 1, 'nothing more stored');
+  });
+});
+test('a file type that cannot be used says which pictures can', () => {
+  const env = ready();
+  const r = post(env, photoBody(env, { fields: { subject_id: 'sub-test-a', mime: 'image/bmp', image_base64: FAKE['image/png'] } }));
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.code, 'INVALID');
+  assert.strictEqual(r.message, "That file type can't be used. Choose a JPG, PNG, WEBP or GIF picture.");
+});
+test('a photo save reports how long it waited for the lock, its work, the Drive file and the write', () => {
+  const env = ready();
+  const r = post(env, photoBody(env));
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  const t = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastSaveTimings[0];
+  ['before_lock', 'lock_wait', 'work', 'drive_create', 'write'].forEach((k) => assert.ok(k in t, k + ' ' + JSON.stringify(t)));
+});
