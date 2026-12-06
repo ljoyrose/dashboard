@@ -894,26 +894,26 @@ test('Bloodline patch: no escaped-newline text anywhere, and `git apply --check`
   } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('w(): species words from the last read that carried them, kept on the phone; a read without words keeps them; never had any gives the fallback @regression', async () => {
+test('w(): species words from the last read that carried them, kept on the phone; a read without words keeps them; never had any gives today's word @regression', async () => {
   const store = {}, ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   const srv = scriptFake({ reads: { area: { ok: true, result: { table: 'area', fields: ['id'], rows: [], count: 0 } } } });
   const s = mkSave(srv, { localStorage: ls }); await s.checkStatus(); s.setCode('C1');
-  assert.equal(s.w('y', 'young'), 'young');                     // never had words: the neutral fallback
+  assert.equal(s.w('y', 'pups'), 'pups');                     // never had words: today's word, unchanged
   s.dropCache(); await s.read('area');
-  assert.equal(s.w('y', 'young'), 'young');                     // a cache miss sends none: still the fallback
+  assert.equal(s.w('y', 'pups'), 'pups');                     // a cache miss sends none: still today's word
   srv.st.reads.area = { ok: true, result: { table: 'area', fields: ['id'], rows: [], count: 0, words: { n: 'wordA', y: 'wordB' } } };
   s.dropCache(); await s.read('area');
-  assert.equal(s.w('y', 'young'), 'wordB');
-  assert.equal(s.w('g', 'birth group'), 'birth group');         // a word the reply left out: the fallback
+  assert.equal(s.w('y', 'pups'), 'wordB');
+  assert.equal(s.w('g', 'litter'), 'litter');         // a word the reply left out: today's word
   srv.st.reads.area = { ok: true, result: { table: 'area', fields: ['id'], rows: [], count: 0 } };
   s.dropCache(); await s.read('area');
-  assert.equal(s.w('y', 'young'), 'wordB');                     // a miss never flips back to neutral
+  assert.equal(s.w('y', 'pups'), 'wordB');                     // a miss never flips back
   s.setCode('C2');
-  assert.equal(s.w('n', 'animal'), 'wordA');                    // the words belong to the site, not the code
+  assert.equal(s.w('n', 'dog'), 'wordA');                    // the words belong to the site, not the code
   const again = mkSave(srv, { localStorage: ls });              // a fresh page on the same phone
-  assert.equal(again.w('n', 'animal'), 'wordA');
+  assert.equal(again.w('n', 'dog'), 'wordA');
   store['bld.words'] = 'not json';
-  assert.equal(mkSave(srv, { localStorage: ls }).w('n', 'animal'), 'animal');
+  assert.equal(mkSave(srv, { localStorage: ls }).w('n', 'dog'), 'dog');
 });
 
 test('role(): the role the script reported on the last read, for showing owner-only buttons; cleared with the code (TEMPS, 12 Nov 2026)', async () => {
