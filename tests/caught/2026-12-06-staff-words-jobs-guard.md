@@ -1,0 +1,1 @@
+| 6 Dec 2026 | A save object without the words function would have blanked the job screens | "job screens: a save object without words still draws the current text, never a blank screen @regression" (tests/mocked/staff-words-jobs.spec.js) |
