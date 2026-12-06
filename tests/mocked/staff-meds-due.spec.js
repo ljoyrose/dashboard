@@ -3,7 +3,7 @@
 // after the owner's missed time saves as late. Pretend rooms, dogs and courses; fake code and fake save address only.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404/] });
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // the no-signal test cuts sends off on purpose
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -20,7 +20,7 @@ const TABLES = {
   dispense: []
 };
 
-async function setup(page) {
+async function setup(page, net) {
   await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));
   const sent = [];
   await page.route(SCRIPT, (route) => {
@@ -31,6 +31,7 @@ async function setup(page) {
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: TABLES[b.table] || [], tables: TABLES } } });
     }
     sent.push(b);
+    if (net && net.down) return route.abort('internetdisconnected');   // no signal: the save never reaches the script
     return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'dsp-' + sent.length } } });
   });
   await page.addInitScript(([c, u]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKE-CODE-1', SCRIPT]);
@@ -62,4 +63,26 @@ test('Not given needs a reason and saves it on the slot @regression', async ({ p
   await card.getByRole('button', { name: 'Save not given' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog refused' });
+});
+
+test('no signal at Given: the dose is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live', async ({ page }) => {
+  const net = { down: true };
+  const sent = await setup(page, net);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const cards = page.locator('[data-med-slot]');
+  await expect(cards).toHaveCount(2);
+  await cards.nth(0).getByRole('button', { name: /^Given:/ }).click();
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length)).toBe(1);   // kept on the phone
+  const tries = sent.length, rid = sent[0].request_id || sent[0].requestId;
+  expect(rid, 'the save carries a request id').toBeTruthy();
+  net.down = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length), { timeout: 15000 }).toBe(0);
+  const after = sent.slice(tries);
+  expect(after).toHaveLength(1);
+  expect(after[0]).toMatchObject({ table: 'dispense', action: 'add', fields: { subject_id: 'dog-1', course_id: 'mcr-1', planned_at: '2026-12-01T06:00' } });
+  expect(after[0].request_id || after[0].requestId).toBe(rid);
+  await page.waitForTimeout(500);
+  expect(sent.slice(tries)).toHaveLength(1);
 });

@@ -1,0 +1,1 @@
+| 6 Dec 2026 | Register audit: no @live test pressed the staff temps Save with no signal and checked the kept reading is sent by itself later, once | no signal at Save: the reading is kept on the phone and sent by itself (tests/mocked/cdhub-round.spec.js) |
