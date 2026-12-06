@@ -1,7 +1,6 @@
 /*!
- * Scan and move. Works with any phone's own camera: every QR opens this page, and the room being filled is remembered
- * on the phone between scans. Scan a room sign, then each dog card: each scan adds one row to BLD-occupancy.
- * The QR holds only a random id. What it means comes from BLD-qr_tag, read with this phone's staff code.
+ * Scan and move: a room sign, then each card; each scan adds one BLD-occupancy row. The room is kept between scans.
+ * The QR holds only a random id; BLD-qr_tag says what it means.
  */
 (function () {
   'use strict';
@@ -32,6 +31,7 @@
   }
   function open(host, c) {
     var h = c.h, tag = c.params.tag;
+    var W = c.save.w || function (k, d) { return d; }, one = String(W('n', 'dog')).toLowerCase(), many = String(W('p', one + 's')).toLowerCase(), group = String(W('g', 'litter')).toLowerCase();
     function say(text, kind) { return h('p', { class: 'msg ' + (kind || ''), role: 'status', text: text }); }
     function stopCam() { if (host._bldScanStop) { try { host._bldScanStop(); } catch (e) { /* camera already stopped */ } host._bldScanStop = null; } }
     host.textContent = 'Loading...';
@@ -44,16 +44,15 @@
       var EP = window.BLDEvidencePhoto; if (EP && EP.useRows) EP.useRows((v[7] && v[7].rows) || [], c.today);   // proof spots follow file.types / file.max_bytes
       var d = v[0], tags = v[1], capacity = v[2].rows, access = v[3].rows, litters = v[4].rows, settings = v[5].rows;
       if (!d.ok && (d.code === 'NETWORK' || d.code === 'TIMEOUT')) { loadFail(host, h, function () { open(host, c); }); return; }
-      // size from the latest weight (the owner, 12 Nov 2026), the same rule as the dog cards. Until the save script lets
-      // this page read weights, the size on the dog's record is still used.
+      // size from the latest weight (as the cards); else the size on the record
       host.textContent = '';
       if (!d.ok) { host.appendChild(say(d.message, 'bad')); return; }
-      /* Refresh (overseer 22 Nov 2026): reads where the dogs are again, only that list, then draws this screen again */
+      /* Refresh: reads where the dogs are again, only that list, then draws this screen again */
       if (c.refreshOccupancy) {
         var refreshMsg = h('p', { role: 'status' });   // gets class msg only when it has words, so it is never the screen's first .msg
         host.appendChild(h('div', { class: 'moves-refresh', style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [
           h('button', { class: 'btn quiet', type: 'button', 'data-refresh-occupancy': '1', text: 'Refresh', onclick: function (e) {
-            e.target.disabled = true; refreshMsg.className = 'msg'; refreshMsg.textContent = 'Reading where the dogs are...';
+            e.target.disabled = true; refreshMsg.className = 'msg'; refreshMsg.textContent = 'Reading where the ' + many + ' are...';
             c.refreshOccupancy().then(function (r) {
               if (r.ok) { show(v); return; }
               e.target.disabled = false; refreshMsg.className = 'msg bad'; refreshMsg.textContent = 'Not refreshed: ' + (r.message || 'try again.');
@@ -73,7 +72,7 @@
         (extra || []).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); });
         return ids;
       }
-      /* judged by the rows in force today (LD-SC audit, 15 Nov 2026): capacity by from_date, flap by its dated row */
+      /* judged by the rows in force today: capacity by from_date, flap by its dated row */
       var today = c.today();
       function flapOf(areaId) { return BLDCapacity.accessOn(access, areaId, today); }
       function checkRoom(areaId, ids) { return BLDCapacity.check({ areaId: areaId, access: flapOf(areaId), capacity: capacity, dogs: ids.map(fact), date: today }); }
@@ -110,7 +109,7 @@
       function drawRoom(areaId) {
         var a = area(areaId);
         if (!a) { host.appendChild(say('That room is not in the room list.', 'bad')); return; }
-        if (a.dogs === false) { host.appendChild(say(a.label + ': dogs are not placed here.', 'bad')); return; }   // a room.no_dogs row (e.g. a corridor)
+        if (a.dogs === false) { host.appendChild(say(a.label + ': ' + many + ' are not placed here.', 'bad')); return; }   // a room.no_dogs row (e.g. a corridor)
         var prev = getRoom(), added = prev && prev.areaId === areaId ? prev.added || [] : [];
         setRoom({ areaId: areaId, label: a.label, at: Date.now(), added: added });
         var ids = inRoom(areaId, added), r = checkRoom(areaId, ids);
@@ -139,7 +138,7 @@
         host.appendChild(h('h3', { text: 'In this room' }));
         var list = h('div', { class: 'cards' });
         ids.forEach(function (id) { list.appendChild(h('button', { class: 'card', type: 'button', onclick: function () { host.textContent = ''; drawDog(id, true); } }, [h('div', { class: 'nm', text: labelOf(id) })])); });
-        if (!ids.length) list.appendChild(h('p', { class: 'sub', text: 'No dogs recorded here.' }));
+        if (!ids.length) list.appendChild(h('p', { class: 'sub', text: 'No ' + many + ' recorded here.' }));
         host.appendChild(list);
       }
 
@@ -193,19 +192,19 @@
         var dog = d.dogs.filter(function (x) { return x.id === id; })[0], room = fromRoom ? null : getRoom();
         host.appendChild(h('h2', { text: labelOf(id) }));
         var last = h('p', { class: 'sub', 'data-last-room': '1' });
-        function lastLine() { var now = d.dogs.filter(function (x) { return x.id === id; })[0]; last.textContent = now ? (now.known ? 'Last recorded in ' + now.areaLabel : 'Room not recorded yet') : 'Not on the list of dogs on site.'; }
+        function lastLine() { var now = d.dogs.filter(function (x) { return x.id === id; })[0]; last.textContent = now ? (now.known ? 'Last recorded in ' + now.areaLabel : 'Room not recorded yet') : 'Not on the list of ' + many + ' on site.'; }
         lastLine(); host.appendChild(last);
         if (room && dog) {
           if (dog.areaId === room.areaId || (room.added || []).indexOf(id) >= 0) host.appendChild(say('Already recorded in ' + room.label + '.', 'good'));
           else moveOrWarn([id], room, function (results, r) { lastLine(); outcome(results); host.appendChild(h('p', { class: 'sub', text: capLine(r) })); });
-        } else if (!fromRoom) host.appendChild(say('Scan a room sign first to move this dog.', 'warn'));
+        } else if (!fromRoom) host.appendChild(say('Scan a room sign first to move this ' + one + '.', 'warn'));
         if (dog) host.appendChild(removeBox(id));
       }
 
       function removeBox(id) {
-        var why = h('select', { class: 'inp', 'aria-label': 'Why is this dog leaving' }, [['', 'Choose why'], ['temporary', 'Off-site'], ['sold', 'Sold'], ['owned_by_family', 'Gone to family'], ['deceased', 'Died']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+        var why = h('select', { class: 'inp', 'aria-label': 'Why is this ' + one + ' leaving' }, [['', 'Choose why'], ['temporary', 'Off-site'], ['sold', 'Sold'], ['owned_by_family', 'Gone to family'], ['deceased', 'Died']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
         var msg = say(''), proofHost = h('div', { 'data-leaving-proof': '1' });
-        var box = h('details', { class: 'card', style: 'margin-top:14px' }, [h('summary', { text: 'Take this dog out of its room' }), why,
+        var box = h('details', { class: 'card', style: 'margin-top:14px' }, [h('summary', { text: 'Take this ' + one + ' out of its room' }), why,
           h('button', { class: 'btn quiet', type: 'button', text: 'Save', onclick: function () {
             if (!why.value) { msg.className = 'msg bad'; msg.textContent = 'Choose why.'; return; }
             msg.className = 'msg'; msg.textContent = 'Saving...';
@@ -215,7 +214,7 @@
             });
           } }), msg, proofHost]);
         /* a dog that has left for good (sold, gone to family, died): offer the sale, transfer or vet's paper as proof (the
-           owner 29 Nov 2026). The leaving row waits for the owner, so the file joins the dog itself, role evidence. */
+           owner). The leaving row waits for the owner, so the file joins the dog itself, role evidence. */
         function leavingProof(kind) {
           var P = window.BLDEvidencePhoto; proofHost.textContent = '';
           if (!P) return;
@@ -229,11 +228,11 @@
       function drawLitter(litterId) {
         var dam = damOfLitter[litterId], pups = d.raw.subject.filter(function (s) { return s.birth_litter_id === litterId; }).map(function (s) { return s.id; });
         var onSite = d.dogs.map(function (x) { return x.id; }), ids = pups.concat(dam ? [dam] : []).filter(function (x) { return onSite.indexOf(x) >= 0; });
-        host.appendChild(h('h2', { text: dam ? 'Litter of ' + labelOf(dam) : 'Litter' }));
+        host.appendChild(h('h2', { text: (group.charAt(0).toUpperCase() + group.slice(1)) + (dam ? ' of ' + labelOf(dam) : '') }));
         host.appendChild(h('p', { class: 'sub', text: ids.length + ' on site' }));
         var room = getRoom();
-        if (!ids.length) { host.appendChild(say('This litter has no dogs on site, or the litter list is not switched on yet.', 'warn')); return; }
-        if (!room) { host.appendChild(say('Scan a room sign first to move this litter.', 'warn')); return; }
+        if (!ids.length) { host.appendChild(say('This ' + group + ' has no ' + many + ' on site, or the ' + group + ' list is not switched on yet.', 'warn')); return; }
+        if (!room) { host.appendChild(say('Scan a room sign first to move this ' + group + '.', 'warn')); return; }
         var moving = ids.filter(function (x) { var y = d.dogs.filter(function (q) { return q.id === x; })[0]; return !(y && y.areaId === room.areaId) && (room.added || []).indexOf(x) < 0; });
         if (!moving.length) { host.appendChild(say('Already recorded in ' + room.label + '.', 'good')); return; }
         host.appendChild(h('button', { class: 'btn', type: 'button', text: 'Move ' + moving.length + ' to ' + room.label, onclick: function (e) {
