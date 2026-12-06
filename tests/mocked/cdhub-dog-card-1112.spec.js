@@ -634,6 +634,43 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(bodies.length).toBe(1);
   });
 
+  test('Present with no signal: the day\'s one row is kept on this phone and sent by itself once the signal is back, with the same request id and no second row @regression @live', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the no-signal part cuts the send off on purpose
+    await open(page, guard);
+    const net = { down: true }, tries = [];
+    await page.route((u) => u.href.startsWith(SINK) && u.searchParams.get('status') === '1',
+      (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, version: 'pretend', switches: [] }) }));
+    await page.route(SINK, async (route) => {
+      const b = JSON.parse(route.request().postData() || '{}'); tries.push(b);
+      if (net.down) return route.abort('internetdisconnected');   // no signal: the row never reaches the script
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'clg-day' } }) });
+    });
+    await page.evaluate(() => {
+      T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]);
+      go('round');
+    });
+    const buttons = page.locator('button[data-here]');
+    const n = await buttons.count();
+    for (let i = 0; i < n; i++) await buttons.nth(i).click();
+    await page.evaluate(() => go('areas'));   // the round is left: the day's one row tries to go
+    await expect.poll(() => tries.length).toBeGreaterThan(0);
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').filter((x) => x.body && x.body.action === 'add_session').length);
+    await expect.poll(kept).toBe(1);                                   // kept on this phone, not lost
+    const first = tries.find((b) => b.action === 'add_session'), rid = first.request_id || first.requestId;
+    expect(rid, 'the row carries a request id').toBeTruthy();
+    const before = tries.length;
+    // the signal comes back: nobody taps again, the kept row goes by itself
+    net.down = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(kept, { timeout: 15000 }).toBe(0);
+    const after = tries.slice(before).filter((b) => b.action === 'add_session');
+    expect(after).toHaveLength(1);                                     // sent once, not twice
+    expect(after[0].request_id || after[0].requestId).toBe(rid);       // same id: the script cannot save it twice
+    expect(after[0].fields).toMatchObject({ check_type_id: 'cty-round_presence-1', outcome: 'recorded' });
+    await page.waitForTimeout(500);
+    expect(tries.slice(before).filter((b) => b.action === 'add_session')).toHaveLength(1);
+  });
+
   test('Present on a script that does not know the one-row save yet is kept, never refused, and the line says it saves after the next script update @regression', async ({ page, guard }) => {
     await open(page, guard);
     let knows = false;

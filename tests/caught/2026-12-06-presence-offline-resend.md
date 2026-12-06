@@ -1,0 +1,1 @@
+| 6 Dec 2026 | Register audit: no @live test took the hub presence round offline and checked the day's one row is kept and sent by itself later, once | Present with no signal: the day's one row is kept on this phone and sent by itself (tests/mocked/cdhub-dog-card-1112.spec.js) |
