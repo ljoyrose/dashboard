@@ -82,3 +82,27 @@ test('a species word saved by the owner refreshes the words for the next read; a
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(read(env).words.n, 'Zpet');
 });
+
+// Through the real request path (doPost: the read-once and cache memos are on), so a refresh can never pick up the rules
+// as they were before the save. The words are read fresh after the row is written.
+function post(env, body) { return JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent()); }
+const today = () => new Date(Date.UTC(2026, 9, 15)).toISOString().slice(0, 10);
+
+test('a species name saved through doPost is the name the next read carries (one save) @regression', () => {
+  const env = env0();
+  env.ctx.adminSaveWarmup();
+  assert.equal(read(env).words.n, 'Xpet');
+  const r = post(env, req(env, { code: env.codes.owner, table: 'breeding_rule', fields: { rule_key: 'species.sp-x.common_name', value: 'NEWWORD', effective_from: today() } }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(read(env).words.n, 'NEWWORD');
+});
+
+test('a species name saved in a list through doPost is the name the next read carries (add_many)', () => {
+  const env = env0();
+  env.ctx.adminSaveWarmup();
+  const one = req(env, { code: env.codes.owner, table: 'breeding_rule', fields: { rule_key: 'species.sp-x.common_name', value: 'NEWWORD', effective_from: today() } });
+  const r = post(env, { v: 1, action: 'add_many', code: env.codes.owner, items: [{ request_id: one.request_id, table: 'breeding_rule', fields: one.fields }] });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.items[0].ok, true, JSON.stringify(r.result.items[0]));
+  assert.equal(read(env).words.n, 'NEWWORD');
+});
