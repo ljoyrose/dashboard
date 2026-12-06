@@ -106,3 +106,41 @@ test('a species name saved in a list through doPost is the name the next read ca
   assert.equal(r.result.items[0].ok, true, JSON.stringify(r.result.items[0]));
   assert.equal(read(env).words.n, 'NEWWORD');
 });
+
+// 6 Dec 2026 (live warm-up 44-77 s -> 94.6 s after 1.5.35): the words step read the whole dog list on every warm-up.
+// The old way, kept here as the reference: every dog row of this tenant in file order, the first species to the top wins.
+function oldBest(env) {
+  const t = fx.TENANT, n = {}; let best = '', top = 0;
+  env.ctx.store_read_('BLD-subject.csv', false).records.filter((x) => !x.tenant_id || x.tenant_id === t).forEach((r) => {
+    const k = String(r.species || '').trim(); if (k && (n[k] = (n[k] || 0) + 1) > top) { top = n[k]; best = k; }
+  });
+  return best;
+}
+test('the warm-up words step counts species from the kept dog list set and does no full read of the dog list once it is kept @regression', () => {
+  const env = env0();
+  env.ctx.adminSaveWarmup();                       // the first run reads it once and keeps the id -> species set
+  const c = countReads(env);
+  const w = env.ctx.adminSaveWarmup();
+  assert.equal(c['BLD-subject.csv'] || 0, 0, JSON.stringify(c));
+  assert.equal(w.words, 1);
+  assert.equal(typeof w.words_ms, 'number');
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.equal(typeof st.lastWarm.words_ms, 'number');
+});
+test('the species chosen is the same as the old full read, ties included, blanks and other tenants left out', () => {
+  const t = fx.TENANT;
+  const cases = [
+    ['id,tenant_id,name,species', `sub-1,${t},A,sp-x`, `sub-2,${t},B,sp-x`, `sub-3,${t},C,sp-y`],
+    ['id,tenant_id,name,species', `sub-1,${t},A,sp-y`, `sub-2,${t},B,sp-x`],                                  // a tie: the first to the top
+    ['id,tenant_id,name,species', `sub-1,${t},A,`, `sub-2,${t},B, sp-y `, `sub-3,other-tenant,C,sp-x`, `sub-4,other-tenant,D,sp-x`, 'sub-5,,E,sp-x'],
+    ['id,tenant_id,name,species', `sub-1,${t},A,`]
+  ];
+  cases.forEach((rows, i) => {
+    const env = env0();
+    env.file('BLD-subject.csv')[0].content = rows.join('\r\n') + '\r\n';
+    const want = oldBest(env);
+    const got = env.ctx.speciesWords_('2026-10-15');
+    const wantN = want ? (want === 'sp-x' ? 'Xpet' : want === 'sp-y' ? 'Ypet' : want) : undefined;
+    assert.equal(got.n, wantN, 'case ' + i + ': ' + JSON.stringify(got));
+  });
+});

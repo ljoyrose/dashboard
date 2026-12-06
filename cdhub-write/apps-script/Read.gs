@@ -236,9 +236,14 @@ var WORDS_KEY_ = 'words:';
 var WORDS_COLS_ = { n: 'common_name', p: 'plural_word', y: 'young_word', g: 'group_of_young_word', f: 'adult_female_word', m: 'adult_male_word', b: 'birth_event_word' };
 /** The site's species (the one most animals have), then each word: the owner's dated row species.<id>.<col> in force
  *  on day, else the species row, else (common name only) the records' own word. A word not found is left out. */
+// 6 Dec 2026 (live warm-up 44-77 s -> 94.6 s after 1.5.35): the most common species is counted from the remembered
+// id -> species set (store_lookups_, kept 6 h under the dog list's change time), not a full read of every dog row and
+// column. Same rows (this tenant's, or no tenant), same order, so the same species wins, ties included (first to the top).
+var WORDS_SPECIES_LK_ = { name: 'species_of', file: 'BLD-subject.csv', idCol: 'id', valCol: 'species' };
 function speciesWords_(day) {
-  var n = {}, best = '', top = 0;
-  dogcardRows_('BLD-subject.csv').forEach(function (r) { var k = String(r.species || '').trim(); if (k && (n[k] = (n[k] || 0) + 1) > top) { top = n[k]; best = k; } });
+  var n = {}, best = '', top = 0, sp = null;
+  try { sp = store_lookups_({ lookups: [WORDS_SPECIES_LK_] }, prop_(BLD.PROP.TENANT_ID) || '', null).species_of; } catch (e) { sp = null; }
+  Object.keys(sp || {}).forEach(function (id) { var v = sp[id], k = typeof v === 'string' ? v.trim() : ''; if (k && (n[k] = (n[k] || 0) + 1) > top) { top = n[k]; best = k; } });
   var all = dogcardRows_(SPECIES_FILE_), l = best.toLowerCase();
   var row = all.filter(function (r) { return l && [r.id, r.code, r.common_name].some(function (v) { return String(v || '').trim().toLowerCase() === l; }); })[0] || (all.length === 1 ? all[0] : null);
   var rules = row ? dogcardRows_(TABLES.breeding_rule.file) : [], out = {};
