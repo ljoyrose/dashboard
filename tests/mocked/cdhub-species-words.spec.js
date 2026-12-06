@@ -55,4 +55,18 @@ test('Rooms and the round count animals in the species words: 1 cat, 2 cats, and
     return out.concat([dogWord(2) === spMany().toLowerCase()]);
   });
   expect(got).toEqual(['cat', 'cats', true]);
+test('Jobs ask for the animal in the species word: a cat site says Tick a cat, and with no species the records give the word @live', async ({ page }) => {
+  await signedIn(page);
+  const got = await page.evaluate(() => {
+    const keepS = T['BLD-species.csv'], keepD = CD.dogs;
+    const v = { types: [{ id: 'cty-zz', type_key: 'zz', label: 'Pretend job', target: 'none', site_scope: 'per_dog', effective_from: '2020-01-01' }], today: todayISO() };
+    T['BLD-species.csv'] = [{ id: 'sp-zz', code: 'cat', common_name: 'Cat', young_word: 'kitten' }];
+    CD.dogs = [{ species: 'cat' }];
+    const cat = BLDJobsView.savePlans(v, 'zz', [], {}, '').error;
+    T['BLD-species.csv'] = []; CD.dogs = [];
+    const none = BLDJobsView.savePlans(v, 'zz', [], {}, '').error;
+    T['BLD-species.csv'] = keepS; CD.dogs = keepD;
+    return [cat, none];
+  });
+  expect(got).toEqual(['Tick a cat.', 'Tick an animal.']);
 });

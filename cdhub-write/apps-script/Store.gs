@@ -1079,6 +1079,9 @@ function store_warmSmall_(title) {
 function store_readSetting_(title, must) {
   var r = null;
   try { r = store_readSmall_(title, SMALL_KEEP_S_, 600); } catch (e) { r = null; }   // trusted 10 min without the Drive change time
+  // 6 Dec 2026: pf_settings_opened counts the settings files this save actually read (not served from the kept copy),
+  // so ?status=1 shows that an unchanged settings file was not opened again.
+  if ((r && !r.cached) || (!r && must)) { if (SAVE_TIMING_) SAVE_TIMING_.pf_settings_opened = (SAVE_TIMING_.pf_settings_opened || 0) + 1; }
   if (!r && must) return store_readOnce_(title, true);
   return r;
 }

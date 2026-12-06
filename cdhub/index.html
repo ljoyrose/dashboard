@@ -2309,11 +2309,11 @@ function checks(){
      :'law says '+c.bitches.length+', your list says '+c.active.length,list:'bitches'});
  out.push({k:'date of birth',ok:!c.nodob.length,
    msg:c.nodob.length?c.nodob.length+(c.nodob.length===1?' here has':' here have')+' no date of birth: '+c.nodob.map(function(d){return d.name;}).join(', ')
-     :'every dog here has one',list:'nodob'});
+     :'all here have one',list:'nodob'});
  out.push({k:'microchip',ok:!c.nochip.length,
-   msg:c.nochip.length?c.nochip.length+(c.nochip.length===1?' here has':' here have')+' no chip recorded':'every dog here has one',list:'nochip'});
+   msg:c.nochip.length?c.nochip.length+(c.nochip.length===1?' here has':' here have')+' no chip recorded':'all here have one',list:'nochip'});
  out.push({k:'placed in an area',ok:!c.noarea.length,
-   msg:c.noarea.length?c.noarea.length+(c.noarea.length===1?' here is':' here are')+' not in a cabin':'every dog here is placed',list:'noarea'});
+   msg:c.noarea.length?c.noarea.length+(c.noarea.length===1?' here is':' here are')+' not in a cabin':'all here are placed',list:'noarea'});
  var sw=CD.tempSwaps||[], ur=CD.tempUnread||[];
  out.push({k:'room temps sheet',ok:!CD.tempHeaderBad,
    msg:CD.tempHeaderBad?'the room temperatures sheet is out of order ('+CD.tempHeaderBad+'). Put the heading row back on row 1; use a filter view, never sort the sheet'
@@ -8844,10 +8844,10 @@ function ckrMissed(ym){ if(!CKR_LIST_MISSED||!window.BLDYearlyPrint||!BLDYearlyP
  try{ return BLDYearlyPrint.missedFor(ypCtx(window.BLDMedsRegister||null),ym,todayISO()); }catch(e){ return []; } }
 function ckrSubject(r){ var a=r.area_id&&(CD.allAreas||[]).filter(function(x){ return x.id===r.area_id; })[0], l=r.litter_id&&(CD.litters||[]).filter(function(x){ return x.id===r.litter_id; })[0],
   it=r.item_id&&(T['BLD-items.csv']||[]).filter(function(x){ return x.id===r.item_id; })[0], d=r.subject_id&&regDog(r.subject_id);
- return [r.subject_id?(d?d.name:'Dog not on the current list'):'', r.area_id?(a?a.cabin:'Room not on the list'):'', r.litter_id?(l?'Litter '+litName(l):'Litter not on the list'):'',
+ return [r.subject_id?(d?d.name:'Not on the current list'):'', r.area_id?(a?a.cabin:'Room not on the list'):'', r.litter_id?(l?'Litter '+litName(l):'Litter not on the list'):'',
   r.item_id?(it&&(it.name||it.item_no)?'Item '+(it.name||it.item_no):'Item not on the list'):''].filter(Boolean).join(', ')||'Whole site'; }
 function ckrMake(R){ var ym=(document.getElementById('ckrMonth')||{}).value||'', ts=document.getElementById('ckrType'), tid=ts?ts.value:'';
- var lines=R.build(T['BLD-check_log.csv']||[],{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[],subject:ckrSubject,dogName:function(id){ var d=regDog(id); return d&&d.name?d.name:'Dog not on the current list'; },partLabel:ckrPart});
+ var lines=R.build(T['BLD-check_log.csv']||[],{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[],subject:ckrSubject,dogName:function(id){ var d=regDog(id); return d&&d.name?d.name:'Not on the current list'; },partLabel:ckrPart});
  var missed=R.missedLines?R.missedLines(ckrMissed(ym),{month:ym,typeId:tid,types:T['BLD-check_type.csv']||[]}):[];
  return {ym:ym,lines:lines,missed:missed,head:{kennel:kennelNow(),month:ym,which:tid&&ts?ts.options[ts.selectedIndex].textContent:'All checks',printed:dmy(todayISO())+' '+hhmmNow()}}; }
 function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.getElementById('ckrCsv'), msg=document.getElementById('ckrMsg'); if(!p||!c) return;
