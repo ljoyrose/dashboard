@@ -59,3 +59,11 @@ test('Jobs ask for the animal in the species word: a cat site says Tick a cat, a
   });
   expect(got).toEqual(['Tick a cat.', 'Tick an animal.']);
 });
+
+test('Main and Today use the species words: the here tile, the list button and the expecting line @live', async ({ page }) => {
+  await signedIn(page);
+  const many = await page.evaluate(() => spMany());
+  await page.evaluate(() => go('today', false));
+  await expect(page.locator('#main')).toContainText(many.toLowerCase() + ' here');
+  await expect(page.locator('#main')).not.toContainText(/in whelp|Show the dogs/i);
+});
