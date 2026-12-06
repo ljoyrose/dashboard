@@ -82,6 +82,11 @@ function appendPendingEvent_(ev) {
   var full = {};
   BLD.PENDING_COLUMNS.forEach(function (c) { full[c] = ev[c] === undefined ? '' : ev[c]; });
   store_append_(BLD.PENDING_FILE, BLD.PENDING_COLUMNS, rowValues_(BLD.PENDING_COLUMNS, full), p);
+  // 6 Dec 2026: anything queued, approved or failed for the occupancy file may be a waiting room move, so the next
+  // save runs the pass (Web.gs ROOM MOVES ONLY WHEN SOME WAIT). Clearing more often than needed only costs one pass.
+  if (TABLES.occupancy && full.target_file === TABLES.occupancy.file && ['queued', 'approved', 'apply_failed'].indexOf(full.event) >= 0) {
+    try { CacheService.getScriptCache().remove(MOVES_NONE_KEY_); } catch (e) { /* the 15-minute mark still runs out */ }
+  }
 }
 
 /** If the read-back check failed, record it in the approvals queue (append-only) so the owner can see it. */
@@ -979,13 +984,17 @@ function sinkPendingList_() {
 
 /** Apply waiting occupancy moves (not corrections, not occupancy_out) so queued room changes land without an approval step.
  *  Safe to call often: already-applied items are skipped; a row already in the table is marked applied. */
+// waiting: how many room moves the pass found waiting (0 lets doPost skip the pass for MOVES_NONE_S_), or null when it
+// could not look (saving off, the table off, the queue unreadable), so no skip mark is left. A move dated later (moved_in
+// in the future) is applied by the same pass, as before: there is no due time, so it never waits behind the mark.
+var MOVES_NONE_KEY_ = 'moves:none', MOVES_NONE_S_ = 900;
 function applyWaitingOccupancyMoves_() {
-  if (!saveEnabled_()) return { applied: 0 };
+  if (!saveEnabled_()) return { applied: 0, waiting: null };
   var spec = TABLES.occupancy;
-  if (!spec || !tableOn_(spec)) return { applied: 0 };
+  if (!spec || !tableOn_(spec)) return { applied: 0, waiting: null };
   var p;
-  try { p = loadPending_(); } catch (e) { return { applied: 0 }; }
-  if (!p || !p.records) return { applied: 0 };
+  try { p = loadPending_(); } catch (e) { return { applied: 0, waiting: null }; }
+  if (!p || !p.records) return { applied: 0, waiting: null };
   var st = pendingState_(p.records), n = 0, ids = [], k;
   for (k in st) if (Object.prototype.hasOwnProperty.call(st, k)) {
     var s = st[k];
@@ -1003,7 +1012,7 @@ function applyWaitingOccupancyMoves_() {
     try { sinkDecide_(id, 'approve', '', 'script:apply-direct-occupancy'); n++; }
     catch (e) { Logger.log('applyWaitingOccupancyMoves_ skipped ' + id + ': ' + (e.userMessage || e.message || e)); }
   });
-  return { applied: n };
+  return { applied: n, waiting: ids.length };
 }
 
 /** Approve or reject one queued item. Approval writes the row to the real table. */
