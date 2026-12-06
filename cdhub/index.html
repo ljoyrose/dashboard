@@ -5788,10 +5788,9 @@ function presentNote(date,areaId,sid,state,fixId,m){
  presentLines(date);
  var cur=ROUND[roundKey(date,areaId)]; if(cur&&cur.fix) delete cur.fix[sid];
 }
-/* The presence line under a dog (3 Dec 2026, the owner: "Present: 30 dogs" under a room of 1 read as wrong): this room's
-   dogs marked here, then the whole round's count that is saved together as one row. */
+/* Presence line: this room's count marked here, then the whole round's count saved as one row (3 Dec 2026). */
 function presentLines(date){ var d=presentGet(date), n=presentWaiting(d), roomN={};
- var dogs=function(k){ return k+' dog'+(k===1?'':'s'); };
+ var dogs=function(k){ return k+' '+dogWord(k); };
  document.querySelectorAll('[data-hsave]').forEach(function(el){ var parts=String(el.getAttribute('data-hsave')||'').split('|'), aid=parts[0], sid=parts[1];
   if(!d.seen[sid]) return;
   if(roomN[aid]==null) roomN[aid]=inCabin(aid,date).filter(function(id){ return d.seen[id]==='here'; }).length;
@@ -5924,7 +5923,7 @@ function pageAreas(){
     +'<h4 class="acode">'+(AREAFOCUS===a.id?esc(a.code):roomLink(a.id,a.code))+'</h4>'
     +'<div class="adogs" data-in-here="'+esc(a.id)+'">'
     +(who.length?who.map(function(sid){ return areaDogLine(CD._byId[sid],a.id,sid,date); }).join('')
-      :'<span class="mut" data-empty>Empty</span> <a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="add">Add a dog</a>')
+      :'<span class="mut" data-empty>Empty</span> <a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="add">Add</a>')
     +(chk.status==='over'?' <button type="button" class="pill no" data-over-move="'+esc(a.id)+'">over its limit</button>':'')
     +'</div>'
     +'<div class="astrip filt" data-strip="'+esc(a.id)+'">'
@@ -5934,7 +5933,7 @@ function pageAreas(){
         return '<option value="'+m+'"'+(cur===m?' selected':'')+'>'
           +(m==='free'?'free access — flap open':'limited — flap shut')+'</option>';}).join('')
     +'</select><span class="mut asave" data-area="'+a.id+'"></span>'+tempMarks(roomTempRead(a.id,who,date))
-    +'<span class="pill'+(chk.status==='over'?' no':'')+'" data-headcount="'+esc(a.id)+'">'+who.length+(max!=null?'/'+max:'')+(who.length===1&&max==null?' dog':' dogs')+'</span>'
+    +'<span class="pill'+(chk.status==='over'?' no':'')+'" data-headcount="'+esc(a.id)+'">'+who.length+(max!=null?'/'+max:'')+' '+dogWord(who.length===1&&max==null?1:2)+'</span>'
     +(a.m2ok==='NO'?'<span class="pill w">m² unconfirmed</span>':'')
     +'</div>'
     +'<details class="amore" data-more="'+esc(a.id)+'"'+(AREAFOCUS===a.id?' open':'')+'><summary>Details</summary>'
@@ -5972,7 +5971,7 @@ function otherPlacesHtml(cabins,date){ if(AREAFOCUS) return '';
  return '<section class="card" data-other-places><h3>Other places</h3><table class="oplaces"><thead><tr><th scope="col">Place</th><th scope="col">AM</th><th scope="col">PM</th><th scope="col"><span class="sr">Add reading</span></th></tr></thead><tbody>'
   +rest.map(function(a){ var dogs=BLDOccupancy.takesDogs(a,date,CD.req||[]), r=roomTempRead(a.id,[],date);
    var lim=r&&r.limit&&r.limit.lo!==null?'Limit '+r.limit.lo.toFixed(1)+'–'+r.limit.hi.toFixed(1)+' °C':(dogs&&r&&r.limit&&r.limit.source==='by age'?'Limit by age':'');
-   return '<tr data-other-place="'+esc(a.id)+'"><th scope="row"><h4>'+esc(a.code||a.id)+' <span class="mut" style="font-weight:400">'+(dogs?'day pen':'takes no dogs')+'</span></h4>'
+   return '<tr data-other-place="'+esc(a.id)+'"><th scope="row"><h4>'+esc(a.code||a.id)+' <span class="mut" style="font-weight:400">'+(dogs?'day pen':'takes no '+dogWord(2))+'</span></h4>'
     +(r&&r.lines.length?'':'<div class="mut" data-temp-none="'+esc(a.id)+'">No thermometer</div>')+(lim?'<div class="mut" data-temp-limit>'+lim+'</div>':'')+'</th>'
     +'<td data-op-am>'+cell(r,'am')+'</td><td data-op-pm>'+cell(r,'pm')+'</td>'
     +'<td><a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="temp">Add reading</a></td></tr>'; }).join('')
@@ -6000,12 +5999,12 @@ function findDog(q){ var date=CD._roundDate||todayISO(), msg=document.querySelec
  if(!t){ if(msg) msg.textContent=''; return; }
  var all=dogsInCabins(liveCabins(date),date), hit=all.filter(function(x){ return x.name.toLowerCase()===t; });
  if(!hit.length) hit=all.filter(function(x){ return x.name.toLowerCase().indexOf(t)>=0; });
- if(!hit.length){ if(msg) msg.textContent='No dog called “'+q.trim()+'” is in a cabin on '+dmyShort(date)+'.'; return; }
+ if(!hit.length){ if(msg) msg.textContent='None called “'+q.trim()+'” is in a cabin on '+dmyShort(date)+'.'; return; }
  var x=hit[0], card=document.getElementById('room-'+x.area.id); if(!card) return;
  card.classList.remove('hidden'); var g=card.closest('[data-find-group]'); if(g) g.classList.remove('hidden');
  card.classList.add('afound'); var row=card.querySelector('[data-adog="'+CSS.escape(x.id)+'"]'); if(row) row.classList.add('afound');
  card.scrollIntoView({block:'center'});
- if(msg) msg.textContent=x.name+' is in '+x.area.code+(hit.length>1?' ('+hit.length+' dogs match; the first is shown)':'')+'.'; }
+ if(msg) msg.textContent=x.name+' is in '+x.area.code+(hit.length>1?' ('+hit.length+' match; the first is shown)':'')+'.'; }
 document.addEventListener('change',function(e){ if(e.target&&e.target.matches&&e.target.matches('input[data-find-dog]')) findDog(e.target.value); });
 document.addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target&&e.target.matches&&e.target.matches('input[data-find-dog]')){ e.preventDefault(); findDog(e.target.value); } });
 /* the group headers stick under the top bar and, where they stick too, the view chips */
@@ -6396,7 +6395,7 @@ function tempState(min,max,band,spot,day){ var lo=parseFloat(min), hi=parseFloat
  if(window.BLDTempJudge){ var k=BLDTempJudge.judge({min:min,max:max,spot:spot},band,generalBand(day)||band,band.to!=null&&band.to<99999); return k==='spotcold'?'cold':k==='spothot'?'hot':k; }
  if(!isNaN(lo)&&lo<band.min) return 'cold'; if(!isNaN(hi)&&hi>band.max) return 'warm'; return 'ok'; }
 /* "1 dog" / "2 dogs" (OV11 14 Nov: never "1 dogs"). */
-function dogWord(n){ return n===1?'dog':'dogs'; }
+function dogWord(n){ return n===1?spW('common_name','animal').toLowerCase():spMany().toLowerCase(); }
 /* Why a dog is on the "not yet placed" card (OV11 14 Nov, Joy in 4.3): its latest occupancy row points at a place
    the round leaves out on this day. The reason comes from the need rows in force (room.no_dogs, room.no_overnight,
    room.in_use), never from room names. Tapping the name opens the same capacity-checked "place in" list as a move. */
@@ -6406,7 +6405,7 @@ function unplacedWhy(d,date){
  if(!a) return {from:'',text:''};
  var req=CD.req||[], code=a.code||a.id, why='';
  if(!BLDOccupancy.inUse(a,date,req)) why='not in use';
- else if(!BLDOccupancy.takesDogs(a,date,req)) why='no dogs';
+ else if(!BLDOccupancy.takesDogs(a,date,req)) why='no '+dogWord(2);
  else if(BLDOccupancy.takesOvernight&&!BLDOccupancy.takesOvernight(a,date,req)) why='day pen';
  return {from:aid,text:'in '+code+(why?' ('+why+')':'')};
 }
@@ -6432,7 +6431,7 @@ function roundTempHtml(aid,label,sel,date,k){
       return '<span class="sl">'+slot+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
-       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="No dogs in here: no reading needed">Empty</button>')+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
+       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>')+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
        +roundPhotoCtl(aid,slot,th,date,t); }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
@@ -6456,12 +6455,12 @@ function pageRound(){
  +'<span class="mut" id="rstat" role="status">'+(sinkOn()?roundSavedText(date):'')+'</span></div>';
  h+=sinkCard();
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>All present, no moves</button><span class="mut" data-pall-site-msg role="status"></span></div>';
- if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Dogs marked not here: give each a reason beside it, or one reason for all of them.</p>'
+ if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Marked not here: give each a reason beside it, or one reason for all of them.</p>'
   +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="One reason for every dog marked not here" placeholder="One reason for all not here">'
   +'<button type="button" class="btn" data-pwhy-apply>Use for all not here</button></div></div>';
  h+=keptReadings(date);   /* readings for the day: read from BLD-area_reading.csv (blue < 10, green 10-27, red > 27) */
  var unN=unplacedShown==='all'?unplaced.length:Math.min(unplaced.length, Math.max(40, unplacedShown));
- h+='<div class="card '+(unplaced.length?'acc2':'acc5')+'"><h4>'+(unplaced.length?unplaced.length+' '+dogWord(unplaced.length)+' not yet placed':'Every dog on the premises is placed')+'</h4>'
+ h+='<div class="card '+(unplaced.length?'acc2':'acc5')+'"><h4>'+(unplaced.length?unplaced.length+' '+dogWord(unplaced.length)+' not yet placed':'All on the premises are placed')+'</h4>'
   +(unplaced.length?'<div class="chips" style="margin-bottom:0">'+unplaced.slice(0,unN).map(function(d){ var w=unplacedWhy(d,date);
       return '<span class="drow">'+dogMoveChip(d,w.from,d.id)+(w.text?' <span class="mut">\u00b7 '+esc(w.text)+'</span>':'')+'</span>'; }).join(' ')+(unN<unplaced.length?' \u2026':'')+'</div><div data-move-host=""></div>'
     +(unN<unplaced.length?'<p class="mut">Showing '+unN+' of '+unplaced.length+'.</p><button type="button" class="cb" data-unshow="more">Show more</button> <button type="button" class="cb" data-unshow="all">Show all</button>':''):'')+'</div>';
@@ -6482,7 +6481,7 @@ function pageRound(){
       return '<option value="'+m+'"'+(acc===m?' selected':'')+'>'
         +(m==='free'?'free access \u2014 flap open':'limited \u2014 flap shut')+'</option>';}).join('')
    +'</select>'
-   +'<select class="radd" data-area="'+aid+'"><option value="">add a dog\u2026</option>'
+   +'<select class="radd" data-area="'+aid+'"><option value="">add\u2026</option>'
    +roundPickOptions(dogs,sel,placed,aid)
    +'</select>'
    +'<span class="mut rsave" data-area="'+aid+'">'+(flash&&flash.area===aid?saveHtml(flash.text):'')+'</span>'
