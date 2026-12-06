@@ -73,6 +73,22 @@ test('Jobs ask for the animal in the species word: a cat site says Tick a cat, a
   expect(got).toEqual(['Tick a cat.', 'Tick an animal.']);
 });
 
+test('Litters take the species group word with a right plural: litters for a dog row, clutches for a parrot row @live', async ({ page }) => {
+  await signedIn(page);
+  const got = await page.evaluate(() => {
+    const keepS = T['BLD-species.csv'], keepD = CD.dogs, out = [];
+    CD.dogs = [{ species: 'zz' }];
+    T['BLD-species.csv'] = [{ id: 'sp-zz', code: 'zz', common_name: 'Dog', group_of_young_word: 'litter' }]; out.push(spGs());
+    T['BLD-species.csv'] = [{ id: 'sp-zz', code: 'zz', common_name: 'Parrot', group_of_young_word: 'clutch' }]; out.push(spGs());
+    T['BLD-species.csv'] = keepS; CD.dogs = keepD;
+    return out;
+  });
+  expect(got).toEqual(['litters', 'clutches']);
+  const label = await page.evaluate(() => HubNav.VIEWS.litters.label);
+  await page.evaluate(() => go('litters', false));
+  await expect(page.locator('#main h2').first()).toHaveText(label);   // live: Litters
+});
+
 test('Main and Today use the species words: the here tile and the list button @live', async ({ page }) => {
   await signedIn(page);
   const many = await page.evaluate(() => spMany());
