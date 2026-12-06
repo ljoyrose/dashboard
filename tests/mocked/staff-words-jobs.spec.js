@@ -102,7 +102,7 @@ test('health check and report: with stored words they use them @regression', asy
   expect(await part2(page, { n: 'Wordx', p: 'wordys' })).toEqual({ btn: 'Check one wordx…', btnLabel: 'Check one wordx: health check', pickMsg: 'Pick a wordx.', selLabel: 'Wordx to check', selBlank: 'Pick a wordx', repLabel: 'Wordx', repBlank: 'Wordx (optional)' });
 });
 
-test('job screens: a save object without words still draws today\'s text, never a blank screen @regression', async ({ page }) => {
+test('job screens: a save object without words still draws the current text, never a blank screen @regression', async ({ page }) => {
   await setup(page, null, null, null);
   await page.goto('cdhub/staff/#m/jobs');
   await expect(page.locator('#screen')).toContainText('Due by dog, room or litter');
