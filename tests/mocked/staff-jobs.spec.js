@@ -651,7 +651,7 @@ test('Earlier, owner time choices: part of day, exact, not known and now each sa
   expect(Math.abs(Date.parse(f.happened_at) - Date.now())).toBeLessThan(5 * 60000);
 });
 
-test('Earlier, several days: a row per room per day, each judged and saved for its own day, each ticks', async ({ page }) => {
+test('Earlier, several days: a row per room per day, each judged and saved for its own day, each ticks @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/SITETAG2');
   const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
@@ -753,7 +753,7 @@ test('a job done today (not Earlier) offers no diary photo', async ({ page }) =>
 });
 
 // the owner 22 Nov 2026: a multi-dog job showed its ticks but no button to save them, so the card stayed "Due".
-test('a whole-site dog job: the Done N dogs button by the ticks saves the ticked dogs and the card says N of M dogs @regression', async ({ page }) => {
+test('a whole-site dog job: the Done N dogs button by the ticks saves the ticked dogs and the card says N of M dogs @regression @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/SITETAG2');
   const card = page.locator('[data-job="walk"]');
