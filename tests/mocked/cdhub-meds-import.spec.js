@@ -49,7 +49,7 @@ test("choose a CSV, see the counts, untick one, Import: new dispense rows with t
   const p = await choose(page, 'meds.csv', FILE);
   await expect(p.locator('[data-k="mip-name"]')).toHaveText('meds.csv');
   await expect(p.locator('[data-k="mip-cols"]')).toContainText('5 rows read');
-  await expect(p.locator('[data-k="mip-cols"]')).toContainText('date, dog microchip, dog, medicine, dose, route, given by');
+  await expect(p.locator('[data-k="mip-cols"]')).toContainText('date, microchip, name, medicine, dose, route, given by');
   await expect(p.locator('[data-k="mip-unmapped"]')).toContainText('Colour');
   await expect(p.locator('[data-mip-from]')).toHaveValue('2026-11-01');   // the file's own span
   await expect(p.locator('[data-mip-to]')).toHaveValue('2026-11-03');
@@ -58,7 +58,7 @@ test("choose a CSV, see the counts, untick one, Import: new dispense rows with t
   await expect(p.locator('[data-k="mip-look"]')).toHaveText('2');
   await expect(p.locator('.mip-row[data-n="2"]')).toContainText('Already on file');
   await expect(p.locator('.mip-row[data-n="2"] input[type=checkbox]')).not.toBeChecked();
-  await expect(p.locator('.mip-row[data-n="6"] [data-k="mip-why"]')).toContainText('No dog with microchip ending 0999');
+  await expect(p.locator('.mip-row[data-n="6"] [data-k="mip-why"]')).toContainText('No match for microchip ending 0999');
   await p.locator('.mip-row[data-n="4"] input[type=checkbox]').uncheck();
   await expect(p.locator('[data-mip-go]')).toHaveText('Import 1 dose');
   const small = await p.evaluate((el) => [...el.querySelectorAll('button, label.btn, .mip-row, input[type=date], select')].filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.textContent.trim().slice(0, 30)));

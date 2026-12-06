@@ -15,7 +15,7 @@
   'use strict';
   var GET = null, panel = null, S = null, CSS_ID = 'mip-css';
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var FIELD_WORDS = { given_on: 'date', dog: 'dog', chip: 'dog microchip', product: 'medicine', dose_volume: 'dose', route: 'route', batch: 'batch', batch_use_by: 'expiry',
+  var FIELD_WORDS = { given_on: 'date', dog: 'name', chip: 'microchip', product: 'medicine', dose_volume: 'dose', route: 'route', batch: 'batch', batch_use_by: 'expiry',
     prescriber: 'vet', reason: 'reason', given_by: 'given by', time: 'time', note: 'note' };
   // pdf.js, vendored (cdhub/vendor/pdfjs/<version>, Apache-2.0): loaded only when a PDF is chosen, never on the hub's first load
   var PDFJS = 'vendor/pdfjs/6.5.438/';
@@ -28,6 +28,9 @@
   function setContext(g) { GET = g; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function str(v) { return String(v == null ? '' : v).trim(); }
+  /* species words from the hub page (spW, spMany in index.html); a neutral word when they are missing */
+  function sp() { var o = (typeof root.spW === 'function' ? root.spW('common_name', 'animal') : 'animal').toLowerCase();
+    return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, One: o.charAt(0).toUpperCase() + o.slice(1), many: (typeof root.spMany === 'function' ? root.spMany() : 'Animals').toLowerCase() }; }
   function dm(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? Number(m[3]) + ' ' + MON[+m[2] - 1] : ''; }
   function lib() {
     if (root.BLDMedsImport) return Promise.resolve(root.BLDMedsImport);
@@ -163,7 +166,7 @@
       return { n: r.n, cells: cells };
     });
   }
-  var DOG_WHY = /^(No dog|More than one dog)/;
+  var DOG_WHY = /^(No match|More than one)/;   /* meds-import.js: no single record matched */
   function refresh() {
     var m = mapping(), dogs = {}, items;
     (ctx().dogs || []).forEach(function (d) { dogs[d.id] = d; });
@@ -194,7 +197,7 @@
     var h = '<div class="mip-in" role="dialog" aria-modal="true" aria-labelledby="mipT"><div class="mip-h"><button type="button" class="btn" data-mip-close aria-label="Close">×</button><h2 id="mipT">Import medicines</h2></div><div class="mip-b">';
     var choose = '<label class="btn">' + (S.parsed || S.pdf ? 'Choose another file' : 'Choose a file (CSV or PDF)') + '<input type="file" class="sr" data-mip-file accept=".csv,text/csv,application/pdf,.pdf"></label>';
     if (!S.parsed) {
-      h += '<div class="mip-box"><span class="mip-sub">A CSV with one dose a row (date, dog by name or microchip, medicine and dose; route, batch, expiry, vet, given by and time when you have them), or a vet PDF with its text. Nothing is saved until you press Import.</span>' + choose
+      h += '<div class="mip-box"><span class="mip-sub">A CSV with one dose a row (date, name or microchip, medicine and dose; route, batch, expiry, vet, given by and time when you have them), or a vet PDF with its text. Nothing is saved until you press Import.</span>' + choose
         + (S.msg ? '<p class="mip-msg" role="status" data-mip-msg>' + esc(S.msg) + '</p>' : '') + '</div>';
       if (S.scan) h += scanHtml();
     } else {
@@ -203,7 +206,7 @@
       var newTicked = S.items.filter(function (i) { return i.status === 'new' && i.ticked; }).length;
       var matched = Object.keys(m.map).filter(function (k) { return m.map[k] < S.parsed.headers.length; }).map(function (k) { return FIELD_WORDS[k] || k; });
       h += '<div class="mip-box"><b data-k="mip-name">' + esc(S.name) + '</b><span class="mip-sub" data-k="mip-cols">' + (S.pdf
-          ? 'PDF · ' + S.pdfLines + ' line' + (S.pdfLines === 1 ? '' : 's') + ' read · ' + S.parsed.rows.length + ' possible dose' + (S.parsed.rows.length === 1 ? '' : 's') + ' found' + (S.pdfDog ? ' · dog: ' + esc(S.pdfDog.name) : ' · pick the dog on each row')
+          ? 'PDF · ' + S.pdfLines + ' line' + (S.pdfLines === 1 ? '' : 's') + ' read · ' + S.parsed.rows.length + ' possible dose' + (S.parsed.rows.length === 1 ? '' : 's') + ' found' + (S.pdfDog ? ' · ' + sp().one + ': ' + esc(S.pdfDog.name) : ' · pick the dog on each row')
           : 'CSV · ' + S.parsed.rows.length + ' row' + (S.parsed.rows.length === 1 ? '' : 's') + ' read · columns matched: ' + esc(matched.join(', ') || 'none')) + '</span>'
         + (!S.pdf && m.unmapped.length ? '<div class="mip-map" data-k="mip-unmapped"><span class="mip-sub">Not matched (pick what each holds, or leave it out):</span>' + m.unmapped.map(function (u) {
           return '<label>' + esc(u.h || 'column ' + (u.i + 1)) + '<select data-mip-map="' + u.i + '"><option value="">Leave it out</option>' + Object.keys(FIELD_WORDS).filter(function (f) { return m.map[f] == null; }).map(function (f) { return '<option value="' + f + '">' + esc(FIELD_WORDS[f]) + '</option>'; }).join('') + '</select></label>';
@@ -232,10 +235,10 @@
       var fixes = '';
       if (needs(it, /^(No date|Date )/)) fixes += '<label class="mip-date">Date for row ' + it.n + '<input type="date" data-mip-fix="date" data-n="' + it.n + '" max="' + esc(today()) + '" value="' + esc((S.fix[it.n] || {}).date || '') + '"></label>';
       if (needs(it, /^No dose/)) fixes += '<label class="mip-date">Dose for row ' + it.n + '<input type="text" data-mip-fix="dose" data-n="' + it.n + '" value="' + esc((S.fix[it.n] || {}).dose || '') + '" placeholder="e.g. 1 tablet"></label>';
-      if (needs(it, DOG_WHY)) fixes += '<label class="mip-date">Dog for row ' + it.n + '<select data-mip-fix="dog" data-n="' + it.n + '"><option value="">Pick a dog</option>' + dogs.map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.name || d.id) + '</option>'; }).join('') + '</select></label>';
+      if (needs(it, DOG_WHY)) fixes += '<label class="mip-date">' + sp().One + ' for row ' + it.n + '<select data-mip-fix="dog" data-n="' + it.n + '"><option value="">Pick ' + sp().a + '</option>' + dogs.map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.name || d.id) + '</option>'; }).join('') + '</select></label>';
       return '<div class="mip-row" data-status="problem" data-n="' + it.n + '">' + box + '<span class="mip-t"><b>Row ' + it.n + (f.product ? ' · ' + esc(f.product) : '') + '</b><span class="mip-warn" data-k="mip-why">' + esc(it.reasons.join('. ')) + '. Fix it here or leave it out.</span>' + fixes + warn + '</span></div>';
     }
-    var sub = it.status === 'on_file' ? 'Already on file (same dog, day and medicine). Tick to add it anyway.' : it.status === 'out_of_range' ? it.reasons.join('. ') + '.' : detail;
+    var sub = it.status === 'on_file' ? 'Already on file (same ' + sp().one + ', day and medicine). Tick to add it anyway.' : it.status === 'out_of_range' ? it.reasons.join('. ') + '.' : detail;
     return '<label class="mip-row" data-status="' + it.status + '" data-n="' + it.n + '">' + box + '<span class="mip-t"><b>' + esc(head) + '</b><span class="mip-sub">' + esc(sub) + '</span>' + warn + '</span></label>';
   }
 
@@ -248,7 +251,7 @@
       .sort(function (a, b) { return String(b.given_on || '').localeCompare(String(a.given_on || '')); }).slice(0, 200);
     return '<div class="mip-box" data-k="mip-scan"><b>Keep it as proof on a dose</b>'
       + '<label class="mip-date">Dose <select data-mip-scan-dose><option value="">Choose a dose</option>' + list.map(function (r) {
-        return '<option value="' + esc(r.id) + '" data-date="' + esc(String(r.given_on || '').slice(0, 10)) + '">' + esc([names[r.subject_id] || 'Dog', String(r.given_on || '').slice(0, 10), r.product].filter(Boolean).join(' · ')) + '</option>'; }).join('') + '</select></label>'
+        return '<option value="' + esc(r.id) + '" data-date="' + esc(String(r.given_on || '').slice(0, 10)) + '">' + esc([names[r.subject_id] || sp().One, String(r.given_on || '').slice(0, 10), r.product].filter(Boolean).join(' · ')) + '</option>'; }).join('') + '</select></label>'
       + '<div class="mip-acts"><button type="button" class="btn" data-mip-scan-keep>Keep as proof</button><button type="button" class="btn" data-mip-close>Stop</button></div></div>';
   }
   function keepScan() {

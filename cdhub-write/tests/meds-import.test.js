@@ -65,10 +65,10 @@ test('dogs: by microchip first, then the exact stored name in any case; never a 
     '2026-03-05,,,Pretend,1\n');
   assert.deepEqual(items.map((i) => [i.status, i.subject_id]), [['new', 'sub-a'], ['new', 'sub-a'], ['new', 'sub-b'], ['problem', ''], ['problem', ''], ['problem', ''], ['problem', '']]);
   assert.deepEqual(items[1].warnings, ["The microchip is Dog A's, not Dog B"]);
-  assert.deepEqual(items[3].reasons, ['No dog called Dog Bee']);
-  assert.deepEqual(items[4].reasons, ['No dog with microchip ending 0042']);
-  assert.deepEqual(items[5].reasons, ['More than one dog is called TWIN; add the microchip']);
-  assert.deepEqual(items[6].reasons, ['No dog (name or microchip)']);
+  assert.deepEqual(items[3].reasons, ['No match for the name Dog Bee']);
+  assert.deepEqual(items[4].reasons, ['No match for microchip ending 0042']);
+  assert.deepEqual(items[5].reasons, ['More than one is called TWIN; add the microchip']);
+  assert.deepEqual(items[6].reasons, ['No match: no name or microchip']);
 });
 
 test('an imported row never overwrites or corrects an existing dose @regression', () => {

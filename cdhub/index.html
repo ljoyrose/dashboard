@@ -2246,9 +2246,9 @@ function spRow(id){ var a=T['BLD-species.csv']||[], l=String(id||'').toLowerCase
 function spSite(){ var n={},b='',m=0; (CD.dogs||[]).forEach(function(d){ var k=d.species; if(k&&(n[k]=(n[k]||0)+1)>m){ m=n[k]; b=k; } }); return b; }
 function spW(f,dflt,id){ var r=spRow(id||spSite()), k=r&&'species.'+r.id+'.'+f, d=todayISO(), o=null;
  (k?T['BLD-breeding_rule.csv']||[]:[]).forEach(function(x){ var a=x.effective_from||''; if(x.rule_key===k&&a&&a<=d&&!(x.to_date&&x.to_date<d)&&(!o||a>=o.effective_from)) o=x; });   /* a word, so not breedRule (numbers only) */
- return String(o&&o.value||r&&r[f]||'').trim()||dflt; }
+ return String(o&&o.value||r&&r[f]||'').trim()||(!r&&f==='common_name'&&spSite())||dflt; }
 function spT(s){ return String(s).replace(/\{(\w)\}/g,function(x,k){ return {f:spW('adult_female_word','female'),g:spW('group_of_young_word','birth group'),B:capFirst(spW('birth_event_word','birth'))}[k]; }); }   /* {f} female, {g} litter, {B} Whelping */
-function spMany(){ var n=spW('common_name',spRow(spSite())?'':spSite()); return spW('plural_word',n?capFirst(n)+'s':'Animals'); }   /* no row: the records' own word (dog) */
+function spMany(){ var n=spW('common_name',''); return spW('plural_word',n?capFirst(n)+'s':'Animals'); }
 function addMonths(iso,n){ var y=+iso.slice(0,4), m=+iso.slice(5,7)-1+n, d=+iso.slice(8,10);
  y+=Math.floor(m/12); m=((m%12)+12)%12; var last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
  return y+'-'+('0'+(m+1)).slice(-2)+'-'+('0'+Math.min(d,last)).slice(-2); }
@@ -8460,7 +8460,7 @@ function medsMake(R){ var period=(document.getElementById('medsPeriod')||{}).val
  return {ym:ym,lines:lines,head:{kennel:kennel,month:ym,printed:printed,named:named}}; }
 /* The register on screen (no dead ends, 1 Dec 2026): one line per dose, the dog opens its card; an empty period says where to add one. */
 function medsListHtml(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
- if(!x.lines.length) return '<p class="mut" data-meds-empty>No medicines recorded '+(x.period==='year'?'in '+esc(x.year):'this month')+'. A dose is added on the dog\u2019s card.</p><p><a class="cb" href="#/dogs">Open Dogs</a></p>';
+ if(!x.lines.length) return '<p class="mut" data-meds-empty>No medicines recorded '+(x.period==='year'?'in '+esc(x.year):'this month')+'. A dose is added on each card.</p><p><a class="cb" href="#/dogs">Open '+esc(spMany())+'</a></p>';
  return '<ul class="ctl" data-meds-lines>'+x.lines.map(function(l){ var d=(CD._byId||{})[l.sid];
   return '<li data-meds-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time&&!l.noTime?' '+esc(l.time):'')+'</b> '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-meds-dog>'+c(l,'dog')+'</a>':c(l,'dog'))
    +' \u2014 '+c(l,'product')+', '+c(l,'dose')+(l.given_by?' <span class="mut">by '+esc(l.given_by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
