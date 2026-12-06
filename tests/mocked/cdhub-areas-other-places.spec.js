@@ -4,6 +4,7 @@ const { test, expect, HUBS } = require('../fixtures/job34/load');
 
 test('a corridor shows under Other places on the Areas page with its temperature line, also in print @regression @live', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => LOAD.later === 'ok');   // the later reads rebuild CD.areas: add the corridor after them
   await page.evaluate(() => {
     const t = todayISO();
     CD.areas = CD.areas.concat([{ id: 'area-c', code: 'Corridor 1', cabin: 'Corridor 1', group_sort: '9' }]);
