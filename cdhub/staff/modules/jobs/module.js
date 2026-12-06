@@ -85,7 +85,8 @@
 
   function open(host, c) {
     var h = c.h, tag = c.params.tag, how = tag ? 'scanned' : 'tapped';
-    var sp1 = String(c.save.w('n', 'dog')).toLowerCase(), spN = String(c.save.w('p', sp1 + 's')).toLowerCase(), spG = String(c.save.w('g', 'litter')).toLowerCase();
+    var spW = c.save && c.save.w ? c.save.w : function (k, d) { return d; };
+    var sp1 = String(spW('n', 'dog')).toLowerCase(), spN = String(spW('p', sp1 + 's')).toLowerCase(), spG = String(spW('g', 'litter')).toLowerCase();
     var spCap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); }, spGs = spG + (/(s|x|z|ch|sh)$/.test(spG) ? 'es' : 's');
     function moves() { c.go('mv/' + tag); }
     host.textContent = 'Loading...';
@@ -488,7 +489,7 @@
           state.dogIds = dogs.map(function (x) { return x.id; });
           if (site) { panel.insertBefore(roomList, panel.firstChild); roomList = null; }
         }
-        /* a multi-dog job had no button by its ticks, so the ticked dogs were never saved. "Done: N dogs" saves them. */
+        /* "Done: N" saves the ticked ones. */
         if (state.ticks && state.ticks.length > 1) {
           var tickBtn = h('button', { class: 'btn job-ticks-done', type: 'button', 'data-ticks-done': '1', onclick: function () { send(job, t, done, inputs, panelMsg, state); } });
           var count = function () { var n = state.ticks.filter(function (x) { return x.checked; }).length; tickBtn.textContent = 'Done: ' + n + ' ' + (n === 1 ? sp1 : spN); tickBtn.disabled = !n; };
