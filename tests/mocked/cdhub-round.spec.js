@@ -248,7 +248,7 @@ test.describe('The Round: recording a reading', () => {
 });
 
 test.describe('The Round: the buttons under the list', () => {
-  test('Add earlier reading: a past morning lists that day\'s rooms; OK ticks, FAIL does not; today is turned away', async ({ page }) => {
+  test('Add earlier reading: a past morning lists that day\'s rooms; OK ticks, FAIL does not; today is turned away @live', async ({ page }) => {
     const { script } = await round(page);
     await page.getByRole('button', { name: EARLIER }).click();
     await expect(page.getByRole('heading', { name: /earlier reading/i })).toBeVisible();
