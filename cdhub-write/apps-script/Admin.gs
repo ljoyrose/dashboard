@@ -265,6 +265,7 @@ function adminSaveWarmup() {
     try { if (store_findOne_(title)) out.files = (out.files || 0) + 1; } catch (e) { out.failed++; }
   });
   } finally { FIND_FULL_CHECK_ = false; }
+  out.words = wordsRefresh_(tenant) ? 1 : 0;   // STAFF WORDS: kept for every read (Read.gs)
   out.ms = Date.now() - t0;
   if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));
   var kept = {}; Object.keys(out).forEach(function (k) { if (k !== 'missing_names') kept[k] = out[k]; });

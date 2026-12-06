@@ -283,6 +283,9 @@ function sinkPrefetch_(spec, req, nowMs) {
 }
 
 /** Main entry for a save. Returns a result object or throws err_. */
+/** A breeding_rule row that sets a species word (species.<id>.<column>): only these refresh the staff words. */
+function wordsRule_(f) { return /^species\./.test(String((f && f.rule_key) || '')); }
+
 function sinkHandle_(req) {
   var now = new Date(), nowMs = now.getTime();
   if (!saveEnabled_()) throw err_('SAVE_OFF', 'Saving is switched off.');
@@ -319,6 +322,7 @@ function sinkHandle_(req) {
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
   if (SAVE_TIMING_) SAVE_TIMING_.table = spec.key;
   if (spec.key === 'occupancy') tempYoungestForget_(todayLondon_(now));   // a room move: the next reading counts the rooms' dogs again
+  if (spec.key === 'breeding_rule' && wordsRule_(req.fields)) wordsRefresh_(prop_(BLD.PROP.TENANT_ID), now);   // STAFF WORDS (rare saves only)
   return result;
 }
 
@@ -486,6 +490,7 @@ function sinkHandleMany_(req, now, nowMs) {
     else { var b = JSON.parse(JSON.stringify(o || { ok: false, code: 'BAD_REQUEST', message: 'The entry had no valid reference.' })); b.request_id = rid; out[k] = b; }
   });
   if (todo.some(function (i) { return items[i] && items[i].table === 'occupancy'; })) tempYoungestForget_(todayLondon_(now));   // room moves: count again
+  if (todo.some(function (i) { return items[i] && items[i].table === 'breeding_rule' && wordsRule_(items[i].fields); })) wordsRefresh_(prop_(BLD.PROP.TENANT_ID), now);   // STAFF WORDS
   // 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many' and no write, so nobody could tell which table or how
   // long the one append took): the list keeps table 'add_many' and also names the tables its items went to.
   if (SAVE_TIMING_) { SAVE_TIMING_.table = 'add_many'; SAVE_TIMING_.items = items.length; if (manyTables.length) SAVE_TIMING_.item_tables = manyTables.join(','); }
