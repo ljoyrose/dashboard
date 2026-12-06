@@ -1,7 +1,5 @@
 /*!
- * Jobs: the buttons after a scan, and today's whole-site list. Every job is a BLD-check_type row the owner entered:
- * nothing here names a job or a place. A scan only opens this screen; it says nothing about who was there.
- * Until the rows, the list or the saving are switched on, a scan goes on to Move dogs exactly as before.
+ * Jobs after a scan, and today's whole-site list. Every job is an owner's BLD-check_type row; nothing here names one.
  */
 (function () {
   'use strict';
@@ -274,7 +272,7 @@
       function byLine(job) { var b = job.reset_by && byKey[job.reset_by]; return b && job.status === 'ok' ? ' · ' + b.label : ''; }
       function say(text, kind) { status.className = 'msg ' + (kind || ''); status.textContent = text; }
 
-      /* every tap shows something on the card: Saving..., then a tick or a plain red line (the owner, 13 Nov) */
+      /* every tap shows something on the card: Saving..., then a tick or a plain red line */
       function send(job, t, outcome, inputs, panelMsg, state, noteFor) {
         try { sendNow(job, t, outcome, inputs, panelMsg, state, noteFor); }
         catch (e) { BLDDone.fail(state.card, 'Not saved. Something went wrong on this screen; try again.'); if (window.console) console.error(e); }
@@ -583,16 +581,16 @@
           } };
       }
       function oneDogCheck(dogIds) {
-        var sel = h('select', { class: 'inp', 'aria-label': 'Dog to check', 'data-hc-dog': '1' }, [h('option', { value: '', text: 'Pick a dog' })]
+        var sel = h('select', { class: 'inp', 'aria-label': spCap(sp1) + ' to check', 'data-hc-dog': '1' }, [h('option', { value: '', text: 'Pick a ' + sp1 })]
           .concat(dogIds.map(function (id) { return h('option', { value: id, text: labelOf[id] || id }); })));
         var msg = h('p', { class: 'msg', role: 'status' });
         var go = h('button', { class: 'btn', type: 'button', text: 'Open the check', onclick: function () {
-          if (!sel.value) { msg.textContent = 'Pick a dog.'; return; }
+          if (!sel.value) { msg.textContent = 'Pick a ' + sp1 + '.'; return; }
           msg.textContent = '';
           healthPanel().then(function (UI) { UI.setContext(healthCtx); return UI.open({ dogId: sel.value }); }, function () { msg.textContent = 'The check could not load. Try again.'; });
         } });
         var box = h('div', { class: 'job-panel', hidden: true, 'data-hc-pick': '1' }, [sel, go, msg]);
-        return [h('button', { class: 'job-prob', type: 'button', text: 'Check one dog\u2026', 'aria-label': 'Check one dog: health check', onclick: function () { box.hidden = !box.hidden; } }), box];
+        return [h('button', { class: 'job-prob', type: 'button', text: 'Check one ' + sp1 + '\u2026', 'aria-label': 'Check one ' + sp1 + ': health check', onclick: function () { box.hidden = !box.hidden; } }), box];
       }
       /* one dog in a tick list: a dog with a line today shows a tick and the time */
       function dogRow(box, label, line) {
@@ -630,10 +628,10 @@
           var dogs = target.subject_id ? here.filter(function (x) { return x.id === target.subject_id; }) : target.area_id ? here.filter(function (x) { return x.areaId === target.area_id; }) : here;
           var list2 = dogs.map(function (x) { return { id: x.id, area_id: x.areaId }; });
           if (BLDDue.perDogSite(t)) list2 = BLDDue.dogsFor(t, { dogs: list2 });
-          return list2.map(function (x) { return { label: nameOf[x.id] || 'Dog', dog: x.id, fields: BLDDue.perDogRoom(t) ? { area_id: x.area_id } : {} }; });
+          return list2.map(function (x) { return { label: nameOf[x.id] || spCap(sp1), dog: x.id, fields: BLDDue.perDogRoom(t) ? { area_id: x.area_id } : {} }; });
         }
         if (t.target === 'dog' && !target.subject_id) {
-          return here.filter(function (x) { return site || x.areaId === target.area_id; }).map(function (x) { return { label: nameOf[x.id] || x.label || 'Dog', fields: { subject_id: x.id } }; });
+          return here.filter(function (x) { return site || x.areaId === target.area_id; }).map(function (x) { return { label: nameOf[x.id] || x.label || spCap(sp1), fields: { subject_id: x.id } }; });
         }
         if (t.target === 'area' && !target.area_id) {
           return (on.areas || []).filter(function (a) { return BLDDue.forTarget([t], [], { area_id: a.id }, day).length; })
@@ -746,8 +744,7 @@
         ]);
       }
 
-      /* MEDICINES DUE (owner 1 Dec 2026; OVERSEER 13: "a course without due doses showing where staff work is only half the
-         feature"). A course is a plan (med_course); each planned dose for a dog here that has no record yet shows as a card
+      /* MEDICINES DUE. A course is a plan (med_course); each planned dose for a dog here that has no record yet shows as a card
          with Given and Not given (a reason). Given after the owner's missed time saves as late. One dispense row per tap,
          with the course and the slot. Needs read access to med_course and dispense; with none, nothing shows. */
       var MED_WHY = ['Dog refused', 'Dog was sick', 'Vet said skip', 'None left', 'Dog not on site'];
@@ -774,7 +771,7 @@
       function medCard(m) {
         var card = h('div', { class: 'card job s-' + (m.s.st === 'missed' ? 'late' : 'due'), 'data-med-slot': m.root + '|' + m.s.at, 'data-dog': m.dog });
         var msg = h('div', { class: 'msg', role: 'status' });
-        var name = labelOf[m.dog] || ((d.subjects.filter(function (x) { return x.id === m.dog; })[0]) || {}).label || 'Dog';
+        var name = labelOf[m.dog] || ((d.subjects.filter(function (x) { return x.id === m.dog; })[0]) || {}).label || spCap(sp1);
         function save(outcome, why, btn) {
           var f = { subject_id: m.dog, given_on: today, product: m.c.product, dose_volume: m.c.dose_volume, route: String(m.c.route || '').toLowerCase(), source: 'staff phone',
             course_id: m.root, planned_at: m.s.at, outcome: outcome };
@@ -791,7 +788,7 @@
         }
         var given = h('button', { class: 'btn', type: 'button', text: 'Given', 'aria-label': 'Given: ' + m.c.product + ' for ' + name + ' ' + m.s.at.slice(11) });
         given.onclick = function () { save(m.s.st === 'missed' ? 'late' : 'given', '', given); };
-        var whySel = h('select', { 'aria-label': 'Why not given' }, [h('option', { value: '', text: 'Why not given?' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: w }); })));
+        var whySel = h('select', { 'aria-label': 'Why not given' }, [h('option', { value: '', text: 'Why not given?' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: w.replace(/^Dog\b/, spCap(sp1)) }); })));
         var notBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Save not given' });
         var notBox = h('div', { class: 'job-panel', hidden: true }, [whySel, notBtn]);
         notBtn.onclick = function () { if (!whySel.value) { BLDDone.fail(card, 'Pick why it was not given.'); return; } save('not_given', whySel.value, notBtn); };
@@ -990,7 +987,7 @@
         s.value = value || '';
         return s;
       }
-      var dog = select('Dog', 'Dog (optional)', d.subjects.map(function (x) { return [x.id, x.label]; }), was.subject_id);
+      var rw = String(c.save.w('n', 'dog')).toLowerCase(), RW = rw.charAt(0).toUpperCase() + rw.slice(1), dog = select(RW, RW + ' (optional)', d.subjects.map(function (x) { return [x.id, x.label]; }), was.subject_id);
       var room = select('Room', 'Room (optional)', d.areas.map(function (x) { return [x.id, x.label]; }), was.area_id);
       var kind = kinds.length > 1 ? select('Kind', 'Kind', kinds.map(function (t) { return [t.id, t.label]; }), type.id) : null;
       if (kind) kind.firstChild.disabled = true;

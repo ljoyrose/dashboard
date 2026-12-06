@@ -74,3 +74,30 @@ test('job screens: with stored words only the animal words change @regression', 
   expect(worded.site).toBe(swap(plain.site));
   expect(worded.room + worded.site).not.toMatch(/\b(dogs?|litters?)\b/i);
 });
+
+async function part2(page, words) {
+  const job = J('health_check_all', 'Health check: all', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+  await setup(page, { check_type: TYPES.concat([job]) }, null, words);
+  const out = {};
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="health_check_all"]');
+  const btn = card.locator('button.job-prob').filter({ hasText: /^Check one / });
+  out.btn = await btn.innerText(); out.btnLabel = await btn.getAttribute('aria-label');
+  await btn.click();
+  await card.locator('[data-hc-pick] button').click();
+  out.pickMsg = await card.locator('[data-hc-pick] .msg').innerText();
+  const sel = card.locator('[data-hc-dog]');
+  out.selLabel = await sel.getAttribute('aria-label'); out.selBlank = await sel.locator('option').first().innerText();
+  await page.goto('cdhub/staff/#m/report');
+  const rep = page.locator('select.inp').filter({ has: page.locator('option', { hasText: /\(optional\)$/ }) }).first();
+  out.repLabel = await rep.getAttribute('aria-label'); out.repBlank = await rep.locator('option').first().innerText();
+  return out;
+}
+
+test('health check and report: with no words they read exactly as today @regression @live', async ({ page }) => {
+  expect(await part2(page, null)).toEqual({ btn: 'Check one dog…', btnLabel: 'Check one dog: health check', pickMsg: 'Pick a dog.', selLabel: 'Dog to check', selBlank: 'Pick a dog', repLabel: 'Dog', repBlank: 'Dog (optional)' });
+});
+
+test('health check and report: with stored words they use them @regression', async ({ page }) => {
+  expect(await part2(page, { n: 'Wordx', p: 'wordys' })).toEqual({ btn: 'Check one wordx…', btnLabel: 'Check one wordx: health check', pickMsg: 'Pick a wordx.', selLabel: 'Wordx to check', selBlank: 'Pick a wordx', repLabel: 'Wordx', repBlank: 'Wordx (optional)' });
+});
