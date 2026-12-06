@@ -32,7 +32,7 @@ test.describe('CD Hub: Compliance urgent warnings', () => {
     await expect(li.locator('.urg')).toContainText('Urgent');
     await expect(li.locator('.urg > svg use')).toHaveAttribute('href', '#i-building-cottage');
     await expect(li.locator('.urg-ring > i')).toHaveCount(1);
-    await expect(li).toContainText('Room A is closed but has a dog in it');
+    await expect(li).toContainText('Room A is closed but in use');
     await expect(page.locator('#compUrgent summary .cnt')).toHaveText('1');
     await expect(page.locator('#compUrgent')).toContainText('never stops anyone working');
   });
@@ -42,7 +42,7 @@ test.describe('CD Hub: Compliance urgent warnings', () => {
     rooms(guard.world, ['o1,t,sub-x1,ar-iso,,2026-02-01,,Breeding Bitch,', 'o2,t,sub-x2,ar-a,,2026-01-01,,Breeding Bitch,', 'o0,t,sub-x1,ar-a,,2026-01-01,,Breeding Bitch,']);
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
-    await expect(page.locator('#urgList > li[data-k="closed"]')).toContainText('Room A is closed but has a dog in it');
+    await expect(page.locator('#urgList > li[data-k="closed"]')).toContainText('Room A is closed but in use');
   });
 
   // A move row leaves classification blank (it is the licence label, not a location): the dog keeps its label and stays on site.
@@ -52,7 +52,7 @@ test.describe('CD Hub: Compliance urgent warnings', () => {
     await page.evaluate(() => { location.hash = '#/today'; });
     await expect(page.locator('#onSiteCard a.big')).toHaveText('2');
     await tab(page, 'compliance');
-    await expect(page.locator('#urgList > li[data-k="closed"]')).toContainText('Room A is closed but has a dog in it');
+    await expect(page.locator('#urgList > li[data-k="closed"]')).toContainText('Room A is closed but in use');
   });
 
   test('nothing urgent: says so', async ({ page, guard }) => {

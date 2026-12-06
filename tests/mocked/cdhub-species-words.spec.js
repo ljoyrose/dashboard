@@ -1,0 +1,45 @@
+// Cross-species words (the owner, 4 Dec 2026): the hub's own words come from the species row, an owner's dated row wins,
+// and with no row a neutral word shows. Invented rows only.
+const { test, expect } = require('../support/test');
+const { openView } = require('../support/tabs');
+
+async function signedIn(page) {
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.waitForFunction(() => typeof spW === 'function' && typeof LOAD !== 'undefined' && LOAD.state === 'ok');
+}
+
+test('Species words come from the species row, an owner dated row wins, and no row gives neutral words @regression', async ({ page }) => {
+  await signedIn(page);
+  const got = await page.evaluate(() => {
+    const out = {}, keepS = T['BLD-species.csv'], keepR = T['BLD-breeding_rule.csv'], keepD = CD.dogs;
+    out.noRow = spMany();   // no species table: the records' own word
+    T['BLD-species.csv'] = [{ id: 'sp-dog', code: 'dog', common_name: 'Dog', young_word: 'puppy', group_of_young_word: 'litter', adult_female_word: 'bitch', adult_male_word: 'stud' }];
+    out.many = spMany(); out.female = spW('adult_female_word', 'female'); out.nav = HubNav.VIEWS.dogs.label;
+    T['BLD-species.csv'] = [{ id: 'sp-zz', code: 'zz', common_name: 'Cat', young_word: 'kitten', group_of_young_word: 'litter', adult_female_word: 'queen', adult_male_word: 'tom' },
+      { id: 'sp-zy', code: 'zy', common_name: 'Horse', young_word: 'foal', group_of_young_word: '', adult_female_word: 'mare' }];
+    CD.dogs = [{ species: 'zz' }, { species: 'zz' }, { species: 'zy' }];
+    out.catMany = spMany(); out.catFemale = spW('adult_female_word', 'female'); out.horseYoung = spW('young_word', 'young', 'zy');
+    out.horseGroup = spW('group_of_young_word', 'birth group', 'zy');
+    T['BLD-breeding_rule.csv'] = (keepR || []).concat([{ rule_key: 'species.sp-zz.young_word', value: 'kit', effective_from: '2020-01-01' },
+      { rule_key: 'species.sp-zz.young_word', value: 'later', effective_from: '2099-01-01' }]);
+    out.owner = spW('young_word', 'young');
+    T['BLD-species.csv'] = []; CD.dogs = [];
+    out.none = [spMany(), spW('adult_female_word', 'female'), spT('Most {g}s per {f}')];
+    T['BLD-species.csv'] = keepS; T['BLD-breeding_rule.csv'] = keepR; CD.dogs = keepD;
+    return out;
+  });
+  expect(got).toEqual({ noRow: 'Dogs', many: 'Dogs', female: 'bitch', nav: 'Dogs', catMany: 'Cats', catFemale: 'queen', horseYoung: 'foal',
+    horseGroup: 'birth group', owner: 'kit', none: ['Animals', 'female', 'Most birth groups per female'] });
+});
+
+test('Compliance names its breeding rules in the species words @live', async ({ page }) => {
+  await signedIn(page);
+  await openView(page, 'compliance');
+  const w = await page.evaluate(() => ({ f: spW('adult_female_word', 'female'), g: spW('group_of_young_word', 'birth group'), b: capFirst(spW('birth_event_word', 'birth')) }));
+  const opts = page.locator('#brKey option');
+  await expect(opts.filter({ hasText: 'Youngest age a ' + w.f + ' can be mated' })).toHaveCount(1);   // live: bitch
+  await expect(opts.filter({ hasText: 'Most ' + w.g + 's per ' + w.f + ' (' + w.g + 's)' })).toHaveCount(1);
+  await expect(opts.filter({ hasText: w.b + ' window opens' })).toHaveCount(1);
+  await expect(opts.filter({ hasText: '{' })).toHaveCount(0);
+});
