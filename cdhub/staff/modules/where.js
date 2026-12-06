@@ -12,7 +12,7 @@ StaffPage.register({ id: 'where', title: 'Where', icon: StaffPage.ctx.icons.dogs
   });
 } });
 
-/* Find a dog ("otherwise can't find them easily"). Typing shows only the dogs whose name holds the text,
+/* Find a dog. Typing shows only the dogs whose name holds the text,
    any case, anywhere in the name, each with its room as before. Clear shows them all again. Only hides cards on this
    phone: nothing is saved or read. While a search is on, "All the rest unmoved" is hidden, because it confirms every dog,
    including the ones the search hides; it comes back when the search is cleared. */
@@ -41,8 +41,7 @@ function findDog(host, c) {
   clearBtn.addEventListener('click', function () { input.value = ''; run(); input.focus(); });
 }
 
-/* Only sleeping rooms are offered ("only the rooms on the new cabin list ... not play areas or fields or
-   corridors"): a room is offered when it has room-limit rows (BLD-area_capacity) in force today. Read from rows, no list here.
+/* Only sleeping rooms are offered: a room is offered when it has room-limit rows (BLD-area_capacity) in force today. Read from rows, no list here.
    If the limits cannot be read, every room that takes dogs is offered, rather than none. */
 function sleepingRooms(areas, cap, today) {
   if (!cap || !cap.ok || !cap.rows || !cap.rows.length || typeof BLDCapacity === 'undefined') return areas;
@@ -51,7 +50,7 @@ function sleepingRooms(areas, cap, today) {
   return areas.filter(function (a) { return has[a.id]; });
 }
 
-/* Find an area ("Where" both ways). Pick a room: it lists the dogs in it today, each with chip and
+/* Find an area. Pick a room: it lists the dogs in it today, each with chip and
    size, and checks the room's floor area against the owner's space rules by the one shared helper (staff/lib/capacity.js
    spaceNeed, also on the print "Areas and dogs"): OK, Over, or Not known with the reason. Nothing is guessed or saved.
    The lists it needs (chips, weights, owner rules, flap settings, litters) are read only when a room is picked. */
@@ -83,6 +82,7 @@ function findArea(host, c, d) {
   });
 }
 function areaCard(c, d, id, x) {
+  var one = String(c.save.w('n', 'dog')).toLowerCase(), many = String(c.save.w('p', one + 's')).toLowerCase();
   var day = c.today(), raw = d.raw || {}, row = (raw.area || []).filter(function (a) { return a.id === id; })[0] || {};
   var area = (d.areas || []).filter(function (a) { return a.id === id; })[0] || { label: row.code || id };
   var subj = {}; (raw.subject || []).forEach(function (s) { subj[s.id] = s; });
@@ -97,7 +97,7 @@ function areaCard(c, d, id, x) {
     return { id: g.id, name: s.name || g.label, chip: chip, size: size, damId: damOf[s.birth_litter_id] || '' };
   });
   var acc = BLDCapacity.accessOn(x.access, id, day);
-  var r = BLDCapacity.spaceNeed({ m2: row.area_value, unit: row.area_unit_id, space: BLDCapacity.spaceRules(x.rules, day), access: acc, dogs: rows });
+  var r = BLDCapacity.spaceNeed({ m2: row.area_value, unit: row.area_unit_id, space: BLDCapacity.spaceRules(x.rules, day), access: acc, dogs: rows, words: { one: one, many: many } });
   var m2 = function (v) { return v == null ? '' : String(Math.round(v * 100) / 100) + ' m²'; };
   var verdict = r.status === 'ok' ? 'OK' : r.status === 'over' ? 'Over' : /^no space rule for /.test(r.why || '') ? 'No space rule set for this mix.' : 'Not known: ' + r.why;
   return c.h('div', { class: 'card', 'data-where-area': id, 'data-status': r.status }, [
@@ -105,5 +105,5 @@ function areaCard(c, d, id, x) {
     c.h('p', { class: 'sub', 'data-k': 'space', text: 'Floor ' + (m2(r.floor_m2) || 'not set') + ' · Needed ' + (r.need_m2 != null ? m2(r.need_m2) : 'not known') + ' · ' + verdict }),
     rows.length ? c.h('ul', { class: 'where-area-dogs' }, rows.map(function (g) {
       return c.h('li', { 'data-where-dog': g.id }, [c.h('b', { text: g.name }), ' · Chip ' + (g.chip || 'not recorded') + ' · ' + (g.size ? labels[g.size] || g.size : 'size not set')]);
-    })) : c.h('p', { class: 'sub', text: 'No ' + String(c.save.w('p', String(c.save.w('n', 'dog')).toLowerCase() + 's')).toLowerCase() + ' here today.' })]);
+    })) : c.h('p', { class: 'sub', text: 'No ' + many + ' here today.' })]);
 }
