@@ -32,7 +32,7 @@
     });
     return readerP;
   }
-  // Keep-photo setting (the owner 16 Nov 2026): evidence.js is loaded only when the owner's job.temps_keep_photo row exists.
+  // Keep-photo setting: evidence.js is loaded only when the owner's job.temps_keep_photo row exists.
   var evidenceP = null;
   function loadEvidence() {
     if (window.BLDTempEvidence) return Promise.resolve(window.BLDTempEvidence);
@@ -43,7 +43,7 @@
     });
     return evidenceP;
   }
-  // Readings import (the owner 22 Nov 2026): readings-import.js is loaded only when the owner opens it.
+  // Readings import: readings-import.js is loaded only when the owner opens it.
   var importP = null;
   function loadImport() {
     if (window.BLDTempImport) return Promise.resolve(window.BLDTempImport);
@@ -76,7 +76,7 @@
   function setMsg(el, text, kind) { el.className = 'msg ' + (kind || ''); el.textContent = text || ''; }
   function num(v) { if (v === '' || v == null) return null; var n = parseFloat(v); return isNaN(n) ? null : n; }
   function oneDp(v) {
-    v = String(v == null ? '' : v).trim().replace(',', '.');   // "25,3" = 25.3 (OV11 15 Nov 2026)
+    v = String(v == null ? '' : v).trim().replace(',', '.');   // "25,3" = 25.3
     if (!/^-?\d{1,2}(\.\d)?$/.test(v)) return null;
     return parseFloat(v).toFixed(1);   // an unusual value is the save script's warning ("Save anyway?", STAFF PR 458), never a stop here
   }
@@ -118,7 +118,7 @@
   function can(c, key) {
     return !!(c && c.save && typeof c.save.role === 'function' && c.save.role() === 'OWNER');
   }
-  /* Dates (the owner 13 Nov 2026): one format everywhere, "2 Mar 2026"; never DD/MM/YY. Stored dates stay ISO. */
+  /* Dates: one format everywhere, "2 Mar 2026"; never DD/MM/YY. Stored dates stay ISO. */
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function dayWords(iso) { iso = String(iso || ''); if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso; return parseInt(iso.slice(8, 10), 10) + ' ' + MON[parseInt(iso.slice(5, 7), 10) - 1] + ' ' + iso.slice(0, 4); }
   function monthWords(ym) { return /^\d{4}-\d{2}/.test(ym) ? MON[parseInt(ym.slice(5, 7), 10) - 1] + ' ' + ym.slice(0, 4) : ym; }
@@ -133,7 +133,7 @@
     var r = remembered(ROOM_KEY);
     return r ? { areaId: r.areaId, at: r.at } : null;
   }
-  /* One round item per thermometer (the owner 11 Nov 2026: H5/6 is one room with 2 named thermometers). An item's key is its
+  /* One round item per thermometer (H5/6 is one room with 2 named thermometers). An item's key is its
      thermometer id, or the room id when there are no thermometer rows. */
   function itemKey(a) { return a.thermometerId || a.id; }
   /* Which item a saved reading covers: its thermometer_id; with none (older rows), the room's only thermometer. */
@@ -143,7 +143,7 @@
     return mine.length === 1 ? itemKey(mine[0]) : String(r.area_id);
   }
   /* The slot a period_start names, as London day + hour. The page sends "2026-11-17T12:00:00+00:00"; the save script
-     reads the cell back as shown, "2026-11-17 12:00" (17 Nov 2026: since readings are saved as real dates the two never
+     reads the cell back as shown, "2026-11-17 12:00" (since readings are saved as real dates the two never
      matched as text, so every saved reading still showed Due). Both start with the same London day and hour. */
   function slotId(s) { s = String(s || ''); return /^\d{4}-\d{2}-\d{2}[T ]\d{2}/.test(s) ? s.slice(0, 10) + ' ' + s.slice(11, 13) : s; }
   function doneFor(rows, items, periodStart) {
@@ -154,7 +154,7 @@
   /* The round is the thermometer rows (BLD-thermometer: name, area_id), never a coded list: a room with no
      thermometer (a field) is not on it, a corridor is its own place, and a place with two thermometers lists both,
      each by name ("H5/6 · H5"), each with its own reading (thermometer_id). When something is
-     needed comes only from BLD-requirement rows through the shared lib (the owner 11 Nov 2026, "A standard"):
+     needed comes only from BLD-requirement rows through the shared lib ("A standard"):
      BLDOccupancy.inUse (room.in_use) and BLDThermometer.neededOn (reading.temperature), both via BLDNeeds.coversDay.
      With no thermometer rows yet, every room in use that day is listed. */
   function roomInUse(a, day, req) {
@@ -200,7 +200,7 @@
    * optional area_id for a room of its own). The youngest dog in the room picks the band; a row for this room beats
    * a row for every room. {min, max, label} or {reason}.
    */
-  /** the owner 12 Nov 2026: every limit is a dated row. A row is in force on a day when from_date is blank or on/before it
+  /** every limit is a dated row. A row is in force on a day when from_date is blank or on/before it
    *  and to_date is blank or on/after it (YYYY-MM-DD, both ends count; a missing column is blank). The same reading
    *  as BLDCapacity.inForce and Sink.gs rowsInForce_. A past reading is judged by the rows in force on its own day. */
   function bandsOn(bands, day) { return window.BLDCapacity.inForce(bands || [], day); }   // the shared rule (capacity.js)
@@ -223,7 +223,7 @@
     // this room's row first, then the narrowest age, then the later from_date (two rows in force: the newer wins)
     fits.sort(function (a, b) { return (b.area_id ? 1 : 0) - (a.area_id ? 1 : 0) || (num(b.age_from_days) || 0) - (num(a.age_from_days) || 0) || String(b.from_date || '').localeCompare(String(a.from_date || '')); });
     var f = fits[0];
-    // Temps A (the owner 17 Nov 2026): the room itself is judged on the open-ended (adult) row; a puppy row (with an upper
+    // Temps A: the room itself is judged on the open-ended (adult) row; a puppy row (with an upper
     // age) is for the bed spot. Shared rule: staff/lib/temp-judge.js.
     var adult = bands.filter(function (b) { return (!b.area_id || b.area_id === areaId) && num(b.age_to_days) === null && num(b.min_temp) !== null && num(b.max_temp) !== null; })
       .sort(function (a, b) { return (b.area_id ? 1 : 0) - (a.area_id ? 1 : 0) || String(b.from_date || '').localeCompare(String(a.from_date || '')); })[0];
@@ -312,7 +312,7 @@
   /**
    * o: save, table ('area_reading' | 'guest_reading'), area {id,label}, limit {min,max,label}|{reason}, guest, onDone,
    *    dogsHere (dogs recorded in the room, for the Room empty warning)
-   * Room empty (the owner 11 Nov 2026): a flag on the slot's reading, meaning no dog present. A reading is optional with it;
+   * Room empty: a flag on the slot's reading, meaning no dog present. A reading is optional with it;
    * a reading outside the limit in an empty room is flagged "Room empty" and never counted as non-compliant, so no
    * "What was done" is asked. Staff only (area_reading), never guests.
    */
@@ -321,6 +321,10 @@
     var at = r && r.at ? new Date(r.at) : null, t = '';
     if (at && !isNaN(at.getTime())) t = at.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false });
     return (r && r.who ? ' · ' + r.who : '') + (t ? ' · ' + t : '');
+  }
+  function capWord(save, d) {
+    var one = save && save.w ? String(save.w('n', 'dog')).toLowerCase() : '', p = one ? String(save.w('p', one + 's')).toLowerCase() : d;
+    return p.charAt(0).toUpperCase() + p.slice(1);
   }
   function entry(host, o) {
     var stopCam = null, cam = null, stopEv = null;   // cam = {max, min} as the camera read them; stopEv = the keep-photo camera
@@ -341,7 +345,7 @@
     // entry and one Save; the camera stays as a choice, and "Type it" is no longer needed.
     var camRow = h('div', { class: 'tg-row' }, past ? [] : [camBtn]);
     host.appendChild(camRow);
-    /* Read and keep (the owner 29 Nov 2026): while job.temps_keep_photo is on, the frame the camera read is kept with the
+    /* Read and keep: while job.temps_keep_photo is on, the frame the camera read is kept with the
        reading, and Choose photo reads a photo from the phone and keeps it too. evidence.js does the picture; this file never does. */
     if (table === 'area_reading' && keepRule(o.rules)) {
       loadEvidence().then(function (E) {
@@ -369,7 +373,7 @@
       host.appendChild(h('label', { class: 'tg-empty' }, [emptyIn, h('span', { text: 'Room empty' })]));
       host.appendChild(emptyMsg);
       emptyIn.addEventListener('change', function () {
-        if (emptyIn.checked) { form.hidden = false; setMsg(emptyMsg, o.dogsHere ? 'Dogs are recorded in this room.' : '', o.dogsHere ? 'warn' : ''); }
+        if (emptyIn.checked) { form.hidden = false; setMsg(emptyMsg, o.dogsHere ? capWord(o.save, 'dogs') + ' are recorded in this room.' : '', o.dogsHere ? 'warn' : ''); }
         else setMsg(emptyMsg, '');
         check();
       });
@@ -383,7 +387,7 @@
     var checkMsg = say(''), msg = say('');
     var saveBtn = h('button', { class: 'btn', type: 'button', text: 'Save', onclick: send });
     var form = h('div', { hidden: true }, [
-      // MIN on the left, MAX on the right, as on The round (the owner 2 Dec 2026: min always left, max always right)
+      // MIN on the left, MAX on the right, as on The round (min always left, max always right)
       h('div', { class: 'tg-pair' }, [h('label', { class: 'tg-f' }, [h('span', { text: 'MIN' }), minIn]), h('label', { class: 'tg-f' }, [h('span', { text: 'MAX' }), maxIn])]),
       // Temps A: with puppies under four weeks the bed spot is what the puppy limit is about, so it is open and asked for
       h('details', { class: 'tg-spot', open: !!lim.puppy }, [h('summary', { text: lim.puppy ? 'Bed spot reading (puppies under 4 weeks: ' + lim.min.toFixed(1) + '–' + lim.max.toFixed(1) + ' C)' : 'Bed spot reading (optional)' }), spotIn]),
@@ -433,7 +437,7 @@
       if (b && !noteIn.value.trim()) { setMsg(msg, 'Say what was done.', 'bad'); noteIn.focus(); return; }
       var f = { area_id: o.area.id, period_start: slot.periodStart };
       if (o.area.thermometerId && table === 'area_reading') f.thermometer_id = o.area.thermometerId;
-      // An earlier reading is typed from a photo: saved as 'photo' (the owner 11 Nov 2026), never shown.
+      // An earlier reading is typed from a photo: saved as 'photo', never shown.
       if (!none) { f.max_c = mx; f.min_c = mn; f.read_method = fromPhoto || (!cam && past) ? 'photo' : cam ? 'camera' : 'typed'; }
       if (empty) f.room_empty = 'yes';
       if (cam && !none) f.camera_value_changed = (cam.max !== mx || cam.min !== mn) ? 'true' : 'false';
@@ -448,7 +452,7 @@
     function go(f) {
       if (anyway) { anyway.remove(); anyway = null; }
       saveBtn.disabled = true; setMsg(msg, 'Saving...');
-      // 20 Nov 2026 (OV12, STAFF PR 731): while saves queue on this device the line says "Waiting, 2 ahead", then "Saving...".
+      // (OV12, STAFF PR 731): while saves queue on this device the line says "Waiting, 2 ahead", then "Saving...".
       var onTurn = function (n) { var D = window.BLDDone; setMsg(msg, D && D.turn ? D.turn(n) : 'Saving...'); };
       o.save.submit(table, f, { requestId: requestId, onTurn: onTurn }).then(function (r) {
         saveBtn.disabled = false;
@@ -467,7 +471,7 @@
           setMsg(msg, (r.code === 'DUPLICATE' ? 'Already saved for this ' + slot.label.toLowerCase() + '.' : r.message) + extra, 'bad'); return;
         }
         form.hidden = true; camBox.textContent = ''; camMsg.textContent = '';
-        // the owner 12 Nov 2026: the item shows its tick as soon as the save reply is OK, even if CLR pressed / Done is never tapped
+        // the item shows its tick as soon as the save reply is OK, even if CLR pressed / Done is never tapped
         if (o.onSaved) o.onSaved(f);
         var clrHint = past || none ? null : h('p', { text: 'Now press CLR on the thermometer.' });
         host.appendChild(h('div', { class: 'card tg-clr', role: 'alert' }, [
@@ -561,7 +565,7 @@
       stop = entry(box, { save: o.save, table: o.guest ? 'guest_reading' : 'area_reading', area: a, limit: limit(a.id), guest: o.guest, rules: o.guest ? [] : o.rules,
         dogsHere: (o.dogs || []).filter(function (d) { return d.areaId === a.id && !d.away; }).length, onSaved: function (f) { if (!o.guest) { var g = {}; Object.keys(f || {}).forEach(function (k) { if (k !== 'confirm_unusual') g[k] = f[k]; }); g._saved_at = new Date().toISOString(); (o.done = o.done || {})[itemKey(a)] = g; } }, onDone: function () { list(); } });
     }
-    /* Each card says Due, the reading ("12.0–15.0"), Outside, or Room empty (OVERSEER 5, 12 Nov 2026). */
+    /* Each card says Due, the reading ("12.0–15.0"), Outside, or Room empty. */
     function cardState(a, d) {
       if (!d) return { text: 'Due' };
       if (d === true) return { text: 'Done' };
@@ -588,7 +592,7 @@
           h('div', { class: 'nm', text: (done && !shared ? '✓ ' : '') + a.label }),
           scanned || (st && !shared) ? h('div', { class: 'ds' + (st && st.out ? ' tg-warn' : ''), text: [scanned ? 'You scanned this' : '', st && !shared ? st.text : ''].filter(Boolean).join(' · ') }) : null
         ]);
-        // the owner 12 Nov 2026: every save shows the shared tick (BLDDone, staff/lib/done-state.js): "Done 09:14 · 12.0–15.0".
+        // every save shows the shared tick (BLDDone, staff/lib/done-state.js): "Done 09:14 · 12.0–15.0".
         // An outside reading is flagged (the shared "concern" look), never a plain green tick.
         if (shared) D.mark(card, { outcome: st && st.out ? 'concern' : 'ok', at: done.taken_at || done._saved_at || '', extra: st ? st.text : '' });
         cards.appendChild(card);
@@ -596,7 +600,7 @@
       host.appendChild(cards);
       if (o.tools) host.appendChild(o.tools());
       // A thermometer QR opens that thermometer; a room QR opens the room only when it has one thermometer, else both
-      // are listed first, by name, for staff to pick (the owner 11 Nov 2026).
+      // are listed first, by name, for staff to pick.
       var mine = here ? o.areas.filter(isHere) : [];
       if (o.autoOpen && mine.length === 1) { o.autoOpen = false; if (!(o.done && o.done[itemKey(mine[0])])) open(mine[0]); }
     }
@@ -622,7 +626,7 @@
    */
   function parseGovee(text) { var g = goveeReader(); g.push(String(text || '')); return g.end(); }
   /**
-   * The same reading, a piece at a time (the owner 29 Nov 2026: a large file crashed Chrome). push(text) takes any piece
+   * The same reading, a piece at a time (a large file crashed Chrome). push(text) takes any piece
    * of the file; only one row per day is kept, never the lines. end() gives the result. A line with no quotes is split
    * plainly, so a year at one sample a minute is not hundreds of thousands of small lists.
    */
@@ -727,7 +731,7 @@
   }
 
   /* ------------------------------------------------------------------ readings import (owner) */
-  /* the owner 22 Nov 2026: paper or spreadsheet readings into the temperature list. Check every row, show it, save only on
+  /* paper or spreadsheet readings into the temperature list. Check every row, show it, save only on
      the press (readings-import.js has the rules).
      the owner 29 Nov 2026 ("the size of the file crashed Chrome"): the check drew one table row per line, so 60,000 lines
      were ~480,000 page elements. Now the screen shows the counts, the first PREVIEW_ROWS rows and up to PROBLEM_ROWS rows
@@ -950,12 +954,12 @@
       if (swapped) { r.flag = true; r.note = [r.note, 'max lower than min'].filter(Boolean).join(' · '); }
       if (r.kind !== 'staff') return;
       var outside = (lo !== null && r.min !== null && r.min < lo) || (hi !== null && r.max !== null && r.max > hi);
-      // Room empty (the owner 11 Nov 2026): an outside reading is flagged with the caveat, never counted as outside the limit.
+      // Room empty: an outside reading is flagged with the caveat, never counted as outside the limit.
       if (r.empty) { r.flag = !!(r.flag || outside); r.breach = false; return; }
       r.breach = hadNote || outside;
     }
   }
-  /* A correction replaces the reading it corrects (owner 27 Nov 2026): the original is not shown, and a correction with no
+  /* A correction replaces the reading it corrects: the original is not shown, and a correction with no
      period_start of its own takes its original's slot. Rows are never changed; this only picks which one to show. */
   function inForce(rows) {
     var byId = {}, replaced = {};
@@ -1021,7 +1025,7 @@
     css();
     var h0 = c.h || h, stop = null;
     host.textContent = 'Loading...';
-    /* 22 Nov 2026: the round and Earlier need only recent readings. Asking for the last 31 days lets the save script read
+    /* the round and Earlier need only recent readings. Asking for the last 31 days lets the save script read
        just its newest rows instead of all ~31,000 (minutes on "Loading..."). Older days: the save still refuses a repeat. */
     function recentReadings() {
       var d = new Date(Date.parse(c.today() + 'T12:00:00Z') - 31 * 86400000).toISOString().slice(0, 10);
@@ -1033,7 +1037,7 @@
       min_c: { type: 'temp', required: true, label: 'Lowest C' }, max_c: { type: 'temp', required: true, label: 'Highest C' },
       device_label: { type: 'text', label: 'Sensor' }
     } });
-    // 22 Nov 2026 (Temps took 45-110 s on every open): the slow lists are read once a session and shared (the save
+    // (Temps took 45-110 s on every open): the slow lists are read once a session and shared (the save
     // library keeps them in this page's memory); readings are read fresh, only from yesterday on (taken_at), which is
     // all the round needs. Earlier reads further back when a past day is picked. An older script that refuses the
     // filter gets the plain read. The whole wait gives up after 45 s with Try again.
@@ -1056,7 +1060,7 @@
         : d.areas.map(function (a) { return { id: a.id, code: a.label, label: a.label, sort: a.sort }; });
       var bands = v[1].ok ? v[1].rows : [];
       var rules = v[5] && v[5].ok ? v[5].rows : [];   // owner rule rows staff may read (job.*): job.temps_keep_photo
-      var links = v[4] && v[4].ok ? v[4].rows : [];   // BLD-area_link (the owner 12 Nov 2026): an old room's readings also count for the room it became
+      var links = v[4] && v[4].ok ? v[4].rows : [];   // BLD-area_link: an old room's readings also count for the room it became
       var round = roundAreas(areas, v[3].ok ? v[3].rows : [], slotNow().date, req);
       var slot = slotNow(), done = doneFor(v[2].ok ? v[2].rows : [], round, slot.periodStart);
       // Who may open Report or Import is an owner setting (permission keys temps.year_report,
@@ -1077,7 +1081,7 @@
         var at = c.listsAt ? c.listsAt(LISTS) : 0;
         if (!at) return null;
         var t = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
-        return h0('p', { class: 'mut', 'data-lists-asof': '1', 'data-meta': '', style: 'margin:12px 0 0' }, ['Rooms and dogs as of ' + t + ' ',
+        return h0('p', { class: 'mut', 'data-lists-asof': '1', 'data-meta': '', style: 'margin:12px 0 0' }, ['Rooms and ' + capWord(c.save, 'dogs').toLowerCase() + ' as of ' + t + ' ',
           h0('button', { class: 'btn quiet', type: 'button', 'data-lists-refresh': '1', text: 'Refresh', onclick: function () { if (stop) stop(); stop = null; host.textContent = 'Loading...'; c.refresh().then(function () { openStaff(host, c); }); } })]);
       }
       var sub = h('div');
@@ -1087,7 +1091,7 @@
         if (!v[1].ok) sub.appendChild(say('Room limits are not loaded, so no limit is checked: ' + (v[1].message || ''), 'warn'));
         var inner = h('div'); sub.appendChild(inner);
         stop = rooms(inner, { save: c.save, areas: round, dogs: dogs, bands: bands, done: done, tools: tools, autoOpen: true, rules: rules });
-        var ao = asOf(); if (ao) sub.appendChild(ao);   /* a side note: after the rooms (4 Dec 2026) */
+        var ao = asOf(); if (ao) sub.appendChild(ao);   /* a side note: after the rooms */
       }
       start();
     });
