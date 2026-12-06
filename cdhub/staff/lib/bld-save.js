@@ -185,7 +185,7 @@
     function setLookups(l) { lookups = l || {}; }
     function lookupSize(name) { var l = lookups[name]; return !l ? 0 : (Array.isArray(l) ? l.length : Object.keys(l).length); }
 
-    /** Ask the script whether saving is on. Reads only switches, no data. */
+    /** Is saving on? Reads switches only, no data. */
     function checkStatus() {
       if (!scriptUrl) { status = { checked: true, reachable: null, saveEnabled: false, tables: {}, version: '' }; return Promise.resolve(status); }
       if (!doFetch) return Promise.resolve(status);
@@ -527,7 +527,7 @@
     if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pagehide', function () { sendOnHide(); });
     var KEPT_MSG = 'No answer yet. It is kept on this phone and sent again by itself, so do not type it again.';
 
-    /** Plain-English state for the banner and for disabling buttons. */
+    /** Banner state, also for disabling buttons. */
     function word(k, d) { var v = lastWords[k]; return typeof v === 'string' && v ? v : d; }
     function tableLabel(k) {   // in the species words; unchanged without
       var one = String(word('n', 'dog')).toLowerCase(), many = String(word('p', one + 's')).toLowerCase();
@@ -549,7 +549,7 @@
       return { kind: 'on', canSave: true, text: 'If a room is wrong, tell the owner.' };
     }
 
-    /** Same rule and words as tempPairError_ in Specs.gs. The shared file is loaded when this page has it. */
+    /** As tempPairError_ in Specs.gs (the shared file when loaded). */
     function pairLib() {
       if (typeof module === 'object' && module.exports) {
         var tries = ['./temp-pair.js', '../../cdhub/staff/lib/temp-pair.js'];
@@ -590,7 +590,7 @@
         } else if (def.type === 'idlist') {
           var ids = (Array.isArray(raw) ? raw : String(raw).split('|')).map(function (x) { return String(x).trim(); }).filter(String);
           if (!ids.length) errors[name] = 'This is needed.';
-          else if (ids.length > (def.max || 500)) errors[name] = 'Too many dogs in one list (the limit is ' + (def.max || 500) + ').';
+          else if (ids.length > (def.max || 500)) errors[name] = 'Too many ' + String(word('p', String(word('n', 'dog')).toLowerCase() + 's')).toLowerCase() + ' in one list (the limit is ' + (def.max || 500) + ').';
           else if (lookupSize(def.lookup) === 0) errors[name] = 'The ' + def.lookup + ' list is not loaded, so this cannot be checked.';
           else {
             var bad = ids.filter(function (id) { return !hasId(lookups[def.lookup], id); });
