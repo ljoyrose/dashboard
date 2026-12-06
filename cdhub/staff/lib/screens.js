@@ -4,8 +4,7 @@
  *   temperatureEntry(host, opts)  room min/max temperatures
  *   staffInput(host, opts)        staff roster (owner only)
  *
- * They are plain DOM, no framework, and use the page's own colours (see bld-save.css), so the same
- * code drops into the Bloodline redesign, the Board, or the standalone test page.
+ * Plain DOM, no framework, the page's own colours (bld-save.css).
  *
  * They only ever call BLDSave.submit. They never write to Drive.
  */
@@ -63,7 +62,7 @@
     if (general) general.textContent = '';
   }
 
-  /* ================================================================== temperature entry */
+  /* -- temperature entry */
   /**
    * @param {HTMLElement} host
    * @param {Object} o
@@ -176,7 +175,7 @@
     return { refresh: refreshButtons };
   }
 
-  /* ================================================================== staff input */
+  /* -- staff input */
   /**
    * @param {Object} o  save, people [{id,label}], document (tests)
    * Owner only; always goes through approval. Honest empty states when the roster file or people list is missing.
@@ -231,7 +230,7 @@
     return { refresh: refresh };
   }
 
-  /* ================================================================== daily location check */
+  /* -- daily location check */
   /**
    * Every dog on site, with the room it was last recorded in. Staff change ONLY the dogs that moved ("Moved", pick the
    * room, "Save move": that appends a new occupancy row, nothing is overwritten), then press ONE button,
@@ -252,8 +251,9 @@
     var save = o.save;
     clear(host);
     host.classList.add('bs'); host.classList.add('bs-board');
+    var W = save && save.w ? save.w : function (k, d) { return d; }, one = String(W('n', 'dog')).toLowerCase(), many = String(W('p', one + 's')).toLowerCase();   // species words; today's text when none
     host.appendChild(el(doc, 'h2', { class: 'bs-h', text: 'Where is everyone?' }));
-    host.appendChild(el(doc, 'p', { class: 'bs-sub help', text: 'Tap Moved for any dog that moved. Then All the rest unmoved.' }));
+    host.appendChild(el(doc, 'p', { class: 'bs-sub help', text: 'Tap Moved for any ' + one + ' that moved. Then All the rest unmoved.' }));
     var header = mountHeader(doc, host, save, 'occupancy', refreshButtons);
 
     var all = o.dogs || [], areas = o.areas || [];
@@ -266,10 +266,10 @@
     host.appendChild(progText);
     var loadMsg = el(doc, 'div', { class: 'bs-sub' });
     if (o.loader) {
-      var loadBtn = el(doc, 'button', { class: 'bs-btn bs-big', type: 'button', text: all.length ? 'Reload the dogs' : 'Load the dogs' });
+      var loadBtn = el(doc, 'button', { class: 'bs-btn bs-big', type: 'button', text: (all.length ? 'Reload the ' : 'Load the ') + many });
       loadBtn.addEventListener('click', function () {
         loadBtn.disabled = true; loadMsg.textContent = 'Loading...';
-        o.loader().then(function (r) { loadBtn.disabled = false; if (r && r.ok === false) loadMsg.textContent = r.message || 'Could not load the dogs.'; });
+        o.loader().then(function (r) { loadBtn.disabled = false; if (r && r.ok === false) loadMsg.textContent = r.message || 'Could not load the ' + many + '.'; });
       });
       host.appendChild(loadBtn); host.appendChild(loadMsg);
     }
@@ -287,7 +287,7 @@
     function noRoom() { return dogs.filter(function (d) { return !d.known && moves.indexOf(d.id) < 0; }).length; }
     function paintProgress() {
       var n = dogs.length, did = confirmed ? n - noRoom() : moves.length;
-      progText.textContent = n ? did + ' of ' + n + ' dogs done' + (away.length ? ' (' + away.length + ' off-site)' : '') : '';
+      progText.textContent = n ? did + ' of ' + n + ' ' + many + ' done' + (away.length ? ' (' + away.length + ' off-site)' : '') : '';
       progBar.style.width = n ? Math.round(did / n * 100) + '%' : '0%';
     }
     function refreshButtons() {
@@ -300,17 +300,17 @@
       if (!confirmed && !cb.canSave && !restMsg.getAttribute('data-sent')) { restMsg.className = 'bs-result bs-warn'; restMsg.textContent = cb.text; }
     }
     if (!all.length) {
-      cards.appendChild(el(doc, 'div', { class: 'bs-empty', text: 'No dogs are loaded, so there is nothing to confirm. ' + (o.loader ? 'Enter your staff code and press the Load button.' : 'Sign in to Drive and reload.') }));
+      cards.appendChild(el(doc, 'div', { class: 'bs-empty', text: 'No ' + many + ' are loaded, so there is nothing to confirm. ' + (o.loader ? 'Enter your staff code and press the Load button.' : 'Sign in to Drive and reload.') }));
       paintProgress();
       return { refresh: refreshButtons };
     }
-    if (o.skipped) host.insertBefore(el(doc, 'p', { class: 'bs-sub', text: o.skipped + ' dog(s) are not listed because nothing records them as on site.' }), cards);
+    if (o.skipped) host.insertBefore(el(doc, 'p', { class: 'bs-sub', text: o.skipped + ' ' + one + '(s) are not listed because nothing records them as on site.' }), cards);
 
     function dogCard(d) {
       var result = el(doc, 'div', { class: 'bs-result', role: 'status', 'aria-live': 'polite' });
       var was = el(doc, 'div', { class: 'bs-dog-was', text: d.out ? 'Off-site' : d.known ? 'Last recorded: ' + d.areaLabel : 'Room not recorded yet. Pick where it is now.' });
       var no = el(doc, 'button', { class: 'bs-no', type: 'button', text: d.out ? 'Back' : 'Moved' });
-      // the room code only (the owner 12 Nov 2026: "just 4A"); Off-site is its own button, not a room
+      // the room code only ("just 4A"); Off-site is its own button, not a room
       var sel = el(doc, 'select', { class: 'bs-in', 'aria-label': d.label + ' new room' }, [el(doc, 'option', { value: '', text: 'Pick the new room' })]
         .concat(areas.filter(function (a) { return a.id !== d.areaId && a.dogs !== false; }).map(function (a) { return el(doc, 'option', { value: a.id, text: a.label }); })));
       var err = el(doc, 'span', { class: 'bs-err' });
@@ -386,8 +386,8 @@
         if (r.ok) {
           confirmed = true;
           restMsg.setAttribute('data-sent', '1'); restMsg.className = 'bs-result bs-ok';
-          restMsg.textContent = 'Confirmed ' + ids.length + ' dog' + (ids.length === 1 ? '' : 's') + ' unmoved' + (moves.length ? ', ' + moves.length + ' moved' : '') + '.' +
-            (noRoom() ? ' ' + noRoom() + ' dog(s) still have no room recorded and are not in the list.' : '');
+          restMsg.textContent = 'Confirmed ' + ids.length + ' ' + (ids.length === 1 ? one : many) + ' unmoved' + (moves.length ? ', ' + moves.length + ' moved' : '') + '.' +
+            (noRoom() ? ' ' + noRoom() + ' ' + one + '(s) still have no room recorded and are not in the list.' : '');
           Array.prototype.forEach.call(cards.querySelectorAll('.bs-dog:not(.bs-away):not(.bs-done)'), function (c) { c.className += ' bs-done'; });
           paintProgress(); refreshButtons();
         } else {
