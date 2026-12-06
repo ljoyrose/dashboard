@@ -109,4 +109,8 @@ test('job screens: a save object without words still draws the current text, nev
   await page.evaluate(() => { delete StaffPage.ctx.save.w; location.hash = '#s/ROOMTAG2'; });
   await expect(page.getByRole('button', { name: 'Move dogs' })).toBeVisible();
   await expect(page.locator('#screen')).toContainText('Done: 2 dogs');
+  await page.evaluate(() => { location.hash = '#m/report'; });
+  const rep = page.locator('select.inp').filter({ has: page.locator('option', { hasText: /\(optional\)$/ }) }).first();
+  await expect(rep.locator('option').first()).toHaveText('Dog (optional)');
+  await expect(rep).toHaveAttribute('aria-label', 'Dog');
 });

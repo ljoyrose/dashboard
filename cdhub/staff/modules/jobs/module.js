@@ -988,7 +988,7 @@
         s.value = value || '';
         return s;
       }
-      var rw = String(c.save.w('n', 'dog')).toLowerCase(), RW = rw.charAt(0).toUpperCase() + rw.slice(1), dog = select(RW, RW + ' (optional)', d.subjects.map(function (x) { return [x.id, x.label]; }), was.subject_id);
+      var rw = String(c.save && c.save.w ? c.save.w('n', 'dog') : 'dog').toLowerCase(), RW = rw.charAt(0).toUpperCase() + rw.slice(1), dog = select(RW, RW + ' (optional)', d.subjects.map(function (x) { return [x.id, x.label]; }), was.subject_id);
       var room = select('Room', 'Room (optional)', d.areas.map(function (x) { return [x.id, x.label]; }), was.area_id);
       var kind = kinds.length > 1 ? select('Kind', 'Kind', kinds.map(function (t) { return [t.id, t.label]; }), type.id) : null;
       if (kind) kind.firstChild.disabled = true;
