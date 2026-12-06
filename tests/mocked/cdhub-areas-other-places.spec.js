@@ -15,7 +15,7 @@ test('a corridor shows under Other places on the Areas page with its temperature
   });
   const other = page.locator('[data-other-places] [data-other-place="area-c"]');
   await expect(other.locator('h4')).toContainText('Corridor 1');
-  await expect(other.locator('h4')).toContainText('takes no dogs');
+  await expect(other.locator('h4')).toContainText(/takes no \w+/);
   await expect(other).toContainText('10.0');
   await expect(page.locator('[data-room="area-c"]')).toHaveCount(0);   // not listed as a cabin
   await page.emulateMedia({ media: 'print' });

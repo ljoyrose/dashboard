@@ -43,3 +43,16 @@ test('Compliance names its breeding rules in the species words @live', async ({ 
   await expect(opts.filter({ hasText: w.b + ' window opens' })).toHaveCount(1);
   await expect(opts.filter({ hasText: '{' })).toHaveCount(0);
 });
+
+test('Rooms and the round count animals in the species words: 1 cat, 2 cats, and Areas names the site word @live', async ({ page }) => {
+  await signedIn(page);
+  const got = await page.evaluate(() => {
+    const keepS = T['BLD-species.csv'], keepD = CD.dogs;
+    T['BLD-species.csv'] = [{ id: 'sp-zz', code: 'cat', common_name: 'Cat' }];
+    CD.dogs = [{ species: 'cat' }];
+    const out = [dogWord(1), dogWord(2)];
+    T['BLD-species.csv'] = keepS; CD.dogs = keepD;
+    return out.concat([dogWord(2) === spMany().toLowerCase()]);
+  });
+  expect(got).toEqual(['cat', 'cats', true]);
+});
