@@ -52,7 +52,7 @@ test('a dog scan shows its course doses due today; Given after the missed time s
   await expect(page.locator('[data-med-slot]')).toHaveCount(1);
 });
 
-test('Not given needs a reason and saves it on the slot @regression', async ({ page }) => {
+test('Not given needs a reason and saves it on the slot @regression @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
