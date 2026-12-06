@@ -537,7 +537,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(bodies[0].fields.exceptions).toContain(sid + ':not_here');
   });
 
-  test('Present not here with reasons: each dog its own reason or one for all, in the same one row; All present marks a room in one tap @regression', async ({ page, guard }) => {
+  test('Present not here with reasons: each dog its own reason or one for all, in the same one row; All present marks a room in one tap @regression @live', async ({ page, guard }) => {
     await open(page, guard);
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
     await page.evaluate(() => {
