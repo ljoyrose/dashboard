@@ -930,6 +930,15 @@ test('banner: the list name follows the species words, unchanged with none @regr
   assert.equal(u.banner('area_reading').text, 'Saving to "' + BLDSave.TABLES.area_reading.label + '" is not switched on yet.');   // a name with no animal word is untouched
 });
 
+test('validate: the too-many-in-one-list message follows the species words, unchanged with none @regression', () => {
+  const store = {}, ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const ids = Array.from({ length: 501 }, (_, i) => 'x' + i);
+  const msg = (x) => x.validate('occupancy_check', { dog_ids: ids, moved_count: '0' }).errors.dog_ids;
+  assert.equal(msg(mkSave(scriptFake(), { localStorage: ls })), 'Too many dogs in one list (the limit is 500).');
+  store['bld.words'] = JSON.stringify({ n: 'Wordx', p: 'wordys' });
+  assert.equal(msg(mkSave(scriptFake(), { localStorage: ls })), 'Too many wordys in one list (the limit is 500).');
+});
+
 test('role(): the role the script reported on the last read, for showing owner-only buttons; cleared with the code (TEMPS, 12 Nov 2026)', async () => {
   const srv = scriptFake({ reads: { area: { ok: true, result: { table: 'area', fields: ['id'], rows: [], count: 0, role: 'OWNER' } } } });
   const s = mkSave(srv); await s.checkStatus();
