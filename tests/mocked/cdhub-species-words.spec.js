@@ -96,3 +96,10 @@ test('Main and Today use the species words: the here tile and the list button @l
   await expect(page.locator('#main')).toContainText(many.toLowerCase() + ' here');
   await expect(page.locator('#main')).not.toContainText(/Show the dogs/i);
 });
+
+test('Staff page names the animals in the species words: the staff phone Where link lists them by room @live', async ({ page }) => {
+  await signedIn(page);
+  const many = await page.evaluate(() => spMany());
+  await page.evaluate(() => go('staff', false));
+  await expect(page.locator('#main')).toContainText(many + ' by room');
+});
