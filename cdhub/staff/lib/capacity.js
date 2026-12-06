@@ -3,9 +3,9 @@
  * compliance audit both use this file, so they always give the same answer.
  *
  * Every limit comes from the owner's own rows (BLD-area_capacity: area_id, access_type, size_band, max_dogs).
- * A room's rows are ALTERNATIVES, not an allowance per size (the owner, 8 Nov 2026): "3 small or 2 medium" means one or
+ * A room's rows are ALTERNATIVES, not an allowance per size: "3 small or 2 medium" means one or
  * the other, so 1 medium and 2 small is over. Every dog must fit the alternative for its size, so the room is held to
- * the alternative of its largest dog. Being under is fine (the owner, 8 Nov 2026): 1 medium and 1 small fits "2 medium".
+ * the alternative of its largest dog. Being under is fine: 1 medium and 1 small fits "2 medium".
  * A puppy with its dam in the same room is not counted; the dam then uses the "+ pups" alternative.
  */
 (function (root, factory) {
@@ -22,10 +22,11 @@
     if (/large|25\s*kg\s*\+/.test(s)) return 'large';
     return '';
   }
+  function nouns(o) { var w = (o && o.words) || {}; return { one: w.one || 'dog', many: w.many || 'dogs' }; }
   function band(s) { var w = word(s); return w ? w + (/pups/i.test(String(s)) ? '+pups' : '') : ''; }
 
   /**
-   * The rows in force on a date (the dated-limits rule, the owner 12 Nov 2026; same wording as SOPS's breedRule and the save script):
+   * The rows in force on a date (the dated-limits rule: same wording as SOPS's breedRule and the save script):
    * a row is in force when from <= date <= to_date. Dates compare on their first 10 characters (YYYY-MM-DD), so a datetime
    * such as taken_at works; to_date is inclusive; a blank or unreadable from or to counts as open. No date: every row, as before.
    * fromKey is the row's start column ('from_date' for area_capacity, 'effective_from' for breeding_rule). Never throws.
@@ -38,9 +39,9 @@
     return rows.filter(function (r) { var f = ymd(r && r[fromKey]), t = ymd(r && r.to_date); return (!f || f <= d) && (!t || d <= t); });
   }
   /**
-   * Size from weight (the owner's dog card mock-up, 7 Nov 2026). The cut-offs are the owner's rows in BLD-breeding_rule,
+   * Size from weight. The cut-offs are the owner's rows in BLD-breeding_rule,
    * never fixed here: size_from_kg.medium = the weight (kg) at which a dog counts as medium, size_from_kg.large = the
-   * weight from which a dog counts as large (the owner 20 Nov 2026: "25kg and above" is large, as the live row says). A row needs a value and a source; the newest row in force on `today` wins.
+   * weight from which a dog counts as large ("25kg and above" is large, as the live row says). A row needs a value and a source; the newest row in force on `today` wins.
    * Returns null unless both are set and medium < large, so a half-set pair never sorts a dog.
    */
   function sizeCutoffs(rules, today) {
@@ -64,7 +65,7 @@
 
   /**
    * Midpoint of a kg range typed in a size cell, e.g. "Mini 8-12kg" gives 10 and "Lge Mini/Sml Med 12-16kg" gives 14
-   * (the owner 15 Nov 2026: with no weighing, use the breed size range midpoint). NaN when the text has no "a-b kg" range.
+   * (with no weighing, use the breed size range midpoint). NaN when the text has no "a-b kg" range.
    */
   function rangeMidKg(text) {
     var m = /(\d+(?:[.,]\d+)?)\s*(?:-|\u2013|to)\s*(\d+(?:[.,]\d+)?)\s*kg/i.exec(String(text == null ? '' : text));
@@ -97,7 +98,7 @@
     return /^(small|medium|large)$/.test(hit || '') ? hit : '';
   }
   /**
-   * One dog's size: the ONE rule for the CD Hub dog page and the print cards (the owner 15 Nov 2026), so they never differ.
+   * One dog's size: the ONE rule for the CD Hub dog page and the print cards, so they never differ.
    * 1. an owner size_override row; 2. the latest weight against the size_from_kg rows in force on `today`;
    * 3. no weighing: the middle of the kg range typed in the size cell (#653). Never a fixed default.
    * o = { id, kg: latest weight, sizeText: the typed size cell, rules: breeding_rule rows, today: YYYY-MM-DD, cut: optional }.
@@ -111,7 +112,7 @@
   }
 
   /**
-   * The owner's words for the sizes: size_label.small|medium|large rule rows (OV12 17 Nov 2026), newest row in force on
+   * The owner's words for the sizes: size_label.small|medium|large rule rows, newest row in force on
    * `today` wins; a word over 30 characters is ignored. Without a row, Small, Medium, Large. Hub and print share this.
    */
   function sizeLabels(rules, today) {
@@ -168,7 +169,7 @@
     return a === 'free' || a === 'limited' ? a : '';
   }
   /**
-   * The flap setting in force on a date (LD-SC audit, OV11 15 Nov 2026). area_access rows are dated: from_date (older
+   * The flap setting in force on a date. area_access rows are dated: from_date (older
    * rows may carry effective_from) and to_date, the shared rule above. Of the rows in force that day the latest start
    * wins; on the same start, the later row. An undated row counts as the oldest. A voided row (to_date before from_date)
    * never counts. No date: every other row.
@@ -178,7 +179,7 @@
     (rows || []).forEach(function (r) {
       if (!r || r.area_id !== areaId || !r.access_type) return;
       var f = ymd(r.from_date || r.effective_from), t = ymd(r.to_date);
-      if (f && t && t < f) return; // voided: to_date before from_date never counts (OV12 18 Nov 2026)
+      if (f && t && t < f) return; // voided: to_date before from_date never counts
       if (d && ((f && f > d) || (t && d > t))) return;
       if (best === null || f >= best) { best = f; a = String(r.access_type).toLowerCase(); }
     });
@@ -219,8 +220,8 @@
     return rows.filter(function (r) { return ymd(r.from_date) === top[String(r.access_type).toLowerCase() + '|' + band(r.size_band)]; });
   }
   /**
-   * SPACE RULES (the owner 17 Nov 2026: "should be calculated automatically"; "it should be in compliance rules already").
-   * The poster's table is already dated rows in BLD-breeding_rule (set 11 Nov 2026): rule_key
+   * SPACE RULES ("should be calculated automatically"; "it should be in compliance rules already").
+   * The poster's table is already dated rows in BLD-breeding_rule: rule_key
    * space.<free|limited>.adult.<small|medium|large>.<number of dogs> = m² needed, and
    * space.<free|limited>.mum_with_pups.<size>.1 = m² needed for a mum with her litter. Nothing about the figures is coded here.
    * spaceRules(ruleRows, date) -> {free:{small:{1:2.5,...}, 'small+pups':5}, limited:{...}} (the row in force that day).
@@ -287,7 +288,7 @@
     }
     if (!o.access) res.notes.push('The flap is not set for this room, so the stricter limit is used.');
     if (o.access && derivedFor.indexOf(String(o.access).toLowerCase()) >= 0) res.notes.push('Limits for ' + o.access + ' access worked out from the room size (' + o.m2 + ' m²) and the space rules.');
-    // the owner 17 Nov 2026 (3A.1/2): the flap was set to one way but the limits are only recorded for the other. Say so.
+    // (3A.1/2) the flap was set to one way but the limits are only recorded for the other. Say so.
     else if (!rows.some(function (r) { return String(r.access_type).toLowerCase() === String(o.access).toLowerCase(); })) {
       var have = rows.map(function (r) { return String(r.access_type).toLowerCase(); }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
       res.notes.push('The flap is set to ' + o.access + ' access, but this room only has limits for ' + have.join(' and ') + ' access.');
@@ -300,7 +301,7 @@
       tally[b] = (tally[b] || 0) + 1;
     });
     res.mix = Object.keys(tally).sort().map(function (b) { return tally[b] + ' ' + b.replace('+pups', ' bitch with litter'); }).join(' and ');
-    if (noSize) res.notes.push(noSize + ' dog(s) here have no size recorded.');
+    if (noSize) res.notes.push(noSize + ' ' + nouns(o).one + '(s) here have no size recorded.');
     var limit = null, missing = [];
     Object.keys(tally).forEach(function (b) {
       var n = limitFor(rows, modes, b);
@@ -312,8 +313,8 @@
     if (!counted.length) res.status = 'ok';
     else if (limit !== null && counted.length > limit) res.status = 'over';
     else res.status = noSize || missing.length || limit === null ? 'unknown' : 'ok';
-    /* plain and short (4 Dec 2026, the owner: "many sentences are not needed"): "Over the limit: 3 medium. Takes 3 small, 2 medium or 1 large." */
-    if (res.status === 'over') res.message = 'Over the limit: ' + (res.mix || counted.length + ' dogs') + '. Takes ' + (res.alternatives ? orList(res.alternatives) : 'no dogs of this size') + '.';
+    /* plain and short ("many sentences are not needed"): "Over the limit: 3 medium. Takes 3 small, 2 medium or 1 large." */
+    if (res.status === 'over') res.message = 'Over the limit: ' + (res.mix || counted.length + ' ' + nouns(o).many) + '. Takes ' + (res.alternatives ? orList(res.alternatives) : 'no ' + nouns(o).many + ' of this size') + '.';
     else res.message = res.notes.join(' ');
     return res;
   }
@@ -322,7 +323,7 @@
   function audit(rooms, capacity) {
     var out = { over: [], unknown: [], ok: 0 };
     rooms.forEach(function (r) {
-      var c = check({ areaId: r.areaId, access: r.access, capacity: capacity, dogs: r.dogs, date: r.date, m2: r.m2, space: r.space });
+      var c = check({ areaId: r.areaId, access: r.access, capacity: capacity, dogs: r.dogs, date: r.date, m2: r.m2, space: r.space, words: r.words });
       c.areaId = r.areaId; c.label = r.label; c.reasons = r.reasons || [];
       if (c.status === 'over') out.over.push(c); else if (c.status === 'unknown') out.unknown.push(c); else out.ok++;
     });
@@ -336,14 +337,14 @@
     var add = o && o.add, cur = (o && o.dogs) || [];
     if (!add) return { ok: false, free: 0, size: '', limit: null, count: cur.length };
     var size = word(add.size) || '';
-    var sim = check({ areaId: o.areaId, access: o.access, capacity: o.capacity, dogs: cur.concat([add]), date: o.date, m2: o.m2, space: o.space });
+    var sim = check({ areaId: o.areaId, access: o.access, capacity: o.capacity, dogs: cur.concat([add]), date: o.date, m2: o.m2, space: o.space, words: o.words });
     var free = (sim.status === 'ok' && sim.limit !== null) ? (sim.limit - (sim.count - 1)) : 0;
     if (free < 0) free = 0;
     return { ok: free >= 1 && sim.status === 'ok', free: free, size: size, limit: sim.limit, count: sim.count - 1 };
   }
   /**
    * fact(id) -> {id, size, damId} for check(), the same on every screen (Move dogs, the room's jobs). Size from the latest
-   * weight with the owner's cut-off rows when weights can be read (the owner, 12 Nov 2026), else the size on the dog's record.
+   * weight with the owner's cut-off rows when weights can be read, else the size on the dog's record.
    * o: {subjects, litters, weights, weightsRead, rules, today}
    */
   function facts(o) {
@@ -374,7 +375,7 @@
     var res = { floor_m2: floor, need_m2: null, count: counted.length, size: '', status: 'unknown', why: '' };
     if (!counted.length) { res.need_m2 = 0; res.status = 'ok'; return res; }
     var noSize = counted.filter(function (d) { return !word(d.size); }).length;
-    if (noSize) { res.why = 'size not set for ' + noSize + ' dog' + (noSize === 1 ? '' : 's'); return res; }
+    if (noSize) { res.why = 'size not set for ' + noSize + ' ' + (noSize === 1 ? nouns(o).one : nouns(o).many); return res; }
     var big = -1, withPups = false;
     counted.forEach(function (d) { var i = SIZES.indexOf(word(d.size)); if (i > big) big = i; if (dams[d.id]) withPups = true; });
     res.size = SIZES[big];
