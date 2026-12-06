@@ -74,3 +74,12 @@ test('job screens: with stored words only the animal words change @regression', 
   expect(worded.site).toBe(swap(plain.site));
   expect(worded.room + worded.site).not.toMatch(/\b(dogs?|litters?)\b/i);
 });
+
+test('job screens: a save object without words still draws today\'s text, never a blank screen @regression', async ({ page }) => {
+  await setup(page, null, null, null);
+  await page.goto('cdhub/staff/#m/jobs');
+  await expect(page.locator('#screen')).toContainText('Due by dog, room or litter');
+  await page.evaluate(() => { delete StaffPage.ctx.save.w; location.hash = '#s/ROOMTAG2'; });
+  await expect(page.getByRole('button', { name: 'Move dogs' })).toBeVisible();
+  await expect(page.locator('#screen')).toContainText('Done: 2 dogs');
+});
