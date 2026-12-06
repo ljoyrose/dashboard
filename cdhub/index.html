@@ -2567,7 +2567,7 @@ function needsToday(){
   if(x.unknown){ out.push({title:x.dog.name+': mating date not recorded',sub:'No due date can be worked out',go:'today',tone:'',kind:'kit'}); return; }
   if(x.unset){ out.push({title:x.dog.name+': gestation timings not set',sub:'Set gestation timings in Compliance.',go:'compliance',tone:'',kind:'kit'}); return; }
   if(x.g.alert===null||x.day<x.g.alert) return;   /* no alert-day row: no alert */
-  out.push({title:x.dog.name+' expecting',sub:'Day '+x.day+' · window '+dmy(x.from)+' to '+dmy(x.to),date:x.due,
+  out.push({title:x.dog.name+' in whelp',sub:'Day '+x.day+' · window '+dmy(x.from)+' to '+dmy(x.to),date:x.due,
    tone:x.day>x.dueDay?'late':(x.day>=x.g.from?'soon':''),go:'today',kind:'kit'}); });
  /* foundation: place capacity rule (a place holding more than its permitted headcount today) */
  areasOn(date).forEach(function(a){ var r=roomCheck(a.id,inCabin(a.id,date),accessOf(a.id),date);
@@ -2650,7 +2650,7 @@ function littersCard(title){
  var pups=litterPups(), n=w.length+recent.length;
  var h='<section class="mcard" id="littersCard" style="--hc:var(--ljr-7-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-baby-carriage"/></svg>'+(title||'Litters')+cntPill(n)+'</h3>';
  h+=w.map(function(x){ var tone=x.day>x.dueDay?'late':(x.day>=x.g.from?'soon':'');
-   return '<a class="mrow go" href="#/dogs/'+esc(x.dog.id)+'" data-whelp-dog><span class="t">'+esc(x.dog.name)+' expecting<small>Day '+x.day+' of '+x.g.from+'\u2013'+x.g.to+' \u00b7 working due</small></span>'+dpill(x.due,tone)+'</a>'; }).join('');   /* the dog opens its card (no dead ends, 1 Dec 2026) */
+   return '<a class="mrow go" href="#/dogs/'+esc(x.dog.id)+'" data-whelp-dog><span class="t">'+esc(x.dog.name)+' in whelp<small>Day '+x.day+' of '+x.g.from+'\u2013'+x.g.to+' \u00b7 working due</small></span>'+dpill(x.due,tone)+'</a>'; }).join('');   /* the dog opens its card (no dead ends, 1 Dec 2026) */
  h+=recent.map(function(l){ var b=l.dob||l.born_on, d=daysBetween(b,date), p=pups[l.id]||0;
    return '<a class="mrow go" href="#/litters/'+esc(l.id)+'" data-litter-open><span class="t">'+esc(litName(l))
     +'<small>Day '+d+(p?' · '+p+' young linked':'')+'</small></span>'+dpill(b,'')+'</a>'; }).join('');   /* the litter opens its card */
@@ -2883,7 +2883,7 @@ function pageToday(){
  +(sr?tileC('b4',Math.ceil(c.adults.length/sr.ft)+' FT',(sr.pt?Math.ceil(c.adults.length/sr.pt)+' PT':'')+' staffing',esc('1 per '+sr.ft+(sr.pt?', or 1 per '+sr.pt:'')+' adults')   /* the owner 17 Nov 2026: the rule's legal source made this the only long tile; it stays on the rules list */,'adults'):'')+'</div>'
  +(function(){ var w=inWhelp(date); if(!w.length) return '';
    /* kit: animal */
-   return '<h3>Expecting '+cntPill(w.length)+'</h3><div class="card">'
+   return '<h3>In whelp '+cntPill(w.length)+'</h3><div class="card">'
     +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>'+esc(spW('adult_female_word','female'))+'</th><th>day</th><th>first mated</th><th>working due</th><th>window</th><th>sire(s) \u00b7 method</th></tr></thead><tbody>'
     +w.map(function(x){
       if(x.unknown) return '<tr><td><b>'+esc(x.dog.name)+'</b></td><td colspan="5"><a class="pill no" href="#/dogs/'+esc(x.dog.id)+'" aria-label="Mating date not recorded: '+esc(x.dog.name)+', open the card">mating date not recorded</a> '+esc(x.matings)+' mating row(s), no date \u2014 no due date can be computed</td></tr>';

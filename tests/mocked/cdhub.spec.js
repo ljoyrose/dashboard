@@ -671,14 +671,14 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await page.goto('cdhub/');
     await signIn(page);
     const main = page.locator('[data-hm="needs"] .hm-row');
-    await expect(main.nth(0)).toContainText('Test Dog One expecting');
+    await expect(main.nth(0)).toContainText('Test Dog One in whelp');
     await expect(main.nth(0)).toHaveAttribute('data-kind', 'late');
-    await expect(page.locator('[data-hm="next"] .hm-what')).toHaveText('Test Dog One expecting');
+    await expect(page.locator('[data-hm="next"] .hm-what')).toHaveText('Test Dog One in whelp');
     await openTab(page, 'work');
     const rows = page.locator('#needsCard .mrow');
-    await expect(rows.nth(0)).toContainText('Test Dog One expecting');
+    await expect(rows.nth(0)).toContainText('Test Dog One in whelp');
     await expect(rows.nth(0).locator('.dpill')).toHaveClass(/late/);
-    await expect(rows.nth(1)).toContainText('Test Pup One expecting');
+    await expect(rows.nth(1)).toContainText('Test Pup One in whelp');
     await expect(rows.nth(1).locator('.dpill')).toHaveClass(/soon/);
     await expect(rows.nth(2).locator('.dpill')).toHaveCount(0);   // undated rows carry no date pill
     const due = iso(-66 + 63).split('-');
@@ -1001,7 +1001,7 @@ test.describe('CD Hub: In whelp reads the parsed mating rows (the #111 fix), inv
     expect(r.parsed).toEqual([['sub-test-dog-1', 40, 1]]);
     expect(r.raw).toEqual(r.parsed);
     await openTab(page, 'today');
-    await expect(page.locator('#main')).toContainText('Expecting');
+    await expect(page.locator('#main')).toContainText('In whelp');
     await expect(page.locator('#main')).toContainText('day 40');
   });
 
