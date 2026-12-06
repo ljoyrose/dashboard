@@ -448,7 +448,10 @@
       p.then(off, off);
       return p;
     }
-    var flushing = null;
+    // 6 Dec 2026: signal back mid-send tries again once that send settles, not on the minute timer (same request id).
+    var flushing = null, again = false;
+    function onOnline() { if (flushing || Object.keys(inFlight).length) again = true; flush({ auto: true }); }
+    function flushEnd() { flushing = null; if (again) { again = false; if (outboxRead().length) flush({ auto: true }); } }
     /** Send every kept entry younger than 5 hours again, oldest first. Resolves to how many are still kept. */
     function flush(o) {
       if (flushing) return flushing;
@@ -462,7 +465,7 @@
       if (!due.length || !scriptUrl || !doFetch) return Promise.resolve(all.length);
       if (!hasAuth() || authWait === authNow()) { quietRenew(); return Promise.resolve(all.length); }
       flushing = due.reduce(function (p, item) { return p.then(function () { return sendKept(item); }); }, Promise.resolve())
-        .then(function () { flushing = null; outboxNotify(); return outboxRead().length; }, function () { flushing = null; return outboxRead().length; });
+        .then(function () { var n = outboxRead().length; flushEnd(); outboxNotify(); return n; }, function () { var n = outboxRead().length; flushEnd(); return n; });
       return flushing;
     }
     function isOld(x) { return Date.now() - Date.parse(x.at) >= OUTBOX_AUTO_MS; }
@@ -488,24 +491,18 @@
       /** true while the entry with this request id is still kept on this phone. */
       has: function (id) { return outboxRead().some(function (x) { return x.id === id; }); }
     };
-    // On a real page: try the box soon after opening, then every minute while something waits, and when the signal
-    // comes back. An empty box sets no timer. Tests pass their own fetch and get no timers.
+    // On a real page: try the box soon after opening, then every minute while something waits (none when empty or in tests).
     var autoOn = opts.autoFlush !== false && !opts.fetch && typeof document !== 'undefined', retryTimer = null;
     function scheduleRetry(ms) {
       if (!autoOn || retryTimer || !outboxRead().length || stoppedNow()) return;
       retryTimer = setTimeout(function () { retryTimer = null; flush({ auto: true }).then(function (n) { if (n > 0 && !stoppedNow()) scheduleRetry(60000); }); }, ms);
     }
-    if (autoOn) {
-      scheduleRetry(4000);
-      if (win.addEventListener) win.addEventListener('online', function () { flush({ auto: true }); });
-    }
-    // 27 Nov 2026 (readings reached the script hours late, in bursts at the next app open): a phone that locks or puts
-    // the page in the background stops its timers and may drop a save in flight. When the page is shown again (back to
-    // the tab, phone unlocked, page restored from the back/forward cache) the kept entries are sent at once instead of
-    // waiting for a slowed timer. flush() sends each entry at most once at a time, so this never doubles a save.
+    if (autoOn) scheduleRetry(4000);
+    // 27 Nov 2026: a hidden page stops its timers, so kept entries are sent at once when it is shown again or the
+    // signal comes back. flush() sends each entry at most once at a time, so this never doubles a save.
     var wakeDoc = opts.document || (autoOn ? document : null), wakeWin = opts.window || (autoOn ? win : null);
     if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (!wakeDoc.hidden) flush({ auto: true }); });
-    if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pageshow', function () { flush({ auto: true }); });
+    if (wakeWin && wakeWin.addEventListener) { wakeWin.addEventListener('pageshow', function () { flush({ auto: true }); }); wakeWin.addEventListener('online', onOnline); }
     /* SEND ON HIDE (27 Nov 2026): a save in flight when the phone locks or the page goes to the background can be dropped,
        and nothing else is sent until the page is shown again. As the page is hidden, every kept entry is handed to the
        browser with keepalive, which it delivers even after the page is hidden. Same request id, so the script answers a
