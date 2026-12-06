@@ -264,7 +264,15 @@ function sinkPrefetch_(spec, req, nowMs) {
       store_readSetting_(TABLES.check_type.file, false);
       store_readSetting_('BLD-check_setting.csv', false);
       if (TABLES.check_field) store_readSetting_(TABLES.check_field.file, false);
-      if (req.action === 'add_site' || req.action === 'add_session') store_readOnce_(TABLES.occupancy.file, false);   // who is in which room (site_rooms)
+      // 6 Dec 2026 (live: 4 of 5 whole-site ticks read the whole room list here, 0.9-2.4 s before the lock, then saved as
+      // an ordinary add that never used it): rooms are read ahead only when siteMode_ says the save will use them. Only
+      // a speed-up: if this guesses wrong, the locked save reads the rooms itself (sinkSiteProcess_ site_rooms).
+      if (req.action === 'add_site' || req.action === 'add_session') {
+        var ct = store_readSetting_(TABLES.check_type.file, false), cid = String(f.check_type_id || '');
+        var ty = ct && ct.records ? ct.records.filter(function (r) { return r.id === cid && r.tenant_id === tenant; })[0] : null;
+        var need = false; try { need = !!ty && siteMode_(ty, Utilities.formatDate(new Date(nowMs), BLD.TZ, 'yyyy-MM-dd'), req.action).rooms; } catch (e) { need = false; }   // a refused tap: the save says why
+        if (need) store_readOnce_(TABLES.occupancy.file, false);   // who is in which room (site_rooms)
+      }
       step('pf_settings');
     }
     var pre = Object.create(spec);
@@ -551,6 +559,15 @@ function sessionWanted_(type, day, action) {
   return on;
 }
 
+/** How a whole-site tap is saved (6 Dec 2026, shared with sinkPrefetch_): a session row, per dog, in one room, and
+ *  whether it reads who is in which room (only a session row or a per-dog tap does; a plain tap is an ordinary add). */
+function siteMode_(type, day, action) {
+  var session = sessionWanted_(type, day, action);
+  var scopeSet = checkSettingFor_(type.type_key, day);
+  var scope = (scopeSet && String(scopeSet.site_scope || '').trim()) || type.site_scope;   // no setting: the check's own site_scope, which is today's behaviour
+  return { session: session, scope: scope, room: type.target === 'area' && scope === 'per_dog', rooms: !!session || scope === 'per_dog' };
+}
+
 function sinkSiteProcess_(spec, req, who, now, nowMs) {
   var tenant = prop_(BLD.PROP.TENANT_ID);
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
@@ -562,10 +579,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   if (!type) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { check_type_id: 'That check was not found.' } });
   var today0 = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
   assertCheckMayLog_(type, today0);
-  var session = sessionWanted_(type, today0, req.action);
-  var scopeSet = checkSettingFor_(type.type_key, today0);
-  var scope = (scopeSet && String(scopeSet.site_scope || '').trim()) || type.site_scope;   // no setting: the check's own site_scope, which is today's behaviour
-  var room = type.target === 'area' && scope === 'per_dog';
+  var mode = siteMode_(type, today0, req.action), session = mode.session, scope = mode.scope, room = mode.room;
   if (type.target !== 'none' && !room && !session) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { check_type_id: 'That check is not a whole-site check.' } });
   if (room && !f.area_id) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { area_id: 'Say which room.' } });
 
