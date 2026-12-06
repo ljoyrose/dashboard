@@ -4,7 +4,7 @@
 const { test, expect } = require('../support/test');
 const { londonDay: londonDayFromToday } = require('../support/london-day');
 
-test.use({ allowedConsole: [/404/] });
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // the no-signal test cuts sends off on purpose
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -34,7 +34,7 @@ const BASE_TABLES = {
   qr_tag: [{ tag: 'DOGATAG2', kind: 'subject', ref_id: 'dog-a', active: 'true' }, { tag: 'DOGBTAG2', kind: 'subject', ref_id: 'dog-b', active: 'true' }]
 };
 
-async function setup(page, more) {
+async function setup(page, more, net) {
   const sent = [], TABLES = Object.assign({}, BASE_TABLES, more || {});
   await page.route(SCRIPT, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'direct' }], version: 'test' } });
@@ -44,6 +44,7 @@ async function setup(page, more) {
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: TABLES[b.table] || [], tables: TABLES } } });
     }
     sent.push(b);
+    if (net && net.down) return route.abort('internetdisconnected');   // no signal: the save never reaches the script
     if (b.action === 'add_many') {
       return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'clg-new-' + i, at: new Date().toISOString() } })) } } });
     }
@@ -157,4 +158,36 @@ test('a microchip check for breeding dogs shows only for a breeding dog, on the 
   await page.goto('cdhub/staff/#s/DOGATAG2');
   await expect(page.getByRole('heading', { name: 'Dog A' })).toBeVisible();
   await expect(page.locator('[data-job="microchip_check"]')).toBeVisible();
+});
+
+/* every request id the page sent for check_log rows, whether one add or inside a list save */
+function ids(sent) {
+  const out = [];
+  sent.forEach((b) => { if (b.action === 'add_many') b.items.forEach((it) => out.push(it.request_id || it.requestId)); else if (b.table === 'check_log') out.push(b.request_id || b.requestId); });
+  return out;
+}
+
+test('no signal at Done: N dogs: each dog\'s row is kept on the phone and sent by itself once the signal is back, with the same request ids and no second row @regression @live', async ({ page }) => {
+  const net = { down: true };
+  const sent = await setup(page, null, net);
+  await page.goto('cdhub/staff/#m/jobs');
+  const card = page.locator('[data-due-site] [data-due-job="full_groom"]');
+  await card.getByRole('button', { name: 'Full groom: 2 dogs due, 2 late' }).click();
+  await card.getByRole('button', { name: 'Done: 2 dogs' }).click();
+  await expect.poll(() => sent.length).toBeGreaterThan(0);                                   // it tried
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length);
+  await expect.poll(kept).toBeGreaterThan(0);                                                // kept on the phone, not lost
+  const first = [...new Set(ids(sent))];
+  expect(first).toHaveLength(2);                                                             // one row per dog, each with its own id
+  first.forEach((id) => expect(id, 'each row carries a request id').toBeTruthy());
+  const before = sent.length;
+  // the signal comes back: nobody taps again, the kept rows go by themselves
+  net.down = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(kept, { timeout: 15000 }).toBe(0);
+  const again = ids(sent.slice(before));
+  expect(again.slice().sort()).toEqual(first.slice().sort());                                // the same two ids, each sent once
+  expect(rows(sent.slice(before)).map((r) => r.fields.subject_id).sort()).toEqual(['dog-b', 'dog-c']);
+  await page.waitForTimeout(500);
+  expect(ids(sent.slice(before))).toHaveLength(2);
 });
