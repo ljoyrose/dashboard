@@ -20,7 +20,7 @@ const TABLES = {
   dispense: []
 };
 
-async function setup(page, net) {
+async function setup(page, net, words) {
   await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));
   const sent = [];
   await page.route(SCRIPT, (route) => {
@@ -34,7 +34,7 @@ async function setup(page, net) {
     if (net && net.down) { b.noSignal = true; return route.abort('internetdisconnected'); }   // no signal: the save never reaches the script
     return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'dsp-' + sent.length } } });
   });
-  await page.addInitScript(([c, u]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKE-CODE-1', SCRIPT]);
+  await page.addInitScript(([c, u, w]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); if (w) localStorage.setItem('bld.words', w); }, ['FAKE-CODE-1', SCRIPT, words ? JSON.stringify(words) : '']);
   return sent;
 }
 
@@ -63,6 +63,20 @@ test('Not given needs a reason and saves it on the slot @regression @live', asyn
   await card.getByRole('button', { name: 'Save not given' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog refused' });
+});
+
+test('Not given with species words stored: the reason shows in the words but saves the same value as before @regression', async ({ page }) => {
+  const sent = await setup(page, null, { n: 'Wordx', p: 'wordys' });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
+  await card.getByRole('button', { name: 'Not given' }).click();
+  const why = card.getByLabel('Why not given');
+  await expect(why.locator('option[value="Dog refused"]')).toHaveText('Wordx refused');
+  await expect(why.locator('option[value="Vet said skip"]')).toHaveText('Vet said skip');
+  await why.selectOption({ label: 'Wordx refused' });
+  await card.getByRole('button', { name: 'Save not given' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].fields).toMatchObject({ outcome: 'not_given', outcome_reason: 'Dog refused' });   // the saved value matches the hub's list
 });
 
 test('no signal at Given: the dose is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live', async ({ page }) => {
