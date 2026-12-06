@@ -60,7 +60,7 @@ test('photo approval @regression @live: Matches photo, then Show to inspector, t
   expect(sent[2]).toMatchObject({ action: 'link_end', fields: { id: 'lnk-new-2' } });
 });
 
-test('Amend reading from the photo: a correction row, then the photo joins the new reading as matching it', async ({ page, guard }) => {
+test('Amend reading from the photo: a correction row, then the photo joins the new reading as matching it @live', async ({ page, guard }) => {
   const { sent, box } = await setUp(page, guard);
   const one = box.locator('[data-pr-item="rdg-1|fil-1"]');
   await one.getByRole('button', { name: 'Amend reading' }).click();
