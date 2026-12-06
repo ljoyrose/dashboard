@@ -287,8 +287,9 @@ function sinkRead_(req) {
 
   var tenant = prop_(BLD.PROP.TENANT_ID);
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
-  var words = null;   // STAFF WORDS: the cache only, never a file read
+  var words = null;   // STAFF WORDS: the cache only, never a file read; a read has no cache batch to join, so one get, timed
   try { var wc = CacheService.getScriptCache().get(WORDS_KEY_ + tenant); if (wc) words = JSON.parse(wc); } catch (e) { words = null; }
+  step('words');
   var access = readAccess_(readPolicy_(tenant, todayLondon_(now)), rd, audiences);
   if (!access) throw denied();
 
