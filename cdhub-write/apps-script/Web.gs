@@ -78,13 +78,19 @@ function doPost(e) {
     // saved dated scores (15 Nov 2026, BB; OFF until TABLE_ON_score_assessment is true)
     if (req && typeof req === 'object' && req.action === 'score_save') return jsonOut_({ ok: true, result: sinkScoreSave_(req) });
     } finally { if (tEarly) lastTiming_(tEarly); }
-    // 17 Nov 2026: the waiting-room-moves pass reads the whole approvals queue. It runs at most once a minute from saves
-    // (a plain GET, the owner page and the queue itself still run it), so an ordinary save does not pay for it each time.
+    // 17 Nov 2026: the waiting-room-moves pass reads the whole approvals queue.
+    // 6 Dec 2026 (TEST 1.5.33: room_moves 0.77 s on every save after a minute's quiet, though room moves go straight in
+    // since 12 Nov and the queue almost never holds one): ROOM MOVES ONLY WHEN SOME WAIT. A pass that finds no waiting
+    // room move leaves the mark MOVES_NONE_KEY_ for 15 minutes; saves skip the pass while it is there. A room move put
+    // in the queue (Sink.gs appendPendingEvent_) removes the mark at once, so it lands on the very next save. A pass
+    // that finds any waiting move (applied or not) leaves no mark, so the next save looks again. A lost cache, or a row
+    // added to the queue by hand, is picked up within 15 minutes, when the mark runs out.
     var tMoves = Date.now(), movesCache = null;
     try { movesCache = CacheService.getScriptCache(); } catch (ex) { movesCache = null; }
-    if (!movesCache || !movesCache.get('moves:ran')) {
-      if (movesCache) { try { movesCache.put('moves:ran', '1', 60); } catch (ex) { /* only a speed-up */ } }
-      try { applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
+    if (!movesCache || !movesCache.get(MOVES_NONE_KEY_)) {
+      var movesOut = null;
+      try { movesOut = applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
+      if (movesCache && movesOut && movesOut.waiting === 0) { try { movesCache.put(MOVES_NONE_KEY_, '1', MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
       timing_('room_moves', Date.now() - tMoves);
     }
     var tSave = Date.now();
