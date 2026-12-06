@@ -75,6 +75,7 @@
   function temperatureEntry(host, o) {
     var doc = o.document || host.ownerDocument || document;
     var save = o.save;
+    var one = save && save.w ? String(save.w('n', 'dog')).toLowerCase() : 'dog';
     clear(host);
     host.classList.add('bs');
     host.appendChild(el(doc, 'h2', { class: 'bs-h', text: 'Room temperatures' }));
@@ -112,7 +113,7 @@
       buttons.push(btn);
 
       var band = o.bandForArea ? o.bandForArea(a.id) : null;
-      if (band && band.band) bandNote.textContent = 'Band: ' + band.band.band + ', ' + Number(band.band.min).toFixed(1) + ' to ' + Number(band.band.max).toFixed(1) + ' C (set by the youngest dog in the room, ' + band.days + ' days old).';
+      if (band && band.band) bandNote.textContent = 'Band: ' + band.band.band + ', ' + Number(band.band.min).toFixed(1) + ' to ' + Number(band.band.max).toFixed(1) + ' C (set by the youngest ' + one + ' in the room, ' + band.days + ' days old).';
       else if (band && band.reason) bandNote.textContent = 'No band: ' + band.reason + '.';
 
       function outOfBand() {
@@ -232,10 +233,8 @@
 
   /* -- daily location check */
   /**
-   * Every dog on site, with the room it was last recorded in. Staff change ONLY the dogs that moved ("Moved", pick the
-   * room, "Save move": that appends a new occupancy row, nothing is overwritten), then press ONE button,
-   * "All the rest unmoved", which appends ONE row to the daily check log listing every dog that did not move.
-   * Off-site dogs (vets, groomers...) are listed apart and are not asked to move. One recorded as off-site through this screen has a Back button.
+   * Every animal on site with its last room. Staff mark ONLY the movers (each appends an occupancy row), then ONE
+   * "All the rest unmoved" appends ONE check-log row. Off-site ones are listed apart (Back button when set here).
    * @param {Object} o
    *   save     BLDSave instance (required)
    *   dogs     [{id, label, areaId, areaLabel, known, away, out}]   from BLDOccupancy.dailyList
