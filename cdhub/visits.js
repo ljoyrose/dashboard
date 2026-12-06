@@ -10,6 +10,9 @@
  */
 var VisitView = (function () {
   'use strict';
+  /* species words from the hub page (spW, spMany in index.html); neutral words without them */
+  function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
+    return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var S = { mode: '', end: '', ext: '', msg: '', ok: '', busy: false, url: '', f: null, t: null };
   /* what the visitor page can show today (inspect.js lists) and the rights it understands: capabilities, not rules */
   var LISTS = [['subject', 'Dogs'], ['microchip', 'Microchips'], ['subject_status', 'Status'], ['health_screen', 'Health tests'], ['fit_to_breed', 'Fit to breed'], ['litter', 'Litters'], ['check_log', 'Jobs done']];
@@ -121,7 +124,7 @@ var VisitView = (function () {
     var h = '<fieldset class="vis-ticks"><legend>Can</legend>' + RIGHTS.map(function (x) { return tick('rights', x[0], has(R, x[0]), x[1]); }).join('') + '</fieldset>';
     h += '<fieldset><legend>Sees</legend>' + LISTS.map(function (x) {
       var on = has(L, x[0]), cs = on ? cols(v.T, x[0]) : [];
-      return '<div class="vis-ticks">' + tick('lists', x[0], on, x[1]) + '</div>'
+      return '<div class="vis-ticks">' + tick('lists', x[0], on, x[0] === 'subject' ? sp().Many : x[1]) + '</div>'
         + (on && cs.length ? '<div class="vis-ticks vis-fields">' + cs.map(function (c) {
           var k = x[0] + '.' + c, cut = has(F, k + ':last4');
           return tick('fields', k, cut || has(F, k) || !F.some(function (f) { return f.indexOf(x[0] + '.') === 0; }), v.esc(c.replace(/_/g, ' ')))
@@ -206,7 +209,7 @@ var VisitView = (function () {
         : f.win === 'until' ? '<label>Until HH:MM<input type="text" name="until" inputmode="numeric" placeholder="HH:MM" value="' + v.esc(f.until || '') + '"></label>'
         : '<div class="vis-two"><label>From DD/MM/YY<input type="text" name="fd" inputmode="numeric" placeholder="DD/MM/YY" value="' + v.esc(f.fd || '') + '"></label><label>HH:MM<input type="text" name="ft" inputmode="numeric" placeholder="HH:MM" value="' + v.esc(f.ft || '') + '"></label>'
           + '<label>To DD/MM/YY<input type="text" name="td" inputmode="numeric" placeholder="DD/MM/YY" value="' + v.esc(f.td || '') + '"></label><label>HH:MM<input type="text" name="tt" inputmode="numeric" placeholder="HH:MM" value="' + v.esc(f.tt || '') + '"></label></div>')
-      + '<fieldset><legend>Dogs</legend><div class="vis-ticks"><label><input type="checkbox" name="alldogs" value="1"' + (f.dogs ? '' : ' checked') + '> All</label></div>'
+      + '<fieldset><legend>' + sp().Many + '</legend><div class="vis-ticks"><label><input type="checkbox" name="alldogs" value="1"' + (f.dogs ? '' : ' checked') + '> All</label></div>'
       + (f.dogs ? '<div class="vis-ticks">' + dogs.map(function (d) { return '<label><input type="checkbox" name="dog" value="' + v.esc(d.id) + '"' + (has(f.dogs, d.id) ? ' checked' : '') + '> ' + v.esc(d.name) + '</label>'; }).join('') + '</div>' : '') + '</fieldset>'
       + '<details><summary>What they can do and see</summary>' + grant(v, f.g || t, 'g_') + '</details>'
       + (f.how === 'link' && (f.g || t).email_code === 'yes' ? '<label>Their email<input type="email" name="email" autocomplete="off" value="' + v.esc(f.email || '') + '"></label>' : '')
@@ -442,7 +445,7 @@ var VisitView = (function () {
     else { s = parse(f.fd, f.ft); e = parse(f.td, f.tt); if (!s || !e) return 'Type both as DD/MM/YY and HH:MM.'; if (e <= s) return 'The end is before the start.';
       if (e <= now) return 'That window has passed.'; F.usable_from = iso(s); F.usable_to = iso(e); }
     if (s && e && max && (e - s) / 36e5 > max) return 'Longest for ' + t.name + ' is ' + max + ' hours.';
-    if (f.dogs && !f.dogs.length) return 'Tick at least one dog, or All.';
+    if (f.dogs && !f.dogs.length) return 'Tick at least one ' + sp().one + ', or All.';
     F.subject_ids = f.dogs || [];
     if (+t.data_years > 0) { var a = new Date(); a.setFullYear(a.getFullYear() - (+t.data_years)); F.as_of_from = a.toISOString().slice(0, 10); }   /* records back: the type's own row */
     var endAt = F.usable_to || new Date(Date.now() + (parseFloat(F.hours) || 0) * 36e5).toISOString();

@@ -78,24 +78,31 @@ function doPost(e) {
     // saved dated scores (15 Nov 2026, BB; OFF until TABLE_ON_score_assessment is true)
     if (req && typeof req === 'object' && req.action === 'score_save') return jsonOut_({ ok: true, result: sinkScoreSave_(req) });
     } finally { if (tEarly) lastTiming_(tEarly); }
-    // 17 Nov 2026: the waiting-room-moves pass reads the whole approvals queue. It runs at most once a minute from saves
-    // (a plain GET, the owner page and the queue itself still run it), so an ordinary save does not pay for it each time.
+    // 17 Nov 2026: the waiting-room-moves pass reads the whole approvals queue.
+    // 6 Dec 2026 (TEST 1.5.33: room_moves 0.77 s on every save after a minute's quiet, though room moves go straight in
+    // since 12 Nov and the queue almost never holds one): ROOM MOVES ONLY WHEN SOME WAIT. A pass that finds no waiting
+    // room move leaves the mark MOVES_NONE_KEY_ for 15 minutes; saves skip the pass while it is there. A room move put
+    // in the queue (Sink.gs appendPendingEvent_) removes the mark at once, so it lands on the very next save. A pass
+    // that finds any waiting move (applied or not) leaves no mark, so the next save looks again. A lost cache, or a row
+    // added to the queue by hand, is picked up within 15 minutes, when the mark runs out.
     var tMoves = Date.now(), movesCache = null;
     try { movesCache = CacheService.getScriptCache(); } catch (ex) { movesCache = null; }
-    if (!movesCache || !movesCache.get('moves:ran')) {
-      if (movesCache) { try { movesCache.put('moves:ran', '1', 60); } catch (ex) { /* only a speed-up */ } }
-      try { applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
+    if (!movesCache || !movesCache.get(MOVES_NONE_KEY_)) {
+      var movesOut = null;
+      try { movesOut = applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
+      if (movesCache && movesOut && movesOut.waiting === 0) { try { movesCache.put(MOVES_NONE_KEY_, '1', MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
       timing_('room_moves', Date.now() - tMoves);
     }
     var tSave = Date.now();
     try {
       READ_ONCE_ = {};   // lists the save only reads are opened once (Store.gs READ ONCE PER SAVE)
+      PROP_MEMO_ = {};   // script properties asked once in this save (Auth.gs SCRIPT PROPERTIES READ ONCE PER SAVE)
       store_cacheStart_();   // the cache keys every save needs, in one trip (Store.gs ONE CACHE TRIP, NOT THIRTY)
       var saved = sinkHandle_(req);
       if (saved && typeof saved === 'object') { saved.timing = SAVE_TIMING_; if (AUTH_VIA_CODE_) saved.saved_via = 'code'; }
       visRepairOnce_();   // after a save that worked: the one-off permissions-file repair (Admin.gs); one property read once it has run; never throws
       return jsonOut_({ ok: true, result: saved });
-    } finally { READ_ONCE_ = null; store_cacheEnd_(); lastTiming_(tSave); }
+    } finally { READ_ONCE_ = null; PROP_MEMO_ = null; store_cacheEnd_(); lastTiming_(tSave); }
   } catch (ex) {
     var errOut = errorBody_(ex);
     lastRefusal_(req, errOut);
@@ -166,22 +173,42 @@ var READ_ONLY_TIMED_ = ['action:read', 'action:inspect_photo', 'action:code_chec
  * script cache for ?status=1: when, the reason code and message, which table, which room and slot, and the names of the
  * fields that need fixing. Never the staff code, the Google token, who it was, or any other field's value.
  */
+/** One refusal as its ?status=1 entry (null when the answer was not a refusal). `at` is the London time, to the second. */
+function refusalEntry_(req, out, at) {
+  if (!out || out.ok !== false) return null;
+  var r = (req && typeof req === 'object') ? req : {}, f = (r.fields && typeof r.fields === 'object') ? r.fields : {};
+  var keep = function (v, n) { v = String(v == null ? '' : v); return /@/.test(v) ? '' : v.slice(0, n); };
+  var x = {
+    at: at,
+    code: keep(out.code, 40), message: keep(out.message, 200),
+    action: keep(r.action, 30), table: keep(r.table, 40),
+    room: keep(f.area_id, 60), slot: keep(f.reading_type, 30), period: keep(f.period_start, 30),
+    request_id: /^[A-Za-z0-9_\-]{8,64}$/.test(String(r.request_id || '')) ? String(r.request_id) : ''   // 3 Dec 2026: to match a refusal to its save
+  };
+  if (out.fields && typeof out.fields === 'object') x.fix = Object.keys(out.fields).map(function (k) { return keep(k, 40) + ': ' + keep(out.fields[k], 120); });
+  if (out.duplicate_of) x.duplicate_of = keep(out.duplicate_of, 60);
+  return x;
+}
+function refusalNow_() { return Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(0, 19); }
 function lastRefusal_(req, out) {
   try {
     if (!out || out.ok !== false) return;
-    var r = (req && typeof req === 'object') ? req : {}, f = (r.fields && typeof r.fields === 'object') ? r.fields : {};
-    var keep = function (v, n) { v = String(v == null ? '' : v); return /@/.test(v) ? '' : v.slice(0, n); };
-    var x = {
-      at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(0, 19),
-      code: keep(out.code, 40), message: keep(out.message, 200),
-      action: keep(r.action, 30), table: keep(r.table, 40),
-      room: keep(f.area_id, 60), slot: keep(f.reading_type, 30), period: keep(f.period_start, 30),
-      request_id: /^[A-Za-z0-9_\-]{8,64}$/.test(String(r.request_id || '')) ? String(r.request_id) : ''   // 3 Dec 2026: to match a refusal to its save
-    };
-    if (out.fields && typeof out.fields === 'object') x.fix = Object.keys(out.fields).map(function (k) { return keep(k, 40) + ': ' + keep(out.fields[k], 120); });
-    if (out.duplicate_of) x.duplicate_of = keep(out.duplicate_of, 60);
+    var x = refusalEntry_(req, out, refusalNow_());
     var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:refusals') || '[]');
     list.unshift(x); c.put('save:refusals', JSON.stringify(list.slice(0, 20)), 86400);
+  } catch (e) { /* only a help */ }
+}
+/** A list save's refusals in ONE cache read and ONE write (5 Dec 2026, overseer; test copy 1.5.28: a list of 38 refusals
+ *  spent ~4.7 s after the lock, three slow calls per item: the time, a cache read and a cache write). Same entries, newest
+ *  first exactly as one lastRefusal_ per item in turn would leave them, newest 20 kept. Never throws: only a help. */
+function lastRefusalsMany_(pairs) {
+  try {
+    if (!pairs || !pairs.length) return;
+    var at = refusalNow_(), add = [];
+    pairs.forEach(function (p) { var x = refusalEntry_(p.req, p.out, at); if (x) add.unshift(x); });
+    if (!add.length) return;
+    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:refusals') || '[]');
+    c.put('save:refusals', JSON.stringify(add.concat(list).slice(0, 20)), 86400);
   } catch (e) { /* only a help */ }
 }
 function lastRefusals_() {

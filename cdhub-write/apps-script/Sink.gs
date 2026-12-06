@@ -28,7 +28,11 @@ function addDays_(ymd, n) {
   return t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2);
 }
 
-function todayLondon_(d) { return Utilities.formatDate(d || new Date(), BLD.TZ, 'yyyy-MM-dd'); }
+// TODAY WITHOUT A CALL OUT (4 Dec 2026, overseer; harness on 1.5.26: a list of 38 made ~1,900 Utilities.formatDate calls,
+// most from the duplicate check's dupDay_, one per candidate row compared). The day is the first ten characters of the
+// same London text store_isoOf_ gives (worked out in the script for Europe/London; any other zone still asks Utilities),
+// so it is the same yyyy-MM-dd as before.
+function todayLondon_(d) { return store_isoOf_(d || new Date()).slice(0, 10); }
 
 /**
  * Where does a new row go? Order: an explicit MODE_<key> wins. Otherwise, for dog moves (spec.movesQueue) the date
@@ -78,6 +82,11 @@ function appendPendingEvent_(ev) {
   var full = {};
   BLD.PENDING_COLUMNS.forEach(function (c) { full[c] = ev[c] === undefined ? '' : ev[c]; });
   store_append_(BLD.PENDING_FILE, BLD.PENDING_COLUMNS, rowValues_(BLD.PENDING_COLUMNS, full), p);
+  // 6 Dec 2026: anything queued, approved or failed for the occupancy file may be a waiting room move, so the next
+  // save runs the pass (Web.gs ROOM MOVES ONLY WHEN SOME WAIT). Clearing more often than needed only costs one pass.
+  if (TABLES.occupancy && full.target_file === TABLES.occupancy.file && ['queued', 'approved', 'apply_failed'].indexOf(full.event) >= 0) {
+    try { CacheService.getScriptCache().remove(MOVES_NONE_KEY_); } catch (e) { /* the 15-minute mark still runs out */ }
+  }
 }
 
 /** If the read-back check failed, record it in the approvals queue (append-only) so the owner can see it. */
@@ -482,13 +491,16 @@ function sinkHandleMany_(req, now, nowMs) {
   if (SAVE_TIMING_) { SAVE_TIMING_.table = 'add_many'; SAVE_TIMING_.items = items.length; if (manyTables.length) SAVE_TIMING_.item_tables = manyTables.join(','); }
   // 4 Dec 2026 (live 05:22: a list of 2 check items wrote nothing and ?status=1 could not say why): each item turned
   // down is listed with the refusals, and the list's timing counts saved, repeated and refused items (numbers only).
-  var nSaved = 0, nRepeat = 0, nRefused = 0;
+  // 5 Dec 2026 (test copy 1.5.28: a list of 38 refusals spent ~4.7 s here, untimed): all of them in one cache read and write.
+  var nSaved = 0, nRepeat = 0, nRefused = 0, refused = [], tRef = Date.now();
   out.forEach(function (o, i) {
     if (o && o.ok) { if (o.result && o.result.repeat) nRepeat++; else nSaved++; return; }
     nRefused++;
     var it = items[i] || {};
-    lastRefusal_({ action: 'add_many:' + (it.action || 'add'), table: it.table, fields: it.fields, request_id: it.request_id }, o);
+    refused.push({ req: { action: 'add_many:' + (it.action || 'add'), table: it.table, fields: it.fields, request_id: it.request_id }, out: o });
   });
+  lastRefusalsMany_(refused);
+  timing_('refusals_log', Date.now() - tRef);
   if (SAVE_TIMING_) { SAVE_TIMING_.items_saved = nSaved; SAVE_TIMING_.items_repeat = nRepeat; SAVE_TIMING_.items_refused = nRefused; }
   return { status: 'many', items: out };
 }
@@ -574,7 +586,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   var tOcc = Date.now();
   var occ = store_readOnce_(TABLES.occupancy.file, true).records.filter(function (r) { return r.tenant_id === tenant; });
   timing_('site_rooms', Date.now() - tOcc);
-  var today = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
+  var today = todayLondon_(now);
   var ids = {}, rows = [], made = [], kept = [], left = { isolation: 0, no_room: 0, off_site: 0, repeat: 0 };
   // A session row is one ordinary add (it reads the log itself). A per-dog tap reads the tail, not every column.
   var read = null, pool = null;
@@ -766,7 +778,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   (spec.moreColumns || []).forEach(function (c) {
     if (v.clean[c] && cols.indexOf(c) < 0 && !errors[c]) errors[c] = spec.file + ' has no ' + c + ' column yet, so this cannot be saved. ' + OwnerName_() + ' needs to add it to the file header.';
   });
-  var today = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
+  var today = todayLondon_(now);
   if (spec.key === 'check_log' && req.action === 'add') {
     var logTypeId = String((req.fields && req.fields.check_type_id) || '');
     var logKey = lookups.check_type_key && lookups.check_type_key[logTypeId];
@@ -972,13 +984,17 @@ function sinkPendingList_() {
 
 /** Apply waiting occupancy moves (not corrections, not occupancy_out) so queued room changes land without an approval step.
  *  Safe to call often: already-applied items are skipped; a row already in the table is marked applied. */
+// waiting: how many room moves the pass found waiting (0 lets doPost skip the pass for MOVES_NONE_S_), or null when it
+// could not look (saving off, the table off, the queue unreadable), so no skip mark is left. A move dated later (moved_in
+// in the future) is applied by the same pass, as before: there is no due time, so it never waits behind the mark.
+var MOVES_NONE_KEY_ = 'moves:none', MOVES_NONE_S_ = 900;
 function applyWaitingOccupancyMoves_() {
-  if (!saveEnabled_()) return { applied: 0 };
+  if (!saveEnabled_()) return { applied: 0, waiting: null };
   var spec = TABLES.occupancy;
-  if (!spec || !tableOn_(spec)) return { applied: 0 };
+  if (!spec || !tableOn_(spec)) return { applied: 0, waiting: null };
   var p;
-  try { p = loadPending_(); } catch (e) { return { applied: 0 }; }
-  if (!p || !p.records) return { applied: 0 };
+  try { p = loadPending_(); } catch (e) { return { applied: 0, waiting: null }; }
+  if (!p || !p.records) return { applied: 0, waiting: null };
   var st = pendingState_(p.records), n = 0, ids = [], k;
   for (k in st) if (Object.prototype.hasOwnProperty.call(st, k)) {
     var s = st[k];
@@ -996,7 +1012,7 @@ function applyWaitingOccupancyMoves_() {
     try { sinkDecide_(id, 'approve', '', 'script:apply-direct-occupancy'); n++; }
     catch (e) { Logger.log('applyWaitingOccupancyMoves_ skipped ' + id + ': ' + (e.userMessage || e.message || e)); }
   });
-  return { applied: n };
+  return { applied: n, waiting: ids.length };
 }
 
 /** Approve or reject one queued item. Approval writes the row to the real table. */
