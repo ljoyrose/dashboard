@@ -1,0 +1,1 @@
+| 6 Dec 2026 | Register audit: no @live test pressed the staff due-list Done: N dogs (a list save of one row per dog) with no signal and checked every kept row is sent by itself later, once | no signal at Done: N dogs: each dog's row is kept on the phone and sent by itself (tests/mocked/staff-board-jobs-due.spec.js) |
