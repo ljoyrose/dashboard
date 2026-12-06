@@ -37,3 +37,6 @@ _site/
 # PR autopilot standing approval (Lisa-owned, no data)
 !merge-policy.json
 __pycache__/
+
+# The hub dog-words baseline (on-screen text strings only: no names, no personal data)
+!tests/hub-words/known.json
