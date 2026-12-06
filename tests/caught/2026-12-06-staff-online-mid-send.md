@@ -1,0 +1,1 @@
+| 6 Dec 2026 | Staff phone: signal came back while a send that would fail was under way, so the resend joined that send and the kept entry then waited up to a minute for the timer | "Temps: signal back while a send that will fail is under way" (tests/mocked/staff-temps-speed.spec.js) |
