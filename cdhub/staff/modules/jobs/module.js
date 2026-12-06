@@ -87,6 +87,8 @@
 
   function open(host, c) {
     var h = c.h, tag = c.params.tag, how = tag ? 'scanned' : 'tapped';
+    var sp1 = String(c.save.w('n', 'dog')).toLowerCase(), spN = String(c.save.w('p', sp1 + 's')).toLowerCase(), spG = String(c.save.w('g', 'litter')).toLowerCase();
+    var spCap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); }, spGs = spG + (/(s|x|z|ch|sh)$/.test(spG) ? 'es' : 's');
     function moves() { c.go('mv/' + tag); }
     host.textContent = 'Loading...';
     BLDChecks.register(c.save);
@@ -120,10 +122,10 @@
         var row = (tags.rows || []).filter(function (t) { return t.tag === tag && isOn(t); })[0];
         if (!row || ['subject', 'area', 'site', 'litter'].indexOf(row.kind) < 0) { moves(); return; }
         site = row.kind === 'site';
-        if (row.kind === 'subject') { target.subject_id = row.ref_id; target.dob = dobOf[row.ref_id] || ''; if (sinceOf[row.ref_id]) target.since = sinceOf[row.ref_id]; if (groupsOf) target.groups = groupsOf(row.ref_id); title = ((d.subjects.filter(function (x) { return x.id === row.ref_id; })[0]) || {}).label || 'Dog'; }
+        if (row.kind === 'subject') { target.subject_id = row.ref_id; target.dob = dobOf[row.ref_id] || ''; if (sinceOf[row.ref_id]) target.since = sinceOf[row.ref_id]; if (groupsOf) target.groups = groupsOf(row.ref_id); title = ((d.subjects.filter(function (x) { return x.id === row.ref_id; })[0]) || {}).label || spCap(sp1); }
         if (row.kind === 'litter') {
           var lit = (v[4].rows || []).filter(function (x) { return x.id === row.ref_id; })[0] || {}, dam = d.subjects.filter(function (x) { return x.id === lit.dam_subject_id; })[0];
-          target.litter_id = row.ref_id; target.born = lit.dob || lit.born_on || ''; title = dam ? 'Litter of ' + dam.label : 'Litter';
+          target.litter_id = row.ref_id; target.born = lit.dob || lit.born_on || ''; title = spCap(spG) + (dam ? ' of ' + dam.label : '');
         }
         if (row.kind === 'area') { target.area_id = row.ref_id; title = ((d.areas.filter(function (x) { return x.id === row.ref_id; })[0]) || {}).label || 'Room'; }
       }
@@ -223,7 +225,7 @@
         if (l._queued) { BLDDone.wait(card, l._queued); return; }
         var n = dogIds ? Object.keys(doneToday(key)).filter(function (x) { return dogIds.indexOf(x) >= 0; }).length : 0;
         var notes = [l.note].concat(all.filter(function (x) { return x.outcome === 'note' && x.note_for_id === l.id; }).reverse().map(function (x) { return x.note; }));
-        BLDDone.mark(card, { outcome: l.outcome, at: l.taken_at, who: l.taken_by, note: notes.filter(Boolean).join('\n'), extra: dogIds && dogIds.length > 1 ? n + ' of ' + dogIds.length + ' dogs' : '' });
+        BLDDone.mark(card, { outcome: l.outcome, at: l.taken_at, who: l.taken_by, note: notes.filter(Boolean).join('\n'), extra: dogIds && dogIds.length > 1 ? n + ' of ' + dogIds.length + ' ' + spN : '' });
       }
       /* a job's form: the owner's check_field rows in force today, in their sort order */
       var formOf = {}, latestField = {};
@@ -240,7 +242,7 @@
       /* a room's jobs show its capacity too: the rows in force today, the same check as Move dogs */
       if (target.area_id && window.BLDCapacity && v[8] && v[8].ok && (v[8].rows || []).some(function (r) { return r.area_id === target.area_id; })) {
         var fact = BLDCapacity.facts({ subjects: d.raw.subject, litters: (v[4] && v[4].rows) || [], weights: (v[10] && v[10].rows) || [], weightsRead: !!(v[10] && v[10].ok), rules: rules, today: today0 });
-        var capOne = String(c.save.w('n', 'dog')).toLowerCase(), capWords = { one: capOne, many: String(c.save.w('p', capOne + 's')).toLowerCase() };
+        var capWords = { one: sp1, many: spN };
         var capR = BLDCapacity.check({ areaId: target.area_id, access: BLDCapacity.accessOn((v[9] && v[9].rows) || [], target.area_id, today0), capacity: v[8].rows, dogs: roomDogs.map(function (x) { return fact(x.id); }), date: today0, words: capWords });
         host.appendChild(h('p', { class: capR.status === 'over' ? 'msg bad' : 'sub', 'data-k': 'capacity', text: capR.status === 'over' ? capR.message : BLDCapacity.summary(capR) }));
       }
@@ -252,10 +254,10 @@
           ? roomDogs.slice().sort(function (x, y) { return String(x.label).localeCompare(String(y.label)); }).map(function (x) {
             return dogTag[x.id] ? h('button', { class: 'chip', type: 'button', 'data-dog': x.id, text: x.label, onclick: function () { c.go('s/' + dogTag[x.id]); } })
               : h('span', { class: 'chip', 'data-dog': x.id, text: x.label }); })
-          : [h('p', { class: 'sub', text: 'No dogs here.' })])));
+          : [h('p', { class: 'sub', text: 'No ' + spN + ' here.' })])));
       }
       /* this code cannot read past records (no read rows for check_log): say so, never a silent "Due" */
-      /* jobs the owner had just saved still said Due. 22 Nov 2026: one neutral line whatever the reason (no
+      /* jobs the owner had just saved still said Due: one neutral line whatever the reason (no
          answer in time, or no read rows for check_log yet), always with Try again; never "Ask <name>", never blame. */
       if (!v[2].ok) {
         host.appendChild(h('p', { class: 'msg warn', 'data-no-history': '1', 'data-why': String(v[2].code || ''), text: 'Couldn\u2019t check what\u2019s done yet. Try again.' }));
@@ -266,7 +268,7 @@
       host.appendChild(status); host.appendChild(photoBox); host.appendChild(list);
       var dueBox = h('div', { class: 'due-site', 'data-due-site': '1' });   // jobs done every few days, by dog, room or litter (site screen only)
       if (site) host.appendChild(dueBox);
-      if (tag && !site) host.appendChild(h('button', { class: 'btn quiet job-move', type: 'button', text: 'Move dogs', onclick: moves }));
+      if (tag && !site) host.appendChild(h('button', { class: 'btn quiet job-move', type: 'button', text: 'Move ' + spN, onclick: moves }));
 
       /* a room job restarted by a bigger job, such as the whole-site clean, says which */
       function byLine(job) { var b = job.reset_by && byKey[job.reset_by]; return b && job.status === 'ok' ? ' · ' + b.label : ''; }
@@ -337,20 +339,20 @@
         else if (state.ticks) {
           var ticked = state.ticks.filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
           if (!ticked.length && state.one && Object.keys(doneToday(t.type_key)).length) { showDone(state.card, t.type_key, state.dogIds); return; }   // done today already: a later tap writes nothing
-          if (!ticked.length) { stop('Tick a dog.'); return; }
+          if (!ticked.length) { stop('Tick a ' + sp1 + '.'); return; }
           opts.action = 'add_site'; entry.dog_ids = ticked.join('|');
         } else if (BLDDue.perDogSite(t) && target.subject_id) { opts.action = 'add_site'; entry.dog_ids = target.subject_id; }
         if (site && !noteFor) { opts.action = 'add_site'; entry.how_recorded = paper ? PAPER_HOW : 'site_tap'; }
         var evPh = state.evMode && !noteFor && ['ok', 'recorded', 'concern'].indexOf(outcome) >= 0 ? (EVP[t.type_key] || []) : [];
         if (state.evMode === 'required' && !noteFor && (outcome === 'ok' || outcome === 'recorded') && !evPh.length) { stop('Add a photo first: this job needs one.'); return; }
         panelMsg.className = 'msg'; panelMsg.textContent = ''; BLDDone.saving(state.card);
-        /* 20 Nov 2026 (OV12): saves on this phone go one at a time, so a waiting save says "Waiting, 2 ahead" */
+        /* saves on this phone go one at a time, so a waiting save says "Waiting, 2 ahead" */
         opts.onTurn = function (n) { BLDDone.saving(state.card, BLDDone.turn(n)); };
         c.save.submit('check_log', entry, opts).then(function (r) {
           if (!r.ok) {
             var fe = r.fields && Object.keys(r.fields)[0], q = fe && (state.form || []).filter(function (x) { return 'values.' + x.field.field_key === fe; })[0];
             panelMsg.textContent = '';   // said once, on the card
-            /* Overseer 22 Nov 2026: a repeat means the first save landed (a slow reply, or a second tap), so show the tick, not only a red line */
+            /* a repeat means the first save landed (a slow reply, or a second tap), so show the tick, not only a red line */
             if (r.code === 'DUPLICATE' && !paper) { state.rid = null; repeatTick(job, t, entry); return; }
             BLDDone.fail(state.card, r.code === 'DUPLICATE' ? (paper ? 'Not saved: this job was saved in the last 30 minutes. Try again later.' : 'Already saved a moment ago, so not saved twice. To add to it, use Note.')
               : 'Not saved: ' + (fe ? (q ? q.field.label + ': ' : '') + r.fields[fe] : (r.message || 'try again.')));
@@ -364,7 +366,6 @@
           logs = logs.concat(r.session ? [Object.assign({}, entry, mine, { id: r.id, covered_ids: r.covered_ids != null ? r.covered_ids : (entry.dog_ids || ''), subject_id: '', exceptions: r.exceptions != null ? r.exceptions : (entry.exceptions || '') })]
             : (dogs.length ? dogs.map(function (dog, i) { return Object.assign({}, entry, mine, { id: real ? r.ids[i] : r.id + '-' + i, _noId: !real, subject_id: dog }); })
             : [Object.assign({}, entry, mine, { id: r.id })]));
-          // 22 Nov 2026 (the owner: "when you enter with entered after, ensure there is a photo option so we can add the diary"):
           // after an Earlier save that has real record ids, offer the page it came from. Optional; the record is saved either way.
           var recIds = dogs.length ? (real ? r.ids.slice() : []) : (r.id ? [r.id] : []);
           if (paper && recIds.length && r.status !== 'queued') diaryPhoto(job, recIds, BLDDue.londonDate(entry.happened_at) || today);
@@ -475,10 +476,10 @@
         if (BLDDue.perDogRoom(t) && target.area_id) {   // all ticked: untick only a dog that missed out
           var roomDid = doneToday(t.type_key);
           state.ticks = roomDogs.map(function (x) { return h('input', { type: 'checkbox', value: x.id, checked: !roomDid[x.id], onchange: function () { state.rid = null; } }); });
-          roomList = h('div', { class: 'job-dogs' }, roomDogs.length ? roomDogs.map(function (x, i) { return dogRow(state.ticks[i], x.label, roomDid[x.id]); }) : [h('p', { class: 'sub', text: 'No dogs here.' })]);
+          roomList = h('div', { class: 'job-dogs' }, roomDogs.length ? roomDogs.map(function (x, i) { return dogRow(state.ticks[i], x.label, roomDid[x.id]); }) : [h('p', { class: 'sub', text: 'No ' + spN + ' here.' })]);
           state.dogIds = roomDogs.map(function (x) { return x.id; });
         }
-        if (dogJob && !target.subject_id) {   // the owner 12 Nov: every dog starts unticked; tick dogs one by one, or Select all and untick a dog that needs a comment
+        if (dogJob && !target.subject_id) {   // every dog starts unticked; tick dogs one by one, or Select all and untick a dog that needs a comment
           var did = doneToday(t.type_key), dogs = BLDDue.dogsFor(t, target).slice().sort(function (x, y) { return String(labelOf[x.id]).localeCompare(String(labelOf[y.id])); });
           state.ticks = dogs.map(function (x) { return h('input', { type: 'checkbox', value: x.id, checked: one && !did[x.id], onchange: function () { state.rid = null; } }); });
           state.one = one;
@@ -492,12 +493,12 @@
         /* a multi-dog job had no button by its ticks, so the ticked dogs were never saved. "Done: N dogs" saves them. */
         if (state.ticks && state.ticks.length > 1) {
           var tickBtn = h('button', { class: 'btn job-ticks-done', type: 'button', 'data-ticks-done': '1', onclick: function () { send(job, t, done, inputs, panelMsg, state); } });
-          var count = function () { var n = state.ticks.filter(function (x) { return x.checked; }).length; tickBtn.textContent = 'Done: ' + n + (n === 1 ? ' dog' : ' dogs'); tickBtn.disabled = !n; };
+          var count = function () { var n = state.ticks.filter(function (x) { return x.checked; }).length; tickBtn.textContent = 'Done: ' + n + ' ' + (n === 1 ? sp1 : spN); tickBtn.disabled = !n; };
           state.ticks.forEach(function (b) { b.addEventListener('change', count); });
           var dogBox = roomList || panel.querySelector('.job-dogs');
           dogBox.appendChild(tickBtn); state.countTicks = count; count();
         }
-        /* Note (the owner 13 Nov): not always a problem, just an explanation. On a job not done today it saves it as done, with the note.
+        /* Note: not always a problem, just an explanation. On a job not done today it saves it as done, with the note.
            On a job already done today it waits for the save script's note record (outcome note + note_for_id). */
         var dogIds = state.dogIds || (dogJob && target.subject_id ? [target.subject_id] : null);
         var doneLine = (dogIds && dogIds.length > 1) ? null : todays(t.type_key).filter(function (l) { return l.outcome !== 'not_done' && l.outcome !== 'note' && !l._queued && !l._noId && (dogIds ? dogIds.indexOf(l.subject_id) >= 0 : here(l)); })[0];
@@ -512,7 +513,7 @@
           h('button', { class: 'btn quiet', type: 'button', text: 'Not done', onclick: function () { send(job, t, 'not_done', inputs, panelMsg, state); } }),
           h('button', { class: 'btn quiet', type: 'button', text: 'Part done', onclick: function () { send(job, t, 'part_done', inputs, panelMsg, state); } })   // needs a note; not counted as done
         ]));
-        /* Earlier (the owner 13 Nov, option B): the day and time it was really done, then any button saves for that day */
+        /* Earlier: the day and time it was really done, then any button saves for that day */
         var WHEN = { exact: 'Time', part: 'Part of day', none: 'Not known', now: 'Now' };
         var pDate = h('input', { class: 'inp', type: 'date', max: today, 'aria-label': 'Day done', onchange: function () { state.rid = null; refresh(); } });
         var pTime = h('input', { class: 'inp', type: 'time', 'aria-label': 'Time done (optional)', onchange: function () { state.rid = null; } });
@@ -547,10 +548,10 @@
         ]);
         var kids = roomList ? [head, roomList] : [head];
         if (evHost) kids.push(evHost);
-        if (one && state.ticks && state.ticks.length) kids.push(h('button', { class: 'job-prob', type: 'button', 'data-one-dogs': '1', text: 'Dogs', 'aria-label': 'Dogs: ' + job.label + ' (untick a dog left out)', onclick: function () { panel.hidden = false; } }));
+        if (one && state.ticks && state.ticks.length) kids.push(h('button', { class: 'job-prob', type: 'button', 'data-one-dogs': '1', text: spCap(spN), 'aria-label': spCap(spN) + ': ' + job.label + ' (untick a ' + sp1 + ' left out)', onclick: function () { panel.hidden = false; } }));
         if (one && t.type_key === 'health_check_all' && state.dogIds && state.dogIds.length) kids = kids.concat(oneDogCheck(state.dogIds));
         if (a.outcome) kids.push(h('button', { class: 'job-prob', type: 'button', text: 'Problem/Note?', 'aria-label': 'Problem: ' + job.label, onclick: function () { panel.hidden = false; problems.hidden = false; } }));
-        /* "Earlier" + plus icon (the owner 13/11, AA_BLD-SCHEMA §14): one word for any late entry, from paper, an app or memory */
+        /* "Earlier" + plus icon (AA_BLD-SCHEMA §14): one word for any late entry, from paper, an app or memory */
         kids.push(earlierBtn('job-prob job-paper-btn', 'Earlier: ' + job.label, function () { panel.hidden = false; paperRow.hidden = false; if (a.outcome) problems.hidden = false; }));
         kids.push(panel);
         var card = state.card = h('div', { class: 'card job s-' + job.status, 'data-job': job.type_key }, kids);
@@ -607,7 +608,7 @@
         return b;
       }
 
-      /* Earlier, several days at once (the owner 13/11, option B): one job, a day or a week; a row per dog, room or site per day;
+      /* Earlier, several days at once: one job, a day or a week; a row per dog, room or site per day;
          each row is judged by the job as it was set up on its own day, and ticks when its save lands */
       function lineOn(key, tg, day) {
         return logs.filter(function (l) {
@@ -838,7 +839,7 @@
          still needs today, with how many (BLDDue.dueTargets, the same judgement as each one's own screen, dog groups included).
          A tap opens the list: the ones due start ticked. "Done: N" saves one plain record each (subject_id, area_id or
          litter_id) through the save line and the outbox, as a scanned Done does; never a whole-site save. */
-      var DUE_NOUN = { dog: ['dog', 'dogs'], area: ['room', 'rooms'], litter: ['litter', 'litters'] }, DUE_FIELD = { dog: 'subject_id', area: 'area_id', litter: 'litter_id' }, DUE_BATCH = 25;
+      var DUE_NOUN = { dog: [sp1, spN], area: ['room', 'rooms'], litter: [spG, spGs] }, DUE_FIELD = { dog: 'subject_id', area: 'area_id', litter: 'litter_id' }, DUE_BATCH = 25;
       function dueTargetsNow() {
         var on = (d.dogs || []).filter(function (x) { return !x.away && x.areaId; }), onIds = {}, rawArea = {}, pups = {}, pupHere = {}, labels = {};
         on.forEach(function (x) { onIds[x.id] = true; });
@@ -852,7 +853,7 @@
         });
         /* a current litter: a puppy of it on site, or no puppies recorded yet and its dam on site */
         var litters = ((v[4] && v[4].rows) || []).filter(function (l) { return l && l.id && (pupHere[l.id] || (!pups[l.id] && onIds[l.dam_subject_id])); }).map(function (l) {
-          labels['litter|' + l.id] = nameOf[l.dam_subject_id] ? 'Litter of ' + nameOf[l.dam_subject_id] : 'Litter';
+          labels['litter|' + l.id] = spCap(spG) + (nameOf[l.dam_subject_id] ? ' of ' + nameOf[l.dam_subject_id] : '');
           return { id: l.id, born: l.dob || l.born_on || '' };
         });
         return { targets: { dogs: dogs, areas: areas, litters: litters }, labels: labels };
@@ -872,7 +873,7 @@
         dueBox.textContent = '';
         var now = dueTargetsNow(), rows = dueRows(now);
         if (!rows.length) return;
-        dueBox.appendChild(h('h3', { text: 'Due by dog, room or litter' }));
+        dueBox.appendChild(h('h3', { text: 'Due by ' + sp1 + ', room or ' + spG }));
         rows.forEach(function (r) { dueBox.appendChild(dueCard(r, now.labels)); });
       }
       /* DUE_BATCH at a time as one list save; one at a time when this page's save code has no list save */
