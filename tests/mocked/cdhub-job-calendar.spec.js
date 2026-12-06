@@ -339,7 +339,8 @@ test('Import: a large daily records file shows a short preview and says how many
   // the size line counts the rows written: 300 one-line rows plus one row per dog for each per-dog day
   const expected = await page.evaluate(() => { const v = jobsV(); return JCAL.rows.filter((x) => x.ok).reduce((n, x) => n + BLDJobCal.rowsAdded(v, x), 0); });
   expect(expected).toBeGreaterThan(600);
-  await expect(page.locator('[data-jcal-imp-size]')).toHaveText('Importing adds ' + expected + ' rows to the daily records (a job recorded per dog adds one row for each dog).');
+  const one = await page.evaluate(() => spW('common_name', 'animal').toLowerCase());   // the species word (cross-species, 6 Dec 2026)
+  await expect(page.locator('[data-jcal-imp-size]')).toHaveText('Importing adds ' + expected + ' rows to the daily records (a job recorded per ' + one + ' adds one row for each).');
   await expect(page.locator('[data-jcal-imp-size]')).toHaveClass(/warn/);
 });
 

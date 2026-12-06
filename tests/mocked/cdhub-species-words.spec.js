@@ -43,3 +43,19 @@ test('Compliance names its breeding rules in the species words @live', async ({ 
   await expect(opts.filter({ hasText: w.b + ' window opens' })).toHaveCount(1);
   await expect(opts.filter({ hasText: '{' })).toHaveCount(0);
 });
+
+test('Jobs ask for the animal in the species word: a cat site says Tick a cat, and with no species the records give the word @live', async ({ page }) => {
+  await signedIn(page);
+  const got = await page.evaluate(() => {
+    const keepS = T['BLD-species.csv'], keepD = CD.dogs;
+    const v = { types: [{ id: 'cty-zz', type_key: 'zz', label: 'Pretend job', target: 'none', site_scope: 'per_dog', effective_from: '2020-01-01' }], today: todayISO() };
+    T['BLD-species.csv'] = [{ id: 'sp-zz', code: 'cat', common_name: 'Cat', young_word: 'kitten' }];
+    CD.dogs = [{ species: 'cat' }];
+    const cat = BLDJobsView.savePlans(v, 'zz', [], {}, '').error;
+    T['BLD-species.csv'] = []; CD.dogs = [];
+    const none = BLDJobsView.savePlans(v, 'zz', [], {}, '').error;
+    T['BLD-species.csv'] = keepS; CD.dogs = keepD;
+    return [cat, none];
+  });
+  expect(got).toEqual(['Tick a cat.', 'Tick an animal.']);
+});
