@@ -1,4 +1,4 @@
-/* "Where is everyone?": the daily check, using the existing screen. */
+/* "Where is everyone?": the daily check. */
 StaffPage.register({ id: 'where', title: 'Where', icon: StaffPage.ctx.icons.dogs, order: 30, open: function (host, c) {
   host.textContent = 'Loading...';
   Promise.all([c.data(), c.readOptional('area_capacity')]).then(function (x) {
@@ -12,7 +12,7 @@ StaffPage.register({ id: 'where', title: 'Where', icon: StaffPage.ctx.icons.dogs
   });
 } });
 
-/* Find a dog (the owner 22 Nov 2026: "otherwise can't find them easily"). Typing shows only the dogs whose name holds the text,
+/* Find a dog ("otherwise can't find them easily"). Typing shows only the dogs whose name holds the text,
    any case, anywhere in the name, each with its room as before. Clear shows them all again. Only hides cards on this
    phone: nothing is saved or read. While a search is on, "All the rest unmoved" is hidden, because it confirms every dog,
    including the ones the search hides; it comes back when the search is cleared. */
@@ -41,7 +41,7 @@ function findDog(host, c) {
   clearBtn.addEventListener('click', function () { input.value = ''; run(); input.focus(); });
 }
 
-/* Only sleeping rooms are offered (the owner 12 Nov 2026: "only the rooms on the new cabin list ... not play areas or fields or
+/* Only sleeping rooms are offered ("only the rooms on the new cabin list ... not play areas or fields or
    corridors"): a room is offered when it has room-limit rows (BLD-area_capacity) in force today. Read from rows, no list here.
    If the limits cannot be read, every room that takes dogs is offered, rather than none. */
 function sleepingRooms(areas, cap, today) {
@@ -51,7 +51,7 @@ function sleepingRooms(areas, cap, today) {
   return areas.filter(function (a) { return has[a.id]; });
 }
 
-/* Find an area (the owner 29 Nov 2026: "Where" both ways). Pick a room: it lists the dogs in it today, each with chip and
+/* Find an area ("Where" both ways). Pick a room: it lists the dogs in it today, each with chip and
    size, and checks the room's floor area against the owner's space rules by the one shared helper (staff/lib/capacity.js
    spaceNeed, also on the print "Areas and dogs"): OK, Over, or Not known with the reason. Nothing is guessed or saved.
    The lists it needs (chips, weights, owner rules, flap settings, litters) are read only when a room is picked. */
@@ -105,5 +105,5 @@ function areaCard(c, d, id, x) {
     c.h('p', { class: 'sub', 'data-k': 'space', text: 'Floor ' + (m2(r.floor_m2) || 'not set') + ' · Needed ' + (r.need_m2 != null ? m2(r.need_m2) : 'not known') + ' · ' + verdict }),
     rows.length ? c.h('ul', { class: 'where-area-dogs' }, rows.map(function (g) {
       return c.h('li', { 'data-where-dog': g.id }, [c.h('b', { text: g.name }), ' · Chip ' + (g.chip || 'not recorded') + ' · ' + (g.size ? labels[g.size] || g.size : 'size not set')]);
-    })) : c.h('p', { class: 'sub', text: 'No dogs here today.' })]);
+    })) : c.h('p', { class: 'sub', text: 'No ' + String(c.save.w('p', String(c.save.w('n', 'dog')).toLowerCase() + 's')).toLowerCase() + ' here today.' })]);
 }
