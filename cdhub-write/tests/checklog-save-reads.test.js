@@ -313,3 +313,57 @@ test('a refusal list the cache cannot store never changes the answer of the save
   assert.equal(r.result.items.length, 3);
   r.result.items.forEach((x) => assert.equal(x.ok, false, JSON.stringify(x)));
 });
+
+// 6 Dec 2026 (TEST runs on 1.5.31: a save more than 10 minutes after the last re-opened every check-settings sheet, 4-6 s
+// before the lock, because the copy expired with its trust). The harness cache keeps keys for ever, so these tests let
+// a key expire when its life has passed, as the real cache does.
+function expiringCache(env) {
+  const born = {}, life = {}, real = env.ctx.CacheService.getScriptCache;
+  const alive = (k) => !(k in life) || env.nowMs - born[k] < life[k] * 1000;
+  env.ctx.CacheService.getScriptCache = () => { const c = real(); return Object.assign({}, c, {
+    get: (k) => (alive(k) ? c.get(k) : null),
+    getAll: (ks) => { const o = c.getAll(ks); Object.keys(o).forEach((k) => { if (!alive(k)) delete o[k]; }); return o; },
+    put: (k, v, t) => { born[k] = env.nowMs; life[k] = t || 600; return c.put(k, v, t); },
+    putAll: (o, t) => { Object.keys(o).forEach((k) => { born[k] = env.nowMs; life[k] = t || 600; }); return c.putAll(o, t); }
+  }); };
+}
+function settingsProbe(env) {
+  const n = { asked: 0 };
+  const real = env.ctx.store_findOne_;
+  env.ctx.store_findOne_ = (t) => { const f = real(t); if (!f || t !== 'BLD-check_setting.csv') return f; const g = Object.create(f); g.getLastUpdated = () => { n.asked++; return f.getLastUpdated(); }; g.getId = () => f.getId(); return g; };
+  return n;
+}
+test('after 10 minutes an unchanged check settings sheet costs one change-time check and is not opened again @regression', () => {
+  const env = env0();
+  expiringCache(env);
+  const n = settingsProbe(env);
+  const reads = countReads(env);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(reads['BLD-check_setting.csv'], 1);
+  const a0 = n.asked;
+  env.nowMs += 5 * 60000;                                        // (a) inside 10 minutes: no Drive call, no read
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(n.asked, a0);
+  assert.equal(reads['BLD-check_setting.csv'], 1);
+  env.nowMs += 7 * 60000;                                        // (b) 12 minutes on, sheet unchanged: one check, no open
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(n.asked, a0 + 1, 'one change-time check');
+  assert.equal(reads['BLD-check_setting.csv'], 1, 'the sheet is not opened again');
+});
+test('after 10 minutes an edited check settings sheet is read again, and a script write clears the copy at once', () => {
+  const env = env0();
+  expiringCache(env);
+  const reads = countReads(env);
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  const file = env.file('BLD-check_setting.csv')[0];
+  file.content = file.content + 'pretend-row-edited-by-hand\r\n';   // (c) edited by hand
+  env.nowMs += 11 * 60000;
+  const got = env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(reads['BLD-check_setting.csv'], 2, 'read again after the edit');
+  assert.ok(got.records.some((r) => JSON.stringify(r).indexOf('pretend-row-edited-by-hand') >= 0));
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);       // trusted copy again
+  assert.equal(reads['BLD-check_setting.csv'], 2);
+  env.ctx.store_lookupForget_('BLD-check_setting.csv');              // (d) a script write
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  assert.equal(reads['BLD-check_setting.csv'], 3, 'read again at once after a script write');
+});
