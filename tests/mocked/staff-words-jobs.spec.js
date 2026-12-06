@@ -75,7 +75,7 @@ test('job screens: with stored words only the animal words change @regression', 
   expect(worded.room + worded.site).not.toMatch(/\b(dogs?|litters?)\b/i);
 });
 
-test('job screens: a save object without words still draws today\'s text, never a blank screen @regression', async ({ page }) => {
+test('job screens: a save object without words still draws the current text, never a blank screen @regression', async ({ page }) => {
   await setup(page, null, null, null);
   await page.goto('cdhub/staff/#m/jobs');
   await expect(page.locator('#screen')).toContainText('Due by dog, room or litter');
