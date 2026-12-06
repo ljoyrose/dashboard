@@ -894,7 +894,7 @@ test('Bloodline patch: no escaped-newline text anywhere, and `git apply --check`
   } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('w(): species words from the last read that carried them, kept on the phone; a read without words keeps them; never had any gives today's word @regression', async () => {
+test('w(): species words from the last read that carried them, kept on the phone; a read without words keeps them; never had any gives the word in use today @regression', async () => {
   const store = {}, ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   const srv = scriptFake({ reads: { area: { ok: true, result: { table: 'area', fields: ['id'], rows: [], count: 0 } } } });
   const s = mkSave(srv, { localStorage: ls }); await s.checkStatus(); s.setCode('C1');
