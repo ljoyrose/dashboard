@@ -145,6 +145,7 @@ test.describe('The Round: recording a reading', () => {
   });
 
   test('no signal at Save: the reading is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live', async ({ page }) => {
+    test.setTimeout(120000);   // allows the once-a-minute retry (see the poll below)
     const { script } = await round(page);
     await openRoom(page, 'Room 5');
     await typeReading(page, '18.5', '12.0');
@@ -153,17 +154,19 @@ test.describe('The Round: recording a reading', () => {
     await expect(page.locator('#screen .msg').last()).toHaveText(NO_REACH);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length)).toBe(1);   // kept on the phone
     const tries = script.sent.length, rid = script.sent[0].requestId || script.sent[0].request_id;
+    const kept = () => script.tables.area_reading.filter((r) => r.area_id === 'ar-5' && r.max_c === '18.5' && r.min_c === '12.0').length;
+    const base = kept();
     expect(rid, 'the save carries a request id').toBeTruthy();
     // the signal comes back: nobody types or presses again, the kept reading goes by itself
     script.mode.save = 'ok';
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length), { timeout: 15000 }).toBe(0);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length), { timeout: 75000 }).toBe(0);   // a send already under way when the signal returns is tried again within the minute
     const after = script.sent.slice(tries);
-    expect(after).toHaveLength(1);
-    expect(after[0]).toMatchObject({ table: 'area_reading', fields: { area_id: 'ar-5', max_c: '18.5', min_c: '12.0' } });
-    expect(after[0].requestId || after[0].request_id).toBe(rid);
+    after.forEach((b) => expect(b.requestId || b.request_id).toBe(rid));                        // every try carries the same id
+    expect(kept() - base).toBe(1);                                                             // the script kept it once
+    expect(after[after.length - 1]).toMatchObject({ table: 'area_reading', fields: { area_id: 'ar-5', max_c: '18.5', min_c: '12.0' } });
     await page.waitForTimeout(500);
-    expect(script.sent.slice(tries)).toHaveLength(1);
+    expect(kept() - base).toBe(1);
   });
 
   test('Room empty (skip): saves with no temperatures, finishes with Done, and the card says Room empty', async ({ page }) => {

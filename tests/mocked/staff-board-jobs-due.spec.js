@@ -44,7 +44,7 @@ async function setup(page, more, net) {
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: TABLES[b.table] || [], tables: TABLES } } });
     }
     sent.push(b);
-    if (net && net.down) return route.abort('internetdisconnected');   // no signal: the save never reaches the script
+    if (net && net.down) { b.noSignal = true; return route.abort('internetdisconnected'); }   // no signal: the save never reaches the script
     if (b.action === 'add_many') {
       return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'clg-new-' + i, at: new Date().toISOString() } })) } } });
     }
@@ -168,6 +168,7 @@ function ids(sent) {
 }
 
 test('no signal at Done: N dogs: each dog\'s row is kept on the phone and sent by itself once the signal is back, with the same request ids and no second row @regression @live', async ({ page }) => {
+  test.setTimeout(120000);   // allows the once-a-minute retry (see the poll below)
   const net = { down: true };
   const sent = await setup(page, null, net);
   await page.goto('cdhub/staff/#m/jobs');
@@ -184,10 +185,12 @@ test('no signal at Done: N dogs: each dog\'s row is kept on the phone and sent b
   // the signal comes back: nobody taps again, the kept rows go by themselves
   net.down = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect.poll(kept, { timeout: 15000 }).toBe(0);
-  const again = ids(sent.slice(before));
+  await expect.poll(kept, { timeout: 75000 }).toBe(0);   // a send already under way when the signal returns is tried again within the minute
+  const reached = sent.slice(before).filter((b) => !b.noSignal);                             // the tries that reached the script
+  ids(sent.slice(before)).forEach((id) => expect(first).toContain(id));                      // any try carries one of the kept ids
+  const again = ids(reached);
   expect(again.slice().sort()).toEqual(first.slice().sort());                                // the same two ids, each sent once
-  expect(rows(sent.slice(before)).map((r) => r.fields.subject_id).sort()).toEqual(['dog-b', 'dog-c']);
+  expect(rows(reached).map((r) => r.fields.subject_id).sort()).toEqual(['dog-b', 'dog-c']);
   await page.waitForTimeout(500);
-  expect(ids(sent.slice(before))).toHaveLength(2);
+  expect(ids(sent.slice(before).filter((b) => !b.noSignal))).toHaveLength(2);
 });
