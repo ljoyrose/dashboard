@@ -77,7 +77,7 @@
         + '</select> <button type="button" class="btn" data-imp-job-dl>Download</button></p>' : '')
       + '<p class="msg" data-imp-msg role="status"></p></section>'
       + '<section class="card" id="impRun"><h3>Import a file</h3>'
-      + '<p class="mut help">Pick its record type above (a job template says its own job), then choose the filled-in file. Every row is checked first; nothing is saved until you press Import.</p>'
+      + '<p class="mut help">Pick its record type above, then choose the file. Every row is checked; nothing saves until you press Import.</p>'
       + '<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-imp-file hidden></label></p>'
       + '<div data-imp-preview>' + previewHtml(v) + '</div><p class="msg" data-imp-run-msg role="status">' + RUN.msg + '</p></section>';
   }
