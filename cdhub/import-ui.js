@@ -3,8 +3,9 @@
  * import-engine.js; the rules (import-specs.json) are fetched only when a template is asked for. Nothing here is on the
  * page's first load.
  *   page(v)        the Import missing records card (moved from Compliance) and the template downloads
- *   bind(root, v)  the download buttons
- * v: {T, esc, today, saveBlob, compFold, gapsPreview, GAPS}
+ *   bind(root, v)  the download buttons, and Import a file: choose, every row checked and shown, one press saves the
+ *                  ready rows through the save script's normal add (rows that wait for approval are sent as requests)
+ * v: {T, esc, today, saveBlob, compFold, gapsPreview, GAPS, status, sink: {send, rid, bulk, fail, many}}
  * Templates: one per record type the engine imports (BLDImportEngine.kinds), and one per job type, built from the
  * owner's own job rows (BLD-check_type), so a job's template asks only for what that job records.
  */
@@ -25,6 +26,8 @@
   var REFS = ['area_id', 'subject_id', 'litter_id', 'item_id'];
   var NOT_ASKED = ['covered_ids', 'exceptions', 'time_given', 'note_for_id', 'photo'];   // set by the daily round and the app, not by a file
   var SPEC = null;
+  var RUN = { plan: null, busy: false, stop: false, msg: '' };   // the checked file: kept while the page is open, never stored
+  var NAME_COLS = ['name', 'label', 'code', 'item_no', 'full_name', 'known_as', 'type_key', 'kind_key', 'title', 'tag'];
 
   function yes(x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); }
   function slug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'job'; }
@@ -72,8 +75,11 @@
       + (js.length ? '<p><label for="impJob">One job</label> <select id="impJob" data-imp-job>'
         + js.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.label || r.type_key) + '</option>'; }).join('')
         + '</select> <button type="button" class="btn" data-imp-job-dl>Download</button></p>' : '')
-      + '<p class="mut">Importing these files comes next. Until then, Import missing records above takes jobs, presence, temperatures and location.</p>'
-      + '<p class="msg" data-imp-msg role="status"></p></section>';
+      + '<p class="msg" data-imp-msg role="status"></p></section>'
+      + '<section class="card" id="impRun"><h3>Import a file</h3>'
+      + '<p class="mut help">Pick its record type above (a job template says its own job), then choose the filled-in file. Every row is checked first; nothing is saved until you press Import.</p>'
+      + '<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-imp-file hidden></label></p>'
+      + '<div data-imp-preview>' + previewHtml(v) + '</div><p class="msg" data-imp-run-msg role="status">' + RUN.msg + '</p></section>';
   }
   /* Before the rules arrive, the list is the engine's own: kinds() only needs the table names to exist. */
   function fallbackTables(E) {
@@ -89,7 +95,20 @@
   function bind(main, v) {
     if (main.dataset.impBound) return;
     main.dataset.impBound = '1';
+    main.addEventListener('change', function (ev) {
+      var inp = ev.target.closest && ev.target.closest('[data-imp-file]');
+      if (inp && inp.files && inp.files[0] && !RUN.busy) choose(main, v, inp.files[0]);
+    });
     main.addEventListener('click', function (ev) {
+      var g = ev.target.closest && ev.target.closest('[data-imp-go]'), c = ev.target.closest && ev.target.closest('[data-imp-cancel]');
+      if (g && !g.disabled) { g.disabled = true; return save(main, v); }
+      if (c) {
+        if (RUN.busy) { RUN.stop = true; c.disabled = true; c.textContent = 'Stopping…'; return; }
+        RUN.plan = null; RUN.msg = 'Cancelled. Nothing was saved. Choose another file.'; draw(main, v);
+        var mm = main.querySelector('[data-imp-run-msg]'); if (mm) mm.textContent = RUN.msg;
+        var f = main.querySelector('[data-imp-file]'); if (f) f.value = '';
+        return;
+      }
       var kb = ev.target.closest && ev.target.closest('[data-imp-dl]'), jb = ev.target.closest && ev.target.closest('[data-imp-job-dl]');
       if (!kb && !jb) return;
       var m = main.querySelector('[data-imp-msg]'), E = root.BLDImportEngine;
@@ -110,5 +129,84 @@
     });
   }
 
-  root.CDImports = { page: page, bind: bind, jobs: jobs, jobOpts: jobOpts, LABELS: LABELS };
+
+  /* ---- Import a file ---- */
+  function low(x) { return String(x == null ? '' : x).trim().toLowerCase(); }
+  /** One finder per lookup the table names: the id wins; a name must match one record only. Rows on file are approved rows. */
+  function finders(t, T) {
+    var f = {};
+    Object.keys(t.lookups || {}).forEach(function (name) {
+      var L = t.lookups[name], rows = T[L.file] || [];
+      f[name] = function (id, nm) {
+        if (id) { var hit = rows.filter(function (r) { return String(r[L.idCol || 'id']) === id; })[0]; return hit ? { hit: { id: id } } : {}; }
+        var want = low(nm), ids = {};
+        rows.forEach(function (r) { if (NAME_COLS.concat(L.valCol ? [L.valCol] : []).some(function (c) { return r[c] != null && low(r[c]) === want; })) ids[r[L.idCol || 'id']] = 1; });
+        var k = Object.keys(ids);
+        return k.length === 1 ? { hit: { id: k[0] } } : k.length > 1 ? { why: nm + ' matches ' + k.length + ' records: give its id' } : {};
+      };
+    });
+    return f;
+  }
+  function keyOf(text, chosen) { return /\[fixed: check_type_id=/.test(String(text).split(/\r?\n/).slice(0, 3).join('\n')) ? 'check_log' : chosen; }
+
+  function previewHtml(v) {
+    var p = RUN.plan, esc = v.esc; if (!p) return '';
+    var E = root.BLDImportEngine, n = E.counts(p), bad = p.rows.filter(function (x) { return x.state === 'bad' || x.state === 'blank'; });
+    var stop = p.error || p.off, go = !stop && n.ready && !p.done;
+    return '<p data-imp-counts><b>' + esc(label(p.key).replace(/ \(.*\)$/, '')) + '</b>: <span data-n="ready"><b>' + n.ready + '</b> ready</span> · <span data-n="have"><b>' + n.have + '</b> already on file</span> · <span data-n="bad"><b>' + (n.bad + n.blank) + '</b> with a problem</span>'
+      + (n.held ? ' · <span data-n="held"><b>' + n.held + '</b> held</span>' : '') + '</p>'
+      + (stop ? '<p class="pill w" data-imp-stop>' + esc(stop) + '</p>' : '')
+      + (p.note && !stop ? '<p data-imp-note>' + esc(p.note) + '</p>' : '')
+      + (bad.length ? '<ul data-imp-bad>' + bad.slice(0, 50).map(function (x) { return '<li>Row ' + x.line + ': ' + esc(x.why) + '</li>'; }).join('') + (bad.length > 50 ? '<li>and ' + (bad.length - 50) + ' more</li>' : '') + '</ul>' : '')
+      + '<p>' + (go ? '<button type="button" class="btn primary" data-imp-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')
+      + '<button type="button" class="btn" data-imp-cancel>' + (RUN.busy ? 'Stop' : 'Cancel') + '</button></p>';
+  }
+  function draw(main, v) { var o = main.querySelector('[data-imp-preview]'); if (o) o.innerHTML = previewHtml(v); }
+
+  function choose(main, v, file) {
+    var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
+    RUN.plan = null; draw(main, v);
+    if (!E) return say('Not loaded. Try again.');
+    if (file.size > 5 * 1024 * 1024) return say('That file is too big (5 MB at most).');
+    say('Reading the file…');
+    Promise.all([specs(), file.text(), v.status()]).then(function (a) {
+      var S = a[0], text = a[1], st = a[2] || {}, key = keyOf(text, (main.querySelector('[data-imp-kind]') || {}).value), t = S.tables[key];
+      var on = {}; (st.tables || []).forEach(function (x) { on[x.key] = !!x.on; });
+      var ctx = { today: v.today, find: t ? finders(t, v.T) : {}, existing: t ? v.T[t.file] || [] : [],
+        isOn: function (k) { return st.tables ? !!on[k] : false; } };   // no answer from the save script: nothing is saved
+      RUN.plan = E.check(S, key, text, ctx);
+      if (!st.tables && !RUN.plan.error) RUN.plan.off = 'The save script did not answer: nothing will be saved. Check the connection and try again.';
+      say(''); draw(main, v);
+    }).catch(function () { say('The file could not be checked. Check the connection and try again.'); });
+  }
+
+  async function save(main, v) {
+    var p = RUN.plan, m = main.querySelector('[data-imp-run-msg]'); if (!p || RUN.busy || p.error || p.off) return;
+    var ready = p.rows.filter(function (x) { return x.state === 'ready'; }), sent = 0, waits = 0, kept = 0, bad = [], file = (SPEC.tables[p.key] || {}).file, have = v.T[file] || (v.T[file] = []);
+    RUN.busy = true; RUN.stop = false; draw(main, v);
+    for (var i = 0; i < ready.length && !RUN.stop; i += v.sink.many) {
+      var part = ready.slice(i, i + v.sink.many);
+      if (m) m.textContent = 'Saving ' + (i + 1) + (part.length > 1 ? '–' + (i + part.length) : '') + ' of ' + ready.length + '…';
+      await Promise.all(part.map(function (x) {
+        var rid = v.sink.rid(); v.sink.bulk[rid] = 1;
+        return v.sink.send({ request_id: rid, table: p.key, action: 'add', fields: Object.assign({}, x.fields) }).then(function (r) {
+          delete v.sink.bulk[rid];
+          if (r && (r.ok || r.code === 'DUPLICATE')) {
+            x.state = 'saved'; sent++;
+            if (r.ok && r.result && r.result.status === 'pending') waits++;
+            else if (r.ok && r.result && r.result.status === 'saved') have.push(Object.assign({ id: r.result.id || '' }, x.fields));
+          } else if (r && r.kept) { kept++; x.state = 'kept'; }
+          else bad.push('row ' + x.line + ' (' + v.sink.fail(r || {}) + ')');
+        });
+      }));
+    }
+    var left = ready.length - sent - kept - bad.length;
+    RUN.busy = false; RUN.stop = false; p.done = true;
+    RUN.msg = (waits ? 'Sent ' + sent + ': ' + waits + ' wait for your approval' : 'Saved ' + sent) + ', not saved ' + bad.length
+      + (kept ? ', not sent yet ' + kept + ' (kept on this phone, sent by itself)' : '') + (left ? '. Stopped: ' + left + ' not sent' : '') + '.'
+      + (bad.length ? ' ' + bad.slice(0, 20).join('; ') + (bad.length > 20 ? '; and ' + (bad.length - 20) + ' more' : '') + '.' : '');
+    draw(main, v); if (m) { m.textContent = RUN.msg; m.setAttribute('data-imp-done', ''); }
+  }
+
+  root.CDImports = { page: page, bind: bind, jobs: jobs, jobOpts: jobOpts, finders: finders, LABELS: LABELS };
 }(typeof self !== 'undefined' ? self : this));
