@@ -67,6 +67,8 @@
     var kinds = E ? E.kinds({ tables: (SPEC || {}).tables || fallbackTables(E) }) : [];
     var js = jobs(v.T, v.today);
     return '<h2>Import &amp; export</h2><p class="sub help">Templates for your records. Each file is checked before anything is saved.</p>'
+      + '<ol data-imp-how><li>Download a template.</li><li>Fill in one row per record; save it as CSV.</li>'
+      + '<li>Import it: check the counts, then press Import.</li><li>Export gives your records back in the same layout.</li></ol>'
       + gapsCard(v)
       + '<section class="card" id="impTpl"><h3>Download a template</h3>'
       + '<p class="mut help">Line 1 of each file says what is needed. Fill in one row per record and save it as CSV.</p>'
