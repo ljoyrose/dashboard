@@ -1033,10 +1033,11 @@ var LAZY={
  /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
  items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},
   files:['BLD-items.csv','BLD-item_kinds.csv','BLD-links.csv','BLD-check_field.csv','BLD-check_value.csv','BLD-readings.csv','BLD-reading_kinds.csv','BLD-reading_limits.csv','BLD-files.csv']},
+ imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items']};   /* the dog card shows the Breed Better section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items'],imports:['imp']};   /* the dog card shows the Breed Better section and the household line */
 var LAZY_ERR='';
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
@@ -1064,7 +1065,7 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={};
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
-var LATER_PAGES={items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1};
+var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1};
 /* LIVE_PAGES: Compliance ("What was true on", the inspection export) and Yearly print show a read at most COMP_FRESH_MS old, always with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
@@ -8662,27 +8663,22 @@ document.addEventListener('click',async function(ev){
    lane (SINK_BULK), up to SINK_MANY_MAX at a time, so plain adds go as one list save. A row not saved stays ready, and the
    checked file stays, so Import can be pressed again. */
 var GAPS={plan:null,busy:false,stop:false,msg:'',version:''};
-/* The save script's version, from its side-effect-free status (?status=1: no code, no data). The Location tab needs the
-   version that takes a dated stay (gaps-import.js LOCATION_MIN); no answer = an older script, so nothing is imported. */
-function gapsScriptVersion(){
- var ask=function(){ var u=sinkGet(SINK_URL_KEY); if(!SINK_RE.test(u)) return Promise.resolve('');
-  return fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){ return String((j&&j.version)||''); }).catch(function(){ return ''; }); };
- var wait=new Promise(function(ok){ setTimeout(function(){ ok(''); },15000); });
+/* The save script's status (?status=1: no code, no data); {} = no answer, so nothing is imported. Location reads its
+   version (gaps-import.js LOCATION_MIN), import-ui.js its table switches. */
+function gapsStatus(){
+ var ask=function(){ var u=sinkGet(SINK_URL_KEY); if(!SINK_RE.test(u)) return {};
+  return fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){ return j||{}; }).catch(function(){ return {}; }); };
+ var wait=new Promise(function(ok){ setTimeout(function(){ ok({}); },15000); });
  return Promise.race([(SINK_RE.test(sinkGet(SINK_URL_KEY))?Promise.resolve():Promise.resolve(saveUrlLoad()).catch(function(){})).then(ask),wait]); }
 function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ ok(window[name]||null); }; s.onerror=function(){ ok(null); }; document.head.appendChild(s); }); }
 function gapsV(){ var v=jobsV();
  v.rooms=CD.allAreas||[]; v.subjects=CD.dogs||[]; v.litterList=(CD.litters||[]).map(function(l){ return {id:l.id,name:litName(l)}; });
  v.presenceType=presenceType; v.presenceOn=function(d,sid){ return !!presenceForDog(d,sid); };
- v.tempImport=window.BLDTempImport||null; v.tempAreas=(CD.allAreas||[]).map(function(a){ return {id:a.id,code:a.code,label:a.cabin}; });
- v.occupancy=T['BLD-occupancy.csv']||[]; v.scriptVersion=GAPS.version;
- v.thermos=T['BLD-thermometer.csv']||[]; v.readings=T['BLD-area_reading.csv']||[]; v.isoAt=isoAt; v.nowHour=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/London'})).getHours();
+ v.tempImport=window.BLDTempImport; v.tempAreas=v.rooms.map(function(a){ return {id:a.id,code:a.code,label:a.cabin}; });
+ v.occupancy=T['BLD-occupancy.csv']||[]; v.items=T['BLD-items.csv']; v.scriptVersion=GAPS.version;
+ v.thermos=T['BLD-thermometer.csv']||[]; v.readings=T['BLD-area_reading.csv']||[]; v.isoAt=isoAt;   /* nowHour: gaps-import.js */
  return v; }
 function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
-function gapsCardHtml(){
- return compFold('compGaps','gaps','Import missing records','<p class="mut help">Fill in a template, save it as CSV, choose it here. Nothing saves until you press Import.</p>'
-  +'<p class="gaps-go">Download a template:'+'Daily jobs,Non-daily jobs,Presence,Temperatures,Location'.replace(/([^,]+),?/g,'<button class="btn" data-gaps-tpl>$1</button>')+'</p>'
-  +'<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-gaps-file hidden></label></p>'
-  +'<div data-gaps-preview>'+gapsPreview()+'</div><p class="msg" data-gaps-msg role="status">'+GAPS.msg+'</p>'); }
 function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }
 document.addEventListener('change',function(ev){
  var inp=ev.target.closest&&ev.target.closest('[data-gaps-file]'); if(!inp||!inp.files||!inp.files[0]||GAPS.busy) return;
@@ -8691,7 +8687,7 @@ document.addEventListener('change',function(ev){
  if(m) m.textContent='Reading the file…';
  Promise.all([gapsLoad('gaps-import.js','BLDGapsImport'),gapsLoad('staff/modules/temperature/readings-import.js','BLDTempImport'),f.text()]).then(function(a){
   if(!a[0]||a[0].detect(a[2]).kind!=='location') return a;
-  return gapsScriptVersion().then(function(ver){ GAPS.version=ver; return a; });   /* Location only: which save script is live */
+  return gapsStatus().then(function(j){ GAPS.version=String(j.version||''); return a; });   /* Location only: which save script is live */
  }).then(function(a){
   if(m) m.textContent=a[0]?'':'The import could not load. Check the connection and try again.';
   if(a[0]){ GAPS.plan=a[0].plan(gapsV(),a[2]); gapsDraw(); } });
@@ -8883,7 +8879,7 @@ function pageCompliance(){
   +(past?' <button type="button" class="btn" id="compAsAtToday">Back to today</button>':'')+'</div>'
   +(past?'<p class="mut" id="asAtNote">Showing '+esc(dmy(asAt))+'.</p>':'');
  h+=compUrgentHtml(today)+compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt);
- h+=checksCard()+gapsCardHtml();
+ h+=checksCard();
  var pb='';
  if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+' litter'+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
  if(unset.length) pb+='<p><button type="button" class="pill w" data-goto="#compRules" aria-label="'+unset.length+' of 3 rules not set, go to Your rules">'+unset.length+' of 3 rules not set</button> '+esc(unset.map(function(b){return spT(b[1]).toLowerCase();}).join(', '))+'. Those checks are not run until you set them.</p>';
@@ -9372,6 +9368,9 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
   mainFile:function(id){ return BLDPhotos.mainOrLatest(recPhotos('items',id)); },
   edit:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m&&dogPhotoId(m.drive_file_id)?'<button type="button" class="btn" data-rec-edit="'+esc(id)+'" data-gal-table="items" data-file="'+esc(m.id)+'">Edit photo</button><span class="mut" data-rec-msg aria-live="polite"></span>':''; },
   crop:function(file){ return photoDecode(file).then(function(src){ return !src||src.error?src:photoCrop(src,file.size?photoBytes(file.size):'',{skip:true}); }); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
+function impV(){ return {T:T,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,GAPS:GAPS,status:gapsStatus,
+ sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
+PAGES.imports=function(){ return CDImports.page(impV()); };
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
 /* Money and Ideas: sections the owner named (14 Nov 2026) with nothing in them yet; shown only once the owner switches them on. */
 PAGES.money=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Money</h2><p class="mut">Nothing here yet.</p></section>'; };
@@ -9392,8 +9391,7 @@ function navHas(id){
  if(!viewOn(id)) return false;   /* switched off by the owner, or by the pack's starter */
  if(id==='temps') return true;
  if(id==='breed') return bbOn();
- if(id==='admin') return typeof AdminView!=='undefined'&&AdminView.on(T);
- if(id==='qrprint') return typeof AdminView!=='undefined'&&AdminView.on(T);
+ if(id==='admin'||id==='qrprint'||id==='imports') return typeof AdminView!=='undefined'&&AdminView.on(T);
  return !!PAGES[id];
 }
 /* The bar for this sign-in: owner setting rows (nav.*) in force today; none = the starting layout. The hub is the owner's page. */
@@ -9615,6 +9613,7 @@ function goBody(id,push){
  levelHeadings(main);
  chipsDraw(id);
  if(id==='compliance') bindCompliance();
+ if(id==='imports') CDImports.bind(main,impV());
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
  /* #/admin/owner-url (4 Dec 2026, the owner could not find where to add the owner page address): open its fold, scroll to it, focus the box */
  if(id==='admin'&&sub==='owner-url') ownerUrlFocus(20);

@@ -100,3 +100,25 @@ test('inspector words: a second inspector open reads no file the read without wo
   assert.deepEqual(on.c, off.c);
   assert.equal((on.c['BLD-species.csv'] || 0) + (on.c['BLD-breeding_rule.csv'] || 0), 0, JSON.stringify(on.c));
 });
+
+test('inspector words: on a kept-copy hit an open costs one change-time check per list and no file read, and lists the size of the live ones stay kept @regression', () => {
+  const env = setup();
+  // pad both lists to about their measured live sizes (rules about 7.6 KB, species about 1.2 KB, 7 Dec), still invented rows
+  const rf = env.file('BLD-breeding_rule.csv')[0];
+  const pad = Array.from({ length: 80 }, (_, i) => `brl-p${i},${T},note.padding_${i},${'v'.repeat(40)},2026-01-01,test,,,,`);
+  rf.content = rf.content + crlf(pad);
+  const sf = env.file('BLD-species.csv')[0];
+  sf.content = sf.content + crlf(Array.from({ length: 30 }, (_, i) => `sp-p${i},p${i},Pad${i},,,,,,,yes`));
+  assert.ok(rf.content.length >= 7000 && sf.content.length >= 1000, rf.content.length + ' ' + sf.content.length);
+  const code = link(env, ['sub-test-a', 'sub-test-b']);
+  read(env, code);   // the first open keeps the copies
+  for (const f of [rf, sf]) assert.ok(env.cache['small:' + f.id], 'kept copy for ' + f.title + ' (under the 90 KB put limit)');
+  const reads = {}, checks = {}, oR = env.ctx.store_read_, oC = env.ctx.store_changeTime_;
+  env.ctx.store_read_ = (title, must) => { reads[title] = (reads[title] || 0) + 1; return oR(title, must); };
+  env.ctx.store_changeTime_ = (title, file) => { checks[title] = (checks[title] || 0) + 1; return oC(title, file); };
+  const r = read(env, code);
+  assert.equal(r.words.n, 'Wordx');
+  assert.equal((reads['BLD-species.csv'] || 0) + (reads['BLD-breeding_rule.csv'] || 0), 0, JSON.stringify(reads));
+  assert.equal(checks['BLD-species.csv'], 1, JSON.stringify(checks));
+  assert.equal(checks['BLD-breeding_rule.csv'] || 0, 1, JSON.stringify(checks));
+});

@@ -984,7 +984,15 @@ function store_readSmall_(title, keepSec, trustSec) {
       var tC = Date.now();
       var hit = cache.get(key);
       timing_('in_cache_get', Date.now() - tC);
-      if (hit) { var o = store_parseKept_(key, hit); if (o.at === at) return { records: o.records, cached: true }; }
+      if (hit) {
+        var o = store_parseKept_(key, hit);
+        if (o.at === at) {
+          // TRUST RENEWED ON A CHECK (7 Dec 2026, overseer; settings only, never a lookup list): Drive has just said the sheet is
+          // unchanged, so the copy is trusted another trustSec from now. An edit is still seen within 10 minutes of being made.
+          if (trustSec) { try { cache.put(key, JSON.stringify({ at: at, t: Date.now(), records: o.records }), keepSec || SMALL_KEEP_S_); } catch (e) { /* only a speed-up */ } }
+          return { records: o.records, cached: true };
+        }
+      }
     } catch (e) { /* unreadable: read the file */ }
   }
   var r = store_readOnce_(title, false);
@@ -1068,7 +1076,7 @@ function store_warmSmall_(title) {
   if (!file) return 'missing';
   var cache = CacheService.getScriptCache(), key = 'small:' + file.getId(), at = String(file.getLastUpdated().getTime());
   var hit = cache.get(key);
-  if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }
+  if (hit) { try { var o = JSON.parse(hit); if (o.at === at) { o.t = Date.now(); cache.put(key, JSON.stringify(o), 21600); return 'kept'; } } catch (e) { /* read it again */ } }   // checked just now: trusted from now (7 Dec 2026)
   return store_readSmall_(title, 21600) ? 'read' : 'missing';
 }
 // KEPT 6 HOURS, TRUSTED 10 MINUTES (6 Dec 2026, overseer; TEST runs on 1.5.31: a save more than 10 minutes after the last

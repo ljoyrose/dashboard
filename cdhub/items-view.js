@@ -268,6 +268,22 @@
     return out.join('\r\n') + '\r\n';
   }
 
+  /** Test history CSV (More > Import & export): one line per test record, every item, newest first within each item. */
+  function history(T, on) {
+    var q = function (x) { x = String(x == null ? '' : x); if (/^[=+\-@\t]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    var out = [['item_no', 'name', 'kind', 'room', 'archived', 'test', 'done_on', 'outcome', 'readings', 'note', 'by'].join(',')];
+    list(T, on).forEach(function (x) {
+      var base = [x.it.item_no, x.it.name, x.kind, x.place, x.archived ? 'yes' : ''];
+      var recs = records(T, x.it.id, x.it.kind_key);
+      if (!recs.length) out.push(base.concat(['', '', '', '', '', '']).map(q).join(','));   // never tested: still listed
+      recs.forEach(function (r) {
+        var rd = r.values.map(function (v) { return v.key + '=' + v.value + (v.unit ? ' ' + v.unit : '') + (v.inr === false ? ' (outside)' : ''); }).join('; ');
+        out.push(base.concat([r.type.label || r.type.type_key, r.on, r.outcome, rd, r.note, r.by]).map(q).join(','));
+      });
+    });
+    return out.join('\r\n') + '\r\n';
+  }
+
   /* ------------------------------------------------------------------ drawing */
   var I = {   // Tabler outline paths
     item: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5',
@@ -866,7 +882,7 @@
     if (a) { S.filter = a.getAttribute('data-itm-go'); S.open = ''; S.form = ''; }
   }, true);
 
-  return { testAt: testAt, londonNoon: londonNoon, FILES: FILES, complianceHtml: complianceHtml, current: current, inUse: inUse, placeOn: placeOn, filesFor: filesFor, testsFor: testsFor, fieldsOn: fieldsOn, readingKindsFor: readingKindsFor, limitOn: limitOn, inLimit: inLimit, _sendReads: sendReads, num: num, _fileAdd: fileAdd, records: records, status: status, list: list, csv: csv, page: page, bind: bind, open: function (id) { S.open = id || ''; S.form = ''; }, _state: S };
+  return { testAt: testAt, londonNoon: londonNoon, FILES: FILES, complianceHtml: complianceHtml, current: current, inUse: inUse, placeOn: placeOn, filesFor: filesFor, testsFor: testsFor, fieldsOn: fieldsOn, readingKindsFor: readingKindsFor, limitOn: limitOn, inLimit: inLimit, _sendReads: sendReads, num: num, _fileAdd: fileAdd, records: records, status: status, list: list, csv: csv, history: history, page: page, bind: bind, open: function (id) { S.open = id || ''; S.form = ''; }, _state: S };
 }));
 
 /* Compliance: inspections and findings (moved from index.html, 6 Dec 2026). They run only when Compliance opens, after this

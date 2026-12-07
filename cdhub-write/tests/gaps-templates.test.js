@@ -32,8 +32,8 @@ function filled(kind) {
   return t + head.map((h) => ROW[kind][h] || '').join(',') + '\r\n' + head.map((h) => (h === d ? ROW[kind][d] : '')).join(',') + '\r\n';
 }
 
-test('there are five templates, one per tab, and an unknown one is null', () => {
-  assert.deepEqual(G.KINDS, ['daily', 'nondaily', 'presence', 'temps', 'location']);
+test('there are six templates (Item jobs reads as Daily jobs), and an unknown one is null', () => {
+  assert.deepEqual(G.KINDS, ['daily', 'nondaily', 'itemjobs', 'presence', 'temps', 'location']);
   assert.equal(G.template('nope'), null);
   assert.equal(G.template('Non-daily jobs').file, 'import-non-daily-jobs.csv');   // the page's buttons give the name
 });
