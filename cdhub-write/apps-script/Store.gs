@@ -1109,3 +1109,36 @@ function store_lookupCached_(cache, lk, tenantId) {
     return { key: key, at: at };
   } catch (e) { return {}; }
 }
+
+// CHANGE SEARCH PROBE (7 Dec 2026, overseer; TEST copy only). Times the one change-time search a check save makes (DriveApp
+// searchFiles and getLastUpdated) against the Drive advanced service's Files.list asking only id, name and modifiedTime,
+// 10 runs each on the same files, and whether both report the same times. Numbers only; reads no rows, writes nothing.
+// Refused unless DRILL_PROPS_ is set (it exists only in the throwaway TEST copy, never live), so on live it does nothing.
+// The advanced service is added to the TEST copy's manifest only by drill.mjs (DRILL_ADVANCED_DRIVE); never to live.
+function probeChangeSearch_() {
+  if (!drillProps_()) return { ok: false, code: 'NOT_TEST', message: 'Only the test copy runs this.' };
+  var titles = [TABLES.check_type.file, 'BLD-check_setting.csv'].concat(TABLES.check_field ? [TABLES.check_field.file] : [])
+    .concat((TABLES.check_log.lookups || []).map(function (lk) { return lk.file; }).filter(function (t) { return t !== TABLES.check_log.file; }));
+  titles = titles.filter(function (t, i) { return t && titles.indexOf(t) === i && /^[A-Za-z0-9 ._()\-]+$/.test(t); });
+  var folder = prop_(BLD.PROP.FOLDER_ID), out = { ok: true, files: titles.length, runs: 10, a: [], b: [], same: null, b_error: '' };
+  var qA = "'" + folder + "' in parents and trashed = false and (" + titles.map(function (t) { return "title = '" + t + "'"; }).join(' or ') + ')';
+  var qB = "'" + folder + "' in parents and trashed = false and (" + titles.map(function (t) { return "name = '" + t + "'"; }).join(' or ') + ')';
+  var timesA = {}, timesB = {};
+  for (var i = 0; i < 10; i++) {
+    var t0 = Date.now(), it = DriveApp.searchFiles(qA);
+    while (it.hasNext()) { var f = it.next(); timesA[f.getId()] = f.getLastUpdated().getTime(); }
+    out.a.push(Date.now() - t0);
+  }
+  if (typeof Drive === 'undefined' || !Drive.Files || !Drive.Files.list) out.b_error = 'no_advanced_service';
+  else {
+    try {
+      for (var j = 0; j < 10; j++) {
+        var t1 = Date.now(), r = Drive.Files.list({ q: qB, fields: 'files(id,name,modifiedTime)', pageSize: 100, supportsAllDrives: true, includeItemsFromAllDrives: true });
+        (r.files || []).forEach(function (x) { timesB[x.id] = Date.parse(x.modifiedTime); });
+        out.b.push(Date.now() - t1);
+      }
+      out.same = Object.keys(timesA).length > 0 && Object.keys(timesA).every(function (id) { return timesB[id] === timesA[id]; });
+    } catch (e) { out.b_error = /auth|permission|scope|consent|401|403/i.test(String(e && e.message)) ? 'auth' : 'error'; }   // no message text: it may carry ids
+  }
+  return out;
+}
