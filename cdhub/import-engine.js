@@ -25,9 +25,10 @@
       'diet', 'dispense', 'med_batch', 'med_course', 'prescription', 'feed_products', 'feeding_plans', 'feeding_plan_lines',
       'area_reading', 'readings', 'sensor_reading', 'area_access', 'occupancy', 'occupancy_check', 'fit_to_breed',
       'inspection', 'finding'],
-    // go in through the normal add, so each row waits for the owner's approval (owner, 7 Dec 2026); people first
-    IMPORT_PENDING: ['person', 'household', 'household_member', 'subject_owner'],
-    HOLD: ['occupancy_out', 'sale'],   // wait for approval; not imported until the owner says
+    // go in through the normal add, so each row waits for the owner's approval (owner, 7 Dec 2026); people first.
+    // Sales and moves off site too (owner, 7 Dec 2026): the save script holds every one for approval.
+    IMPORT_PENDING: ['person', 'household', 'household_member', 'subject_owner', 'sale', 'occupancy_out'],
+    HOLD: [],   // a table that waits for approval and is not imported until the owner says
     NEVER: ['code_vaults', 'qr_tag', 'credential', 'credential_version',                          // secrets
       'field_visibility',                                                                          // privacy: ask the owner first
       'area_link', 'breeding_rule', 'check_field', 'check_setting', 'check_type', 'requirement',    // rules and settings

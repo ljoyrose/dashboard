@@ -20,8 +20,22 @@
     area_reading: 'Room temperatures', readings: 'Readings', sensor_reading: 'Sensor readings', area_access: 'Room access',
     occupancy: 'Who is where', occupancy_check: 'Headcounts', fit_to_breed: 'Fit to breed', inspection: 'Inspections', finding: 'Inspection findings',
     person: 'People (wait for your approval)', household: 'Households (wait for your approval)',
-    household_member: 'Household members (wait for your approval)', subject_owner: 'Owners (wait for your approval)'
+    household_member: 'Household members (wait for your approval)', subject_owner: 'Owners (wait for your approval)',
+    sale: 'Sales (wait for your approval)', occupancy_out: 'Moves off site (wait for your approval)'
   };
+  /* Two record types share one file: a room move has a room, a move off site has its kind (and no room). */
+  var ROWS_OF = {
+    occupancy: function (r) { return !String(r.off_site_kind || '').trim(); },
+    occupancy_out: function (r) { return !!String(r.off_site_kind || '').trim(); }
+  };
+  function onFile(T, t, key) { var all = T[t.file]; return all && ROWS_OF[key] ? all.filter(ROWS_OF[key]) : all; }
+  /* The save script version a type needs: before it, a move off site was dated today whatever the file said. */
+  var NEEDS = { occupancy_out: '1.5.41' };
+  function older(v, need) {
+    var a = String(v || '').split('.').map(Number), b = need.split('.').map(Number);
+    for (var i = 0; i < b.length; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; }
+    return false;
+  }
   /* Which record a job is about (check_type.target), so its template asks for that and nothing else. */
   var TARGET = { area: ['area_id'], dog: ['subject_id'], either: ['area_id', 'subject_id'], optional: ['area_id', 'subject_id'], litter: ['litter_id'], item: ['item_id'], none: [] };
   var REFS = ['area_id', 'subject_id', 'litter_id', 'item_id'];
@@ -106,7 +120,7 @@
     specs().then(function (S) {
       var t = S.tables[k]; if (!t) return say('No export for that.');
       if (!v.T[t.file]) return say('Those records have not loaded yet. Try again in a moment.');
-      var x = E.exportCsv(S, k, v.T[t.file], namer(t, v.T), { title: label(k).replace(/ \(.*\)$/, '') });
+      var x = E.exportCsv(S, k, onFile(v.T, t, k), namer(t, v.T), { title: label(k).replace(/ \(.*\)$/, '') });
       if (!x) return say('No export for that.');
       var file = x.file.replace(/\.csv$/, '-' + v.today + '.csv');
       v.saveBlob(new Blob([demo() + x.text], { type: 'text/csv' }), file);
@@ -223,10 +237,11 @@
     Promise.all([specs(), file.text(), v.status()]).then(function (a) {
       var S = a[0], text = a[1], st = a[2] || {}, key = keyOf(text, (main.querySelector('[data-imp-kind]') || {}).value), t = S.tables[key];
       var on = {}; (st.tables || []).forEach(function (x) { on[x.key] = !!x.on; });
-      var ctx = { today: v.today, find: t ? finders(t, v.T) : {}, existing: t ? v.T[t.file] || [] : [],
+      var ctx = { today: v.today, find: t ? finders(t, v.T) : {}, existing: t ? onFile(v.T, t, key) || [] : [],
         isOn: function (k) { return st.tables ? !!on[k] : false; } };   // no answer from the save script: nothing is saved
       RUN.plan = E.check(S, key, text, ctx);
       if (!st.tables && !RUN.plan.error) RUN.plan.off = 'The save script did not answer: nothing will be saved. Check the connection and try again.';
+      else if (NEEDS[key] && !RUN.plan.error && !RUN.plan.off && older(st.version, NEEDS[key])) RUN.plan.off = 'The save script needs updating (to ' + NEEDS[key] + ') before these can be saved with their own dates: nothing will be saved.';
       say(''); draw(main, v);
     }).catch(function () { say('The file could not be checked. Check the connection and try again.'); });
   }

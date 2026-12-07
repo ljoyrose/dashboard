@@ -240,7 +240,7 @@ test('Import & export sits under More for the owner, holds the Import missing re
   await expect(page.locator('main h2').first()).toHaveText('Import & export');
   await expect(page.locator('[data-imp-how] li')).toHaveText(['Download a template.', 'Fill in one row per record; save it as CSV.', 'Import it: check the counts, then press Import.', 'Export gives your records back in the same layout.']);
   const kinds = page.locator('[data-imp-kind] option');
-  await expect(kinds).toHaveCount(24);
+  await expect(kinds).toHaveCount(26);
   await expect(kinds.first()).toHaveText('Job records');
   await expect(page.locator('[data-imp-kind] option[value="person"]')).toHaveText('People (wait for your approval)');
   await expect(page.locator('[data-imp-kind] option[value="code_vaults"]')).toHaveCount(0);
@@ -271,10 +271,11 @@ test('Import & export, Download a template: a record type and one job, made on t
 });
 
 /** The pretend save script's status: which tables are switched on. */
-async function tablesOn(page, on) {
+async function tablesOn(page, on, version = '1.5.37') {
   await page.evaluate((url) => localStorage.setItem('cdhub.sink.url', url), SINK);
+  await page.unroute((u) => u.href.startsWith(SINK + '?status=1')).catch(() => {});
   await page.route((u) => u.href.startsWith(SINK + '?status=1'), (route) => route.fulfill({ status: 200, contentType: 'application/json',
-    body: JSON.stringify({ ok: true, version: '1.5.37', saveEnabled: true, tables: Object.keys(on).map((key) => ({ key, on: on[key] })) }) }));
+    body: JSON.stringify({ ok: true, version, saveEnabled: true, tables: Object.keys(on).map((key) => ({ key, on: on[key] })) }) }));
 }
 async function importFile(page, kind, name, text) {
   if (kind) await page.locator('[data-imp-kind]').selectOption(kind);
@@ -379,5 +380,46 @@ test('Import & export, Export: items test history lists every test of every item
   expect(lines).toContain('T-002,Pretend item two,Pretend kind,,,,,,,,');   // never tested: still listed
   await expect(page.locator('[data-exp-msg]')).toHaveText(`Downloaded items-test-history-${today()}.csv.`);
   expect(asked.filter((x) => x === 'items-view.js')).toHaveLength(1);
+});
+
+test('Import & export, sales and moves off site: approved people only, an existing animal, rows wait for approval, and a move off site waits for the script that keeps its date @live', async ({ page, guard }) => {
+  put(guard.world, 'BLD-person.csv', csv('id,full_name,known_as', ['per-a,TEST person A,A']));
+  put(guard.world, 'BLD-household.csv', csv('id,name,primary_person_id,stage', ['hh-1,TEST household,per-a,enquiry']));
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { sale: true, occupancy_out: true }, '1.5.41');
+  const SALE = '"Sales: one row per record."\nsubject,subject_id,person,person_id,household,household_id,deposit,deposit_date,sold_on,price\n';
+  await importFile(page, 'sale', 'sales.csv', SALE + `Dog A,,TEST person A,,TEST household,,,,${day(20)},1500\nDog B,,TEST person B,,TEST household,,,,${day(20)},1500\n`);
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 4: person not found among approved records: approve the people first: TEST person B');
+  await expect(page.locator('[data-imp-note]')).toHaveText('1 row will wait for your approval.');
+  await page.locator('[data-imp-go]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toHaveAttribute('data-imp-done', '');
+  expect(sent(bodies)).toEqual([{ table: 'sale', action: 'add', fields: { subject_id: 'sub-a', person_id: 'per-a', household_id: 'hh-1', sold_on: day(20), price: '1500' }, request_id: expect.any(String) }]);
+
+  const OUT = '"Moves off site: one row per record."\nsubject,subject_id,off_site_kind,classification_note,moved_in\n';
+  await importFile(page, 'occupancy_out', 'out.csv', OUT + `Dog B,,sold,,${day(20)}\n`);
+  await expect(page.locator('[data-imp-note]')).toHaveText('1 row will wait for your approval.');
+  await page.locator('[data-imp-go]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toHaveAttribute('data-imp-done', '');
+  expect(sent(bodies)[1]).toMatchObject({ table: 'occupancy_out', action: 'add', fields: { subject_id: 'sub-b', off_site_kind: 'sold', moved_in: day(20) } });
+
+  await tablesOn(page, { occupancy_out: true }, '1.5.40');   // a script before this change dated every move today
+  await importFile(page, 'occupancy_out', 'out2.csv', OUT + `Dog A,,temporary,,${day(5)}\n`);
+  await expect(page.locator('[data-imp-stop]')).toHaveText('The save script needs updating (to 1.5.41) before these can be saved with their own dates: nothing will be saved.');
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  expect(sent(bodies)).toHaveLength(2);
+});
+
+test('Import & export, Export: moves off site and room moves share a file, but each export holds only its own rows', async ({ page, guard }) => {
+  await openGaps(page, guard, [], [], ['sub-a,area-1,Resident,,2024-01-01', 'sub-b,,,sold,2025-03-02']);
+  await page.locator('[data-exp-kind]').selectOption('occupancy_out');
+  let [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
+  let lines = require('fs').readFileSync(await dl.path(), 'utf8').split('\r\n');
+  expect(lines.slice(1, 4)).toEqual(['subject,subject_id,off_site_kind,classification_note,moved_in', 'Dog B,sub-b,sold,,2025-03-02', '']);
+  await page.locator('[data-exp-kind]').selectOption('occupancy');
+  [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
+  lines = require('fs').readFileSync(await dl.path(), 'utf8').split('\r\n');
+  expect(lines.filter((l) => l.includes('sub-b'))).toEqual([]);
+  expect(lines.filter((l) => l.includes('sub-a'))).toHaveLength(1);
 });
 

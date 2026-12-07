@@ -382,6 +382,24 @@ test('R2: a queued occupancy_out row is not applied by a plain GET', () => {
   assert.ok(!env.text(PEND).includes('script:apply-direct-occupancy'));
 });
 
+// 7 Dec 2026 (owner: moves off site importable): a move off site may carry the day it left. Blank is today, as from the
+// staff page; a future day, or one before the dog's latest move on file, is refused.
+test('a move off site keeps the day it left; blank is today; a future day or one before its latest move is refused', () => {
+  const env = fresh(['occupancy_out']);
+  put(env, 'BLD-occupancy.csv', lines(env.ctx.TABLES.occupancy_out.columns.join(','), [`occ-test-1,${T},sub-test-a,area-t1,,2026-09-01,,Resident,`]));
+  const payload = (id) => env.text(PEND).split('\n').find((l) => l.includes(id)) || '';
+  const fut = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.owner, fields: { subject_id: 'sub-test-a', off_site_kind: 'temporary', moved_in: '2099-01-01' } });
+  assert.equal(fut.ok, false); assert.match(JSON.stringify(fut), /in the future/);
+  const early = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.owner, fields: { subject_id: 'sub-test-a', off_site_kind: 'temporary', moved_in: '2026-08-01' } });
+  assert.equal(early.ok, false); assert.match(JSON.stringify(early), /before this dog.s latest move on file \(2026-09-01\)/);
+  const past = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.owner, fields: { subject_id: 'sub-test-a', off_site_kind: 'sold', moved_in: '2026-10-03' } });
+  assert.equal(past.ok, true, JSON.stringify(past)); assert.equal(past.result.status, 'queued');
+  assert.match(payload(past.result.id), /moved_in\W+2026-10-03/);
+  const plain = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-b', off_site_kind: 'temporary' } });
+  assert.equal(plain.ok, true, JSON.stringify(plain));
+  assert.match(payload(plain.result.id), new RegExp('moved_in\\W+' + env.ctx.todayLondon_(new Date(NOW))));
+});
+
 test('the inventory document table matches the code', () => {
   const dir = path.join(__dirname, '..');
   const doc = fs.readdirSync(dir).filter((f) => /^AA_SAVE-INVENTORY_.*__CLAUDE-CODE\.md$/.test(f)).sort().pop();
