@@ -244,16 +244,26 @@ function speciesWords_(day) {
   var n = {}, best = '', top = 0, sp = null;
   try { sp = store_lookups_({ lookups: [WORDS_SPECIES_LK_] }, prop_(BLD.PROP.TENANT_ID) || '', null).species_of; } catch (e) { sp = null; }
   Object.keys(sp || {}).forEach(function (id) { var v = sp[id], k = typeof v === 'string' ? v.trim() : ''; if (k && (n[k] = (n[k] || 0) + 1) > top) { top = n[k]; best = k; } });
-  var all = dogcardRows_(SPECIES_FILE_), l = best.toLowerCase();
-  var row = all.filter(function (r) { return l && [r.id, r.code, r.common_name].some(function (v) { return String(v || '').trim().toLowerCase() === l; }); })[0] || (all.length === 1 ? all[0] : null);
-  var rules = row ? dogcardRows_(TABLES.breeding_rule.file) : [], out = {};
+  var all = dogcardRows_(SPECIES_FILE_);
+  var row = speciesRowOf_(all, best) || (all.length === 1 ? all[0] : null);
+  var out = speciesRowWords_(row, day, row ? dogcardRows_(TABLES.breeding_rule.file) : []);
+  if (!out.n && !row && best) out.n = best.replace(/^sp-/i, '');
+  return out;
+}
+/** The species row a record's word names (its id, code or common name, any case), or null. */
+function speciesRowOf_(all, word) {
+  var l = String(word || '').trim().toLowerCase();
+  return all.filter(function (r) { return l && [r.id, r.code, r.common_name].some(function (v) { return String(v || '').trim().toLowerCase() === l; }); })[0] || null;
+}
+/** One species' words on day: the owner's dated row species.<id>.<col> in force, else the row's column. Also Inspect.gs. */
+function speciesRowWords_(row, day, rules) {
+  var out = {};
   Object.keys(WORDS_COLS_).forEach(function (k) {
     var col = WORDS_COLS_[k], key = row ? 'species.' + row.id + '.' + col : '', o = null;
     rules.forEach(function (x) { var a = String(x.effective_from || ''); if (key && x.rule_key === key && a && a <= day && !(x.to_date && x.to_date < day) && (!o || a >= o.effective_from)) o = x; });
     var v = String((o && o.value) || (row && row[col]) || '').trim();
     if (v) out[k] = v;
   });
-  if (!out.n && !row && best) out.n = best.replace(/^sp-/i, '');
   return out;
 }
 /** Work the words out again and keep them for every read. Never throws: a failure leaves the last words in place. */
