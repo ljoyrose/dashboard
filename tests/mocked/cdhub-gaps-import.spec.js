@@ -268,3 +268,71 @@ test('Import & export, Download a template: a record type and one job, made on t
   expect(lines[1]).toBe('area,area_id,outcome,happened_at,note');   // a room job: its room, no other record, no job column
   expect(asked).toEqual(['import-specs.json']);   // the rules, once; the template itself is made on the page
 });
+
+/** The pretend save script's status: which tables are switched on. */
+async function tablesOn(page, on) {
+  await page.evaluate((url) => localStorage.setItem('cdhub.sink.url', url), SINK);
+  await page.route((u) => u.href.startsWith(SINK + '?status=1'), (route) => route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ ok: true, version: '1.5.37', saveEnabled: true, tables: Object.keys(on).map((key) => ({ key, on: on[key] })) }) }));
+}
+async function importFile(page, kind, name, text) {
+  if (kind) await page.locator('[data-imp-kind]').selectOption(kind);
+  await page.locator('[data-imp-file]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+  await expect(page.locator('[data-imp-counts]')).toBeVisible();
+}
+const ITEMS = '"Items: one row per record."\nitem_no,name,kind_key,make,model,serial_no,size,made_on,expires_on,photo,note\n';
+
+test('Import & export, Import a file: items are checked, one already on file is skipped, one with a problem says why, the ready one is saved through the normal add @live', async ({ page, guard }) => {
+  put(guard.world, 'BLD-items.csv', csv('id,item_no,name,kind_key', ['itm-1,T-001,Pretend item one,test_kind']));
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { items: true });
+  await importFile(page, 'items', 'items.csv', ITEMS + 'T-001,Pretend item one,test_kind,,,,,,,,\nT-002,Pretend item two,test_kind,,,,,01/02/2025,,,\nT-003,,test_kind,,,,,,,,\n');
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 5: needed: name');
+  expect(bodies).toEqual([]);   // nothing saved before the press
+  await page.locator('[data-imp-go]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 1, not saved 0.');
+  expect(sent(bodies)).toEqual([{ table: 'items', action: 'add', fields: { item_no: 'T-002', name: 'Pretend item two', kind_key: 'test_kind', made_on: '2025-02-01' }, request_id: expect.any(String) }]);
+});
+
+test('Import & export, Import a file: a table switched off is checked but nothing is saved, and it says so', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { items: false });
+  await importFile(page, 'items', 'items.csv', ITEMS + 'T-002,Pretend item two,test_kind,,,,,,,,\n');
+  await expect(page.locator('[data-imp-stop]')).toHaveText('Not switched on yet: nothing will be saved.');
+  await expect(page.locator('[data-imp-counts] [data-n="held"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  expect(bodies).toEqual([]);
+});
+
+test('Import & export, Import a file: a job template fills its job in, and a room by name becomes its id @live', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { check_log: true });
+  await page.locator('[data-imp-job]').selectOption('j2');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-imp-job-dl]').click()]);
+  const text = require('fs').readFileSync(await dl.path(), 'utf8');
+  await importFile(page, '', 'job.csv', text + `Room 1,,ok,${day(3)},\r\n`);
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-old]')).toHaveCount(0);
+  await importFile(page, '', 'job.csv', text + `Room 1,,ok,${day(3)},\r\nRoom 1,,ok,${day(10)},\r\nRoom 1,,ok,${day(12)},\r\n`);
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('3');
+  await expect(page.locator('[data-imp-old]')).toHaveText('2 rows are dated more than 7 days ago; saving confirms them');
+  await page.locator('[data-imp-go]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 3, not saved 0.');
+  const out = sent(bodies);
+  expect(out[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'j2', area_id: 'area-1', outcome: 'ok', happened_at: `${day(3)}T12:00:00Z`, how_recorded: 'import' } });
+  expect(out[0].fields.confirm_unusual).toBeUndefined();
+  expect(out[1].fields).toMatchObject({ happened_at: `${day(10)}T12:00:00Z`, confirm_unusual: 'yes' });
+  expect(out[2].fields).toMatchObject({ happened_at: `${day(12)}T12:00:00Z`, confirm_unusual: 'yes' });
+});
+
+test('Import & export, Import a file: people are sent to wait for approval, and the check says how many', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { person: true });
+  await importFile(page, 'person', 'people.csv', '"People: one row per record."\nfull_name,known_as\nTEST person A,A\nTEST person B,\n');
+  await expect(page.locator('[data-imp-note]')).toHaveText('2 rows will wait for your approval.');
+  await page.locator('[data-imp-go]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toHaveAttribute('data-imp-done', '');
+  expect(sent(bodies).map((b) => [b.table, b.fields.full_name])).toEqual([['person', 'TEST person A'], ['person', 'TEST person B']]);
+});

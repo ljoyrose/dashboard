@@ -196,6 +196,9 @@
         x.fields[f.name] = c.v;
       }
       if (auto(t)) x.fields.how_recorded = 'import';
+      // a time more than 7 days back is a warning on save (Validate.gs PERIOD_MAX_AGE_HOURS): history is why we import
+      var weekAgo = new Date(Date.parse(today + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10);
+      if (fs.some(function (f) { return f.def.type === 'datetime' && x.fields[f.name] && x.fields[f.name].slice(0, 10) < weekAgo; })) x.fields.confirm_unusual = 'yes';
       var dk = dupOn ? dupOf(t, x.fields) : '';
       if (dupOn && have[dk]) { x.state = 'have'; x.why = 'already on file'; return; }
       if (dupOn && seen[dk]) { x.why = 'repeated in this file (row ' + seen[dk] + ')'; return; }

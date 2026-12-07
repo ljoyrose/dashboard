@@ -95,7 +95,7 @@ test('rows are sorted: ready, already on file, not filled in, problems with reas
   }));
   const s = p.rows.map((x) => x.state + (x.why ? ':' + x.why : ''));
   assert.equal(p.rows[0].line, 3);
-  assert.deepEqual(p.rows[0].fields, { check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: '2026-11-17T12:00:00Z', how_recorded: 'import' });
+  assert.deepEqual(p.rows[0].fields, { check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: '2026-11-17T12:00:00Z', how_recorded: 'import', confirm_unusual: 'yes' });
   assert.equal(s[0], 'ready');
   assert.equal(s[1], 'have:already on file');
   assert.match(s[2], /^bad:outcome: not one of/);
@@ -232,4 +232,12 @@ test('a fixed id is still checked, and a bad marker is ignored', () => {
   assert.equal(p.rows[0].why, 'check_type not found: TEST-ct-9');
   const q = E.check(S, 'check_log', '"x [fixed: check_type_id==bad; note=TEST]"\r\n' + E.headings(S.tables.check_log).join(',') + '\r\n', CTX);
   assert.equal(q.fixed, undefined);
+});
+
+test('a time within the last 7 days is sent as it is; older ones carry the save script\'s confirm', () => {
+  const h = E.headings(S.tables.check_log);
+  const row = (d) => h.map((c) => (c === 'check_type_id' ? 'TEST-ct-1' : c === 'outcome' ? 'ok' : c === 'happened_at' ? d : '')).join(',');
+  const p = E.check(S, 'check_log', fill('check_log', [row('2026-12-01'), row('2026-11-29')]), CTX);
+  assert.equal(p.rows[0].fields.confirm_unusual, undefined);
+  assert.equal(p.rows[1].fields.confirm_unusual, 'yes');
 });
