@@ -1,8 +1,8 @@
 'use strict';
-// The hub is cross-species (the owner, 4 Dec 2026): screen words for the animals come from the species words (spW, spMany,
+// The hub and the staff app are cross-species: screen words for the animals come from the species words (spW, spMany,
 // spG, dogWord in cdhub/index.html), never typed in. This guard reads every quoted text in the hub's own files and fails on
 // a NEW one with a dog word. The texts that stay on purpose (the dog card, licence wording, stored values, CSV columns, the
-// owner's own words she has not decided yet) are listed in known.json. Print files belong to the Steward and are not read.
+// owner's own words she has not decided yet) are listed in known.json. Print files (and cdhub/staff/print) belong to the Steward and are not read.
 // To accept a reviewed change: UPDATE=1 node --test tests/hub-words/ and commit known.json with the PR.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -50,6 +50,8 @@ function scan() {
   const files = fs.readdirSync(path.join(ROOT, 'cdhub')).filter((f) => /\.js$/.test(f) && !SKIP.has(f)).sort();
   const add = (f, s) => { s = String(s).trim(); if (s && DOG_WORDS.test(s)) (out[f] = out[f] || new Set()).add(s); };
   files.forEach((f) => quoted(fs.readFileSync(path.join(ROOT, 'cdhub', f), 'utf8')).forEach((s) => add(f, s)));
+  const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? (/^(print|test|node_modules)$/.test(e.name) ? [] : walk(d + '/' + e.name)) : [d + '/' + e.name]);
+  walk('cdhub/staff').filter((f) => /\.js$/.test(f)).sort().forEach((f) => quoted(fs.readFileSync(path.join(ROOT, f), 'utf8')).forEach((s) => add(f.slice(6), s)));   // staff app (print excluded)
   const html = fs.readFileSync(path.join(ROOT, 'cdhub', 'index.html'), 'utf8');
   quoted(scriptsOf(html)).forEach((s) => add('index.html', s));
   textOf(html).replace(/<[^>]*>/g, '\n').split('\n').forEach((s) => add('index.html#markup', s));
@@ -57,16 +59,22 @@ function scan() {
   return res;
 }
 
-test('the hub adds no new dog word to what people see: species words come from spW/spMany, the rest is in known.json', () => {
+test('the hub and staff app add no new dog word to what people see: species words come from spW/spMany or BLDSave.w, the rest is in known.json', () => {
   const now = scan();
   if (process.env.UPDATE) { fs.writeFileSync(KNOWN, JSON.stringify(now, null, 1) + '\n'); return; }
   const known = JSON.parse(fs.readFileSync(KNOWN, 'utf8'));
   const added = [];
   Object.keys(now).forEach((f) => { const k = new Set(known[f] || []); now[f].forEach((s) => { if (!k.has(s)) added.push(f + ': ' + JSON.stringify(s.slice(0, 120))); }); });
-  assert.deepStrictEqual(added, [], 'New dog words in the hub. Use the species words (spW, spMany, spG, dogWord) or plain words. If one must stay, run UPDATE=1 and say why in the PR.');
+  assert.deepStrictEqual(added, [], 'New dog words. Use the species words (hub: spW, spMany, spG, dogWord; staff: BLDSave.w) or plain words. If one must stay, run UPDATE=1 and say why in the PR.');
 });
 
 test('the scanner finds quoted text and skips comments and regex literals', () => {
   const got = quoted("// 'a dog in a comment'\nvar x = 'Pick a dog', y = /dogs?/i, z = `Hi ${n} pups`; /* \"no dog\" */");
   assert.deepStrictEqual(got, ['Pick a dog', 'Hi ', ' pups']);
+});
+
+test('the staff app is read too, but never its print files', () => {
+  const keys = Object.keys(scan());
+  assert.ok(keys.some((k) => k.startsWith('staff/modules/')), 'staff modules are scanned');
+  assert.ok(!keys.some((k) => /^staff\/(print|.*\/test)\//.test(k)), 'print and test files are not scanned');
 });

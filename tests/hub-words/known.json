@@ -299,6 +299,109 @@
   "whelping",
   "whelping_log"
  ],
+ "staff/inspect/inspect.js": [
+  "Dog",
+  "Litters",
+  "No dogs have been shared on this link.",
+  "ins-dog",
+  "litter",
+  "litters"
+ ],
+ "staff/lib/bld-save.js": [
+  "Dog",
+  "Dogs confirmed where they were",
+  "Dogs moved today",
+  "Where the dogs are",
+  "dog"
+ ],
+ "staff/lib/capacity.js": [
+  "+ pups",
+  "+pups",
+  "bitch with litter",
+  "dog",
+  "dogs",
+  "mum with pups",
+  "no space rule for a mum with pups sharing a room",
+  "puppy",
+  "puppy.size_tile",
+  "puppy.under_weeks",
+  "size_colour.puppy",
+  "with litter"
+ ],
+ "staff/lib/due.js": [
+  "dog",
+  "dog.adult_from_months",
+  "litter",
+  "pup"
+ ],
+ "staff/lib/gallery.js": [
+  "<details class=\"dcs gal\" data-k=\"gallery\" data-dog=\"",
+  "data-dog"
+ ],
+ "staff/lib/occupancy.js": [
+  "dog",
+  "dogs"
+ ],
+ "staff/lib/qr-rules.js": [
+  "litter"
+ ],
+ "staff/lib/screens.js": [
+  ".bs-dog:not(.bs-away):not(.bs-done)",
+  "bs-card bs-dog",
+  "bs-card bs-dog bs-away",
+  "bs-dog-name",
+  "bs-dog-was",
+  "data-dog",
+  "dog",
+  "e.g. Kennel assistant"
+ ],
+ "staff/modules/jobs/module.js": [
+  ".job-dogs",
+  "Dog",
+  "Dog not on site",
+  "Dog refused",
+  "Dog was sick",
+  "data-dog",
+  "data-hc-dog",
+  "data-one-dogs",
+  "dog",
+  "dog-at",
+  "dog-done",
+  "dog|",
+  "job-dog",
+  "job-dogs",
+  "litter",
+  "litter|"
+ ],
+ "staff/modules/moves.js": [
+  "Dog",
+  "Dog taken out",
+  "Now scan each dog card with your camera.",
+  "Point your phone camera at a room sign, then at each dog card.",
+  "Scan each dog card with your camera. Each scan saves one move.",
+  "Where the dogs are",
+  "dog",
+  "litter"
+ ],
+ "staff/modules/temperature/module.js": [
+  "Bed spot above the puppy limit.",
+  "Bed spot below the puppy limit.",
+  "Bed spot reading (puppies under 4 weeks:",
+  "dog",
+  "dogs"
+ ],
+ "staff/modules/where.js": [
+  ".bs-away[data-dog]:not([hidden])",
+  ".bs-dog-name",
+  "[data-dog]",
+  "data-where-dog",
+  "dog",
+  "litter",
+  "where-area-dogs"
+ ],
+ "staff/shell.js": [
+  "litter"
+ ],
  "visits.js": [
   "<label><input type=\"checkbox\" name=\"dog\" value=\"",
   "Dogs",
