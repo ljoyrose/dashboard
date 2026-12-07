@@ -21,9 +21,19 @@ const row = (o) => ['date', 'job', 'room', 'dog', 'litter', 'item', 'outcome', '
 const plan = (rows, logs) => G.plan(v(logs), DAILY + rows.map(row).join('\r\n') + '\r\n');
 const sum = (p) => p.rows.map((x) => x.state + (x.why ? ' ' + x.why : ''));
 
-test('the templates carry item and item_id', () => {
-  assert.match(G.template('daily').text.split('\r\n')[1], /,item,.*,item_id$/);
-  assert.match(G.template('nondaily').text.split('\r\n')[1], /,item,/);
+test('only the Item jobs template carries item and item_id; Daily and Non-daily are unchanged, so old files still fit', () => {
+  const head = (k) => G.template(k).text.split('\r\n')[1];
+  assert.equal(head('itemjobs'), 'date,job,item,outcome,note,job_key,item_id');
+  assert.equal(head('daily'), 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id');
+  assert.equal(head('nondaily'), 'done_on,job,room,dog,litter,outcome,note,last_done,due_from,every_days,job_key,target_kind,target_id');
+  assert.equal(G.template('Item jobs').file, 'import-item-jobs.csv');
+});
+
+test('a filled Item jobs template reads as job rows and is ready', () => {
+  const p = G.plan(v(), G.template('itemjobs').text + '10/11/2026,,T-001,done,,test_kind_a_check,\r\n');
+  assert.equal(p.kind, 'daily');
+  assert.deepEqual(sum(p), ['ready']);
+  assert.equal(p.rows[0].fields.item_id, 'TEST-I1');
 });
 
 test('an item job is ready by item number, item_id or current name, and saves the first row id', () => {

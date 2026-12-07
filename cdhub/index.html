@@ -8680,7 +8680,7 @@ function gapsV(){ var v=jobsV();
 function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
 function gapsCardHtml(){
  return compFold('compGaps','gaps','Import missing records','<p class="mut help">Fill in a template, save it as CSV, choose it here. Nothing saves until you press Import.</p>'
-  +'<p class="gaps-go">Download a template:'+'Daily jobs,Non-daily jobs,Presence,Temperatures,Location'.replace(/([^,]+),?/g,'<button class="btn" data-gaps-tpl>$1</button>')+'</p>'
+  +'<p class="gaps-go">Download a template:'+'Daily jobs,Non-daily jobs,Item jobs,Presence,Temperatures,Location'.replace(/([^,]+),?/g,'<button class="btn" data-gaps-tpl>$1</button>')+'</p>'
   +'<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-gaps-file hidden></label></p>'
   +'<div data-gaps-preview>'+gapsPreview()+'</div><p class="msg" data-gaps-msg role="status">'+GAPS.msg+'</p>'); }
 function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }

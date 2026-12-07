@@ -1,8 +1,9 @@
 /*!
  * BLDGapsImport - "Import missing records" on Compliance. The owner fills a template sheet with five tabs and imports one
  * tab at a time as CSV. The tab is known by its heading row (in the first 5 rows; a line above it is left out):
- *   Daily jobs      date, job, room, dog, litter, item, outcome, note, job_key, room_id, dog_id, litter_id, item_id
- *   Non-daily jobs  done_on (or date), job, room, dog, litter, item, outcome, note, last_done, due_from, every_days, job_key, target_kind, target_id
+ *   Daily jobs      date, job, room, dog, litter, outcome, note, job_key, room_id, dog_id, litter_id (item, item_id for an item job)
+ *   Item jobs       date, job, item, outcome, note, job_key, item_id (read as Daily jobs: the same check)
+ *   Non-daily jobs  done_on (or date), job, room, dog, litter, outcome, note, last_done, due_from, every_days, job_key, target_kind, target_id
  *   Presence        date, room, dog, present, note, dog_id, room_id
  *   Temperatures    date, room, thermometer, slot, min, max, room_empty, note, room_id, thermometer_id
  *   Location        date, dog, room, note, last_known_room, dog_id, room_id
@@ -28,7 +29,7 @@
   function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
     return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var PREVIEW_ROWS = 50, PROBLEM_ROWS = 200;
-  var NAMES = { daily: 'Daily jobs', nondaily: 'Non-daily jobs', presence: 'Presence', temps: 'Temperatures', location: 'Location' };
+  var NAMES = { daily: 'Daily jobs', nondaily: 'Non-daily jobs', itemjobs: 'Item jobs', presence: 'Presence', temps: 'Temperatures', location: 'Location' };
   var OUTCOME = { done: 'ok', ok: 'ok', concern: 'concern', 'not done': 'not_done', not_done: 'not_done' };
   var WORD = { ok: 'done', concern: 'concern', not_done: 'not done' };
   var LOCATION_OFF = 'Location import needs a save script change; nothing was imported.';
@@ -343,10 +344,12 @@
   /* ---- Download a template: line 1 a plain rule (detect() leaves it out), line 2 the heading row. No example rows. */
   var DATES = 'date as 17/11/2026 or 2026-11-17';
   var TEMPLATES = {
-    daily: { head: 'date,job,room,dog,litter,item,outcome,note,job_key,room_id,dog_id,litter_id,item_id',
-      rule: 'Daily jobs: one row per job and day. Needed: ' + DATES + '; job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog, litter or item (its number or name) when the job is for one. Ids win over names.' },
-    nondaily: { head: 'done_on,job,room,dog,litter,item,outcome,note,last_done,due_from,every_days,job_key,target_kind,target_id',
-      rule: 'Non-daily jobs: one row per job done. Needed: done_on (' + DATES + '); job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog, litter or item (its number or name) when the job is for one, or target_kind (room, dog, litter or item) and target_id. Ids win over names.' },
+    daily: { head: 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id',
+      rule: 'Daily jobs: one row per job and day. Needed: ' + DATES + '; job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog or litter when the job is for one. Ids win over names.' },
+    nondaily: { head: 'done_on,job,room,dog,litter,outcome,note,last_done,due_from,every_days,job_key,target_kind,target_id',
+      rule: 'Non-daily jobs: one row per job done. Needed: done_on (' + DATES + '); job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog or litter when the job is for one, or target_kind (room, dog or litter) and target_id. Ids win over names.' },
+    itemjobs: { head: 'date,job,item,outcome,note,job_key,item_id',
+      rule: 'Item jobs: one row per job, item and day. Needed: ' + DATES + '; job (its name or job_key); item (its number or name, or item_id); outcome (done, concern or not done - concern and not done need a note). The item must be the kind the job is for. Ids win over names.' },
     presence: { head: 'date,room,dog,present,note,dog_id,room_id',
       rule: 'Presence: one row per dog and day. Needed: ' + DATES + '; dog; present (present or not here - not here needs a note). Ids win over names.' },
     temps: { head: 'date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id',
