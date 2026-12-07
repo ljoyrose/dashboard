@@ -78,3 +78,25 @@ test('inspector words: one species on the link sends that species words only; th
   const env3 = setup(), code3 = link(env3, ['sub-test-c']);   // a row with only some words: only those
   assert.deepEqual(read(env3, code3).words, { n: 'Wordy', y: 'yling' });
 });
+
+test('inspector words: the owner dated word in force wins, as on the staff screens', () => {
+  const env = setup(), code = link(env, ['sub-test-a']);
+  env.file('BLD-breeding_rule.csv')[0].content += crlf([`br-1,${T},species.sp-x.young_word,xbaby,2020-01-01,Owner,,,,`, `br-2,${T},species.sp-x.young_word,later,2099-01-01,Owner,,,,`]);
+  assert.equal(read(env, code).words.y, 'xbaby');
+});
+
+test('inspector words: a second inspector open reads no file the read without words does not @regression', () => {
+  const opens = (off) => {
+    const env = setup(), code = link(env, ['sub-test-a', 'sub-test-b']);
+    if (off) env.ctx.inspectWords_ = () => null;
+    read(env, code);   // the first open keeps the copies
+    const c = {}, orig = env.ctx.store_read_;
+    env.ctx.store_read_ = (title, must) => { c[title] = (c[title] || 0) + 1; return orig(title, must); };
+    const r = read(env, code);
+    return { c, words: r.words };
+  };
+  const on = opens(false), off = opens(true);
+  assert.equal(on.words.n, 'Wordx');
+  assert.deepEqual(on.c, off.c);
+  assert.equal((on.c['BLD-species.csv'] || 0) + (on.c['BLD-breeding_rule.csv'] || 0), 0, JSON.stringify(on.c));
+});
