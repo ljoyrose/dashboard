@@ -124,13 +124,58 @@ test('a lookup list is never trusted: a room removed by hand is refused on the n
   env.nowMs += 1 * MIN;
   assert.equal(tick(env, { check_type_id: 'cty-room-1', area_id: 'area-t1' }).ok, false);
 });
-test('the warm-up marks a settings copy it found unchanged as checked now', () => {
+test('a stale unchanged answer never extends the trust: Drive late to report an edit, the edit is used as soon as it reports', () => {
   const env = env0();
   assert.equal(tick(env).ok, true);
+  const f = env.file('BLD-check_setting.csv')[0];
+  const frozen = new Date(Date.now());                       // Drive keeps reporting the old change time (late)
+  const real = env.ctx.DriveApp.searchFiles;
+  let late = false;
+  env.ctx.DriveApp.searchFiles = (q) => { const it = real(q); if (!late) return it; return { hasNext: () => it.hasNext(), next: () => { const x = it.next(); if (x.getName() !== f.title) return x; const g = Object.create(x); g.getLastUpdated = () => frozen; g.getId = () => x.getId(); g.getName = () => x.getName(); return g; } }; };
+  env.nowMs += 9 * MIN; assert.equal(tick(env).ok, true);    // the kept copy's change time is now known to the probe
+  const id = f.id, t0 = JSON.parse(env.cache['small:' + id]).t;
+  f.content += printRow(env, 'late'); late = true;
+  frozen.setTime(Number(JSON.parse(env.cache['small:' + id]).at));
+  [2, 1, 1, 5].forEach((m) => { env.nowMs += m * MIN; tick(env); assert.equal(JSON.parse(env.cache['small:' + id] || '{}').t || t0, t0, 'no renewal while Drive is late'); });
+  late = false;                                              // Drive reports the edit
+  env.nowMs += 1 * MIN;
+  const r = tick(env);
+  assert.equal(r.ok, false, 'used on the first save after Drive reports it');
+});
+
+test('a settings check that finds a sheet unchanged does not renew its trust, nor does the warm-up', () => {
+  const env = env0();
+  assert.equal(tick(env).ok, true);
+  const id = env.file('BLD-check_setting.csv')[0].id;
+  const t0 = JSON.parse(env.cache['small:' + id]).t;
+  env.nowMs += 11 * MIN;
+  assert.equal(tick(env).ok, true);                                   // checked: unchanged
+  assert.equal(JSON.parse(env.cache['small:' + id]).t, t0, 'a save check does not renew');
   env.nowMs += 30 * MIN;
   const w = env.ctx.adminSaveWarmup();
   assert.ok(w.kept >= 1, JSON.stringify(w));
-  const id = env.file('BLD-check_setting.csv')[0].id;
-  const kept = JSON.parse(env.cache['small:' + id]);
-  assert.equal(kept.t, env.nowMs, 'trusted from the warm-up check');
+  assert.equal(JSON.parse(env.cache['small:' + id]).t, t0, 'the warm-up does not renew');
+});
+
+test('a check setting edited by hand is used on the very next check save, inside the trust window @regression', () => {
+  const env = env0();
+  assert.equal(tick(env).ok, true);
+  env.nowMs += 1 * MIN;
+  env.file('BLD-check_setting.csv')[0].content += printRow(env, 'next');
+  env.nowMs += 1 * MIN;
+  const r = tick(env);
+  assert.equal(r.ok, false, 'refused on the next save: ' + JSON.stringify(r));
+  assert.match(JSON.stringify(r), /Print sheet only/);
+});
+
+test('Drive calls per check save stay pinned: one search, no sheet asked on its own, at 1, 2, 11, 12, 17 and 31 minutes', () => {
+  const env = env0();
+  const d = driveProbe(env);
+  assert.equal(tick(env).ok, true);
+  [1, 1, 9, 1, 5, 14].forEach((m) => {   // saves at minutes 1, 2, 11, 12, 17 and 31
+    env.nowMs += m * MIN; d.reset();
+    assert.equal(tick(env).ok, true);
+    assert.deepEqual(d.one, {}, JSON.stringify(d.one));
+    assert.equal(d.searches, 1);
+  });
 });
