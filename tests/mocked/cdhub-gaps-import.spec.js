@@ -10,7 +10,7 @@ const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome
 const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const day = (n) => { const d = new Date(london(new Date()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 
-async function openGaps(page, guard, logs = [], readings = [], occupancy = ['sub-a,area-1,Resident,,2024-01-01', 'sub-b,area-2,Resident,,2024-01-01']) {
+async function openGaps(page, guard, logs = [], readings = [], occupancy = ['sub-a,area-1,Resident,,2024-01-01', 'sub-b,area-2,Resident,,2024-01-01'], more = [], logH = LOG_H) {
   const w = guard.world;
   put(w, 'BLD-area.csv', csv('id,code,grouping,group_sort,area_value,m2_confirmed,m2_note', ['area-1,Room 1,cabins,1,12,yes,invented', 'area-2,Room 2,cabins,1,10,yes,invented']));
   put(w, 'BLD-subject.csv', csv('id,name,sex,dob,kind,neuter_status', ['sub-a,Dog A,F,2022-03-01,Adult,entire', 'sub-b,Dog B,M,2021-06-15,Adult,entire']));
@@ -24,8 +24,8 @@ async function openGaps(page, guard, logs = [], readings = [], occupancy = ['sub
     'j3,t,dog_groom,Pretend groom,dog,true,2020-01-01,,7,,,Care,',
     'j4,t,litter_check,Pretend litter check,litter,true,2020-01-01,,30,,,Care,',
     'cty-round_presence-1,t,round.presence,Present,dog,true,2020-01-01,,1,,,,'
-  ]));
-  put(w, 'BLD-check_log.csv', csv(LOG_H, logs));
+  ].concat(more)));
+  put(w, 'BLD-check_log.csv', csv(logH, logs));
   put(w, 'BLD-field_visibility.csv', csv('id,tenant_id,table_name,field_name,audience_id,visible,condition,redaction,set_by,set_on,reason', ['fv-t1,t,area,*,aud-staff,yes,,,test,2026-10-16,every row']));   // Settings on: the owner's page
   put(w, 'BLD-area_reading.csv', csv('id,tenant_id,area_id,thermometer_id,reading_type,min_c,max_c,period_start,taken_at,taken_by,corrects_id', readings));
   await HUBS.cdhub.open(page, guard);
@@ -336,3 +336,47 @@ test('Import & export, Import a file: people are sent to wait for approval, and 
   await expect(page.locator('[data-imp-run-msg]')).toHaveAttribute('data-imp-done', '');
   expect(sent(bodies).map((b) => [b.table, b.fields.full_name])).toEqual([['person', 'TEST person A'], ['person', 'TEST person B']]);
 });
+
+const today = () => day(0);
+test('Import & export, Export: job records come out in their template layout with names beside ids, and read back as already on file @live', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard, [`l1,t,j2,area-1,,,,ok,${day(3)}T09:00:00Z,Door shut,${day(3)}T09:00:00Z,Staff,,,tapped,`, `l2,t,j3,,sub-a,,,concern,${day(4)}T09:00:00Z,,${day(4)}T09:00:00Z,Staff,,,tapped,`]);
+  const asked = [];
+  page.on('request', (r) => { if (!r.url().startsWith('blob:')) asked.push(new URL(r.url()).pathname.split('/').pop()); });
+  await page.locator('[data-exp-kind]').selectOption('check_log');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
+  expect(dl.suggestedFilename()).toBe(`export-check-log-${today()}.csv`);
+  const text = require('fs').readFileSync(await dl.path(), 'utf8'), lines = text.split('\r\n');
+  expect(lines[0]).toMatch(/^"?Job records: one row per record\./);
+  expect(lines[1]).toMatch(/^check_type,check_type_id,area,area_id,subject,subject_id,/);
+  expect(lines[2]).toMatch(new RegExp(`^Pretend room cleaned,j2,Room 1,area-1,,,.*,ok,${day(3)}T09:00:00Z,Door shut`));
+  expect(lines[3]).toMatch(/^Pretend groom,j3,,,Dog A,sub-a,/);
+  expect(lines[4]).toBe('');
+  await expect(page.locator('[data-exp-msg]')).toHaveText(`Downloaded export-check-log-${today()}.csv: 2 records.`);
+  expect(asked).toEqual(['import-specs.json']);   // made on the page from rows it already has
+  await tablesOn(page, { check_log: true });
+  await importFile(page, 'check_log', 'back.csv', text);
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('2');
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('0');
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  expect(bodies).toEqual([]);
+});
+
+test('Import & export, Export: items test history lists every test of every item, loading the Items code only when pressed @live', async ({ page, guard }) => {
+  put(guard.world, 'BLD-items.csv', csv('id,item_no,name,kind_key,created_at', ['itm-1,T-001,Pretend item one,test_kind,2025-01-01T00:00:00Z', 'itm-2,T-002,Pretend item two,test_kind,2025-01-01T00:00:00Z']));
+  put(guard.world, 'BLD-item_kinds.csv', csv('kind_key,label', ['test_kind,Pretend kind']));
+  const H = LOG_H + ',item_id';
+  await openGaps(page, guard, [`l1,t,j5,,,,,ok,${day(30)}T09:00:00Z,,${day(30)}T09:00:00Z,Staff,,,tapped,,itm-1`, `l2,t,j5,,,,,concern,${day(400)}T09:00:00Z,Worn,${day(400)}T09:00:00Z,Staff,,,tapped,,itm-1`],
+    [], undefined, ['j5,t,item_test,Pretend item test,item,true,2020-01-01,,365,,,,'], H);
+  const asked = [];
+  page.on('request', (r) => { if (!r.url().startsWith('blob:')) asked.push(new URL(r.url()).pathname.split('/').pop()); });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-items]').click()]);
+  expect(dl.suggestedFilename()).toBe(`items-test-history-${today()}.csv`);
+  const lines = require('fs').readFileSync(await dl.path(), 'utf8').trim().split('\r\n');
+  expect(lines[0]).toBe('item_no,name,kind,room,archived,test,done_on,outcome,readings,note,by');
+  const one = lines.filter((l) => l.startsWith('T-001,'));
+  expect(one).toEqual([`T-001,Pretend item one,Pretend kind,,,Pretend item test,${day(30)},ok,,,Staff`, `T-001,Pretend item one,Pretend kind,,,Pretend item test,${day(400)},concern,,Worn,Staff`]);
+  expect(lines).toContain('T-002,Pretend item two,Pretend kind,,,,,,,,');   // never tested: still listed
+  await expect(page.locator('[data-exp-msg]')).toHaveText(`Downloaded items-test-history-${today()}.csv.`);
+  expect(asked.filter((x) => x === 'items-view.js')).toHaveLength(1);
+});
+

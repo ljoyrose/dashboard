@@ -108,6 +108,19 @@ test('CSV: one line per item and test with readings; formulas are made safe', ()
   assert.match(out, /"'=HYPERLINK\(\)"/);
 });
 
+test('Test history: every record of every item, newest first, readings shown; an untested item still listed', () => {
+  const T = T0();
+  T['BLD-check_log.csv'].push({ id: 'clg-0', check_type_id: 'cty-1', item_id: 'itm-1', outcome: 'concern', note: '=bad', happened_at: '2024-05-28T12:00:00Z' });
+  T['BLD-items.csv'].push({ id: 'itm-9', item_no: '09', name: 'Spare', kind_key: 'appliance_class_1', created_at: '2026-11-14T01:00:00Z' });
+  const lines = V.history(T, ON).trim().split('\r\n');
+  assert.equal(lines[0], 'item_no,name,kind,room,archived,test,done_on,outcome,readings,note,by');
+  const mine = lines.filter((l) => l.startsWith('04,'));
+  assert.equal(mine.length, 2);
+  assert.match(mine[0], /,PAT,2025-05-28,ok,.*earth_bond=0\.09/);
+  assert.match(mine[1], /,PAT,2024-05-28,concern,,'=bad,/);
+  assert.ok(lines.some((l) => /^09,Spare,Plug-in Class I,,,,,,,,$/.test(l)));
+});
+
 test('Compliance fold: per kind in date / due soon / overdue, SOP named, archived left out', () => {
   const T = T0(); T['BLD-check_type.csv'][0].sop = 'Electrical safety';
   const v = { T, esc: (x) => String(x), dmy: (x) => x };

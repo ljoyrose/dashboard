@@ -2,7 +2,8 @@
  * CDImports - More > Import and export (owner only). Loads the first time the page opens (LAZY.imp in index.html), with
  * import-engine.js; the rules (import-specs.json) are fetched only when a template is asked for. Nothing here is on the
  * page's first load.
- *   page(v)        the Import missing records card (moved from Compliance) and the template downloads
+ *   page(v)        the Import missing records card (moved from Compliance), the template downloads, and Export: records on
+ *                  file in their template's layout, and the items' test history (CDItems.history)
  *   bind(root, v)  the download buttons, and Import a file: choose, every row checked and shown, one press saves the
  *                  ready rows through the save script's normal add (rows that wait for approval are sent as requests)
  * v: {T, esc, today, saveBlob, compFold, gapsPreview, GAPS, status, sink: {send, rid, bulk, fail, many}}
@@ -79,8 +80,48 @@
       + '<section class="card" id="impRun"><h3>Import a file</h3>'
       + '<p class="mut help">Pick its record type above, then choose the file. Every row is checked; nothing saves until you press Import.</p>'
       + '<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-imp-file hidden></label></p>'
-      + '<div data-imp-preview>' + previewHtml(v) + '</div><p class="msg" data-imp-run-msg role="status">' + RUN.msg + '</p></section>';
+      + '<div data-imp-preview>' + previewHtml(v) + '</div><p class="msg" data-imp-run-msg role="status">' + RUN.msg + '</p></section>'
+      + '<section class="card" id="impExp"><h3>Export</h3>'
+      + '<p class="mut help">Records on file, in the same layout as their template. The file goes to your downloads only.</p>'
+      + '<p><label for="expKind">Record type</label> <select id="expKind" data-exp-kind>'
+      + kinds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(label(k).replace(/ \(.*\)$/, '')) + '</option>'; }).join('')
+      + '</select> <button type="button" class="btn" data-exp-dl>Export</button></p>'
+      + '<p><button type="button" class="btn" data-exp-items>Items: test history</button></p>'
+      + '<p class="msg" data-exp-msg role="status"></p></section>';
   }
+  /** The name shown beside a ref id in an export: the looked-up row's first name-like column. */
+  function namer(t, T) {
+    return function (lookup, id) {
+      var L = (t.lookups || {})[lookup]; if (!L) return '';
+      var r = (T[L.file] || []).filter(function (x) { return String(x[L.idCol || 'id']) === id; })[0]; if (!r) return '';
+      for (var i = 0; i < NAME_COLS.length; i++) if (r[NAME_COLS[i]] != null && String(r[NAME_COLS[i]]).trim()) return String(r[NAME_COLS[i]]).trim();
+      return '';
+    };
+  }
+  function exportKind(main, v, say) {
+    var E = root.BLDImportEngine, k = (main.querySelector('[data-exp-kind]') || {}).value;
+    say('Getting the records…');
+    specs().then(function (S) {
+      var t = S.tables[k]; if (!t) return say('No export for that.');
+      if (!v.T[t.file]) return say('Those records have not loaded yet. Try again in a moment.');
+      var x = E.exportCsv(S, k, v.T[t.file], namer(t, v.T), { title: label(k).replace(/ \(.*\)$/, '') });
+      if (!x) return say('No export for that.');
+      var file = x.file.replace(/\.csv$/, '-' + v.today + '.csv');
+      v.saveBlob(new Blob([demo() + x.text], { type: 'text/csv' }), file);
+      say('Downloaded ' + file + ': ' + x.count + ' record' + (x.count === 1 ? '' : 's') + '.');
+    }).catch(function () { say('The export could not load. Check the connection and try again.'); });
+  }
+  /* The Items code (items-view.js) loads only when this is pressed, as Items and Compliance load it. */
+  function exportItems(v, say) {
+    say('Getting the items…');
+    (root.CDItems ? Promise.resolve() : root.BLDLazy.load(['items-view.js'])).then(function () {
+      if (!v.T['BLD-items.csv']) return say('Items have not loaded yet. Try again in a moment.');
+      var file = 'items-test-history-' + v.today + '.csv';
+      v.saveBlob(new Blob([demo() + root.CDItems.history(v.T, v.today)], { type: 'text/csv' }), file);
+      say('Downloaded ' + file + '.');
+    }).catch(function () { say('The items report could not load. Check the connection and try again.'); });
+  }
+  function demo() { return root.CD_DEMO ? 'DEMO: pretend data, not real records\r\n' : ''; }
   /* Before the rules arrive, the list is the engine's own: kinds() only needs the table names to exist. */
   function fallbackTables(E) {
     var t = {}; E.CLASS.IMPORT.concat(E.CLASS.IMPORT_PENDING || []).forEach(function (k) { t[k] = 1; }); return t;
@@ -108,6 +149,12 @@
         var mm = main.querySelector('[data-imp-run-msg]'); if (mm) mm.textContent = RUN.msg;
         var f = main.querySelector('[data-imp-file]'); if (f) f.value = '';
         return;
+      }
+      var xb = ev.target.closest && ev.target.closest('[data-exp-dl],[data-exp-items]');
+      if (xb) {
+        var xm = main.querySelector('[data-exp-msg]'), xs = function (t) { if (xm) xm.textContent = t; };
+        if (!root.BLDImportEngine) return xs('Not loaded. Try again.');
+        return xb.hasAttribute('data-exp-items') ? exportItems(v, xs) : exportKind(main, v, xs);
       }
       var kb = ev.target.closest && ev.target.closest('[data-imp-dl]'), jb = ev.target.closest && ev.target.closest('[data-imp-job-dl]');
       if (!kb && !jb) return;
