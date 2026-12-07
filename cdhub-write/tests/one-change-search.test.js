@@ -124,13 +124,39 @@ test('a lookup list is never trusted: a room removed by hand is refused on the n
   env.nowMs += 1 * MIN;
   assert.equal(tick(env, { check_type_id: 'cty-room-1', area_id: 'area-t1' }).ok, false);
 });
-test('the warm-up marks a settings copy it found unchanged as checked now', () => {
+test('a settings check that finds a sheet unchanged does not renew its trust, nor does the warm-up', () => {
   const env = env0();
   assert.equal(tick(env).ok, true);
+  const id = env.file('BLD-check_setting.csv')[0].id;
+  const t0 = JSON.parse(env.cache['small:' + id]).t;
+  env.nowMs += 11 * MIN;
+  assert.equal(tick(env).ok, true);                                   // checked: unchanged
+  assert.equal(JSON.parse(env.cache['small:' + id]).t, t0, 'a save check does not renew');
   env.nowMs += 30 * MIN;
   const w = env.ctx.adminSaveWarmup();
   assert.ok(w.kept >= 1, JSON.stringify(w));
-  const id = env.file('BLD-check_setting.csv')[0].id;
-  const kept = JSON.parse(env.cache['small:' + id]);
-  assert.equal(kept.t, env.nowMs, 'trusted from the warm-up check');
+  assert.equal(JSON.parse(env.cache['small:' + id]).t, t0, 'the warm-up does not renew');
+});
+
+test('a check setting edited by hand is used on the very next check save, inside the trust window @regression', () => {
+  const env = env0();
+  assert.equal(tick(env).ok, true);
+  env.nowMs += 1 * MIN;
+  env.file('BLD-check_setting.csv')[0].content += printRow(env, 'next');
+  env.nowMs += 1 * MIN;
+  const r = tick(env);
+  assert.equal(r.ok, false, 'refused on the next save: ' + JSON.stringify(r));
+  assert.match(JSON.stringify(r), /Print sheet only/);
+});
+
+test('Drive calls per check save stay pinned: one search, no sheet asked on its own, inside and after the trust window', () => {
+  const env = env0();
+  const d = driveProbe(env);
+  assert.equal(tick(env).ok, true);
+  [1, 1, 9, 1, 1].forEach((m) => {
+    env.nowMs += m * MIN; d.reset();
+    assert.equal(tick(env).ok, true);
+    assert.deepEqual(d.one, {}, JSON.stringify(d.one));
+    assert.equal(d.searches, 1);
+  });
 });

@@ -974,7 +974,10 @@ function store_readSmall_(title, keepSec, trustSec) {
   if (trustSec) {
     try {
       var c0 = store_cache_(), h0 = c0 && c0.get('small:' + file.getId());
-      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records) return { records: o0.records, cached: true, trusted: true }; }
+      // 7 Dec 2026 (TEST 1.5.38: a hand edit waited out the whole trust although this save's one search had its new change
+      // time): inside the window the copy is used only if this save has not already been told, for free, that it changed.
+      var known = LKAT_ && Object.prototype.hasOwnProperty.call(LKAT_, title) ? LKAT_[title] : null;
+      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records && (known === null || known === o0.at)) return { records: o0.records, cached: true, trusted: true }; }
     } catch (e) { /* not trusted: check the change time below */ }
   }
   try { cache = store_cache_(); at = store_changeTime_(title, file); } catch (e) { cache = null; }   // Drive's last-change time (one search per save for lookup files)
@@ -986,12 +989,9 @@ function store_readSmall_(title, keepSec, trustSec) {
       timing_('in_cache_get', Date.now() - tC);
       if (hit) {
         var o = store_parseKept_(key, hit);
-        if (o.at === at) {
-          // TRUST RENEWED ON A CHECK (7 Dec 2026, overseer; settings only, never a lookup list): Drive has just said the sheet is
-          // unchanged, so the copy is trusted another trustSec from now. An edit is still seen within 10 minutes of being made.
-          if (trustSec) { try { cache.put(key, JSON.stringify({ at: at, t: Date.now(), records: o.records }), keepSec || SMALL_KEEP_S_); } catch (e) { /* only a speed-up */ } }
-          return { records: o.records, cached: true };
-        }
+        // 7 Dec 2026: an "unchanged" answer does not renew the trust (1.5.38 did; while Drive was late to report an edit
+        // that could stretch the wait past 10 minutes). The trust runs from the last read only.
+        if (o.at === at) return { records: o.records, cached: true };
       }
     } catch (e) { /* unreadable: read the file */ }
   }
@@ -1076,7 +1076,7 @@ function store_warmSmall_(title) {
   if (!file) return 'missing';
   var cache = CacheService.getScriptCache(), key = 'small:' + file.getId(), at = String(file.getLastUpdated().getTime());
   var hit = cache.get(key);
-  if (hit) { try { var o = JSON.parse(hit); if (o.at === at) { o.t = Date.now(); cache.put(key, JSON.stringify(o), 21600); return 'kept'; } } catch (e) { /* read it again */ } }   // checked just now: trusted from now (7 Dec 2026)
+  if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }   // kept as it was: the warm-up does not renew the trust (7 Dec 2026)
   return store_readSmall_(title, 21600) ? 'read' : 'missing';
 }
 // KEPT 6 HOURS, TRUSTED 10 MINUTES (6 Dec 2026, overseer; TEST runs on 1.5.31: a save more than 10 minutes after the last
