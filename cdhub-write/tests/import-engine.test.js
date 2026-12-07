@@ -241,3 +241,25 @@ test('a time within the last 7 days is sent as it is; older ones carry the save 
   assert.equal(p.rows[0].fields.confirm_unusual, undefined);
   assert.equal(p.rows[1].fields.confirm_unusual, 'yes');
 });
+
+test('export: records in the template layout, names beside ids, corrected rows left out, formulas made safe, reads back as on file', () => {
+  const rows = [
+    { id: 'i1', item_no: 'T-001', name: 'TEST item A', kind_key: 'k1', made_on: '2025-01-01' },
+    { id: 'i2', item_no: 'T-002', name: '=bad', kind_key: 'k1', made_on: '2025-01-02' },
+    { id: 'i3', item_no: 'T-002', name: 'TEST item B', kind_key: 'k1', made_on: '2025-01-02', corrects_id: 'i2' }
+  ];
+  const x = E.exportCsv(S, 'items', rows, null);
+  assert.equal(x.file, 'export-items.csv');
+  assert.equal(x.count, 2);
+  const lines = x.text.trim().split('\r\n');
+  assert.equal(lines[1], E.headings(S.tables.items).join(','));
+  assert.ok(!x.text.includes('=bad'));
+  const back = E.check(S, 'items', x.text, { today: TODAY, existing: rows, find: {}, isOn: () => true });
+  assert.deepEqual(E.counts(back), { ready: 0, have: 2, blank: 0, bad: 0, held: 0 });
+  const unsafe = E.exportCsv(S, 'items', [{ id: 'i9', item_no: '+1', name: 'x', kind_key: 'k1' }], null);
+  assert.match(unsafe.text, /\r\n'\+1,/);
+  const names = E.exportCsv(S, 'check_log', [{ id: 'c1', check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: '2026-11-01T12:00:00Z' }], (lk, id) => lk + ':' + id);
+  assert.match(names.text, /check_type:TEST-ct-1,TEST-ct-1,area:TEST-area-1,TEST-area-1/);
+  assert.equal(E.exportCsv(S, 'secrets', [], null), null);
+});
+
