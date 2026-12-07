@@ -393,7 +393,6 @@
  "staff/modules/where.js": [
   ".bs-away[data-dog]:not([hidden])",
   ".bs-dog-name",
-  "No dog called '",
   "[data-dog]",
   "data-where-dog",
   "dog",
