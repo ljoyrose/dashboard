@@ -1,0 +1,160 @@
+'use strict';
+/** Import and export engine (cdhub/import-engine.js): templates and checks driven by import-specs.json. TEST ids only. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const E = require(path.join(__dirname, '..', '..', 'cdhub', 'import-engine.js'));
+const S = require(path.join(__dirname, '..', '..', 'cdhub', 'import-specs.json'));
+
+const TODAY = '2026-12-07';
+const lookup = (rows) => (id, name) => {
+  const hit = rows.find((r) => (id && r.id === id) || (!id && name && r.name.toLowerCase() === String(name).toLowerCase()));
+  return hit ? { hit } : {};
+};
+const CTX = {
+  today: TODAY,
+  find: {
+    check_type: lookup([{ id: 'TEST-ct-1', name: 'Test job' }]),
+    area: lookup([{ id: 'TEST-area-1', name: 'Test room' }]),
+    items: lookup([{ id: 'TEST-item-1', name: 'Test item' }]),
+    subject: lookup([]), litter: lookup([]), check_log_item: lookup([])
+  }
+};
+const fill = (key, lines) => E.template(S, key).text + lines.join('\r\n') + '\r\n';
+
+test('every table that takes an add has a template: rule line, then headings', () => {
+  for (const key of E.kinds(S)) {
+    const t = E.template(S, key);
+    const rows = E.csvRows(t.text);
+    assert.equal(rows.length, 2, key);
+    assert.match(rows[0][0], new RegExp('^' + key + ': one row per record'));
+    assert.deepEqual(rows[1], E.headings(S.tables[key]), key);
+    assert.ok(!rows[1].includes('corrects_id') && !rows[1].includes('id') && !rows[1].includes('tenant_id'), key);
+  }
+  assert.equal(E.template(S, 'no_such_table'), null);
+});
+
+test('a ref field gets a name column beside its id, unless a field already has that name', () => {
+  const h = E.headings(S.tables.check_log);
+  assert.ok(h.indexOf('area') === h.indexOf('area_id') - 1);
+  assert.equal(h.filter((x) => x === 'item').length, 1, 'item is a field of its own: no second item column');
+  assert.ok(!h.includes('how_recorded'), 'filled in as import');
+});
+
+test('an empty template checks to no rows and no error', () => {
+  const p = E.check(S, 'check_log', E.template(S, 'check_log').text, CTX);
+  assert.equal(p.error, undefined);
+  assert.equal(p.rows.length, 0);
+});
+
+test('a file without the headings is refused with the reason', () => {
+  const p = E.check(S, 'check_log', 'a,b,c\r\n1,2,3\r\n', CTX);
+  assert.match(p.error, /heading row was not found/);
+});
+
+test('rows are sorted: ready, already on file, not filled in, problems with reasons', () => {
+  const h = E.headings(S.tables.check_log);
+  const row = (o) => h.map((c) => o[c] || '').join(',');
+  const text = fill('check_log', [
+    row({ check_type: 'Test job', area: 'Test room', outcome: 'ok', happened_at: '17/11/2026' }),
+    row({ check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: '2026-11-18' }),
+    row({}),
+    row({ litter_id: '', subject: ' ' }),
+    row({ check_type: 'Test job', outcome: 'fine', happened_at: '2026-11-19' }),
+    row({ check_type: 'Nope', outcome: 'ok', happened_at: '2026-11-19' }),
+    row({ check_type: 'Test job', outcome: 'ok', happened_at: '31/02/2026' }),
+    row({ check_type: 'Test job', outcome: 'ok', happened_at: '2027-01-01' }),
+    row({ check_type: 'Test job', outcome: 'ok', note: '=SUM(A1)', happened_at: '2026-11-20' }),
+    row({ check_type: 'Test job', area: 'Test room', outcome: 'ok', happened_at: '2026-11-17' }),
+    row({ outcome: 'ok' })
+  ]);
+  const p = E.check(S, 'check_log', text, Object.assign({}, CTX, {
+    existing: [{ check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: '2026-11-18T09:00:00Z' }]
+  }));
+  const s = p.rows.map((x) => x.state + (x.why ? ':' + x.why : ''));
+  assert.equal(p.rows[0].line, 3);
+  assert.deepEqual(p.rows[0].fields, { check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: '2026-11-17T12:00:00Z', how_recorded: 'import' });
+  assert.equal(s[0], 'ready');
+  assert.equal(s[1], 'have:already on file');
+  assert.match(s[2], /^bad:outcome: not one of/);
+  assert.equal(p.rows[2].line, 7, 'empty lines are skipped but still counted, so the row number is the spreadsheet line');
+  assert.equal(s[3], 'bad:check_type not found: Nope');
+  assert.match(s[4], /^bad:happened_at: date not understood/);
+  assert.equal(s[5], 'bad:happened_at: a future date');
+  assert.match(s[6], /^bad:note: starts with =/);
+  assert.equal(s[7], 'bad:repeated in this file (row 3)');
+  assert.equal(s[8], 'bad:needed: check_type');
+  assert.deepEqual(E.counts(p), { ready: 1, have: 1, blank: 0, bad: 7, held: 0 });
+});
+
+test('the id wins over the name; a bad id is not looked up', () => {
+  const h = E.headings(S.tables.check_log);
+  const row = (o) => h.map((c) => o[c] || '').join(',');
+  const p = E.check(S, 'check_log', fill('check_log', [
+    row({ check_type: 'Something else', check_type_id: 'TEST-ct-1', outcome: 'ok', happened_at: '2026-11-17' }),
+    row({ check_type_id: '=bad', outcome: 'ok', happened_at: '2026-11-17' })
+  ]), CTX);
+  assert.equal(p.rows[0].state, 'ready');
+  assert.equal(p.rows[1].why, 'check_type_id: not a valid id');
+});
+
+test('item rows: item_id by id or by name, like any other ref', () => {
+  const h = E.headings(S.tables.check_log);
+  const row = (o) => h.map((c) => o[c] || '').join(',');
+  const p = E.check(S, 'check_log', fill('check_log', [
+    row({ check_type_id: 'TEST-ct-1', item_id: 'TEST-item-1', outcome: 'ok', happened_at: '2026-11-17' }),
+    row({ check_type_id: 'TEST-ct-1', item_id: 'TEST-item-9', outcome: 'ok', happened_at: '2026-11-18' })
+  ]), CTX);
+  assert.equal(p.rows[0].fields.item_id, 'TEST-item-1');
+  assert.equal(p.rows[1].why, 'item_id not found: TEST-item-9');
+});
+
+test('type rules match the save script', () => {
+  const t = { input: { n: { type: 'number' }, c: { type: 'count' }, b: { type: 'bool' }, tp: { type: 'temp' }, x: { type: 'text', max: 5 } }, dupKey: ['id'] };
+  const spec = { tables: { t } };
+  const go = (o) => E.check(spec, 't', 'n,c,b,tp,x\r\n' + ['n', 'c', 'b', 'tp', 'x'].map((k) => o[k] || '').join(',') + '\r\n', { today: TODAY }).rows[0];
+  assert.deepEqual(go({ n: '21.4', c: '007', b: 'Yes', tp: '21', x: 'abc' }).fields, { n: '21.4', c: '7', b: 'true', tp: '21.0', x: 'abc' });
+  assert.match(go({ c: '1000' }).why, /^c: a whole number/);
+  assert.match(go({ b: 'maybe' }).why, /^b: yes or no/);
+  assert.match(go({ tp: '21.45' }).why, /^tp: degrees C/);
+  assert.match(go({ tp: '75' }).why, /^tp: outside -30 to 60/);
+  assert.match(go({ x: 'abcdef' }).why, /^x: too long/);
+  assert.match(go({ n: '1e3' }).why, /^n: a number/);
+});
+
+test('dates: 17/11/2026, 17.11.26 and 2026-11-17 are the same day; impossible days are refused', () => {
+  assert.equal(E.isoOf('17/11/2026'), '2026-11-17');
+  assert.equal(E.isoOf('17.11.26'), '2026-11-17');
+  assert.equal(E.isoOf('2026-11-17'), '2026-11-17');
+  assert.equal(E.isoOf('29/02/2026'), '');
+  assert.equal(E.isoOf('11/17/2026'), '');
+});
+
+test('a table that waits for approval is never imported: every row is held, with the reason', () => {
+  const key = Object.keys(S.tables).find((k) => S.tables[k].pending && S.tables[k].add.includes('OWNER'));
+  assert.ok(key);
+  const h = E.headings(S.tables[key]);
+  const p = E.check(S, key, fill(key, [h.map(() => 'x').join(',')]), CTX);
+  assert.match(p.error, /wait for approval.*Nothing was saved/);
+  assert.equal(p.rows.filter((x) => x.state === 'ready').length, 0);
+});
+
+test('a table whose switch is off: checked, but nothing will be saved, and it says so', () => {
+  const h = E.headings(S.tables.item_kinds);
+  const row = h.map((c) => (c === 'kind_key' ? 'test_kind' : c === 'label' ? 'Test kind' : '')).join(',');
+  const on = E.check(S, 'item_kinds', fill('item_kinds', [row]), Object.assign({}, CTX, { isOn: () => true }));
+  assert.equal(on.rows[0].state, 'ready', on.rows[0].why);
+  const off = E.check(S, 'item_kinds', fill('item_kinds', [row]), Object.assign({}, CTX, { isOn: (k) => k !== 'item_kinds' }));
+  assert.equal(off.off, 'Not switched on yet: nothing will be saved.');
+  assert.deepEqual([off.rows[0].state, off.rows[0].why], ['held', 'not switched on yet']);
+});
+
+test('quoted cells, commas, line breaks inside quotes and a byte order mark read correctly', () => {
+  assert.deepEqual(E.csvRows('﻿a,"b,1","c ""q"""\r\n,,\r\n"x\ny",z'), [['a', 'b,1', 'c "q"'], ['', '', ''], ['x\ny', 'z']]);
+});
+
+test('too many rows is refused before any row is checked', () => {
+  const h = E.headings(S.tables.item_kinds).join(',');
+  const p = E.check(S, 'item_kinds', h + '\r\n' + 'a,b\r\n'.repeat(E.MAX_ROWS + 1), CTX);
+  assert.match(p.error, /Too many rows/);
+});
