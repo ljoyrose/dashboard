@@ -515,27 +515,36 @@ function store_tailSame_(sh, read) {
   return shown.length < 2 || store_rowShown_(sh, lastNum, w) === csvLine_(shown[shown.length - 1]);
 }
 
-/** Same as the CSV append, for a Sheet. `read` is store_readSheet_ taken inside the same lock. */
+/** Same as the CSV append, for a Sheet. `read` is store_readSheet_ taken inside the same lock.
+ *  7 Dec 2026 (live 1.5.38: write took 1.0-3.9 s and nothing said where): in_pre_check, in_set, in_flush and in_readback
+ *  sit inside write. Timing only; the same Sheets calls as before. */
 function store_appendSheet_(title, rowValues, read) {
-  var sh = read.tab;
-  if (!store_tailSame_(sh, read)) {
+  var sh = read.tab, tPre = Date.now();
+  var same = store_tailSame_(sh, read);
+  timing_('in_pre_check', Date.now() - tPre);
+  if (!same) {
     throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
   }
   var w = read.width, vals = rowValues.slice(0, w).map(function (v) { return v === null || v === undefined ? '' : String(v); });
   while (vals.length < w) vals.push('');
-  var at = read.lastRow + 1;
+  var at = read.lastRow + 1, tSet = Date.now();
   if (sh.getMaxRows() < at) sh.insertRowsAfter(sh.getMaxRows(), 1);
   var rg = sh.getRange(at, 1, 1, w), typed = store_typedRows_([vals], read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : [vals]);
+  var tFlush = Date.now();
+  timing_('in_set', tFlush - tSet);
   SpreadsheetApp.flush();
+  var tBack = Date.now();
+  timing_('in_flush', tBack - tFlush);
   // read back only the new row and the row above it (see FAST APPEND CHECKS)
   var aboveOk = read.shown.length < 2 || store_rowShown_(sh, read.rowNums[read.rowNums.length - 1], w) === csvLine_(read.shown[read.shown.length - 1]);
   var newShown = sh.getRange(at, 1, 1, w).getDisplayValues()[0];
   if (sh.getLastRow() === at && aboveOk) {
-    if (!read.types) { if (csvLine_(newShown) === csvLine_(vals)) return read.text + csvLine_(vals) + '\r\n'; }
-    else if (store_sameTyped_(rg.getValues(), typed.values)) return read.text + csvLine_(newShown) + '\r\n';   // exactly the numbers and dates sent
+    if (!read.types) { if (csvLine_(newShown) === csvLine_(vals)) { timing_('in_readback', Date.now() - tBack); return read.text + csvLine_(vals) + '\r\n'; } }
+    else if (store_sameTyped_(rg.getValues(), typed.values)) { timing_('in_readback', Date.now() - tBack); return read.text + csvLine_(newShown) + '\r\n'; }   // exactly the numbers and dates sent
   }
+  timing_('in_readback', Date.now() - tBack);
   var restored = false;
   try {
     if (sh.getLastRow() === at) sh.deleteRow(at);
@@ -688,23 +697,30 @@ function store_appendMany_(title, expectedHeader, rows, read) {
 }
 
 function store_appendManySheet_(title, rows, read) {
-  var sh = read.tab;
-  if (!store_tailSame_(sh, read)) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
-  var w = read.width, n = rows.length, at = read.lastRow + 1;
+  var sh = read.tab, tPre = Date.now();
+  var same = store_tailSame_(sh, read);
+  timing_('in_pre_check', Date.now() - tPre);
+  if (!same) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
+  var w = read.width, n = rows.length, at = read.lastRow + 1, tSet = Date.now();
   var vals = rows.map(function (r) { var v = r.slice(0, w).map(function (x) { return x === null || x === undefined ? '' : String(x); }); while (v.length < w) v.push(''); return v; });
   if (sh.getMaxRows() < at + n - 1) sh.insertRowsAfter(sh.getMaxRows(), at + n - 1 - sh.getMaxRows());
   var rg = sh.getRange(at, 1, n, w), typed = store_typedRows_(vals, read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : vals);
+  var tFlush = Date.now();
+  timing_('in_set', tFlush - tSet);
   SpreadsheetApp.flush();
+  var tBack = Date.now();
+  timing_('in_flush', tBack - tFlush);
   // read back only the new rows and the row above them (see FAST APPEND CHECKS)
   var aboveOk = read.shown.length < 2 || store_rowShown_(sh, read.rowNums[read.rowNums.length - 1], w) === csvLine_(read.shown[read.shown.length - 1]);
   var back = sh.getRange(at, 1, n, w).getDisplayValues();
   if (sh.getLastRow() === at + n - 1 && aboveOk) {
     if (!read.types) {
-      if (back.map(csvLine_).join('\n') === vals.map(csvLine_).join('\n')) return read.text + vals.map(function (v) { return csvLine_(v) + '\r\n'; }).join('');
-    } else if (store_sameTyped_(rg.getValues(), typed.values)) return read.text + back.map(function (v) { return csvLine_(v) + '\r\n'; }).join('');
+      if (back.map(csvLine_).join('\n') === vals.map(csvLine_).join('\n')) { timing_('in_readback', Date.now() - tBack); return read.text + vals.map(function (v) { return csvLine_(v) + '\r\n'; }).join(''); }
+    } else if (store_sameTyped_(rg.getValues(), typed.values)) { timing_('in_readback', Date.now() - tBack); return read.text + back.map(function (v) { return csvLine_(v) + '\r\n'; }).join(''); }
   }
+  timing_('in_readback', Date.now() - tBack);
   var restored = false;
   try {
     for (var i = n - 1; i >= 0; i--) { if (sh.getLastRow() === at + i) sh.deleteRow(at + i); else sh.getRange(at + i, 1, 1, w).clearContent(); }

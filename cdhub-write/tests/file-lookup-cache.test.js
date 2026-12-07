@@ -354,3 +354,34 @@ test('a found file is still kept for the save, and a missing one is still not re
   env.ctx.READ_ONCE_ = null;
   assert.equal(searches(), before + 1, 'a missing title is searched again on the next save');
 });
+
+// 7 Dec 2026 (live 1.5.38: a check save's write took 1.0-3.9 s and nothing said whether the check before writing, the
+// values, Google's flush or the read-back took it). Timing only: the same Sheets calls, the same row and the same answer.
+test('a sheet write says how long the check before writing, setting the values, the flush and the read-back took @regression', () => {
+  const { req } = require('./harness');
+  const run = (split) => {
+    const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+    ['BLD-area_reading.csv', 'BLD-_pending.csv'].forEach((t) => {
+      const f = env.file(t)[0];
+      f.sheet = env.ctx.csvParse_(f.content).filter((r) => !(r.length === 1 && r[0] === ''));
+      f.fmt = {}; f.maxRows = 1000; delete f.content;
+    });
+    if (!split) env.ctx.timing_ = ((orig) => (name, ms) => { if (!/^in_(pre_check|set|flush|readback)$/.test(name)) orig(name, ms); })(env.ctx.timing_);
+    const out = JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(req(env, {})) } }).getContent());
+    return { env, out };
+  };
+  const { env, out } = run(true);
+  assert.equal(out.ok, true, JSON.stringify(out));
+  const t = out.result.timing;
+  ['in_pre_check', 'in_set', 'in_flush', 'in_readback'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' ' + JSON.stringify(t)));
+  assert.ok(t.in_pre_check + t.in_set + t.in_flush + t.in_readback <= t.write + 1, 'the split sits inside write: ' + JSON.stringify(t));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.ok(JSON.stringify(st.lastSaveTimings).includes('in_flush'), 'kept for ?status=1 with the save timings');
+  // the row written is the same as without the split
+  const plain = run(false);
+  const last = (e) => { const r = e.rows('BLD-area_reading.csv'); return JSON.stringify(r[r.length - 1].slice(1)); };   // all but the new id
+  assert.equal(plain.out.ok, true);
+  assert.equal(env.rows('BLD-area_reading.csv').length, plain.env.rows('BLD-area_reading.csv').length);
+  assert.equal(last(env), last(plain.env));
+  assert.equal(out.result.status, plain.out.result.status);
+});
