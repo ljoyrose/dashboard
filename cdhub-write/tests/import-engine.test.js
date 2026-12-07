@@ -22,7 +22,27 @@ const CTX = {
 };
 const fill = (key, lines) => E.template(S, key).text + lines.join('\r\n') + '\r\n';
 
-test('every table that takes an add has a template: rule line, then headings', () => {
+test('every table in the specs is classified on purpose; the import list is pinned', () => {
+  const all = [].concat(E.CLASS.IMPORT, E.CLASS.HOLD, E.CLASS.NEVER);
+  assert.equal(new Set(all).size, all.length, 'a table is in one class only');
+  const loose = Object.keys(S.tables).filter((k) => !all.includes(k));
+  assert.deepEqual(loose, [], 'new table(s): classify as IMPORT, HOLD or NEVER in import-engine.js');
+  assert.deepEqual(E.kinds(S), ['check_log', 'items', 'item_kinds',
+    'diet', 'dispense', 'med_batch', 'med_course', 'prescription', 'feed_products', 'feeding_plans', 'feeding_plan_lines',
+    'area_reading', 'readings', 'sensor_reading', 'area_access', 'occupancy', 'occupancy_check', 'fit_to_breed',
+    'inspection', 'finding']);
+  for (const k of E.CLASS.HOLD) assert.ok(S.tables[k].pending, k + ' waits for approval');
+  for (const k of E.CLASS.IMPORT) assert.ok(!S.tables[k].pending && S.tables[k].add.includes('OWNER'), k);
+});
+
+test('a NEVER table gets no template and no check', () => {
+  for (const k of E.CLASS.NEVER) {
+    assert.equal(E.template(S, k), null, k);
+    assert.match(E.check(S, k, 'a,b\r\n1,2\r\n', CTX).error, /Not a record type that can be imported/, k);
+  }
+});
+
+test('every importable table has a template: rule line, then headings', () => {
   for (const key of E.kinds(S)) {
     const t = E.template(S, key);
     const rows = E.csvRows(t.text);
@@ -111,8 +131,8 @@ test('item rows: item_id by id or by name, like any other ref', () => {
 
 test('type rules match the save script', () => {
   const t = { input: { n: { type: 'number' }, c: { type: 'count' }, b: { type: 'bool' }, tp: { type: 'temp' }, x: { type: 'text', max: 5 } }, dupKey: ['id'] };
-  const spec = { tables: { t } };
-  const go = (o) => E.check(spec, 't', 'n,c,b,tp,x\r\n' + ['n', 'c', 'b', 'tp', 'x'].map((k) => o[k] || '').join(',') + '\r\n', { today: TODAY }).rows[0];
+  const spec = { tables: { readings: t } };   // any IMPORT key: the fields are made up
+  const go = (o) => E.check(spec, 'readings', 'n,c,b,tp,x\r\n' + ['n', 'c', 'b', 'tp', 'x'].map((k) => o[k] || '').join(',') + '\r\n', { today: TODAY }).rows[0];
   assert.deepEqual(go({ n: '21.4', c: '007', b: 'Yes', tp: '21', x: 'abc' }).fields, { n: '21.4', c: '7', b: 'true', tp: '21.0', x: 'abc' });
   assert.match(go({ c: '1000' }).why, /^c: a whole number/);
   assert.match(go({ b: 'maybe' }).why, /^b: yes or no/);

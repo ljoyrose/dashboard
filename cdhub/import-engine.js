@@ -16,7 +16,21 @@
   else root.BLDImportEngine = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var NEVER = { corrects_id: 1, id: 1, tenant_id: 1 };   // never in a template: the script makes or refuses them
+  var NOT_COLS = { corrects_id: 1, id: 1, tenant_id: 1 };   // never in a template: the script makes or refuses them
+  /** Every table is classified on purpose (plan, 2 Dec 2026); one not listed here is never offered. */
+  var CLASS = {
+    IMPORT: ['check_log', 'items', 'item_kinds',
+      'diet', 'dispense', 'med_batch', 'med_course', 'prescription', 'feed_products', 'feeding_plans', 'feeding_plan_lines',
+      'area_reading', 'readings', 'sensor_reading', 'area_access', 'occupancy', 'occupancy_check', 'fit_to_breed',
+      'inspection', 'finding'],
+    HOLD: ['household', 'household_member', 'occupancy_out', 'person', 'sale', 'subject_owner'],   // wait for approval
+    NEVER: ['code_vaults', 'qr_tag', 'credential', 'credential_version',                          // secrets
+      'field_visibility',                                                                          // privacy: ask the owner first
+      'area_link', 'breeding_rule', 'check_field', 'check_setting', 'check_type', 'requirement',    // rules and settings
+      'retention_setting', 'score_band', 'score_criterion', 'score_point', 'score_scheme', 'subject_status', 'thermometer',
+      'guest_reading']                                                                             // guests only
+  };
+  function classOf(key) { for (var c in CLASS) if (CLASS[c].indexOf(key) >= 0) return c; return 'NEVER'; }
   var DATES = 'dates as 17/11/2026 or 2026-11-17';
   var WORD = { bool: 'yes or no', count: 'a whole number 0-999', number: 'a number, e.g. 21.4', temp: 'degrees C, e.g. 21.4', idlist: 'ids split by |' };
   var MAX_ROWS = 5000, MAX_TEXT = 500, TEMP_MIN = -30, TEMP_MAX = 60;   // the script's LIMITS (Config.gs)
@@ -51,7 +65,7 @@
 
   /** The fields a template offers, in the script's order: [{name, def, nameCol}] (nameCol: the name beside a ref id). */
   function fields(t) {
-    return Object.keys(t.input).filter(function (n) { return !NEVER[n] && !(n === 'how_recorded' && auto(t)); }).map(function (n) {
+    return Object.keys(t.input).filter(function (n) { return !NOT_COLS[n] && !(n === 'how_recorded' && auto(t)); }).map(function (n) {
       var d = t.input[n], nm = d.type === 'ref' && /_id$/.test(n) ? n.replace(/_id$/, '') : '';
       return { name: n, def: d, nameCol: nm && !t.input[nm] ? nm : '' };   // no name column when a field has that name
     });
@@ -66,7 +80,7 @@
 
   /** {name, file, text} or null: why the table cannot be imported is check()'s job, the template is always offered. */
   function template(spec, key) {
-    var t = spec && spec.tables && spec.tables[key]; if (!t) return null;
+    var t = spec && spec.tables && spec.tables[key]; if (!t || classOf(key) === 'NEVER') return null;
     var need = [], allowed = [];
     fields(t).forEach(function (f) {
       if (f.def.required) need.push(f.nameCol ? f.nameCol + ' or ' + f.name : f.name);
@@ -114,7 +128,7 @@
   /** {key, rows, error, off}: error = nothing can be imported (the heading, approval or a switch); rows = every data row. */
   function check(spec, key, text, ctx) {
     ctx = ctx || {}; var t = spec && spec.tables && spec.tables[key];
-    if (!t) return { key: key, rows: [], error: 'Not a record type the save script takes.' };
+    if (!t || classOf(key) === 'NEVER') return { key: key, rows: [], error: 'Not a record type that can be imported.' };
     var rows = csvRows(text), want = headings(t), h = -1, cols = {};
     for (var i = 0; i < Math.min(rows.length, 5) && h < 0; i++) {
       var names = rows[i].map(low), hits = names.filter(function (n) { return want.indexOf(n) >= 0; }).length;
@@ -177,10 +191,10 @@
     (p.rows || []).forEach(function (x) { n[x.state]++; });
     return n;
   }
-  /** The record types the owner may import: anyone may add them, nothing waits for approval. */
-  function kinds(spec, role) {
-    return Object.keys((spec && spec.tables) || {}).filter(function (k) { var t = spec.tables[k]; return t.add.indexOf(role || 'OWNER') >= 0; });
+  /** The record types the owner may import: classified IMPORT and in the specs. */
+  function kinds(spec) {
+    return CLASS.IMPORT.filter(function (k) { return !!(spec && spec.tables && spec.tables[k]); });
   }
 
-  return { template: template, check: check, counts: counts, kinds: kinds, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
+  return { template: template, check: check, counts: counts, kinds: kinds, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
 }));
