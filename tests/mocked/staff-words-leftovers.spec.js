@@ -39,6 +39,8 @@ async function readAll(page) {
   await page.goto('cdhub/staff/#m/where');
   seen.find = await page.locator('#where-find').getAttribute('placeholder');
   seen.findLabel = await page.locator('#where-find').getAttribute('aria-label');
+  await page.locator('#where-find').fill('Zzz');
+  seen.none = await page.locator('#where-none').innerText();
   await page.goto('cdhub/staff/#m/temperature');
   seen.asof = (await page.locator('[data-lists-asof]').innerText()).replace(/\d\d:\d\d.*$/s, '').trim();
   await page.locator('.cards .card').first().click();
@@ -49,10 +51,20 @@ async function readAll(page) {
 
 test('small places: with no words they read exactly as today @regression @live', async ({ page }) => {
   await setup(page, null);
-  expect(await readAll(page)).toEqual({ find: 'Find a dog', findLabel: 'Find a dog', asof: 'Rooms and dogs as of', empty: 'Dogs are recorded in this room.' });
+  expect(await readAll(page)).toEqual({ find: 'Find a dog', findLabel: 'Find a dog', none: "No dog called 'Zzz'", asof: 'Rooms and dogs as of', empty: 'Dogs are recorded in this room.' });
 });
 
 test('small places: with stored words they use them @regression', async ({ page }) => {
   await setup(page, { n: 'Wordx', p: 'wordys' });
-  expect(await readAll(page)).toEqual({ find: 'Find a wordx', findLabel: 'Find a wordx', asof: 'Rooms and wordys as of', empty: 'Wordys are recorded in this room.' });
+  expect(await readAll(page)).toEqual({ find: 'Find a wordx', findLabel: 'Find a wordx', none: "No wordx called 'Zzz'", asof: 'Rooms and wordys as of', empty: 'Wordys are recorded in this room.' });
+});
+
+test('Where: a save object without words still draws the current text, never a blank screen @regression', async ({ page }) => {
+  await setup(page, null);
+  await page.goto('cdhub/staff/#m/temperature');
+  await expect(page.locator('[data-lists-asof]')).toContainText('Rooms and dogs as of');
+  await page.evaluate(() => { delete StaffPage.ctx.save.w; location.hash = '#m/where'; });
+  await expect(page.locator('#where-find')).toHaveAttribute('placeholder', 'Find a dog');
+  await page.locator('#where-find').fill('Zzz');
+  await expect(page.locator('#where-none')).toHaveText("No dog called 'Zzz'");
 });

@@ -1,0 +1,1 @@
+| 6 Dec 2026 | The Where search said "No dog called" whatever the species, and a save object without words could blank the Where screen | "Where: a save object without words still draws the current text, never a blank screen @regression" (tests/mocked/staff-words-leftovers.spec.js) |
