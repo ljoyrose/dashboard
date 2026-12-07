@@ -23,14 +23,16 @@ const CTX = {
 const fill = (key, lines) => E.template(S, key).text + lines.join('\r\n') + '\r\n';
 
 test('every table in the specs is classified on purpose; the import list is pinned', () => {
-  const all = [].concat(E.CLASS.IMPORT, E.CLASS.HOLD, E.CLASS.NEVER);
+  const all = [].concat(E.CLASS.IMPORT, E.CLASS.IMPORT_PENDING, E.CLASS.HOLD, E.CLASS.NEVER);
   assert.equal(new Set(all).size, all.length, 'a table is in one class only');
   const loose = Object.keys(S.tables).filter((k) => !all.includes(k));
   assert.deepEqual(loose, [], 'new table(s): classify as IMPORT, HOLD or NEVER in import-engine.js');
   assert.deepEqual(E.kinds(S), ['check_log', 'items', 'item_kinds',
     'diet', 'dispense', 'med_batch', 'med_course', 'prescription', 'feed_products', 'feeding_plans', 'feeding_plan_lines',
     'area_reading', 'readings', 'sensor_reading', 'area_access', 'occupancy', 'occupancy_check', 'fit_to_breed',
-    'inspection', 'finding']);
+    'inspection', 'finding', 'person', 'household', 'household_member', 'subject_owner']);
+  assert.deepEqual(E.CLASS.HOLD, ['occupancy_out', 'sale']);
+  for (const k of E.CLASS.IMPORT_PENDING) assert.ok(S.tables[k].pending && S.tables[k].add.includes('OWNER'), k + ' waits for approval');
   for (const k of E.CLASS.HOLD) assert.ok(S.tables[k].pending, k + ' waits for approval');
   for (const k of E.CLASS.IMPORT) assert.ok(!S.tables[k].pending && S.tables[k].add.includes('OWNER'), k);
 });
@@ -150,9 +152,8 @@ test('dates: 17/11/2026, 17.11.26 and 2026-11-17 are the same day; impossible da
   assert.equal(E.isoOf('11/17/2026'), '');
 });
 
-test('a table that waits for approval is never imported: every row is held, with the reason', () => {
-  const key = Object.keys(S.tables).find((k) => S.tables[k].pending && S.tables[k].add.includes('OWNER'));
-  assert.ok(key);
+test('a HOLD table is never imported: every row is held, with the reason', () => {
+  const key = 'sale';
   const h = E.headings(S.tables[key]);
   const p = E.check(S, key, fill(key, [h.map(() => 'x').join(',')]), CTX);
   assert.match(p.error, /wait for approval.*Nothing was saved/);
@@ -177,4 +178,35 @@ test('too many rows is refused before any row is checked', () => {
   const h = E.headings(S.tables.item_kinds).join(',');
   const p = E.check(S, 'item_kinds', h + '\r\n' + 'a,b\r\n'.repeat(E.MAX_ROWS + 1), CTX);
   assert.match(p.error, /Too many rows/);
+});
+
+const PEOPLE = { person: lookup([{ id: 'TEST-per-a', name: 'TEST person A' }]), household: lookup([{ id: 'TEST-hh-1', name: 'TEST household' }]) };
+const PCTX = Object.assign({}, CTX, { find: Object.assign({}, CTX.find, PEOPLE) });
+const rowOf = (key, o) => E.headings(S.tables[key]).map((c) => o[c] || '').join(',');
+
+test('people: ready rows are marked to wait for approval, and the check says how many', () => {
+  const p = E.check(S, 'person', fill('person', [rowOf('person', { full_name: 'TEST person A' }), rowOf('person', { full_name: 'TEST person B', known_as: 'B' })]), PCTX);
+  assert.equal(p.error, undefined);
+  assert.deepEqual(p.rows.map((x) => [x.state, x.pending]), [['ready', true], ['ready', true]]);
+  assert.equal(p.note, '2 rows will wait for your approval.');
+  const one = E.check(S, 'person', fill('person', [rowOf('person', { full_name: 'TEST person A' })]), PCTX);
+  assert.equal(one.note, '1 row will wait for your approval.');
+});
+
+test('households and owners match approved people only; anything else says approve the people first', () => {
+  const ok = E.check(S, 'household', fill('household', [rowOf('household', { name: 'TEST household', primary_person: 'TEST person A', stage: 'enquiry' })]), PCTX);
+  assert.equal(ok.rows[0].state, 'ready', ok.rows[0].why);
+  assert.equal(ok.rows[0].fields.primary_person_id, 'TEST-per-a');
+  const notYet = E.check(S, 'household_member', fill('household_member', [rowOf('household_member', { household: 'TEST household', person: 'TEST person B' })]), PCTX);
+  assert.equal(notYet.rows[0].why, 'person not found among approved records: approve the people first: TEST person B');
+  const noHh = E.check(S, 'household_member', fill('household_member', [rowOf('household_member', { household: 'Other', person: 'TEST person A' })]), PCTX);
+  assert.match(noHh.rows[0].why, /approve the households first/);
+  assert.equal(noHh.note, undefined, 'no ready rows, no approval note');
+});
+
+test('people with the switch off: nothing will be saved, and no approval note', () => {
+  const p = E.check(S, 'person', fill('person', [rowOf('person', { full_name: 'TEST person A' })]), Object.assign({}, PCTX, { isOn: () => false }));
+  assert.equal(p.off, 'Not switched on yet: nothing will be saved.');
+  assert.equal(p.note, undefined);
+  assert.equal(p.rows[0].state, 'held');
 });

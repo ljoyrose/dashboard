@@ -8,8 +8,10 @@
  *                        with the reason, using the save script's own type rules (Validate.gs), so a ready row is not
  *                        refused on save. ctx: { today, find: {lookup: function (id, name) -> {hit}|{why}|{}},
  *                        existing: rows already on file, isOn: function (key) -> false when its switch is off }.
- * A table that waits for approval, or whose switch is off, is never saved from here: the check says why and every
- * row stays unsaved. Corrections (corrects_id) are never imported. Loaded only from More > Import and export.
+ * People, households and who owns what (IMPORT_PENDING) go in through the normal add, so every row waits for the
+ * owner's approval: the check says how many (note), and names match approved rows only ("approve the people first").
+ * Any other table that waits for approval (HOLD), or whose switch is off, is never saved from here: the check says
+ * why and every row stays unsaved. Corrections (corrects_id) are never imported. Loaded only from More > Import and export.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -23,13 +25,16 @@
       'diet', 'dispense', 'med_batch', 'med_course', 'prescription', 'feed_products', 'feeding_plans', 'feeding_plan_lines',
       'area_reading', 'readings', 'sensor_reading', 'area_access', 'occupancy', 'occupancy_check', 'fit_to_breed',
       'inspection', 'finding'],
-    HOLD: ['household', 'household_member', 'occupancy_out', 'person', 'sale', 'subject_owner'],   // wait for approval
+    // go in through the normal add, so each row waits for the owner's approval (owner, 7 Dec 2026); people first
+    IMPORT_PENDING: ['person', 'household', 'household_member', 'subject_owner'],
+    HOLD: ['occupancy_out', 'sale'],   // wait for approval; not imported until the owner says
     NEVER: ['code_vaults', 'qr_tag', 'credential', 'credential_version',                          // secrets
       'field_visibility',                                                                          // privacy: ask the owner first
       'area_link', 'breeding_rule', 'check_field', 'check_setting', 'check_type', 'requirement',    // rules and settings
       'retention_setting', 'score_band', 'score_criterion', 'score_point', 'score_scheme', 'subject_status', 'thermometer',
       'guest_reading']                                                                             // guests only
   };
+  var APPROVE_FIRST = { person: 'people', household: 'households' };
   function classOf(key) { for (var c in CLASS) if (CLASS[c].indexOf(key) >= 0) return c; return 'NEVER'; }
   var DATES = 'dates as 17/11/2026 or 2026-11-17';
   var WORD = { bool: 'yes or no', count: 'a whole number 0-999', number: 'a number, e.g. 21.4', temp: 'degrees C, e.g. 21.4', idlist: 'ids split by |' };
@@ -137,7 +142,8 @@
     if (h < 0) return { key: key, rows: [], error: 'The heading row was not found. Download the ' + key + ' template and fill that in.' };
     var data = rows.slice(h + 1), out = { key: key, rows: [] };
     if (data.length > MAX_ROWS) return { key: key, rows: [], error: 'Too many rows (' + MAX_ROWS + ' at most in one file): split the file.' };
-    if (t.pending) out.error = 'These records wait for approval: they are not imported here. Nothing was saved.';
+    var queued = classOf(key) === 'IMPORT_PENDING';
+    if (t.pending && !queued) out.error = 'These records wait for approval: they are not imported here. Nothing was saved.';
     else if (ctx.isOn && ctx.isOn(key) === false) out.off = 'Not switched on yet: nothing will be saved.';
     var have = {}, seen = {}, dupOn = t.dupKey.length && !(t.dupKey.length === 1 && t.dupKey[0] === 'id');
     if (dupOn) (ctx.existing || []).forEach(function (r) { have[dupOf(t, r)] = 1; });
@@ -162,7 +168,10 @@
           if (!look) { x.why = 'cannot check ' + (f.nameCol || f.name) + ' yet: nothing was saved'; return; }
           var res = look(v, v ? '' : nm) || {};
           if (res.why) { x.why = res.why; return; }
-          if (!res.hit) { x.why = (f.nameCol || f.name) + ' not found: ' + (v || nm); return; }
+          if (!res.hit) {   // people and households are matched against approved rows only (the page passes those)
+            var first = APPROVE_FIRST[f.def.lookup];
+            x.why = (f.nameCol || f.name) + (first ? ' not found among approved records: approve the ' + first + ' first' : ' not found') + ': ' + (v || nm); return;
+          }
           x.fields[f.name] = res.hit.id; continue;
         }
         if (f.def.type === 'idlist' && v) {
@@ -183,6 +192,11 @@
       if (dupOn) seen[dk] = x.line;
       x.state = 'ready';
     });
+    if (queued && !out.off) {
+      var waits = out.rows.filter(function (x) { return x.state === 'ready'; }).length;
+      out.rows.forEach(function (x) { if (x.state === 'ready') x.pending = true; });
+      if (waits) out.note = waits + (waits === 1 ? ' row' : ' rows') + ' will wait for your approval.';
+    }
     if (out.error || out.off) out.rows.forEach(function (x) { if (x.state === 'ready') { x.state = 'held'; x.why = out.error ? 'waits for approval' : 'not switched on yet'; } });
     return out;
   }
@@ -191,9 +205,9 @@
     (p.rows || []).forEach(function (x) { n[x.state]++; });
     return n;
   }
-  /** The record types the owner may import: classified IMPORT and in the specs. */
+  /** The record types the owner may import (IMPORT, then IMPORT_PENDING in the order to import them), if in the specs. */
   function kinds(spec) {
-    return CLASS.IMPORT.filter(function (k) { return !!(spec && spec.tables && spec.tables[k]); });
+    return CLASS.IMPORT.concat(CLASS.IMPORT_PENDING).filter(function (k) { return !!(spec && spec.tables && spec.tables[k]); });
   }
 
   return { template: template, check: check, counts: counts, kinds: kinds, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
