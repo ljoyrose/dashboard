@@ -386,7 +386,7 @@ test('Import & export, sales and moves off site: approved people only, an existi
   put(guard.world, 'BLD-person.csv', csv('id,full_name,known_as', ['per-a,TEST person A,A']));
   put(guard.world, 'BLD-household.csv', csv('id,name,primary_person_id,stage', ['hh-1,TEST household,per-a,enquiry']));
   const bodies = await openGaps(page, guard);
-  await tablesOn(page, { sale: true, occupancy_out: true }, '1.5.39');
+  await tablesOn(page, { sale: true, occupancy_out: true }, '1.5.41');
   const SALE = '"Sales: one row per record."\nsubject,subject_id,person,person_id,household,household_id,deposit,deposit_date,sold_on,price\n';
   await importFile(page, 'sale', 'sales.csv', SALE + `Dog A,,TEST person A,,TEST household,,,,${day(20)},1500\nDog B,,TEST person B,,TEST household,,,,${day(20)},1500\n`);
   await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
@@ -403,9 +403,9 @@ test('Import & export, sales and moves off site: approved people only, an existi
   await expect(page.locator('[data-imp-run-msg]')).toHaveAttribute('data-imp-done', '');
   expect(sent(bodies)[1]).toMatchObject({ table: 'occupancy_out', action: 'add', fields: { subject_id: 'sub-b', off_site_kind: 'sold', moved_in: day(20) } });
 
-  await tablesOn(page, { occupancy_out: true }, '1.5.38');   // the live script before this change dated every move today
+  await tablesOn(page, { occupancy_out: true }, '1.5.40');   // a script before this change dated every move today
   await importFile(page, 'occupancy_out', 'out2.csv', OUT + `Dog A,,temporary,,${day(5)}\n`);
-  await expect(page.locator('[data-imp-stop]')).toHaveText('The save script needs updating (to 1.5.39) before these can be saved with their own dates: nothing will be saved.');
+  await expect(page.locator('[data-imp-stop]')).toHaveText('The save script needs updating (to 1.5.41) before these can be saved with their own dates: nothing will be saved.');
   await expect(page.locator('[data-imp-go]')).toHaveCount(0);
   expect(sent(bodies)).toHaveLength(2);
 });

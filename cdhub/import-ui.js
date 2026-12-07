@@ -30,7 +30,7 @@
   };
   function onFile(T, t, key) { var all = T[t.file]; return all && ROWS_OF[key] ? all.filter(ROWS_OF[key]) : all; }
   /* The save script version a type needs: before it, a move off site was dated today whatever the file said. */
-  var NEEDS = { occupancy_out: '1.5.39' };
+  var NEEDS = { occupancy_out: '1.5.41' };
   function older(v, need) {
     var a = String(v || '').split('.').map(Number), b = need.split('.').map(Number);
     for (var i = 0; i < b.length; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; }
