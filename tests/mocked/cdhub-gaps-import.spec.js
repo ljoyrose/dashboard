@@ -238,6 +238,7 @@ test('Import missing records, Download a template: each button saves its tab as 
 test('Import & export sits under More for the owner, holds the Import missing records card, and Compliance no longer does @live', async ({ page, guard }) => {
   await openGaps(page, guard);
   await expect(page.locator('main h2').first()).toHaveText('Import & export');
+  await expect(page.locator('[data-imp-how] li')).toHaveText(['Download a template.', 'Fill in one row per record; save it as CSV.', 'Import it: check the counts, then press Import.', 'Export gives your records back in the same layout.']);
   const kinds = page.locator('[data-imp-kind] option');
   await expect(kinds).toHaveCount(24);
   await expect(kinds.first()).toHaveText('Job records');
