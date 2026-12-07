@@ -76,3 +76,26 @@ test('Non-daily: target_kind item with target_id names the item', () => {
   assert.deepEqual(sum(p), ['ready']);
   assert.equal(p.rows[0].fields.item_id, 'TEST-I2');
 });
+
+test('files filled from the OLD Daily and Non-daily templates (no item columns) import exactly as before', () => {
+  const T2 = types.concat([
+    { id: 'TEST-JR', type_key: 'test_room_job', label: 'TEST room job', target: 'area', active: 'true', effective_from: '2020-01-01', every_days: '1' },
+    { id: 'TEST-JD', type_key: 'test_dog_job', label: 'TEST dog job', target: 'dog', active: 'true', effective_from: '2020-01-01', every_days: '7' }
+  ]);
+  const v2 = Object.assign(v(), { types: T2, rooms: [{ id: 'TEST-R1', code: 'TEST-R1' }], subjects: [{ id: 'TEST-D1', name: 'TEST one' }] });
+  const daily = 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id\r\n'
+    + '10/11/2026,,,,,done,,test_room_job,TEST-R1,,\r\n'
+    + '10/11/2026,,,,,concern,TEST note,test_dog_job,,TEST-D1,\r\n'
+    + '10/11/2026,,,,,done,,test_kind_a_check,,,\r\n';
+  const p = G.plan(v2, daily);
+  assert.equal(p.kind, 'daily');
+  assert.deepEqual(sum(p), ['ready', 'ready', 'bad say which item']);
+  assert.deepEqual(p.rows[0].fields, { check_type_id: 'TEST-JR', outcome: 'ok', how_recorded: 'import', happened_at: '2026-11-10T12:00:00Z', area_id: 'TEST-R1', confirm_unusual: 'yes' });
+  assert.deepEqual(p.rows[1].fields, { check_type_id: 'TEST-JD', outcome: 'concern', how_recorded: 'import', happened_at: '2026-11-10T12:00:00Z', subject_id: 'TEST-D1', note: 'TEST note', confirm_unusual: 'yes' });
+  const nondaily = 'done_on,job,room,dog,litter,outcome,note,last_done,due_from,every_days,job_key,target_kind,target_id\r\n'
+    + '2026-11-10,,,,,done,,,,,test_dog_job,dog,TEST-D1\r\n';
+  const q = G.plan(v2, nondaily);
+  assert.equal(q.kind, 'nondaily');
+  assert.deepEqual(sum(q), ['ready']);
+  assert.deepEqual(q.rows[0].fields, { check_type_id: 'TEST-JD', outcome: 'ok', how_recorded: 'import', happened_at: '2026-11-10T12:00:00Z', subject_id: 'TEST-D1', confirm_unusual: 'yes' });
+});

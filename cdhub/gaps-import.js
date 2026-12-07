@@ -218,6 +218,8 @@
     return out;
   }
 
+  /** The hour now in London (0-23): a slot later today is a future slot. The page may pass v.nowHour instead (tests). */
+  function londonHour() { return new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/London' })).getHours(); }
   /** Temperatures: readings-import.js checks each row (slot already read, both or neither, room empty). An id is used as the name. */
   function tempRows(v, tab) {
     var I = v.tempImport, out = [], sent = [];
@@ -231,7 +233,7 @@
       lines.push([get(r, 'date'), get(r, 'room_id') || get(r, 'room'), get(r, 'thermometer_id') || get(r, 'thermometer'), get(r, 'slot'), get(r, 'min'), get(r, 'max'), get(r, 'room_empty'), get(r, 'note')].map(q).join(','));
     });
     if (!sent.length) return out;
-    I.parse({ today: v.today, nowHour: v.nowHour, areas: v.tempAreas, thermos: v.thermos, readings: v.readings, londonIso: v.isoAt }, lines.join('\r\n') + '\r\n').forEach(function (p, k) {
+    I.parse({ today: v.today, nowHour: v.nowHour != null ? v.nowHour : londonHour(), areas: v.tempAreas, thermos: v.thermos, readings: v.readings, londonIso: v.isoAt }, lines.join('\r\n') + '\r\n').forEach(function (p, k) {
       var x = sent[k]; if (!x) return;
       x.iso = p.iso; if (p.roomCode) x.who = p.roomCode; if (p.thermoName) x.what = p.thermoName;
       if (p.hh) x.word = p.hh === '00' ? 'Overnight' : 'Day';
@@ -305,7 +307,7 @@
   }
 
   /** {kind, name, rows, off, error}. v: the page's jobsV() plus rooms, subjects, litterList, presenceType, presenceOn,
-      tempImport, tempAreas, thermos, readings, isoAt, nowHour, occupancy (BLD-occupancy rows), scriptVersion. */
+      tempImport, tempAreas, thermos, readings, isoAt, nowHour (else London now), occupancy (BLD-occupancy rows), scriptVersion. */
   function plan(v, text) {
     var tab = detect(text);
     if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. Download one tab of the template as CSV: Daily jobs, Non-daily jobs, Presence, Temperatures or Location.' };
