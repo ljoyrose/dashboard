@@ -215,7 +215,7 @@ test('Import missing records, Download a template: each button saves its tab as 
   await page.waitForFunction(() => !!window.BLDChecksRegister);
   const row = page.locator('#compGaps');
   await expect(row.locator('[data-gaps-tpl]')).toHaveText(['Daily jobs', 'Non-daily jobs', 'Presence', 'Temperatures', 'Location']);
-  for (const [name, file, head] of [['Daily jobs', 'import-daily-jobs.csv', 'date,job,room,dog,litter,outcome'], ['Location', 'import-location.csv', 'date,dog,room,note,last_known_room,dog_id,room_id']]) {
+  for (const [name, file, head] of [['Daily jobs', 'import-daily-jobs.csv', 'date,job,room,dog,litter,item,outcome'], ['Location', 'import-location.csv', 'date,dog,room,note,last_known_room,dog_id,room_id']]) {
     const asked = [];
     const watch = (r) => { if (!r.url().startsWith('blob:') && !/gaps-import\.js/.test(r.url())) asked.push(r.url()); };
     page.on('request', watch);

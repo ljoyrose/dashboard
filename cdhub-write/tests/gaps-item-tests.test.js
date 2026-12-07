@@ -1,0 +1,68 @@
+// Import missing records: item jobs (check_type target item) go through one path for every item kind. The item is
+// named by item_id, its number or its name (the id wins); it must be the job's item_kind, the save script's own rule
+// (Specs.gs check_log: "This test is not for that kind of item."). Invented TEST kinds and items only.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const G = require('../../cdhub/gaps-import.js');
+
+const types = [
+  { id: 'TEST-JA', type_key: 'test_kind_a_check', label: 'TEST kind A check', target: 'item', item_kind: 'test_kind_a', active: 'true', effective_from: '2020-01-01', every_days: '30' },
+  { id: 'TEST-JB', type_key: 'test_kind_b_check', label: 'TEST kind B check', target: 'item', item_kind: 'test_kind_b', active: 'true', effective_from: '2020-01-01', every_days: '365' },
+  { id: 'TEST-JX', type_key: 'test_any_item_check', label: 'TEST any item check', target: 'item', item_kind: '', active: 'true', effective_from: '2020-01-01', every_days: '7' }
+];
+const items = [
+  { id: 'TEST-I1', item_no: 'T-001', name: 'TEST item one', kind_key: 'test_kind_a' },
+  { id: 'TEST-I2', item_no: 'T-002', name: 'TEST item two', kind_key: 'test_kind_b' },
+  { id: 'TEST-I1b', item_no: 'T-001', name: 'TEST item one renamed', kind_key: 'test_kind_a', corrects_id: 'TEST-I1' }
+];
+const v = (logs = []) => ({ today: '2026-11-17', types, logs, rules: [], esc: String, rooms: [], subjects: [], litterList: [], items });
+const DAILY = 'date,job,room,dog,litter,item,outcome,note,job_key,room_id,dog_id,litter_id,item_id\r\n';
+const row = (o) => ['date', 'job', 'room', 'dog', 'litter', 'item', 'outcome', 'note', 'job_key', 'room_id', 'dog_id', 'litter_id', 'item_id'].map((k) => o[k] || '').join(',');
+const plan = (rows, logs) => G.plan(v(logs), DAILY + rows.map(row).join('\r\n') + '\r\n');
+const sum = (p) => p.rows.map((x) => x.state + (x.why ? ' ' + x.why : ''));
+
+test('the templates carry item and item_id', () => {
+  assert.match(G.template('daily').text.split('\r\n')[1], /,item,.*,item_id$/);
+  assert.match(G.template('nondaily').text.split('\r\n')[1], /,item,/);
+});
+
+test('an item job is ready by item number, item_id or current name, and saves the first row id', () => {
+  const p = plan([
+    { date: '10/11/2026', job_key: 'test_kind_a_check', item: 'T-001', outcome: 'done' },
+    { date: '11/11/2026', job_key: 'test_kind_b_check', item_id: 'TEST-I2', outcome: 'concern', note: 'TEST note' },
+    { date: '12/11/2026', job_key: 'test_kind_a_check', item: 'TEST item one renamed', outcome: 'done' }
+  ]);
+  assert.deepEqual(sum(p), ['ready', 'ready', 'ready']);
+  assert.deepEqual(p.rows.map((x) => x.fields.item_id), ['TEST-I1', 'TEST-I2', 'TEST-I1']);
+  assert.deepEqual(p.rows.map((x) => x.fields.check_type_id), ['TEST-JA', 'TEST-JB', 'TEST-JA']);
+  assert.equal(p.rows[0].fields.how_recorded, 'import');
+  assert.equal(p.rows[0].fields.happened_at, '2026-11-10T12:00:00Z');
+});
+
+test('the save script rules: an item is needed, and it must be the job kind; a job with no kind takes any item', () => {
+  const p = plan([
+    { date: '10/11/2026', job_key: 'test_kind_a_check', outcome: 'done' },
+    { date: '10/11/2026', job_key: 'test_kind_a_check', item: 'T-002', outcome: 'done' },
+    { date: '10/11/2026', job_key: 'test_kind_a_check', item: 'T-999', outcome: 'done' },
+    { date: '10/11/2026', job_key: 'test_any_item_check', item: 'T-002', outcome: 'done' }
+  ]);
+  assert.deepEqual(sum(p), ['bad say which item', 'bad this job is not for that kind of item', 'bad T-999 not found', 'ready']);
+});
+
+test('already on file per item and day; the same item twice in the file is a repeat; another item is not', () => {
+  const p = plan([
+    { date: '10/11/2026', job_key: 'test_kind_a_check', item: 'T-001', outcome: 'done' },
+    { date: '11/11/2026', job_key: 'test_kind_a_check', item: 'T-001', outcome: 'done' },
+    { date: '11/11/2026', job_key: 'test_kind_a_check', item_id: 'TEST-I1', outcome: 'done' },
+    { date: '11/11/2026', job_key: 'test_any_item_check', item: 'T-002', outcome: 'done' }
+  ], [{ id: 'l1', check_type_id: 'TEST-JA', item_id: 'TEST-I1', outcome: 'ok', happened_at: '2026-11-10T09:00:00Z' }]);
+  assert.deepEqual(sum(p), ['have already on file', 'ready', 'bad repeated in this file', 'ready']);
+});
+
+test('Non-daily: target_kind item with target_id names the item', () => {
+  const head = G.template('nondaily').text.split('\r\n')[1].split(',');
+  const r = { done_on: '2026-11-10', job_key: 'test_kind_b_check', target_kind: 'item', target_id: 'TEST-I2', outcome: 'done' };
+  const p = G.plan(v(), head.join(',') + '\r\n' + head.map((h) => r[h] || '').join(',') + '\r\n');
+  assert.deepEqual(sum(p), ['ready']);
+  assert.equal(p.rows[0].fields.item_id, 'TEST-I2');
+});
