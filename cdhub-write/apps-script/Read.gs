@@ -229,6 +229,42 @@ function readKeepLatest_(hits, rd, cap) {
   return hits.filter(function (r, i) { return keep[i]; });
 }
 
+/* STAFF WORDS (6 Dec 2026, cross-species): the words a staff screen shows for the animals. Worked out by the save
+   warm-up and after a species.* rule save, and kept in the script cache. A read only looks them up: a miss sends none
+   and the phone keeps the words it had. n common name, p plural, y young, g group of young, f female, m male, b birth. */
+var WORDS_KEY_ = 'words:';
+var WORDS_COLS_ = { n: 'common_name', p: 'plural_word', y: 'young_word', g: 'group_of_young_word', f: 'adult_female_word', m: 'adult_male_word', b: 'birth_event_word' };
+/** The site's species (the one most animals have), then each word: the owner's dated row species.<id>.<col> in force
+ *  on day, else the species row, else (common name only) the records' own word. A word not found is left out. */
+// 6 Dec 2026 (live warm-up 44-77 s -> 94.6 s after 1.5.35): the most common species is counted from the remembered
+// id -> species set (store_lookups_, kept 6 h under the dog list's change time), not a full read of every dog row and
+// column. Same rows (this tenant's, or no tenant), same order, so the same species wins, ties included (first to the top).
+var WORDS_SPECIES_LK_ = { name: 'species_of', file: 'BLD-subject.csv', idCol: 'id', valCol: 'species' };
+function speciesWords_(day) {
+  var n = {}, best = '', top = 0, sp = null;
+  try { sp = store_lookups_({ lookups: [WORDS_SPECIES_LK_] }, prop_(BLD.PROP.TENANT_ID) || '', null).species_of; } catch (e) { sp = null; }
+  Object.keys(sp || {}).forEach(function (id) { var v = sp[id], k = typeof v === 'string' ? v.trim() : ''; if (k && (n[k] = (n[k] || 0) + 1) > top) { top = n[k]; best = k; } });
+  var all = dogcardRows_(SPECIES_FILE_), l = best.toLowerCase();
+  var row = all.filter(function (r) { return l && [r.id, r.code, r.common_name].some(function (v) { return String(v || '').trim().toLowerCase() === l; }); })[0] || (all.length === 1 ? all[0] : null);
+  var rules = row ? dogcardRows_(TABLES.breeding_rule.file) : [], out = {};
+  Object.keys(WORDS_COLS_).forEach(function (k) {
+    var col = WORDS_COLS_[k], key = row ? 'species.' + row.id + '.' + col : '', o = null;
+    rules.forEach(function (x) { var a = String(x.effective_from || ''); if (key && x.rule_key === key && a && a <= day && !(x.to_date && x.to_date < day) && (!o || a >= o.effective_from)) o = x; });
+    var v = String((o && o.value) || (row && row[col]) || '').trim();
+    if (v) out[k] = v;
+  });
+  if (!out.n && !row && best) out.n = best.replace(/^sp-/i, '');
+  return out;
+}
+/** Work the words out again and keep them for every read. Never throws: a failure leaves the last words in place. */
+function wordsRefresh_(tenant, now) {
+  try {
+    if (!tenant) return false;
+    CacheService.getScriptCache().put(WORDS_KEY_ + tenant, JSON.stringify(speciesWords_(todayLondon_(now || new Date()))), 21600);
+    return true;
+  } catch (e) { return false; }
+}
+
 /** Main entry for a read. Returns {table, fields, rows, ...} or throws err_. */
 function sinkRead_(req) {
   var now = new Date(), nowMs = now.getTime();
@@ -249,13 +285,18 @@ function sinkRead_(req) {
   if (who.role === ROLE_GUEST && key !== 'area' && key !== 'requirement') throw err_('NOT_ALLOWED', OwnerName_() + ' has not allowed you to see this list.');
   var rd = READABLE[key];
   var audiences = { role: audienceFor_(who.role), person: who.id ? 'person:' + who.id : '' };
-  var denied = err_('NOT_ALLOWED', OwnerName_() + ' has not allowed you to see this list.');
-  if (!audiences.role && !audiences.person) throw denied;
+  // 4 Dec 2026: the refusal is built only when a read is refused. Built up front, every allowed read paid the owner-name
+  // lookup (a Drive change-time search) for a message it never sent.
+  var denied = function () { return err_('NOT_ALLOWED', OwnerName_() + ' has not allowed you to see this list.'); };
+  if (!audiences.role && !audiences.person) throw denied();
 
   var tenant = prop_(BLD.PROP.TENANT_ID);
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
+  var words = null;   // STAFF WORDS: the cache only, never a file read; a read has no cache batch to join, so one get, timed
+  try { var wc = CacheService.getScriptCache().get(WORDS_KEY_ + tenant); if (wc) words = JSON.parse(wc); } catch (e) { words = null; }
+  step('words');
   var access = readAccess_(readPolicy_(tenant, todayLondon_(now)), rd, audiences);
-  if (!access) throw denied;
+  if (!access) throw denied();
 
   step('policy');
   var data = readRecent_(rd, req.filter), path = data ? (READ_TAIL_TRIED_ === 'above' ? 'tail_then_above' : 'tail') : (READ_TAIL_TRIED_ ? 'tail_then_full' : 'full');
@@ -265,7 +306,7 @@ function sinkRead_(req) {
   if (SAVE_TIMING_) { SAVE_TIMING_.read_path = path; SAVE_TIMING_.rows_read = (data.records || []).length; }
 
   var fields = data.header.filter(function (c) { return access.fields[c] === true && c !== 'tenant_id'; });
-  if (!fields.length) throw denied;
+  if (!fields.length) throw denied();
 
   var flt = readFilter_(req.filter, rd, data.header);
   var sc = access.scope, cutoff = sc.days ? nowMs - sc.days * 86400000 : 0;
@@ -303,9 +344,11 @@ function sinkRead_(req) {
     rows.push(o);
   });
   step('filter');
-  return {
+  var res = {
     table: key, fields: fields, rows: rows, count: rows.length, truncated: truncated, role: who.role, name: who.who,   // the caller's own role and name (Welcome line, buttons); never anyone else's
     scope: sc.kind === 'all' ? 'all rows' : sc.kind === 'prefix' ? 'the ' + sc.prefixes.join('*, ') + '* rows' : sc.kind === 'exact' ? 'the ' + sc.values.join(', ') + ' rows' : (sc.kind === 'own' ? 'your own rows from the last ' + sc.days + ' days' : 'rows from the last ' + sc.days + ' days'),
     as_of: londonIso_(now)
   };
+  if (words) res.words = words;
+  return res;
 }

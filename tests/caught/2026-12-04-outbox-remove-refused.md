@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Clear all and OK deleted refused saves at once | "saves the records refused are kept aside by OK and by Clear all, which asks first, and Undo brings them back" (tests/mocked/cdhub-outbox-remove-safe.spec.js) |

@@ -8,6 +8,9 @@
   else root.BLDJobsView = factory(root.BLDDue);
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
+  /* species words from the hub page (spW, spMany in index.html); neutral words without them */
+  function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
+    return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
 
   var HOW = { scanned: 'opened from tag', tapped: 'tapped', typed: 'typed', site_tap: 'whole-site tap', paper: 'entered earlier', bulk: 'entered earlier (several days)', import: 'imported' };
@@ -85,7 +88,7 @@
   /** The owner's name for a part of the day (row job.day_part.<code>.label in force that day); no row = the code. */
   function partLabel(v, code, day) {
     var best = null;
-    (v.rules || []).forEach(function (r) { if (r.rule_key === 'job.day_part.' + code + '.label' && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from > best.effective_from)) best = r; });
+    (v.rules || []).forEach(function (r) { if (r.rule_key === 'job.day_part.' + code + '.label' && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
     return (best && String(best.value || '').trim()) || code;
   }
 
@@ -99,13 +102,13 @@
   var LATE_HOW = { paper: 1, bulk: 1, import: 1 };
   function showLate(v, day) {
     var best = null;
-    (v.rules || []).forEach(function (r) { if (r.rule_key === 'display.entered_later' && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from > best.effective_from)) best = r; });
+    (v.rules || []).forEach(function (r) { if (r.rule_key === 'display.entered_later' && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
     return !!best && /^on$/i.test(String(best.value || '').trim());
   }
   function howLabel(v, how, day) {
     if (!how) return '';
     var best = null;
-    (v.rules || []).forEach(function (r) { if (r.rule_key === 'job.how.' + how + '.label' && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from > best.effective_from)) best = r; });
+    (v.rules || []).forEach(function (r) { if (r.rule_key === 'job.how.' + how + '.label' && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
     if (!best) return LATE_HOW[how] && !showLate(v, day) ? '' : (HOW[how] || '');   // an owner's own label row for it still shows
     var w = String(best.value || '').trim();
     return /^off$/i.test(w) ? '' : w;
@@ -397,9 +400,9 @@
   function gaps(type, entry) {
     var e = {};
     if (type.target === 'area' && !entry.area_id) e.area_id = 'Choose the room.';
-    if (type.target === 'dog' && !entry.subject_id) e.subject_id = 'Choose the dog.';
+    if (type.target === 'dog' && !entry.subject_id) e.subject_id = 'Choose the ' + sp().one + '.';
     if (type.target === 'litter' && !entry.litter_id) e.litter_id = 'Choose the litter.';
-    if (type.target === 'either' && !entry.area_id && !entry.subject_id) e.area_id = 'Choose a room or a dog.';
+    if (type.target === 'either' && !entry.area_id && !entry.subject_id) e.area_id = 'Choose a room or ' + sp().a + '.';
     if (yes(type.asks_item) && !entry.item) e.item = (type.item_label || 'This') + ' is needed.';
     if (yes(type.asks_amount) && !entry.amount) e.amount = 'Amount is needed.';
     if (yes(type.note_required) && !entry.note) e.note = (type.note_label || 'A note') + ' is needed.';
@@ -421,7 +424,7 @@
     var list = picked || [];
     if (t.target === 'none' && Due.perDogSite(t)) {
       var ids = list.filter(function (p) { return p.kind === 'dog' && p.id; }).map(function (p) { return p.id; });
-      if (!ids.length) return { error: 'Tick a dog.' };
+      if (!ids.length) return { error: 'Tick ' + sp().a + '.' };
       var site = Object.assign({}, base, { how_recorded: 'site_tap', dog_ids: ids.join('|') });
       var sg = gaps(t, site), sk = Object.keys(sg)[0];
       if (sk) return { error: sg[sk] };
@@ -487,7 +490,7 @@
     }
     if (Due.perDogSite(t)) {
       var ids = (picked || []).filter(function (p) { return p.kind === 'dog' && p.id; }).map(function (p) { return p.id; });
-      if (!ids.length) return { error: 'Tick a dog.' };
+      if (!ids.length) return { error: 'Tick ' + sp().a + '.' };
       var site = dated(withExtra({ check_type_id: t.id, outcome: outcome, how_recorded: 'site_tap', dog_ids: ids.join('|') }));
       if (!site) return { error: 'Pick today or an earlier day.' };
       var sg = gaps(t, site), sk = Object.keys(sg)[0];
@@ -501,7 +504,7 @@
         (groups[p.area_id] = groups[p.area_id] || []).push(p.id);
       });
       var areas = Object.keys(groups);
-      if (!areas.length) return { error: 'Tick a dog.' };
+      if (!areas.length) return { error: 'Tick ' + sp().a + '.' };
       var roomPlans = [];
       for (var i = 0; i < areas.length; i++) {
         var rf = dated(withExtra({ check_type_id: t.id, outcome: outcome, how_recorded: 'site_tap', area_id: areas[i], dog_ids: groups[areas[i]].join('|') }));
@@ -600,7 +603,7 @@
       (v.logs || []).forEach(function (l) { if (ids[l.check_type_id]) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
     }
     var doneRows = done.map(function (p) {
-      var how = own[p.id] ? '\u2713 done' : '\u2713 via all dogs';
+      var how = own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
       return '<label class="dcs-row sop-done" data-sop-row><input type="checkbox" checked disabled data-sop-was="' + e(row.key) + '"> ' + e(p.label) + ' <span class="mut" data-sop-how>' + how + '</span></label>';
     }).join('');
     var ticks = many ? items.map(function (p) {

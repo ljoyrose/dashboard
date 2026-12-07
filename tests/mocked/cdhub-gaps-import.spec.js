@@ -1,4 +1,4 @@
-// Import missing records on Compliance: one tab of the template sheet as CSV. Every row is checked and counted first;
+// Import missing records, under More > Import & export: one tab of the template sheet as CSV. Every row is checked and counted first;
 // nothing is saved before the press; rows already on file are skipped; each save goes through the pretend save script.
 // Invented rows only.
 const { tabClick } = require('../support/tabs');
@@ -26,10 +26,11 @@ async function openGaps(page, guard, logs = [], readings = [], occupancy = ['sub
     'cty-round_presence-1,t,round.presence,Present,dog,true,2020-01-01,,1,,,,'
   ]));
   put(w, 'BLD-check_log.csv', csv(LOG_H, logs));
+  put(w, 'BLD-field_visibility.csv', csv('id,tenant_id,table_name,field_name,audience_id,visible,condition,redaction,set_by,set_on,reason', ['fv-t1,t,area,*,aud-staff,yes,,,test,2026-10-16,every row']));   // Settings on: the owner's page
   put(w, 'BLD-area_reading.csv', csv('id,tenant_id,area_id,thermometer_id,reading_type,min_c,max_c,period_start,taken_at,taken_by,corrects_id', readings));
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
-  await tabClick(page, '#nav button[data-go="compliance"]');
+  await tabClick(page, '#nav button[data-go="imports"]');   /* More > Import & export (moved from Compliance, 7 Dec 2026) */
   await expect(page.locator('#compGaps')).toBeVisible();
   await page.evaluate((url) => { window.sinkGate = async () => ({ ok: true, url, code: 'pretend-staff-1' }); }, SINK);
   const bodies = [];
@@ -206,4 +207,64 @@ test('Import missing records, Location: an older save script imports nothing and
   await expect(page.locator('[data-gaps-go]')).toHaveCount(0);
   expect(asked).toEqual(['GET']);
   expect(bodies).toEqual([]);
+});
+
+test('Import missing records, Download a template: each button saves its tab as CSV made on the page, and that file reads back as the same tab @live', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  const row = page.locator('#compGaps');
+  await expect(row.locator('[data-gaps-tpl]')).toHaveText(['Daily jobs', 'Non-daily jobs', 'Item jobs', 'Presence', 'Temperatures', 'Location']);
+  for (const [name, file, head] of [['Daily jobs', 'import-daily-jobs.csv', 'date,job,room,dog,litter,outcome'], ['Item jobs', 'import-item-jobs.csv', 'date,job,item,outcome,note,job_key,item_id'], ['Location', 'import-location.csv', 'date,dog,room,note,last_known_room,dog_id,room_id']]) {
+    const asked = [];
+    const watch = (r) => { if (!r.url().startsWith('blob:') && !/gaps-import\.js/.test(r.url())) asked.push(r.url()); };
+    page.on('request', watch);
+    const [dl] = await Promise.all([page.waitForEvent('download'), row.locator('[data-gaps-tpl]', { hasText: new RegExp(`^${name}$`) }).click()]);
+    page.off('request', watch);
+    expect(dl.suggestedFilename()).toBe(file);
+    const text = require('fs').readFileSync(await dl.path(), 'utf8');
+    const lines = text.split('\r\n');
+    expect(lines[0]).toMatch(/^".*17\/11\/2026.*Ids win over names\."$/);
+    expect(lines[1].startsWith(head)).toBe(true);
+    expect(lines.slice(2)).toEqual(['']);
+    expect(asked).toEqual([]);   // made on the page: nothing fetched for it
+    await expect(page.locator('[data-gaps-msg]')).toContainText(file);
+    await choose(page, file, text);
+    // The file is read and planned after its scripts load (slower against the live site); its redraw would clear the
+    // next template's message, so wait for the plan before the next button.
+    await page.waitForFunction(() => !!(window.GAPS && window.GAPS.plan));
+    await expect(page.locator('[data-gaps-preview]')).not.toContainText('heading row was not found');
+  }
+});
+
+test('Import & export sits under More for the owner, holds the Import missing records card, and Compliance no longer does @live', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  await expect(page.locator('main h2').first()).toHaveText('Import & export');
+  const kinds = page.locator('[data-imp-kind] option');
+  await expect(kinds).toHaveCount(24);
+  await expect(kinds.first()).toHaveText('Job records');
+  await expect(page.locator('[data-imp-kind] option[value="person"]')).toHaveText('People (wait for your approval)');
+  await expect(page.locator('[data-imp-kind] option[value="code_vaults"]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-job] option')).toHaveText(['Present', 'Pretend bowls washed', 'Pretend groom', 'Pretend litter check', 'Pretend room cleaned']);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await expect(page.locator('h2', { hasText: 'Compliance' })).toBeVisible();
+  await expect(page.locator('#compGaps')).toHaveCount(0);
+});
+
+test('Import & export, Download a template: a record type and one job, made on the page from the save script rules @live', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  const asked = [];
+  page.on('request', (r) => { if (!r.url().startsWith('blob:')) asked.push(new URL(r.url()).pathname.split('/').pop()); });
+  await page.locator('[data-imp-kind]').selectOption('items');
+  let [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-imp-dl]').click()]);
+  expect(dl.suggestedFilename()).toBe('import-items.csv');
+  let lines = require('fs').readFileSync(await dl.path(), 'utf8').split('\r\n');
+  expect(lines[0]).toMatch(/^"Items: one row per record\. Needed: item_no, name, kind_key;/);
+  expect(lines[1]).toBe('item_no,name,kind_key,make,model,serial_no,size,made_on,expires_on,photo,note');
+  await expect(page.locator('[data-imp-msg]')).toHaveText('Downloaded import-items.csv.');
+  await page.locator('[data-imp-job]').selectOption('j2');
+  [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-imp-job-dl]').click()]);
+  expect(dl.suggestedFilename()).toBe('import-job-pretend-room-cleaned.csv');
+  lines = require('fs').readFileSync(await dl.path(), 'utf8').split('\r\n');
+  expect(lines[0]).toMatch(/^"?Job: Pretend room cleaned: one row per record\..*\[fixed: check_type_id=j2\]"?$/);
+  expect(lines[1]).toBe('area,area_id,outcome,happened_at,note');   // a room job: its room, no other record, no job column
+  expect(asked).toEqual(['import-specs.json']);   // the rules, once; the template itself is made on the page
 });

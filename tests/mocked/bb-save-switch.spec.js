@@ -57,13 +57,13 @@ const ftb = (sent) => sent.filter((b) => b.table === 'fit_to_breed' || (b.items 
 test('a save to a table switched off on the save script is sent once, every tap is kept and held with the buttons live, and Send now sends them: many dogs and one @regression', async ({ page }) => {
   const sent = [];
   const screen = await openCheck(page, sent, 'Handling');
-  await screen.getByRole('button', { name: 'Same result for many dogs' }).click();
+  await screen.getByRole('button', { name: 'Same result for many animals' }).click();
   const many = page.locator('[data-bb-many-screen]');
   const n = await many.locator('input[name="dog"]').count();
   expect(n).toBeGreaterThan(1);
   await many.locator('input[name="on"]').fill('2026-08-13');
   await many.locator('select[name="answer"]').selectOption('tolerant');
-  await many.getByRole('button', { name: 'Save for the ticked dogs' }).click();
+  await many.getByRole('button', { name: 'Save for the ticked animals' }).click();
   await expect(page.locator('[data-bb-many-msg]')).toHaveText(`Saved 0 of ${n}. Kept on this phone ${n}. ${NOTE}.`);
   expect(ftb(sent)).toBe(1);                                              // one try, not one per dog
   const kept = await box(page);
@@ -71,7 +71,7 @@ test('a save to a table switched off on the save script is sent once, every tap 
   expect(new Set(kept.map((x) => x.dog)).size).toBe(n);
   // the buttons stay live (the owner grades now; taps are kept) with the note beside them
   const manyScreen = page.locator('[data-bb-many-screen]');
-  await expect(manyScreen.getByRole('button', { name: 'Save for the ticked dogs' })).toBeEnabled();
+  await expect(manyScreen.getByRole('button', { name: 'Save for the ticked animals' })).toBeEnabled();
   await expect(manyScreen.locator('[data-bb-off]')).toHaveText(NOTE);
   await manyScreen.getByRole('button', { name: 'Back' }).click();
   const edit = page.locator('[data-bb-edit-screen]');

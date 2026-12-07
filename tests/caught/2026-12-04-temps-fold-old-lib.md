@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A phone with an old cached area-temp-line.js would have broken the room temperatures fold once the page used inForce | "Room temperatures still fold when an old cached area-temp-line.js has no inForce" (tests/mocked/cdhub-temps-fold-corrected.spec.js) |

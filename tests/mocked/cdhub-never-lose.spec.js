@@ -109,7 +109,9 @@ test('a validation failure with no code is not retried; one job is one notice, w
   await page.waitForTimeout(1500);
   expect(calls).toBe(seen);
   await bar.getByRole('button', { name: 'Clear all' }).click();
-  await expect(bar).toBeHidden();
+  await bar.locator('[data-outbox-ask]').getByRole('button', { name: 'Remove' }).click();   // Clear all asks first (4 Dec 2026)
+  await expect(bar.locator('[data-outbox-refused]')).toHaveCount(0);
+  await expect(bar.locator('[data-outbox-aside]')).toBeVisible();   // kept aside on this phone, with Undo
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox.refused'))).toBeNull();
 });
 
@@ -174,7 +176,8 @@ test('a refusal (a check failed) is not kept: it is listed as Not saved with the
   await expect(bar.locator('[data-outbox-refused]')).toContainText('Not saved');
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox'))).toBeNull();
   await bar.locator('[data-outbox-ok]').click();
-  await expect(bar).toBeHidden();
+  await expect(bar.locator('[data-outbox-refused]')).toHaveCount(0);
+  await expect(bar.locator('[data-outbox-aside]')).toBeVisible();   // OK keeps it aside on this phone, with Undo (4 Dec 2026)
 });
 
 // ITEMS2 / OV12 22 Nov 2026: saves typed faster than they send go as one list save. A script with no list save yet

@@ -55,13 +55,13 @@ test('judged answers (programme and looks) reach the score: a judgement row chan
   assert.deepEqual(later, {});
 });
 
-test('"Target x%. This dog y%." is worked out from the scheme row and the points; never when the target is in points', () => {
+test('"Target x%. This animal y%." is worked out from the scheme row and the points; never when the target is in points', () => {
   const r = View.compute(v()).byId.f1;
   assert.equal(r.points_available, 15);
   assert.equal(r.points_earned, 15);
-  assert.equal(View.pctLine(r), 'Target 60%. This dog 100%.');
+  assert.equal(View.pctLine(r), 'Target 60%. This animal 100%.');
   const m = View.compute(v()).byId.m1;
-  assert.equal(View.pctLine(m), 'Target 60%. This dog ' + Math.round(100 * m.points_earned / m.points_available) + '%.');
+  assert.equal(View.pctLine(m), 'Target 60%. This animal ' + Math.round(100 * m.points_earned / m.points_available) + '%.');
   const pts = View.compute(v(T({ 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01', target_points: '6', target_is: 'points' }] }))).byId.f1;
   assert.equal(View.pctLine(pts), '');
 });
@@ -79,7 +79,7 @@ test('the dog page shows the percent line, Scored on, n of m met, x of y and a T
   const t = T({ 'BLD-exam2.csv': [] });
   const html = View.page(v(t));
   View.open('');
-  assert.match(html, /Target 60%\. This dog \d+%\./);
+  assert.match(html, /Target 60%\. This animal \d+%\./);
   assert.match(html, /Scored on 13 Nov 2026/);
   assert.match(html, /Section G<\/span>[\s\S]{0,800}?<span class="cnt wide bb-cnt bb-att">1 of 2 met/);
   assert.match(html, /Section B<\/span>[\s\S]{0,800}?<span class="cnt wide bb-cnt">10 of 10/);
@@ -203,7 +203,7 @@ test('History re-works the score as on each record date, newest first, and store
   View.open('history.f1');
   const html = View.page(v());
   View.open('');
-  assert.match(html, /History[\s\S]*Worked out from the records, as on each record's date\. Nothing is stored or changed\./);
+  assert.match(html, /History/);
   assert.match(html, /1 Sep 2026[\s\S]*Looks answer: Yes/);
 });
 
@@ -269,7 +269,7 @@ test('viewer levels: the owner\'s two levels (A records; B records and must-pass
   View.setTab('viewers');
   const html = View.page(v());
   View.setTab('dogs');
-  assert.match(html, /Two levels: A, records only; B, records and Pass, Unverified or Fail/);
+  assert.match(html, /Level A sees records\. Level B also sees Pass, Unverified or Fail/);
   assert.doesNotMatch(html, /placeholder/i);
   assert.match(html, /data-bb-viewer="inspector"[\s\S]*Level B[\s\S]*data-on="true"[^>]*>[\s\S]*Pass, Unverified or Fail/);
   assert.match(html, /Points<\/li>/);

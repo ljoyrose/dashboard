@@ -4,6 +4,7 @@ const { test, expect, HUBS } = require('../fixtures/job34/load');
 
 test('a litter, a dog in whelp, the youngest dog and an over-limit room each open their record @regression @live', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => LOAD.later === 'ok');   // the later reads rebuild CD.matings: add the mating after them
   await page.evaluate(() => {
     const d = CD.dogs.find((x) => x.sex === 'Female') || CD.dogs[0];
     CD.matings = (CD.matings || []).concat([{ dam: d.id, sire: '', on: dayMinus(todayISO(), 30), litter: '', produced: '', method: '', due: '' }]);

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The owner's Breed Better score must add up to 100 (groups to 100, each group's checks to its value); the page showed no totals and let a scheme be in use when it did not add up | "My system shows the running totals, and they update as she types a group" (tests/mocked/bb-setup-forms.spec.js) |

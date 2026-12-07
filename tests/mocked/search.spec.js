@@ -69,12 +69,13 @@ test.describe('Search', () => {
     const box = page.locator('#dashSearchBox');
     // A view by its name, with its section beside it
     await page.locator('[data-search-open]').click();
-    await box.fill('litters');
-    const view = page.locator('[data-search-group="Go to"] a', { hasText: 'Litters' });
+    const lit = await page.evaluate(() => HubNav.VIEWS.litters.label);   // the species group word
+    await box.fill(lit.toLowerCase());
+    const view = page.locator('[data-search-group="Go to"] a', { hasText: lit });
     await expect(view).toBeVisible();
     await view.click();
     await expect(page).toHaveURL(/#\/litters$/);
-    await expect(page.locator('#main h2').first()).toContainText('Litters');
+    await expect(page.locator('#main h2').first()).toContainText(lit);
     // An area by its code opens Areas focused on that area
     await page.locator('[data-search-open]').click();
     await box.fill('test cabin b');

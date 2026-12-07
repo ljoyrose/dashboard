@@ -1,7 +1,5 @@
 /*!
- * Jobs: the buttons after a scan, and today's whole-site list. Every job is a BLD-check_type row the owner entered:
- * nothing here names a job or a place. A scan only opens this screen; it says nothing about who was there.
- * Until the rows, the list or the saving are switched on, a scan goes on to Move dogs exactly as before.
+ * Jobs after a scan, and today's whole-site list. Every job is an owner's BLD-check_type row; nothing here names one.
  */
 (function () {
   'use strict';
@@ -10,10 +8,10 @@
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /* "2 Mar 2026" on every screen, staff and owner (the owner 13/11) */
   function dmy(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso)); return m && MON[+m[2] - 1] ? (+m[3]) + ' ' + MON[+m[2] - 1] + ' ' + m[1] : iso; }
-  /* never: a job done every few days with no record yet; it is late, due or next from its start or the day the dog came (2 Dec 2026) */
+  /* never: a job done every few days with no record yet; it is late, due or next from its start or the day the dog came */
   function dueLine(j) {
     var never = j.never ? ', never recorded' : '';
-    var cap = BLDDue.lateSince ? BLDDue.lateSince(j) : '';   /* over 60 days late: the day it became late (2 Dec 2026) */
+    var cap = BLDDue.lateSince ? BLDDue.lateSince(j) : '';   /* over 60 days late: the day it became late */
     if (cap) return cap;
     if (j.status === 'late') return (j.days_late === 1 ? '1 day late' : j.days_late + ' days late') + never;
     if (j.status === 'today') return 'Due today' + never;
@@ -22,14 +20,14 @@
     return 'As needed';
   }
   function isDue(j) { return j.status === 'late' || j.status === 'today' || j.status === 'never'; }
-  /* One line for all dogs (the owner 29 Nov 2026: "I just need one line for Health check: all dogs, so the tick shows; the
+  /* One line for all dogs ("I just need one line for Health check: all dogs, so the tick shows; the
      same with Exercise"). On the site list these jobs start with every dog on site ticked, untick only a dog left out, and
      one tap saves one whole-site row (the save script keeps it as one session row for the dogs ticked). The same two job
      keys the save script stores as one session row. Every other whole-site dog job keeps its unticked list. */
   var ONE_LINE = { health_check_all: 1, exercise_all: 1 };
   function oneLine(t) { return !!(t && ONE_LINE[t.type_key] && BLDDue.perDogSite(t)); }
   function byRank(a, b) { return (RANK[a.status] - RANK[b.status]) || String(a.label).localeCompare(String(b.label)); }
-  /* the owner 18 Nov 2026: daily jobs first (feed, health check), then the less often ones (grooming, ears), as needed last;
+  /* daily jobs first (feed, health check), then the less often ones (grooming, ears), as needed last;
      A-Z within the same frequency. The frequency is the owner's every_days on the job row; a group goes by its most frequent job. */
   function every(j) { var n = parseInt(j.every_days, 10); return n > 0 ? n : 1e6; }
   function byFrequency(list) {
@@ -42,7 +40,7 @@
   function isOn(r) { return String(r.active).toLowerCase() !== 'false'; }
   /* how a late entry came in: one at a time (paper) or several days at once (bulk). Owner-only; staff never see it */
   var PAPER_HOW = 'paper', BULK_HOW = 'bulk';
-  /* JOB EVIDENCE PHOTOS (the owner 4 Dec 2026: "a group of items with frequency and evidence as normal, nothing specific").
+  /* JOB EVIDENCE PHOTOS ("a group of items with frequency and evidence as normal, nothing specific").
      A job whose check_type row says evidence = optional or required shows "+ Photo" by its Done (several photos, each
      removable). Required: Done waits for one. After the save the photos go to this phone's photo outbox (lib/photo-outbox.js,
      IndexedDB): kept in Drive, then joined to each saved row as evidence. A save kept on this phone (no signal) keeps its
@@ -87,6 +85,9 @@
 
   function open(host, c) {
     var h = c.h, tag = c.params.tag, how = tag ? 'scanned' : 'tapped';
+    var spW = c.save && c.save.w ? c.save.w : function (k, d) { return d; };
+    var sp1 = String(spW('n', 'dog')).toLowerCase(), spN = String(spW('p', sp1 + 's')).toLowerCase(), spG = String(spW('g', 'litter')).toLowerCase();
+    var spCap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); }, spGs = spG + (/(s|x|z|ch|sh)$/.test(spG) ? 'es' : 's');
     function moves() { c.go('mv/' + tag); }
     host.textContent = 'Loading...';
     BLDChecks.register(c.save);
@@ -95,12 +96,12 @@
       product: { type: 'text', required: true, label: 'Medicine' }, dose_volume: { type: 'text', required: true, label: 'Dose' }, route: { type: 'text', label: 'Route' },
       source: { type: 'text', label: 'Source' }, note: { type: 'text', label: 'Note' }, course_id: { type: 'text', label: 'Course' }, planned_at: { type: 'text', label: 'Planned' },
       outcome: { type: 'enum', values: ['given', 'late', 'not_given'], label: 'Outcome' }, outcome_reason: { type: 'text', label: 'Why not given' }, prescription_id: { type: 'text', label: 'Prescription' } } });
-    // 22 Nov 2026: the lists are shared for the session (save library), the job records are always read fresh, and the
+    // the lists are shared for the session (save library), the job records are always read fresh, and the
     // whole wait gives up after 45 s with Try again (shell limit).
     (c.limit || function (p) { return p; })(Promise.all([c.data(), c.readOptional('check_type'), c.readOptional('check_log'), tag ? c.readOptional('qr_tag') : { ok: true, rows: [] }, c.readOptional('litter'), c.readOptional('check_field'), c.readOptional('breeding_rule'), c.readOptional('check_setting'),
       tag ? c.readOptional('area_capacity') : { ok: true, rows: [] }, tag ? c.readOptional('area_access') : { ok: true, rows: [] }, c.readOptional('weight'),
       c.readOptional('links'), c.readOptional('med_course'), c.readOptional('dispense')]), host, function () { open(host, c); }).then(function (v) {
-      var medRows = v[v.length - 2] || {}, doseRows = v[v.length - 1] || {};   // 1 Dec 2026: medicine courses (optional; none read = no block)
+      var medRows = v[v.length - 2] || {}, doseRows = v[v.length - 1] || {};   // medicine courses (optional; none read = no block)
       var EP = window.BLDEvidencePhoto; if (EP && EP.useRows) EP.useRows((v[6] && v[6].rows) || [], c.today);   // proof spots follow file.types / file.max_bytes
       /* a visitor's records count here only when stamped counts_due true: this screen does not read the visit's grant */
       var d = v[0], typesRead = v[1], logs = (v[2].rows || []).filter(function (l) { return !BLDDue.visitOf(l) || String(l.counts_due).toLowerCase() === 'true'; }), tags = v[3], off = !typesRead.ok || !c.save.banner('check_log').canSave || !d.ok;
@@ -120,10 +121,10 @@
         var row = (tags.rows || []).filter(function (t) { return t.tag === tag && isOn(t); })[0];
         if (!row || ['subject', 'area', 'site', 'litter'].indexOf(row.kind) < 0) { moves(); return; }
         site = row.kind === 'site';
-        if (row.kind === 'subject') { target.subject_id = row.ref_id; target.dob = dobOf[row.ref_id] || ''; if (sinceOf[row.ref_id]) target.since = sinceOf[row.ref_id]; if (groupsOf) target.groups = groupsOf(row.ref_id); title = ((d.subjects.filter(function (x) { return x.id === row.ref_id; })[0]) || {}).label || 'Dog'; }
+        if (row.kind === 'subject') { target.subject_id = row.ref_id; target.dob = dobOf[row.ref_id] || ''; if (sinceOf[row.ref_id]) target.since = sinceOf[row.ref_id]; if (groupsOf) target.groups = groupsOf(row.ref_id); title = ((d.subjects.filter(function (x) { return x.id === row.ref_id; })[0]) || {}).label || spCap(sp1); }
         if (row.kind === 'litter') {
           var lit = (v[4].rows || []).filter(function (x) { return x.id === row.ref_id; })[0] || {}, dam = d.subjects.filter(function (x) { return x.id === lit.dam_subject_id; })[0];
-          target.litter_id = row.ref_id; target.born = lit.dob || lit.born_on || ''; title = dam ? 'Litter of ' + dam.label : 'Litter';
+          target.litter_id = row.ref_id; target.born = lit.dob || lit.born_on || ''; title = spCap(spG) + (dam ? ' of ' + dam.label : '');
         }
         if (row.kind === 'area') { target.area_id = row.ref_id; title = ((d.areas.filter(function (x) { return x.id === row.ref_id; })[0]) || {}).label || 'Room'; }
       }
@@ -142,13 +143,13 @@
       /* a weights-table row is a done for the weight jobs (Weight, Weight and condition); not readable = judged from job records only */
       var dueOpts = { rules: rules, settings: settings };
       if (v[10] && v[10].ok) dueOpts.records = { weight: v[10].rows || [] };
-      /* doses (3 Dec 2026): a dose given counts for the medicine job, a wormer, flea or tick dose for the parasites job (BLDDue.ownRows) */
+      /* doses: a dose given counts for the medicine job, a wormer, flea or tick dose for the parasites job (BLDDue.ownRows) */
       if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; }
       var today0 = c.today();
       function rule(key, typeKey, day) {
         function pick(k) {
           var best = null;
-          rules.forEach(function (r) { if (r.rule_key === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from > best.effective_from)) best = r; });
+          rules.forEach(function (r) { if (r.rule_key === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
           return best ? String(best.value || '').trim() : '';
         }
         return pick(key + '.' + typeKey) || pick(key);
@@ -223,7 +224,7 @@
         if (l._queued) { BLDDone.wait(card, l._queued); return; }
         var n = dogIds ? Object.keys(doneToday(key)).filter(function (x) { return dogIds.indexOf(x) >= 0; }).length : 0;
         var notes = [l.note].concat(all.filter(function (x) { return x.outcome === 'note' && x.note_for_id === l.id; }).reverse().map(function (x) { return x.note; }));
-        BLDDone.mark(card, { outcome: l.outcome, at: l.taken_at, who: l.taken_by, note: notes.filter(Boolean).join('\n'), extra: dogIds && dogIds.length > 1 ? n + ' of ' + dogIds.length + ' dogs' : '' });
+        BLDDone.mark(card, { outcome: l.outcome, at: l.taken_at, who: l.taken_by, note: notes.filter(Boolean).join('\n'), extra: dogIds && dogIds.length > 1 ? n + ' of ' + dogIds.length + ' ' + spN : '' });
       }
       /* a job's form: the owner's check_field rows in force today, in their sort order */
       var formOf = {}, latestField = {};
@@ -237,13 +238,14 @@
       if (tag && !BLDDue.forTarget(types, logs, target, today, null, dueOpts).length && !medDue().length) { moves(); return; }   // a dog with a dose due still shows its jobs screen
 
       host.appendChild(h('h2', { text: title }));
-      /* a room's jobs show its capacity too (LD-SC audit, 15 Nov 2026): the rows in force today, the same check as Move dogs */
+      /* a room's jobs show its capacity too: the rows in force today, the same check as Move dogs */
       if (target.area_id && window.BLDCapacity && v[8] && v[8].ok && (v[8].rows || []).some(function (r) { return r.area_id === target.area_id; })) {
         var fact = BLDCapacity.facts({ subjects: d.raw.subject, litters: (v[4] && v[4].rows) || [], weights: (v[10] && v[10].rows) || [], weightsRead: !!(v[10] && v[10].ok), rules: rules, today: today0 });
-        var capR = BLDCapacity.check({ areaId: target.area_id, access: BLDCapacity.accessOn((v[9] && v[9].rows) || [], target.area_id, today0), capacity: v[8].rows, dogs: roomDogs.map(function (x) { return fact(x.id); }), date: today0 });
+        var capWords = { one: sp1, many: spN };
+        var capR = BLDCapacity.check({ areaId: target.area_id, access: BLDCapacity.accessOn((v[9] && v[9].rows) || [], target.area_id, today0), capacity: v[8].rows, dogs: roomDogs.map(function (x) { return fact(x.id); }), date: today0, words: capWords });
         host.appendChild(h('p', { class: capR.status === 'over' ? 'msg bad' : 'sub', 'data-k': 'capacity', text: capR.status === 'over' ? capR.message : BLDCapacity.summary(capR) }));
       }
-      /* a room scan: who is in the room now, each opening that dog's own jobs (the owner 18 Nov 2026); Move dogs is below */
+      /* a room scan: who is in the room now, each opening that dog's own jobs; Move dogs is below */
       if (target.area_id) {
         var dogTag = {};
         (tags.rows || []).forEach(function (t) { if (t.kind === 'subject' && isOn(t)) dogTag[t.ref_id] = t.tag; });
@@ -251,27 +253,27 @@
           ? roomDogs.slice().sort(function (x, y) { return String(x.label).localeCompare(String(y.label)); }).map(function (x) {
             return dogTag[x.id] ? h('button', { class: 'chip', type: 'button', 'data-dog': x.id, text: x.label, onclick: function () { c.go('s/' + dogTag[x.id]); } })
               : h('span', { class: 'chip', 'data-dog': x.id, text: x.label }); })
-          : [h('p', { class: 'sub', text: 'No dogs here.' })])));
+          : [h('p', { class: 'sub', text: 'No ' + spN + ' here.' })])));
       }
       /* this code cannot read past records (no read rows for check_log): say so, never a silent "Due" */
-      /* 17 Nov 2026: jobs the owner had just saved still said Due. 22 Nov 2026: one neutral line whatever the reason (no
+      /* jobs the owner had just saved still said Due: one neutral line whatever the reason (no
          answer in time, or no read rows for check_log yet), always with Try again; never "Ask <name>", never blame. */
       if (!v[2].ok) {
         host.appendChild(h('p', { class: 'msg warn', 'data-no-history': '1', 'data-why': String(v[2].code || ''), text: 'Couldn\u2019t check what\u2019s done yet. Try again.' }));
         host.appendChild(h('button', { class: 'btn quiet', type: 'button', 'data-retry-history': '1', text: 'Try again', onclick: function () { open(host, c); } }));
       }
       var status = h('p', { class: 'msg', role: 'status' }), list = h('div', { class: 'cards' }), group = '', more = false;
-      var photoBox = h('div', { 'data-diary-photo': '1' });   // 22 Nov 2026: "Add the diary page" after an Earlier save; outside the list, so a redraw keeps it
+      var photoBox = h('div', { 'data-diary-photo': '1' });   // "Add the diary page" after an Earlier save; outside the list, so a redraw keeps it
       host.appendChild(status); host.appendChild(photoBox); host.appendChild(list);
       var dueBox = h('div', { class: 'due-site', 'data-due-site': '1' });   // jobs done every few days, by dog, room or litter (site screen only)
       if (site) host.appendChild(dueBox);
-      if (tag && !site) host.appendChild(h('button', { class: 'btn quiet job-move', type: 'button', text: 'Move dogs', onclick: moves }));
+      if (tag && !site) host.appendChild(h('button', { class: 'btn quiet job-move', type: 'button', text: 'Move ' + spN, onclick: moves }));
 
       /* a room job restarted by a bigger job, such as the whole-site clean, says which */
       function byLine(job) { var b = job.reset_by && byKey[job.reset_by]; return b && job.status === 'ok' ? ' · ' + b.label : ''; }
       function say(text, kind) { status.className = 'msg ' + (kind || ''); status.textContent = text; }
 
-      /* every tap shows something on the card: Saving..., then a tick or a plain red line (the owner, 13 Nov) */
+      /* every tap shows something on the card: Saving..., then a tick or a plain red line */
       function send(job, t, outcome, inputs, panelMsg, state, noteFor) {
         try { sendNow(job, t, outcome, inputs, panelMsg, state, noteFor); }
         catch (e) { BLDDone.fail(state.card, 'Not saved. Something went wrong on this screen; try again.'); if (window.console) console.error(e); }
@@ -336,20 +338,20 @@
         else if (state.ticks) {
           var ticked = state.ticks.filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
           if (!ticked.length && state.one && Object.keys(doneToday(t.type_key)).length) { showDone(state.card, t.type_key, state.dogIds); return; }   // done today already: a later tap writes nothing
-          if (!ticked.length) { stop('Tick a dog.'); return; }
+          if (!ticked.length) { stop('Tick a ' + sp1 + '.'); return; }
           opts.action = 'add_site'; entry.dog_ids = ticked.join('|');
         } else if (BLDDue.perDogSite(t) && target.subject_id) { opts.action = 'add_site'; entry.dog_ids = target.subject_id; }
         if (site && !noteFor) { opts.action = 'add_site'; entry.how_recorded = paper ? PAPER_HOW : 'site_tap'; }
         var evPh = state.evMode && !noteFor && ['ok', 'recorded', 'concern'].indexOf(outcome) >= 0 ? (EVP[t.type_key] || []) : [];
         if (state.evMode === 'required' && !noteFor && (outcome === 'ok' || outcome === 'recorded') && !evPh.length) { stop('Add a photo first: this job needs one.'); return; }
         panelMsg.className = 'msg'; panelMsg.textContent = ''; BLDDone.saving(state.card);
-        /* 20 Nov 2026 (OV12): saves on this phone go one at a time, so a waiting save says "Waiting, 2 ahead" */
+        /* saves on this phone go one at a time, so a waiting save says "Waiting, 2 ahead" */
         opts.onTurn = function (n) { BLDDone.saving(state.card, BLDDone.turn(n)); };
         c.save.submit('check_log', entry, opts).then(function (r) {
           if (!r.ok) {
             var fe = r.fields && Object.keys(r.fields)[0], q = fe && (state.form || []).filter(function (x) { return 'values.' + x.field.field_key === fe; })[0];
             panelMsg.textContent = '';   // said once, on the card
-            /* Overseer 22 Nov 2026: a repeat means the first save landed (a slow reply, or a second tap), so show the tick, not only a red line */
+            /* a repeat means the first save landed (a slow reply, or a second tap), so show the tick, not only a red line */
             if (r.code === 'DUPLICATE' && !paper) { state.rid = null; repeatTick(job, t, entry); return; }
             BLDDone.fail(state.card, r.code === 'DUPLICATE' ? (paper ? 'Not saved: this job was saved in the last 30 minutes. Try again later.' : 'Already saved a moment ago, so not saved twice. To add to it, use Note.')
               : 'Not saved: ' + (fe ? (q ? q.field.label + ': ' : '') + r.fields[fe] : (r.message || 'try again.')));
@@ -363,7 +365,6 @@
           logs = logs.concat(r.session ? [Object.assign({}, entry, mine, { id: r.id, covered_ids: r.covered_ids != null ? r.covered_ids : (entry.dog_ids || ''), subject_id: '', exceptions: r.exceptions != null ? r.exceptions : (entry.exceptions || '') })]
             : (dogs.length ? dogs.map(function (dog, i) { return Object.assign({}, entry, mine, { id: real ? r.ids[i] : r.id + '-' + i, _noId: !real, subject_id: dog }); })
             : [Object.assign({}, entry, mine, { id: r.id })]));
-          // 22 Nov 2026 (the owner: "when you enter with entered after, ensure there is a photo option so we can add the diary"):
           // after an Earlier save that has real record ids, offer the page it came from. Optional; the record is saved either way.
           var recIds = dogs.length ? (real ? r.ids.slice() : []) : (r.id ? [r.id] : []);
           if (paper && recIds.length && r.status !== 'queued') diaryPhoto(job, recIds, BLDDue.londonDate(entry.happened_at) || today);
@@ -394,7 +395,7 @@
       function donePhoto(job, t, entry, r) {
         var P = window.BLDEvidencePhoto;
         if (P && P.evidenceMode && P.evidenceMode(t)) return;   // the job has its own "+ Photo" (evidence optional / required)
-        // a problem found (concern) is offered a photo too (the owner 29 Nov 2026: proof wherever it is needed)
+        // a problem found (concern) is offered a photo too (proof wherever it is needed)
         if (!P || r.status === 'queued' || ['ok', 'recorded', 'concern'].indexOf(entry.outcome) < 0) return;
         var ids = r.ids && r.ids.length ? r.ids : [r.id];
         if (!ids[0] || !P.doneOn(rules, t.type_key, today)) return;
@@ -443,7 +444,7 @@
 
       function jobCard(job) {
         var t = byKey[job.type_key], a = BLDChecks.askedFields(t), dogJob = BLDDue.perDogSite(t), many = site || dogJob || BLDDue.perDogRoom(t), form = many ? [] : (formOf[t.type_key] || []);
-        var one = oneLine(t) && site && !target.subject_id;   // one tap = one line for every dog on site (the owner 29 Nov 2026)
+        var one = oneLine(t) && site && !target.subject_id;   // one tap = one line for every dog on site
         var needs = a.item || a.amount || a.noteRequired || form.length > 0 || (dogJob && site && !one);   // a whole-site or per-dog tap has no form: the save script refuses one
         var panel = h('div', { class: 'job-panel', hidden: true }), panelMsg = h('p', { class: 'msg', role: 'status' }), inputs = {}, state = { rid: null, panel: panel };
         state.form = form.map(function (f) { var q = { field: f, input: question(f, function () { state.rid = null; }) }; panel.appendChild(q.input); return q; });
@@ -474,10 +475,10 @@
         if (BLDDue.perDogRoom(t) && target.area_id) {   // all ticked: untick only a dog that missed out
           var roomDid = doneToday(t.type_key);
           state.ticks = roomDogs.map(function (x) { return h('input', { type: 'checkbox', value: x.id, checked: !roomDid[x.id], onchange: function () { state.rid = null; } }); });
-          roomList = h('div', { class: 'job-dogs' }, roomDogs.length ? roomDogs.map(function (x, i) { return dogRow(state.ticks[i], x.label, roomDid[x.id]); }) : [h('p', { class: 'sub', text: 'No dogs here.' })]);
+          roomList = h('div', { class: 'job-dogs' }, roomDogs.length ? roomDogs.map(function (x, i) { return dogRow(state.ticks[i], x.label, roomDid[x.id]); }) : [h('p', { class: 'sub', text: 'No ' + spN + ' here.' })]);
           state.dogIds = roomDogs.map(function (x) { return x.id; });
         }
-        if (dogJob && !target.subject_id) {   // the owner 12 Nov: every dog starts unticked; tick dogs one by one, or Select all and untick a dog that needs a comment
+        if (dogJob && !target.subject_id) {   // every dog starts unticked; tick dogs one by one, or Select all and untick a dog that needs a comment
           var did = doneToday(t.type_key), dogs = BLDDue.dogsFor(t, target).slice().sort(function (x, y) { return String(labelOf[x.id]).localeCompare(String(labelOf[y.id])); });
           state.ticks = dogs.map(function (x) { return h('input', { type: 'checkbox', value: x.id, checked: one && !did[x.id], onchange: function () { state.rid = null; } }); });
           state.one = one;
@@ -488,15 +489,15 @@
           state.dogIds = dogs.map(function (x) { return x.id; });
           if (site) { panel.insertBefore(roomList, panel.firstChild); roomList = null; }
         }
-        /* the owner 22 Nov 2026: a multi-dog job had no button by its ticks, so the ticked dogs were never saved. "Done: N dogs" saves them. */
+        /* "Done: N" saves the ticked ones. */
         if (state.ticks && state.ticks.length > 1) {
           var tickBtn = h('button', { class: 'btn job-ticks-done', type: 'button', 'data-ticks-done': '1', onclick: function () { send(job, t, done, inputs, panelMsg, state); } });
-          var count = function () { var n = state.ticks.filter(function (x) { return x.checked; }).length; tickBtn.textContent = 'Done: ' + n + (n === 1 ? ' dog' : ' dogs'); tickBtn.disabled = !n; };
+          var count = function () { var n = state.ticks.filter(function (x) { return x.checked; }).length; tickBtn.textContent = 'Done: ' + n + ' ' + (n === 1 ? sp1 : spN); tickBtn.disabled = !n; };
           state.ticks.forEach(function (b) { b.addEventListener('change', count); });
           var dogBox = roomList || panel.querySelector('.job-dogs');
           dogBox.appendChild(tickBtn); state.countTicks = count; count();
         }
-        /* Note (the owner 13 Nov): not always a problem, just an explanation. On a job not done today it saves it as done, with the note.
+        /* Note: not always a problem, just an explanation. On a job not done today it saves it as done, with the note.
            On a job already done today it waits for the save script's note record (outcome note + note_for_id). */
         var dogIds = state.dogIds || (dogJob && target.subject_id ? [target.subject_id] : null);
         var doneLine = (dogIds && dogIds.length > 1) ? null : todays(t.type_key).filter(function (l) { return l.outcome !== 'not_done' && l.outcome !== 'note' && !l._queued && !l._noId && (dogIds ? dogIds.indexOf(l.subject_id) >= 0 : here(l)); })[0];
@@ -511,7 +512,7 @@
           h('button', { class: 'btn quiet', type: 'button', text: 'Not done', onclick: function () { send(job, t, 'not_done', inputs, panelMsg, state); } }),
           h('button', { class: 'btn quiet', type: 'button', text: 'Part done', onclick: function () { send(job, t, 'part_done', inputs, panelMsg, state); } })   // needs a note; not counted as done
         ]));
-        /* Earlier (the owner 13 Nov, option B): the day and time it was really done, then any button saves for that day */
+        /* Earlier: the day and time it was really done, then any button saves for that day */
         var WHEN = { exact: 'Time', part: 'Part of day', none: 'Not known', now: 'Now' };
         var pDate = h('input', { class: 'inp', type: 'date', max: today, 'aria-label': 'Day done', onchange: function () { state.rid = null; refresh(); } });
         var pTime = h('input', { class: 'inp', type: 'time', 'aria-label': 'Time done (optional)', onchange: function () { state.rid = null; } });
@@ -546,17 +547,17 @@
         ]);
         var kids = roomList ? [head, roomList] : [head];
         if (evHost) kids.push(evHost);
-        if (one && state.ticks && state.ticks.length) kids.push(h('button', { class: 'job-prob', type: 'button', 'data-one-dogs': '1', text: 'Dogs', 'aria-label': 'Dogs: ' + job.label + ' (untick a dog left out)', onclick: function () { panel.hidden = false; } }));
+        if (one && state.ticks && state.ticks.length) kids.push(h('button', { class: 'job-prob', type: 'button', 'data-one-dogs': '1', text: spCap(spN), 'aria-label': spCap(spN) + ': ' + job.label + ' (untick a ' + sp1 + ' left out)', onclick: function () { panel.hidden = false; } }));
         if (one && t.type_key === 'health_check_all' && state.dogIds && state.dogIds.length) kids = kids.concat(oneDogCheck(state.dogIds));
         if (a.outcome) kids.push(h('button', { class: 'job-prob', type: 'button', text: 'Problem/Note?', 'aria-label': 'Problem: ' + job.label, onclick: function () { panel.hidden = false; problems.hidden = false; } }));
-        /* "Earlier" + plus icon (the owner 13/11, AA_BLD-SCHEMA §14): one word for any late entry, from paper, an app or memory */
+        /* "Earlier" + plus icon (AA_BLD-SCHEMA §14): one word for any late entry, from paper, an app or memory */
         kids.push(earlierBtn('job-prob job-paper-btn', 'Earlier: ' + job.label, function () { panel.hidden = false; paperRow.hidden = false; if (a.outcome) problems.hidden = false; }));
         kids.push(panel);
         var card = state.card = h('div', { class: 'card job s-' + job.status, 'data-job': job.type_key }, kids);
         showDone(card, t.type_key, dogIds);
         return card;
       }
-      /* Check one dog (3 Dec 2026): the per-dog health check (cdhub/health-check-ui.js, the hub's panel, loaded on first use)
+      /* Check one dog: the per-dog health check (cdhub/health-check-ui.js, the hub's panel, loaded on first use)
          for a dog picked here. It saves through this page's save library; a photo is sent once the check is saved. */
       var hcP = null;
       function healthPanel() {
@@ -581,16 +582,16 @@
           } };
       }
       function oneDogCheck(dogIds) {
-        var sel = h('select', { class: 'inp', 'aria-label': 'Dog to check', 'data-hc-dog': '1' }, [h('option', { value: '', text: 'Pick a dog' })]
+        var sel = h('select', { class: 'inp', 'aria-label': spCap(sp1) + ' to check', 'data-hc-dog': '1' }, [h('option', { value: '', text: 'Pick a ' + sp1 })]
           .concat(dogIds.map(function (id) { return h('option', { value: id, text: labelOf[id] || id }); })));
         var msg = h('p', { class: 'msg', role: 'status' });
         var go = h('button', { class: 'btn', type: 'button', text: 'Open the check', onclick: function () {
-          if (!sel.value) { msg.textContent = 'Pick a dog.'; return; }
+          if (!sel.value) { msg.textContent = 'Pick a ' + sp1 + '.'; return; }
           msg.textContent = '';
           healthPanel().then(function (UI) { UI.setContext(healthCtx); return UI.open({ dogId: sel.value }); }, function () { msg.textContent = 'The check could not load. Try again.'; });
         } });
         var box = h('div', { class: 'job-panel', hidden: true, 'data-hc-pick': '1' }, [sel, go, msg]);
-        return [h('button', { class: 'job-prob', type: 'button', text: 'Check one dog\u2026', 'aria-label': 'Check one dog: health check', onclick: function () { box.hidden = !box.hidden; } }), box];
+        return [h('button', { class: 'job-prob', type: 'button', text: 'Check one ' + sp1 + '\u2026', 'aria-label': 'Check one ' + sp1 + ': health check', onclick: function () { box.hidden = !box.hidden; } }), box];
       }
       /* one dog in a tick list: a dog with a line today shows a tick and the time */
       function dogRow(box, label, line) {
@@ -606,7 +607,7 @@
         return b;
       }
 
-      /* Earlier, several days at once (the owner 13/11, option B): one job, a day or a week; a row per dog, room or site per day;
+      /* Earlier, several days at once: one job, a day or a week; a row per dog, room or site per day;
          each row is judged by the job as it was set up on its own day, and ticks when its save lands */
       function lineOn(key, tg, day) {
         return logs.filter(function (l) {
@@ -628,10 +629,10 @@
           var dogs = target.subject_id ? here.filter(function (x) { return x.id === target.subject_id; }) : target.area_id ? here.filter(function (x) { return x.areaId === target.area_id; }) : here;
           var list2 = dogs.map(function (x) { return { id: x.id, area_id: x.areaId }; });
           if (BLDDue.perDogSite(t)) list2 = BLDDue.dogsFor(t, { dogs: list2 });
-          return list2.map(function (x) { return { label: nameOf[x.id] || 'Dog', dog: x.id, fields: BLDDue.perDogRoom(t) ? { area_id: x.area_id } : {} }; });
+          return list2.map(function (x) { return { label: nameOf[x.id] || spCap(sp1), dog: x.id, fields: BLDDue.perDogRoom(t) ? { area_id: x.area_id } : {} }; });
         }
         if (t.target === 'dog' && !target.subject_id) {
-          return here.filter(function (x) { return site || x.areaId === target.area_id; }).map(function (x) { return { label: nameOf[x.id] || x.label || 'Dog', fields: { subject_id: x.id } }; });
+          return here.filter(function (x) { return site || x.areaId === target.area_id; }).map(function (x) { return { label: nameOf[x.id] || x.label || spCap(sp1), fields: { subject_id: x.id } }; });
         }
         if (t.target === 'area' && !target.area_id) {
           return (on.areas || []).filter(function (a) { return BLDDue.forTarget([t], [], { area_id: a.id }, day).length; })
@@ -744,8 +745,7 @@
         ]);
       }
 
-      /* MEDICINES DUE (owner 1 Dec 2026; OVERSEER 13: "a course without due doses showing where staff work is only half the
-         feature"). A course is a plan (med_course); each planned dose for a dog here that has no record yet shows as a card
+      /* MEDICINES DUE. A course is a plan (med_course); each planned dose for a dog here that has no record yet shows as a card
          with Given and Not given (a reason). Given after the owner's missed time saves as late. One dispense row per tap,
          with the course and the slot. Needs read access to med_course and dispense; with none, nothing shows. */
       var MED_WHY = ['Dog refused', 'Dog was sick', 'Vet said skip', 'None left', 'Dog not on site'];
@@ -772,7 +772,7 @@
       function medCard(m) {
         var card = h('div', { class: 'card job s-' + (m.s.st === 'missed' ? 'late' : 'due'), 'data-med-slot': m.root + '|' + m.s.at, 'data-dog': m.dog });
         var msg = h('div', { class: 'msg', role: 'status' });
-        var name = labelOf[m.dog] || ((d.subjects.filter(function (x) { return x.id === m.dog; })[0]) || {}).label || 'Dog';
+        var name = labelOf[m.dog] || ((d.subjects.filter(function (x) { return x.id === m.dog; })[0]) || {}).label || spCap(sp1);
         function save(outcome, why, btn) {
           var f = { subject_id: m.dog, given_on: today, product: m.c.product, dose_volume: m.c.dose_volume, route: String(m.c.route || '').toLowerCase(), source: 'staff phone',
             course_id: m.root, planned_at: m.s.at, outcome: outcome };
@@ -789,7 +789,7 @@
         }
         var given = h('button', { class: 'btn', type: 'button', text: 'Given', 'aria-label': 'Given: ' + m.c.product + ' for ' + name + ' ' + m.s.at.slice(11) });
         given.onclick = function () { save(m.s.st === 'missed' ? 'late' : 'given', '', given); };
-        var whySel = h('select', { 'aria-label': 'Why not given' }, [h('option', { value: '', text: 'Why not given?' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: w }); })));
+        var whySel = h('select', { 'aria-label': 'Why not given' }, [h('option', { value: '', text: 'Why not given?' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: w.replace(/^Dog\b/, spCap(sp1)) }); })));
         var notBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Save not given' });
         var notBox = h('div', { class: 'job-panel', hidden: true }, [whySel, notBtn]);
         notBtn.onclick = function () { if (!whySel.value) { BLDDone.fail(card, 'Pick why it was not given.'); return; } save('not_given', whySel.value, notBtn); };
@@ -832,12 +832,12 @@
         if (rest > 0) list.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'More', onclick: function () { more = true; draw(); } }));
         if (jobs.length) list.appendChild(earlierBtn('btn quiet job-paper-btn job-earlier-all', 'Earlier: several days', catchUp));
       }
-      /* Due by dog, room or litter (the owner 1 Dec 2026: grooming, nails, deep clean and the other jobs done every few days
+      /* Due by dog, room or litter (grooming, nails, deep clean and the other jobs done every few days
          showed only after a scan, so 34 dogs meant 34 scans). On the whole-site screen: each such job some dog, room or litter
          still needs today, with how many (BLDDue.dueTargets, the same judgement as each one's own screen, dog groups included).
          A tap opens the list: the ones due start ticked. "Done: N" saves one plain record each (subject_id, area_id or
          litter_id) through the save line and the outbox, as a scanned Done does; never a whole-site save. */
-      var DUE_NOUN = { dog: ['dog', 'dogs'], area: ['room', 'rooms'], litter: ['litter', 'litters'] }, DUE_FIELD = { dog: 'subject_id', area: 'area_id', litter: 'litter_id' }, DUE_BATCH = 25;
+      var DUE_NOUN = { dog: [sp1, spN], area: ['room', 'rooms'], litter: [spG, spGs] }, DUE_FIELD = { dog: 'subject_id', area: 'area_id', litter: 'litter_id' }, DUE_BATCH = 25;
       function dueTargetsNow() {
         var on = (d.dogs || []).filter(function (x) { return !x.away && x.areaId; }), onIds = {}, rawArea = {}, pups = {}, pupHere = {}, labels = {};
         on.forEach(function (x) { onIds[x.id] = true; });
@@ -851,7 +851,7 @@
         });
         /* a current litter: a puppy of it on site, or no puppies recorded yet and its dam on site */
         var litters = ((v[4] && v[4].rows) || []).filter(function (l) { return l && l.id && (pupHere[l.id] || (!pups[l.id] && onIds[l.dam_subject_id])); }).map(function (l) {
-          labels['litter|' + l.id] = nameOf[l.dam_subject_id] ? 'Litter of ' + nameOf[l.dam_subject_id] : 'Litter';
+          labels['litter|' + l.id] = spCap(spG) + (nameOf[l.dam_subject_id] ? ' of ' + nameOf[l.dam_subject_id] : '');
           return { id: l.id, born: l.dob || l.born_on || '' };
         });
         return { targets: { dogs: dogs, areas: areas, litters: litters }, labels: labels };
@@ -871,7 +871,7 @@
         dueBox.textContent = '';
         var now = dueTargetsNow(), rows = dueRows(now);
         if (!rows.length) return;
-        dueBox.appendChild(h('h3', { text: 'Due by dog, room or litter' }));
+        dueBox.appendChild(h('h3', { text: 'Due by ' + sp1 + ', room or ' + spG }));
         rows.forEach(function (r) { dueBox.appendChild(dueCard(r, now.labels)); });
       }
       /* DUE_BATCH at a time as one list save; one at a time when this page's save code has no list save */
@@ -988,7 +988,7 @@
         s.value = value || '';
         return s;
       }
-      var dog = select('Dog', 'Dog (optional)', d.subjects.map(function (x) { return [x.id, x.label]; }), was.subject_id);
+      var rw = String(c.save && c.save.w ? c.save.w('n', 'dog') : 'dog').toLowerCase(), RW = rw.charAt(0).toUpperCase() + rw.slice(1), dog = select(RW, RW + ' (optional)', d.subjects.map(function (x) { return [x.id, x.label]; }), was.subject_id);
       var room = select('Room', 'Room (optional)', d.areas.map(function (x) { return [x.id, x.label]; }), was.area_id);
       var kind = kinds.length > 1 ? select('Kind', 'Kind', kinds.map(function (t) { return [t.id, t.label]; }), type.id) : null;
       if (kind) kind.firstChild.disabled = true;
@@ -997,7 +997,7 @@
       if (kind) kind.addEventListener('change', function () { var t = picked(); note.placeholder = t.note_label || 'What happened?'; note.setAttribute('aria-label', note.placeholder); heading.textContent = t.label || 'Problem'; rid = null; });
       var msg = h('p', { class: 'msg', role: 'status' }), rid = null, photoHost = h('div', { 'data-report-photo': '1' });
       note.addEventListener('input', function () { rid = null; photoHost.textContent = ''; });
-      /* after a report is saved, offer a photo or PDF of what happened (the owner 29 Nov 2026); optional, the report stands */
+      /* after a report is saved, offer a photo or PDF of what happened; optional, the report stands */
       function reportPhoto(r, t) {
         var P = window.BLDEvidencePhoto, ids = r.ids && r.ids.length ? r.ids : [r.id];
         photoHost.textContent = '';

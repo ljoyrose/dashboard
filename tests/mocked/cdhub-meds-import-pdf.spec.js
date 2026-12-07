@@ -51,7 +51,7 @@ test('a vet PDF with two dose lines gives 2 unticked rows with their raw lines; 
   const { sent, vendor } = await open(page, guard);
   const p = await panel(page);
   await pick(p, 'vet.pdf', VET('Patient: Dog A   Microchip 900000000000001'));
-  await expect(p.locator('[data-k="mip-cols"]')).toHaveText('PDF · 7 lines read · 2 possible doses found · dog: Dog A');
+  await expect(p.locator('[data-k="mip-cols"]')).toHaveText('PDF · 7 lines read · 2 possible doses found · animal: Dog A');
   expect(vendor.some((u) => /pdf\.min\.mjs$/.test(u))).toBe(true);
   expect(vendor.some((u) => /pdf\.worker\.min\.mjs$/.test(u))).toBe(true);
   const rows = p.locator('.mip-row');

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A room reading replaced by a correction still showed in its old slot and in the swapped-readings list | "Room temperatures drop a corrected reading from its slot and the swap list, and the later of two same-time rows wins" (tests/mocked/cdhub-temps-fold-corrected.spec.js) |

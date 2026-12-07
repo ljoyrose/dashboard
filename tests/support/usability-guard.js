@@ -10,7 +10,7 @@
 //         style for spacing"); one joined control (buttons with no side lines of their own) is fine
 //   wide  a control, label, picture or table that runs past its card or the screen (3 Dec 2026, the owner: "some are cut off
 //         as too wide"); one inside a box that scrolls sideways is fine, and a fixed bar is measured against the screen
-//   subject a detail, edit or record view (one with its own Back button) must show its subject's name in its largest
+//   subject a detail, edit or record view (its own Back, a "Back to X" in a detail header, or marked data-detail) must show its subject's name in its largest
 //         heading, marked data-subject (staff/lib/detail-head.js), at least as big and bold (600) as any other heading in
 //         the view; a header marked data-expect-photo (the subject has a main photo) must show it (4 Dec 2026, the owner:
 //         "name of dog is tiny", "Cooper page doesn't even have his photo"). On where asked ({subject: true})
@@ -210,12 +210,16 @@ function usabilityInPage(rootSel, opts) {
   }
   // subject (4 Dec 2026): a view with its own Back (a button or link reading just "Back") shows its subject as its largest heading
   if (opts && opts.subject) {
-    const backs = Array.from(root.querySelectorAll('button, a[href], [role="button"]')).filter((b) => /^back$/i.test((b.innerText || '').replace(/[\u2190<‹]/g, '').trim()) && shown(b));
-    if (backs.length) {
+    // a detail view: a plain "Back", a "Back to X" inside a detail header, or a part marked data-detail (a list page's own
+    // "Back to the list" is not one)
+    const word = (b) => (b.innerText || '').replace(/[\u2190<‹]/g, '').trim();
+    const backs = Array.from(root.querySelectorAll('button, a[href], [role="button"]')).filter((b) => shown(b) && (/^back$/i.test(word(b)) || (/^back to \S/i.test(word(b)) && b.closest('[data-subject-head]'))));
+    const details = Array.from(root.querySelectorAll('[data-detail]')).filter(shown);
+    if (backs.length || details.length) {
       const subj = Array.from(root.querySelectorAll('[data-subject]')).filter((e) => shown(e) && (e.innerText || '').trim());
       const heads = Array.from(root.querySelectorAll('h1, h2, h3, h4')).filter((h) => shown(h) && !h.matches('[data-subject]'));
       const px = (e) => parseFloat(getComputedStyle(e).fontSize) || 0, wt = (e) => parseInt(getComputedStyle(e).fontWeight, 10) || 400;
-      if (!subj.length) add('subject', backs[0], 'a view with Back and no subject heading');
+      if (!subj.length) add('subject', backs[0] || details[0], 'a view with Back and no subject heading');
       else {
         const s0 = subj[0], big = heads.filter((h) => px(h) > px(s0));
         if (big.length) add('subject', s0, 'smaller than ' + name(big[0]) + ' "' + text(big[0]) + '"');

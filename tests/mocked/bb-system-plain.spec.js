@@ -29,6 +29,6 @@ test('My system shows answers in plain words and a disabled Add and Amend on eve
   for (const what of ['section', 'check', 'answer']) {
     const add = root.locator(`[data-bb-sys-add^="${what}:"]`).first();
     await expect(add).toBeDisabled();
-    await expect(add.locator('xpath=..')).toContainText('Saving set-up is not switched on yet.');
+    await expect(add.locator('xpath=..')).toContainText(/Saving set-up is not switched on yet\.|Saving is not set up yet\./);
   }
 });

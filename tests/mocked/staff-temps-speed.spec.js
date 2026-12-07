@@ -128,6 +128,42 @@ test('Temps: a reading kept on the phone is sent as soon as the page is shown ag
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bld.outbox'))).toBeNull();
 });
 
+test('Temps: signal back while a send that will fail is under way sends the kept reading as soon as that send ends, not a minute later @regression', async ({ page, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/, /Failed to load resource/);
+  await page.clock.install({ time: new Date('2026-11-12T09:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-12T09:00:01Z'));   // no timer runs: the minute retry cannot send it
+  const sent = [], held = [], state = { mode: 'hold' };
+  await setup(page);
+  await page.route(SCRIPT, (route) => {
+    if (route.request().method() !== 'GET') {
+      const b = JSON.parse(route.request().postData());
+      if (b.request_id === 'req-kept-test-0003') {
+        if (state.mode === 'hold') { held.push(route); return; }   // the send under way, no answer yet
+        sent.push(b); return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'rdg-kept' } } });
+      }
+    }
+    return route.fallback();
+  });
+  await page.addInitScript(() => {
+    const body = { v: 1, request_id: 'req-kept-test-0003', table: 'area_reading', action: 'add', fields: { area_id: 'area-new', thermometer_id: 'thm-new', min_c: '12.0', max_c: '15.0', period_start: '2026-11-12T00:00:00+00:00' } };
+    localStorage.setItem('bld.outbox', JSON.stringify([{ id: body.request_id, body, at: '2026-11-12T08:59:00Z' }]));
+  });
+  await page.goto('cdhub/staff/#m/temperature');
+  await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);
+  await page.waitForLoadState('load');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => held.length).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));   // the signal is back while that send hangs
+  state.mode = 'ok';
+  await held[0].abort('internetdisconnected');                            // the send that began without signal fails
+  await expect.poll(() => sent.length, { timeout: 5000 }).toBe(1);
+  expect(sent[0].request_id).toBe('req-kept-test-0003');                  // the same request id: never saved twice
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('bld.outbox'))).toBeNull();
+});
+
 test('Temps: as the phone locks, a kept reading is handed to the browser to send, and stays kept until answered @live', async ({ page, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/, /Failed to load resource/);
   await page.clock.install({ time: new Date('2026-11-12T09:00:00Z') });
