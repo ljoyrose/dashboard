@@ -153,10 +153,12 @@
     var p = RUN.plan, esc = v.esc; if (!p) return '';
     var E = root.BLDImportEngine, n = E.counts(p), bad = p.rows.filter(function (x) { return x.state === 'bad' || x.state === 'blank'; });
     var stop = p.error || p.off, go = !stop && n.ready && !p.done;
+    var old = p.rows.filter(function (x) { return x.state === 'ready' && x.fields && x.fields.confirm_unusual === 'yes'; }).length;
     return '<p data-imp-counts><b>' + esc(label(p.key).replace(/ \(.*\)$/, '')) + '</b>: <span data-n="ready"><b>' + n.ready + '</b> ready</span> · <span data-n="have"><b>' + n.have + '</b> already on file</span> · <span data-n="bad"><b>' + (n.bad + n.blank) + '</b> with a problem</span>'
       + (n.held ? ' · <span data-n="held"><b>' + n.held + '</b> held</span>' : '') + '</p>'
       + (stop ? '<p class="pill w" data-imp-stop>' + esc(stop) + '</p>' : '')
       + (p.note && !stop ? '<p data-imp-note>' + esc(p.note) + '</p>' : '')
+      + (old && !stop ? '<p data-imp-old>' + (old === 1 ? '1 row is' : old + ' rows are') + ' dated more than 7 days ago; saving confirms ' + (old === 1 ? 'it' : 'them') + '</p>' : '')
       + (bad.length ? '<ul data-imp-bad>' + bad.slice(0, 50).map(function (x) { return '<li>Row ' + x.line + ': ' + esc(x.why) + '</li>'; }).join('') + (bad.length > 50 ? '<li>and ' + (bad.length - 50) + ' more</li>' : '') + '</ul>' : '')
       + '<p>' + (go ? '<button type="button" class="btn primary" data-imp-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')
       + '<button type="button" class="btn" data-imp-cancel>' + (RUN.busy ? 'Stop' : 'Cancel') + '</button></p>';

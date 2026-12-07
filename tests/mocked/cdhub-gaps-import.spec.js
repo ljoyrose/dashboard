@@ -311,12 +311,20 @@ test('Import & export, Import a file: a job template fills its job in, and a roo
   await tablesOn(page, { check_log: true });
   await page.locator('[data-imp-job]').selectOption('j2');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-imp-job-dl]').click()]);
-  const text = require('fs').readFileSync(await dl.path(), 'utf8') + `Room 1,,ok,${day(3)},\r\n`;
-  await importFile(page, '', 'job.csv', text);
+  const text = require('fs').readFileSync(await dl.path(), 'utf8');
+  await importFile(page, '', 'job.csv', text + `Room 1,,ok,${day(3)},\r\n`);
   await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-old]')).toHaveCount(0);
+  await importFile(page, '', 'job.csv', text + `Room 1,,ok,${day(3)},\r\nRoom 1,,ok,${day(10)},\r\nRoom 1,,ok,${day(12)},\r\n`);
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('3');
+  await expect(page.locator('[data-imp-old]')).toHaveText('2 rows are dated more than 7 days ago; saving confirms them');
   await page.locator('[data-imp-go]').click();
-  await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 1, not saved 0.');
-  expect(sent(bodies)[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'j2', area_id: 'area-1', outcome: 'ok', happened_at: `${day(3)}T12:00:00Z`, how_recorded: 'import' } });
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 3, not saved 0.');
+  const out = sent(bodies);
+  expect(out[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'j2', area_id: 'area-1', outcome: 'ok', happened_at: `${day(3)}T12:00:00Z`, how_recorded: 'import' } });
+  expect(out[0].fields.confirm_unusual).toBeUndefined();
+  expect(out[1].fields).toMatchObject({ happened_at: `${day(10)}T12:00:00Z`, confirm_unusual: 'yes' });
+  expect(out[2].fields).toMatchObject({ happened_at: `${day(12)}T12:00:00Z`, confirm_unusual: 'yes' });
 });
 
 test('Import & export, Import a file: people are sent to wait for approval, and the check says how many', async ({ page, guard }) => {
