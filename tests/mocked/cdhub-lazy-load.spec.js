@@ -124,6 +124,8 @@ test.describe('CD Hub lazy load', () => {
       await page.locator('input[name="ypType"][value="check:health_check_all"]').check();
       await page.locator('#ypPrint').click();
       await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
+      // the page-wide table tidy-up marks each table one frame after it appears: compare the settled print
+      await expect(page.locator('#ypReport table:not([data-tidy])')).toHaveCount(0);
       return { ...before, report: await page.locator('#ypReport').innerHTML() };
     };
     await page.goto('cdhub/#/yearly');   // cold: no view before it
