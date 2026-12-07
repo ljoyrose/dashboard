@@ -365,10 +365,33 @@ function inspectSinkRead_(req, who, now, photoCheck) {   // photoCheck: a readin
   } catch (e) {
     throw err_('LOG_FAILED', 'This could not be shown just now, because the visit could not be recorded. Try again.');
   }
-  return {
+  var out = {
     table: key, fields: fields, rows: rows, count: rows.length, truncated: truncated, redacted: redacted,
     scope: 'the dogs on this link', ends: who.ends || '', as_of: londonIso_(now)
   };
+  var w = photoCheck ? null : inspectWords_(tenant, dogs);
+  if (w) out.words = w;
+  return out;
+}
+
+/* INSPECT WORDS (7 Dec 2026): the animal words for an inspector link, only when every animal shared on it has the same
+   species and that species has a row in BLD-species. Mixed, none shared, or no row: null, and the reply has no words key.
+   Never the site's words. Same letters and columns as the staff words (Read.gs WORDS_COLS_). Never throws. */
+function inspectWords_(tenant, dogs) {
+  try {
+    var ids = Object.keys(dogs), sp = store_lookups_({ lookups: [WORDS_SPECIES_LK_] }, tenant || '', null).species_of || {}, one = '';
+    if (!ids.length) return null;
+    for (var i = 0; i < ids.length; i++) {
+      var v = sp[ids[i]], k = typeof v === 'string' ? v.trim().toLowerCase() : '';
+      if (!k || (one && k !== one)) return null;
+      one = k;
+    }
+    var row = dogcardRows_(SPECIES_FILE_).filter(function (r) { return [r.id, r.code, r.common_name].some(function (x) { return String(x || '').trim().toLowerCase() === one; }); })[0];
+    if (!row) return null;
+    var out = {}, any = false;
+    Object.keys(WORDS_COLS_).forEach(function (c) { var t = String(row[WORDS_COLS_[c]] || '').trim(); if (t) { out[c] = t; any = true; } });
+    return any ? out : null;
+  } catch (e) { return null; }
 }
 
 /** The end of London day `ymd` as a London time with its offset, e.g. 2026-11-19T23:59:59Z. */
