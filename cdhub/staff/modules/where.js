@@ -17,7 +17,7 @@ StaffPage.register({ id: 'where', title: 'Where', icon: StaffPage.ctx.icons.dogs
 function findDog(host, c) {
   var cards = host.querySelector('.bs-cards');
   if (!cards || !cards.querySelector('[data-dog]')) return;   // no dogs: nothing to find
-  var find = 'Find a ' + String(c.save.w('n', 'dog')).toLowerCase();
+  var one = String(c.save && c.save.w ? c.save.w('n', 'dog') : 'dog').toLowerCase(), find = 'Find a ' + one;
   var input = c.h('input', { class: 'inp', type: 'search', id: 'where-find', 'aria-label': find, placeholder: find,
     autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', style: 'font-size:16px;min-height:48px;width:100%' });
   var clearBtn = c.h('button', { class: 'btn quiet', type: 'button', 'data-where-clear': '1', text: 'Clear', hidden: true, style: 'display:none' });
@@ -32,7 +32,7 @@ function findDog(host, c) {
     var awayH = cards.querySelector('.bs-away-h');
     if (awayH) awayH.hidden = !!q && !cards.querySelector('.bs-away[data-dog]:not([hidden])');
     none.hidden = !q || shown > 0;
-    none.textContent = q && !shown ? "No dog called '" + raw.trim() + "'" : '';
+    none.textContent = q && !shown ? 'No ' + one + " called '" + raw.trim() + "'" : '';
     clearBtn.hidden = !q; clearBtn.style.display = q ? '' : 'none';   // .btn sets display, so hidden alone would not hide it
     var rest = host.querySelector('.bs-sticky'); if (rest) rest.hidden = !!q;
   }
@@ -49,10 +49,8 @@ function sleepingRooms(areas, cap, today) {
   return areas.filter(function (a) { return has[a.id]; });
 }
 
-/* Find an area. Pick a room: it lists the dogs in it today, each with chip and
-   size, and checks the room's floor area against the owner's space rules by the one shared helper (staff/lib/capacity.js
-   spaceNeed, also on the print "Areas and dogs"): OK, Over, or Not known with the reason. Nothing is guessed or saved.
-   The lists it needs (chips, weights, owner rules, flap settings, litters) are read only when a room is picked. */
+/* Find an area: who is in the room today (chip, size) and its floor area against the space rules (capacity.js
+   spaceNeed, as the print): OK, Over, or Not known. Its lists are read only when a room is picked. */
 function findArea(host, c, d) {
   var areas = (d.areas || []).filter(function (a) { return a.dogs !== false && !/^ZZ_/.test(a.label || ''); });
   if (!areas.length || typeof BLDCapacity === 'undefined' || !BLDCapacity.spaceNeed) return;
@@ -81,7 +79,7 @@ function findArea(host, c, d) {
   });
 }
 function areaCard(c, d, id, x) {
-  var one = String(c.save.w('n', 'dog')).toLowerCase(), many = String(c.save.w('p', one + 's')).toLowerCase();
+  var W = c.save && c.save.w ? c.save.w : function (k, d) { return d; }, one = String(W('n', 'dog')).toLowerCase(), many = String(W('p', one + 's')).toLowerCase();
   var day = c.today(), raw = d.raw || {}, row = (raw.area || []).filter(function (a) { return a.id === id; })[0] || {};
   var area = (d.areas || []).filter(function (a) { return a.id === id; })[0] || { label: row.code || id };
   var subj = {}; (raw.subject || []).forEach(function (s) { subj[s.id] = s; });
