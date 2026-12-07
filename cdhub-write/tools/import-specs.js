@@ -67,10 +67,10 @@ if (require.main === module) {
   if (process.argv.includes('--check')) {
     const have = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
     if (have !== want) { console.error('cdhub/import-specs.json is out of date: run node cdhub-write/tools/import-specs.js'); process.exit(1); }
-    console.log('cdhub/import-specs.json matches Specs.gs');
+    process.stdout.write('cdhub/import-specs.json matches Specs.gs\n');
   } else {
     fs.writeFileSync(OUT, want);
-    console.log('wrote cdhub/import-specs.json (' + Object.keys(JSON.parse(want).tables).length + ' tables, ' + want.length + ' bytes)');
+    process.stdout.write('wrote cdhub/import-specs.json (' + Object.keys(JSON.parse(want).tables).length + ' tables, ' + want.length + ' bytes)\n');
   }
 }
 module.exports = { build, text, OUT };
