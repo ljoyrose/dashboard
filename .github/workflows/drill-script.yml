@@ -23,6 +23,10 @@ on:
         description: 'Empty on the first run; afterwards the test deployment id from the decrypted reply. Hidden from the log.'
         type: string
         default: ''
+      advanced_drive:
+        description: 'TEST copy only: add the Drive advanced service to its manifest (change search probe). Never live.'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -63,6 +67,7 @@ jobs:
           DRILL_REPLY_KEY: ${{ inputs.reply_key }}
           DRILL_SCRIPT_ID: ${{ inputs.drill_script_id }}
           DRILL_DEPLOYMENT_ID: ${{ inputs.drill_deployment_id }}
+          DRILL_ADVANCED_DRIVE: ${{ inputs.advanced_drive }}
         run: |
           set -o pipefail
           node tools/script-publish/drill.mjs | tee -a "$GITHUB_STEP_SUMMARY"
