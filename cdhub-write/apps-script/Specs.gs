@@ -1561,6 +1561,8 @@ var TABLES = {
   // ---------------------------------------------------------------- occupancy_out
   // A dog taken out of its room (staff page, 8 Nov 2026). A second way in to BLD-occupancy.csv: the same file and
   // columns, area_id blank, moved_in = today. Every one waits for the owner, because a dog recorded as gone stops being asked about.
+  // 7 Dec 2026 (owner: moves off site importable): moved_in may be sent, the day it left (an import of past moves); blank
+  // is today, as before. Never in the future, never before the dog's latest move on file.
   occupancy_out: {
     key: 'occupancy_out',
     file: 'BLD-occupancy.csv',
@@ -1576,16 +1578,19 @@ var TABLES = {
     input: {
       subject_id:          { type: 'ref', lookup: 'subject', required: true },
       off_site_kind:       { type: 'enum', values: ['temporary', 'sold', 'owned_by_family', 'deceased'], required: true },
-      classification_note: { type: 'text' }
+      classification_note: { type: 'text' },
+      moved_in:            { type: 'date' }
     },
     dupKey: ['subject_id', 'off_site_kind'], dupTimeCol: null, dupDayCol: 'moved_in',
-    stamp: function (row, ctx) { row.moved_in = ctx.today; },
+    stamp: function (row, ctx) { if (!row.moved_in) row.moved_in = ctx.today; },
     checkRow: function () {},
-    checkAgainst: function (clean, records, errors) {
-      if (errors.subject_id) return;
-      if (permanentlyGone_(occupancyLatest_(records, clean.subject_id))) {
-        errors.subject_id = 'This dog is already recorded as no longer on site.';
-      }
+    checkAgainst: function (clean, records, errors, ctx) {
+      if (errors.subject_id || errors.moved_in) return;
+      var today = String((ctx && ctx.today) || ''), latest = occupancyLatest_(records, clean.subject_id);
+      if (clean.moved_in && today && clean.moved_in > today) { errors.moved_in = 'That date is in the future.'; return; }
+      if (permanentlyGone_(latest)) { errors.subject_id = 'This dog is already recorded as no longer on site.'; return; }
+      var lastIn = latest ? String(latest.moved_in || '').slice(0, 10) : '';
+      if (clean.moved_in && lastIn && clean.moved_in < lastIn) errors.moved_in = 'That is before this dog\'s latest move on file (' + lastIn + ').';
     }
   },
 
