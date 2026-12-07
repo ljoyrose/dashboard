@@ -210,3 +210,26 @@ test('people with the switch off: nothing will be saved, and no approval note', 
   assert.equal(p.note, undefined);
   assert.equal(p.rows[0].state, 'held');
 });
+
+test('a per-job template: the job id rides in line 1, only the asked columns, and the check fills the job in', () => {
+  const o = { title: 'Job: Test job', fixed: { check_type_id: 'TEST-ct-1' }, drop: ['subject_id', 'litter_id', 'item_id', 'item', 'amount', 'covered_ids', 'exceptions', 'time_given', 'note_for_id', 'photo'], file: 'import-job-test-job.csv' };
+  const t = E.template(S, 'check_log', o);
+  assert.equal(t.file, 'import-job-test-job.csv');
+  const rows = E.csvRows(t.text);
+  assert.match(rows[0].join(','), /^Job: Test job: one row per record\..*\[fixed: check_type_id=TEST-ct-1\]$/);
+  assert.deepEqual(rows[1], ['area', 'area_id', 'outcome', 'happened_at', 'note']);
+  const p = E.check(S, 'check_log', t.text + 'Test room,,ok,17/11/2026,\r\n', CTX);
+  assert.deepEqual(p.fixed, { check_type_id: 'TEST-ct-1' });
+  assert.equal(p.rows[0].state, 'ready', p.rows[0].why);
+  assert.equal(p.rows[0].fields.check_type_id, 'TEST-ct-1');
+  assert.equal(p.rows[0].fields.area_id, 'TEST-area-1');
+});
+
+test('a fixed id is still checked, and a bad marker is ignored', () => {
+  const t = E.template(S, 'check_log', { fixed: { check_type_id: 'TEST-ct-9' }, drop: [] });
+  const h = E.headings(S.tables.check_log, { fixed: { check_type_id: 'TEST-ct-9' } });
+  const p = E.check(S, 'check_log', t.text + h.map((c) => (c === 'outcome' ? 'ok' : c === 'happened_at' ? '2026-11-17' : '')).join(',') + '\r\n', CTX);
+  assert.equal(p.rows[0].why, 'check_type not found: TEST-ct-9');
+  const q = E.check(S, 'check_log', '"x [fixed: check_type_id==bad; note=TEST]"\r\n' + E.headings(S.tables.check_log).join(',') + '\r\n', CTX);
+  assert.equal(q.fixed, undefined);
+});

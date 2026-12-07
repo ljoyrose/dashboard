@@ -69,32 +69,37 @@
   function empty(r) { return !r.some(function (c) { return String(c).trim(); }); }
 
   /** The fields a template offers, in the script's order: [{name, def, nameCol}] (nameCol: the name beside a ref id). */
-  function fields(t) {
-    return Object.keys(t.input).filter(function (n) { return !NOT_COLS[n] && !(n === 'how_recorded' && auto(t)); }).map(function (n) {
+  /** o (optional): {fixed: {field: id}} set for every row, {drop: [field]} not asked; neither is a column. */
+  function fields(t, o) {
+    var off = {}; o = o || {};
+    (o.drop || []).concat(Object.keys(o.fixed || {})).forEach(function (n) { off[n] = 1; });
+    return Object.keys(t.input).filter(function (n) { return !NOT_COLS[n] && !off[n] && !(n === 'how_recorded' && auto(t)); }).map(function (n) {
       var d = t.input[n], nm = d.type === 'ref' && /_id$/.test(n) ? n.replace(/_id$/, '') : '';
       return { name: n, def: d, nameCol: nm && !t.input[nm] ? nm : '' };   // no name column when a field has that name
     });
   }
   /** how_recorded is filled in as 'import' when the table allows it, so it is not a column to fill. */
   function auto(t) { var h = t.input.how_recorded; return !!(h && h.values && h.values.indexOf('import') >= 0); }
-  function headings(t) {
+  function headings(t, o) {
     var h = [];
-    fields(t).forEach(function (f) { if (f.nameCol) h.push(f.nameCol); h.push(f.name); });
+    fields(t, o).forEach(function (f) { if (f.nameCol) h.push(f.nameCol); h.push(f.name); });
     return h;
   }
 
   /** {name, file, text} or null: why the table cannot be imported is check()'s job, the template is always offered. */
-  function template(spec, key) {
+  /** o: as fields(), plus {title, file}. Fixed ids ride in the rule line as [fixed: field=id], so the file says what it is for. */
+  function template(spec, key, o) {
     var t = spec && spec.tables && spec.tables[key]; if (!t || classOf(key) === 'NEVER') return null;
-    var need = [], allowed = [];
-    fields(t).forEach(function (f) {
+    var need = [], allowed = [], fixed = (o && o.fixed) || {};
+    fields(t, o).forEach(function (f) {
       if (f.def.required) need.push(f.nameCol ? f.nameCol + ' or ' + f.name : f.name);
       if (f.def.type === 'enum') allowed.push(f.name + ': ' + f.def.values.join(' / '));
       else if (WORD[f.def.type]) allowed.push(f.name + ': ' + WORD[f.def.type]);
     });
-    var rule = key + ': one row per record. Needed: ' + (need.join(', ') || 'nothing') + '; ' + DATES + '.' +
-      (allowed.length ? ' Allowed: ' + allowed.join('; ') + '.' : '') + ' Ids win over names.';
-    return { name: key, file: 'import-' + key.replace(/_/g, '-') + '.csv', text: q(rule) + '\r\n' + headings(t).join(',') + '\r\n' };
+    var rule = ((o && o.title) || key) + ': one row per record. Needed: ' + (need.join(', ') || 'nothing') + '; ' + DATES + '.' +
+      (allowed.length ? ' Allowed: ' + allowed.join('; ') + '.' : '') + ' Ids win over names.' +
+      (Object.keys(fixed).length ? ' [fixed: ' + Object.keys(fixed).map(function (k) { return k + '=' + fixed[k]; }).join('; ') + ']' : '');
+    return { name: (o && o.title) || key, file: (o && o.file) || 'import-' + key.replace(/_/g, '-') + '.csv', text: q(rule) + '\r\n' + headings(t, o).join(',') + '\r\n' };
   }
 
   /** One cell by the script's type rules: {v} the value to send, or {why}. */
@@ -140,7 +145,12 @@
       if (hits >= Math.min(2, want.length)) { h = i; names.forEach(function (n, k) { if (n && cols[n] == null) cols[n] = k; }); }
     }
     if (h < 0) return { key: key, rows: [], error: 'The heading row was not found. Download the ' + key + ' template and fill that in.' };
-    var data = rows.slice(h + 1), out = { key: key, rows: [] };
+    var data = rows.slice(h + 1), out = { key: key, rows: [] }, fixed = {};
+    rows.slice(0, h).forEach(function (r) {   // [fixed: field=id; ...] from a per-job template's rule line
+      var m = /\[fixed: ([^\]]*)\]/.exec(r.join(',')); if (!m) return;
+      m[1].split(';').forEach(function (p) { var kv = p.split('='), k = low(kv[0]), v = String(kv[1] || '').trim(); if (t.input[k] && t.input[k].type === 'ref' && ID_RE.test(v)) fixed[k] = v; });
+    });
+    if (Object.keys(fixed).length) out.fixed = fixed;
     if (data.length > MAX_ROWS) return { key: key, rows: [], error: 'Too many rows (' + MAX_ROWS + ' at most in one file): split the file.' };
     var queued = classOf(key) === 'IMPORT_PENDING';
     if (t.pending && !queued) out.error = 'These records wait for approval: they are not imported here. Nothing was saved.';
@@ -149,7 +159,7 @@
     if (dupOn) (ctx.existing || []).forEach(function (r) { have[dupOf(t, r)] = 1; });
     var fs = fields(t), today = ctx.today || new Date().toISOString().slice(0, 10), find = ctx.find || {};
     data.forEach(function (r, n) {
-      var get = function (c) { return cols[c] == null ? '' : String(r[cols[c]] == null ? '' : r[cols[c]]).trim(); };
+      var get = function (c) { return fixed[c] && cols[c] == null ? fixed[c] : cols[c] == null ? '' : String(r[cols[c]] == null ? '' : r[cols[c]]).trim(); };
       if (empty(r)) return;   // an empty line is not a record
       var x = { line: h + 2 + n, state: 'bad', why: '', fields: {} };
       out.rows.push(x);
@@ -210,5 +220,5 @@
     return CLASS.IMPORT.concat(CLASS.IMPORT_PENDING).filter(function (k) { return !!(spec && spec.tables && spec.tables[k]); });
   }
 
-  return { template: template, check: check, counts: counts, kinds: kinds, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
+  return { fields: fields, template: template, check: check, counts: counts, kinds: kinds, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
 }));
