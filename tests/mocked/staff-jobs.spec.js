@@ -999,3 +999,36 @@ test('no signal at Done: the job is kept on the phone and sent by itself once th
   await page.waitForTimeout(500);
   expect(sent.slice(tries).filter((b) => !b.noSignal)).toHaveLength(1);
 });
+
+// Owner 8 Dec 2026 (phone, live): on "Health check: all dogs" and "Exercise and play: all dogs" the bottom-row buttons
+// ran together as text ("DogsCheck one dog…Problem/Note?"), "+ Earlier" sat higher, and the hover box did not fit "Dogs".
+for (const width of [390, 1200]) {
+  test(`job card bottom-row buttons at ${width}px: outlined, 8px or more apart, never overlapping, level on each row @regression @live`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const extra = [['health_check_all', 'Health check: all dogs'], ['exercise_all', 'Exercise and play: all dogs']]
+      .map(([k, l]) => J(k, l, 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' }));
+    await setup(page, { check_type: TYPES.concat(extra) });
+    await page.goto('cdhub/staff/#s/SITETAG2');
+    for (const key of ['health_check_all', 'exercise_all']) {
+      const card = page.locator(`[data-job="${key}"]`);
+      await expect(card.locator(':scope > .job-prob')).toHaveCount(key === 'health_check_all' ? 4 : 3);   // Dogs, (Check one dog…), Problem/Note?, Earlier
+      const g = await card.evaluate((c) => [...c.querySelectorAll(':scope > .job-prob')].map((b) => {
+        const r = b.getBoundingClientRect(), s = getComputedStyle(b);
+        return { l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height, border: parseFloat(s.borderTopWidth), pad: parseFloat(s.paddingLeft), text: b.textContent.trim() };
+      }));
+      for (const b of g) {
+        expect(b.h, b.text).toBeGreaterThanOrEqual(44);
+        expect(b.border, b.text + ' looks like a button').toBeGreaterThan(0);
+        expect(b.pad, b.text + ' hover box fits round the words').toBeGreaterThanOrEqual(8);
+      }
+      for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+        const a = g[i], b = g[j], sameRow = a.t < b.b && b.t < a.b;
+        if (!sameRow) continue;
+        expect(Math.abs(a.t - b.t), `${a.text} and ${b.text} level`).toBeLessThan(2);
+        const gap = a.r <= b.l ? b.l - a.r : a.l - b.r;
+        expect(gap, `${a.text} | ${b.text}`).toBeGreaterThanOrEqual(8);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  });
+}

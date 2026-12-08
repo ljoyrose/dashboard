@@ -43,7 +43,8 @@ textarea.inp{padding:10px 14px}
 
 .job{border-left:3px solid var(--line)}.job.s-late{border-left-color:var(--bad)}.job.s-today,.job.s-never{border-left-color:var(--warn)}.job.s-ok{border-left-color:var(--good)}
 .job-head{display:flex;align-items:center;gap:10px}.job-txt{flex:1;min-width:0}
-.job-prob{border:0;background:transparent;color:var(--muted);font-weight:600;font-size:var(--fs-small);min-height:44px;padding:0}
+/* job bottom-row buttons: outlined, 8px apart (8 Dec 2026) */
+.job-prob{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin:8px 8px 0 0;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:var(--muted);font-weight:600;font-size:var(--fs-small);min-height:44px;padding:0 12px;cursor:pointer}
 .job-dogs{margin-top:8px}.job-dog{display:flex;align-items:center;gap:10px;min-height:44px}.job-dog input{width:22px;height:22px;flex:none}
 .job-btns{display:flex;gap:8px;flex-wrap:wrap}.job-move{margin-top:14px}
 /* site list: jobs done every few days, by dog, room or litter (1 Dec 2026) */
@@ -62,9 +63,8 @@ textarea.inp{padding:10px 14px}
 .job-ticks-done{margin-top:8px;width:100%}
 .done-line{flex-wrap:wrap}.done-note{flex-basis:100%;padding-left:26px;color:var(--ink);font-weight:400}
 .done-note{white-space:pre-line}
-.job-paper-btn{margin-left:16px}
 .job-paper:not([hidden]){display:flex;gap:8px;margin-bottom:8px}
-.job-paper-btn{display:inline-flex;align-items:center;gap:4px}.job-paper-btn .ic-plus{width:16px;height:16px}
+.job-paper-btn .ic-plus{width:16px;height:16px}
 .job-earlier-all{margin-top:12px}.job-grid{margin-top:8px}
 .job-paper [hidden]{display:none}
 /* room scan: who is in the room now (the owner 18 Nov 2026); each name opens that dog's jobs */
