@@ -5,11 +5,9 @@
    "-- dog photos:"
   ],
   "cdhub-write/apps-script/ApprovePage.html": [
-   "A link an inspector opens with no login. It shows only the dogs and fields you tick, never scores, and it cannot save anything. It ends by itself after its last day, or when you press Stop.",
    "Dog",
    "Dogs",
-   "Litters",
-   "Where the dogs are"
+   "Litters"
   ],
   "cdhub-write/apps-script/Dogcard.gs": [
    "Choose a different dog.",
@@ -323,9 +321,6 @@
   ]
  },
  "device": {
-  "cdhub-write/apps-script/ApprovePage.html": [
-   "Type it on the phone or the hub. The name tag (sc-...) is not the code. It cannot be shown again."
-  ],
   "cdhub-write/apps-script/Sink.gs": [
    "A whole-site tap has no form. Record it on its own to answer the questions.",
    "A whole-site tap only applies to staff checks.",
