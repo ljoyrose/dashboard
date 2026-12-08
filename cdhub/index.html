@@ -98,6 +98,7 @@ html.dash-locked header .backhome{color:var(--ink);border-color:var(--press)}
 @media (max-width:544px){ .wrap{padding-bottom:170px} }
 h2{font-size:var(--fs-head);margin:24px 0 4px;line-height:1.3}
 h3{font-size:var(--fs-head);margin:24px 0 12px;display:flex;align-items:center;gap:8px}
+@media screen{:is(h2,h3):has(+:is(.card,.mcard,.mecards,.grid),+.help+:is(.card,.mcard,.mecards,.grid)){margin-bottom:var(--house-section-gap)}}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px;max-width:74ch}
 .mut{color:var(--muted);font-size:var(--fs-small)}
 .acting{color:var(--frame-ink);background:var(--frame);font-size:var(--fs-small);padding:2px 16px 4px}.acting [data-acting-who]{font-weight:600}.acting-note:not(:empty){display:inline-block;margin-left:4px}
@@ -113,7 +114,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .hlist li[data-slot="0"]{box-shadow:inset 3px 0 0 var(--ljr-0)}.hlist li[data-slot="1"]{box-shadow:inset 3px 0 0 var(--ljr-1)}.hlist li[data-slot="2"]{box-shadow:inset 3px 0 0 var(--ljr-2)}.hlist li[data-slot="3"]{box-shadow:inset 3px 0 0 var(--ljr-3)}.hlist li[data-slot="4"]{box-shadow:inset 3px 0 0 var(--ljr-4)}.hlist li[data-slot="5"]{box-shadow:inset 3px 0 0 var(--ljr-5)}.hlist li[data-slot="6"]{box-shadow:inset 3px 0 0 var(--ljr-6)}.hlist li[data-slot="7"]{box-shadow:inset 3px 0 0 var(--ljr-7)}.hlist li[data-slot="8"]{box-shadow:inset 3px 0 0 var(--ljr-8)}
 .card.dash{border-style:dashed}
 .card h4,.card .hx4{margin:0 0 12px;font-size:var(--fs-head);font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;letter-spacing:0;line-height:1.4}
-.card p{margin:0 0 8px;font-size:var(--fs-body)}.card p:last-child{margin-bottom:0}
+.card p{margin:0 0 8px;font-size:var(--fs-body)}.card p:last-child,.card p:empty{margin-bottom:0}.card .hm-go{margin-top:12px}
 .card.acc2>:is(h4,.hx4):first-child::before,.card.acc5>:is(h4,.hx4):first-child::before{content:"";width:10px;height:10px;border-radius:50%;flex:none;border:1px solid var(--ljr-2);background:var(--ljr-2-tint)}
 .card.acc5>:is(h4,.hx4):first-child::before{border-color:var(--ljr-5);background:var(--ljr-5-tint)}
 .card .card{box-shadow:none}
@@ -121,9 +122,9 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
  font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);
  min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;box-sizing:border-box;line-height:1.2}
 .filt input,.sbox input,.tmp input,#rdate,.frow input{font-weight:400;cursor:text}
-/* 17 Nov 2026: Compliance's "What was true on" and "Add a rule" rows were bare browser boxes (24-30px), not house controls */
-.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;min-width:0}.frow select{padding:0 10px;max-width:100%;min-width:0}
-.radd{max-width:100%}   /* the "add a dog" list on The round: a long name never makes a 360px phone scroll sideways (20 Nov 2026) */
+/* 17 Nov 2026: Compliance's date and Add a rule rows were bare browser boxes, not house controls */
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;min-width:0}:is(.card,.mcard,details)>.frow:not(:has(~ :not(:empty))){margin-bottom:0}.frow select{padding:0 10px;max-width:100%;min-width:0}
+.radd{max-width:100%}   /* The round's "add a dog" list: a long name never scrolls a 360px phone sideways (20 Nov 2026) */
 .filt select,.fpanel select,.sortsel{padding:0 10px}
 .btn[disabled],#main button[disabled]{cursor:not-allowed;opacity:.6}
 @media (hover:hover){.filt select:hover, .fpanel select:hover, .frow select:hover {background:var(--hov);}
@@ -172,7 +173,7 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .infonote{display:block;margin:4px 0 8px;font-size:var(--fs-small);font-weight:400;color:var(--muted);max-width:74ch;white-space:normal}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 8px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;text-align:left;font:inherit;color:var(--ink);min-width:0}
-.countline{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 10px;align-items:center}
+.countline{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
 .countline button{min-height:36px;padding:0 10px;border:1px solid var(--press);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
 .countline button b{font-weight:600;margin-right:4px}
 .countline button[aria-pressed="true"]{border-color:var(--ljr-6)}
@@ -198,7 +199,7 @@ table[data-tidy] td{vertical-align:middle}
 .scroll table[data-tidy] td.tlong{min-width:22ch;max-width:44ch}
 .scroll table[data-tidy] td.tact{white-space:nowrap;position:sticky;right:0;background:var(--card);box-shadow:-8px 0 8px -8px var(--line)}
 table[data-tidy] td.tact>:is(button,select,input,a){vertical-align:middle;margin:2px 4px 2px 0}
-/* Sentence case (house rule 1): a column name starts with a capital, as every other heading does (17 Nov 2026) */
+/* Sentence case (house rule 1, 17 Nov 2026) */
 table[data-tidy] th::first-letter{text-transform:uppercase}
 @media (max-width:600px){
  table.tstack,table.tstack tbody,table.tstack tr,table.tstack td{display:block;width:auto}
@@ -261,8 +262,8 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 #sopcard .sopgrp{margin:0 0 12px}#sopcard .sopgrp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;margin:0 0 8px;border:1px solid var(--press);border-radius:var(--radius);font-weight:600;--house-lbar-out:1px}
 #sopcard .sopgrp>summary::-webkit-details-marker{display:none}@media(max-width:767px){#sopcard .sopgrp>summary{height:var(--house-btn-phone)}}#sopcard .sopgrp>summary .n{font-weight:400;color:var(--muted)}
 #sopcard .sopgrp .mrow{margin-left:12px}
-.compfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px}.compfold>summary::-webkit-details-marker{display:none}
-/* the record checks that pass, folded under Details at the end of Data checks (4 Dec 2026): a house fold line. Screen only. */
+.compfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px}.compfold[open]>summary{margin-bottom:12px}.compfold>summary::-webkit-details-marker{display:none}
+/* passing record checks, folded under Details (4 Dec 2026). Screen only. */
 @media screen{details.ck-more{margin:8px 0 0}details.ck-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);color:var(--ink)}details.ck-more>summary::-webkit-details-marker{display:none}}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
@@ -303,7 +304,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .sopsec>summary{min-height:44px;display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
 .sopsec>summary .n{color:var(--muted);font-weight:400;font-size:var(--fs-small)}
 .atype-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,148px),1fr));gap:8px;margin:0;padding:0;list-style:none}
-/* a key, not buttons (the owner 29 Nov 2026: "when I press nothing happens"): no border, no tap size, so nothing looks pressable */
+/* a key, not buttons (the owner 29 Nov 2026): no border, no tap size, so nothing looks pressable */
 .atype{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 0;background:transparent;cursor:default}
 .atype .ti{width:22px;height:22px;color:var(--ink)}
 .atype-lab{font-size:var(--fs-small);font-weight:600;overflow-wrap:anywhere;line-height:1.3}
@@ -392,7 +393,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .gph{display:block;width:88px;height:auto;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:var(--line)}
 .gph img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 .gph img.off{visibility:hidden}
-/* × remove and ✎ edit on the photo itself (the owner 17 Nov 2026: "still not got a x to remove a bad image") */
+/* × remove and ✎ edit on the photo itself (the owner 17 Nov 2026) */
 .gph{position:relative}
 .gx,.ged{all:unset}
 #main .gph .gx,#main .gph .ged{box-sizing:border-box;position:absolute;top:4px;width:24px;height:24px;min-width:24px;min-height:24px;max-width:24px;max-height:24px;padding:0;border-radius:999px;display:flex;align-items:center;justify-content:center;
@@ -473,7 +474,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
    beside it; the chip's words wrap inside it. Its tap stays 44px on a phone. Screen only. */
 @media screen{.drow>.dchip:first-child{flex:1 1 9em;min-width:0;white-space:normal;text-align:left;flex-wrap:wrap}}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}
-.lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
+.lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
 .lbtrack{display:flex;gap:4px;width:100%}.lbseg{min-width:0;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);padding:0 8px;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
 .lbseg.lb-b{background:var(--ljr-7-tint);border-color:var(--ljr-7)}.lbseg.lb-r{background:var(--ljr-3-tint);border-color:var(--ljr-3)}.lbseg.lb-s{background:var(--ljr-6-tint);border-color:var(--ljr-6)}
 .szw{font-size:var(--fs-small);font-weight:600;color:var(--ink);border:1px solid var(--sz,var(--press));border-radius:var(--radius);padding:0 6px}
@@ -561,7 +562,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
  .tcorr-form input{width:100%;min-width:0;box-sizing:border-box;min-height:var(--house-btn)}
  .tcorr-form>.tc-why-l,.tcorr-form>.tc-msg{grid-column:1/-1}
  .tcorr-form>.tc-send{grid-column:1/-1;justify-self:start}
- #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend the words, any hint, then Amend stack: Amend never sits over the hint and always starts at the same place */
+ #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend: the words, any hint, then Amend; Amend never sits over the hint */
 }
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
@@ -578,7 +579,7 @@ html{scroll-padding-top:calc(var(--house-head,56px) + 64px)}
 @media (max-width:700px){.hchips{position:static}html{scroll-padding-top:calc(var(--house-head,56px) + 12px)}}
 .hchips[hidden]{display:none}
 #main>.hhome{margin-top:var(--house-gap)}
-#itmPage>h2{margin-top:0}   /* the Items card's title sat 24px below the card's top edge, a page heading's space inside a card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line; every other view has a heading's space there */   /* 17 Nov 2026: a section with one view drew an empty sticky strip with its line (Staff, Enquiries, Settings) */
+#itmPage>h2{margin-top:0}   /* the Items card's title sat a page heading's space inside its card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line; every other view has a heading's space there */   /* 17 Nov 2026: a section with one view drew an empty sticky strip with its line (Staff, Enquiries, Settings) */
 .hchips [data-slot="1"]{--sc:var(--ljr-1-edge)} .hchips [data-slot="2"]{--sc:var(--ljr-2)} .hchips [data-slot="3"]{--sc:var(--ljr-3)}
 .hchips [data-slot="4"]{--sc:var(--ljr-4-icon)} .hchips [data-slot="5"]{--sc:var(--ljr-5)} .hchips [data-slot="6"]{--sc:var(--ljr-6)}
 .hchips [data-slot="7"]{--sc:var(--ljr-7)} .hchips [data-slot="8"]{--sc:var(--ljr-8-icon)}
@@ -656,13 +657,11 @@ label.dcs-row+.frow,.job-amt-row+.frow,.sop-ticks+.frow{margin-top:12px}   /* No
 .dday-asn-h{padding:6px 12px 2px;font-size:var(--fs-small);border-top:1px solid var(--press)}
 .dday-notes{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.dday-notes ul{margin:4px 0;padding-left:18px}
 .dday-cal{margin:6px 12px 10px}.dday-cal select{min-height:44px}
-/* 2 Dec 2026, 390px phone: a daily line wraps rather than cut "last missed 29 Nov 2026" off (other .dcs-line rows keep one line);
-   the calendar title has its own line, with month, year and the buttons in one row under it. */
+/* 2 Dec 2026, 390px phone: a daily line wraps rather than cut its end off; the calendar title has its own line */
 .dcs-line.dday-line{height:auto;min-height:44px;padding-top:6px;padding-bottom:6px}
 .dday-line .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
-/* 2 Dec 2026, layout guard: a dog card summary line (weight, medications, vaccinations) cut its end off on a narrow phone
-   ("BCS 5", "due 2 Apr 2026" hidden past the card). It wraps instead, like the daily lines. Screen only. */
-@media screen{.dcs>summary{height:auto;min-height:var(--house-btn);padding-top:4px;padding-bottom:4px}.dcs>summary .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}}
+/* a dog card summary line wraps between its pieces, never inside one (a date stays whole), evenly spaced (2, 8 Dec 2026) */
+@media screen{.dcs>summary{--g:calc((var(--house-btn) - var(--house-pill) - 1px)/2);height:auto;min-height:var(--house-btn);padding-top:var(--g);padding-bottom:var(--g)}.dcs>summary .dcs-label{display:flex;flex-wrap:wrap;align-items:center;gap:var(--g);white-space:normal;overflow:visible;overflow-wrap:anywhere}.dcs>summary .dcs-label>*{white-space:nowrap}}
 .dday-cal .jcal-t{flex-wrap:wrap;row-gap:2px}.dday-cal .jcal-t>b{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 .dday-cal .jcal-nav{flex-wrap:nowrap;gap:4px;margin-left:auto}.dday-cal .jcal-nav .btn{min-width:44px;min-height:44px;padding:0 8px}
 @media print{.dday-cal,.dday-notes button{display:none}}
@@ -680,7 +679,7 @@ button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--hous
 .job-amt-row .job-amt{width:8em;min-height:44px}.job-amt-row label{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .ddue-msg{margin:4px 0 0}.ddue-msg:empty{display:none}
 @media print{.ddue .ddue-act,.ddue-msg{display:none!important}}
-/* the dog card's jobs, grouped or one by one (the owner approved 2 Dec 2026). Phone first: one column, 44px taps. */
+/* the dog card's jobs, grouped or one by one (2 Dec 2026). Phone first: one column, 44px taps. */
 .djobs{padding:6px 12px 8px;border-top:1px solid var(--press);display:flex;flex-direction:column;gap:8px;font-size:var(--fs-small)}
 .dj-sw{display:flex;flex-direction:column;gap:2px}.dj-seg{display:flex;border:1px solid var(--press);border-radius:var(--radius);overflow:hidden}
 .dj-seg button{flex:1;min-height:44px;border:0;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
@@ -688,11 +687,11 @@ button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--hous
 .dj-seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
 /* 4 Dec 2026 (the owner: "Grouped / One by one buttons not in style for spacing"): two house buttons 8px apart, words
    centred, the chosen one in the house selected look (line and tick), as present / not here. 44px on a phone. */
-#main .dj-seg{gap:8px;border:0;border-radius:0;overflow:visible}
+#main .dj-seg{gap:8px;border:0;border-radius:0;overflow:visible}#main .seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
 #main .dj-seg button{flex:1 1 0;justify-content:center;text-align:center;min-width:0}
 #main .dj-seg button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px}
 #main .dj-seg button[aria-pressed="true"]::before{content:"\2713\00a0"}
-/* an empty message line in a card section takes no room (4 Dec 2026: a gap under Add BFF / Add frienemy); it still speaks when filled */
+/* an empty message line takes no room (4 Dec 2026); it still speaks when filled */
 @media screen{#main details.dcs p:empty{margin:0}}
 .dj-views{display:flex;flex-direction:column;gap:8px;min-width:0}
 .dj-sec{font-size:var(--fs-small);font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
@@ -730,16 +729,16 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 @media print{.dj-sw,.dj-links,.djobs .ddue-act,.djobs .ddue-msg,.dj-key{display:none!important}}
 .dc-more{border-top:1px solid var(--line)}
 .dc-more>.dcs:last-child{border-bottom:0}
-.dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin:4px 0 0}.dcs-form>div:last-of-type{margin-top:4px}
 .dcs-form input,.dcs-form select{background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 7px;font-size:var(--fs-small);color:var(--ink);width:100%;box-sizing:border-box;height:var(--house-btn)}
 .dcs-form label{font-size:var(--fs-small);color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1}
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .dcs-form button{background:var(--ljr-6);color:var(--ljr-6-on);border:none;border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
 /* dog card medicines (1 Dec 2026): add at the top under a bar that stays in view, then the months */
-.dc:has(details.meds[open]){overflow:clip}   /* hidden makes the card a scroll box and the bar below would not stay in view; clip still rounds the corners */
+.dc:has(details.meds[open]){overflow:clip}   /* hidden would make the card a scroll box; clip still rounds the corners */
 .meds [hidden]{display:none!important}
-.meds .med-bar{position:sticky;top:var(--house-head,56px);z-index:3;background:var(--bg);display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.meds .med-bar{position:sticky;top:var(--house-head,56px);z-index:3;background:var(--bg);display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9em),1fr));align-items:center;gap:8px;padding:var(--house-pad);border-bottom:1px solid var(--line)}.meds .med-bar>:not(button){grid-column:1/-1}
 .meds .med-form{border-top:0;margin-top:0}
 .meds .med-now{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
 .meds .med-find{display:flex;gap:6px;flex-wrap:wrap}
@@ -754,7 +753,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
    at least their 40px. "All figures" keeps its triangle (line-height, not flex). Screen only. */
 /* 3 Dec 2026 (Areas, the owner): the cabin code big, the dogs as the main line, one status strip, the rest folded; other places
    as one compact table; a found dog's cabin is ringed; the group headers stick. Screen only: print is untouched. */
-@media screen{#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 8px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
+@media screen{#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 4px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
 @media screen{.meds .med-mon>summary{min-height:max(40px,var(--house-btn))}details.allfig>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer}}
 .meds .med-dose{padding:6px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .meds .med-sub{font-size:.85em}
@@ -826,7 +825,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
    the age line; Amend and Move are compact house buttons (still 44px on a phone). Screen only. */
 @media screen and (max-width:1023px){.dc .nmrow{flex-wrap:nowrap}.dc .nmrow>.nm{flex:1 1 0%;min-width:0}.dc .nmrow>.dedit{flex:none;margin-left:auto}}   /* a computer keeps the 2 Dec rule: its photo sits beside a ~110px name column */
 @media screen{.dc .nmrow>.dedit{padding:0 12px}.dc .dfacts .coat{display:inline-flex;gap:5px}.dc .meta [data-cabin-move]{padding:0 12px}}
-/* Menu option A (14 Nov 2026) has 5 tabs: on a phone they stay square (the owner's pick b, 2 Nov), a long word still keeps its room. */
+/* Menu option A (14 Nov 2026): 5 tabs, square on a phone (the owner's pick b, 2 Nov) */
 @media (max-width: 600px) { #nav.house-tabs > .ht, #nav.house-tabs > .ht-more { max-width: calc(var(--house-tabs-h) - 2 * var(--house-tabs-gap)); } }
 /* Print (13 Nov 2026): A4 from the browser's Print or Save as PDF. Bars, buttons and forms stay off the paper; no card
    splits across pages. The round prints as a two-column round sheet with blank min/max boxes; Dogs prints two cards a row.
@@ -6442,7 +6441,7 @@ function pageRound(){
    +'</select>'
    +'<span class="mut rsave" data-area="'+aid+'">'+(flash&&flash.area===aid?saveHtml(flash.text):'')+'</span>'
    +'</div>'
-   +'<div class="chips" style="margin-bottom:4px">'
+   +'<div class="chips" style="margin-bottom:6px">'
    +(sel.length?sel.map(function(sid){ var d=CD._byId[sid], sv=presenceForDog(date,sid)||savedRound[sid], fixing=r.fix&&r.fix[sid], seen=fixing&&r.seen&&r.seen[sid]!==undefined?r.seen[sid]:(sv?sv.state:(r.seen?r.seen[sid]:''));
        return '<span class="drow">'+dogMoveChip(d,aid,sid)
         +'<span class="herebtns'+(seen?' on':'')+'">'
