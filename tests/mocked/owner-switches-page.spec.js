@@ -45,7 +45,7 @@ const row = (page, key) => page.locator('#sw-list .sw[data-sw="' + key + '"]');
 test('the switches section opens from its link and lists each feature by its plain name, key underneath @regression', async ({ page }) => {
   await open(page, { section: 'switches' });
   await expect(page.locator('#switches')).toHaveText('Features on/off (owner only)');
-  await expect(page.locator('#switches + p.sub')).toContainText('Changes apply to the next save. Phones already open need a reload.');
+  await expect(page.locator('#switches + p.sub')).toContainText('Changes apply from the next save. Reload any open screen to see them.');
   await expect(page.locator('#sw-msg')).toHaveText('2 of 3 on.');
   await expect(page.locator('#sw-list .sw')).toHaveCount(3);
   const r = row(page, 'TABLE_ON_score_scheme');
@@ -61,6 +61,9 @@ test('the switches section opens from its link and lists each feature by its pla
       expect(Math.min(r1, g1, b1), sel + ' ' + bg).toBeGreaterThan(200);
     }
   }
+  // the owner's rule (8 Dec 2026): no device or industry words in app text
+  expect(await page.evaluate(() => ['switches'].map((id) => { const h = document.getElementById(id); let t = h.textContent; for (let e = h.nextElementSibling; e; e = e.nextElementSibling) t += ' ' + e.textContent; return t; }).join(' ')))
+    .not.toMatch(/\b(dogs?|puppy|puppies|kennel|litters?|phones?|mobile|tablet|laptop|hub)\b/i);
   await page.locator('#sw-find').fill('breed');
   await expect(page.locator('#sw-list .sw:visible')).toHaveCount(1);
 });
@@ -80,7 +83,7 @@ test('turning a feature off asks first; it shows off only once the script has sa
   await page.evaluate(() => window.__release());
   await expect(b).toHaveAttribute('aria-checked', 'false');
   await expect(b).toHaveText('Off');
-  await expect(r.locator('.msg')).toHaveText('Turned off. Applies to the next save.');
+  await expect(r.locator('.msg')).toHaveText('Off. Applies from the next save.');
   await expect(page.locator('#sw-msg')).toHaveText('1 of 3 on.');
   expect(await page.evaluate(() => window.__calls.filter((c) => c[0] === 'ui_switchSet').map((c) => c[1]))).toEqual([['TABLE_ON_check_log', false]]);
 });

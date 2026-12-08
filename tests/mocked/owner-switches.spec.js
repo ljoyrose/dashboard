@@ -38,7 +38,7 @@ asOwner('Settings has a Features on/off card that opens the owner page section @
   const link = page.locator('#adm-features a.btn', { hasText: 'Open features on/off' });
   await expect(link).toHaveAttribute('href', SECTION);
   await expect(link).toHaveAttribute('target', '_blank');
-  await expect(page.locator('#adm-features')).toContainText('It applies to the next save. Phones already open need a reload');
+  await expect(page.locator('#adm-features')).toContainText('Changes apply from the next save. Reload any open screen to see them');
 });
 
 asOwner('with no owner page address the card says where to add it, never a dead end', async ({ page }) => {
@@ -52,7 +52,7 @@ base('the owner page has the section; neither page names the script settings sto
   const approve = read('cdhub-write/apps-script/ApprovePage.html');
   expect(approve).toContain('id="switches"');
   expect(approve).toContain("section==='switches'");
-  expect(approve).toContain('Changes apply to the next save. Phones already open need a reload.');
+  expect(approve).toContain('Changes apply from the next save. Reload any open screen to see them.');
   expect(approve).toContain('ui_switchSet');
   for (const rel of ['cdhub-write/apps-script/ApprovePage.html', 'cdhub/admin.js']) {
     expect(read(rel), rel).not.toMatch(/script properties/i);

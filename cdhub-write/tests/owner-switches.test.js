@@ -178,3 +178,18 @@ test('a switch never set reads as off, and turning it on creates it; the list as
   assert.equal(env.props.TABLE_ON_score_scheme, 'true', 'created');
   assert.equal(audit(env).pop().before, 'false', 'logged as off before');
 });
+
+test('switch names use the business\'s own words, never an industry or device word', () => {
+  const env = envS();
+  const bad = /\b(dogs?|puppy|puppies|kennel|litters?|phones?|mobile|tablet|laptop|hub)\b/i;
+  Object.keys(env.ctx.SWITCH_LABELS_).forEach((k) => assert.ok(!bad.test(env.ctx.SWITCH_LABELS_[k]), k + ': ' + env.ctx.SWITCH_LABELS_[k]));
+  const label = (key) => env.ctx.ui_switchList().result.switches.find((s) => s.key === key).label;
+  assert.equal(label('TABLE_ON_weighing'), 'Animal card: weights', 'no words kept yet: the hub\'s own fallback');
+  assert.equal(label('TABLE_ON_subject_status'), 'Animals: status');
+  env.cache['words:' + env.props.TENANT_ID] = JSON.stringify({ n: 'cat' });
+  assert.equal(label('TABLE_ON_weighing'), 'Cat card: weights');
+  assert.equal(label('TABLE_ON_subject_status'), 'Cats: status');
+  env.cache['words:' + env.props.TENANT_ID] = JSON.stringify({ n: 'horse', p: 'horses' });
+  assert.equal(label('TABLE_ON_subject_owner'), 'Horses: owners');
+  assert.equal(label('TABLE_ON_occupancy'), 'Rooms: moving in');
+});

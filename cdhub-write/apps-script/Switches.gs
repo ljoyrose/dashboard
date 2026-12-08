@@ -17,15 +17,15 @@ var SWITCH_LABELS_ = {
   diet: 'Feeding: diets', feed_products: 'Feeding: foods', feeding_plans: 'Feeding: plans', feeding_plan_lines: 'Feeding: plan lines',
   score_scheme: 'Breed Better: scoring scheme', score_band: 'Breed Better: score bands', score_criterion: 'Breed Better: criteria',
   score_point: 'Breed Better: points', score_assessment: 'Breed Better: saving scores', fit_to_breed: 'Breed Better: fit to breed',
-  field_visibility: 'Who sees what', subject_status: 'Dogs: status', subject_owner: 'Dogs: owners',
+  field_visibility: 'Who sees what', subject_status: '{Many}: status', subject_owner: '{Many}: owners',
   readings: 'Items: readings', items: 'Items', item_kinds: 'Items: kinds',
-  occupancy: 'Rooms: moving a dog in', occupancy_out: 'Rooms: moving a dog out', area_access: 'Rooms: access',
+  occupancy: 'Rooms: moving in', occupancy_out: 'Rooms: moving out', area_access: 'Rooms: access',
   occupancy_check: 'Rooms: headcount check', qr_tag: 'QR tags', code_vaults: 'Codes: sealed copies', code_register: 'Codes: list copy',
   retention_setting: 'How long records are kept', breeding_rule: 'Settings rows',
   person: 'People', household: 'Households', household_member: 'Household members', sale: 'Sales',
   inspection: 'Inspections', finding: 'Inspection findings', credential: 'Licences and certificates', credential_version: 'Licence versions',
-  weighing: 'Dog card: weights', vaccination: 'Dog card: vaccinations', dog_details: 'Dog card: editing details',
-  subject_create: 'Dog card: adding a dog', subject_link: 'Dog card: links', subject_video: 'Dog card: videos', files: 'Dog card: photos and files',
+  weighing: '{One} card: weights', vaccination: '{One} card: vaccinations', dog_details: '{One} card: editing details',
+  subject_create: '{One} card: adding new', subject_link: '{One} card: links', subject_video: '{One} card: videos', files: '{One} card: photos and files',
   links: 'Links between records', visit: 'Visits'
 };
 /** Every switch this code reads, as full keys (TABLE_ON_x). Proposed tables are left out: they are refused whatever their switch says. */
@@ -37,9 +37,22 @@ function switchKeys_() {
   add(LINKS_.on); add(SCORES_.on); add(CODE_REG.ON); add(VISIT_.ON);
   return keys.map(function (k) { return BLD.PROP.TABLE_ON_PREFIX + k; });
 }
-function switchLabel_(key) {
+/** The business's own words for what it keeps (8 Dec 2026, owner rule: no industry words in app text): the staff words
+ *  the warm-up keeps for every read (Read.gs STAFF WORDS), from the cache only, never a file; else the hub's own
+ *  fallback (index.html spW / spMany): "animal" / "Animals". */
+function switchWords_() {
+  var w = null;
+  try { var t = prop_(BLD.PROP.TENANT_ID), c = t ? CacheService.getScriptCache().get(WORDS_KEY_ + t) : null; if (c) w = JSON.parse(c); } catch (e) { w = null; }
+  var cap = function (x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+  var n = String((w && w.n) || '').trim();
+  return { One: cap(n || 'animal'), Many: String((w && w.p) || '').trim() ? cap(w.p) : (n ? cap(n) + 's' : 'Animals') };
+}
+function switchLabel_(key, words) {
   var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length);
-  if (Object.prototype.hasOwnProperty.call(SWITCH_LABELS_, k)) return SWITCH_LABELS_[k];
+  if (Object.prototype.hasOwnProperty.call(SWITCH_LABELS_, k)) {
+    var w = words || switchWords_();
+    return SWITCH_LABELS_[k].replace(/\{(One|Many)\}/g, function (x, t) { return w[t]; });
+  }
   var w = k.replace(/_/g, ' ');
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
@@ -56,7 +69,8 @@ function switchList_() {
   all = null;
   var d = drillProps_();
   if (d) keys.forEach(function (n) { if (Object.prototype.hasOwnProperty.call(d, n)) on[n] = String(d[n]) === 'true'; });
-  return keys.map(function (n) { return { key: n, label: switchLabel_(n), on: on[n] }; })
+  var words = switchWords_();
+  return keys.map(function (n) { return { key: n, label: switchLabel_(n, words), on: on[n] }; })
     .sort(function (a, b) { return a.label.localeCompare(b.label); });
 }
 /** The files every save of a switch needs: the table's own file and the list behind each field it must have (a list

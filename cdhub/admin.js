@@ -393,7 +393,7 @@ var AdminView = (function () {
     /* 8 Dec 2026 (the owner: "yes build the switch page"): parts of the save system on or off, on the owner page (her Google
        account, never a code). Each change is logged there; nothing about the switches is read or shown here. */
     if (id === 'features') {
-      return steps(['Owner page → <b>Features on/off</b>', 'Tap a feature to turn it on or off', 'It applies to the next save. Phones already open need a reload'])
+      return steps(['Owner page → <b>Features on/off</b>', 'Tap a feature to turn it on or off', 'Changes apply from the next save. Reload any open screen to see them'])
         + '<p>' + ownerPage(v, 'Open features on/off', 'switches') + '</p>';
     }
     if (id === 'lost') {
