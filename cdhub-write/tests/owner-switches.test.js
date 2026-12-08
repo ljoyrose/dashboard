@@ -181,11 +181,11 @@ test('a switch never set reads as off, and turning it on creates it; the list as
 
 test('switch names use the business\'s own words, never an industry or device word', () => {
   const env = envS();
-  const bad = /\b(dogs?|puppy|puppies|kennel|litters?|phones?|mobile|tablet|laptop|hub)\b/i;
+  const bad = /\b(dogs?|puppy|puppies|kennel|litters?|animals?|phones?|mobile|tablet|laptop|hub)\b/i;
   Object.keys(env.ctx.SWITCH_LABELS_).forEach((k) => assert.ok(!bad.test(env.ctx.SWITCH_LABELS_[k]), k + ': ' + env.ctx.SWITCH_LABELS_[k]));
   const label = (key) => env.ctx.ui_switchList().result.switches.find((s) => s.key === key).label;
-  assert.equal(label('TABLE_ON_weighing'), 'Animal card: weights', 'no words kept yet: the hub\'s own fallback');
-  assert.equal(label('TABLE_ON_subject_status'), 'Animals: status');
+  assert.equal(label('TABLE_ON_weighing'), 'Record card: weights', 'no word set yet: the neutral fallback');
+  assert.equal(label('TABLE_ON_subject_status'), 'Records: status');
   env.cache['words:' + env.props.TENANT_ID] = JSON.stringify({ n: 'cat' });
   assert.equal(label('TABLE_ON_weighing'), 'Cat card: weights');
   assert.equal(label('TABLE_ON_subject_status'), 'Cats: status');

@@ -37,15 +37,15 @@ function switchKeys_() {
   add(LINKS_.on); add(SCORES_.on); add(CODE_REG.ON); add(VISIT_.ON);
   return keys.map(function (k) { return BLD.PROP.TABLE_ON_PREFIX + k; });
 }
-/** The business's own words for what it keeps (8 Dec 2026, owner rule: no industry words in app text): the staff words
- *  the warm-up keeps for every read (Read.gs STAFF WORDS), from the cache only, never a file; else the hub's own
- *  fallback (index.html spW / spMany): "animal" / "Animals". */
+/** The business's own name for this type of record (8 Dec 2026, owner: "use the business's own name for this type of
+ *  record"; no industry words in app text): the staff words the warm-up keeps for every read (Read.gs STAFF WORDS),
+ *  from the cache only, never a file. With none set, the neutral "record" / "Records" (owner), never an industry word. */
 function switchWords_() {
   var w = null;
   try { var t = prop_(BLD.PROP.TENANT_ID), c = t ? CacheService.getScriptCache().get(WORDS_KEY_ + t) : null; if (c) w = JSON.parse(c); } catch (e) { w = null; }
   var cap = function (x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); };
   var n = String((w && w.n) || '').trim();
-  return { One: cap(n || 'animal'), Many: String((w && w.p) || '').trim() ? cap(w.p) : (n ? cap(n) + 's' : 'Animals') };
+  return { One: cap(n || 'record'), Many: String((w && w.p) || '').trim() ? cap(w.p) : (n ? cap(n) + 's' : 'Records') };
 }
 function switchLabel_(key, words) {
   var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length);
