@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Both settings files (old and new name) could be read or written | node test in cdhub-write/tests/settings-two-names.test.js: both settings names in the folder: the save is refused, says keep one, and neither file is written @regression |

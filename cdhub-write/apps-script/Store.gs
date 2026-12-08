@@ -19,6 +19,15 @@ function store_folder_() {
   catch (e) { throw err_('FOLDER_UNREACHABLE', 'The script cannot open the BLD folder. Check BLD_FOLDER_ID and sharing.'); }
 }
 
+// ONE SETTINGS FILE, TWO NAMES (8 Dec 2026, the owner: "rename"; about 130 settings, 3 on breeding, the app is for any
+// business). The code and every remembered key keep ONE name, BLD-breeding_rule.csv, so nothing splits between two keys;
+// only where Drive is asked by name is either name accepted: BLD-setting.csv preferred. A rename keeps the Drive id, so a
+// remembered file stays good. Both in the folder = refused ("two settings files: keep one"); never merged, never both written.
+var SETTINGS_FILE_ = 'BLD-breeding_rule.csv', SETTINGS_NEW_ = 'BLD-setting.csv';
+/** The Drive names a code title may have: the settings file has two, every other file one. */
+function store_names_(title) { return title === SETTINGS_FILE_ ? [SETTINGS_NEW_, SETTINGS_FILE_] : [title]; }
+/** The code title for a Drive name (the settings file's new name maps back to the one code name). */
+function store_codeTitle_(name) { return name === SETTINGS_NEW_ ? SETTINGS_FILE_ : name; }
 /** Find exactly one file by exact title. null if none. Two with the same title = refuse (like CD Hub). */
 function store_findOne_(title) {
   // INSIDE THE STEPS (1 Dec 2026: the first save after a quiet evening took 25.6 s, 13.0 s of it in read_tail and 8.1 s in
@@ -130,10 +139,10 @@ function store_changeTimesFor_(titles) {
   if (ask.length < 2) return;
   var t0 = Date.now();
   try {
-    var q = "'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (" + ask.map(function (t) { return "title = '" + t + "'"; }).join(' or ') + ')';
+    var q = "'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (" + [].concat.apply([], ask.map(store_names_)).map(function (t) { return "title = '" + t + "'"; }).join(' or ') + ')';
     var it = DriveApp.searchFiles(q);
     while (it.hasNext()) {
-      var f = it.next(), name = f.getName();
+      var f = it.next(), name = store_codeTitle_(f.getName());
       if (ids[name] && ids[name] === f.getId()) LKAT_[name] = String(f.getLastUpdated().getTime());
     }
   } catch (e) { /* the search failed: each file is asked on its own */ }
@@ -185,13 +194,19 @@ function store_findOne1_(title) {
   if (known) {
     try {
       var f = DriveApp.getFileById(known);
-      if (f.getName() === title && !f.isTrashed()) { store_trustFile_(cache, title, f); return f; }
+      if (store_names_(title).indexOf(f.getName()) >= 0 && !f.isTrashed()) { store_trustFile_(cache, title, f); return f; }
     } catch (e) { /* gone or unreadable: search again */ }
     store_fileMoved_(cache, title);   // the remembered file is not there under this name any more
   }
   if (SAVE_TIMING_) SAVE_TIMING_.files_searched = (SAVE_TIMING_.files_searched || 0) + 1;
-  var it = store_folder_().getFilesByName(title), found = [];
+  var names = store_names_(title), found = [];
+  var it = names.length > 1
+    ? DriveApp.searchFiles("'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (" + names.map(function (n) { return "title = '" + n + "'"; }).join(' or ') + ')')
+    : store_folder_().getFilesByName(title);
   while (it.hasNext()) found.push(it.next());
+  if (names.length > 1 && found.some(function (f) { return f.getName() === names[0]; }) && found.some(function (f) { return f.getName() === names[1]; })) {
+    throw err_('TWO_SETTINGS_FILES', 'There are two settings files, ' + names[0] + ' and ' + names[1] + '. Keep one (delete or rename the other); until then saving cannot use either.');
+  }
   if (found.length > 1) {
     throw err_('DUPLICATE_TITLE', 'There are two files called ' + title + ' in the folder. ' + OwnerName_() + ' needs to rename one before saving can use it.');
   }

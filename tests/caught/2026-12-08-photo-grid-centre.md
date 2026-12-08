@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The photos in a dog card's Photos sat against the left edge with all the spare space on the right (28px at 412px, 51px in the two-column cards at 1280), and a wide Make main button pushed the columns apart | "photo grid at ${vw}: the same free space left and right, gaps on the house steps" (tests/mocked/owner-photo-grid-centre.spec.js) |
