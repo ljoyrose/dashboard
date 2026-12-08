@@ -683,7 +683,7 @@ function store_appendMany_(title, expectedHeader, rows, read) {
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
   if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
-  if (rows && rows.some(function (r) { return visRowRefused_(title, expectedHeader, r); })) throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of Breed Better can be set here. Staff and owner access is not changed from the app.');   // hard lock (Specs.gs)
+  if (rows && rows.some(function (r) { return visRowRefused_(title, expectedHeader, r); })) throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of ' + BLD.BB_NAME + ' can be set here. Staff and owner access is not changed from the app.');   // hard lock (Specs.gs)
   if (!sameHeader_(read.header, expectedHeader)) {
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
@@ -764,7 +764,7 @@ function store_append_(title, expectedHeader, rowValues, read) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
   if (visRowRefused_(title, expectedHeader, rowValues)) {   // hard lock: never a staff, owner or platform row (Specs.gs)
-    throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of Breed Better can be set here. Staff and owner access is not changed from the app.');
+    throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of ' + BLD.BB_NAME + ' can be set here. Staff and owner access is not changed from the app.');
   }
   if (!sameHeader_(read.header, expectedHeader)) {
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
