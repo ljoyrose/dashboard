@@ -3,7 +3,7 @@
    A weekly checker reads this file, so these NAMES ARE STABLE: add a token, never rename or drop one.
    Token index (section: names)
      A  LJR7 slots 0-8 ........ --ljr-N  --ljr-N-text  --ljr-N-tint  --ljr-N-solid  --ljr-N-on  --ljr-N-icon  (N = 0..8)  --ljr-1-edge
-                               --ljr-ink  --ljr-paper  --ljr-cream  --ljr-muted  --ljr-rainbow  --ljr-cb-*  --ljr-ava-*
+                               --ljr-ink  --ljr-paper  --ljr-cream  --ljr-muted  --ljr-rainbow  --ljr-cb-*  --ljr-ava-*  --ljr-sex-*  --ljr-st-*
      B  Dark (device / Look) .. the same names, redefined
      C  Shape and spacing ..... --house-radius  --house-line  --house-bar  --house-marker-w  --house-marker-h  --house-gap  --house-head-gap  --house-section-gap
                                --house-pad  --house-gutter  --house-btn  --house-btn-phone  --house-icon  --house-icon-stroke  --house-pill
@@ -62,6 +62,9 @@
   --ljr-cb-inpost: #FFCD00; --ljr-cb-inpost-on: #111111; --ljr-cb-evri: #00539F; --ljr-cb-rm: #DA202A; --ljr-cb-dpd: #A50034; --ljr-cb-yodel: #1E6B32; --ljr-cb-pf: #B5121B; --ljr-cb-none: #595959; --ljr-cb-on: #FFFFFF;
   /* Person badges on Marketplace cards (white initials; all pass 4.5:1). */
   --ljr-ava-lisa: #7A3E9D; --ljr-ava-cy: #0F7B6C; --ljr-ava-g: #B4540A; --ljr-ava-h: #2B5FB4; --ljr-ava-cn: #A3324A; --ljr-ava-other: #555555; --ljr-ava-on: #FFFFFF;
+  /* CD Hub dog cards: sex discs and stages (same in dark; words always written). */
+  --ljr-sex-m: #2E86B0; --ljr-sex-m-n: #9CC6DA; --ljr-sex-f: #C85C87; --ljr-sex-f-n: #EBB6CB; --ljr-sex-on: #FFFFFF;
+  --ljr-st-bi: #DB7FA2; --ljr-st-st: #1F6F96; --ljr-st-k1: #7FB8C9; --ljr-st-pu: #C9B2DB;
 }
 /* B  Dark mode (follows the device). Fills stay the same; text and tints change so they still read on a dark page. */
 @media (prefers-color-scheme: dark) {
@@ -81,8 +84,7 @@
   }
 }
 
-/* Mode = Dark from Studio's Look menu ([data-theme="dark"] on <html>, set by toolkit.js from 'dash-look'): the same dark spine as the
-   device's dark mode, written once here so no page repeats it. */
+/* Look > Dark ([data-theme="dark"], set by toolkit.js): the device's dark spine, written once here. */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --ljr-ink: #F3EEE5; --ljr-paper: #232019; --ljr-cream: #191714; --ljr-muted: #B4AB9E;
@@ -149,11 +151,9 @@
   /* E  Typing boxes (input, textarea, select, contenteditable): 16px on every page, so a phone (iPhone Safari) never zooms in when one is
      tapped. The only size above 15px that is not a heading or figure. */
   --fs-input: 16px;
-  /* F  The look swap: the top-bar button that opens the Look menu (Warm / Cool, Light / Dark / Device). It rests on the frame's own line,
-     hover draws the frame-ink line, and the chosen look in the menu wears the ink line (aria-pressed); no fill in any state. */
+  /* F  The look swap (top-bar button for the Look menu): frame line at rest, frame-ink line on hover, ink line when chosen; no fill. */
   --house-look-btn: var(--house-btn); --house-look-line: var(--house-frame-line); --house-look-hover: var(--house-frame-ink); --house-look-on: var(--house-ink);
-  /* I  Fold (every card or section with a heading) and "+N more": a grey 16px chevron in a house control; folded it turns a quarter.
-     On a phone a list of more than 5 rows shows its first 3 and a "+N more" link-button (14px, underlined). */
+  /* I  Fold: a grey 16px chevron in a house control, a quarter turn when folded. On a phone over 5 rows show 3 and "+N more". */
   --house-fold-icon: 16px; --house-fold-turn: -90deg; --house-fold-phone-max: 5; --house-fold-phone-rows: 3; --house-more-size: var(--fs-small);
   /* J  Looks. Warm clear, light */
   --house-paper: #EEE8DF; --house-canvas: #E3DBCF; --house-card: #FFFEFB; --house-ink: #262624; --house-muted: #57504A;
@@ -171,8 +171,7 @@
   --house-risk: var(--ljr-2-text); --house-risk-tint: var(--ljr-2-tint);
 }
 @media (max-width: 600px) { :root { --house-gutter: 16px; } }
-/* TOUCH, NOT WIDTH (2 Dec 2026: a folding phone is about 860px wide open and still a finger). Anything pressed with a
-   finger is 44px whatever the width; 36px is for a mouse or trackpad only. Screen only: print keeps its own sizes. */
+/* TOUCH, NOT WIDTH (2 Dec 2026): a finger gets 44px at any width; 36px is for a mouse only. Screen only. */
 @media screen and (pointer: coarse), screen and (any-pointer: coarse) { :root { --house-btn: var(--house-btn-phone); } }
 :root.look-cool {
   --house-paper: #F2F4F6; --house-canvas: #E4E9EE; --house-card: #FFFFFF; --house-ink: #2B3035; --house-muted: #5B646D;

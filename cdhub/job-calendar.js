@@ -357,11 +357,11 @@
     + '.jcal-t{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-bottom:6px}.jcal-ok{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:700}'
     + '.jcal-ok svg,.jd svg{width:16px;height:16px}.jdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:10px}.jdh{font-size:10px;color:var(--muted);text-align:center}'
     + '.jd{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:10px;color:var(--ink)}'
-    + '.jd.blank{background:transparent;box-shadow:none}.jd.future,.jd.before{opacity:.4}.jd.done,#jobCals button.jd.done{background:var(--ljr-5);box-shadow:none;color:#fff}'
+    + '.jd.blank{background:transparent;box-shadow:none}.jd.future,.jd.before{opacity:.4}.jd.done,#jobCals button.jd.done{box-shadow:inset 0 0 0 2px var(--ljr-5);background:var(--ljr-5-tint);color:var(--ink)}'
     + '.jd.part,#jobCals button.jd.part{box-shadow:inset 0 0 0 2px var(--ljr-3);background:var(--ljr-3-tint);color:var(--ink)}.jd.missed,#jobCals button.jd.missed{background:transparent;box-shadow:inset 0 0 0 2px var(--ljr-2);position:relative;color:var(--ink)}.jd.missed::after{content:"\\2715";position:absolute;top:1px;right:2px;font-size:8px;line-height:1;font-weight:700;color:var(--ljr-2-text)}.jd.due{box-shadow:inset 0 0 0 2px var(--line)}.jd.away{background:transparent;box-shadow:none;outline:2px dashed var(--muted);outline-offset:-2px}.jd.concern{position:relative}.jd.concern::after{content:"!";position:absolute;top:1px;right:3px;line-height:1;font-weight:700;color:var(--ljr-3)}.jd.today{outline:2px solid var(--ink);outline-offset:-2px}'
     + 'button.jd{border:0;padding:0;margin:0;font-family:inherit;font-size:inherit;line-height:inherit;-webkit-appearance:none;appearance:none;cursor:pointer;position:relative;min-width:0}.jd.open{outline:3px solid var(--ink);outline-offset:-3px}'
     + '.jcam{position:absolute;right:1px;bottom:1px;width:12px;height:12px;border-radius:50%;background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center}.jcam svg{width:9px;height:9px}'
-    + '.jvet{position:absolute;left:1px;top:1px;width:12px;height:12px;border-radius:50%;background:var(--ljr-6);color:#fff;display:flex;align-items:center;justify-content:center}.jvet svg{width:8px;height:8px}.jvet.jkey{position:static;display:inline-flex;width:16px;height:16px}'
+    + '.jvet{position:absolute;left:1px;top:1px;width:12px;height:12px;border-radius:50%;background:var(--card);box-shadow:inset 0 0 0 1px var(--ljr-6);color:var(--ljr-6-text);display:flex;align-items:center;justify-content:center}.jvet svg{width:8px;height:8px}.jvet.jkey{position:static;display:inline-flex;width:16px;height:16px}'
     + '.jcal-day{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}.jcal-day ul{margin:6px 0;padding-left:18px}'
     + '.jcal-pics{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.jcal-pics a{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:44px;min-height:44px;color:var(--ink)}.jcal-pics img{width:96px;height:96px;aspect-ratio:1/1;object-fit:cover;object-position:center;border-radius:8px;border:1px solid var(--line)}'
     + '.jd i{font-style:normal;color:var(--muted)}.jd.part i,.jd.missed i,.jd.due i{color:var(--ink);font-weight:700}.jcal-key{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.jcal-key .jd{width:18px;height:18px;aspect-ratio:auto}'
@@ -487,7 +487,7 @@
       + '<button class="btn quiet" type="button" data-jcal-import-cancel>Cancel</button> <span class="msg" data-jcal-imp-msg role="status"></span></p>';
   }
 
-  /* ---------------------------------------------------------------- one dog's daily records (the dog card)
+  /* ---- one dog's daily records (the dog card)
      The owner 1 Dec 2026: "If a dog is 6 years old there will be 365 x 6 Present lines ... need a better idea." The card shows
      one line per daily job for the dog, and that dog's month calendar on tap. Counted from the rows already loaded, in
      one pass kept until the rows change, so a card with six years of rows costs no extra read and no re-count. */
@@ -593,8 +593,7 @@
       A job done every 2 days or more (grooming, nails, weight, microchip) is not daily: it is not counted out of 30 here
       (it showed as "missed" on every day between); the card lists it under Jobs due instead (1 Dec 2026).
       Daily means every_days 1, or a job of The round (Present: its row has no every_days, BLDDue.isRound). A blank
-      every_days is as needed (flea and worm treatment, full shave, medicine): it showed "today not yet · 1/1 last 30 days"
-      (2 Dec 2026). It is listed apart instead, one quiet line each with its last date (asNeeded: {key, label, last}), never
+      every_days is as needed (flea and worm treatment, full shave, medicine; 2 Dec 2026). It is listed apart instead, one quiet line each with its last date (asNeeded: {key, label, last}), never
       counted out of 30. Its concern or not done still goes under Recent notes. */
   function dogSummary(v, dogId) {
     var ix = dogIndex(v), mine = dogSlots(ix, v, dogId), today = v.today, out = [], asNeeded = [];

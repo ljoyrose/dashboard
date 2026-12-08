@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The owner page drew colours that were not house tokens (sex discs, status stages, the gallery icon) and bright solid fills (the medicine Given button, the calendar's done day and vet mark) | "owner page: every colour is a house token and no button has a bright solid fill, every tab at 412px @regression @live" (tests/mocked/owner-house-colours.spec.js) |

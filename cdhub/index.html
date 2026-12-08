@@ -72,7 +72,7 @@
    the same on every hub. CD Hub's own names below: the LJR7 slots, the kit (sex) colours and the old short names. */
 :root{--sel-fill:var(--hov);
  --p0:var(--ljr-0);--p2:var(--ljr-2);--p3:var(--ljr-3);--p4:var(--ljr-4);--p5:var(--ljr-5);--p6:var(--ljr-6);--p7:var(--ljr-7);--p8:var(--ljr-8);
- --male:#2E86B0;--male-n:#9CC6DA;--female:#C85C87;--female-n:#EBB6CB;--unk:var(--ljr-0);
+ --unk:var(--ljr-0);
  --fg:var(--ink);--ln:var(--line);--sub:var(--muted);}
 :root.sel-soft{--sel-fill:var(--hov);}
 html.text-lg body{zoom:1.12}html.text-xl body{zoom:1.25}html.space-roomy body{line-height:1.75}
@@ -438,11 +438,11 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .pcrop-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pcrop-gap{flex:1}
 @media(max-width:767px){.pcrop-btns .btn{height:var(--house-btn-phone)}}
 .ph .gicon{position:absolute;bottom:3px;right:3px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;pointer-events:none}
-.ph .gicon svg{width:11px;height:11px;stroke:white;fill:none;stroke-width:2;stroke-linecap:round}
-.ph .gicon.f{background:var(--female)}
-.ph .gicon.m{background:var(--male)}
-.ph .gicon.fn{background:var(--female-n)}
-.ph .gicon.mn{background:var(--male-n)}
+.ph .gicon svg{width:11px;height:11px;stroke:var(--ljr-sex-on);fill:none;stroke-width:2;stroke-linecap:round}
+.ph .gicon.f{background:var(--ljr-sex-f)}
+.ph .gicon.m{background:var(--ljr-sex-m)}
+.ph .gicon.fn{background:var(--ljr-sex-f-n)}
+.ph .gicon.mn{background:var(--ljr-sex-m-n)}
 .ph .gicon.u{background:var(--muted)}
 .dc .tbr{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .dc .nl{display:flex;align-items:center;gap:5px;font-size:var(--fs-small);font-weight:600;color:var(--muted);min-width:0;overflow-wrap:anywhere;flex-wrap:wrap}
@@ -483,7 +483,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .st{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:var(--radius);height:24px;padding:0 8px;white-space:nowrap}
 .st b{font-weight:600}
 .st::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--sc,var(--ljr-0));flex:none}
-.st-bi{--sc:#DB7FA2}.st-st{--sc:#1F6F96}.st-tr{--sc:var(--ljr-3)}.st-k1{--sc:#7FB8C9}.st-k2{--sc:var(--ljr-5)}.st-k3{--sc:var(--ljr-6)}.st-k4{--sc:var(--ljr-8)}.st-ln{--sc:var(--ljr-4)}.st-pu{--sc:#C9B2DB}
+.st-bi{--sc:var(--ljr-st-bi)}.st-st{--sc:var(--ljr-st-st)}.st-tr{--sc:var(--ljr-3)}.st-k1{--sc:var(--ljr-st-k1)}.st-k2{--sc:var(--ljr-5)}.st-k3{--sc:var(--ljr-6)}.st-k4{--sc:var(--ljr-8)}.st-ln{--sc:var(--ljr-4)}.st-pu{--sc:var(--ljr-st-pu)}
 .st-de{--sc:transparent}.st-de::before,.st-cl::before,.st-un::before{background:transparent;border:1px solid var(--muted)}
 .st-un::before{border-color:var(--ljr-2)}
 .sfb.st{height:auto;min-height:36px;border-color:var(--press);font-size:var(--fs-small)}
@@ -733,7 +733,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .dcs-form input,.dcs-form select{background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 7px;font-size:var(--fs-small);color:var(--ink);width:100%;box-sizing:border-box;height:var(--house-btn)}
 .dcs-form label{font-size:var(--fs-small);color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1}
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
-.dcs-form button{background:var(--ljr-6);color:var(--ljr-6-on);border:none;border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
+.dcs-form button{border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
 /* dog card medicines (1 Dec 2026): add at the top under a bar that stays in view, then the months */
 .dc:has(details.meds[open]){overflow:clip}   /* hidden would make the card a scroll box; clip still rounds the corners */
@@ -764,14 +764,12 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .meds-due{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:6px 8px;margin:4px 0}
 .meds-due .med-slot{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
 .meds-due .med-acts{display:flex;gap:4px;flex-wrap:wrap}
-.meds-due .med-given{background:var(--ljr-5);border-color:var(--ljr-5);color:var(--ljr-5-on);min-height:40px}
 .meds-due .med-late b{color:var(--ljr-3-text)}
 .med-saved{margin:0;color:var(--ljr-5-text);font-weight:600}
 .meds .med-due,.meds .med-courses{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:6px 8px}
 .meds .med-courses{border-color:var(--line)}
 .meds .med-slot{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
 .meds .med-slot.med-late b{color:var(--ljr-3-text)}
-.meds .med-given{background:var(--ljr-5);border-color:var(--ljr-5);color:var(--ljr-5-on);min-height:40px}
 .meds .med-course{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
 .meds .med-miss{color:var(--ljr-3-text);font-weight:600}
 .meds .med-saved{margin:0;color:var(--ljr-5-text);font-weight:600}
@@ -1895,10 +1893,10 @@ function colourKey(d){ if(!d.colour) return [99,99,9,9];
  return [FAMRANK[ps[0]]||50, ps[1]?(FAMRANK[ps[1]]||50):0, PATRANK[d.pat]||0, (d.pig&&d.pig.code==='(r)')?2:((d.pig)?1:0)]; }
 function swatch(d){
  if(!d||!d.colour) return '<span class="swwrap"><span class="sw sw-none" title="colour not recorded"></span></span>';
- var h=d.colour.hex||'#9C948A', st='background:'+h;
+ var h=d.colour.hex||'var(--ljr-0)', st='background:'+h;
  if(d.pat==='Merle') st='background:'+h+';background-image:radial-gradient(circle at 30% 30%,rgba(255,255,255,.78) 19%,transparent 20%),radial-gradient(circle at 70% 66%,rgba(255,255,255,.62) 16%,transparent 17%),radial-gradient(circle at 44% 82%,rgba(255,255,255,.5) 12%,transparent 13%)';
- if(d.pat==='Parti') st='background:linear-gradient(120deg,'+h+' 0 50%,#F5F2EC 50% 100%)';
- var nose=(d.pig&&d.colour.noseApplies)?'<i class="nose" style="background:'+(d.pig.hex||'#2C2C2A')+'" title="'+esc(d.pig.name)+'"></i>':'';
+ if(d.pat==='Parti') st='background:linear-gradient(120deg,'+h+' 0 50%,var(--ljr-cream) 50% 100%)';
+ var nose=(d.pig&&d.colour.noseApplies)?'<i class="nose" style="background:'+(d.pig.hex||'var(--ljr-ink)')+'" title="'+esc(d.pig.name)+'"></i>':'';
  return '<span class="swwrap"><span class="sw" style="'+st+'" title="'+esc(colourLabel(d))+'"></span>'+nose+'</span>';
 }
 function spark(h,w,ht){ if(h.length<2) return '';
