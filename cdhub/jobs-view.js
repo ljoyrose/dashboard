@@ -43,7 +43,7 @@
     add(here.map(function (d) { return { subject_id: d.id, everyDog: true, dogArea: d.area_id || d.areaId || '', groups: groups(d), dob: d.dob || '', since: dogSince(v, d) }; }), v.logs);
     add(v.areas.map(function (a) { return areaTarget(a, here); }), v.logs);
     add(litters.map(function (l) { return { litter_id: l.id, born: l.dob || l.born_on || '' }; }), v.logs);   // born: for jobs due by the litter's age
-    add([{ dogs: here.map(function (d) { return dogOne(v, d); }), litters: litters }], v.logs);   // a whole-site job about subjects is done once every one on site that day has a line
+    add([{ dogs: here.map(function (d) { return dogOne(v, d); }), litters: litters }], v.logs);   // a whole-site job is done once everyone on site that day has a line
     /* every job in force is listed (NAV live check 21 Nov 2026), also one with nothing to count today: a litter job with no
        current litter, a Problem-button job (target optional). Its last record is still shown. */
     var keyOf = Due.familyKeyOf ? Due.familyKeyOf(v.types, v.today) : {}, lastOf = {};
@@ -170,7 +170,7 @@
     var open = v.fold ? v.fold('jobs') : ' open';
     var h = '<section class="card" id="compJobs"><details class="compfold" data-fold="jobs"' + open + '><summary><h3>Jobs' + pill(late) + '</h3></summary>';
     if (!rows.length) return h + '<p class="mut">No job rows yet.</p></details></section>';
-    if (typeof BLDDueList !== 'undefined') h += BLDDueList.buttonHtml();   // due list print
+    if (typeof BLDDueList !== 'undefined') h += BLDDueList.buttonHtml();
     function cell(r, n, cls, k) {
       var href = r.sop && v.sopHref ? v.sopHref(r.sop) : '';
       var inner = n ? '<span class="pill ' + cls + '">' + n + '</span>' : '<span class="mut">0</span>';
