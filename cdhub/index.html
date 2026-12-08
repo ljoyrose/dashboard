@@ -1401,14 +1401,10 @@ if(window.DashAuth) DashAuth.onChange(function(saved){
 });
 (function waitGoogle(n){ if(!initGoogle() && n<100) setTimeout(function(){ waitGoogle(n+1); },100);
   else if(!auth.ready()){ LOAD.err='Google sign-in could not load. Check the connection and reload the page.'; render(); } })(0);
-/* READ_AT_ONCE: present files are read together, this many at a time, after the one folder list.
-   Do not put await readDriveFile back inside a for-loop: that waited on every file in turn.
-   The mocked boot test fails if this becomes one-by-one or an unlimited burst.
-   The friendly line stays until a read has been waiting BOOT_SLOW_MS. A read that never answers
-   is given up after BOOT_READ_MS so the page cannot sit on the spinner.
-   Compliance speed (the owner 22 Nov 2026): the first-screen and later files share ONE queue of READ_AT_ONCE (first-screen
-   files at the front), so the later files no longer wait for the first screen to finish; and a file whose Drive
-   modifiedTime is the same as at the last read on this device is not read again (the folder list is always live). */
+/* READ_AT_ONCE: present files are read together, this many at a time, after the one folder list (never one-by-one: the
+   mocked boot test fails then). The friendly line shows after BOOT_SLOW_MS; a read is given up after BOOT_READ_MS.
+   First-screen and later files share ONE queue (first-screen first); a file whose Drive modifiedTime is unchanged since the
+   last read on this device is not read again (the folder list is always live). */
 var READ_AT_ONCE=10, READ_AT_ONCE_SLOW=3;
 /* WEAK LINK (OV13 follow-up): fewer reads at once when the browser says the link is slow (Network Information API:
    effectiveType slow-2g/2g/3g, or downlink under 1.5 Mbit/s). Browsers without it (Safari) read READ_AT_ONCE. */
@@ -3930,18 +3926,38 @@ function photoShow(img,url,id){ if(!img||!url) return; img.src=url; if(id) img.s
 function loadGalleryThumb(img){
  var id=img&&(img.getAttribute('data-gal-id')||img.getAttribute('data-photo-id')); if(!id) return;
  img.setAttribute('loading','lazy'); img.setAttribute('data-photo-id',id);
+ if(!img.onerror) img.onerror=function(){ thumbFail(img); };
  var mem=PHOTO_MEM[id]; if(mem&&mem.thumb){ photoShow(img,mem.thumb,id); return; }
  photoCacheGet('thumb',id).then(function(blob){
   if(!img.isConnected) return;
   if(blob){ photoShow(img,photoMemUrl(id,'thumb',blob),id); return; }
-  var saved=photoUrlsGet()[id], link=(mem&&mem.thumbLink)||(saved&&saved.thumb)||'';
+  var saved=photoUrlsGet()[id], link=(mem&&mem.thumbLink)||(saved&&Date.now()-(saved.at||0)<36e5&&saved.thumb)||'';
   if(link){ fetchThumb(img,id,link); return; }
   if(!TOKEN){ pawDogPhoto(img); return; }
-  gget(DRIVE+'/'+encodeURIComponent(id)+'?fields=thumbnailLink&supportsAllDrives=true').then(function(meta){
-   var raw=meta&&meta.thumbnailLink, sized=thumbSize(raw);
-   if(sized&&/^https:\/\//i.test(sized)){ photoRememberLink(id,sized); fetchThumb(img,id,sized); }
-  }).catch(function(){});
+  img.setAttribute('data-gt','fresh'); thumbFresh(img,id);
  });
+}
+/* gallery thumbs (8 Dec 2026): a saved Drive link counts 1 hour; on error, one fresh link, then the picture (2 at a time, in view), then the paw */
+function thumbFresh(img,id){
+ gget(DRIVE+'/'+encodeURIComponent(id)+'?fields=thumbnailLink&supportsAllDrives=true').then(function(m){
+  var l=thumbSize(m&&m.thumbnailLink);
+  if(l&&/^https:\/\//i.test(l)){ photoRememberLink(id,l); fetchThumb(img,id,l); } else thumbFail(img);
+ }).catch(function(){ thumbFail(img); });
+}
+function thumbFail(img){
+ var id=img.getAttribute('data-photo-id'), step=img.getAttribute('data-gt'), o=photoUrlsGet(), s=PHOTO_MEM[id];
+ if(o[id]){ delete o[id]; photoUrlsSet(o); } if(s){ delete s.thumb; delete s.thumbLink; }
+ if(!TOKEN||step==='bytes'){ pawDogPhoto(img); return; }
+ if(!step){ img.setAttribute('data-gt','fresh'); thumbFresh(img,id); return; }
+ img.setAttribute('data-gt','bytes'); img.removeAttribute('src');
+ (GT_SEE=GT_SEE||new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ GT_SEE.unobserve(e.target); GT_Q.push(e.target); gtNext(); } }); })).observe(img);
+}
+var GT_Q=[], GT_RUN=0, GT_SEE=null;
+function gtNext(){
+ if(GT_RUN>=2||!GT_Q.length) return;
+ var img=GT_Q.shift(), id=img.getAttribute('data-photo-id'); if(!img.isConnected){ gtNext(); return; }
+ GT_RUN++;
+ photoFull(id).then(function(u){ if(u) photoShow(img,u,id); else pawDogPhoto(img); }).catch(function(){ pawDogPhoto(img); }).then(function(){ GT_RUN--; gtNext(); });
 }
 function fetchThumb(img,id,link){
  if(PHOTO_MEM[id]&&PHOTO_MEM[id].thumb){ photoShow(img,PHOTO_MEM[id].thumb,id); return; }
@@ -5677,13 +5693,10 @@ function markSeen(areaId, sid, state){
  if(presenceSessionOn(pt,date)) presentNote(date,areaId,sid,now,fixing&&already?already.id:'',m);
  else presenceSave(areaId,sid,now,date,pt,m,fixing&&already?already.id:'');
 }
-/* PRESENT ONCE A DAY (the owner 28 Nov 2026: "all dogs present, once a day, is sufficient"). Every Present tap used to send
-   the room's whole list again (8 taps = 8 rows, about 25 s each, in the same line as the temperatures). Now a tap is noted
-   on this phone only, and ONE row for the whole site goes for the day: 2 minutes after the last tap, when the round page
-   is left, when the phone locks or the page is hidden, or when the page opens again with taps still noted. The row lists
-   every dog seen, with not here as exceptions, and no room. Dogs already sent today are not written again; a dog first
-   seen later that day goes in one more row. Correct writes one row that corrects today's row. Nothing is lost: the
-   noted taps stay on the phone until they are handed to the save outbox, which keeps them until saved. */
+/* PRESENT ONCE A DAY (the owner 28 Nov 2026): a Present is noted on this device, and ONE row for the whole site goes for the day
+   (2 minutes after the last, when the round page is left or hidden, or when the page opens with notes still kept). It lists
+   every one seen, not here as exceptions; one seen later goes in one more row; Correct corrects today's row. Notes stay on
+   the device until handed to the save outbox. */
 var PRESENT_IDLE_MS=120000, presentTimer=null;
 function presentKey(date){ return 'cdhub.present.'+date; }
 function presentGet(date){ var d=null; try{ d=JSON.parse(localStorage.getItem(presentKey(date))||'null'); }catch(e){ d=null; }
@@ -6764,14 +6777,10 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'no connection. Try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
-/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026: the owner's round showed "Could not reach the save script" for most rooms, yet the
-   script ran every save that reached it without an error. The others waited their turn behind 13-99 s saves and were
-   dropped by the phone when it slept or the signal blinked, and nothing was kept). Every save is kept on this phone
-   (cdhub.outbox) the moment it is pressed and leaves only when the script answers. With no answer it is sent again by
-   itself with the SAME request id (the script remembers ids for 6 hours, so it never saves twice): soon after the page
-   opens, every minute while anything waits, when the signal returns or the page is shown again, and on Send now.
-   After 5 hours an entry is no longer sent by itself: the person checks the records, then sends or removes it.
-   A refusal (a check failed) leaves the box and is listed as Not saved. The code and Google token are never kept. */
+/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
+   only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
+   soon after opening, every minute while anything waits, when the signal returns or the page is shown, and on Send now.
+   After 5 hours it is no longer sent by itself. A refusal leaves the box as Not saved. Code and token are never kept. */
 var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3600000,
     HUB_RETRY={NETWORK:1,UNREACHABLE:1,BAD_ANSWER:1,TIMEOUT:1,BUSY:1,CHANGED_DURING_WRITE:1,LOG_FAILED:1,SAVE_OFF:1,TABLE_OFF:1,NOT_CONFIGURED:1,NOT_SET_UP:1,GOOGLE_UNREACHABLE:1,FOLDER_UNREACHABLE:1,NO_CODE:1},   /* 'not this time': kept and tried again; any other answered error is a refusal */
     HUB_KEPT_MSG='Not sent yet, will retry. Kept on this phone: do not type it again.', hubInFlight={}, hubTimer=null, hubFlushing=null,
@@ -8231,14 +8240,10 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days, best to worst: in range, Room empty (flagged, never counted),
-   out of range, missing. Missing = BLDThermometer.missingOn: a thermometer is only flagged on days its need rows cover.
-   N is a user row (no assumed timings): BLD-breeding_rule compliance.look_back_days, the version in force today. No row =
-   not set: the look-back is not run and the page says so (the owner 12 Nov: no quiet defaults).
-   A reading with a thermometer_id is its own line (a room may have more than one named thermometer).
-   Linked rooms (BLD-area_link, the owner 12 Nov 2026 "I need the temps to show continously so they are links"): a reading in an
-   old room inside a link's dates also counts for the new room (BLDAreaLink.expand). The room's own reading wins; two linked
-   readings in one slot are never averaged: the lowest MIN and highest MAX are kept, and the line says which rooms. */
+/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
+   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
+   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
+   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
