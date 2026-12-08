@@ -416,7 +416,7 @@
     var t = typeInForce(v, key);
     if (!t) return { error: 'That check is not set up.' };
     extra = extra || {};
-    var base = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', happened_at: now || '' };
+    var base = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', happened_at: now || new Date().toISOString() };   // never blank (8 Dec 2026)
     if (extra.item) base.item = extra.item;
     if (extra.amount) base.amount = extra.amount;
     if (extra.note) base.note = extra.note;
