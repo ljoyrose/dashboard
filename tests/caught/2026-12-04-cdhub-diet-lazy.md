@@ -1,0 +1,1 @@
+| 4 Dec 2026 | CD Hub first open loaded the diet code (about 12 KB) and BLD-diet.csv although only the dog card uses them | "the hub start loads neither the diet code nor BLD-diet.csv; opening a dog card loads both once @regression" (tests/mocked/cdhub-diet.spec.js) |

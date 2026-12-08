@@ -174,16 +174,27 @@ function audit(o) {
       if (s.outlineStyle !== 'none' && px(s.outlineWidth) > 0 && document.activeElement !== a) add('tabs', a, 'outline at rest');
     }
   }
-  // 12 gaps: 12px between cards that stack in one column; 12px padding inside a card.
-  for (const c of document.querySelectorAll('.card')) {
+  // 12 gaps: 12px between cards that stack in one column; 12px padding inside a card. A .mcard is a card too (8 Dec 2026:
+  // the owner page's 16px .mcard sat 0px above a .card on Compliance because this check only looked at .card).
+  for (const c of document.querySelectorAll('.card, .mcard')) {
     if (!seen(c)) continue;
     const s = getComputedStyle(c);
     if (Math.abs(px(s.paddingTop) - 12) > 0.5 || Math.abs(px(s.paddingLeft) - 12) > 0.5) add('card padding', c, s.paddingTop + ' ' + s.paddingLeft);
     const n = c.nextElementSibling;
-    if (n && n.matches('.card') && seen(n)) {
+    if (n && n.matches('.card, .mcard') && seen(n)) {
       const a = c.getBoundingClientRect(), b = n.getBoundingClientRect();
       if (b.top >= a.bottom - 1 && Math.abs(b.left - a.left) < 2) { const g = Math.round(b.top - a.bottom); if (Math.abs(g - 12) > 1) add('card gap', n, g + 'px'); }
     }
+  }
+  // 16px under a section header (--house-head-gap), from a page h2/h3 to the card under it. SOFT until the header-gap PR
+  // lands: 'soft:' rules go to the audit table and the test's notes, not to the failure list (house-look.spec.js).
+  for (const h of document.querySelectorAll('main h2, main h3, #main h2, #main h3, #view h2, #view h3')) {
+    if (!seen(h) || h.closest('.card, .mcard')) continue;
+    let n = h.nextElementSibling; while (n && !seen(n)) n = n.nextElementSibling;
+    const c = n && (n.matches('.card, .mcard') ? n : n.matches('.mecards, .grid, .house-stack') ? n.querySelector(':scope > .card, :scope > .mcard') : null);
+    if (!c) continue;
+    const g = Math.round(c.getBoundingClientRect().top - h.getBoundingClientRect().bottom);
+    if (Math.abs(g - 16) > 1) add('soft: head gap', h, g + 'px');
   }
   return out;
 }

@@ -155,7 +155,8 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await HUBS.cdhub.open(page, guard);
     await tabClick(page, '#nav button[data-go="round"]');
     const card = page.locator('.card', { has: page.locator('h4', { hasText: 'not yet placed' }) });
-    await expect(card.locator('h4')).toHaveText('1 dog not yet placed');
+    const one = await page.evaluate(() => dogWord(1));   // the species word (no species on these records: the neutral word)
+    await expect(card.locator('h4')).toHaveText('1 ' + one + ' not yet placed');
     await expect(card).toContainText('in Room D (day pen)');
     await card.getByRole('button', { name: /^Pretend Adult Two.*, move$/ }).click();
     await expect(card.locator('[data-move-panel]')).toBeVisible();
@@ -209,6 +210,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
     // runs at 09:00 UK time whatever the real clock says.
     await page.clock.setFixedTime(new Date(new Date().toISOString().slice(0, 10) + 'T09:00:00Z'));
     await HUBS.cdhub.open(page, guard);
+    await page.waitForFunction(() => LOAD.later === 'ok');   // the later reads replace these tables: set them after
     const c = await page.evaluate(() => {
       const t = todayISO(), y = dayMinus(t, 1);
       T['BLD-area_reading.csv'] = [

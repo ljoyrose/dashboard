@@ -11,6 +11,9 @@
   else root.BLDJobCal = factory(root.BLDDue);
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
+  /* species words from the hub page (spW, spMany in index.html); neutral words without them */
+  function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
+    return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
   var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
 
@@ -257,7 +260,7 @@
     (v.vetVisits || []).forEach(function (r) {
       var d = String(r.performed_on || '').slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || String(r.status || '').toLowerCase() === 'booked' || String(r.status || '').toLowerCase() === 'cancelled') return;
-      (out[d] = out[d] || []).push({ id: (v.dogNames || {})[r.subject_id] ? r.subject_id : '', dog: (v.dogNames || {})[r.subject_id] || r.subject_id || 'No dog on the record', time: r.start_time || '', kind: r.kind || '', reason: r.reason || '' });
+      (out[d] = out[d] || []).push({ id: (v.dogNames || {})[r.subject_id] ? r.subject_id : '', dog: (v.dogNames || {})[r.subject_id] || r.subject_id || 'No ' + sp().one + ' on the record', time: r.start_time || '', kind: r.kind || '', reason: r.reason || '' });
     });
     return out;
   }
@@ -313,7 +316,8 @@
   /** What the page sends for "Done today": one whole-site save; a per-dog job lists every dog it covers. */
   function doneFields(v, key) {
     var t = typeOf(v, key); if (!t) return null;
-    var f = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', how_recorded: 'site_tap' };
+    // happened_at is the real time (8 Dec 2026, live: these rows were saved with a blank happened_at)
+    var f = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', how_recorded: 'site_tap', happened_at: v.nowIso || new Date().toISOString() };
     if (Due.perDogSite(t)) f.dog_ids = Due.subjectsFor(t, v.subjects || v.dogs || [], v.today, { occupancy: v.occupancy, statuses: v.statuses, rules: v.rules, settings: v.settings }).map(function (d) { return d.id; }).join('|');
     if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, v.today).map(function (d) { return d.id; }).join('|');
     return f;
@@ -340,7 +344,7 @@
         var got = (days(v, k)[v.today] || { dogs: {} }).dogs;
         var left = dogsOn(v, t, v.today).filter(function (d) { return !got[d.id]; });
         if (!left.length) return;
-        left.forEach(function (d) { out.items.push({ key: k, action: 'add', fields: { check_type_id: f.check_type_id, outcome: f.outcome, how_recorded: f.how_recorded, subject_id: d.id } }); });
+        left.forEach(function (d) { out.items.push({ key: k, action: 'add', fields: { check_type_id: f.check_type_id, outcome: f.outcome, how_recorded: f.how_recorded, happened_at: f.happened_at, subject_id: d.id } }); });
       } else out.items.push({ key: k, action: 'add_site', fields: f });
       out.jobs.push(k);
     });
@@ -472,7 +476,7 @@
     var shown = rows.slice(0, PREVIEW_ROWS).concat(rows.filter(function (x) { return !x.ok && x.line > PREVIEW_ROWS; }).slice(0, PROBLEM_ROWS));
     var adds = ready.reduce(function (n, x) { return n + rowsAdded(v, x); }, 0);
     return '<p data-jcal-imp-count><b>' + good + '</b> of ' + rows.length + ' rows ready to import' + (good < rows.length ? '; the others are listed with the reason and will not be saved' : '') + '.</p>'
-      + (good ? '<p data-jcal-imp-size' + (adds > good ? ' class="warn"' : '') + '>Importing adds <b>' + adds + '</b> row' + (adds === 1 ? '' : 's') + ' to the daily records' + (adds > good ? ' (a job recorded per dog adds one row for each dog)' : '') + '.</p>' : '')
+      + (good ? '<p data-jcal-imp-size' + (adds > good ? ' class="warn"' : '') + '>Importing adds <b>' + adds + '</b> row' + (adds === 1 ? '' : 's') + ' to the daily records' + (adds > good ? ' (a job recorded per ' + sp().one + ' adds one row for each)' : '') + '.</p>' : '')
       + '<div class="scroll"><table class="jcal-imp-t"><thead><tr><th>Row</th><th>Date</th><th>Job</th><th>Outcome</th><th></th></tr></thead><tbody>'
       + shown.map(function (x) {
         return '<tr data-ok="' + (x.ok ? 1 : 0) + '"><td>' + x.line + '</td><td>' + e(x.iso ? (v.dmy ? v.dmy(x.iso) : x.iso) : x.date) + '</td><td>' + e(x.label || x.job) + '</td><td>'

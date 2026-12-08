@@ -115,8 +115,9 @@ test.describe('CD Hub audit 17 Nov 2026', () => {
     await open(page, 390);
     await tabClick(page, '#nav [data-go="dogs"]');
     const card = page.locator('.dc[data-dog="sub-test-dog-2"]');
-    const nm = await box(card.locator('.nm')), ed = await box(card.locator('.dedit')), top = await box(card.locator('.dc-top'));
-    expect(Math.abs(ed.top - nm.top)).toBeLessThan(12);
+    // the card is drawn in stages (its photo column and lines settle after the first paint): measure once it is in place
+    await expect.poll(async () => Math.abs((await box(card.locator('.dedit'))).top - (await box(card.locator('.nm'))).top)).toBeLessThan(12);
+    const ed = await box(card.locator('.dedit')), top = await box(card.locator('.dc-top'));
     expect(top.right - ed.right).toBeLessThan(16);
     const line = card.locator('[data-k="chip"]'), btn = line.locator('button');
     const lb = await box(line), bb = await box(btn);

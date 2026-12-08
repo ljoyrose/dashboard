@@ -308,7 +308,7 @@ test('Sensor CSV opens for an owner: room picker and file box; a sensor file is 
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('an unusual temperature is the script\'s warning: the screen shows it with "Save anyway", which resends with confirm_unusual yes', async ({ page }) => {
+test('an unusual temperature is the script\'s warning: the screen shows it with "Save anyway", which resends with confirm_unusual yes @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#m/temperature');
   await page.locator('.cards .card').first().click();

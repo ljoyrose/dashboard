@@ -126,6 +126,9 @@
   function ymd(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1].slice(0, 3) + ' ' + m[1] : ''; }
   function monthWords(ym) { var m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? MON[Number(m[2]) - 1] + ' ' + m[1] : ''; }
 
+  /** Lines per month ('YYYY-MM' -> n), by the same date build() files a row under: the month picker's number is the list's. */
+  function counts(rows) { var n = {}; (rows || []).forEach(function (r) { var d = when(r).date.slice(0, 7); if (d) n[d] = (n[d] || 0) + 1; }); return n; }
+
   /** The months that have a record, newest first, as 'YYYY-MM'. */
   function months(rows) {
     var seen = {};
@@ -330,6 +333,6 @@
     return out;
   }
 
-  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, gaps: gaps,
+  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, gaps: gaps,
     toCsv: toCsv, toHtml: toHtml, toYearHtml: toYearHtml, fileName: fileName, monthWords: monthWords };
 }));

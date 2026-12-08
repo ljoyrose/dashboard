@@ -145,7 +145,8 @@ for (const [hub, H] of Object.entries(ALL)) {
     await expect(menu).toBeVisible();
     const items = menu.locator(':scope > a, :scope > button');
     // A view may carry its count after the word (e.g. "Kits1"): the word itself must match exactly.
-    await expect(items).toHaveText(PLAN[hub].more.concat(PLAN[hub].out || []).map((w) => new RegExp('^' + w + '\\s*\\d*$')));
+    const lit = hub === 'cdhub' ? await page.evaluate(() => HubNav.VIEWS.litters.label) : 'Litters';   // cdhub: the species group word
+    await expect(items).toHaveText(PLAN[hub].more.concat(PLAN[hub].out || []).map((w) => new RegExp('^' + (w === 'Litters' ? lit : w) + '\\s*\\d*$')));
     // A link out of the site (not a view) opens a new tab and so never shows "where you are".
     for (const w of PLAN[hub].out || []) await expect(menu.locator(':scope > a', { hasText: w })).toHaveAttribute('target', '_blank');
     // Each view in the menu takes its own colour in its icon on hover (grey only for slot 0).
@@ -164,7 +165,7 @@ for (const [hub, H] of Object.entries(ALL)) {
     // Each view under More opens from the menu, the menu shuts, and More then shows where you are.
     for (const word of PLAN[hub].more) {
       await more.click();
-      const item = menu.locator(':scope > a, :scope > button', { hasText: word });
+      const item = menu.locator(':scope > a, :scope > button', { hasText: word === 'Litters' ? lit : word });
       const href = await item.getAttribute('href');
       // A separate page (Temps) is a link, not a view on this screen. Leave it closed and stay here.
       if (href && !href.startsWith('#')) {
@@ -174,7 +175,7 @@ for (const [hub, H] of Object.entries(ALL)) {
       }
       await item.click();
       await expect(menu).toBeHidden();
-      await expect(menu.locator(':scope > [aria-current="page"]')).toHaveText(new RegExp('^' + word + '\\s*\\d*$'));
+      await expect(menu.locator(':scope > [aria-current="page"]')).toHaveText(new RegExp('^' + (word === 'Litters' ? lit : word) + '\\s*\\d*$'));
       // The line grows with a short transition; wait for it to settle.
       await expect.poll(() => more.evaluate((b) => b.querySelector('.bar').getBoundingClientRect().width), { message: `More shows where you are (${word})` }).toBeCloseTo(40, 0);
     }

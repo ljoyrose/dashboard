@@ -305,7 +305,7 @@ noEnrolment.describe('Breed Better acceptance: nothing enrolled', () => {
 draftScheme.describe('Breed Better acceptance: no active scheme', () => {
   draftScheme('S6.3 a draft scheme scores nothing and says which table to check', async ({ page }) => {
     await openBreed(page);
-    await expect(page.locator('#bbRoot')).toContainText('No active scheme');
+    await expect(page.locator('#bbRoot')).toContainText('An enrolled animal has no scheme in use.');
     await expect(page.locator('#bbRoot [data-bb-open]')).toHaveCount(0);
   });
 });

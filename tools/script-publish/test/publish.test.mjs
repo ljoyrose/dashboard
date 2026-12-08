@@ -333,3 +333,37 @@ test('a save-drill file is never uploaded to the live script: in the repo folder
   assert.throws(() => mergeContent([{ name: 'save_drill', type: 'SERVER_JS', source: 'y' }], ok), /live project/);
   assert.equal(mergeContent([], ok).files.length, 1);
 });
+
+// 4 Dec 2026: Apps Script served the old version for a moment after the switch; the first read said 1.5.17 and the run rolled
+// back although 1.5.18 was about to be served. The check now keeps asking until the wanted version is served.
+test('the status check keeps asking while the old version is still served, then publishes @regression', async () => {
+  let reads = 0;
+  const g = google({ served: (st) => (st.deployed === st.newVersion && ++reads > 2 ? '1.4.0' : '1.3.0') });
+  const waits = [];
+  const r = await publish({ env: ENV, fetchFn: g.fetch, dir: repoDir(), sha: 'abc123', wait: async (ms) => { waits.push(ms); }, statusTries: 10 });
+  assert.equal(r.status, 'published');
+  assert.equal(g.deployed, 8);
+  assert.equal(reads, 3, 'old, old, then the new version');
+  assert.ok(waits.every((ms) => ms === 12000));
+});
+
+test('the old version served on every try still rolls back, and says the version it saw', async () => {
+  const g = google({ served: () => '1.3.0' }), lines = [];
+  await assert.rejects(publish({ env: ENV, fetchFn: g.fetch, dir: repoDir(), sha: 'abc123', wait: async () => {}, statusTries: 10, log: (t) => lines.push(t) }), /expected VERSION 1\.4\.0, saw 1\.3\.0/);
+  assert.equal(g.deployed, 7);
+  assert.equal(g.calls.filter((c) => c.includes('status=1')).length, 10, 'all ten tries used');
+});
+
+test('ten tries 12 s apart by default: about 108 s for a new version to be served', async () => {
+  const g = google({ served: () => '1.3.0' }), waits = [];
+  await assert.rejects(publish({ env: ENV, fetchFn: g.fetch, dir: repoDir(), sha: 'abc123', wait: async (ms) => { waits.push(ms); } }));
+  assert.equal(waits.reduce((a, b) => a + b, 0), 108000);
+});
+
+test('the unchanged check still asks once', async () => {
+  const d = repoDir();
+  const g = google({ liveFiles: repoFiles(d), served: () => '1.4.0' });
+  const r = await publish({ env: ENV, fetchFn: g.fetch, dir: d, sha: 'abc', wait: async () => {} });
+  assert.equal(r.status, 'unchanged');
+  assert.equal(g.calls.filter((c) => c.includes('status=1')).length, 1);
+});

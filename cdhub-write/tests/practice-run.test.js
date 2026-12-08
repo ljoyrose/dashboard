@@ -214,10 +214,15 @@ const MANUAL = {
   med_batch: 'medicine batches received, off until TABLE_ON_med_batch (2 Dec 2026); covered by tests/med-course-save.test.js',
   prescription: 'vet prescriptions, off until TABLE_ON_prescription (1 Dec 2026); covered by tests/med-course-save.test.js',
   diet: 'what each dog eats (food, grams, meals a day), off until TABLE_ON_diet (3 Dec 2026); covered by tests/diet-save.test.js',
+  feed_products: 'feeding design tables, off until TABLE_ON_feed_products (4 Dec 2026); covered by tests/feeding-save.test.js',
+  feeding_plans: 'feeding design tables, off until TABLE_ON_feeding_plans (4 Dec 2026); covered by tests/feeding-save.test.js',
+  feeding_plan_lines: 'feeding design tables, off until TABLE_ON_feeding_plan_lines (4 Dec 2026); covered by tests/feeding-save.test.js',
   score_scheme: 'Breed Better set-up, owner only, off until TABLE_ON_score_scheme (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   score_band: 'Breed Better set-up, owner only, off until TABLE_ON_score_band (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   score_criterion: 'Breed Better set-up, owner only, off until TABLE_ON_score_criterion (4 Dec 2026); covered by tests/bb-setup-save.test.js',
   score_point: 'Breed Better set-up, owner only, off until TABLE_ON_score_point (4 Dec 2026); covered by tests/bb-setup-save.test.js',
+  field_visibility: 'who sees what of Breed Better (outside viewers only), owner only, off until TABLE_ON_field_visibility (4 Dec 2026); covered by tests/who-sees-what-save.test.js',
+  subject_status: 'an animal\'s own status, owner only, append only, off until TABLE_ON_subject_status (4 Dec 2026); covered by tests/status-save.test.js',
   med_course: 'medicine course plans, off until TABLE_ON_med_course (1 Dec 2026); covered by tests/med-course-save.test.js',
   finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
@@ -345,7 +350,7 @@ test('status=1: no side effects (no waiting move applied, no file written) and e
   assert.equal(plain.ok, true);
   assert.deepEqual(changed(s1, sums(env)), []); assert.equal(env.writes.length, w1);
   assert.ok(!env.text('BLD-occupancy.csv').includes('occ-test-x'), 'a GET applied nothing');
-  delete env.cache['moves:ran'];
+  delete env.cache['moves:none'];   // a row added by hand waits for the 15-minute mark to run out (Web.gs ROOM MOVES ONLY WHEN SOME WAIT)
   post(env, { table: 'occupancy', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-e', area_id: 'area-t1' } });   // any save
   assert.ok(env.text('BLD-occupancy.csv').includes('occ-test-x'), 'the next save applied it');
 });
@@ -375,6 +380,24 @@ test('R2: a queued occupancy_out row is not applied by a plain GET', () => {
   env.ctx.doGet({ parameter: {} });   // a plain status GET, no owner involved
   assert.equal(env.text('BLD-occupancy.csv'), before, 'the out-move waits for the owner');
   assert.ok(!env.text(PEND).includes('script:apply-direct-occupancy'));
+});
+
+// 7 Dec 2026 (owner: moves off site importable): a move off site may carry the day it left. Blank is today, as from the
+// staff page; a future day, or one before the dog's latest move on file, is refused.
+test('a move off site keeps the day it left; blank is today; a future day or one before its latest move is refused', () => {
+  const env = fresh(['occupancy_out']);
+  put(env, 'BLD-occupancy.csv', lines(env.ctx.TABLES.occupancy_out.columns.join(','), [`occ-test-1,${T},sub-test-a,area-t1,,2026-09-01,,Resident,`]));
+  const payload = (id) => env.text(PEND).split('\n').find((l) => l.includes(id)) || '';
+  const fut = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.owner, fields: { subject_id: 'sub-test-a', off_site_kind: 'temporary', moved_in: '2099-01-01' } });
+  assert.equal(fut.ok, false); assert.match(JSON.stringify(fut), /in the future/);
+  const early = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.owner, fields: { subject_id: 'sub-test-a', off_site_kind: 'temporary', moved_in: '2026-08-01' } });
+  assert.equal(early.ok, false); assert.match(JSON.stringify(early), /before this dog.s latest move on file \(2026-09-01\)/);
+  const past = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.owner, fields: { subject_id: 'sub-test-a', off_site_kind: 'sold', moved_in: '2026-10-03' } });
+  assert.equal(past.ok, true, JSON.stringify(past)); assert.equal(past.result.status, 'queued');
+  assert.match(payload(past.result.id), /moved_in\W+2026-10-03/);
+  const plain = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-b', off_site_kind: 'temporary' } });
+  assert.equal(plain.ok, true, JSON.stringify(plain));
+  assert.match(payload(plain.result.id), new RegExp('moved_in\\W+' + env.ctx.todayLondon_(new Date(NOW))));
 });
 
 test('the inventory document table matches the code', () => {

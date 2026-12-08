@@ -4,10 +4,13 @@
  * A record says someone saved it; "opened from tag" says which screen they used, not that anyone was there.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(root.BLDDue || require('../cdhub-write/records/due.js'));
+  if (typeof module === 'object' && module.exports) module.exports = factory((root && root.BLDDue) || require('../cdhub-write/records/due.js'));
   else root.BLDJobsView = factory(root.BLDDue);
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
+  /* species words from the hub page (spW, spMany in index.html); neutral words without them */
+  function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
+    return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
 
   var HOW = { scanned: 'opened from tag', tapped: 'tapped', typed: 'typed', site_tap: 'whole-site tap', paper: 'entered earlier', bulk: 'entered earlier (several days)', import: 'imported' };
@@ -40,7 +43,7 @@
     add(here.map(function (d) { return { subject_id: d.id, everyDog: true, dogArea: d.area_id || d.areaId || '', groups: groups(d), dob: d.dob || '', since: dogSince(v, d) }; }), v.logs);
     add(v.areas.map(function (a) { return areaTarget(a, here); }), v.logs);
     add(litters.map(function (l) { return { litter_id: l.id, born: l.dob || l.born_on || '' }; }), v.logs);   // born: for jobs due by the litter's age
-    add([{ dogs: here.map(function (d) { return dogOne(v, d); }), litters: litters }], v.logs);   // a whole-site job about subjects is done once every one on site that day has a line
+    add([{ dogs: here.map(function (d) { return dogOne(v, d); }), litters: litters }], v.logs);   // a whole-site job is done once everyone on site that day has a line
     /* every job in force is listed (NAV live check 21 Nov 2026), also one with nothing to count today: a litter job with no
        current litter, a Problem-button job (target optional). Its last record is still shown. */
     var keyOf = Due.familyKeyOf ? Due.familyKeyOf(v.types, v.today) : {}, lastOf = {};
@@ -167,6 +170,7 @@
     var open = v.fold ? v.fold('jobs') : ' open';
     var h = '<section class="card" id="compJobs"><details class="compfold" data-fold="jobs"' + open + '><summary><h3>Jobs' + pill(late) + '</h3></summary>';
     if (!rows.length) return h + '<p class="mut">No job rows yet.</p></details></section>';
+    if (typeof BLDDueList !== 'undefined') h += BLDDueList.buttonHtml();
     // the owner 17 Nov 2026 (checks A): an owner's note covering a past period (how_recorded owner_note) is shown as written,
     // with the day it was entered, so anyone reading sees it was recorded afterwards.
     var notes = (v.logs || []).filter(function (l) { return String(l.how_recorded || '') === 'owner_note' && l.note; });
@@ -257,8 +261,6 @@
   function areaTarget(a, here) {
     var inRoom = (here || []).filter(function (d) { return (d.area_id || d.areaId) === a.id; });
     return { area_id: a.id, roomDogIds: inRoom.map(function (d) { return d.id; }), roomDogs: inRoom.map(function (d) { return { id: d.id, dob: d.dob || '' }; }), areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.grouping || a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs };
-    var ids = (here || []).filter(function (d) { return (d.area_id || d.areaId) === a.id; }).map(function (d) { return d.id; });
-    return { area_id: a.id, roomDogIds: ids, areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.grouping || a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs };
   }
   function dogGroups(v, d) { return d.groups || Due.groupsOf(v.links || [], d.id, v.today); }
   /* the day a dog came (BLDDue.arrivedOn: born here = its birth day, else its first move in); '' when the view has no occupancy.
@@ -397,9 +399,9 @@
   function gaps(type, entry) {
     var e = {};
     if (type.target === 'area' && !entry.area_id) e.area_id = 'Choose the room.';
-    if (type.target === 'dog' && !entry.subject_id) e.subject_id = 'Choose the dog.';
+    if (type.target === 'dog' && !entry.subject_id) e.subject_id = 'Choose the ' + sp().one + '.';
     if (type.target === 'litter' && !entry.litter_id) e.litter_id = 'Choose the litter.';
-    if (type.target === 'either' && !entry.area_id && !entry.subject_id) e.area_id = 'Choose a room or a dog.';
+    if (type.target === 'either' && !entry.area_id && !entry.subject_id) e.area_id = 'Choose a room or ' + sp().a + '.';
     if (yes(type.asks_item) && !entry.item) e.item = (type.item_label || 'This') + ' is needed.';
     if (yes(type.asks_amount) && !entry.amount) e.amount = 'Amount is needed.';
     if (yes(type.note_required) && !entry.note) e.note = (type.note_label || 'A note') + ' is needed.';
@@ -414,14 +416,14 @@
     var t = typeInForce(v, key);
     if (!t) return { error: 'That check is not set up.' };
     extra = extra || {};
-    var base = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', happened_at: now || '' };
+    var base = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', happened_at: now || new Date().toISOString() };   // never blank (8 Dec 2026)
     if (extra.item) base.item = extra.item;
     if (extra.amount) base.amount = extra.amount;
     if (extra.note) base.note = extra.note;
     var list = picked || [];
     if (t.target === 'none' && Due.perDogSite(t)) {
       var ids = list.filter(function (p) { return p.kind === 'dog' && p.id; }).map(function (p) { return p.id; });
-      if (!ids.length) return { error: 'Tick a dog.' };
+      if (!ids.length) return { error: 'Tick ' + sp().a + '.' };
       var site = Object.assign({}, base, { how_recorded: 'site_tap', dog_ids: ids.join('|') });
       var sg = gaps(t, site), sk = Object.keys(sg)[0];
       if (sk) return { error: sg[sk] };
@@ -487,7 +489,7 @@
     }
     if (Due.perDogSite(t)) {
       var ids = (picked || []).filter(function (p) { return p.kind === 'dog' && p.id; }).map(function (p) { return p.id; });
-      if (!ids.length) return { error: 'Tick a dog.' };
+      if (!ids.length) return { error: 'Tick ' + sp().a + '.' };
       var site = dated(withExtra({ check_type_id: t.id, outcome: outcome, how_recorded: 'site_tap', dog_ids: ids.join('|') }));
       if (!site) return { error: 'Pick today or an earlier day.' };
       var sg = gaps(t, site), sk = Object.keys(sg)[0];
@@ -501,7 +503,7 @@
         (groups[p.area_id] = groups[p.area_id] || []).push(p.id);
       });
       var areas = Object.keys(groups);
-      if (!areas.length) return { error: 'Tick a dog.' };
+      if (!areas.length) return { error: 'Tick ' + sp().a + '.' };
       var roomPlans = [];
       for (var i = 0; i < areas.length; i++) {
         var rf = dated(withExtra({ check_type_id: t.id, outcome: outcome, how_recorded: 'site_tap', area_id: areas[i], dog_ids: groups[areas[i]].join('|') }));
@@ -601,7 +603,7 @@
       (v.logs || []).forEach(function (l) { if (ids[l.check_type_id]) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
     }
     var doneRows = done.map(function (p) {
-      var how = own[p.id] ? '\u2713 done' : '\u2713 via all dogs';
+      var how = own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
       return '<label class="dcs-row sop-done" data-sop-row><input type="checkbox" checked disabled data-sop-was="' + e(row.key) + '"> ' + e(p.label) + ' <span class="mut" data-sop-how>' + how + '</span></label>';
     }).join('');
     var ticks = many ? items.map(function (p) {
@@ -668,5 +670,5 @@
       }).join('') : '<span class="mut">No records</span>') + '</div></details>';
   }
 
-  return { summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
+  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));

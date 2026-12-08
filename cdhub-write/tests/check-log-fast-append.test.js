@@ -158,3 +158,48 @@ test('a job log whose last rows start with blank taken_at reads only the last ro
   assert.equal(r2.ok, true, JSON.stringify(r2));
   assert.ok(tall(all.env).length > 0, 'falls back to reading the whole columns');
 });
+
+// 4 Dec 2026 (drill: 0.2-0.4 s of work per list item, two single cache trips each): the saved-request check is one
+// batch read before the lock and one inside it. The repeat guarantee is unchanged.
+test('a list of 38 taps, new and repeated mixed, saves each new one once and turns down each repeat, with two batched request checks @regression', () => {
+  const { env, typeId, before } = bigLog();
+  const items = [];
+  for (let n = 0; n < 19; n++) {
+    const f = Object.assign(fields(typeId, 'sub-test-a'), { item: 'pretend-item-' + n });
+    items.push({ request_id: 'r-mix-new-' + String(n).padStart(3, '0'), table: 'check_log', fields: f });
+    items.push({ request_id: 'r-mix-dup-' + String(n).padStart(3, '0'), table: 'check_log', fields: Object.assign({}, f) });
+  }
+  const calls0 = Object.assign({}, env.cacheCalls);
+  const r = save(env, { v: 1, request_id: 'r-batch-mix01', code: env.codes.staff, action: 'add_many', items });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const res = r.result.items;
+  assert.equal(res.length, 38);
+  for (let n = 0; n < 19; n++) {
+    assert.equal(res[2 * n].ok, true, JSON.stringify(res[2 * n]));
+    assert.equal(res[2 * n + 1].ok, false, JSON.stringify(res[2 * n + 1]));
+  }
+  assert.equal(env.rows(LOG).length, before + 19);
+  const ridGets = env.cacheCalls.getAll - calls0.getAll;
+  assert.ok(ridGets >= 2, 'request checks batched: ' + ridGets);
+  // the saved items sent again: each answered from its saved request, nothing written
+  const again = save(env, { v: 1, request_id: 'r-batch-mix02', code: env.codes.staff, action: 'add_many', items: items.filter((x, i) => i % 2 === 0) });
+  assert.equal(again.ok, true, JSON.stringify(again));
+  again.result.items.forEach((x) => assert.equal(x.result.repeat, true, JSON.stringify(x)));
+  assert.equal(env.rows(LOG).length, before + 19);
+});
+
+test('one request id twice in a list is saved once and the second answers as a repeat of the first @regression', () => {
+  const { env, typeId, before } = bigLog();
+  const one = { request_id: 'r-same-id-0001', table: 'check_log', fields: Object.assign(fields(typeId, 'sub-test-a'), { item: 'pretend-twice' }) };
+  const other = { request_id: 'r-same-id-0002', table: 'check_log', fields: Object.assign(fields(typeId, 'sub-test-b'), { item: 'pretend-other' }) };
+  const r = save(env, { v: 1, request_id: 'r-batch-same1', code: env.codes.staff, action: 'add_many', items: [one, other, Object.assign({}, one, { fields: Object.assign({}, one.fields, { item: 'pretend-changed' }) })] });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const res = r.result.items;
+  assert.equal(res[0].ok, true, JSON.stringify(res[0]));
+  assert.equal(res[2].ok, true, JSON.stringify(res[2]));
+  assert.equal(res[2].request_id, 'r-same-id-0001');
+  assert.equal(res[2].result.repeat, true);
+  assert.equal(res[2].result.id, res[0].result.id);
+  assert.equal(env.rows(LOG).length, before + 2);
+  assert.equal(env.rows(LOG).filter((x) => x.includes('pretend-changed')).length, 0);
+});

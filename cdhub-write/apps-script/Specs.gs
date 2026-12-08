@@ -901,6 +901,145 @@ var TABLES = {
     }
   },
 
+  // ---------------------------------------------------------------- feeding (design tables, 4 Dec 2026)
+  // Beside the BLD-diet table of 3 Dec (kept: the dog card's Food line saves to it, OV13 4 Dec 2026 option A). The BLOODLINE design's feeding tables, named plural (master
+  // 20) and dated by the master's rules: feed_products (the foods), feeding_plans (one animal's or one birth group's plan
+  // from a date: feeds a day) and feeding_plan_lines (what goes in: food, amount, unit, meal). A change is a NEW plan from
+  // a later from_date (the plan in force on a day is the newest on or before it); a wrong row is fixed by a new row with
+  // corrects_id + change_reason; an end is to_date + end_reason (R5). Words such as dry or wet, morning or evening, g or
+  // scoop are the owner's own text, never a fixed list here. tenant_id is stamped by the script, set_on is UTC.
+  // Three switches, TABLE_ON_feed_products / _feeding_plans / _feeding_plan_lines, all OFF. Nothing is created live.
+  feed_products: {
+    key: 'feed_products',
+    file: 'BLD-feed_products.csv',
+    idPrefix: 'fdp',
+    columns: ['id', 'tenant_id', 'name', 'brand', 'form', 'life_stage', 'kcal_per_100g', 'protein_pct', 'fat_pct', 'product_id', 'supplier_id',
+              'from_date', 'to_date', 'source', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      name:          { type: 'text', max: 120 },
+      brand:         { type: 'text', max: 120 },
+      form:          { type: 'text', max: 60 },
+      life_stage:    { type: 'text', max: 60 },
+      kcal_per_100g: { type: 'number' },
+      protein_pct:   { type: 'number' },
+      fat_pct:       { type: 'number' },
+      product_id:    { type: 'text', max: 80 },
+      supplier_id:   { type: 'text', max: 80 },
+      from_date:     { type: 'date', required: true },
+      to_date:       { type: 'date' },
+      source:        { type: 'text' },
+      corrects_id:   { type: 'text' },
+      change_reason: { type: 'text' },
+      end_reason:    { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      ['product_id', 'supplier_id'].forEach(function (k) { if (!errors[k] && row[k] && !ID_RE_.test(row[k])) errors[k] = 'That is not a valid id.'; });
+      if (row.end_reason) return;
+      if (!errors.name && !row.name) errors.name = 'Give the food a name.';
+      ['kcal_per_100g', 'protein_pct', 'fat_pct'].forEach(function (k) { if (!errors[k] && row[k] !== '' && Number(row[k]) < 0) errors[k] = 'Use 0 or more.'; });
+      ['protein_pct', 'fat_pct'].forEach(function (k) { if (!errors[k] && row[k] !== '' && Number(row[k]) > 100) errors[k] = 'A percent is 100 or less.'; });
+    },
+    checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'food', null); }
+  },
+
+  feeding_plans: {
+    key: 'feeding_plans',
+    file: 'BLD-feeding_plans.csv',
+    idPrefix: 'fpl',
+    columns: ['id', 'tenant_id', 'subject_id', 'birth_group_id', 'feeds_per_day', 'is_vet_directed', 'notes', 'from_date', 'to_date', 'source',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id', onlyIfField: 'subject_id' },
+              { name: 'birth_group', file: 'BLD-litter.csv', idCol: 'id', onlyIfField: 'birth_group_id' }],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id:      { type: 'ref', lookup: 'subject' },
+      birth_group_id:  { type: 'ref', lookup: 'birth_group' },
+      feeds_per_day:   { type: 'count' },
+      is_vet_directed: { type: 'bool' },
+      notes:           { type: 'text' },
+      from_date:       { type: 'date', required: true },
+      to_date:         { type: 'date' },
+      source:          { type: 'text' },
+      corrects_id:     { type: 'text' },
+      change_reason:   { type: 'text' },
+      end_reason:      { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (!errors.subject_id && !errors.birth_group_id && !row.subject_id === !row.birth_group_id) errors.subject_id = 'Say which animal, or which birth group (one of the two).';
+      if (row.end_reason) return;
+      if (!errors.feeds_per_day && !(+row.feeds_per_day >= 1 && +row.feeds_per_day <= 12)) errors.feeds_per_day = 'Feeds a day is 1 to 12.';
+    },
+    checkAgainst: function (row, records, errors) {
+      setupAgainst_(row, records, errors, 'plan', row.subject_id ? 'subject_id' : 'birth_group_id');
+    }
+  },
+
+  feeding_plan_lines: {
+    key: 'feeding_plan_lines',
+    file: 'BLD-feeding_plan_lines.csv',
+    idPrefix: 'fpi',
+    columns: ['id', 'tenant_id', 'feeding_plan_id', 'meal_slot', 'feed_product_id', 'amount', 'unit', 'amount_max', 'sort_order', 'instruction',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [{ name: 'feeding_plan', file: 'BLD-feeding_plans.csv', idCol: 'id' },
+              { name: 'feed_product', file: 'BLD-feed_products.csv', idCol: 'id' }],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      feeding_plan_id: { type: 'ref', lookup: 'feeding_plan', required: true },
+      meal_slot:       { type: 'text', max: 40 },
+      feed_product_id: { type: 'ref', lookup: 'feed_product' },
+      amount:          { type: 'number' },
+      unit:            { type: 'text', max: 20 },
+      amount_max:      { type: 'number' },
+      sort_order:      { type: 'count' },
+      instruction:     { type: 'text' },
+      corrects_id:     { type: 'text' },
+      change_reason:   { type: 'text' },
+      end_reason:      { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      if (row.end_reason) return;
+      if (!errors.feed_product_id && !row.feed_product_id) errors.feed_product_id = 'Say which food.';
+      if (!errors.amount && !(Number(row.amount) > 0)) errors.amount = 'Give the amount (more than 0).';
+      if (!errors.unit && !row.unit) errors.unit = 'Give the unit.';
+      if (!errors.amount_max && row.amount_max !== '' && Number(row.amount_max) < Number(row.amount)) errors.amount_max = 'The most cannot be below the amount.';
+    },
+    checkAgainst: function (row, records, errors) {
+      if (row.end_reason && !row.corrects_id && !errors.corrects_id) errors.corrects_id = 'Say which line this ends.';
+      if (!row.corrects_id) { if (row.change_reason) errors.change_reason = 'Say which line this hides.'; return; }
+      var hidden = {}; records.forEach(function (r) { if (r.corrects_id) hidden[r.corrects_id] = true; });
+      var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+      if (!orig) errors.corrects_id = 'That line was not found.';
+      else if (hidden[row.corrects_id]) errors.corrects_id = 'That line has already been amended. Amend the newer one.';
+      else if (orig.feeding_plan_id !== row.feeding_plan_id) errors.corrects_id = 'That line is on another plan.';
+      if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
+    }
+  },
+
   // ---------------------------------------------------------------- Breed Better set-up (S1, 4 Dec 2026)
   // The owner: "If these criteria would be rows in the app then this needs to be in the set up not helper code." Her
   // scheme, sections (bands), checks (criteria) and answers (points) are saved from Breed Better > More > My system.
@@ -1098,6 +1237,88 @@ var TABLES = {
       if (!errors.points && row.points !== '' && Number(row.points) < 0) errors.points = 'Points are 0 or more.';
     },
     checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'answer', null); }
+  },
+
+  // ---------------------------------------------------------------- who sees what (Breed Better, 4 Dec 2026)
+  // Master BLD-SCHEMA 20.1 Q3 (Lisa 15 Nov): who sees what lives in the LIVE field_visibility rows, no new table. This save
+  // writes ONLY the rows that say what an outside viewer sees of Breed Better: table_name score_view, one of the four things
+  // that can be shared, for an outside audience. It can NEVER write a row for staff, the owner or the platform
+  // (aud-staff, aud-admin, aud-platform): those rows decide what a staff code may read (Read.gs), so this path cannot change
+  // anyone's read rights. Points, target, ranking, notes and programme answers are never shared (the owner: keep in code).
+  // Dated (Q3): a change is a new row from a later from_date; an end is to_date + reason. The live header keeps its two blank
+  // cells after reason (8 live rows have text spilled into them), and Q3's columns follow them. Switch TABLE_ON_field_visibility, OFF.
+  field_visibility: {
+    key: 'field_visibility',
+    file: 'BLD-field_visibility.csv',
+    idPrefix: 'fv',
+    columns: ['id', 'tenant_id', 'table_name', 'field_name', 'audience_id', 'visible', 'condition', 'redaction', 'set_by', 'set_on', 'reason', '', '',
+              'row_id', 'role_code', 'from_date', 'to_date', 'source'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [{ name: 'audience', file: 'BLD-audience.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      table_name:  { type: 'enum', values: ['score_view'], required: true },
+      field_name:  { type: 'text', max: 40, required: true },
+      audience_id: { type: 'ref', lookup: 'audience', required: true },
+      visible:     { type: 'enum', values: ['yes', 'no'], required: true },
+      from_date:   { type: 'date', required: true },
+      to_date:     { type: 'date' },
+      reason:      { type: 'text' },
+      source:      { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (!errors.audience_id && VIS_NEVER_AUDIENCE_.indexOf(row.audience_id) >= 0) errors.audience_id = 'Only an outside viewer can be set here. Staff and owner access is not changed from Breed Better.';
+      if (!errors.field_name && VIS_NEVER_SHARED_.indexOf(row.field_name) >= 0) errors.field_name = 'Points, the target, ranking, notes and programme answers are never shown outside.';
+      else if (!errors.field_name && VIS_SHAREABLE_.indexOf(row.field_name) < 0) errors.field_name = 'Only records, grades, due dates and must-pass results can be shared.';
+      if (!errors.to_date && row.to_date && !row.reason) errors.reason = 'Say why it ends.';
+    }
+  },
+
+  // ---------------------------------------------------------------- an animal's own status (Breed Better, 4 Dec 2026)
+  // The animal's status everywhere (Active, Sold, Collected …), changed from Breed Better's result form. OWNER ONLY, append
+  // only: a change is a new dated row; an end is to_date + end_reason; no row is ever edited or removed (APPEND_ONLY_FILES_).
+  // The status words are hers: a row may only use a state her rows already hold. Live columns kept in their order; set_by,
+  // set_on (UTC) and end_reason follow. subject_create writes the first Active row (Dogcard.gs). Switch TABLE_ON_subject_status, OFF.
+  subject_status: {
+    key: 'subject_status',
+    file: 'BLD-subject_status.csv',
+    idPrefix: 'sst',
+    columns: ['id', 'tenant_id', 'subject_id', 'state', 'from_date', 'to_date', 'reason', 'end_reason', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id: { type: 'ref', lookup: 'subject', required: true },
+      state:      { type: 'text', max: 40, required: true },
+      from_date:  { type: 'date', required: true },
+      to_date:    { type: 'date' },
+      reason:     { type: 'text' },
+      end_reason: { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (!errors.to_date && row.to_date && !row.end_reason) errors.end_reason = 'Say why it ends.';
+    },
+    checkAgainst: function (row, records, errors) {
+      var words = {};
+      records.forEach(function (r) { var w = String(r.state || '').trim(); if (w) words[w.toLowerCase()] = w; });
+      var w = String(row.state || '').trim().toLowerCase();
+      if (!errors.state && !words[w]) errors.state = 'Pick a status from the list.';
+      else if (!errors.state) row.state = words[w];   /* her own spelling */
+    }
   },
 
   // ---------------------------------------------------------------- readings
@@ -1340,6 +1561,8 @@ var TABLES = {
   // ---------------------------------------------------------------- occupancy_out
   // A dog taken out of its room (staff page, 8 Nov 2026). A second way in to BLD-occupancy.csv: the same file and
   // columns, area_id blank, moved_in = today. Every one waits for the owner, because a dog recorded as gone stops being asked about.
+  // 7 Dec 2026 (owner: moves off site importable): moved_in may be sent, the day it left (an import of past moves); blank
+  // is today, as before. Never in the future, never before the dog's latest move on file.
   occupancy_out: {
     key: 'occupancy_out',
     file: 'BLD-occupancy.csv',
@@ -1355,16 +1578,19 @@ var TABLES = {
     input: {
       subject_id:          { type: 'ref', lookup: 'subject', required: true },
       off_site_kind:       { type: 'enum', values: ['temporary', 'sold', 'owned_by_family', 'deceased'], required: true },
-      classification_note: { type: 'text' }
+      classification_note: { type: 'text' },
+      moved_in:            { type: 'date' }
     },
     dupKey: ['subject_id', 'off_site_kind'], dupTimeCol: null, dupDayCol: 'moved_in',
-    stamp: function (row, ctx) { row.moved_in = ctx.today; },
+    stamp: function (row, ctx) { if (!row.moved_in) row.moved_in = ctx.today; },
     checkRow: function () {},
-    checkAgainst: function (clean, records, errors) {
-      if (errors.subject_id) return;
-      if (permanentlyGone_(occupancyLatest_(records, clean.subject_id))) {
-        errors.subject_id = 'This dog is already recorded as no longer on site.';
-      }
+    checkAgainst: function (clean, records, errors, ctx) {
+      if (errors.subject_id || errors.moved_in) return;
+      var today = String((ctx && ctx.today) || ''), latest = occupancyLatest_(records, clean.subject_id);
+      if (clean.moved_in && today && clean.moved_in > today) { errors.moved_in = 'That date is in the future.'; return; }
+      if (permanentlyGone_(latest)) { errors.subject_id = 'This dog is already recorded as no longer on site.'; return; }
+      var lastIn = latest ? String(latest.moved_in || '').slice(0, 10) : '';
+      if (clean.moved_in && lastIn && clean.moved_in < lastIn) errors.moved_in = 'That is before this dog\'s latest move on file (' + lastIn + ').';
     }
   },
 
@@ -2486,6 +2712,20 @@ function setupPairs_(v) {
  *  - two live versions of one key from the same date are refused (amend the first instead);
  *  - a removal (end_reason) needs a live row of that key to remove, when the table has keys.
  */
+var VIS_SHAREABLE_ = ['records', 'grades', 'due_dates', 'must_pass'];
+var VIS_NEVER_SHARED_ = ['points', 'target', 'ranking', 'notes', 'programme'];
+var VIS_NEVER_AUDIENCE_ = ['aud-staff', 'aud-admin', 'aud-platform'];
+/* HARD LOCK (overseer ruling A, 4 Dec 2026), not switch-dependent: the permissions file is append-only for every path.
+   No edit, archive, delete or replace of any row, ever; and an appended row must be a score_view row for an outside
+   viewer. A staff, owner or platform row (they decide what a staff code may read) can never be written by the script. */
+var APPEND_ONLY_FILES_ = ['BLD-field_visibility.csv', 'BLD-subject_status.csv'];
+function appendOnly_(title) { return APPEND_ONLY_FILES_.indexOf(String(title || '')) >= 0; }
+function visRowRefused_(title, header, values) {
+  if (String(title || '') !== 'BLD-field_visibility.csv') return false;
+  var a = header.indexOf('audience_id'), t = header.indexOf('table_name');
+  var aud = a < 0 ? '' : String(values[a] || '').trim(), tab = t < 0 ? '' : String(values[t] || '').trim();
+  return !aud || VIS_NEVER_AUDIENCE_.indexOf(aud) >= 0 || tab !== 'score_view';
+}
 function setupAgainst_(row, records, errors, what, keyCol) {
   var hidden = {};
   records.forEach(function (r) { if (r.corrects_id) hidden[r.corrects_id] = true; });
@@ -2654,6 +2894,9 @@ var READABLE = {
   dispense:        { file: 'BLD-dispense.csv',        vis: 'dispense',        authorCol: 'given_by',    dateCol: 'given_on' },
   // 3 Dec 2026 (feeding PR 1): what each dog eats, for staff feeding sheets. Read only as far as visibility rows allow.
   diet:            { file: 'BLD-diet.csv',            vis: 'diet',            authorCol: 'set_by',      dateCol: 'set_at' },
+  feed_products:   { file: 'BLD-feed_products.csv',   vis: 'feed_products',   authorCol: 'set_by',      dateCol: 'set_on' },
+  feeding_plans:   { file: 'BLD-feeding_plans.csv',   vis: 'feeding_plans',   authorCol: 'set_by',      dateCol: 'set_on' },
+  feeding_plan_lines: { file: 'BLD-feeding_plan_lines.csv', vis: 'feeding_plan_lines', authorCol: 'set_by', dateCol: 'set_on' },
   check_setting:   { file: 'BLD-check_setting.csv',   vis: 'check_setting',   authorCol: 'set_by',      dateCol: 'set_at' },
   retention_setting: { file: 'BLD-retention_setting.csv', vis: 'retention_setting', authorCol: 'set_by', dateCol: 'set_on' },
   check_field:     { file: 'BLD-check_field.csv',     vis: 'check_field',     authorCol: 'set_by',      dateCol: 'set_at' },

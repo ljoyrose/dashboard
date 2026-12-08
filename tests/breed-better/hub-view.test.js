@@ -35,7 +35,7 @@ test('with no enrolment rows the page says not set up', () => {
 
 test('a draft scheme scores nothing and says so', () => {
   const v = { T: tables({ 'BLD-score_scheme.csv': [{ id: 's1', status: 'draft', effective_from: '2026-01-01' }] }), today: '2026-06-04', esc };
-  assert.match(View.page(v), /No active scheme/);
+  assert.match(View.page(v), /An enrolled animal has no scheme in use\./);
 });
 
 test('dates read like 2 Mar 2026', () => {
@@ -153,7 +153,7 @@ test('a later version of the enrolled scheme takes over on its own date; old rec
   assert.equal(later.byId.a1.scheme_id, 's2');
   assert.equal(later.byId.a1.gate_result, 'pass');
   assert.equal(later.byId.a1.lines[0].rules_then, true);
-  assert.match(View.lineHtml({ esc }, later.byId.a1.lines[0]), /rules then/);
+  assert.match(View.lineHtml({ esc }, later.byId.a1.lines[0]), /rules of that date/);
 });
 
 /* Mock-up screens (12 Nov 2026): list row, Information fold, verdict box, must-pass star */
@@ -196,7 +196,7 @@ test('the dog page has the Information fold, the verdict box and a star on must-
   const v = { T: pointsTables(), today: '2026-08-14', esc, dogs: hubDogs, photoId: (x) => x };
   const html = View.page(v);
   View.open('');
-  assert.match(html, /Information[\s\S]*Born 15 Jan 2023[\s\S]*Chocolate[\s\S]*Chip \.\.\.4821[\s\S]*2 litters/);
+  assert.match(html, /Information[\s\S]*Born 15 Jan 2023[\s\S]*Chocolate[\s\S]*Chip \.\.\.4821[\s\S]*2 birth groups/);
   assert.match(html, /4 earned<\/span><span>5 to prove<\/span><span>0 lost/);
   assert.match(html, /bb-tmark" style="left:66\.6/);
   assert.match(html, /aria-label="Must pass"[\s\S]*Check/);
@@ -241,8 +241,8 @@ test('My system shows the rules in force today in plain words, with the must-pas
   const html = View.page({ T: pointsTables(), today: '2026-08-14', esc });
   View.setTab('dogs');
   assert.match(html, /My system[\s\S]*Target 6/);
-  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*>ok: Pass</);
-  assert.match(html, /Hips[\s\S]*>ok: 4 points<[\s\S]*>anything else: 0 points</);
+  assert.match(html, /aria-label="Must pass"[\s\S]*Check[\s\S]*>Ok: Pass</);
+  assert.match(html, /Hips[\s\S]*>Ok: 4 points<[\s\S]*>Anything else: 0 points</);
   assert.doesNotMatch(html, /<input|<select/);
   assert.doesNotMatch(html.replace(/<[^>]*>/g, ' '), /\b(is|in|range):|\|/);   // no rule code in the words shown
 });
@@ -270,6 +270,10 @@ test('answer rules and record words read as plain words', () => {
   assert.equal(View.plainRule('any', false), 'anything');
   assert.equal(View.plainRule('nonsense'), 'an answer the page cannot read');
   assert.equal(View.plainWord('fit_with_conditions'), 'fit with conditions');
+  assert.equal(View.sentence(View.plainRule('is:NOT RECORDED')), 'Not recorded');
+  assert.equal(View.sentence(View.plainRule('is:natural')), 'Natural');
+  assert.equal(View.sentence(View.plainRule('any', true)), 'Anything else');
+  assert.equal(View.sentence(View.plainRule('is:OFA')), 'OFA');   // a single code keeps its capitals
 });
 
 test('the sex filter appears when there is more than one sex, with counts', () => {
@@ -305,7 +309,7 @@ test('More offers the per-puppy calculator', () => {
   View.setTab('dna');
   const html = View.page({ T, today: '2026-08-10', esc });
   View.setTab('dogs');
-  assert.match(html, /Probability per puppy[\s\S]*TESTR/);
+  assert.match(html, /Chances per young[\s\S]*TESTR/);
 });
 
 test('a band colour may be a kit word or a #hex; anything else is the line grey', () => {
@@ -408,7 +412,7 @@ test('a pup not enrolled shows its DNA chances from its parents', () => {
 test('the auto-enrol setting is one dated link-kind rule row listing schemes; no row reads as off', () => {
   const key = View.autoKey();
   assert.equal(key, 'link_kind.enrolled_in.inherit_at_birth');
-  const T = { 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01' }, { id: 's2' }], 'BLD-breeding_rule.csv': [{ rule_key: key, value: 's1', effective_from: '2026-11-15', source: 'Lisa' }, { rule_key: key, value: 'none', effective_from: '2026-12-01' }, { rule_key: key, value: '*', effective_from: '2027-01-01' }] };
+  const T = { 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01' }, { id: 's2' }], 'BLD-breeding_rule.csv': [{ rule_key: key, value: 's1', effective_from: '2026-11-15', source: 'Owner' }, { rule_key: key, value: 'none', effective_from: '2026-12-01' }, { rule_key: key, value: '*', effective_from: '2027-01-01' }] };
   assert.equal(View.ruleOn(T, key, '2026-11-14'), null);
   assert.equal(View.autoOn(T, 's1', '2026-11-14'), false);
   assert.equal(View.autoOn(T, 's1', '2026-11-20'), true);
@@ -423,7 +427,8 @@ test('the auto-enrol setting is one dated link-kind rule row listing schemes; no
   View.setTab('system');
   const html = View.page({ T: tables(T), today: '2026-11-20', esc });
   assert.match(html, /data-bb-auto-v="on" aria-pressed="true" disabled>On/);
-  assert.match(html, /Since 15 Nov 2026\. Lisa/);
+  assert.match(html, /On since 15 Nov 2026/);
+  assert.doesNotMatch(html, /Owner setting|Source:/);   // the row's source is a record, not screen text
   View.setTab('dogs');
 });
 
@@ -460,7 +465,9 @@ test('with no age_group rows, the two age groups come from the existing adult-ag
   const T = { 'BLD-breeding_rule.csv': [R('dog.adult_from_months', '9', '2020-01-01'), R('dog.adult_from_months', '6', '2025-01-01'),
     R('dog.adult_from_months', '12', '2027-01-01')] };
   const g = View.ageGroups(T, '2026-11-15');
-  assert.deepEqual(g.map((x) => [x.key, x.label, x.from, x.to]), [['puppy', 'Puppy', 0, 6], ['adult', 'Adult', 6, Infinity]]);
+  assert.deepEqual(g.map((x) => [x.key, x.label, x.from, x.to]), [['puppy', 'Young', 0, 6], ['adult', 'Adult', 6, Infinity]]);   // the neutral word
+  T['BLD-species.csv'] = [{ id: 'sp-x', common_name: 'Example', young_word: 'kid' }];
+  assert.equal(View.ageGroups(T, '2026-11-15')[0].label, 'Kid');   // the owner's own species row names the young
   assert.equal(View.inAge(g[0], '2026-05-16', '2026-11-15'), true);   // 5 months
   assert.equal(View.inAge(g[1], '2026-05-15', '2026-11-15'), true);   // 6 months: adult
   assert.deepEqual(View.ageGroups(T, '2024-06-01').map((x) => x.to), [9, Infinity]);   // the rule in force that day
@@ -579,6 +586,70 @@ test('Testing label: with nothing scored the heading keeps it, even if the schem
   assert.match(View.page(v), /bb-test/);
 });
 
+/* Breed Better set-up forms F1 (4 Dec 2026): the owner's set-up rows are append-only. A fix keeps the original id; a later
+   version of a check ends the one before; a removal ends a key; the forms open only when the save script's switch is on. */
+test('set-up rows: a fix takes the place of its row under the original id, a fixed fix too, and an end keeps it ended @regression', () => {
+  const rows = [
+    { id: 'b1', scheme_id: 's1', key: 'health', label: 'Health', kind: 'points' },
+    { id: 'b2', scheme_id: 's1', key: 'temper', label: 'Temper', kind: 'points' },
+    { id: 'scb-1', scheme_id: 's1', key: 'health', label: 'Health checks', kind: 'points', corrects_id: 'b1', change_reason: 'clearer name' },
+    { id: 'scb-2', scheme_id: 's1', key: 'health', label: 'Health tests', kind: 'points', corrects_id: 'scb-1', change_reason: 'clearer again' },
+    { id: 'scb-3', scheme_id: 's1', key: 'temper', label: 'Temper', kind: 'points', corrects_id: 'b2', change_reason: 'not used', to_date: '2026-12-19', end_reason: 'Removed' }];
+  const out = View.resolveRows(rows, 'from_date', true);
+  assert.deepEqual(out.map((r) => [r.id, r.label, r.to_date || '']), [['b1', 'Health tests', ''], ['b2', 'Temper', '2026-12-19']]);   // an end keeps the row, ended (R5)
+  assert.equal(out[0].fixed_by, 'scb-2');
+});
+
+test('set-up rows: a later version of a check ends the one before the day before', () => {
+  const rows = [
+    { id: 'c1', scheme_id: 's1', key: 'hips', label: 'Hips' },
+    { id: 'scc-1', scheme_id: 's1', key: 'hips', label: 'Hips X-ray', from_date: '2026-12-10' },
+    { id: 'c2', scheme_id: 's1', key: 'eyes', label: 'Eyes' }];
+  const out = View.resolveRows(rows, 'from_date', true);
+  assert.deepEqual(out.map((r) => [r.id, r.from_date || '', r.to_date || '']), [['c1', '', '2026-12-09'], ['scc-1', '2026-12-10', ''], ['c2', '', '']]);
+  assert.equal(rows[0].to_date, undefined);   // the saved rows are never changed
+});
+
+test('My system: with the switches on and a save address, every list has Add, and every row Amend and End (the scheme has no End)', () => {
+  const T = pointsTables();
+  const v = { T, today: '2026-08-14', esc, canWrite: () => true, saveSetup: () => Promise.resolve(), setupOn: () => true };
+  View.setTab('system');
+  let html = View.page(v);
+  assert.match(html, /data-bb-sys-add="section:s1">Add group</);
+  assert.match(html, /data-bb-sys-amend="scheme:s1">Amend</);
+  assert.match(html, /data-bb-sys-add="check:g">Add check</);
+  assert.match(html, /data-bb-sys-add="answer:c">Add answer</);
+  assert.match(html, /data-bb-sys-end="check:c">End</);
+  assert.match(html, /data-bb-sys-end="answer:p">End</);
+  assert.match(html, /data-bb-sys-end="section:g">End</);
+  assert.doesNotMatch(html, /data-bb-sys-end="scheme:/);
+  const off = View.page(Object.assign({}, v, { setupOn: () => false }));
+  assert.match(off, /data-bb-sys-add="section:s1" disabled title="Saving set-up is not switched on yet\.">/);
+  const asking = View.page(Object.assign({}, v, { setupOn: () => null }));
+  assert.match(asking, /Checking whether saving set-up is on/);
+  View.setTab('dogs');
+});
+
+test('the score adds up to 100: groups total 100, each group\'s checks total its value; the Score page says when not @regression', () => {
+  const T = pointsTables();
+  const tot = View.totalsFor(T, 's1', '2026-08-14');
+  assert.equal(tot.ok, false);
+  assert.match(View.unfinished(tot), /^groups add up to \d+ of 100$/);
+  const bands = T['BLD-score_band.csv'].map((b) => (b.kind === 'points' ? Object.assign({}, b, { points_in_band: '100' }) : b));
+  const T2 = Object.assign({}, T, { 'BLD-score_band.csv': bands });
+  const tot2 = View.totalsFor(T2, 's1', '2026-08-14');
+  assert.equal(tot2.groupsOk, tot2.groups === 100);
+  View.setTab('score');
+  const html = View.page({ T, today: '2026-08-14', esc });
+  View.setTab('dogs');
+  assert.match(html, /data-bb-unfinished="s1"[^>]*><p>Set-up not finished: groups add up to \d+ of 100\.</);
+  View.setTab('system');   // My system says it once, on the scheme card, not twice
+  const sys = View.page({ T, today: '2026-08-14', esc });
+  View.setTab('dogs');
+  assert.doesNotMatch(sys, /data-bb-unfinished/);
+  assert.match(sys, /Groups: \d+ of 100\. Not finished\./);
+});
+
 /* 4 Dec 2026: Breed Better asks a date only; a saved check row is stored as a UTC time. The day is read in London time. */
 test('a record day is read in London time: a check saved at 00:30 London in summer is that day, not the day before @regression', () => {
   const S = require('../../breed-better/score.js');
@@ -586,4 +657,48 @@ test('a record day is read in London time: a check saved at 00:30 London in summ
   assert.equal(S.recDay('2026-12-13T23:30:00Z'), '2026-12-13');
   assert.equal(S.recDay('2026-08-13'), '2026-08-13');
   assert.equal(S.recDay('2026-08-13T09:00:00'), '2026-08-13');
+});
+
+test('My system says Groups, the owner word, never Sections: Groups X of 100, Add group, and no visible Section words', () => {
+  const T = pointsTables();
+  const v = { T, today: '2026-08-14', esc, canWrite: () => true, saveSetup: () => Promise.resolve(), setupOn: () => true };
+  View.setTab('system');
+  const html = View.page(v);
+  assert.match(html, /Groups: [0-9.]+ of 100/);
+  assert.match(html, />Add group</);
+  const words = html.replace(/<[^>]*>/g, ' ');
+  assert.doesNotMatch(words, /\bsections?\b/i);
+});
+
+test('a moved item scores in its NEW group with its moved answers from the move date; the old group loses its value; a score before the move still uses the old group @regression', () => {
+  /* the rows exactly as the move saves them: a new version of the item (its key; an item with no key is keyed by its id),
+     then each answer under the NEW version id the save returned. The old rows are never changed. */
+  const T = Object.assign(pointsTables(), {
+    'BLD-score_enrolment.csv': [{ id: 'e1', scheme_id: 's1', subject_id: 'a1' }],
+    'BLD-exam.csv': [{ id: 'x', subject_id: 'a1', r: 'ok', on: '2026-01-02' }],
+    'BLD-eyes.csv': [{ id: 'y', subject_id: 'a1', r: 'ok', on: '2026-01-02' }]
+  });
+  T['BLD-score_band.csv'] = T['BLD-score_band.csv'].map((b) => (b.id === 'h' ? Object.assign({}, b, { points_in_band: '9' }) : b));
+  const before = JSON.stringify(T);
+  T['BLD-score_criterion.csv'] = T['BLD-score_criterion.csv'].concat([{ id: 'scx-1', key: 'h1', scheme_id: 's1', band_id: 'g', label: 'Hips', evidence_source: 'BLD-exam', answer_field: 'r', date_field: 'on', from_date: '2026-12-04', change_reason: 'must pass now' }]);
+  T['BLD-score_point.csv'] = T['BLD-score_point.csv'].concat([
+    { id: 'scp-1', criterion_id: 'scx-1', answer_match: 'is:ok', gate_outcome: 'pass', from_date: '2026-12-04' },
+    { id: 'scp-2', criterion_id: 'scx-1', answer_match: 'any', gate_outcome: 'fail', from_date: '2026-12-04' }]);
+  assert.notEqual(JSON.stringify(T), before);
+
+  const on = (day) => { const S = View.setupView(T); return { S, r: View.compute({ T: S, today: day, esc }).byId.a1 }; };
+  const line = (r, id) => r.lines.find((l) => l.criterion_id === id);
+
+  const after = on('2026-12-04');
+  assert.equal(line(after.r, 'h1'), undefined);                                  // the old placement has ended
+  assert.deepEqual([line(after.r, 'scx-1').band_id, line(after.r, 'scx-1').gate_outcome], ['g', 'pass']);   // new group, moved answers
+  assert.equal(after.r.points_available, 5);                                       // Health keeps only Eyes
+  assert.equal(View.totalsFor(after.S, 's1', '2026-12-04').bands.find((b) => b.id === 'h').items, 5);
+
+  const earlier = on('2026-12-03');
+  assert.equal(line(earlier.r, 'scx-1'), undefined);
+  assert.deepEqual([line(earlier.r, 'h1').band_id, line(earlier.r, 'h1').points], ['h', 4]);
+  assert.equal(earlier.r.points_available, 9);
+  assert.equal(View.totalsFor(earlier.S, 's1', '2026-12-03').bands.find((b) => b.id === 'h').items, 9);
+  assert.equal(T['BLD-score_criterion.csv'].find((c) => c.id === 'h1').to_date, undefined);   // saved rows untouched
 });

@@ -105,7 +105,7 @@ test.describe('CD Hub: addresses and the browser buttons', () => {
     await expect(page.locator('#signinbtn')).toBeEnabled();
     await page.locator('#signinbtn').click();
     await expect(page.locator('#nav button[data-go="litters"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#main h2')).toHaveText('Litters');
+    await expect(page.locator('#main h2')).toHaveText(await page.evaluate(() => HubNav.VIEWS.litters.label));   // the species group word
   });
 
   test('browser Back and Forward move between sections and put focus on the heading', async ({ page, guard }) => {
@@ -331,7 +331,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
       'lit-c,sub-test-dog-1,sub-test-dog-2,2025-01-01,Gamma pairing,born,invented']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'shape');
-    await expect(page.locator('#checksCard')).toContainText('Litters per bitch');
+    await expect(page.locator('#checksCard')).toContainText('Most litters');
     await expect(page.locator('#checksCard')).toContainText('litter 3 of 2 allowed (1 Jan 2025)');
     await tab(page, 'compliance');
     await expect(page.locator('#compProblems')).toContainText('Too many litters');

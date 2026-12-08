@@ -55,7 +55,7 @@ test('Areas: other places are one table row each (place, AM, PM, Add reading) an
   const table = page.locator('[data-other-places] table.oplaces');
   await expect(table.locator('thead th')).toHaveText(['Place', 'AM', 'PM', 'Add reading']);
   const row = table.locator('tr[data-other-place="area-c"]');
-  await expect(row.locator('th h4')).toContainText('takes no dogs');
+  await expect(row.locator('th h4')).toContainText(/takes no \w+/);
   await expect(row.locator('td[data-op-am]')).toContainText('10.0');
   await expect(row.locator('a[data-round-what="temp"]')).toHaveText('Add reading');
   await expect(row).not.toContainText('Limit by age');
@@ -77,7 +77,7 @@ test('Areas: Find a dog jumps to the dog and rings its cabin; the group headers 
   await expect(page.locator('#main [data-room="area-1"]')).not.toHaveClass(/\bafound\b/);
   await box.fill('nobody here');
   await box.press('Enter');
-  await expect(page.locator('[data-find-dog-msg]')).toContainText('No dog called');
+  await expect(page.locator('[data-find-dog-msg]')).toContainText('None called');
   await expect(page.locator('#main .afound')).toHaveCount(0);
   const pos = await page.locator('#main [data-find-group] > h3').first().evaluate((h) => getComputedStyle(h).position);
   expect(pos).toBe('sticky');
