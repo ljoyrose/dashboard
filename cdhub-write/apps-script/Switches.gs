@@ -136,7 +136,8 @@ function switchSet_(key, value, now) {
       setProp_(key, before);   // never a change without its log line
       throw err_('NOT_SAVED', 'The change could not be written to the change log, so the feature was left as it was. Try again.');
     }
-    if (PROP_MEMO_) delete PROP_MEMO_[key];
+    // setProp_ keeps the new value in this request's switch memo, if any (Auth.gs); never drop it here (1.5.49 fills
+    // the memo once per save, and a dropped key would then read as no setting)
     return { key: key, label: switchLabel_(key), on: value === 'true', changed: true };
   });
 }
