@@ -1579,11 +1579,13 @@ async function load(){
   if(!live()) return;
   var storedAt=new Date().toISOString();
   var byTitle={};
-  /* Same listing the reads use. Saves look a file up by its name here. A missing or doubled name is not a save. */
+  /* the reads' listing; saves look files up here */
   window._driveIds={};
   window._driveFiles=files.map(function(f){ return {id:f.id,name:f.name,mimeType:f.mimeType||'',modifiedTime:f.modifiedTime||''}; });
   setTimeout(function(){ try{ saveUrlLoad(true); }catch(e){} },0);   /* the Drive save address, read now so the first save does not wait for it */
   files.forEach(function(f){ (byTitle[f.name]=byTitle[f.name]||[]).push(f); window._driveIds[f.name]=f.id; });
+  /* settings may be named BLD-setting.csv (owner 8 Dec 2026); both = refused */
+  var sN=byTitle['BLD-setting.csv'];if(sN){if(byTitle['BLD-breeding_rule.csv'])byTitle['two settings files: keep one']=[1,1];else{byTitle['BLD-breeding_rule.csv']=sN;window._driveIds['BLD-breeding_rule.csv']=sN[0].id;}}
   var dup=Object.keys(byTitle).filter(function(t){return byTitle[t].length>1;});
   if(dup.length){ endBootWait(ticket); fin(); clearInterval(agoTimer); T={}; CD={}; LOAD={state:'ambiguous',err:dup.join(', '),storedAt:null,notes:[]}; render(); return; }
   var notes=[];
@@ -5505,10 +5507,8 @@ function roomReasons(ids){ var R=[], occ=T['BLD-occupancy.csv']||[];
   if(last&&last.classification_note) R.push((nameOf(id)||id)+': '+last.classification_note); }); return R; }
 function roomAudit(date){ return BLDCapacity.audit(areasOn(date).map(function(a){ var ids=inCabin(a.id,date);
  return {areaId:a.id,label:a.code,access:accessOf(a.id),dogs:roomDogs(ids,date),reasons:roomReasons(ids),date:date||todayISO(),m2:areaM2(a.id),space:spaceOn(date)}; }),T['BLD-area_capacity.csv']||[]); }
-/* ROOM-TO-ROOM RULES (R4, the owner 11 Nov 2026): "a room is closed while another room is in use" is a row, never code.
-   BLD-breeding_rule rule_key room.closed_when_in_use.<closed area id>, value = the area id whose use closes it, dated by
-   effective_from like every rule (a later row changes it; a later row with value "none" ends it). "In use" = a dog is in
-   that room on the date (the round, else BLD-occupancy). A closed room with a dog in it is a breach. */
+/* ROOM-TO-ROOM RULES (R4, owner 11 Nov 2026): a setting row room.closed_when_in_use.<closed area> = the area whose use
+   closes it, dated (a later "none" ends it). In use = a dog there that day. A closed room with a dog in it is a breach. */
 var CLOSED_PREFIX='room.closed_when_in_use.';
 function closedRules(iso){ var by={};
  (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ var k=String(r.rule_key||'');
@@ -8238,10 +8238,9 @@ function drawSopsBody(){
  if(cnt) cnt.textContent=list.length+' of '+rows.length;
  fchips('sops',['sopcol','sopfr','sopcat','soprole']);
 }
-/* COMPLIANCE (under More). First screen: the breeder's own breeding rules (the owner, 8 Nov 2026). Problems first, then the
-   rules in force with their history, then the box to add a rule or a change. Only an OWNER code can save a rule (the save
-   script refuses any other), and a change is a new row from a later date: nothing already saved is edited. */
-/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty, out of range, missing; missing only on
+/* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
+   rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
+/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
    days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
    A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
    counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
