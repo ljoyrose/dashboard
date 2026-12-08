@@ -56,6 +56,14 @@ test('due list sheet: title, Initials column (no signatures, no notes), Coming u
   expect(none).not.toMatch(/Nothing|No records|data-dl-job/);
 });
 
+test('due list sheet is records only: no legend line and no app name in the footer @regression', () => {
+  const html = J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, J.dueList(V(), { span: 'week' }));
+  expect(html).not.toContain('dl-legend');
+  expect(html).not.toMatch(/tick when done|Initials of who did it|Late first in each job/);
+  expect(html).not.toMatch(/CD Hub|Compliance ›/);
+  expect(html).toMatch(/<footer class="dl-foot"><span>Printed Wed 2 Dec 2026, 09:15<\/span>/);
+});
+
 // Part 2: the button on Compliance > Jobs prints the sheet inside the page. The job34 world's own dogs and rooms; invented job rows.
 const { test: hubTest, expect: hubExpect, HUBS } = require('../fixtures/job34/load');
 const { csv, put } = require('../support/dog-photo-world');
