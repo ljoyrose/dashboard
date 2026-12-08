@@ -69,6 +69,18 @@ function switchNeeds_(key) {
   if (k === VISIT_.ON) { add(VISIT_.TYPE_FILE); add(VISIT_.FINDING_FILE); }
   return out;
 }
+/** The needed files (switchNeeds_) that cannot be found: [titles], [] when the feature is ready. Shared with Set up (1.5.50). */
+function switchMissing_(key) { return switchNeeds_(key).filter(function (f) { return !store_findOne_(f); }); }
+/** One change-log line for a switch (or a set-up) action: when, the key, before -> after, a short reason. `a` is the
+ *  audit file as editAuditRead_ gave it (checked before anything changed). Never logs a value other than these. */
+function switchAudit_(a, key, action, before, after, reason, now) {
+  var ids = {}; a.records.forEach(function (r) { ids[r.id] = 1; });
+  var id = newId_('aud', now); while (ids[id]) id = newId_('aud', now);
+  store_append_(EDIT_.AUDIT_FILE, EDIT_.AUDIT_COLS, rowValues_(EDIT_.AUDIT_COLS, {
+    id: id, tenant_id: prop_(BLD.PROP.TENANT_ID), at: now.toISOString(), person_id: 'owner', sign_in_id: '', device_id: '',
+    action: action, table_name: key, record_id: key, before: before, after: after, reason: reason || ''
+  }), a);
+}
 /** Turn one known switch on or off, logged. Returns {key, label, on, changed}. */
 function switchSet_(key, value, now) {
   key = String(key == null ? '' : key);
@@ -79,18 +91,11 @@ function switchSet_(key, value, now) {
     var a = editAuditRead_();   // no log, no change (says plainly why)
     var before = PropertiesService.getScriptProperties().getProperty(key) === 'true' ? 'true' : 'false';   // asked fresh, never a kept copy
     if (before === value) return { key: key, label: switchLabel_(key), on: value === 'true', changed: false };
-    var log = function (action, after, reason) {
-      var ids = {}; a.records.forEach(function (r) { ids[r.id] = 1; });
-      var id = newId_('aud', now); while (ids[id]) id = newId_('aud', now);
-      store_append_(EDIT_.AUDIT_FILE, EDIT_.AUDIT_COLS, rowValues_(EDIT_.AUDIT_COLS, {
-        id: id, tenant_id: prop_(BLD.PROP.TENANT_ID), at: now.toISOString(), person_id: 'owner', sign_in_id: '', device_id: '',
-        action: action, table_name: key, record_id: key, before: before, after: after, reason: reason || ''
-      }), a);
-    };
+    var log = function (action, after, reason) { switchAudit_(a, key, action, before, after, reason, now); };
     // 8 Dec 2026 (overseer): turning a feature ON whose lists are not set up would only move the failure to the next
     // save, in front of staff. It is refused here, in plain words naming the list, and the try is logged.
     if (value === 'true') {
-      var gone = switchNeeds_(key).filter(function (f) { return !store_findOne_(f); });
+      var gone = switchMissing_(key);
       if (gone.length) {
         try { log('switch_refused', before, 'not ready: ' + gone.join(' ')); } catch (e) { /* the refusal stands either way */ }
         throw err_('NOT_READY', 'This feature isn\'t ready: its list ' + gone[0] + (gone.length > 1 ? ' (and ' + (gone.length - 1) + ' more)' : '') +

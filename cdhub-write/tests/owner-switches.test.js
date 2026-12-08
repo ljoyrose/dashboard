@@ -132,6 +132,8 @@ test('a feature whose lists are not set up is not turned on: it says which list,
   assert.ok(needs.indexOf('BLD-feeding_plans.csv') >= 0, 'a plan line must name its plan: ' + needs.join(' '));
   assert.ok(needs.indexOf('BLD-feed_products.csv') < 0, 'the food is optional on a line: its list is checked only when one is named');
   assert.deepEqual(Array.from(env.ctx.switchNeeds_('TABLE_ON_area_reading')), ['BLD-area_reading.csv', 'BLD-area.csv'], 'a thermometer is optional');
+  assert.ok(Array.from(env.ctx.switchMissing_('TABLE_ON_feeding_plan_lines')).indexOf('BLD-feeding_plans.csv') >= 0);
+  assert.deepEqual(Array.from(env.ctx.switchMissing_('TABLE_ON_area_reading')), [], 'ready');
   const r = env.ctx.ui_switchSet('TABLE_ON_feeding_plan_lines', true);
   assert.equal(r.ok, false);
   assert.equal(r.code, 'NOT_READY');
