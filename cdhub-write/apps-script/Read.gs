@@ -305,7 +305,8 @@ function sinkRead_(req) {
   var words = null;   // STAFF WORDS: the cache only, never a file read; a read has no cache batch to join, so one get, timed
   try { var wc = CacheService.getScriptCache().get(WORDS_KEY_ + tenant); if (wc) words = JSON.parse(wc); } catch (e) { words = null; }
   step('words');
-  var access = readAccess_(readPolicy_(tenant, todayLondon_(now)), rd, audiences);
+  var policy = readPolicy_(tenant, todayLondon_(now)), access = readAccess_(policy, rd, audiences);
+  if (key === 'check_log') visGapsNote_(policy, rd);   // what staff screens need but cannot see, for ?status=1 (8 Dec 2026)
   if (!access) throw denied();
 
   step('policy');
@@ -361,4 +362,22 @@ function sinkRead_(req) {
   };
   if (words) res.words = words;
   return res;
+}
+
+/* VISIBILITY GAPS (owner, 8 Dec 2026: staff saw "12 days late" because no field_visibility row let staff read check_log
+ * covered_ids and exceptions, so every whole-site record looked like it named no dog). The columns the staff screens need
+ * to judge what is done are listed here. A check_log read already holds the permission rows in memory; it notes which of
+ * these columns have no staff row that shows them, in the script cache (one put, no file read), and ?status=1 lists them
+ * as visibilityGaps: column names only, never a value. [] = nothing missing; null = no check_log read in the last 6 hours. */
+var STAFF_NEEDS_ = { check_log: ['id', 'check_type_id', 'subject_id', 'area_id', 'outcome', 'happened_at', 'taken_at', 'covered_ids', 'exceptions'] };
+var VIS_GAPS_KEY_ = 'read:vis_gaps';
+function visGapsNote_(policy, rd) {
+  try {
+    var staff = readAccess_(policy, rd, { role: audienceFor_('STAFF'), person: '' }), seen = (staff && staff.fields) || {};
+    var gaps = STAFF_NEEDS_.check_log.filter(function (c) { return seen[c] !== true; }).map(function (c) { return 'check_log.' + c; });
+    CacheService.getScriptCache().put(VIS_GAPS_KEY_, JSON.stringify(gaps), 21600);
+  } catch (e) { /* only a status note: a read never fails because of it */ }
+}
+function visGapsStatus_() {
+  try { var v = CacheService.getScriptCache().get(VIS_GAPS_KEY_); return v ? JSON.parse(v) : null; } catch (e) { return null; }
 }

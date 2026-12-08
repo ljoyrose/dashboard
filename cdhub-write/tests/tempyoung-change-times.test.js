@@ -1,0 +1,151 @@
+'use strict';
+/**
+ * TEMP YOUNG BY CHANGE TIME (8 Dec 2026, overseer; live 1.5.43: the first room reading of the morning took 11.3 s, 5.2 s
+ * of it counting the rooms' dogs again from three whole files, because the count was kept only 5 minutes). The count is
+ * kept under the change times of occupancy, subject and subject_status: used only when all three match, counted again on
+ * any change or when a change time cannot be had. The warm-up counts today ahead of the first save.
+ * Invented rows only; a fake Drive whose change time follows each file's content, and a cache that forgets on time.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { standardEnv, req } = require('./harness');
+const fx = require('./fixtures');
+
+const BAND_H = 'id,tenant_id,band,age_from_days,age_to_days,min_temp,max_temp,area_id,from_date,to_date';
+const MIN = 60000;
+const NOW = Date.UTC(2026, 9, 15, 6, 0, 0);   // 07:00 in London: every reading below is on the same London day
+const DOGS = ['BLD-occupancy.csv', 'BLD-subject.csv', 'BLD-subject_status.csv'];
+const JUDGE = ['BLD-temperature_band.csv'].concat(DOGS);
+
+function envT(o = {}) {
+  const env = standardEnv({ nowMs: NOW, props: Object.assign({ MODE_area_reading: 'direct', RECORD_EDIT_ON: 'true' }, o.props || {}) });
+  env.addFile('BLD-temperature_band.csv', [BAND_H,
+    `tb-adult,${fx.TENANT},Four weeks and over,29,,10,26,,2026-01-01,`,
+    `tb-pup,${fx.TENANT},Under 4 weeks,0,28,26,28,,2026-01-01,`].join('\r\n') + '\r\n');
+  // a puppy born 1 Oct 2026 in T3.1 since that day
+  const s = env.file('BLD-subject.csv')[0];
+  s.content = s.content.replace(/\r\n$/, '') + `\r\nsub-test-p,${fx.TENANT},Test P,2026-10-01,Female,999000000000009\r\n`;
+  const occ = env.file('BLD-occupancy.csv')[0];
+  occ.content = occ.content.replace(/\r\n$/, '') + `\r\nocc-p1,${fx.TENANT},sub-test-p,area-t3-1,,2026-10-01,,,\r\n`;
+  // the real cache forgets a key when its life has passed; the harness cache never does
+  const born = {}, life = {}, real = env.ctx.CacheService.getScriptCache;
+  const alive = (k) => !(k in life) || env.nowMs - born[k] < life[k] * 1000;
+  env.ctx.CacheService.getScriptCache = () => { const c = real(); return Object.assign({}, c, {
+    get: (k) => (alive(k) ? c.get(k) : null),
+    getAll: (ks) => { const r = c.getAll(ks); Object.keys(r).forEach((k) => { if (!alive(k)) delete r[k]; }); return r; },
+    put: (k, v, t) => { born[k] = env.nowMs; life[k] = t || 600; return c.put(k, v, t); },
+    putAll: (m, t) => { Object.keys(m).forEach((k) => { born[k] = env.nowMs; life[k] = t || 600; }); return c.putAll(m, t); }
+  }); };
+  return env;
+}
+/** Whole-file reads of the three files the rooms' dogs are counted from. */
+function dogReads(env) {
+  const c = { n: 0 }, read = env.ctx.store_read_;
+  env.ctx.store_read_ = (t, m) => { if (DOGS.indexOf(t) >= 0) c.n++; return read(t, m); };
+  return c;
+}
+let slot = 0;
+const post = (env, body) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+function reading(env, area, f) {
+  slot++;   // one reading per room per slot: each in its own period, all on the London day of NOW
+  const start = '2026-10-15T0' + (slot % 6) + ':00:00Z';
+  // through doPost, as a phone sends it: the read ahead and the save share one request's change times (LKAT_)
+  const r = post(env, req(env, { fields: Object.assign({ area_id: area, min_c: '11', max_c: '14', spot_c: '27', period_start: start }, f || {}) }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  return r;
+}
+const judged = (env, id) => {
+  const [h, ...rs] = env.ctx.csvParse_(env.file('BLD-area_reading.csv')[0].content).filter((r) => !(r.length === 1 && r[0] === ''));
+  const row = rs.map((r) => Object.fromEntries(h.map((c, i) => [c, r[i] || '']))).filter((x) => x.id === id)[0];
+  return row.applied_limit_id;
+};
+
+test('a room reading 6 minutes after the last does not read the dogs again when nothing changed @regression', () => {
+  const env = envT();
+  reading(env, 'area-t2');
+  const c = dogReads(env);
+  env.nowMs += 6 * MIN;
+  reading(env, 'area-t3-1');
+  assert.equal(c.n, 0, 'the kept count is still good: the three files are unchanged');
+});
+
+test('a dog\'s date of birth changed by hand is used on the next reading, however soon', () => {
+  const env = envT();
+  const a = reading(env, 'area-t3-1');
+  assert.equal(judged(env, a.result.id), 'tb-pup');
+  const s = env.file('BLD-subject.csv')[0];
+  s.content = s.content.replace('sub-test-p,' + fx.TENANT + ',Test P,2026-10-01', 'sub-test-p,' + fx.TENANT + ',Test P,2026-01-01');
+  env.nowMs += 1 * MIN;
+  const b = reading(env, 'area-t3-1');
+  assert.equal(judged(env, b.result.id), 'tb-adult', 'the puppy is now an adult: the adult row applies');
+});
+
+test('a status or a room changed by hand is seen on the next reading', () => {
+  ['BLD-subject_status.csv', 'BLD-occupancy.csv'].forEach((title) => {
+    const env = envT();
+    const a = reading(env, 'area-t3-1');
+    assert.equal(judged(env, a.result.id), 'tb-pup');
+    if (title === 'BLD-subject_status.csv') {
+      const st = env.file(title)[0];
+      st.content = st.content.replace(/\r\n$/, '') + `\r\nsst-test-p,${fx.TENANT},sub-test-p,Sold,2026-10-02,,,,,\r\n`;
+    } else {
+      const occ = env.file(title)[0];
+      occ.content = occ.content.replace(`occ-p1,${fx.TENANT},sub-test-p,area-t3-1,`, `occ-p1,${fx.TENANT},sub-test-p,area-t1,`);
+    }
+    env.nowMs += 1 * MIN;
+    const b = reading(env, 'area-t3-1');
+    assert.equal(judged(env, b.result.id), 'tb-adult', title + ': no puppy in the room any more');
+  });
+});
+
+test('when a change time cannot be had the dogs are counted again, never the kept count', () => {
+  const env = envT();
+  reading(env, 'area-t2');
+  const c = dogReads(env);
+  const find = env.ctx.store_findOne_;
+  env.ctx.DriveApp.searchFiles = () => { throw new Error('pretend Drive search failure'); };
+  env.ctx.store_findOne_ = (t) => {
+    const f = find(t);
+    if (!f || t !== 'BLD-subject.csv') return f;
+    const g = Object.create(f); g.getLastUpdated = () => { throw new Error('pretend Drive failure'); };
+    g.getId = () => f.getId(); g.getName = () => f.getName();
+    return g;
+  };
+  env.nowMs += 1 * MIN;
+  reading(env, 'area-t3-1');
+  assert.ok(c.n >= 1, 'counted again: ' + c.n);
+});
+
+test('the warm-up counts today ahead of the first reading, which then reads no dogs', () => {
+  const env = envT();
+  const w = env.ctx.adminSaveWarmup();
+  assert.equal(w.young, 1, JSON.stringify(w));
+  assert.equal(typeof w.young_ms, 'number');
+  const c = dogReads(env);
+  env.nowMs += 3 * 60 * MIN;
+  reading(env, 'area-t3-1');
+  assert.equal(c.n, 0);
+});
+
+test('a room move in or out, or a dog\'s status, clears today\'s count; other tables leave it', () => {
+  const env = envT();
+  ['occupancy', 'occupancy_out', 'subject_status'].forEach((t) => assert.equal(env.ctx.tempYoungTouched_(t), true, t));
+  ['area_reading', 'check_log', 'nonexistent'].forEach((t) => assert.equal(env.ctx.tempYoungTouched_(t), false, t));
+});
+
+test('a room reading asks Drive for change times in one search, and no file on its own', () => {
+  const env = envT();
+  reading(env, 'area-t2');
+  const c = { searches: 0, one: {} }, search = env.ctx.DriveApp.searchFiles, find = env.ctx.store_findOne_;
+  env.ctx.DriveApp.searchFiles = (q) => { c.searches++; return search(q); };
+  env.ctx.store_findOne_ = (t) => {
+    const f = find(t); if (!f) return f;
+    const g = Object.create(f); g.getLastUpdated = () => { if (JUDGE.indexOf(t) >= 0) c.one[t] = (c.one[t] || 0) + 1; return f.getLastUpdated(); };
+    g.getId = () => f.getId(); g.getName = () => f.getName();
+    return g;
+  };
+  env.nowMs += 11 * MIN;
+  reading(env, 'area-t3-1');
+  assert.ok(c.searches <= 1, 'one search: ' + c.searches);
+  assert.deepEqual(c.one, {}, 'no band or dog file asked on its own');
+});

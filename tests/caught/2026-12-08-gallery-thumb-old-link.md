@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Every dog card gallery photo showed the broken-image icon: Drive thumbnail links saved on the device were used after they expired, with no fallback | "gallery thumbnails: an old saved link is not used, and a dead link falls back to the picture, never a broken icon @regression @live" (tests/mocked/owner-gallery-thumb-fallback.spec.js) |

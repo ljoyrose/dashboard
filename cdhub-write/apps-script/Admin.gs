@@ -253,7 +253,7 @@ function adminSaveWarmup() {
     });
   });
   // 2 Dec 2026 (a cold whole-site save spent 6.7 s on its settings and 3.8 s on its form): the settings tables too
-  [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE].forEach(function (title) {
+  [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_].forEach(function (title) {
     if (!title || seen['small|' + title]) return; seen['small|' + title] = true;
     try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; if (st !== 'kept' && st !== 'read') warmMissing_(out, title); } catch (e) { out.failed++; }
   });
@@ -265,6 +265,11 @@ function adminSaveWarmup() {
     try { if (store_findOne_(title)) out.files = (out.files || 0) + 1; } catch (e) { out.failed++; }
   });
   } finally { FIND_FULL_CHECK_ = false; }
+  // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
+  // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
+  var tYoung = Date.now();
+  try { tempYoungest_(tenant, todayLondon_(new Date())); out.young = 1; } catch (e) { out.young = 0; out.failed++; }
+  out.young_ms = Date.now() - tYoung;
   var tWords = Date.now();
   out.words = wordsRefresh_(tenant) ? 1 : 0;   // STAFF WORDS: kept for every read (Read.gs)
   out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
