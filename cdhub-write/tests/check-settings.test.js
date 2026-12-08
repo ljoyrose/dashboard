@@ -306,3 +306,24 @@ test('add_many carries add_site items: a per-dog job writes a row per dog, a rou
   rows = recs(env, 'BLD-check_log.csv');
   assert.equal(rows.length, 3);
 });
+
+// Owner 8 Dec 2026 (live): the staff Today screen said "12 days late" on Health check and Exercise (all dogs) although
+// a 6 Dec import row and a 7 Dec whole-site tap existed. Those rows name no dog and no list of dogs; each dog's own
+// screen already counts such a row, but the whole-site view (target.dogs) dropped it. Invented ids only.
+test('a whole-site row with no dog and no list counts for every dog on site that day in the whole-site view @regression', () => {
+  const types = [{ id: 'ct', type_key: 'health_check_all', label: 'Health check: all dogs', target: 'none', site_scope: 'per_dog', every_days: '1', active: 'true', effective_from: '2026-01-01', not_in_areas: 'none' }];
+  const dogs = [{ id: 'a', area_id: 'r1' }, { id: 'b', area_id: 'r1' }, { id: 'c', area_id: 'r1', since: '2026-11-01' }];
+  const row = (id, day, extra) => Object.assign({ id, check_type_id: 'ct', subject_id: '', area_id: '', outcome: 'ok', happened_at: day + 'T12:00:00Z', taken_at: day + 'T12:00:00Z' }, extra);
+  const old = [row('o-a', '2026-11-26', { subject_id: 'a' }), row('o-b', '2026-11-26', { subject_id: 'b' }), row('o-c', '2026-11-26', { subject_id: 'c' })];
+  const job = (logs, day) => Due.forTarget(types, logs, { dogs }, day).find((j) => j.type_key === 'health_check_all');
+  assert.equal(job(old, '2026-12-08').status, 'late');                                         // only the old per-dog lines
+  const imp = row('imp', '2026-12-06', { how_recorded: 'import' });
+  assert.equal(job(old.concat([imp]), '2026-12-06').status, 'ok');                               // an import row covers a, b and c
+  const tap = row('tap', '2026-12-07', { how_recorded: 'site_tap', happened_at: '' });          // blank happened_at: taken_at is the time
+  const j = job(old.concat([imp, tap]), '2026-12-07');
+  assert.equal(j.status, 'ok'); assert.equal(j.last_done, '2026-12-07');
+  // a dog marked not here that day, or not come yet, is not covered: it keeps its own last line
+  assert.equal(Due.forTarget(types, old.concat([row('pre', '2026-11-28')]), { dogs: dogs.map((d) => d.id === 'c' ? Object.assign({}, d, { since: '2026-11-29' }) : d) }, '2026-11-28')[0].last_done, '2026-11-26');
+  const away = row('round', '2026-12-07', { check_type_id: 'cty-round', exceptions: 'b:not_here:' });
+  assert.equal(job(old.concat([tap, away]), '2026-12-07').last_done, '2026-11-26');
+});
