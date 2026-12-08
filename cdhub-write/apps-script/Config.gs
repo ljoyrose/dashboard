@@ -37,7 +37,7 @@
  * are not recorded. Corrections go through the screen.
  */
 var BLD = {
-  VERSION: '1.5.43',
+  VERSION: '1.5.44',
   TZ: 'Europe/London',
   PROP: {
     SAVE_ENABLED: 'SAVE_ENABLED',

@@ -13,6 +13,8 @@
  *                                                    awaits: [{table, id, day}] rows waiting for the owner's approval
  *   box.ridSaved(rid, ids)                           a kept save was delivered: the rows it made
  *   box.run()  box.count()  box.load()
+ * HELD (8 Dec 2026, "a photo picked must never be lost"): add({hold: true, key, thumb, ...}) keeps a photo picked before Done here
+ * and sends nothing; box.release(key, {ids, rids, awaits}) gives it the rows its Done made; box.drop(id) takes one out.
  * send.* resolve {ok, id, code, kept, message}; DUPLICATE on a link counts as joined.
  * WAITING FOR APPROVAL (the owner 4 Dec 2026: "never lose a tap or a photo"): a save that goes to the owner's approvals queue
  * already has the id its row will have. Its photos wait for that row: o.rowThere(table, id, day) -> Promise true / false / null
@@ -54,11 +56,17 @@
     function newId() { return 'po' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 
     function add(a) {
-      var j = { id: newId(), at: new Date().toISOString(), fromTable: a.fromTable || 'check_log', ids: (a.ids || []).filter(Boolean), rids: (a.rids || []).filter(Boolean),
-        awaits: (a.awaits || []).filter(function (w) { return w && w.id; }), date: a.date || '', file: a.file, fileId: '', linked: [], err: '', checkedAt: 0 };
+      var j = { id: a.id || newId(), at: new Date().toISOString(), fromTable: a.fromTable || 'check_log', ids: (a.ids || []).filter(Boolean), rids: (a.rids || []).filter(Boolean),
+        awaits: (a.awaits || []).filter(function (w) { return w && w.id; }), date: a.date || '', file: a.file, fileId: '', linked: [], err: '', checkedAt: 0,
+        key: a.key || '', hold: !!a.hold, thumb: a.thumb || '' };
       jobs.push(j); changed();
       return put(j).then(function () { return run(); }).then(function () { return j; });
     }
+    function release(key, a) {
+      jobs.forEach(function (j) { if (j.hold && j.key === key) { j.hold = false; ['ids', 'rids', 'awaits'].forEach(function (f) { j[f] = (a[f] || []).filter(Boolean); }); put(j); } });
+      return run();
+    }
+    function drop(id) { for (var i = jobs.length - 1; i >= 0; i--) if (jobs[i].id === id) jobs.splice(i, 1); changed(); return del(id); }
     function ridSaved(rid, ids) {
       if (!rid) return;
       var m = ridMap(), now = Date.now(); m[rid] = { ids: (ids || []).filter(Boolean), at: now };
@@ -69,6 +77,7 @@
     function ok(r) { return !!(r && (r.ok || r.code === 'DUPLICATE')); }
     function why(r) { return r && !r.kept && r.code !== 'NETWORK' && r.code !== 'NO_CODE' ? String(r.message || '') : ''; }
     async function one(j) {
+      if (j.hold) return false;   // picked before Done: waits for release()
       if (j.rids.length) {
         var m = ridMap(), left = [];
         j.rids.forEach(function (r) { var s = m[r]; if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); }); else if (!o.inBox || o.inBox(r)) left.push(r); });
@@ -103,11 +112,11 @@
         for (var i = 0; i < jobs.length; i++) {
           var j = jobs[i], done = false;
           try { done = await one(j); } catch (e) { done = false; }
-          if (done) { jobs.splice(i, 1); i--; await del(j.id); changed(); }
+          if (done) { var at = jobs.indexOf(j); if (at >= 0) { jobs.splice(at, 1); if (at <= i) i--; } await del(j.id); changed(); }
         }
       })().catch(function () {}).then(function () {
         busy = null;
-        if (jobs.length && !timer && typeof setTimeout === 'function') { timer = setTimeout(function () { timer = 0; run(); }, 60000); if (timer && timer.unref) timer.unref(); }
+        if (jobs.some(function (j) { return !j.hold; }) && !timer && typeof setTimeout === 'function') { timer = setTimeout(function () { timer = 0; run(); }, 60000); if (timer && timer.unref) timer.unref(); }
       });
       return busy;
     }
@@ -119,7 +128,7 @@
     }
     /** photos kept for saves still waiting for the owner's approval (a rejected save's photos stay counted here) */
     function awaiting() { return jobs.filter(function (j) { return (j.awaits || []).length; }).length; }
-    return { add: add, ridSaved: ridSaved, run: run, load: load, awaiting: awaiting, count: function () { return jobs.length; }, jobs: function () { return jobs.slice(); } };
+    return { add: add, release: release, drop: drop, ridSaved: ridSaved, run: run, load: load, awaiting: awaiting, count: function () { return jobs.length; }, jobs: function () { return jobs.slice(); } };
   }
   return { create: create };
 }));
