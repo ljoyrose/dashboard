@@ -106,3 +106,18 @@ test('without the switches link the section waits for Show features', async ({ p
   await page.locator('#sw-show').click();
   await expect(page.locator('#sw-list .sw')).toHaveCount(3);
 });
+
+test('a per-row action goes in the row\'s own slot, as a house button that waits for its answer', async ({ page }) => {
+  await open(page, { section: 'switches' });
+  await expect(page.locator('#sw-list .sw')).toHaveCount(3);
+  await page.evaluate(() => { window.__pressed = 0; swAction('TABLE_ON_check_log', 'Set up', (b, msg, done) => { window.__pressed++; msg.textContent = 'Working...'; window.__done = done; }); });
+  const b = row(page, 'TABLE_ON_check_log').locator('.sw-acts button');
+  await expect(b).toHaveText('Set up');
+  await expect(b).toHaveClass(/sw-btn/);
+  await b.click();
+  await expect(b).toBeDisabled();
+  await page.evaluate(() => window.__done());
+  await expect(b).toBeEnabled();
+  expect(await page.evaluate(() => window.__pressed)).toBe(1);
+  expect(await page.evaluate(() => swAction('TABLE_ON_nope', 'x', () => {}))).toBe(null);
+});

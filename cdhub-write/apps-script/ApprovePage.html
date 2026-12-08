@@ -36,6 +36,7 @@
      green line and a tick, so on and off differ by more than colour. No new colours: the house tokens where loaded, else this page's own. */
   .sw-btn,.sw button{margin:0;background:var(--card);color:var(--ink);border:1px solid var(--house-press,var(--line));border-radius:12px;font-weight:600}
   .sw button{min-width:84px}
+  .sw-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.sw-acts:empty{display:none}
   .sw button[aria-checked=true]{background:var(--ljr-5-tint,color-mix(in srgb,var(--good) 12%,var(--card)));border-color:var(--ljr-5,var(--good))}
 </style>
 </head>
@@ -407,6 +408,7 @@
     var row=el('div','sw'); row.setAttribute('data-sw',s.key);
     var txt=el('div'); txt.appendChild(el('b','',s.label)); txt.appendChild(el('small','',s.key));
     var msg=el('div','msg'); msg.setAttribute('role','status'); txt.appendChild(msg);
+    txt.appendChild(el('div','sw-acts'));   // per-row actions (swAction): Set up, Add new fields
     var b=el('button'); b.type='button'; b.setAttribute('role','switch');
     var paint=function(on){ b.setAttribute('aria-checked',on?'true':'false'); b.textContent=on?'\u2713 On':'Off'; b.setAttribute('aria-label',s.label+': '+(on?'on':'off')); };
     paint(s.on);
@@ -423,6 +425,15 @@
     };
     row.appendChild(txt); row.appendChild(b);
     return row;
+  }
+  /* One way to add a per-row action (8 Dec 2026, shared with Set up 1.5.50 and Add new fields 1.5.54): a house button in the
+     row's action slot. fn(btn, msg) runs on press; the button is disabled until fn calls done(). Returns the button. */
+  function swAction(key, label, fn){
+    var row=document.querySelector('#sw-list .sw[data-sw="'+key+'"]'); if(!row) return null;
+    var slot=row.querySelector('.sw-acts'), msg=row.querySelector('.msg');
+    var b=el('button','sw-btn',label); b.type='button';
+    b.onclick=function(){ b.disabled=true; fn(b, msg, function(){ b.disabled=false; }); };
+    slot.appendChild(b); return b;
   }
   function swCount(){
     var all=document.querySelectorAll('#sw-list [role=switch]'), on=document.querySelectorAll('#sw-list [role=switch][aria-checked=true]');
