@@ -58,7 +58,6 @@ test('Print / PDF: P marks a kept photo, E a reading while empty, an all-empty d
   await expect(day(row(0, 'AM'), 6)).toHaveText('13.0–16.0 P');          // the correction, with the photo kept with its original
   await expect(day(row(1, 'AM'), 6)).toHaveText('12.5–15.5 E');          // read while the room was empty
   await expect(day(row(1, 'AM'), 5)).toHaveText('empty');
-  await expect(tbl.locator('.rp-key')).toContainText('P photo kept with the reading');
   const cal = page.locator('#report [data-rp="summary"] .rp-cal[data-room="area-r2"]');
   await expect(cal.locator('.rd').nth(4)).toHaveText('E');                // 5 Jan: both slots empty, not a tick
   await expect(cal.locator('.rd').nth(4)).not.toHaveClass(/done/);
@@ -97,4 +96,21 @@ test('year pack: a room marked empty on the month check day stays on the sheet, 
   expect(r2.split('</tr>')[0]).toContain('data-day="2026-01-06">12.5–15.5<');   // its readings before it was empty
   expect(r2.split('</tr>')[0]).toContain('data-day="2026-01-09">empty<');
   expect(r2.split('</tr>')[0]).toContain('data-day="2026-01-13"><');              // a day not yet come stays blank
+});
+
+test('room temperature print is records only: no key, no sign-off line, and a year prints only months with readings @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.locator('[data-rp-open]').click();
+  const panel = page.locator('#rpPanel');
+  await panel.locator('input[name="rpPeriod"][value="year"]').check();
+  await panel.locator('#rpYear').selectOption('2026');
+  await panel.locator('#rpGo').click();
+  const rep = page.locator('#report');
+  await expect(rep.locator('[data-rp="table"]')).toHaveCount(1);   // January only: the other months have no readings
+  await expect(rep.locator('[data-rp="summary"]')).toHaveCount(1);
+  await expect(rep.locator('.rp-key')).toHaveCount(0);
+  await expect(rep).not.toContainText('Checked by');
+  await expect(rep).not.toContainText('Signed');
+  await expect(rep).not.toContainText('No room readings');
 });

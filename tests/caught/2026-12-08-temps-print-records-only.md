@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Room temperature print had two symbol keys, a Checked by / Signed line on every sheet, and printed a sheet for every month of a year even with no readings | "room temperature print is records only: no key, no sign-off line" (tests/mocked/history-temps-print-shapes.spec.js) |

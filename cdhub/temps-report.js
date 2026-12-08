@@ -19,7 +19,7 @@
   /* 22 Nov 2026 (the owner: "fit on one page nicely for each type, particularly the tick versions"): every page is one A4
      landscape sheet. The page area is 281 x 194 mm (8 mm margins); the summary picks how many calendars go across so the
      rows fit, the table sizes its text to the days and rooms, and fit() shrinks any page that would still run over. */
-  var PAGE_W = 281, PAGE_H = 194, BODY_H = 170;   // mm; BODY_H leaves room for the title, key, totals and signature line
+  var PAGE_W = 281, PAGE_H = 194, BODY_H = 170;   // mm; BODY_H leaves room for the title, totals and print date
   function e(s) { return window.esc ? window.esc(s) : String(s || ''); }
   /* Who took it: a name; a record id (e.g. stf-1) is not printed. No late mark: taken_at can be the time the save arrived,
      hours after the reading (owner ruling 27 Nov), so only who is shown. */
@@ -62,7 +62,7 @@
   }
   function foot() {
     var d = new Date(), when = d.getDate() + ' ' + MON[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear();
-    return '<div class="rp-foot"><span>Printed ' + e(when) + '</span><span>Checked by ______________________ &nbsp; Signed ______________________</span></div>';
+    return '<div class="rp-foot"><span>Printed ' + e(when) + '</span></div>';   // records only: no sign-off line (owner print rules, 8 Dec 2026)
   }
 
   /** B: one small calendar per room for the month. */
@@ -70,7 +70,6 @@
     var y = md.y, m = md.m, lead = (new Date(y, m, 1).getDay() + 6) % 7;
     var h = '<section class="rp-page" data-rp="summary" data-month="' + y + '-' + (m < 9 ? '0' : '') + (m + 1) + '">'
       + head('Room temperatures: summary', MON[m] + ' ' + y);
-    if (!md.rooms.length) return h + '<p>No room readings were needed or taken this month.</p>' + foot() + '</section>';
     /* The biggest day square that lets every room's calendar fit across and down the sheet (mm). */
     var weeks = Math.ceil((lead + days(y, m).length) / 7), n = md.rooms.length, cols = 1, cell = 0;
     for (var c = 1; c <= Math.min(n, 14); c++) {
@@ -80,8 +79,7 @@
       var sq = Math.min(byW, byH, 12);
       if (sq > cell) { cell = sq; cols = c; }
     }
-    h += '<p class="rp-key"><i class="rk done">✓</i> every reading inside its limit &nbsp; <i class="rk out">!</i> a reading outside its limit &nbsp; <i class="rk">E</i> room empty all day</p>'
-      + '<div class="rp-cals" style="grid-template-columns:repeat(' + cols + ',max-content);--c:' + (Math.floor(cell * 100) / 100) + 'mm">';
+    h += '<div class="rp-cals" style="grid-template-columns:repeat(' + cols + ',max-content);--c:' + (Math.floor(cell * 100) / 100) + 'mm">';
     md.rooms.forEach(function (r) {
       h += '<div class="rp-cal" data-room="' + e(r.aid) + '"><b>' + e(r.name) + '</b><div class="rp-g">'
         + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="rh">' + w + '</span>'; }).join('');
@@ -108,11 +106,9 @@
     var y = md.y, m = md.m, ds = days(y, m);
     var h = '<section class="rp-page" data-rp="table" data-month="' + y + '-' + (m < 9 ? '0' : '') + (m + 1) + '">'
       + head('Room temperatures °C: lowest–highest', MON[m] + ' ' + y);
-    if (!md.rooms.length) return h + '<p>No room readings were needed or taken this month.</p>' + foot() + '</section>';
     var colW = (PAGE_W - 30) / ds.length, rowH = (BODY_H - 4) / (md.rooms.length * 2 + 1);
     var fs = Math.max(4.5, Math.min(9, colW * 3.78 / 5.2, rowH * 3.78 / 1.25));   // px: 9 characters across a day, one line high
     var rh = Math.min(6, rowH - 0.1);                                              // rows grow to fill the sheet, up to 6 mm
-    h += '<p class="rp-key">! outside the limit &nbsp; E room empty (no dog) &nbsp; P photo kept with the reading</p>';
     h += '<table class="rp-t" style="--fs:' + fs.toFixed(2) + 'px;--rh:' + rh.toFixed(2) + 'mm"><thead><tr><th>Room</th><th></th>' + ds.map(function (iso) { return '<th>' + (+iso.slice(8)) + '</th>'; }).join('') + '</tr></thead><tbody>';
     md.rooms.forEach(function (r) {
       ['am', 'pm'].forEach(function (slot, i) {
@@ -143,6 +139,7 @@
     months.forEach(function (m) {
       if (window.ds(o.year, m, 1) > window.TODAY_STR) return;   // a month that has not started yet: no empty pages
       var md = monthData(o.year, m);
+      if (!md.rooms.length) return;   // no empty months: a month with no room readings prints no sheet (owner print rules)
       if (o.summary) h += summaryPage(md);
       if (o.table) h += tablePage(md);
     });
@@ -156,7 +153,7 @@
     + '#report{color:var(--ink);font:9px/1.25 system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + '#report .rp-page{width:281mm;box-sizing:border-box;overflow:hidden}'
     + '#report .rp-head{display:flex;justify-content:space-between;font-size:13px;border-bottom:1px solid var(--ink);margin-bottom:4px}'
-    + '#report .rp-key{margin:2px 0 4px}#report .rp-foot{display:flex;justify-content:space-between;margin-top:6px;font-size:8px}#report .rp-tot{margin:4px 0}'
+    + '#report .rp-foot{display:flex;justify-content:space-between;margin-top:6px;font-size:8px}#report .rp-tot{margin:4px 0}'
     + '#report .rp-t{width:100%;border-collapse:collapse;table-layout:fixed}'
     + '#report .rp-t th,#report .rp-t td{border:0.5px solid var(--line);padding:0;text-align:center;font-size:var(--fs,6.5px);line-height:1.2;height:var(--rh,auto);white-space:nowrap;overflow:hidden}'
     + '#report .rp-t thead th{font-weight:700}#report .rp-t tbody th{text-align:left;padding-left:1mm}#report .rp-t th:first-child{width:24mm}#report .rp-t .sl{width:6mm}'
