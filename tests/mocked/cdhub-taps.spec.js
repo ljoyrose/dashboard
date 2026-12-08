@@ -121,7 +121,7 @@ test.describe('CD Hub: every small control answers a tap', () => {
   test('a rule with no start date says so in plain words (no column name on screen)', async ({ page }) => {
     await signIn(page);
     await page.evaluate(() => { T['BLD-declaration.csv'] = [{ id: 'd1', declaration_key: 'sample.rule', version: '1', effective_from: '', effective_to: '' }]; CD._built = (CD._built || 0) + 1; CD._needs = null; go('compliance', false); });
-    await expect(page.locator('#main')).toContainText('sample.rule v1 has no start date');
+    await expect(page.locator('#main')).toContainText('Sample rule: a version has no start date');   // 4 Dec 2026: the rule in plain words, no key
     await expect(page.locator('#main')).not.toContainText('effective_from');
   });
 });

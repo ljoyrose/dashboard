@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A removed save kept aside for more than 8 days was dropped on the next removal | "a save kept aside longer than 8 days is never dropped: a new removal and Undo leave it kept, out of sight" (tests/mocked/cdhub-outbox-remove-safe.spec.js) |

@@ -35,7 +35,7 @@ function makeEnv(opts = {}) {
     nowMs: opts.nowMs || DEFAULT_NOW,
     props: Object.assign({}, opts.props || {}),
     fetches: [], google: opts.google || null, ranges: [],
-    cache: {},
+    cache: {}, cacheCalls: { get: 0, put: 0, remove: 0, getAll: 0, putAll: 0 },
     email: opts.email || '',
     drive: [],          // [{id,title,content}]
     writes: [],         // every setContent: {title, old, next}
@@ -150,9 +150,12 @@ function makeEnv(opts = {}) {
       setProperty: (k, v) => { env.props[k] = String(v); }
     }) },
     CacheService: { getScriptCache: () => ({
-      get: (k) => (k in env.cache ? env.cache[k] : null),
-      put: (k, v) => { env.cache[k] = String(v); },
-      remove: (k) => { delete env.cache[k]; }
+      get: (k) => { env.cacheCalls.get++; return k in env.cache ? env.cache[k] : null; },
+      put: (k, v) => { env.cacheCalls.put++; env.cache[k] = String(v); },
+      remove: (k) => { env.cacheCalls.remove++; delete env.cache[k]; },
+      // 4 Dec 2026: one round trip for many keys, as Apps Script's CacheService.getAll / putAll
+      getAll: (keys) => { env.cacheCalls.getAll++; const o = {}; keys.forEach((k) => { if (k in env.cache) o[k] = env.cache[k]; }); return o; },
+      putAll: (o) => { env.cacheCalls.putAll++; Object.keys(o).forEach((k) => { env.cache[k] = String(o[k]); }); }
     }) },
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
@@ -205,7 +208,15 @@ function makeEnv(opts = {}) {
         }
         throw new Error('no folder');
       },
-      getFileById: (id) => { const f = env.drive.find((x) => x.id === id); if (!f) throw new Error('no file'); return wrap(f); }
+      getFileById: (id) => { env.fileFetches = (env.fileFetches || 0) + 1; const f = env.drive.find((x) => x.id === id); if (!f) throw new Error('no file'); return wrap(f); },
+      // 4 Dec 2026: Drive's search, for the files named by title in the BLD folder (one call, files with their details)
+      searchFiles: (q) => {
+        (env.driveSearches = env.driveSearches || []).push(q);
+        if (env.breakSearch) throw new Error('search failed');
+        const titles = Array.from(String(q).matchAll(/title = '([^']+)'/g)).map((m) => m[1]);
+        const m = env.drive.filter((f) => titles.includes(f.title) && !f.trashed).map(wrap); let i = 0;
+        return { hasNext: () => i < m.length, next: () => m[i++] };
+      }
     },
     SpreadsheetApp: {
       flush() {},

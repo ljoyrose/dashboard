@@ -35,6 +35,7 @@
     staff: { label: 'Staff', icon: 't-user' },
     enquiries: { label: 'Enquiries', icon: 't-world' },
     admin: { label: 'Settings', icon: 't-box' },
+    imports: { label: 'Import & export', icon: 't-box' },   /* the owner's: templates and imports (import-ui.js) */
     qrprint: { label: 'Print QR cards', icon: 't-print', href: printCardsHref }
   };
   /* Main, then the sections in colour order, then Settings. go = the view the tab opens. */
@@ -46,7 +47,7 @@
     { id: 'people', label: 'People', slot: '5', icon: 't-user', go: 'staff', views: ['staff'] },
     { id: 'sales', label: 'Sales', slot: '6', icon: 't-bag', go: 'enquiries', views: ['enquiries'] },
     { id: 'ideas', label: 'Ideas', slot: '7', icon: 't-line', go: 'ideas', views: [] },
-    { id: 'settings', label: 'Settings', slot: '8', icon: 't-box', go: 'admin', views: ['admin', 'qrprint'] }
+    { id: 'settings', label: 'Settings', slot: '8', icon: 't-box', go: 'admin', views: ['admin', 'imports', 'qrprint'] }
   ];
   /* The starting layout for a new app (the owner 14 Nov): Main · Compliance · Records · People · More. Proposed default, not a rule. */
   var STARTER = { on: { compliance: 1, ops: 1, people: 1, sales: 1 }, tabs: ['compliance', 'ops', 'people'] };
@@ -147,7 +148,7 @@
       return '<a href="' + esc(u + '?page=approve&section=inspect') + '" target="_blank" rel="noopener" data-inspect-links>' + icon + '<span class="htl">Inspector links</span></a>';
     }
     if (saveAddress()) {
-      return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> Owner page link not set up yet. <a class="cb" href="' + (opts.links === 'href' ? './index.html#/admin' : '#/admin') + '">Add it in Settings</a></div>';
+      return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> Owner page link not set up yet. <a class="cb" href="' + (opts.links === 'href' ? './index.html#/admin/owner-url' : '#/admin/owner-url') + '">Add it in Settings</a></div>';
     }
     var setup = '<a class="cb" href="' + (opts.links === 'href' ? './index.html#/round' : '#/round') + '">Set it up</a>';
     return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> No save address in this browser. ' + setup + '</div>';
@@ -168,7 +169,7 @@
   function html(opts) {
     opts = opts || {};
     var DK = root.DashKit;
-    var has = opts.has || function (id) { return id !== 'breed' && id !== 'admin' && id !== 'qrprint'; };   /* pages without the rows (temperature history); Print QR cards are the owner's, like Settings */
+    var has = opts.has || function (id) { return !/^(breed|admin|qrprint|imports)$/.test(id); };   /* pages without the rows (temperature history); Print QR cards are the owner's, like Settings */
     var lay = opts.layout || layout({ has: has });
     var cur = opts.current ? sectionOf(opts.current) : null;
     var bar = [section('main')].concat(lay.tabs.map(section)), onBar = {};

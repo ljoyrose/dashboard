@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A fixed set-up row must take the place of the row it fixes under the same id, so sections, checks and enrolments still point at it | set-up rows: a fix takes the place of its row under the original id (tests/breed-better/hub-view.test.js) |

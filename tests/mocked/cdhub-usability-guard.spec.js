@@ -52,7 +52,7 @@ for (const run of RUNS) {
         await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
         await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
         await page.waitForTimeout(250);
-        (await page.evaluate(`(${U})('#main')`)).forEach((o) => bad.push(line(h)(o)));
+        (await page.evaluate(`(${U})('#main', {dead: true})`)).forEach((o) => bad.push(line(h)(o)));
       }
       await page.goto('cdhub/history.html');
       await page.waitForTimeout(800);

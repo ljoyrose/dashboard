@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A Breed Better result showed its certificate only after Open, not at a glance on the line | "each result line with a certificate has View beside Open, and Open shows Certificate with its date" (tests/mocked/bb-cert-fallback.spec.js) |

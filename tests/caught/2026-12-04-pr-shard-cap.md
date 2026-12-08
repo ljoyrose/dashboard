@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Merges to main took 1-2 h to go live: uncapped pull request test runs (8 shards each) filled the account runners and the publish gate waited up to 49 min for a runner | "a pull request test run holds at most 4 runners, while the publish gate on main runs all 8 shards at once @regression" (tests/mocked/ci-guards.spec.js) |

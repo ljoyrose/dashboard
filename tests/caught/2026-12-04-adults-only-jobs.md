@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Pups not yet grown were listed and counted late on adult-care jobs such as Enrichment; there was no per-job switch to leave them out | adults_only: a pup is not given enrichment but keeps the all-dogs health check (cdhub-write/tests/adults-only.test.js) |

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The Jobs table Done had no way to add photos as evidence | "Job evidence: the Jobs table Done takes the same photos and joins them to the rows it saves @regression" (tests/mocked/cdhub-job-evidence-photos.spec.js) |

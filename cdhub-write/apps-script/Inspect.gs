@@ -365,10 +365,34 @@ function inspectSinkRead_(req, who, now, photoCheck) {   // photoCheck: a readin
   } catch (e) {
     throw err_('LOG_FAILED', 'This could not be shown just now, because the visit could not be recorded. Try again.');
   }
-  return {
+  var out = {
     table: key, fields: fields, rows: rows, count: rows.length, truncated: truncated, redacted: redacted,
     scope: 'the dogs on this link', ends: who.ends || '', as_of: londonIso_(now)
   };
+  var w = photoCheck ? null : inspectWords_(tenant, dogs, today);
+  if (w) out.words = w;
+  return out;
+}
+
+/* INSPECT WORDS (7 Dec 2026): the animal words for an inspector link, only when every animal shared on it has the same
+   species and that species has a row in BLD-species. Mixed, none shared, or no row: null, and the reply has no words key.
+   Never the site's words. Picked as the staff words are (Read.gs speciesRowWords_, owner's dated rows included), from the
+   kept copies only (store_readSmall_: no file open while a copy matches the file's change time). Never throws. */
+function inspectWords_(tenant, dogs, day) {
+  try {
+    var ids = Object.keys(dogs), sp = store_lookups_({ lookups: [WORDS_SPECIES_LK_] }, tenant || '', null).species_of || {}, one = '';
+    if (!ids.length) return null;
+    for (var i = 0; i < ids.length; i++) {
+      var v = sp[ids[i]], k = typeof v === 'string' ? v.trim().toLowerCase() : '';
+      if (!k || (one && k !== one)) return null;
+      one = k;
+    }
+    var kept = function (f) { var r = store_readSmall_(f); return ((r && r.records) || []).filter(function (x) { return !x.tenant_id || x.tenant_id === tenant; }); };
+    var row = speciesRowOf_(kept(SPECIES_FILE_), one);
+    if (!row) return null;
+    var out = speciesRowWords_(row, day, kept(TABLES.breeding_rule.file));
+    return Object.keys(out).length ? out : null;
+  } catch (e) { return null; }
 }
 
 /** The end of London day `ymd` as a London time with its offset, e.g. 2026-11-19T23:59:59Z. */

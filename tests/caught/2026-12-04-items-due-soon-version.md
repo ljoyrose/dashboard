@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A change to a test due-soon window must apply only from its own day, as a new version of the test | due soon per test: a new version of the test from a day (cdhub-write/tests/items-view.test.js) |

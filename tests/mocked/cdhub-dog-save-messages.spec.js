@@ -6,11 +6,13 @@ const { SINK, csv, put } = require('../support/dog-photo-world');
 
 const SUBJECT = csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-m1,t,Dog A,Female,2021-01-01,Adult,entire', 'sub-m2,t,Dog B,Male,2021-01-01,Adult,entire']);
 const STATUS = csv('id,tenant_id,subject_id,state', ['s1,t,sub-m1,Active', 's2,t,sub-m2,Active']);
+// both on site (4 Dec 2026: Choose a dog offers only dogs on site today)
+const STAYS = csv('subject_id,area_id,classification,off_site_kind,moved_in,moved_out', ['sub-m1,area-1,Resident,,2020-01-01,', 'sub-m2,area-1,Resident,,2020-01-01,']);
 const RULES = csv('id,tenant_id,rule_key,value,effective_from,source', ['r1,t,link_kind.bff,BFFs,2020-01-01,Pretend', 'r2,t,link_kind.not_with,Fren.,2020-01-01,Pretend']);
 
 async function open(page, guard, answer) {
   const w = guard.world;
-  put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS); put(w, 'BLD-breeding_rule.csv', RULES);
+  put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS); put(w, 'BLD-breeding_rule.csv', RULES); put(w, 'BLD-occupancy.csv', STAYS);
   await HUBS.cdhub.open(page, guard);
   await page.route(SINK, answer);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);

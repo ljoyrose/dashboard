@@ -36,13 +36,13 @@ test('copies come from the copies cell, else from the lab words', () => {
 
 test('results are worst first, with the marker row words; an unknown marker says so', () => {
   const r = Dna.results(T, 'a1');
-  assert.deepEqual(r.map((x) => [x.code, x.kind]), [['testd', 'affected'], ['TESTR', 'carrier'], ['OTHER', 'clear']]);
+  assert.deepEqual(r.map((x) => [x.code, x.kind]), [['testd', 'affected'], ['TESTR', 'carrier'], ['OTHER', 'unknown']]);   // no marker row: Not read, never Clear (4 Dec 2026)
   assert.equal(r[1].meaning, 'carrier');
   assert.equal(Dna.worst(r), 'affected');
   const html = Dna.card(T, 'a1', esc);
-  assert.match(html, /1 Clear[\s\S]*1 Carrier[\s\S]*1 Affected or at risk/);
+  assert.match(html, /1 Carrier[\s\S]*1 Affected or at risk[\s\S]*1 Not read/);   // the unlisted test is no longer counted Clear
   assert.match(html, /N\/r: carrier · 2 Mar 2026 · Lab A/);
-  assert.match(html, /test not in the marker list/);
+  assert.match(html, /test not set up/);
   assert.equal(Dna.card(T, 'a3', esc), '');
 });
 
@@ -52,11 +52,28 @@ test('probability per puppy follows each parent passing the variant at copies / 
   assert.deepEqual(Dna.perPuppy(2, 0), { 0: 0, 1: 1, 2: 0 });
 });
 
-test('the calculator offers only tests it can work, and shows the row breeding rule and source', () => {
+test('the calculator offers only tests it can work, and shows the row breeding rule, never its source', () => {
   assert.deepEqual(Dna.calcMarkers(T).map((m) => m.code), ['TESTR', 'TESTD']);
   const html = Dna.calc(T, { code: 'TESTR', sire: 1, dam: 1 }, esc);
   assert.match(html, /clear[\s\S]*25%[\s\S]*carrier[\s\S]*50%[\s\S]*affected[\s\S]*25%/);
   assert.match(html, /Never carrier x carrier\./);
-  assert.match(html, /Source: example source/);
+  assert.doesNotMatch(html, /Source|example source/);   // the row's source is a record, not screen text
   assert.doesNotMatch(html, /TESTX/);
+});
+
+/* 4 Dec 2026: a result is read only against its marker row. Invented codes and ids only. */
+const H = {
+  'BLD-dna_marker.csv': [
+    { code: 'TESTR', name: 'Recessive example', inheritance_mode: 'autosomal recessive', copies_0: 'clear', copies_1: 'carrier', copies_2: 'affected' }],
+  'BLD-dna_result.csv': [
+    { subject_id: 's1', marker_code: 'TESTR', copies: '1' }, { subject_id: 's1', marker_code: 'NOT-LISTED', copies: '0', interpretation: 'Clear' },
+    { subject_id: 's2', marker_code: 'TESTR', copies: '1' }, { subject_id: 's2', marker_code: 'NOT-LISTED', copies: '1' }]
+};
+
+test('a test not in the marker list is Not read, never Clear or Carrier, and never paired @regression', () => {
+  const nl = Dna.results(H, 's1').find((x) => x.code === 'NOT-LISTED');
+  assert.equal(nl.kind, 'unknown'); assert.equal(nl.copies, null); assert.equal(nl.meaning, '');
+  assert.match(Dna.card(H, 's1', esc), /Not read[^]*test not set up/);
+  const odds = Dna.pupOdds(H, 's1', 's2');
+  assert.deepEqual(odds.map((o) => o.code), ['TESTR']);   // an unlisted test gives no pup chances
 });

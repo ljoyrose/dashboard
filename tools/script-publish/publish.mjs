@@ -24,7 +24,15 @@ export const NEEDED = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN'
 export const OPTIONAL = ['GAS_OWNER_DEPLOYMENT_ID'];
 
 /** The repo's script files as Apps Script API files: .gs = SERVER_JS, .html = HTML, appsscript.json = JSON. */
+/** Save-drill files (ZZ_*.gs, anything named drill) belong only to the throwaway TEST project: never to the live one. */
+export const DRILL_FILE = /^ZZ_|drill/i;
+export function refuseDrillFiles(files, where) {
+  const bad = (files || []).map((f) => (typeof f === 'string' ? f : f.name)).filter((n) => DRILL_FILE.test(n || ''));
+  if (bad.length) throw new Error('A save-drill file must never go to the live script (' + where + '): ' + bad.join(', '));
+}
+
 export function repoFiles(dir) {
+  refuseDrillFiles(fs.readdirSync(dir), 'repo folder');
   return fs.readdirSync(dir).filter((f) => /\.(gs|html)$/.test(f) || f === 'appsscript.json').sort().map((f) => {
     const source = fs.readFileSync(path.join(dir, f), 'utf8');
     if (f === 'appsscript.json') return { name: 'appsscript', type: 'JSON', source };
@@ -41,6 +49,8 @@ export function repoVersion(dir) {
 
 /** Repo files replace the live ones of the same name; a live file the repo does not have is KEPT (never deleted). */
 export function mergeContent(live, repo) {
+  refuseDrillFiles(repo, 'upload list');
+  refuseDrillFiles(live, 'live project');
   const key = (f) => f.type + ':' + f.name, mine = new Map(repo.map((f) => [key(f), f]));
   const kept = (live || []).filter((f) => !mine.has(key(f)));
   return { files: repo.concat(kept.map((f) => ({ name: f.name, type: f.type, source: f.source }))), kept: kept.map((f) => f.name) };
@@ -116,7 +126,7 @@ async function call(fetchFn, url, opts, what) {
  * The publish, step by step. env holds the six secrets; fetchFn is fetch (tests pass a pretend one); log prints a line.
  * Returns { status: 'published' | 'unchanged' | 'dry-run', version, versionNumber, previous }.
  */
-export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = () => {}, statusTries = 6, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = () => {}, statusTries = 10, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const missing = NEEDED.filter((k) => !env[k]);
   if (missing.length) throw new Error('Missing secrets: ' + missing.join(', ') + ' (see the one-time setup)');
   const want = repoVersion(dir), repo = repoFiles(dir);
@@ -176,7 +186,7 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   });
   log('Web-app deployment now on version ' + versionNumber + ' (same address, same access)');
 
-  const seen = await statusVersion(fetchFn, env.GAS_STATUS_URL, statusTries, wait);
+  const seen = await statusVersion(fetchFn, env.GAS_STATUS_URL, statusTries, wait, want);
   if (seen === want) {
     log('?status=1 says VERSION ' + seen + ': published.');
     if (owner) await moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, sha, log, { cfg, previous });
@@ -265,17 +275,23 @@ export async function rollback({ env, fetchFn, version, log = () => {} }) {
   return { status: 'rolled-back', versionNumber: n, previous };
 }
 
-/** The version ?status=1 reports, or '' when it cannot be read. Retries: a new version can take a moment to serve. */
-async function statusVersion(fetchFn, url, tries, wait) {
+/**
+ * The version ?status=1 reports. With `want`, it keeps asking until that version is served or the tries run out, and returns
+ * the last version it read ('' if none was readable): straight after the switch Apps Script serves the old version for a short
+ * while (4 Dec 2026: 1.5.17 read once, then rolled back, though 1.5.18 was live moments later). 10 tries 12 s apart = about
+ * 108 s. Without `want` (the unchanged check), the first readable version.
+ */
+async function statusVersion(fetchFn, url, tries, wait, want) {
   const u = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'status=1';
+  let last = '';
   for (let i = 0; i < tries; i++) {
     try {
       const r = await fetchFn(u, { redirect: 'follow' });
-      if (r.ok) { const j = JSON.parse(await r.text()); if (j && j.version) return String(j.version); }
+      if (r.ok) { const j = JSON.parse(await r.text()); if (j && j.version) { last = String(j.version); if (!want || last === want) return last; } }
     } catch (e) { /* not readable yet */ }
-    if (i < tries - 1) await wait(10000);
+    if (i < tries - 1) await wait(12000);
   }
-  return '';
+  return last;
 }
 
 // The commit the run checked out. PUBLISH_SHA first: a workflow cannot set GITHUB_SHA (the runner overrides it with the

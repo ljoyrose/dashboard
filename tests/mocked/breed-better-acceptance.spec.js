@@ -197,7 +197,7 @@ asOwner.describe('Breed Better acceptance: owner page', () => {
     await open.click();
     const screen = page.locator('[data-bb-edit-screen]');
     await expect(screen).toBeVisible();
-    await expect(screen.locator('h3')).toContainText('Hips');
+    await expect(screen.locator('.dhead-sub')).toContainText('Hips');
     await expect(page.locator('#main h2')).toContainText('Breed Better');
     await screen.getByRole('button', { name: 'Back' }).click();
     await expect(page.locator('#bbRoot h3')).toContainText('Test Dog One');
@@ -305,7 +305,7 @@ noEnrolment.describe('Breed Better acceptance: nothing enrolled', () => {
 draftScheme.describe('Breed Better acceptance: no active scheme', () => {
   draftScheme('S6.3 a draft scheme scores nothing and says which table to check', async ({ page }) => {
     await openBreed(page);
-    await expect(page.locator('#bbRoot')).toContainText('No active scheme');
+    await expect(page.locator('#bbRoot')).toContainText('An enrolled animal has no scheme in use.');
     await expect(page.locator('#bbRoot [data-bb-open]')).toHaveCount(0);
   });
 });

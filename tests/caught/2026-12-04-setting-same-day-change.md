@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The owner could not correct a setting on the day she set it: the save refused a second row from the same date, and the refused save sat in the outbox | "a setting can be changed again the same day" (tests/mocked/cdhub-rule-same-day.spec.js) |

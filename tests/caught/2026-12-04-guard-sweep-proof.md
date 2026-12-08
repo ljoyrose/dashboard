@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The help and side-note checks could pass on a view without looking at it | "the sweep catches a long help line, an internal word and a side note above the content on a real view" (tests/mocked/guard-sweep.spec.js) |

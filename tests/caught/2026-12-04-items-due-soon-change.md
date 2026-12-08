@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The owner could not set a test due-soon window in the app; it was a code rule. The item Tests list now has Change, which saves a new test row from today | "Items: each test shows its due soon with" (tests/mocked/cdhub-items-due-soon.spec.js) |

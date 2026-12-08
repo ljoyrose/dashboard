@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A dog card whose diet code had not loaded yet could show nothing, or stay stuck after a failed load | "while the diet code loads the card says Food: loading, and a failed load says so and Try again brings the line @regression" (tests/mocked/cdhub-diet.spec.js) |

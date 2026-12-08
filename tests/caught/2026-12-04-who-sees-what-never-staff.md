@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Staff, owner and platform audiences must never be set from Breed Better | node test in cdhub-write/tests/who-sees-what-save.test.js: rows for staff, the owner or the platform are ALWAYS refused, so staff read rights can never change here @regression |

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Saving a setting with the same value again was refused instead of answered as already saved | breeding rules: a same-day change is a new row that wins (cdhub-write/tests/breeding.test.js) |

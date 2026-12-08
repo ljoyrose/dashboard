@@ -42,7 +42,7 @@
     var best = null;
     (rules || []).forEach(function (r) {
       if (r.rule_key !== key || !r.effective_from || r.effective_from > day || (r.to_date && r.to_date < day)) return;
-      if (!best || r.effective_from > best.effective_from) best = r;
+      if (!best || r.effective_from >= best.effective_from) best = r;   // a tie: the later row (same-day change, 4 Dec 2026)
     });
     return best;
   }
@@ -57,6 +57,13 @@
     if (best && flagOn(best.exclude_juvenile)) return true;
     return ruleOn(rules, 'job.exclude_juvenile.' + typeKey, day) || ruleOn(rules, 'job.exclude_juvenile', day);
   }
+  /* ADULTS ONLY (owner decision 4 Dec 2026, per job): a check_type row with adults_only on leaves young dogs
+     (isJuvenile: pups not yet grown) out of that job, for dog jobs and per-dog site jobs alike: lists, due and late
+     counts, the dog card. The row in force decides (versioned as usual). No column, or off: as before, so health checks,
+     parasites, vaccination and medicine keep every dog. The older switch (check_setting exclude_juvenile, rule
+     job.exclude_juvenile) still works for site jobs. */
+  function adultsOnly(job) { return !!job && flagOn(job.adults_only); }
+  function leavePupsOut(job, rules, day, settings) { return adultsOnly(job) || excludeJuvenile(rules, job.type_key, day, settings); }
   function adultMonths(rules, day) {
     var row = ruleRow(rules, 'dog.adult_from_months', day);
     var n = row ? parseInt(row.value, 10) : 6;
@@ -362,7 +369,7 @@
     if (opts.occupancy) list = list.filter(function (d) { return onSite(d, opts.occupancy, opts.statuses, day, opts.rules); });
     list = list.filter(function (d) { return !d.dob || ymd(d.dob) <= day; });
     list = dogsFor(job, { dogs: list });
-    if (perDogSite(job) && excludeJuvenile(opts.rules, job.type_key, day, opts.settings)) list = list.filter(function (d) { return !isJuvenile(d, day, opts.rules); });
+    if (perDogSite(job) && leavePupsOut(job, opts.rules, day, opts.settings)) list = list.filter(function (d) { return !isJuvenile(d, day, opts.rules); });
     return list;
   }
   /* only_groups: group keys by |, the only dogs a dog job belongs to (e.g. breeding dogs); blank = every dog. An owner row, dated by
@@ -601,7 +608,7 @@
     born = /^\d{4}-\d{2}-\d{2}/.test(born || '') ? String(born).slice(0, 10) : londonDate(born);
     if (!born) return [];
     var best = null, k = 'job.by_age.' + typeKey;
-    (rules || []).forEach(function (r) { if (String(r.rule_key || '').trim() === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from > best.effective_from)) best = r; });
+    (rules || []).forEach(function (r) { if (String(r.rule_key || '').trim() === k && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
     if (!best) return [];
     var ages = {};
     String(best.value || '').split('|').forEach(function (part) {
@@ -696,7 +703,7 @@
     });
     function liveDogs(j) {
       var dogs = dogsFor(j, target);
-      if (perDogSite(j) && excludeJuvenile(rules, j.type_key, today, settings)) dogs = dogs.filter(function (x) { return !isJuvenile(x, today, rules); });
+      if (perDogSite(j) && leavePupsOut(j, rules, today, settings)) dogs = dogs.filter(function (x) { return !isJuvenile(x, today, rules); });
       return dogs;
     }
     /* done once every subject it covers here has a line: the date is the oldest one's last line */
@@ -764,7 +771,8 @@
       var s = scoped(j);
       if (!appliesTo(s, target)) return false;
       if (target.area_id && ruleOn(rules, 'job.when_occupied.' + s.type_key, today) && !occupiedOnly(s) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
-      if (perDogSite(s) && target.dogs && excludeJuvenile(rules, s.type_key, today, settings) && !liveDogs(s).length) return false;
+      if (perDogSite(s) && target.dogs && leavePupsOut(s, rules, today, settings) && !liveDogs(s).length) return false;
+      if (target.subject_id && adultsOnly(s) && isJuvenile({ kind: target.kind || '', dob: target.dob || '' }, today, rules)) return false;   // a dog job for adults only
       return true;
     }).map(function (j) {
       j = scoped(j);
@@ -890,5 +898,5 @@
     });
   }
 
-  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
+  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, adultsOnly: adultsOnly, leavePupsOut: leavePupsOut, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
 }));

@@ -58,13 +58,28 @@ test('breeding rules: a value outside the usual range is a warning; "save anyway
   assert.equal(rule(env, { rule_key: 'max_litters_per_dam', value: '4', effective_from: '2020-01-01', confirm_unusual: 'maybe' }).code, 'INVALID');
 });
 
-test('breeding rules: a change is a new row from a later date; an earlier or same date is refused (history is never rewritten)', () => {
+test('breeding rules: a change is a new row from a later date; a date before a later version is refused (history is never rewritten)', () => {
   const env = env0();
   assert.equal(rule(env, { rule_key: 'max_litters_per_dam', value: '6', effective_from: '2020-01-01' }).ok, true);
   assert.equal(rule(env, { rule_key: 'max_litters_per_dam', value: '4', effective_from: '2026-01-01' }).ok, true);
   const back = rule(env, { rule_key: 'max_litters_per_dam', value: '5', effective_from: '2024-01-01' });
   assert.equal(back.code, 'INVALID'); assert.match(back.fields.effective_from, /already has a version from 2026-01-01/);
   assert.deepEqual(recs(env).map((r) => r.value), ['6', '4']);
+});
+
+// SAME DAY (owner 4 Dec 2026: a setting set this morning could not be corrected the same day). A different value from the
+// same date is a new row and wins (later row on a tie); the same value again is a repeat: saved, nothing written.
+test('breeding rules: a same-day change is a new row that wins; the same value again is a repeat, not a refusal @regression', () => {
+  const env = env0();
+  const D = require('../records/due.js');
+  assert.equal(rule(env, { rule_key: 'link_kind.enrolled_in.inherit_at_birth', value: 'sch_2', effective_from: '2026-12-04' }).ok, true);
+  const again = rule(env, { rule_key: 'link_kind.enrolled_in.inherit_at_birth', value: 'none', effective_from: '2026-12-04' });
+  assert.equal(again.ok, true, JSON.stringify(again));
+  const same = rule(env, { rule_key: 'link_kind.enrolled_in.inherit_at_birth', value: 'none', effective_from: '2026-12-04' });
+  assert.equal(same.ok, true, 'the same value again: answered as saved');
+  assert.equal(same.result.repeat, true);
+  assert.deepEqual(recs(env).map((r) => r.value), ['sch_2', 'none'], 'one new row, no repeat row');
+  assert.equal(D.ruleValue(recs(env), 'link_kind.enrolled_in.inherit_at_birth', '2026-12-04'), 'none', 'the later row wins on the tie');
 });
 
 test('breeding rules: the table has its own switch and is off by default', () => {

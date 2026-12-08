@@ -1,5 +1,5 @@
 # Delete-code paths (TidyUp Hub stage 1). A change here needs the owner's review
-# once branch protection turns on "Require review from Code Owners" (Lisa's or SYS-CD's setting).
+# once branch protection turns on "Require review from Code Owners" (the owner's or SYS-CD's setting).
 # Bin and ledger code lives in index.html; the safety specs guard it.
 /index.html                                  @ljoyrose
 /tests/mocked/bin-safety.spec.js             @ljoyrose
