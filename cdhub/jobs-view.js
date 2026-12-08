@@ -4,7 +4,7 @@
  * A record says someone saved it; "opened from tag" says which screen they used, not that anyone was there.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(root.BLDDue || require('../cdhub-write/records/due.js'));
+  if (typeof module === 'object' && module.exports) module.exports = factory((root && root.BLDDue) || require('../cdhub-write/records/due.js'));
   else root.BLDJobsView = factory(root.BLDDue);
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
@@ -43,7 +43,7 @@
     add(here.map(function (d) { return { subject_id: d.id, everyDog: true, dogArea: d.area_id || d.areaId || '', groups: groups(d), dob: d.dob || '', since: dogSince(v, d) }; }), v.logs);
     add(v.areas.map(function (a) { return areaTarget(a, here); }), v.logs);
     add(litters.map(function (l) { return { litter_id: l.id, born: l.dob || l.born_on || '' }; }), v.logs);   // born: for jobs due by the litter's age
-    add([{ dogs: here.map(function (d) { return dogOne(v, d); }), litters: litters }], v.logs);   // a whole-site job about subjects is done once every one on site that day has a line
+    add([{ dogs: here.map(function (d) { return dogOne(v, d); }), litters: litters }], v.logs);   // a whole-site job is done once everyone on site that day has a line
     /* every job in force is listed (NAV live check 21 Nov 2026), also one with nothing to count today: a litter job with no
        current litter, a Problem-button job (target optional). Its last record is still shown. */
     var keyOf = Due.familyKeyOf ? Due.familyKeyOf(v.types, v.today) : {}, lastOf = {};
@@ -170,6 +170,7 @@
     var open = v.fold ? v.fold('jobs') : ' open';
     var h = '<section class="card" id="compJobs"><details class="compfold" data-fold="jobs"' + open + '><summary><h3>Jobs' + pill(late) + '</h3></summary>';
     if (!rows.length) return h + '<p class="mut">No job rows yet.</p></details></section>';
+    if (typeof BLDDueList !== 'undefined') h += BLDDueList.buttonHtml();
     function cell(r, n, cls, k) {
       var href = r.sop && v.sopHref ? v.sopHref(r.sop) : '';
       var inner = n ? '<span class="pill ' + cls + '">' + n + '</span>' : '<span class="mut">0</span>';
@@ -260,8 +261,6 @@
   function areaTarget(a, here) {
     var inRoom = (here || []).filter(function (d) { return (d.area_id || d.areaId) === a.id; });
     return { area_id: a.id, roomDogIds: inRoom.map(function (d) { return d.id; }), roomDogs: inRoom.map(function (d) { return { id: d.id, dob: d.dob || '' }; }), areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.grouping || a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs };
-    var ids = (here || []).filter(function (d) { return (d.area_id || d.areaId) === a.id; }).map(function (d) { return d.id; });
-    return { area_id: a.id, roomDogIds: ids, areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.grouping || a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs };
   }
   function dogGroups(v, d) { return d.groups || Due.groupsOf(v.links || [], d.id, v.today); }
   /* the day a dog came (BLDDue.arrivedOn: born here = its birth day, else its first move in); '' when the view has no occupancy.
@@ -670,5 +669,5 @@
       }).join('') : '<span class="mut">No records</span>') + '</div></details>';
   }
 
-  return { summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
+  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));

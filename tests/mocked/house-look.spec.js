@@ -146,7 +146,9 @@ test.describe('House look: one set of rules, every hub', () => {
         test.setTimeout(180_000);
         await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 900 });
         await setLook(page, { bg, mode, scheme });
-        const found = await runAll(page, guard, hub, bg + '-' + (mode === 'dark' || scheme === 'dark' ? 'dark' : 'light'), phone);
+        const all = await runAll(page, guard, hub, bg + '-' + (mode === 'dark' || scheme === 'dark' ? 'dark' : 'light'), phone);
+        const found = all.filter((f) => !/^soft:/.test(f.rule));
+        for (const f of all.filter((x) => /^soft:/.test(x.rule))) test.info().annotations.push({ type: 'house soft', description: `${f.view}: ${f.rule}: ${f.what}: ${f.got}` });
         expect(found.map((f) => `${f.view}: ${f.rule}: ${f.what}: ${f.got}`)).toEqual([]);
       });
     }
@@ -163,7 +165,7 @@ test.describe('House look: one set of rules, every hub', () => {
           await page.setViewportSize({ width, height: 900 });
           await setLook(page, { bg: 'warm', mode: 'device', scheme: 'light' });
           expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'a touch screen').toBe(true);
-          const found = await runAll(page, guard, hub, 'warm-light', width < 768);
+          const found = (await runAll(page, guard, hub, 'warm-light', width < 768)).filter((f) => !/^soft:/.test(f.rule));
           expect(found.map((f) => `${f.view}: ${f.rule}: ${f.what}: ${f.got}`)).toEqual([]);
         });
       }

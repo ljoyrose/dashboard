@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Staff Jobs: the photo fix added 4.5 KB to the Jobs page first load; the photo code now loads on first need | "job photos: photos.js is not fetched on a screen with no photo job until the first Done, then only once @regression" (tests/mocked/staff-jobs.spec.js) |

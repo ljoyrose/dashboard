@@ -750,10 +750,17 @@ function store_stripPerson_(header, values) {
 }
 
 function store_append_(title, expectedHeader, rowValues, read) {
+  // 8 Dec 2026 (live 1.5.43: about 0.74 s of a 1.7 s write was outside the four timed steps of the sheet write): the two
+  // steps before it are timed too. Timing only: the same calls in the same order, the same answer.
   store_stripPerson_(expectedHeader, rowValues);
+  var tForget = Date.now();
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
-  if (allowedFiles_().indexOf(title) < 0) {
+  var tAllowed = Date.now();
+  timing_('in_forget', tAllowed - tForget);
+  var allowed = allowedFiles_();
+  timing_('in_allowed', Date.now() - tAllowed);
+  if (allowed.indexOf(title) < 0) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
   if (visRowRefused_(title, expectedHeader, rowValues)) {   // hard lock: never a staff, owner or platform row (Specs.gs)

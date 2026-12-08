@@ -70,3 +70,21 @@ test('a photo for a save waiting for approval waits for its row, joins it once a
   assert.deepEqual(s.calls.map((c) => c.slice(0, 2)), [['file', s.calls[0][1]], ['link', 'chk-q']]);
   assert.equal(box.count(), 0);
 });
+
+test('a photo picked before Done is held: nothing sent, never let go; release gives it the rows and it is joined; drop takes one out', async () => {
+  const s = sender({});
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: () => false });
+  const a = await box.add({ hold: true, key: 'job-a|site', thumb: 'data:x', date: '2026-12-08', file: { kind: 'photo' } });
+  const b = await box.add({ hold: true, key: 'job-a|site', date: '2026-12-08', file: { kind: 'photo' } });
+  await box.add({ hold: true, key: 'job-b|site', date: '2026-12-08', file: { kind: 'photo' } });
+  await box.run();
+  assert.equal(s.calls.length, 0);
+  assert.equal(box.count(), 3);              // held, not let go (no ids, no saves waiting)
+  assert.equal(a.thumb, 'data:x');
+  await box.drop(b.id);
+  assert.equal(box.count(), 2);
+  await box.release('job-a|site', { ids: ['chk-1'] });
+  assert.deepEqual(s.calls.map((c) => c.slice(0, 2)), [['file', s.calls[0][1]], ['link', 'chk-1']]);
+  assert.equal(box.count(), 1);              // job-b's photo still held
+  assert.ok(box.jobs()[0].hold);
+});

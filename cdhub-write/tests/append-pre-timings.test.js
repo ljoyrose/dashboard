@@ -1,0 +1,37 @@
+'use strict';
+// 8 Dec 2026 (live 1.5.43: about 0.74 s of a 1.7 s write median was outside in_pre_check, in_set, in_flush and in_readback).
+// store_append_ now also times the two steps before the sheet write: in_forget (the table's remembered copies cleared)
+// and in_allowed (the allow-list built). Timing only: the same Drive, cache and property calls as before, in the same
+// order. LIVE STEP (LIVECHECK, after publish): the first real check save shows in_forget and in_allowed in ?status=1.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { standardEnv, req } = require('./harness');
+
+function counted() {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const c = { drive: 0, sheets: 0, props: 0 };
+  const wrap = (obj, key) => { Object.keys(obj).forEach((k) => { if (typeof obj[k] === 'function') { const f = obj[k]; obj[k] = function () { c[key]++; return f.apply(this, arguments); }; } }); };
+  wrap(env.ctx.DriveApp, 'drive'); wrap(env.ctx.SpreadsheetApp, 'sheets');
+  const gp = env.ctx.PropertiesService.getScriptProperties;
+  env.ctx.PropertiesService.getScriptProperties = function () { const p = gp(); const g = p.getProperty; p.getProperty = function () { c.props++; return g.apply(this, arguments); }; return p; };
+  return { env, c };
+}
+const post = (env, b) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(b) } }).getContent());
+
+test('a save times the two steps before the sheet write, in_forget and in_allowed @regression', () => {
+  const { env } = counted();
+  const r = post(env, req(env, {}));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  ['in_forget', 'in_allowed'].forEach((k) => assert.equal(typeof r.result.timing[k], 'number', k));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.equal(typeof st.lastSaveTimings[0].in_forget, 'number');
+  assert.equal(typeof st.lastSaveTimings[0].in_allowed, 'number');
+});
+
+test('timing only: two saves make exactly the Drive, cache and property calls they made on 1.5.43', () => {
+  const { env, c } = counted();
+  assert.equal(post(env, req(env, {})).ok, true);
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 9, sheets: 0, props: 28, get: 11, put: 19, remove: 7, getAll: 1, putAll: 0 });
+  assert.equal(post(env, req(env, { fields: { area_id: 'area-t2', min_c: '11.0', max_c: '14.0' } })).ok, true);
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 49, get: 18, put: 22, remove: 8, getAll: 3, putAll: 1 });
+});
