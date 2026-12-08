@@ -1000,6 +1000,83 @@ test('no signal at Done: the job is kept on the phone and sent by itself once th
   expect(sent.slice(tries).filter((b) => !b.noSignal)).toHaveLength(1);
 });
 
+// Owner 8 Dec 2026 (phone, live): on "Health check: all dogs" and "Exercise and play: all dogs" the bottom-row buttons
+// ran together as text ("DogsCheck one dog…Problem/Note?"), "+ Earlier" sat higher, and the hover box did not fit "Dogs".
+for (const width of [390, 1200]) {
+  test(`job card bottom-row buttons at ${width}px: outlined, 8px or more apart, never overlapping, level on each row @regression @live`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const extra = [['health_check_all', 'Health check: all dogs'], ['exercise_all', 'Exercise and play: all dogs']]
+      .map(([k, l]) => J(k, l, 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' }));
+    await setup(page, { check_type: TYPES.concat(extra) });
+    await page.goto('cdhub/staff/#s/SITETAG2');
+    for (const key of ['health_check_all', 'exercise_all']) {
+      const card = page.locator(`[data-job="${key}"]`);
+      await expect(card.locator(':scope > .job-prob')).toHaveCount(key === 'health_check_all' ? 4 : 3);   // Dogs, (Check one dog…), Problem/Note?, Earlier
+      const g = await card.evaluate((c) => [...c.querySelectorAll(':scope > .job-prob')].map((b) => {
+        const r = b.getBoundingClientRect(), s = getComputedStyle(b);
+        return { l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height, border: parseFloat(s.borderTopWidth), pad: parseFloat(s.paddingLeft), text: b.textContent.trim() };
+      }));
+      for (const b of g) {
+        expect(b.h, b.text).toBeGreaterThanOrEqual(44);
+        expect(b.border, b.text + ' looks like a button').toBeGreaterThan(0);
+        expect(b.pad, b.text + ' hover box fits round the words').toBeGreaterThanOrEqual(8);
+      }
+      for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+        const a = g[i], b = g[j], sameRow = a.t < b.b && b.t < a.b;
+        if (!sameRow) continue;
+        expect(Math.abs(a.t - b.t), `${a.text} and ${b.text} level`).toBeLessThan(2);
+        const gap = a.r <= b.l ? b.l - a.r : a.l - b.r;
+        expect(gap, `${a.text} | ${b.text}`).toBeGreaterThanOrEqual(8);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  });
+}
+
+// Owner 8 Dec 2026 (house spacing, phase 1): the "Due by dog, room or litter" cards touched while the cards above had a
+// gap, and "+ Earlier" under More was indented and narrower. Every run of cards keeps the house gap (tokens.css --house-gap).
+for (const width of [390, 1280]) {
+  test(`staff Today at ${width}px: every card list keeps the house gap, and Earlier under More is as wide as More @regression @live`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    await page.goto('cdhub/staff/#s/SITETAG2');
+    await expect(page.locator('[data-due-site] .card').first()).toBeVisible();
+    const r = await page.evaluate(() => {
+      const want = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--house-gap'));
+      const gaps = [...document.querySelectorAll('.cards, [data-due-site]')].map((list) => {
+        const cards = [...list.children].filter((c) => c.classList.contains('card') && c.offsetParent);
+        return cards.slice(1).map((c, i) => Math.round(c.getBoundingClientRect().top - cards[i].getBoundingClientRect().bottom));
+      });
+      const more = [...document.querySelectorAll('.cards > .btn')].find((b) => b.textContent.trim() === 'More');
+      const earlier = document.querySelector('.cards > .job-earlier-all');
+      const box = (e) => e && e.getBoundingClientRect();
+      return { want, gaps, more: box(more) && { l: box(more).left, w: box(more).width }, earlier: box(earlier) && { l: box(earlier).left, w: box(earlier).width } };
+    });
+    expect(r.want).toBe(12);
+    expect(r.gaps.length).toBeGreaterThanOrEqual(2);
+    expect(r.gaps.find((g) => g.length), 'the due cards are a list').toBeTruthy();
+    r.gaps.forEach((list) => list.forEach((g) => expect(g).toBe(r.want)));
+    if (r.more) expect(r.earlier).toEqual(r.more);
+    // Earlier (several days), owner screenshot 8 Dec: Show spilled out of a narrow box and the job select cut its words
+    await page.locator('.cards > .job-earlier-all').click();
+    const row = page.locator('.job-paper').filter({ has: page.getByRole('button', { name: 'Show' }) });
+    await expect(row).toBeVisible();
+    const back = await page.locator('.cards > .back').evaluate((b) => b.getBoundingClientRect().left - b.parentElement.getBoundingClientRect().left);
+    expect(back, '"All jobs" starts at the left edge').toBeLessThan(1);
+    const p = await row.evaluate((el) => [...el.children].map((c) => {
+      const b = c.getBoundingClientRect();
+      return { tag: c.tagName, l: b.left, r: b.right, t: b.top, h: Math.round(b.height), w: b.width, fits: c.tagName !== 'BUTTON' || c.scrollWidth <= c.clientWidth };
+    }));
+    expect(new Set(p.map((x) => x.h)).size, JSON.stringify(p)).toBe(1);                 // every control one height
+    expect(p.every((x) => x.fits), 'Show fits its text').toBe(true);
+    expect(p[0].w, 'the job select has room for its words').toBeGreaterThanOrEqual(140);
+    p.forEach((a, i) => p.slice(i + 1).forEach((b) => {
+      if (a.t !== b.t) return;
+      expect(Math.min(Math.abs(b.l - a.r), Math.abs(a.l - b.r))).toBeGreaterThanOrEqual(r.want);
+    }));
+  });
+}
+
 /* 8 Dec 2026: Earlier, several days closed by itself. A sign-in saved by another tab (the owner page renewing its Google
    sign-in) fired the shell's sign-in listener, which redrew the whole screen. Only a real sign-in or sign-out redraws now. */
 test('Earlier, several days stays open when another tab renews its sign-in; a real sign-out still redraws @regression', async ({ page }) => {
