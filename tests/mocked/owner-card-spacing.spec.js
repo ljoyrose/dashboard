@@ -4,10 +4,12 @@
 const { test, expect } = require('../support/test');
 const { HUBS, go } = require('../support/hubs');
 
-for (const width of [1280, 390]) {
-  test(`owner page at ${width}px: .mcard pads 12px and the Compliance card gap is 12px @regression @live`, async ({ page }) => {
+test('owner page: .mcard pads 12px and the Compliance card gap is 12px, at 1280px and 390px @regression @live', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await HUBS.cdhub.open(page);
+  for (const width of [1280, 390]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height: 900 });
-    await HUBS.cdhub.open(page);
+    await go(page, 'today');
     await go(page, 'compliance');
     const a = page.locator('#checksCard'), b = page.locator('#compProblems');
     await expect(a).toBeVisible();
@@ -32,4 +34,4 @@ for (const width of [1280, 390]) {
     expect(g.length, 'Today shows two .mcard in one grid').toBeGreaterThan(0);
     for (const x of g) expect(x).toBe(12);
   });
-}
+});

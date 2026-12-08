@@ -1,1 +1,1 @@
-| 8 Dec 2026 | On the owner page the Data checks card touched the card under it (0px) and the .mcard cards padded 16px, not the house 12px | "owner page at 1280px: .mcard pads 12px and the Compliance card gap is 12px @regression @live" (tests/mocked/owner-card-spacing.spec.js) |
+| 8 Dec 2026 | On the owner page the Data checks card touched the card under it (0px) and the .mcard cards padded 16px, not the house 12px | "owner page: .mcard pads 12px and the Compliance card gap is 12px, at 1280px and 390px @regression @live" (tests/mocked/owner-card-spacing.spec.js) |
