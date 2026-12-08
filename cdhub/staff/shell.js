@@ -552,7 +552,9 @@
   });
   started = true;
   window.addEventListener('hashchange', route);
-  if (window.DashAuth && DashAuth.onChange) DashAuth.onChange(function () { dataP = null; urlTried = false; route(); });   // signed in or out in CD Hub
+  /* signed in or out in CD Hub (another tab). 8 Dec 2026: only a real change redraws; a quiet renewal there wiped the open screen here */
+  var authOn = !!(window.DashAuth && DashAuth.valid && DashAuth.valid());
+  if (window.DashAuth && DashAuth.onChange) DashAuth.onChange(function (s) { if (!!s === authOn) return; authOn = !!s; dataP = null; urlTried = false; route(); });
   ownerRefresh();
   save.checkStatus().then(route);
 }());

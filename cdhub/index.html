@@ -8303,23 +8303,24 @@ function compTempsHtml(){
 /* Medicines register (priority 2, 21 Nov 2026): print or CSV of one month's medicines for an inspector. Read only.
    meds-register.js loads on the first press, so the page is no heavier until it is used. */
 /* Every month from the first record to this one is offered, a month with none too, so its nil record can be printed. */
-/* The staff "Medicine given" job (check_type type_key medicine) saves to BLD-check_log: its records count here too. */
+/* The month's number is the register's own count (BLDMedsRegister.counts on combine), so it always equals the list. Until
+   the register loads (at once, below) the picker offers this month with no number. 8 Dec 2026: a count of its own here missed
+   parasite jobs and counted replaced doses, so a month said 24 and listed 25. */
 /* A dog's name for the registers: the current list, then the archive (old dogs keep their history). Never an id. */
 function regDog(sid){ var d=(CD._byId||{})[sid]; if(d) return {name:d.name,chip:d.chip};
  var a=(T['BLD-subject-Archive.csv']||[]).filter(function(r){ return r.id===sid; })[0]; return a&&a.name?{name:a.name,chip:''}:null; }
-function medsRows(){ var med={}; (T['BLD-check_type.csv']||[]).forEach(function(t){ if(String(t.type_key||'').toLowerCase()==='medicine') med[t.id]=1; });
- var disp=T['BLD-dispense.csv']||[], copied={}; disp.forEach(function(r){ (String(r.note||'').match(/\b[a-z]{2,5}-(?=[a-z0-9-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*\b/gi)||[]).forEach(function(i){ copied[i.toLowerCase()]=1; }); });   /* a dog-card row copied from a job (its note names the job) counts once */
- return disp.concat((T['BLD-check_log.csv']||[]).filter(function(r){ return med[r.check_type_id]&&!(r.outcome==='note'&&r.note_for_id)&&!copied[String(r.id).toLowerCase()]; }).map(function(r){ return {given_at:r.happened_at||r.taken_at}; })); }
-function compMedsHtml(){
- var rows=medsRows(), ms={}, now=todayISO().slice(0,7); rows.forEach(function(r){ var m=/^(\d{4}-\d{2})/.exec(String(r.given_at||r.given_on||'')); if(m) ms[m[1]]=(ms[m[1]]||0)+1; });
- var keys=Object.keys(ms).sort(), y=Number(now.slice(0,4)), m=Number(now.slice(5)), list=[], k=now, first=keys[0]&&keys[0]<now?keys[0]:now;
+function medsSel(R){
+ var ms=R?R.counts(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO())):null, now=todayISO().slice(0,7);
+ var keys=Object.keys(ms||{}).sort(), y=Number(now.slice(0,4)), m=Number(now.slice(5)), list=[], k=now, first=keys[0]&&keys[0]<now?keys[0]:now;
  while(list.length<600){ list.push(k); if(k<=first) break; m-=1; if(m<1){ m=12; y-=1; } k=y+'-'+(m<10?'0':'')+m; }
  var years=[]; list.forEach(function(k){ var yy=k.slice(0,4); if(years.indexOf(yy)<0) years.push(yy); });
  if(years.length<2) years.push(String(Number(years[0]||todayISO().slice(0,4))-1));
+ return {m:list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+(ms?' ('+(ms[k]||'none')+')':'')+'</option>'; }).join(''),y:years.map(function(yy){ return '<option value="'+yy+'">'+yy+'</option>'; }).join('')}; }
+function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
  return compFold('compMeds','meds','Medicines register','<p class="mut help">Medicines given, for an inspector.</p>'
   +'<div class="frow"><label for="medsPeriod">Period</label> <select id="medsPeriod" aria-label="Period"><option value="month" selected>One month</option><option value="year">Whole year</option></select></div>'
-  +'<div class="frow"><label for="medsMonth">Month</label> <select id="medsMonth">'+list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+' ('+(ms[k]||'none')+')</option>'; }).join('')+'</select> '
-  +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+years.map(function(yy){ return '<option value="'+yy+'">'+yy+'</option>'; }).join('')+'</select> '
+  +'<div class="frow"><label for="medsMonth">Month</label> <select id="medsMonth">'+s.m+'</select> '
+  +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
 /* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
@@ -8422,7 +8423,7 @@ function bindMeds(){ var p=document.getElementById('medsPrint'), c=document.getE
  var show=function(){ medsLib().then(function(R){ var x=medsMake(R); if(box) box.innerHTML=medsListHtml(R,x); shown=true; say(x.lines.length+' entr'+(x.lines.length===1?'y':'ies')+' shown.'); })
   .catch(function(){ say('Not shown: the register could not load. Try again.'); }); };
  if(sh) sh.addEventListener('click',show);
- medsLib().catch(function(){});   /* fetched now, so Print can open its tab inside the press and is not blocked */
+ medsLib().then(function(R){ var s=medsSel(R); [['medsMonth','m'],['medsYear','y']].forEach(function(x){ var el=document.getElementById(x[0]), v=el&&el.value; if(!el) return; el.innerHTML=s[x[1]]; if(el.querySelector('option[value="'+v+'"]')) el.value=v; }); }).catch(function(){});   /* fetched now, so Print can open its tab inside the press and is not blocked; then the month numbers */
  var medsCard=p.closest('#compMeds'); if(medsCard) medsCard.addEventListener('change',function(){ var year=document.getElementById('medsPeriod'), monthSel=document.getElementById('medsMonth'); if(monthSel&&year) monthSel.disabled=year.value==='year'; if(shown) show(); });   /* a shown list follows the month picked */
  p.addEventListener('click',function(){ var R=window.BLDMedsRegister;
   if(!R){ say('Getting the register ready. Press Print again.'); medsLib().catch(function(){ say('Not opened: the register could not load. Try again.'); }); return; }
@@ -9153,6 +9154,7 @@ function ypSay(t){ var m=document.getElementById('ypMsg'); if(m) m.textContent=t
 function ypApplyCounts(){
  var root=document.getElementById('main');
  if(!root||!window.BLDYearlyPrint||!BLDYearlyPrint.entryCounts) return;
+ if(!window.BLDMedsRegister) medsLib().then(ypApplyCounts).catch(function(){});   /* then count medicines by the register's rules */
  var choice=BLDYearlyPrint.choiceFrom(root); choice.today=todayISO();
  var counts=BLDYearlyPrint.entryCounts(ypCtx(window.BLDMedsRegister||null), choice);
  Array.prototype.forEach.call(root.querySelectorAll('[data-yp-n]'),function(el){
