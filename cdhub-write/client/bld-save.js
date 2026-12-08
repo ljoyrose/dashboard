@@ -703,8 +703,8 @@
     }
 
     /**
-     * MANY PLAIN ADDS IN ONE REQUEST (an import of missed readings sent one row per request, and a
-     * live save takes 17-37 s). list: [{fields, requestId}] for one table, sent as the save script's add_many (it takes up
+     * MANY ADDS IN ONE REQUEST (an import of missed readings sent one row per request, and a
+     * live save takes 17-37 s). list: [{fields, requestId, action?: 'add_site'}] for one table, sent as the save script's add_many (it takes up
      * to 200; screens send about 25 at a time). Every item is checked here and kept on this device first, exactly like a
      * single save, so nothing is lost: an item with no answer stays kept and is sent again by itself with its own request
      * id. Resolves (never rejects) to one answer per item, in the order given, shaped like submit's answers. A script
@@ -722,7 +722,7 @@
           if (x) x.fields = plainPersonFields(x.fields);
           var v = validate(tableKey, (x && x.fields) || {});
           if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
-          var body = { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields };
+          var body = { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: x.action || 'add', fields: x.fields };
           out[i] = keepEntry(body) ? { ok: false, code: 'SAVE_OFF', kept: true, requestId: body.request_id, message: OFF_KEPT_MSG } : { ok: false, code: 'SAVE_OFF', message: b.text };
         });
         scheduleRetry(60000);
@@ -734,7 +734,7 @@
         if (x) x.fields = plainPersonFields(x.fields);
         var v = validate(tableKey, (x && x.fields) || {});
         if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
-        go.push({ i: i, body: { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields } });
+        go.push({ i: i, body: { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: x.action || 'add', fields: x.fields } });
       });
       if (!go.length) return Promise.resolve(out);
       if (!hasAuth()) {
@@ -743,7 +743,7 @@
       var auth = authNow();
       go.forEach(function (g) { keepEntry(g.body); });
       var many = { v: 1, request_id: newRequestId(), code: getCode(), action: 'add_many',
-        items: go.map(function (g) { return { request_id: g.body.request_id, table: tableKey, fields: g.body.fields }; }) };
+        items: go.map(function (g) { return { request_id: g.body.request_id, table: tableKey, action: g.body.action, fields: g.body.fields }; }) };
       var sent = oneAtATime(function () { return busyRetry(function () { return sendWithRenew(many); }); }, o.onTurn);
       go.forEach(function (g) { inFlight[g.body.request_id] = sent; });
       var off = function () { go.forEach(function (g) { delete inFlight[g.body.request_id]; }); };
@@ -751,7 +751,7 @@
       return sent.then(function (j) {
         if (j && j.ok === false && j.code === 'BAD_REQUEST') {
           // no list save on this script: the same entries (still kept, same ids) go one at a time
-          return go.reduce(function (p, g) { return p.then(function () { return submit(tableKey, g.body.fields, { requestId: g.body.request_id }).then(function (r) { out[g.i] = r; }); }); }, Promise.resolve()).then(function () { return out; });
+          return go.reduce(function (p, g) { return p.then(function () { return submit(tableKey, g.body.fields, { requestId: g.body.request_id, action: g.body.action }).then(function (r) { out[g.i] = r; }); }); }, Promise.resolve()).then(function () { return out; });
         }
         var by = {};
         if (j && j.ok && j.result && Array.isArray(j.result.items)) j.result.items.forEach(function (x) { if (x && x.request_id) by[x.request_id] = x; });
