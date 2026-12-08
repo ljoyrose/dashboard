@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The owner chose to rename the settings list to BLD-setting.csv; the hub only read BLD-breeding_rule.csv, so a renamed list would have looked empty | "the settings list renamed to BLD-setting.csv is read as the settings, the same as before @regression @live" (tests/mocked/cdhub-settings-two-names.spec.js) |
