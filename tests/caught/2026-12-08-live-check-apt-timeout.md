@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Three live checks after deploy in a row were cut off by the 15-minute limit: a slow apt mirror spent 13-15 minutes on optional fonts before any test ran | "a slow apt mirror cannot use up the live check after deploy before its tests run" (tests/mocked/ci-guards.spec.js) |

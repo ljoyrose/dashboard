@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Before the rename the save script must keep using the old settings file name | node test in cdhub-write/tests/settings-two-names.test.js: settings under the old name only: saves go to BLD-breeding_rule.csv as today @regression |
