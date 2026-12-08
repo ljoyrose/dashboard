@@ -353,6 +353,10 @@
   "dog",
   "e.g. Kennel assistant"
  ],
+ "staff/modules/jobs/earlier.js": [
+  "dog",
+  "litter"
+ ],
  "staff/modules/jobs/module.js": [
   ".job-dogs",
   "Dog",

@@ -1044,3 +1044,28 @@ test('Earlier, several days: up to 31 days, rows in batches, Done all says how m
   await expect(page.locator('.job-grid p.sub')).toHaveText('Done all saves 4 records, one at a time.');
   expect(sent.length).toBe(0);   // nothing saved until Done is pressed
 });
+
+/* 8 Dec 2026: Earlier, several days lives in jobs/earlier.js, fetched on the first press only, so the Jobs page loads no more
+   than before. If it cannot load (no signal), the page says so, offers Try again, and the list is still there. */
+test('Earlier, several days: earlier.js is not fetched until pressed; a failed load says so and Try again opens it @regression', async ({ page }) => {
+  await setup(page);
+  const asked = [];
+  let fail = true;
+  await page.route('**/modules/jobs/earlier.js*', (route) => { asked.push(route.request().url()); return fail ? route.abort('internetdisconnected') : route.continue(); });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await expect(page.getByRole('button', { name: 'Earlier: several days' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(asked.length).toBe(0);   // the Jobs page alone never asks for it
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await expect(page.locator('[data-earlier-fail]')).toHaveText('Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.');
+  expect(asked.length).toBe(1);
+  fail = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Earlier' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show' })).toBeVisible();
+  expect(asked.length).toBe(2);
+  await page.getByRole('button', { name: '← All jobs' }).click();
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();   // loaded once: no second fetch
+  await expect(page.getByRole('heading', { name: 'Earlier' })).toBeVisible();
+  expect(asked.length).toBe(2);
+});
