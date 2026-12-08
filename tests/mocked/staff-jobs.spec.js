@@ -1032,3 +1032,30 @@ for (const width of [390, 1200]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 }
+
+// Owner 8 Dec 2026 (house spacing, phase 1): the "Due by dog, room or litter" cards touched while the cards above had a
+// gap, and "+ Earlier" under More was indented and narrower. Every run of cards keeps the house gap (tokens.css --house-gap).
+for (const width of [390, 1280]) {
+  test(`staff Today at ${width}px: every card list keeps the house gap, and Earlier under More is as wide as More @regression @live`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    await page.goto('cdhub/staff/#s/SITETAG2');
+    await expect(page.locator('[data-due-site] .card').first()).toBeVisible();
+    const r = await page.evaluate(() => {
+      const want = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--house-gap'));
+      const gaps = [...document.querySelectorAll('.cards, [data-due-site]')].map((list) => {
+        const cards = [...list.children].filter((c) => c.classList.contains('card') && c.offsetParent);
+        return cards.slice(1).map((c, i) => Math.round(c.getBoundingClientRect().top - cards[i].getBoundingClientRect().bottom));
+      });
+      const more = [...document.querySelectorAll('.cards > .btn')].find((b) => b.textContent.trim() === 'More');
+      const earlier = document.querySelector('.cards > .job-earlier-all');
+      const box = (e) => e && e.getBoundingClientRect();
+      return { want, gaps, more: box(more) && { l: box(more).left, w: box(more).width }, earlier: box(earlier) && { l: box(earlier).left, w: box(earlier).width } };
+    });
+    expect(r.want).toBe(12);
+    expect(r.gaps.length).toBeGreaterThanOrEqual(2);
+    expect(r.gaps.find((g) => g.length), 'the due cards are a list').toBeTruthy();
+    r.gaps.forEach((list) => list.forEach((g) => expect(g).toBe(r.want)));
+    if (r.more) expect(r.earlier).toEqual(r.more);
+  });
+}
