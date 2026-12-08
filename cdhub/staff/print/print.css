@@ -1,15 +1,14 @@
-.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--house-gap);margin-top:var(--house-gap)}
 .qcard{background:#fff;color:#141413;border:1px solid #C7C0B4;border-radius:10px;padding:10px;text-align:center;break-inside:avoid}
 .qcard b{display:block;font-size:18px}.qcard small{display:block;font-size:11px}
 .qcard.big{grid-column:1/-1;max-width:320px;margin:0 auto}.qcard.big b{font-size:34px}
-.opts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin:var(--house-gap) 0}
 .sheet.per1{grid-template-columns:1fr}
 .sheet.per1>.qcard{width:100%;max-width:none}
 @media print{
  .noprint{display:none!important}body{background:#fff}.screen{max-width:none;padding:0}
- .sheet.per1,.sheet.per2{display:block;grid-template-columns:1fr}
+ .sheet.per1,.sheet.per2{display:block}
  .sheet.per4{display:block}
- .sheet.per1{grid-template-columns:1fr}
  .sheet.per1>.qcard{break-after:page;page-break-after:always;min-height:270mm;box-sizing:border-box}
  .sheet.per1>.qcard svg{width:160mm;height:160mm}
  .sheet.per1>.qcard:last-child{break-after:auto;page-break-after:auto}
@@ -20,7 +19,7 @@
 .per{display:inline-flex;gap:6px}.per [aria-pressed="true"],.opts>.btn[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:-2px}
 @media screen and (min-width:1000px){.screen{max-width:none}}
 /* the owner's dog card (18 Nov 2026). --c is the size colour from the owner's size_colour rows. */
-.sheet.dogs{display:grid;gap:10px;grid-template-columns:1fr}
+.sheet.dogs{grid-template-columns:1fr}
 .sheet.dogs.per2{grid-template-columns:1fr}
 .sheet.dogs.per4{grid-template-columns:1fr 1fr}
 .dcard{--c:#57504A;background:#fff;color:#141413;border:1px solid #C7C0B4;border-radius:10px;padding:14px;break-inside:avoid;display:flex;flex-direction:column;align-items:center;gap:10px;font-family:"Lexend",system-ui,sans-serif}
@@ -177,10 +176,10 @@
 }
 
 /* item cards (print any item, 15 Nov 2026): the field picker; the card itself uses the dog card layout */
-.picks{border:1px solid #C7C0B4;border-radius:10px;margin:8px 0;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.picks legend{font-weight:600}.picks .fpick{display:inline-flex;align-items:center;gap:4px;min-height:44px}
+.picks{border:1px solid #C7C0B4;border-radius:10px;margin:var(--house-gap) 0;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.picks legend{font-weight:600}.picks .fpick{display:inline-flex;align-items:center;gap:4px;min-height:44px}
 /* the pick list (the owner 22 Nov 2026): which cards print; never printed itself (noprint) */
 .pick:empty{display:none}
-.pick{border:1px solid var(--house-soft-line);border-radius:10px;padding:10px;margin:0 0 12px}
+.pick{border:1px solid var(--house-soft-line);border-radius:10px;padding:var(--house-pad);margin:0 0 var(--house-gap)}
 .pick-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.pick-n{margin-right:auto}
 .pick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px 12px}
 .pick-item{display:flex;gap:6px;align-items:center;min-height:32px}

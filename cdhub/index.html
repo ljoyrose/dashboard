@@ -70,13 +70,9 @@
    animal-only parts are marked "kit: animal". ==== */
 /* Greys, lines, frame, radius, the control line, counts, date pills, tabs and the hover rule: ../tokens.css through ../house.css,
    the same on every hub. CD Hub's own names below: the LJR7 slots, the kit (sex) colours and the old short names. */
-
-
 :root{--sel-fill:var(--hov);
-
  --p0:var(--ljr-0);--p2:var(--ljr-2);--p3:var(--ljr-3);--p4:var(--ljr-4);--p5:var(--ljr-5);--p6:var(--ljr-6);--p7:var(--ljr-7);--p8:var(--ljr-8);
- --male:#2E86B0;--male-n:#9CC6DA;--female:#C85C87;--female-n:#EBB6CB;--unk:var(--ljr-0);
-
+ --unk:var(--ljr-0);
  --fg:var(--ink);--ln:var(--line);--sub:var(--muted);}
 :root.sel-soft{--sel-fill:var(--hov);}
 html.text-lg body{zoom:1.12}html.text-xl body{zoom:1.25}html.space-roomy body{line-height:1.75}
@@ -89,9 +85,6 @@ a{color:inherit;text-underline-offset:2px}
 .wrap,.hin{max-width:none;margin:0 auto;padding-left:var(--house-gutter);padding-right:var(--house-gutter)}
 .wrap{padding-bottom:140px}
 .ti{width:18px;height:18px;flex:none;display:inline-block;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-
-
-
 .hbackrow{margin:12px 0 0}
 header.top{background:var(--frame);color:var(--frame-ink);position:sticky;top:0;z-index:20}
 header h1 .dot{background:var(--ljr-5)}
@@ -101,23 +94,17 @@ header .btn{color:var(--frame-ink);background:transparent;border-color:var(--fra
 @media (hover:hover){header .btn:hover{background:var(--frame-hov);}}
 header .btn:focus-visible{outline: 1px solid var(--frame-ink);outline-offset: -1px}
 .backhome{text-decoration:none}
-
 html.dash-locked header .backhome{color:var(--ink);border-color:var(--press)}
-
-
 @media (max-width:544px){ .wrap{padding-bottom:170px} }
-
-
 h2{font-size:var(--fs-head);margin:24px 0 4px;line-height:1.3}
 h3{font-size:var(--fs-head);margin:24px 0 12px;display:flex;align-items:center;gap:8px}
+@media screen{:is(h2,h3):has(+:is(.card,.mcard,.mecards,.grid),+.help+:is(.card,.mcard,.mecards,.grid)){margin-bottom:var(--house-section-gap)}}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px;max-width:74ch}
 .mut{color:var(--muted);font-size:var(--fs-small)}
 .acting{color:var(--frame-ink);background:var(--frame);font-size:var(--fs-small);padding:2px 16px 4px}.acting [data-acting-who]{font-weight:600}.acting-note:not(:empty){display:inline-block;margin-left:4px}
 .szd{display:inline-block;width:10px;height:10px;border-radius:50%;border:3px solid;margin-right:4px;vertical-align:-1px;box-sizing:border-box}
 .note{font-size:var(--fs-small);color:var(--muted);margin:8px 0 12px}
 code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-nums;background:transparent;padding:0}
-
-
 .card{margin:0 0 12px;box-shadow:var(--shadow)}
 .hhome .hcard{margin:0;display:flex;flex-direction:column;gap:8px}.hhome .hcard h3{margin:0}.hcnum{font-weight:600}
 .hctop{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.hctop a,.hsee{color:var(--ink)}
@@ -125,23 +112,19 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .hlist li{display:flex;align-items:center;gap:8px;padding-left:12px;box-shadow:inset 3px 0 0 var(--ljr-0)}
 .hlist li span{flex:1}.hadd{display:flex;flex-wrap:wrap;gap:8px}
 .hlist li[data-slot="0"]{box-shadow:inset 3px 0 0 var(--ljr-0)}.hlist li[data-slot="1"]{box-shadow:inset 3px 0 0 var(--ljr-1)}.hlist li[data-slot="2"]{box-shadow:inset 3px 0 0 var(--ljr-2)}.hlist li[data-slot="3"]{box-shadow:inset 3px 0 0 var(--ljr-3)}.hlist li[data-slot="4"]{box-shadow:inset 3px 0 0 var(--ljr-4)}.hlist li[data-slot="5"]{box-shadow:inset 3px 0 0 var(--ljr-5)}.hlist li[data-slot="6"]{box-shadow:inset 3px 0 0 var(--ljr-6)}.hlist li[data-slot="7"]{box-shadow:inset 3px 0 0 var(--ljr-7)}.hlist li[data-slot="8"]{box-shadow:inset 3px 0 0 var(--ljr-8)}
-
 .card.dash{border-style:dashed}
 .card h4,.card .hx4{margin:0 0 12px;font-size:var(--fs-head);font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;letter-spacing:0;line-height:1.4}
-.card p{margin:0 0 8px;font-size:var(--fs-body)}.card p:last-child{margin-bottom:0}
-
+.card p{margin:0 0 8px;font-size:var(--fs-body)}.card p:last-child,.card p:empty{margin-bottom:0}.card .hm-go{margin-top:12px}
 .card.acc2>:is(h4,.hx4):first-child::before,.card.acc5>:is(h4,.hx4):first-child::before{content:"";width:10px;height:10px;border-radius:50%;flex:none;border:1px solid var(--ljr-2);background:var(--ljr-2-tint)}
 .card.acc5>:is(h4,.hx4):first-child::before{border-color:var(--ljr-5);background:var(--ljr-5-tint)}
 .card .card{box-shadow:none}
-
-
 .btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{
  font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);
  min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;box-sizing:border-box;line-height:1.2}
 .filt input,.sbox input,.tmp input,#rdate,.frow input{font-weight:400;cursor:text}
-/* 17 Nov 2026: Compliance's "What was true on" and "Add a rule" rows were bare browser boxes (24-30px), not house controls */
-.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;min-width:0}.frow select{padding:0 10px;max-width:100%;min-width:0}
-.radd{max-width:100%}   /* the "add a dog" list on The round: a long name never makes a 360px phone scroll sideways (20 Nov 2026) */
+/* 17 Nov 2026: Compliance's date and Add a rule rows were bare browser boxes, not house controls */
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;min-width:0}:is(.card,.mcard,details)>.frow:not(:has(~ :not(:empty))){margin-bottom:0}.frow select{padding:0 10px;max-width:100%;min-width:0}
+.radd{max-width:100%}   /* The round's "add a dog" list: a long name never scrolls a 360px phone sideways (20 Nov 2026) */
 .filt select,.fpanel select,.sortsel{padding:0 10px}
 .btn[disabled],#main button[disabled]{cursor:not-allowed;opacity:.6}
 @media (hover:hover){.filt select:hover, .fpanel select:hover, .frow select:hover {background:var(--hov);}
@@ -150,8 +133,6 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .sfb[aria-pressed="true"]::after{content:"\2713";margin-left:2px}
 .sv-line{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}.sv-ic{display:inline-flex}.sv-ic svg{width:16px;height:16px}
 .sv-line.good .sv-ic{color:var(--house-ok)}.sv-line.wait .sv-ic{color:var(--muted)}
-
-
 @media (hover:hover){.btn.yes:hover{background:var(--hov);}.btn.no:hover{background:var(--hov);}}
 .dc .nl .st{border:0;padding:0;height:auto;font-size:var(--fs-small)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
@@ -163,20 +144,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 /* any touch screen too (17 Nov 2026: the folding phone open is 860px wide) */
 @media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
 a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-height:44px;min-width:44px}   /* the On site count and a room name in a heading are 44px to tap (1 Dec 2026) */
-
-
 .pill{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--radius);font-size:var(--fs-small);font-weight:600;border:1px solid var(--press);white-space:nowrap;color:var(--ink);background:transparent;vertical-align:middle}
 .pill.ok{border-color:var(--ljr-5-text);box-sizing:border-box;width:var(--house-count-w);padding:0 var(--house-count-pad);line-height:var(--house-count-lh);justify-content:center;flex:none}
 .pill.no{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .pill.w{border-color:var(--ljr-3-text);background:var(--ljr-3-tint)}
 .pill.i{border-color:var(--press)}
-
 .cnt{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:var(--house-count-w);height:var(--house-count-h);padding:0 var(--house-count-pad);border-radius:var(--house-count-r);border:1px solid var(--ink);font-size:var(--fs-small);font-weight:600;line-height:var(--house-count-lh);white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink);background:transparent;flex:none}
 .cnt.wide{width:auto;min-width:30px;padding:0 6px}a.cnt{text-decoration:none}a.cnt:hover,a.cnt:active{background:var(--hov)}
 .cnt.need{border-color:var(--ljr-2);background:transparent}
 .cnt.ok{border-color:transparent}
 .card h4 .cnt,.card .hx4 .cnt,.mcard h3 .cnt{margin-left:auto}
-
 .dpill{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);font-size:var(--fs-small);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}
 .dpill.late{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .dpill.soon{border-color:var(--ljr-3-text);background:var(--ljr-3-tint)}
@@ -194,11 +171,9 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
  .info::before{content:'';position:absolute;inset:calc((var(--house-btn) - 20px) / 2);border:1px solid var(--press);border-radius:var(--radius);z-index:-1;pointer-events:none}
 }   /* the house hover fill, on the two controls that had none */
 .infonote{display:block;margin:4px 0 8px;font-size:var(--fs-small);font-weight:400;color:var(--muted);max-width:74ch;white-space:normal}
-
-
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 8px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;text-align:left;font:inherit;color:var(--ink);min-width:0}
-.countline{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 10px;align-items:center}
+.countline{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
 .countline button{min-height:36px;padding:0 10px;border:1px solid var(--press);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
 .countline button b{font-weight:600;margin-right:4px}
 .countline button[aria-pressed="true"]{border-color:var(--ljr-6)}
@@ -209,8 +184,6 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .tile .src{font-size:var(--fs-small);color:var(--muted);margin-top:4px;line-height:1.4}
 button.tile{cursor:pointer;border-color:var(--press);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;width:100%}
 @media (hover:hover){button.tile:hover{background:var(--hov);}}
-
-
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
 table{width:100%;border-collapse:collapse;font-size:var(--fs-small)}
 th{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--card)}
@@ -226,7 +199,7 @@ table[data-tidy] td{vertical-align:middle}
 .scroll table[data-tidy] td.tlong{min-width:22ch;max-width:44ch}
 .scroll table[data-tidy] td.tact{white-space:nowrap;position:sticky;right:0;background:var(--card);box-shadow:-8px 0 8px -8px var(--line)}
 table[data-tidy] td.tact>:is(button,select,input,a){vertical-align:middle;margin:2px 4px 2px 0}
-/* Sentence case (house rule 1): a column name starts with a capital, as every other heading does (17 Nov 2026) */
+/* Sentence case (house rule 1, 17 Nov 2026) */
 table[data-tidy] th::first-letter{text-transform:uppercase}
 @media (max-width:600px){
  table.tstack,table.tstack tbody,table.tstack tr,table.tstack td{display:block;width:auto}
@@ -240,8 +213,6 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
  table.tstack td:first-child{font-weight:600}
  table.tstack td:empty{display:none}
 }
-
-
 .filt,.srow{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:center}
 .rdate-out{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap}
 @media (max-width:389px){.rdate-out{flex-wrap:wrap}}   /* a 360px phone: the outside line drops under the date, the page never scrolls sideways */
@@ -261,17 +232,14 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 .flab{font-size:var(--fs-small);font-weight:600;color:var(--muted)}
 .achips{display:contents}
 .achip .ti{width:14px;height:14px}
-
-
 .three{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
 .three .sum{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);border-radius:var(--radius);padding:8px 14px 8px 8px;font-weight:600}
-
 .three .sum .big{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:var(--house-count-w);height:var(--house-count-h);line-height:var(--house-count-lh);padding:0 var(--house-count-pad);border-radius:var(--house-count-r);font-size:var(--fs-small);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;background:transparent;border:1px solid var(--house-ring)}
 .three .sum.over .big{border-color:var(--house-late)}
 .three .sum .big.zero{border-color:transparent}
-.mecards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start;margin:0 0 12px}
-.mcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);min-width:0}
-.mcard h3{margin:0 0 4px;font-size:var(--fs-head);display:flex;align-items:center;gap:8px}
+.mecards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 var(--house-gap);align-items:start;margin:0}
+.mcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad);margin:0 0 var(--house-gap);box-shadow:var(--shadow);min-width:0}
+.mcard h3{margin:0 0 12px;font-size:var(--fs-head);display:flex;align-items:center;gap:8px}
 .mcard h3 .ti{color:var(--muted)}
 .mcard.nextc{border-color:var(--ink);background:linear-gradient(var(--ljr-6-tint),var(--ljr-6-tint)) var(--card)}
 .mcard.nextc .bline{font-size:var(--fs-small);font-weight:600;color:var(--muted)}
@@ -281,7 +249,6 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 .mrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none;min-width:0}
 .mcard h3+.mrow,.mcard .mrow:first-of-type{border-top:0;padding-top:16px}
 .mrow .t{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-
 #sopcard .mrow,#sopcard .mrow:first-child{border:1px solid var(--line);box-shadow:none;border-radius:var(--radius);background:var(--card);padding:0;margin:0 0 8px}
 @media (hover:hover){#sopcard .mrow:has(.sopopen:hover){background:var(--hov)}}
 #sopcard .mrow .sopopen:hover,#sopcard .mrow .sopopen:focus,#sopcard .mrow .sopopen:focus-visible{outline:none!important}
@@ -295,8 +262,8 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 #sopcard .sopgrp{margin:0 0 12px}#sopcard .sopgrp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;margin:0 0 8px;border:1px solid var(--press);border-radius:var(--radius);font-weight:600;--house-lbar-out:1px}
 #sopcard .sopgrp>summary::-webkit-details-marker{display:none}@media(max-width:767px){#sopcard .sopgrp>summary{height:var(--house-btn-phone)}}#sopcard .sopgrp>summary .n{font-weight:400;color:var(--muted)}
 #sopcard .sopgrp .mrow{margin-left:12px}
-.compfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px}.compfold>summary::-webkit-details-marker{display:none}
-/* the record checks that pass, folded under Details at the end of Data checks (4 Dec 2026): a house fold line. Screen only. */
+.compfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px}.compfold[open]>summary{margin-bottom:12px}.compfold>summary::-webkit-details-marker{display:none}
+/* passing record checks, folded under Details (4 Dec 2026). Screen only. */
 @media screen{details.ck-more{margin:8px 0 0}details.ck-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);color:var(--ink)}details.ck-more>summary::-webkit-details-marker{display:none}}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
@@ -336,9 +303,8 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .sopsec{border-top:1px solid var(--line)}
 .sopsec>summary{min-height:44px;display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
 .sopsec>summary .n{color:var(--muted);font-weight:400;font-size:var(--fs-small)}
-
 .atype-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,148px),1fr));gap:8px;margin:0;padding:0;list-style:none}
-/* a key, not buttons (the owner 29 Nov 2026: "when I press nothing happens"): no border, no tap size, so nothing looks pressable */
+/* a key, not buttons (the owner 29 Nov 2026): no border, no tap size, so nothing looks pressable */
 .atype{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 0;background:transparent;cursor:default}
 .atype .ti{width:22px;height:22px;color:var(--ink)}
 .atype-lab{font-size:var(--fs-small);font-weight:600;overflow-wrap:anywhere;line-height:1.3}
@@ -355,7 +321,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 #kept-readings .ic{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid var(--press)}
 #kept-readings .ic.ok{border-color:var(--ljr-5);background:var(--ljr-5-tint)}#kept-readings .ic.cold{border-color:var(--ljr-6);background:var(--ljr-6-tint)}#kept-readings .ic.late{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .mrow .v{font-weight:600;font-variant-numeric:tabular-nums}
-
 .wk{display:grid;grid-template-columns:repeat(6,1fr);gap:0;width:100%;min-width:0;max-width:100%;margin-top:4px;padding:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
 .wkday{box-sizing:border-box;padding:6px 4px;border-right:1px solid var(--line);background:transparent;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
 .wkday:last-child{border-right:none}
@@ -375,19 +340,14 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .wkday .ww svg{display:block;stroke:var(--muted);fill:none}
 .wkday .wdet{font-size:var(--fs-small);font-weight:400;color:var(--muted);line-height:1}
 .mfoot{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-
-
 .okempty{margin:12px 0 0;color:var(--muted);font-size:var(--fs-body);display:flex;gap:8px;align-items:center}
 .okempty::before{content:"\2713";display:inline-grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);color:var(--ink);font-size:13px}
-
 .mk{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);color:var(--ink);font-size:var(--fs-small);font-weight:600}
 .mk.bad{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .mk.part{border-color:var(--ljr-3);background:var(--ljr-3-tint)}
 .mk.notrun{border-color:var(--line);background:transparent;color:var(--muted)}
 .ckrow .btn,.ckrow .ci{flex:none}
 @media (max-width:760px){.three{flex-wrap:nowrap;gap:6px}.three .sum{padding:4px 8px 4px 4px;gap:6px;font-size:var(--fs-small);flex:1;min-width:0}.mecards{grid-template-columns:minmax(0,1fr)}}
-
-
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 #medAnswer [data-med-open]{white-space:nowrap}
 .dc{scroll-margin-top:72px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;box-shadow:var(--shadow);min-width:0;overflow:hidden;position:relative}
@@ -398,7 +358,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .ph .dogphoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .ph .off{display:none !important}
 .dogphoto-col{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:120px}
-/* The photo itself is the button . Take and Upload open under it, only while that menu is open. */
+/* The photo itself is the button. Take and Upload open under it, only while that menu is open. */
 #main button.phbtn:not(.tile):not(.ttl):not(.rdel):not(.jd){position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;min-height:0;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;box-shadow:none}
 #main button.phbtn:not(.tile):not(.ttl):not(.rdel):not(.jd):hover{background:transparent;border:0}
 .phbtn:focus-visible{outline:2px solid var(--ljr-6);outline-offset:-3px}
@@ -407,7 +367,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .phmenu .btn{width:100%;box-sizing:border-box;justify-content:center;min-height:44px}
 .phmenu .btn:focus-within{outline:2px solid var(--ink);outline-offset:1px}
 .wedit{margin-left:auto;flex:none;min-width:44px}
-/* Tighter card, phone first : on a phone the photo is the card's
+/* Tighter card, phone first: on a phone the photo is the card's
    full width, then the name; on wider screens the photo is bigger. */
 @media(max-width:600px){
  .dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:12px 12px 6px}
@@ -427,13 +387,13 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .dogphoto-turn{display:flex;gap:6px}.dogphoto-turn [hidden]{display:none !important}.dogphoto-turn .btn{flex:1 1 0;justify-content:center;padding:0 8px}
 .dogphoto-msg{margin:0 12px 8px}
 .dogphoto-msg:empty{display:none}
-/* gallery : small square thumbnails, files and links as plain links */
+/* gallery: small square thumbnails, files and links as plain links */
 .glist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .glist .gi{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small);max-width:100%}
 .gph{display:block;width:88px;height:auto;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:var(--line)}
 .gph img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 .gph img.off{visibility:hidden}
-/* × remove and ✎ edit on the photo itself (the owner 17 Nov 2026: "still not got a x to remove a bad image") */
+/* × remove and ✎ edit on the photo itself (the owner 17 Nov 2026) */
 .gph{position:relative}
 .gx,.ged{all:unset}
 #main .gph .gx,#main .gph .ged{box-sizing:border-box;position:absolute;top:4px;width:24px;height:24px;min-width:24px;min-height:24px;max-width:24px;max-height:24px;padding:0;border-radius:999px;display:flex;align-items:center;justify-content:center;
@@ -478,11 +438,11 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .pcrop-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pcrop-gap{flex:1}
 @media(max-width:767px){.pcrop-btns .btn{height:var(--house-btn-phone)}}
 .ph .gicon{position:absolute;bottom:3px;right:3px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;pointer-events:none}
-.ph .gicon svg{width:11px;height:11px;stroke:white;fill:none;stroke-width:2;stroke-linecap:round}
-.ph .gicon.f{background:var(--female)}
-.ph .gicon.m{background:var(--male)}
-.ph .gicon.fn{background:var(--female-n)}
-.ph .gicon.mn{background:var(--male-n)}
+.ph .gicon svg{width:11px;height:11px;stroke:var(--ljr-sex-on);fill:none;stroke-width:2;stroke-linecap:round}
+.ph .gicon.f{background:var(--ljr-sex-f)}
+.ph .gicon.m{background:var(--ljr-sex-m)}
+.ph .gicon.fn{background:var(--ljr-sex-f-n)}
+.ph .gicon.mn{background:var(--ljr-sex-m-n)}
 .ph .gicon.u{background:var(--muted)}
 .dc .tbr{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .dc .nl{display:flex;align-items:center;gap:5px;font-size:var(--fs-small);font-weight:600;color:var(--muted);min-width:0;overflow-wrap:anywhere;flex-wrap:wrap}
@@ -514,7 +474,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
    beside it; the chip's words wrap inside it. Its tap stays 44px on a phone. Screen only. */
 @media screen{.drow>.dchip:first-child{flex:1 1 9em;min-width:0;white-space:normal;text-align:left;flex-wrap:wrap}}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}
-.lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
+.lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
 .lbtrack{display:flex;gap:4px;width:100%}.lbseg{min-width:0;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);padding:0 8px;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
 .lbseg.lb-b{background:var(--ljr-7-tint);border-color:var(--ljr-7)}.lbseg.lb-r{background:var(--ljr-3-tint);border-color:var(--ljr-3)}.lbseg.lb-s{background:var(--ljr-6-tint);border-color:var(--ljr-6)}
 .szw{font-size:var(--fs-small);font-weight:600;color:var(--ink);border:1px solid var(--sz,var(--press));border-radius:var(--radius);padding:0 6px}
@@ -523,7 +483,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .st{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:var(--radius);height:24px;padding:0 8px;white-space:nowrap}
 .st b{font-weight:600}
 .st::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--sc,var(--ljr-0));flex:none}
-.st-bi{--sc:#DB7FA2}.st-st{--sc:#1F6F96}.st-tr{--sc:var(--ljr-3)}.st-k1{--sc:#7FB8C9}.st-k2{--sc:var(--ljr-5)}.st-k3{--sc:var(--ljr-6)}.st-k4{--sc:var(--ljr-8)}.st-ln{--sc:var(--ljr-4)}.st-pu{--sc:#C9B2DB}
+.st-bi{--sc:var(--ljr-st-bi)}.st-st{--sc:var(--ljr-st-st)}.st-tr{--sc:var(--ljr-3)}.st-k1{--sc:var(--ljr-st-k1)}.st-k2{--sc:var(--ljr-5)}.st-k3{--sc:var(--ljr-6)}.st-k4{--sc:var(--ljr-8)}.st-ln{--sc:var(--ljr-4)}.st-pu{--sc:var(--ljr-st-pu)}
 .st-de{--sc:transparent}.st-de::before,.st-cl::before,.st-un::before{background:transparent;border:1px solid var(--muted)}
 .st-un::before{border-color:var(--ljr-2)}
 .sfb.st{height:auto;min-height:36px;border-color:var(--press);font-size:var(--fs-small)}
@@ -569,8 +529,6 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
 .key>span{display:inline-flex;align-items:center;gap:6px}
 .stf{gap:8px}
 .fgrp .key{margin:0}
-
-
 .tmp{display:grid;grid-template-columns:auto repeat(2,minmax(0,160px)) minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
 .tmp .sl{font-size:var(--fs-small);color:var(--muted);font-weight:600}
 .tmp input{width:100%;text-align:right;padding:0 10px;font-variant-numeric:tabular-nums}
@@ -604,12 +562,10 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
  .tcorr-form input{width:100%;min-width:0;box-sizing:border-box;min-height:var(--house-btn)}
  .tcorr-form>.tc-why-l,.tcorr-form>.tc-msg{grid-column:1/-1}
  .tcorr-form>.tc-send{grid-column:1/-1;justify-self:start}
- #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend the words, any hint, then Amend stack: Amend never sits over the hint and always starts at the same place */
+ #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend: the words, any hint, then Amend; Amend never sits over the hint */
 }
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
-
-
 .bar{height:8px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);border-radius:var(--radius);overflow:hidden;min-width:60px}
 .bar i{display:block;height:100%;background:var(--ljr-6-tint);box-shadow:inset 0 0 0 1px var(--ljr-6)}
 /* Chip row (the owner 15 Nov 2026): sticky under the top bar, scrolls sideways on a phone. The house chip, count and hover;
@@ -623,7 +579,7 @@ html{scroll-padding-top:calc(var(--house-head,56px) + 64px)}
 @media (max-width:700px){.hchips{position:static}html{scroll-padding-top:calc(var(--house-head,56px) + 12px)}}
 .hchips[hidden]{display:none}
 #main>.hhome{margin-top:var(--house-gap)}
-#itmPage>h2{margin-top:0}   /* the Items card's title sat 24px below the card's top edge, a page heading's space inside a card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line; every other view has a heading's space there */   /* 17 Nov 2026: a section with one view drew an empty sticky strip with its line (Staff, Enquiries, Settings) */
+#itmPage>h2{margin-top:0}   /* the Items card's title sat a page heading's space inside its card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line; every other view has a heading's space there */   /* 17 Nov 2026: a section with one view drew an empty sticky strip with its line (Staff, Enquiries, Settings) */
 .hchips [data-slot="1"]{--sc:var(--ljr-1-edge)} .hchips [data-slot="2"]{--sc:var(--ljr-2)} .hchips [data-slot="3"]{--sc:var(--ljr-3)}
 .hchips [data-slot="4"]{--sc:var(--ljr-4-icon)} .hchips [data-slot="5"]{--sc:var(--ljr-5)} .hchips [data-slot="6"]{--sc:var(--ljr-6)}
 .hchips [data-slot="7"]{--sc:var(--ljr-7)} .hchips [data-slot="8"]{--sc:var(--ljr-8-icon)}
@@ -660,8 +616,6 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
    under the bar; --hub-head-h is the bar plus that line, and the chips stick there. Screen only. */
 @media screen{.hchips{top:var(--hub-head-h,var(--house-head,56px))}.acting{position:sticky;top:var(--house-head,56px);z-index:19}}
 @media screen and (max-width:544px){.acting{position:static}}   /* the header is not sticky here either */
-
-
 .dc .dc-top{display:flex;gap:10px;align-items:flex-start;padding:10px 12px 8px}
 /* 17 Nov 2026: the rule above came after the phone layout and undid it, so on a phone the name column shrank to its words and
    Edit floated mid-card. The phone layout again: full-width column, its own padding. */
@@ -703,13 +657,11 @@ label.dcs-row+.frow,.job-amt-row+.frow,.sop-ticks+.frow{margin-top:12px}   /* No
 .dday-asn-h{padding:6px 12px 2px;font-size:var(--fs-small);border-top:1px solid var(--press)}
 .dday-notes{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.dday-notes ul{margin:4px 0;padding-left:18px}
 .dday-cal{margin:6px 12px 10px}.dday-cal select{min-height:44px}
-/* 2 Dec 2026, 390px phone: a daily line wraps rather than cut "last missed 29 Nov 2026" off (other .dcs-line rows keep one line);
-   the calendar title has its own line, with month, year and the buttons in one row under it. */
+/* 2 Dec 2026, 390px phone: a daily line wraps rather than cut its end off; the calendar title has its own line */
 .dcs-line.dday-line{height:auto;min-height:44px;padding-top:6px;padding-bottom:6px}
 .dday-line .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
-/* 2 Dec 2026, layout guard: a dog card summary line (weight, medications, vaccinations) cut its end off on a narrow phone
-   ("BCS 5", "due 2 Apr 2026" hidden past the card). It wraps instead, like the daily lines. Screen only. */
-@media screen{.dcs>summary{height:auto;min-height:var(--house-btn);padding-top:4px;padding-bottom:4px}.dcs>summary .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}}
+/* a dog card summary line wraps between its pieces, never inside one (a date stays whole), evenly spaced (2, 8 Dec 2026) */
+@media screen{.dcs>summary{--g:calc((var(--house-btn) - var(--house-pill) - 1px)/2);height:auto;min-height:var(--house-btn);padding-top:var(--g);padding-bottom:var(--g)}.dcs>summary .dcs-label{display:flex;flex-wrap:wrap;align-items:center;gap:var(--g);white-space:normal;overflow:visible;overflow-wrap:anywhere}.dcs>summary .dcs-label>*{white-space:nowrap}}
 .dday-cal .jcal-t{flex-wrap:wrap;row-gap:2px}.dday-cal .jcal-t>b{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 .dday-cal .jcal-nav{flex-wrap:nowrap;gap:4px;margin-left:auto}.dday-cal .jcal-nav .btn{min-width:44px;min-height:44px;padding:0 8px}
 @media print{.dday-cal,.dday-notes button{display:none}}
@@ -727,7 +679,7 @@ button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--hous
 .job-amt-row .job-amt{width:8em;min-height:44px}.job-amt-row label{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .ddue-msg{margin:4px 0 0}.ddue-msg:empty{display:none}
 @media print{.ddue .ddue-act,.ddue-msg{display:none!important}}
-/* the dog card's jobs, grouped or one by one (the owner approved 2 Dec 2026). Phone first: one column, 44px taps. */
+/* the dog card's jobs, grouped or one by one (2 Dec 2026). Phone first: one column, 44px taps. */
 .djobs{padding:6px 12px 8px;border-top:1px solid var(--press);display:flex;flex-direction:column;gap:8px;font-size:var(--fs-small)}
 .dj-sw{display:flex;flex-direction:column;gap:2px}.dj-seg{display:flex;border:1px solid var(--press);border-radius:var(--radius);overflow:hidden}
 .dj-seg button{flex:1;min-height:44px;border:0;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
@@ -735,11 +687,11 @@ button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--hous
 .dj-seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
 /* 4 Dec 2026 (the owner: "Grouped / One by one buttons not in style for spacing"): two house buttons 8px apart, words
    centred, the chosen one in the house selected look (line and tick), as present / not here. 44px on a phone. */
-#main .dj-seg{gap:8px;border:0;border-radius:0;overflow:visible}
+#main .dj-seg{gap:8px;border:0;border-radius:0;overflow:visible}#main .seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
 #main .dj-seg button{flex:1 1 0;justify-content:center;text-align:center;min-width:0}
 #main .dj-seg button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px}
 #main .dj-seg button[aria-pressed="true"]::before{content:"\2713\00a0"}
-/* an empty message line in a card section takes no room (4 Dec 2026: a gap under Add BFF / Add frienemy); it still speaks when filled */
+/* an empty message line takes no room (4 Dec 2026); it still speaks when filled */
 @media screen{#main details.dcs p:empty{margin:0}}
 .dj-views{display:flex;flex-direction:column;gap:8px;min-width:0}
 .dj-sec{font-size:var(--fs-small);font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
@@ -777,16 +729,16 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 @media print{.dj-sw,.dj-links,.djobs .ddue-act,.djobs .ddue-msg,.dj-key{display:none!important}}
 .dc-more{border-top:1px solid var(--line)}
 .dc-more>.dcs:last-child{border-bottom:0}
-.dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin:4px 0 0}.dcs-form>div:last-of-type{margin-top:4px}
 .dcs-form input,.dcs-form select{background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 7px;font-size:var(--fs-small);color:var(--ink);width:100%;box-sizing:border-box;height:var(--house-btn)}
 .dcs-form label{font-size:var(--fs-small);color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1}
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
-.dcs-form button{background:var(--ljr-6);color:var(--ljr-6-on);border:none;border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
+.dcs-form button{border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
 /* dog card medicines (1 Dec 2026): add at the top under a bar that stays in view, then the months */
-.dc:has(details.meds[open]){overflow:clip}   /* hidden makes the card a scroll box and the bar below would not stay in view; clip still rounds the corners */
+.dc:has(details.meds[open]){overflow:clip}   /* hidden would make the card a scroll box; clip still rounds the corners */
 .meds [hidden]{display:none!important}
-.meds .med-bar{position:sticky;top:var(--house-head,56px);z-index:3;background:var(--bg);display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.meds .med-bar{position:sticky;top:var(--house-head,56px);z-index:3;background:var(--bg);display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9em),1fr));align-items:center;gap:8px;padding:var(--house-pad);border-bottom:1px solid var(--line)}.meds .med-bar>:not(button){grid-column:1/-1}
 .meds .med-form{border-top:0;margin-top:0}
 .meds .med-now{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
 .meds .med-find{display:flex;gap:6px;flex-wrap:wrap}
@@ -801,7 +753,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
    at least their 40px. "All figures" keeps its triangle (line-height, not flex). Screen only. */
 /* 3 Dec 2026 (Areas, the owner): the cabin code big, the dogs as the main line, one status strip, the rest folded; other places
    as one compact table; a found dog's cabin is ringed; the group headers stick. Screen only: print is untouched. */
-@media screen{#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 8px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
+@media screen{#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 4px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
 @media screen{.meds .med-mon>summary{min-height:max(40px,var(--house-btn))}details.allfig>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer}}
 .meds .med-dose{padding:6px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .meds .med-sub{font-size:.85em}
@@ -812,14 +764,12 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .meds-due{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:6px 8px;margin:4px 0}
 .meds-due .med-slot{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
 .meds-due .med-acts{display:flex;gap:4px;flex-wrap:wrap}
-.meds-due .med-given{background:var(--ljr-5);border-color:var(--ljr-5);color:var(--ljr-5-on);min-height:40px}
 .meds-due .med-late b{color:var(--ljr-3-text)}
 .med-saved{margin:0;color:var(--ljr-5-text);font-weight:600}
 .meds .med-due,.meds .med-courses{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:6px 8px}
 .meds .med-courses{border-color:var(--line)}
 .meds .med-slot{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
 .meds .med-slot.med-late b{color:var(--ljr-3-text)}
-.meds .med-given{background:var(--ljr-5);border-color:var(--ljr-5);color:var(--ljr-5-on);min-height:40px}
 .meds .med-course{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
 .meds .med-miss{color:var(--ljr-3-text);font-weight:600}
 .meds .med-saved{margin:0;color:var(--ljr-5-text);font-weight:600}
@@ -873,7 +823,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
    the age line; Amend and Move are compact house buttons (still 44px on a phone). Screen only. */
 @media screen and (max-width:1023px){.dc .nmrow{flex-wrap:nowrap}.dc .nmrow>.nm{flex:1 1 0%;min-width:0}.dc .nmrow>.dedit{flex:none;margin-left:auto}}   /* a computer keeps the 2 Dec rule: its photo sits beside a ~110px name column */
 @media screen{.dc .nmrow>.dedit{padding:0 12px}.dc .dfacts .coat{display:inline-flex;gap:5px}.dc .meta [data-cabin-move]{padding:0 12px}}
-/* Menu option A (14 Nov 2026) has 5 tabs: on a phone they stay square (the owner's pick b, 2 Nov), a long word still keeps its room. */
+/* Menu option A (14 Nov 2026): 5 tabs, square on a phone (the owner's pick b, 2 Nov) */
 @media (max-width: 600px) { #nav.house-tabs > .ht, #nav.house-tabs > .ht-more { max-width: calc(var(--house-tabs-h) - 2 * var(--house-tabs-gap)); } }
 /* Print (13 Nov 2026): A4 from the browser's Print or Save as PDF. Bars, buttons and forms stay off the paper; no card
    splits across pages. The round prints as a two-column round sheet with blank min/max boxes; Dogs prints two cards a row.
@@ -1033,11 +983,12 @@ var LAZY={
  /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
  items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},
   files:['BLD-items.csv','BLD-item_kinds.csv','BLD-links.csv','BLD-check_field.csv','BLD-check_value.csv','BLD-readings.csv','BLD-reading_kinds.csv','BLD-reading_limits.csv','BLD-files.csv']},
+ dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items'],imports:['imp']};   /* the dog card shows the Breed Better section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items','dl'],imports:['imp']};   /* the dog card shows the Breed Better section and the household line */
 var LAZY_ERR='';
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
@@ -1943,10 +1894,10 @@ function colourKey(d){ if(!d.colour) return [99,99,9,9];
  return [FAMRANK[ps[0]]||50, ps[1]?(FAMRANK[ps[1]]||50):0, PATRANK[d.pat]||0, (d.pig&&d.pig.code==='(r)')?2:((d.pig)?1:0)]; }
 function swatch(d){
  if(!d||!d.colour) return '<span class="swwrap"><span class="sw sw-none" title="colour not recorded"></span></span>';
- var h=d.colour.hex||'#9C948A', st='background:'+h;
+ var h=d.colour.hex||'var(--ljr-0)', st='background:'+h;
  if(d.pat==='Merle') st='background:'+h+';background-image:radial-gradient(circle at 30% 30%,rgba(255,255,255,.78) 19%,transparent 20%),radial-gradient(circle at 70% 66%,rgba(255,255,255,.62) 16%,transparent 17%),radial-gradient(circle at 44% 82%,rgba(255,255,255,.5) 12%,transparent 13%)';
- if(d.pat==='Parti') st='background:linear-gradient(120deg,'+h+' 0 50%,#F5F2EC 50% 100%)';
- var nose=(d.pig&&d.colour.noseApplies)?'<i class="nose" style="background:'+(d.pig.hex||'#2C2C2A')+'" title="'+esc(d.pig.name)+'"></i>':'';
+ if(d.pat==='Parti') st='background:linear-gradient(120deg,'+h+' 0 50%,var(--ljr-cream) 50% 100%)';
+ var nose=(d.pig&&d.colour.noseApplies)?'<i class="nose" style="background:'+(d.pig.hex||'var(--ljr-ink)')+'" title="'+esc(d.pig.name)+'"></i>':'';
  return '<span class="swwrap"><span class="sw" style="'+st+'" title="'+esc(colourLabel(d))+'"></span>'+nose+'</span>';
 }
 function spark(h,w,ht){ if(h.length<2) return '';
@@ -2423,8 +2374,6 @@ function ddueAll(d){
  if(since) target.since=since;   /* counted from the day the dog came, as on the staff Board */
  return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records});
 }
-/* the jobs that need doing now: late, due today or never recorded, done every 2 days or more */
-function ddueJobs(d){ return ddueAll(d).filter(function(j){ return j.every_days>1&&(j.status==='late'||j.status==='today'||j.status==='never'); }); }
 function dogDaysHtml(d){
  if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||typeof BLDDogJobs==='undefined'||!d||!d.id) return '';
  var v=ddayV(); v.since={}; v.since[d.id]=BLDDue.arrivedOn?BLDDue.arrivedOn(d,(jobsV().occupancy)||[]):'';   /* a site tap covers a dog from the day it came (3 Dec 2026) */
@@ -3845,14 +3794,6 @@ function sizeName(k){ return (CD.sizeLabel&&CD.sizeLabel[k])||SIZE_WORD[k]||''; 
 function sizeKey(b){ var m=/(small|medium|large)/i.exec(String(b||'')); return m?m[1].toLowerCase():''; }
 function sizeDot(b){ var c=CD.sizeColour&&CD.sizeColour[sizeKey(b)]; return c?'<span class="szd" data-size="'+esc(sizeKey(b))+'" style="border-color:'+esc(c)+'" title="'+esc(sizeKey(b))+'"></span>':''; }
 
-function moxiLine(d){
- var when=ukDate(d.rxExpiry), url=safeUrl(d.rxUrl);
- if(!when && !url) return '';
- return '<div class="wt"><span class="lb">Moxiclear</span>'
-  +(when?'<b>'+esc(when)+'</b>':'')
-  +(url?'<a class="cb" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="'+esc('Rx for '+(d.name||'this dog'))+'">Rx</a>':'')
-  +'</div>';
-}
 /* card summary lines (the owner's dog card mock-up, 7 Nov 2026): dates as "2 Mar 2026" (13 Nov), fewest words */
 function wtChange(dl){ if(dl===null||dl===undefined||isNaN(dl)) return '';
  var r=Math.round(dl*10)/10; if(!r) return 'no change · ';   /* 4 Dec 2026 (the owner): "= 0.0" read oddly */
@@ -5529,9 +5470,6 @@ function bandLabel(b){ var k=BLDCapacity.band(b); return k?capFirst(k.replace('+
 
 function accessOf(aid){ var d=ACCESS[aid]; if(d&&d.access_type) return d.access_type;
  var r=CD.accessCsv[aid]; return (r&&r.access_type)||''; }
-function accessReason(aid){ var d=ACCESS[aid]; if(d&&d.access_type) return 'set here '+(d.at?d.at.slice(0,10):'');
- var r=CD.accessCsv[aid]; return (r&&r.reason)||''; }
-function modesOf(a){ return ['free','limited']; }
 /* ROOM LIMITS (the owner, 8 Nov 2026). A room's rows are alternatives ("3 small or 2 medium"; every dog counts as the largest size in the room). One calculation, shared with the staff page. */
 /* Size on a date (dated limits, the owner 12 Nov 2026): a past day uses the cut-off rows in force that day and the latest weight on
    or before it, so a later rule or weight never makes an old placement look wrong. Today (or no date): the card's size.
@@ -6487,7 +6425,7 @@ function pageRound(){
    +'</select>'
    +'<span class="mut rsave" data-area="'+aid+'">'+(flash&&flash.area===aid?saveHtml(flash.text):'')+'</span>'
    +'</div>'
-   +'<div class="chips" style="margin-bottom:4px">'
+   +'<div class="chips" style="margin-bottom:6px">'
    +(sel.length?sel.map(function(sid){ var d=CD._byId[sid], sv=presenceForDog(date,sid)||savedRound[sid], fixing=r.fix&&r.fix[sid], seen=fixing&&r.seen&&r.seen[sid]!==undefined?r.seen[sid]:(sv?sv.state:(r.seen?r.seen[sid]:''));
        return '<span class="drow">'+dogMoveChip(d,aid,sid)
         +'<span class="herebtns'+(seen?' on':'')+'">'
@@ -7137,7 +7075,7 @@ function hubSpan(items){
 }
 /* PHOTOS WAITING SHOW IN THE OUTBOX LINE (2 Dec 2026): a photo kept on this phone (the photo outbox) counts there too, so
    nobody clears the phone or leaves thinking all is sent. A photo whose reading is not typed yet says so. */
-function hubPhotoRow(){ var q=typeof PQ!=='undefined'&&PQ?PQ:[]; if(!q.length) return '';
+function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !roundSlotSaved(j.area,j.slot,j.th,j.date); }catch(e){ return true; } }).length, n=q.length;
  return '<div class="hob-row"><span data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':'')+'>'+n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
@@ -7163,7 +7101,7 @@ function hubBoxDraw(){
  /* R4: why it waits, from the last answer for each entry (plain words, each once) */
  var whys=[]; fresh.forEach(function(x){ var w=x.why==='busy'&&stopWhy==='busy'?'Busy '+HUB_BUSY_STOP+' times: stopped trying':HUB_WHY_WORDS[x.why]; if(w&&whys.indexOf(w)<0) whys.push(w); });
  /* Hide (4 Dec 2026): the box as its chip for this visit, still sending; it opens when there is something to do */
- var pqN=typeof PQ!=='undefined'&&PQ?PQ.length:0, act=signIn||rf.length>0||!!hubAsk;
+ var pqN=pqLive().length, act=signIn||rf.length>0||!!hubAsk;
  var hid=!hubStop&&!act&&hubHidden(), chip=(hubStop&&!hubChipOpen||hid)&&(items.length>0||rf.length>0);
  if(chip){ box.innerHTML='<div class="hob-row"><button type="button" class="hob-chip" data-outbox-chip aria-expanded="false" title="Show what is kept">'+esc(hid?items.length+' waiting \u00b7 '+(fresh.length?'sending':'not confirmed'):hubChipText(items,rf.length,pqN)+' \u00b7 paused')+'</button></div>';
   box.hidden=false; box.classList.add('hob-small'); hubBoxSpace(box); return; }
@@ -7544,14 +7482,15 @@ function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(func
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
 function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return (j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
+function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold; }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
-function pqAdd(o){ var j={id:pqId(),at:new Date().toISOString(),fromTable:o.fromTable||'area_reading',area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:o.fileId||'',err:'',file:o.file,ids:o.ids||null,rids:o.rids||null,awaits:o.awaits&&o.awaits.length?o.awaits.slice():null,linked:[]};   /* fileId: a file already kept (one file linked to many records) */
+function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.thumb||'',at:new Date().toISOString(),fromTable:o.fromTable||'area_reading',area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:o.fileId||'',err:'',file:o.file,ids:o.ids||null,rids:o.rids||null,awaits:o.awaits&&o.awaits.length?o.awaits.slice():null,linked:[]};   /* fileId: a file already kept (one file linked to many records) */
  PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
-  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j) continue;
+  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold) continue;
    /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
@@ -7583,7 +7522,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
    if(failed||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join: the photo stays kept */
    PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
- })().catch(function(){}).then(function(){ PQ_BUSY=null; if(PQ.length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
+ })().catch(function(){}).then(function(){ PQ_BUSY=null; if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
 /* The open link already in the records for this photo (same from, to and role), or null. */
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
@@ -7596,7 +7535,7 @@ function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now();
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
  if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) pqRun(); }
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
- (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); if(PQ.length) pqRun(); },function(){}); }
+ (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&PQ.length) pqRun(); });   /* back to the app: send what waits now, not in a minute */
 if(window.indexedDB) pqLoad();
@@ -8040,7 +7979,7 @@ function sopLinks(c){
 function sopCtx(){ return {today:todayISO(),types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],tables:T,kennel:kennelNow(),dogName:function(id){ var d=regDog(id); return d&&d.name||''; }}; }
 function sopExtra(r){ return typeof BLDSopRecords==='undefined'?'':BLDSopRecords.extraHtml(sopCtx(), r); }
 /* SOP card jobs (owner 4 Dec 2026): every job has "+ Photo" (several, removable; required when the job's evidence says so)
-   and its own photo gallery. The photos wait in EV_PICK by job key, as on Compliance, and go with the Done save. */
+   and its own photo gallery. The photos are held as on Compliance and go with the Done save. */
 function sopV(){ var v=jobsV(); v.evPick=function(k){ return window.BLDEvidencePhoto?BLDEvidencePhoto.pickHtml(k,EV_PICK[k]||[],evMode(k)||'optional',esc):''; }; v.sopPics=true; return v; }
 function sopCardHtml(r){
  var head=(r.role?'<div class="sopmeta">'+sopIcon('user')+'Applies to: '+esc(sopRoleLabel(r.role))+'</div>':'')+BLDJobsView.sopHtml(sopV(),r.short_name);
@@ -8758,10 +8697,10 @@ function donePhotoHub(key,res){
 }
 /* JOB EVIDENCE PHOTOS (the owner 4 Dec 2026: "cross industry... a group of items with frequency and evidence as normal,
    nothing specific"). Driven only by the job's check_type row in force: evidence = optional or required. Its Done shows
-   "+ Photo" (as many as wanted, each removable, no labels). Required: Done waits for one. The photos stay in EV_PICK (this
-   page) until the Done save answers, then go to the photo outbox (IndexedDB, pqAdd): file_add, then a link from each saved
-   row, role evidence. A save kept on this phone (no answer) keeps its photos too: they wait for it by request id and join
-   the row once it is delivered. A save that is not kept leaves the photos where they were, to press Done again. */
+   "+ Photo" (as many as wanted, each removable, no labels). Required: Done waits for one. Each photo picked is held in
+   the photo outbox at once (8 Dec 2026: pqRun skips it), keyed id|day, so a refresh brings today's back (evBack). Done
+   releases them: file_add, then a link from each saved row, role evidence. A save kept on this phone: they wait for it by
+   request id. A save not kept leaves them held, to press Done again. Remove drops one. */
 var EV_PICK={};
 function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO();
  if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
@@ -8769,27 +8708,31 @@ function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO(
 function evMode(key,day){ var P=window.BLDEvidencePhoto; return P&&P.evidenceMode?P.evidenceMode(evType(key,day)):''; }
 /* id: whose photo list (default the job key; a dog card line uses key|dog, so each dog's Done has its own) */
 function evPickHtml(key,day,id){ var m=evMode(key,day); id=id||key; return m?BLDEvidencePhoto.pickHtml(id,EV_PICK[id]||[],m,esc):''; }
-function evRedraw(key){ Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')!==key) return;
- el.outerHTML=BLDEvidencePhoto.pickHtml(key,EV_PICK[key]||[],el.getAttribute('data-ev-mode')||'optional',esc); }); }
+function evEach(id,fn){ Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')===id) fn(el); }); }
+function evRedraw(key){ evEach(key,function(el){ el.outerHTML=BLDEvidencePhoto.pickHtml(key,EV_PICK[key]||[],el.getAttribute('data-ev-mode')||'optional',esc); }); }
+function evSay(id,w){ evEach(id,function(el){ var say=el.querySelector('[data-ev-say]'); if(say){ say.className='msg bad ev-say'; say.textContent=w; } }); }
+function evJob(p){ return p.poId&&PQ.filter(function(j){ return j.id===p.poId; })[0]; }
+function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||j.key.slice(-t.length)!==t) return; var id=j.key.slice(0,-t.length), a=EV_PICK[id]=EV_PICK[id]||[];
+ if(!a.some(function(p){ return p.poId===j.id; })){ a.push({thumb:j.thumb,fields:j.file,poId:j.id}); evRedraw(id); } }); }
 /* Required and none added: say so beside the photo control and do not save. true = stop. */
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
- Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')!==id) return;
-  var say=el.querySelector('[data-ev-say]'); if(say){ say.className='msg bad ev-say'; say.textContent='Add a photo first: this job needs one.'; } });
- return true; }
+ evSay(id,'Add a photo first: this job needs one.'); return true; }
 /* After a Done save: ids = the rows saved now, rids = request ids of saves kept on this phone. The photos go to the photo
    outbox and the picker empties. Returns the words to add to the line ('' when there were none). */
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
  delete EV_PICK[id]; evRedraw(id);
- ph.forEach(function(p,i){ pqAdd({fromTable:'check_log',ids:ids.slice(),rids:rids.slice(),awaits:awaits.slice(),date:day,file:Object.assign({},p.fields,{name:key+'-'+(i+1)+'.jpg',taken_on:todayLondon(),source:'Job done: '+key})}); });
+ ph.forEach(function(p,i){ var o={fromTable:'check_log',ids:ids.slice(),rids:rids.slice(),awaits:awaits.length?awaits.slice():null,date:day,file:Object.assign({},p.fields,{name:key+'-'+(i+1)+'.jpg',taken_on:todayLondon(),source:'Job done: '+key})}, j=evJob(p);
+  if(j){ Object.assign(j,o,{hold:false}); pqPut(j).then(pqRun); } else pqAdd(o); });
  var n=ph.length; if(awaits.length&&!ids.length&&!rids.length) return ' '+n+' photo'+(n===1?'':'s')+' kept on this phone: '+(n===1?'it joins':'they join')+' the record once the owner approves it.';
  return ' '+n+' photo'+(n===1?'':'s')+(rids.length?' kept on this phone: '+(n===1?'it goes':'they go')+' with the save.':' on '+(n===1?'its':'their')+' way.'); }
 document.addEventListener('change',function(e){ var t=e.target; if(!(t&&t.matches&&t.matches('input[data-ev-file]'))) return;
  var key=t.getAttribute('data-ev-file'), files=Array.prototype.slice.call(t.files||[]); t.value=''; if(!files.length||!window.BLDEvidencePhoto) return;
- BLDEvidencePhoto.readPhotos(files,{day:todayLondon(),source:'Job done: '+key}).then(function(r){ EV_PICK[key]=(EV_PICK[key]||[]).concat(r.photos); evRedraw(key);
-  if(r.failed) Array.prototype.forEach.call(document.querySelectorAll('[data-ev-pick]'),function(el){ if(el.getAttribute('data-ev-pick')!==key) return; var say=el.querySelector('[data-ev-say]'); if(say){ say.className='msg bad ev-say'; say.textContent=r.failed+' could not be read here. Take the photo again.'; } }); }); });
+ BLDEvidencePhoto.readPhotos(files,{day:todayLondon(),source:'Job done: '+key}).then(function(r){ r.photos.forEach(function(p){ p.poId=pqId(); pqAdd({id:p.poId,hold:1,key:key+'|'+todayLondon(),thumb:p.thumb,fromTable:'check_log',file:p.fields}); });
+  EV_PICK[key]=(EV_PICK[key]||[]).concat(r.photos); evRedraw(key);
+  if(r.failed) evSay(key,r.failed+' could not be read here. Take the photo again.'); }); });
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-ev-rm]'); if(!b) return;
- var key=b.getAttribute('data-ev-rm'), i=+b.getAttribute('data-ev-i'); (EV_PICK[key]||[]).splice(i,1); evRedraw(key);
+ var key=b.getAttribute('data-ev-rm'), i=+b.getAttribute('data-ev-i'), p=(EV_PICK[key]||[]).splice(i,1)[0], j=p&&evJob(p); if(j){ PQ.splice(PQ.indexOf(j),1); pqDel(j.id); } evRedraw(key);
  var add=document.querySelector('[data-ev-pick="'+CSS.escape(key)+'"] [data-ev-file]'); if(add) try{ add.focus(); }catch(x){} });
 /* One photo offer after any Done on the hub: into host, joined to each saved id in fromTable. Off when the owner's
    job.done_photo(.<key>) row says no (Outstanding uses key work). Returns true when the offer is drawn. */
