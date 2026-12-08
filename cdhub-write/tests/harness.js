@@ -147,6 +147,7 @@ function makeEnv(opts = {}) {
     Logger: { log: (m) => env.logs.push(String(m)) },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: (k) => (k in env.props ? env.props[k] : null),
+      getProperties: () => Object.assign({}, env.props),
       setProperty: (k, v) => { env.props[k] = String(v); }
     }) },
     CacheService: { getScriptCache: () => ({

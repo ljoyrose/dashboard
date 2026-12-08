@@ -157,3 +157,24 @@ test('turning a feature off never asks for its lists', () => {
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(env.props.TABLE_ON_feeding_plan_lines, 'false');
 });
+
+test('a switch never set reads as off, and turning it on creates it; the list asks for all settings once', () => {
+  const env = envS();
+  delete env.props.TABLE_ON_score_scheme;
+  for (let i = 0; i < 60; i++) env.props['PRETEND_SETTING_' + i] = 'x' + i;   // past the 50 the script's own settings screen can change
+  const calls = { one: 0, all: 0 }, real = env.ctx.PropertiesService;
+  env.ctx.PropertiesService = { getScriptProperties: () => { const p = real.getScriptProperties(); return Object.assign({}, p, {
+    getProperty: (k) => { calls.one++; return p.getProperty(k); }, getProperties: () => { calls.all++; return p.getProperties(); } }); } };
+  const l = env.ctx.ui_switchList();
+  assert.equal(l.ok, true, JSON.stringify(l));
+  assert.equal(calls.all, 1, 'one call for all settings');
+  assert.ok(calls.one <= 2, 'not one call per switch: ' + calls.one);
+  assert.equal(l.result.switches.find((s) => s.key === 'TABLE_ON_score_scheme').on, false, 'never set: off');
+  assert.ok(JSON.stringify(l).indexOf('PRETEND_SETTING_') < 0);
+  env.ctx.PropertiesService = real;
+  ['BLD-score_scheme.csv'].concat(Array.from(env.ctx.switchMissing_('TABLE_ON_score_scheme'))).forEach((f) => { if (!env.file(f).length) env.addFile(f, 'id,tenant_id\r\n'); });
+  const r = env.ctx.ui_switchSet('TABLE_ON_score_scheme', true);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(env.props.TABLE_ON_score_scheme, 'true', 'created');
+  assert.equal(audit(env).pop().before, 'false', 'logged as off before');
+});

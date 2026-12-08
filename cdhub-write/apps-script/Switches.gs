@@ -43,9 +43,20 @@ function switchLabel_(key) {
   var w = k.replace(/_/g, ' ');
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
-/** [{key, label, on}] for the known switches only, by label. Nothing else. */
+/** [{key, label, on}] for the known switches only, by label. Nothing else. A switch never set yet reads as off.
+ *  8 Dec 2026: the script holds 58 settings, past the 50 its own settings screen can change, so this page is the owner's
+ *  way to turn features on or off. All settings are asked in one call (not one call per switch, ~60 ms each); only the
+ *  known TABLE_ON_ keys are kept, and the rest is dropped at once, never returned or logged. A drill copy's own
+ *  settings (DRILL_PROPS_) win, as everywhere. */
 function switchList_() {
-  return switchKeys_().map(function (n) { return { key: n, label: switchLabel_(n), on: prop_(n) === 'true' }; })
+  var all = {};
+  try { all = PropertiesService.getScriptProperties().getProperties() || {}; } catch (e) { all = null; }
+  var keys = switchKeys_(), on = {};
+  keys.forEach(function (n) { on[n] = all ? all[n] === 'true' : prop_(n) === 'true'; });
+  all = null;
+  var d = drillProps_();
+  if (d) keys.forEach(function (n) { if (Object.prototype.hasOwnProperty.call(d, n)) on[n] = String(d[n]) === 'true'; });
+  return keys.map(function (n) { return { key: n, label: switchLabel_(n), on: on[n] }; })
     .sort(function (a, b) { return a.label.localeCompare(b.label); });
 }
 /** The files every save of a switch needs: the table's own file and the list behind each field it must have (a list
