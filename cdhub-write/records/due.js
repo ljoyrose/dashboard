@@ -162,8 +162,8 @@
   }
   /* A job kept in BLD-dispense (3 Dec 2026): the medicine job counts every live dose; the parasites job the doses of a wormer,
      flea or tick product (BLDMedRows.parasiteProduct, when the page has it). Not counted: a dose replaced by an Amend (another
-     row's corrects_id), a Remove (end_reason), a course dose not given, and a copy of a job record (its note names a clg- id:
-     the job record itself counts). Other tables pass through. */
+     row's corrects_id), a Remove (end_reason), a course dose not given, and a job record's copy (note or source names a clg- id:
+     the job record counts). Other tables pass through. */
   var COPY_RE = /\bclg-(?=[a-z0-9-]*\d)[a-z0-9-]+/i;
   function ownRows(records, table) {
     records = records || {};
@@ -172,7 +172,7 @@
     all.forEach(function (r) { if (r && String(r.corrects_id || '').trim()) gone[String(r.corrects_id).trim()] = 1; });
     return all.filter(function (r) {
       if (!r || gone[String(r.id || '').trim()] || String(r.end_reason || '').trim() || String(r.outcome || '').trim() === 'not_given') return false;
-      if (COPY_RE.test(String(r.note || ''))) return false;
+      if (COPY_RE.test(r.note + ' ' + r.source)) return false;
       return table === 'dispense' || !!(MR && MR.parasiteProduct && MR.parasiteProduct(r.product));
     });
   }

@@ -186,15 +186,17 @@ function audit(o) {
       if (b.top >= a.bottom - 1 && Math.abs(b.left - a.left) < 2) { const g = Math.round(b.top - a.bottom); if (Math.abs(g - 12) > 1) add('card gap', n, g + 'px'); }
     }
   }
-  // 16px under a section header (--house-head-gap), from a page h2/h3 to the card under it. SOFT until the header-gap PR
-  // lands: 'soft:' rules go to the audit table and the test's notes, not to the failure list (house-look.spec.js).
+  // One gap from a section heading to its first item (the owner, 8 Dec 2026: "as long as it's consistent"): --house-section-gap
+  // (4px) on the owner page; other hubs follow when their own PR does ('soft:' rules go to the audit table and the test's notes).
+  const secGap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--house-section-gap')) || 4;
+  const owner = /\/cdhub\/(index\.html)?$/.test(location.pathname);
   for (const h of document.querySelectorAll('main h2, main h3, #main h2, #main h3, #view h2, #view h3')) {
     if (!seen(h) || h.closest('.card, .mcard')) continue;
     let n = h.nextElementSibling; while (n && !seen(n)) n = n.nextElementSibling;
     const c = n && (n.matches('.card, .mcard') ? n : n.matches('.mecards, .grid, .house-stack') ? n.querySelector(':scope > .card, :scope > .mcard') : null);
     if (!c) continue;
     const g = Math.round(c.getBoundingClientRect().top - h.getBoundingClientRect().bottom);
-    if (Math.abs(g - 16) > 1) add('soft: head gap', h, g + 'px');
+    if (Math.abs(g - secGap) > 1) add(owner ? 'section gap' : 'soft: section gap', h, g + 'px');
   }
   return out;
 }
