@@ -139,7 +139,7 @@ test('a feature whose lists are not set up is not turned on: it says which list,
   assert.equal(r.ok, false);
   assert.equal(r.code, 'NOT_READY');
   assert.match(r.message, /isn't ready: its list BLD-[a-z_]+\.csv/);
-  assert.match(r.message, /turn it on again/);
+  assert.match(r.message, /Select Set up first\./);
   assert.notEqual(env.props.TABLE_ON_feeding_plan_lines, 'true', 'left off');
   const a = audit(env);
   assert.equal(a.length, 1);
