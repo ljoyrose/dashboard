@@ -84,6 +84,15 @@ function buttonClash(rootSel) {
       if (Math.abs(sg - dg) > 1) out.push({ rule: 'uneven', what: nm(p), got: sg + 'px beside, ' + dg + 'px between lines' });
     }
   }
+  // touch between groups: any two buttons on the page closer than 4px, side by side or one over the other
+  const all = btns.map((b) => [b, b.getBoundingClientRect()]);
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const [p, a] = all[i], [q, b] = all[j];
+    if (p.parentElement === q.parentElement) continue;
+    const vo = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), ho = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const g = vo > 4 ? Math.max(b.left - a.right, a.left - b.right) : ho > 4 ? Math.max(b.top - a.bottom, a.top - b.bottom) : null;
+    if (g !== null && g >= 0 && g < 4) out.push({ rule: 'touch', what: nm(p) + ' / ' + nm(q), got: Math.round(g) + 'px' });
+  }
   // overlap: any visible, non-moving thing whose box crosses a button (not its own parts, not what holds it)
   const things = [...root.querySelectorAll('*')].filter((e) => vis(e) && !moving(e) && !e.closest('svg, nav, header') && ([...e.children].every((k) => !vis(k)) || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())));
   for (const b of btns) {
