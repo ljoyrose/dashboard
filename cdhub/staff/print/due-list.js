@@ -140,5 +140,30 @@
     + '@media print{@page{size:A4 portrait;margin:12mm 12mm 14mm}body.dl-printing>*:not(#dlReport){display:none!important}body.dl-printing #dlReport{display:block}'
     + '#dlReport .dl-foot{position:fixed;bottom:0;left:0;right:0;background:var(--paper)}#dlReport .dl-pages:after{content:"Page " counter(page) " of " counter(pages)}}';
 
-  return { dueList: dueList, dueListHtml: dueListHtml, DUE_LIST_CSS: DUE_LIST_CSS, words: dlWords };
+  /* Compliance > Jobs: Today / This week and Print due list (owner 2 Dec 2026). The hub loads this file with Compliance
+     (LAZY.dl) and the Jobs card draws the row from here, so none of it is on the first load. */
+  function buttonHtml() {
+    return '<div class="frow" data-dl-row><label for="dlSpan">Due list</label> <select id="dlSpan"><option value="today">Today</option><option value="week">This week</option></select> '
+      + '<button type="button" class="btn" id="dlPrint">Print due list</button> <span class="mut" id="dlMsg" aria-live="polite"></span></div>';
+  }
+  /* Printing is inside the page, like the checks register; nothing is written. It reads the hub's own helpers (compJobsV,
+     kennelNow, esc, dmy, todayISO, hhmmNow) and the species words (spW, spG, spGs, dogWord, capFirst). */
+  function printFromPage(g, doc) {
+    var s = doc.getElementById('dlSpan'), msg = doc.getElementById('dlMsg');
+    if (!doc.getElementById('dlCss')) { var st = doc.createElement('style'); st.id = 'dlCss'; st.textContent = DUE_LIST_CSS; doc.head.appendChild(st); }
+    var box = doc.getElementById('dlReport'); if (!box) { box = doc.createElement('section'); box.id = 'dlReport'; doc.body.appendChild(box); }
+    var words = { animal: [g.capFirst(g.spW('common_name', 'animal')), g.dogWord(1), g.dogWord(2)], group: [g.capFirst(g.spG()), g.spG(), g.spGs()] };
+    var list = dueList(g.compJobsV(), { span: s && s.value === 'week' ? 'week' : 'today', words: words });
+    if (!list.groups.length && !list.coming.length) { if (msg) msg.textContent = 'Nothing due or late ' + (list.span === 'week' ? 'this week' : 'today') + '. Nothing printed.'; return; }   /* never an empty sheet (owner print rules) */
+    var wd = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short' }).format(new Date());
+    box.innerHTML = dueListHtml({ kennel: g.kennelNow(), printed: wd + ' ' + g.dmy(g.todayISO()) + ', ' + g.hhmmNow(), esc: g.esc }, list);
+    doc.body.classList.add('dl-printing'); if (msg) msg.textContent = 'Printing ' + (list.late + list.due) + ' due (' + list.late + ' late). Choose \u201cSave as PDF\u201d to keep a copy.';
+    g.print();
+  }
+  if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+    document.addEventListener('click', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('#dlPrint')) printFromPage(window, document); });
+    window.addEventListener('afterprint', function () { document.body.classList.remove('dl-printing'); });
+  }
+
+  return { dueList: dueList, dueListHtml: dueListHtml, DUE_LIST_CSS: DUE_LIST_CSS, words: dlWords, buttonHtml: buttonHtml };
 }));
