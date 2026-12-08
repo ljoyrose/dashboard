@@ -15,7 +15,7 @@ const T = {
   subject_status: [], litter: [], check_type: [], check_log: [], qr_tag: []
 };
 
-test('staff Where at 412px: house cards 12 apart and 12 inside, Moved 12 above and below, house buttons, no solid after a tap, nothing covers a card @regression @live', async ({ page }) => {
+test('staff Where at 412px: house cards 12 apart and 12 inside, Moved 12 above and below, house buttons, no solid after a tap, the All the rest bar is solid and clips no card at the end @regression @live', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await page.route(SCRIPT, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'occupancy', on: true, mode: 'direct' }], version: 'test' } });
@@ -39,7 +39,8 @@ test('staff Where at 412px: house cards 12 apart and 12 inside, Moved 12 above a
     return { gap: tok('--house-gap'), pad: tok('--house-pad'), gaps, padTop: parseFloat(s0.paddingTop), above, below,
       btnH: Math.round(c0.querySelector('.bs-no').getBoundingClientRect().height), btnBorder: btn.borderTopWidth, btnFont: btn.fontSize, small: root.getPropertyValue('--fs-small').trim(),
       btnBg: btn.backgroundColor, card: getComputedStyle(c0).backgroundColor, noteInk: note.color, ink: getComputedStyle(document.body).color,
-      restPos: getComputedStyle(rest.parentElement).position, restBelow: Math.round(rest.getBoundingClientRect().top - last.getBoundingClientRect().bottom) };
+      restPos: getComputedStyle(rest.parentElement).position, barBg: getComputedStyle(rest.parentElement).backgroundColor, paper: getComputedStyle(document.body).backgroundColor,
+      barLine: getComputedStyle(rest.parentElement).borderTopWidth };
   });
   expect(g.gaps.every((x) => x === g.gap), JSON.stringify(g.gaps)).toBe(true);
   expect(g.padTop).toBe(g.pad);
@@ -48,8 +49,14 @@ test('staff Where at 412px: house cards 12 apart and 12 inside, Moved 12 above a
   expect(g.btnBorder).toBe('1px');
   expect(g.btnBg).toBe(g.card);                                   // a line, never a fill
   expect(g.noteInk).toBe(g.ink);                                  // the note is house ink, not green
-  expect(g.restPos).not.toBe('sticky');
-  expect(g.restBelow).toBeGreaterThanOrEqual(g.gap);              // "All the rest" sits under the last card
+  // "All the rest" stays at the bottom of the screen (the owner's earlier choice) on a solid house paper bar with a top line
+  expect(g.restPos).toBe('sticky');
+  expect(g.barBg).toBe(g.paper);
+  expect(g.barLine).toBe('1px');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const end = await page.evaluate(() => { const cs = [...document.querySelectorAll('.bs-card.bs-dog')], bar = document.querySelector('.bs-sticky');
+    return Math.round(bar.getBoundingClientRect().top - cs[cs.length - 1].getBoundingClientRect().bottom); });
+  expect(end, 'at the end of the list the bar sits under the last card, not over it').toBeGreaterThanOrEqual(g.gap);
   // a tap leaves no solid fill behind (phones keep :hover after a tap)
   const moved = cards.first().locator('.bs-no');
   await moved.click();
