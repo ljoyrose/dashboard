@@ -412,6 +412,18 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(wf).not.toMatch(/summary\.js smoke-results\.json &&/);
   });
 
+  // 8 Dec 2026: the 15-minute job limit cancelled three live checks in a row; a slow apt mirror spent 13-15 minutes on
+  // optional fonts before any test ran. The library step has its own short limit and the job has room for both checks.
+  test('a slow apt mirror cannot use up the live check after deploy before its tests run @regression', () => {
+    const wf = read('.github/workflows/live-after-deploy.yml');
+    const job = Number(/\n  live:\n[\s\S]*?\n    timeout-minutes:\s*(\d+)\n/.exec(wf)[1]);
+    const step = /\n      - name: Install the browser's system libraries[^\n]*\n[\s\S]*?\n {8}timeout-minutes:\s*(\d+)\n {8}continue-on-error: true\n {8}run: bash tools\/ci-local\/browser-deps\.sh deps/.exec(wf);
+    expect(step, 'the library step has its own time limit').not.toBeNull();
+    expect(Number(step[1])).toBeLessThanOrEqual(5);
+    expect(job).toBeGreaterThanOrEqual(30);
+    expect(job - Number(step[1])).toBeGreaterThanOrEqual(20);
+  });
+
   // 29 Nov 2026: a run triggered by a cancelled publish skips its job but still joined the one shared group, and its
   // cancel-in-progress cancelled the real check in progress (run 778, the #887 deploy). A run that will skip must sit in
   // a group of its own: the group uses the job's own run condition, and anything else gets a per-run group.
