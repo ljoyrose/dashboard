@@ -125,3 +125,33 @@ test('no change log, no change; and a log line that cannot be written puts the s
   assert.equal(r2.code, 'NOT_SAVED');
   assert.equal(env2.props.TABLE_ON_area_reading, 'true', 'put back');
 });
+
+test('a feature whose lists are not set up is not turned on: it says which list, and the try is logged', () => {
+  const env = envS();
+  const needs = env.ctx.switchNeeds_('TABLE_ON_feeding_plan_lines');
+  assert.ok(needs.indexOf('BLD-feeding_plans.csv') >= 0, 'a plan line must name its plan: ' + needs.join(' '));
+  assert.ok(needs.indexOf('BLD-feed_products.csv') < 0, 'the food is optional on a line: its list is checked only when one is named');
+  assert.deepEqual(Array.from(env.ctx.switchNeeds_('TABLE_ON_area_reading')), ['BLD-area_reading.csv', 'BLD-area.csv'], 'a thermometer is optional');
+  const r = env.ctx.ui_switchSet('TABLE_ON_feeding_plan_lines', true);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'NOT_READY');
+  assert.match(r.message, /isn't ready: its list BLD-[a-z_]+\.csv/);
+  assert.match(r.message, /turn it on again/);
+  assert.notEqual(env.props.TABLE_ON_feeding_plan_lines, 'true', 'left off');
+  const a = audit(env);
+  assert.equal(a.length, 1);
+  assert.equal(a[0].action, 'switch_refused');
+  assert.equal(a[0].after, a[0].before, 'nothing changed');
+  // the lists set up: it turns on
+  needs.forEach((f) => { if (!env.file(f).length) env.addFile(f, 'id,tenant_id\r\n'); });
+  const ok = env.ctx.ui_switchSet('TABLE_ON_feeding_plan_lines', true);
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(env.props.TABLE_ON_feeding_plan_lines, 'true');
+});
+
+test('turning a feature off never asks for its lists', () => {
+  const env = envS({ props: { TABLE_ON_feeding_plan_lines: 'true' } });
+  const r = env.ctx.ui_switchSet('TABLE_ON_feeding_plan_lines', false);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(env.props.TABLE_ON_feeding_plan_lines, 'false');
+});

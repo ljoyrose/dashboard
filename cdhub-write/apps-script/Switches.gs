@@ -48,6 +48,27 @@ function switchList_() {
   return switchKeys_().map(function (n) { return { key: n, label: switchLabel_(n), on: prop_(n) === 'true' }; })
     .sort(function (a, b) { return a.label.localeCompare(b.label); });
 }
+/** The files every save of a switch needs: the table's own file and the list behind each field it must have (a list
+ *  behind an optional field is left out: a save checks it only when that field is filled in, and then says so plainly). */
+function switchNeeds_(key) {
+  var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length), out = [];
+  var add = function (f) { if (f && out.indexOf(f) < 0) out.push(f); };
+  Object.keys(TABLES).forEach(function (t) {
+    var sp = TABLES[t]; if (sp.key !== k) return;
+    add(sp.file);
+    var input = sp.input || {};
+    Object.keys(input).forEach(function (f) {
+      var def = input[f]; if (!def || !def.lookup || !def.required) return;
+      (sp.lookups || []).forEach(function (lk) { if (lk.name === def.lookup && !lk.onlyIfField) add(lk.file); });
+    });
+  });
+  Object.keys(DOGCARD_).forEach(function (d) { if (DOGCARD_[d].on === k) add(DOGCARD_[d].file); });
+  if (k === LINKS_.on) add(LINKS_.file);
+  if (k === SCORES_.on) { add(SCORES_.file); add(SCORES_.lineFile); }
+  if (k === CODE_REG.ON) add(CODE_REG.FILE);
+  if (k === VISIT_.ON) { add(VISIT_.TYPE_FILE); add(VISIT_.FINDING_FILE); }
+  return out;
+}
 /** Turn one known switch on or off, logged. Returns {key, label, on, changed}. */
 function switchSet_(key, value, now) {
   key = String(key == null ? '' : key);
@@ -58,14 +79,27 @@ function switchSet_(key, value, now) {
     var a = editAuditRead_();   // no log, no change (says plainly why)
     var before = PropertiesService.getScriptProperties().getProperty(key) === 'true' ? 'true' : 'false';   // asked fresh, never a kept copy
     if (before === value) return { key: key, label: switchLabel_(key), on: value === 'true', changed: false };
-    setProp_(key, value);
-    try {
+    var log = function (action, after, reason) {
       var ids = {}; a.records.forEach(function (r) { ids[r.id] = 1; });
       var id = newId_('aud', now); while (ids[id]) id = newId_('aud', now);
       store_append_(EDIT_.AUDIT_FILE, EDIT_.AUDIT_COLS, rowValues_(EDIT_.AUDIT_COLS, {
         id: id, tenant_id: prop_(BLD.PROP.TENANT_ID), at: now.toISOString(), person_id: 'owner', sign_in_id: '', device_id: '',
-        action: 'switch', table_name: key, record_id: key, before: before, after: value, reason: ''
+        action: action, table_name: key, record_id: key, before: before, after: after, reason: reason || ''
       }), a);
+    };
+    // 8 Dec 2026 (overseer): turning a feature ON whose lists are not set up would only move the failure to the next
+    // save, in front of staff. It is refused here, in plain words naming the list, and the try is logged.
+    if (value === 'true') {
+      var gone = switchNeeds_(key).filter(function (f) { return !store_findOne_(f); });
+      if (gone.length) {
+        try { log('switch_refused', before, 'not ready: ' + gone.join(' ')); } catch (e) { /* the refusal stands either way */ }
+        throw err_('NOT_READY', 'This feature isn\'t ready: its list ' + gone[0] + (gone.length > 1 ? ' (and ' + (gone.length - 1) + ' more)' : '') +
+          ' hasn\'t been set up yet, so it was left off. Once the list is set up, turn it on again.');
+      }
+    }
+    setProp_(key, value);
+    try {
+      log('switch', value, '');
     } catch (e) {
       setProp_(key, before);   // never a change without its log line
       throw err_('NOT_SAVED', 'The change could not be written to the change log, so the feature was left as it was. Try again.');
