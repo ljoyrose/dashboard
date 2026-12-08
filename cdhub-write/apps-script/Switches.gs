@@ -1,0 +1,86 @@
+/**
+ * FEATURES ON/OFF (8 Dec 2026, owner request via the overseer: "yes build the switch page"). The owner turns each part of
+ * the save system on or off on her owner page (ApprovePage, section=switches) instead of in the script's settings.
+ *   - Owner only: her own Google account (isAdminSession_), never a code. Anyone else is refused.
+ *   - Only the TABLE_ON_ switches this code itself knows (switchKeys_) are listed or changed. No other setting, value, key
+ *     or count is ever sent: not the save modes, not the master switches, not folder ids, not the salt.
+ *   - Each change is written to the change log (BLD-audit_log.csv): when, the key, before -> after. No change without its
+ *     log line: the log is checked first, and if its line cannot be written the switch is put back.
+ *   - A change applies to the next save; a phone already open needs a reload to show it.
+ */
+var SWITCH_LABELS_ = {
+  area_reading: 'Room temperatures', guest_reading: 'Temperatures: visitor readings', sensor_reading: 'Temperatures: sensor readings',
+  thermometer: 'Temperatures: thermometers', requirement: 'Checks: requirements', area_link: 'Rooms: linked rooms',
+  check_type: 'Checks: check types', check_field: 'Checks: extra questions', check_value: 'Checks: extra answers',
+  check_log: 'Checks: ticking a check', check_setting: 'Checks: settings',
+  dispense: 'Medicines: doses given', med_course: 'Medicines: courses', prescription: 'Medicines: prescriptions', med_batch: 'Medicines: batches',
+  diet: 'Feeding: diets', feed_products: 'Feeding: foods', feeding_plans: 'Feeding: plans', feeding_plan_lines: 'Feeding: plan lines',
+  score_scheme: 'Breed Better: scoring scheme', score_band: 'Breed Better: score bands', score_criterion: 'Breed Better: criteria',
+  score_point: 'Breed Better: points', score_assessment: 'Breed Better: saving scores', fit_to_breed: 'Breed Better: fit to breed',
+  field_visibility: 'Who sees what', subject_status: 'Dogs: status', subject_owner: 'Dogs: owners',
+  readings: 'Items: readings', items: 'Items', item_kinds: 'Items: kinds',
+  occupancy: 'Rooms: moving a dog in', occupancy_out: 'Rooms: moving a dog out', area_access: 'Rooms: access',
+  occupancy_check: 'Rooms: headcount check', qr_tag: 'QR tags', code_vaults: 'Codes: sealed copies', code_register: 'Codes: list copy',
+  retention_setting: 'How long records are kept', breeding_rule: 'Settings rows',
+  person: 'People', household: 'Households', household_member: 'Household members', sale: 'Sales',
+  inspection: 'Inspections', finding: 'Inspection findings', credential: 'Licences and certificates', credential_version: 'Licence versions',
+  weighing: 'Dog card: weights', vaccination: 'Dog card: vaccinations', dog_details: 'Dog card: editing details',
+  subject_create: 'Dog card: adding a dog', subject_link: 'Dog card: links', subject_video: 'Dog card: videos', files: 'Dog card: photos and files',
+  links: 'Links between records', visit: 'Visits'
+};
+/** Every switch this code reads, as full keys (TABLE_ON_x). Proposed tables are left out: they are refused whatever their switch says. */
+function switchKeys_() {
+  var keys = [];
+  var add = function (k) { k = String(k || ''); if (/^[a-z_]+$/.test(k) && keys.indexOf(k) < 0) keys.push(k); };
+  Object.keys(TABLES).forEach(function (k) { add(TABLES[k].key); });
+  Object.keys(DOGCARD_).forEach(function (k) { add(DOGCARD_[k].on); });
+  add(LINKS_.on); add(SCORES_.on); add(CODE_REG.ON); add(VISIT_.ON);
+  return keys.map(function (k) { return BLD.PROP.TABLE_ON_PREFIX + k; });
+}
+function switchLabel_(key) {
+  var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length);
+  if (Object.prototype.hasOwnProperty.call(SWITCH_LABELS_, k)) return SWITCH_LABELS_[k];
+  var w = k.replace(/_/g, ' ');
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+/** [{key, label, on}] for the known switches only, by label. Nothing else. */
+function switchList_() {
+  return switchKeys_().map(function (n) { return { key: n, label: switchLabel_(n), on: prop_(n) === 'true' }; })
+    .sort(function (a, b) { return a.label.localeCompare(b.label); });
+}
+/** Turn one known switch on or off, logged. Returns {key, label, on, changed}. */
+function switchSet_(key, value, now) {
+  key = String(key == null ? '' : key);
+  value = String(value == null ? '' : value);
+  if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can turn on or off.');
+  if (value !== 'true' && value !== 'false') throw err_('INVALID', 'A feature can only be on or off.');
+  return withLock_(function () {
+    var a = editAuditRead_();   // no log, no change (says plainly why)
+    var before = PropertiesService.getScriptProperties().getProperty(key) === 'true' ? 'true' : 'false';   // asked fresh, never a kept copy
+    if (before === value) return { key: key, label: switchLabel_(key), on: value === 'true', changed: false };
+    setProp_(key, value);
+    try {
+      var ids = {}; a.records.forEach(function (r) { ids[r.id] = 1; });
+      var id = newId_('aud', now); while (ids[id]) id = newId_('aud', now);
+      store_append_(EDIT_.AUDIT_FILE, EDIT_.AUDIT_COLS, rowValues_(EDIT_.AUDIT_COLS, {
+        id: id, tenant_id: prop_(BLD.PROP.TENANT_ID), at: now.toISOString(), person_id: 'owner', sign_in_id: '', device_id: '',
+        action: 'switch', table_name: key, record_id: key, before: before, after: value, reason: ''
+      }), a);
+    } catch (e) {
+      setProp_(key, before);   // never a change without its log line
+      throw err_('NOT_SAVED', 'The change could not be written to the change log, so the feature was left as it was. Try again.');
+    }
+    if (PROP_MEMO_) delete PROP_MEMO_[key];
+    return { key: key, label: switchLabel_(key), on: value === 'true', changed: true };
+  });
+}
+
+/** Owner page (google.script.run). Owner only. */
+function ui_switchList() {
+  try { requireAdmin_(); return { ok: true, result: { switches: switchList_() } }; }
+  catch (ex) { return errorBody_(ex); }
+}
+function ui_switchSet(key, on) {
+  try { requireAdmin_(); return { ok: true, result: switchSet_(key, on === true || on === 'true' ? 'true' : (on === false || on === 'false' ? 'false' : String(on)), new Date()) }; }
+  catch (ex) { return errorBody_(ex); }
+}

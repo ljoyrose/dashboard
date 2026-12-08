@@ -1,0 +1,96 @@
+// Features on/off on the owner page (ApprovePage.html, section=switches), with a pretend google.script.run. The page is
+// served by the save script, so here it is loaded as it is and the script's answers are invented. Invented keys only.
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('../support/test');
+
+const HTML = fs.readFileSync(path.resolve(__dirname, '..', '..', 'cdhub-write', 'apps-script', 'ApprovePage.html'), 'utf8');
+const LIST = [
+  { key: 'TABLE_ON_score_scheme', label: 'Breed Better: scoring scheme', on: false },
+  { key: 'TABLE_ON_check_log', label: 'Checks: ticking a check', on: true },
+  { key: 'TABLE_ON_area_reading', label: 'Room temperatures', on: true }
+];
+
+/** The owner page with a pretend script: each call answers after `delay` ms; `fail` makes ui_switchSet refuse. */
+async function open(page, o = {}) {
+  // set up before the page's own script runs (an init script does not reach a page set from text)
+  const stub = (([list, opt]) => {
+    window.__calls = [];
+    window.__release = null;
+    const answer = {
+      ui_pending: () => ({ ok: true, items: [] }),
+      ui_switchList: () => ({ ok: true, result: { switches: list } }),
+      ui_switchSet: (key, on) => (opt.fail ? { ok: false, code: 'NOT_SAVED', message: 'The change could not be written to the change log, so the feature was left as it was. Try again.' }
+        : { ok: true, result: { key, label: list.find((s) => s.key === key).label, on, changed: true } })
+    };
+    function runner() {
+      let ok = null, bad = null;
+      const p = new Proxy({}, { get(_, name) {
+        if (name === 'withSuccessHandler') return (h) => { ok = h; return p; };
+        if (name === 'withFailureHandler') return (h) => { bad = h; return p; };
+        return (...a) => {
+          window.__calls.push([name, a]);
+          const go = () => { try { ok && ok(answer[name] ? answer[name](...a) : { ok: true }); } catch (e) { bad && bad(e); } };
+          if (name === 'ui_switchSet' && opt.hold) window.__release = go; else setTimeout(go, 0);
+        };
+      } });
+      return p;
+    }
+    window.google = { script: { get run() { return runner(); }, url: { getLocation(cb) { cb({ parameter: { section: opt.section || '' }, hash: '' }); } } } };
+  }).toString();
+  await page.setContent(HTML.replace('<script>', '<script>(' + stub + ')(' + JSON.stringify([LIST, o]) + ');</script>\n<script>'));
+}
+const row = (page, key) => page.locator('#sw-list .sw[data-sw="' + key + '"]');
+
+test('the switches section opens from its link and lists each feature by its plain name, key underneath @regression', async ({ page }) => {
+  await open(page, { section: 'switches' });
+  await expect(page.locator('#switches')).toHaveText('Features on/off (owner only)');
+  await expect(page.locator('#switches + p.sub')).toContainText('Changes apply to the next save. Phones already open need a reload.');
+  await expect(page.locator('#sw-msg')).toHaveText('2 of 3 on.');
+  await expect(page.locator('#sw-list .sw')).toHaveCount(3);
+  const r = row(page, 'TABLE_ON_score_scheme');
+  await expect(r.locator('b')).toHaveText('Breed Better: scoring scheme');
+  await expect(r.locator('small')).toHaveText('TABLE_ON_score_scheme');
+  await expect(r.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await page.locator('#sw-find').fill('breed');
+  await expect(page.locator('#sw-list .sw:visible')).toHaveCount(1);
+});
+
+test('turning a feature off asks first; it shows off only once the script has saved it', async ({ page }) => {
+  await open(page, { section: 'switches', hold: true });
+  const r = row(page, 'TABLE_ON_check_log'), b = r.getByRole('switch');
+  page.once('dialog', (d) => { expect(d.message()).toContain('Nobody can save this until you turn it back on.'); d.dismiss(); });
+  await b.click();
+  await expect(b).toHaveAttribute('aria-checked', 'true');
+  expect(await page.evaluate(() => window.__calls.filter((c) => c[0] === 'ui_switchSet').length)).toBe(0);
+  page.once('dialog', (d) => d.accept());
+  await b.click();
+  await expect(r.locator('.msg')).toHaveText('Saving...');
+  await expect(b).toBeDisabled();
+  await expect(b).toHaveAttribute('aria-checked', 'true');   // not yet: the script has not answered
+  await page.evaluate(() => window.__release());
+  await expect(b).toHaveAttribute('aria-checked', 'false');
+  await expect(b).toHaveText('Off');
+  await expect(r.locator('.msg')).toHaveText('Turned off. Applies to the next save.');
+  await expect(page.locator('#sw-msg')).toHaveText('1 of 3 on.');
+  expect(await page.evaluate(() => window.__calls.filter((c) => c[0] === 'ui_switchSet').map((c) => c[1]))).toEqual([['TABLE_ON_check_log', false]]);
+});
+
+test('turning a feature on needs no question; a refusal leaves it as it was and says why', async ({ page }) => {
+  await open(page, { section: 'switches', fail: true });
+  let asked = false;
+  page.on('dialog', (d) => { asked = true; d.dismiss(); });
+  const r = row(page, 'TABLE_ON_score_scheme'), b = r.getByRole('switch');
+  await b.click();
+  await expect(r.locator('.msg')).toContainText('left as it was');
+  await expect(b).toHaveAttribute('aria-checked', 'false');
+  await expect(b).toBeEnabled();
+  expect(asked).toBe(false);
+});
+
+test('without the switches link the section waits for Show features', async ({ page }) => {
+  await open(page, {});
+  await expect(page.locator('#sw-list')).toBeHidden();
+  await page.locator('#sw-show').click();
+  await expect(page.locator('#sw-list .sw')).toHaveCount(3);
+});

@@ -33,7 +33,8 @@ var AdminView = (function () {
     board: 'M4 4h16v16H4zM4 9h16M9 9v11',
     where: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 10m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
     temp: 'M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0zM12 9v6',
-    check: 'M5 12l5 5L20 7'
+    check: 'M5 12l5 5L20 7',
+    toggle: 'M2 12a6 6 0 0 1 6-6h8a6 6 0 0 1 0 12H8a6 6 0 0 1-6-6zM16 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'
   };
   // card id, title, icon, slot colour (LJR7), group
   var CARDS = [
@@ -43,7 +44,7 @@ var AdminView = (function () {
     ['inspect', 'Inspector links', 'inspect', 7, 'People'], ['lost', 'Lost phone / code', 'lost', 2, 'People'],
     ['print', 'Print', 'print', 4, 'Tools'], ['rules', 'Rules & limits', 'rules', 3, 'Tools'],
     ['records', 'Records kept', 'records', 0, 'Tools'], ['checks', 'Check settings', 'check', 3, 'Tools'],
-    ['health', 'System health', 'health', 5, 'Tools'],
+    ['health', 'System health', 'health', 5, 'Tools'], ['features', 'Features on/off', 'toggle', 3, 'Tools'],
     ['display', 'Display', 'eye', 6, 'Tools']   // the owner 17 Nov 2026: display choices are settings here, not buttons on cards
   ];
 
@@ -389,6 +390,12 @@ var AdminView = (function () {
         + steps(['Owner page → <b>Inspector links</b>', 'Tick the ' + sp().many + ' and what they see', 'Send the link. It ends by itself'])
         + '<p>' + ownerPage(v, 'Make or end a link', 'inspect') + '</p>' + (openN.length ? '<p class="mut">' + openN.length + ' open now.</p>' : '');
     }
+    /* 8 Dec 2026 (the owner: "yes build the switch page"): parts of the save system on or off, on the owner page (her Google
+       account, never a code). Each change is logged there; nothing about the switches is read or shown here. */
+    if (id === 'features') {
+      return steps(['Owner page → <b>Features on/off</b>', 'Tap a feature to turn it on or off', 'It applies to the next save. Phones already open need a reload'])
+        + '<p>' + ownerPage(v, 'Open features on/off', 'switches') + '</p>';
+    }
     if (id === 'lost') {
       return steps(['Owner page → <b>Revoke</b> their code', 'That phone is wiped on its next use', 'New code: <button type="button" class="cb" data-adm-open="staff">Add staff</button>', 'New phone: <button type="button" class="cb" data-adm-open="phone">Set up a phone</button>'])
         + '<p>' + ownerPage(v, 'Revoke a code', 'codes') + '</p>';
@@ -447,6 +454,7 @@ var AdminView = (function () {
     if (id === 'visitor') return 'Ends by itself';
     if (id === 'inspect') { var o = rows(v.T, 'BLD-inspect_link.csv').filter(function (r) { return String(r.ends || '').slice(0, 10) >= v.today; }).length; return o ? o + ' open' : 'None open'; }
     if (id === 'lost') return 'Stop a code';
+    if (id === 'features') return 'Turn parts on or off';
     if (id === 'print') return 'Rooms · dogs · litters';
     if (id === 'rules') { var k = {}; rows(v.T, 'BLD-breeding_rule.csv').forEach(function (r) { if (r.rule_key) k[r.rule_key] = 1; }); return Object.keys(k).length + ' rules'; }
     if (id === 'records') return rows(v.T, 'BLD-retention_setting.csv').length ? 'Per section' : 'Coming';

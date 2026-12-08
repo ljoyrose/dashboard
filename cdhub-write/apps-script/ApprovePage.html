@@ -17,7 +17,7 @@
   dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0}
   dt{color:var(--mut)} dd{margin:0;word-break:break-word}
   select{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:6px 0}
-  input[type=text]{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:6px 0}
+  input[type=text],input[type=search]{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:6px 0}
   button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 16px;margin-right:8px;cursor:pointer;min-height:44px}
   .ok{background:var(--good);color:#fff}.no{background:transparent;color:var(--bad);border:1px solid var(--bad)}
   .msg{margin-top:8px;font-weight:600}
@@ -27,6 +27,13 @@
   input[type=date]{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:6px 0}
   .once{word-break:break-all;font:600 15px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0}
   .empty{padding:18px;border:1px dashed var(--line);border-radius:14px;color:var(--mut);text-align:center}
+  .sw{display:flex;align-items:center;gap:12px;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}
+  .sw:first-child{border-top:0}
+  .sw[hidden]{display:none}
+  .sw small{display:block;color:var(--mut);font:12px/1.4 ui-monospace,monospace;word-break:break-all}
+  .sw .msg{margin:4px 0 0;font-weight:600}
+  .sw button{margin:0;min-width:76px}
+  .sw button[aria-checked=false]{background:transparent;color:var(--mut);border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -80,6 +87,15 @@
   </div>
   <div id="in-form"></div>
   <div id="in-list"></div>
+
+  <h1 style="margin-top:28px" id="switches">Features on/off (owner only)</h1>
+  <p class="sub">Changes apply to the next save. Phones already open need a reload. Each change is written to the change log.</p>
+  <div class="card">
+    <button class="ok" id="sw-show" type="button">Show features</button>
+    <div class="msg" id="sw-msg" role="status"></div>
+  </div>
+  <div class="card" id="sw-tools" hidden><input id="sw-find" type="search" autocomplete="off" placeholder="Find a feature" aria-label="Find a feature"></div>
+  <div class="card" id="sw-list" hidden></div>
 </main>
 <script>
   /* 15 Nov 2026: "Failed: undefined" told the owner nothing. Google can hand back a plain string or an empty error, so say what came back. */
@@ -197,6 +213,7 @@
     google.script.url.getLocation(function(loc){
       if((loc.parameter && loc.parameter.section==='codes') || loc.hash==='codes'){ document.getElementById('codes').scrollIntoView(); showStaff(); }
       if((loc.parameter && loc.parameter.section==='inspect') || loc.hash==='inspect'){ var box=document.getElementById('inspect'); if(box&&box.scrollIntoView) box.scrollIntoView(); }
+      if((loc.parameter && loc.parameter.section==='switches') || loc.hash==='switches'){ var sw=document.getElementById('switches'); if(sw&&sw.scrollIntoView) sw.scrollIntoView(); showSwitches(); }
     });
   } catch(e) { /* not inside Apps Script: nothing to do */ }
 
@@ -379,6 +396,52 @@
     }).withFailureHandler(function(e){ inMsg('Failed: '+whyFailed(e)); }).ui_inspectLinks();
   }
   document.getElementById('in-show').onclick=showLinks;
+
+  /* ---- features on/off (8 Dec 2026, the owner: "yes build the switch page"). Only the switches the save script knows.
+     A switch shows its new state only once the script has saved it and written the change log. ---- */
+  function swMsg(t){ document.getElementById('sw-msg').textContent=t; }
+  function swRow(s){
+    var row=el('div','sw'); row.setAttribute('data-sw',s.key);
+    var txt=el('div'); txt.appendChild(el('b','',s.label)); txt.appendChild(el('small','',s.key));
+    var msg=el('div','msg'); msg.setAttribute('role','status'); txt.appendChild(msg);
+    var b=el('button','ok'); b.type='button'; b.setAttribute('role','switch');
+    var paint=function(on){ b.setAttribute('aria-checked',on?'true':'false'); b.textContent=on?'On':'Off'; b.setAttribute('aria-label',s.label+': '+(on?'on':'off')); };
+    paint(s.on);
+    b.onclick=function(){
+      var on=b.getAttribute('aria-checked')==='true';
+      if(on && !window.confirm('Turn off "'+s.label+'"?\n\nNobody can save this until you turn it back on.')) return;
+      b.disabled=true; msg.textContent='Saving...';
+      google.script.run.withSuccessHandler(function(r){
+        b.disabled=false;
+        if(!r || !r.ok){ msg.textContent=(r&&r.message)||'Not changed. Try again.'; return; }
+        paint(r.result.on); s.on=r.result.on; swCount();
+        msg.textContent=r.result.changed?('Turned '+(r.result.on?'on':'off')+'. Applies to the next save.'):'Already '+(r.result.on?'on':'off')+'.';
+      }).withFailureHandler(function(e){ b.disabled=false; msg.textContent='Not changed: '+whyFailed(e); }).ui_switchSet(s.key, !on);
+    };
+    row.appendChild(txt); row.appendChild(b);
+    return row;
+  }
+  function swCount(){
+    var all=document.querySelectorAll('#sw-list [role=switch]'), on=document.querySelectorAll('#sw-list [role=switch][aria-checked=true]');
+    swMsg(on.length+' of '+all.length+' on.');
+  }
+  function swFilter(){
+    var q=document.getElementById('sw-find').value.trim().toLowerCase();
+    Array.prototype.forEach.call(document.querySelectorAll('#sw-list .sw'),function(r){ r.hidden=!!q && r.textContent.toLowerCase().indexOf(q)<0; });
+  }
+  function showSwitches(){
+    swMsg('Loading...');
+    google.script.run.withSuccessHandler(function(r){
+      var box=document.getElementById('sw-list'); box.textContent='';
+      if(!r || !r.ok){ swMsg((r&&r.message)||'Could not load. Reload this page.'); box.hidden=true; return; }
+      var list=r.result.switches||[];
+      list.forEach(function(s){ box.appendChild(swRow(s)); });
+      swCount();
+      box.hidden=!list.length; document.getElementById('sw-tools').hidden=!list.length; swFilter();
+    }).withFailureHandler(function(e){ swMsg('Could not load: '+whyFailed(e)); }).ui_switchList();
+  }
+  document.getElementById('sw-show').onclick=showSwitches;
+  document.getElementById('sw-find').oninput=swFilter;
 </script>
 </body>
 </html>
