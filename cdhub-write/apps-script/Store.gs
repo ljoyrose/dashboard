@@ -680,7 +680,8 @@ function textHash_(text) {
 /** Several rows in one write: all of them are saved or none are. Same guards and read-back as store_append_. */
 function store_appendMany_(title, expectedHeader, rows, read) {
   // 8 Dec 2026 (live 1.5.44: list saves showed none of the steps before the write that store_append_ times): the same
-  // in_forget and in_allowed, plus rows (how many rows this append wrote). Timing only: the same calls in the same order.
+  // in_forget and in_allowed, summed per request. rows_written counts the rows each append wrote, once it is written
+  // (a count, not ms, so it is set directly, never through timing_). Timing only: the same calls in the same order.
   if (rows) rows.forEach(function (r) { store_stripPerson_(expectedHeader, r); });
   var tForget = Date.now();
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
@@ -689,19 +690,23 @@ function store_appendMany_(title, expectedHeader, rows, read) {
   timing_('in_forget', tAllowed - tForget);
   var allowed = allowedFiles_();
   timing_('in_allowed', Date.now() - tAllowed);
-  timing_('rows', rows ? rows.length : 0);
   if (allowed.indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   if (rows && rows.some(function (r) { return visRowRefused_(title, expectedHeader, r); })) throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of Breed Better can be set here. Staff and owner access is not changed from the app.');   // hard lock (Specs.gs)
   if (!sameHeader_(read.header, expectedHeader)) {
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
-  if (read.kind === 'sheet') return store_appendManySheet_(title, rows, read);
+  if (read.kind === 'sheet') return store_rowsWritten_(rows, store_appendManySheet_(title, rows, read));
   var file = read.file, before = read.text, beforeHash = textHash_(before);
   if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== beforeHash) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
   var eol = csvEol_(before), base = before;
   if (base.length && !/(\r\n|\n)$/.test(base)) base += eol;
   var after = base + rows.map(function (r) { return csvLine_(r) + eol; }).join('');
-  return store_commit_(file, title, before, beforeHash, after, function (check) { return check.indexOf(before) === 0; });
+  return store_rowsWritten_(rows, store_commit_(file, title, before, beforeHash, after, function (check) { return check.indexOf(before) === 0; }));
+}
+/** Runs after the append returned (a write that throws is not counted); passes its answer through unchanged. */
+function store_rowsWritten_(rows, out) {
+  if (SAVE_TIMING_) SAVE_TIMING_.rows_written = (SAVE_TIMING_.rows_written || 0) + rows.length;
+  return out;
 }
 
 function store_appendManySheet_(title, rows, read) {

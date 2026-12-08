@@ -1,9 +1,10 @@
 'use strict';
 // 8 Dec 2026 (live 1.5.44: list saves, add_many, showed none of the steps before the write that #1319 timed on a single
 // save). store_appendMany_ now times in_forget (the table's remembered copies cleared) and in_allowed (the allow-list
-// built) under the same names, and counts rows (how many rows that append wrote; summed when a list writes to two tables).
+// built) under the same names, and sets rows_written (how many rows its appends wrote, counted only once written; a count,
+// not ms, so set directly with no timing_ log line; summed when a list writes to two tables).
 // Timing only: the same Drive, sheet, cache and property calls as on 1.5.44, in the same order.
-// LIVE STEP (LIVECHECK, after publish): the first real list save shows in_forget, in_allowed and rows in ?status=1.
+// LIVE STEP (LIVECHECK, after publish): the first real list save shows in_forget, in_allowed and rows_written in ?status=1.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { standardEnv } = require('./harness');
@@ -24,7 +25,7 @@ const post = (env, b) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.
 const list = (env, tag, areas) => ({ v: 1, request_id: 'r-batch-' + tag, code: env.codes.staff, action: 'add_many', items:
   areas.map((a, i) => ({ request_id: 'r-item-' + tag + i, table: 'area_reading', fields: { area_id: a, min_c: '18.0', max_c: '21.0' } })) });
 
-test('a list save times the two steps before its one append, in_forget and in_allowed, and counts the rows it wrote @regression', () => {
+test('a list save times the two steps before its one append, in_forget and in_allowed, and counts the rows it wrote (rows_written) @regression', () => {
   const { env } = counted();
   const r = post(env, list(env, 'mt01', ['area-t1', 'area-t2']));
   assert.equal(r.ok, true, JSON.stringify(r));
@@ -32,7 +33,8 @@ test('a list save times the two steps before its one append, in_forget and in_al
   const t = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastSaveTimings[0];
   assert.equal(t.table, 'add_many');
   ['in_forget', 'in_allowed', 'write'].forEach((k) => assert.equal(typeof t[k], 'number', k + ': ' + JSON.stringify(t)));
-  assert.equal(t.rows, 2, JSON.stringify(t));
+  assert.equal(t.rows_written, 2, JSON.stringify(t));
+  assert.equal(t.rows, undefined);
 });
 
 test('timing only: two list saves make exactly the Drive, sheet, cache and property calls they made on 1.5.44', () => {
