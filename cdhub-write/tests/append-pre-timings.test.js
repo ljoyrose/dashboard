@@ -31,7 +31,10 @@ test('a save times the two steps before the sheet write, in_forget and in_allowe
 test('timing only: two saves make exactly the Drive, cache and property calls they made on 1.5.43', () => {
   const { env, c } = counted();
   assert.equal(post(env, req(env, {})).ok, true);
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 9, sheets: 0, props: 28, get: 11, put: 19, remove: 7, getAll: 1, putAll: 0 });
+  // 1.5.45 (tempyoung by change time): a room reading asks the band file, the three dog files and its room list in one
+  // Drive search before the lock (+1 drive and the folder property per save; the files' ids in one cache trip, so one
+  // get becomes a getAll) instead of the room list on its own. Nothing else changed.
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 29, get: 10, put: 19, remove: 7, getAll: 2, putAll: 0 });
   assert.equal(post(env, req(env, { fields: { area_id: 'area-t2', min_c: '11.0', max_c: '14.0' } })).ok, true);
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 49, get: 18, put: 22, remove: 8, getAll: 3, putAll: 1 });
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 15, sheets: 0, props: 51, get: 17, put: 22, remove: 8, getAll: 4, putAll: 1 });
 });
