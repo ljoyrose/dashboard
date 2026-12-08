@@ -48,7 +48,7 @@ function switchWords_() {
   return { One: cap(n || 'record'), Many: String((w && w.p) || '').trim() ? cap(w.p) : (n ? cap(n) + 's' : 'Records') };
 }
 /** The scoring product's name (8 Dec 2026, owner: "Breed Better" is now "Breed 7"), from the one shared constant. */
-function switchProduct_() { return (typeof BLD !== 'undefined' && BLD.PRODUCT_SCORES_NAME) || 'Breed 7'; }
+function switchProduct_() { return BLD.PRODUCT_SCORES_NAME; }
 function switchLabel_(key, words) {
   var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length);
   if (Object.prototype.hasOwnProperty.call(SWITCH_LABELS_, k)) {
