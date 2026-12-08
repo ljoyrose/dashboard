@@ -70,13 +70,9 @@
    animal-only parts are marked "kit: animal". ==== */
 /* Greys, lines, frame, radius, the control line, counts, date pills, tabs and the hover rule: ../tokens.css through ../house.css,
    the same on every hub. CD Hub's own names below: the LJR7 slots, the kit (sex) colours and the old short names. */
-
-
 :root{--sel-fill:var(--hov);
-
  --p0:var(--ljr-0);--p2:var(--ljr-2);--p3:var(--ljr-3);--p4:var(--ljr-4);--p5:var(--ljr-5);--p6:var(--ljr-6);--p7:var(--ljr-7);--p8:var(--ljr-8);
  --male:#2E86B0;--male-n:#9CC6DA;--female:#C85C87;--female-n:#EBB6CB;--unk:var(--ljr-0);
-
  --fg:var(--ink);--ln:var(--line);--sub:var(--muted);}
 :root.sel-soft{--sel-fill:var(--hov);}
 html.text-lg body{zoom:1.12}html.text-xl body{zoom:1.25}html.space-roomy body{line-height:1.75}
@@ -89,9 +85,6 @@ a{color:inherit;text-underline-offset:2px}
 .wrap,.hin{max-width:none;margin:0 auto;padding-left:var(--house-gutter);padding-right:var(--house-gutter)}
 .wrap{padding-bottom:140px}
 .ti{width:18px;height:18px;flex:none;display:inline-block;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-
-
-
 .hbackrow{margin:12px 0 0}
 header.top{background:var(--frame);color:var(--frame-ink);position:sticky;top:0;z-index:20}
 header h1 .dot{background:var(--ljr-5)}
@@ -101,13 +94,8 @@ header .btn{color:var(--frame-ink);background:transparent;border-color:var(--fra
 @media (hover:hover){header .btn:hover{background:var(--frame-hov);}}
 header .btn:focus-visible{outline: 1px solid var(--frame-ink);outline-offset: -1px}
 .backhome{text-decoration:none}
-
 html.dash-locked header .backhome{color:var(--ink);border-color:var(--press)}
-
-
 @media (max-width:544px){ .wrap{padding-bottom:170px} }
-
-
 h2{font-size:var(--fs-head);margin:24px 0 4px;line-height:1.3}
 h3{font-size:var(--fs-head);margin:24px 0 12px;display:flex;align-items:center;gap:8px}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px;max-width:74ch}
@@ -116,8 +104,6 @@ h3{font-size:var(--fs-head);margin:24px 0 12px;display:flex;align-items:center;g
 .szd{display:inline-block;width:10px;height:10px;border-radius:50%;border:3px solid;margin-right:4px;vertical-align:-1px;box-sizing:border-box}
 .note{font-size:var(--fs-small);color:var(--muted);margin:8px 0 12px}
 code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-nums;background:transparent;padding:0}
-
-
 .card{margin:0 0 12px;box-shadow:var(--shadow)}
 .hhome .hcard{margin:0;display:flex;flex-direction:column;gap:8px}.hhome .hcard h3{margin:0}.hcnum{font-weight:600}
 .hctop{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.hctop a,.hsee{color:var(--ink)}
@@ -125,16 +111,12 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .hlist li{display:flex;align-items:center;gap:8px;padding-left:12px;box-shadow:inset 3px 0 0 var(--ljr-0)}
 .hlist li span{flex:1}.hadd{display:flex;flex-wrap:wrap;gap:8px}
 .hlist li[data-slot="0"]{box-shadow:inset 3px 0 0 var(--ljr-0)}.hlist li[data-slot="1"]{box-shadow:inset 3px 0 0 var(--ljr-1)}.hlist li[data-slot="2"]{box-shadow:inset 3px 0 0 var(--ljr-2)}.hlist li[data-slot="3"]{box-shadow:inset 3px 0 0 var(--ljr-3)}.hlist li[data-slot="4"]{box-shadow:inset 3px 0 0 var(--ljr-4)}.hlist li[data-slot="5"]{box-shadow:inset 3px 0 0 var(--ljr-5)}.hlist li[data-slot="6"]{box-shadow:inset 3px 0 0 var(--ljr-6)}.hlist li[data-slot="7"]{box-shadow:inset 3px 0 0 var(--ljr-7)}.hlist li[data-slot="8"]{box-shadow:inset 3px 0 0 var(--ljr-8)}
-
 .card.dash{border-style:dashed}
 .card h4,.card .hx4{margin:0 0 12px;font-size:var(--fs-head);font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;letter-spacing:0;line-height:1.4}
 .card p{margin:0 0 8px;font-size:var(--fs-body)}.card p:last-child{margin-bottom:0}
-
 .card.acc2>:is(h4,.hx4):first-child::before,.card.acc5>:is(h4,.hx4):first-child::before{content:"";width:10px;height:10px;border-radius:50%;flex:none;border:1px solid var(--ljr-2);background:var(--ljr-2-tint)}
 .card.acc5>:is(h4,.hx4):first-child::before{border-color:var(--ljr-5);background:var(--ljr-5-tint)}
 .card .card{box-shadow:none}
-
-
 .btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{
  font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);
  min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;box-sizing:border-box;line-height:1.2}
@@ -150,8 +132,6 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .sfb[aria-pressed="true"]::after{content:"\2713";margin-left:2px}
 .sv-line{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}.sv-ic{display:inline-flex}.sv-ic svg{width:16px;height:16px}
 .sv-line.good .sv-ic{color:var(--house-ok)}.sv-line.wait .sv-ic{color:var(--muted)}
-
-
 @media (hover:hover){.btn.yes:hover{background:var(--hov);}.btn.no:hover{background:var(--hov);}}
 .dc .nl .st{border:0;padding:0;height:auto;font-size:var(--fs-small)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
@@ -163,20 +143,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 /* any touch screen too (17 Nov 2026: the folding phone open is 860px wide) */
 @media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
 a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-height:44px;min-width:44px}   /* the On site count and a room name in a heading are 44px to tap (1 Dec 2026) */
-
-
 .pill{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--radius);font-size:var(--fs-small);font-weight:600;border:1px solid var(--press);white-space:nowrap;color:var(--ink);background:transparent;vertical-align:middle}
 .pill.ok{border-color:var(--ljr-5-text);box-sizing:border-box;width:var(--house-count-w);padding:0 var(--house-count-pad);line-height:var(--house-count-lh);justify-content:center;flex:none}
 .pill.no{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .pill.w{border-color:var(--ljr-3-text);background:var(--ljr-3-tint)}
 .pill.i{border-color:var(--press)}
-
 .cnt{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:var(--house-count-w);height:var(--house-count-h);padding:0 var(--house-count-pad);border-radius:var(--house-count-r);border:1px solid var(--ink);font-size:var(--fs-small);font-weight:600;line-height:var(--house-count-lh);white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink);background:transparent;flex:none}
 .cnt.wide{width:auto;min-width:30px;padding:0 6px}a.cnt{text-decoration:none}a.cnt:hover,a.cnt:active{background:var(--hov)}
 .cnt.need{border-color:var(--ljr-2);background:transparent}
 .cnt.ok{border-color:transparent}
 .card h4 .cnt,.card .hx4 .cnt,.mcard h3 .cnt{margin-left:auto}
-
 .dpill{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);font-size:var(--fs-small);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}
 .dpill.late{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .dpill.soon{border-color:var(--ljr-3-text);background:var(--ljr-3-tint)}
@@ -194,8 +170,6 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
  .info::before{content:'';position:absolute;inset:calc((var(--house-btn) - 20px) / 2);border:1px solid var(--press);border-radius:var(--radius);z-index:-1;pointer-events:none}
 }   /* the house hover fill, on the two controls that had none */
 .infonote{display:block;margin:4px 0 8px;font-size:var(--fs-small);font-weight:400;color:var(--muted);max-width:74ch;white-space:normal}
-
-
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 8px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;text-align:left;font:inherit;color:var(--ink);min-width:0}
 .countline{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 10px;align-items:center}
@@ -209,8 +183,6 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .tile .src{font-size:var(--fs-small);color:var(--muted);margin-top:4px;line-height:1.4}
 button.tile{cursor:pointer;border-color:var(--press);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;width:100%}
 @media (hover:hover){button.tile:hover{background:var(--hov);}}
-
-
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
 table{width:100%;border-collapse:collapse;font-size:var(--fs-small)}
 th{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--card)}
@@ -240,8 +212,6 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
  table.tstack td:first-child{font-weight:600}
  table.tstack td:empty{display:none}
 }
-
-
 .filt,.srow{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:center}
 .rdate-out{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap}
 @media (max-width:389px){.rdate-out{flex-wrap:wrap}}   /* a 360px phone: the outside line drops under the date, the page never scrolls sideways */
@@ -261,17 +231,14 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 .flab{font-size:var(--fs-small);font-weight:600;color:var(--muted)}
 .achips{display:contents}
 .achip .ti{width:14px;height:14px}
-
-
 .three{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
 .three .sum{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);border-radius:var(--radius);padding:8px 14px 8px 8px;font-weight:600}
-
 .three .sum .big{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:var(--house-count-w);height:var(--house-count-h);line-height:var(--house-count-lh);padding:0 var(--house-count-pad);border-radius:var(--house-count-r);font-size:var(--fs-small);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;background:transparent;border:1px solid var(--house-ring)}
 .three .sum.over .big{border-color:var(--house-late)}
 .three .sum .big.zero{border-color:transparent}
-.mecards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start;margin:0 0 12px}
-.mcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);min-width:0}
-.mcard h3{margin:0 0 4px;font-size:var(--fs-head);display:flex;align-items:center;gap:8px}
+.mecards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 var(--house-gap);align-items:start;margin:0}
+.mcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad);margin:0 0 var(--house-gap);box-shadow:var(--shadow);min-width:0}
+.mcard h3{margin:0 0 12px;font-size:var(--fs-head);display:flex;align-items:center;gap:8px}
 .mcard h3 .ti{color:var(--muted)}
 .mcard.nextc{border-color:var(--ink);background:linear-gradient(var(--ljr-6-tint),var(--ljr-6-tint)) var(--card)}
 .mcard.nextc .bline{font-size:var(--fs-small);font-weight:600;color:var(--muted)}
@@ -281,7 +248,6 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 .mrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none;min-width:0}
 .mcard h3+.mrow,.mcard .mrow:first-of-type{border-top:0;padding-top:16px}
 .mrow .t{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-
 #sopcard .mrow,#sopcard .mrow:first-child{border:1px solid var(--line);box-shadow:none;border-radius:var(--radius);background:var(--card);padding:0;margin:0 0 8px}
 @media (hover:hover){#sopcard .mrow:has(.sopopen:hover){background:var(--hov)}}
 #sopcard .mrow .sopopen:hover,#sopcard .mrow .sopopen:focus,#sopcard .mrow .sopopen:focus-visible{outline:none!important}
@@ -336,7 +302,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .sopsec{border-top:1px solid var(--line)}
 .sopsec>summary{min-height:44px;display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
 .sopsec>summary .n{color:var(--muted);font-weight:400;font-size:var(--fs-small)}
-
 .atype-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,148px),1fr));gap:8px;margin:0;padding:0;list-style:none}
 /* a key, not buttons (the owner 29 Nov 2026: "when I press nothing happens"): no border, no tap size, so nothing looks pressable */
 .atype{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 0;background:transparent;cursor:default}
@@ -355,7 +320,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 #kept-readings .ic{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid var(--press)}
 #kept-readings .ic.ok{border-color:var(--ljr-5);background:var(--ljr-5-tint)}#kept-readings .ic.cold{border-color:var(--ljr-6);background:var(--ljr-6-tint)}#kept-readings .ic.late{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .mrow .v{font-weight:600;font-variant-numeric:tabular-nums}
-
 .wk{display:grid;grid-template-columns:repeat(6,1fr);gap:0;width:100%;min-width:0;max-width:100%;margin-top:4px;padding:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
 .wkday{box-sizing:border-box;padding:6px 4px;border-right:1px solid var(--line);background:transparent;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
 .wkday:last-child{border-right:none}
@@ -375,19 +339,14 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .wkday .ww svg{display:block;stroke:var(--muted);fill:none}
 .wkday .wdet{font-size:var(--fs-small);font-weight:400;color:var(--muted);line-height:1}
 .mfoot{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-
-
 .okempty{margin:12px 0 0;color:var(--muted);font-size:var(--fs-body);display:flex;gap:8px;align-items:center}
 .okempty::before{content:"\2713";display:inline-grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);color:var(--ink);font-size:13px}
-
 .mk{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);color:var(--ink);font-size:var(--fs-small);font-weight:600}
 .mk.bad{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .mk.part{border-color:var(--ljr-3);background:var(--ljr-3-tint)}
 .mk.notrun{border-color:var(--line);background:transparent;color:var(--muted)}
 .ckrow .btn,.ckrow .ci{flex:none}
 @media (max-width:760px){.three{flex-wrap:nowrap;gap:6px}.three .sum{padding:4px 8px 4px 4px;gap:6px;font-size:var(--fs-small);flex:1;min-width:0}.mecards{grid-template-columns:minmax(0,1fr)}}
-
-
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 #medAnswer [data-med-open]{white-space:nowrap}
 .dc{scroll-margin-top:72px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;box-shadow:var(--shadow);min-width:0;overflow:hidden;position:relative}
@@ -398,7 +357,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .ph .dogphoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .ph .off{display:none !important}
 .dogphoto-col{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:120px}
-/* The photo itself is the button . Take and Upload open under it, only while that menu is open. */
+/* The photo itself is the button. Take and Upload open under it, only while that menu is open. */
 #main button.phbtn:not(.tile):not(.ttl):not(.rdel):not(.jd){position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;min-height:0;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;box-shadow:none}
 #main button.phbtn:not(.tile):not(.ttl):not(.rdel):not(.jd):hover{background:transparent;border:0}
 .phbtn:focus-visible{outline:2px solid var(--ljr-6);outline-offset:-3px}
@@ -407,7 +366,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .phmenu .btn{width:100%;box-sizing:border-box;justify-content:center;min-height:44px}
 .phmenu .btn:focus-within{outline:2px solid var(--ink);outline-offset:1px}
 .wedit{margin-left:auto;flex:none;min-width:44px}
-/* Tighter card, phone first : on a phone the photo is the card's
+/* Tighter card, phone first: on a phone the photo is the card's
    full width, then the name; on wider screens the photo is bigger. */
 @media(max-width:600px){
  .dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:12px 12px 6px}
@@ -427,7 +386,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .dogphoto-turn{display:flex;gap:6px}.dogphoto-turn [hidden]{display:none !important}.dogphoto-turn .btn{flex:1 1 0;justify-content:center;padding:0 8px}
 .dogphoto-msg{margin:0 12px 8px}
 .dogphoto-msg:empty{display:none}
-/* gallery : small square thumbnails, files and links as plain links */
+/* gallery: small square thumbnails, files and links as plain links */
 .glist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .glist .gi{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small);max-width:100%}
 .gph{display:block;width:88px;height:auto;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:var(--line)}
@@ -569,8 +528,6 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
 .key>span{display:inline-flex;align-items:center;gap:6px}
 .stf{gap:8px}
 .fgrp .key{margin:0}
-
-
 .tmp{display:grid;grid-template-columns:auto repeat(2,minmax(0,160px)) minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
 .tmp .sl{font-size:var(--fs-small);color:var(--muted);font-weight:600}
 .tmp input{width:100%;text-align:right;padding:0 10px;font-variant-numeric:tabular-nums}
@@ -608,8 +565,6 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept 
 }
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
-
-
 .bar{height:8px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);border-radius:var(--radius);overflow:hidden;min-width:60px}
 .bar i{display:block;height:100%;background:var(--ljr-6-tint);box-shadow:inset 0 0 0 1px var(--ljr-6)}
 /* Chip row (the owner 15 Nov 2026): sticky under the top bar, scrolls sideways on a phone. The house chip, count and hover;
@@ -660,8 +615,6 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
    under the bar; --hub-head-h is the bar plus that line, and the chips stick there. Screen only. */
 @media screen{.hchips{top:var(--hub-head-h,var(--house-head,56px))}.acting{position:sticky;top:var(--house-head,56px);z-index:19}}
 @media screen and (max-width:544px){.acting{position:static}}   /* the header is not sticky here either */
-
-
 .dc .dc-top{display:flex;gap:10px;align-items:flex-start;padding:10px 12px 8px}
 /* 17 Nov 2026: the rule above came after the phone layout and undid it, so on a phone the name column shrank to its words and
    Edit floated mid-card. The phone layout again: full-width column, its own padding. */
@@ -1033,11 +986,12 @@ var LAZY={
  /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
  items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},
   files:['BLD-items.csv','BLD-item_kinds.csv','BLD-links.csv','BLD-check_field.csv','BLD-check_value.csv','BLD-readings.csv','BLD-reading_kinds.csv','BLD-reading_limits.csv','BLD-files.csv']},
+ dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items'],imports:['imp']};   /* the dog card shows the Breed Better section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items','dl'],imports:['imp']};   /* the dog card shows the Breed Better section and the household line */
 var LAZY_ERR='';
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
