@@ -13,6 +13,9 @@
   else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BLDDetailHead, root.BBAddDog);
 }(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, DH, AddDog) {
   'use strict';
+  /* The product's name on screen comes from one constant, BB_NAME in cdhub/hub-nav.js (renamed 8 Dec 2026); file, table
+     and function names keep "bb". Read at use, so a test can set it. */
+  function nm() { return typeof BB_NAME === 'string' ? BB_NAME : ''; }
 
   var FILES = ['BLD-score_scheme.csv', 'BLD-score_band.csv', 'BLD-score_criterion.csv', 'BLD-score_point.csv', 'BLD-score_enrolment.csv',
     /* evidence only Breed Better reads; the hub already loads health_screen, dna_result, litter and subject_status */
@@ -642,7 +645,7 @@
     }).join('') : '';
     var pl = pctLine(r);
     return '<div class="card bb-vbox" data-main="1" style="--v:var(' + VTEXT[k] + ')"><div class="bb-vtop"><span class="bb-vl">' + ic(ICON[k], 28, 'var(' + VTEXT[k] + ')')
-      + '<span><span class="bb-pts">Breed Better verdict</span><br><span class="bb-vword">' + r.words[k] + '</span></span></span>'
+      + '<span><span class="bb-pts">' + nm() + ' verdict</span><br><span class="bb-vword">' + r.words[k] + '</span></span></span>'
       + '<span class="bb-vr"><span class="bb-huge">' + fmt(r.points_earned) + '</span><br><span class="bb-pts">of ' + all + ' points</span>'
       + (pl ? '<br><span class="bb-pts bb-pct">' + pl + '</span>' : hasTarget(r) ? '<br><span class="bb-pts">Target ' + r.target + '</span>' : '') + '</span></div>'
       + (all ? '<div class="bb-barw"><div class="bb-bar">' + bar + '</div>' + (hasTarget(r) ? '<span class="bb-tmark" style="left:' + Math.min(100, 100 * r.target / all) + '%" title="Target ' + r.target + '"></span>' : '') + '</div>' : '')
@@ -913,7 +916,7 @@
       + head(v, { title: r.name, sub: label + ' · ' + title.toLowerCase(), back: { attrs: { 'data-bb-edit-back': '1' } }, photoId: pic, expectPhoto: !!pic })
       + (target ? '<p><button type="button" class="bb-src" data-bb-many="' + esc(criterionId) + '">' + esc('Same result for many ' + spWords(v).many.toLowerCase()) + '</button></p>' : '')
       + (ctype ? checkForm(v, r, ctype, line) : target ? ftbForm(v, r, crit, target, line) : '<form class="card" data-bb-result="1"' + (own ? ' data-bb-own="1" data-bb-subject="' + esc(r.subject_id) + '"' : '') + '>'
-      + (own ? '<p class="bb-pts" data-bb-own-status="1">' + esc(r.name + '\'s own status: it changes everywhere, not only in Breed Better.') + '</p>' : '')
+      + (own ? '<p class="bb-pts" data-bb-own-status="1">' + esc(r.name + '\'s own status: it changes everywhere, not only in ' + nm() + '.') + '</p>' : '')
       + (answer ? (picks.length
         ? '<fieldset class="bb-lab bb-choices"><legend>' + esc(ansLabel) + '</legend><div class="bb-filt" role="radiogroup">' + picks.map(function (w) {
           return '<label class="bb-f bb-pick"><input type="radio" name="answer" value="' + esc(w) + '"' + (w.toLowerCase() === cur.toLowerCase() ? ' checked' : '') + '> ' + esc(w) + '</label>';
@@ -964,7 +967,7 @@
   function tabsHtml(v, c) {
     var on = MORE_TABS[state.tab] ? 'more' : state.tab, esc = v ? v.esc : function (s) { return s; }, id = dogFor(c);
     var many = spWords(v).many;   /* the Dogs tab takes the species word (Style, 12 Nov 2026) */
-    return '<nav class="bb-tabs" aria-label="Breed Better">' + TABS.map(function (x) {
+    return '<nav class="bb-tabs" aria-label="' + nm() + '">' + TABS.map(function (x) {
       var to = DOG_TABS[x[0]] && id ? href(x[0], id) : href(x[0]);
       return '<button type="button" class="bb-tab" data-bb-tab="' + x[0] + '" data-go="' + esc(to) + '"' + (on === x[0] ? ' aria-current="page"' : '') + '><span class="bb-tabic">' + ic(x[2], 20) + '</span><span class="bb-tabw">' + esc(x[0] === 'dogs' ? many : x[1]) + '</span></button>';
     }).join('') + '</nav>';
@@ -1706,7 +1709,7 @@
   function viewersHtml(v) {
     var esc = v.esc, set = Levels.levels(v.T, v.today);
     return backMore() + '<h3 class="bb-h">Who sees what</h3><p class="bb-pts">Read only. ' + (set.fromRows ? '' : 'Level A sees records. Level B also sees Pass, Unverified or Fail on must-pass checks. ')
-      + 'Staff never see Breed Better. Points, target and ranking are never shown outside.</p>'
+      + 'Staff never see ' + nm() + '. Points, target and ranking are never shown outside.</p>'
       + set.viewers.map(function (w) {
         var lv = set.byKey[w.level] || {};
         return '<div class="card bb-viewer" data-bb-viewer="' + esc(w.type) + '"><span class="bb-strong">' + esc(w.label) + '</span> <span class="bb-tag">' + esc(lv.label || w.level) + '</span>'
@@ -1974,7 +1977,7 @@
     if (v.photos && typeof BLDGallery !== 'undefined' && typeof document !== 'undefined') BLDGallery.bind(document, PHOTOS);
     /* the heading drops the label only when every scored animal's scheme is signed off; nothing scored keeps it */
     var res = compute(v).results, done = res.length && res.every(function (r) { return signedOff(r, v.today); });
-    return '<h2 class="bb-top">' + LOGO + '<span>Breed Better</span>' + (done ? '' : ' ' + TESTING) + '</h2><div class="bb-rb" aria-hidden="true"></div><div id="bbRoot">' + inner(v) + '</div>';
+    return '<h2 class="bb-top">' + LOGO + '<span>' + nm() + '</span>' + (done ? '' : ' ' + TESTING) + '</h2><div class="bb-rb" aria-hidden="true"></div><div id="bbRoot">' + inner(v) + '</div>';
   }
 
   /** The score on a dog card, as one small button. Empty when that animal is not enrolled. */
@@ -1984,12 +1987,12 @@
     var r = compute(v).byId[id];
     if (!r) return '';
     var off = signedOff(r, v.today);
-    return '<button type="button" class="bb-chip" data-go="breed" data-bb-dog="' + v.esc(id) + '" aria-label="Breed Better score' + (off ? '' : ', testing: trial scores, not yet signed off') + '">' + pill(r) + '<span class="bb-pts">' + total(r) + '</span>' + (off ? '' : TESTING) + '</button>';
+    return '<button type="button" class="bb-chip" data-go="breed" data-bb-dog="' + v.esc(id) + '" aria-label="' + nm() + ' score' + (off ? '' : ', testing: trial scores, not yet signed off') + '">' + pill(r) + '<span class="bb-pts">' + total(r) + '</span>' + (off ? '' : TESTING) + '</button>';
   }
 
   /* The Breed Better logo file sits beside this script (bb-logo.svg). */
   var LOGO_SRC = (function () { try { var c = document.currentScript && document.currentScript.src; return c ? c.replace(/[^/]*$/, '') + 'bb-logo.svg' : 'bb-logo.svg'; } catch (e) { return 'bb-logo.svg'; } }());
-  var LOGO = '<img class="bb-logo" src="' + LOGO_SRC + '" width="32" height="32" alt="Breed Better logo">';
+  var LOGO = '<img class="bb-logo" src="' + LOGO_SRC + '" width="32" height="32" alt="' + nm() + ' logo">';
   var GATE_WORD = { pass: 'Passed', fail: 'Failed', unverified: 'Missing' };
   var GATE_ICON = { pass: ICON.pass, fail: ICON.fail, unverified: 'M12 8v5 M12 16h.01 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0' };
 
@@ -2013,9 +2016,9 @@
     var miss = [cnt.unverified ? cnt.unverified + ' missing' : '', cnt.fail ? cnt.fail + ' failed' : ''].filter(Boolean).join(' · ')
       || 'All ' + gates.length + ' passed';
     var acts = unenrolHtml(v, c.enrol[id]), off = signedOff(r, v.today);
-    return '<section class="bb-sec" data-k="bb" aria-label="Breed Better">'
-      + '<button type="button" class="bb-chip bb-sechd" data-go="breed" data-bb-dog="' + esc(id) + '" aria-label="Breed Better: ' + esc((r.words && r.words[k]) || VERDICT[k] || '') + ', ' + total(r) + (off ? '' : '. Testing') + '. Open the Breed Better page">'
-      + LOGO + '<span class="bb-sect">Breed Better</span>' + pill(r) + (off ? '' : TESTING)
+    return '<section class="bb-sec" data-k="bb" aria-label="' + nm() + '">'
+      + '<button type="button" class="bb-chip bb-sechd" data-go="breed" data-bb-dog="' + esc(id) + '" aria-label="' + nm() + ': ' + esc((r.words && r.words[k]) || VERDICT[k] || '') + ', ' + total(r) + (off ? '' : '. Testing') + '. Open the ' + nm() + ' page">'
+      + LOGO + '<span class="bb-sect">' + nm() + '</span>' + pill(r) + (off ? '' : TESTING)
       /* 3 Dec 2026 (the owner): the figure shows once, on the bar line; the heading keeps only title, badges and the arrow */
       + (all ? '' : '<span class="bb-pts bb-secpts">' + total(r) + '</span>') + ic('M9 6l6 6l-6 6', 16) + '</button>'
       + (all ? '<div class="bb-secbar"><div class="bb-barw"><div class="bb-bar" role="img" aria-label="' + r.points_earned + ' of ' + all + ' points' + (hasT ? ', target ' + r.target : '') + '">'
@@ -2320,7 +2323,7 @@
   /** Active / Archived, the animal's place in Breed Better (not its own status). Archived asks for the last day and why. */
   function switchHtml(v, c, id, archived) {
     var esc = v.esc, can = canSave(v), open = actState.arch === id && !archived;
-    var out = '<div class="bb-filt" role="group" aria-label="In Breed Better">'
+    var out = '<div class="bb-filt" role="group" aria-label="In ' + nm() + '">'
       + '<button type="button" class="bb-f" data-bb-act="' + esc(id) + '" aria-pressed="' + !archived + '"' + (can ? '' : ' disabled') + '>Active</button>'
       + '<button type="button" class="bb-f" data-bb-arch="' + esc(id) + '" aria-pressed="' + archived + '"' + (can ? '' : ' disabled') + '>Archived</button></div>';
     if (open) out += '<div class="bb-unf" data-bb-arch-form="' + esc(id) + '"><label class="bb-lab">Last day<input type="date" data-bb-arch-to max="' + esc(v.today) + '" value="' + esc(typed('to', v.today)) + '"></label>'
@@ -2465,8 +2468,8 @@
         return '<li><span class="bb-gl">' + esc(o.name) + '</span><span class="bb-pts">' + o.kinds.clear + '% clear, ' + o.kinds.carrier + '% carrier, ' + o.kinds.affected + '% affected or at risk</span></li>';
       }).join('') + '</ul>' : '')
       + '<span class="bb-acts">' + enrolBtn(v, c, id) + '</span>';
-    return '<section class="bb-sec bb-out" data-k="bb" aria-label="Breed Better"><details class="bb-secf" data-bb-sec="' + esc(id) + '"' + (secOpen(id) || enrolMsg[id] ? ' open' : '') + '>'
-      + '<summary class="bb-chip bb-sechd">' + LOGO + '<span class="bb-sect">Not in Breed Better</span><span class="bb-pts">' + (was ? 'Archived' : 'Enrol') + '</span>'
+    return '<section class="bb-sec bb-out" data-k="bb" aria-label="' + nm() + '"><details class="bb-secf" data-bb-sec="' + esc(id) + '"' + (secOpen(id) || enrolMsg[id] ? ' open' : '') + '>'
+      + '<summary class="bb-chip bb-sechd">' + LOGO + '<span class="bb-sect">Not in ' + nm() + '</span><span class="bb-pts">' + (was ? 'Archived' : 'Enrol') + '</span>'
       + ic('M6 9l6 6l6 -6', 16) + '</summary><div class="bb-secbd">' + body + '</div></details></section>';
   }
 
