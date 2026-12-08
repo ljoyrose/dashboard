@@ -1057,5 +1057,20 @@ for (const width of [390, 1280]) {
     expect(r.gaps.find((g) => g.length), 'the due cards are a list').toBeTruthy();
     r.gaps.forEach((list) => list.forEach((g) => expect(g).toBe(r.want)));
     if (r.more) expect(r.earlier).toEqual(r.more);
+    // Earlier (several days), owner screenshot 8 Dec: Show spilled out of a narrow box and the job select cut its words
+    await page.locator('.cards > .job-earlier-all').click();
+    const row = page.locator('.job-paper').filter({ has: page.getByRole('button', { name: 'Show' }) });
+    await expect(row).toBeVisible();
+    const p = await row.evaluate((el) => [...el.children].map((c) => {
+      const b = c.getBoundingClientRect();
+      return { tag: c.tagName, l: b.left, r: b.right, t: b.top, h: Math.round(b.height), w: b.width, fits: c.tagName !== 'BUTTON' || c.scrollWidth <= c.clientWidth };
+    }));
+    expect(new Set(p.map((x) => x.h)).size, JSON.stringify(p)).toBe(1);                 // every control one height
+    expect(p.every((x) => x.fits), 'Show fits its text').toBe(true);
+    expect(p[0].w, 'the job select has room for its words').toBeGreaterThanOrEqual(140);
+    p.forEach((a, i) => p.slice(i + 1).forEach((b) => {
+      if (a.t !== b.t) return;
+      expect(Math.min(Math.abs(b.l - a.r), Math.abs(a.l - b.r))).toBeGreaterThanOrEqual(r.want);
+    }));
   });
 }

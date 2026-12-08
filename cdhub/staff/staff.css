@@ -41,7 +41,7 @@ textarea.inp{padding:10px 14px}
 .tabs button[aria-current="page"] .ring{border-color:var(--ink)}
 .bs-board,.bs{--phone:var(--paper)}
 
-.job{border-left:3px solid var(--line)}.job.s-late{border-left-color:var(--bad)}.job.s-today,.job.s-never{border-left-color:var(--warn)}.job.s-ok{border-left-color:var(--good)}
+.job,.due-job{border-left:3px solid var(--line)}:is(.job,.due-job).s-late{border-left-color:var(--bad)}:is(.job,.due-job).s-today,.job.s-never{border-left-color:var(--warn)}:is(.job,.due-job).s-ok{border-left-color:var(--good)}
 .job-head{display:flex;align-items:center;gap:10px}.job-txt{flex:1;min-width:0}
 /* job bottom-row buttons: outlined, 8px apart (8 Dec 2026) */
 .job-prob{vertical-align:middle;margin:8px 8px 0 0;border-color:var(--line);background:transparent;color:var(--muted)}
@@ -49,7 +49,6 @@ textarea.inp{padding:10px 14px}
 .job-btns{display:flex;gap:8px;flex-wrap:wrap}.job-move{margin-top:14px}
 /* site list: jobs done every few days, by dog, room or litter (1 Dec 2026) */
 .due-site{margin-top:var(--house-head-gap)}.due-site h3{font-size:var(--fs-body);margin:0 0 4px}
-.due-job{border-left:3px solid var(--line)}.due-job.s-late{border-left-color:var(--bad)}.due-job.s-today{border-left-color:var(--warn)}.due-job.s-ok{border-left-color:var(--good)}
 .due-head{display:block;width:100%;min-height:44px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .due-row .due-amt{margin:0 0 8px 32px;width:calc(100% - 32px)}
 .dog-at.due-good{color:var(--good)}.dog-at.due-bad{color:var(--bad)}.dog-at.due-wait{color:var(--muted)}
@@ -62,10 +61,9 @@ textarea.inp{padding:10px 14px}
 .job-all{margin-bottom:4px}
 .job-ticks-done{margin-top:8px;width:100%}
 .done-note{flex-basis:100%;padding-left:26px;color:var(--ink);font-weight:400;white-space:pre-line}
-.job-paper:not([hidden]){display:flex;gap:8px;margin-bottom:8px}
+.job-paper:not([hidden]){display:flex;flex-wrap:wrap;gap:var(--house-gap);margin-bottom:var(--house-gap)}.job-paper>*{margin:0;width:auto;flex:1 1 9em}.job-paper>.btn{flex:none}
 .job-paper-btn .ic-plus{width:16px;height:16px}
 .job-grid{margin-top:8px}.job .ev-pick{margin-bottom:0}
-.job-paper [hidden]{display:none}
 /* room scan: who is in the room now (the owner 18 Nov 2026); each name opens that dog's jobs */
 .here-now{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 var(--house-gap)}
 .here-now h3{width:100%;margin:0;font-size:15px}
