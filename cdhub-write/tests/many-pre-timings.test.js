@@ -3,7 +3,7 @@
 // save). store_appendMany_ now times in_forget (the table's remembered copies cleared) and in_allowed (the allow-list
 // built) under the same names, and sets rows_written (how many rows its appends wrote, counted only once written; a count,
 // not ms, so set directly with no timing_ log line; summed when a list writes to two tables).
-// Timing only: the same Drive, sheet, cache and property calls as on 1.5.44, in the same order.
+// Timing only: the same Drive, sheet, cache and property calls as main before it, in the same order.
 // LIVE STEP (LIVECHECK, after publish): the first real list save shows in_forget, in_allowed and rows_written in ?status=1.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,9 +18,10 @@ function counted() {
   env.ctx.PropertiesService.getScriptProperties = function () { const p = gp(); const g = p.getProperty; p.getProperty = function () { c.props++; return g.apply(this, arguments); }; return p; };
   return { env, c };
 }
-// counted on 1.5.44 (main before this change) with these two lists; this change must not move them
-const BASE = [{ drive: 9, sheets: 0, props: 28, get: 9, put: 19, remove: 7, getAll: 3, putAll: 0 },
-  { drive: 14, sheets: 0, props: 49, get: 14, put: 22, remove: 8, getAll: 7, putAll: 1 }];
+// counted on main before this change (1.5.44, then 1.5.45: a room reading's one Drive search before the lock, the same on
+// both sides of this change) with these two lists; this change must not move them
+const BASE = [{ drive: 10, sheets: 0, props: 29, get: 8, put: 19, remove: 7, getAll: 4, putAll: 0 },
+  { drive: 15, sheets: 0, props: 51, get: 13, put: 22, remove: 8, getAll: 8, putAll: 1 }];
 const post = (env, b) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(b) } }).getContent());
 const list = (env, tag, areas) => ({ v: 1, request_id: 'r-batch-' + tag, code: env.codes.staff, action: 'add_many', items:
   areas.map((a, i) => ({ request_id: 'r-item-' + tag + i, table: 'area_reading', fields: { area_id: a, min_c: '18.0', max_c: '21.0' } })) });
@@ -37,7 +38,7 @@ test('a list save times the two steps before its one append, in_forget and in_al
   assert.equal(t.rows, undefined);
 });
 
-test('timing only: two list saves make exactly the Drive, sheet, cache and property calls they made on 1.5.44', () => {
+test('timing only: two list saves make exactly the Drive, sheet, cache and property calls they made before', () => {
   const { env, c } = counted();
   assert.equal(post(env, list(env, 'mt02', ['area-t1'])).ok, true);
   assert.deepEqual(Object.assign({}, c, env.cacheCalls), BASE[0]);

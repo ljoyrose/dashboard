@@ -14,7 +14,7 @@
   'use strict';
   /* Plain names for the record types. A type the engine adds before it is named here shows its key. */
   var LABELS = {
-    check_log: 'Job records', items: 'Items', item_kinds: 'Item kinds',
+    check_log: 'Job records', items: 'Items', item_kinds: 'Item kinds', breeding_rule: 'Settings',
     diet: 'Diets', dispense: 'Medicines given', med_batch: 'Medicine batches', med_course: 'Medicine courses', prescription: 'Prescriptions',
     feed_products: 'Feed products', feeding_plans: 'Feeding plans', feeding_plan_lines: 'Feeding plan lines',
     area_reading: 'Room temperatures', readings: 'Readings', sensor_reading: 'Sensor readings', area_access: 'Room access',
