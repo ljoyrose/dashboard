@@ -122,7 +122,7 @@ test.describe('Medicines register: the rules', () => {
     expect(R.fileName('2026-02')).toBe('medicines-register-2026-02.csv');
   });
 
-  test('print page: kennel, month, printed date, every column, the gaps counted', () => {
+  test('print page: kennel, month, printed date, every column; records only, no gaps commentary, note or sign-off @regression', () => {
     const lines = R.build(ROWS, { month: '2026-02', dog, named: 'Owner A' });
     const html = R.toHtml({ kennel: 'Sample <Kennel>', month: '2026-02', printed: '21 Nov 2026 10:00', named: 'Owner A' }, lines);
     expect(html).toContain('<title>Medicines register · February 2026</title>');
@@ -133,6 +133,8 @@ test.describe('Medicines register: the rules', () => {
     expect(html).not.toContain('Recorded in');
     expect(html).not.toContain('dog card');
     expect(html).toContain('Owner A');
+    expect(html).not.toMatch(/Not recorded:|Checked by|Other details are left blank|Set the kennel name/);
+    expect(R.toHtml({ kennel: '', month: '2026-02', printed: 'x' }, lines)).not.toContain('Settings');
     expect(R.toHtml({ kennel: 'K', month: '2026-05', printed: '' }, [])).not.toContain('No records this month.');
   });
 });
@@ -235,8 +237,8 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await expect(pop.locator('h1')).toHaveText('Medicines register · February 2026');
     await expect(pop.locator('tbody tr')).toHaveCount(4);
     await expect(pop.locator('.meta').first()).toContainText('Sample Kennel (invented)');
-    await expect(pop.locator('.gaps')).not.toContainText('Batch');
-    await expect(pop.locator('.gaps')).not.toContainText('Given by');
+    await expect(pop.locator('.gaps')).toHaveCount(0);
+    await expect(pop.locator('body')).not.toContainText('Checked by');
     await expect(pop.locator('tbody')).toContainText('Owner A');
     await expect(pop.locator('table')).not.toContainText('Recorded in');
     await expect(card.locator('#medsMsg')).toHaveText('Opened 4 entries to print.');

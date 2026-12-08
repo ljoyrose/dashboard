@@ -119,15 +119,16 @@ test.describe('Checks register: the rules', () => {
     expect(html).toContain('concern');
   });
 
-  test('print: kennel, month, every column, the gaps counted; an empty month says so', () => {
+  test('print: kennel, month, every column; records only, no gaps commentary or sign-off; an empty month prints nothing', () => {
     const lines = R.build(logs, { month: '2026-02', types, subject });
     const html = R.reportHtml({ kennel: 'Sample <Kennel>', month: '2026-02', printed: 'x' }, lines);
     expect(html).toContain('Checks register · February 2026');
     expect(html).toContain('Sample &lt;Kennel&gt;');
     R.COLUMNS.filter((c) => c[0] !== 'note').forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
     expect(html).not.toContain('<th scope="col">Note</th>');
-    expect(html).toContain('Time 1 of 5');
-    expect(html).toContain('Action taken 1 of 5');
+    expect(html).not.toContain('Not recorded:');
+    expect(html).not.toContain('Checked by');
+    expect(html).not.toContain('Nothing is filled in or guessed');
     expect(R.reportHtml({ kennel: 'K', month: '2026-04', printed: '' }, [])).toBe('');
   });
 });

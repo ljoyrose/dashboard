@@ -1,1 +1,0 @@
-cdhub/checks-register.js
