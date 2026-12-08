@@ -30,8 +30,8 @@ test('every table in the specs is classified on purpose; the import list is pinn
   assert.deepEqual(E.kinds(S), ['check_log', 'items', 'item_kinds',
     'diet', 'dispense', 'med_batch', 'med_course', 'prescription', 'feed_products', 'feeding_plans', 'feeding_plan_lines',
     'area_reading', 'readings', 'sensor_reading', 'area_access', 'occupancy', 'occupancy_check', 'fit_to_breed',
-    'inspection', 'finding', 'person', 'household', 'household_member', 'subject_owner']);
-  assert.deepEqual(E.CLASS.HOLD, ['occupancy_out', 'sale']);
+    'inspection', 'finding', 'person', 'household', 'household_member', 'subject_owner', 'sale', 'occupancy_out']);
+  assert.deepEqual(E.CLASS.HOLD, []);   // sales and moves off site imported since 7 Dec 2026 (owner); each waits for approval
   for (const k of E.CLASS.IMPORT_PENDING) assert.ok(S.tables[k].pending && S.tables[k].add.includes('OWNER'), k + ' waits for approval');
   for (const k of E.CLASS.HOLD) assert.ok(S.tables[k].pending, k + ' waits for approval');
   for (const k of E.CLASS.IMPORT) assert.ok(!S.tables[k].pending && S.tables[k].add.includes('OWNER'), k);
@@ -95,7 +95,7 @@ test('rows are sorted: ready, already on file, not filled in, problems with reas
   }));
   const s = p.rows.map((x) => x.state + (x.why ? ':' + x.why : ''));
   assert.equal(p.rows[0].line, 3);
-  assert.deepEqual(p.rows[0].fields, { check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: '2026-11-17T12:00:00Z', how_recorded: 'import' });
+  assert.deepEqual(p.rows[0].fields, { check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: '2026-11-17T12:00:00Z', how_recorded: 'import', confirm_unusual: 'yes' });
   assert.equal(s[0], 'ready');
   assert.equal(s[1], 'have:already on file');
   assert.match(s[2], /^bad:outcome: not one of/);
@@ -152,10 +152,10 @@ test('dates: 17/11/2026, 17.11.26 and 2026-11-17 are the same day; impossible da
   assert.equal(E.isoOf('11/17/2026'), '');
 });
 
-test('a HOLD table is never imported: every row is held, with the reason', () => {
-  const key = 'sale';
-  const h = E.headings(S.tables[key]);
-  const p = E.check(S, key, fill(key, [h.map(() => 'x').join(',')]), CTX);
+test('a table that waits for approval but is not classed to import that way is never imported: every row is held, with the reason', () => {
+  const key = 'items', S2 = JSON.parse(JSON.stringify(S)); S2.tables[key].pending = true;
+  const h = E.headings(S2.tables[key]);
+  const p = E.check(S2, key, E.template(S2, key).text + h.map(() => 'x').join(',') + '\r\n', CTX);
   assert.match(p.error, /wait for approval.*Nothing was saved/);
   assert.equal(p.rows.filter((x) => x.state === 'ready').length, 0);
 });
@@ -233,3 +233,72 @@ test('a fixed id is still checked, and a bad marker is ignored', () => {
   const q = E.check(S, 'check_log', '"x [fixed: check_type_id==bad; note=TEST]"\r\n' + E.headings(S.tables.check_log).join(',') + '\r\n', CTX);
   assert.equal(q.fixed, undefined);
 });
+
+test('a time within the last 7 days is sent as it is; older ones carry the save script\'s confirm', () => {
+  const h = E.headings(S.tables.check_log);
+  const row = (d) => h.map((c) => (c === 'check_type_id' ? 'TEST-ct-1' : c === 'outcome' ? 'ok' : c === 'happened_at' ? d : '')).join(',');
+  const p = E.check(S, 'check_log', fill('check_log', [row('2026-12-01'), row('2026-11-29')]), CTX);
+  assert.equal(p.rows[0].fields.confirm_unusual, undefined);
+  assert.equal(p.rows[1].fields.confirm_unusual, 'yes');
+});
+
+test('export: records in the template layout, names beside ids, corrected rows left out, formulas made safe, reads back as on file', () => {
+  const rows = [
+    { id: 'i1', item_no: 'T-001', name: 'TEST item A', kind_key: 'k1', made_on: '2025-01-01' },
+    { id: 'i2', item_no: 'T-002', name: '=bad', kind_key: 'k1', made_on: '2025-01-02' },
+    { id: 'i3', item_no: 'T-002', name: 'TEST item B', kind_key: 'k1', made_on: '2025-01-02', corrects_id: 'i2' }
+  ];
+  const x = E.exportCsv(S, 'items', rows, null);
+  assert.equal(x.file, 'export-items.csv');
+  assert.equal(x.count, 2);
+  const lines = x.text.trim().split('\r\n');
+  assert.equal(lines[1], E.headings(S.tables.items).join(','));
+  assert.ok(!x.text.includes('=bad'));
+  const back = E.check(S, 'items', x.text, { today: TODAY, existing: rows, find: {}, isOn: () => true });
+  assert.deepEqual(E.counts(back), { ready: 0, have: 2, blank: 0, bad: 0, held: 0 });
+  const unsafe = E.exportCsv(S, 'items', [{ id: 'i9', item_no: '+1', name: 'x', kind_key: 'k1' }], null);
+  assert.match(unsafe.text, /\r\n'\+1,/);
+  const names = E.exportCsv(S, 'check_log', [{ id: 'c1', check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: '2026-11-01T12:00:00Z' }], (lk, id) => lk + ':' + id);
+  assert.match(names.text, /check_type:TEST-ct-1,TEST-ct-1,area:TEST-area-1,TEST-area-1/);
+  assert.equal(E.exportCsv(S, 'secrets', [], null), null);
+});
+
+const ANIMALS = { subject: lookup([{ id: 'TEST-sub-a', name: 'TEST animal A' }]) };
+const SCTX = Object.assign({}, PCTX, { find: Object.assign({}, PCTX.find, ANIMALS) });
+test('sales: an existing animal and approved people only; unknown people refused with a clear line; rows wait for approval', () => {
+  const ok = E.check(S, 'sale', fill('sale', [rowOf('sale', { subject: 'TEST animal A', person: 'TEST person A', household: 'TEST household', price: '£1500', sold_on: '01/11/2026' })]), SCTX);
+  assert.equal(ok.rows[0].state, 'ready', ok.rows[0].why);
+  assert.equal(ok.rows[0].pending, true);
+  assert.deepEqual(ok.rows[0].fields, { subject_id: 'TEST-sub-a', person_id: 'TEST-per-a', household_id: 'TEST-hh-1', price: '£1500', sold_on: '2026-11-01' });
+  assert.equal(ok.note, '1 row will wait for your approval.');
+  const who = E.check(S, 'sale', fill('sale', [rowOf('sale', { subject: 'TEST animal A', person: 'TEST person B', household: 'TEST household' })]), SCTX);
+  assert.equal(who.rows[0].state, 'bad');
+  assert.equal(who.rows[0].why, 'person not found among approved records: approve the people first: TEST person B');
+  const dog = E.check(S, 'sale', fill('sale', [rowOf('sale', { subject: 'TEST animal B', person: 'TEST person A', household: 'TEST household' })]), SCTX);
+  assert.equal(dog.rows[0].state, 'bad');
+  assert.match(dog.rows[0].why, /TEST animal B/);
+  const sum = E.check(S, 'sale', fill('sale', [rowOf('sale', { subject: 'TEST animal A', person: 'TEST person A', household: 'TEST household', price: '=1+1' })]), SCTX);
+  assert.match(sum.rows[0].why, /formula/);
+});
+
+test('moves off site: an existing animal, a date-only day it left, and an export that reads back with 0 to save', () => {
+  const h = E.headings(S.tables.occupancy_out);
+  assert.deepEqual(h, ['subject', 'subject_id', 'off_site_kind', 'classification_note', 'moved_in']);
+  const p = E.check(S, 'occupancy_out', fill('occupancy_out', [rowOf('occupancy_out', { subject: 'TEST animal A', off_site_kind: 'sold', moved_in: '2026-10-03' }), rowOf('occupancy_out', { subject: 'TEST animal A', off_site_kind: 'sold', moved_in: '2026-10-03T09:00:00Z' })]), SCTX);
+  assert.deepEqual(p.rows[0].fields, { subject_id: 'TEST-sub-a', off_site_kind: 'sold', moved_in: '2026-10-03' });
+  assert.equal(p.rows[0].pending, true);
+  assert.equal(p.rows[1].state, 'bad');   // a date and time is not a day
+  const onFile = [{ id: 'TEST-occ-1', subject_id: 'TEST-sub-a', area_id: '', off_site_kind: 'sold', moved_in: '2026-10-03' }];
+  const x = E.exportCsv(S, 'occupancy_out', onFile, (lk, id) => (lk === 'subject' && id === 'TEST-sub-a' ? 'TEST animal A' : ''));
+  assert.equal(x.text.split('\r\n')[2], 'TEST animal A,TEST-sub-a,sold,,2026-10-03');
+  const back = E.check(S, 'occupancy_out', x.text, Object.assign({}, SCTX, { existing: onFile }));
+  assert.deepEqual(E.counts(back), { ready: 0, have: 1, blank: 0, bad: 0, held: 0 });
+});
+
+test('sales export reads back with 0 to save', () => {
+  const onFile = [{ id: 'TEST-sal-1', subject_id: 'TEST-sub-a', person_id: 'TEST-per-a', household_id: 'TEST-hh-1', sold_on: '2026-11-01', price: '1500' }];
+  const x = E.exportCsv(S, 'sale', onFile, null);
+  const back = E.check(S, 'sale', x.text, Object.assign({}, SCTX, { existing: onFile }));
+  assert.deepEqual(E.counts(back), { ready: 0, have: 1, blank: 0, bad: 0, held: 0 });
+});
+

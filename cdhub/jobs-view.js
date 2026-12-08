@@ -4,7 +4,7 @@
  * A record says someone saved it; "opened from tag" says which screen they used, not that anyone was there.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(root.BLDDue || require('../cdhub-write/records/due.js'));
+  if (typeof module === 'object' && module.exports) module.exports = factory((root && root.BLDDue) || require('../cdhub-write/records/due.js'));
   else root.BLDJobsView = factory(root.BLDDue);
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
@@ -260,8 +260,6 @@
   function areaTarget(a, here) {
     var inRoom = (here || []).filter(function (d) { return (d.area_id || d.areaId) === a.id; });
     return { area_id: a.id, roomDogIds: inRoom.map(function (d) { return d.id; }), roomDogs: inRoom.map(function (d) { return { id: d.id, dob: d.dob || '' }; }), areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.grouping || a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs };
-    var ids = (here || []).filter(function (d) { return (d.area_id || d.areaId) === a.id; }).map(function (d) { return d.id; });
-    return { area_id: a.id, roomDogIds: ids, areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.grouping || a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs };
   }
   function dogGroups(v, d) { return d.groups || Due.groupsOf(v.links || [], d.id, v.today); }
   /* the day a dog came (BLDDue.arrivedOn: born here = its birth day, else its first move in); '' when the view has no occupancy.
@@ -417,7 +415,7 @@
     var t = typeInForce(v, key);
     if (!t) return { error: 'That check is not set up.' };
     extra = extra || {};
-    var base = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', happened_at: now || '' };
+    var base = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', happened_at: now || new Date().toISOString() };   // never blank (8 Dec 2026)
     if (extra.item) base.item = extra.item;
     if (extra.amount) base.amount = extra.amount;
     if (extra.note) base.note = extra.note;
@@ -670,5 +668,5 @@
       }).join('') : '<span class="mut">No records</span>') + '</div></details>';
   }
 
-  return { summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
+  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));

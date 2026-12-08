@@ -300,12 +300,10 @@
   "whelping_log"
  ],
  "staff/inspect/inspect.js": [
-  "Dog",
   "Litters",
-  "No dogs have been shared on this link.",
+  "dog",
   "ins-dog",
-  "litter",
-  "litters"
+  "litter"
  ],
  "staff/lib/bld-save.js": [
   "Dog",
@@ -354,6 +352,10 @@
   "data-dog",
   "dog",
   "e.g. Kennel assistant"
+ ],
+ "staff/modules/jobs/earlier.js": [
+  "dog",
+  "litter"
  ],
  "staff/modules/jobs/module.js": [
   ".job-dogs",

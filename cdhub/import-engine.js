@@ -25,9 +25,10 @@
       'diet', 'dispense', 'med_batch', 'med_course', 'prescription', 'feed_products', 'feeding_plans', 'feeding_plan_lines',
       'area_reading', 'readings', 'sensor_reading', 'area_access', 'occupancy', 'occupancy_check', 'fit_to_breed',
       'inspection', 'finding'],
-    // go in through the normal add, so each row waits for the owner's approval (owner, 7 Dec 2026); people first
-    IMPORT_PENDING: ['person', 'household', 'household_member', 'subject_owner'],
-    HOLD: ['occupancy_out', 'sale'],   // wait for approval; not imported until the owner says
+    // go in through the normal add, so each row waits for the owner's approval (owner, 7 Dec 2026); people first.
+    // Sales and moves off site too (owner, 7 Dec 2026): the save script holds every one for approval.
+    IMPORT_PENDING: ['person', 'household', 'household_member', 'subject_owner', 'sale', 'occupancy_out'],
+    HOLD: [],   // a table that waits for approval and is not imported until the owner says
     NEVER: ['code_vaults', 'qr_tag', 'credential', 'credential_version',                          // secrets
       'field_visibility',                                                                          // privacy: ask the owner first
       'area_link', 'breeding_rule', 'check_field', 'check_setting', 'check_type', 'requirement',    // rules and settings
@@ -102,6 +103,27 @@
     return { name: (o && o.title) || key, file: (o && o.file) || 'import-' + key.replace(/_/g, '-') + '.csv', text: q(rule) + '\r\n' + headings(t, o).join(',') + '\r\n' };
   }
 
+  /** Records on file in their template's layout (line 1 the rule, line 2 the headings), so the file reads back as "already
+   *  on file". A row replaced by a correction is left out. nameOf(lookup, id) gives the name beside a ref id. Text that a
+   *  spreadsheet would run as a formula gets a leading ' (stored text never starts that way: the script refuses it). */
+  function safe(x) { return /^[=+\-@\t]/.test(x) ? "'" + x : x; }
+  function exportCsv(spec, key, rows, nameOf, o) {
+    var tp = template(spec, key, o); if (!tp) return null;
+    var fs = fields(spec.tables[key], o), gone = {};
+    rows = (rows || []).filter(Boolean);
+    rows.forEach(function (r) { if (r.corrects_id) gone[r.corrects_id] = 1; });
+    var out = rows.filter(function (r) { return !gone[r.id]; }).map(function (r) {
+      var c = [];
+      fs.forEach(function (f) {
+        var x = String(r[f.name] == null ? '' : r[f.name]);
+        if (f.nameCol) c.push(safe(x && nameOf ? nameOf(f.def.lookup, x) || '' : ''));
+        c.push(/^(number|temp|count)$/.test(f.def.type) ? x : safe(x));
+      });
+      return c.map(q).join(',');
+    });
+    return { file: tp.file.replace(/^import-/, 'export-'), count: out.length, text: tp.text + out.map(function (l) { return l + '\r\n'; }).join('') };
+  }
+
   /** One cell by the script's type rules: {v} the value to send, or {why}. */
   function cell(def, v, today) {
     switch (def.type) {
@@ -156,7 +178,8 @@
     if (t.pending && !queued) out.error = 'These records wait for approval: they are not imported here. Nothing was saved.';
     else if (ctx.isOn && ctx.isOn(key) === false) out.off = 'Not switched on yet: nothing will be saved.';
     var have = {}, seen = {}, dupOn = t.dupKey.length && !(t.dupKey.length === 1 && t.dupKey[0] === 'id');
-    if (dupOn) (ctx.existing || []).forEach(function (r) { have[dupOf(t, r)] = 1; });
+    // a correction's content is on file too: an exported file (no corrects_id column) reads back as already there
+    if (dupOn) (ctx.existing || []).forEach(function (r) { have[dupOf(t, r)] = 1; if (r.corrects_id) have[dupOf(t, Object.assign({}, r, { corrects_id: '' }))] = 1; });
     var fs = fields(t), today = ctx.today || new Date().toISOString().slice(0, 10), find = ctx.find || {};
     data.forEach(function (r, n) {
       var get = function (c) { return fixed[c] && cols[c] == null ? fixed[c] : cols[c] == null ? '' : String(r[cols[c]] == null ? '' : r[cols[c]]).trim(); };
@@ -196,6 +219,9 @@
         x.fields[f.name] = c.v;
       }
       if (auto(t)) x.fields.how_recorded = 'import';
+      // a time more than 7 days back is a warning on save (Validate.gs PERIOD_MAX_AGE_HOURS): history is why we import
+      var weekAgo = new Date(Date.parse(today + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10);
+      if (fs.some(function (f) { return f.def.type === 'datetime' && x.fields[f.name] && x.fields[f.name].slice(0, 10) < weekAgo; })) x.fields.confirm_unusual = 'yes';
       var dk = dupOn ? dupOf(t, x.fields) : '';
       if (dupOn && have[dk]) { x.state = 'have'; x.why = 'already on file'; return; }
       if (dupOn && seen[dk]) { x.why = 'repeated in this file (row ' + seen[dk] + ')'; return; }
@@ -220,5 +246,5 @@
     return CLASS.IMPORT.concat(CLASS.IMPORT_PENDING).filter(function (k) { return !!(spec && spec.tables && spec.tables[k]); });
   }
 
-  return { fields: fields, template: template, check: check, counts: counts, kinds: kinds, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
+  return { fields: fields, template: template, exportCsv: exportCsv, check: check, counts: counts, kinds: kinds, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
 }));

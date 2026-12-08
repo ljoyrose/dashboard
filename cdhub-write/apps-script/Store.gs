@@ -515,27 +515,36 @@ function store_tailSame_(sh, read) {
   return shown.length < 2 || store_rowShown_(sh, lastNum, w) === csvLine_(shown[shown.length - 1]);
 }
 
-/** Same as the CSV append, for a Sheet. `read` is store_readSheet_ taken inside the same lock. */
+/** Same as the CSV append, for a Sheet. `read` is store_readSheet_ taken inside the same lock.
+ *  7 Dec 2026 (live 1.5.38: write took 1.0-3.9 s and nothing said where): in_pre_check, in_set, in_flush and in_readback
+ *  sit inside write. Timing only; the same Sheets calls as before. */
 function store_appendSheet_(title, rowValues, read) {
-  var sh = read.tab;
-  if (!store_tailSame_(sh, read)) {
+  var sh = read.tab, tPre = Date.now();
+  var same = store_tailSame_(sh, read);
+  timing_('in_pre_check', Date.now() - tPre);
+  if (!same) {
     throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
   }
   var w = read.width, vals = rowValues.slice(0, w).map(function (v) { return v === null || v === undefined ? '' : String(v); });
   while (vals.length < w) vals.push('');
-  var at = read.lastRow + 1;
+  var at = read.lastRow + 1, tSet = Date.now();
   if (sh.getMaxRows() < at) sh.insertRowsAfter(sh.getMaxRows(), 1);
   var rg = sh.getRange(at, 1, 1, w), typed = store_typedRows_([vals], read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : [vals]);
+  var tFlush = Date.now();
+  timing_('in_set', tFlush - tSet);
   SpreadsheetApp.flush();
+  var tBack = Date.now();
+  timing_('in_flush', tBack - tFlush);
   // read back only the new row and the row above it (see FAST APPEND CHECKS)
   var aboveOk = read.shown.length < 2 || store_rowShown_(sh, read.rowNums[read.rowNums.length - 1], w) === csvLine_(read.shown[read.shown.length - 1]);
   var newShown = sh.getRange(at, 1, 1, w).getDisplayValues()[0];
   if (sh.getLastRow() === at && aboveOk) {
-    if (!read.types) { if (csvLine_(newShown) === csvLine_(vals)) return read.text + csvLine_(vals) + '\r\n'; }
-    else if (store_sameTyped_(rg.getValues(), typed.values)) return read.text + csvLine_(newShown) + '\r\n';   // exactly the numbers and dates sent
+    if (!read.types) { if (csvLine_(newShown) === csvLine_(vals)) { timing_('in_readback', Date.now() - tBack); return read.text + csvLine_(vals) + '\r\n'; } }
+    else if (store_sameTyped_(rg.getValues(), typed.values)) { timing_('in_readback', Date.now() - tBack); return read.text + csvLine_(newShown) + '\r\n'; }   // exactly the numbers and dates sent
   }
+  timing_('in_readback', Date.now() - tBack);
   var restored = false;
   try {
     if (sh.getLastRow() === at) sh.deleteRow(at);
@@ -688,23 +697,30 @@ function store_appendMany_(title, expectedHeader, rows, read) {
 }
 
 function store_appendManySheet_(title, rows, read) {
-  var sh = read.tab;
-  if (!store_tailSame_(sh, read)) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
-  var w = read.width, n = rows.length, at = read.lastRow + 1;
+  var sh = read.tab, tPre = Date.now();
+  var same = store_tailSame_(sh, read);
+  timing_('in_pre_check', Date.now() - tPre);
+  if (!same) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
+  var w = read.width, n = rows.length, at = read.lastRow + 1, tSet = Date.now();
   var vals = rows.map(function (r) { var v = r.slice(0, w).map(function (x) { return x === null || x === undefined ? '' : String(x); }); while (v.length < w) v.push(''); return v; });
   if (sh.getMaxRows() < at + n - 1) sh.insertRowsAfter(sh.getMaxRows(), at + n - 1 - sh.getMaxRows());
   var rg = sh.getRange(at, 1, n, w), typed = store_typedRows_(vals, read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : vals);
+  var tFlush = Date.now();
+  timing_('in_set', tFlush - tSet);
   SpreadsheetApp.flush();
+  var tBack = Date.now();
+  timing_('in_flush', tBack - tFlush);
   // read back only the new rows and the row above them (see FAST APPEND CHECKS)
   var aboveOk = read.shown.length < 2 || store_rowShown_(sh, read.rowNums[read.rowNums.length - 1], w) === csvLine_(read.shown[read.shown.length - 1]);
   var back = sh.getRange(at, 1, n, w).getDisplayValues();
   if (sh.getLastRow() === at + n - 1 && aboveOk) {
     if (!read.types) {
-      if (back.map(csvLine_).join('\n') === vals.map(csvLine_).join('\n')) return read.text + vals.map(function (v) { return csvLine_(v) + '\r\n'; }).join('');
-    } else if (store_sameTyped_(rg.getValues(), typed.values)) return read.text + back.map(function (v) { return csvLine_(v) + '\r\n'; }).join('');
+      if (back.map(csvLine_).join('\n') === vals.map(csvLine_).join('\n')) { timing_('in_readback', Date.now() - tBack); return read.text + vals.map(function (v) { return csvLine_(v) + '\r\n'; }).join(''); }
+    } else if (store_sameTyped_(rg.getValues(), typed.values)) { timing_('in_readback', Date.now() - tBack); return read.text + back.map(function (v) { return csvLine_(v) + '\r\n'; }).join(''); }
   }
+  timing_('in_readback', Date.now() - tBack);
   var restored = false;
   try {
     for (var i = n - 1; i >= 0; i--) { if (sh.getLastRow() === at + i) sh.deleteRow(at + i); else sh.getRange(at + i, 1, 1, w).clearContent(); }
@@ -974,7 +990,10 @@ function store_readSmall_(title, keepSec, trustSec) {
   if (trustSec) {
     try {
       var c0 = store_cache_(), h0 = c0 && c0.get('small:' + file.getId());
-      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records) return { records: o0.records, cached: true, trusted: true }; }
+      // 7 Dec 2026 (TEST 1.5.38: a hand edit waited out the whole trust although this save's one search had its new change
+      // time): inside the window the copy is used only if this save has not already been told, for free, that it changed.
+      var known = LKAT_ && Object.prototype.hasOwnProperty.call(LKAT_, title) ? LKAT_[title] : null;
+      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records && (known === null || known === o0.at)) return { records: o0.records, cached: true, trusted: true }; }
     } catch (e) { /* not trusted: check the change time below */ }
   }
   try { cache = store_cache_(); at = store_changeTime_(title, file); } catch (e) { cache = null; }   // Drive's last-change time (one search per save for lookup files)
@@ -984,7 +1003,12 @@ function store_readSmall_(title, keepSec, trustSec) {
       var tC = Date.now();
       var hit = cache.get(key);
       timing_('in_cache_get', Date.now() - tC);
-      if (hit) { var o = store_parseKept_(key, hit); if (o.at === at) return { records: o.records, cached: true }; }
+      if (hit) {
+        var o = store_parseKept_(key, hit);
+        // 7 Dec 2026: an "unchanged" answer does not renew the trust (1.5.38 did; while Drive was late to report an edit
+        // that could stretch the wait past 10 minutes). The trust runs from the last read only.
+        if (o.at === at) return { records: o.records, cached: true };
+      }
     } catch (e) { /* unreadable: read the file */ }
   }
   var r = store_readOnce_(title, false);
@@ -1068,7 +1092,7 @@ function store_warmSmall_(title) {
   if (!file) return 'missing';
   var cache = CacheService.getScriptCache(), key = 'small:' + file.getId(), at = String(file.getLastUpdated().getTime());
   var hit = cache.get(key);
-  if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }
+  if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }   // kept as it was: the warm-up does not renew the trust (7 Dec 2026)
   return store_readSmall_(title, 21600) ? 'read' : 'missing';
 }
 // KEPT 6 HOURS, TRUSTED 10 MINUTES (6 Dec 2026, overseer; TEST runs on 1.5.31: a save more than 10 minutes after the last
@@ -1100,4 +1124,37 @@ function store_lookupCached_(cache, lk, tenantId) {
     if (raw) { var o = store_parseKept_(key, raw); if (o.at === at && o.set) return { set: o.set, key: key, at: at }; }   // key and at too: a set read again on a miss, or kept warm, is put back under them
     return { key: key, at: at };
   } catch (e) { return {}; }
+}
+
+// CHANGE SEARCH PROBE (7 Dec 2026, overseer; TEST copy only). Times the one change-time search a check save makes (DriveApp
+// searchFiles and getLastUpdated) against the Drive advanced service's Files.list asking only id, name and modifiedTime,
+// 10 runs each on the same files, and whether both report the same times. Numbers only; reads no rows, writes nothing.
+// Refused unless DRILL_PROPS_ is set (it exists only in the throwaway TEST copy, never live), so on live it does nothing.
+// The advanced service is added to the TEST copy's manifest only by drill.mjs (DRILL_ADVANCED_DRIVE); never to live.
+function probeChangeSearch_() {
+  if (!drillProps_()) return { ok: false, code: 'NOT_TEST', message: 'Only the test copy runs this.' };
+  var titles = [TABLES.check_type.file, 'BLD-check_setting.csv'].concat(TABLES.check_field ? [TABLES.check_field.file] : [])
+    .concat((TABLES.check_log.lookups || []).map(function (lk) { return lk.file; }).filter(function (t) { return t !== TABLES.check_log.file; }));
+  titles = titles.filter(function (t, i) { return t && titles.indexOf(t) === i && /^[A-Za-z0-9 ._()\-]+$/.test(t); });
+  var folder = prop_(BLD.PROP.FOLDER_ID), out = { ok: true, files: titles.length, runs: 10, a: [], b: [], same: null, b_error: '' };
+  var qA = "'" + folder + "' in parents and trashed = false and (" + titles.map(function (t) { return "title = '" + t + "'"; }).join(' or ') + ')';
+  var qB = "'" + folder + "' in parents and trashed = false and (" + titles.map(function (t) { return "name = '" + t + "'"; }).join(' or ') + ')';
+  var timesA = {}, timesB = {};
+  for (var i = 0; i < 10; i++) {
+    var t0 = Date.now(), it = DriveApp.searchFiles(qA);
+    while (it.hasNext()) { var f = it.next(); timesA[f.getId()] = f.getLastUpdated().getTime(); }
+    out.a.push(Date.now() - t0);
+  }
+  if (typeof Drive === 'undefined' || !Drive.Files || !Drive.Files.list) out.b_error = 'no_advanced_service';
+  else {
+    try {
+      for (var j = 0; j < 10; j++) {
+        var t1 = Date.now(), r = Drive.Files.list({ q: qB, fields: 'files(id,name,modifiedTime)', pageSize: 100, supportsAllDrives: true, includeItemsFromAllDrives: true });
+        (r.files || []).forEach(function (x) { timesB[x.id] = Date.parse(x.modifiedTime); });
+        out.b.push(Date.now() - t1);
+      }
+      out.same = Object.keys(timesA).length > 0 && Object.keys(timesA).every(function (id) { return timesB[id] === timesA[id]; });
+    } catch (e) { out.b_error = /auth|permission|scope|consent|401|403/i.test(String(e && e.message)) ? 'auth' : 'error'; }   // no message text: it may carry ids
+  }
+  return out;
 }
