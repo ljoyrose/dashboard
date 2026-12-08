@@ -1072,7 +1072,7 @@ test('Earlier, several days: earlier.js is not fetched until pressed; a failed l
 
 /* 8 Dec 2026: a one-line job for all dogs, Done first, then "+ Photo": the photos sat on the card ("2 photos") and were never
    sent, because a later Done on a job done today writes nothing. Now they join today's session row at once and the card says so. */
-test('one line for all dogs, Done first, then + Photo: the photos join today\'s session row at once; the card says saved @regression @live', async ({ page }) => {
+test('one line for all dogs, Done first, then + Photo: the photos join the session row saved today at once; the card says saved @regression @live', async ({ page }) => {
   const job = J('exercise_all', 'Exercise and play: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none', evidence: 'optional' });
   const sent = await setup(page, { check_type: TYPES.concat([job]) });
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');

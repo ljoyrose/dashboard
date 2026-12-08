@@ -122,7 +122,7 @@ test('Staff jobs: photos for a Done that waits for approval stay on the phone an
 
 /* 8 Dec 2026: photos added with "+ Photo" after the job was Done sat in page memory: the card said "2 photos" and nothing was
    ever sent, and a refresh lost them. Now a photo picked after today's Done joins today's row at once, through the photo outbox. */
-test('Staff jobs: Done first, then + Photo: the photos join today\'s row at once; with no signal they wait on the phone, and a reload still sends them @regression @live', async ({ page }) => {
+test('Staff jobs: Done first, then + Photo: the photos join the row saved today at once; with no signal they wait on the phone, and a reload still sends them @regression @live', async ({ page }) => {
   const net = { down: false };
   const sent = await setup(page, net);
   const card = () => page.locator('[data-job="groom"]');
