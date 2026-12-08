@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Staff "Where is everyone?" looked unlike every other staff screen: green note text, big red Moved buttons that went solid after a tap, cards 24px apart, and the All the rest bar covering the last card | "staff Where at 412px: house cards 12 apart and 12 inside" (tests/mocked/staff-board-style.spec.js) |
