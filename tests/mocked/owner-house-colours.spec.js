@@ -26,9 +26,10 @@ function offHouse() {
     if (e.namespaceURI === 'http://www.w3.org/2000/svg' && s.stroke !== 'none') has.push(['stroke', s.stroke]);
     for (const [k, c] of has) if (!ok(c) && !/^url/.test(c)) out.push(`${nm(e)}: ${k} ${c}`);
     // no bright solid fill (--ljr-2..7 or its -solid) anywhere: the house draws meaning as a line and a tint; the black broken
-    // badge is the one fill a count may have (tokens.css K), and a heading's small colour dot (.dot) is the house marker
-    if (/(^| )--ljr-[2-7](-solid)?( |$)/.test(tok.get(s.backgroundColor) || '') && !e.matches('.broken, .cnt.broken, .dot')) out.push(`${nm(e)}: solid fill ${s.backgroundColor} (${tok.get(s.backgroundColor)})`);
-    if (e.matches('button, a.btn') && !e.matches('.on, [aria-pressed=true], [aria-selected=true], [aria-current]')) {   // a meaning button shows its meaning in its line, never a fill
+    // badge is the one fill a count may have (tokens.css K), a heading's small colour dot (.dot) is the house marker, and a done day on the
+    // daily records calendar is solid green on purpose (the owner 17 Nov 2026: "say done then it shows as green"; by shape, not colour alone)
+    if (/(^| )--ljr-[2-7](-solid)?( |$)/.test(tok.get(s.backgroundColor) || '') && !e.matches('.broken, .cnt.broken, .dot, .jd.done')) out.push(`${nm(e)}: solid fill ${s.backgroundColor} (${tok.get(s.backgroundColor)})`);
+    if (e.matches('button, a.btn') && !e.matches('.on, [aria-pressed=true], [aria-selected=true], [aria-current], .jd.done')) {   // a meaning button shows its meaning in its line, never a fill
       const f = s.backgroundColor;
       if (f !== 'rgba(0, 0, 0, 0)' && !/^color\(srgb/.test(f) && !/--ljr-paper|--house-card|--ljr-cream|--house-paper|--house-canvas|--house-soft\b|-tint\b/.test(tok.get(f) || '')) out.push(`${nm(e)} "${e.textContent.trim().slice(0, 20)}": solid button fill ${f} (${tok.get(f) || 'not a token'})`);
     }
