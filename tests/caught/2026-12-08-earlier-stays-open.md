@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Earlier, several days on the staff Jobs page closed by itself: a sign-in renewed in another tab redrew the whole screen | "Earlier, several days stays open when another tab renews its sign-in; a real sign-out still redraws @regression" (tests/mocked/staff-jobs.spec.js) |
