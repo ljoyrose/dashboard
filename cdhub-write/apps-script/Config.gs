@@ -38,7 +38,6 @@
  */
 var BLD = {
   VERSION: '1.5.52',
-  BB_NAME: 'Breed 7',   // the scores product's name in messages, one place (the owner, 8 Dec 2026); file and table names keep score_/bb
   TZ: 'Europe/London',
   PROP: {
     SAVE_ENABLED: 'SAVE_ENABLED',
