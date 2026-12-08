@@ -372,7 +372,10 @@ test('only the owner hub loads jobs-view.js: inspector, print, temperature and r
   const pages = [];
   (function walk(d) { fs.readdirSync(d, { withFileTypes: true }).forEach((e) => { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'test') walk(p); } else if (/\.(html|js)$/.test(e.name)) pages.push(p); }); })(root);
   const users = pages.filter((p) => /jobs-view\.js/.test(fs.readFileSync(p, 'utf8')) && !/jobs-view\.js$/.test(p)).map((p) => path.relative(root, p));
-  assert.deepEqual(users, ['index.html']);
+  // staff/print/due-list.js is the owner hub's on-demand due list part: in Node it requires jobs-view.js, in the page it reads BLDJobsView
+  assert.deepEqual(users, ['index.html', 'staff/print/due-list.js']);
+  const dlUsers = pages.filter((p) => /due-list\.js/.test(fs.readFileSync(p, 'utf8')) && !/due-list\.js$/.test(p)).map((p) => path.relative(root, p));
+  assert.deepEqual(dlUsers.filter((p) => /\.html$/.test(p) && p !== 'index.html'), []);   // only the owner hub may load it
 });
 
 test('a job that asks an amount takes each ticked dog its own amount; a blank one is not sent (1 Dec 2026) @regression', () => {
