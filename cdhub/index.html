@@ -137,7 +137,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .dc .nl .st{border:0;padding:0;height:auto;font-size:var(--fs-small)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 :focus-visible{outline: 1px solid var(--ink)!important;outline-offset: -1px}
-/* Typing boxes: one 1px line inside the rounded box; focus recolours that line. Never a second square ring. */
+/* Typing boxes: one 1px line inside; focus recolours it. Never a second ring. */
 :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea):is(:focus,:focus-visible){outline:none!important;border-color:var(--ink)}
 .sbox input:is(:focus,:focus-visible){outline:none!important}
 .sbox:focus-within{border-color:var(--ink)}
@@ -351,8 +351,8 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 #medAnswer [data-med-open]{white-space:nowrap}
 .dc{scroll-margin-top:72px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;box-shadow:var(--shadow);min-width:0;overflow:hidden;position:relative}
-.dc .bd{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
-.dc .hd{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.dc .bd{padding:var(--house-pad);display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.dc .hd{display:flex;align-items:flex-start;gap:12px;min-width:0}
 .ph{position:relative;flex:0 0 auto;width:120px;height:auto;aspect-ratio:1/1;border-radius:var(--radius);background:var(--soft);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);overflow:hidden}
 .ph .ti{width:40px;height:40px}
 .ph .dogphoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
@@ -370,7 +370,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 /* Tighter card, phone first: on a phone the photo is the card's
    full width, then the name; on wider screens the photo is bigger. */
 @media(max-width:600px){
- .dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:12px 12px 6px}
+ .dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:var(--house-pad)}
  .dogphoto-col{width:100%}
  .ph{width:100%;height:auto;aspect-ratio:1/1;max-width:100%}
  .ph .ti{width:56px;height:56px}
@@ -379,7 +379,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 /* 2 Dec 2026, a fold or tablet with two cards a row (673px: a card 307px wide): the 160px photo left the name 24px, cut to
    two lines of a few letters. There (two cards a row: under 1024px) a card under 480px wide takes the phone layout, the photo
    above and the name its full width. A computer (three cards a row and up) keeps its layout. */
-@media screen and (max-width:1023px){.dc{container-type:inline-size}@container (max-width:479px){.dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:12px 12px 6px}.dc .dogphoto-col,.dc .ph{width:100%;max-width:100%}.dc .ph .ti{width:56px;height:56px}}}
+@media screen and (max-width:1023px){.dc{container-type:inline-size}@container (max-width:479px){.dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:var(--house-pad)}.dc .dogphoto-col,.dc .ph{width:100%;max-width:100%}.dc .ph .ti{width:56px;height:56px}}}
 .pcrop-edit{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:var(--fs-small)}
 .pcrop-edit input{width:100%}
 .pcrop-size{margin:0;font-size:var(--fs-small)}
@@ -444,10 +444,10 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .ph .gicon.fn{background:var(--ljr-sex-f-n)}
 .ph .gicon.mn{background:var(--ljr-sex-m-n)}
 .ph .gicon.u{background:var(--muted)}
-.dc .tbr{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.dc .nl{display:flex;align-items:center;gap:5px;font-size:var(--fs-small);font-weight:600;color:var(--muted);min-width:0;overflow-wrap:anywhere;flex-wrap:wrap}
+.dc .tbr{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.dc .nl{display:flex;align-items:center;gap:4px;font-size:var(--fs-small);font-weight:600;color:var(--muted);min-width:0;overflow-wrap:anywhere;flex-wrap:wrap}
 .dc .nm{font-weight:600;font-size:var(--fs-head);line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-.dc .meta{font-size:var(--fs-small);color:var(--muted);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.dc .meta{font-size:var(--fs-small);color:var(--muted);display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .dc .age{font-size:var(--fs-small);color:var(--muted)}
 .sexdot{display:none}
 .dc .chips{display:flex;flex-wrap:wrap;gap:4px}
@@ -616,22 +616,22 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
    under the bar; --hub-head-h is the bar plus that line, and the chips stick there. Screen only. */
 @media screen{.hchips{top:var(--hub-head-h,var(--house-head,56px))}.acting{position:sticky;top:var(--house-head,56px);z-index:19}}
 @media screen and (max-width:544px){.acting{position:static}}   /* the header is not sticky here either */
-.dc .dc-top{display:flex;gap:10px;align-items:flex-start;padding:10px 12px 8px}
+.dc .dc-top{display:flex;gap:12px;align-items:flex-start;padding:var(--house-pad)}
 /* 17 Nov 2026: the rule above came after the phone layout and undid it, so on a phone the name column shrank to its words and
    Edit floated mid-card. The phone layout again: full-width column, its own padding. */
-@media(max-width:600px){.dc .dc-top{align-items:stretch;padding:12px 12px 6px}}
+@media(max-width:600px){.dc .dc-top{align-items:stretch;padding:var(--house-pad)}}
 .dc .dc-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .dc .dc-info .ricon{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}   /* room icon: small, never the browser's default 300x150 (quality review 12 Nov 2026) */
 .dc-sects{border-top:1px solid var(--line)}
 .dcs{border-bottom:1px solid var(--line)}
-.dcs>summary{display:flex;align-items:center;gap:7px;padding:0 12px;cursor:pointer;list-style:none;user-select:none;font-size:var(--fs-small);color:var(--muted);min-width:0;height:var(--house-btn);overflow:hidden;border-top:1px solid var(--press);box-sizing:border-box}
+.dcs>summary{display:flex;align-items:center;gap:8px;padding:0 12px;cursor:pointer;list-style:none;user-select:none;font-size:var(--fs-small);color:var(--muted);min-width:0;height:var(--house-btn);overflow:hidden;border-top:1px solid var(--press);box-sizing:border-box}
 .dcs>summary::-webkit-details-marker{display:none}
 @media (hover:hover){.dcs>summary:hover{background:var(--hov);}}
 .dcs>summary svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dcs>summary .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dcs>summary::after{content:'\25BA';margin-left:auto;font-size:.6rem;transition:transform .15s;display:inline-block;flex:0 0 auto}
 .dcs[open]>summary::after{transform:rotate(90deg)}
-.dcs-bd{padding:8px 12px 10px;display:flex;flex-direction:column;gap:5px;font-size:var(--fs-small)}
+.dcs-bd{padding:var(--house-pad);display:flex;flex-direction:column;gap:4px;font-size:var(--fs-small)}
 .dcs-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 label.dcs-row{flex-wrap:nowrap;align-items:flex-start;overflow-wrap:anywhere}label.dcs-row>input[type=checkbox],.job-amt-row>label>input[type=checkbox]{flex:0 0 auto;margin-top:2px}   /* a tick row: a long name wraps beside its box, never under it (owner 4 Dec 2026) */
 .job-amt-row>label{display:flex;align-items:flex-start;gap:6px;flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
@@ -649,7 +649,7 @@ label.dcs-row+.frow,.job-amt-row+.frow,.sop-ticks+.frow{margin-top:12px}   /* No
 .vclips{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto}
 .vclip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vmain{display:flex;align-items:center;gap:8px;min-height:44px}
-.dcs-line{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--ink);min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
+.dcs-line{display:flex;align-items:center;gap:8px;padding:0 12px;font-size:var(--fs-small);color:var(--ink);min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
 .dcs-line svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dcs-line .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dday{border-bottom:0}.dday-line{width:100%;background:none;border:0;border-top:1px solid var(--press);text-align:left;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
@@ -696,13 +696,13 @@ button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--hous
 .dj-views{display:flex;flex-direction:column;gap:8px;min-width:0}
 .dj-sec{font-size:var(--fs-small);font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
 details.dj-grp{border:1px solid var(--press);border-radius:var(--radius);background:var(--card);min-width:0}
-details.dj-grp>summary{list-style:none;cursor:pointer;min-height:48px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+details.dj-grp>summary{list-style:none;cursor:pointer;min-height:48px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 details.dj-grp>summary::-webkit-details-marker{display:none}
 details.dj-grp>summary::after{content:"\203A";margin-left:auto;color:var(--muted)}
 details.dj-grp[open]>summary::after{transform:rotate(90deg)}
 .dj-gname{font-weight:600}.dj-pill{width:auto;white-space:nowrap}.pill.dj-okp{border-color:var(--ljr-5-text)}
-.dj-body{border-top:1px solid var(--press);padding:4px 10px 8px;display:flex;flex-direction:column;min-width:0}
-.dj-row{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--press);min-width:0}
+.dj-body{border-top:1px solid var(--press);padding:4px 12px 8px;display:flex;flex-direction:column;min-width:0}
+.dj-row{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--press);min-width:0}
 .dj-row:last-child{border-bottom:0}
 .dj-n{font-weight:600;flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
 .djobs button.dj-n.dday-line,.djobs button.dj-n{width:auto;height:auto;background:none;border:0;border-radius:0;box-shadow:none;padding:0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;min-height:44px;text-decoration:underline;text-decoration-color:var(--press);text-underline-offset:3px}
@@ -710,15 +710,15 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .dj-s{color:var(--muted)}.dj-s.late{color:var(--ljr-2-text);font-weight:600}.dj-s.due,.dj-due{color:var(--ljr-3-text);font-weight:600}.dj-s.ok{color:var(--ljr-5-text)}
 .dj-daily{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:1px dashed var(--press);min-width:0}
 .dj-daily:last-of-type{border-bottom:0}
-.dj-dh{display:flex;flex-wrap:wrap;gap:0 10px;align-items:center}.dj-dh .dj-n{flex:0 1 auto}
+.dj-dh{display:flex;flex-wrap:wrap;gap:0 12px;align-items:center}.dj-dh .dj-n{flex:0 1 auto}
 .dj-stat{color:var(--muted);font-variant-numeric:tabular-nums}
-.dj-strip{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;width:100%;max-width:420px}
+.dj-strip{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;width:100%;max-width:420px}
 .dj-d{display:block;aspect-ratio:1;border-radius:4px;background:var(--press);position:relative}
 .dj-d.done{background:var(--ljr-5)}.dj-d.missed{background:var(--ljr-2)}
 .dj-d.away{background:transparent;outline:2px dashed var(--muted);outline-offset:-2px}
 .dj-d.con::after{content:"";position:absolute;inset:28%;border-radius:50%;background:var(--ljr-3-tint);border:2px solid var(--ljr-3)}
 .dj-d.due,.dj-d.no{background:var(--press)}.dj-d.t{box-shadow:0 0 0 2px var(--ink)}
-.dj-alert{background:var(--ljr-3-tint);border-radius:var(--radius);padding:6px 10px}.dj-alert b{color:var(--ljr-3-text)}
+.dj-alert{background:var(--ljr-3-tint);border-radius:var(--radius);padding:6px 12px}.dj-alert b{color:var(--ljr-3-text)}
 .dj-extra{display:flex;flex-wrap:wrap;gap:8px}.dj-extra button{min-height:44px!important}   /* over the 36px house button rule */
 .dj-links{display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}.dj-links .btn{min-height:44px}
 .dj-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-small)}.dj-key span{display:inline-flex;align-items:center;gap:4px}.dj-key .dj-d{width:12px}
@@ -729,8 +729,8 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 @media print{.dj-sw,.dj-links,.djobs .ddue-act,.djobs .ddue-msg,.dj-key{display:none!important}}
 .dc-more{border-top:1px solid var(--line)}
 .dc-more>.dcs:last-child{border-bottom:0}
-.dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin:4px 0 0}.dcs-form>div:last-of-type{margin-top:4px}
-.dcs-form input,.dcs-form select{background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 7px;font-size:var(--fs-small);color:var(--ink);width:100%;box-sizing:border-box;height:var(--house-btn)}
+.dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin:4px 0 0}.dcs-form>div:last-of-type{margin-top:6px}
+.dcs-form input,.dcs-form select{background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 8px;font-size:var(--fs-small);color:var(--ink);width:100%;box-sizing:border-box;height:var(--house-btn)}
 .dcs-form label{font-size:var(--fs-small);color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1}
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .dcs-form button{border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
@@ -791,7 +791,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .note-print{display:none}   /* the notes box is on screen only; the latest note prints on one line (1 Dec 2026) */
 .litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}
 .litpups{list-style:none;padding:0;margin:0}.litpups li{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.dcs-link{display:flex;align-items:center;gap:7px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
+.dcs-link{display:flex;align-items:center;gap:8px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
 .dcs-link svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dcs-link .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dcs-link::after{content:'\203A';margin-left:auto;flex:0 0 auto}
@@ -822,7 +822,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
    (under 1024px); the name takes the rest, its words wrap whole and a word too long ends in an ellipsis (title = the whole name). The colour sits on
    the age line; Amend and Move are compact house buttons (still 44px on a phone). Screen only. */
 @media screen and (max-width:1023px){.dc .nmrow{flex-wrap:nowrap}.dc .nmrow>.nm{flex:1 1 0%;min-width:0}.dc .nmrow>.dedit{flex:none;margin-left:auto}}   /* a computer keeps the 2 Dec rule: its photo sits beside a ~110px name column */
-@media screen{.dc .nmrow>.dedit{padding:0 12px}.dc .dfacts .coat{display:inline-flex;gap:5px}.dc .meta [data-cabin-move]{padding:0 12px}}
+@media screen{.dc .nmrow>.dedit{padding:0 12px}.dc .dfacts .coat{display:inline-flex;gap:4px}.dc .meta [data-cabin-move]{padding:0 12px}}
 /* Menu option A (14 Nov 2026): 5 tabs, square on a phone (the owner's pick b, 2 Nov) */
 @media (max-width: 600px) { #nav.house-tabs > .ht, #nav.house-tabs > .ht-more { max-width: calc(var(--house-tabs-h) - 2 * var(--house-tabs-gap)); } }
 /* Print (13 Nov 2026): A4 from the browser's Print or Save as PDF. Bars, buttons and forms stay off the paper; no card
