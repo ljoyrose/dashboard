@@ -731,6 +731,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
 
   test('Round "add a dog": puppies under their litter heading, a whole-litter-with-dam choice, cabin names not codes', async ({ page, guard }) => {
     await open(page, guard);
+    await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');   // the later reads reset CD.litters: set the pretend litter after them
     await page.evaluate(() => {
       const born = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
       CD.litters = [{ id: 'lit-x', dam_subject_id: 'sub-x1' }];
