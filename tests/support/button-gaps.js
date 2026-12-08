@@ -38,7 +38,7 @@ function buttonGaps(rootSel, every) {
     if (sib.some((k) => k.bottom > r.top + 1 && k.top < r.bottom - 1)) continue;
     const free = (e) => { for (let a = e; a && a !== B; a = a.parentElement) if (!flow(a)) return false; return true; };
     const near = [...B.querySelectorAll('*')].filter((e) => !row.contains(e) && !e.contains(row) && vis(e) && free(e) && boxOf(e) === B
-      && (isBox(e) || [...e.children].every((k) => !vis(k)) || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())))
+      && (isBox(e) || lined(getComputedStyle(e), 'Top') || lined(getComputedStyle(e), 'Bottom') || [...e.children].every((k) => !vis(k)) || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())))   // a divider line counts as a neighbour
       .map((e) => e.getBoundingClientRect()).filter((k) => Math.min(k.right, r.right) - Math.max(k.left, r.left) > 0);
     if (near.some((k) => k.bottom > r.top + 1 && k.top < r.bottom - 1)) continue;
     const up = near.filter((k) => k.bottom <= r.top + 1), dn = near.filter((k) => k.top >= r.bottom - 1);
