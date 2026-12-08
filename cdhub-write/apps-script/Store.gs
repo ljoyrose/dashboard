@@ -679,10 +679,18 @@ function textHash_(text) {
  */
 /** Several rows in one write: all of them are saved or none are. Same guards and read-back as store_append_. */
 function store_appendMany_(title, expectedHeader, rows, read) {
+  // 8 Dec 2026 (live 1.5.44: list saves showed none of the steps before the write that store_append_ times): the same
+  // in_forget and in_allowed, plus rows (how many rows this append wrote). Timing only: the same calls in the same order.
   if (rows) rows.forEach(function (r) { store_stripPerson_(expectedHeader, r); });
+  var tForget = Date.now();
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
-  if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  var tAllowed = Date.now();
+  timing_('in_forget', tAllowed - tForget);
+  var allowed = allowedFiles_();
+  timing_('in_allowed', Date.now() - tAllowed);
+  timing_('rows', rows ? rows.length : 0);
+  if (allowed.indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   if (rows && rows.some(function (r) { return visRowRefused_(title, expectedHeader, r); })) throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of Breed Better can be set here. Staff and owner access is not changed from the app.');   // hard lock (Specs.gs)
   if (!sameHeader_(read.header, expectedHeader)) {
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
