@@ -137,7 +137,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .dc .nl .st{border:0;padding:0;height:auto;font-size:var(--fs-small)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 :focus-visible{outline: 1px solid var(--ink)!important;outline-offset: -1px}
-/* Typing boxes: one 1px line inside the rounded box; focus recolours that line. Never a second square ring. */
+/* Typing boxes: one 1px line inside; focus recolours it. Never a second ring. */
 :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea):is(:focus,:focus-visible){outline:none!important;border-color:var(--ink)}
 .sbox input:is(:focus,:focus-visible){outline:none!important}
 .sbox:focus-within{border-color:var(--ink)}
@@ -729,7 +729,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 @media print{.dj-sw,.dj-links,.djobs .ddue-act,.djobs .ddue-msg,.dj-key{display:none!important}}
 .dc-more{border-top:1px solid var(--line)}
 .dc-more>.dcs:last-child{border-bottom:0}
-.dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin:4px 0 0}.dcs-form>div:last-of-type{margin-top:4px}
+.dcs-form{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin:4px 0 0}.dcs-form>div:last-of-type{margin-top:6px}
 .dcs-form input,.dcs-form select{background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 8px;font-size:var(--fs-small);color:var(--ink);width:100%;box-sizing:border-box;height:var(--house-btn)}
 .dcs-form label{font-size:var(--fs-small);color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1}
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
