@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The outbox and read problems called the general settings list "Breeding rule", though almost none of its about 130 settings are about breeding and the app is for any business | "a kept settings save says Setting in the outbox, never Breeding rule @regression @live" (tests/mocked/cdhub-setting-label.spec.js) |

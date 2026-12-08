@@ -159,7 +159,7 @@ var AdminView = (function () {
     return id.replace(/^aud-/, '').replace(/^./, function (c) { return c.toUpperCase(); });
   }
   function audRank(T, id) { var a = rows(T, 'BLD-audience.csv').filter(function (r) { return r.id === id; })[0]; return a && a.rank !== '' && !isNaN(+a.rank) ? +a.rank : -1; }
-  function tblName(t) { return String(t || '').replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); }
+  function tblName(t) { if (t === 'breeding_rule') return 'Settings'; return String(t || '').replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); }
   function access(T, today) {
     var fv = rows(T, 'BLD-field_visibility.csv').filter(function (r) { var d = String(r.set_on || '').slice(0, 10); return !d || d <= today; });
     var auds = {}, tables = {}, cell = {};
