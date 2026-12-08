@@ -1,0 +1,1 @@
+| 8 Dec 2026 | On the owner page buttons had more space under them than over them (Compliance folds, Main Next card, the dog card's Add weight row) | "owner page: every button row has the same space above and below, every tab at 412px and 1280px @regression @live" (tests/mocked/house-button-gaps.spec.js) |

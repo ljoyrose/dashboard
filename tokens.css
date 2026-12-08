@@ -99,9 +99,8 @@
 }
 
 /* C-J  House look (the owner, 28 Oct 2026): the agreed rules as numbers, ONCE. house.css builds the shared parts from these;
-   every hub loads tokens.css, then house.css, then its own layout. Change a number here and every hub follows.
-   Sizes and lines are the same in every look. Colours: "Warm clear" (default) and "Cool clear" (Look menu, html.look-cool),
-   each with a dark version (the device's dark mode, or Look > Dark = [data-theme="dark"]). */
+   Change a number here and every hub follows.
+   Sizes and lines are the same in every look. Colours: Warm clear (default), Cool clear (html.look-cool), each with a dark version. */
 :root {
   /* C  Shape and spacing. */
   --house-radius: 12px;            /* one radius on everything; dots and rings are round */
@@ -135,6 +134,7 @@
   --house-gap: 12px;               /* between cards */
   --house-head-gap: 16px;          /* under a section header */
   --house-pad: 12px;               /* inside a card */
+  /* a button row has the same space above as below: --house-gap between things, --house-pad to the card edge (the owner, 8 Dec 2026; screen) */
   --house-logo: 20px;              /* brand logo slot (initials when there is no logo) */
   /* D  States (the owner's sweep, 3 Nov 2026): hover, focus, press and selected draw ONE 1px line inside (outline, offset -1px) in ink, or in the
      control's meaning colour; NEVER a fill and nothing moves. Every line is 1px and INSIDE the box: keyboard focus is the --house-focus

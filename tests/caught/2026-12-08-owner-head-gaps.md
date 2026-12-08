@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Page headers sat 4px to 12px above their first card, the dog card weight line split its date and its wrapped pills touched, and the Medications panel was padded unevenly | "owner page: 16px under each page header, and the dog card line and Medications panel are even, at 412px @regression @live" (tests/mocked/house-button-gaps.spec.js) |

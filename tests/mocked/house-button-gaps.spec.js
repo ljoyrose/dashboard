@@ -1,0 +1,80 @@
+// Same space above and below every button row (the owner, 8 Dec 2026; tokens.css section C): on every owner tab, at a 412px phone and a 1280px desk, a button or button row inside a card has the same space over it as under it (1px
+// leeway). Screen only; print and QR are not read. Pretend Google and Drive; every row is invented.
+const base = require('../support/test');
+const { HUBS, go } = require('../support/hubs');
+const { buttonGaps } = require('../support/button-gaps');
+const { expect } = base;
+const RUN = '(' + buttonGaps.toString() + ')';
+
+base.test('owner page: every button row has the same space above and below, every tab at 412px and 1280px @regression @live', async ({ page }) => {
+  base.test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await HUBS.cdhub.open(page);
+  const views = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-go]')].map((b) => b.getAttribute('data-go')))]);
+  expect(views.length, 'the owner tabs').toBeGreaterThan(5);
+  const bad = [];
+  for (const width of [412, 1280]) {
+    await base.test.step(`live: every owner tab at ${width}px`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const v of views) {
+        await go(page, v);
+        await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
+        await page.waitForLoadState('networkidle').catch(() => {});
+        await page.waitForTimeout(250);
+        // read twice, 300ms apart: a row still being drawn on a busy machine is not a fault; one that stays is
+        const once = (await page.evaluate(RUN + '("#main")')).map((g) => `${width} #/${v}: ${g.what}: ${g.above}px above, ${g.below}px below`);
+        await page.waitForTimeout(300);
+        const again = (await page.evaluate(RUN + '("#main")')).map((g) => `${width} #/${v}: ${g.what}: ${g.above}px above, ${g.below}px below`);
+        bad.push(...again.filter((x) => once.includes(x)));
+      }
+    });
+  }
+  expect(bad).toEqual([]);
+});
+
+// TODO (REGISTERS, after PR #1317): fix .bs-yn on m/where and the Board cards, then add the staff screens (cdhub/staff) here.
+
+// Header gaps and the dog card (8 Dec 2026): 16px (--house-head-gap) from each page header to the card under it; a dog card
+// summary line wraps between its pieces, never inside a date, with the same space between lines as above and below; the
+// Medications panel pads --house-pad on every side and lays its buttons on an even grid, 2 a row on a 412px phone.
+base.test('owner page: 16px under each page header, and the dog card line and Medications panel are even, at 412px @regression @live', async ({ page }) => {
+  base.test.setTimeout(120_000);
+  await page.setViewportSize({ width: 412, height: 900 });
+  await HUBS.cdhub.open(page);
+  await base.test.step('live: 16px from a page header to its first card', async () => {
+    for (const v of ['today', 'work', 'decide', 'compliance', 'yearly']) {
+      await go(page, v);
+      const g = await page.evaluate(() => { const h = [...document.querySelectorAll('#main h2')].find((e) => e.getBoundingClientRect().height); let n = h.nextElementSibling; while (n && !n.getClientRects().length) n = n.nextElementSibling; return Math.round(n.getBoundingClientRect().top - h.getBoundingClientRect().bottom); });
+      expect(g, v).toBe(16);
+    }
+  });
+  await go(page, 'dogs');
+  await base.test.step('live: a wrapped dog card line keeps its date whole and spaces its lines evenly', async () => {
+    const r = await page.locator('article.dc details.dcs.wtc').first().evaluate((d) => {
+      const l = d.querySelector('[data-k=weight]');
+      l.innerHTML = '<b>17.9 kg</b> <span class="szw" data-k="size">Medium</span> <span class="mut">↑ 0.4 · 13 Aug 2026</span> <span class="pill" data-k="bcs">BCS 5</span>';
+      l.style.maxWidth = '200px';   // force a wrap at any width
+      const s = d.querySelector('summary'), sr = s.getBoundingClientRect(), kids = [...l.children].map((k) => k.getBoundingClientRect());
+      const lines = [...new Set(kids.map((k) => Math.round(k.top)))];
+      const date = l.querySelector('.mut'), dr = date.getClientRects().length;
+      const first = kids.filter((k) => Math.round(k.top) === lines[0]), last = kids.filter((k) => Math.round(k.top) === lines[lines.length - 1]);
+      const above = Math.round(Math.min(...first.map((k) => k.top)) - sr.top), below = Math.round(sr.bottom - Math.max(...last.map((k) => k.bottom)));
+      const pill = l.querySelector('.pill').getBoundingClientRect(), mates = kids.filter((k) => Math.abs(k.top - pill.top) < pill.height);
+      return { lines: lines.length, dateBoxes: dr, gap: getComputedStyle(l).rowGap, pad: getComputedStyle(s).paddingTop, above, below, centred: mates.every((k) => Math.abs((k.top + k.bottom) / 2 - (pill.top + pill.bottom) / 2) <= 2) };
+    });
+    expect(r.lines, 'the line wraps').toBeGreaterThan(1);
+    expect(r.dateBoxes, 'the date is never split across lines').toBe(1);
+    expect(r.gap).toBe(r.pad);
+    expect(Math.abs(r.above - r.below)).toBeLessThanOrEqual(2);
+    expect(r.centred, 'pills centred on their line').toBe(true);
+  });
+  await base.test.step('live: the Medications panel pads 12px and puts 2 buttons a row', async () => {
+    const m = page.locator('details.dcs:has(.med-add)').first();
+    await m.evaluate((d) => { d.open = true; });
+    const r = await m.locator('.med-bar').evaluate((b) => { const s = getComputedStyle(b), bs = [...b.querySelectorAll(':scope > button')].map((x) => x.getBoundingClientRect()); return { pad: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft], rowGap: s.rowGap, colGap: s.columnGap, perRow: bs.filter((x) => Math.round(x.top) === Math.round(bs[0].top)).length, h: Math.min(...bs.map((x) => x.height)) }; });
+    expect(r.pad).toEqual(['12px', '12px', '12px', '12px']);
+    expect(r.rowGap).toBe(r.colGap);
+    expect(r.perRow).toBe(2);
+    expect(r.h).toBeGreaterThanOrEqual(43.5);
+  });
+});

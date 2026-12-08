@@ -194,7 +194,7 @@ function audit(o) {
     const c = n && (n.matches('.card, .mcard') ? n : n.matches('.mecards, .grid, .house-stack') ? n.querySelector(':scope > .card, :scope > .mcard') : null);
     if (!c) continue;
     const g = Math.round(c.getBoundingClientRect().top - h.getBoundingClientRect().bottom);
-    if (Math.abs(g - 16) > 1) add('soft: head gap', h, g + 'px');
+    if (Math.abs(g - 16) > 1) add('head gap', h, g + 'px');
   }
   return out;
 }
