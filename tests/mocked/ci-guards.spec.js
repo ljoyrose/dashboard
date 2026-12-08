@@ -140,6 +140,38 @@ test.describe('Alarm wiring @ci-guard', () => {
     execFileSync('bash', ['-n', path.join(REPO, 'tools/ci-local/browser-deps.sh')]);
   });
 
+  // 8 Dec 2026: a slow apt mirror (30 s per package) spent 13-15 minutes on optional fonts and cut off three live checks.
+  // apt now has a time limit in deps mode; after that the cached browser's libraries decide: all present carries on,
+  // any missing fails loudly. Proved here with a pretend npx that hangs and a pretend ldd.
+  test('a slow apt mirror cannot hang the browser library step, and a really missing library still fails it @regression', () => {
+    const { spawnSync } = require('child_process');
+    const os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deps-'));
+    const bin = path.join(tmp, 'bin'), cache = path.join(tmp, 'cache', 'chromium-1', 'chrome-linux');
+    fs.mkdirSync(bin); fs.mkdirSync(cache, { recursive: true });
+    fs.writeFileSync(path.join(cache, 'chrome'), '', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'npx'), '#!/bin/bash\nsleep 30\n', { mode: 0o755 });
+    const run = (lddOut, browsers) => {
+      fs.writeFileSync(path.join(bin, 'ldd'), `#!/bin/bash\necho "${lddOut}"\n`, { mode: 0o755 });
+      const started = Date.now();
+      const r = spawnSync('bash', [path.join(REPO, 'tools/ci-local/browser-deps.sh'), 'deps'], {
+        encoding: 'utf8', timeout: 20000,
+        env: { ...process.env, PATH: bin + ':' + process.env.PATH, DEPS_LIMIT: '1', PLAYWRIGHT_BROWSERS_PATH: browsers },
+      });
+      return { code: r.status, out: r.stdout + r.stderr, secs: (Date.now() - started) / 1000 };
+    };
+    const ok = run('libnss3.so => /usr/lib/libnss3.so', path.join(tmp, 'cache'));
+    expect(ok.code, ok.out).toBe(0);
+    expect(ok.out).toContain('ran out of time');
+    expect(ok.secs, 'no second try after a timeout').toBeLessThan(15);
+    const missing = run('libasound.so.2 => not found', path.join(tmp, 'cache'));
+    expect(missing.code, missing.out).toBe(1);
+    expect(missing.out).toContain('libasound.so.2 => not found');
+    const none = run('', path.join(tmp, 'nothing-here'));
+    expect(none.code, none.out).toBe(1);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
   // 27 Nov 2026: broken "keep both sides" merges (#835, #817, #819) only showed after ~30 minutes of browser shards.
   test('a fast syntax check runs on every pull request: parse every script file and inline script, and load every spec', () => {
     const wf = read('.github/workflows/lint.yml');
