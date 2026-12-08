@@ -1,0 +1,519 @@
+{
+ "species": {
+  "cdhub-write/apps-script/Admin.gs": [
+   "-- dog moves: straight in (MOVES_QUEUE_UNTIL is ignored for occupancy)",
+   "-- dog photos:"
+  ],
+  "cdhub-write/apps-script/ApprovePage.html": [
+   "A link an inspector opens with no login. It shows only the dogs and fields you tick, never scores, and it cannot save anything. It ends by itself after its last day, or when you press Stop.",
+   "Dog",
+   "Dogs",
+   "Litters",
+   "Where the dogs are"
+  ],
+  "cdhub-write/apps-script/Dogcard.gs": [
+   "Choose a different dog.",
+   "Choose the other dog.",
+   "No dog has a kind yet: add one in the Sheet first.",
+   "Pick a litter from the list.",
+   "Say which dog this is for.",
+   "That dog was not found, so nothing was saved.",
+   "That microchip number is already on another dog, so nothing was saved.",
+   "That vaccination was not found for this dog, so nothing was changed.",
+   "That video is already on this dog.",
+   "That video was not found for this dog.",
+   "That weight was not found for this dog.",
+   "The dog needs a name.",
+   "These two dogs already have that link."
+  ],
+  "cdhub-write/apps-script/Inspect.gs": [
+   "One of the ticked dogs was not found. Reload the page.",
+   "Tick at least one dog.",
+   "dogs at most.",
+   "the dogs on this link"
+  ],
+  "cdhub-write/apps-script/Photo.gs": [
+   "Dog photos are not set up yet. Create a folder on the Shared Drive and set its id in the script.",
+   "Dog photos need their own Shared Drive folder, not the tables folder.",
+   "Say which dog the photo is for.",
+   "That dog was not found, so the photo was not linked.",
+   "The dog photos folder could not be opened. Check the Shared Drive folder id."
+  ],
+  "cdhub-write/apps-script/Sink.gs": [
+   "None of those dogs are shown in this room.",
+   "None of those dogs can be covered by a whole-site tap.",
+   "Only a whole-site session row can be corrected this way. Correct each dog on its own.",
+   "Record these dogs one at a time.",
+   "The queued item does not match this kennel.",
+   "This check is saved one line per dog.",
+   "This list has no way to point at an earlier row. Fix a wrong room by moving the dog again.",
+   "for this kennel in"
+  ],
+  "cdhub-write/apps-script/Specs.gs": [
+   "A dog can only have one exception on a round.",
+   "Each exception starts with the dog\\'s id.",
+   "Name the dogs this round covered, or the exceptions.",
+   "One line for the round is only for Present, Health check: all dogs, and Exercise and play: all dogs.",
+   "Only a stay before the dog\\'s latest move can have a moved-out date.",
+   "Say which dog was placed or removed.",
+   "That course is for another dog.",
+   "That diet row is for another dog.",
+   "That dog is already recorded in that room, so it has not moved.",
+   "That dog was not found.",
+   "That dose is for another dog.",
+   "That is before this dog\\'s latest move on file (",
+   "That prescription is for another dog.",
+   "This dog already has a move on that day, so a dated move cannot be placed there.",
+   "This dog already has a stay recorded on",
+   "This dog has no diet to remove.",
+   "This dog is already recorded as no longer on site.",
+   "This dog is already recorded in that room on",
+   "This dog is recorded as no longer on site. Ask",
+   "This dog\\'s room on file has no moved-in date, so a dated stay cannot be placed before or after it."
+  ],
+  "cdhub-write/apps-script/Validate.gs": [
+   "Too many dogs in one list (the limit is"
+  ],
+  "cdhub-write/apps-script/Visit.gs": [
+   "One of the ticked dogs was not found. Reload the page.",
+   "Only the kennel owner, or someone she has allowed, can do this.",
+   "There are no dogs to show.",
+   "You may not show some of these dogs."
+  ],
+  "cdhub-write/apps-script/Web.gs": [
+   "Only the kennel owner can do this.",
+   "This page is for the kennel owner."
+  ],
+  "cdhub/admin.js": [
+   ", pups too",
+   "Adults only: leave pups out",
+   "On: one row lists the dogs",
+   "Room cards · dog cards · litter cards · set-up QRs. Needs an owner code on this device.",
+   "Rooms · dogs · litters"
+  ],
+  "cdhub/check-rules.js": [
+   "One line for the round is only for Present, Health check: all dogs, and Exercise and play: all dogs."
+  ],
+  "cdhub/checks/checks.js": [
+   "Choose a dog",
+   "Choose a room or a dog.",
+   "Choose the dog.",
+   "Dog",
+   "Scan the litter card."
+  ],
+  "cdhub/enquiries-view.js": [
+   "Litter",
+   "Litter All litters",
+   "Litters",
+   "No enquiries for this litter.",
+   "No litters in the BLD list."
+  ],
+  "cdhub/gaps-import.js": [
+   "); job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog or litter when the job is for one, or target_kind (room, dog or litter) and target_id. Ids win over names.",
+   "; dog; present (present or not here - not here needs a note). Ids win over names.",
+   "; dog; room. Ids win over names.",
+   "; job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog or litter when the job is for one. Ids win over names.",
+   "Location: one row per dog and day it was in a room. Needed:",
+   "Presence: one row per dog and day. Needed:",
+   "say which litter"
+  ],
+  "cdhub/health-check-ui.js": [
+   "Dog"
+  ],
+  "cdhub/health-check.js": [
+   "No dog.",
+   "Normal for this dog, alert"
+  ],
+  "cdhub/history.html": [
+   "Bed spot above the puppy limit",
+   "Bed spot below the puppy limit",
+   "Each reading is judged by the limit rows in force that day. On a day a room held puppies under four weeks, the room is judged on the adult row and the bed spot on the puppy row.",
+   "above the puppy limit",
+   "below the puppy limit",
+   "· puppy bed"
+  ],
+  "cdhub/hub-nav.js": [
+   "Dogs",
+   "Litters"
+  ],
+  "cdhub/index.html": [
+   "\" data-ckr-dog>",
+   "\" data-dog-link>",
+   "\" data-litter-open>",
+   "\" data-meds-dog>",
+   "\" data-whelp-dog>",
+   "#lrows a[href^=\"#/litters/\"]",
+   "(estimated from the litter, no mating row)",
+   "+ pups",
+   "+pups",
+   "> Add pup",
+   "All dogs",
+   "Bitch",
+   "Bitches",
+   "Breeder type",
+   "Breeding bitches in law",
+   "Check this dog",
+   "Choose a dog",
+   "Choose a dog first.",
+   "Date Dog Medicine Dose Route",
+   "Dog",
+   "Dog not found.",
+   "Dog not on site",
+   "Dog recovered, vet agreed",
+   "Dog refused",
+   "Dog was sick",
+   "Dogs",
+   "Dogs here",
+   "Entered on the wrong dog",
+   "Every dog is already marked for today.",
+   "Every dog still here has a sex recorded",
+   "Find a dog",
+   "Getting a dog there",
+   "In whelp",
+   "Kennel cough (Bordetella)",
+   "Kennel staff",
+   "Litter",
+   "Litter no mum",
+   "Litter not on the list",
+   "Litter of",
+   "Litters",
+   "Litters too close:",
+   "Map of the breeder tables: subject is the spine with",
+   "Most litters",
+   "No batches of this dog’s medicines on the stock list.",
+   "None linked yet. Use Add pup below.",
+   "Not given: dog refused",
+   "Not saved: the pup needs a name.",
+   "One dog.",
+   "One reason for every dog marked not here",
+   "Per litter",
+   "Puppy",
+   "Puppy Adult no DOB",
+   "Puppy sale & handover",
+   "Pups",
+   "Pups (",
+   "Save pup",
+   "Stud",
+   "Stud males",
+   "The dog needs a name.",
+   "This dog has no room yet. Place it first. Nothing was sent.",
+   "Time between litters",
+   "To move a dog, add them to the cabin they moved to.",
+   "Too many litters",
+   "Type what it is, e.g. Dog breeding licence.",
+   "What happens to a dog",
+   "Whole litter",
+   "\\u2014 puppies: bed spot not recorded",
+   "\\u2713 Kept with the dog. It shows in the list after the next refresh.",
+   "bodies are dead but still linked from breeder sites",
+   "breeders listed directory",
+   "breeding bitch",
+   "breeding bitches",
+   "breeding bitches in law",
+   "breeding bitches,",
+   "dog",
+   "dog details",
+   "dog photos",
+   "dogs off site",
+   "every dam’s litters meet your rule on time between litters",
+   "here carry no sex A blank sex drops a dog out of the breeding-bitch count silently.",
+   "in whelp",
+   "in whelp Day",
+   "kennel A to Z",
+   "kennel country MDBA type",
+   "large+pups",
+   "litter",
+   "litter count",
+   "litter gap",
+   "medium+pups",
+   "new dogs",
+   "no dogs yet",
+   "not checked: set the shortest time between litters on Compliance",
+   "pairing born pups notes",
+   "pups linked no pups linked",
+   "small+pups",
+   "stud males",
+   "studs",
+   "the dog",
+   "this dog",
+   "too close to another litter — check"
+  ],
+  "cdhub/jobs-view.js": [
+   "Choose the litter.",
+   "Litter",
+   "no litter now"
+  ],
+  "cdhub/meds-export-ui.js": [
+   "All dogs",
+   "Dog",
+   "all dogs"
+  ],
+  "cdhub/meds-export.js": [
+   "Dog",
+   "Dogs:"
+  ],
+  "cdhub/meds-import-ui.js": [
+   "· pick the dog on each row"
+  ],
+  "cdhub/meds-import.js": [
+   "dog name"
+  ],
+  "cdhub/sop-records.js": [
+   "Dog Intake",
+   "Dog not on the current list",
+   "Litter",
+   "Lost Dog",
+   "Puppy Handover",
+   "Puppy Packs",
+   "Puppy handover",
+   "Whelping"
+  ],
+  "cdhub/staff/inspect/inspect.js": [
+   "Litters",
+   "Sharing is switched off at the moment. Ask the breeder.",
+   "These records are not set up for sharing yet. Ask the breeder.",
+   "This link has ended. Ask the breeder for a new one if you still need it.",
+   "This link is not complete. Ask the breeder to send it again."
+  ],
+  "cdhub/staff/lib/bld-save.js": [
+   "Dog",
+   "Dogs confirmed where they were",
+   "Dogs moved today",
+   "Where the dogs are"
+  ],
+  "cdhub/staff/lib/capacity.js": [
+   "+ pups",
+   "+pups",
+   "bitch with litter",
+   "mum with pups",
+   "no space rule for a mum with pups sharing a room",
+   "with litter"
+  ],
+  "cdhub/staff/lib/screens.js": [
+   "bs-card bs-dog",
+   "bs-card bs-dog bs-away",
+   "e.g. Kennel assistant"
+  ],
+  "cdhub/staff/lib/viewer-levels.js": [
+   "Another breeder"
+  ],
+  "cdhub/staff/modules/jobs/module.js": [
+   "Dog",
+   "Dog not on site",
+   "Dog refused",
+   "Dog was sick"
+  ],
+  "cdhub/staff/modules/moves.js": [
+   "Dog",
+   "Dog taken out",
+   "Now scan each dog card with your camera.",
+   "Point your phone camera at a room sign, then at each dog card.",
+   "Scan each dog card with your camera. Each scan saves one move.",
+   "Where the dogs are"
+  ],
+  "cdhub/staff/modules/temperature/module.js": [
+   "Bed spot above the puppy limit.",
+   "Bed spot below the puppy limit.",
+   "Bed spot reading (puppies under 4 weeks:"
+  ],
+  "cdhub/visits.js": [
+   "Dogs",
+   "Litters",
+   "dogs"
+  ]
+ },
+ "device": {
+  "cdhub-write/apps-script/ApprovePage.html": [
+   "Type it on the phone or the hub. The name tag (sc-...) is not the code. It cannot be shown again."
+  ],
+  "cdhub-write/apps-script/Sink.gs": [
+   "A whole-site tap has no form. Record it on its own to answer the questions.",
+   "A whole-site tap only applies to staff checks.",
+   "None of those dogs can be covered by a whole-site tap."
+  ],
+  "cdhub-write/apps-script/Specs.gs": [
+   "List the isolation rooms this tap must never cover, separated by |, or type none."
+  ],
+  "cdhub/admin.js": [
+   "Done: their phone remembers it",
+   "Give it to them, then Set up a phone",
+   "How one tap is stored",
+   "Lost phone / code",
+   "New phone: Set up a phone",
+   "Phone set-up",
+   "Phone set-up QR",
+   "Phones",
+   "Set up a phone",
+   "Staff phone",
+   "That phone is wiped on its next use",
+   "The owner deployment of the save script (it runs as you, only you can open it). Kept on this phone only.",
+   "This phone",
+   "hidden · tap a name or a mark"
+  ],
+  "cdhub/checks/index.html": [
+   "Daily checks are now on Jobs: one card per job, tap to tick it done."
+  ],
+  "cdhub/gaps-import.js": [
+   "not sent yet (kept on this phone)"
+  ],
+  "cdhub/health-check-ui.js": [
+   "The photo could not be kept on this phone; add it again once it is saved.",
+   "Waiting on this phone: it is sent when there is signal."
+  ],
+  "cdhub/import-ui.js": [
+   "(kept on this phone, sent by itself)"
+  ],
+  "cdhub/index.html": [
+   "(keep this page open: the phone could not store it)",
+   "(kept on this phone, sent by itself)",
+   "(kept on this phone, sent by itself), saved",
+   ", and it is too big to keep on this phone, so nothing will be sent later. Try again.",
+   ". Kept on this phone.",
+   ". Nothing is given until someone taps Given.",
+   "Already kept on this phone and sending: nothing new to send.",
+   "Hold the phone a little further back.",
+   "Hold the phone straight on to the display.",
+   "Kept on this phone.",
+   "Kept on this phone:",
+   "Kept on this phone: do not type again.",
+   "Kept on this phone: switched off on the save script",
+   "No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.",
+   "No checks recorded this month. Checks are done on the staff phone, or with Done today on the calendars at the top of this page. Go to the calendars",
+   "Not saved: the phone closed this page while the camera or photo picker was open, so the photo did not arrive. Try Upload and pick the photo, or set the camera to a lower resolution.",
+   "Not sent yet, will retry. Kept on this phone: do not type it again.",
+   "Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.",
+   "Photo waiting to send. It is kept on this phone and sent when there is signal.",
+   "Tap a status to filter, tap All to clear. Collected and deceased are hidden until you tap them.",
+   "Tap present or not here to amend today",
+   "The save address is already on this phone: type your staff code and tap Use these.",
+   "held on this phone, not sent. Press Send now when ready.",
+   "is switched off on the save script: saves are kept on this phone and go when it\\u2019s on",
+   "kept on this phone:",
+   "removed: kept aside on this phone, not sent. Undo"
+  ],
+  "cdhub/jobs-view.js": [
+   "whole-site tap"
+  ],
+  "cdhub/meds-import-ui.js": [
+   "Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\\'s back.",
+   "on this phone (they send when the signal is back)"
+  ],
+  "cdhub/staff/lib/bld-save.js": [
+   "No answer yet. It is kept on this phone and sent again by itself, so do not type it again.",
+   "No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.",
+   "Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.",
+   "Not sent yet: sign in again (or enter your code). It is kept on this phone and goes by itself once you do, so do not type it again.",
+   "Sign in again, then send this again: it is too big to keep on the phone."
+  ],
+  "cdhub/staff/lib/evidence-photo.js": [
+   "This phone cannot use the camera here. Use Choose photo or PDF."
+  ],
+  "cdhub/staff/lib/outbox-line.js": [
+   "Kept on this phone: do not type again.",
+   "removed: kept aside on this phone, not sent."
+  ],
+  "cdhub/staff/lib/scan.js": [
+   "No camera found on this phone.",
+   "This phone cannot use the camera here."
+  ],
+  "cdhub/staff/lib/screens.js": [
+   "Tap Moved for any"
+  ],
+  "cdhub/staff/modules/jobs/module.js": [
+   "Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.",
+   "Kept on this phone",
+   "kept on this phone. They send by themselves."
+  ],
+  "cdhub/staff/modules/jobs/photos.js": [
+   "kept on this phone, sending when there is signal.",
+   "kept on this phone:",
+   "kept on this phone: joined once the owner approves the record."
+  ],
+  "cdhub/staff/modules/moves.js": [
+   "Point your phone camera at a room sign, then at each dog card."
+  ],
+  "cdhub/staff/modules/temperature/module.js": [
+   "This phone cannot use the camera here. Type the numbers."
+  ],
+  "cdhub/staff/shell.js": [
+   "Phone",
+   "Phone lost? Tell the owner.",
+   "Remove my code from this phone",
+   "Set up this phone",
+   "Signed in, but the save address was not found. Open CD Hub once on this phone, then come back.",
+   "That looks like a staff code. This box needs the set-up link first: scan the Phone set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above.",
+   "This phone",
+   "This phone is not set up. Ask the hub owner for the set-up QR and scan it.",
+   "Type your own staff code. You only do this once on this phone."
+  ],
+  "cdhub/staff/vault/vault.js": [
+   "Open this on a phone or computer set up with your code. Set up this device"
+  ],
+  "cdhub/visits.js": [
+   "Phones set up: coming. Only you see this page. Back",
+   "Set up phones"
+  ]
+ },
+ "inhouse": {
+  "cdhub-write/apps-script/Admin.gs": [
+   "BLD-backups",
+   "Time zone not set (BLD-locale has no time_zone in force; using the script setting"
+  ],
+  "cdhub-write/apps-script/ApprovePage.html": [
+   "Adds every code that is not yet in BLD-code_register (names, roles and dates only). Safe to press again."
+  ],
+  "cdhub-write/apps-script/Delegate.gs": [
+   "CD Hub,"
+  ],
+  "cdhub-write/apps-script/Dogcard.gs": [
+   "BLD-weight.csv has no corrects_id column, so the correction was not saved. Add the column and try again.",
+   "CD Hub",
+   "CD Hub,"
+  ],
+  "cdhub-write/apps-script/Files.gs": [
+   "CD Hub,"
+  ],
+  "cdhub-write/apps-script/Inspect.gs": [
+   "A link that opens later needs the from_at and to_at columns in BLD-inspect_link. Ask STAFF to add them.",
+   "Limiting the days needs the as_of_from and as_of_to columns in BLD-inspect_link. Ask STAFF to add them."
+  ],
+  "cdhub-write/apps-script/Links.gs": [
+   "CD Hub,"
+  ],
+  "cdhub-write/apps-script/Visit.gs": [
+   "CD Hub,",
+   "does not have the visit columns yet, so nothing was saved. Ask STAFF to add them."
+  ],
+  "cdhub/admin.js": [
+   "From BLD-field_visibility, today. Add and change: set in the save script, not rows yet (coming)."
+  ],
+  "cdhub/docs-view.js": [
+   "No document types are set up yet (BLD-doc_type), so a document cannot be added here."
+  ],
+  "cdhub/history-archive.html": [
+   "Back to CD Hub",
+   "CD Hub",
+   "Temperature archive · CD Hub"
+  ],
+  "cdhub/history.html": [
+   "Back to CD Hub",
+   "CD Hub",
+   "Temperatures · CD Hub"
+  ],
+  "cdhub/index.html": [
+   "CD Hub",
+   "CD Hub Settings, Menu",
+   "CD Hub, Add photo",
+   "CD Hub, Add photos",
+   "CD Hub, Compliance"
+  ],
+  "cdhub/staff/modules/moves.js": [
+   "This move has not been saved. The owner can make it from CD Hub."
+  ],
+  "cdhub/staff/shell.js": [
+   "Signed in with your Google account, the same as CD Hub. Signing out of CD Hub signs out here too.",
+   "Signed in, but the save address was not found. Open CD Hub once on this phone, then come back.",
+   "That looks like a staff code. This box needs the set-up link first: scan the Phone set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above."
+  ]
+ }
+}

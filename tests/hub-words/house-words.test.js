@@ -6,7 +6,7 @@
 //             save script the staff words.
 //   device  - phone, mobile, laptop, tap, swipe. Say "device" and "select". (Not "tablet": here that is a dose form.)
 //   inhouse - CD Hub, a BLD- file name in a message, a helper session name in capitals. Say "the owner app", "the <name> table".
-// Texts that stay for now are listed in house-words.json, one section per class. The list only shrinks: a listed text that is
+// Texts that stay for now are listed in known.json, one section per class. The list only shrinks: a listed text that is
 // no longer in the code fails too, so each fix removes its entry.
 // Not read: print files (the Steward's), tests, vendor files, comments, regex literals.
 // Not counted, as they are not screen text: a selector or data attribute, a single lower-case key or a key list, a value given
@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const KNOWN = path.join(__dirname, 'house-words.json');
+const KNOWN = path.join(__dirname, 'known.json');
 const PRINT = /^cdhub\/(yearly-print\.js|meds-pdf\.js|meds-register\.js|temps-report\.js|checks-register\.js|meds-print\.html|staff\/print\/)/;   // the Steward's
 const CLASSES = {
   species: {
@@ -126,7 +126,7 @@ function scan() {
 }
 const count = (byFile) => Object.values(byFile).reduce((a, l) => a + l.length, 0);
 
-test('no new house word on screen: species words come from spW/spMany/BLDSave.w, devices are "device", no in-house names; the rest is in house-words.json', (t) => {
+test('no new house word on screen: species words come from spW/spMany/BLDSave.w, devices are "device", no in-house names; the rest is in known.json', (t) => {
   const now = scan();
   if (process.env.UPDATE) { fs.writeFileSync(KNOWN, JSON.stringify(now, null, 1) + '\n'); return; }
   const known = JSON.parse(fs.readFileSync(KNOWN, 'utf8'));
@@ -148,7 +148,7 @@ test('the house-words list only shrinks: a listed text that is no longer in the 
     const have = new Set(((now[k] || {})[f]) || []);
     known[k][f].forEach((s) => { if (!have.has(s)) gone.push(k + ' in ' + f + ': ' + JSON.stringify(s.slice(0, 120))); });
   }));
-  assert.deepStrictEqual(gone, [], 'These are fixed: remove them from tests/hub-words/house-words.json (UPDATE=1 does it).');
+  assert.deepStrictEqual(gone, [], 'These are fixed: remove them from tests/hub-words/known.json (UPDATE=1 does it).');
 });
 
 test('the scanner finds quoted text and skips comments and regex literals', () => {
