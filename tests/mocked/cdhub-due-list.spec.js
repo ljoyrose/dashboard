@@ -81,6 +81,7 @@ hubTest('Compliance > Jobs: Print due list (This week) prints the A4 sheet with 
   const rep = page.locator('#dlReport');
   await hubExpect(rep.locator('h2')).toContainText('Due list · week of');
   await hubExpect(rep.locator('[data-dl-job="weight_condition"] th').nth(3)).toHaveText('kg');
+  await hubExpect(rep.locator('[data-dl-job="weight_condition"] th').nth(1)).toHaveText('Dog');   // from the species words (dog kennel): as before
   await hubExpect(rep.locator('[data-dl-job="microchip_check"] th').nth(3)).toHaveText('Chip read OK?');
   await hubExpect(rep.locator('[data-dl-job="weight_condition"] tbody tr').first()).toContainText('Never recorded');
   await hubExpect(rep.locator('th.dl-who').first()).toHaveText('Initials');
