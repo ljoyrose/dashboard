@@ -9,14 +9,14 @@
  *   - A change applies to the next save; a phone already open needs a reload to show it.
  */
 var SWITCH_LABELS_ = {
-  area_reading: 'Room temperatures', guest_reading: 'Temperatures: visitor readings', sensor_reading: 'Temperatures: sensor readings',
+  area_reading: 'Rooms: temperatures', guest_reading: 'Temperatures: visitor readings', sensor_reading: 'Temperatures: sensor readings',
   thermometer: 'Temperatures: thermometers', requirement: 'Checks: requirements', area_link: 'Rooms: linked rooms',
   check_type: 'Checks: check types', check_field: 'Checks: extra questions', check_value: 'Checks: extra answers',
   check_log: 'Checks: ticking a check', check_setting: 'Checks: settings',
   dispense: 'Medicines: doses given', med_course: 'Medicines: courses', prescription: 'Medicines: prescriptions', med_batch: 'Medicines: batches',
   diet: 'Feeding: diets', feed_products: 'Feeding: foods', feeding_plans: 'Feeding: plans', feeding_plan_lines: 'Feeding: plan lines',
-  score_scheme: 'Breed Better: scoring scheme', score_band: 'Breed Better: score bands', score_criterion: 'Breed Better: criteria',
-  score_point: 'Breed Better: points', score_assessment: 'Breed Better: saving scores', fit_to_breed: 'Breed Better: fit to breed',
+  score_scheme: '{Product}: scoring scheme', score_band: '{Product}: score bands', score_criterion: '{Product}: criteria',
+  score_point: '{Product}: points', score_assessment: '{Product}: saving scores', fit_to_breed: '{Product}: fit to breed',
   field_visibility: 'Who sees what', subject_status: '{Many}: status', subject_owner: '{Many}: owners',
   readings: 'Items: readings', items: 'Items', item_kinds: 'Items: kinds',
   occupancy: 'Rooms: moving in', occupancy_out: 'Rooms: moving out', area_access: 'Rooms: access',
@@ -47,11 +47,13 @@ function switchWords_() {
   var n = String((w && w.n) || '').trim();
   return { One: cap(n || 'record'), Many: String((w && w.p) || '').trim() ? cap(w.p) : (n ? cap(n) + 's' : 'Records') };
 }
+/** The scoring product's name (8 Dec 2026, owner: "Breed Better" is now "Breed 7"), from the one shared constant. */
+function switchProduct_() { return (typeof BLD !== 'undefined' && BLD.PRODUCT_SCORES_NAME) || 'Breed 7'; }
 function switchLabel_(key, words) {
   var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length);
   if (Object.prototype.hasOwnProperty.call(SWITCH_LABELS_, k)) {
     var w = words || switchWords_();
-    return SWITCH_LABELS_[k].replace(/\{(One|Many)\}/g, function (x, t) { return w[t]; });
+    return SWITCH_LABELS_[k].replace(/\{(One|Many|Product)\}/g, function (x, t) { return t === 'Product' ? switchProduct_() : w[t]; });
   }
   var w = k.replace(/_/g, ' ');
   return w.charAt(0).toUpperCase() + w.slice(1);

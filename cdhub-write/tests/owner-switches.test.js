@@ -45,11 +45,12 @@ test('the owner sees only the feature switches, each on or off, and no other set
   assert.ok(text.indexOf('TABLE_ON_unknown_thing') < 0, 'a switch the code does not read is not listed');
 });
 
-test('every switch has a plain label, and the Breed Better scheme reads as the owner asked', () => {
+test('every switch has a plain label, and the scoring scheme reads as the owner asked (Breed 7)', () => {
   const env = envS();
   const keys = env.ctx.switchKeys_().map((k) => k.slice('TABLE_ON_'.length));
   keys.forEach((k) => assert.ok(Object.prototype.hasOwnProperty.call(env.ctx.SWITCH_LABELS_, k), 'label for ' + k));
-  assert.equal(env.ctx.switchLabel_('TABLE_ON_score_scheme'), 'Breed Better: scoring scheme');
+  assert.equal(env.ctx.switchLabel_('TABLE_ON_score_scheme'), 'Breed 7: scoring scheme');
+  assert.ok(!/Breed Better/.test(JSON.stringify(env.ctx.switchList_())), 'the old name is gone');
 });
 
 test('anyone but the owner\'s Google account is refused, to list or to change', () => {
@@ -95,7 +96,7 @@ test('a change writes one change-log line and applies to the next save', () => {
   assert.equal(save(env, req(env, {})).ok, true, 'on: a reading saves');
   const r = env.ctx.ui_switchSet('TABLE_ON_area_reading', false);
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual(JSON.parse(JSON.stringify(r.result)), { key: 'TABLE_ON_area_reading', label: 'Room temperatures', on: false, changed: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(r.result)), { key: 'TABLE_ON_area_reading', label: 'Rooms: temperatures', on: false, changed: true });
   assert.equal(env.props.TABLE_ON_area_reading, 'false');
   const a = audit(env);
   assert.equal(a.length, 1);

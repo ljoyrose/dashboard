@@ -6,9 +6,9 @@ const { test, expect } = require('../support/test');
 
 const HTML = fs.readFileSync(path.resolve(__dirname, '..', '..', 'cdhub-write', 'apps-script', 'ApprovePage.html'), 'utf8');
 const LIST = [
-  { key: 'TABLE_ON_score_scheme', label: 'Breed Better: scoring scheme', on: false },
+  { key: 'TABLE_ON_score_scheme', label: 'Breed 7: scoring scheme', on: false },
   { key: 'TABLE_ON_check_log', label: 'Checks: ticking a check', on: true },
-  { key: 'TABLE_ON_area_reading', label: 'Room temperatures', on: true }
+  { key: 'TABLE_ON_area_reading', label: 'Rooms: temperatures', on: true }
 ];
 
 /** The owner page with a pretend script: each call answers after `delay` ms; `fail` makes ui_switchSet refuse. */
@@ -49,7 +49,7 @@ test('the switches section opens from its link and lists each feature by its pla
   await expect(page.locator('#sw-msg')).toHaveText('2 of 3 on.');
   await expect(page.locator('#sw-list .sw')).toHaveCount(3);
   const r = row(page, 'TABLE_ON_score_scheme');
-  await expect(r.locator('b')).toHaveText('Breed Better: scoring scheme');
+  await expect(r.locator('b')).toHaveText('Breed 7: scoring scheme');
   await expect(r.locator('small')).toHaveText('TABLE_ON_score_scheme');
   await expect(r.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   await expect(row(page, 'TABLE_ON_check_log').getByRole('switch')).toHaveText('\u2713 On');   // on and off differ by more than colour
