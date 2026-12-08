@@ -52,6 +52,15 @@ test('the switches section opens from its link and lists each feature by its pla
   await expect(r.locator('b')).toHaveText('Breed Better: scoring scheme');
   await expect(r.locator('small')).toHaveText('TABLE_ON_score_scheme');
   await expect(r.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(row(page, 'TABLE_ON_check_log').getByRole('switch')).toHaveText('\u2713 On');   // on and off differ by more than colour
+  // no bright solid buttons (the owner, 8 Dec 2026): the switches and Show features are paper or the pale tint, never a solid fill
+  for (const sel of ['#sw-show', '#sw-list [role=switch]']) {
+    for (const bg of await page.locator(sel).evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor))) {
+      const n = bg.match(/[\d.]+/g).map(Number), k = /^color\(srgb/.test(bg) ? 255 : 1;   // rgb(...) or color(srgb 0-1 ...)
+      const [r1, g1, b1] = n.slice(0, 3).map((x) => x * k);
+      expect(Math.min(r1, g1, b1), sel + ' ' + bg).toBeGreaterThan(200);
+    }
+  }
   await page.locator('#sw-find').fill('breed');
   await expect(page.locator('#sw-list .sw:visible')).toHaveCount(1);
 });
