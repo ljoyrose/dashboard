@@ -1,5 +1,5 @@
-// Owner 8 Dec 2026 (phone screenshot of staff "Where is everyone?"): it looked unlike every other staff screen: green note
-// text, big bright red Moved buttons that turned solid after a tap, cards three house gaps apart, and the "All the rest"
+// Owner 8 Dec 2026 (screenshot of staff "Where is everyone?"): it looked unlike every other staff screen: green note
+// text, big bright red Moved buttons that turned solid after a select, cards three house gaps apart, and the "All the rest"
 // bar covering the last card. It now wears the house look. Pretend rooms and dogs; fake code and save address only.
 const { test, expect } = require('../support/test');
 
@@ -15,7 +15,7 @@ const T = {
   subject_status: [], litter: [], check_type: [], check_log: [], qr_tag: []
 };
 
-test('staff Where at 412px: house cards 12 apart and 12 inside, Moved 12 above and below, house buttons, no solid after a tap, the All the rest bar is solid and clips no card at the end @regression @live', async ({ page }) => {
+test('staff Where at 412px: house cards 12 apart and 12 inside, Moved 12 above and below, house buttons, no solid after a select, the All the rest bar is solid and clips no card at the end @regression @live', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await page.route(SCRIPT, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'occupancy', on: true, mode: 'direct' }], version: 'test' } });
@@ -57,7 +57,7 @@ test('staff Where at 412px: house cards 12 apart and 12 inside, Moved 12 above a
   const end = await page.evaluate(() => { const cs = [...document.querySelectorAll('.bs-card.bs-dog')], bar = document.querySelector('.bs-sticky');
     return Math.round(bar.getBoundingClientRect().top - cs[cs.length - 1].getBoundingClientRect().bottom); });
   expect(end, 'at the end of the list the bar sits under the last card, not over it').toBeGreaterThanOrEqual(g.gap);
-  // a tap leaves no solid fill behind (phones keep :hover after a tap)
+  // a select leaves no solid fill behind (touch screens keep :hover after a press)
   const moved = cards.first().locator('.bs-no');
   await moved.click();
   await page.mouse.move(0, 0);
