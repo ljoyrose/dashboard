@@ -1061,6 +1061,8 @@ for (const width of [390, 1280]) {
     await page.locator('.cards > .job-earlier-all').click();
     const row = page.locator('.job-paper').filter({ has: page.getByRole('button', { name: 'Show' }) });
     await expect(row).toBeVisible();
+    const back = await page.locator('.cards > .back').evaluate((b) => b.getBoundingClientRect().left - b.parentElement.getBoundingClientRect().left);
+    expect(back, '"All jobs" starts at the left edge').toBeLessThan(1);
     const p = await row.evaluate((el) => [...el.children].map((c) => {
       const b = c.getBoundingClientRect();
       return { tag: c.tagName, l: b.left, r: b.right, t: b.top, h: Math.round(b.height), w: b.width, fits: c.tagName !== 'BUTTON' || c.scrollWidth <= c.clientWidth };

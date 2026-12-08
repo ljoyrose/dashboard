@@ -14,7 +14,7 @@ h1,h2{font-size:var(--fs-head);line-height:1.3;margin:0 0 4px}
 h3{font-size:var(--fs-head);margin:24px 0 var(--house-head-gap)}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px}
 .as-of{color:var(--muted);font-size:var(--fs-small,14px)}
-.cards,.due-site{display:grid;gap:var(--house-gap)}
+.cards,.due-site{display:grid;gap:var(--house-gap)}.cards>.back{justify-self:start}
 .card{display:block;width:100%;text-align:left;color:inherit;text-decoration:none;box-shadow:var(--shadow)}
 .card.go{border-left:3px solid var(--slot,var(--line))}
 .card.go:nth-child(4n+1){--slot:var(--ljr-5-text)}.card.go:nth-child(4n+2){--slot:var(--ljr-6-text)}.card.go:nth-child(4n+3){--slot:var(--ljr-7-text)}.card.go:nth-child(4n){--slot:var(--ljr-8-text)}
