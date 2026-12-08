@@ -637,6 +637,8 @@
        not be reached, or saving or the list was switched off was answered "off" and not kept, though the same answer
        from the script is kept). Such a tap is now kept on this phone and sent by itself later. Not kept: a list that is
        only a proposal, and a phone with no save address set up ("Nothing you type here is kept" stays true there). */
+    var QUEUED_MSG = 'Sent. It is in the approvals queue until the owner approves it; then it joins the records.';
+    function invalid(v) { return { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; }
     var OFF_KEPT_MSG = 'Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.';
     function keepWhileOff(tableKey) {
       if (!scriptUrl) return false;
@@ -659,7 +661,7 @@
       if (!b.canSave && !keepWhileOff(tableKey)) return Promise.resolve({ ok: false, code: 'SAVE_OFF', message: b.text });
       var signedIn = hasAuth();
       var v = validate(tableKey, fields);
-      if (!v.ok) return Promise.resolve({ ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors });
+      if (!v.ok) return Promise.resolve(invalid(v));
       var action = o.action === 'correct' || o.action === 'add_site' || o.action === 'add_session' ? o.action : 'add';
       var body = {
         v: 1, request_id: o.requestId || newRequestId(), code: getCode(), table: tableKey, action: action, fields: fields
@@ -690,7 +692,7 @@
           dropCache(tableKey);   // the kept copy of this list is out of date now
           res.requestId = body.request_id;
           res.message = res.status === 'queued'
-            ? 'Sent. It is in the approvals queue until the owner approves it; then it joins the records.'
+            ? QUEUED_MSG
             : 'Saved.';
           return res;
         }
@@ -721,7 +723,7 @@
         list.forEach(function (x, i) {
           if (x) x.fields = plainPersonFields(x.fields);
           var v = validate(tableKey, (x && x.fields) || {});
-          if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
+          if (!v.ok) { out[i] = invalid(v); return; }
           var body = { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: x.action || 'add', fields: x.fields };
           out[i] = keepEntry(body) ? { ok: false, code: 'SAVE_OFF', kept: true, requestId: body.request_id, message: OFF_KEPT_MSG } : { ok: false, code: 'SAVE_OFF', message: b.text };
         });
@@ -733,7 +735,7 @@
       list.forEach(function (x, i) {
         if (x) x.fields = plainPersonFields(x.fields);
         var v = validate(tableKey, (x && x.fields) || {});
-        if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
+        if (!v.ok) { out[i] = invalid(v); return; }
         go.push({ i: i, body: { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: x.action || 'add', fields: x.fields } });
       });
       if (!go.length) return Promise.resolve(out);
@@ -765,7 +767,7 @@
           if (one && one.ok) {
             anyOk = true;
             var res = Object.assign({}, one.result || {}); res.ok = true; res.requestId = id;
-            res.message = res.status === 'queued' ? 'Sent. It is in the approvals queue until the owner approves it; then it joins the records.' : 'Saved.';
+            res.message = res.status === 'queued' ? QUEUED_MSG : 'Saved.';
             out[g.i] = res;
           } else out[g.i] = { ok: false, code: (one && one.code) || 'UNEXPECTED', kept: !!(one && one.kept), signIn: !!(one && one.signIn), message: (one && one.message) || 'Something went wrong.', fields: one && one.fields, requestId: id };
         });

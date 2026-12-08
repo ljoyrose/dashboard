@@ -1153,6 +1153,26 @@ test('Earlier, several days: Done all sends the rows 25 to a request (124 rows: 
   await expect(page.locator('.job-row .done-line.good')).toHaveCount(124);
 });
 
+test('Earlier, several days: Done all for a per-dog whole-site job sends each row as add_site in the list, each with its own dog in dog_ids @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('walk');
+  await page.getByLabel('First day').fill(day(1));
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(4);   // 2 dogs x yesterday and today
+  await page.getByRole('button', { name: 'Done all: 4' }).click();
+  await expect(page.locator('.job-row .done-line.good')).toHaveCount(4);
+  expect(sent.map((b) => b.action)).toEqual(['add_many']);
+  const items = sent[0].items;
+  items.forEach((x) => expect(x).toMatchObject({ action: 'add_site', table: 'check_log', fields: { check_type_id: 'cty-walk', how_recorded: 'bulk' } }));
+  expect(items.map((x) => x.fields.dog_ids)).toEqual(['dog-1', 'dog-2', 'dog-1', 'dog-2']);
+  expect(items.map((x) => london(new Date(x.fields.happened_at)))).toEqual([day(1), day(1), day(0), day(0)]);
+});
+
 /* 8 Dec 2026: Earlier, several days lives in jobs/earlier.js, fetched on the first press only, so the Jobs page loads no more
    than before. If it cannot load (no signal), the page says so, offers Try again, and the list is still there. */
 test('Earlier, several days: earlier.js is not fetched until pressed; a failed load says so and Try again opens it @regression', async ({ page }) => {
