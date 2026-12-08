@@ -1,12 +1,21 @@
-// Same space above and below every button row (the owner, 8 Dec 2026; tokens.css section C): on every owner tab, at a 412px phone and a 1280px desk, a button or button row inside a card has the same space over it as under it (1px
-// leeway). Screen only; print and QR are not read. Pretend Google and Drive; every row is invented.
+// Buttons on the owner page (the owner, 8 Dec 2026: "buttons touching then overlapping then being far apart"; tokens.css section C):
+// on every owner tab at a 412px phone and a 1280px desk, and every dog card section open on its own, no two buttons touch (4px at
+// least), one row has one gap beside and between its lines, no button crosses anything, a button row is never more than
+// --house-gap + --house-pad from its neighbours, and it has the same space above as below (1px leeway; tests/support/button-gaps.js).
+// Screen only; print and QR are not read. Pretend Google and Drive; every row is invented.
 const base = require('../support/test');
 const { HUBS, go } = require('../support/hubs');
-const { buttonGaps } = require('../support/button-gaps');
+const { buttonGaps, buttonClash } = require('../support/button-gaps');
 const { expect } = base;
 const RUN = '(' + buttonGaps.toString() + ')';
+const CLASH = '(function (sel) { const buttonGaps = ' + buttonGaps.toString() + '; return (' + buttonClash.toString() + ')(sel); })';
+// every button problem on the page now, as lines
+const read = async (page, where) => [
+  ...(await page.evaluate(RUN + '("#main")')).map((g) => `${where}: even: ${g.what}: ${g.above}px above, ${g.below}px below`),
+  ...(await page.evaluate(CLASH + '("#main")')).map((g) => `${where}: ${g.rule}: ${g.what}: ${g.got}`),
+];
 
-base.test('owner page: every button row has the same space above and below, every tab at 412px and 1280px @regression @live', async ({ page }) => {
+base.test('owner page: buttons never touch or overlap, sit one gap apart, and have the same space above and below, every tab at 412px and 1280px @regression @live', async ({ page }) => {
   base.test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await HUBS.cdhub.open(page);
@@ -21,11 +30,16 @@ base.test('owner page: every button row has the same space above and below, ever
         await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
         await page.waitForLoadState('networkidle').catch(() => {});
         await page.waitForTimeout(250);
-        // read twice, 300ms apart: a row still being drawn on a busy machine is not a fault; one that stays is
-        const once = (await page.evaluate(RUN + '("#main")')).map((g) => `${width} #/${v}: ${g.what}: ${g.above}px above, ${g.below}px below`);
-        await page.waitForTimeout(300);
-        const again = (await page.evaluate(RUN + '("#main")')).map((g) => `${width} #/${v}: ${g.what}: ${g.above}px above, ${g.below}px below`);
-        bad.push(...again.filter((x) => once.includes(x)));
+        // the dog card opens one section at a time, so each is read open on its own
+        const n = v === 'dogs' ? await page.locator('#main details.dcs').count() : 0;
+        for (let i = -1; i < n; i++) {
+          if (i >= 0) { await page.evaluate((k) => document.querySelectorAll('#main details.dcs').forEach((d, j) => { d.open = j === k; }), i); await page.waitForTimeout(120); }
+          const where = `${width} #/${v}` + (i >= 0 ? ` section ${i + 1}` : '');
+          // read twice, 300ms apart: a row still being drawn on a busy machine is not a fault; one that stays is
+          const once = await read(page, where);
+          await page.waitForTimeout(300);
+          bad.push(...(await read(page, where)).filter((x) => once.includes(x)));
+        }
       }
     });
   }
