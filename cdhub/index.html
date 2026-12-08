@@ -988,7 +988,7 @@ var LAZY={
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items','dl'],imports:['imp']};   /* the dog card shows the Breed Better section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items','dl'],imports:['imp']};   /* the dog card shows the BB section and the household line */
 var LAZY_ERR='';
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
@@ -1064,7 +1064,7 @@ function docMay(){ var w=ruleText('link_kind.document.who_may'); return w===null
 /* the owner's file rules: file.types (pipes of types) and file.max_bytes; the save script checks them too */
 function fileRules(){ var ty=ruleText('file.types'), mb=parseInt(ruleText('file.max_bytes')||'',10);
  return {types:ty?ty.split('|').map(function(x){ return x.trim().toLowerCase(); }).filter(Boolean):null, maxBytes:mb>0?mb:0}; }
-/* every proof offer on this page (Round, Jobs, vaccination, medicine, Compliance, Breed Better ...) follows the same two rows */
+/* every proof offer on this page (Round, Jobs, vaccination, medicine, Compliance, BB ...) follows the same two rows */
 if(window.BLDEvidencePhoto&&BLDEvidencePhoto.useRules) BLDEvidencePhoto.useRules(fileRules);
 /* Add a document: the chosen type opens the shared offer (Take photo / Choose photo or PDF / Skip); the file joins the dog
    with the role "document" and the type in the link's source, doc_type:<code> (BLDDocsView). It lists after the next refresh. */
@@ -1681,7 +1681,7 @@ function build(){
   Object.keys(DSP).forEach(function(k){ DSP[k].sort(byDateDesc); });
   CD.dispense=DSP;
 
-  /* codes match without case, as in Breed Better (dna-panel.js) */
+  /* codes match without case, as in BB (dna-panel.js) */
   CD.markers={}; (T['BLD-dna_marker.csv']||[]).forEach(function(r){ if(r.code) CD.markers[String(r.code).trim().toLowerCase()]=r; });
   var DNA={}; (T['BLD-dna_result.csv']||[]).forEach(function(r){
     (DNA[r.subject_id]=DNA[r.subject_id]||[]).push({code:r.marker_code,genotype:r.genotype,
@@ -4067,7 +4067,7 @@ function cardPhotoId(d,ph){
    as before. Sorting never changes; only the label is hidden. */
 var PHOTO_DATES_ME='photos.show_dates.owner', PHOTO_DATES_ALL='photos.show_dates';
 function photoDatesOn(iso){ var r=breedRule(PHOTO_DATES_ME,iso)||breedRule(PHOTO_DATES_ALL,iso); return !r||String(r.value)!=='0'; }
-/* The Photos list itself is staff/lib/gallery.js (BLDGallery), shared with Breed Better; this is the hub's adapter */
+/* The Photos list itself is staff/lib/gallery.js (BLDGallery), shared with BB; this is the hub's adapter */
 function galA(dates){ return {esc:esc,photoId:dogPhotoId,dateText:dmyShort,fileName:fileShown,msgHtml:saveHtml,dates:dates}; }
 function galleryItem(f,mainId,dates,ended,lite){ return BLDGallery.item(f,mainId,dates,ended,lite,galA(dates)); }
 /* a file's name as shown: no machine tag, no ending (the owner 4 Dec 2026); the Drive file is never renamed */
@@ -4185,7 +4185,7 @@ async function pgSave(gid,box){
 /* 1 Dec 2026 (the owner: a dog with a main photo and no gallery had no Photos section, so neither the main photo nor the
    place to add more could be found): on a dog card the main photo is listed in Photos too, marked Main. */
 function galWithMain(ph){ return BLDGallery.withMain(ph); }
-/* keep: the gallery stays with no photos, so Take and Choose are there (Breed Better's animal view) */
+/* keep: the gallery stays with no photos, so Take and Choose are there (BB's animal view) */
 function galleryHtml(d,ph,table,open,keep){
  var tb=galTable(table), dates=photoDatesOn(todayISO());
  return BLDGallery.html({id:d.id,table:tb},ph,galA(dates),{dog:galIsDog(tb),open:open,keep:keep,msg:GAL_MSG[galKey(d.id,tb)]||''});
@@ -4504,7 +4504,7 @@ function galleryRetile(li,f,mainId,dates,ended,lite){
  else if(fresh) loadGalleryThumb(fresh);
  li.replaceWith(neu); return neu;
 }
-/* the Breed Better animal header shows the same main photo: changed in place after Make main, Remove or a first photo */
+/* the BB animal header shows the same main photo: changed in place after Make main, Remove or a first photo */
 function bbHeadPhotoSync(dog,ph){
  var h=document.querySelector('.bb-dhead[data-bb-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"]'), box=h&&h.querySelector('.bb-dpic'); if(!box) return;
  var id=cardPhotoId(CD._byId[dog]||{id:dog},ph), img=box.querySelector('img.dogphoto');
@@ -9244,18 +9244,18 @@ function bbScoreOn(){
  return on; }
 function bbV(){var u=sinkGet(SINK_URL_KEY);return Object.assign({T:T,today:todayISO(),esc:esc,tableOff:function(k){ return sinkTableOff(k)?sinkOffNote(k):''; },dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },gallery:function(id){ var d=CD._byId&&CD._byId[id]; return d?galleryHtml(d,dogPhotos(d),GAL_DOG,!!GAL_OPEN[galKey(id,GAL_DOG)],true):''; },after:function(){ loadDogPhotos(); recThumbsLoad(); },ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
  canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }},window.BBHOST);}   /* ownerPage: Inspector links (BB More) */
-/* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
+/* BB enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */
 function bbSaved(j){ if(!(j&&j.ok&&j.result&&j.result.status==='saved')) throw new Error(sinkMsg(j||{})); return j.result; }
-/* Breed Better "Save result" (29 Nov 2026): a check whose evidence is the job log is saved as one check_log row; the page's copy gets it too */
+/* BB "Save result" (29 Nov 2026): a check whose evidence is the job log is saved as one check_log row; the page's copy gets it too */
 function bbSaveCheck(f){
  return sinkPost('check_log',f).then(function(j){ var r=bbSaved(j);
   (T['BLD-check_log.csv']=T['BLD-check_log.csv']||[]).push({id:r.id,check_type_id:f.check_type_id,subject_id:f.subject_id,happened_at:f.happened_at,outcome:f.outcome,note:f.note||'',taken_at:r.at||''}); }); }
-/* Breed Better: one row of the vet's Fit to Breed form (owner only, fit_to_breed on the save script); the page's copy gets it too */
+/* BB: one row of the vet's Fit to Breed form (owner only, fit_to_breed on the save script); the page's copy gets it too */
 function bbSaveFtb(f){
  return sinkPost('fit_to_breed',f).then(function(j){ var r=bbSaved(j);
   (T['BLD-fit_to_breed.csv']=T['BLD-fit_to_breed.csv']||[]).push(Object.assign({id:r.id},f)); }); }
-/* Breed Better certificates (29 Nov 2026): the files linked to one record (role certificate or evidence, link still open),
+/* BB certificates (29 Nov 2026): the files linked to one record (role certificate or evidence, link still open),
    newest first, each with a Drive View address; and the add offer (shared helper staff/lib/evidence-photo.js, photo or PDF). */
 /* The certificates kept with a record (links role certificate or evidence). o {subject, date}: when the record itself has none,
    the latest certificate kept with the same dog's Fit to Breed record (a cty-fit_to_breed check or a fit_to_breed row) dated
@@ -9300,9 +9300,9 @@ function bbSaveScore(f){
  return sinkAct('score_save',f).then(function(j){ var r=bbSaved(j);
   (T['BLD-score_assessment.csv']=T['BLD-score_assessment.csv']||[]).push({id:r.id,subject_id:f.subject_id,scheme_id:f.scheme_id,period:f.period,verdict:f.verdict,
    points_earned:f.points_earned,points_available:f.points_available,status:'saved',calculated_at:r.at||'',replaces_id:r.replaces_id||''}); }); }
-/* Breed Better is the owner's: shown only to someone who can read its score files (staff cannot) */
+/* BB is the owner's: shown only to someone who can read its score files (staff cannot) */
 function bbOn(){return (T['BLD-score_scheme.csv']||[]).length>0;}
-PAGES.breed=function(){return BBHubView.page(bbV());}; SECTIONS.push(['breed','Breed Better']);   /* loads on first open (LAZY.bb) */
+PAGES.breed=function(){return BBHubView.page(bbV());}; SECTIONS.push(['breed',BB_NAME]);   /* loads on first open (LAZY.bb) */
 function enqV(){ return { T:T, token:(typeof TOKEN!=='undefined'?TOKEN:''), sinkPost:sinkPost, redraw:function(){ go((location.hash||'#/enquiries/home').replace('#/',''), false); } }; }
 PAGES.enquiries=function(){ return CDEnquiries.page(enqV()); }; SECTIONS.push(['enquiries','Enquiries']);   /* loads on first open (LAZY.enq) */
 /* Admin is the owner's: shown only to a sign-in that can read the permission rows (admin.js) */
@@ -9721,7 +9721,7 @@ function goBody(id,push){
      roundSave(sel.value,{add:el.dataset.sub},m2); }); }); });
  }
  goPush(id,sub,full,push,prevShown,leaveY);
- /* a record page: back to where you came from, or a way to its list when opened cold. Breed Better draws its own. */
+ /* a record page: back to where you came from, or a way to its list when opened cold. BB draws its own. */
  if(sub&&id!=='breed'&&!medGo) main.insertAdjacentHTML('afterbegin','<p class="hbackrow">'+HubNav.back.button({hash:'#/'+id,label:label(id)})+'</p>');
  Array.prototype.forEach.call(document.querySelectorAll('[data-find-in]'),function(b){ findApply(b.getAttribute('data-find-in')); });
  if(window.DashKit&&DashKit.fold&&DashKit.fold.run) DashKit.fold.run();
@@ -9742,7 +9742,7 @@ function goPush(id,sub,full,push,prevShown,leaveY){
   HubNav.back.push('#/'+at,{label:pb&&PAGES[pb]?((HubNav.VIEWS[pb]||{}).label||label(pb)):'',y:leaveY,state:{id:at}});
  }
 }
-/* Add photo on the Breed Better dog page (4 Dec 2026): opens that dog's card with its photo menu (Take / Upload) open. */
+/* Add photo on the BB dog page (4 Dec 2026): opens that dog's card with its photo menu (Take / Upload) open. */
 var DOGPHOTO='';
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-go]'); if(b){ DOGPHOTO=b.getAttribute('data-bb-photo')||''; go(b.dataset.go); focusView(); } });
 document.addEventListener('click',function(e){
