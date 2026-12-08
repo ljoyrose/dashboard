@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The round said "Signed in as the owner", listed device internals above the rooms, and the room limit took three sentences | "The round: no sign-in note, the device line last and short, the room limit in one short line" (tests/mocked/text-round.spec.js) |

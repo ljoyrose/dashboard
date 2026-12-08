@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A correction kept overnight said it was looked up in the records, and Send showed nothing while the sign-in had ended, so it never reached the records | "Send on an old kept correction says why it did not go, never claims a records look-up" (tests/mocked/cdhub-never-lose.spec.js) |

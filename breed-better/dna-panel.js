@@ -5,6 +5,7 @@
  * Works the same in the standalone app, the BLD suite and the CD Hub: it only needs the two tables.
  * Grade-to-colour bands for health results (hips, elbows, patella, eyes ...) come from BLD-grade_band rows, never from code:
  * each row names a test, an answer rule (the calculator's forms: is:, in:, range:, any) and a level (good, watch or poor).
+ * A result whose test is not in the marker list is "Not read", never Clear or Carrier: the lab's words alone are not enough.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -38,7 +39,7 @@
   /** Recessive: 1 copy carries, 2 affects. Any dominant or risk-factor mode: 1 copy is enough. From inheritance_mode. */
   function dominant(m) { return /dominant|risk factor/i.test(t(m && m.inheritance_mode)); }
   function kindOf(m, copies) {
-    if (copies === null || copies === undefined) return 'unknown';
+    if (!m || copies === null || copies === undefined) return 'unknown';   // no marker row: no model to read the copies by
     if (copies === 0) return 'clear';
     if (copies === 2 || dominant(m)) return 'affected';
     return 'carrier';
@@ -47,10 +48,10 @@
   function results(T, id) {
     var M = markers(T);
     return (T['BLD-dna_result.csv'] || []).filter(function (r) { return r.subject_id === id; }).map(function (r) {
-      var m = M[t(r.marker_code).toLowerCase()] || null, c = copiesOf(r), k = kindOf(m, c);
+      var m = M[t(r.marker_code).toLowerCase()] || null, c = m ? copiesOf(r) : null, k = kindOf(m, c);
       return {
         code: t(r.marker_code), name: m ? t(m.name) : '', copies: c, kind: k, genotype: t(r.genotype),
-        meaning: m && c !== null ? t(m['copies_' + c]) : t(r.interpretation), mode: m ? t(m.inheritance_mode) : '',
+        meaning: m && c !== null ? t(m['copies_' + c]) : m ? t(r.interpretation) : '', mode: m ? t(m.inheritance_mode) : '',
         rule: m ? t(m.breeding_rule) : '', source: m ? t(m.source) : '', lab: t(r.lab), on: t(r.tested_on), known: !!m
       };
     }).sort(function (a, b) { return RANK[a.kind] - RANK[b.kind] || a.code.localeCompare(b.code); });
@@ -92,7 +93,7 @@
           + '<span class="bb-tag" style="border-color:var(' + COLOUR[x.kind] + ');color:var(' + TEXT[x.kind] + ')">' + WORD[x.kind] + '</span>'
           + '<span class="bb-why">' + esc([x.genotype, x.meaning].filter(Boolean).join(': '))
           + (x.on ? ' · ' + esc(day(x.on)) : '') + (x.lab ? ' · ' + esc(x.lab) : '')
-          + (x.known ? '' : ' · test not in the marker list') + '</span></div>';
+          + (x.known ? '' : ' · test not set up') + '</span></div>';
       }).join('') + gradesHtml(gr, esc) + '</details>';
   }
 
@@ -146,36 +147,36 @@
     if (!gr.length) return '';
     return '<div class="bb-grades"><span class="bb-strong">Health grades</span>' + gr.map(function (g) {
       return '<div class="bb-line"><span class="bb-l">' + esc(g.test) + '</span>' + chipFor(g.band, g.grade || 'Not read', esc)
-        + '<span class="bb-why">' + (g.on ? esc(day(g.on)) : '') + (g.band ? '' : ' · grade not in the bands') + '</span></div>';
+        + '<span class="bb-why">' + (g.on ? esc(day(g.on)) : '') + (g.band ? '' : ' · grade not set up') + '</span></div>';
     }).join('') + '</div>';
   }
   /** Grade to colour: every banded test with its bands, from the rows. */
   function bandsHtml(T, esc, today) {
     var gs = gradeBands(T, today);
-    return '<div class="card bb-gradebands"><h4 class="bb-h4">Grade to colour</h4><p class="bb-pts">From the grade band rows. Health results are always tested, never by parentage.</p>'
+    return '<div class="card bb-gradebands"><h4 class="bb-h4">Grade to colour</h4><p class="bb-pts">Health results are always tested, never taken from the parents.</p>'
       + (gs.length ? gs.map(function (g) {
         return '<div class="bb-line" data-bb-gtest="' + esc(g.test) + '"><span class="bb-l"><span class="bb-strong">' + esc(g.label) + '</span>' + (g.scale ? ' <span class="bb-pts">' + esc(g.scale) + '</span>' : '') + '</span>'
           + '<span class="bb-gbands">' + g.bands.map(function (b) { return chipFor(b, b.label, esc); }).join('') + '</span>'
-          + (g.source ? '<span class="bb-why">Source: ' + esc(g.source) + '</span>' : '') + '</div>';
+          + '</div>';
       }).join('') : '<p class="mut">No grade bands set up yet.</p>') + '</div>';
   }
 
   /* ---- set-up: a test is a row. Read only here; the fields are shown as the row holds them. ---- */
   var SETUP = [['species_id', 'Species'], ['breeds', 'Breeds'], ['kind', 'Kind'], ['group_label', 'Category'], ['inheritance_mode', 'Inheritance'],
     ['gene', 'Gene or locus'], ['alleles', 'Allele names'], ['at_risk', 'Reduced penetrance (at risk)'], ['generations', 'Generations allowed by parentage'],
-    ['copies_0', 'No copies'], ['copies_1', 'One copy'], ['copies_2', 'Two copies'], ['breeding_rule', 'Breeding rule'], ['source', 'Source of the rule'], ['scored', 'In the score']];
+    ['copies_0', 'No copies'], ['copies_1', 'One copy'], ['copies_2', 'Two copies'], ['breeding_rule', 'Breeding rule'], ['scored', 'In the score']];
   function setupHtml(T, esc) {
     var ms = (T['BLD-dna_marker.csv'] || []).filter(function (m) { return t(m.code); });
-    return '<div class="card bb-setup"><h4 class="bb-h4">Set-up</h4><p class="bb-pts">A test is a row. Read only here: rules are row values with a source.</p>'
+    return '<div class="card bb-setup"><h4 class="bb-h4">Set-up</h4>'
       + (ms.length ? ms.map(function (m) {
         return '<details class="bb-done" data-bb-band="dna-' + esc(t(m.code)) + '"><summary><span class="bb-strong">' + esc(t(m.code)) + '</span>' + (t(m.name) ? ' <span class="bb-pts">' + esc(t(m.name)) + '</span>' : '') + '</summary>'
           + '<dl class="bb-dl">' + SETUP.filter(function (f) { return t(m[f[0]]); }).map(function (f) { return '<dt>' + f[1] + '</dt><dd>' + esc(t(m[f[0]])) + '</dd>'; }).join('') + '</dl></details>';
       }).join('') : '<p class="mut">No DNA tests set up yet.</p>') + '</div>';
   }
   /** The DNA panel screen under More: key, grade-to-colour bands, probability per puppy, set-up. */
-  function screen(T, pick, esc, today) {
-    return '<h3 class="bb-h">DNA panel</h3><p class="bb-pts">Colour is the result; shape is how it is known. DNA is not in the score for the trial dogs.</p>'
-      + key() + bandsHtml(T, esc, today) + '<div class="card">' + calc(T, pick || {}, esc) + '</div>' + setupHtml(T, esc);
+  function screen(T, pick, esc, today, words) {
+    return '<h3 class="bb-h">DNA panel</h3><p class="bb-pts">Colour shows the result. Shape shows how it is known.</p>'
+      + key() + bandsHtml(T, esc, today) + '<div class="card">' + calc(T, pick || {}, esc, words) + '</div>' + setupHtml(T, esc);
   }
 
   /** The key: the three results, read from the drawing alone. */
@@ -197,29 +198,30 @@
       return t(m.code) && mode && !/x[- ]?linked|mitochond|y[- ]?linked/i.test(mode);
     });
   }
-  function calc(T, pick, esc) {
+  function calc(T, pick, esc, words) {
+    var young = (words && words.young) || 'young';   /* the owner's species word, else the neutral one */
     var ms = calcMarkers(T);
     if (!ms.length) return '<p class="mut">No DNA tests set up yet.</p>';
     var m = ms.filter(function (x) { return t(x.code) === pick.code; })[0] || ms[0];
-    var opt = function (who, cur) {
+    var opt = function (key, who, cur) {
       return '<div class="bb-filt" role="group" aria-label="' + who + '">' + [0, 1, 2].map(function (c) {
         var x = { kind: kindOf(m, c), copies: c, mode: t(m.inheritance_mode) };
-        return '<button type="button" class="bb-f" data-bb-calc="' + who.toLowerCase() + ':' + c + '" aria-pressed="' + (cur === c) + '" aria-label="' + who + ': ' + c + ' copies, ' + WORD[x.kind] + '">' + glyph(x, 16) + ' ' + c + '</button>';
+        return '<button type="button" class="bb-f" data-bb-calc="' + key + ':' + c + '" aria-pressed="' + (cur === c) + '" aria-label="' + who + ': ' + c + ' copies, ' + WORD[x.kind] + '">' + glyph(x, 16) + ' ' + c + '</button>';
       }).join('') + '</div>';
     };
     var s = pick.sire === undefined ? 0 : pick.sire, d = pick.dam === undefined ? 0 : pick.dam, p = perPuppy(s, d);
-    return '<h3 class="bb-h">Probability per puppy</h3><p class="bb-pts">Pick a test, then each parent\'s copies. Worked from the test\'s own row.</p>'
+    return '<h3 class="bb-h">' + esc('Chances per ' + young) + '</h3><p class="bb-pts">Pick a test, then each parent\'s copies.</p>'
       + '<label class="bb-lab">Test<select data-bb-calc-test="1">' + ms.map(function (x) {
         return '<option value="' + esc(t(x.code)) + '"' + (x === m ? ' selected' : '') + '>' + esc(t(x.code)) + (t(x.name) ? ', ' + esc(t(x.name)) : '') + '</option>';
       }).join('') + '</select></label>'
-      + '<div class="card"><span class="bb-strong">Sire</span>' + opt('Sire', s) + '<span class="bb-strong">Dam</span>' + opt('Dam', d) + '</div>'
+      + '<div class="card"><span class="bb-strong">Father</span>' + opt('sire', 'Father', s) + '<span class="bb-strong">Mother</span>' + opt('dam', 'Mother', d) + '</div>'
       + '<div class="card bb-calcout">' + [0, 1, 2].map(function (c) {
         var k = kindOf(m, c), pc = Math.round(p[c] * 1000) / 10;
         return '<div class="bb-oc"><span>' + glyph({ kind: k, copies: c, mode: t(m.inheritance_mode) }, 16) + '</span><span>' + esc(t(m['copies_' + c]) || WORD[k]) + '</span>'
           + '<span class="bb-ocbar"><i style="width:' + pc + '%;background:var(' + COLOUR[k] + ')"></i></span><span class="bb-big">' + pc + '%</span></div>';
       }).join('')
       + (t(m.breeding_rule) ? '<p class="bb-why"><span class="bb-strong">Breeding rule:</span> ' + esc(t(m.breeding_rule)) + '</p>' : '')
-      + '<p class="bb-pts">' + esc(t(m.inheritance_mode)) + (t(m.source) ? '. Source: ' + esc(t(m.source)) : '') + '</p></div>';
+      + '<p class="bb-pts">' + esc(t(m.inheritance_mode)) + '</p></div>';
   }
 
   function css() {

@@ -1,12 +1,14 @@
 // Rules by topic (the owner 17 Nov 2026, option A): one foldable card per topic, short rows, source behind the (i), search and
 // "Not set only". Invented rows only.
 const { test, expect } = require('../support/test');
+const { partsFor } = require('../support/lazy');
 
 test('Compliance rules come in topic groups; a group with gaps opens; search and Not set only filter the rows', async ({ page }) => {
   await page.goto('cdhub/');
   await expect(page.locator('#signinbtn')).toBeEnabled();
   await page.locator('#signinbtn').click();
   await expect(page.locator('#nav button[data-go]').first()).toBeVisible();
+  await partsFor(page, 'compliance');   // Compliance's on-demand parts, so the page is drawn at once
   await page.evaluate(() => {
     T['BLD-breeding_rule.csv'] = [
       { id: 'r1', rule_key: 'max_litters_per_dam', value: '6', effective_from: '2010-01-01', source: 'Pretend source' },
@@ -17,7 +19,7 @@ test('Compliance rules come in topic groups; a group with gaps opens; search and
   });
   const card = page.locator('#compRules');
   await expect(card.locator('[data-rule-group="breeding"] tr[data-rule="max_litters_per_dam"]')).toContainText('6');
-  await expect(card.locator('[data-rule-group="space"] tr[data-rule="space.limited.adult.medium.3"]')).toContainText('3 medium dogs, limited access');
+  await expect(card.locator('[data-rule-group="space"] tr[data-rule="space.limited.adult.medium.3"]')).toContainText('3 medium adults, limited access');
   await expect(card.locator('[data-rule-group="records"] tr[data-rule="link_kind.bff"]')).toBeAttached();
   await expect(card.locator('[data-rule-group="breeding"]')).toHaveAttribute('open', '');   // has rules not set
   await expect(card.locator('[data-rule-group="breeding"] summary')).toContainText('not set');
@@ -36,6 +38,7 @@ test('rules B: the owner\'s BLD-rule_group rows set the groups, their order and 
   await expect(page.locator('#signinbtn')).toBeEnabled();
   await page.locator('#signinbtn').click();
   await expect(page.locator('#nav button[data-go]').first()).toBeVisible();
+  await partsFor(page, 'compliance');   // Compliance's on-demand parts, so the page is drawn at once
   await page.evaluate(() => {
     T['BLD-breeding_rule.csv'] = [
       { id: 'r1', rule_key: 'fridge.max_c', value: '5', effective_from: '2026-01-01' },

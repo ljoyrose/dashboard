@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Staff screens repeated their headings in long help lines, named a sensor brand and showed the rooms as-of line above the rooms | "the staff page says what to know or do in short lines, with the rooms as-of line after the rooms" (tests/mocked/text-staff.spec.js) |

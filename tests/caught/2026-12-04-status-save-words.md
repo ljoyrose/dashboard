@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A status save must keep to her own status words, need a reason to end, and refuse staff | node test in cdhub-write/tests/status-save.test.js: only her own status words; an end needs its reason; staff and a switched-off table are refused @regression |

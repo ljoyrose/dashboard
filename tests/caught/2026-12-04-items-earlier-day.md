@@ -1,0 +1,1 @@
+| 4 Dec 2026 | An item test entered for an earlier day was noon UTC and only marked "save anyway" when more than 7 calendar days back, so a day exactly 7 days back could be stopped by the save script | cdhub-write/tests/items-save-contract.test.js |

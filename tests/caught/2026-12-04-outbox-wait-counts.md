@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The outbox line said waiting under a minute for 6 minutes while a send was under way | "the waiting time on the line keeps counting while a send is under way" (tests/mocked/cdhub-never-lose.spec.js) |

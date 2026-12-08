@@ -130,7 +130,7 @@ test.describe('Clickable info: a sample of clicks land on the right filtered lis
     await page.goto('cdhub/#/today');
     await page.locator('#onSiteCard a.mrow[data-golist="adults"]').click();
     await expect(page).toHaveURL(/#\/today(\/adults)?$/);
-    await expect(page.locator('#tpanel h4')).toContainText('Adult dogs here');
+    await expect(page.locator('#tpanel h4')).toContainText('Adults here');
   });
 
   test('Food: Late, Owe GA and Today open their filtered lists; Under £15 profit (now on Review) opens low-profit orders', async ({ page }) => {

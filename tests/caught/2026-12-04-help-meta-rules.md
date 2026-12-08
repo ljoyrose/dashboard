@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Compliance carried internal notes (save script, table rows, rule keys) and an as-of line above its content | "the help and meta rules find a second help line, a long one, an internal word, and a side note above the content" (tests/mocked/text-compliance.spec.js) |

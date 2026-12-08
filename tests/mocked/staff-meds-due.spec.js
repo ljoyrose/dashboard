@@ -3,7 +3,7 @@
 // after the owner's missed time saves as late. Pretend rooms, dogs and courses; fake code and fake save address only.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404/] });
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // the no-signal test cuts sends off on purpose
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -20,7 +20,7 @@ const TABLES = {
   dispense: []
 };
 
-async function setup(page) {
+async function setup(page, net, words) {
   await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));
   const sent = [];
   await page.route(SCRIPT, (route) => {
@@ -31,9 +31,10 @@ async function setup(page) {
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: TABLES[b.table] || [], tables: TABLES } } });
     }
     sent.push(b);
+    if (net && net.down) { b.noSignal = true; return route.abort('internetdisconnected'); }   // no signal: the save never reaches the script
     return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'dsp-' + sent.length } } });
   });
-  await page.addInitScript(([c, u]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKE-CODE-1', SCRIPT]);
+  await page.addInitScript(([c, u, w]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); if (w) localStorage.setItem('bld.words', w); }, ['FAKE-CODE-1', SCRIPT, words ? JSON.stringify(words) : '']);
   return sent;
 }
 
@@ -51,7 +52,7 @@ test('a dog scan shows its course doses due today; Given after the missed time s
   await expect(page.locator('[data-med-slot]')).toHaveCount(1);
 });
 
-test('Not given needs a reason and saves it on the slot @regression', async ({ page }) => {
+test('Not given needs a reason and saves it on the slot @regression @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
@@ -62,4 +63,43 @@ test('Not given needs a reason and saves it on the slot @regression', async ({ p
   await card.getByRole('button', { name: 'Save not given' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog refused' });
+});
+
+test('Not given with species words stored: the reason shows in the words but saves the same value as before @regression', async ({ page }) => {
+  const sent = await setup(page, null, { n: 'Wordx', p: 'wordys' });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
+  await card.getByRole('button', { name: 'Not given' }).click();
+  const why = card.getByLabel('Why not given');
+  await expect(why.locator('option[value="Dog refused"]')).toHaveText('Wordx refused');
+  await expect(why.locator('option[value="Vet said skip"]')).toHaveText('Vet said skip');
+  await why.selectOption({ label: 'Wordx refused' });
+  await card.getByRole('button', { name: 'Save not given' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].fields).toMatchObject({ outcome: 'not_given', outcome_reason: 'Dog refused' });   // the saved value matches the hub's list
+});
+
+test('no signal at Given: the dose is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live', async ({ page }) => {
+  test.setTimeout(120000);   // allows the once-a-minute retry (see the poll below)
+  const net = { down: true };
+  const sent = await setup(page, net);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const cards = page.locator('[data-med-slot]');
+  await expect(cards).toHaveCount(2);
+  await cards.nth(0).getByRole('button', { name: /^Given:/ }).click();
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length)).toBe(1);   // kept on the phone
+  const tries = sent.length, rid = sent[0].request_id || sent[0].requestId;
+  expect(rid, 'the save carries a request id').toBeTruthy();
+  net.down = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length), { timeout: 75000 }).toBe(0);   // a send already under way when the signal returns is tried again within the minute
+  const all = sent.slice(tries);
+  all.forEach((b) => expect(b.request_id || b.requestId).toBe(rid));                          // every try carries the same id
+  const after = all.filter((b) => !b.noSignal);                                               // the tries that reached the script
+  expect(after).toHaveLength(1);
+  expect(after[0]).toMatchObject({ table: 'dispense', action: 'add', fields: { subject_id: 'dog-1', course_id: 'mcr-1', planned_at: '2026-12-01T06:00' } });
+  expect(after[0].request_id || after[0].requestId).toBe(rid);
+  await page.waitForTimeout(500);
+  expect(sent.slice(tries).filter((b) => !b.noSignal)).toHaveLength(1);
 });

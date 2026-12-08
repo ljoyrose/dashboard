@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A job whose evidence is required could be marked done with no photo | "Job evidence: a required job will not save Done without a photo, then saves with one @regression" (tests/mocked/cdhub-job-evidence-photos.spec.js) |

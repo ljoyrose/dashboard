@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better edit result showed the check as the heading and the dog's name small and grey; field labels were raw column names | "the subject rule finds a view with Back whose subject is missing, smaller than another heading, or without its photo" (tests/mocked/detail-head.spec.js) |

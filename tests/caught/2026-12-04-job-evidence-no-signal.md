@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Photos taken for a Done with no signal had nowhere to wait and could be lost | "Job evidence: with no signal the Done and its photos stay on the phone, and the photos join the row once it is sent @regression" (tests/mocked/cdhub-job-evidence-photos.spec.js) |

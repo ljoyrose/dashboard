@@ -18,6 +18,7 @@ const allSpecText = () => specFiles().map(read).join('\n');
 // Slowest shard's last measured run, in minutes. Update it when a shard gets slower: the shard timeout must stay at least 2x.
 // 27 Nov 2026, PR #856 (two lanes, 8 shards): crawl 1/4 13.7, rest 2/4 11.6, the rest 3.7-7.7.
 const SLOWEST_SHARD_MIN = 13.7;
+const DRILL_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID'];   // drill-script.yml: never the deployment or status address
 const GAS_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID', 'GAS_DEPLOYMENT_ID', 'GAS_STATUS_URL', 'GAS_OWNER_DEPLOYMENT_ID'];   // the last is optional
 const SAME_SUITE = /npx playwright test \$\{\{ matrix\.projects \}\} --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.of \}\}/;
 const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
@@ -165,7 +166,9 @@ test.describe('Alarm wiring @ci-guard', () => {
     fs.readdirSync(path.join(REPO, '.github', 'workflows')).forEach((f) => {
       // One exception: the privacy guard reads its denylist from the PRIVACY_DENYLIST secret (it can never live in this public repo).
       // Second: the save-script publish uses exactly its GAS_ secrets (six, plus the optional owner page one), and nothing else.
-      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
+      // Third (4 Dec 2026): the save-drill test copy uses only the Google sign-in and the live id (to refuse it), never the
+      // live deployment or status address.
+      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1])) && !(f === 'drill-script.yml' && DRILL_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
     });
     expect(secrets).toEqual([]);
   });
@@ -200,6 +203,15 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
 
   // 27 Nov 2026: one job ran about 53 of its 60 minutes (#814 was cut off at 60), so the suite runs in shards.
   // Every shard runs the whole mocked+phone command with its own --shard=i/N; one job merges and carries the required name.
+  // 4 Dec 2026: uncapped PR test runs held the account's runners, and the publish gate on main waited up to 49 min to start.
+  test('a pull request test run holds at most 4 runners, while the publish gate on main runs all 8 shards at once @regression', () => {
+    const tests = read('.github/workflows/tests.yml');
+    const shardJob = tests.slice(tests.indexOf('\n  shards:'), tests.indexOf('    steps:', tests.indexOf('\n  shards:')));
+    expect(shardJob).toContain("max-parallel: ${{ github.event_name == 'pull_request' && 4 || 8 }}");
+    const gate = pages().slice(pages().indexOf('\n  gate-shards:'), pages().indexOf('    steps:', pages().indexOf('\n  gate-shards:')));
+    expect(gate).not.toMatch(/max-parallel/);
+  });
+
   test('the suite runs in at least 3 shards (a crawl lane and a rest lane), each with at least 2x its share of time, merged into the one required check', () => {
     const tests = read('.github/workflows/tests.yml');
     // Matrix rows: { lane: rest|crawl, shard: i, of: N, projects: '...' }. Each lane must list shards 1..N with none missing

@@ -85,7 +85,9 @@ test('faster saves: a room the owner adds is accepted on the very next save (the
   assert.equal(r.ok, true, JSON.stringify(r));
 });
 
-test('faster saves: a remembered list is never used past 2 minutes, and a big list is not remembered', () => {
+// 4 Dec 2026 (overseer yes): kept 6 hours like the warm-up (was 2 minutes); a copy is still used only while the file's
+// change time matches, and any write of the script clears it.
+test('faster saves: a remembered list is kept 6 hours under its change time, and a big list is not remembered', () => {
   const env = standardEnv();
   const puts = [];
   const real = env.ctx.CacheService.getScriptCache;
@@ -93,7 +95,7 @@ test('faster saves: a remembered list is never used past 2 minutes, and a big li
   env.ctx.store_readSmall_('BLD-area.csv');
   const small = puts.filter((p) => p[0].indexOf('small:') === 0);
   assert.equal(small.length, 1);
-  assert.ok(small[0][1] <= 120);
+  assert.equal(small[0][1], 21600);
   const a = env.file('BLD-area.csv')[0];
   for (let i = 0; i < 2000; i++) a.content += `area-x${i},${fx.TENANT},X${i},X - a long grouping name for size,1,8,u-m2,yes,a note to make the row longer\r\n`;
   puts.length = 0;

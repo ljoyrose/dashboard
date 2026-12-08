@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A certificate PDF and its link were both saved, but the phone had no answer in time and said the photo was not kept | "Breed Better certificate with no answer in time: sent again with the same request, kept once, never not kept" (tests/mocked/bb-save-result.spec.js) |

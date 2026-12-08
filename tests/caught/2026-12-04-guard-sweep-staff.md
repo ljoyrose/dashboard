@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Staff views carried long help lines, internal names and the rooms as-of line above the rooms | "staff views keep one short help line with no internal words, and side notes after the main content" (tests/mocked/guard-sweep.spec.js) |

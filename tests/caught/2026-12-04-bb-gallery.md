@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The Breed Better animal view had no photos: only the header picture, with no way to see the gallery or add to it there | "the Breed Better animal view shows the dog card Photos below the scores, and Make main changes the header photo in place" (tests/mocked/bb-gallery.spec.js) |

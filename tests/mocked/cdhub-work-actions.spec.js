@@ -84,7 +84,7 @@ plain('Reassign offers the starting list, moves the row and says who it waits on
   const sent = await openWork(page);
   await page.locator('#work-W902 [data-wk-open^="re:"]').click();
   const opts = page.locator('#work-W902 [data-wk-to]');
-  await expect(opts).toHaveText(['Claude', 'Staff']);   // not the current owner
+  await expect(opts).toHaveText(['Staff']);   // not the current owner, never a helper (4 Dec 2026)
   await page.locator('#work-W902 [data-wk-to="Staff"]').click();
   expect(sent[0].fields).toMatchObject({ need_type: 'work.owner.Staff', target_table: 'work', target_id: 'W902', from_date: todayLondon() });
   const row = page.locator('#work-W902');
@@ -178,7 +178,7 @@ named('a row owned by the owner.display_name name waits on you; the page holds n
   await expect(row.locator('xpath=ancestor::div[@data-find-group]//h4')).toContainText('Waiting on you');
   await expect(page.locator('[data-work-sum]')).toContainText('Waiting on you 4');
   await row.locator('[data-wk-open^="re:"]').click();
-  await expect(row.locator('[data-wk-to]')).toHaveText(['Claude', 'Staff']);   // Owner is the same person: not offered
+  await expect(row.locator('[data-wk-to]')).toHaveText(['Staff']);   // Owner is the same person: not offered
   expect(await page.evaluate(() => [CDWork.isOwner('OWNER', [], '2026-11-29'), CDWork.isOwner('Pretend Name', [], '2026-11-29'), CDWork.isOwner('Staff', [], '2026-11-29')])).toEqual([true, false, false]);
   const src = await page.evaluate(() => fetch('work-actions.js').then((r) => r.text()));
   expect(src).not.toMatch(/Pretend Name/);
@@ -190,4 +190,19 @@ plain('Do tab on a wide screen: the Item text with its buttons wraps and is neve
   await expect(cell).toHaveClass(/\btlong\b/);
   await expect(cell).not.toHaveClass(/\btshort\b/);
   expect(await cell.evaluate((td) => td.scrollWidth <= td.clientWidth + 1)).toBe(true);
+});
+
+/* NO HELPER NAME IN THE APP (4 Dec 2026, the owner: no app text may say "Claude"). A work row owned by a helper (not a person)
+   never reads "Waiting on ..."; a helper is never offered in Reassign, even when an owner setting row lists one, in any case. */
+const helperRule = withRows(null, ['r-re,ten-x,work.reassign.to,Owner|CLAUDE|Staff|Helper,2020-01-01,Owner setting,,2020-01-01T00:00:00Z,sc-aaaaaa,,']);
+helperRule('a helper owner is never shown or offered: no Waiting on and no Reassign choice names it @regression', async ({ page }) => {
+  await openWork(page);
+  const row = page.locator('#work-W903');   // owner column: a helper
+  await expect(row).toBeVisible();
+  await expect(row).not.toContainText(/waiting on/i);
+  await page.locator('#work-W902 [data-wk-open^="re:"]').click();
+  await expect(page.locator('#work-W902 [data-wk-to]')).toHaveText(['Staff']);
+  expect(await page.evaluate(() => /claude|helper/i.test(document.querySelector('#main').innerText))).toBe(false);
+  expect(await page.evaluate(() => [CDWork.isHelper('Claude'), CDWork.isHelper(' claude '), CDWork.isHelper('HELPER'), CDWork.isHelper('Staff')])).toEqual([true, true, true, false]);
+  expect(await page.evaluate(() => CDWork.START['work.reassign.to'])).toBe('Owner|Staff');
 });

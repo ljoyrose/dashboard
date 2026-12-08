@@ -86,7 +86,25 @@ test('Due today: Given saves a dose on its slot; Not given needs a reason; progr
   await expect(meds.locator('[data-k="med-due"]')).toHaveCount(0);
 });
 
-test('Amend course sends a new row with corrects_id and why; Stop early sends end_reason and takes the doses off Due today @regression', async ({ page, guard }) => {
+test('Due today: Given late asks the time it was given, then saves the dose as late on its slot with that time @regression @live', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard, RUNNING, GIVEN);
+  const due = meds.locator('[data-k="med-due"] .med-slot');
+  await expect(due).toHaveCount(2);
+  await due.nth(0).getByRole('button', { name: 'Given late' }).click();
+  const f = due.nth(0).locator('form.med-sform');
+  await expect(f.getByRole('button', { name: 'Save given late' })).toBeVisible();
+  expect(st.bodies).toHaveLength(0);                                   // nothing goes until Save
+  await f.locator('input[name=at]').fill('09:05');
+  await f.getByRole('button', { name: 'Save given late' }).click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  expect(st.bodies[0].table).toBe('dispense');
+  expect(st.bodies[0].fields).toMatchObject({ course_id: 'mcr-1', planned_at: '2026-12-01T08:00', outcome: 'late', note: 'Given at 09:05', product: 'Pretend tablet', given_on: '2026-12-01' });
+  await expect(meds.locator('[data-k="med-saved"]')).toContainText('Given late');
+  await expect(meds.locator('[data-k="med-course"] [data-k="med-progress"]')).toContainText('3 of 14 given');
+  await expect(meds.locator('[data-k="med-due"] .med-slot')).toHaveCount(1);   // the 08:00 dose is off Due today
+});
+
+test('Amend course sends a new row with corrects_id and why; Stop early sends end_reason and takes the doses off Due today @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard, RUNNING, GIVEN);
   await meds.getByRole('button', { name: 'Amend course' }).click();
   const f = meds.locator('form.med-cform');

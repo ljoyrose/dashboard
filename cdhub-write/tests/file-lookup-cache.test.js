@@ -84,17 +84,19 @@ test('two files with one name are still refused when the folder is searched', ()
   assert.throws(() => env.ctx.store_findOne_(T), (e) => e.code === 'DUPLICATE_TITLE');
 });
 
-test('the waiting-room-moves pass runs at most once a minute from saves', () => {
+test('the waiting-room-moves pass is skipped for 15 minutes once it found nothing waiting', () => {
   const { req } = require('./harness');
-  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const env = standardEnv({ props: { MODE_area_reading: 'direct', TABLE_ON_occupancy: 'true' } });
+  const got = ttls(env);
   const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
   const a = post(req(env, {}));
   assert.ok(a.ok || a.code, 'first save answered');
-  assert.equal(env.cache['moves:ran'], '1', 'the once-a-minute mark is set by the first save');
+  assert.equal(env.cache['moves:none'], '1', 'the nothing-waits mark is set by the first save');
+  assert.equal(got['moves:none'], 900);
   const pendBefore = env.text ? env.text('BLD-_pending.csv') : '';
   const b = post(req(env, {}));
   assert.ok(b.ok || b.code, 'second save answered');
-  assert.equal(env.text ? env.text('BLD-_pending.csv') : '', pendBefore, 'a save inside the minute leaves the queue alone');
+  assert.equal(env.text ? env.text('BLD-_pending.csv') : '', pendBefore, 'a save inside the 15 minutes leaves the queue alone');
 });
 
 test('a save returns how long its steps took (numbers only), and ?status=1 lists the last saves\' timings', () => {
@@ -226,7 +228,7 @@ test('a file that passed the check is trusted for 10 minutes: the next lookup as
   const env = standardEnv();
   const ttl = ttls(env);
   env.ctx.store_findOne_(T);                              // full check: trusted from now
-  assert.equal(ttl['filetrust:' + T], 600);
+  assert.equal(ttl['filetrust:' + T], 3900);   // 4 Dec 2026, owner: about an hour, matches the hourly warm-up
   let opens = 0;
   const orig = env.ctx.DriveApp.getFileById;
   env.ctx.DriveApp.getFileById = (id) => { opens++; return orig(id); };
@@ -275,4 +277,111 @@ test('the warm-up always runs the full check, even on a trusted file', () => {
   const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
   assert.ok(st.sheetWarnings.some((x) => x.file === A), 'the warm-up saw it: ' + JSON.stringify(st.sheetWarnings));
   assert.equal(env.ctx.FIND_FULL_CHECK_, false, 'and switched the full check off again');
+});
+
+// 4 Dec 2026 (live: the hourly warm-up re-read 18 of 30 lists because each save wrote a lookup list's copy back with a
+// 2-minute life). A save keeps a lookup list's copy as long as the warm-up does; the check settings keep their 10 minutes.
+test('a save keeps a lookup list copy for 6 hours like the warm-up, and the check settings copy for 6 hours too @regression', () => {
+  const { req } = require('./harness');
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const ttl = ttls(env);
+  const r = JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(req(env, {})) } }).getContent());
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const small = Object.keys(ttl).filter((k) => k.indexOf('small:') === 0);
+  assert.ok(small.length > 0, 'a lookup list copy was kept: ' + JSON.stringify(ttl));
+  small.forEach((k) => assert.equal(ttl[k], 21600, k));
+  // 6 Dec 2026: the check settings copy is kept 6 hours too (it is trusted without Drive for 10 minutes only)
+  Object.keys(ttl).forEach((k) => { delete ttl[k]; });
+  env.addFile('BLD-check_setting.csv', 'id,tenant_id,type_key\r\n');
+  env.ctx.store_readSetting_('BLD-check_setting.csv', false);
+  const setKeys = Object.keys(ttl).filter((k) => k.indexOf('small:') === 0);
+  assert.equal(setKeys.length, 1, JSON.stringify(ttl));
+  assert.equal(ttl[setKeys[0]], 21600);
+});
+
+test('a removed row clears the remembered lookup sets and the whole-records copy of its table, as a write does @regression', () => {
+  const env = standardEnv();
+  const T2 = 'BLD-area_reading.csv';
+  const id = env.ctx.store_findOne_(T2).getId();
+  const rd = env.ctx.store_read_(T2, true);
+  ['store_deleteRow_', 'store_removeRow_'].forEach((fn) => {
+    env.cache['lkgen:' + T2] = 'old'; env.cache['small:' + id] = '{"at":"x"}';
+    try { env.ctx[fn](T2, rd.header, rd.records.length, rd); } catch (e) { /* out of range: nothing removed, the copies still go */ }
+    assert.notEqual(env.cache['lkgen:' + T2], 'old', fn + ' bumps the lookup generation');
+    assert.equal('small:' + id in env.cache, false, fn + ' drops the whole-records copy');
+  });
+});
+
+// 5 Dec 2026 (test copy, a second file with the same title in the folder: a list of 38 searched the folder 79 times,
+// 34 s, before refusing every item). The two-files refusal is kept for the rest of the save; a found file still is.
+test('two files with one name are refused once per save: 38 lookups search the folder no more than the first and all get the same refusal @regression', () => {
+  const env = standardEnv();
+  const searches = counting(env);
+  env.addFile(T, 'id\r\n');   // a second file with the same title
+  env.ctx.READ_ONCE_ = {};
+  const codes = [];
+  let first = 0;
+  for (let i = 0; i < 38; i++) {
+    try { env.ctx.store_findOne_(T); codes.push('found'); } catch (e) { codes.push(e.code + ':' + e.message); }
+    if (i === 0) first = searches();
+  }
+  env.ctx.READ_ONCE_ = null;
+  assert.ok(first >= 1);
+  assert.equal(searches(), first, 'folder searches for 38 lookups: ' + searches() + ', for the first alone: ' + first);
+  assert.equal(new Set(codes).size, 1, JSON.stringify(codes.slice(0, 2)));
+  assert.match(codes[0], /^DUPLICATE_TITLE:There are two files called /);
+  // the next save searches again (a renamed spare is picked up at once)
+  env.ctx.READ_ONCE_ = {};
+  assert.throws(() => env.ctx.store_findOne_(T), /two files/);
+  env.ctx.READ_ONCE_ = null;
+  assert.ok(searches() > first, 'the next save searches again');
+});
+test('a found file is still kept for the save, and a missing one is still not remembered across saves', () => {
+  const env = standardEnv();
+  const searches = counting(env);
+  env.ctx.READ_ONCE_ = {};
+  const a = env.ctx.store_findOne_(T), b = env.ctx.store_findOne_(T);
+  env.ctx.READ_ONCE_ = null;
+  assert.equal(a.getId(), b.getId());
+  assert.equal(searches(), 1);
+  env.ctx.READ_ONCE_ = {};
+  assert.equal(env.ctx.store_findOne_('BLD-pretend_missing.csv'), null);
+  assert.equal(env.ctx.store_findOne_('BLD-pretend_missing.csv'), null);
+  env.ctx.READ_ONCE_ = null;
+  const before = searches();
+  env.ctx.READ_ONCE_ = {};
+  env.ctx.store_findOne_('BLD-pretend_missing.csv');
+  env.ctx.READ_ONCE_ = null;
+  assert.equal(searches(), before + 1, 'a missing title is searched again on the next save');
+});
+
+// 7 Dec 2026 (live 1.5.38: a check save's write took 1.0-3.9 s and nothing said whether the check before writing, the
+// values, Google's flush or the read-back took it). Timing only: the same Sheets calls, the same row and the same answer.
+test('a sheet write says how long the check before writing, setting the values, the flush and the read-back took @regression', () => {
+  const { req } = require('./harness');
+  const run = (split) => {
+    const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+    ['BLD-area_reading.csv', 'BLD-_pending.csv'].forEach((t) => {
+      const f = env.file(t)[0];
+      f.sheet = env.ctx.csvParse_(f.content).filter((r) => !(r.length === 1 && r[0] === ''));
+      f.fmt = {}; f.maxRows = 1000; delete f.content;
+    });
+    if (!split) env.ctx.timing_ = ((orig) => (name, ms) => { if (!/^in_(pre_check|set|flush|readback)$/.test(name)) orig(name, ms); })(env.ctx.timing_);
+    const out = JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(req(env, {})) } }).getContent());
+    return { env, out };
+  };
+  const { env, out } = run(true);
+  assert.equal(out.ok, true, JSON.stringify(out));
+  const t = out.result.timing;
+  ['in_pre_check', 'in_set', 'in_flush', 'in_readback'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' ' + JSON.stringify(t)));
+  assert.ok(t.in_pre_check + t.in_set + t.in_flush + t.in_readback <= t.write + 1, 'the split sits inside write: ' + JSON.stringify(t));
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.ok(JSON.stringify(st.lastSaveTimings).includes('in_flush'), 'kept for ?status=1 with the save timings');
+  // the row written is the same as without the split
+  const plain = run(false);
+  const last = (e) => { const r = e.rows('BLD-area_reading.csv'); return JSON.stringify(r[r.length - 1].slice(1)); };   // all but the new id
+  assert.equal(plain.out.ok, true);
+  assert.equal(env.rows('BLD-area_reading.csv').length, plain.env.rows('BLD-area_reading.csv').length);
+  assert.equal(last(env), last(plain.env));
+  assert.equal(out.result.status, plain.out.result.status);
 });

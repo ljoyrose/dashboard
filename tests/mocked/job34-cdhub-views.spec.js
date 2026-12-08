@@ -61,7 +61,7 @@ test.describe('CD Hub: Today lists', () => {
     await panel.locator('.placesel').first().selectOption({ index: 1 });
     page.once('dialog', (d) => d.accept());
     await place.click();
-    await expect(msg).toHaveText('Not saved: Could not reach the save script. Nothing is known to be saved.');
+    await expect(msg).toHaveText('Not saved: no connection. Try again.');
     await panel.locator('#tclose').click();
     await expect(panel).toBeEmpty();
   });
@@ -105,7 +105,7 @@ test.describe('CD Hub: addresses and the browser buttons', () => {
     await expect(page.locator('#signinbtn')).toBeEnabled();
     await page.locator('#signinbtn').click();
     await expect(page.locator('#nav button[data-go="litters"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#main h2')).toHaveText('Litters');
+    await expect(page.locator('#main h2')).toHaveText(await page.evaluate(() => HubNav.VIEWS.litters.label));   // the species group word
   });
 
   test('browser Back and Forward move between sections and put focus on the heading', async ({ page, guard }) => {
@@ -161,13 +161,13 @@ test.describe('CD Hub: entry boxes on The round and Areas (saving not set up, so
     const ra = await racc.getAttribute('data-area');
     const rv = await racc.locator('option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
     await racc.selectOption(rv[rv.length - 1]);
-    await expect(page.locator(`.rsave[data-area="${ra}"]`)).toHaveText('Not saved: Could not reach the save script. Nothing is known to be saved.');
+    await expect(page.locator(`.rsave[data-area="${ra}"]`)).toHaveText('Not saved: no connection. Try again.');
     await tab(page, 'areas');
     const aacc = page.locator('.aacc').first();
     const aa = await aacc.getAttribute('data-area');
     const av = await aacc.locator('option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
     await aacc.selectOption(av[av.length - 1]);
-    await expect(page.locator(`.asave[data-area="${aa}"]`)).toContainText('Could not reach the save script');
+    await expect(page.locator(`.asave[data-area="${aa}"]`)).toContainText('no connection');
   });
 });
 
@@ -259,7 +259,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await tab(page, 'shape');
     await expect(page.locator('#checksCard')).toContainText('Time between litters');
     await expect(page.locator('#checksCard')).toContainText('1 Feb 2025 → 1 Nov 2025 (273 days, rule 12 months)');
-    await expect(page.locator('#checksCard')).toContainText('all 3 set');
+    await expect(page.locator('#checksCard')).toContainText('All 3 set.');
     await tab(page, 'compliance');
     await expect(page.locator('#compProblems')).toContainText('Litters too close: 273 days apart');
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('12');
@@ -331,7 +331,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
       'lit-c,sub-test-dog-1,sub-test-dog-2,2025-01-01,Gamma pairing,born,invented']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'shape');
-    await expect(page.locator('#checksCard')).toContainText('Litters per bitch');
+    await expect(page.locator('#checksCard')).toContainText('Most litters');
     await expect(page.locator('#checksCard')).toContainText('litter 3 of 2 allowed (1 Jan 2025)');
     await tab(page, 'compliance');
     await expect(page.locator('#compProblems')).toContainText('Too many litters');
@@ -358,12 +358,20 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     expect(sent.length).toBe(1);
     expect(sent[0]).toMatchObject({ table: 'breeding_rule', action: 'add', fields: { rule_key: 'min_months_between_litters', value: '12', effective_from: '2020-01-01', source: 'licence condition' } });
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('12');
+    // a same-day change is a new row (4 Dec 2026); a date before a later version is refused before sending
     await page.locator('#brKey').selectOption('min_months_between_litters');
     await page.locator('#brVal').fill('18');
     await page.locator('#brFrom').fill('2020-01-01');
     await page.locator('#brSave').click();
-    await expect(page.locator('#brMsg')).toContainText('A change must start after that date.');
-    expect(sent.length).toBe(1);
+    await expect(page.locator('#brMsg')).toHaveText(/^Saved \d\d:\d\d$/);
+    expect(sent.length).toBe(2);
+    await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('18');
+    await page.locator('#brKey').selectOption('min_months_between_litters');
+    await page.locator('#brVal').fill('20');
+    await page.locator('#brFrom').fill('2019-06-01');
+    await page.locator('#brSave').click();
+    await expect(page.locator('#brMsg')).toContainText('A change must start on or after that date.');
+    expect(sent.length).toBe(2);
   });
 });
 

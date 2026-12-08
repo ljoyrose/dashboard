@@ -84,6 +84,7 @@ h2.ph{font-size:var(--fs-head);margin:24px 0 2px}
 .yr-btn{min-height:44px;font-size:var(--fs-small);font-weight:600;padding:0 12px}
 .yr-btn.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .tab-row{display:flex;flex-wrap:wrap;gap:2px;background:var(--soft);padding:3px;border-radius:calc(var(--radius) + 3px);width:auto;max-width:100%;margin:0 0 16px}
+@media screen{.tab-row>.btn{margin-left:6px}}   /* 4 Dec 2026: the two buttons after the tabs keep the house 8px gap (the tabs stay one joined strip) */
 .tab{min-height:44px;padding:6px 16px;border:none;background:transparent;border-radius:var(--radius);cursor:pointer;font:600 var(--fs-small)/1 var(--house-font);color:var(--muted)}
 .tab.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 @media(hover:hover){.tab:not(.on):hover{color:var(--ink)}}

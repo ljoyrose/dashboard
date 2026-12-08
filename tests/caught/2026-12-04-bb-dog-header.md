@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The Breed Better dog page showed the name small with no photo, and no way to add one | "Breed Better dog page header shows the main photo large, the name as the heading, sex and age, verdict and score" (tests/mocked/bb-design-click-through.spec.js) |

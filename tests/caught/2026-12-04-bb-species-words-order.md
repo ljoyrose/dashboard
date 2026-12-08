@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The species words must be her own tenant rows first, then the platform row, then the neutral word, never by editing the shared platform table | node test in tests/breed-better/species-words.test.js: her own setting row wins over the platform species row; the platform row over the neutral word @regression |
