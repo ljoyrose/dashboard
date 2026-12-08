@@ -696,15 +696,15 @@
           .concat(jobs.map(function (j) { return h('option', { value: j.type_key, text: j.label }); })));
         if (groups.length) pick.value = jobs[0].type_key;
         var from = h('input', { class: 'inp', type: 'date', max: today, 'aria-label': 'First day' });
-        var span = h('select', { class: 'inp', 'aria-label': 'Days' }, [h('option', { value: '1', text: '1 day' }), h('option', { value: '7', text: '7 days' })]);
+        var span = h('select', { class: 'inp', 'aria-label': 'Days' }, [1, 7, 14, 31].map(function (n) { return h('option', { value: String(n), text: n + (n > 1 ? ' days' : ' day') }); })), gen = 0;
         var rows = h('div', { class: 'cards job-grid' });
         list.appendChild(h('div', { class: 'job-paper' }, [pick, from, span, h('button', { class: 'btn', type: 'button', text: 'Show', onclick: build })]));
         list.appendChild(rows);
         function build() {
           rows.textContent = '';
-          var g = pick.value.indexOf('group:') === 0 ? pick.value.slice(6) : '', first = from.value, made = 0;
+          var g = pick.value.indexOf('group:') === 0 ? pick.value.slice(6) : '', first = from.value, made = [], my = ++gen;
           var keys = g ? jobs.filter(function (j) { return j.group === g; }).map(function (j) { return j.type_key; }) : [pick.value];
-          function note(text, cls) { rows.appendChild(h('p', { class: cls || 'sub', text: text })); }
+          function note(text, cls) { return rows.appendChild(h('p', { class: cls || 'sub', text: text })); }
           if (!first) { note('Pick the first day.', 'msg bad'); return; }
           if (first > today) { note('Pick today or an earlier day.', 'msg bad'); return; }
           keys = keys.filter(function (key) { var oldest = oldestDay(key, today); return !(oldest && first < oldest); });
@@ -715,13 +715,26 @@
             keys.forEach(function (key) {
               var t = BLDDue.jobsInForce(types, day).filter(function (x) { return x.type_key === key; })[0];
               if (!t) { if (!g) note(dmy(day) + ': not set up then.'); return; }
-              targetsFor(t, day).forEach(function (tg) { rows.appendChild(gridRow(t, day, g ? Object.assign({}, tg, { label: t.label + ': ' + tg.label }) : tg)); made++; });
+              targetsFor(t, day).forEach(function (tg) { made.push([t, day, g ? Object.assign({}, tg, { label: t.label + ': ' + tg.label }) : tg]); });
             });
           }
-          if (!made) { note('Nothing to enter.'); return; }
-          rows.appendChild(h('button', { class: 'btn', type: 'button', text: 'Done all', onclick: function () {
-            [].slice.call(rows.querySelectorAll('.job-row')).reduce(function (p, r) { return p.then(function () { return r._save(); }); }, Promise.resolve());
-          } }));
+          if (!made.length) { note('Nothing to enter.'); return; }
+          /* 8 Dec 2026: up to 31 days, so the rows go in DUE_BATCH at a time and the page never freezes; Done all says how many
+             it saves, one at a time, and the time left once the first saves have landed */
+          var n = made.length, k = 0;
+          (function more() {
+            if (my !== gen) return;   // Show pressed again: the newer list wins
+            made.slice(k, k += DUE_BATCH).forEach(function (m) { rows.appendChild(gridRow(m[0], m[1], m[2])); });
+            if (k < n) { setTimeout(more, 0); return; }
+            var tell = note('Done all saves ' + n + ' records, one at a time.' + (n > 100 ? ' That is a lot: it can take many minutes. Keep this page open.' : ''), n > 100 ? 'msg warn' : 'sub');
+            rows.appendChild(h('button', { class: 'btn', type: 'button', text: 'Done all: ' + n, onclick: function () {
+              var t0 = Date.now(), done = 0;
+              [].slice.call(rows.querySelectorAll('.job-row')).reduce(function (p, r) { return p.then(function () { return r._save(); }).then(function () {
+                var left = Math.round((Date.now() - t0) / ++done * (n - done) / 60000);
+                tell.textContent = 'Saved ' + done + ' of ' + n + (done < n && done > 2 ? ', about ' + (left < 1 ? 'a minute' : left + ' min') + ' left.' : '.');
+              }); }, Promise.resolve());
+            } }));
+          })();
         }
       }
 
