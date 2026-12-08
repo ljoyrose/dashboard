@@ -1,0 +1,1 @@
+| 8 Dec 2026 | A gallery thumbnail whose Drive link failed stayed a broken-image icon; it never fell back to the picture itself | "gallery thumbnails: when every thumbnail link fails, the pictures download and show @regression @live" (tests/mocked/owner-gallery-thumb-fallback.spec.js) |
