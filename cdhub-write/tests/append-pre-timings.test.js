@@ -13,7 +13,12 @@ function counted() {
   const wrap = (obj, key) => { Object.keys(obj).forEach((k) => { if (typeof obj[k] === 'function') { const f = obj[k]; obj[k] = function () { c[key]++; return f.apply(this, arguments); }; } }); };
   wrap(env.ctx.DriveApp, 'drive'); wrap(env.ctx.SpreadsheetApp, 'sheets');
   const gp = env.ctx.PropertiesService.getScriptProperties;
-  env.ctx.PropertiesService.getScriptProperties = function () { const p = gp(); const g = p.getProperty; p.getProperty = function () { c.props++; return g.apply(this, arguments); }; return p; };
+  env.ctx.PropertiesService.getScriptProperties = function () {
+    const p = gp(), g = p.getProperty, all = p.getProperties;
+    p.getProperty = function () { c.props++; return g.apply(this, arguments); };
+    if (all) p.getProperties = function () { c.props++; return all.apply(this, arguments); };   // 1.5.49: one call for every switch
+    return p;
+  };
   return { env, c };
 }
 const post = (env, b) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(b) } }).getContent());
@@ -34,7 +39,10 @@ test('timing only: two saves make exactly the Drive, cache and property calls th
   // 1.5.45 (tempyoung by change time): a room reading asks the band file, the three dog files and its room list in one
   // Drive search before the lock (+1 drive and the folder property per save; the files' ids in one cache trip, so one
   // get becomes a getAll) instead of the room list on its own. Nothing else changed.
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 29, get: 10, put: 19, remove: 7, getAll: 2, putAll: 0 });
+  // 1.5.49 (switches in one call): a save asks every setting once and its switches never one by one: 29 -> 18 calls
+  // (one getProperties; the rest are settings a save always asks fresh, and the two switches the room-moves pass asks
+  // before the save starts). Nothing else changed.
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 18, get: 10, put: 19, remove: 7, getAll: 2, putAll: 0 });
   assert.equal(post(env, req(env, { fields: { area_id: 'area-t2', min_c: '11.0', max_c: '14.0' } })).ok, true);
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 15, sheets: 0, props: 51, get: 17, put: 22, remove: 8, getAll: 4, putAll: 1 });
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 15, sheets: 0, props: 29, get: 17, put: 22, remove: 8, getAll: 4, putAll: 1 });
 });
