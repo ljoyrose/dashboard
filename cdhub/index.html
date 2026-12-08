@@ -1483,7 +1483,7 @@ function readAgainWorth(e){ var s=e&&e.status; if(typeof s==='number'&&s>0) retu
 function readOnceMore(fn){ return Promise.resolve().then(fn).catch(function(e){ if(!readAgainWorth(e)) throw e;
   return new Promise(function(r){ setTimeout(r,READ_RETRY_MS); }).then(fn); }); }
 /* the table a failed read was for, in plain words (the pill's tooltip and the yellow card name it) */
-function tableLabel(t){ if(t==='list') return 'the folder list'; if(t==='BLD-check_log.csv') return 'the job records'; if(t==='BLD-area_reading.csv') return 'the room temperatures';
+function tableLabel(t){ if(t==='list') return 'the folder list'; if(t==='BLD-check_log.csv') return 'the job records'; if(t==='BLD-area_reading.csv') return 'the room temperatures'; if(t==='BLD-breeding_rule.csv') return 'the settings';
   return 'the '+String(t||'').replace(/^BLD-|\.csv$/g,'').replace(/[_-]+/g,' ')+' table'; }
 /* why, in a few words */
 function shortWhy(e){ var s=e&&e.status; if(e&&e.message==='timed out') return 'timed out';
@@ -2158,9 +2158,8 @@ function inWhelp(onISO){
  });
  return out.sort(function(a,b){ return (a.due||'9')<(b.due||'9')?-1:1; });
 }
-/* BREEDING RULES (the owner, 8 Nov 2026). The breeder types her own limits on Compliance; nothing is hard-coded, because
-   they differ by country, licence and kennel club. Each change is a new row in BLD-breeding_rule from a later date, so a
-   litter or mating is judged by the version in force on ITS OWN date. No rule set = that check is not run (and says so). */
+/* BREEDING RULES (owner, 8 Nov 2026): her own limits, typed on Compliance (they differ by country and club). Each change
+   is a new dated row in BLD-breeding_rule; a litter is judged by the row in force on ITS OWN date. No rule = not run. */
 var BREED_RULES=[
  ['min_dam_age_months','Youngest age a {f} can be mated','months'],
  ['max_litters_per_dam','Most {g}s per {f}','{g}s'],
@@ -7297,7 +7296,7 @@ function stripAuthBody(body){
    the same way, and the buttons that save to it say why. Learned from the answer only (no extra request). */
 var SINK_TABLES_KEY='cdhub.sink.tables', SINK_OFF_MS=10*60000, SINK_TABLES=(function(){ try{ var o=JSON.parse(localStorage.getItem(SINK_TABLES_KEY)||'null'); return o&&o.learned?o:{learned:{}}; }catch(e){ return {learned:{}}; } })();
 var TABLE_WORDS={fit_to_breed:'Fit to Breed',check_log:'Daily checks',area_reading:'Temperatures',health_screen:'Health screens',occupancy:'Room moves',
- weighing:'Weights',vaccination:'Vaccinations',dispense:'Medicines',inspection:'Inspections',finding:'Findings',credential:'Requirements',credential_version:'Renewals'};
+ weighing:'Weights',vaccination:'Vaccinations',dispense:'Medicines',inspection:'Inspections',finding:'Findings',credential:'Requirements',credential_version:'Renewals',breeding_rule:'Setting'};
 function tableWord(k){ k=String(k||''); if(TABLE_WORDS[k]) return TABLE_WORDS[k]; var w=k.replace(/_/g,' '); return w.charAt(0).toUpperCase()+w.slice(1); }
 function sinkTableOff(k){ var l=SINK_TABLES.learned[k]; return !!k&&typeof l==='number'&&Date.now()-l<SINK_OFF_MS; }
 function sinkOffNote(k){ return tableWord(k)+' is switched off on the save script: saves are kept on this phone and go when it\u2019s on'; }
