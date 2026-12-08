@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Staff Jobs, Earlier: Done all sent one save per row (124 rows: 124 requests, about an hour live) | "Earlier, several days: Done all sends the rows 25 to a request (124 rows: 5 requests, not 124) and every row ticks @regression" (tests/mocked/staff-jobs.spec.js) |
