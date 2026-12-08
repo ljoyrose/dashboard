@@ -638,8 +638,6 @@
     function coveredOf(log) { return String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean); }
     function exceptionIds(log) { var m = {}; String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) m[id] = 1; }); return m; }
     var sessionUse = {}, sessionAt = {}, away = notHereDays(standing(logs), target.subject_id), since = realDay(target.since || '');
-    var awayM = {};
-    function awayOf(id) { return awayM[id] || (awayM[id] = notHereDays(standing(logs), id)); }
     standing(logs).forEach(function (log) {
       if (!String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
       var date = londonDate(log.happened_at || log.taken_at);
@@ -690,12 +688,6 @@
       if (perDogSite(version) && target.dogs) {
         var m = dogDone[key] = dogDone[key] || {};
         if (log.subject_id && (!m[log.subject_id] || date > m[log.subject_id])) m[log.subject_id] = date;
-        /* 8 Dec 2026 (live: "12 days late" with a 6 Dec import row and a 7 Dec whole-site tap): a row naming no dog and no
-           list counts for each dog here that day, as it already does on each dog's own screen; not one not here or not yet come */
-        if (siteWide(log)) dogsFor(version, target).forEach(function (x) {
-          if ((x.since && date < realDay(x.since)) || awayOf(x.id)[date]) return;
-          if (!m[x.id] || date > m[x.id]) m[x.id] = date;
-        });
         return;
       }
       if (!sameTarget(log, target, version)) return;
