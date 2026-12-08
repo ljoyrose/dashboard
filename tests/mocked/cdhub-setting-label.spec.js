@@ -16,9 +16,11 @@ test('a kept settings save says Setting in the outbox, never Breeding rule @regr
   expect(await page.evaluate(() => tableWord('breeding_rule'))).not.toMatch(/breeding/i);
 });
 
-test('the staff line names a refused settings save as setting, never breeding_rule @regression @live', async ({ page }) => {
+test('the staff line names a refused settings save as setting, never breeding_rule @regression @live', async ({ page, baseURL }) => {
   await page.setContent('<!doctype html><html><body><main><p id="here">page</p></main></body></html>');
-  await page.addScriptTag({ path: require('path').join(__dirname, '../../cdhub/staff/lib/outbox-line.js') });
+  // the file comes from the site under test (8 Dec 2026, live-site-red #1336: a local path loaded nothing live, so the live
+  // run tested nothing): the mocked run serves this checkout, the live run the deployed file
+  await page.addScriptTag({ url: new URL('cdhub/staff/lib/outbox-line.js', baseURL).href });
   // step 1: a phone holding one refused settings save
   const text = await page.evaluate(() => {
     const rf = [{ id: 'rid-setlbl-0002', at: '2026-12-08T09:30:00Z', table: 'breeding_rule', fields: { rule_key: 'test.key' }, message: 'Refused.' }];

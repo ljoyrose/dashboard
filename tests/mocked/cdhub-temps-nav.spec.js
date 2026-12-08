@@ -60,7 +60,7 @@ test('one list draws hub buttons and history links, with Temps and without Breed
   expect(hub).not.toMatch(/href="#i-/);
   for (const html of [hist, arch]) {
     expect(html).not.toContain('data-go=');
-    expect(html).not.toContain('Breed Better');
+    expect(html).not.toMatch(/Breed (Better|7)/);
     expect(html).not.toMatch(/href="#i-/);
     expect(html).toMatch(/href="#hi-/);
     for (const [label, href] of PRIMARY.concat(MORE)) expect(html, label).toContain('href="' + href + '"');
