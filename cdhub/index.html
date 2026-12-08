@@ -98,6 +98,7 @@ html.dash-locked header .backhome{color:var(--ink);border-color:var(--press)}
 @media (max-width:544px){ .wrap{padding-bottom:170px} }
 h2{font-size:var(--fs-head);margin:24px 0 4px;line-height:1.3}
 h3{font-size:var(--fs-head);margin:24px 0 12px;display:flex;align-items:center;gap:8px}
+@media screen{:is(h2,h3,:is(h2,h3)+.help)+:is(.card,.mcard,.mecards,.grid){margin-top:var(--house-head-gap)}}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px;max-width:74ch}
 .mut{color:var(--muted);font-size:var(--fs-small)}
 .acting{color:var(--frame-ink);background:var(--frame);font-size:var(--fs-small);padding:2px 16px 4px}.acting [data-acting-who]{font-weight:600}.acting-note:not(:empty){display:inline-block;margin-left:4px}
