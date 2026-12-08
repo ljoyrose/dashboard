@@ -1076,3 +1076,73 @@ for (const width of [390, 1280]) {
     }));
   });
 }
+
+/* 8 Dec 2026: Earlier, several days closed by itself. A sign-in saved by another tab (the owner page renewing its Google
+   sign-in) fired the shell's sign-in listener, which redrew the whole screen. Only a real sign-in or sign-out redraws now. */
+test('Earlier, several days stays open when another tab renews its sign-in; a real sign-out still redraws @regression', async ({ page }) => {
+  await setup(page);
+  const auth = (n) => JSON.stringify({ access_token: 'fake-token-' + n, expires_at: Date.now() + 3600000, scope: '' });
+  await page.addInitScript((v) => localStorage.setItem('ljr-dash-auth', v), auth(1));
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  const earlier = page.getByRole('heading', { name: 'Earlier' });
+  await expect(earlier).toBeVisible();
+  // what the browser does in this tab when another tab saves the sign-in (the storage event reaches only the other tabs)
+  const fromOtherTab = (v) => page.evaluate((x) => {
+    if (x === null) localStorage.removeItem('ljr-dash-auth'); else localStorage.setItem('ljr-dash-auth', x);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ljr-dash-auth', newValue: x }));
+  }, v);
+  await fromOtherTab(auth(2));   // a quiet renewal: still signed in
+  await page.waitForTimeout(300);
+  await expect(earlier).toBeVisible();
+  await fromOtherTab(null);      // signed out in the other tab: the screen is drawn again
+  await expect(earlier).toHaveCount(0);
+});
+
+test('Earlier, several days: up to 31 days, rows in batches, Done all says how many and warns over 100 @live', async ({ page }) => {
+  const dogs = [1, 2, 3, 4].map((i) => ({ id: 'dog-' + i, name: 'Pretend ' + i }));
+  const sent = await setup(page, { subject: dogs, occupancy: dogs.map((x) => ({ subject_id: x.id, area_id: 'area-1', moved_in: '2026-01-01' })) });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await expect(page.getByLabel('Days', { exact: true }).locator('option')).toHaveText(['1 day', '7 days', '14 days', '31 days']);
+  await page.getByLabel('Job').selectOption('weigh');
+  await page.getByLabel('First day').fill(london(new Date(Date.now() - 30 * 86400000)));
+  await page.getByLabel('Days', { exact: true }).selectOption('31');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(124);   // 4 dogs x 31 days, today included
+  await expect(page.getByRole('button', { name: 'Done all: 124' })).toBeVisible();
+  await expect(page.locator('.job-grid .msg.warn')).toHaveText('Done all saves 124 records, one at a time. That is a lot: it can take many minutes. Keep this page open.');
+  // a short list says the count without the warning, and pressing Show again replaces the long one
+  await page.getByLabel('Days', { exact: true }).selectOption('1');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(4);
+  await expect(page.locator('.job-grid .msg.warn')).toHaveCount(0);
+  await expect(page.locator('.job-grid p.sub')).toHaveText('Done all saves 4 records, one at a time.');
+  expect(sent.length).toBe(0);   // nothing saved until Done is pressed
+});
+
+/* 8 Dec 2026: Earlier, several days lives in jobs/earlier.js, fetched on the first press only, so the Jobs page loads no more
+   than before. If it cannot load (no signal), the page says so, offers Try again, and the list is still there. */
+test('Earlier, several days: earlier.js is not fetched until pressed; a failed load says so and Try again opens it @regression', async ({ page }) => {
+  await setup(page);
+  const asked = [];
+  let fail = true;
+  await page.route('**/modules/jobs/earlier.js*', (route) => { asked.push(route.request().url()); return fail ? route.abort('internetdisconnected') : route.continue(); });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await expect(page.getByRole('button', { name: 'Earlier: several days' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(asked.length).toBe(0);   // the Jobs page alone never asks for it
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await expect(page.locator('[data-earlier-fail]')).toHaveText('Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.');
+  expect(asked.length).toBe(1);
+  fail = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Earlier' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show' })).toBeVisible();
+  expect(asked.length).toBe(2);
+  await page.getByRole('button', { name: '← All jobs' }).click();
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();   // loaded once: no second fetch
+  await expect(page.getByRole('heading', { name: 'Earlier' })).toBeVisible();
+  expect(asked.length).toBe(2);
+});

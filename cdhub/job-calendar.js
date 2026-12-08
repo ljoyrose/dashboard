@@ -316,7 +316,8 @@
   /** What the page sends for "Done today": one whole-site save; a per-dog job lists every dog it covers. */
   function doneFields(v, key) {
     var t = typeOf(v, key); if (!t) return null;
-    var f = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', how_recorded: 'site_tap' };
+    // happened_at is the real time (8 Dec 2026, live: these rows were saved with a blank happened_at)
+    var f = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', how_recorded: 'site_tap', happened_at: v.nowIso || new Date().toISOString() };
     if (Due.perDogSite(t)) f.dog_ids = Due.subjectsFor(t, v.subjects || v.dogs || [], v.today, { occupancy: v.occupancy, statuses: v.statuses, rules: v.rules, settings: v.settings }).map(function (d) { return d.id; }).join('|');
     if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, v.today).map(function (d) { return d.id; }).join('|');
     return f;
@@ -343,7 +344,7 @@
         var got = (days(v, k)[v.today] || { dogs: {} }).dogs;
         var left = dogsOn(v, t, v.today).filter(function (d) { return !got[d.id]; });
         if (!left.length) return;
-        left.forEach(function (d) { out.items.push({ key: k, action: 'add', fields: { check_type_id: f.check_type_id, outcome: f.outcome, how_recorded: f.how_recorded, subject_id: d.id } }); });
+        left.forEach(function (d) { out.items.push({ key: k, action: 'add', fields: { check_type_id: f.check_type_id, outcome: f.outcome, how_recorded: f.how_recorded, happened_at: f.happened_at, subject_id: d.id } }); });
       } else out.items.push({ key: k, action: 'add_site', fields: f });
       out.jobs.push(k);
     });
