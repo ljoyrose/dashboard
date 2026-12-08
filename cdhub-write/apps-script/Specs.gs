@@ -2947,8 +2947,24 @@ var READABLE = {
  *                        maximum is cooling action, not a breach (temp-judge.js), so it stays Y
  *   mitigation_required  Y whenever in_range is N (the staff page asks "What was done?" for each of these), else N
  * A room-empty row, a row with no reading, or no band row that fits leaves all four blank. Judging never stops a save.
- * The rooms' dogs are read once and kept 5 minutes (TEMP_YOUNG_KEEP_S_), so a round of readings reads them once. */
-var TEMP_BAND_FILE_ = 'BLD-temperature_band.csv', TEMP_YOUNG_KEEP_S_ = 300;
+ * The rooms' dogs are counted once and kept under the change times of the three files they come from (TEMP YOUNG BY
+ * CHANGE TIME below), so a round of readings, or the first one of the morning after the warm-up, reads them once. */
+var TEMP_BAND_FILE_ = 'BLD-temperature_band.csv', TEMP_YOUNG_KEEP_S_ = 21600;
+// TEMP YOUNG BY CHANGE TIME (8 Dec 2026, overseer; live 1.5.43: the first room reading of the morning took 11.3 s, 5.2 s
+// of it counting the rooms' dogs again from three whole files because the count was kept only 5 minutes, and a dog's
+// details or status changed inside those 5 minutes were not seen). The count is now kept up to 6 hours under the change
+// times of occupancy, subject and subject_status, the same rule as the lookup sets: it is used only when all three
+// change times are had and match; any change, or any change time that cannot be had, counts again. A write by this
+// script to any of the three clears today's count at once; the warm-up (Admin.gs 9) counts today ahead of the first save.
+var TEMP_YOUNG_FILES_ = ['BLD-occupancy.csv', 'BLD-subject.csv', 'BLD-subject_status.csv'];
+/** The three files' change times joined, or null when any of them cannot be had (the count is then made again). */
+function tempYoungAt_() {
+  try {
+    return TEMP_YOUNG_FILES_.map(function (t) { var f = store_findOne_(t); return f ? store_changeTime_(t, f) : 'none'; }).join('|');
+  } catch (e) { return null; }
+}
+/** A save to this table changes who is in which room, or a dog's details or status. */
+function tempYoungTouched_(table) { var sp = TABLES[table]; return !!sp && TEMP_YOUNG_FILES_.indexOf(sp.file) >= 0; }
 var TEMP_GONE_KIND_ = { sold: true, owned_by_family: true, deceased: true }, TEMP_GONE_STATE_ = { sold: true, collected: true, deceased: true };
 
 function tempNum_(v) { if (v === '' || v === null || v === undefined) return null; var s = String(v).trim(); return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; }
@@ -2998,10 +3014,15 @@ function tempAgeDays_(dob, day) {
 }
 
 /** {areaId: youngest age in days} for the dogs on site in each room on `day`, as the staff page's daily list counts them
- *  (staff/lib/occupancy.js dailyList: not sold/collected/deceased, not away, the stay in force that day). Kept 5 minutes. */
+ *  (staff/lib/occupancy.js dailyList: not sold/collected/deceased, not away, the stay in force that day). Kept under the
+ *  three files' change times (TEMP YOUNG BY CHANGE TIME). */
 function tempYoungest_(tenant, day) {
-  var cache = null, key = 'tempyoung:' + day;
-  try { cache = CacheService.getScriptCache(); var hit = cache && cache.get(key); if (hit) return JSON.parse(hit); } catch (e) { cache = null; }
+  var cache = null, key = 'tempyoung:' + day, at = tempYoungAt_();
+  try {
+    cache = CacheService.getScriptCache();
+    var hit = at && cache && cache.get(key), o = hit ? JSON.parse(hit) : null;
+    if (o && o.at === at && o.out && typeof o.out === 'object') return o.out;
+  } catch (e) { cache = null; }
   var occ = store_readOnce_(TABLES.occupancy.file, false), subj = store_readOnce_('BLD-subject.csv', false), st = store_readOnce_('BLD-subject_status.csv', false);
   var mine = function (f) { return f ? f.records.filter(function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; }) : []; };
   var state = {}, byDog = {}, out = {};
@@ -3026,11 +3047,11 @@ function tempYoungest_(tenant, day) {
     if (a === null || a < 0) return;
     if (!Object.prototype.hasOwnProperty.call(out, best.area_id) || a < out[best.area_id]) out[best.area_id] = a;
   });
-  try { if (cache) cache.put(key, JSON.stringify(out), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
+  try { if (cache && at) cache.put(key, JSON.stringify({ at: at, out: out }), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
   return out;
 }
 /** A room move or a dog's details changed: the next reading counts the rooms' dogs again. */
-function tempYoungestForget_(day) { try { CacheService.getScriptCache().remove('tempyoung:' + day); } catch (e) { /* kept 5 minutes at most */ } }
+function tempYoungestForget_(day) { try { CacheService.getScriptCache().remove('tempyoung:' + day); } catch (e) { /* a changed file still counts again */ } }
 
 /** Fills the four computed columns on an area_reading row (see above). Never throws. */
 function tempJudgeRow_(row, tenant) {
