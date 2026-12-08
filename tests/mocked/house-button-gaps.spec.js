@@ -34,18 +34,19 @@ base.test('owner page: every button row has the same space above and below, ever
 
 // TODO (REGISTERS, after PR #1317): fix .bs-yn on m/where and the Board cards, then add the staff screens (cdhub/staff) here.
 
-// Header gaps and the dog card (8 Dec 2026): 16px (--house-head-gap) from each page header to the card under it; a dog card
+// Section gaps and the dog card (8 Dec 2026): one gap (--house-section-gap, 4px) from each section heading to the card under it; a dog card
 // summary line wraps between its pieces, never inside a date, with the same space between lines as above and below; the
 // Medications panel pads --house-pad on every side and lays its buttons on an even grid, 2 a row on a 412px phone.
-base.test('owner page: 16px under each page header, and the dog card line and Medications panel are even, at 412px @regression @live', async ({ page }) => {
+base.test('owner page: one gap under every section heading, and the dog card line and Medications panel are even, at 412px @regression @live', async ({ page }) => {
   base.test.setTimeout(120_000);
   await page.setViewportSize({ width: 412, height: 900 });
   await HUBS.cdhub.open(page);
-  await base.test.step('live: 16px from a page header to its first card', async () => {
-    for (const v of ['today', 'work', 'decide', 'compliance', 'yearly']) {
+  await base.test.step('live: every section heading sits 4px over its first card', async () => {
+    for (const v of ['today', 'work', 'decide', 'compliance', 'yearly', 'sops', 'areas']) {
       await go(page, v);
-      const g = await page.evaluate(() => { const h = [...document.querySelectorAll('#main h2')].find((e) => e.getBoundingClientRect().height); let n = h.nextElementSibling; while (n && !n.getClientRects().length) n = n.nextElementSibling; return Math.round(n.getBoundingClientRect().top - h.getBoundingClientRect().bottom); });
-      expect(g, v).toBe(16);
+      const gaps = await page.evaluate(() => [...document.querySelectorAll('#main h2, #main h3')].filter((h) => h.getBoundingClientRect().height && !h.closest('.card, .mcard')).map((h) => { let n = h.nextElementSibling; while (n && !n.getClientRects().length) n = n.nextElementSibling; const c = n && (n.matches('.card, .mcard') ? n : n.matches('.mecards, .grid') ? n.firstElementChild : null); return c ? Math.round(c.getBoundingClientRect().top - h.getBoundingClientRect().bottom) : null; }).filter((x) => x !== null));
+      expect(gaps.length, v).toBeGreaterThan(0);
+      for (const g of gaps) expect(g, v).toBe(4);
     }
   });
   await go(page, 'dogs');
