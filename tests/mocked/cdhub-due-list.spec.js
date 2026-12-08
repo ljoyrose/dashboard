@@ -3,7 +3,7 @@
 // past 60 days (#1054), as-needed and daily jobs left out (#1067), then "Coming up (next 7 days)". Initials, no signatures.
 // Invented dogs, rooms and rows only.
 const { test, expect } = require('../support/test');
-const J = require('../../cdhub/jobs-view.js');
+const J = require('../../cdhub/staff/print/due-list.js');   // loaded on demand by the hub (8 Dec 2026)
 
 const TODAY = '2026-12-02';
 const d = (n) => { const t = new Date(TODAY + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -54,4 +54,19 @@ test('due list sheet: title, Initials column (no signatures, no notes), Coming u
   expect(J.DUE_LIST_CSS).toMatch(/counter\(page\).*counter\(pages\)/);
   const none = J.dueListHtml({ printed: 'x' }, J.dueList(Object.assign(V(), { logs: [] , types: [] }), { span: 'today' }));
   expect(none).not.toMatch(/Nothing|No records|data-dl-job/);
+});
+
+// 8 Dec 2026: the unit words come from the hub's species words, not typed in. For a dog kennel the sheet reads exactly as before.
+test('due list units use the species words: for dogs the sheet still says Dog, dogs and Dog or room; with none it uses plain words @regression', () => {
+  const DOG = { animal: ['Dog', 'dog', 'dogs'], group: ['Litter', 'litter', 'litters'] };
+  const types = TYPES.concat([{ id: 'ct-e', type_key: 'either_check', label: 'Either check', target: 'either', effective_from: '2020-01-01', active: 'true', every_days: '7' }]);
+  const html = J.dueListHtml({ printed: 'x' }, J.dueList(Object.assign(V(), { types }), { span: 'week', words: DOG }));
+  expect(html).toContain('<th>Dog</th>');
+  expect(html).toMatch(/every 30 days · 2 dogs</);
+  expect(html).toContain('<th>Dog or room</th>');
+  expect(html).toMatch(/every 7 days · \d+ dogs or rooms</);
+  expect(html).toContain('<th>Room</th>');
+  const plain = J.dueListHtml({ printed: 'x' }, J.dueList(V(), { span: 'week' }));
+  expect(plain).toContain('<th>Animal</th>');
+  expect(plain).not.toMatch(/<th>Dog|\d+ dogs?</);   // headers and counts (the printed words), not the data-dl-row ids
 });
