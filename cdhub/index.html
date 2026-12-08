@@ -194,7 +194,7 @@ tr:last-child td{border-bottom:none}
    buttons stays in view at the right edge while the rest scrolls. Narrow phones: each row becomes a small card. */
 table[data-tidy] td{vertical-align:middle}
 .scroll table[data-tidy] th,.scroll table[data-tidy] td{padding:10px 14px}
-/* only where the table can scroll sideways: a table outside a scroll box must still fit the screen */
+/* only where the table can scroll sideways */
 .scroll table[data-tidy] td.tshort{white-space:nowrap}
 .scroll table[data-tidy] td.tlong{min-width:22ch;max-width:44ch}
 .scroll table[data-tidy] td.tact{white-space:nowrap;position:sticky;right:0;background:var(--card);box-shadow:-8px 0 8px -8px var(--line)}
@@ -215,7 +215,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 }
 .filt,.srow{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:center}
 .rdate-out{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap}
-@media (max-width:389px){.rdate-out{flex-wrap:wrap}}   /* a 360px phone: the outside line drops under the date, the page never scrolls sideways */
+@media (max-width:389px){.rdate-out{flex-wrap:wrap}}   /* a 360px phone: the outside line drops under the date */
 #brKey{max-width:100%}
 .rout{white-space:nowrap;font-size:var(--fs-small);color:var(--ink)}
 .filt input{min-width:190px}
@@ -406,7 +406,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 /* a record's main photo as a small tap target that opens its gallery (items) */
 .gthumb{all:unset;box-sizing:border-box;cursor:pointer;flex:0 0 48px;width:48px;height:48px;min-width:48px;max-width:48px;min-height:48px;max-height:48px;padding:0;border-radius:8px;overflow:hidden;background:var(--line);display:block;position:relative}
 .gthumb img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center;display:block}.gthumb img.off{visibility:hidden}
-/* a record's gallery off the dog card (items): the whole photo, letterboxed and centred, never a corner */
+/* an item's gallery: the whole photo, letterboxed and centred */
 details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:contain;object-position:center}
 .gthumb:focus-visible{outline:2px solid var(--sel-bd)}
 /* Add photo fills the same 48px square slot, so every row lines up */
@@ -512,7 +512,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .wt.none{color:var(--muted);font-size:var(--fs-small)}
 .wtc{cursor:pointer;border-radius:var(--radius);padding:2px 4px;margin:-2px -4px;border:1px solid transparent}
 @media (hover:hover){.wtc:hover{background:var(--hov);}}
-details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the section kept the inline link's -4px sides and the dog card scrolled sideways on a phone */
+details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's -4px sides scrolled the dog card sideways */
 .spk{color:var(--ljr-6);overflow:visible}
 .dcs-spk{flex:none;display:inline-flex;align-items:center}.dcs-spk .spk{display:block}
 .wgraph{display:block;width:100%;max-width:420px;height:auto;overflow:visible}.wg-cap{display:flex;justify-content:space-between;gap:8px;max-width:420px;margin:2px 0 0}
@@ -579,7 +579,7 @@ html{scroll-padding-top:calc(var(--house-head,56px) + 64px)}
 @media (max-width:700px){.hchips{position:static}html{scroll-padding-top:calc(var(--house-head,56px) + 12px)}}
 .hchips[hidden]{display:none}
 #main>.hhome{margin-top:var(--house-gap)}
-#itmPage>h2{margin-top:0}   /* the Items card's title sat a page heading's space inside its card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line; every other view has a heading's space there */   /* 17 Nov 2026: a section with one view drew an empty sticky strip with its line (Staff, Enquiries, Settings) */
+#itmPage>h2{margin-top:0}   /* the Items card's title sat a page heading's space inside its card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line */   /* 17 Nov 2026: a one-view section drew an empty sticky strip */
 .hchips [data-slot="1"]{--sc:var(--ljr-1-edge)} .hchips [data-slot="2"]{--sc:var(--ljr-2)} .hchips [data-slot="3"]{--sc:var(--ljr-3)}
 .hchips [data-slot="4"]{--sc:var(--ljr-4-icon)} .hchips [data-slot="5"]{--sc:var(--ljr-5)} .hchips [data-slot="6"]{--sc:var(--ljr-6)}
 .hchips [data-slot="7"]{--sc:var(--ljr-7)} .hchips [data-slot="8"]{--sc:var(--ljr-8-icon)}
@@ -669,7 +669,7 @@ label.dcs-row+.frow,.job-amt-row+.frow,.sop-ticks+.frow{margin-top:12px}   /* No
 .ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
 .ddue .btn,.ddue input,.djobs .btn,.djobs .ddue-in input,.job-amt{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input,.djobs .ddue-in input,.job-amt{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
-/* SOP card list (4 Dec 2026): 44px rows and 8px gaps on every screen; the status sits beside the button */
+/* SOP card list (4 Dec 2026): 44px rows, 8px gaps, status beside the button */
 .sop-pics{margin:8px 0}.sop-pics .mut{margin:0}
 button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--house-btn);min-height:var(--house-btn);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}   /* a count that opens its list is a tap (4 Dec 2026) */
 .sopjobs>.dcs-row>button.pill[data-goto]{margin-left:auto}   /* the count sits at the row's end, the same place on every job (4 Dec 2026) */
@@ -735,12 +735,12 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .dcs-form button{border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
-/* dog card medicines (1 Dec 2026): add at the top under a bar that stays in view, then the months */
+/* dog card medicines (1 Dec 2026): add on top under a sticky bar */
 .dc:has(details.meds[open]){overflow:clip}   /* hidden would make the card a scroll box; clip still rounds the corners */
 .meds [hidden]{display:none!important}
 .meds .med-bar{position:sticky;top:var(--house-head,56px);z-index:3;background:var(--bg);display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9em),1fr));align-items:center;gap:8px;padding:var(--house-pad);border-bottom:1px solid var(--line)}.meds .med-bar>:not(button){grid-column:1/-1}
-.meds .med-form{border-top:0;margin-top:0}
-.meds .med-now{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
+.meds .med-form{border-top:0;margin-top:0}.meds>.dcs-bd{gap:8px}.meds .meds-due{margin:0}.meds :is(.med-slot,.med-course,.med-batch,.med-rx):not(:has(~.med-slot,~.med-course,~.med-batch,~.med-rx)){padding-bottom:0}.meds .med-acts{margin-top:8px}
+.meds .med-now{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad)}
 .meds .med-find{display:flex;gap:6px;flex-wrap:wrap}
 .meds .med-find input,.meds .med-find select{flex:1 1 140px;min-width:0;min-height:40px;background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 8px;font-size:var(--fs-small);color:var(--ink)}
 /* 2 Dec 2026 (usability guard): the medicine find box and picker are the house height (44px for a finger, 40 kept for a mouse),
@@ -748,40 +748,40 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 @media screen{.meds .med-find input,.meds .med-find select{min-height:max(40px,var(--house-btn))}p.filt[data-focus]>a{display:inline-flex;align-items:center;min-height:var(--house-btn);min-width:var(--house-btn)}}
 .meds .med-months{display:flex;flex-direction:column;gap:6px}
 .meds .med-mon{border:1px solid var(--line);border-radius:var(--radius)}
-.meds .med-mon>summary{display:flex;justify-content:space-between;gap:8px;padding:0 10px;min-height:40px;align-items:center;cursor:pointer;font-weight:600}
+.meds .med-mon>summary{display:flex;justify-content:space-between;gap:8px;padding:0 12px;min-height:40px;align-items:center;cursor:pointer;font-weight:600}
 /* 2 Dec 2026 (usability guard): a fold's heading line is a house tap (44px for a finger, 36px for a mouse); the medicine months keep
    at least their 40px. "All figures" keeps its triangle (line-height, not flex). Screen only. */
 /* 3 Dec 2026 (Areas, the owner): the cabin code big, the dogs as the main line, one status strip, the rest folded; other places
    as one compact table; a found dog's cabin is ringed; the group headers stick. Screen only: print is untouched. */
 @media screen{#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 4px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
 @media screen{.meds .med-mon>summary{min-height:max(40px,var(--house-btn))}details.allfig>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer}}
-.meds .med-dose{padding:6px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.meds .med-dose{padding:6px 12px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
 .meds .med-sub{font-size:.85em}
 .meds .med-acts{display:flex;gap:4px;flex-wrap:wrap}
 .meds .med-acts .cb{min-height:32px}
 .meds .med-rm{color:var(--ljr-2-text)}
 .meds .med-gone b{text-decoration:line-through;color:var(--muted)}
-.meds-due{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:6px 8px;margin:4px 0}
-.meds-due .med-slot{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
+.meds-due{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:var(--house-pad);margin:8px 0}
+.meds-due .med-slot{display:flex;flex-direction:column;gap:4px;padding:4px 0 8px;border-top:1px solid var(--line)}
 .meds-due .med-acts{display:flex;gap:4px;flex-wrap:wrap}
 .meds-due .med-late b{color:var(--ljr-3-text)}
 .med-saved{margin:0;color:var(--ljr-5-text);font-weight:600}
-.meds .med-due,.meds .med-courses{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:6px 8px}
+.meds .med-due,.meds .med-courses{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ljr-6);border-radius:var(--radius);padding:var(--house-pad)}
 .meds .med-courses{border-color:var(--line)}
-.meds .med-slot{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
+.meds .med-slot{display:flex;flex-direction:column;gap:4px;padding:4px 0 8px;border-top:1px solid var(--line)}
 .meds .med-slot.med-late b{color:var(--ljr-3-text)}
-.meds .med-course{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
+.meds .med-course{display:flex;flex-direction:column;gap:4px;padding:4px 0 8px;border-top:1px solid var(--line)}
 .meds .med-miss{color:var(--ljr-3-text);font-weight:600}
 .meds .med-saved{margin:0;color:var(--ljr-5-text);font-weight:600}
-.meds .mqs{display:flex;flex-wrap:wrap;gap:3px}
+.meds .mqs{display:flex;flex-wrap:wrap;gap:4px}
 .meds .mq{width:12px;height:12px;border-radius:3px;background:var(--ljr-0-tint);border:1px solid var(--line);display:inline-block}
 .meds .mq-given{background:var(--ljr-5);border-color:var(--ljr-5)} .meds .mq-late{background:var(--ljr-3);border-color:var(--ljr-3)}
 .meds .mq-missed,.meds .mq-not_given{background:var(--ljr-3-tint);border:2px solid var(--ljr-3)} .meds .mq-due{background:var(--ljr-6-tint);border:2px solid var(--ljr-6)}
 .meds .mq-stopped{opacity:.35}
-.meds .med-stock{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
-.meds .med-batch{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
-.meds .med-rxs{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
-.meds .med-rx{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--line)}
+.meds .med-stock{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad)}
+.meds .med-batch{display:flex;flex-direction:column;gap:4px;padding:4px 0 8px;border-top:1px solid var(--line)}
+.meds .med-rxs{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad)}
+.meds .med-rx{display:flex;flex-direction:column;gap:4px;padding:4px 0 8px;border-top:1px solid var(--line)}
 .meds .med-chip-ok{background:var(--ljr-5-tint);color:var(--ljr-5-text)} .meds .med-chip-warn{background:var(--ljr-3-tint);color:var(--ljr-3-text)} .meds .med-chip-risk{background:var(--ljr-2-tint);color:var(--ljr-2-text)}
 @media print{.meds .med-bar,.meds .med-form,.meds .med-cform,.meds .med-rxform,.meds .med-batchform,.meds .med-find,.meds .med-acts{display:none!important}}
 .litopen,.litdog,.litback a,.dc a.roomlink,.dc a.parentlink{display:inline-flex;align-items:center;min-height:44px}
