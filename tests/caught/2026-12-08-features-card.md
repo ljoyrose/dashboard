@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The owner could only turn parts of the save system on or off in the save script's own settings; Settings had no way in | "Settings has a Features on/off card that opens the owner page section" (tests/mocked/owner-switches.spec.js) |
