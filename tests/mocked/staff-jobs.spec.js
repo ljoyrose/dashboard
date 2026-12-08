@@ -1095,3 +1095,21 @@ test('one line for all dogs, Done first, then + Photo: the photos join the sessi
   await expect(card.locator('.ev-th img')).toHaveCount(0);
   expect(sent.filter((b) => b.action === 'add_site')).toHaveLength(1);   // no second job row
 });
+
+/* 8 Dec 2026: the job photo code (jobs/photos.js) is loaded when first needed, so the Jobs page loads no more than before:
+   a screen with no photo job asks for it only at the first Done (for the photo offer), and only once. */
+test('job photos: photos.js is not fetched on a screen with no photo job until the first Done, then only once @regression', async ({ page }) => {
+  await setup(page);
+  const asked = [];
+  page.on('request', (q) => { if (/\/modules\/jobs\/photos\.js/.test(q.url())) asked.push(q.url()); });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(0);
+  await page.locator('[data-group="Grooming"]').click();
+  await page.getByRole('button', { name: 'Done: Nails' }).click();
+  await expect(page.locator('[data-job="nails"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect.poll(() => asked.length).toBe(1);
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(1);
+});
