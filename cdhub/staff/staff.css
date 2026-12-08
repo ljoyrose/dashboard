@@ -11,10 +11,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 :focus-visible{outline:1px solid var(--ink)!important;outline-offset:-1px}
 .screen{max-width:520px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) var(--house-gutter) calc(100px + env(safe-area-inset-bottom,0px) + var(--outbox-room,0px))}   /* --outbox-room: space to scroll past the outbox line (lib/outbox-line.js) */
 h1,h2{font-size:var(--fs-head);line-height:1.3;margin:0 0 4px}
-h3{font-size:var(--fs-head);margin:24px 0 12px}
+h3{font-size:var(--fs-head);margin:24px 0 var(--house-head-gap)}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px}
 .as-of{color:var(--muted);font-size:var(--fs-small,14px)}
-.cards{display:grid;gap:12px}
+.cards,.due-site{display:grid;gap:var(--house-gap)}.cards>.back{justify-self:start}
 .card{display:block;width:100%;text-align:left;color:inherit;text-decoration:none;box-shadow:var(--shadow)}
 .card.go{border-left:3px solid var(--slot,var(--line))}
 .card.go:nth-child(4n+1){--slot:var(--ljr-5-text)}.card.go:nth-child(4n+2){--slot:var(--ljr-6-text)}.card.go:nth-child(4n+3){--slot:var(--ljr-7-text)}.card.go:nth-child(4n){--slot:var(--ljr-8-text)}
@@ -23,7 +23,7 @@ h3{font-size:var(--fs-head);margin:24px 0 12px}
 .ic{width:18px;height:18px;flex:none;color:var(--slot,var(--muted))}
 .inp{width:100%;background:var(--card);border:1px solid var(--press);border-radius:var(--radius);min-height:44px;padding:0 14px;margin:6px 0 10px}
 textarea.inp{padding:10px 14px}
-.btn{font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;line-height:1.2}
+.btn,.job-prob{font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;line-height:1.2}
 .btn[disabled]{cursor:not-allowed;opacity:.6}
 .btn.quiet{color:var(--muted)}
 @media (hover:hover){.btn:hover,button.card:hover,a.card:hover,.tabs button:hover,.back:hover,.job-prob:hover{background:var(--hov);}}
@@ -41,36 +41,33 @@ textarea.inp{padding:10px 14px}
 .tabs button[aria-current="page"] .ring{border-color:var(--ink)}
 .bs-board,.bs{--phone:var(--paper)}
 
-.job{border-left:3px solid var(--line)}.job.s-late{border-left-color:var(--bad)}.job.s-today,.job.s-never{border-left-color:var(--warn)}.job.s-ok{border-left-color:var(--good)}
+.job,.due-job{border-left:3px solid var(--line)}:is(.job,.due-job).s-late{border-left-color:var(--bad)}:is(.job,.due-job).s-today,.job.s-never{border-left-color:var(--warn)}:is(.job,.due-job).s-ok{border-left-color:var(--good)}
 .job-head{display:flex;align-items:center;gap:10px}.job-txt{flex:1;min-width:0}
-.job-prob{border:0;background:transparent;color:var(--muted);font-weight:600;font-size:var(--fs-small);min-height:44px;padding:0}
+/* job bottom-row buttons: outlined, 8px apart (8 Dec 2026) */
+.job-prob{vertical-align:middle;margin:8px 8px 0 0;border-color:var(--line);background:transparent;color:var(--muted)}
 .job-dogs{margin-top:8px}.job-dog{display:flex;align-items:center;gap:10px;min-height:44px}.job-dog input{width:22px;height:22px;flex:none}
 .job-btns{display:flex;gap:8px;flex-wrap:wrap}.job-move{margin-top:14px}
 /* site list: jobs done every few days, by dog, room or litter (1 Dec 2026) */
-.due-site{margin-top:16px}.due-site h3{font-size:var(--fs-body);margin:0 0 8px}
-.due-job{border-left:3px solid var(--line)}.due-job.s-late{border-left-color:var(--bad)}.due-job.s-today{border-left-color:var(--warn)}.due-job.s-ok{border-left-color:var(--good)}
+.due-site{margin-top:var(--house-head-gap)}.due-site h3{font-size:var(--fs-body);margin:0 0 4px}
 .due-head{display:block;width:100%;min-height:44px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .due-row .due-amt{margin:0 0 8px 32px;width:calc(100% - 32px)}
 .dog-at.due-good{color:var(--good)}.dog-at.due-bad{color:var(--bad)}.dog-at.due-wait{color:var(--muted)}
 /* BLDDone: a tick once the save script has it (lib/done-state.js) - the same on every staff screen */
-.done-line{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:var(--fs-small);font-weight:600;color:var(--good)}
+.done-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0;font-size:var(--fs-small);font-weight:600;color:var(--good)}
 .done-line.flag{color:var(--warn)}.done-line.bad{color:var(--bad)}.done-line.wait{color:var(--muted)}
 .done-ic,.dog-done{display:inline-grid;place-items:center;width:20px;height:20px;flex:none}.done-ic svg,.dog-done svg{width:18px;height:18px}
 .dog-done{color:var(--good)}.dog-at{color:var(--muted);font-size:var(--fs-small);margin-left:auto}
 .btn.is-done{background:var(--paper);color:var(--muted);border-color:var(--line)}
 .job-all{margin-bottom:4px}
 .job-ticks-done{margin-top:8px;width:100%}
-.done-line{flex-wrap:wrap}.done-note{flex-basis:100%;padding-left:26px;color:var(--ink);font-weight:400}
-.done-note{white-space:pre-line}
-.job-paper-btn{margin-left:16px}
-.job-paper:not([hidden]){display:flex;gap:8px;margin-bottom:8px}
-.job-paper-btn{display:inline-flex;align-items:center;gap:4px}.job-paper-btn .ic-plus{width:16px;height:16px}
-.job-earlier-all{margin-top:12px}.job-grid{margin-top:8px}
-.job-paper [hidden]{display:none}
+.done-note{flex-basis:100%;padding-left:26px;color:var(--ink);font-weight:400;white-space:pre-line}
+.job-paper:not([hidden]){display:flex;flex-wrap:wrap;gap:var(--house-gap);margin-bottom:var(--house-gap)}.job-paper>*{margin:0;width:auto;flex:1 1 9em}.job-paper>.btn{flex:none}
+.job-paper-btn .ic-plus{width:16px;height:16px}
+.job-grid{margin-top:8px}.job .ev-pick{margin-bottom:0}
 /* room scan: who is in the room now (the owner 18 Nov 2026); each name opens that dog's jobs */
-.here-now{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
+.here-now{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 var(--house-gap)}
 .here-now h3{width:100%;margin:0;font-size:15px}
-.here-now .chip{font:inherit;font-size:16px;font-weight:600;padding:8px 14px;min-height:44px;border:1px solid var(--line,#C7C0B4);border-radius:12px;background:transparent;color:inherit}
+.here-now .chip{font:inherit;font-size:16px;font-weight:600;padding:8px 14px;min-height:44px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit}
 .here-now button.chip{cursor:pointer}.here-now button.chip:hover{box-shadow:inset 3px 0 0 currentColor}
 .scan-cam{position:relative;width:100%;aspect-ratio:3/4;max-height:50vh;background:var(--ink);border-radius:var(--radius);overflow:hidden;margin:8px 0}
 .scan-cam video{width:100%;height:100%;object-fit:cover;display:block}

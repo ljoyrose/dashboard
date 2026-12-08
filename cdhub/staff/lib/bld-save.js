@@ -637,6 +637,8 @@
        not be reached, or saving or the list was switched off was answered "off" and not kept, though the same answer
        from the script is kept). Such a tap is now kept on this phone and sent by itself later. Not kept: a list that is
        only a proposal, and a phone with no save address set up ("Nothing you type here is kept" stays true there). */
+    var QUEUED_MSG = 'Sent. It is in the approvals queue until the owner approves it; then it joins the records.';
+    function invalid(v) { return { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; }
     var OFF_KEPT_MSG = 'Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.';
     function keepWhileOff(tableKey) {
       if (!scriptUrl) return false;
@@ -659,7 +661,7 @@
       if (!b.canSave && !keepWhileOff(tableKey)) return Promise.resolve({ ok: false, code: 'SAVE_OFF', message: b.text });
       var signedIn = hasAuth();
       var v = validate(tableKey, fields);
-      if (!v.ok) return Promise.resolve({ ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors });
+      if (!v.ok) return Promise.resolve(invalid(v));
       var action = o.action === 'correct' || o.action === 'add_site' || o.action === 'add_session' ? o.action : 'add';
       var body = {
         v: 1, request_id: o.requestId || newRequestId(), code: getCode(), table: tableKey, action: action, fields: fields
@@ -690,7 +692,7 @@
           dropCache(tableKey);   // the kept copy of this list is out of date now
           res.requestId = body.request_id;
           res.message = res.status === 'queued'
-            ? 'Sent. It is in the approvals queue until the owner approves it; then it joins the records.'
+            ? QUEUED_MSG
             : 'Saved.';
           return res;
         }
@@ -703,8 +705,8 @@
     }
 
     /**
-     * MANY PLAIN ADDS IN ONE REQUEST (an import of missed readings sent one row per request, and a
-     * live save takes 17-37 s). list: [{fields, requestId}] for one table, sent as the save script's add_many (it takes up
+     * MANY ADDS IN ONE REQUEST (an import of missed readings sent one row per request, and a
+     * live save takes 17-37 s). list: [{fields, requestId, action?: 'add_site'}] for one table, sent as the save script's add_many (it takes up
      * to 200; screens send about 25 at a time). Every item is checked here and kept on this device first, exactly like a
      * single save, so nothing is lost: an item with no answer stays kept and is sent again by itself with its own request
      * id. Resolves (never rejects) to one answer per item, in the order given, shaped like submit's answers. A script
@@ -721,8 +723,8 @@
         list.forEach(function (x, i) {
           if (x) x.fields = plainPersonFields(x.fields);
           var v = validate(tableKey, (x && x.fields) || {});
-          if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
-          var body = { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields };
+          if (!v.ok) { out[i] = invalid(v); return; }
+          var body = { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: x.action || 'add', fields: x.fields };
           out[i] = keepEntry(body) ? { ok: false, code: 'SAVE_OFF', kept: true, requestId: body.request_id, message: OFF_KEPT_MSG } : { ok: false, code: 'SAVE_OFF', message: b.text };
         });
         scheduleRetry(60000);
@@ -733,8 +735,8 @@
       list.forEach(function (x, i) {
         if (x) x.fields = plainPersonFields(x.fields);
         var v = validate(tableKey, (x && x.fields) || {});
-        if (!v.ok) { out[i] = { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; return; }
-        go.push({ i: i, body: { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: 'add', fields: x.fields } });
+        if (!v.ok) { out[i] = invalid(v); return; }
+        go.push({ i: i, body: { v: 1, request_id: (x && x.requestId) || newRequestId(), code: getCode(), table: tableKey, action: x.action || 'add', fields: x.fields } });
       });
       if (!go.length) return Promise.resolve(out);
       if (!hasAuth()) {
@@ -743,7 +745,7 @@
       var auth = authNow();
       go.forEach(function (g) { keepEntry(g.body); });
       var many = { v: 1, request_id: newRequestId(), code: getCode(), action: 'add_many',
-        items: go.map(function (g) { return { request_id: g.body.request_id, table: tableKey, fields: g.body.fields }; }) };
+        items: go.map(function (g) { return { request_id: g.body.request_id, table: tableKey, action: g.body.action, fields: g.body.fields }; }) };
       var sent = oneAtATime(function () { return busyRetry(function () { return sendWithRenew(many); }); }, o.onTurn);
       go.forEach(function (g) { inFlight[g.body.request_id] = sent; });
       var off = function () { go.forEach(function (g) { delete inFlight[g.body.request_id]; }); };
@@ -751,7 +753,7 @@
       return sent.then(function (j) {
         if (j && j.ok === false && j.code === 'BAD_REQUEST') {
           // no list save on this script: the same entries (still kept, same ids) go one at a time
-          return go.reduce(function (p, g) { return p.then(function () { return submit(tableKey, g.body.fields, { requestId: g.body.request_id }).then(function (r) { out[g.i] = r; }); }); }, Promise.resolve()).then(function () { return out; });
+          return go.reduce(function (p, g) { return p.then(function () { return submit(tableKey, g.body.fields, { requestId: g.body.request_id, action: g.body.action }).then(function (r) { out[g.i] = r; }); }); }, Promise.resolve()).then(function () { return out; });
         }
         var by = {};
         if (j && j.ok && j.result && Array.isArray(j.result.items)) j.result.items.forEach(function (x) { if (x && x.request_id) by[x.request_id] = x; });
@@ -765,7 +767,7 @@
           if (one && one.ok) {
             anyOk = true;
             var res = Object.assign({}, one.result || {}); res.ok = true; res.requestId = id;
-            res.message = res.status === 'queued' ? 'Sent. It is in the approvals queue until the owner approves it; then it joins the records.' : 'Saved.';
+            res.message = res.status === 'queued' ? QUEUED_MSG : 'Saved.';
             out[g.i] = res;
           } else out[g.i] = { ok: false, code: (one && one.code) || 'UNEXPECTED', kept: !!(one && one.kept), signIn: !!(one && one.signIn), message: (one && one.message) || 'Something went wrong.', fields: one && one.fields, requestId: id };
         });

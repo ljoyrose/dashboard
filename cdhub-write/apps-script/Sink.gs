@@ -285,6 +285,12 @@ function sinkPrefetch_(spec, req, nowMs) {
     }
     var pre = Object.create(spec);
     pre.lookups = (spec.lookups || []).filter(function (lk) { return lk.file !== spec.file; });
+    // 8 Dec 2026 (live 1.5.43: a room reading asked Drive for the band file's change time on its own, about 0.2 s, beside
+    // the one search for its lookup lists): the band file and the three files the rooms' dogs are counted from are asked
+    // in the same one search (TEMP YOUNG BY CHANGE TIME, Specs.gs). Same freshness, one call.
+    if (spec.judgeRow) store_changeTimesFor_([TEMP_BAND_FILE_].concat(TEMP_YOUNG_FILES_, pre.lookups.filter(function (lk) {
+      return !(lk.onlyIfField && !String(f[lk.onlyIfField] || '').trim());
+    }).map(function (lk) { return lk.file; })));
     if (pre.lookups.length) { store_lookups_(pre, tenant, f); step('pf_lookups'); }
     if (spec.ageCap) { ageCap_(spec, tenant, nowMs, f); step('pf_age_cap'); }
     // 3 Dec 2026: the band rows and the rooms' dogs a reading is judged against, read before the lock
@@ -337,7 +343,7 @@ function sinkHandle_(req) {
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
   if (SAVE_TIMING_) SAVE_TIMING_.table = spec.key;
-  if (spec.key === 'occupancy') tempYoungestForget_(todayLondon_(now));   // a room move: the next reading counts the rooms' dogs again
+  if (tempYoungTouched_(spec.key)) tempYoungestForget_(todayLondon_(now));   // a room move or a dog's details: the next reading counts the rooms' dogs again
   if (spec.key === 'breeding_rule' && wordsRule_(req.fields)) wordsRefresh_(prop_(BLD.PROP.TENANT_ID), now);   // STAFF WORDS (rare saves only)
   return result;
 }
@@ -505,7 +511,7 @@ function sinkHandleMany_(req, now, nowMs) {
     if (o && o.ok) { var a = JSON.parse(JSON.stringify(o.result || {})); a.repeat = true; out[k] = { request_id: rid, ok: true, result: a }; }
     else { var b = JSON.parse(JSON.stringify(o || { ok: false, code: 'BAD_REQUEST', message: 'The entry had no valid reference.' })); b.request_id = rid; out[k] = b; }
   });
-  if (todo.some(function (i) { return items[i] && items[i].table === 'occupancy'; })) tempYoungestForget_(todayLondon_(now));   // room moves: count again
+  if (todo.some(function (i) { return items[i] && tempYoungTouched_(items[i].table); })) tempYoungestForget_(todayLondon_(now));   // room moves, dogs' details: count again
   if (todo.some(function (i) { return items[i] && items[i].table === 'breeding_rule' && wordsRule_(items[i].fields); })) wordsRefresh_(prop_(BLD.PROP.TENANT_ID), now);   // STAFF WORDS
   // 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many' and no write, so nobody could tell which table or how
   // long the one append took): the list keeps table 'add_many' and also names the tables its items went to.
