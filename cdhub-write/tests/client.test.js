@@ -1443,6 +1443,30 @@ test('submitMany: one add_many request for a list; each item kept until its own 
   assert.equal(s.outbox.count(), 3);
 });
 
+test('submitMany: an item can be a whole-site add (add_site); it goes in the list with its action, and one by one with it on an old script @regression', async () => {
+  const local = memStore(); const posts = []; let mode = 'many';
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+    const b = JSON.parse(init.body); posts.push(b);
+    if (b.action === 'add_many') {
+      if (mode === 'old') return { json: async () => ({ ok: false, code: 'BAD_REQUEST', message: 'Unknown action.' }) };
+      return { json: async () => ({ ok: true, result: { items: b.items.map((it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'r-' + i } })) } }) };
+    }
+    return { json: async () => ({ ok: true, result: { status: 'saved', id: 'one' } }) };
+  };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC'); s.setLookups({ area: [{ id: 'area-t1' }] });
+  await s.checkStatus();
+  const fields = { area_id: 'area-t1', min_c: '12.0', max_c: '18.0' };
+  const rs = await s.submitMany('area_reading', [{ fields, requestId: 'rq-site-0001', action: 'add_site' }, { fields, requestId: 'rq-site-0002' }]);
+  assert.deepEqual(rs.map((r) => r.ok), [true, true]);
+  assert.equal(posts.length, 1);
+  assert.deepEqual(posts[0].items.map((x) => x.action), ['add_site', 'add']);
+  mode = 'old'; posts.length = 0;
+  await s.submitMany('area_reading', [{ fields, requestId: 'rq-site-0003', action: 'add_site' }, { fields, requestId: 'rq-site-0004' }]);
+  assert.deepEqual(posts.map((b) => b.action), ['add_many', 'add_site', 'add']);
+});
+
 // 29 Nov 2026: a photo kept in the phone's outbox could fill its storage (the whole box is one stored value), and then
 // nothing new could be kept. Like the CD Hub, an entry over 60,000 characters is not kept, and never claims to be.
 test('outbox: a big photo with no answer is not kept and says it was not saved; a small entry is kept; a full store is not claimed as kept @regression', async () => {

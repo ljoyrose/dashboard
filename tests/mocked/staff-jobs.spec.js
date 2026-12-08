@@ -35,6 +35,7 @@ async function setup(page, over, net) {
     }
     sent.push(b);
     if (net && net.down) { b.noSignal = true; return route.abort('internetdisconnected'); }   // no signal: the save never reaches the script
+    if (b.action === 'add_many') return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'clg-' + sent.length + '-' + i } })) } } });   // a list save: one answer per item
     const site = b.action === 'add_site' && b.fields.dog_ids;
     return route.fulfill({ headers: CORS, json: { ok: true, result: Object.assign({ status: 'saved', id: 'clg-' + sent.length }, site ? { saved: 2, left_out: { isolation: 1, no_room: 0, off_site: 0, repeat: 0 } } : {}) } });
   });
@@ -664,17 +665,27 @@ test('Earlier, several days: a row per room per day, each judged and saved for i
   const rows = page.locator('.job-row');
   await expect(rows).toHaveCount(3);   // two days ago, yesterday, today: never a future day
   await page.getByRole('button', { name: 'Done all' }).click();
-  await expect.poll(() => sent.length).toBe(3);
-  expect(sent.map((b) => london(new Date(b.fields.happened_at)))).toEqual([day(2), day(1), day(0)]);
-  sent.forEach((b) => expect(b).toMatchObject({ action: 'add', fields: { check_type_id: 'cty-clean', area_id: 'area-1', outcome: 'ok', how_recorded: 'bulk', time_given: 'false' } }));
+  await expect.poll(() => sent.length).toBe(1);   // one list save for the three rows
+  expect(sent[0].action).toBe('add_many');
+  expect(sent[0].items.map((b) => london(new Date(b.fields.happened_at)))).toEqual([day(2), day(1), day(0)]);
+  sent[0].items.forEach((b) => expect(b).toMatchObject({ action: 'add', fields: { check_type_id: 'cty-clean', area_id: 'area-1', outcome: 'ok', how_recorded: 'bulk', time_given: 'false' } }));
   await expect(rows.locator('.done-line.good')).toHaveCount(3);
   // a whole-site job saves as a whole-site row
   await page.getByLabel('Job').selectOption('bowls');
   await page.getByLabel('Days', { exact: true }).selectOption('1');
   await page.getByRole('button', { name: 'Show' }).click();
   await rows.first().getByRole('button', { name: /^Done:/ }).click();
-  await expect.poll(() => sent.length).toBe(4);
-  expect(sent[3]).toMatchObject({ action: 'add_site', fields: { check_type_id: 'cty-bowls' } });
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toMatchObject({ action: 'add_site', fields: { check_type_id: 'cty-bowls' } });
+  // Done all for whole-site rows: each list item keeps add_site
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('button', { name: 'Done all' }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2].action).toBe('add_many');
+  expect(sent[2].items.length).toBe(2);   // today's row was saved above
+  sent[2].items.forEach((b) => expect(b).toMatchObject({ action: 'add_site', fields: { check_type_id: 'cty-bowls' } }));
+  await expect(rows.locator('.done-line.good')).toHaveCount(3);
 });
 
 test('Earlier, several days: dogs as they were on each day, and a job group enters every job in it', async ({ page }) => {
@@ -1112,14 +1123,54 @@ test('Earlier, several days: up to 31 days, rows in batches, Done all says how m
   await page.getByRole('button', { name: 'Show' }).click();
   await expect(page.locator('.job-row')).toHaveCount(124);   // 4 dogs x 31 days, today included
   await expect(page.getByRole('button', { name: 'Done all: 124' })).toBeVisible();
-  await expect(page.locator('.job-grid .msg.warn')).toHaveText('Done all saves 124 records, one at a time. That is a lot: it can take many minutes. Keep this page open.');
+  await expect(page.locator('.job-grid .msg.warn')).toHaveText('Done all saves 124 records, 25 at a time. That is a lot: it can take several minutes. Keep this page open.');
   // a short list says the count without the warning, and pressing Show again replaces the long one
   await page.getByLabel('Days', { exact: true }).selectOption('1');
   await page.getByRole('button', { name: 'Show' }).click();
   await expect(page.locator('.job-row')).toHaveCount(4);
   await expect(page.locator('.job-grid .msg.warn')).toHaveCount(0);
-  await expect(page.locator('.job-grid p.sub')).toHaveText('Done all saves 4 records, one at a time.');
+  await expect(page.locator('.job-grid p.sub')).toHaveText('Done all saves 4 records, 25 at a time.');
   expect(sent.length).toBe(0);   // nothing saved until Done is pressed
+});
+
+/* 8 Dec 2026: Done all sent one save per row, and one live save takes 17-37 s, so 31 days for 4 dogs (124 rows) was 124
+   requests, about an hour. It now sends them 25 to a list save: 5 requests. */
+test('Earlier, several days: Done all sends the rows 25 to a request (124 rows: 5 requests, not 124) and every row ticks @regression', async ({ page }) => {
+  const dogs = [1, 2, 3, 4].map((i) => ({ id: 'dog-' + i, name: 'Pretend ' + i }));
+  const sent = await setup(page, { subject: dogs, occupancy: dogs.map((x) => ({ subject_id: x.id, area_id: 'area-1', moved_in: '2026-01-01' })) });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('ears');
+  await page.getByLabel('First day').fill(london(new Date(Date.now() - 30 * 86400000)));
+  await page.getByLabel('Days', { exact: true }).selectOption('31');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('button', { name: 'Done all: 124' }).click();
+  await expect(page.locator('.job-grid .msg.warn')).toHaveText('Saved 124 of 124.', { timeout: 20000 });
+  expect(sent.map((b) => b.action)).toEqual(['add_many', 'add_many', 'add_many', 'add_many', 'add_many']);
+  expect(sent.map((b) => b.items.length)).toEqual([25, 25, 25, 25, 24]);
+  expect(new Set(sent.flatMap((b) => b.items.map((x) => x.request_id))).size).toBe(124);   // each row its own request id
+  await expect(page.locator('.job-row .done-line.good')).toHaveCount(124);
+});
+
+test('Earlier, several days: Done all for a per-dog whole-site job sends each row as add_site in the list, each with its own dog in dog_ids @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('walk');
+  await page.getByLabel('First day').fill(day(1));
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(4);   // 2 dogs x yesterday and today
+  await page.getByRole('button', { name: 'Done all: 4' }).click();
+  await expect(page.locator('.job-row .done-line.good')).toHaveCount(4);
+  expect(sent.map((b) => b.action)).toEqual(['add_many']);
+  const items = sent[0].items;
+  items.forEach((x) => expect(x).toMatchObject({ action: 'add_site', table: 'check_log', fields: { check_type_id: 'cty-walk', how_recorded: 'bulk' } }));
+  expect(items.map((x) => x.fields.dog_ids)).toEqual(['dog-1', 'dog-2', 'dog-1', 'dog-2']);
+  expect(items.map((x) => london(new Date(x.fields.happened_at)))).toEqual([day(1), day(1), day(0), day(0)]);
 });
 
 /* 8 Dec 2026: Earlier, several days lives in jobs/earlier.js, fetched on the first press only, so the Jobs page loads no more
