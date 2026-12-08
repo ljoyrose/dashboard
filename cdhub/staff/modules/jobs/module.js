@@ -606,7 +606,7 @@
         lazy('earlier.js', 'BLDJobsEarlier').then(function (L) {
           if (L) { L.open({ c: c, h: h, list: list, say: say, dueBox: dueBox, today: today, site: site, target: target, title: title, types: types, inForce: inForce, d: d, nameOf: nameOf,
             sp1: sp1, spCap: spCap, dueOpts: dueOpts, keyOf: keyOf, oldestDay: oldestDay, paperTime: paperTime, draw: draw, dmy: dmy, addDays: addDays, londonIso: londonIso,
-            byFrequency: byFrequency, DUE_BATCH: DUE_BATCH, BULK_HOW: BULK_HOW, logs: function () { return logs; }, addLog: function (x) { logs = logs.concat([x]); } }); return; }
+            byFrequency: byFrequency, DUE_BATCH: DUE_BATCH, sendBatches: sendBatches, BULK_HOW: BULK_HOW, logs: function () { return logs; }, addLog: function (x) { logs = logs.concat([x]); } }); return; }
           list.textContent = '';
           list.appendChild(h('button', { class: 'back', type: 'button', text: '← All jobs', onclick: function () { draw(); } }));
           list.appendChild(h('p', { class: 'msg bad', role: 'status', 'data-earlier-fail': '1', text: 'Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.' }));
@@ -770,7 +770,7 @@
           if (i >= items.length) return Promise.resolve();
           var part = items.slice(i, i + DUE_BATCH); i += part.length;
           var p = typeof c.save.submitMany === 'function' ? c.save.submitMany('check_log', part)
-            : part.reduce(function (q, it) { return q.then(function (a) { return c.save.submit('check_log', it.fields, { requestId: it.requestId }).then(function (r) { return a.concat([r]); }); }); }, Promise.resolve([]));
+            : part.reduce(function (q, it) { return q.then(function (a) { return c.save.submit('check_log', it.fields, { requestId: it.requestId, action: it.action }).then(function (r) { return a.concat([r]); }); }); }, Promise.resolve([]));
           return p.then(function (answers) { part.forEach(function (it, k) { each(it, answers[k] || { ok: false, code: 'UNEXPECTED', message: 'No answer.' }); }); return next(); });
         }
         return next();

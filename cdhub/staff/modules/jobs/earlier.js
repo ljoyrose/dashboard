@@ -55,31 +55,35 @@
       var row = h('div', { class: 'card job job-row', 'data-day': day }, kids);
       var prior = lineOn(t.type_key, tg, day);
       if (prior) { row._saved = true; BLDDone.mark(row, { outcome: prior.outcome, at: prior.happened_at || prior.taken_at, who: prior.taken_by }); }
-      row._save = function () {
-        if (row._saved) return Promise.resolve();
+      /* the save this row would send ({fields, requestId, action}), or null: saved already, or not right (said on the row) */
+      row._item = function () {
+        if (row._saved) return null;
         var entry = Object.assign({ check_type_id: t.id, outcome: a.outcome ? 'ok' : 'recorded', how_recorded: BULK_HOW, time_given: 'false', happened_at: londonIso(day, paperTime(t.type_key, day)), confirm_unusual: 'yes' }, tg.fields);
         Object.keys(inputs).forEach(function (k) { entry[k] = inputs[k].value.trim(); });
         var check = Object.assign({}, entry, tg.dog ? { subject_id: tg.dog } : {});
         delete check.confirm_unusual;
         var bad = BLDChecks.checkEntry(t, check), first = Object.keys(bad)[0];
-        if (first) { BLDDone.fail(row, bad[first]); return Promise.resolve(); }
-        var opts = { requestId: rid = rid || c.save.newRequestId() };
-        if (tg.dog) { opts.action = 'add_site'; entry.dog_ids = tg.dog; }
-        else if (t.target === 'none') opts.action = 'add_site';
+        if (first) { BLDDone.fail(row, bad[first]); return null; }
+        if (tg.dog) entry.dog_ids = tg.dog;
         BLDDone.saving(row);
-        opts.onTurn = function (n) { BLDDone.saving(row, BLDDone.turn(n)); };
-        return c.save.submit('check_log', entry, opts).then(function (r) {
-          if (!r.ok) {
-            BLDDone.fail(row, r.code === 'DUPLICATE' ? 'Not saved: this job was saved in the last 30 minutes. Try again later.' : 'Not saved: ' + (r.message || 'try again.'));
-            if (r.code !== 'NETWORK') rid = null;
-            return;
-          }
-          row._saved = true;
-          E.addLog(Object.assign({}, entry, { id: r.id, taken_at: r.at || new Date().toISOString(), taken_by: r.who || '' }, tg.dog ? { subject_id: tg.dog } : {}));
-          BLDDone.mark(row, { outcome: entry.outcome, at: entry.happened_at, who: r.who || '' });
-        });
+        return { fields: entry, requestId: rid = rid || c.save.newRequestId(), action: tg.dog || t.target === 'none' ? 'add_site' : undefined };
       };
-      btn.onclick = function () { row._save(); };
+      /* its save's answer */
+      row._answer = function (it, r) {
+        if (!r.ok) {
+          BLDDone.fail(row, r.code === 'DUPLICATE' ? 'Not saved: this job was saved in the last 30 minutes. Try again later.' : 'Not saved: ' + (r.message || 'try again.'));
+          if (r.code !== 'NETWORK') rid = null;
+          return;
+        }
+        var entry = it.fields;
+        row._saved = true;
+        E.addLog(Object.assign({}, entry, { id: r.id, taken_at: r.at || new Date().toISOString(), taken_by: r.who || '' }, tg.dog ? { subject_id: tg.dog } : {}));
+        BLDDone.mark(row, { outcome: entry.outcome, at: entry.happened_at, who: r.who || '' });
+      };
+      btn.onclick = function () {
+        var it = row._item();
+        if (it) c.save.submit('check_log', it.fields, { requestId: it.requestId, action: it.action, onTurn: function (n) { BLDDone.saving(row, BLDDone.turn(n)); } }).then(function (r) { row._answer(it, r); });
+      };
       return row;
     }
     function catchUp() {
@@ -119,20 +123,25 @@
           });
         }
         if (!made.length) { note('Nothing to enter.'); return; }
-        /* 8 Dec 2026: up to 31 days, so the rows go in DUE_BATCH at a time and the page never freezes; Done all says how many
-           it saves, one at a time, and the time left once the first saves have landed */
+        /* 8 Dec 2026: up to 31 days, so the rows go in DUE_BATCH at a time and the page never freezes. Done all sends them
+           DUE_BATCH to a request (the save script's list save; one save takes 17-37 s live, so a row a request was minutes)
+           and says how many have landed and the time left */
         var n = made.length, k = 0;
         (function more() {
           if (my !== gen) return;   // Show pressed again: the newer list wins
           made.slice(k, k += DUE_BATCH).forEach(function (m) { rows.appendChild(gridRow(m[0], m[1], m[2])); });
           if (k < n) { setTimeout(more, 0); return; }
-          var tell = note('Done all saves ' + n + ' records, one at a time.' + (n > 100 ? ' That is a lot: it can take many minutes. Keep this page open.' : ''), n > 100 ? 'msg warn' : 'sub');
+          var tell = note('Done all saves ' + n + ' records, ' + DUE_BATCH + ' at a time.' + (n > 100 ? ' That is a lot: it can take several minutes. Keep this page open.' : ''), n > 100 ? 'msg warn' : 'sub');
           rows.appendChild(h('button', { class: 'btn', type: 'button', text: 'Done all: ' + n, onclick: function () {
-            var t0 = Date.now(), done = 0;
-            [].slice.call(rows.querySelectorAll('.job-row')).reduce(function (p, r) { return p.then(function () { return r._save(); }).then(function () {
-              var left = Math.round((Date.now() - t0) / ++done * (n - done) / 60000);
-              tell.textContent = 'Saved ' + done + ' of ' + n + (done < n && done > 2 ? ', about ' + (left < 1 ? 'a minute' : left + ' min') + ' left.' : '.');
-            }); }, Promise.resolve());
+            var t0 = Date.now(), done = 0, who = {}, items = [];
+            [].slice.call(rows.querySelectorAll('.job-row')).forEach(function (r) { var it = r._item(); if (it) { who[it.requestId] = r; items.push(it); } });
+            var all = items.length;
+            if (!all) { tell.textContent = 'Nothing sent: each row is saved already or says what it needs.'; return; }
+            E.sendBatches(items, function (it, res) {
+              who[it.requestId]._answer(it, res);
+              var left = Math.round((Date.now() - t0) / ++done * (all - done) / 60000);
+              tell.textContent = 'Saved ' + done + ' of ' + all + (done < all && done >= DUE_BATCH ? ', about ' + (left < 1 ? 'a minute' : left + ' min') + ' left.' : '.');
+            });
           } }));
         })();
       }
