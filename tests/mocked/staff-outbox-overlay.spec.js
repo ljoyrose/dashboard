@@ -85,7 +85,8 @@ test('the sticky "All the rest unmoved" button is above the tabs and the outbox 
   await page.setViewportSize({ width: 390, height: 760 });
   await page.goto('cdhub/staff/#m/where');
   await expect(page.locator('[data-dog]')).toHaveCount(3);
-  const onTop = () => page.evaluate(() => { const b = document.querySelector('.bs-sticky .bs-rest'); if (!b || !b.offsetParent) return 'none';
+  // 8 Dec 2026 (owner: the bar covered a card): it now sits in the page under the list; at the end of the page it is clear
+  const onTop = () => page.evaluate(() => { window.scrollTo(0, document.body.scrollHeight); const b = document.querySelector('.bs-sticky .bs-rest'); if (!b || !b.offsetParent) return 'none';
     const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return hit && b.contains(hit) ? 'button' : (hit && (hit.id || hit.className)); });
   expect(await onTop()).toBe('button');                                         // not under the tabs
   await page.getByRole('button', { name: /All the rest unmoved/ }).click();
