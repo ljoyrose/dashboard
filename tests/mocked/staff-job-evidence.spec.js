@@ -80,6 +80,7 @@ test('Staff jobs: with no signal the Done and its photos wait on the phone, and 
   const sent = await setup(page, net);
   const card = page.locator('[data-job="groom"]');
   await card.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
+  await expect(card.locator('[data-ev-say]')).toHaveText('2 photos');   // read and on the card before Done, as a person sees them
   await page.getByRole('button', { name: 'Done: Groom' }).click();
   await expect(page.locator('main, body').first()).toContainText('2 photos kept on this phone');
   expect(did(sent, 'file_add')).toHaveLength(0);                                       // nothing of the photos sent yet
@@ -108,6 +109,7 @@ test('Staff jobs: photos for a Done that waits for approval stay on the phone an
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   const card = page.locator('[data-job="groom"]');
   await card.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
+  await expect(card.locator('[data-ev-say]')).toHaveText('2 photos');   // read and on the card before Done, as a person sees them
   await page.getByRole('button', { name: 'Done: Groom' }).click();
   await expect(page.locator('body')).toContainText('2 photos kept on this phone: they join the record once the owner approves it.');
   await page.clock.runFor(30 * 60000);                                                // not approved yet: nothing sent, nothing dropped
@@ -116,4 +118,46 @@ test('Staff jobs: photos for a Done that waits for approval stay on the phone an
   // each photo looks again every 10 minutes: move the clock a minute at a time until both have joined
   await expect.poll(async () => { await page.clock.runFor(60000); return did(sent, 'link_add').length; }, { timeout: 30000, intervals: [100] }).toBe(2);
   did(sent, 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-q', role: 'evidence' }));
+});
+
+/* 8 Dec 2026: photos added with "+ Photo" after the job was Done sat in page memory: the card said "2 photos" and nothing was
+   ever sent, and a refresh lost them. Now a photo picked after today's Done joins today's row at once, through the photo outbox. */
+test('Staff jobs: Done first, then + Photo: the photos join today\'s row at once; with no signal they wait on the phone, and a reload still sends them @regression @live', async ({ page }) => {
+  const net = { down: false };
+  const sent = await setup(page, net);
+  const card = () => page.locator('[data-job="groom"]');
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  await expect(card().locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  const savedId = 'clg-' + (sent.findIndex((b) => b.action === 'add') + 1);
+  await card().locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
+  await expect.poll(() => did(sent, 'link_add').length).toBe(2);
+  did(sent, 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: savedId, role: 'evidence', to_table: 'files' }));
+  await expect(card().locator('[data-ev-sent]')).toHaveText('2 photos saved.');
+  await expect(card().locator('.ev-th img')).toHaveCount(0);   // not left waiting for a Done
+  // no signal: a third photo is kept on the phone and said so; a reload keeps it, and it joins the same row
+  net.down = true;
+  await card().locator('[data-ev-file]').setInputFiles([pic(3)]);
+  await expect(card().locator('[data-ev-sent]')).toHaveText('1 photo kept on this phone, sending when there is signal.');
+  net.down = false;
+  const before = did(sent, 'link_add').length;
+  await page.reload();
+  await expect.poll(() => did(sent, 'link_add').length, { timeout: 15000 }).toBe(before + 1);
+  expect(did(sent, 'link_add').pop().fields).toMatchObject({ from_id: savedId, role: 'evidence' });
+});
+
+test('Staff jobs: a photo picked before Done is kept on the phone: after a reload it is back on its card and goes with the Done @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.locator('[data-job="groom"] [data-ev-file]').setInputFiles([pic(1)]);
+  await expect(page.locator('[data-job="groom"] .ev-th img')).toHaveCount(1);
+  await page.waitForTimeout(300);   // held in the photo outbox (IndexedDB)
+  expect(sent).toHaveLength(0);
+  await page.reload();
+  await expect(page.locator('[data-job="groom"] .ev-th img')).toHaveCount(1);
+  await expect(page.locator('[data-job="groom"] [data-ev-say]')).toHaveText('1 photo');
+  await page.getByRole('button', { name: 'Done: Groom' }).click();
+  await expect.poll(() => did(sent, 'link_add').length).toBe(1);
+  const savedId = 'clg-' + (sent.findIndex((b) => b.action === 'add') + 1);
+  expect(did(sent, 'link_add')[0].fields).toMatchObject({ from_id: savedId, role: 'evidence' });
+  expect(did(sent, 'file_add')).toHaveLength(1);   // sent once, not again from a copy
+  await expect(page.locator('[data-job="groom"] [data-ev-sent]')).toHaveText('1 photo saved.');
 });

@@ -45,13 +45,13 @@
      removable). Required: Done waits for one. After the save the photos go to this phone's photo outbox (lib/photo-outbox.js,
      IndexedDB): kept in Drive, then joined to each saved row as evidence. A save kept on this phone (no signal) keeps its
      photos too; they join the row once the save is delivered. One outbox for the page. */
-  var PO = null;
+  var PO = null, poSeen = null;   // poSeen: the open screen's redraw of its photo lines
   function photoOutbox(c) {
     if (PO || !window.BLDPhotoOutbox || !c || !c.save || !c.save.outbox) return PO;
     var box = c.save.outbox;
     PO = BLDPhotoOutbox.create({ db: 'staff-photo-outbox',
       send: { fileAdd: function (f, rid) { return c.save.act('file_add', f, rid); }, linkAdd: function (f, rid) { return c.save.linkAdd(f, rid); } },
-      inBox: function (rid) { return box.has ? box.has(rid) : true; },
+      inBox: function (rid) { return box.has ? box.has(rid) : true; }, onChange: function () { if (poSeen) poSeen(); },
       /* a save waiting for the owner's approval: is its row in the records yet? (read that day's rows, fresh) */
       rowThere: function (table, id, day) {
         return c.save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) { return r && r.ok ? (r.rows || []).some(function (x) { return x.id === id; }) : null; }, function () { return null; });
@@ -60,7 +60,7 @@
       if (!item || !item.body || item.body.table !== 'check_log') return;
       var r = (j && j.result) || {}; PO.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
     });
-    PO.load();
+    PO.ready = PO.load();
     return PO;
   }
   /* the photo helper the temperature round uses (one file + evidence links, through the save script), loaded when needed */
@@ -214,6 +214,48 @@
         return m;
       }
       var EVP = {};   // job key -> photos picked for its next Done (kept across redraws of this screen)
+      /* 8 Dec 2026 ("do the photo save automatically"): a photo picked before Done is held in the photo outbox at once, so a
+         refresh keeps it (it comes back on its card); one picked after today's Done joins today's row(s) at once. The card says
+         saving / saved / kept on this phone. evKey: the held photos of one job, on this screen, today. */
+      var evCards = {}, evSent = {}, evTry = {}, tgtKey = [target.subject_id, target.area_id, target.litter_id].join('/');
+      function evKey(t) { return t.type_key + '|' + tgtKey + '|' + today; }
+      function evShow() { Object.keys(evCards).forEach(function (k) { evCards[k].draw(); }); }
+      function evWords(t) {
+        var po = photoOutbox(c), k = evKey(t), pend = po ? po.jobs().filter(function (j) { return !j.hold && j.key === k; }) : [], n = pend.length || evSent[k] || 0;
+        if (!n) return '';
+        n = n + ' photo' + (n === 1 ? '' : 's');
+        if (!pend.length) return n + ' saved.';
+        if (pend.some(function (j) { return (j.awaits || []).length; })) return n + ' kept on this phone: joined once the owner approves the record.';
+        return evTry[k] || !evSent[k] ? n + ' kept on this phone, sending when there is signal.' : n + ' saving...';
+      }
+      function evHold(t, p, i) {
+        var po = photoOutbox(c); if (!po) return;
+        p.poId = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        po.add({ id: p.poId, hold: true, key: evKey(t), thumb: p.thumb, date: today, file: Object.assign({}, p.fields, { name: t.type_key + '-' + i + '.jpg' }) });
+      }
+      /* today's done row(s) on this card, or null (not done, or dogs still to tick: the photo goes with their Done) */
+      function doneRows(t, st) {
+        var ids = st.dogIds, did = doneToday(t.type_key);
+        if (st.ticks && !st.one && ids && ids.some(function (id) { return !did[id]; })) return null;
+        var rows = todays(t.type_key).filter(function (x) { return x.id && !x._noId && String(x.id).indexOf('dup-') && ['ok', 'recorded', 'concern'].indexOf(x.outcome) >= 0
+          && (ids ? ids.indexOf(x.subject_id) >= 0 || coveredBy(x).some(function (id) { return ids.indexOf(id) >= 0; }) : here(x)); });
+        return rows.length ? rows : null;
+      }
+      function evNow(t, st, ph) {
+        var rows = doneRows(t, st), id = function (x) { return x.id; };
+        return rows ? evSend(t, ph, rows.filter(function (x) { return !x._queued; }).map(id), [],
+          rows.filter(function (x) { return x._queued; }).map(function (x) { return { table: 'check_log', id: x.id, day: today }; })) : '';
+      }
+      var po0 = photoOutbox(c);
+      if (po0) { poSeen = evShow; po0.ready.then(function () {   // photos held before a refresh come back on their cards; a job done since (another phone) takes them
+        var tail = '|' + tgtKey + '|' + today;
+        po0.jobs().forEach(function (j) {
+          var key = j.hold && j.key.slice(-tail.length) === tail ? j.key.slice(0, -tail.length) : '';
+          if (key && !(EVP[key] = EVP[key] || []).some(function (p) { return p.poId === j.id; })) EVP[key].push({ thumb: j.thumb, fields: j.file, poId: j.id });
+        });
+        Object.keys(evCards).forEach(function (k) { var e = evCards[k], w = (EVP[k] || []).length ? evNow(e.t, e.st, EVP[k]) : ''; if (w) say(w, 'good'); });
+        evShow();
+      }); }
       var kept = {}, paperDone = {};   // paperDone: type_key -> the last row saved from paper on this screen (an earlier day still gets its tick)
       function here(l) {
         if (target.litter_id) return l.litter_id === target.litter_id;
@@ -345,7 +387,7 @@
         if (noteFor) { /* one plain row: never a whole-site tap, never a second done */ }
         else if (state.ticks) {
           var ticked = state.ticks.filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
-          if (!ticked.length && state.one && Object.keys(doneToday(t.type_key)).length) { showDone(state.card, t.type_key, state.dogIds); return; }   // done today already: a later tap writes nothing
+          if (!ticked.length && state.one && Object.keys(doneToday(t.type_key)).length) { var ew = (EVP[t.type_key] || []).length ? evNow(t, state, EVP[t.type_key]) : ''; if (ew) say(ew, 'good'); evShow(); showDone(state.card, t.type_key, state.dogIds); return; }   // done today already: a later tap writes nothing, but photos picked join today's row
           if (!ticked.length) { stop('Tick a ' + sp1 + '.'); return; }
           opts.action = 'add_site'; entry.dog_ids = ticked.join('|');
         } else if (BLDDue.perDogSite(t) && target.subject_id) { opts.action = 'add_site'; entry.dog_ids = target.subject_id; }
@@ -394,7 +436,10 @@
       function evSend(t, ph, ids, rids, awaits) {
         var po = photoOutbox(c), n = ph.length; awaits = awaits || [];
         if (!po || (!ids.length && !rids.length && !awaits.length)) return n + ' photo' + (n === 1 ? '' : 's') + ' not sent: they stay here; press Done again or add them from the records.';
-        ph.forEach(function (p, i) { po.add({ fromTable: 'check_log', ids: ids, rids: rids, awaits: awaits, date: today, file: Object.assign({}, p.fields, { name: t.type_key + '-' + (i + 1) + '.jpg' }) }); });
+        var k = evKey(t), a = { ids: ids, rids: rids, awaits: awaits };
+        evSent[k] = (evSent[k] || 0) + n; evTry[k] = false;
+        ph.forEach(function (p, i) { if (!p.poId) po.add(Object.assign({ key: k, fromTable: 'check_log', date: today, file: Object.assign({}, p.fields, { name: t.type_key + '-' + (i + 1) + '.jpg' }) }, a)); });
+        Promise.all([po.release(k, a), po.run()]).then(function () { evTry[k] = true; evShow(); });
         delete EVP[t.type_key];
         var w = n + ' photo' + (n === 1 ? '' : 's');
         if (awaits.length) return w + ' kept on this phone: ' + (n === 1 ? 'it joins' : 'they join') + ' the record once the owner approves it.';
@@ -465,18 +510,25 @@
         state.evMode = evMode;
         if (evMode) {
           evHost = h('div', { class: 'job-ev', 'data-ev-host': t.type_key });
-          var evDraw = function () { evHost.innerHTML = EP.pickHtml(t.type_key, EVP[t.type_key] || [], evMode); };
+          var evDraw = function () {   // only when it changed: a redraw mid-pick would drop the photos being picked
+            var w = evWords(t), x = EP.pickHtml(t.type_key, EVP[t.type_key] || [], evMode) + (w ? '<p class="msg" data-ev-sent role="status">' + w + '</p>' : '');
+            if (evHost._x !== x) evHost.innerHTML = evHost._x = x;
+          };
+          evCards[t.type_key] = { t: t, st: state, draw: evDraw };
           evHost.addEventListener('change', function (e) {
             var f = e.target; if (!f || !f.matches || !f.matches('[data-ev-file]')) return;
             var files = Array.prototype.slice.call(f.files || []); f.value = ''; if (!files.length) return;
             EP.readPhotos(files, { day: today, source: 'Job done: ' + (t.label || t.type_key) }).then(function (r) {
-              EVP[t.type_key] = (EVP[t.type_key] || []).concat(r.photos); evDraw();
+              var w = r.photos.length ? evNow(t, state, r.photos) : '';
+              if (w) say(w, 'good');
+              else r.photos.forEach(function (p) { var l = EVP[t.type_key] = EVP[t.type_key] || []; l.push(p); evHold(t, p, l.length); });
+              evDraw();
               if (r.failed) { var sy = evHost.querySelector('[data-ev-say]'); if (sy) { sy.className = 'msg bad ev-say'; sy.textContent = r.failed + ' could not be read here. Take the photo again.'; } }
             });
           });
           evHost.addEventListener('click', function (e) {
             var b = e.target.closest && e.target.closest('[data-ev-rm]'); if (!b) return;
-            (EVP[t.type_key] || []).splice(+b.getAttribute('data-ev-i'), 1); evDraw();
+            var p = (EVP[t.type_key] || []).splice(+b.getAttribute('data-ev-i'), 1)[0], po = photoOutbox(c); if (p && p.poId && po) po.drop(p.poId); evDraw();
           });
           evDraw();
         }

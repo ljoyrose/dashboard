@@ -1069,3 +1069,29 @@ test('Earlier, several days: earlier.js is not fetched until pressed; a failed l
   await expect(page.getByRole('heading', { name: 'Earlier' })).toBeVisible();
   expect(asked.length).toBe(2);
 });
+
+/* 8 Dec 2026: a one-line job for all dogs, Done first, then "+ Photo": the photos sat on the card ("2 photos") and were never
+   sent, because a later Done on a job done today writes nothing. Now they join today's session row at once and the card says so. */
+test('one line for all dogs, Done first, then + Photo: the photos join today\'s session row at once; the card says saved @regression @live', async ({ page }) => {
+  const job = J('exercise_all', 'Exercise and play: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none', evidence: 'optional' });
+  const sent = await setup(page, { check_type: TYPES.concat([job]) });
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : null;
+    if (b && (b.action === 'file_add' || b.action === 'link_add')) { sent.push(b); return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: b.action + '-' + sent.length } } }); }
+    if (!b || b.action !== 'add_site' || !b.fields || b.fields.check_type_id !== job.id) return route.fallback();
+    sent.push(b);
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', table: 'check_log', id: 'clg-session-1', session: true, saved: 1, covered: 2, covered_ids: b.fields.dog_ids, exceptions: '', left_out: { isolation: 0, no_room: 0, off_site: 0, repeat: 0 } } } });
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="exercise_all"]');
+  await page.getByRole('button', { name: 'Yes, done: Exercise and play: all dogs' }).click();
+  await expect(card.locator('.done-line')).toContainText('2 of 2 dogs');
+  await card.locator('[data-ev-file]').setInputFiles([1, 2].map((n) => ({ name: 'pretend-' + n + '.png', mimeType: 'image/png', buffer: PNG })));
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(2);
+  sent.filter((b) => b.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-session-1', role: 'evidence', to_table: 'files' }));
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(2);
+  await expect(card.locator('[data-ev-sent]')).toHaveText('2 photos saved.');
+  await expect(card.locator('.ev-th img')).toHaveCount(0);
+  expect(sent.filter((b) => b.action === 'add_site')).toHaveLength(1);   // no second job row
+});
