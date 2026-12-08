@@ -999,3 +999,117 @@ test('no signal at Done: the job is kept on the phone and sent by itself once th
   await page.waitForTimeout(500);
   expect(sent.slice(tries).filter((b) => !b.noSignal)).toHaveLength(1);
 });
+
+/* 8 Dec 2026: Earlier, several days closed by itself. A sign-in saved by another tab (the owner page renewing its Google
+   sign-in) fired the shell's sign-in listener, which redrew the whole screen. Only a real sign-in or sign-out redraws now. */
+test('Earlier, several days stays open when another tab renews its sign-in; a real sign-out still redraws @regression', async ({ page }) => {
+  await setup(page);
+  const auth = (n) => JSON.stringify({ access_token: 'fake-token-' + n, expires_at: Date.now() + 3600000, scope: '' });
+  await page.addInitScript((v) => localStorage.setItem('ljr-dash-auth', v), auth(1));
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  const earlier = page.getByRole('heading', { name: 'Earlier' });
+  await expect(earlier).toBeVisible();
+  // what the browser does in this tab when another tab saves the sign-in (the storage event reaches only the other tabs)
+  const fromOtherTab = (v) => page.evaluate((x) => {
+    if (x === null) localStorage.removeItem('ljr-dash-auth'); else localStorage.setItem('ljr-dash-auth', x);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ljr-dash-auth', newValue: x }));
+  }, v);
+  await fromOtherTab(auth(2));   // a quiet renewal: still signed in
+  await page.waitForTimeout(300);
+  await expect(earlier).toBeVisible();
+  await fromOtherTab(null);      // signed out in the other tab: the screen is drawn again
+  await expect(earlier).toHaveCount(0);
+});
+
+test('Earlier, several days: up to 31 days, rows in batches, Done all says how many and warns over 100 @live', async ({ page }) => {
+  const dogs = [1, 2, 3, 4].map((i) => ({ id: 'dog-' + i, name: 'Pretend ' + i }));
+  const sent = await setup(page, { subject: dogs, occupancy: dogs.map((x) => ({ subject_id: x.id, area_id: 'area-1', moved_in: '2026-01-01' })) });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await expect(page.getByLabel('Days', { exact: true }).locator('option')).toHaveText(['1 day', '7 days', '14 days', '31 days']);
+  await page.getByLabel('Job').selectOption('weigh');
+  await page.getByLabel('First day').fill(london(new Date(Date.now() - 30 * 86400000)));
+  await page.getByLabel('Days', { exact: true }).selectOption('31');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(124);   // 4 dogs x 31 days, today included
+  await expect(page.getByRole('button', { name: 'Done all: 124' })).toBeVisible();
+  await expect(page.locator('.job-grid .msg.warn')).toHaveText('Done all saves 124 records, one at a time. That is a lot: it can take many minutes. Keep this page open.');
+  // a short list says the count without the warning, and pressing Show again replaces the long one
+  await page.getByLabel('Days', { exact: true }).selectOption('1');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(4);
+  await expect(page.locator('.job-grid .msg.warn')).toHaveCount(0);
+  await expect(page.locator('.job-grid p.sub')).toHaveText('Done all saves 4 records, one at a time.');
+  expect(sent.length).toBe(0);   // nothing saved until Done is pressed
+});
+
+/* 8 Dec 2026: Earlier, several days lives in jobs/earlier.js, fetched on the first press only, so the Jobs page loads no more
+   than before. If it cannot load (no signal), the page says so, offers Try again, and the list is still there. */
+test('Earlier, several days: earlier.js is not fetched until pressed; a failed load says so and Try again opens it @regression', async ({ page }) => {
+  await setup(page);
+  const asked = [];
+  let fail = true;
+  await page.route('**/modules/jobs/earlier.js*', (route) => { asked.push(route.request().url()); return fail ? route.abort('internetdisconnected') : route.continue(); });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await expect(page.getByRole('button', { name: 'Earlier: several days' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(asked.length).toBe(0);   // the Jobs page alone never asks for it
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await expect(page.locator('[data-earlier-fail]')).toHaveText('Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.');
+  expect(asked.length).toBe(1);
+  fail = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Earlier' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show' })).toBeVisible();
+  expect(asked.length).toBe(2);
+  await page.getByRole('button', { name: '← All jobs' }).click();
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();   // loaded once: no second fetch
+  await expect(page.getByRole('heading', { name: 'Earlier' })).toBeVisible();
+  expect(asked.length).toBe(2);
+});
+
+/* 8 Dec 2026: a one-line job for all dogs, Done first, then "+ Photo": the photos sat on the card ("2 photos") and were never
+   sent, because a later Done on a job done today writes nothing. Now they join today's session row at once and the card says so. */
+test('one line for all dogs, Done first, then + Photo: the photos join the session row saved today at once; the card says saved @regression @live', async ({ page }) => {
+  const job = J('exercise_all', 'Exercise and play: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none', evidence: 'optional' });
+  const sent = await setup(page, { check_type: TYPES.concat([job]) });
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : null;
+    if (b && (b.action === 'file_add' || b.action === 'link_add')) { sent.push(b); return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: b.action + '-' + sent.length } } }); }
+    if (!b || b.action !== 'add_site' || !b.fields || b.fields.check_type_id !== job.id) return route.fallback();
+    sent.push(b);
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', table: 'check_log', id: 'clg-session-1', session: true, saved: 1, covered: 2, covered_ids: b.fields.dog_ids, exceptions: '', left_out: { isolation: 0, no_room: 0, off_site: 0, repeat: 0 } } } });
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="exercise_all"]');
+  await page.getByRole('button', { name: 'Yes, done: Exercise and play: all dogs' }).click();
+  await expect(card.locator('.done-line')).toContainText('2 of 2 dogs');
+  await card.locator('[data-ev-file]').setInputFiles([1, 2].map((n) => ({ name: 'pretend-' + n + '.png', mimeType: 'image/png', buffer: PNG })));
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(2);
+  sent.filter((b) => b.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-session-1', role: 'evidence', to_table: 'files' }));
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(2);
+  await expect(card.locator('[data-ev-sent]')).toHaveText('2 photos saved.');
+  await expect(card.locator('.ev-th img')).toHaveCount(0);
+  expect(sent.filter((b) => b.action === 'add_site')).toHaveLength(1);   // no second job row
+});
+
+/* 8 Dec 2026: the job photo code (jobs/photos.js) is loaded when first needed, so the Jobs page loads no more than before:
+   a screen with no photo job asks for it only at the first Done (for the photo offer), and only once. */
+test('job photos: photos.js is not fetched on a screen with no photo job until the first Done, then only once @regression', async ({ page }) => {
+  await setup(page);
+  const asked = [];
+  page.on('request', (q) => { if (/\/modules\/jobs\/photos\.js/.test(q.url())) asked.push(q.url()); });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(0);
+  await page.locator('[data-group="Grooming"]').click();
+  await page.getByRole('button', { name: 'Done: Nails' }).click();
+  await expect(page.locator('[data-job="nails"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect.poll(() => asked.length).toBe(1);
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(1);
+});
