@@ -32,7 +32,7 @@ test('weighing: adds one row by header name; off until its switch is on; future 
   assert.equal(r.ok, true, JSON.stringify(r));
   const lines = text(e, 'BLD-weight.csv').trim().split(/\r?\n/);
   assert.equal(lines.length, 2);
-  assert.match(lines[1], /^wt[^,]*,sub-test-a,2026-01-02,12\.4,kg,5,9,"?CD Hub, Sam Staff"?$/);
+  assert.match(lines[1], /^wt[^,]*,sub-test-a,2026-01-02,12\.4,kg,5,9,"?App, Sam Staff"?$/);
   assert.equal(post(e, 'weighing', { subject_id: 'sub-test-a', performed_on: '2999-01-01', weight_kg: '12' }).code, 'INVALID');
   assert.equal(post(e, 'weighing', { subject_id: 'sub-test-a', performed_on: '2026-01-02', weight_kg: '999' }).code, 'INVALID');
   assert.equal(post(e, 'weighing', { subject_id: 'sub-nobody', performed_on: '2026-01-02', weight_kg: '10' }).code, 'NOT_FOUND');
@@ -179,6 +179,10 @@ test('subject_create: owner only, behind its own switch; one dog row, one Active
   const r2 = post(e, 'subject_create', { name: 'New One', sex: 'Male', species: 'dog', kind: 'Adult', dob: '2024-02-02' }, e.codes.owner);
   assert.match(r2.result.id, /^sub-[a-z2-9]{8}$/);
   assert.notEqual(r2.result.id, id);
+  // with no host sent, the dog row names the app, not an old product name; the chip row's source does too
+  const row2 = text(e, 'BLD-subject.csv').trim().split(/\r?\n/).find((l) => l.startsWith(r2.result.id + ','));
+  assert.match(row2, /,"?added in App by OWNER, \d{4}-\d{2}-\d{2}"?,/);
+  assert.match(text(e, 'BLD-microchip.csv'), /,000000000000009,"?App, /);
   assert.equal(post(e, 'subject_create', { name: 'Other', sex: 'Male', species: 'dog', kind: 'Adult', chip_number: '000000000000009' }, e.codes.owner).code, 'DUPLICATE');
 });
 
@@ -269,4 +273,10 @@ test('new row ids (Q4, 15 Nov 2026): table prefix and 8 random letters, never a 
   // the subject id ignores the name and steps round an id already in the file
   const one = e.ctx.dogcardSubjectId_({});
   assert.match(one, /^sub-[a-z2-9]{8}$/);
+});
+
+test('no script writer saves the old app name as a source tag', () => {
+  const fs = require('fs'); const path = require('path'); const dir = path.join(__dirname, '..', 'apps-script');
+  const hits = fs.readdirSync(dir).filter((f) => f.endsWith('.gs')).filter((f) => /'CD Hub\b/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  assert.deepEqual(hits, []);
 });

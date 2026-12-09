@@ -142,7 +142,7 @@ function sinkFileAdd_(req) {
       // used, still inside the same lock, and the append still checks that nothing changed since
       id = dogcardAppend_(spec, { kind: kind, drive_file_id: driveId, url: url, mime: mime, name: name,
         size_bytes: bytes ? String(bytes.length) : '', taken_on: takenOn, sha256: sha,
-        source: source || ('CD Hub, ' + who.who + ', ' + today), set_by: who.id || who.who, set_on: today,
+        source: source || ('App, ' + who.who + ', ' + today), set_by: who.id || who.who, set_on: today,
         created_at: createdAt, updated_at: '' }, read);
       timing_('write', Date.now() - tWrite);
     } catch (err) {
