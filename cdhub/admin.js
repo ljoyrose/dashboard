@@ -249,7 +249,7 @@ var AdminView = (function () {
       if (t.evidence) floorBits.push('evidence ' + t.evidence);
       if (t.sop) floorBits.push('SOP ' + t.sop);
       if (ban) floorBits.push(ban);
-      var when = s ? (' · in force ' + v.esc(s.from_date || '') + (s.to_date ? ' to ' + v.esc(s.to_date) : '') + (s.set_by ? ', set by ' + v.esc(s.set_by) : '') + (s.source ? ', ' + v.esc(s.source) : '')) : '';
+      var when = s ? (' · in force ' + v.esc(s.from_date || '') + (s.to_date ? ' to ' + v.esc(s.to_date) : '') + (s.set_by ? ', set by ' + v.esc(s.set_by) : '') + (s.source ? ', ' + v.esc(BLDDisplay.hideSource(s.source)) : '')) : '';
       var scope = (t.target === 'none' || t.target === 'area')
         ? '<label>How one tap is stored<select data-ck-scope>' + opt('per_dog', e.site_scope || 'per_dog', 'One line per ' + sp().one) + opt('one_line', e.site_scope, 'One line for the session') + '</select></label>'
         : '';
@@ -412,7 +412,7 @@ var AdminView = (function () {
       return (keys.length ? '<ul class="adm-list">' + keys.map(function (k) {
         var list = by[k].slice().sort(function (a, b) { return (a.effective_from || '') < (b.effective_from || '') ? -1 : 1; });
         var now = list.filter(function (r) { return (r.effective_from || '') <= v.today && (!r.to_date || r.to_date >= v.today); }).slice(-1)[0];
-        return '<li><b>' + v.esc(k) + '</b> ' + (now ? '= <b>' + v.esc(now.value) + '</b> from <span class="dpill">' + v.esc(v.dmy(now.effective_from)) + '</span>' + (now.source ? ' <span class="mut">' + v.esc(now.source) + '</span>' : '') : '<span class="mut">not in force today</span>')
+        return '<li><b>' + v.esc(k) + '</b> ' + (now ? '= <b>' + v.esc(now.value) + '</b> from <span class="dpill">' + v.esc(v.dmy(now.effective_from)) + '</span>' + (now.source ? ' <span class="mut">' + v.esc(BLDDisplay.hideSource(now.source)) + '</span>' : '') : '<span class="mut">not in force today</span>')
           + (list.length > 1 ? ' <span class="mut">(' + list.length + ' versions)</span>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No rule rows.</p>')
         + '<p class="mut help">A change is a new row from a date; history stays.</p><p><button type="button" class="btn" data-go="compliance">Add a change</button></p>';

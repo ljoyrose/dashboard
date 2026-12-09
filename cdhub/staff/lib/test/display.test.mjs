@@ -29,3 +29,20 @@ assert.equal(short('Nell', 'solid'), '');
   const out = H('Room use (' + p + ')');
   assert.equal(out.includes(p), false, p + ' remained in ' + out);
 });
+// Source tags (9 Dec 2026): a tag the app wrote under an old name shows in today's words; new tags and typed text are unchanged
+const tag = BLDDisplay.tag;
+assert.equal(tag('CD Hub, Make main'), 'App, Make main');
+assert.equal(tag('CD Hub Settings, Menu'), 'App settings, Menu');
+assert.equal(tag('CD Hub SOPs'), 'App SOPs');
+assert.equal(tag('staff phone'), 'App, Jobs');
+assert.equal(tag('dashboard'), 'App, Medicines');
+assert.equal(tag('App, Make main'), 'App, Make main');
+assert.equal(tag('owner'), 'owner');
+assert.equal(tag('given on the staff phone at lunch'), 'given on the staff phone at lunch');
+assert.equal(tag(null), '');
+assert.equal(tag('Breed Better certificate'), 'Breed Better certificate');   // no product name loaded: shown as saved
+globalThis.BB_NAME = 'Product Z';
+assert.equal(tag('CD Hub, Breed Better'), 'App, Product Z');
+assert.equal(H('Breed Better My system: own words'), 'Product Z My system: own words');
+assert.equal(H('CD Hub, Compliance'), 'App, Compliance');
+delete globalThis.BB_NAME;

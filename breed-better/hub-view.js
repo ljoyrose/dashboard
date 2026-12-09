@@ -1700,7 +1700,7 @@
     if (why.length < 3) { enrolMsg['w:' + id] = { ok: false, text: 'Say why.' }; redraw(); return true; }
     b.disabled = true;
     /* one dated owner setting row per word that changed, one after another (a failure stops the rest and says so) */
-    Object.keys(f).reduce(function (p, k) { return p.then(function () { return v.setRule('species.' + id + '.' + k, f[k], v.today, 'Breed Better My system: ' + why); }); }, Promise.resolve()).then(function () {
+    Object.keys(f).reduce(function (p, k) { return p.then(function () { return v.setRule('species.' + id + '.' + k, f[k], v.today, nm() + ' My system: ' + why); }); }, Promise.resolve()).then(function () {
       actState.words = ''; actState.typed = {}; enrolMsg['w:' + id] = { ok: true, text: 'Saved ' + hhmm() }; refresh();
     }, function (err) { enrolMsg['w:' + id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
     return true;
@@ -2255,7 +2255,7 @@
     if (b.hasAttribute('data-bb-auto')) {
       var sid = b.getAttribute('data-bb-auto'), val = b.getAttribute('data-bb-auto-v');
       id = 'auto:' + sid; b.disabled = true;
-      Promise.resolve(v.setRule(AUTO_KEY, autoNext(v.T, v.today, sid, val === 'on'), v.today, 'Owner setting, Breed Better My system')).then(function () {
+      Promise.resolve(v.setRule(AUTO_KEY, autoNext(v.T, v.today, sid, val === 'on'), v.today, 'Owner setting, ' + nm() + ' My system')).then(function () {
         enrolMsg[id] = { ok: true, text: 'Saved ' + hhmm() }; refresh();
       }, function (err) { enrolMsg[id] = { ok: false, text: (err && err.message) || 'Not saved.' }; refresh(); });
       return true;

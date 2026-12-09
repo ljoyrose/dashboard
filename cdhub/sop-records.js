@@ -167,7 +167,7 @@
     var type = {
       type_key: key, label: 'Checked: ' + name, target: 'none', site_scope: 'one_line',
       asks_outcome: 'false', active: 'true', effective_from: today, sop: name,
-      frequency: str(sop.frequency) || 'Checked today', source: 'CD Hub SOPs', every_days: everyFor(sop.frequency)
+      frequency: str(sop.frequency) || 'Checked today', source: 'App SOPs', every_days: everyFor(sop.frequency)
     };
     return { typeId: '', steps: [{ table: 'check_type', action: 'add', fields: type }, { table: 'check_log', action: 'add', needsType: true, fields: log }] };
   }
