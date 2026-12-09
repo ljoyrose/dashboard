@@ -98,8 +98,9 @@ test.describe('Checks register: the rules', () => {
     expect(Buffer.from(csv, 'utf8').subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
     const rows = csv.replace(/^﻿/, '').split('\r\n');
     expect(rows.slice(0, 4)).toEqual(['Checks register,Sample Kennel', 'Month,February 2026', 'Checks,All checks', 'Printed,21 Nov 2026 10:00']);
-    expect(rows[6]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
-    expect(rows[7].startsWith('2026-02-03,08:05,Feeding,Test Dog One,done,')).toBe(true);
+    expect(rows[4]).toBe('');   // no commentary line in the export: the blank row follows Printed
+    expect(rows[5]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
+    expect(rows[6].startsWith('2026-02-03,08:05,Feeding,Test Dog One,done,')).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain("'-x");
     expect(csv).not.toMatch(/,[=+\-@][^,]/);

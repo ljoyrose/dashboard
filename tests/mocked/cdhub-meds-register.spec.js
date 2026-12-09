@@ -88,7 +88,7 @@ test.describe('Medicines register: the rules', () => {
     const bad = ['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx'];
     const rows = bad.map((v, i) => ({ id: 'b' + i, subject_id: 'sub-test-dog-1', given_on: '2026-06-0' + (i + 1), product: v, reason: v, note: v }));
     const csv = R.toCsv({ kennel: '=Kennel', month: '2026-06', printed: '' }, R.build(rows, { month: '2026-06', dog }));
-    const cells = csv.replace(/^\ufeff/, '').split('\r\n').slice(6, 12).map((r) => r.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"')));
+    const cells = csv.replace(/^\ufeff/, '').split('\r\n').slice(5, 11).map((r) => r.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"')));
     cells.forEach((r, i) => {
       [4, 9, 12].forEach((col) => {   // Medicine, Reason, Note
         // = + - @ get a leading '; a leading tab or return is trimmed off with the other spaces
@@ -115,8 +115,9 @@ test.describe('Medicines register: the rules', () => {
     expect(rows[0]).toBe('Medicines register,Sample Kennel');
     expect(rows[1]).toBe('Month,February 2026');
     expect(rows[2]).toBe('Printed,21 Nov 2026 10:00');
-    expect(rows[5]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
-    expect(rows.length).toBe(6 + 4 + 1);   // 6 header rows, 4 lines, final blank
+    expect(rows[3]).toBe('');   // no commentary line in the export: the blank row follows Printed
+    expect(rows[4]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
+    expect(rows.length).toBe(5 + 4 + 1);   // 5 header rows, 4 lines, final blank
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).not.toMatch(/,=HYPERLINK/);
     expect(R.fileName('2026-02')).toBe('medicines-register-2026-02.csv');

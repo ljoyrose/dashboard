@@ -204,7 +204,6 @@
       ['Month', monthWords(head.month)],
       ['Checks', str(head.which) || 'All checks'],
       ['Printed', str(head.printed)],
-      ['Missing details', 'shown as "' + NR + '"; nothing is filled in or guessed'],
       [],
       COLUMNS.map(function (c) { return c[1]; })
     ];
