@@ -265,10 +265,13 @@ function adminSaveWarmup() {
   // 3 Dec 2026 (live 1.5.2: the first check_log save of the afternoon searched the folder for 6 files, 7.6 s, though the
   // warm-up had run 2.7 h before): the files saves WRITE to were never looked up here, only the lists they check against.
   // Every table's own file and the approvals queue are now found too, so their ids stay remembered between saves.
+  // 9 Dec 2026 (1.5.60): one Drive listing for all of them (Store.gs ONE LISTING RENEWS EVERY TRUST), not one check each
+  var fileTitles = [];
   Object.keys(TABLES).map(function (k) { return TABLES[k].file; }).concat([BLD.PENDING_FILE]).forEach(function (title) {
-    if (!title || seen['file|' + title]) return; seen['file|' + title] = true;
-    try { if (store_findOne_(title)) out.files = (out.files || 0) + 1; } catch (e) { out.failed++; }
+    if (!title || seen['file|' + title]) return; seen['file|' + title] = true; fileTitles.push(title);
   });
+  var fr = store_trustRenewAll_(fileTitles);
+  out.files = fr.renewed; out.files_fallback = fr.fallback; out.failed += fr.failed;
   out.files_ms = Date.now() - tPart;
   } finally { FIND_FULL_CHECK_ = false; }
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
@@ -307,7 +310,8 @@ function adminRemoveSaveWarmup() {
  * Every hour this asks Drive once for each file a save finds (lists, settings, tables, approvals queue) and renews its
  * trusted window. Nothing else: no list is read, no kept copy is written, no record is touched, no script lock is taken.
  * It skips when the warm-up ran under 55 minutes ago (that run already renewed every file), and a cache flag stops two
- * runs overlapping. ?status=1 lastTrustRenew: at, ms, renewed, missing, failed, skipped ('' | 'warm' | 'busy').
+ * runs overlapping. ?status=1 lastTrustRenew: at, ms, listed, renewed, fallback, missing, failed, skipped ('' | 'warm' | 'busy').
+ * 1.5.60: one Drive listing for every file, not one check each (Store.gs ONE LISTING RENEWS EVERY TRUST).
  * The owner turns it on or off on the owner page (Features on/off); adminInstallTrustRenew / adminRemoveTrustRenew are the
  * same from the editor (docs/SETUP.md). Either way it never touches the warm-up's or the backup's schedule.
  */
@@ -323,7 +327,7 @@ function trustTitles_() {
   return out;
 }
 function adminTrustRenew() {
-  var t0 = Date.now(), out = { at: new Date(t0).toISOString(), ms: 0, renewed: 0, missing: 0, failed: 0, skipped: '' };
+  var t0 = Date.now(), out = { at: new Date(t0).toISOString(), ms: 0, listed: 0, renewed: 0, fallback: 0, missing: 0, failed: 0, skipped: '' };
   var cache = null;
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   if (!cache) { out.failed = -1; return out; }
@@ -334,13 +338,11 @@ function adminTrustRenew() {
   if (!out.skipped && cache.get(TRUST_RENEW_RUN_)) out.skipped = 'busy';
   if (!out.skipped) {
     try { cache.put(TRUST_RENEW_RUN_, '1', 600); } catch (e) { /* the flag only stops an overlap */ }
-    FIND_FULL_CHECK_ = true;   // ask Drive for each file; a file that passes starts a new trusted window (Store.gs)
     try {
-      trustTitles_().forEach(function (title) {
-        try { if (store_findOne_(title)) out.renewed++; else out.missing++; } catch (e) { out.failed++; }
-      });
+      // 1.5.60: one Drive listing renews every file that is where it was; the rest get the full single-file check
+      var r = store_trustRenewAll_(trustTitles_());
+      out.listed = r.listed; out.renewed = r.renewed; out.fallback = r.fallback; out.missing = r.missing; out.failed = r.failed;
     } finally {
-      FIND_FULL_CHECK_ = false;
       try { cache.remove(TRUST_RENEW_RUN_); } catch (e) { /* it lapses in 10 min */ }
     }
   }

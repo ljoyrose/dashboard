@@ -160,7 +160,8 @@ function makeEnv(opts = {}) {
       remove: (k) => { env.cacheCalls.remove++; delete env.cache[k]; },
       // 4 Dec 2026: one round trip for many keys, as Apps Script's CacheService.getAll / putAll
       getAll: (keys) => { env.cacheCalls.getAll++; const o = {}; keys.forEach((k) => { if (k in env.cache) o[k] = env.cache[k]; }); return o; },
-      putAll: (o) => { env.cacheCalls.putAll++; Object.keys(o).forEach((k) => { env.cache[k] = String(o[k]); }); }
+      putAll: (o) => { env.cacheCalls.putAll++; Object.keys(o).forEach((k) => { env.cache[k] = String(o[k]); }); },
+      removeAll: (keys) => { env.cacheCalls.removeAll = (env.cacheCalls.removeAll || 0) + 1; keys.forEach((k) => { delete env.cache[k]; }); }
     }) },
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
@@ -218,7 +219,8 @@ function makeEnv(opts = {}) {
       searchFiles: (q) => {
         (env.driveSearches = env.driveSearches || []).push(q);
         if (env.breakSearch) throw new Error('search failed');
-        const titles = Array.from(String(q).matchAll(/title = '([^']+)'/g)).map((m) => m[1]);
+        // a title as Drive's query language writes it: backslash and apostrophe escaped with a backslash
+        const titles = Array.from(String(q).matchAll(/title = '((?:[^'\\]|\\.)*)'/g)).map((m) => m[1].replace(/\\(.)/g, '$1'));
         const m = env.drive.filter((f) => titles.includes(f.title) && !f.trashed).map(wrap); let i = 0;
         return { hasNext: () => i < m.length, next: () => m[i++] };
       }

@@ -189,7 +189,7 @@ test('Add new fields that fails says why and can be tried again', async ({ page 
 // 1.5.59 (9 Dec 2026, overseer): the hourly file check is one row under the features, with its plain hint in place of a
 // key, not counted among the features, and Off needs no "nobody can save" question.
 test('the hourly file check shows as its own row with a plain hint and turns on and off @regression', async ({ page }) => {
-  const JOB = { key: 'HOURLY_FILE_CHECK', label: 'Quick first save after a quiet spell (hourly check)', hint: 'Checks every hour where each list is kept, so the first save after a quiet spell doesn\'t wait. Uses about 6 minutes of script time a day.', on: false };
+  const JOB = { key: 'HOURLY_FILE_CHECK', label: 'Quick first save after a quiet spell (hourly check)', hint: 'Checks every hour where each list is kept, so the first save after a quiet spell doesn\'t wait. Uses under 2 minutes of script time a day.', on: false };
   await open(page, { section: 'switches', jobs: [JOB] });
   await expect(page.locator('#sw-msg')).toHaveText('2 of 3 on.');   // the features only
   const r = page.locator('#sw-jobs .sw[data-sw="HOURLY_FILE_CHECK"]'), b = r.getByRole('switch');

@@ -130,7 +130,7 @@ The first save after a quiet spell is slow (about 7 s of it is reading the room,
 
 ### Hourly file check (optional)
 
-A file the script has checked is trusted for 65 minutes, but the warm-up runs every 4 hours, so the first save after a quiet hour asks Drive for every file again (about 3 s). The hourly check asks Drive where each file is once an hour and renews that trust. It reads no list and writes no record. It skips when the warm-up ran under 55 minutes ago. `?status=1` shows its last run under `lastTrustRenew` (`at`, `ms`, `renewed`, `missing`, `failed`, `skipped`).
+A file the script has checked is trusted for 65 minutes, but the warm-up runs every 4 hours, so the first save after a quiet hour asks Drive for every file again (about 3 s). The hourly check asks Drive where the files are once an hour and renews that trust. It reads no list and writes no record. It skips when the warm-up ran under 55 minutes ago. `?status=1` shows its last run under `lastTrustRenew` (`at`, `ms`, `listed`, `renewed`, `fallback`, `missing`, `failed`, `skipped`). Since 1.5.60 it asks Drive once for all the files (one listing); a file not where it was (renamed, replaced, binned, two with one name) is checked on its own, as before.
 
 - **Turn on or off:** the owner page, Features on/off, the row "Quick first save after a quiet spell (hourly check)".
 - **If the owner page cannot be used:** run `adminInstallTrustRenew` once to turn it on, or `adminRemoveTrustRenew` to turn it off. Neither touches the warm-up's or the backup's schedule.

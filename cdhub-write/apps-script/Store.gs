@@ -218,6 +218,70 @@ function store_trustFile_(cache, title, f) {
   if (!cache) return;
   try { cache.put('filetrust:' + title, JSON.stringify({ id: f.getId(), mime: f.getMimeType() }), FIND_TRUST_S_); cache.remove('filetrustlog:' + title); } catch (e) { /* only a speed-up */ }
 }
+/**
+ * ONE LISTING RENEWS EVERY TRUST (1.5.60, 9 Dec 2026, overseer; live 1.5.59: the warm-up's file part took 12.8, 17.9 and
+ * 21.2 s on its three runs today, one Drive check per file, and the hourly check does the same). Drive is asked ONCE for
+ * every file under the given titles in the folder that is not in the bin. A title with exactly one such file, whose id is
+ * the remembered one, has its trusted window renewed from that one answer. Anything else goes the full single-file way
+ * (store_findOne_ with the full check, exactly as before): no remembered id, a different id (renamed or replaced), two
+ * files under one name (that check refuses them), no file (binned or gone), or the listing itself failing.
+ * Returns counts only: listed (files the listing gave), renewed, fallback (titles that took the single-file way),
+ * missing, failed. FIND_TRUST_S_ is unchanged.
+ */
+var TRUST_Q_MAX_ = 1200, TRUST_Q_SEARCHES_ = 3;
+function store_trustRenewAll_(titles) {
+  var out = { listed: 0, renewed: 0, fallback: 0, missing: 0, failed: 0 };
+  var cache = store_cache_(), byName = {}, listedOk = false, slow = [];
+  // 9 Dec 2026 (overseer): Drive's query has a length limit, so the titles go in searches of at most TRUST_Q_MAX_
+  // characters each (two for today's 53 titles), at most TRUST_Q_SEARCHES_ of them; a title that would need a fourth
+  // takes the single-file check. Each name is escaped (backslash, apostrophe) as Drive's query language needs.
+  var inList = {};
+  if (cache && titles.length) {
+    var head = "'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (", groups = [], cur = [], len = 0;
+    titles.forEach(function (t) {
+      var parts = store_names_(t).map(function (n) { return "title = '" + String(n).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; });
+      var add = parts.join(' or ').length + 4;
+      if (cur.length && head.length + len + add > TRUST_Q_MAX_) { groups.push(cur); cur = []; len = 0; }
+      cur.push({ t: t, parts: parts }); len += add;
+    });
+    if (cur.length) groups.push(cur);
+    listedOk = true;
+    groups.slice(0, TRUST_Q_SEARCHES_).forEach(function (g) {
+      if (!listedOk) return;
+      try {
+        var q = head + [].concat.apply([], g.map(function (x) { return x.parts; })).join(' or ') + ')';
+        var it = DriveApp.searchFiles(q);
+        while (it.hasNext()) { var f = it.next(), nm = f.getName(); (byName[nm] = byName[nm] || []).push(f); out.listed++; }
+        g.forEach(function (x) { inList[x.t] = 1; });
+      } catch (e) { listedOk = false; }
+    });
+  }
+  var known = {};
+  if (listedOk) { try { known = cache.getAll(titles.map(function (t) { return 'fileid:' + t; })) || {}; } catch (e) { known = {}; } }
+  var puts = {}, drops = [];
+  titles.forEach(function (t) {
+    var hits = [];
+    if (listedOk) store_names_(t).forEach(function (n) { hits = hits.concat(byName[n] || []); });
+    var id = known['fileid:' + t];
+    if (listedOk && inList[t] && hits.length === 1 && id && hits[0].getId() === id) {
+      puts['filetrust:' + t] = JSON.stringify({ id: id, mime: hits[0].getMimeType() });
+      drops.push('filetrustlog:' + t);
+      out.renewed++;
+    } else slow.push(t);
+  });
+  try { if (drops.length) { cache.putAll(puts, FIND_TRUST_S_); cache.removeAll(drops); } } catch (e) { /* only a speed-up */ }
+  if (slow.length) {
+    var was = FIND_FULL_CHECK_;
+    FIND_FULL_CHECK_ = true;
+    try {
+      slow.forEach(function (t) {
+        out.fallback++;
+        try { if (store_findOne_(t)) out.renewed++; else out.missing++; } catch (e) { out.failed++; }
+      });
+    } finally { FIND_FULL_CHECK_ = was; }
+  }
+  return out;
+}
 /** Notes which request used a trusted file, so a later "renamed or binned" warning can list it. */
 function store_trustUse_(cache, title) {
   if (!cache || !FIND_RIDS_.length) return;
