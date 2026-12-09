@@ -1,0 +1,1 @@
+| 9 Dec 2026 | The drill could not try Add new fields before the owner used it on live (her Set up runs only in her own browser); a TEST-only route now does, refused on live | live, with no DRILL_PROPS_: the add-fields drill is refused and touches nothing (cdhub-write/tests/add-fields-drill.test.js) |

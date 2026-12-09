@@ -120,6 +120,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.page === 'approve') return approvePage_();
   if (p.probe === 'change_search') return jsonOut_(probeChangeSearch_());   // TEST copy only: refused on live (Store.gs CHANGE SEARCH PROBE)
+  if (p.probe === 'add_fields') return jsonOut_(probeAddFields_(p.key));   // TEST copy only: refused on live (Switches.gs ADD NEW FIELDS DRILL)
   if (p.status === '1') {
     var body = statusBody_();
     body.sideEffectFree = true;
