@@ -112,8 +112,9 @@ test('a change writes one change-log line and applies to the next save', () => {
   assert.equal(audit(env).length, 2);
 });
 
-test('no change log, no change; and a log line that cannot be written puts the switch back', () => {
+test('a change log with other columns, no change; and a log line that cannot be written puts the switch back', () => {
   const env = envS({ audit: false });
+  env.addFile('BLD-audit_log.csv', 'id,when,what\r\n');   // a log the code did not make: never fixed, never used (1.5.58)
   const r = env.ctx.ui_switchSet('TABLE_ON_area_reading', false);
   assert.equal(r.ok, false);
   assert.equal(env.props.TABLE_ON_area_reading, 'true');

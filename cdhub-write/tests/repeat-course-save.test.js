@@ -139,7 +139,7 @@ test('Add new fields: the owner page lists the lists that lack them; Set up adds
   assert.deepEqual(Array.from(env.ctx.ui_tableFields().result.tables), [], 'both up to date');
 });
 
-test('Add new fields leaves an unexpected header alone and says so; only the owner; no change log, nothing added', () => {
+test('Add new fields leaves an unexpected header alone and says so; only the owner; a change log with other columns, nothing added', () => {
   const mc = standardEnv({ nowMs: NOW }).ctx.TABLES.med_course;
   const odd = mc.columns.slice(0, 16).concat(['extra_col', 'set_at']);
   const env = world({ courseHeader: odd });
@@ -154,8 +154,9 @@ test('Add new fields leaves an unexpected header alone and says so; only the own
   assert.equal(staff.ctx.ui_tableSetup('TABLE_ON_med_course').code, 'NOT_OWNER');
   assert.equal(staff.rows(COURSE)[0].length, 17);
   const noLog = world({ courseHeader: mc.columns.slice(), audit: false });
+  noLog.addFile('BLD-audit_log.csv', 'id,when,what\r\n');   // 1.5.58: a missing log is made; one with other columns refuses
   assert.equal(noLog.ctx.ui_tableSetup('TABLE_ON_med_course').ok, false);
-  assert.equal(noLog.rows(COURSE)[0].length, 17, 'no change log, nothing added');
+  assert.equal(noLog.rows(COURSE)[0].length, 17, 'odd change log, nothing added');
 });
 
 test('a CSV course list gets its new fields only while it has no rows', () => {
