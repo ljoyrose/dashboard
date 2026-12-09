@@ -1,6 +1,7 @@
 // The dog card's jobs, grouped (the owner approved the design 2 Dec 2026): one invented dog with daily jobs (a miss, a not
 // here day, a concern), repeating jobs late, due today and up to date, and as-needed jobs. Invented dogs and rows only.
 const { SINK, csv, put } = require('./dog-photo-world');
+const { partsFor } = require('./lazy');
 
 const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
 const TODAY = london(new Date());
@@ -51,6 +52,7 @@ async function openCard(page, HUBS, guard, id, opts) {
   world(guard.world, opts);
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  await partsFor(page, 'dogs');   // the Dogs page's on-demand parts (job calendar, Breed Better, Enquiries) before the card
   await page.evaluate((d) => go('dogs/' + d), id || 'sub-g1');
   const c = page.locator('#rows article.dc[data-dog="' + (id || 'sub-g1') + '"]');
   return c;
