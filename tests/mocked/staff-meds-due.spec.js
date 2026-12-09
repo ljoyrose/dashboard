@@ -20,14 +20,14 @@ const TABLES = {
   dispense: []
 };
 
-async function setup(page, net, words) {
+async function setup(page, net, words, refuse, on) {
   await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));
   const sent = [];
   await page.route(SCRIPT, (route) => {
-    if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'direct' }, { key: 'dispense', on: true, mode: 'direct' }, { key: 'occupancy', on: true, mode: 'direct' }], version: 'test' } });
+    if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'direct' }, { key: 'dispense', on: true, mode: 'direct' }, { key: 'occupancy', on: true, mode: 'direct' }].concat((on || []).map((key) => ({ key, on: true, mode: 'direct' }))), version: 'test' } });
     const b = JSON.parse(route.request().postData());
     if (String(b.action).indexOf('read') === 0) {
-      if (b.table && !TABLES[b.table]) return route.fulfill({ headers: CORS, json: { ok: false, code: 'NOT_ALLOWED', message: 'off' } });
+      if (b.table && (!TABLES[b.table] || (refuse || []).includes(b.table))) return route.fulfill({ headers: CORS, json: { ok: false, code: 'NOT_ALLOWED', message: 'off' } });
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: TABLES[b.table] || [], tables: TABLES } } });
     }
     sent.push(b);
@@ -102,4 +102,18 @@ test('no signal at Given: the dose is kept on the phone and sent by itself once 
   expect(after[0].request_id || after[0].requestId).toBe(rid);
   await page.waitForTimeout(500);
   expect(sent.slice(tries).filter((b) => !b.noSignal)).toHaveLength(1);
+});
+
+test('a list switched on that this code may not read is said in plain words, not shown as nothing due @regression', async ({ page }) => {
+  await setup(page, null, null, ['med_course', 'dispense'], ['med_course', 'check_setting']);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByText('Not shown here: medicine doses due, doses given, job settings. This code may not see them; ask the owner.')).toBeVisible();
+  await expect(page.locator('[data-med-slot]')).toHaveCount(0);   // a dog scan stays on its jobs, not passed to the move screen as if nothing were due
+});
+
+test('a list not switched on is not mentioned: a dog scan with nothing due goes on to Move dogs', async ({ page }) => {
+  await setup(page, null, null, ['med_course', 'dispense']);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByText('Take this dog out of its room')).toBeVisible();
+  await expect(page.getByText(/Not shown here/)).toHaveCount(0);
 });

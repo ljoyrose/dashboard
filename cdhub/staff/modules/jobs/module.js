@@ -75,12 +75,12 @@
   var START_TIME = '12:00';
   var PLUS = '<svg class="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   function addDays(day, n) { return new Date(Date.parse(day + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+  /** The London wall clock at a moment: {year, month, day, hour, minute} as 2-digit strings. */
+  function ldn(d) { var g = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).forEach(function (x) { g[x.type] = x.value; }); return g; }
   /** A London wall-clock date and time (YYYY-MM-DD, HH:MM) as a UTC ISO time, summer time included. */
   function londonIso(date, time) {
-    var p = date.split('-').map(Number), q = (time || '12:00').split(':').map(Number), guess = Date.UTC(p[0], p[1] - 1, p[2], q[0], q[1]);
-    var f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess));
-    var g = {}; f.forEach(function (x) { g[x.type] = Number(x.value); });
-    return new Date(guess - (Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute) - guess)).toISOString();
+    var p = date.split('-').map(Number), q = (time || '12:00').split(':').map(Number), guess = Date.UTC(p[0], p[1] - 1, p[2], q[0], q[1]), g = ldn(new Date(guess));
+    return new Date(guess - (Date.UTC(+g.year, g.month - 1, +g.day, +g.hour, +g.minute) - guess)).toISOString();
   }
 
   function open(host, c) {
@@ -109,6 +109,8 @@
       host.textContent = '';
       if (!d.ok) { host.appendChild(h('p', { class: 'msg bad', text: d.message })); return; }
       if (off) { host.appendChild(h('p', { class: 'msg', text: typesRead.ok ? c.save.banner('check_log').text : 'Jobs are not switched on yet.' })); return; }
+      var hid = [[medRows, 'medicine doses due', 'med_course'], [doseRows, 'doses given', 'med_course'], [v[7], 'job settings', 'check_setting']].filter(function (x) { return x[0].code === 'NOT_ALLOWED' && c.save.banner(x[2]).kind !== 'off'; }).map(function (x) { return x[1]; });   // a list switched on but not readable is said, never shown as nothing to do
+      if (hid.length) host.appendChild(h('p', { class: 'msg warn', text: 'Not shown here: ' + hid.join(', ') + '. This code may not see them; ask the owner.' }));
 
       var target = {}, title = 'Today', site = true, dobOf = {}, sinceOf = {};
       /* a dog's groups today (BLD-links member_of), so a job for some groups only (only_groups, e.g. a microchip check for breeding
@@ -251,7 +253,7 @@
       });
       Object.keys(latestField).forEach(function (k) { var r = latestField[k]; if (isOn(r)) (formOf[r.type_key] = formOf[r.type_key] || []).push(r); });
       Object.keys(formOf).forEach(function (k) { formOf[k].sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0) || String(a.label).localeCompare(String(b.label)); }); });
-      if (tag && !BLDDue.forTarget(types, logs, target, today, null, dueOpts).length && !medDue().length) { moves(); return; }   // a dog with a dose due still shows its jobs screen
+      if (tag && !hid.length && !BLDDue.forTarget(types, logs, target, today, null, dueOpts).length && !medDue().length) { moves(); return; }   // a dose due, or a list not readable, keeps the jobs screen
 
       host.appendChild(h('h2', { text: title }));
       /* a room's jobs show its capacity too: the rows in force today, the same check as Move dogs */
@@ -636,12 +638,9 @@
 
       /* MEDICINES DUE. A course is a plan (med_course); each planned dose for a dog here that has no record yet shows as a card
          with Given and Not given (a reason). Given after the owner's missed time saves as late. One dispense row per tap,
-         with the course and the slot. Needs read access to med_course and dispense; with none, nothing shows. */
+         with the course and the slot. Needs read access to med_course and dispense; with none, a line says so. */
       var MED_WHY = ['Dog refused', 'Dog was sick', 'Vet said skip', 'None left', 'Dog not on site'];
-      function medNow() {
-        var p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
-        return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
-      }
+      function medNow() { var p = ldn(new Date()); return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute; }
       function medDue() {
         var C = window.BLDMedCourse, rows = medRows.rows || [];
         if (!C || !medRows.ok || !rows.length) return [];
