@@ -22,6 +22,7 @@ const PRINTS = [
 const RULES = [
   ['a sign-off or declaration line', /Checked by|\bSigned\b|Signature|_{6,}/],
   ['a symbol key or legend', /class=\\?["'][^"']*\b[a-z]+-(key|legend)\b/],
+  ['an explanatory note', /nothing is filled in or guessed|Other details are left blank|Set the kennel name in Settings/],
   ['an agent or tool name, or an app attribution', /\b(Claude|Anthropic|ChatGPT|OpenAI|Copilot|Gemini)\b|Generated (with|by)|\bfrom CD Hub\b/]
 ];
 const pending = new Set(fs.readdirSync(path.join(__dirname, 'pending'))

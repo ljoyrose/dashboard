@@ -420,3 +420,20 @@ test('owner print rules on the yearly print: no key, no note line, no sign-off, 
     return [...r.cssRules].some((c) => /yp-page:not\(\[data-layout="list"\]\)/.test(c.selectorText) && c.style.breakInside === 'avoid');
   })).toBe(true);
 });
+
+test('yearly CSV export keeps the record fact, never the stored source tag naming the app, and no commentary line @regression', () => {
+  const ctx = {
+    today: '2026-03-15', kennel: 'Pretend Kennel', types: [], logs: [], dogs: [], areas: [],
+    tables: {
+      'BLD-credential.csv': [{ id: 'c1', label: 'Sample licence' }],
+      'BLD-credential_version.csv': [{ id: 'v1', credential_id: 'c1', from_date: '2026-02-01', to_date: '2027-01-31', source: 'CD Hub, Settings' }]
+    }
+  };
+  const text = YPrint.toCsv({ period: 'year', year: 2026, ids: ['credential'], today: '2026-03-15' }, ctx);
+  expect(text).toContain('Sample licence');
+  expect(text).not.toMatch(/Missing details|nothing is filled in or guessed/);   // no commentary line in an export
+  expect(text).toContain('until 2027-01-31');
+  expect(text).not.toMatch(/CD Hub|Settings/);
+  const html = YPrint.build({ period: 'year', year: 2026, ids: ['credential'], today: '2026-03-15' }, ctx).html;
+  expect(html).not.toMatch(/CD Hub/);
+});
