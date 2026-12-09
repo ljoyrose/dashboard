@@ -82,3 +82,39 @@ test('the warm-up\'s file part uses the same one listing', () => {
   assert.equal(typeof w.files_fallback, 'number');
   assert.ok(w.files > 0);
 });
+
+test('every title the job asks fits Drive\'s query length: at most 3 searches, each under the limit, none left out @regression', () => {
+  const { env } = envL();
+  const qs = []; const s = env.ctx.DriveApp.searchFiles;
+  env.ctx.DriveApp.searchFiles = (q) => { qs.push(q); return s(q); };
+  const titles = env.ctx.trustTitles_();
+  env.ctx.store_trustRenewAll_(titles);
+  assert.ok(qs.length >= 1 && qs.length <= 3, 'searches: ' + qs.length);
+  qs.forEach((q) => assert.ok(q.length <= env.ctx.TRUST_Q_MAX_, 'query length ' + q.length));
+  const all = qs.join(' ');
+  titles.forEach((t) => assert.ok(all.indexOf("title = '" + t + "'") >= 0, 'asked: ' + t));
+});
+
+test('a title with an apostrophe or a backslash is escaped in the query and still renewed', () => {
+  const { env } = envL();
+  const odd = ["BLD-o'neill.csv", 'BLD-back\\slash.csv'];
+  odd.forEach((t) => { const f = env.addFile(t, 'id\r\n'); env.cache['fileid:' + t] = f.id; });
+  const qs = []; const s = env.ctx.DriveApp.searchFiles;
+  env.ctx.DriveApp.searchFiles = (q) => { qs.push(q); return s(q); };
+  const r = env.ctx.store_trustRenewAll_(odd);
+  assert.equal(qs.length, 1);
+  assert.ok(qs[0].indexOf("title = 'BLD-o\\'neill.csv'") >= 0, qs[0]);
+  assert.ok(qs[0].indexOf("title = 'BLD-back\\\\slash.csv'") >= 0, qs[0]);
+  assert.equal(r.renewed, 2); assert.equal(r.fallback, 0);
+});
+
+test('titles that would need a fourth search take the single-file check', () => {
+  const { env } = envL();
+  const many = Array.from({ length: 160 }, (_, i) => 'BLD-extra_list_number_' + i + '.csv');
+  const qs = []; const s = env.ctx.DriveApp.searchFiles;
+  env.ctx.DriveApp.searchFiles = (q) => { qs.push(q); return s(q); };
+  const r = env.ctx.store_trustRenewAll_(many);
+  const listed = qs.filter((q) => q.indexOf('in parents and trashed = false and (') >= 0 && (q.match(/title = /g) || []).length > 1);
+  assert.equal(listed.length, 3, 'never more than three listings');
+  assert.equal(r.fallback, 160, 'none were there, so all took the single check');
+});

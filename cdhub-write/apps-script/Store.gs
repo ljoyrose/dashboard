@@ -228,18 +228,33 @@ function store_trustFile_(cache, title, f) {
  * Returns counts only: listed (files the listing gave), renewed, fallback (titles that took the single-file way),
  * missing, failed. FIND_TRUST_S_ is unchanged.
  */
+var TRUST_Q_MAX_ = 1200, TRUST_Q_SEARCHES_ = 3;
 function store_trustRenewAll_(titles) {
   var out = { listed: 0, renewed: 0, fallback: 0, missing: 0, failed: 0 };
   var cache = store_cache_(), byName = {}, listedOk = false, slow = [];
+  // 9 Dec 2026 (overseer): Drive's query has a length limit, so the titles go in searches of at most TRUST_Q_MAX_
+  // characters each (two for today's 53 titles), at most TRUST_Q_SEARCHES_ of them; a title that would need a fourth
+  // takes the single-file check. Each name is escaped (backslash, apostrophe) as Drive's query language needs.
+  var inList = {};
   if (cache && titles.length) {
-    var names = [];
-    titles.forEach(function (t) { store_names_(t).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); });
-    try {
-      var it = DriveApp.searchFiles("'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (" +
-        names.map(function (n) { return "title = '" + String(n).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }).join(' or ') + ')');
-      while (it.hasNext()) { var f = it.next(), nm = f.getName(); (byName[nm] = byName[nm] || []).push(f); out.listed++; }
-      listedOk = true;
-    } catch (e) { listedOk = false; }
+    var head = "'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (", groups = [], cur = [], len = 0;
+    titles.forEach(function (t) {
+      var parts = store_names_(t).map(function (n) { return "title = '" + String(n).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; });
+      var add = parts.join(' or ').length + 4;
+      if (cur.length && head.length + len + add > TRUST_Q_MAX_) { groups.push(cur); cur = []; len = 0; }
+      cur.push({ t: t, parts: parts }); len += add;
+    });
+    if (cur.length) groups.push(cur);
+    listedOk = true;
+    groups.slice(0, TRUST_Q_SEARCHES_).forEach(function (g) {
+      if (!listedOk) return;
+      try {
+        var q = head + [].concat.apply([], g.map(function (x) { return x.parts; })).join(' or ') + ')';
+        var it = DriveApp.searchFiles(q);
+        while (it.hasNext()) { var f = it.next(), nm = f.getName(); (byName[nm] = byName[nm] || []).push(f); out.listed++; }
+        g.forEach(function (x) { inList[x.t] = 1; });
+      } catch (e) { listedOk = false; }
+    });
   }
   var known = {};
   if (listedOk) { try { known = cache.getAll(titles.map(function (t) { return 'fileid:' + t; })) || {}; } catch (e) { known = {}; } }
@@ -248,7 +263,7 @@ function store_trustRenewAll_(titles) {
     var hits = [];
     if (listedOk) store_names_(t).forEach(function (n) { hits = hits.concat(byName[n] || []); });
     var id = known['fileid:' + t];
-    if (listedOk && hits.length === 1 && id && hits[0].getId() === id) {
+    if (listedOk && inList[t] && hits.length === 1 && id && hits[0].getId() === id) {
       puts['filetrust:' + t] = JSON.stringify({ id: id, mime: hits[0].getMimeType() });
       drops.push('filetrustlog:' + t);
       out.renewed++;
