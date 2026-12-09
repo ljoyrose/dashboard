@@ -177,3 +177,31 @@ test('a CSV course list gets its new fields only while it has no rows', () => {
   assert.match(r.message, /already has rows, so fields cannot be added here\. Nothing was changed\./);
   assert.equal(full.file(COURSE)[0].content, before);
 });
+
+test('Add new fields on a full-width sheet widens it first, and writes only to the first tab, never a second one @regression', () => {
+  const env0 = standardEnv({ nowMs: NOW }), mc = env0.ctx.TABLES.med_course, ds = env0.ctx.TABLES.dispense;
+  const live = ds.columns.concat(['request_id'], ds.moreColumns.slice(0, ds.moreColumns.indexOf('saved_by') + 1));
+  assert.equal(live.length, 31, 'the live dose list is 31 columns wide');
+  const doseRow = live.map((c) => (c === 'id' ? 'dsp-old1' : c === 'product' ? 'Pretend chew' : ''));
+  const env = world({ courseHeader: mc.columns.slice(), doseHeader: live, doseRows: [doseRow] });
+  const doseFile = env.file(DOSE)[0], courseFile = env.file(COURSE)[0];
+  doseFile.maxCols = 31; courseFile.maxCols = 17;   // no spare columns, as live
+  const removed = [['id', 'removed_on'], ['dsp-gone', '2026-12-01']];
+  doseFile.extraTabs = [{ id: doseFile.id + '-2', title: 'removed rows', sheet: removed.map((r) => r.slice()), fmt: {}, maxRows: 2 }];
+  assert.throws(() => env.tabOf(doseFile).getRange(1, 32, 1, 1), /outside the dimensions/, 'the pretend sheet refuses a cell past its width');
+  const d = env.ctx.ui_tableSetup('TABLE_ON_dispense');
+  assert.equal(d.ok, true, JSON.stringify(d));
+  assert.equal(d.result.message, 'New fields added to Doses given: how it was recorded.');
+  assert.equal(doseFile.maxCols, 32, 'widened by one column before writing');
+  assert.deepEqual(env.rows(DOSE)[0], live.concat(['how_recorded']));
+  assert.deepEqual(env.rows(DOSE)[1].slice(0, 31), doseRow);
+  assert.deepEqual(doseFile.extraTabs[0].sheet, removed, 'the second tab is untouched');
+  const c = env.ctx.ui_tableSetup('TABLE_ON_med_course');
+  assert.equal(c.ok, true, JSON.stringify(c));
+  assert.equal(courseFile.maxCols, 22);
+  assert.deepEqual(env.rows(COURSE)[0], mc.columns.concat(NEW_COURSE));
+  // saves now land on the first tab with the new field
+  assert.equal(add(env, 'dispense', dose({ how_recorded: 'reported' })).ok, true);
+  assert.equal(rows(env, DOSE)[1].how_recorded, 'reported');
+  assert.deepEqual(doseFile.extraTabs[0].sheet, removed);
+});

@@ -1014,7 +1014,7 @@ function store_addColumns_(title, header, add) {
     var head = lc ? sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice() : [];
     while (head.length && head[head.length - 1] === '') head.pop();
     if (!sameHeader_(head, header)) throw err_('CHANGED_DURING_WRITE', title + ' changed while adding fields. Nothing was changed. Try again.');
-    if (sh.getMaxColumns && sh.getMaxColumns() < want.length) sh.insertColumnsAfter(sh.getMaxColumns(), want.length - sh.getMaxColumns());
+    if (sh.getMaxColumns() < want.length) sh.insertColumnsAfter(sh.getMaxColumns(), want.length - sh.getMaxColumns());
     sh.getRange(1, header.length + 1, Math.max(sh.getMaxRows(), 1), add.length).setNumberFormat('@');
     sh.getRange(1, header.length + 1, 1, add.length).setValues([add]);
     SpreadsheetApp.flush();
