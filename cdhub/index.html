@@ -6781,9 +6781,7 @@ function hubKeep(body){ var b; try{ b=JSON.parse(JSON.stringify(body)); }catch(e
  if(/^pq[a-z0-9]+-(f|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
  var all=hubList(HUB_BOX), was=all.filter(function(x){ return x.id===b.request_id; })[0], a=all.filter(function(x){ return x.id!==b.request_id; });
  var item={id:b.request_id,body:b,at:new Date().toISOString()}; if(was&&was.unsure) item.unsure=true; a.push(item); return hubPut(HUB_BOX,a); }
-/* SAVED, NOT "NOT SAVED" (OV13 22 Nov 2026: saves took 19-60 s; the first try saved, its answer never came, the resend
-   was answered DUPLICATE and the page said Not saved). A try with no answer (NETWORK, BAD_ANSWER) may have saved; when
-   that entry is sent again and answered DUPLICATE, the first try saved it: saved, with a tick. */
+/* SAVED, NOT "NOT SAVED" (22 Nov 2026): a try with no answer may have saved; a resend answered DUPLICATE means it did. */
 function hubUnsure(id,j){ if(!(j&&!j.ok&&(j.code==='NETWORK'||j.code==='BAD_ANSWER'))) return;
  var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id&&!x.unsure){ x.unsure=true; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } }
 function hubAnswer(id,j){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
@@ -7285,8 +7283,8 @@ async function sinkSendMany(bodies){
 async function sinkPost(table,fields,rid){
  return sinkSend({table:table,action:'add',fields:fields,request_id:rid||undefined});
 }
-/* 29 Nov 2026 (save audit: job saves take 9-16 s; the owner re-tapped and got "same entry" refusals): while a save is
-   on its way the line says so and how long it can take; an answer that the entry is already in the records is a save. */
+/* 29 Nov 2026: a save on its way says so; an answer that the entry is already in the records is a save (9 Dec 2026:
+   in a job's list too, and the rest still go). */
 var SAVING_MSG='Saving\u2026 (can take up to a minute)';
 function sinkMsg(r,kind){
  if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
@@ -7966,20 +7964,22 @@ function pushCheckLog0(logs, fields, res){
 }
 async function sendPlans(memKey, plans, msg){
  var sig=JSON.stringify(plans.map(function(p){ return {a:p.action,f:p.fields}; }));
- var mem=saveMem(memKey, sig), logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), bad='', last=null, added=0, ids=[], kept=[], queued=[];
+ var mem=saveMem(memKey, sig), logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), bad='', last=null, added=0, dupN=0, ids=[], kept=[], queued=[];
  for(var i=mem.from;i<plans.length;i++){
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
   if(msg){ msg.removeAttribute('data-saved'); msg.textContent=plans.length>1?('Saving '+(i+1)+' of '+plans.length+'\u2026'):SAVING_MSG; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:'check_log',action:plans[i].action,fields:plans[i].fields,request_id:rid});
   last=r;
+  if(r&&r.ok===false&&r.code==='DUPLICATE'){ pushCheckLog(logs,plans[i].fields,{id:r.duplicate_of||''}); added++; dupN++; mem.from=i+1; continue; }
   if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(r&&r.kept) kept.push(rid); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   pushCheckLog(logs, plans[i].fields, r.result||{}); added++; mem.from=i+1;
   if(r.result.status==='saved') ids=ids.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
   else if(r.result.status==='queued') queued=queued.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
  }
- if(msg){ msg.removeAttribute('data-rid'); showSave(msg, bad||sinkMsg(last||{},'')); }
+ var said=bad||(dupN&&dupN<plans.length?'Saved: '+(plans.length-dupN)+' of '+plans.length+', the rest were already in the records':sinkMsg(last||{},''));
+ if(msg){ msg.removeAttribute('data-rid'); showSave(msg, said); }
  if(!bad) delete SAVE_MEM[memKey];
- return {ok:!bad, added:added, ids:ids.filter(Boolean), kept:kept, queued:queued.filter(Boolean), message:bad||(last?sinkMsg(last,''):'')};
+ return {ok:!bad, added:added, ids:ids.filter(Boolean), kept:kept, queued:queued.filter(Boolean), message:said};
 }
 /* A ticked row's own amount box (a job that asks an amount, several ticked: 1 Dec 2026). Not there = undefined (the shared box). */
 function tickAmount(el){ var row=el.closest('.job-amt-row'), box=row&&row.querySelector('.job-amt'); return box?box.value.trim().replace(',','.'):undefined; }

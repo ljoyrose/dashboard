@@ -1241,3 +1241,65 @@ test('job photos: photos.js is not fetched on a screen with no photo job until t
   await page.waitForTimeout(300);
   expect(asked).toHaveLength(1);
 });
+
+// 9 Dec 2026 (live: three DUPLICATE answers in an evening round; the entries were already in the records). An Earlier
+// entry answered DUPLICATE is saved already: a tick and plain words, never red "Not saved ... Try again later".
+const DUP = { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.', duplicate_of: 'clg-old-1' };
+test('an Earlier entry already in the records ticks with plain words, never red or "try again" @regression', async ({ page }) => {
+  await setup(page);
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action !== 'add' && b.action !== 'add_site') return route.fallback();
+    return route.fulfill({ headers: CORS, json: DUP });
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.locator('[data-group="Grooming"]').click();
+  const ears = page.locator('[data-job="ears"]');
+  const yesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(Date.now() - 86400000));
+  await page.getByRole('button', { name: 'Earlier: Ears' }).click();
+  await ears.getByLabel('Day done').fill(yesterday);
+  await ears.getByRole('button', { name: 'Done: Ears' }).click();
+  await expect(ears.locator('.done-line.good')).toBeVisible();
+  await expect(ears.locator('.done-note')).toHaveText('Already in the records, so not saved twice.');
+  await expect(ears.locator('.done-line.bad')).toHaveCount(0);
+  await expect(page.getByText(/try again later/i)).toHaveCount(0);
+});
+
+test('Earlier, several days: rows already in the records tick, never red @regression', async ({ page }) => {
+  await setup(page);
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action !== 'add_many') return route.fallback();
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it) => Object.assign({ request_id: it.request_id }, DUP)) } } });
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const day = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(Date.now() - n * 86400000));
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('clean');
+  await page.getByLabel('First day').fill(day(2));
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  const rows = page.locator('.job-row');
+  await expect(rows).toHaveCount(3);
+  await page.getByRole('button', { name: 'Done all' }).click();
+  await expect(rows.locator('.done-line.good')).toHaveCount(3);
+  await expect(rows.locator('.done-note').first()).toHaveText('Already in the records, so not saved twice.');
+  await expect(rows.locator('.done-line.bad')).toHaveCount(0);
+});
+
+test('a real refusal on an Earlier entry is still red and says why', async ({ page }) => {
+  await setup(page);
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action !== 'add' && b.action !== 'add_site') return route.fallback();
+    return route.fulfill({ headers: CORS, json: { ok: false, code: 'INVALID', message: 'Pretend reason.' } });
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.locator('[data-group="Grooming"]').click();
+  const ears = page.locator('[data-job="ears"]');
+  const yesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(Date.now() - 86400000));
+  await page.getByRole('button', { name: 'Earlier: Ears' }).click();
+  await ears.getByLabel('Day done').fill(yesterday);
+  await ears.getByRole('button', { name: 'Done: Ears' }).click();
+  await expect(ears.locator('.done-line.bad')).toContainText('Not saved: Pretend reason.');
+});

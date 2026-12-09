@@ -70,8 +70,9 @@
       };
       /* its save's answer */
       row._answer = function (it, r) {
+        if (!r.ok && r.code === 'DUPLICATE') { row._saved = true; rid = null; BLDDone.mark(row, { outcome: it.fields.outcome, at: it.fields.happened_at, note: 'Already in the records, so not saved twice.' }); return; }
         if (!r.ok) {
-          BLDDone.fail(row, r.code === 'DUPLICATE' ? 'Not saved: this job was saved in the last 30 minutes. Try again later.' : 'Not saved: ' + (r.message || 'try again.'));
+          BLDDone.fail(row, 'Not saved: ' + (r.message || 'try again.'));
           if (r.code !== 'NETWORK') rid = null;
           return;
         }
@@ -123,9 +124,8 @@
           });
         }
         if (!made.length) { note('Nothing to enter.'); return; }
-        /* 8 Dec 2026: up to 31 days, so the rows go in DUE_BATCH at a time and the page never freezes. Done all sends them
-           DUE_BATCH to a request (the save script's list save; one save takes 17-37 s live, so a row a request was minutes)
-           and says how many have landed and the time left */
+        /* 8 Dec 2026: up to 31 days; rows go DUE_BATCH at a time (page never freezes) and DUE_BATCH to a request
+           (one list save), saying how many have landed and the time left */
         var n = made.length, k = 0;
         (function more() {
           if (my !== gen) return;   // Show pressed again: the newer list wins

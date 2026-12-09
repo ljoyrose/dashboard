@@ -1,0 +1,1 @@
+| 9 Dec 2026 | An Earlier entry already in the records showed red "Not saved ... Try again later", inviting a second entry | "an Earlier entry already in the records ticks with plain words, never red or "try again"" (tests/mocked/staff-jobs.spec.js) |

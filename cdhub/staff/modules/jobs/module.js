@@ -22,8 +22,8 @@
   function isDue(j) { return j.status === 'late' || j.status === 'today' || j.status === 'never'; }
   /* One line for all dogs ("I just need one line for Health check: all dogs, so the tick shows; the
      same with Exercise"). On the site list these jobs start with every dog on site ticked, untick only a dog left out, and
-     one tap saves one whole-site row (the save script keeps it as one session row for the dogs ticked). The same two job
-     keys the save script stores as one session row. Every other whole-site dog job keeps its unticked list. */
+     one select saves one whole-site row (the save script keeps it as one session row). Other whole-site dog jobs keep
+     their unticked list. */
   var ONE_LINE = { health_check_all: 1, exercise_all: 1 };
   function oneLine(t) { return !!(t && ONE_LINE[t.type_key] && BLDDue.perDogSite(t)); }
   function byRank(a, b) { return (RANK[a.status] - RANK[b.status]) || String(a.label).localeCompare(String(b.label)); }
@@ -370,9 +370,8 @@
             var fe = r.fields && Object.keys(r.fields)[0], q = fe && (state.form || []).filter(function (x) { return 'values.' + x.field.field_key === fe; })[0];
             panelMsg.textContent = '';   // said once, on the card
             /* a repeat means the first save landed (a slow reply, or a second tap), so show the tick, not only a red line */
-            if (r.code === 'DUPLICATE' && !paper) { state.rid = null; repeatTick(job, t, entry); return; }
-            BLDDone.fail(state.card, r.code === 'DUPLICATE' ? (paper ? 'Not saved: this job was saved in the last 30 minutes. Try again later.' : 'Already saved a moment ago, so not saved twice. To add to it, use Note.')
-              : 'Not saved: ' + (fe ? (q ? q.field.label + ': ' : '') + r.fields[fe] : (r.message || 'try again.')));
+            if (r.code === 'DUPLICATE') { state.rid = null; if (paper) { paperDone[job.type_key] = Object.assign({}, entry, { _part: partLabel }); paper.date.value = ''; paper.time.value = ''; paper.refresh(); } repeatTick(job, t, entry, paper); return; }
+            BLDDone.fail(state.card, 'Not saved: ' + (fe ? (q ? q.field.label + ': ' : '') + r.fields[fe] : (r.message || 'try again.')));
             if (r.kept && evPh.length) jp().then(function (J) { if (J) say(J.send(t, evPh, [], [r.requestId]), 'warn'); });   // the photos wait on this phone with the save
             if (r.code !== 'NETWORK') state.rid = null; return;
           }
@@ -399,7 +398,7 @@
       }
 
       /* a save refused as a repeat: the card ticks from today's line (or, with none read yet, from this tap) and says why nothing new was saved */
-      function repeatTick(job, t, entry) {
+      function repeatTick(job, t, entry, paper) {
         var dogs = entry.dog_ids ? entry.dog_ids.split('|') : [];
         var has = todays(job.type_key).some(function (l) { return l.outcome !== 'not_done' && l.outcome !== 'note' && l.outcome !== 'part_done' && (dogs.length ? dogs.indexOf(l.subject_id) >= 0 : here(l)); });
         if (!has) {
@@ -410,7 +409,7 @@
         kept[job.type_key] = true;
         draw();
         var card = list.querySelector('[data-job="' + job.type_key + '"] .done-line');
-        if (card) { var n = document.createElement('span'); n.className = 'done-note'; n.textContent = 'Already saved a moment ago, so not saved twice. To add to it, use Note.'; card.appendChild(n); }
+        if (card) { var n = document.createElement('span'); n.className = 'done-note'; n.textContent = paper ? 'Already in the records, so not saved twice.' : 'Already saved a moment ago, so not saved twice. To add to it, use Note.'; card.appendChild(n); }
       }
 
       /* one form question from a check_field row: text, number, date, yes or no, or a choice */

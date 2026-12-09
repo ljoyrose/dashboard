@@ -62,3 +62,31 @@ test('two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a bla
   await page.waitForTimeout(300);
   expect(sent).toHaveLength(3);   // the blank one was never sent
 });
+
+// 9 Dec 2026: one of the ticked dogs already in the records (DUPLICATE) no longer stops the rest: both are sent, and
+// the message says how many were saved and that the rest were already there.
+test('two ticked dogs, the first already in the records: the second is still sent and the job shows done @regression', async ({ page, guard }) => {
+  addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['t-wt,t,weight_condition,Pretend weight,dog,true,2020-01-01,,28,,,Care Check,true,kg']));
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) { /* private */ } }, URL_);
+  const sent = [];
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    const body = sent.length === 1 ? { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.', duplicate_of: 'clg-old-1' }
+      : { ok: true, result: { status: 'saved', id: 'clg-' + sent.length, at: '2026-12-01T12:00:00.000Z', who: 'Test Owner' } };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await HUBS.cdhub.open(page, guard);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  const row = page.locator('#compJobs tr[data-job="weight_condition"]');
+  await row.getByRole('button', { name: 'Done: Pretend weight' }).click();
+  const pick = row.locator('[data-job-pick="weight_condition"]');
+  const ticks = pick.locator('[data-job-tick="weight_condition"]');
+  await ticks.nth(0).check(); await ticks.nth(1).check();
+  const ids = [await ticks.nth(0).inputValue(), await ticks.nth(1).inputValue()];
+  const amt = (id) => page.locator('#compJobs [data-job-pick="weight_condition"] .job-amt[data-for="' + id + '"]');
+  await amt(ids[0]).fill('12.1'); await amt(ids[1]).fill('14.0');
+  await row.getByRole('button', { name: 'Done: Pretend weight' }).click();
+  await expect.poll(() => sent.length).toBe(2);   // the second is not stopped by the first
+  expect(sent[1].fields.subject_id).toBe(ids[1]);
+  await expect(page.locator('#compJobs').getByText('Saved: 1 of 2, the rest were already in the records')).toBeVisible();
+});
