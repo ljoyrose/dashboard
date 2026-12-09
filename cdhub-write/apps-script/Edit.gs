@@ -96,6 +96,15 @@ function editAuditRead_() {
   return a;
 }
 
+/** Owner-only paths (switches, Set up): the change log, made empty with its own columns if it is not there yet (9 Dec 2026,
+ *  overseer: it existed nowhere, so every switch and Set up refused). Called inside the caller's lock, before any other
+ *  change. A log with other columns still refuses (HEADER_MISMATCH): never overwritten, never fixed. Staff edits keep
+ *  editAuditRead_, which refuses when the log is missing. */
+function editAuditEnsure_() {
+  if (!store_findOne_(EDIT_.AUDIT_FILE)) store_createEmpty_(EDIT_.AUDIT_FILE, EDIT_.AUDIT_COLS, [EDIT_.AUDIT_FILE]);
+  return editAuditRead_();
+}
+
 function editAudit_(s, a, action, before, after, reason) {
   var ids = {}; a.records.forEach(function (r) { ids[r.id] = 1; });
   var id = newId_('aud', s.now); while (ids[id]) id = newId_('aud', s.now);

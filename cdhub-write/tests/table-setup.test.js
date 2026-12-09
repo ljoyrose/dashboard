@@ -64,7 +64,7 @@ test('Set up never overwrites a list that is there, and a second Set up makes no
   assert.equal(audit(env).length, n, 'nothing to log');
 });
 
-test('only the owner, only a known switch key; no change log means nothing is made', () => {
+test('only the owner, only a known switch key; a change log with other columns means nothing is made', () => {
   ['staff@example.test', ''].forEach((email) => {
     const env = envS(); env.email = email;
     const r = env.ctx.ui_tableSetup(KEY);
@@ -77,8 +77,9 @@ test('only the owner, only a known switch key; no change log means nothing is ma
   });
   assert.equal(env.created.length, 0);
   const env2 = envS({ audit: false });
-  assert.equal(env2.ctx.ui_tableSetup(KEY).ok, false);
-  assert.equal(env2.created.length, 0, 'no log, nothing made');
+  env2.addFile('BLD-audit_log.csv', 'id,when,what\r\n');   // not the code's columns (1.5.58: a missing log is made, an odd one refuses)
+  assert.equal(env2.ctx.ui_tableSetup(KEY).code, 'HEADER_MISMATCH');
+  assert.equal(env2.created.length, 0, 'odd log, nothing made');
 });
 
 test('no save, not even the owner\'s code, can reach Set up', () => {

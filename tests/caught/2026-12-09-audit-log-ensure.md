@@ -1,0 +1,1 @@
+| 9 Dec 2026 | The change log existed nowhere, so every owner switch flip, Set up and Add new fields refused ("does not exist yet"); the owner's paths now start it | a missing change log is made once by a switch flip, with exactly the change-log columns, and the flip is its first line (cdhub-write/tests/audit-log-ensure.test.js) |

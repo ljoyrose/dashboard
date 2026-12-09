@@ -115,7 +115,7 @@ function switchSet_(key, value, now) {
   if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can turn on or off.');
   if (value !== 'true' && value !== 'false') throw err_('INVALID', 'A feature can only be on or off.');
   return withLock_(function () {
-    var a = editAuditRead_();   // no log, no change (says plainly why)
+    var a = editAuditEnsure_();   // the change log, made if missing (1.5.58); a log with other columns: no change
     var before = PropertiesService.getScriptProperties().getProperty(key) === 'true' ? 'true' : 'false';   // asked fresh, never a kept copy
     if (before === value) return { key: key, label: switchLabel_(key), on: value === 'true', changed: false };
     var log = function (action, after, reason) { switchAudit_(a, key, action, before, after, reason, now); };
@@ -235,7 +235,7 @@ function tableSetup_(key, now) {
   key = String(key == null ? '' : key);
   if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can set up.');
   return withLock_(function () {
-    var a = editAuditRead_();   // no log, nothing made (says plainly why)
+    var a = editAuditEnsure_();   // the change log, made if missing (1.5.58); a log with other columns: nothing made
     var files = setupFiles_(key), made = [], skipped = [], done = [];
     files.forEach(function (title) {
       var file = store_findOne_(title), was = !!file;
