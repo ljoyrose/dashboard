@@ -39,7 +39,7 @@ test('a medicine dose is saved through the save script, not by rewriting the Dri
   await expect(form.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved \d\d:\d\d$/);
   const sent = st.bodies.filter((b) => b.table === 'dispense');
   expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatchObject({ action: 'add', fields: { product: 'Pretend wormer', subject_id: 'sub-x1', source: 'dashboard' } });
+  expect(sent[0]).toMatchObject({ action: 'add', fields: { product: 'Pretend wormer', subject_id: 'sub-x1', source: 'App, Medicines' } });
   expect(sent[0].request_id).toBeTruthy();
   expect(st.uploads).toBe(0);   // the whole file is no longer read and written back
 });

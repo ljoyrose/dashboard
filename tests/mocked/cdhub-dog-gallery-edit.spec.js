@@ -182,7 +182,7 @@ test('Photos: Choose photo adds a shrunk 800 x 800 copy to the gallery; the card
   await expect.poll(() => sent.length).toBe(2);
   const sendMs = Date.now() - t1;
   console.log(`Choose photo: ${Math.round(big.b64len * 3 / 4 / 1024)} KB picked, crop open ${openMs} ms, sent ${sendMs} ms after Use, ${Math.round(sent[0].fields.data_base64.length * 3 / 4 / 1024)} KB sent`);
-  expect(sent[0]).toMatchObject({ action: 'file_add', fields: { kind: 'photo', mime: 'image/jpeg', taken_on: today, source: 'CD Hub, Choose photo' } });
+  expect(sent[0]).toMatchObject({ action: 'file_add', fields: { kind: 'photo', mime: 'image/jpeg', taken_on: today, source: 'App, Choose photo' } });
   expect(sent[0].fields.data_base64.length).toBeLessThanOrEqual(350000);
   expect(sent[0].fields.data_base64.length).toBeLessThan(big.b64len / 5);   // far smaller than the picked file
   expect(await jpegSize(page, sent[0].fields.data_base64)).toEqual([800, 800]);
@@ -219,7 +219,7 @@ test('Photos: a refused gallery link says the photo is saved but not shown yet; 
   await pick.setInputFiles(big.file);
   await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent[0].fields.source).toBe('CD Hub, Take photo');
+  expect(sent[0].fields.source).toBe('App, Take photo');
   await expect(gal.locator('[data-gal-msg]')).toContainText('The photo is saved, but it is not in Photos yet');
   await expect(gal.locator('> summary')).toHaveText('Photos (3)');
   await expect(pick).toBeEnabled();

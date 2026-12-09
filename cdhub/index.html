@@ -1010,7 +1010,7 @@ wantLater('BLD-litter-Archive.csv');   /* the owner 17 Nov 2026: old litters (pa
 wantLater('BLD-rule_group.csv');   /* rules B: the owner's rule groups (17 Nov 2026); absent until created, then the stop-gap groups are used */
 /* A check type is left off Compliance when its row says so: group "Breed Better", or a note that starts
    "Breed Better:". Every version of that type_key is left off, with its records. Other pages still read the rows. */
-function bbOnlyType(t){ return !!t&&(String(t.group||'').trim().toLowerCase()==='breed better'||/^\s*breed better\s*:/i.test(String(t.note||''))); }
+function bbOnlyType(t){ return !!t&&['breed better',BB_NAME.toLowerCase()].some(function(b){ return String(t.group||'').trim().toLowerCase()===b||String(t.note||'').trim().toLowerCase().replace(/\s*:/,':').indexOf(b+':')===0; }); }
 function compJobsV(){ var v=jobsV(), keys={}, ids={};
  v.types.forEach(function(t){ if(bbOnlyType(t)&&String(t.type_key||'').trim()) keys[String(t.type_key).trim()]=1; });
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
@@ -1698,7 +1698,7 @@ function build(){
     rain:r.rain_value,wind:r.wind_kmh}; });
   CD.docTypes=(T['BLD-doc_type.csv']||[]);
   /* the owner 17 Nov 2026: items that are not CD Hub work (the CCP webinar, W043) never show here, whatever their status. */
-  CD.work=(T['BLD-WORK.csv']||[]).filter(function(r){ return String(r.area||'').trim().toLowerCase()!=='ccp'&&!/\bnot CD Hub\b/i.test(String(r.evidence||'')); });
+  CD.work=workRows();
   /* the owner 19 Nov 2026: Done, Reassign and Snooze are dated BLD-requirement rows on the work row (work-actions.js) */
   if(typeof CDWork!=='undefined') CD.work=CDWork.apply(CD.work,T['BLD-requirement.csv']||[],todayLondon(),T['BLD-breeding_rule.csv']);
 
@@ -2787,7 +2787,7 @@ function pageMap(){ var h=homeCards();
 }
 /* Save = one dated row per card (place, or 0 = off), a new row from today; old rows stay for the past. */
 function homeSave(){ var h=homeCards(), on=HOME.edit, from=todayISO();
- var rows=h.ids.map(function(id){ return {rule_key:'nav.home.OWNER.'+id,value:String(on.indexOf(id)+1),effective_from:from,source:'CD Hub, Arrange Main'}; });
+ var rows=h.ids.map(function(id){ return {rule_key:'nav.home.OWNER.'+id,value:String(on.indexOf(id)+1),effective_from:from,source:'App, Arrange Main'}; });
  HOME.msg='Saving';
  return rows.reduce(function(p,r){ return p.then(function(){ return sinkPost('breeding_rule',r).then(function(j){
    var s=bbSaved(j); (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:s.id,rule_key:r.rule_key,value:r.value,effective_from:from,source:r.source,to_date:''}); }); }); },Promise.resolve())
@@ -3128,7 +3128,7 @@ async function saveMedChange(f,dogId,t,kind){
  var btn=f.querySelector('button[type=submit]');
  var msg=f.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
  var fields={subject_id:dogId,given_on:t.on,product:t.product||'',dose_volume:t.dose||'',route:t.route||'',batch:t.batch||'',batch_use_by:t.useBy||'',
-  note:t.note||'',source:'dashboard',corrects_id:t.id};
+  note:t.note||'',source:'App, Medicines',corrects_id:t.id};
  /* 2 Dec 2026 (registers audit): an Amend or Remove keeps the dose's course slot, how it was given and its prescription */
  var raw=(T['BLD-dispense.csv']||[]).filter(function(x){ return x.id===t.id; })[0]||{};
  ['course_id','planned_at','outcome','outcome_reason','prescription_id'].forEach(function(k){ if(raw[k]) fields[k]=raw[k]; });
@@ -3294,7 +3294,7 @@ document.addEventListener('click',async function(e){
   sf.why.focus(); return; }
  /* a planned dose: Given at once; Not given asks why; Given late asks the time */
  var slot=b.closest('.med-slot'), kind=b.getAttribute('data-med-slot'), c1=medCourseRow(slot.getAttribute('data-cur')), at=slot.getAttribute('data-at'); if(!c1) return;
- var base={subject_id:dogId,given_on:todayLondon(),product:c1.product,dose_volume:c1.dose_volume,route:String(c1.route||'').toLowerCase(),source:'dashboard',course_id:slot.getAttribute('data-course'),planned_at:at};
+ var base={subject_id:dogId,given_on:todayLondon(),product:c1.product,dose_volume:c1.dose_volume,route:String(c1.route||'').toLowerCase(),source:'App, Medicines',course_id:slot.getAttribute('data-course'),planned_at:at};
  if(c1.prescription_id) base.prescription_id=c1.prescription_id;
  if(kind==='given'){ var id1=await medSend('dispense',Object.assign({outcome:'given'},base),b,medMsg(slot)); if(id1) medDoseSaved(box,dogId,id1,Object.assign({outcome:'given'},base),'Given '+hhmmNow()); return; }
  if(slot.querySelector('form')) return;
@@ -3467,7 +3467,7 @@ async function saveMed(evt,dogId,nameSlug,form){
     and the button keeps its label; what was typed stays in the form */
  var msg=form.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
  var fields={given_on:form.on.value,product:form.product.value,dose_volume:form.dose.value,
-   route:String(form.route.value||'').toLowerCase(),note:form.note.value,subject_id:'sub-'+nameSlug,source:'dashboard'};
+   route:String(form.route.value||'').toLowerCase(),note:form.note.value,subject_id:'sub-'+nameSlug,source:'App, Medicines'};
  if(form.reason&&form.reason.value.trim()) fields.reason=form.reason.value.trim();
  if(form.kg&&form.kg.value.trim()) fields.weight_kg_used=form.kg.value.trim().replace(',','.');
  if(form.batch&&form.batch.value.trim()) fields.batch=form.batch.value.trim();
@@ -3761,7 +3761,7 @@ function showTreats(id){
    +'<td>'+(unk?'<span class="pill no">not stated</span>':'<b>'+esc(r.product)+'</b>'+(r.pres?'<br><span class="mut">'+esc(r.pres)+'</span>':''))+'</td>'
    +'<td>'+(r.dose?'<b>'+esc(r.dose)+'</b>':'<span class="mut">\u2014</span>')+'</td>'
    +'<td class="mut">'+(r.kg?esc(r.kg)+' kg on the day'+(r.band?', band '+esc(r.band):''):(r.need?esc(r.need):''))+'</td>'
-   +'<td class="mut">'+esc(r.src||'')+'</td></tr>'; }
+   +'<td class="mut">'+esc(hideSource(r.src))+'</td></tr>'; }
  h+='</tbody></table></div>'
   +'<ul class="notes" style="margin-bottom:0"><li>Dose from the weight on the same date, never today\u2019s.</li><li>Moxiclear: no tapeworm cover. Tapeworm wormer = separate row.</li></ul>'
   +'<button id="mclose" class="cb" style="margin-top:8px">close</button></div>';
@@ -3963,7 +3963,7 @@ function photoFull(id){
  return photoCacheGet('full',id).then(function(blob){
   if(blob) return photoMemUrl(id,'full',blob);
   if(!TOKEN) return '';
-  return DashKit.googleFetch(DRIVE+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+TOKEN}}).then(function(res){
+  return driveGet(id).then(function(res){
    if(!res.ok) return null; return res.blob();
   }).then(function(blob){ if(!blob||!/^image\//.test(blob.type||'')) return ''; photoCachePut('full',id,blob); return photoMemUrl(id,'full',blob); });
  }).catch(function(){ return ''; });
@@ -3975,7 +3975,7 @@ function photoPreloadNeighbours(){
 function dogPhotoBytes(img,id){
  img.setAttribute('data-tried','bytes');
  if(!TOKEN){ pawDogPhoto(img); return; }
- DashKit.googleFetch(DRIVE+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+TOKEN}}).then(function(res){
+ driveGet(id).then(function(res){
   if(!res.ok){ pawDogPhoto(img); return; }
   return res.blob().then(function(b){
    if(!b||!/^image\//.test(b.type||'')){ pawDogPhoto(img); return; }
@@ -4163,7 +4163,7 @@ async function pgSave(gid,box){
  Array.prototype.forEach.call(box.querySelectorAll('button'),function(b){ b.disabled=true; });
  var msg=document.querySelector('[data-pg-msg]'); if(msg) msg.textContent='Saving…';
  for(var i=0;i<adds.length&&!bad;i++){
-  var f={from_table:'subject',from_id:adds[i],role:'member_of',to_table:'group',to_id:gid,from_date:day,source:'CD Hub, Play groups'};
+  var f={from_table:'subject',from_id:adds[i],role:'member_of',to_table:'group',to_id:gid,from_date:day,source:'App, Play groups'};
   var j=await sinkAct('link_add',f);
   if(j.ok&&j.result&&j.result.status==='saved'){ links.push(Object.assign({id:j.result.id||'',to_date:''},f)); done++; } else bad=(j&&j.message)||'not saved';
  }
@@ -4201,7 +4201,7 @@ async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
  var dog=inp.getAttribute('data-gal-add')||'', tb=galTable(inp.getAttribute('data-gal-table')), say=function(t){ gallerySay(dog,t,tb); };
  if(!TOKEN){ say('Sign in to add a photo.'); return; }
  var g=await sinkGate();
- if(!g.ok){ say(g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Not saved: no connection. Try again.'); return; }
+ if(!g.ok){ say(gateMsg(g)); return; }
  galleryAddBusy(dog,true,tb);
  try{
   var src=await getSrc();
@@ -4213,14 +4213,14 @@ async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
   say('Saving the photo ('+photoKB(pic.b64)+')…');
   var day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]);
   var fname=galIsDog(tb)?'dog-photo.jpg':'photo.jpg';
-  var j=await fileAddSure({kind:'photo',mime:pic.mime,data_base64:pic.b64,name:fname,taken_on:takenOn||day,source:'CD Hub, '+how});
+  var j=await fileAddSure({kind:'photo',mime:pic.mime,data_base64:pic.b64,name:fname,taken_on:takenOn||day,source:'App, '+how});
   if(!(j.ok&&j.result&&j.result.id)){ say(notSavedMsg(j)); return; }
   var nid=j.result.id;
   if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:fname,taken_on:takenOn||day,set_on:day,created_at:new Date().toISOString()});
   /* off the dog card a record with no open main gets this photo as main in the same flow (the dog card keeps Make main) */
   var roles=['gallery']; if(!galIsDog(tb)&&!recPhotos(tb,dog).main) roles.push('main');
   for(var r=0;r<roles.length;r++){
-   var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:roles[r],to_table:'files',to_id:nid,from_date:day,source:'CD Hub, '+how});
+   var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:roles[r],to_table:'files',to_id:nid,from_date:day,source:'App, '+how});
    if(!(k.ok&&k.result&&k.result.status==='saved')){ gallerySync(dog,tb); say('The photo is saved, but it is not in Photos yet: '+sinkMsg(k)); return; }
    links.push({id:k.result.id||'',from_table:tb,from_id:dog,role:roles[r],to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()});
   }
@@ -4390,7 +4390,7 @@ function photoSortPutBack(fileId){
  var S=PHOTO_SORT; if(!S||!fileId) return;
  var day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), local='local-back-'+sinkRid();
  links.push({id:local, from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:fileId, from_date:day, to_date:'', set_on:day, created_at:new Date().toISOString(), _local:1});
- photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:fileId, from_date:day, source:'CD Hub, Put back'}).p.then(function(j){
+ photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:fileId, from_date:day, source:'App, Put back'}).p.then(function(j){
   if(j&&j.ok&&j.result&&j.result.id){ var row=links.filter(function(l){ return l.id===local; })[0]; if(row) row.id=j.result.id; }
  });
 }
@@ -4410,7 +4410,7 @@ function photoSortMain(){
   ended.push({id:l.id, to_date:l.to_date||'', end_reason:l.end_reason||''}); var to=galEndDate(l); l.to_date=to; l.end_reason='Replaced as main'; l._local=1; } });
  links.push({id:local, from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, to_date:'', set_on:day, created_at:new Date().toISOString(), _local:1});
  S.mainId=item.id;
- var q=photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, source:'CD Hub, Make main'});
+ var q=photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, source:'App, Make main'});
  S.stack.push({type:'main', prev:prev, localId:local, ended:ended, q:q}); photoSortPaint();
 }
 function photoSortUndo(){
@@ -4422,7 +4422,7 @@ function photoSortUndo(){
   var links=T['BLD-links.csv']||[], i=links.findIndex(function(l){ return l.id===a.localId; }); if(i>=0) links.splice(i,1);
   a.ended.forEach(function(s){ var l=links.filter(function(x){ return x.id===s.id; })[0]; if(l){ l.to_date=s.to_date; l.end_reason=s.end_reason; } });
   S.mainId=a.prev; hubDrop(a.q.rid);
-  if(a.prev) a.q.p.then(function(j){ if(j&&j.ok) photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:a.prev, from_date:todayLondon(), source:'CD Hub, Make main'}); });
+  if(a.prev) a.q.p.then(function(j){ if(j&&j.ok) photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:a.prev, from_date:todayLondon(), source:'App, Make main'}); });
  } else if(a.type==='edit'){ a.token.undone=true; if(S.list[a.index]&&S.list[a.index]._editing) S.list[a.index]=a.prev; S.i=a.index; }
  photoSortPaint();
 }
@@ -4446,7 +4446,7 @@ function photoSortSaveEdit(pic){
   var nid=j.result.id, drive=j.result.drive_file_id||'';
   if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid, kind:'photo', drive_file_id:drive, mime:pic.mime, name:'edited-photo.jpg', taken_on:old.taken_on||day, set_on:day, created_at:new Date().toISOString()});
   if(PHOTO_SORT&&PHOTO_SORT.list[at]&&PHOTO_SORT.list[at]._editing){ PHOTO_SORT.list[at].id=nid; PHOTO_SORT.list[at].drive_file_id=drive; PHOTO_SORT.list[at]._editing=false; }
-  return sinkSend({action:'link_add', fields:{from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:nid, from_date:day, source:'CD Hub, Edited copy'}, request_id:sinkRid()}).then(function(k){
+  return sinkSend({action:'link_add', fields:{from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:nid, from_date:day, source:'App, Edited copy'}, request_id:sinkRid()}).then(function(k){
    if(token.undone||!(k&&k.ok&&k.result&&k.result.status==='saved')){ if(!token.undone) photoSortEditFail(at, old, token); finish(); return; }
    var newLink=k.result.id||'';
    links.push({id:newLink, from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:nid, from_date:day, to_date:'', set_on:day, created_at:new Date().toISOString()});
@@ -4585,7 +4585,7 @@ async function galleryEnd(dog, id, table){
   gallerySay(dog,notSavedMsg(j||{}),tb);
   return false; }
  if(next){
-  var a=await sinkAct('link_add',{from_table:tb,from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,source:'CD Hub, Make main'});
+  var a=await sinkAct('link_add',{from_table:tb,from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,source:'App, Make main'});
   if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog,tb); gallerySay(dog,notSavedMsg(a||{}),tb); return false; }
   var made=links.filter(function(l){ return l.id===local; })[0]; if(made&&a.result.id) made.id=a.result.id;
  }
@@ -4626,6 +4626,8 @@ function photoSortClose(){
  if(dog) gallerySync(dog);
  var again=dog&&galBox(dog); if(again) again.open=true;
 }
+/* a new main photo ends the dog's open main link the day before (or that day, when it began today) */
+function endMains(links,tb,dog,day){ links.forEach(function(l){ if(BLDPhotos.sameTable(l.from_table,tb)&&l.from_id===dog&&l.role==='main'&&!l.to_date) l.to_date=dayMinus(day,1)<String(l.from_date||'')?day:dayMinus(day,1); }); }
 function photoSortOpen(dog){
  if(PHOTO_SORT) photoSortClose();
  var list=photoGalleryList(dog); if(!list.length) return;
@@ -4721,11 +4723,11 @@ document.addEventListener('click',async function(ev){
   if(!(await galleryEnd(dog, b.getAttribute('data-gal-end'), tb))) return;
  } else {
   var fid=b.getAttribute('data-gal-back')||b.getAttribute('data-gal-main'), role=b.hasAttribute('data-gal-main')?'main':'gallery';
-  if(role==='main') links.forEach(function(l){ if(BLDPhotos.sameTable(l.from_table,tb)&&l.from_id===dog&&l.role==='main'&&!l.to_date) l.to_date=dayMinus(day,1)<String(l.from_date||'')?day:dayMinus(day,1); });
+  if(role==='main') endMains(links,tb,dog,day);
   var local='local-'+sinkRid();
   links.push({id:local,from_table:tb,from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString(),_local:1});
   gallerySync(dog,tb);
-  j=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,source:'CD Hub, '+(role==='main'?'Make main':'Put back')});
+  j=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,source:'App, '+(role==='main'?'Make main':'Put back')});
   if(!(j&&j.ok&&j.result&&j.result.status==='saved')){
    var ix=links.findIndex(function(l){ return l.id===local; }); if(ix>=0) links.splice(ix,1); gallerySync(dog,tb);
    gallerySay(dog,notSavedMsg(j||{}),tb);
@@ -4775,9 +4777,9 @@ async function photoEdit(dog,fileId,msg,table){
  if(!(j.ok&&j.result&&j.result.id)){ say(notSavedMsg(j)); return; }
  var nid=j.result.id;
  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'edited-photo.jpg',taken_on:(f&&f.taken_on)||day,set_on:day,created_at:new Date().toISOString()});
- var add=async function(role){ var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:'CD Hub, Edited copy'});
+ var add=async function(role){ var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:'App, Edited copy'});
   if(!(k.ok&&k.result&&k.result.status==='saved')) throw new Error(sinkMsg(k));
-  if(role==='main') links.forEach(function(l){ if(BLDPhotos.sameTable(l.from_table,tb)&&l.from_id===dog&&l.role==='main'&&!l.to_date) l.to_date=dayMinus(day,1)<String(l.from_date||'')?day:dayMinus(day,1); });
+  if(role==='main') endMains(links,tb,dog,day);
   links.push({id:k.result.id||'',from_table:tb,from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()}); };
  var done='\u2713 Edited copy saved';
  try{
@@ -5060,12 +5062,12 @@ function photoFitB64(canvas){
 async function photoAddGallery(dog,pic,source){
  var d=CD._byId[dog], day=todayLondon();
  var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]);
- var j=await sinkAct('file_add',{kind:'photo',mime:pic.mime,data_base64:pic.b64,name:'dog-photo.jpg',taken_on:day,source:source||'CD Hub, Add photo'});
+ var j=await sinkAct('file_add',{kind:'photo',mime:pic.mime,data_base64:pic.b64,name:'dog-photo.jpg',taken_on:day,source:source||'App, Add photo'});
  if(!(j.ok&&j.result&&j.result.id)) return {ok:false,message:j&&j.kept?sinkMsg(j):notSavedMsg(j)};
  var nid=j.result.id;
  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'dog-photo.jpg',taken_on:day,set_on:day,created_at:new Date().toISOString()});
  var role=(d&&cardPhotoId(d,dogPhotos(d)))?'gallery':'main';   /* main only when the card has no photo at all */
- var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:source||'CD Hub, Add photo'});
+ var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:source||'App, Add photo'});
  if(!(k.ok&&k.result&&k.result.status==='saved')) return {ok:false,message:'The photo is saved, but it is not in the gallery yet: '+sinkMsg(k)};
  links.push({id:k.result.id||'',from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()});
  return {ok:true,role:role};
@@ -5074,7 +5076,7 @@ async function photoSave(inp,getSrc,was){
  var id=inp.getAttribute('data-dog-photo')||'';
  if(!TOKEN){ photoMsg(inp,'Sign in to add a photo.'); return; }
  var g=await sinkGate();
- if(!g.ok){ photoMsg(inp, g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Not saved: no connection. Try again.'); return; }
+ if(!g.ok){ photoMsg(inp, gateMsg(g)); return; }
  photoMsg(inp,'');
  photoBusy(inp,true);
  try{
@@ -5085,7 +5087,7 @@ async function photoSave(inp,getSrc,was){
   if(!pic){ photoBusy(inp,false); return; }   /* Cancel: nothing is sent */
   if(pic.error){ photoBusy(inp,false); photoMsg(inp,pic.error); return; }
   photoMsg(inp,'Saving the photo…');
-  var r=await photoAddGallery(id,pic,'CD Hub, Add photo');
+  var r=await photoAddGallery(id,pic,'App, Add photo');
   if(!r.ok){ photoBusy(inp,false); photoMsg(inp,r.message||'The photo was not saved.'); return; }
   photoBusy(inp,false);   /* Take and Upload free again for the next picture */
   drawDogs();
@@ -5096,7 +5098,7 @@ async function photoSave(inp,getSrc,was){
 async function photoSaveMany(inp,files){
  var id=inp.getAttribute('data-dog-photo')||'';
  var g=await sinkGate();
- if(!g.ok){ photoMsg(inp, g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Not saved: no connection. Try again.'); return; }
+ if(!g.ok){ photoMsg(inp, gateMsg(g)); return; }
  photoBusy(inp,true);
  var ok=0, mainSet=false, failed=[];
  for(var i=0;i<files.length;i++){
@@ -5105,7 +5107,7 @@ async function photoSaveMany(inp,files){
    if(!photoLooksImage(files[i])) throw new Error('not a picture');
    var cv=await photoDecode(files[i]), b64=photoFitB64(cv);
    if(!b64) throw new Error('too large');
-   var r=await photoAddGallery(id,{mime:'image/jpeg',b64:b64},'CD Hub, Add photos');
+   var r=await photoAddGallery(id,{mime:'image/jpeg',b64:b64},'App, Add photos');
    if(!r.ok) throw new Error(r.message||'not saved');
    ok++; if(r.role==='main') mainSet=true;
   }catch(e){ failed.push((files[i]&&files[i].name||('photo '+(i+1)))+(e&&e.message?' ('+e.message+')':'')); }
@@ -6078,7 +6080,7 @@ async function litterAddSave(btn){
  box.querySelectorAll('[data-f]').forEach(function(e){ e.removeAttribute('aria-invalid'); });
  if(!f.name.trim()){ var n=box.querySelector('[data-f="name"]'); n.setAttribute('aria-invalid','true'); showSave(msg,'Not saved: the pup needs a name.'); n.focus(); return; }
  var dam=(T['BLD-subject.csv']||[]).filter(function(r){ return r.id===l.dam_subject_id; })[0]||(T['BLD-subject.csv']||[])[0]||{};
- var fields={name:f.name.trim(),sex:f.sex,kind:f.kind,dob:f.dob,species:dam.species||'',breed:dam.breed||'',birth_litter_id:id,host:'CD Hub'};
+ var fields={name:f.name.trim(),sex:f.sex,kind:f.kind,dob:f.dob,species:dam.species||'',breed:dam.breed||'',birth_litter_id:id,host:'App'};
  btn.disabled=true; showSave(msg,SAVING_MSG);
  var j=await sinkAct('subject_create',fields);
  btn.disabled=false;
@@ -6653,6 +6655,9 @@ function hubOwnerSaves(){ return !SINK_GOOGLE_NO&&!offHere()&&hubGoogleOk(); }
 var OWNER_NO_CODE_MSG='Saves as you. Staff codes are not used here.';
 function codeForSave(){ return hubOwnerDevice()?STAFF_TYPED:staffCodeNow(); }
 var HUB_OWNER_SIGNIN_MSG='Your Google sign-in has ended. Sign in again to save as yourself. Kept on this device: do not type it again.';
+/* a Drive file's bytes, read as the signed-in owner */
+function driveGet(id){ return DashKit.googleFetch(DRIVE+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+TOKEN}}); }
+function gateMsg(g){ return g.code==='NO_CODE'?'Enter your staff code. Nothing was saved.':'Not saved: no connection. Try again.'; }
 async function sinkGate(){
  await saveUrlLoad();   /* the Drive address first (read once per page) */
  var url=sinkGet(SINK_URL_KEY);
@@ -8331,7 +8336,7 @@ function compPhotosHtml(){
   +(su.ready?'':'<p id="prSetup">Photo checks are off. <a href="#/admin">Turn them on in Settings</a>.</p>')
   +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut" data-pr-empty>No photos yet. <a class="cb" href="#/round">Open The round</a></p>'));
 }
-function prLinkAdd(x,role){ return sinkSend({action:'link_add',fields:{from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),source:'CD Hub, Temperature photos'},request_id:sinkRid()}).then(function(k){
+function prLinkAdd(x,role){ return sinkSend({action:'link_add',fields:{from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),source:'App, Temperature photos'},request_id:sinkRid()}).then(function(k){
  if(!(k&&k.ok&&k.result&&k.result.status==='saved')) return {ok:false,msg:sinkMsg(k||{})};
  (T['BLD-links.csv']||(T['BLD-links.csv']=[])).push({id:k.result.id||'',from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),to_date:'',set_by:'you',set_on:todayISO()});
  return {ok:true}; }); }
@@ -8423,7 +8428,7 @@ function saveBlob(b,name){ var a=document.createElement('a'); a.href=URL.createO
    and fetches a proof file from Drive with this sign-in for the inspector pack. It saves nothing. */
 function medsExportV(){ return {T:T,dogs:CD.dogs||[],byId:CD._byId||{},kennel:kennelNow(),who:window.TOKEN?'Owner':'Staff',today:todayISO(),saveBlob:saveBlob,
  driveBlob:function(id){ if(!window.TOKEN) return Promise.reject(new Error('not signed in'));
-  return DashKit.googleFetch(DRIVE+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+TOKEN}}).then(function(r){ if(!r.ok) throw new Error('Drive answered '+r.status); return r.blob(); }); }}; }
+  return driveGet(id).then(function(r){ if(!r.ok) throw new Error('Drive answered '+r.status); return r.blob(); }); }}; }
 /* An Export button in every dog's Medicines bar (added here, so the bar's own code is unchanged), and Export on the register.
    The panel (meds-export-ui.js) loads on the first press, so the hub's first load is no heavier. */
 function medsExportBtns(){ Array.prototype.forEach.call(document.querySelectorAll('.meds .med-bar'),function(bar){ if(bar.querySelector('[data-med-act="export"]')) return;
@@ -8473,7 +8478,7 @@ function loadCalPhotos(){
   var id=img.getAttribute('data-cal-photo-id');
   if(CALPHOTO_URLS[id]){ img.src=CALPHOTO_URLS[id]; return; }
   if(!TOKEN){ img.remove(); return; }
-  DashKit.googleFetch(DRIVE+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+TOKEN}}).then(function(res){
+  driveGet(id).then(function(res){
    if(!res.ok) throw new Error(res.status);
    return res.blob();
   }).then(function(b){ if(!b||!/^image\//.test(b.type||'')) throw new Error('type'); CALPHOTO_URLS[id]=URL.createObjectURL(b); img.src=CALPHOTO_URLS[id]; })
@@ -8982,7 +8987,7 @@ async function compAddSave(k,btn){
  var box=btn.closest('[data-add]'), cfg=COMP_ADD[k], msg=box.querySelector('[data-comp-msg]'), f={};
  Array.prototype.forEach.call(box.querySelectorAll('[name]'),function(el){ var v=String(el.value||'').trim(); if(v) f[el.name]=v; });
  var bad=cfg.check(f); if(bad){ msg.textContent=bad; return; }
- if(!cfg.noSource) f.source='CD Hub, Compliance';   /* finding has no source column: the script refuses a field it does not take */
+ if(!cfg.noSource) f.source='App, Compliance';   /* finding has no source column: the script refuses a field it does not take */
  btn.disabled=true; msg.textContent=SAVING_MSG;
  var r=await sinkPost(k,f); btn.disabled=false;
  if(r&&r.ok===false&&r.code==='TABLE_OFF'){ msg.textContent='Not switched on yet. Saving '+cfg.word+' is turned on in the save script.'; return; }
@@ -9265,7 +9270,7 @@ function bbCertFiles(table,id,o){ var day=todayISO(), files={};
  more=newest(more.filter(function(f){ return f.on&&f.on<=at; }));
  return more.length?[Object.assign(more[0],{other:true})]:[]; }
 function bbCertOffer(host,table,id,done){ var P=window.BLDEvidencePhoto; if(!P||!host) return;
- P.offer(host,{send:hubPhotoSender(),fromTable:table,fromIds:[id],day:todayISO(),name:'certificate.jpg',source:'Breed Better certificate',role:'certificate',
+ P.offer(host,{send:hubPhotoSender(),fromTable:table,fromIds:[id],day:todayISO(),name:'certificate.jpg',source:BB_NAME+' certificate',role:'certificate',
   title:'Add certificate',hint:'A photo of the certificate, or its PDF.',kept:'\u2713 Certificate kept with the record.',onKept:function(fid){
    (T['BLD-files.csv']=T['BLD-files.csv']||[]).some(function(f){ return f.id===fid; })||T['BLD-files.csv'].push({id:fid,name:'Certificate',taken_on:todayISO()});
    if(done) setTimeout(done,1200); }}); }
@@ -9278,7 +9283,7 @@ function bbSetRule(key,value,from,source){
  return sinkPost('breeding_rule',{rule_key:key,value:value,effective_from:from,source:source}).then(function(j){
   var r=bbSaved(j); (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:r.id,rule_key:key,value:value,effective_from:from,source:source,to_date:''}); }); }
 function bbEnrol(sid,scheme,from){
- return sinkAct('link_add',{from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,source:'CD Hub, Enrol'}).then(function(j){
+ return sinkAct('link_add',{from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,source:'App, Enrol'}).then(function(j){
   var r=bbSaved(j); (T['BLD-links.csv']=T['BLD-links.csv']||[]).push({id:r.id,from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,to_date:''}); }); }
 function bbUnenrol(e,reason,to){
  var end=function(id){ return sinkAct('link_end',{id:id,to_date:to,reason:reason}).then(function(j){
@@ -9317,10 +9322,11 @@ PAGES.money=function(){ return '<section class="card" style="margin-top:24px"><h
 PAGES.ideas=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Ideas</h2><p class="mut">Nothing here yet.</p></section>'; };
 SECTIONS.push(['money','Money'],['ideas','Ideas']);
 /* Outstanding: Done, Reassign, Snooze (work-actions.js). A save is remembered at once, so the row moves without a reload. */
+function workRows(){ return (T['BLD-WORK.csv']||[]).filter(function(r){ return String(r.area||'').trim().toLowerCase()!=='ccp'&&!/\bnot (CD Hub|in the app)\b/i.test(String(r.evidence||'')); }); }
 function workV(){ return {esc:esc,dmy:ukDate,saveHtml:saveHtml,today:todayLondon(),rules:T['BLD-breeding_rule.csv']||[],sinkPost:sinkPost,bbSaved:bbSaved,showSave:showSave,
  canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },
  remember:function(row){ (T['BLD-requirement.csv']=T['BLD-requirement.csv']||[]).push(row);
-  CD.work=CDWork.apply((T['BLD-WORK.csv']||[]).filter(function(r){ return String(r.area||'').trim().toLowerCase()!=='ccp'&&!/\bnot CD Hub\b/i.test(String(r.evidence||'')); }),T['BLD-requirement.csv'],todayLondon(),T['BLD-breeding_rule.csv']);
+  CD.work=CDWork.apply(workRows(),T['BLD-requirement.csv'],todayLondon(),T['BLD-breeding_rule.csv']);
   CD._needs=null; },
  redraw:function(){ go('work',false); },
  donePhoto:function(reqId,workId){ var n=[].slice.call(document.querySelectorAll('[data-wk-note]')).filter(function(x){ return x.getAttribute('data-wk-note')===workId; })[0];
@@ -9373,7 +9379,7 @@ function bindNavMenu(){
    if(t&&used[t]) bad=bad||'Two sections share place '+t+'.';
    used[t]=1; });
   if(bad){ msg.textContent=bad; return; }
-  var now=HubNav.layout({rows:T['BLD-breeding_rule.csv']||[],iso:todayISO(),role:'OWNER'}), from=todayLondon(), src='CD Hub Settings, Menu', posts=[];
+  var now=HubNav.layout({rows:T['BLD-breeding_rule.csv']||[],iso:todayISO(),role:'OWNER'}), from=todayLondon(), src='App settings, Menu', posts=[];
   navPickable().forEach(function(sc){
    if(want.on[sc.id]!==(now.on[sc.id]?1:0)) posts.push(['nav.on.'+sc.id,want.on[sc.id]]);
    if(want.tab[sc.id]!==now.tabs.indexOf(sc.id)+1||!now.set) posts.push(['nav.tab.OWNER.'+sc.id,want.tab[sc.id]]); });   /* the bar is saved whole: a partial set would drop the rest */

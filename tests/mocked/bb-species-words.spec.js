@@ -46,7 +46,7 @@ test('My system Words: Amend saves each changed word as her own dated setting ro
   await expect.poll(() => sent.length).toBe(2);   // only the two words that changed
   expect(sent.map((b) => [b.table, b.fields.rule_key, b.fields.value])).toEqual([
     ['breeding_rule', 'species.sp-dog.plural_word', 'Dogs'], ['breeding_rule', 'species.sp-dog.young_word', 'pup']]);
-  expect(sent[0].fields).toMatchObject({ effective_from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), source: 'Breed Better My system: her own words' });
+  expect(sent[0].fields).toMatchObject({ effective_from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), source: 'Breed 7 My system: her own words' });
   expect(sent.some((b) => b.table === 'species' || b.action === 'record_edit')).toBe(false);
   await expect(card).toContainText('Dog · Dogs · pup · litter');
 });
