@@ -790,6 +790,9 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .note-print{display:none}   /* the notes box is on screen only; the latest note prints on one line (1 Dec 2026) */
 .litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}
 .litpups{list-style:none;padding:0;margin:0}.litpups li{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.colctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}.litpups .colctl{flex:1 0 100%}
+.colctl input[type=date],.colctl .btn{min-height:44px;font:inherit}
+.colctl input[type=date]{max-width:100%;background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 8px;color:var(--ink);box-sizing:border-box}
 .dcs-link{display:flex;align-items:center;gap:8px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
 .dcs-link svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dcs-link .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -833,7 +836,7 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 html,body{background:#fff!important;color:var(--ljr-8)!important;margin:0!important}
 body{padding:10mm!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 *{box-shadow:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.top,#nav,#chips,#hub-outbox,.skip,.next,.boot,.house-fold,.fbar,#sinkcard,#wpanel:empty,.dogphoto-btn,.phmenu,.gal-add,.wedit,.dedit,.dogphoto-msg,[data-dog-edit-host],.dcs-form,.vids,.friends,.whor{display:none!important}
+.top,#nav,#chips,#hub-outbox,.skip,.next,.boot,.house-fold,.fbar,#sinkcard,#wpanel:empty,.dogphoto-btn,.phmenu,.gal-add,.wedit,.dedit,.dogphoto-msg,[data-dog-edit-host],.dcs-form,.vids,.friends,.whor,.colctl{display:none!important}
 .pgroups{display:none!important}   /* the Play groups list and its Set members tick list are for the screen; each card keeps its own "Play groups:" line */
 .wrap{padding:0!important;margin:0!important;max-width:none!important}
 #main{max-width:none!important;margin:0!important;padding:0!important}
@@ -1820,6 +1823,7 @@ function months(iso){ if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
  return m<0?null:m; }
 function isEntire(d){ return !/^(neutered|spayed)$/.test(d.neuter||'entire'); }
 function onPrem(d){
+ if(/^collected$/i.test(String(d.state||'').trim())) return false;
  if(d.classification) return d.classification!=='Collected' && !d.off;
 
  return d.kind==='Pup' && !d.off && /^(active|in training)$/i.test(d.state||''); }
@@ -1864,7 +1868,8 @@ function statusOf(d){
 
  if(d.dod) return {code:'DE',label:'Deceased',cls:'st-de'};
  var here=/^(active|in training)$/i.test(d.state||'');
- if(w==='Collected' || (!here && (/otherowner/i.test(d.vetStatus||'') || (d.vetActive||'')==='false')))
+ /* a status row Collected (Breed Better, or Collected on the card) shows as Collected, as well as the licence label */
+ if(/^collected$/i.test(String(d.state||'').trim()) || w==='Collected' || (!here && (/otherowner/i.test(d.vetStatus||'') || (d.vetActive||'')==='false')))
    return {code:'CL',label:'Collected',cls:'st-cl'};
 
  var kl=keeperStatus(d); if(kl) return kl;
@@ -2591,11 +2596,12 @@ function littersCard(title){
  var date=CD._roundDate||todayISO(), w=inWhelp(date).filter(function(x){return !x.unknown&&!x.unset;});
  var recent=currentLitters()
   .sort(function(a,b){ return (b.dob||b.born_on||'').localeCompare(a.dob||a.born_on||''); });
- var pups=litterPups(), n=w.length+recent.length;
+ var hereP={}; (CD.dogs||[]).forEach(function(d){ if(pupOnSite(d)) hereP[d.birthLitter]=(hereP[d.birthLitter]||0)+1; });
+ var n=w.length+recent.length;
  var h='<section class="mcard" id="littersCard" style="--hc:var(--ljr-7-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-baby-carriage"/></svg>'+(title||'Litters')+cntPill(n)+'</h3>';
  h+=w.map(function(x){ var tone=x.day>x.dueDay?'late':(x.day>=x.g.from?'soon':'');
    return '<a class="mrow go" href="#/dogs/'+esc(x.dog.id)+'" data-whelp-dog><span class="t">'+esc(x.dog.name)+' in whelp<small>Day '+x.day+' of '+x.g.from+'\u2013'+x.g.to+' \u00b7 working due</small></span>'+dpill(x.due,tone)+'</a>'; }).join('');   /* the dog opens its card (no dead ends, 1 Dec 2026) */
- h+=recent.map(function(l){ var b=l.dob||l.born_on, d=daysBetween(b,date), p=pups[l.id]||0;
+ h+=recent.map(function(l){ var b=l.dob||l.born_on, d=daysBetween(b,date), p=hereP[l.id]||0;
    return '<a class="mrow go" href="#/litters/'+esc(l.id)+'" data-litter-open><span class="t">'+esc(litName(l))
     +'<small>Day '+d+(p?' · '+p+' young linked':'')+'</small></span>'+dpill(b,'')+'</a>'; }).join('');   /* the litter opens its card */
 
@@ -5311,6 +5317,7 @@ function drawDogs(){
         +(nEd?'<span class="neu"><svg class="ti" aria-hidden="true"><use href="#i-neuter"/></svg>'+(d.sex==='Female'?'spayed':'neutered')+'</span>':'')
       +'</div>'
       +'<div class="nmrow">'+dogNameHtml(shownDogName(d)||'—')+'<button type="button" class="btn dedit" data-dog-edit="'+esc(d.id)+'" aria-expanded="false">Amend</button></div>'
+      +collectedBox(d)
       /* 3 Dec 2026 (the owner: cut the card's height): age · DOB · colour · breed on one line, wrapping only when it must */
       +'<div class="meta dfacts">'
         +'<span class="age">'+age+'</span>'
@@ -5754,16 +5761,31 @@ async function accessSave(aid,mode,msgEl){
  go('areas',false);
 }
 
+/* A status of Collected in force that day: the dog has gone, from that day on. Earlier days keep the room they were in. */
+function collectedOnDay(id, date){
+ var rows=T['BLD-subject_status.csv']||[], best=null, bestFrom='', bestI=-1;
+ date=String(date||'').slice(0,10);
+ for(var i=0;i<rows.length;i++){
+  var s=rows[i]; if(!s||s.subject_id!==id) continue;
+  var from=String(s.from_date||'').slice(0,10), to=String(s.to_date||'').slice(0,10);
+  if(from&&date&&from>date) continue;
+  if(to&&date&&to<date) continue;
+  if(best===null||from>bestFrom||(from===bestFrom&&i>=bestI)){ best=s; bestFrom=from; bestI=i; }
+ }
+ return !!(best&&/^collected$/i.test(String(best.state||'').trim()));
+}
 function inCabin(aid,date){
  date=date||todayISO();
- var occ=T['BLD-occupancy.csv']||[];
- if(window.BLDOccupancy&&BLDOccupancy.inArea) return BLDOccupancy.inArea(occ,aid,date);
- return (CD.dogs||[]).filter(function(d){
+ var occ=T['BLD-occupancy.csv']||[], ids;
+ if(window.BLDOccupancy&&BLDOccupancy.inArea) ids=BLDOccupancy.inArea(occ,aid,date);
+ else ids=(CD.dogs||[]).filter(function(d){
   if(d.off) return false;
   var st=typeof statusOf==='function'?statusOf(d).code:'';
   if(st==='CL'||st==='DE') return false;
   return d.area_id===aid;
- }).map(function(d){ return d.id; }); }
+ }).map(function(d){ return d.id; });
+ return ids.filter(function(id){ return !collectedOnDay(id, date); });
+}
 
 /* Room card: today's temperature (TEMPS helper BLDAreaTempLine; same words as The round; colour as a ring, never a fill).
    Limit from BLD-temperature_band rows via the youngest dog in the room. No thermometer in the room: no line. */
@@ -5987,6 +6009,62 @@ document.addEventListener('submit',async function(ev){ var f=ev.target&&ev.targe
  notesRedraw(kind,id);
  var m2=document.querySelector('[data-note-form="'+CSS.escape(k)+'"] [data-note-msg]'); if(m2) showSave(m2,NOTE_MSG[k]); else showSave(msg,NOTE_MSG[k]);
  setTimeout(function(){ delete NOTE_MSG[k]; },4000); },true);
+/* Collected (gone to a new home): owner only, on a dog still here. One confirm, then the same two rows earlier collected pups have. */
+var COL_MSG={};
+function stillHere(d){ if(!d||d.off) return false; var c=statusOf(d).code; return c!=='CL'&&c!=='DE'; }
+function collectedDay(v){ v=String(v||'').slice(0,10); return /^\d{4}-\d{2}-\d{2}$/.test(v)&&v<=todayLondon()?v:''; }
+function collectedBox(d){
+ if(!d) return '';
+ if(actingState()!=='owner'||!stillHere(d)) return COL_MSG[d.id]?'<span class="mut" data-collected-msg role="status">'+saveHtml(COL_MSG[d.id])+'</span>':'';
+ var day=todayLondon();
+ return '<div class="colctl" data-collected="'+esc(d.id)+'">'
+  +'<label>Date <input type="date" data-collected-date aria-label="Collected on" value="'+esc(day)+'" max="'+esc(day)+'"></label>'
+  +'<button type="button" class="btn" data-collected-go>Collected</button>'
+  +'<span class="colask" data-collected-ask hidden><span data-collected-q></span> '
+  +'<button type="button" class="btn" data-collected-yes>Confirm</button> '
+  +'<button type="button" class="btn" data-collected-no>Cancel</button></span>'
+  +'<span data-collected-msg role="status">'+saveHtml(COL_MSG[d.id]||'')+'</span></div>';
+}
+async function markCollected(id, date, msg){
+ date=collectedDay(date);
+ var box=msg&&msg.closest?msg.closest('[data-collected]'):null;
+ if(!date){ showSave(msg,'Not saved: choose today or an earlier day.'); return; }
+ if(box) Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled=true; });
+ showSave(msg, SAVING_MSG);
+ var post=window.sinkPost||sinkPost;
+ var out=await post('occupancy_out',{subject_id:id,off_site_kind:'sold',classification:'Collected',moved_in:date});
+ if(!(out&&out.ok&&out.result&&out.result.status==='saved')){
+  if(box) Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled=false; });
+  showSave(msg, sinkMsg(out)); return;
+ }
+ var st=await post('subject_status',{subject_id:id,state:'Collected',from_date:date});
+ var stOk=!!(st&&st.ok&&st.result&&st.result.status==='saved');
+ (T['BLD-occupancy.csv']=T['BLD-occupancy.csv']||[]).push({id:(out.result&&out.result.id)||'',subject_id:id,area_id:'',off_site_kind:'sold',moved_in:date,moved_out:'',classification:'Collected',classification_note:''});
+ if(stOk) (T['BLD-subject_status.csv']=T['BLD-subject_status.csv']||[]).push({id:(st.result&&st.result.id)||'',subject_id:id,state:'Collected',from_date:date});
+ COL_MSG[id]=stOk?sinkMsg(st):('Leaving row saved. Status not saved: '+((st&&(st.message||st.code))||'error'));
+ build(); CD._pups=null; CD._cnt=null;
+ var card=document.querySelector('section.litcard'), lid=card&&card.getAttribute('data-litter');
+ if(lid){ showLitterCard(lid); var mc=document.querySelector('#main .mecards'); if(mc) mc.innerHTML=littersCard('Due and new'); if(document.getElementById('lrows')) drawLitters(); return; }
+ var hash=location.hash.replace(/^#\//,''), page=hash.split('/')[0]||'';
+ if(page==='dogs'){ var y=window.scrollY; drawDogs(); window.scrollTo(0,y); }
+ else if(page==='round') go('round', false);
+ else if(page==='areas') go('areas', false);
+}
+document.addEventListener('click', function(ev){
+ var t=ev.target&&ev.target.closest?ev.target:null; if(!t||!t.closest) return;
+ var goBtn=t.closest('[data-collected-go]');
+ if(goBtn){ var box=goBtn.closest('[data-collected]'), dateEl=box.querySelector('[data-collected-date]'), ask=box.querySelector('[data-collected-ask]'), q=box.querySelector('[data-collected-q]');
+  var day=collectedDay(dateEl&&dateEl.value);
+  if(!day){ showSave(box.querySelector('[data-collected-msg]'),'Not saved: choose today or an earlier day.'); return; }
+  q.textContent='Record as collected on '+dmy(day)+'?'; ask.hidden=false; return; }
+ var no=t.closest('[data-collected-no]');
+ if(no){ no.closest('[data-collected-ask]').hidden=true; return; }
+ var yes=t.closest('[data-collected-yes]');
+ if(!yes) return;
+ ev.preventDefault();
+ var boxY=yes.closest('[data-collected]');
+ markCollected(boxY.getAttribute('data-collected'), boxY.querySelector('[data-collected-date]').value, boxY.querySelector('[data-collected-msg]'));
+});
 function litterCardHtml(l){
  var b=litDob(l), pups=litterPupList(l), by=CD._byId||{};
  function dogLink(id,role){ if(!id) return '<span class="mut">'+role+' not recorded</span>';
@@ -5997,7 +6075,7 @@ function litterCardHtml(l){
   +'<p>Born: '+(b?esc(dmy(b)):'<span class="pill w">no date of birth</span>')+'</p>'
   +'<p>Dam: '+dogLink(l.dam_subject_id,'Dam')+' \u00b7 Sire: '+dogLink(l.sire_subject_id,'Sire')+'</p>'
   +'<h4>Pups ('+pups.length+')</h4>'
-  +(pups.length?'<ul class="litpups">'+pups.map(function(d){ return '<li><a class="litdog" href="#/dogs/'+esc(d.id)+'" data-lit-pup="'+esc(d.id)+'">'+esc(shownDogName(d))+'</a>'+(d.sex?' <span class="mut">'+esc(d.sex)+'</span>':'')+' <span class="mut">'+esc(statusOf(d).label||'')+'</span></li>'; }).join('')+'</ul>'
+  +(pups.length?'<ul class="litpups">'+pups.map(function(d){ return '<li><a class="litdog" href="#/dogs/'+esc(d.id)+'" data-lit-pup="'+esc(d.id)+'">'+esc(shownDogName(d))+'</a>'+(d.sex?' <span class="mut">'+esc(d.sex)+'</span>':'')+' <span class="mut">'+esc(statusOf(d).label||'')+'</span>'+collectedBox(d)+'</li>'; }).join('')+'</ul>'
    :'<p class="mut" data-lit-nopups>None linked yet. Use Add pup below.</p>')
   +litterAddHtml(l)+notesHtml('litter',l.id)
   +(l.notes?'<p><b>Notes:</b> '+esc(l.notes)+'</p>':'')

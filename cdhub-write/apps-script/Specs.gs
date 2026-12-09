@@ -1584,9 +1584,11 @@ var TABLES = {
 
   // ---------------------------------------------------------------- occupancy_out
   // A dog taken out of its room (staff page, 8 Nov 2026). A second way in to BLD-occupancy.csv: the same file and
-  // columns, area_id blank, moved_in = today. Every one waits for the owner, because a dog recorded as gone stops being asked about.
+  // columns, area_id blank, moved_in = today. A staff row waits for the owner, because a dog recorded as gone stops
+  // being asked about. The owner's own row is written at once (ownerAddsDirect, 9 Dec 2026).
   // 7 Dec 2026 (owner: moves off site importable): moved_in may be sent, the day it left (an import of past moves); blank
   // is today, as before. Never in the future, never before the dog's latest move on file.
+  // classification is the licence label (Collected on a pup gone to a new home). No new column.
   occupancy_out: {
     key: 'occupancy_out',
     file: 'BLD-occupancy.csv',
@@ -1598,10 +1600,12 @@ var TABLES = {
     perms: { add: ['OWNER', 'STAFF'], correct: [] },
     noCorrect: true,
     alwaysPending: true,
+    ownerAddsDirect: true,   // the owner's leaving row is the record; a staff row still waits
     defaultMode: 'pending',
     input: {
       subject_id:          { type: 'ref', lookup: 'subject', required: true },
       off_site_kind:       { type: 'enum', values: ['temporary', 'sold', 'owned_by_family', 'deceased'], required: true },
+      classification:      { type: 'text' },   // licence label, e.g. Collected
       classification_note: { type: 'text' },
       moved_in:            { type: 'date' }
     },

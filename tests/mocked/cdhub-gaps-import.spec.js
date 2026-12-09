@@ -415,7 +415,7 @@ test('Import & export, Export: moves off site and room moves share a file, but e
   await page.locator('[data-exp-kind]').selectOption('occupancy_out');
   let [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
   let lines = require('fs').readFileSync(await dl.path(), 'utf8').split('\r\n');
-  expect(lines.slice(1, 4)).toEqual(['subject,subject_id,off_site_kind,classification_note,moved_in', 'Dog B,sub-b,sold,,2025-03-02', '']);
+  expect(lines.slice(1, 4)).toEqual(['subject,subject_id,off_site_kind,classification,classification_note,moved_in', 'Dog B,sub-b,sold,,,2025-03-02', '']);
   await page.locator('[data-exp-kind]').selectOption('occupancy');
   [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
   lines = require('fs').readFileSync(await dl.path(), 'utf8').split('\r\n');

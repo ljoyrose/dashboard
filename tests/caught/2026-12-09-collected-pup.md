@@ -1,0 +1,1 @@
+| 9 Dec 2026 | An on-site pup could not be marked collected from the litter card or the dog card, and a status of Collected did not show as Collected | "Collected: owner confirm writes the leaving row and the status row; a status of Collected leaves the live lists @regression" (tests/mocked/cdhub-collected.spec.js) |

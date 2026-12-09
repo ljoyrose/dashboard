@@ -838,7 +838,9 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var pendingRead = null, pendState = {};
   // 29 Nov 2026 (owner): an OWNER correction saves at once. Script property OWNER_CORRECT_DIRECT = false sends it to approval again.
   var ownerDirect = req.action === 'correct' && !!spec.ownerCorrectDirect && who.role === 'OWNER' && String(prop_('OWNER_CORRECT_DIRECT') || '').toLowerCase() !== 'false';
-  var needPending = (req.action === 'correct' && !ownerDirect) || spec.alwaysPending || modeFor_(spec) !== 'direct';
+  // The owner's own leaving row (occupancy_out) is written at once. A staff leaving row still waits.
+  var ownerAddDirect = req.action === 'add' && !!spec.ownerAddsDirect && who.role === 'OWNER';
+  var needPending = !ownerAddDirect && ((req.action === 'correct' && !ownerDirect) || spec.alwaysPending || modeFor_(spec) !== 'direct');
   if (needPending) { pendingRead = loadPending_(); pendState = pendingState_(pendingRead.records); }
   timing_('approvals_queue', Date.now() - tPend);
   var waiting = waitingRows_(pendState, spec);

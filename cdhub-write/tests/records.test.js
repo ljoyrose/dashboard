@@ -251,6 +251,28 @@ test('approving a queued item obeys the switches: saving off or that list switch
   assert.equal(recs(env, 'BLD-occupancy.csv').length, before + 1);
 });
 
+test('occupancy_out: the owner leaving row is saved at once and keeps the licence label; a staff row still waits', () => {
+  const env = env1();
+  const before = recs(env, 'BLD-occupancy.csv').length;
+  const own = send(env, 'occupancy_out', { subject_id: dog(env), off_site_kind: 'sold', classification: 'Collected', moved_in: '2026-10-14' }, env.codes.owner);
+  assert.equal(own.result.status, 'saved', JSON.stringify(own));
+  let rows = recs(env, 'BLD-occupancy.csv');
+  assert.equal(rows.length, before + 1);
+  assert.equal(rows[rows.length - 1].off_site_kind, 'sold');
+  assert.equal(rows[rows.length - 1].classification, 'Collected');
+  assert.equal(rows[rows.length - 1].area_id, '');
+  assert.equal(rows[rows.length - 1].moved_in, '2026-10-14');
+  const other = recs(env, 'BLD-subject.csv')[1].id;
+  const staff = send(env, 'occupancy_out', { subject_id: other, off_site_kind: 'sold', classification: 'Collected' });
+  assert.equal(staff.result.status, 'queued', JSON.stringify(staff));
+  assert.equal(recs(env, 'BLD-occupancy.csv').length, before + 1);
+  env.ctx.sinkDecide_(staff.result.pending_id, 'approve', '', 'owner@example.test');
+  rows = recs(env, 'BLD-occupancy.csv');
+  assert.equal(rows[rows.length - 1].classification, 'Collected');
+  assert.equal(rows[rows.length - 1].off_site_kind, 'sold');
+  assert.equal(rows[rows.length - 1].area_id, '');
+});
+
 test('occupancy_out: a bad kind, a repeat tap and a dog already gone are refused', () => {
   const env = env1(); const d = dog(env);
   assert.equal(send(env, 'occupancy_out', { subject_id: d, off_site_kind: 'lost' }).code, 'INVALID');

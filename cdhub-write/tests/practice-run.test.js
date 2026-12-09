@@ -393,8 +393,9 @@ test('a move off site keeps the day it left; blank is today; a future day or one
   const early = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.owner, fields: { subject_id: 'sub-test-a', off_site_kind: 'temporary', moved_in: '2026-08-01' } });
   assert.equal(early.ok, false); assert.match(JSON.stringify(early), /before this dog.s latest move on file \(2026-09-01\)/);
   const past = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.owner, fields: { subject_id: 'sub-test-a', off_site_kind: 'sold', moved_in: '2026-10-03' } });
-  assert.equal(past.ok, true, JSON.stringify(past)); assert.equal(past.result.status, 'queued');
-  assert.match(payload(past.result.id), /moved_in\W+2026-10-03/);
+  assert.equal(past.ok, true, JSON.stringify(past)); assert.equal(past.result.status, 'saved');
+  const savedLine = env.text('BLD-occupancy.csv').split('\n').find((l) => l.includes(past.result.id)) || '';
+  assert.match(savedLine, /2026-10-03/);
   const plain = post(env, { table: 'occupancy_out', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-b', off_site_kind: 'temporary' } });
   assert.equal(plain.ok, true, JSON.stringify(plain));
   assert.match(payload(plain.result.id), new RegExp('moved_in\\W+' + env.ctx.todayLondon_(new Date(NOW))));
