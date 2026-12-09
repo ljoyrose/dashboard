@@ -3015,22 +3015,14 @@ function finishListedSave(btn, result){
  if(result.ok){ btn.innerHTML=saveHtml('Saved '+hhmmNow()); var tr=btn.closest&&btn.closest('tr'); if(tr) tr.style.opacity='0.4'; return; }
  btn.textContent=result.message||'Not saved.'; btn.disabled=false;
 }
-async function saveChip(dogId,subjectId,chipVal,btn){
+/* a dog's one row in a listed file: id from the dog, then the file's own fields */
+async function saveListed(file,word,pre,subjectId,more,btn){
  if(!window.TOKEN){btn.textContent='no auth';return;}
  btn.textContent='saving…';btn.disabled=true;
- var slug=String(subjectId||'').replace('sub-','');
- finishListedSave(btn, await appendListedRow('BLD-microchip.csv','microchip list',{
-  id:'mc-'+slug, tenant_id:'ten-dynamicdogs', subject_id:subjectId, chip_number:chipVal, source:'dashboard'
- }));
+ finishListedSave(btn, await appendListedRow(file,word,Object.assign({id:pre+String(subjectId||'').replace('sub-',''), tenant_id:'ten-dynamicdogs', subject_id:subjectId},more)));
 }
-async function saveArea(dogId,subjectId,areaId,btn){
- if(!window.TOKEN){btn.textContent='no auth';return;}
- btn.textContent='saving…';btn.disabled=true;
- var slug=String(subjectId||'').replace('sub-','');
- finishListedSave(btn, await appendListedRow('BLD-occupancy.csv','occupancy list',{
-  id:'occ-'+slug, tenant_id:'ten-dynamicdogs', subject_id:subjectId, area_id:areaId, source:'dashboard'
- }));
-}
+function saveChip(dogId,subjectId,chipVal,btn){ return saveListed('BLD-microchip.csv','microchip list','mc-',subjectId,{chip_number:chipVal, source:'App, Microchips'},btn); }
+function saveArea(dogId,subjectId,areaId,btn){ return saveListed('BLD-occupancy.csv','occupancy list','occ-',subjectId,{area_id:areaId, source:'App, Areas'},btn); }
 /* DOG CARD MEDICINES (owner 1 Dec 2026, "build it"; mockup artifact 6ZWbj8kypuUe3wQWyV4kXR). Lists reach 100+ doses, so:
    the add form is at the top under a bar that stays in view, a summary comes first, then the history by month (newest
    first, only the newest month open) with a search and a filter per medicine. Each dose saved here can be amended
