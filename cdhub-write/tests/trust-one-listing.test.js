@@ -24,7 +24,9 @@ test('every file where it was: exactly one Drive listing, no per-file check, eve
   const { env, c } = envL();
   const titles = present(env, env.ctx.trustTitles_());
   const r = env.ctx.store_trustRenewAll_(titles);
-  assert.deepEqual(JSON.parse(JSON.stringify(r)), { listed: titles.length, renewed: titles.length, fallback: 0, missing: 0, failed: 0 });
+  const { search_ms, fallback_ms, ...counts } = JSON.parse(JSON.stringify(r));   // 1.5.64: the two parts' times, numbers
+  assert.equal(typeof search_ms, 'number'); assert.equal(typeof fallback_ms, 'number');
+  assert.deepEqual(counts, { listed: titles.length, renewed: titles.length, fallback: 0, missing: 0, failed: 0 });
   assert.equal(c.searches, 1, 'one listing');
   assert.equal(c.asks, 0, 'no single-file check');
   titles.forEach((t) => assert.equal(JSON.parse(env.cache['filetrust:' + t]).id, env.cache['fileid:' + t], t));
