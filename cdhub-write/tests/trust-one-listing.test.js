@@ -118,3 +118,31 @@ test('titles that would need a fourth search take the single-file check', () => 
   assert.equal(listed.length, 3, 'never more than three listings');
   assert.equal(r.fallback, 160, 'none were there, so all took the single check');
 });
+
+// 1.5.62 (live 1.5.61 16:03Z: 35 of 49 files took the single-file check, list_ms 25.7 s). A remembered id lasts 6 hours
+// and only a folder search wrote it, so after a quiet 6 hours most had lapsed and each file was searched on its own.
+test('remembered ids that lapsed are taken from the listing itself, and every renewed id is kept again @regression', () => {
+  const { env, c } = envL();
+  const titles = present(env, env.ctx.trustTitles_());
+  Object.keys(env.cache).filter((k) => k.indexOf('fileid:') === 0).forEach((k) => delete env.cache[k]);   // 6 hours later
+  c.asks = 0;
+  const gfn = env.ctx.store_folder_; let byName = 0;
+  env.ctx.store_folder_ = function () { const f = gfn.apply(this, arguments); const g = f.getFilesByName; f.getFilesByName = function () { byName++; return g.apply(this, arguments); }; return f; };
+  const r = env.ctx.store_trustRenewAll_(titles);
+  assert.equal(r.fallback, 0, JSON.stringify(r));
+  assert.equal(r.renewed, titles.length);
+  assert.equal(c.asks, 0, 'no single-file check');
+  assert.equal(byName, 0, 'no folder search per file');
+  titles.forEach((t) => {
+    assert.equal(env.cache['fileid:' + t], env.file(t)[0].id, 'id kept again: ' + t);
+    assert.equal(JSON.parse(env.cache['filetrust:' + t]).id, env.file(t)[0].id);
+  });
+});
+
+test('a remembered id that differs from the one file listed still takes the single-file check', () => {
+  const { env } = envL();
+  const titles = present(env, env.ctx.trustTitles_()), t = titles[0];
+  env.cache['fileid:' + t] = 'file-other-999';
+  const r = env.ctx.store_trustRenewAll_(titles);
+  assert.equal(r.fallback, 1);
+});
