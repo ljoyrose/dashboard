@@ -282,3 +282,22 @@ function ui_tableSetup(key) {
   try { requireAdmin_(); return { ok: true, result: tableSetup_(key, new Date()) }; }
   catch (ex) { return errorBody_(ex); }
 }
+
+// ADD NEW FIELDS DRILL (1.5.57, 9 Dec 2026, overseer; TEST copy only). The owner's Set up runs only in her own browser
+// (ui_tableSetup), so the drill client, which has only the web address, cannot prove Add new fields before she uses it on
+// live. This route runs the very same tableSetup_ (and so setupHeader_) for the two tables that have new fields, and
+// returns the result words and the list's column names only. Refused unless DRILL_PROPS_ is set (it exists only in the
+// throwaway TEST copy, never live), before any Drive, sheet, cache or settings call, so on live it does nothing.
+var DRILL_FIELDS_KEYS_ = ['TABLE_ON_med_course', 'TABLE_ON_dispense'];
+function probeAddFields_(key) {
+  if (!drillProps_()) return { ok: false, code: 'NOT_ALLOWED', message: 'Only the test copy runs this.' };
+  key = String(key == null ? '' : key);
+  if (DRILL_FIELDS_KEYS_.indexOf(key) < 0) return { ok: false, code: 'NOT_ALLOWED', message: 'Only the two lists with new fields can be tried here.' };
+  try {
+    var r = tableSetup_(key, new Date()), k = key.slice(BLD.PROP.TABLE_ON_PREFIX.length), spec = null;
+    Object.keys(TABLES).forEach(function (t) { if (!spec && TABLES[t].key === k) spec = TABLES[t]; });
+    var own = (r.files || []).filter(function (f) { return spec && f.title === spec.file; })[0];
+    var cols = spec ? store_headerOf_(spec.file) : null;
+    return { ok: true, key: key, message: r.message, header: own ? own.header : '', columns: cols ? cols.slice() : [] };
+  } catch (ex) { return errorBody_(ex); }
+}
