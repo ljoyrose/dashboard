@@ -20,7 +20,7 @@ function counted() {
 }
 // counted on main before this change (1.5.44; 1.5.45: a room reading's one Drive search before the lock; 1.5.49: one settings call per save; the same on
 // both sides of this change) with these two lists; this change must not move them
-// 1.5.62 (change times shared 60 s): +1 props (the shared key's folder) and +1 putAll (shared times, end-of-save batch) per
+// 1.5.63 (change times shared 60 s): +1 props (the shared key's folder) and +1 putAll (shared times, end-of-save batch) per
 // save; the second list save, within 60 s, makes one Drive search fewer (-1 drive).
 const BASE = [{ drive: 10, sheets: 0, props: 18, get: 8, put: 19, remove: 7, getAll: 4, putAll: 1 },
   { drive: 14, sheets: 0, props: 28, get: 13, put: 22, remove: 8, getAll: 8, putAll: 2 }];

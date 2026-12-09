@@ -50,7 +50,7 @@ function store_setSubjectPhoto_(slot, fileId) {
   for (h = 0; h < read.header.length; h++) row.push(read.records[idx][read.header[h]] || '');
   if (row[col] === fileId) return;
   row[col] = fileId;
-  store_lookupForget_(title);   // 1.5.62: every write path marks its table, so no kept copy or shared change time outlives it
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table, so no kept copy or shared change time outlives it
   if (read.kind === 'sheet') { store_replaceSheetRow_(title, idx, row, read); return; }
   var file = read.file, before = read.text, beforeHash = textHash_(before);
   if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== beforeHash) {

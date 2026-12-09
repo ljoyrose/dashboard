@@ -111,7 +111,7 @@ function store_cacheStart_() {
   try { if (BLD.PENDING_FILE && titles.indexOf(BLD.PENDING_FILE) < 0) titles.push(BLD.PENDING_FILE); } catch (e) { /* none */ }
   var keys = [];
   titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t); });
-  try { keys.push(store_chgKey_()); } catch (e) { /* no folder: nothing shared */ }   // 1.5.62: the shared change times, same trip
+  try { keys.push(store_chgKey_()); } catch (e) { /* no folder: nothing shared */ }   // 1.5.63: the shared change times, same trip
   store_cachePrefetch_(keys);
 }
 /** End of a save: the notes kept for later go in one putAll per expiry, then the memo is dropped. */
@@ -137,7 +137,7 @@ function store_changeTimesFor_(titles) {
   if (want.length < 2) return;   // one file: asking it directly is the same one call
   var ids = {}, ask = [];
   want.forEach(function (t) { try { var f = store_findOne_(t); if (f) { ids[t] = f.getId(); ask.push(t); } } catch (e) { /* asked one by one */ } });
-  // SHARED FOR 60 SECONDS (1.5.62): a time another save got from its search less than a minute ago is used without asking
+  // SHARED FOR 60 SECONDS (1.5.63): a time another save got from its search less than a minute ago is used without asking
   var c = null, stamp = null, now = Date.now();
   try { c = store_cache_(); stamp = c ? JSON.parse(c.get(store_chgKey_()) || 'null') : null; } catch (e) { stamp = null; }
   if (stamp && stamp.f) {
@@ -166,7 +166,7 @@ function store_changeTimesFor_(titles) {
   timing_('in_updated_search', Date.now() - t0);
   if (ok && c) store_chgShare_(c, stamp, got, ids, now);
 }
-// SHARED FOR 60 SECONDS (1.5.62, 9 Dec 2026, overseer yes; live 1.5.58 11:49Z: six check saves in 20 s each spent
+// SHARED FOR 60 SECONDS (1.5.63, 9 Dec 2026, overseer yes; live 1.5.58 11:49Z: six check saves in 20 s each spent
 // 580-770 ms on the same change-time search). The times one save's search gave are kept for the next saves for 60 s,
 // per folder ('chg:' + folder id, so a test copy and live never share). Kept only from a search that worked, only for
 // files whose answer matched the trusted id, each with the table's write mark (lkgen): any write by this script to that
@@ -299,12 +299,19 @@ function store_trustRenewAll_(titles) {
   }
   var known = {};
   if (listedOk) { try { known = cache.getAll(titles.map(function (t) { return 'fileid:' + t; })) || {}; } catch (e) { known = {}; } }
-  var puts = {}, drops = [];
+  var puts = {}, drops = [], ids = {};
   titles.forEach(function (t) {
     var hits = [];
     if (listedOk) store_names_(t).forEach(function (n) { hits = hits.concat(byName[n] || []); });
     var id = known['fileid:' + t];
-    if (listedOk && inList[t] && hits.length === 1 && id && hits[0].getId() === id) {
+    // 1.5.62 (live 1.5.61 16:03Z: 35 of 49 files took the single-file check, 25.7 s, because a remembered id lasts
+    // 6 hours and only a folder search wrote it): the listing IS that folder search (same folder, not in the bin, same
+    // names), so exactly one file and no remembered id is remembered and trusted here, as that search would. Every id
+    // renewed here is kept another 6 hours. A different remembered id still takes the single-file check (renamed or
+    // replaced: its warning names the table).
+    if (listedOk && inList[t] && hits.length === 1 && (!id || hits[0].getId() === id)) {
+      id = hits[0].getId();
+      ids[t] = id;
       puts['filetrust:' + t] = JSON.stringify({ id: id, mime: hits[0].getMimeType() });
       // 1.5.61: the same answer carries the file's change time; kept for the run that asked (the warm-up sets LKAT_),
       // exactly as this save's one change-time search would give it (store_changeTimesFor_: same id, same time)
@@ -313,7 +320,13 @@ function store_trustRenewAll_(titles) {
       out.renewed++;
     } else slow.push(t);
   });
-  try { if (drops.length) { cache.putAll(puts, FIND_TRUST_S_); cache.removeAll(drops); } } catch (e) { /* only a speed-up */ }
+  try {
+    if (drops.length) {
+      cache.putAll(puts, FIND_TRUST_S_); cache.removeAll(drops);
+      var keep = {}; Object.keys(ids).forEach(function (t) { keep['fileid:' + t] = ids[t]; });
+      cache.putAll(keep, FIND_KEEP_S_);
+    }
+  } catch (e) { /* only a speed-up */ }
   if (slow.length) {
     var was = FIND_FULL_CHECK_;
     FIND_FULL_CHECK_ = true;
@@ -1009,7 +1022,7 @@ function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, befor
     return 'deleted';
   }
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || appendOnly_(title)) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
-  store_lookupForget_(title);   // 1.5.62: every write path marks its table (the CSV way above goes through store_deleteRow_)
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table (the CSV way above goes through store_deleteRow_)
   store_forget_(title);
   var sh = store_tab_(file), lr = sh.getLastRow(), lc = sh.getLastColumn();
   if (lr < 2 || !lc) return mustHave ? 'no correction' : 'not found';
@@ -1147,7 +1160,7 @@ function store_addColumns_(title, header, add) {
 function store_createEmpty_(title, header, allowed) {
   if ((allowed || allowedFiles_()).indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'Not on the allow-list.');
   if (store_findOne_(title)) throw err_('ALREADY_EXISTS', title + ' already exists. Nothing was changed.');
-  store_lookupForget_(title);   // 1.5.62: every write path marks its table (a new file has no copy, but the rule holds)
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table (a new file has no copy, but the rule holds)
   var ss = SpreadsheetApp.create(title, 100, header.length), sh = ss.getSheets()[0];
   sh.setName(title.replace(/\.csv$/, ''));
   sh.getRange(1, 1, sh.getMaxRows(), header.length).setNumberFormat('@');

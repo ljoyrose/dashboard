@@ -159,7 +159,7 @@ function present(env, subject) {
 test('a warm check save asks Drive the lookup files change times in one search and fetches none of them @regression', () => {
   const env = env0();
   assert.equal(post(env, present(env, 'sub-test-a')).ok, true);
-  env.nowMs += 61000;   // 1.5.62: past the 60 s the last save's change times are shared (shared-change-times.test.js)
+  env.nowMs += 61000;   // 1.5.63: past the 60 s the last save's change times are shared (shared-change-times.test.js)
   const fetched = fetchesOn(env);
   const r = post(env, present(env, 'sub-test-b'));
   assert.equal(r.ok, true, JSON.stringify(r));
@@ -177,7 +177,7 @@ test('a lookup file changed between saves is still read again, and a failed sear
   const area = env.file('BLD-area.csv')[0];
   const reads = countReads(env);
   area.content = area.content.replace(/\r\n$/, '') + '\r\narea-pretend-9,' + env.props.TENANT_ID + ',Pretend room\r\n';
-  env.nowMs += 61000;   // 1.5.62: a hand edit is seen once the 60 s shared change times have run out
+  env.nowMs += 61000;   // 1.5.63: a hand edit is seen once the 60 s shared change times have run out
   const r = post(env, present(env, 'sub-test-b'));
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(reads['BLD-area.csv'] >= 1, true, 'the changed room list was read again: ' + JSON.stringify(reads));
