@@ -272,7 +272,7 @@ function store_trustFile_(cache, title, f) {
 var TRUST_Q_MAX_ = 1200, TRUST_Q_SEARCHES_ = 3;
 function store_trustRenewAll_(titles) {
   var out = { listed: 0, renewed: 0, fallback: 0, missing: 0, failed: 0 };
-  var cache = store_cache_(), byName = {}, listedOk = false, slow = [];
+  var tS = Date.now(), cache = store_cache_(), byName = {}, listedOk = false, slow = [];
   // 9 Dec 2026 (overseer): Drive's query has a length limit, so the titles go in searches of at most TRUST_Q_MAX_
   // characters each (two for today's 53 titles), at most TRUST_Q_SEARCHES_ of them; a title that would need a fourth
   // takes the single-file check. Each name is escaped (backslash, apostrophe) as Drive's query language needs.
@@ -327,6 +327,7 @@ function store_trustRenewAll_(titles) {
       cache.putAll(keep, FIND_KEEP_S_);
     }
   } catch (e) { /* only a speed-up */ }
+  var timed = { search_ms: Date.now() - tS, fallback_ms: 0 }, tF = Date.now();   // 1.5.64: returned apart from the counts
   if (slow.length) {
     var was = FIND_FULL_CHECK_;
     FIND_FULL_CHECK_ = true;
@@ -337,6 +338,8 @@ function store_trustRenewAll_(titles) {
       });
     } finally { FIND_FULL_CHECK_ = was; }
   }
+  timed.fallback_ms = Date.now() - tF;
+  out.search_ms = timed.search_ms; out.fallback_ms = timed.fallback_ms;
   return out;
 }
 /** Notes which request used a trusted file, so a later "renamed or binned" warning can list it. */

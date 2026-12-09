@@ -250,15 +250,32 @@ function adminSaveWarmup() {
   try {
   var lr = store_trustRenewAll_(trustTitles_());
   out.listed = lr.listed; out.files_fallback = lr.fallback; out.failed += lr.failed;
-  out.list_ms = Date.now() - tList; tPart = Date.now();
+  out.list_ms = Date.now() - tList;
+  out.list_search_ms = lr.search_ms; out.list_fallback_ms = lr.fallback_ms;   // 1.5.64: the listing's two parts, numbers only
+  // ONE CACHE TRIP, NOT A HUNDRED (1.5.64, 9 Dec 2026, overseer yes; live 1.5.62 20:03Z: lists_ms 30.4 s and files_ms 7.6 s
+  // with no Drive call at all, about 5 single cache trips per lookup set and 2 per file, 75-190 ms each). The lists and
+  // files parts now run under the same cache memo a save uses (Store.gs ONE CACHE TRIP, NOT THIRTY): every file's id,
+  // trust and write mark in one getAll, every kept set in one more, the keep-puts in the end-of-part putAll. Same keys, same
+  // values, same keep-or-read rule; the listing's change times are kept for the run.
+  var memo = !CMEMO_, at = LKAT_;
+  if (memo) {
+    store_cacheStart_();
+    LKAT_ = at;
+    var lkAll = [];
+    Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { lkAll.push(lk); }); });
+    try { store_cachePrefetchFor_([], lkAll, tenant); } catch (e) { /* read one by one, as before */ }
+  }
+  var mc = store_cache_() || cache;
+  tPart = Date.now();
+  try {
   Object.keys(TABLES).forEach(function (name) {
     (TABLES[name].lookups || []).forEach(function (lk) {
       var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
       if (seen[id]) return; seen[id] = true;
       try {
         if (!store_findOne_(lk.file)) { out.missing++; warmMissing_(out, lk.file); return; }   // a list this tenant does not have: nothing to keep
-        var hit = store_lookupCached_(cache, lk, tenant);
-        if (hit.set && hit.key) { cache.put(hit.key, JSON.stringify({ at: hit.at, set: hit.set }), 21600); out.kept++; return; }
+        var hit = store_lookupCached_(mc, lk, tenant);
+        if (hit.set && hit.key) { var kv = JSON.stringify({ at: hit.at, set: hit.set }); if (mc.later) mc.later(hit.key, kv, 21600); else mc.put(hit.key, kv, 21600); out.kept++; return; }
         store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
         out.read++;
       } catch (e) { out.failed++; }
@@ -280,6 +297,9 @@ function adminSaveWarmup() {
     try { if (store_findOne_(title)) out.files = (out.files || 0) + 1; } catch (e) { out.failed++; }
   });
   out.files_ms = Date.now() - tPart;
+  } finally {
+    if (memo) { var keepAt = LKAT_; store_cacheEnd_(); LKAT_ = keepAt; }   // the kept sets go in one putAll here
+  }
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
   // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
   var tYoung = Date.now();
