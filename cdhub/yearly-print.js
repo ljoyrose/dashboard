@@ -378,11 +378,6 @@
     return start;
   }
 
-  function initials(s) {
-    var parts = Plain.plain(str(s)).split(/\s+/).filter(Boolean);
-    if (!parts.length) return '';
-    return parts.map(function (p) { return p.charAt(0); }).join('').slice(0, 3).toUpperCase();
-  }
   function goneOcc(r) {
     var k = str(r.off_site_kind).toLowerCase(), c = str(r.classification).toLowerCase();
     return k === 'sold' || k === 'owned_by_family' || k === 'deceased' || c === 'sold' || c === 'collected' || c === 'deceased';
@@ -523,7 +518,7 @@
         var mark = markOf(hit, required);
         marks[id][iso] = mark;
         hit.forEach(function (l) {
-          var whoBits = [initials(l.row.taken_by), l.time].filter(Boolean).join(' ');
+          var whoBits = [who(l.row.taken_by), l.time].filter(Boolean).join(' ');   // the full name, never initials (Steward, 9 Dec 2026)
           entries.push({ date: iso, name: byId[id].name, who: whoBits });
         });
       });
@@ -925,7 +920,7 @@
     ctx = ctx || {}; choice = choice || {};
     ctx.today = str(choice.today || ctx.today);
     ctx.kennel = kennelName(ctx);
-    var cat = catalogue(ctx), want = {}, pages = [], html = '';
+    var cat = catalogue(ctx), want = {}, pages = [], html = '', gaps = [];
     (choice.ids || []).forEach(function (id) { want[id] = 1; });
     var sources = cat.filter(function (s) { return want[s.id]; });
     var months = monthsFor({ period: choice.period, year: choice.year, month: choice.month, today: ctx.today });
@@ -979,17 +974,21 @@
         pages.push({ id: source.id, month: mo.ym, layout: 'list', html: one });
         html += one;
       });
+      /* a record with no date is a data fault for the owner, never a print section (Steward, 9 Dec 2026): listed on screen by gapsHtml */
       var ucols = printCols(source, ctx).filter(function (c) { return !noteCol(c); });
-      var ushown = undated.map(showLine).filter(filled(ucols, null));
-      if (ushown.length) {
-        var u = sheet(source, 'undated', 'list', ctx.kennel, source.label, 'No date on the record',
-          listHtml(ucols, ushown, null)
-          + '<p class="yp-tot" data-yp-totals>Entries <b>' + ushown.length + '</b></p>', ctx.printed);
-        pages.push({ id: source.id, month: 'undated', layout: 'list', html: u });
-        html += u;
-      }
+      undated.map(showLine).filter(filled(ucols, null)).forEach(function (l) { gaps.push({ label: source.label, what: l.what || l.who || l.outcome }); });
     });
-    return pack(pages);
+    var out = pack(pages);
+    out.gaps = gaps;
+    return out;
+  }
+
+  /** Screen only, beside the Print button: the records the print left out because they have no date, for the owner to fix. */
+  function gapsHtml(gaps) {
+    if (!gaps || !gaps.length) return '';
+    return '<div class="card acc2" data-yp-gaps><h4>Not printed: ' + gaps.length + ' record' + (gaps.length === 1 ? '' : 's') + ' with no date</h4><ul>'
+      + gaps.map(function (g) { return '<li>' + e(g.label) + ': ' + e(g.what) + '</li>'; }).join('')
+      + '</ul><p class="mut">Add the date to each record and it prints under that date.</p></div>';
   }
 
   /* ---- CSV ------------------------------------------------------------- */
@@ -1193,7 +1192,7 @@
     h += '<span class="lblpair"><label for="ypMonth">Month</label> <select id="ypMonth" aria-label="Month">' + MON.map(function (name, i) { return '<option value="' + i + '"' + (i === m ? ' selected' : '') + '>' + name + '</option>'; }).join('') + '</select></span> ';   // the label stays beside its box (2 Dec 2026)
     h += '<label for="ypYear">Year</label> <select id="ypYear" aria-label="Year">' + years.map(function (yy) { return '<option value="' + yy + '"' + (yy === y ? ' selected' : '') + '>' + yy + '</option>'; }).join('') + '</select></div>';
     h += '<div class="frow"><button type="button" class="btn" id="ypPrint">Print / PDF</button> <button type="button" class="btn" id="ypCsv">Download CSV</button> <button type="button" class="btn" id="ypAll">Select all</button> <button type="button" class="btn" id="ypNone">None</button> <button type="button" class="btn" id="ypEntries">Select all with entries</button></div>';
-    h += '<p class="mut" id="ypMsg" aria-live="polite">In the print window choose Save as PDF.</p></div>';
+    h += '<p class="mut" id="ypMsg" aria-live="polite">In the print window choose Save as PDF.</p><div id="ypGaps"></div></div>';
     groups.forEach(function (g) {
       h += '<section class="card"><h3>' + e(g) + '</h3><div class="frow">';
       by[g].forEach(function (s) {
@@ -1262,7 +1261,7 @@
   return { missedFor: missedFor,
     MON: MON, PAGE_W: PAGE_W, PAGE_H: PAGE_H, MARK: MARK, LIST5: LIST5, CSS: CSS,
     layoutOf: layoutOf, monthsFor: monthsFor, zoomFor: zoomFor, gridMonth: gridMonth,
-    catalogue: catalogue, coverage: coverage, build: build, toCsv: toCsv, fileName: fileName,
+    catalogue: catalogue, coverage: coverage, build: build, gapsHtml: gapsHtml, toCsv: toCsv, fileName: fileName,
     screenHtml: screenHtml, presetIds: presetIds, fit: fit, choiceFrom: choiceFrom, entryCounts: entryCounts,
     clean: clean, who: who, london: london
   };

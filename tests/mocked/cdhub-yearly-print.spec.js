@@ -437,3 +437,44 @@ test('yearly CSV export keeps the record fact, never the stored source tag namin
   const html = YPrint.build({ period: 'year', year: 2026, ids: ['credential'], today: '2026-03-15' }, ctx).html;
   expect(html).not.toMatch(/CD Hub/);
 });
+
+test('yearly print names staff in full, never by initials, and a record with no date is listed on screen for the owner, not printed @regression', () => {
+  const today = '2026-03-15';
+  const types = [{ id: 'ct-h', type_key: 'health_check_all', label: 'Health check', target: 'none', site_scope: 'per_dog', every_days: '1', effective_from: '2026-01-01' }];
+  const dogs = [{ id: 'd1', name: 'Dog A', dob: '2024-01-01', area_id: 'r1', onSite: true }];
+  const areas = [{ id: 'r1', name: 'Cabin A', onSite: true }];
+  const ctx = {
+    today, kennel: 'Pretend Kennel', printed: '15 Mar 2026', types, dogs, areas,
+    logs: [{ id: 'l1', check_type_id: 'ct-h', subject_id: 'd1', outcome: 'ok', happened_at: '2026-03-02T09:00:00Z', taken_by: 'Sample Staff' }],
+    tables: { 'BLD-occupancy.csv': [{ id: 'o1', subject_id: 'd1', area_id: 'r1', moved_in: '' }] },
+    dogName: (id) => (dogs.find((d) => d.id === id) || {}).name || '',
+    areaName: (id) => (areas.find((a) => a.id === id) || {}).name || ''
+  };
+  const built = YPrint.build({ period: 'year', year: 2026, ids: ['check:health_check_all', 'occupancy'], today }, ctx);
+  expect(built.html).toContain('Sample Staff 09:00');
+  expect(built.html).not.toMatch(/\bSS\b/);
+  expect(built.html).not.toContain('No date on the record');
+  expect(built.pages.map((p) => p.month)).not.toContain('undated');
+  expect(built.gaps.length).toBe(1);
+  const gaps = YPrint.gapsHtml(built.gaps);
+  expect(gaps).toContain('Not printed: 1 record with no date');
+  expect(gaps).toContain('Dog A');
+  expect(YPrint.gapsHtml([])).toBe('');
+});
+
+test('Print on Yearly print lists a record with no date under the button and leaves it off the pages', async ({ page, guard }) => {
+  setFile(guard.world, 'BLD-microchip.csv', 'id,subject_id,chip_number\nmc1,sub-test-dog-1,900000000000009\n');
+  await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+  await page.goto('cdhub/#/yearly');
+  await signIn(page);
+  await expect(page.locator('#ypMonth')).toBeVisible({ timeout: 20000 });
+  await page.locator('#ypNone').click();
+  await page.locator('#ypPeriod').selectOption('year');
+  await page.locator('#ypYear').selectOption('2026');
+  await page.locator('input[name="ypType"][value="microchip"]').check();
+  await page.locator('#ypPrint').click();
+  await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
+  await expect(page.locator('#ypGaps [data-yp-gaps]')).toContainText('Not printed: 1 record with no date');
+  await expect(page.locator('#ypReport')).not.toContainText('900000000000009');
+  await expect(page.locator('#ypReport')).not.toContainText('No date on the record');
+});
