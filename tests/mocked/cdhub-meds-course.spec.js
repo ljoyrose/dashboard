@@ -10,10 +10,10 @@ const STATUS = csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active']);
 const COURSE_HEAD = 'id,tenant_id,subject_id,product,dose_volume,route,times,start_on,days,end_on,prescription_id,note,corrects_id,change_reason,end_reason,set_by,set_at';
 const DSP_HEAD = 'id,tenant_id,subject_id,given_on,product,dose_volume,route,given_by,note,end_reason,corrects_id,change_reason,course_id,planned_at,outcome,outcome_reason';
 
-async function open(page, guard, courses, doses) {
+async function open(page, guard, courses, doses, head) {
   await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));   // December: UK time is UTC
   put(guard.world, 'BLD-subject.csv', SUBJECT); put(guard.world, 'BLD-subject_status.csv', STATUS);
-  put(guard.world, 'BLD-med_course.csv', csv(COURSE_HEAD, courses || []));
+  put(guard.world, 'BLD-med_course.csv', csv(head || COURSE_HEAD, courses || []));
   put(guard.world, 'BLD-dispense.csv', csv(DSP_HEAD, doses || []));
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
@@ -175,4 +175,14 @@ test('Start a course once a month by number of doses: 1st Tuesday, 3 doses, no n
   expect(st.bodies[0].fields.days).toBeUndefined();
   await expect(meds.locator('[data-k="med-course"]')).toContainText('1st Tuesday of the month');
   await expect(meds.locator('[data-k="med-course"] [data-k="med-progress"]')).toContainText('0 of 3 given');
+});
+
+test('an imported course: a dose from before it was added is not missed and not counted', async ({ page, guard }) => {
+  const head = COURSE_HEAD + ',repeat,repeat_n,repeat_weekday,doses,how_recorded';
+  const row = 'mcr-i,t,sub-x1,Pretend drops,1 pipette,Oral,09:00,2026-10-01,,,,,,,,Owner,2026-11-20T10:00:00Z,monthly_nth_weekday,1,sat,4,import';
+  const { meds } = await open(page, guard, [row], ['g1,t,sub-x1,2026-10-03,Pretend drops,1 pipette,Oral,Staff A,,,,,mcr-i,2026-10-03T09:00,given,'], head);
+  const c = meds.locator('[data-k="med-course"]');
+  await expect(c.locator('.mq').nth(1)).toHaveAttribute('title', /: Before this course was added$/);   // 7 Nov, before it was entered on 20 Nov
+  await expect(c.locator('[data-k="med-progress"]')).toContainText('1 of 3 given');
+  await expect(c).toContainText('1st Saturday of the month');
 });

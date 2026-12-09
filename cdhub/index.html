@@ -3161,6 +3161,7 @@ document.addEventListener('click',function(e){
    owner's meds.missed_after_minutes (default 120) after its time is missed, in orange. Amend course and Stop early are
    new course rows (corrects_id) with a reason. BLDMedCourse (med-course.js) works the plan out. */
 var MED_NOT_GIVEN=['Dog refused','Dog was sick','Vet said skip','None left','Dog not on site'];
+var MED_ST_WORDS={history:'Before this course was added'};   /* a slot's words where its state name is not plain; one place, so the owner can ask for other words */
 var MED_STOP=['Vet stopped it','Side effects','Dog recovered, vet agreed','Started in error'];
 function londonNow(){ try{ var p={}; new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){ p[x.type]=x.value; });
  return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute; }catch(e){ return new Date().toISOString().slice(0,16); } }
@@ -3200,7 +3201,7 @@ function medCoursesHtml(d){
  var list=medCoursesFor(d.id); if(!list.length) return '';
  var h=medDueHtml([d.id],{k:'med-due',title:'Due today'});
  h+='<div class="med-courses" data-k="med-courses"><b>Courses</b>'+list.map(function(x){
-  var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+s.st.replace('_',' '))+'"></i>'; }).join('');
+  var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+(MED_ST_WORDS[s.st]||s.st.replace('_',' ')))+'"></i>'; }).join('');
   return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b>'+medRxChip(d.id,c.prescription_id)+'<span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+(window.BLDMedCourse.repeatWords(c)?' · '+esc(BLDMedCourse.repeatWords(c)):'')+'</span></div>'
    +'<div class="mut med-sub">From '+esc(dmyShort(c.start_on))+' to '+esc(dmyShort(x.last))+(x.stopped?' · stopped: '+esc(c.end_reason):'')+'</div>'
    +'<div class="med-sub" data-k="med-progress"><b>'+p.given+' of '+p.total+' given</b>'+(p.next&&!x.stopped?' · next '+esc(medSlotWords(p.next)):'')+(p.missed?' · <span class="med-miss">'+p.missed+' missed</span>':'')+'</div>'
