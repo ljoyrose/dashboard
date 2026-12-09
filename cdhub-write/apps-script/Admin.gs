@@ -545,6 +545,7 @@ function visRepair_() {
   if (!dest.getFilesByName(bak).hasNext()) return 'not run: the copy could not be made';
 
   if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== textHash_(text)) return 'not run: the file changed while reading';
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table
   file.setContent(next);
   if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== textHash_(next)) {
     file.setContent(text);

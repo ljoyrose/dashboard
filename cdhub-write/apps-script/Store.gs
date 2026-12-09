@@ -111,6 +111,7 @@ function store_cacheStart_() {
   try { if (BLD.PENDING_FILE && titles.indexOf(BLD.PENDING_FILE) < 0) titles.push(BLD.PENDING_FILE); } catch (e) { /* none */ }
   var keys = [];
   titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t); });
+  try { keys.push(store_chgKey_()); } catch (e) { /* no folder: nothing shared */ }   // 1.5.63: the shared change times, same trip
   store_cachePrefetch_(keys);
 }
 /** End of a save: the notes kept for later go in one putAll per expiry, then the memo is dropped. */
@@ -136,18 +137,57 @@ function store_changeTimesFor_(titles) {
   if (want.length < 2) return;   // one file: asking it directly is the same one call
   var ids = {}, ask = [];
   want.forEach(function (t) { try { var f = store_findOne_(t); if (f) { ids[t] = f.getId(); ask.push(t); } } catch (e) { /* asked one by one */ } });
+  // SHARED FOR 60 SECONDS (1.5.63): a time another save got from its search less than a minute ago is used without asking
+  var c = null, stamp = null, now = Date.now();
+  try { c = store_cache_(); stamp = c ? JSON.parse(c.get(store_chgKey_()) || 'null') : null; } catch (e) { stamp = null; }
+  if (stamp && stamp.f) {
+    ask = ask.filter(function (t) {
+      var e = stamp.f[t];
+      if (e && e.id === ids[t] && now - e.t >= 0 && now - e.t < CHG_KEEP_MS_ && e.g === (c.get('lkgen:' + t) || '0')) {
+        LKAT_[t] = e.at;
+        if (SAVE_TIMING_) SAVE_TIMING_.in_updated_shared = (SAVE_TIMING_.in_updated_shared || 0) + 1;   // a count, not ms
+        return false;
+      }
+      return true;
+    });
+  }
   if (ask.length < 2) return;
-  var t0 = Date.now();
+  var t0 = Date.now(), got = {}, ok = false;
   try {
     var q = "'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (" + [].concat.apply([], ask.map(store_names_)).map(function (t) { return "title = '" + t + "'"; }).join(' or ') + ')';
     var it = DriveApp.searchFiles(q);
     while (it.hasNext()) {
       var f = it.next(), name = store_codeTitle_(f.getName());
-      if (ids[name] && ids[name] === f.getId()) LKAT_[name] = String(f.getLastUpdated().getTime());
+      if (ids[name] && ids[name] === f.getId()) { LKAT_[name] = String(f.getLastUpdated().getTime()); got[name] = LKAT_[name]; }
     }
-  } catch (e) { /* the search failed: each file is asked on its own */ }
+    ok = true;
+  } catch (e) { /* the search failed: each file is asked on its own, and nothing is shared */ }
   timing_('in_updated', Date.now() - t0);
   timing_('in_updated_search', Date.now() - t0);
+  if (ok && c) store_chgShare_(c, stamp, got, ids, now);
+}
+// SHARED FOR 60 SECONDS (1.5.63, 9 Dec 2026, overseer yes; live 1.5.58 11:49Z: six check saves in 20 s each spent
+// 580-770 ms on the same change-time search). The times one save's search gave are kept for the next saves for 60 s,
+// per folder ('chg:' + folder id, so a test copy and live never share). Kept only from a search that worked, only for
+// files whose answer matched the trusted id, each with the table's write mark (lkgen): any write by this script to that
+// table (store_lookupForget_) changes the mark, so its time is never used again. A hand edit is seen at most 60 s later
+// than before; the settings' own 10 minutes and the lookups' "safe on a miss" are unchanged. Too big (90,000): not kept.
+var CHG_KEEP_MS_ = 60000;
+function store_chgKey_() {
+  if (CMEMO_ && CMEMO_[' chgkey']) return CMEMO_[' chgkey'];   // the folder asked once per save
+  var k = 'chg:' + prop_(BLD.PROP.FOLDER_ID);
+  if (CMEMO_) CMEMO_[' chgkey'] = k;
+  return k;
+}
+function store_chgShare_(c, stamp, got, ids, now) {
+  try {
+    var f = {};
+    if (stamp && stamp.f) Object.keys(stamp.f).forEach(function (t) { var e = stamp.f[t]; if (e && now - e.t >= 0 && now - e.t < CHG_KEEP_MS_) f[t] = e; });
+    Object.keys(got).forEach(function (t) { f[t] = { id: ids[t], at: got[t], t: now, g: c.get('lkgen:' + t) || '0' }; });
+    var text = JSON.stringify({ f: f });
+    if (text.length >= 90000) return;
+    if (c.later) c.later(store_chgKey_(), text, 120); else c.put(store_chgKey_(), text, 120);
+  } catch (e) { /* sharing is only a speed-up */ }
 }
 // EACH KEPT COPY PARSED ONCE PER SAVE (4 Dec 2026, overseer; drill on 1.5.21: lookups_rules grew 40-90 ms per list item,
 // 786 ms for 6 items and 1505 ms for 38, because every item turned each remembered set, the dog list above all, from
@@ -982,6 +1022,7 @@ function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, befor
     return 'deleted';
   }
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || appendOnly_(title)) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table (the CSV way above goes through store_deleteRow_)
   store_forget_(title);
   var sh = store_tab_(file), lr = sh.getLastRow(), lc = sh.getLastColumn();
   if (lr < 2 || !lc) return mustHave ? 'no correction' : 'not found';
@@ -1119,6 +1160,7 @@ function store_addColumns_(title, header, add) {
 function store_createEmpty_(title, header, allowed) {
   if ((allowed || allowedFiles_()).indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'Not on the allow-list.');
   if (store_findOne_(title)) throw err_('ALREADY_EXISTS', title + ' already exists. Nothing was changed.');
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table (a new file has no copy, but the rule holds)
   var ss = SpreadsheetApp.create(title, 100, header.length), sh = ss.getSheets()[0];
   sh.setName(title.replace(/\.csv$/, ''));
   sh.getRange(1, 1, sh.getMaxRows(), header.length).setNumberFormat('@');
