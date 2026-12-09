@@ -418,7 +418,7 @@
       b.disabled=true; msg.textContent='Saving...';
       google.script.run.withSuccessHandler(function(r){
         b.disabled=false;
-        if(!r || !r.ok){ msg.textContent=(r&&r.message)||'Not changed. Try again.'; return; }
+        if(!r || !r.ok){ msg.textContent=(r&&r.message)||'Not changed. Try again.'; if(r&&r.code==='NOT_READY') swSetup(s.key, b); return; }
         paint(r.result.on); s.on=r.result.on; swCount();
         msg.textContent=r.result.changed?((r.result.on?'On':'Off')+'. Applies from the next save.'):'Already '+(r.result.on?'on':'off')+'.';
       }).withFailureHandler(function(e){ b.disabled=false; msg.textContent='Not changed: '+whyFailed(e); }).ui_switchSet(s.key, !on);
@@ -434,6 +434,19 @@
     var b=el('button','sw-btn',label); b.type='button';
     b.onclick=function(){ b.disabled=true; fn(b, msg, function(){ b.disabled=false; }); };
     slot.appendChild(b); return b;
+  }
+  /* Set up (1.5.50): shown on a feature that is not ready. Makes its empty lists, then tries the switch again. */
+  function swSetup(key, sw){
+    var row=document.querySelector('#sw-list .sw[data-sw="'+key+'"]'); if(!row || row.querySelector('[data-setup]')) return;
+    var sb=swAction(key, 'Set up', function(btn, m, done){
+      m.textContent='Setting up...';
+      google.script.run.withSuccessHandler(function(x){
+        if(!x || !x.ok){ m.textContent=(x&&x.message)||'Not set up. Try again.'; done(); return; }
+        m.textContent=x.result.message;
+        if(x.result.ready){ btn.remove(); sw.click(); } else done();
+      }).withFailureHandler(function(e){ m.textContent='Not set up: '+whyFailed(e); done(); }).ui_tableSetup(key);
+    });
+    if(sb) sb.setAttribute('data-setup','1');
   }
   function swCount(){
     var all=document.querySelectorAll('#sw-list [role=switch]'), on=document.querySelectorAll('#sw-list [role=switch][aria-checked=true]');

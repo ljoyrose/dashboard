@@ -20,7 +20,10 @@ async function open(page, o = {}) {
     const answer = {
       ui_pending: () => ({ ok: true, items: [] }),
       ui_switchList: () => ({ ok: true, result: { switches: list } }),
-      ui_switchSet: (key, on) => (opt.fail ? { ok: false, code: 'NOT_SAVED', message: 'The change could not be written to the change log, so the feature was left as it was. Try again.' }
+      ui_tableSetup: (key) => { window.__setUp = true; return opt.setupFail ? { ok: false, code: 'NOT_SAVED', message: 'Not set up: the change log could not be written.' }
+        : { ok: true, result: { key, ready: true, made: ['BLD-x.csv', 'BLD-y.csv'], message: 'Set up: 2 lists made.' } }; },
+      ui_switchSet: (key, on) => (opt.notReady && on && !window.__setUp ? { ok: false, code: 'NOT_READY', message: 'This feature isn\'t ready: its list BLD-x.csv (and 1 more) hasn\'t been set up yet, so it was left off. Select Set up first.' }
+        : opt.fail ? { ok: false, code: 'NOT_SAVED', message: 'The change could not be written to the change log, so the feature was left as it was. Try again.' }
         : { ok: true, result: { key, label: list.find((s) => s.key === key).label, on, changed: true } })
     };
     function runner() {
@@ -120,4 +123,34 @@ test('a per-row action goes in the row\'s own slot, as a house button that waits
   await expect(b).toBeEnabled();
   expect(await page.evaluate(() => window.__pressed)).toBe(1);
   expect(await page.evaluate(() => swAction('TABLE_ON_nope', 'x', () => {}))).toBe(null);
+});
+
+test('a feature that is not ready gets a Set up button; Set up makes its lists, then the feature turns on @regression', async ({ page }) => {
+  await open(page, { section: 'switches', notReady: true });
+  const r = row(page, 'TABLE_ON_score_scheme'), b = r.getByRole('switch');
+  await expect(r.locator('.sw-acts button')).toHaveCount(0);
+  await b.click();
+  await expect(r.locator('.msg')).toContainText('Select Set up first.');
+  await expect(b).toHaveAttribute('aria-checked', 'false');
+  const su = r.locator('.sw-acts button');
+  await expect(su).toHaveText('Set up');
+  await b.click();   // a second refusal adds no second button
+  await expect(r.locator('.sw-acts button')).toHaveCount(1);
+  await su.click();
+  await expect(b).toHaveAttribute('aria-checked', 'true');
+  await expect(r.locator('.msg')).toHaveText('On. Applies from the next save.');
+  await expect(r.locator('.sw-acts button')).toHaveCount(0);   // done: no button left behind
+  expect(await page.evaluate(() => window.__calls.map((c) => c[0] + ' ' + c[1][0] + (c[1].length > 1 ? ' ' + c[1][1] : '')).filter((c) => /^ui_(switchSet|tableSetup)/.test(c))))
+    .toEqual(['ui_switchSet TABLE_ON_score_scheme true', 'ui_switchSet TABLE_ON_score_scheme true', 'ui_tableSetup TABLE_ON_score_scheme', 'ui_switchSet TABLE_ON_score_scheme true']);
+});
+
+test('a Set up that fails says why and its button stays, ready to try again', async ({ page }) => {
+  await open(page, { section: 'switches', notReady: true, setupFail: true });
+  const r = row(page, 'TABLE_ON_score_scheme');
+  await r.getByRole('switch').click();
+  const su = r.locator('.sw-acts button');
+  await su.click();
+  await expect(r.locator('.msg')).toHaveText('Not set up: the change log could not be written.');
+  await expect(su).toBeEnabled();
+  await expect(r.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
 });

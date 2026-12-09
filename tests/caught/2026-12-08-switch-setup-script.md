@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Setting up a feature's empty lists needed the script editor and a manual ALLOW_CREATE switch | Set up makes the missing lists of a feature, header only, and then it turns on (cdhub-write/tests/table-setup.test.js) |
