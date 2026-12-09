@@ -700,7 +700,8 @@
       var w = london(r.from_date);
       line.date = w.date; line._undated = !w.date;
       line.what = [clean(c.label), r.area_id ? areaName(ctx, c.area_id || r.area_id) : ''].filter(Boolean).join(', ');
-      line.note = [pick(r, ['to_date']) ? 'until ' + pick(r, ['to_date']) : '', pick(r, ['source'])].filter(function (x) { return x && !SECRET.test(x); }).join(' ');
+      // the record fact only: a stored source tag names the app, and no app or tool name goes in a print or export (Steward, 9 Dec 2026)
+      line.note = pick(r, ['to_date']) ? 'until ' + pick(r, ['to_date']) : '';
       return line;
     });
   }
@@ -1048,9 +1049,8 @@
       var head = [
         [source.label, kennelName(ctx)],
         ['Period', choice.period === 'year' ? String(choice.year) : monthWords(period)],
-        ['Printed', str(ctx.printed)],
-        ['Missing details', 'left blank; nothing is filled in or guessed']
-      ];
+        ['Printed', str(ctx.printed)]
+      ];   // records only: no commentary line in the export (owner print rules, 8 Dec 2026)
       var cols = got.columns;
       var body = [cols.map(function (c) { return c[1]; })];
       got.lines.forEach(function (l) {
