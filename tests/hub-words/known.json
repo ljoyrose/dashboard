@@ -449,26 +449,12 @@
   "cdhub-write/apps-script/ApprovePage.html": [
    "Adds every code that is not yet in BLD-code_register (names, roles and dates only). Safe to press again."
   ],
-  "cdhub-write/apps-script/Delegate.gs": [
-   "CD Hub,"
-  ],
   "cdhub-write/apps-script/Dogcard.gs": [
-   "BLD-weight.csv has no corrects_id column, so the correction was not saved. Add the column and try again.",
-   "CD Hub",
-   "CD Hub,"
-  ],
-  "cdhub-write/apps-script/Files.gs": [
-   "CD Hub,"
+   "BLD-weight.csv has no corrects_id column, so the correction was not saved. Add the column and try again."
   ],
   "cdhub-write/apps-script/Inspect.gs": [
    "A link that opens later needs the from_at and to_at columns in BLD-inspect_link. Ask whoever set up the app to add them.",
    "Limiting the days needs the as_of_from and as_of_to columns in BLD-inspect_link. Ask whoever set up the app to add them."
-  ],
-  "cdhub-write/apps-script/Links.gs": [
-   "CD Hub,"
-  ],
-  "cdhub-write/apps-script/Visit.gs": [
-   "CD Hub,"
   ],
   "cdhub/admin.js": [
    "From BLD-field_visibility, today. Add and change: set in the save script, not rows yet (coming)."

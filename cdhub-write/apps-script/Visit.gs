@@ -161,7 +161,7 @@ function sinkVisitTypeSave_(req) {
       type_key: key, name: name, role_code: role, default_hours: dh, max_hours: mh, rights: rights.join('|'), lists: lists.join('|'),
       fields: fields.join('|'), data_years: years ? String(+years) : '', record_jobs: jobs.join('|'), record_counts: counts.join('|'),
       email_code: email === 'true' ? 'true' : '', needs_id_check: '', terms_id: '', from_date: from, to_date: to,
-      set_by: who.who, set_on: today, source: source || ('CD Hub, ' + who.who + ', ' + today), grant_basis: basis === 'voluntary' ? '' : basis,
+      set_by: who.who, set_on: today, source: source || ('App, ' + who.who + ', ' + today), grant_basis: basis === 'voluntary' ? '' : basis,
       created_at: utcIso_(now), updated_at: ''
     });
     return { status: 'saved', id: id, type_key: key, new_version: !!latest };
@@ -386,13 +386,13 @@ function sinkVisitGive_(req) {
       return [linkId + '-f' + (i + 1), tenant, linkId, r[0], r[1], r[2]];
     }), F);
     store_appendMany_(INSPECT.SCOPE_FILE, INSPECT.SCOPE_COLUMNS, lists.map(function (k, i) {
-      return [linkId + '-c' + (i + 1), tenant, linkId, k, 'record', '', '', fromDay, '', 'CD Hub, ' + who.who, who.who, fromDay, made, ''];
+      return [linkId + '-c' + (i + 1), tenant, linkId, k, 'record', '', '', fromDay, '', 'App, ' + who.who, who.who, fromDay, made, ''];
     }), SC);
     var rightRows = [];
     rights.forEach(function (r) { if (r !== 'record') rightRows.push([r, '', '']); });
     jobs.forEach(function (j) { rightRows.push(['record', j, counts.indexOf(j) >= 0 ? 'true' : 'false']); });
     store_appendMany_(INSPECT.RIGHT_FILE, INSPECT.RIGHT_COLUMNS, rightRows.map(function (r, i) {
-      return [linkId + '-r' + (i + 1), tenant, linkId, r[0], r[1], r[2], fromDay, '', 'CD Hub, ' + who.who, who.who, fromDay, made, ''];
+      return [linkId + '-r' + (i + 1), tenant, linkId, r[0], r[1], r[2], fromDay, '', 'App, ' + who.who, who.who, fromDay, made, ''];
     }), RT);
     var label = name + (org ? ' - ' + org : '');
     var lv = { id: linkId, tenant_id: tenant, code_id: codeId, label: label, ends: todayLondon_(new Date(win.endMs)), created_at: utcIso_(now),

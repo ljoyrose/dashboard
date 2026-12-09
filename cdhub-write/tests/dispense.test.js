@@ -137,13 +137,13 @@ test('Remove saves a new row with corrects_id and end_reason; an Amend with no w
   const loose = save(env, req(env, { table: 'dispense', fields: dose({ end_reason: 'no pointer' }) }));
   assert.equal(loose.ok, false); assert.ok(loose.fields && loose.fields.end_reason, JSON.stringify(loose));
 });
-test('without the corrects_id column an Amend is refused with the column named and nothing is written; plain doses still save', () => {
+test('without the corrects_id column an Amend is refused, naming the missing field in plain words, and nothing is written; plain doses still save', () => {
   const env = worldWithRid();
   const first = save(env, req(env, { table: 'dispense', fields: dose() }));
   assert.equal(first.ok, true);
   const fix = save(env, req(env, { table: 'dispense', fields: dose({ corrects_id: first.result.id, change_reason: 'wrong dose typed' }) }));
   assert.equal(fix.ok, false);
-  assert.match(fix.fields.corrects_id, /no corrects_id column/);
+  assert.match(fix.fields.corrects_id, /^This list has no place for which dose it changes yet/);
   assert.equal(env.rows(FILE).length, 2);
 });
 
@@ -194,7 +194,7 @@ test('a plain dose with no given_by stamps the saver; an owner import with a bla
 test('an older header without saved_by still saves (saved_by is left out, nothing refused)', () => {
   const env = standardEnv({ nowMs: NOW, props: { TABLE_ON_dispense: 'true' } });
   const spec = env.ctx.TABLES.dispense;
-  const header = spec.columns.concat([spec.requestIdCol], spec.moreColumns.filter((c) => c !== 'saved_by'));
+  const header = spec.columns.concat([spec.requestIdCol], spec.moreColumns.slice(0, spec.moreColumns.indexOf('saved_by')));
   env.addSheet(FILE, [header]);
   const r = save(env, req(env, { code: env.codes.owner, table: 'dispense', fields: dose({ source: 'import: paper.csv', given_by: 'Staff 1' }) }));
   assert.equal(r.ok, true, JSON.stringify(r));

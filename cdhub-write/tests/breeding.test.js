@@ -146,7 +146,7 @@ test('save anyway: an unusual temperature or a time over 7 days ago warns; confi
 test('owner settings: a role in capitals inside the key saves (nav.home.OWNER.<card>, nav.tab.OWNER.*, nav.first.OWNER.*) @regression', () => {
   const env = env0();
   for (const k of ['nav.home.OWNER.temps', 'nav.tab.OWNER.round', 'nav.first.OWNER.main', 'nav.start.STAFF']) {
-    const r = rule(env, { rule_key: k, value: '1', effective_from: '2026-11-29', source: 'CD Hub, Arrange Main' });
+    const r = rule(env, { rule_key: k, value: '1', effective_from: '2026-11-29', source: 'App, Arrange Main' });
     assert.equal(r.ok, true, k + ': ' + JSON.stringify(r));
   }
   assert.deepEqual(recs(env).map((r) => r.rule_key), ['nav.home.OWNER.temps', 'nav.tab.OWNER.round', 'nav.first.OWNER.main', 'nav.start.STAFF']);

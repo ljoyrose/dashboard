@@ -676,6 +676,9 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   return { status: 'saved', table: spec.key, file: spec.file, id: made[0].id, ids: made.map(function (r) { return r.id; }), saved: made.length, left_out: left, at: made[0].taken_at, who: who.who };
 }
 
+/** The optional columns a table may have after its own, in order: request_id first when it has one, then moreColumns. */
+function optionalCols_(spec) { return (spec.requestIdCol ? [spec.requestIdCol] : []).concat(spec.moreColumns || []); }
+
 /**
  * Read a table before an append. fastAppend tables (room temperatures, and the job log) do not read every column of
  * every row. The last SAVE_TAIL_ROWS rows are read in full. Every other row contributes only its id and its time,
@@ -786,13 +789,13 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   // saved with, so a resend at any age is found and answered as saved (the request cache lasts 6 hours). Without the
   // column the table saves exactly as before.
   var cols = spec.columns;
-  if (spec.requestIdCol) {
-    // 1 Dec 2026 (medicines build): more optional columns may follow request_id (spec.moreColumns), the header stopping after any one
-    var more = [spec.requestIdCol].concat(spec.moreColumns || []);
-    for (var mc = more.length; mc >= 1; mc--) {
-      if (sameHeader_(target.header, spec.columns.concat(more.slice(0, mc)))) { cols = spec.columns.concat(more.slice(0, mc)); break; }
-    }
+  // 1 Dec 2026 (medicines build): more optional columns may follow request_id (spec.moreColumns), the header stopping after
+  // any one. 1.5.54: a table with moreColumns and no requestIdCol (med_course) gets the same rule (optionalCols_).
+  var more = optionalCols_(spec);
+  for (var mc = more.length; mc >= 1; mc--) {
+    if (sameHeader_(target.header, spec.columns.concat(more.slice(0, mc)))) { cols = spec.columns.concat(more.slice(0, mc)); break; }
   }
+  var hasReq = !!spec.requestIdCol && cols.indexOf(spec.requestIdCol) >= 0;
   if (!sameHeader_(target.header, cols)) {
     throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
@@ -810,10 +813,18 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
       throw err_('OWNER_ONLY_FIELD', 'Only ' + ownerName_() + ' can send ' + k.replace(/_/g, ' ') + '. Nothing was saved.', { fields: (function (o) { o[k] = 'Only the owner can set this.'; return o; }({})) });
     }
   });
+  // ownerOnlyValues (1.5.54, how_recorded 'import'): a value only an OWNER may send, so a staff save cannot mark rows as
+  // imported (an imported course's earlier slots are not shown as missed)
+  Object.keys(spec.ownerOnlyValues || {}).forEach(function (k) {
+    var f = req.fields && typeof req.fields === 'object' ? String(req.fields[k] == null ? '' : req.fields[k]).trim() : '';
+    if (who.role !== 'OWNER' && spec.ownerOnlyValues[k].indexOf(f) >= 0) {
+      throw err_('OWNER_ONLY_FIELD', 'Only ' + ownerName_() + ' can send ' + k.replace(/_/g, ' ') + ' ' + f + '. Nothing was saved.', { fields: (function (o) { o[k] = 'Only the owner can set this.'; return o; }({})) });
+    }
+  });
   var v = validateInput_(spec, req.fields, lookups, nowMs, late);
   var errors = v.errors;
   (spec.moreColumns || []).forEach(function (c) {
-    if (v.clean[c] && cols.indexOf(c) < 0 && !errors[c]) errors[c] = spec.file + ' has no ' + c + ' column yet, so this cannot be saved. ' + OwnerName_() + ' needs to add it to the file header.';
+    if (v.clean[c] && cols.indexOf(c) < 0 && !errors[c]) errors[c] = 'This list has no place for ' + fieldWords_(c) + ' yet, so this cannot be saved. ' + OwnerName_() + ' can add it: owner page, Features on/off, Add new fields.';
   });
   var today = todayLondon_(now);
   if (spec.key === 'check_log' && req.action === 'add') {
@@ -864,7 +875,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
 
   var tDup = Date.now();
   var reqId = String(req.request_id || '');
-  if (req.action === 'add' && cols !== spec.columns && reqId) {
+  if (req.action === 'add' && hasReq && reqId) {
     var again = all.filter(function (r) { return r && r[spec.requestIdCol] === reqId; })[0];
     if (again) return { status: 'saved', table: spec.key, file: spec.file, id: again.id || '', at: '', who: who.who, repeat: true };
   }
@@ -905,7 +916,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
       try { store_appendMany_(vSpec.file, vSpec.columns, vRows, form.read); }
       catch (e) { logWriteFailure_(e, vSpec, rowId, who.who, now); throw e; }
     }
-    if (cols !== spec.columns) row[spec.requestIdCol] = reqId;
+    if (hasReq) row[spec.requestIdCol] = reqId;
     var written = rowValues_(cols, row);
     // A list of plain adds is written once, after every item in the list has been checked. The rows accepted
     // earlier in this list are already in `extra`, so a second tap of the same dog is still a repeat.
@@ -928,7 +939,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     // 15 Nov 2026 (print job, Addendum 2): a new item's QR code in the same save, when the owner's qr.on_add rule says yes.
     // Only a first row: a correction row (corrects_id) is the same item and keeps its code.
     var qr = spec.qrKind && req.action === 'add' && !row.corrects_id ? qrOnAdd_(spec.qrKind, rowId, spec.qrSub ? String(row[spec.qrSub] || '') : '', who, now) : null;
-    var out = { status: 'saved', table: spec.key, file: spec.file, id: rowId, at: row.taken_at || row.confirmed_at || row.moved_in || '', who: who.who };  // who: the tick on the item says who did it (Lisa: every save shows a tick)
+    var out = { status: 'saved', table: spec.key, file: spec.file, id: rowId, at: row.taken_at || row.confirmed_at || row.moved_in || '', who: who.who };  // who: the tick on the item says who did it (the owner: every save shows a tick)
     if (form) out.answers = form.answers.length;
     if (qr) out.qr = qr.qr;
     if (ownerDirect) { out.corrects_id = correctsId; if (original) out.original = original; }
