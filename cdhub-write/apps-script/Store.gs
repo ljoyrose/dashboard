@@ -991,6 +991,50 @@ function store_deleteRow_(title, expectedHeader, index, read) {
  * A new table is a Google Sheet with the ".csv" name, every cell plain text, like the rest of BLD-app-tables.
  */
 // `allowed` (Set up, 1.5.50): the files the code names for one switch, which may be made before that switch is on
+/** A table's header row only (a Google Sheet reads row 1; a CSV list is read whole). null when the file is missing. */
+function store_headerOf_(title) {
+  var file = store_findOne_(title);
+  if (!file) return null;
+  if (!store_isSheet_(file)) return store_read_(title, true).header;
+  var sh = store_tab_(file), lc = sh.getLastColumn();
+  var head = lc ? sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice() : [];
+  while (head.length && head[head.length - 1] === '') head.pop();
+  return head;
+}
+
+/**
+ * ADD NEW FIELDS (1.5.54): put `add` at the END of a table's header row. Nothing is reordered or removed and no row is
+ * touched: in a Google Sheet the rows already there read the new cells as blank. A CSV list is changed only while it has
+ * no rows. Owner Set up only, inside the save lock. The header must still be `header` just before the write, and must
+ * read back as `header` + `add` after it.
+ */
+function store_addColumns_(title, header, add) {
+  if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  store_lookupForget_(title);
+  store_forget_(title);
+  var file = store_findOne_(title), want = header.concat(add);
+  if (!file) throw err_('FILE_MISSING', title + ' does not exist yet.');
+  if (store_isSheet_(file)) {
+    var sh = store_tab_(file), lc = sh.getLastColumn();
+    var head = lc ? sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice() : [];
+    while (head.length && head[head.length - 1] === '') head.pop();
+    if (!sameHeader_(head, header)) throw err_('CHANGED_DURING_WRITE', title + ' changed while adding fields. Nothing was changed. Try again.');
+    if (sh.getMaxColumns() < want.length) sh.insertColumnsAfter(sh.getMaxColumns(), want.length - sh.getMaxColumns());
+    sh.getRange(1, header.length + 1, Math.max(sh.getMaxRows(), 1), add.length).setNumberFormat('@');
+    sh.getRange(1, header.length + 1, 1, add.length).setValues([add]);
+    SpreadsheetApp.flush();
+    if (!sameHeader_(sh.getRange(1, 1, 1, want.length).getDisplayValues()[0], want)) {
+      throw err_('VERIFY_FAILED', title + ' did not read back with the new fields. Check its first row before saving to it.', { file: title });
+    }
+    return want;
+  }
+  var read = store_read_(title, true);
+  if (!sameHeader_(read.header, header)) throw err_('CHANGED_DURING_WRITE', title + ' changed while adding fields. Nothing was changed. Try again.');
+  if (read.records.length) throw err_('NOT_ALLOWED', title + ' is a CSV list that already has rows, so fields cannot be added here. Nothing was changed.');
+  store_commit_(file, title, read.text, textHash_(read.text), csvLine_(want) + csvEol_(read.text), function () { return true; });
+  return want;
+}
+
 function store_createEmpty_(title, header, allowed) {
   if ((allowed || allowedFiles_()).indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'Not on the allow-list.');
   if (store_findOne_(title)) throw err_('ALREADY_EXISTS', title + ' already exists. Nothing was changed.');

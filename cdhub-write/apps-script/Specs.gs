@@ -633,13 +633,17 @@ var TABLES = {
       outcome_reason:      { type: 'text' },
       prescription_id:     { type: 'text' },   // 1 Dec 2026 (PR 3): the vet prescription this dose was given under
       // kept only for an owner's import (source "import: ..."); every other save is stamped with who saves (see stamp)
-      given_by:            { type: 'text' }
+      given_by:            { type: 'text' },
+      // 9 Dec 2026 (1.5.54): how the dose came to be recorded. 'reported' = told about it, not seen; 'import' is owner only
+      how_recorded:        { type: 'enum', values: ['tapped', 'typed', 'reported', 'import'] }
     },
+    ownerOnlyValues: { how_recorded: ['import'] },
     dupKey: ['id'], dupTimeCol: null,
     // Optional columns after the 22 above, in this order: request_id, then corrects_id and change_reason (moreColumns).
     // The live header may stop after any of them; a field whose column is missing is refused, never dropped.
     // saved_by (last) is never input: stamp sets it, so a header without it simply leaves it out.
-    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'prescription_id', 'saved_by'],
+    // how_recorded (1.5.54) comes after saved_by, so a live header that already ends in saved_by stays valid.
+    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'prescription_id', 'saved_by', 'how_recorded'],
     checkAgainst: function (row, records, errors) {
       if (row.course_id && !ID_RE_.test(row.course_id)) errors.course_id = 'That is not a valid id.';
       if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
@@ -692,7 +696,11 @@ var TABLES = {
     columns: ['id', 'tenant_id', 'subject_id', 'product', 'dose_volume', 'route', 'times', 'start_on', 'days', 'end_on',
               'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
     proposedColumns: ['id', 'tenant_id', 'subject_id', 'product', 'dose_volume', 'route', 'times', 'start_on', 'days', 'end_on',
-              'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+              'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at',
+              'repeat', 'repeat_n', 'repeat_weekday', 'doses', 'how_recorded'],
+    // 9 Dec 2026 (1.5.54, repeating courses): optional columns after set_at. The live header may stop after any of them; a
+    // field whose column is missing is refused with the column named, never dropped. A daily course needs none of them.
+    moreColumns: ['repeat', 'repeat_n', 'repeat_weekday', 'doses', 'how_recorded'],
     computedColumns: ['set_by', 'set_at'],
     lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
     perms: { add: ['OWNER', 'STAFF'], correct: [] },
@@ -712,14 +720,30 @@ var TABLES = {
       note:            { type: 'text' },
       corrects_id:     { type: 'text' },
       change_reason:   { type: 'text' },
-      end_reason:      { type: 'text' }
+      end_reason:      { type: 'text' },
+      // 1.5.54: blank repeat = every day, as before. every_n_days: repeat_n = the gap in days (2 to 90), from start_on.
+      // monthly_nth_weekday: repeat_n = which week of the month (1 to 4, 5 = the last) and repeat_weekday, from the first
+      // match on or after start_on. doses = how many in all; it ends the course. how_recorded 'import' is owner only.
+      repeat:          { type: 'enum', values: ['daily', 'every_n_days', 'monthly_nth_weekday'] },
+      repeat_n:        { type: 'count' },
+      repeat_weekday:  { type: 'enum', values: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] },
+      doses:           { type: 'count' },
+      how_recorded:    { type: 'enum', values: ['app', 'import'] }
     },
+    ownerOnlyValues: { how_recorded: ['import'] },
     dupKey: ['id'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
     checkRow: function (row, errors) {
       var ts = String(row.times || '').split('|');
       if (!errors.times && (!ts.length || ts.length > 6 || ts.some(function (t) { return !/^([01]\d|2[0-3]):[0-5]\d$/.test(t); }))) errors.times = 'Give 1 to 6 times of day as HH:MM, e.g. 08:00|18:00.';
-      if (!errors.days && !errors.end_on && !row.days && !row.end_on) errors.days = 'Give a number of days or an end date.';
+      var rp = row.repeat || 'daily';
+      if (!errors.repeat_n && rp === 'every_n_days' && !(+row.repeat_n >= 2 && +row.repeat_n <= 90)) errors.repeat_n = 'Say every how many days, from 2 to 90.';
+      if (!errors.repeat_n && rp === 'monthly_nth_weekday' && !(+row.repeat_n >= 1 && +row.repeat_n <= 5)) errors.repeat_n = 'Say which week of the month: 1 to 4, or 5 for the last.';
+      if (!errors.repeat_weekday && rp === 'monthly_nth_weekday' && !row.repeat_weekday) errors.repeat_weekday = 'Say which day of the week.';
+      if (rp === 'daily' && row.repeat_n && !errors.repeat_n) errors.repeat_n = 'Every day needs no number. Choose how it repeats first.';
+      if (rp !== 'monthly_nth_weekday' && row.repeat_weekday && !errors.repeat_weekday) errors.repeat_weekday = 'A day of the week is only for monthly repeats.';
+      if (!errors.doses && row.doses && (+row.doses < 1 || +row.doses > 400)) errors.doses = 'A course is 1 to 400 doses.';
+      if (!errors.days && !errors.end_on && !errors.doses && !row.days && !row.end_on && !row.doses) errors.days = 'Give a number of days, an end date or a number of doses.';
       if (!errors.days && row.days && (+row.days < 1 || +row.days > 365)) errors.days = 'A course is 1 to 365 days.';
       if (!errors.end_on && row.end_on && row.start_on && row.end_on < row.start_on) errors.end_on = 'The end date is before the start.';
       if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';

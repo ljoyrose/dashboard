@@ -1,7 +1,7 @@
 /**
  * FEATURES ON/OFF (8 Dec 2026, owner request via the overseer: "yes build the switch page"). The owner turns each part of
- * the save system on or off on her owner page (ApprovePage, section=switches) instead of in the script's settings.
- *   - Owner only: her own Google account (isAdminSession_), never a code. Anyone else is refused.
+ * the save system on or off on the owner's page (ApprovePage, section=switches) instead of in the script's settings.
+ *   - Owner only: the owner's own Google account (isAdminSession_), never a code. Anyone else is refused.
  *   - Only the TABLE_ON_ switches this code itself knows (switchKeys_) are listed or changed. No other setting, value, key
  *     or count is ever sent: not the save modes, not the master switches, not folder ids, not the salt.
  *   - Each change is written to the change log (BLD-audit_log.csv): when, the key, before -> after. No change without its
@@ -9,8 +9,8 @@
  *   - A change applies to the next save; a phone already open needs a reload to show it.
  */
 var SWITCH_LABELS_ = {
-  area_reading: 'Rooms: temperatures', guest_reading: 'Temperatures: visitor readings', sensor_reading: 'Temperatures: sensor readings',
-  thermometer: 'Temperatures: thermometers', requirement: 'Checks: requirements', area_link: 'Rooms: linked rooms',
+  area_reading: 'Areas: temperatures', guest_reading: 'Temperatures: visitor readings', sensor_reading: 'Temperatures: sensor readings',
+  thermometer: 'Temperatures: thermometers', requirement: 'Checks: requirements', area_link: 'Areas: linked areas',
   check_type: 'Checks: check types', check_field: 'Checks: extra questions', check_value: 'Checks: extra answers',
   check_log: 'Checks: ticking a check', check_setting: 'Checks: settings',
   dispense: 'Medicines: doses given', med_course: 'Medicines: courses', prescription: 'Medicines: prescriptions', med_batch: 'Medicines: batches',
@@ -19,8 +19,8 @@ var SWITCH_LABELS_ = {
   score_point: '{Product}: points', score_assessment: '{Product}: saving scores', fit_to_breed: '{Product}: fit to breed',
   field_visibility: 'Who sees what', subject_status: '{Many}: status', subject_owner: '{Many}: owners',
   readings: 'Items: readings', items: 'Items', item_kinds: 'Items: kinds',
-  occupancy: 'Rooms: moving in', occupancy_out: 'Rooms: moving out', area_access: 'Rooms: access',
-  occupancy_check: 'Rooms: headcount check', qr_tag: 'QR tags', code_vaults: 'Codes: sealed copies', code_register: 'Codes: list copy',
+  occupancy: 'Areas: moving in', occupancy_out: 'Areas: moving out', area_access: 'Areas: access',
+  occupancy_check: 'Areas: headcount check', qr_tag: 'QR tags', code_vaults: 'Codes: sealed copies', code_register: 'Codes: list copy',
   retention_setting: 'How long records are kept', breeding_rule: 'Settings rows',
   person: 'People', household: 'Households', household_member: 'Household members', sale: 'Sales',
   inspection: 'Inspections', finding: 'Inspection findings', credential: 'Licences and certificates', credential_version: 'Licence versions',
@@ -125,7 +125,7 @@ function switchSet_(key, value, now) {
       var gone = switchMissing_(key);
       if (gone.length) {
         try { log('switch_refused', before, 'not ready: ' + gone.join(' ')); } catch (e) { /* the refusal stands either way */ }
-        throw err_('NOT_READY', 'This feature isn\'t ready: its list ' + gone[0] + (gone.length > 1 ? ' (and ' + (gone.length - 1) + ' more)' : '') +
+        throw err_('NOT_READY', 'This feature isn\'t ready: the list "' + listLabel_(gone[0]) + '"' + (gone.length > 1 ? ' (and ' + (gone.length - 1) + ' more)' : '') +
           ' hasn\'t been set up yet, so it was left off. Select Set up first.');
       }
     }
@@ -144,12 +144,11 @@ function switchSet_(key, value, now) {
 
 /**
  * SET UP A FEATURE (1.5.50, 8 Dec 2026, overseer yes): the owner selects Set up on a feature that is not ready, and the
- * script makes the empty lists it needs (header row only), then she turns it on as usual. Owner only, switch keys only.
+ * script makes the empty lists it needs (header row only), then the owner turns it on as usual. Owner only, switch keys only.
  *   - Only files this code itself names for that switch (setupFiles_): its own file, the lists behind its fields (needed
  *     or optional), never anything else. A file that already exists is left alone: never overwritten, never emptied.
  *   - The header comes from the code's own column list for that file (setupHeaderFor_); a file with none is not made.
- *   - Each made file then goes through setupHeader_ under the same lock (1.5.54 fills in missing optional columns there;
- *     here it changes nothing).
+ *   - Each file then goes through setupHeader_ under the same lock (1.5.54: missing optional columns are added there).
  *   - One change-log line per Set up: which files were missing and which were made. No log, nothing made.
  */
 function setupFiles_(key) {
@@ -170,8 +169,68 @@ function setupHeaderFor_(title) {
   if (!h && title === VISIT_.FINDING_FILE) h = VISIT_.FINDING_NEED;
   return h && h.length ? h.slice() : null;
 }
-/** Hook for the header of a set-up file (1.5.54 adds missing optional columns here). Changes nothing in 1.5.50. */
-function setupHeader_(spec, title, file) { return 'unchanged'; }
+/** A list's plain name for the owner page (9 Dec 2026, owner: the business's own words, never a file name): the label of
+ *  the feature that saves into that file, as on its Features on/off row. The owner's own lists have no business word in
+ *  the data, so they take the hub's generic names: Areas (its Areas section), and the section each list feeds. */
+var LIST_WORDS_ = { 'BLD-area.csv': 'Areas', 'BLD-audience.csv': 'Who sees what: groups', 'BLD-reading_kinds.csv': 'Items: reading kinds' };
+function listLabel_(title) {
+  if (Object.prototype.hasOwnProperty.call(LIST_WORDS_, title)) return LIST_WORDS_[title];
+  var keys = switchKeys_();
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i].slice(BLD.PROP.TABLE_ON_PREFIX.length), own = null;
+    Object.keys(TABLES).forEach(function (t) { if (!own && TABLES[t].key === k && TABLES[t].file === title) own = keys[i]; });
+    if (own) return switchLabel_(own);
+  }
+  for (var j = 0; j < keys.length; j++) if (switchNeeds_(keys[j])[0] === title) return switchLabel_(keys[j]);
+  var w = String(title).replace(/^BLD-/, '').replace(/\.csv$/, '').replace(/_/g, ' ');
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+/* ADD NEW FIELDS (1.5.54, 9 Dec 2026): a list made before the code had its newer optional columns gets them added to the
+ * END of its header row, nothing else changed (store_addColumns_). Only these tables, only when the header is exactly the
+ * table's own columns plus a leading part of its optional columns; any other header is left alone and said so. */
+var ADD_FIELDS_TABLES_ = ['med_course', 'dispense'];
+/* The owner sees each optional field in plain words, never its column name (owner rule: the business's own words). */
+var FIELD_WORDS_ = {
+  repeat: 'how it repeats', repeat_n: 'every how many days or which week', repeat_weekday: 'day of the week', doses: 'number of doses',
+  how_recorded: 'how it was recorded', request_id: 'repeat-send check', corrects_id: 'which dose it changes',
+  change_reason: 'reason for the change', course_id: 'course', planned_at: 'planned time', outcome: 'outcome',
+  outcome_reason: 'reason not given', prescription_id: 'prescription', saved_by: 'saved by'
+};
+function fieldWords_(col) { return FIELD_WORDS_[col] || String(col).replace(/_/g, ' '); }
+/** A table's list in the owner's words: the part of its switch label after the area, e.g. "Doses given". */
+function listWords_(spec) {
+  var l = switchLabel_(BLD.PROP.TABLE_ON_PREFIX + spec.key), i = l.lastIndexOf(': ');
+  l = i >= 0 ? l.slice(i + 2) : l;
+  return l.charAt(0).toUpperCase() + l.slice(1);
+}
+/** The optional columns a live header still lacks ([] = up to date), or null when the header is not one this code expects. */
+function headerMissing_(spec, header) {
+  var more = optionalCols_(spec);
+  for (var k = more.length; k >= 0; k--) if (sameHeader_(header, spec.columns.concat(more.slice(0, k)))) return more.slice(k);
+  return null;
+}
+/** Set up's header step: 'unchanged', 'added: <cols>' or 'refused' (an unexpected header: nothing written). */
+function setupHeader_(spec, title, file) {
+  if (!file || !spec || spec.file !== title || ADD_FIELDS_TABLES_.indexOf(spec.key) < 0) return 'unchanged';
+  var header = store_headerOf_(title);
+  var add = header ? headerMissing_(spec, header) : null;
+  if (!add) return 'refused';
+  if (!add.length) return 'unchanged';
+  store_addColumns_(title, header, add);
+  return 'added: ' + add.join(' ');
+}
+/** Owner page: the switches whose list lacks newer optional columns (state 'add') or has an unexpected header ('odd'). */
+function tableFields_() {
+  var out = [];
+  ADD_FIELDS_TABLES_.forEach(function (t) {
+    var spec = TABLES[t], header = spec && store_headerOf_(spec.file);
+    if (!header) return;
+    var add = headerMissing_(spec, header), key = BLD.PROP.TABLE_ON_PREFIX + spec.key;
+    if (!add) out.push({ key: key, state: 'odd' });
+    else if (add.length) out.push({ key: key, state: 'add', add: add });
+  });
+  return out;
+}
 function tableSetup_(key, now) {
   key = String(key == null ? '' : key);
   if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can set up.');
@@ -186,16 +245,23 @@ function tableSetup_(key, now) {
         file = store_createEmpty_(title, h, files);
         made.push(title);
       }
-      done.push({ title: title, made: !was, header: setupHeader_(specFor_(title), title, file) });
+      var hs = specFor_(title);
+      done.push({ title: title, made: !was, header: setupHeader_(hs, title, file), list: hs && hs.file === title ? listWords_(hs) : title });
     });
     if (made.length || skipped.length) {
       switchAudit_(a, key, 'table_setup', 'missing: ' + made.concat(skipped).join(' '), 'made: ' + (made.join(' ') || 'none'),
         skipped.length ? 'no column list: ' + skipped.join(' ') : '', now);
     }
+    var added = done.filter(function (d) { return /^added: /.test(d.header); });
+    var odd = done.filter(function (d) { return d.header === 'refused'; });
+    added.forEach(function (d) { switchAudit_(a, key, 'table_columns', d.title, d.header, '', now); });
     var gone = switchMissing_(key), n = made.length;
-    var message = (n ? 'Set up: ' + n + (n === 1 ? ' list' : ' lists') + ' made.' : 'Already set up.') +
-      (gone.length ? ' Still missing: ' + gone.join(', ') + '. This one cannot be made here; ask for it to be added.' : '');
-    return { key: key, label: switchLabel_(key), made: made, files: done, ready: !gone.length, message: message };
+    var message = (n ? 'Set up: ' + n + (n === 1 ? ' list' : ' lists') + ' made.' : (added.length || odd.length ? '' : 'Already set up.')) +
+      added.map(function (d) { return ' New fields added to ' + d.list + ': ' + d.header.slice(7).split(' ').map(fieldWords_).join(', ') + '.'; }).join('') +
+      odd.map(function (d) { return ' ' + d.list + ' has columns this page does not expect, so no fields were added. Nothing in it was changed.'; }).join('') +
+      (gone.length ? ' Still missing: ' + gone.map(function (f) { return listLabel_(f); }).join(', ') + '. ' +
+        (gone.length === 1 ? 'This one cannot' : 'These cannot') + ' be made here; ask for ' + (gone.length === 1 ? 'it' : 'them') + ' to be added.' : '');
+    return { key: key, label: switchLabel_(key), made: made, files: done, ready: !gone.length, message: message.trim() };
   });
 }
 
@@ -206,6 +272,10 @@ function ui_switchList() {
 }
 function ui_switchSet(key, on) {
   try { requireAdmin_(); return { ok: true, result: switchSet_(key, on === true || on === 'true' ? 'true' : (on === false || on === 'false' ? 'false' : String(on)), new Date()) }; }
+  catch (ex) { return errorBody_(ex); }
+}
+function ui_tableFields() {
+  try { requireAdmin_(); return { ok: true, result: { tables: tableFields_() } }; }
   catch (ex) { return errorBody_(ex); }
 }
 function ui_tableSetup(key) {
