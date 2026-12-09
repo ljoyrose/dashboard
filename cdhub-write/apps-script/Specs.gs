@@ -1602,6 +1602,7 @@ var TABLES = {
     input: {
       subject_id:          { type: 'ref', lookup: 'subject', required: true },
       off_site_kind:       { type: 'enum', values: ['temporary', 'sold', 'owned_by_family', 'deceased'], required: true },
+      classification:      { type: 'text' },   // the licence label, e.g. Collected (9 Dec 2026); an existing column
       classification_note: { type: 'text' },
       moved_in:            { type: 'date' }
     },
