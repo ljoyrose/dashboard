@@ -128,6 +128,13 @@ The first save after a quiet spell is slow (about 7 s of it is reading the room,
 - **Turn on:** run `adminInstallSaveWarmup` once (after publishing).
 - **Turn off:** run `adminRemoveSaveWarmup`.
 
+### Hourly file check (optional)
+
+A file the script has checked is trusted for 65 minutes, but the warm-up runs every 4 hours, so the first save after a quiet hour asks Drive for every file again (about 3 s). The hourly check asks Drive where each file is once an hour and renews that trust. It reads no list and writes no record. It skips when the warm-up ran under 55 minutes ago. `?status=1` shows its last run under `lastTrustRenew` (`at`, `ms`, `renewed`, `missing`, `failed`, `skipped`).
+
+- **Turn on or off:** the owner page, Features on/off, the row "Quick first save after a quiet spell (hourly check)".
+- **If the owner page cannot be used:** run `adminInstallTrustRenew` once to turn it on, or `adminRemoveTrustRenew` to turn it off. Neither touches the warm-up's or the backup's schedule.
+
 ## I. Switch off or undo
 
 19. **Instant off:** set `SAVE_ENABLED` to `false` (or delete it). Reading has its own switch, `READ_ENABLED`, and owner edit has `OWNER_EDIT_ENABLED`. **Full stop:** Deploy > Manage deployments > archive both. **Undo something written:** fix it yourself with section G, or send an owner correction row (it waits in the approvals queue). In an emergency, right-click the file in Drive > **Manage versions** and restore the earlier version.

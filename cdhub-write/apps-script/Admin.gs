@@ -257,7 +257,7 @@ function adminSaveWarmup() {
   });
   out.lists_ms = Date.now() - tPart; tPart = Date.now();
   // 2 Dec 2026 (a cold whole-site save spent 6.7 s on its settings and 3.8 s on its form): the settings tables too
-  [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_].forEach(function (title) {
+  warmSmallTitles_().forEach(function (title) {
     if (!title || seen['small|' + title]) return; seen['small|' + title] = true;
     try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; if (st !== 'kept' && st !== 'read') warmMissing_(out, title); } catch (e) { out.failed++; }
   });
@@ -285,6 +285,10 @@ function adminSaveWarmup() {
   try { cache.put(WARM_KEY_, JSON.stringify(kept), 21600); } catch (e) { /* only a help */ }
   return out;
 }
+/** The settings tables the warm-up keeps (and whose files the hourly check renews). */
+function warmSmallTitles_() {
+  return [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_];
+}
 function adminInstallSaveWarmup() {
   var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });
   if (existing.length) { Logger.log('The save warm-up is already scheduled. Nothing changed.'); return; }
@@ -295,6 +299,72 @@ function adminRemoveSaveWarmup() {
   var n = 0;
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'adminSaveWarmup') { ScriptApp.deleteTrigger(t); n++; } });
   Logger.log(n ? 'Stopped the save warm-up.' : 'No save warm-up was scheduled.');
+}
+
+/**
+ * 10. Hourly file check (1.5.59, 9 Dec 2026, overseer yes; live: the first save after 65+ quiet minutes spent 2.8 s in
+ * in_find_file, because a checked file is trusted 65 min (Store.gs FIND_TRUST_S_) but the warm-up runs every 4 hours).
+ * Every hour this asks Drive once for each file a save finds (lists, settings, tables, approvals queue) and renews its
+ * trusted window. Nothing else: no list is read, no kept copy is written, no record is touched, no script lock is taken.
+ * It skips when the warm-up ran under 55 minutes ago (that run already renewed every file), and a cache flag stops two
+ * runs overlapping. ?status=1 lastTrustRenew: at, ms, renewed, missing, failed, skipped ('' | 'warm' | 'busy').
+ * The owner turns it on or off on the owner page (Features on/off); adminInstallTrustRenew / adminRemoveTrustRenew are the
+ * same from the editor (docs/SETUP.md). Either way it never touches the warm-up's or the backup's schedule.
+ */
+var TRUST_RENEW_FN_ = 'adminTrustRenew', TRUST_RENEW_KEY_ = 'save:trustrenew', TRUST_RENEW_RUN_ = 'trustrenew:run', TRUST_RENEW_SKIP_MS_ = 55 * 60000;
+/** Every file title a save may find, once each: the lists, the settings tables, each table's own file, the queue. */
+function trustTitles_() {
+  var seen = {}, out = [];
+  var add = function (t) { if (t && !seen[t]) { seen[t] = 1; out.push(t); } };
+  Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { add(lk.file); }); });
+  warmSmallTitles_().forEach(add);
+  Object.keys(TABLES).forEach(function (k) { add(TABLES[k].file); });
+  add(BLD.PENDING_FILE);
+  return out;
+}
+function adminTrustRenew() {
+  var t0 = Date.now(), out = { at: new Date(t0).toISOString(), ms: 0, renewed: 0, missing: 0, failed: 0, skipped: '' };
+  var cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
+  if (!cache) { out.failed = -1; return out; }
+  try {
+    var w = JSON.parse(cache.get(WARM_KEY_) || 'null');
+    if (w && w.at && t0 - Date.parse(w.at) < TRUST_RENEW_SKIP_MS_) out.skipped = 'warm';
+  } catch (e) { /* no warm-up record: check now */ }
+  if (!out.skipped && cache.get(TRUST_RENEW_RUN_)) out.skipped = 'busy';
+  if (!out.skipped) {
+    try { cache.put(TRUST_RENEW_RUN_, '1', 600); } catch (e) { /* the flag only stops an overlap */ }
+    FIND_FULL_CHECK_ = true;   // ask Drive for each file; a file that passes starts a new trusted window (Store.gs)
+    try {
+      trustTitles_().forEach(function (title) {
+        try { if (store_findOne_(title)) out.renewed++; else out.missing++; } catch (e) { out.failed++; }
+      });
+    } finally {
+      FIND_FULL_CHECK_ = false;
+      try { cache.remove(TRUST_RENEW_RUN_); } catch (e) { /* it lapses in 10 min */ }
+    }
+  }
+  out.ms = Date.now() - t0;
+  try { cache.put(TRUST_RENEW_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }
+  return out;
+}
+/** True when the hourly file check is scheduled. Read from the project's real schedule, never a stored flag. */
+function trustRenewOn_() {
+  return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === TRUST_RENEW_FN_; });
+}
+/** Schedules the hourly file check. A second run adds no second schedule. Returns true when it added one. */
+function adminInstallTrustRenew() {
+  if (trustRenewOn_()) { Logger.log('The hourly file check is already scheduled. Nothing changed.'); return false; }
+  ScriptApp.newTrigger(TRUST_RENEW_FN_).timeBased().everyHours(1).create();
+  Logger.log('Hourly file check scheduled. It only asks Drive where each file is.');
+  return true;
+}
+/** Stops the hourly file check only; every other schedule (warm-up, backup) is left as it is. Returns how many it removed. */
+function adminRemoveTrustRenew() {
+  var n = 0;
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === TRUST_RENEW_FN_) { ScriptApp.deleteTrigger(t); n++; } });
+  Logger.log(n ? 'Stopped the hourly file check.' : 'No hourly file check was scheduled.');
+  return n;
 }
 
 /** Run to stop the nightly backup. Leaves every copy already made exactly where it is. */

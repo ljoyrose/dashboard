@@ -128,6 +128,7 @@ function doGet(e) {
     body.lastSaveTimings = lastTimings_();   // numbers only: how long the last saves' steps took (no data, no names)
     body.lastReadTimings = lastTimings_('save:read_timings');
     try { body.lastWarm = JSON.parse(CacheService.getScriptCache().get('save:warm') || 'null'); } catch (e) { body.lastWarm = null; }   // the save warm-up's last run (Admin.gs 9): counts and ms only   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
+    try { body.lastTrustRenew = JSON.parse(CacheService.getScriptCache().get('save:trustrenew') || 'null'); } catch (e) { body.lastTrustRenew = null; }   // the hourly file check's last run (Admin.gs 10): numbers and a skip code only
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
     body.visibilityGaps = visGapsStatus_();   // staff-needed check_log columns no field_visibility row shows (names only; null = not known yet)
     body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)

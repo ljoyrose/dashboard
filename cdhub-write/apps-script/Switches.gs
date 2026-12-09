@@ -265,13 +265,49 @@ function tableSetup_(key, now) {
   });
 }
 
+/**
+ * HOURLY FILE CHECK ON THE OWNER PAGE (1.5.59, 9 Dec 2026, overseer yes). One row under the features: on means the hourly
+ * job (Admin.gs 10) is scheduled. Its state is read from the real schedule. On adds it once; Off removes only it. Each
+ * change is logged like a switch, and a change whose log line cannot be written is undone.
+ */
+var TRUST_RENEW_ROW_ = 'HOURLY_FILE_CHECK';
+function trustRenewRow_() {
+  return {
+    key: TRUST_RENEW_ROW_, label: 'Quick first save after a quiet spell (hourly check)',
+    hint: 'Checks every hour where each list is kept, so the first save after a quiet spell doesn\'t wait. Uses about 6 minutes of script time a day.',
+    on: trustRenewOn_()
+  };
+}
+function trustRenewSet_(value, now) {
+  value = String(value == null ? '' : value);
+  if (value !== 'true' && value !== 'false') throw err_('INVALID', 'This can only be on or off.');
+  return withLock_(function () {
+    var a = editAuditEnsure_();
+    var before = trustRenewOn_() ? 'true' : 'false';
+    var row = trustRenewRow_();
+    if (before === value) return { key: row.key, label: row.label, on: value === 'true', changed: false };
+    if (value === 'true') adminInstallTrustRenew(); else adminRemoveTrustRenew();
+    try {
+      switchAudit_(a, TRUST_RENEW_ROW_, 'switch', before, value, '', now);
+    } catch (e) {
+      if (value === 'true') adminRemoveTrustRenew(); else adminInstallTrustRenew();   // never a change without its log line
+      throw err_('NOT_SAVED', 'The change could not be written to the change log, so it was left as it was. Try again.');
+    }
+    return { key: row.key, label: row.label, on: value === 'true', changed: true };
+  });
+}
+
 /** Owner page (google.script.run). Owner only. */
 function ui_switchList() {
-  try { requireAdmin_(); return { ok: true, result: { switches: switchList_() } }; }
+  try { requireAdmin_(); return { ok: true, result: { switches: switchList_(), jobs: [trustRenewRow_()] } }; }
   catch (ex) { return errorBody_(ex); }
 }
 function ui_switchSet(key, on) {
   try { requireAdmin_(); return { ok: true, result: switchSet_(key, on === true || on === 'true' ? 'true' : (on === false || on === 'false' ? 'false' : String(on)), new Date()) }; }
+  catch (ex) { return errorBody_(ex); }
+}
+function ui_trustRenewSet(on) {
+  try { requireAdmin_(); return { ok: true, result: trustRenewSet_(on === true || on === 'true' ? 'true' : (on === false || on === 'false' ? 'false' : String(on)), new Date()) }; }
   catch (ex) { return errorBody_(ex); }
 }
 function ui_tableFields() {

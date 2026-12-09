@@ -19,7 +19,8 @@ async function open(page, o = {}) {
     window.__release = null;
     const answer = {
       ui_pending: () => ({ ok: true, items: [] }),
-      ui_switchList: () => ({ ok: true, result: { switches: list } }),
+      ui_switchList: () => ({ ok: true, result: Object.assign({ switches: list }, opt.jobs ? { jobs: opt.jobs } : {}) }),
+      ui_trustRenewSet: (on) => ({ ok: true, result: { key: 'HOURLY_FILE_CHECK', label: opt.jobs[0].label, on, changed: true } }),
       ui_tableFields: () => ({ ok: true, result: { tables: opt.fields || [] } }),
       ui_tableSetup: (key) => { window.__setUp = true; return opt.setupFail ? { ok: false, code: 'NOT_SAVED', message: 'Not set up: the change log could not be written.' }
         : opt.fields ? { ok: true, result: { key, ready: true, made: [], message: 'New fields added to Courses: how it repeats, number of doses.' } }
@@ -183,4 +184,27 @@ test('Add new fields that fails says why and can be tried again', async ({ page 
   await b.click();
   await expect(r.locator('.msg')).toHaveText('Not set up: the change log could not be written.');
   await expect(b).toBeEnabled();
+});
+
+// 1.5.59 (9 Dec 2026, overseer): the hourly file check is one row under the features, with its plain hint in place of a
+// key, not counted among the features, and Off needs no "nobody can save" question.
+test('the hourly file check shows as its own row with a plain hint and turns on and off @regression', async ({ page }) => {
+  const JOB = { key: 'HOURLY_FILE_CHECK', label: 'Quick first save after a quiet spell (hourly check)', hint: 'Checks every hour where each list is kept, so the first save after a quiet spell doesn\'t wait. Uses about 6 minutes of script time a day.', on: false };
+  await open(page, { section: 'switches', jobs: [JOB] });
+  await expect(page.locator('#sw-msg')).toHaveText('2 of 3 on.');   // the features only
+  const r = page.locator('#sw-jobs .sw[data-sw="HOURLY_FILE_CHECK"]'), b = r.getByRole('switch');
+  await expect(r.locator('b')).toHaveText(JOB.label);
+  await expect(r.locator('small')).toHaveText(JOB.hint);
+  await expect(b).toHaveAttribute('aria-checked', 'false');
+  await b.click();
+  await expect(b).toHaveAttribute('aria-checked', 'true');
+  await expect(r.locator('.msg')).toHaveText('On.');
+  let asked = false; page.on('dialog', (d) => { asked = true; d.accept(); });
+  await b.click();
+  await expect(b).toHaveAttribute('aria-checked', 'false');
+  expect(asked).toBe(false);
+  expect(await page.evaluate(() => window.__calls.filter((c) => c[0] === 'ui_trustRenewSet').map((c) => c[1][0]))).toEqual([true, false]);
+  expect(await page.evaluate(() => window.__calls.some((c) => c[0] === 'ui_switchSet'))).toBe(false);
+  await expect(page.locator('#sw-msg')).toHaveText('2 of 3 on.');
+  expect(await r.textContent()).not.toMatch(/\b(tap|phones?|mobile|tablet|laptop|hub|trigger|admin\w+)\b/i);
 });
