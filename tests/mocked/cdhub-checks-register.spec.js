@@ -153,7 +153,8 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     const csv = fs.readFileSync(await dl.path(), 'utf8');
     expect(csv).toContain('Checks register,Sample Kennel (invented)');
     expect(csv).toContain('2026-02-03,09:00,Clean the room,Test Cabin A,concern,,Drain blocked,"At the time: Drain blocked | Later, 3 Feb 2026 15:30, by Sample Staff B: Drain cleared and room re-cleaned",Sample Staff A,tapped,');
-    expect(csv).toContain('time not recorded,Fire exits clear,Whole site');
+    expect(csv).toContain(',,Fire exits clear,Whole site');   // a time the default filled in is blank on paper, never placeholder wording
+    expect(csv).not.toContain('not recorded');
     await expect(card.locator('#ckrMsg')).toHaveText('Downloaded 5 entries.');
 
     await page.waitForFunction(() => !!window.BLDChecksRegister);

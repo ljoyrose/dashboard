@@ -225,7 +225,7 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     expect(csv).toContain('2026-02-03,,Test Dog One,900000000000001,Med C,,,1 tablet,Oral,routine,,Owner A,with food');
     expect(csv).not.toContain('dog card');
     expect(csv).not.toContain('Recorded in');
-    expect(csv).toContain('Dog not on the current list');
+    expect(csv).not.toMatch(/Dog not on the current list|not recorded/);   // paper shows only what is recorded
     expect(csv).toContain('2026-02-12,09:30,Test Dog Two,,Sample Drops,,,2 dose,,,,Sample Staff A,');
     await expect(card.locator('#medsMsg')).toHaveText('Downloaded 4 entries.');
 
@@ -505,4 +505,18 @@ test('the month picker number equals the entries shown: a flea job counts, a rep
     await expect(card.locator('#medsMsg')).toHaveText(n + ' entries shown.');
     await expect(card.locator('[data-meds-lines] li')).toHaveCount(n);
   }
+});
+
+test('medicines and checks registers on paper show only what is recorded: a gap is a blank cell, while the screen list still says not recorded @regression', () => {
+  const C = require('../../cdhub/checks-register.js');
+  const lines = R.build([{ id: 'p1', subject_id: 'sub-x', given_on: '2026-02-11', given_by: 'Sample Staff' }], { month: '2026-02', dog: () => null });
+  const html = R.toHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: 'x' }, lines);
+  expect(html).not.toMatch(/not recorded|Dog not on the current list|class="nr"/);
+  expect(R.toCsv({ kennel: 'Sample Kennel', month: '2026-02', printed: 'x' }, lines)).not.toMatch(/not recorded|Dog not on the current list/);
+  expect(R.cell(lines[0], 'product')).toBe('not recorded');   // the screen list keeps the gap visible for the owner
+  expect(R.paperCell(lines[0], 'product')).toBe('');
+  const ck = C.build([{ id: 'c1', check_type_id: 't', outcome: 'ok', happened_at: '2026-02-03' }], { month: '2026-02', types: [{ id: 't', type_key: 'k', label: 'Sample check' }], subject: () => '' });
+  const ckHtml = C.reportHtml({ kennel: '', month: '2026-02', printed: 'x' }, ck);
+  expect(ckHtml).not.toMatch(/not recorded|class="nr"/);
+  expect(ckHtml).not.toContain('Kennel:');
 });

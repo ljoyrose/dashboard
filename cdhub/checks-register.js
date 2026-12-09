@@ -174,7 +174,13 @@
   var MISSED_HEAD = 'Not done: no record';
 
   /** A line's value for a column. Blank only where nothing is owed (no detail asked, no note, no action needed). */
-  function cell(l, key, iso) {
+  /* paper (the print and the CSV) shows only what is recorded: a gap is a blank cell, never placeholder wording (Steward, 9 Dec 2026).
+     The screen list keeps the wording, so the owner sees each gap to fix. */
+  function cell(l, key, iso, paper) {
+    var v = screenCell(l, key, iso);
+    return paper && (v === NR || v === NO_TIME) ? '' : v;
+  }
+  function screenCell(l, key, iso) {
     if (key === 'date') return l.date ? (iso ? l.date : ymd(l.date)) : NR;
     if (key === 'time') return l.part ? l.part + ' (part of day)' : l.noTime ? NO_TIME : (l.time || NR);
     if (key === 'detail' || key === 'note' || key === 'correction') return Plain.plain(l[key] || '');
@@ -207,7 +213,7 @@
       [],
       COLUMNS.map(function (c) { return c[1]; })
     ];
-    lines.forEach(function (l) { out.push(COLUMNS.map(function (c) { return cell(l, c[0], true); })); });
+    lines.forEach(function (l) { out.push(COLUMNS.map(function (c) { return cell(l, c[0], true, true); })); });
     if (missed && missed.length) {
       out.push([], [MISSED_HEAD], ['Check', 'Dog / area', 'Days', 'How many']);
       missed.forEach(function (m) { out.push([m.check, m.subject, m.when, String(m.count)]); });
@@ -231,12 +237,12 @@
     if (!lines.length && !(missed && missed.length)) return '';
     var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
     return '<h1>Checks register · ' + esc(monthWords(head.month)) + '</h1>'
-      + '<p class="meta"><span><b>Kennel:</b> ' + esc(str(head.kennel) || NR) + '</span><span><b>Checks:</b> ' + esc(str(head.which) || 'All checks') + '</span>'
+      + '<p class="meta">' + (str(head.kennel) ? '<span><b>Kennel:</b> ' + esc(str(head.kennel)) + '</span>' : '') + '<span><b>Checks:</b> ' + esc(str(head.which) || 'All checks') + '</span>'
       + '<span><b>Printed:</b> ' + esc(head.printed) + '</span><span><b>Entries:</b> ' + lines.length + '</span></p>'
       + (lines.length
         ? '<table><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
           + lines.map(function (l) {
-            return '<tr>' + cols.map(function (c) { var v = cell(l, c[0]); return '<td' + (v === NR || v === NO_TIME ? ' class="nr"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>';
+            return '<tr>' + cols.map(function (c) { var v = cell(l, c[0], false, true); return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>';
           }).join('') + '</tbody></table>'
         : '')
       + (missed && missed.length ? '<h2 data-ckr-missed>' + MISSED_HEAD + '</h2><table><thead><tr><th scope="col">Check</th><th scope="col">Dog / area</th><th scope="col">Days</th><th scope="col">How many</th></tr></thead><tbody>'
@@ -245,6 +251,6 @@
 
   function fileName(ym) { return 'checks-register-' + (str(ym) || 'month') + '.csv'; }
 
-  return { NR: NR, NO_TIME: NO_TIME, COLUMNS: COLUMNS, CSS: CSS, clean: clean, months: months, build: build, missedLines: missedLines, cell: cell, gaps: gaps,
+  return { NR: NR, NO_TIME: NO_TIME, COLUMNS: COLUMNS, CSS: CSS, clean: clean, months: months, build: build, missedLines: missedLines, cell: cell, paperCell: function (l, k) { return cell(l, k, false, true); }, gaps: gaps,
     toCsv: toCsv, reportHtml: reportHtml, fileName: fileName, monthWords: monthWords };
 }));

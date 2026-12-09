@@ -183,7 +183,13 @@
 
   /** A line's value for a column as printed: "not recorded" for a missing detail. Note may be blank.
    *  iso: the date as YYYY-MM-DD (the CSV), so a spreadsheet in any country reads it the same. */
-  function cell(line, key, iso) {
+  /* paper (the print and the CSV) shows only what is recorded: a gap is a blank cell, never placeholder wording (Steward, 9 Dec 2026).
+     The screen list keeps the wording, so the owner sees each gap to fix. */
+  function cell(line, key, iso, paper) {
+    var v = screenCell(line, key, iso);
+    return paper && (v === NR || v === 'Dog not on the current list') ? '' : v;
+  }
+  function screenCell(line, key, iso) {
     if (key === 'date') return line.date ? (iso ? line.date : ymd(line.date)) : NR;
     if (key === 'dog') return line.dog || (line.sid ? 'Dog not on the current list' : NR);
     if (key === 'note') return Plain.plain(line.note || '');
@@ -221,7 +227,7 @@
       [],
       COLUMNS.map(function (c) { return c[1]; })
     ];
-    lines.forEach(function (l) { out.push(COLUMNS.map(function (c) { return cell(l, c[0], true); })); });
+    lines.forEach(function (l) { out.push(COLUMNS.map(function (c) { return cell(l, c[0], true, true); })); });
     return '﻿' + out.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
   }
 
@@ -235,8 +241,8 @@
     var body = '<table><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
       + lines.map(function (l) {
         return '<tr>' + cols.map(function (c) {
-          var v = cell(l, c[0]);
-          return '<td' + (v === NR ? ' class="nr"' : '') + '>' + esc(v) + '</td>';
+          var v = cell(l, c[0], false, true);
+          return '<td>' + esc(v) + '</td>';
         }).join('') + '</tr>';
       }).join('') + '</tbody></table>';
     var kennel = str(head.kennel);
@@ -327,6 +333,6 @@
     return out;
   }
 
-  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, gaps: gaps,
+  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, paperCell: function (l, k) { return cell(l, k, false, true); }, gaps: gaps,
     toCsv: toCsv, toHtml: toHtml, toYearHtml: toYearHtml, fileName: fileName, monthWords: monthWords };
 }));
