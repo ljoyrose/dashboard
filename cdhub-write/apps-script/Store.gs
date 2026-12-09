@@ -520,6 +520,13 @@ function store_completeTail_(t) {
  * just the new rows and the row above them. A row ADDED by anyone between read and write still stops the save
  * (CHANGED_DURING_WRITE). In-place edits (owner edit) keep the full whole-tab checks. */
 function store_rowShown_(sh, rowNum, w) { return csvLine_(sh.getRange(rowNum, 1, 1, w).getDisplayValues()[0]); }
+/** After an append: the new rows as shown, and is the row above them still as read? One read when the row above sits
+ *  right on top of them (9 Dec 2026: one getRange, not two); the same answer as two reads. */
+function store_backShown_(sh, read, at, n, w) {
+  var sh2 = read.shown, last = read.rowNums[read.rowNums.length - 1], want = sh2.length < 2 ? null : csvLine_(sh2[sh2.length - 1]);
+  if (want !== null && last === at - 1) { var v = sh.getRange(last, 1, n + 1, w).getDisplayValues(); return { ok: csvLine_(v[0]) === want, back: v.slice(1) }; }
+  return { ok: want === null || store_rowShown_(sh, last, w) === want, back: sh.getRange(at, 1, n, w).getDisplayValues() };
+}
 /** Is the tab still exactly as read where an append could disturb it: same last row, same header, same last row text? */
 function store_tailSame_(sh, read) {
   if (sh.getLastRow() !== read.lastRow) return false;
@@ -553,9 +560,8 @@ function store_appendSheet_(title, rowValues, read) {
   var tBack = Date.now();
   timing_('in_flush', tBack - tFlush);
   // read back only the new row and the row above it (see FAST APPEND CHECKS)
-  var aboveOk = read.shown.length < 2 || store_rowShown_(sh, read.rowNums[read.rowNums.length - 1], w) === csvLine_(read.shown[read.shown.length - 1]);
-  var newShown = sh.getRange(at, 1, 1, w).getDisplayValues()[0];
-  if (sh.getLastRow() === at && aboveOk) {
+  var bk = store_backShown_(sh, read, at, 1, w), newShown = bk.back[0];
+  if (sh.getLastRow() === at && bk.ok) {
     if (!read.types) { if (csvLine_(newShown) === csvLine_(vals)) { timing_('in_readback', Date.now() - tBack); return read.text + csvLine_(vals) + '\r\n'; } }
     else if (store_sameTyped_(rg.getValues(), typed.values)) { timing_('in_readback', Date.now() - tBack); return read.text + csvLine_(newShown) + '\r\n'; }   // exactly the numbers and dates sent
   }
@@ -741,9 +747,8 @@ function store_appendManySheet_(title, rows, read) {
   var tBack = Date.now();
   timing_('in_flush', tBack - tFlush);
   // read back only the new rows and the row above them (see FAST APPEND CHECKS)
-  var aboveOk = read.shown.length < 2 || store_rowShown_(sh, read.rowNums[read.rowNums.length - 1], w) === csvLine_(read.shown[read.shown.length - 1]);
-  var back = sh.getRange(at, 1, n, w).getDisplayValues();
-  if (sh.getLastRow() === at + n - 1 && aboveOk) {
+  var bk = store_backShown_(sh, read, at, n, w), back = bk.back;
+  if (sh.getLastRow() === at + n - 1 && bk.ok) {
     if (!read.types) {
       if (back.map(csvLine_).join('\n') === vals.map(csvLine_).join('\n')) { timing_('in_readback', Date.now() - tBack); return read.text + vals.map(function (v) { return csvLine_(v) + '\r\n'; }).join(''); }
     } else if (store_sameTyped_(rg.getValues(), typed.values)) { timing_('in_readback', Date.now() - tBack); return read.text + back.map(function (v) { return csvLine_(v) + '\r\n'; }).join(''); }
