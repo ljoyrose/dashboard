@@ -10,7 +10,7 @@
  */
 var SWITCH_LABELS_ = {
   area_reading: 'Areas: temperatures', guest_reading: 'Temperatures: visitor readings', sensor_reading: 'Temperatures: sensor readings',
-  thermometer: 'Temperatures: thermometers', requirement: 'Checks: requirements', area_link: 'Areas: linked rooms',
+  thermometer: 'Temperatures: thermometers', requirement: 'Checks: requirements', area_link: 'Areas: linked areas',
   check_type: 'Checks: check types', check_field: 'Checks: extra questions', check_value: 'Checks: extra answers',
   check_log: 'Checks: ticking a check', check_setting: 'Checks: settings',
   dispense: 'Medicines: doses given', med_course: 'Medicines: courses', prescription: 'Medicines: prescriptions', med_batch: 'Medicines: batches',
