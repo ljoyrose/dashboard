@@ -227,7 +227,7 @@
     + '#ckrReport tr.cap th{background:transparent;border:0;font-size:14px;text-align:left;padding:0 0 4px}}';
 
   function showCols() { return COLUMNS.filter(function (c) { return c[0] !== 'note' && c[0] !== 'how'; }); }
-  function csvCols() { return COLUMNS.filter(function (c) { return c[0] !== 'how'; }); }
+  function csvCols() { return COLUMNS; }
   function blankLine(l) { return !str(l.date) && !str(l.check) && !str(l.subject) && !str(l.result); }
   /** The report's inner HTML (put inside #ckrReport). */
   function reportHtml(head, lines, missed) {

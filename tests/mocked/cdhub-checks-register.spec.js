@@ -98,7 +98,7 @@ test.describe('Checks register: the rules', () => {
     expect(Buffer.from(csv, 'utf8').subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
     const rows = csv.replace(/^﻿/, '').split('\r\n');
     expect(rows.slice(0, 4)).toEqual(['Checks register,Sample Kennel', 'Month,February 2026', 'Checks,All checks', 'Printed,21 Nov 2026 10:00']);
-    expect(rows[5]).toBe(R.COLUMNS.filter((c) => c[0] !== 'how').map((c) => c[1]).join(','));
+    expect(rows[5]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
     expect(rows[6].startsWith('2026-02-03,08:05,Feeding,Test Dog One,done,')).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain("'-x");
@@ -151,7 +151,7 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     expect(dl.suggestedFilename()).toBe('checks-register-2026-02.csv');
     const csv = fs.readFileSync(await dl.path(), 'utf8');
     expect(csv).toContain('Checks register,Sample Kennel (invented)');
-    expect(csv).toContain('2026-02-03,09:00,Clean the room,Test Cabin A,concern,,Drain blocked,"At the time: Drain blocked | Later, 3 Feb 2026 15:30, by Sample Staff B: Drain cleared and room re-cleaned",Sample Staff A,');
+    expect(csv).toContain('2026-02-03,09:00,Clean the room,Test Cabin A,concern,,Drain blocked,"At the time: Drain blocked | Later, 3 Feb 2026 15:30, by Sample Staff B: Drain cleared and room re-cleaned",Sample Staff A,tapped,');
     expect(csv).toContain('time not recorded,Fire exits clear,Whole site');
     await expect(card.locator('#ckrMsg')).toHaveText('Downloaded 5 entries.');
 

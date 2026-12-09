@@ -102,15 +102,19 @@ var AdminView = (function () {
     return /^https:\/\/script\.google\.com\/(a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(u) ? u : '';
   }
   function staffBase() { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'staff/'; }
-  /* Printed QRs open the public staff pages. A Cloudflare or preview host is never used.
+  /* Printed QRs use the public staff address in config (qrBaseUrl). A Cloudflare or preview host is never used.
      An owner qr.base_url row in force wins when it is https and not that preview host. */
-  var QR_PUBLIC = 'https://ljoyrose.github.io/dashboard/cdhub/staff/';
   function qrHostOk(v) {
     v = String(v || '').trim();
     if (!/^https:\/\/[^\s#?]+\/$/.test(v)) return '';
     var host = v.replace(/^https:\/\/([^/]+).*$/, '$1').toLowerCase();
     if (/(^|\.)pages\.dev$/.test(host) || host.indexOf('cloudflare') >= 0) return '';
     return v;
+  }
+  function qrConfigured() {
+    var v = '';
+    try { v = String((typeof DASH_CONFIG !== 'undefined' && DASH_CONFIG.cdhub && DASH_CONFIG.cdhub.qrBaseUrl) || '').trim(); } catch (e) { v = ''; }
+    return qrHostOk(v);
   }
   function qrBase(T, today) {
     var best = null;
@@ -119,7 +123,7 @@ var AdminView = (function () {
       if (r.rule_key !== 'qr.base_url' || !val || (f && f > today) || (r.to_date && String(r.to_date) < today)) return;
       if (!best || f >= best.f) best = { f: f, v: val };
     });
-    return best ? best.v : QR_PUBLIC;
+    return best ? best.v : qrConfigured();
   }
   function hostOf(url) { return String(url || '').replace(/^https?:\/\/([^/]+).*$/, '$1'); }
   /* The owner page (29 Nov 2026): the save address opens to anyone, so Google does not say who is looking and the page said

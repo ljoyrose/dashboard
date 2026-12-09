@@ -6,7 +6,6 @@
   'use strict';
   var CODE_KEY = 'bld.device.code', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LEN = 8;
   var screen = document.getElementById('screen'), save = BLDSave.create({});
-  var QR_PUBLIC = 'https://ljoyrose.github.io/dashboard/cdhub/staff/';
   function qrHostOk(v) {
     v = String(v || '').trim();
     if (!/^https:\/\/[^\s#?]+\/$/.test(v)) return '';
@@ -17,7 +16,7 @@
   function qrSettingsDefault() {
     var v = '';
     try { v = String((typeof DASH_CONFIG !== 'undefined' && DASH_CONFIG.cdhub && DASH_CONFIG.cdhub.qrBaseUrl) || '').trim(); } catch (e) { v = ''; }
-    return qrHostOk(v) || QR_PUBLIC;
+    return qrHostOk(v);
   }
   function qrBase() {
     var day = typeof BLDNeeds !== 'undefined' ? BLDNeeds.today() : '', best = null;

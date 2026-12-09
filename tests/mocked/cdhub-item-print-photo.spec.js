@@ -78,7 +78,7 @@ test('the yearly print shows item main photos beside item rows (grid and Items l
   await expect(gA).toHaveAttribute('src', /pretend-item-DRIVEitemNew0002/);        // loaded before the print opened
   await expect(grid.locator('tbody tr', { hasText: 'Item B' }).locator('.yp-ph img')).toHaveCount(0);
   const list = page.locator('#ypReport [data-yp-id="items"][data-layout="list"]');
-  await expect(list.locator('thead th').first()).toHaveText('Photo');
+  await expect(list.locator('thead tr').nth(1).locator('th').first()).toHaveText('Photo');
   const lA = list.locator('tbody tr', { hasText: 'Item A' }), lB = list.locator('tbody tr', { hasText: 'Item B' });
   await expect(lA.locator('td.yp-phc img')).toHaveAttribute('src', /pretend-item-DRIVEitemNew0002/);
   await expect(lB.locator('td.yp-phc')).toHaveText('');
