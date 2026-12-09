@@ -43,6 +43,19 @@ test('only her own status words; an end needs its reason; staff and a switched-o
   assert.equal(owner(off, { subject_id: 'sub-a', state: 'Sold', from_date: '2026-12-03' }).code, 'TABLE_OFF');
 });
 
+test('Collected is accepted even when no existing row uses that word', () => {
+  const env = world();
+  const r = owner(env, { subject_id: 'sub-a', state: 'collected', from_date: '2026-12-03' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const added = rows(env).filter((x) => x.subject_id === 'sub-a' && x.from_date === '2026-12-03');
+  assert.equal(added.length, 1);
+  assert.equal(added[0].state, 'Collected');
+  const mystery = owner(env, { subject_id: 'sub-a', state: 'Mystery', from_date: '2026-12-03' });
+  assert.equal(mystery.ok, false);
+  assert.match(JSON.stringify(mystery.fields || mystery), /Pick a status/);
+  assert.equal(save(env, req(env, { table: 'subject_status', fields: { subject_id: 'sub-b', state: 'Collected', from_date: '2026-12-03' } })).ok, false);
+});
+
 test('the status file is append only on every path: record edit, archive and delete and the store replace and delete are refused @regression', () => {
   const env = world({ TABLE_ON_subject_status: 'true', RECORD_EDIT_ON: 'true', OWNER_EDIT_ENABLED: 'true' });
   const before = JSON.stringify(env.rows('BLD-subject_status.csv'));

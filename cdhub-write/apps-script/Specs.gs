@@ -1308,7 +1308,8 @@ var TABLES = {
   // ---------------------------------------------------------------- an animal's own status (Breed Better, 4 Dec 2026)
   // The animal's status everywhere (Active, Sold, Collected …), changed from Breed Better's result form. OWNER ONLY, append
   // only: a change is a new dated row; an end is to_date + end_reason; no row is ever edited or removed (APPEND_ONLY_FILES_).
-  // The status words are hers: a row may only use a state her rows already hold. Live columns kept in their order; set_by,
+  // The status words are hers: a row may only use a state her rows already hold, plus Collected, which is always
+  // accepted so the first collected save cannot fail before any row uses the word. Live columns kept in their order; set_by,
   // set_on (UTC) and end_reason follow. subject_create writes the first Active row (Dogcard.gs). Switch TABLE_ON_subject_status, OFF.
   subject_status: {
     key: 'subject_status',
@@ -1339,6 +1340,7 @@ var TABLES = {
     checkAgainst: function (row, records, errors) {
       var words = {};
       records.forEach(function (r) { var w = String(r.state || '').trim(); if (w) words[w.toLowerCase()] = w; });
+      if (!words.collected) words.collected = 'Collected';
       var w = String(row.state || '').trim().toLowerCase();
       if (!errors.state && !words[w]) errors.state = 'Pick a status from the list.';
       else if (!errors.state) row.state = words[w];   /* her own spelling */

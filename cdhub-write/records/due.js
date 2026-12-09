@@ -97,6 +97,19 @@
     }
     return best;
   }
+  /* A leaving row sold with the licence label Collected means the pup has gone, from that day, even when no
+     status row says Collected yet and even when a later room row would otherwise put them back on a due list. */
+  function collectedLeave(rows, subjectId, day) {
+    for (var i = 0; i < (rows || []).length; i++) {
+      var r = rows[i];
+      if (!r || r.subject_id !== subjectId) continue;
+      var mi = ymd(r.moved_in);
+      if (mi && day && mi > day) continue;
+      if (String(r.off_site_kind || '').toLowerCase() === 'sold' && String(r.classification || '').toLowerCase() === 'collected') return true;
+    }
+    return false;
+  }
+
   function placedOn(rows, subjectId, day) {
     var best = recordOn(rows, subjectId, day);
     if (!best) return null;
@@ -131,6 +144,7 @@
     day = ymd(day);
     var st = statusOn(statuses || [], subject.id, day);
     if (st && GONE_STATE[String(st.state || '').toLowerCase()]) return false;
+    if (collectedLeave(occupancy, subject.id, day)) return false;
     if (placedOn(occupancy, subject.id, day)) return true;
     var from = ymd(ruleValue(rules, 'site.on_site_from', day));
     if (!st || !from || !day || from > day) return false;

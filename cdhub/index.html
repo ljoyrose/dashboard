@@ -5774,6 +5774,18 @@ function collectedOnDay(id, date){
  }
  return !!(best&&/^collected$/i.test(String(best.state||'').trim()));
 }
+/* A leaving row sold with the licence label Collected means the pup has gone from that day, even with no status row. */
+function collectedLeaveOn(id, date){
+ date=String(date||'').slice(0,10);
+ var rows=T['BLD-occupancy.csv']||[];
+ for(var i=0;i<rows.length;i++){
+  var r=rows[i]; if(!r||r.subject_id!==id) continue;
+  var mi=String(r.moved_in||'').slice(0,10);
+  if(mi&&date&&mi>date) continue;
+  if(String(r.off_site_kind||'').toLowerCase()==='sold' && /^collected$/i.test(String(r.classification||'').trim())) return true;
+ }
+ return false;
+}
 function inCabin(aid,date){
  date=date||todayISO();
  var occ=T['BLD-occupancy.csv']||[], ids;
@@ -5784,7 +5796,7 @@ function inCabin(aid,date){
   if(st==='CL'||st==='DE') return false;
   return d.area_id===aid;
  }).map(function(d){ return d.id; });
- return ids.filter(function(id){ return !collectedOnDay(id, date); });
+ return ids.filter(function(id){ return !collectedOnDay(id, date) && !collectedLeaveOn(id, date); });
 }
 
 /* Room card: today's temperature (TEMPS helper BLDAreaTempLine; same words as The round; colour as a ring, never a fill).
@@ -6025,23 +6037,33 @@ function collectedBox(d){
   +'<button type="button" class="btn" data-collected-no>Cancel</button></span>'
   +'<span data-collected-msg role="status">'+saveHtml(COL_MSG[d.id]||'')+'</span></div>';
 }
+var COL_APPROVAL='Not saved as you. It went for approval because owner sign-in is needed.';
+function saveStatus(r){ return !!(r&&r.ok&&r.result&&r.result.status==='saved'); }
+function queuedSave(r){ return !!(r&&r.ok&&r.result&&r.result.status==='queued'); }
+function duplicateSave(r){ return !!(r&&r.ok===false&&r.code==='DUPLICATE'); }
+function rememberLeave(id, date, rid){
+ var rows=T['BLD-occupancy.csv']=T['BLD-occupancy.csv']||[];
+ if(rows.some(function(r){ return r.subject_id===id && String(r.off_site_kind||'').toLowerCase()==='sold' && /^collected$/i.test(String(r.classification||'').trim()) && String(r.moved_in||'').slice(0,10)===date; })) return;
+ rows.push({id:rid||'',subject_id:id,area_id:'',off_site_kind:'sold',moved_in:date,moved_out:'',classification:'Collected',classification_note:''});
+}
+function collectedButtons(box, on){ if(box) Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled=!on; }); }
 async function markCollected(id, date, msg){
  date=collectedDay(date);
  var box=msg&&msg.closest?msg.closest('[data-collected]'):null;
  if(!date){ showSave(msg,'Not saved: choose today or an earlier day.'); return; }
- if(box) Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled=true; });
+ collectedButtons(box, false);
  showSave(msg, SAVING_MSG);
  var post=window.sinkPost||sinkPost;
  var out=await post('occupancy_out',{subject_id:id,off_site_kind:'sold',classification:'Collected',moved_in:date});
- if(!(out&&out.ok&&out.result&&out.result.status==='saved')){
-  if(box) Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled=false; });
-  showSave(msg, sinkMsg(out)); return;
- }
+ if(queuedSave(out)){ collectedButtons(box, true); showSave(msg, COL_APPROVAL); return; }
+ if(!(saveStatus(out)||duplicateSave(out))){ collectedButtons(box, true); showSave(msg, sinkMsg(out)); return; }
  var st=await post('subject_status',{subject_id:id,state:'Collected',from_date:date});
- var stOk=!!(st&&st.ok&&st.result&&st.result.status==='saved');
- (T['BLD-occupancy.csv']=T['BLD-occupancy.csv']||[]).push({id:(out.result&&out.result.id)||'',subject_id:id,area_id:'',off_site_kind:'sold',moved_in:date,moved_out:'',classification:'Collected',classification_note:''});
- if(stOk) (T['BLD-subject_status.csv']=T['BLD-subject_status.csv']||[]).push({id:(st.result&&st.result.id)||'',subject_id:id,state:'Collected',from_date:date});
+ if(queuedSave(st)){ collectedButtons(box, true); showSave(msg, COL_APPROVAL); return; }
+ var stOk=saveStatus(st)||duplicateSave(st);
+ if(stOk) rememberLeave(id, date, out.result&&out.result.id);
+ if(saveStatus(st)) (T['BLD-subject_status.csv']=T['BLD-subject_status.csv']||[]).push({id:(st.result&&st.result.id)||'',subject_id:id,state:'Collected',from_date:date});
  COL_MSG[id]=stOk?sinkMsg(st):('Leaving row saved. Status not saved: '+((st&&(st.message||st.code))||'error'));
+ if(!stOk){ collectedButtons(box, true); showSave(msg, COL_MSG[id]); return; }
  build(); CD._pups=null; CD._cnt=null;
  var card=document.querySelector('section.litcard'), lid=card&&card.getAttribute('data-litter');
  if(lid){ showLitterCard(lid); var mc=document.querySelector('#main .mecards'); if(mc) mc.innerHTML=littersCard('Due and new'); if(document.getElementById('lrows')) drawLitters(); return; }

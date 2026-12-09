@@ -469,6 +469,22 @@ test('times a day by age: bands, fallback, litters, mixed ages, bowls', () => {
   assert.equal(room.times_per_day, 4);
 });
 
+test('a Collected leaving row takes a pup off the due lists even with an Active status and a later room row', () => {
+  const rules = [{ rule_key: 'site.on_site_from', value: '2025-04-09', effective_from: '2025-04-09' }];
+  const pup = { id: 'sub-p', dob: '2025-01-01', kind: 'adult', birth_litter_id: 'lit-x' };
+  const occ = [
+    { subject_id: 'sub-p', area_id: 'area-1', moved_in: '2025-06-01', classification: 'Litter' },
+    { subject_id: 'sub-p', area_id: '', off_site_kind: 'sold', classification: 'Collected', moved_in: '2025-08-01' },
+    { subject_id: 'sub-p', area_id: 'area-2', moved_in: '2025-08-02', classification: 'Litter' }
+  ];
+  const statuses = [{ subject_id: 'sub-p', state: 'Active', from_date: '2025-01-01' }];
+  assert.equal(D.onSite(pup, occ, statuses, '2025-07-15', rules), true);
+  assert.equal(D.onSite(pup, occ, statuses, '2025-08-01', rules), false);
+  assert.equal(D.onSite(pup, occ, statuses, '2025-08-02', rules), false);
+  const job = T('health_check_all', 'none', '1', { site_scope: 'per_dog', label: 'Health check' });
+  assert.deepEqual(D.subjectsFor(job, [pup], '2025-08-02', { occupancy: occ, statuses, rules }).map((d) => d.id), []);
+});
+
 test('site.on_site_from: an active dog with no room in force counts from that date; gone dogs and litter pups do not', () => {
   const occ = [
     { subject_id: 'sub-test-a', area_id: '', moved_in: '' },

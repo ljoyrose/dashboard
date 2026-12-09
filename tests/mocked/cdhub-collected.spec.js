@@ -126,3 +126,96 @@ test('Collected: owner confirm writes the leaving row and the status row; a stat
   await expect(cardC.locator('.nmrow [data-dog-edit]')).toHaveText('Amend');
   await expect(cardC.locator('[data-collected-go]')).toBeVisible();
 });
+
+async function openOnSitePup(page) {
+  await HUBS.cdhub.open(page);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok' && window.CD && CD.dogs && CD.dogs.length);
+  await page.evaluate(() => {
+    T['BLD-litter.csv'].push({ id: 'lit-c', dam_subject_id: 'sub-test-dog-1', sire_subject_id: 'sub-test-dog-2', dob: '2026-09-01', born_on: '2026-09-01' });
+    T['BLD-subject.csv'].push({ id: 'sub-pa', name: 'Pup A', sex: 'Female', dob: '2026-09-01', kind: 'Pup', neuter_status: 'entire', birth_litter_id: 'lit-c', species: 'dog' });
+    T['BLD-occupancy.csv'].push({ subject_id: 'sub-pa', area_id: 'area-1', classification: 'Litter', off_site_kind: '', moved_in: '2026-09-01' });
+    T['BLD-subject_status.csv'].push({ subject_id: 'sub-pa', state: 'Active', from_date: '2026-09-01' });
+    build(); CD._pups = null; CD._cnt = null;
+  });
+  await page.evaluate(() => go('litters/lit-c'));
+  await page.waitForSelector('section.litcard[data-litter="lit-c"] [data-collected-go]');
+}
+
+test('a Collected button still writes the status row when the leaving row is already in the records', async ({ page }) => {
+  await openOnSitePup(page);
+  const row = page.locator('section.litcard li', { has: page.locator('[data-lit-pup="sub-pa"]') });
+  await page.evaluate(() => {
+    window.__colSent = [];
+    window.sinkPost = async function (table, fields) {
+      window.__colSent.push({ table: table, fields: fields });
+      if (table === 'occupancy_out') return { ok: false, code: 'DUPLICATE', message: 'same entry' };
+      return { ok: true, result: { status: 'saved', id: 'sst-new' } };
+    };
+  });
+  await row.locator('[data-collected-go]').click();
+  await row.locator('[data-collected-yes]').click();
+  await expect(row.locator('[data-collected-go]')).toHaveCount(0);
+  const out = await page.evaluate(() => ({
+    tables: window.__colSent.map(function (x) { return x.table; }),
+    status: (T['BLD-subject_status.csv'] || []).filter(function (r) { return r.subject_id === 'sub-pa' && r.state === 'Collected'; }).length,
+    text: document.body.innerText
+  }));
+  expect(out.tables).toEqual(['occupancy_out', 'subject_status']);
+  expect(out.status).toBe(1);
+  expect(out.text).not.toContain('already in the records');
+});
+
+test('a collected save that the server holds for approval does not show success or write a status row', async ({ page }) => {
+  await openOnSitePup(page);
+  const row = page.locator('section.litcard li', { has: page.locator('[data-lit-pup="sub-pa"]') });
+  await page.evaluate(() => {
+    window.__colSent = [];
+    window.sinkPost = async function (table, fields) {
+      window.__colSent.push({ table: table, fields: fields });
+      return { ok: true, result: { status: 'queued', id: 'q-1' } };
+    };
+  });
+  await row.locator('[data-collected-go]').click();
+  await row.locator('[data-collected-yes]').click();
+  await expect(row.locator('[data-collected-msg]')).toContainText('went for approval');
+  await expect(row.locator('[data-collected-msg]')).toContainText('owner sign-in is needed');
+  await expect(row.locator('[data-collected-go]')).toBeVisible();
+  const out = await page.evaluate(() => ({
+    tables: window.__colSent.map(function (x) { return x.table; }),
+    status: (T['BLD-subject_status.csv'] || []).filter(function (r) { return r.subject_id === 'sub-pa' && r.state === 'Collected'; }).length
+  }));
+  expect(out.tables).toEqual(['occupancy_out']);
+  expect(out.status).toBe(0);
+});
+
+test('a Collected leaving row takes a pup off the cabin and the due lists without a status row', async ({ page }) => {
+  await HUBS.cdhub.open(page);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok' && window.CD && CD.dogs && CD.dogs.length);
+  const out = await page.evaluate(() => {
+    T['BLD-subject.csv'].push({ id: 'sub-pa', name: 'Pup A', sex: 'Female', dob: '2025-01-01', kind: 'adult', neuter_status: 'entire', birth_litter_id: 'lit-c', species: 'dog' });
+    T['BLD-occupancy.csv'].push(
+      { subject_id: 'sub-pa', area_id: 'area-1', classification: 'Litter', off_site_kind: '', moved_in: '2026-09-01' },
+      { subject_id: 'sub-pa', area_id: '', off_site_kind: 'sold', classification: 'Collected', moved_in: '2026-10-02' },
+      { subject_id: 'sub-pa', area_id: 'area-1', classification: 'Litter', off_site_kind: '', moved_in: '2026-10-03' }
+    );
+    T['BLD-subject_status.csv'].push({ subject_id: 'sub-pa', state: 'Active', from_date: '2025-01-01' });
+    build();
+    var day = todayISO();
+    var dog = CD._byId['sub-pa'];
+    var rules = T['BLD-breeding_rule.csv'] || [];
+    var occ = T['BLD-occupancy.csv'] || [];
+    var st = T['BLD-subject_status.csv'] || [];
+    return {
+      todayCabin: inCabin('area-1', day).indexOf('sub-pa') >= 0,
+      before: inCabin('area-1', '2026-10-01').indexOf('sub-pa') >= 0,
+      onToday: BLDDue.onSite(dog, occ, st, day, rules),
+      onBefore: BLDDue.onSite(dog, occ, st, '2026-10-01', rules),
+      dueDogs: jobsV().dogs.some(function (d) { return d.id === 'sub-pa'; })
+    };
+  });
+  expect(out.todayCabin).toBe(false);
+  expect(out.before).toBe(true);
+  expect(out.onToday).toBe(false);
+  expect(out.onBefore).toBe(true);
+  expect(out.dueDogs).toBe(false);
+});
