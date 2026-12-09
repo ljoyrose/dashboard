@@ -455,7 +455,7 @@
       if(!r || !r.ok) return;
       ((r.result && r.result.tables)||[]).forEach(function(t){
         var row=document.querySelector('#sw-list .sw[data-sw="'+t.key+'"]'); if(!row) return;
-        if(t.state==='odd'){ row.querySelector('.msg').textContent='Its list has columns this page does not expect, so new fields cannot be added here.'; return; }
+        if(t.state==='odd'){ row.querySelector('.msg').textContent='This list has columns this page does not expect, so new fields cannot be added here.'; return; }
         swAction(t.key, 'Add new fields', function(btn, m, done){
           m.textContent='Adding...';
           google.script.run.withSuccessHandler(function(x){

@@ -1,7 +1,7 @@
 /**
  * FEATURES ON/OFF (8 Dec 2026, owner request via the overseer: "yes build the switch page"). The owner turns each part of
- * the save system on or off on her owner page (ApprovePage, section=switches) instead of in the script's settings.
- *   - Owner only: her own Google account (isAdminSession_), never a code. Anyone else is refused.
+ * the save system on or off on the owner's page (ApprovePage, section=switches) instead of in the script's settings.
+ *   - Owner only: the owner's own Google account (isAdminSession_), never a code. Anyone else is refused.
  *   - Only the TABLE_ON_ switches this code itself knows (switchKeys_) are listed or changed. No other setting, value, key
  *     or count is ever sent: not the save modes, not the master switches, not folder ids, not the salt.
  *   - Each change is written to the change log (BLD-audit_log.csv): when, the key, before -> after. No change without its
@@ -144,7 +144,7 @@ function switchSet_(key, value, now) {
 
 /**
  * SET UP A FEATURE (1.5.50, 8 Dec 2026, overseer yes): the owner selects Set up on a feature that is not ready, and the
- * script makes the empty lists it needs (header row only), then she turns it on as usual. Owner only, switch keys only.
+ * script makes the empty lists it needs (header row only), then the owner turns it on as usual. Owner only, switch keys only.
  *   - Only files this code itself names for that switch (setupFiles_): its own file, the lists behind its fields (needed
  *     or optional), never anything else. A file that already exists is left alone: never overwritten, never emptied.
  *   - The header comes from the code's own column list for that file (setupHeaderFor_); a file with none is not made.
@@ -173,6 +173,20 @@ function setupHeaderFor_(title) {
  * END of its header row, nothing else changed (store_addColumns_). Only these tables, only when the header is exactly the
  * table's own columns plus a leading part of its optional columns; any other header is left alone and said so. */
 var ADD_FIELDS_TABLES_ = ['med_course', 'dispense'];
+/* The owner sees each optional field in plain words, never its column name (owner rule: the business's own words). */
+var FIELD_WORDS_ = {
+  repeat: 'how it repeats', repeat_n: 'every how many days or which week', repeat_weekday: 'day of the week', doses: 'number of doses',
+  how_recorded: 'how it was recorded', request_id: 'repeat-send check', corrects_id: 'which dose it changes',
+  change_reason: 'reason for the change', course_id: 'course', planned_at: 'planned time', outcome: 'outcome',
+  outcome_reason: 'reason not given', prescription_id: 'prescription', saved_by: 'saved by'
+};
+function fieldWords_(col) { return FIELD_WORDS_[col] || String(col).replace(/_/g, ' '); }
+/** A table's list in the owner's words: the part of its switch label after the area, e.g. "Doses given". */
+function listWords_(spec) {
+  var l = switchLabel_(BLD.PROP.TABLE_ON_PREFIX + spec.key), i = l.lastIndexOf(': ');
+  l = i >= 0 ? l.slice(i + 2) : l;
+  return l.charAt(0).toUpperCase() + l.slice(1);
+}
 /** The optional columns a live header still lacks ([] = up to date), or null when the header is not one this code expects. */
 function headerMissing_(spec, header) {
   var more = optionalCols_(spec);
@@ -215,7 +229,8 @@ function tableSetup_(key, now) {
         file = store_createEmpty_(title, h, files);
         made.push(title);
       }
-      done.push({ title: title, made: !was, header: setupHeader_(specFor_(title), title, file) });
+      var hs = specFor_(title);
+      done.push({ title: title, made: !was, header: setupHeader_(hs, title, file), list: hs && hs.file === title ? listWords_(hs) : title });
     });
     if (made.length || skipped.length) {
       switchAudit_(a, key, 'table_setup', 'missing: ' + made.concat(skipped).join(' '), 'made: ' + (made.join(' ') || 'none'),
@@ -226,8 +241,8 @@ function tableSetup_(key, now) {
     added.forEach(function (d) { switchAudit_(a, key, 'table_columns', d.title, d.header, '', now); });
     var gone = switchMissing_(key), n = made.length;
     var message = (n ? 'Set up: ' + n + (n === 1 ? ' list' : ' lists') + ' made.' : (added.length || odd.length ? '' : 'Already set up.')) +
-      added.map(function (d) { return ' New fields added to ' + d.title + ': ' + d.header.slice(7).split(' ').join(', ') + '.'; }).join('') +
-      odd.map(function (d) { return ' ' + d.title + ' has columns this page does not expect, so no fields were added. Nothing in it was changed.'; }).join('') +
+      added.map(function (d) { return ' New fields added to ' + d.list + ': ' + d.header.slice(7).split(' ').map(fieldWords_).join(', ') + '.'; }).join('') +
+      odd.map(function (d) { return ' ' + d.list + ' has columns this page does not expect, so no fields were added. Nothing in it was changed.'; }).join('') +
       (gone.length ? ' Still missing: ' + gone.join(', ') + '. This one cannot be made here; ask for it to be added.' : '');
     return { key: key, label: switchLabel_(key), made: made, files: done, ready: !gone.length, message: message.trim() };
   });

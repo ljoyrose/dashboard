@@ -22,7 +22,7 @@ async function open(page, o = {}) {
       ui_switchList: () => ({ ok: true, result: { switches: list } }),
       ui_tableFields: () => ({ ok: true, result: { tables: opt.fields || [] } }),
       ui_tableSetup: (key) => { window.__setUp = true; return opt.setupFail ? { ok: false, code: 'NOT_SAVED', message: 'Not set up: the change log could not be written.' }
-        : opt.fields ? { ok: true, result: { key, ready: true, made: [], message: 'New fields added to BLD-x.csv: repeat, doses.' } }
+        : opt.fields ? { ok: true, result: { key, ready: true, made: [], message: 'New fields added to Courses: how it repeats, number of doses.' } }
         : { ok: true, result: { key, ready: true, made: ['BLD-x.csv', 'BLD-y.csv'], message: 'Set up: 2 lists made.' } }; },
       ui_switchSet: (key, on) => (opt.notReady && on && !window.__setUp ? { ok: false, code: 'NOT_READY', message: 'This feature isn\'t ready: its list BLD-x.csv (and 1 more) hasn\'t been set up yet, so it was left off. Select Set up first.' }
         : opt.fail ? { ok: false, code: 'NOT_SAVED', message: 'The change could not be written to the change log, so the feature was left as it was. Try again.' }
@@ -164,11 +164,11 @@ test('a list made before newer fields gets one Add new fields button; it adds th
   await expect(b).toHaveCount(1);
   await expect(row(page, 'TABLE_ON_score_scheme').getByRole('button', { name: 'Add new fields' })).toHaveCount(0);
   await expect(row(page, 'TABLE_ON_check_log').getByRole('button', { name: 'Add new fields' })).toHaveCount(0);
-  await expect(row(page, 'TABLE_ON_check_log').locator('.msg')).toHaveText('Its list has columns this page does not expect, so new fields cannot be added here.');
+  await expect(row(page, 'TABLE_ON_check_log').locator('.msg')).toHaveText('This list has columns this page does not expect, so new fields cannot be added here.');
   const bg = await b.evaluate((e) => getComputedStyle(e).backgroundColor), n = bg.match(/[\d.]+/g).map(Number), k = /^color\(srgb/.test(bg) ? 255 : 1;
   expect(Math.min(...n.slice(0, 3).map((x) => x * k)), 'no solid fill: ' + bg).toBeGreaterThan(200);
   await b.click();
-  await expect(r.locator('.msg')).toHaveText('New fields added to BLD-x.csv: repeat, doses. Up to date.');
+  await expect(r.locator('.msg')).toHaveText('New fields added to Courses: how it repeats, number of doses. Up to date.');
   await expect(b).toHaveCount(0);
   const calls = await page.evaluate(() => window.__calls.map((c) => c[0] + ':' + (c[1][0] || '')));
   expect(calls.filter((c) => c.startsWith('ui_tableFields')).length).toBe(1);

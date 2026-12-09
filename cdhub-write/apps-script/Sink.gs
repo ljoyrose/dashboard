@@ -824,7 +824,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var v = validateInput_(spec, req.fields, lookups, nowMs, late);
   var errors = v.errors;
   (spec.moreColumns || []).forEach(function (c) {
-    if (v.clean[c] && cols.indexOf(c) < 0 && !errors[c]) errors[c] = spec.file + ' has no ' + c + ' column yet, so this cannot be saved. ' + OwnerName_() + ' can add it: owner page, Features on/off, Add new fields.';
+    if (v.clean[c] && cols.indexOf(c) < 0 && !errors[c]) errors[c] = 'This list has no place for ' + fieldWords_(c) + ' yet, so this cannot be saved. ' + OwnerName_() + ' can add it: owner page, Features on/off, Add new fields.';
   });
   var today = todayLondon_(now);
   if (spec.key === 'check_log' && req.action === 'add') {

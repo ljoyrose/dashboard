@@ -42,7 +42,7 @@ test('an older course list (17 columns) still saves a daily course exactly as be
   assert.equal(raw[1].length, 17, 'no extra cells written');
   const r = add(env, 'med_course', plan({ repeat: 'monthly_nth_weekday', repeat_n: '1', repeat_weekday: 'sat', doses: '4' }));
   assert.equal(r.ok, false);
-  assert.match(r.fields.repeat, /^BLD-med_course\.csv has no repeat column yet, so this cannot be saved\. .* Add new fields\.$/);
+  assert.match(r.fields.repeat, /^This list has no place for how it repeats yet, so this cannot be saved\. .* Add new fields\.$/);
   assert.equal(env.rows(COURSE).length, 2, 'nothing written');
 });
 
@@ -102,7 +102,7 @@ test('a dose list whose header ends in saved_by still saves; how_recorded is ref
   assert.equal(a.ok, true, JSON.stringify(a));
   assert.equal(env.rows(DOSE)[1].length, h.length);
   const r = add(env, 'dispense', dose({ given_on: '2026-12-06', how_recorded: 'reported' }));
-  assert.match(r.fields.how_recorded, /has no how_recorded column yet/);
+  assert.match(r.fields.how_recorded, /^This list has no place for how it was recorded yet/);
 });
 
 test('Add new fields: the owner page lists the lists that lack them; Set up adds them to the end of the header, logged, rows untouched @regression', () => {
@@ -118,9 +118,10 @@ test('Add new fields: the owner page lists the lists that lack them; Set up adds
   assert.deepEqual(Array.from(byKey.TABLE_ON_dispense.add), ['how_recorded']);
   const s = env.ctx.ui_tableSetup('TABLE_ON_med_course');
   assert.equal(s.ok, true, JSON.stringify(s));
-  assert.equal(s.result.message, 'New fields added to BLD-med_course.csv: repeat, repeat_n, repeat_weekday, doses, how_recorded.');
+  assert.equal(s.result.message, 'New fields added to Courses: how it repeats, every how many days or which week, day of the week, number of doses, how it was recorded.');
   assert.deepEqual(env.rows(COURSE)[0].slice(0, 22), mc.columns.concat(NEW_COURSE));
   assert.deepEqual(env.rows(COURSE)[1].slice(0, 17), courseRow, 'the row already there is unchanged');
+  assert.doesNotMatch(s.result.message, /BLD-|_|\.csv/, 'plain words only');
   const log = audit(env).filter((x) => x.action === 'table_columns');
   assert.equal(log.length, 1);
   assert.equal(log[0].table_name, 'TABLE_ON_med_course');
@@ -133,7 +134,7 @@ test('Add new fields: the owner page lists the lists that lack them; Set up adds
   const again = env.ctx.ui_tableSetup('TABLE_ON_med_course');
   assert.equal(again.result.message, 'Already set up.');
   assert.equal(audit(env).filter((x) => x.action === 'table_columns').length, 1, 'nothing more logged');
-  assert.equal(env.ctx.ui_tableSetup('TABLE_ON_dispense').result.message, 'New fields added to BLD-dispense.csv: how_recorded.');
+  assert.equal(env.ctx.ui_tableSetup('TABLE_ON_dispense').result.message, 'New fields added to Doses given: how it was recorded.');
   assert.deepEqual(env.rows(DOSE)[1].slice(0, oldDose.length), doseRow);
   assert.deepEqual(Array.from(env.ctx.ui_tableFields().result.tables), [], 'both up to date');
 });
@@ -145,7 +146,7 @@ test('Add new fields leaves an unexpected header alone and says so; only the own
   assert.deepEqual(Array.from(env.ctx.ui_tableFields().result.tables.filter((t) => t.key === 'TABLE_ON_med_course').map((t) => t.state)), ['odd']);
   const s = env.ctx.ui_tableSetup('TABLE_ON_med_course');
   assert.equal(s.ok, true, JSON.stringify(s));
-  assert.equal(s.result.message, 'BLD-med_course.csv has columns this page does not expect, so no fields were added. Nothing in it was changed.');
+  assert.equal(s.result.message, 'Courses has columns this page does not expect, so no fields were added. Nothing in it was changed.');
   assert.deepEqual(env.rows(COURSE)[0], odd);
   assert.equal(audit(env).filter((x) => x.action === 'table_columns').length, 0);
   const staff = world({ courseHeader: mc.columns.slice() }); staff.email = 'staff@example.test';
