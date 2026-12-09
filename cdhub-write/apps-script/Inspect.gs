@@ -493,8 +493,8 @@ function sinkInspectMake_(spec, adminEmail) {
     inspectRead_(INSPECT.ACCESS_FILE);   // the visit log must exist before a link can be opened
     var linkId = newId_('ilk', now), codeId = newCodeId_(), endsAt = win.ends_at, by = adminEmail || 'owner';
     var v1 = sameHeader_(L.header, INSPECT.LINK_COLUMNS_V1);
-    if (v1 && win.later) throw bad('starts_at', 'A link that opens later needs the from_at and to_at columns in BLD-inspect_link. Ask STAFF to add them.');
-    if (v1 && (dataFrom || dataTo)) throw bad('data_from_date', 'Limiting the days needs the as_of_from and as_of_to columns in BLD-inspect_link. Ask STAFF to add them.');
+    if (v1 && win.later) throw bad('starts_at', 'A link that opens later needs the from_at and to_at columns in BLD-inspect_link. Ask whoever set up the app to add them.');
+    if (v1 && (dataFrom || dataTo)) throw bad('data_from_date', 'Limiting the days needs the as_of_from and as_of_to columns in BLD-inspect_link. Ask whoever set up the app to add them.');
     store_appendMany_(INSPECT.SUBJECT_FILE, INSPECT.SUBJECT_COLUMNS, subjects.map(function (s, i) {
       return [linkId + '-s' + (i + 1), tenant, linkId, s, todayLondon_(new Date(win.startMs)), ends];
     }), S);

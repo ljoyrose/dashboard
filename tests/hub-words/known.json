@@ -74,7 +74,6 @@
   ],
   "cdhub-write/apps-script/Visit.gs": [
    "One of the ticked dogs was not found. Reload the page.",
-   "Only the kennel owner, or someone she has allowed, can do this.",
    "There are no dogs to show.",
    "You may not show some of these dogs."
   ],
@@ -462,15 +461,14 @@
    "CD Hub,"
   ],
   "cdhub-write/apps-script/Inspect.gs": [
-   "A link that opens later needs the from_at and to_at columns in BLD-inspect_link. Ask STAFF to add them.",
-   "Limiting the days needs the as_of_from and as_of_to columns in BLD-inspect_link. Ask STAFF to add them."
+   "A link that opens later needs the from_at and to_at columns in BLD-inspect_link. Ask whoever set up the app to add them.",
+   "Limiting the days needs the as_of_from and as_of_to columns in BLD-inspect_link. Ask whoever set up the app to add them."
   ],
   "cdhub-write/apps-script/Links.gs": [
    "CD Hub,"
   ],
   "cdhub-write/apps-script/Visit.gs": [
-   "CD Hub,",
-   "does not have the visit columns yet, so nothing was saved. Ask STAFF to add them."
+   "CD Hub,"
   ],
   "cdhub/admin.js": [
    "From BLD-field_visibility, today. Add and change: set in the save script, not rows yet (coming)."

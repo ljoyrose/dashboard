@@ -49,7 +49,7 @@ function sinkVisitOwner_(req, fn, holderOk) {
   if (who.role !== 'OWNER') {
     // Delegate.gs: a role never implies this; only a live give_visit row the owner conferred (or one passed on under it)
     if (holderOk) deleg = delegFor_(who, 'give_visit', String(f.delegation_id || '').trim(), new Date().getTime());
-    if (!deleg) throw err_('NOT_ALLOWED', 'Only the kennel owner, or someone she has allowed, can do this.');
+    if (!deleg) throw err_('NOT_ALLOWED', 'Only the owner, or someone they have allowed, can do this.');
   }
   var cache = CacheService.getScriptCache(), cached = cache.get('rid:' + rid);
   if (cached) { var again = JSON.parse(cached); again.repeat = true; return again; }
@@ -215,7 +215,7 @@ function sinkCardAdd_(req) {
 function visitLinkRead_() {
   var L = store_read_(INSPECT.LINK_FILE, true);
   if (!sameHeader_(L.header, INSPECT.LINK_COLUMNS)) {
-    throw err_('HEADER_MISMATCH', INSPECT.LINK_FILE + ' does not have the visit columns yet, so nothing was saved. Ask STAFF to add them.');
+    throw err_('HEADER_MISMATCH', INSPECT.LINK_FILE + ' does not have the visit columns yet, so nothing was saved. Ask whoever set up the app to add them.');
   }
   return L;
 }
