@@ -238,6 +238,9 @@ function adminSaveWarmup() {
   if (!tenant || !cache) { out.failed = -1; return out; }
   var seen = {};
   FIND_FULL_CHECK_ = true;   // the warm-up always asks Drive (Store.gs TRUSTED FOR 10 MINUTES)
+  // 8 Dec 2026 (overseer; live 12:03Z run took 119 s, twice the usual, and ?status could not say which part): each part
+  // of the run is timed, numbers only (lists_ms, settings_ms, files_ms; with words_ms and young_ms below).
+  var tPart = Date.now();
   try {
   Object.keys(TABLES).forEach(function (name) {
     (TABLES[name].lookups || []).forEach(function (lk) {
@@ -252,11 +255,13 @@ function adminSaveWarmup() {
       } catch (e) { out.failed++; }
     });
   });
+  out.lists_ms = Date.now() - tPart; tPart = Date.now();
   // 2 Dec 2026 (a cold whole-site save spent 6.7 s on its settings and 3.8 s on its form): the settings tables too
   [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_].forEach(function (title) {
     if (!title || seen['small|' + title]) return; seen['small|' + title] = true;
     try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; if (st !== 'kept' && st !== 'read') warmMissing_(out, title); } catch (e) { out.failed++; }
   });
+  out.settings_ms = Date.now() - tPart; tPart = Date.now();
   // 3 Dec 2026 (live 1.5.2: the first check_log save of the afternoon searched the folder for 6 files, 7.6 s, though the
   // warm-up had run 2.7 h before): the files saves WRITE to were never looked up here, only the lists they check against.
   // Every table's own file and the approvals queue are now found too, so their ids stay remembered between saves.
@@ -264,6 +269,7 @@ function adminSaveWarmup() {
     if (!title || seen['file|' + title]) return; seen['file|' + title] = true;
     try { if (store_findOne_(title)) out.files = (out.files || 0) + 1; } catch (e) { out.failed++; }
   });
+  out.files_ms = Date.now() - tPart;
   } finally { FIND_FULL_CHECK_ = false; }
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
   // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
