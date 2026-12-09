@@ -34,13 +34,13 @@
   // Board A (the owner 17 Nov 2026): an owner signed in to CD Hub on this browser needs no code; the save address CD Hub keeps is used.
   var owner = BLDSave.ownerToken ? BLDSave.ownerToken() : '';
   if (!save.getScriptUrlSet() && owner) { ['cdhub.sink.url', 'cdhub.save.url'].some(function (k) { var u = ''; try { u = localStorage.getItem(k) || ''; } catch (e) { u = ''; } return u && save.setScriptUrl(u, true).ok; }); }
-  if (!save.getScriptUrlSet() || (!code && !owner)) { screen.appendChild(h('p', { class: 'sub', text: owner ? 'The save address is not on this phone yet. Open CD Hub while signed in, then open this page again. An owner is not asked for a staff code.' : 'Sign in to CD Hub on this device as the owner (or set it up on the staff page with an owner code), then open this page again.' })); return; }
+  if (!save.getScriptUrlSet() || (!code && !owner)) { screen.appendChild(h('p', { class: 'sub noprint', text: owner ? 'The save address is not on this device yet. Open the app while signed in, then open this page again. An owner is not asked for a staff code.' : 'Sign in to the app on this device as the owner (or set it up on the staff page with an owner code), then open this page again.' })); return; }
   if (code) save.setCode(code, false);
   /* Owner mode (no staff code, Google sign-in at load): the access token lasts about an hour and this page cannot renew it.
      When it runs out mid-visit, say so plainly instead of the script's "Enter your staff code." A renewal in another tab
      is picked up at the next button press (the token is read from browser storage each time). */
   var ownerStart = !code && !!owner;
-  var SIGNIN_GONE = 'Your Google sign-in has run out (it lasts about an hour). Open CD Hub in another tab so it signs you in again, then press the button again. No staff code is needed.';
+  var SIGNIN_GONE = 'Your Google sign-in has run out (it lasts about an hour). Open the app in another tab so it signs you in again, then press the button again. No staff code is needed.';
   function signInGone() { return ownerStart && !(save.getCode && save.getCode()) && !(BLDSave.ownerToken && BLDSave.ownerToken()); }
   function saveMsg(r, dflt) { return (r && r.code === 'NO_CODE' && ownerStart) ? SIGNIN_GONE : ((r && r.message) || dflt); }
   screen.appendChild(h('p', { class: 'sub noprint', text: 'Each code holds only a random id. Printing again reuses the same codes.' }));
@@ -107,7 +107,7 @@
       if (fail) {
         var said = fail.message || 'Could not load the lists.';
         if ((fail.code === 'NO_CODE' && ownerStart) || signInGone()) said = SIGNIN_GONE;
-        else if (save.usingGoogle && save.usingGoogle() && (fail.code === 'NO_CODE' || /staff code/i.test(said))) said = 'Sign in again on CD Hub, then open this page. An owner is not asked for a staff code.';
+        else if (save.usingGoogle && save.usingGoogle() && (fail.code === 'NO_CODE' || /staff code/i.test(said))) said = 'Sign in again on the app, then open this page. An owner is not asked for a staff code.';
         say(said, 'bad'); return false;
       }
       readAt = Date.now(); showAsOf(); say(''); return true;
@@ -160,7 +160,7 @@
           delete tagSave[key];
           if (r.ok) { if (!current(kind, it.id)) T.qr_tag.push({ tag: tag, kind: kind, ref_id: it.id, active: 'true' }); }
           if (gen !== makeGen) return;
-          if (!r.ok) failed = r.code === 'NO_CODE' && ownerStart ? 'your Google sign-in has run out: open CD Hub in another tab, then press the button again.' : r.message;
+          if (!r.ok) failed = r.code === 'NO_CODE' && ownerStart ? 'your Google sign-in has run out: open the app in another tab, then press the button again.' : r.message;
           i++;
           next();
         });
@@ -278,10 +278,10 @@
   function photoNote(root) {
     var boxes = root.querySelectorAll('[data-k="photo"]');
     if (!boxes.length) return '';
-    if (readBlock.files || readBlock.links) return ' Photos are not shown: this sign-in cannot read photo records (sign in to CD Hub as owner on this address).';
+    if (readBlock.files || readBlock.links) return ' Photos are not shown: this sign-in cannot read photo records (sign in to the app as owner on this address).';
     if (cutShort.files || cutShort.links) return ' Some photos may be missing: the photo list is longer than one read returns.';
     var n = root.querySelectorAll('[data-k="photo"][data-failed]').length;
-    return n ? ' ' + n + ' photo' + (n === 1 ? '' : 's') + ' did not load: sign in to CD Hub on this browser, or the photo is not shared.' : '';
+    return n ? ' ' + n + ' photo' + (n === 1 ? '' : 's') + ' did not load: sign in to the app on this browser, or the photo is not shared.' : '';
   }
   function photosReady(root) {
     var imgs = (root || document).querySelectorAll('[data-k="photo"] img');
@@ -423,7 +423,7 @@
     var keep = btn('Save as the usual fields', function () {
       var cols = boxes.map(function (b) { return b.firstChild; }).filter(function (i) { return i.checked; }).map(function (i) { return i.value; });
       if (!cols.length) { say('Tick at least one field.', 'bad'); return; }
-      var row = { rule_key: 'print.fields.item', value: cols.join('|'), effective_from: BLDNeeds.today(), source: 'CD Hub print page' };
+      var row = { rule_key: 'print.fields.item', value: cols.join('|'), effective_from: BLDNeeds.today(), source: 'App, Print page' };   // a stored tag names no product (owner decision A, Steward OK 9 Dec 2026)
       save.submit('breeding_rule', row).then(function (res) {
         if (res.ok) { T.breeding_rule.push(row); itemPick = null; make('item', itemList(), itemCard); say('Saved. Item cards print these fields from today.', 'good'); }
         else say('Not saved: ' + saveMsg(res, 'the save did not go through.') + ' These fields are used for this print only.', 'bad');
