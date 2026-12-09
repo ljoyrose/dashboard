@@ -8,11 +8,10 @@ var BLDDisplay = (function () {
   }
   function hideSource(s) {
     s = tag(plain(s));
-    s = s.replace(/\s*\((?:needs remeasure|[^)]*Cabin List[^)]*|internal capacity[^)]*|Lisa\s+\d{1,2}\s+\w+[^)]*)\)/gi, '');
+    s = s.replace(/\s*\((?:needs remeasure|[^)]*Cabin List[^)]*|internal capacity[^)]*|[a-z]+\s+\d\d?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*(?:\s+\d{4})?)\)/gi, '');
     s = s.replace(/\bCabin List 2026(?:\s+internal capacity)?(?:,[^.|]*)?/gi, '');
     s = s.replace(/\bneeds remeasure\b/gi, '');
     s = s.replace(/\binternal capacity\b/gi, '');
-    s = s.replace(/\bLisa\s+\d{1,2}\s+\w+(?:\s+\d{4})?\b/gi, '');
     return s.replace(/\s{2,}/g, ' ').replace(/\s+([.,;:])/g, '$1').trim();
   }
   /**
