@@ -100,6 +100,7 @@
   </div>
   <div class="card" id="sw-tools" hidden><input id="sw-find" type="search" autocomplete="off" placeholder="Find a feature" aria-label="Find a feature"></div>
   <div class="card" id="sw-list" hidden></div>
+  <div class="card" id="sw-jobs" hidden></div>
 </main>
 <script>
   /* 15 Nov 2026: "Failed: undefined" told the owner nothing. Google can hand back a plain string or an empty error, so say what came back. */
@@ -404,9 +405,11 @@
   /* ---- features on/off (8 Dec 2026, the owner: "yes build the switch page"). Only the switches the save script knows.
      A switch shows its new state only once the script has saved it and written the change log. ---- */
   function swMsg(t){ document.getElementById('sw-msg').textContent=t; }
-  function swRow(s){
+  /* job (1.5.59): a scheduled job rather than a feature (the hourly file check): its own setter, its plain hint in place of
+     the key, and no "nobody can save" question on Off (turning it off only makes the first quiet-spell save slower). */
+  function swRow(s, job){
     var row=el('div','sw'); row.setAttribute('data-sw',s.key);
-    var txt=el('div'); txt.appendChild(el('b','',s.label)); txt.appendChild(el('small','',s.key));
+    var txt=el('div'); txt.appendChild(el('b','',s.label)); txt.appendChild(el('small','',job?s.hint:s.key));
     var msg=el('div','msg'); msg.setAttribute('role','status'); txt.appendChild(msg);
     txt.appendChild(el('div','sw-acts'));   // per-row actions (swAction): Set up, Add new fields
     var b=el('button'); b.type='button'; b.setAttribute('role','switch');
@@ -414,14 +417,15 @@
     paint(s.on);
     b.onclick=function(){
       var on=b.getAttribute('aria-checked')==='true';
-      if(on && !window.confirm('Turn off "'+s.label+'"?\n\nNobody can save this until you turn it back on.')) return;
+      if(on && !job && !window.confirm('Turn off "'+s.label+'"?\n\nNobody can save this until you turn it back on.')) return;
       b.disabled=true; msg.textContent='Saving...';
-      google.script.run.withSuccessHandler(function(r){
+      var run=google.script.run.withSuccessHandler(function(r){
         b.disabled=false;
         if(!r || !r.ok){ msg.textContent=(r&&r.message)||'Not changed. Try again.'; if(r&&r.code==='NOT_READY') swSetup(s.key, b); return; }
         paint(r.result.on); s.on=r.result.on; swCount();
-        msg.textContent=r.result.changed?((r.result.on?'On':'Off')+'. Applies from the next save.'):'Already '+(r.result.on?'on':'off')+'.';
-      }).withFailureHandler(function(e){ b.disabled=false; msg.textContent='Not changed: '+whyFailed(e); }).ui_switchSet(s.key, !on);
+        msg.textContent=r.result.changed?((r.result.on?'On':'Off')+(job?'.':'. Applies from the next save.')):'Already '+(r.result.on?'on':'off')+'.';
+      }).withFailureHandler(function(e){ b.disabled=false; msg.textContent='Not changed: '+whyFailed(e); });
+      if(job) run.ui_trustRenewSet(!on); else run.ui_switchSet(s.key, !on);
     };
     row.appendChild(txt); row.appendChild(b);
     return row;
@@ -482,6 +486,8 @@
       var list=r.result.switches||[];
       list.forEach(function(s){ box.appendChild(swRow(s)); });
       swCount();
+      var jobs=r.result.jobs||[], jb=document.getElementById('sw-jobs'); jb.textContent='';
+      jobs.forEach(function(s){ jb.appendChild(swRow(s, true)); }); jb.hidden=!jobs.length;
       box.hidden=!list.length; document.getElementById('sw-tools').hidden=!list.length; swFilter();
       if(list.length) swFields();
     }).withFailureHandler(function(e){ swMsg('Could not load: '+whyFailed(e)); }).ui_switchList();

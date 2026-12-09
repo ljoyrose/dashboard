@@ -1,0 +1,1 @@
+| 9 Dec 2026 | The first save after a quiet hour waited about 3 s while every file was checked with Drive again (trusted 65 min, warm-up every 4 h), and the owner had no way to keep that trust fresh without code | "the hourly file check shows as its own row with a plain hint and turns on and off" (tests/mocked/owner-switches-page.spec.js) |
