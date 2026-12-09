@@ -1,0 +1,214 @@
+/**
+ * FEATURES ON/OFF (8 Dec 2026, owner request via the overseer: "yes build the switch page"). The owner turns each part of
+ * the save system on or off on her owner page (ApprovePage, section=switches) instead of in the script's settings.
+ *   - Owner only: her own Google account (isAdminSession_), never a code. Anyone else is refused.
+ *   - Only the TABLE_ON_ switches this code itself knows (switchKeys_) are listed or changed. No other setting, value, key
+ *     or count is ever sent: not the save modes, not the master switches, not folder ids, not the salt.
+ *   - Each change is written to the change log (BLD-audit_log.csv): when, the key, before -> after. No change without its
+ *     log line: the log is checked first, and if its line cannot be written the switch is put back.
+ *   - A change applies to the next save; a phone already open needs a reload to show it.
+ */
+var SWITCH_LABELS_ = {
+  area_reading: 'Rooms: temperatures', guest_reading: 'Temperatures: visitor readings', sensor_reading: 'Temperatures: sensor readings',
+  thermometer: 'Temperatures: thermometers', requirement: 'Checks: requirements', area_link: 'Rooms: linked rooms',
+  check_type: 'Checks: check types', check_field: 'Checks: extra questions', check_value: 'Checks: extra answers',
+  check_log: 'Checks: ticking a check', check_setting: 'Checks: settings',
+  dispense: 'Medicines: doses given', med_course: 'Medicines: courses', prescription: 'Medicines: prescriptions', med_batch: 'Medicines: batches',
+  diet: 'Feeding: diets', feed_products: 'Feeding: foods', feeding_plans: 'Feeding: plans', feeding_plan_lines: 'Feeding: plan lines',
+  score_scheme: '{Product}: scoring scheme', score_band: '{Product}: score bands', score_criterion: '{Product}: criteria',
+  score_point: '{Product}: points', score_assessment: '{Product}: saving scores', fit_to_breed: '{Product}: fit to breed',
+  field_visibility: 'Who sees what', subject_status: '{Many}: status', subject_owner: '{Many}: owners',
+  readings: 'Items: readings', items: 'Items', item_kinds: 'Items: kinds',
+  occupancy: 'Rooms: moving in', occupancy_out: 'Rooms: moving out', area_access: 'Rooms: access',
+  occupancy_check: 'Rooms: headcount check', qr_tag: 'QR tags', code_vaults: 'Codes: sealed copies', code_register: 'Codes: list copy',
+  retention_setting: 'How long records are kept', breeding_rule: 'Settings rows',
+  person: 'People', household: 'Households', household_member: 'Household members', sale: 'Sales',
+  inspection: 'Inspections', finding: 'Inspection findings', credential: 'Licences and certificates', credential_version: 'Licence versions',
+  weighing: '{One} card: weights', vaccination: '{One} card: vaccinations', dog_details: '{One} card: editing details',
+  subject_create: '{One} card: adding new', subject_link: '{One} card: links', subject_video: '{One} card: videos', files: '{One} card: photos and files',
+  links: 'Links between records', visit: 'Visits'
+};
+/** Every switch this code reads, as full keys (TABLE_ON_x). Proposed tables are left out: they are refused whatever their switch says. */
+function switchKeys_() {
+  var keys = [];
+  var add = function (k) { k = String(k || ''); if (/^[a-z_]+$/.test(k) && keys.indexOf(k) < 0) keys.push(k); };
+  Object.keys(TABLES).forEach(function (k) { add(TABLES[k].key); });
+  Object.keys(DOGCARD_).forEach(function (k) { add(DOGCARD_[k].on); });
+  add(LINKS_.on); add(SCORES_.on); add(CODE_REG.ON); add(VISIT_.ON);
+  return keys.map(function (k) { return BLD.PROP.TABLE_ON_PREFIX + k; });
+}
+/** The business's own name for this type of record (8 Dec 2026, owner: "use the business's own name for this type of
+ *  record"; no industry words in app text): the staff words the warm-up keeps for every read (Read.gs STAFF WORDS),
+ *  from the cache only, never a file. With none set, the neutral "record" / "Records" (owner), never an industry word. */
+function switchWords_() {
+  var w = null;
+  try { var t = prop_(BLD.PROP.TENANT_ID), c = t ? CacheService.getScriptCache().get(WORDS_KEY_ + t) : null; if (c) w = JSON.parse(c); } catch (e) { w = null; }
+  var cap = function (x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+  var n = String((w && w.n) || '').trim();
+  return { One: cap(n || 'record'), Many: String((w && w.p) || '').trim() ? cap(w.p) : (n ? cap(n) + 's' : 'Records') };
+}
+/** The scoring product's name (8 Dec 2026, owner: "Breed Better" is now "Breed 7"), from the one shared constant. */
+function switchProduct_() { return BLD.PRODUCT_SCORES_NAME; }
+function switchLabel_(key, words) {
+  var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length);
+  if (Object.prototype.hasOwnProperty.call(SWITCH_LABELS_, k)) {
+    var w = words || switchWords_();
+    return SWITCH_LABELS_[k].replace(/\{(One|Many|Product)\}/g, function (x, t) { return t === 'Product' ? switchProduct_() : w[t]; });
+  }
+  var w = k.replace(/_/g, ' ');
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+/** [{key, label, on}] for the known switches only, by label. Nothing else. A switch never set yet reads as off.
+ *  8 Dec 2026: the script holds 58 settings, past the 50 its own settings screen can change, so this page is the owner's
+ *  way to turn features on or off. All settings are asked in one call (not one call per switch, ~60 ms each); only the
+ *  known TABLE_ON_ keys are kept, and the rest is dropped at once, never returned or logged. A drill copy's own
+ *  settings (DRILL_PROPS_) win, as everywhere. */
+function switchList_() {
+  var all = {};
+  try { all = PropertiesService.getScriptProperties().getProperties() || {}; } catch (e) { all = null; }
+  var keys = switchKeys_(), on = {};
+  keys.forEach(function (n) { on[n] = all ? all[n] === 'true' : prop_(n) === 'true'; });
+  all = null;
+  var d = drillProps_();
+  if (d) keys.forEach(function (n) { if (Object.prototype.hasOwnProperty.call(d, n)) on[n] = String(d[n]) === 'true'; });
+  var words = switchWords_();
+  return keys.map(function (n) { return { key: n, label: switchLabel_(n, words), on: on[n] }; })
+    .sort(function (a, b) { return a.label.localeCompare(b.label); });
+}
+/** The files every save of a switch needs: the table's own file and the list behind each field it must have (a list
+ *  behind an optional field is left out: a save checks it only when that field is filled in, and then says so plainly). */
+function switchNeeds_(key) {
+  var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length), out = [];
+  var add = function (f) { if (f && out.indexOf(f) < 0) out.push(f); };
+  Object.keys(TABLES).forEach(function (t) {
+    var sp = TABLES[t]; if (sp.key !== k) return;
+    add(sp.file);
+    var input = sp.input || {};
+    Object.keys(input).forEach(function (f) {
+      var def = input[f]; if (!def || !def.lookup || !def.required) return;
+      (sp.lookups || []).forEach(function (lk) { if (lk.name === def.lookup && !lk.onlyIfField) add(lk.file); });
+    });
+  });
+  Object.keys(DOGCARD_).forEach(function (d) { if (DOGCARD_[d].on === k) add(DOGCARD_[d].file); });
+  if (k === LINKS_.on) add(LINKS_.file);
+  if (k === SCORES_.on) { add(SCORES_.file); add(SCORES_.lineFile); }
+  if (k === CODE_REG.ON) add(CODE_REG.FILE);
+  if (k === VISIT_.ON) { add(VISIT_.TYPE_FILE); add(VISIT_.FINDING_FILE); }
+  return out;
+}
+/** The needed files (switchNeeds_) that cannot be found: [titles], [] when the feature is ready. Shared with Set up (1.5.50). */
+function switchMissing_(key) { return switchNeeds_(key).filter(function (f) { return !store_findOne_(f); }); }
+/** One change-log line for a switch (or a set-up) action: when, the key, before -> after, a short reason. `a` is the
+ *  audit file as editAuditRead_ gave it (checked before anything changed). Never logs a value other than these. */
+function switchAudit_(a, key, action, before, after, reason, now) {
+  var ids = {}; a.records.forEach(function (r) { ids[r.id] = 1; });
+  var id = newId_('aud', now); while (ids[id]) id = newId_('aud', now);
+  store_append_(EDIT_.AUDIT_FILE, EDIT_.AUDIT_COLS, rowValues_(EDIT_.AUDIT_COLS, {
+    id: id, tenant_id: prop_(BLD.PROP.TENANT_ID), at: now.toISOString(), person_id: 'owner', sign_in_id: '', device_id: '',
+    action: action, table_name: key, record_id: key, before: before, after: after, reason: reason || ''
+  }), a);
+}
+/** Turn one known switch on or off, logged. Returns {key, label, on, changed}. */
+function switchSet_(key, value, now) {
+  key = String(key == null ? '' : key);
+  value = String(value == null ? '' : value);
+  if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can turn on or off.');
+  if (value !== 'true' && value !== 'false') throw err_('INVALID', 'A feature can only be on or off.');
+  return withLock_(function () {
+    var a = editAuditRead_();   // no log, no change (says plainly why)
+    var before = PropertiesService.getScriptProperties().getProperty(key) === 'true' ? 'true' : 'false';   // asked fresh, never a kept copy
+    if (before === value) return { key: key, label: switchLabel_(key), on: value === 'true', changed: false };
+    var log = function (action, after, reason) { switchAudit_(a, key, action, before, after, reason, now); };
+    // 8 Dec 2026 (overseer): turning a feature ON whose lists are not set up would only move the failure to the next
+    // save, in front of staff. It is refused here, in plain words naming the list, and the try is logged.
+    if (value === 'true') {
+      var gone = switchMissing_(key);
+      if (gone.length) {
+        try { log('switch_refused', before, 'not ready: ' + gone.join(' ')); } catch (e) { /* the refusal stands either way */ }
+        throw err_('NOT_READY', 'This feature isn\'t ready: its list ' + gone[0] + (gone.length > 1 ? ' (and ' + (gone.length - 1) + ' more)' : '') +
+          ' hasn\'t been set up yet, so it was left off. Select Set up first.');
+      }
+    }
+    setProp_(key, value);
+    try {
+      log('switch', value, '');
+    } catch (e) {
+      setProp_(key, before);   // never a change without its log line
+      throw err_('NOT_SAVED', 'The change could not be written to the change log, so the feature was left as it was. Try again.');
+    }
+    // setProp_ keeps the new value in this request's switch memo, if any (Auth.gs); never drop it here (1.5.49 fills
+    // the memo once per save, and a dropped key would then read as no setting)
+    return { key: key, label: switchLabel_(key), on: value === 'true', changed: true };
+  });
+}
+
+/**
+ * SET UP A FEATURE (1.5.50, 8 Dec 2026, overseer yes): the owner selects Set up on a feature that is not ready, and the
+ * script makes the empty lists it needs (header row only), then she turns it on as usual. Owner only, switch keys only.
+ *   - Only files this code itself names for that switch (setupFiles_): its own file, the lists behind its fields (needed
+ *     or optional), never anything else. A file that already exists is left alone: never overwritten, never emptied.
+ *   - The header comes from the code's own column list for that file (setupHeaderFor_); a file with none is not made.
+ *   - Each made file then goes through setupHeader_ under the same lock (1.5.54 fills in missing optional columns there;
+ *     here it changes nothing).
+ *   - One change-log line per Set up: which files were missing and which were made. No log, nothing made.
+ */
+function setupFiles_(key) {
+  var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length), out = switchNeeds_(key).slice();
+  Object.keys(TABLES).forEach(function (t) {
+    var sp = TABLES[t]; if (sp.key !== k) return;
+    (sp.lookups || []).forEach(function (lk) { if (lk.file && out.indexOf(lk.file) < 0) out.push(lk.file); });
+  });
+  return out;
+}
+/** The code's own column list for a file, or null (then it is not made here). */
+function setupHeaderFor_(title) {
+  var sp = specFor_(title);
+  var h = (sp && sp.file === title && sp.columns) || inspectHeader_(title) || codeRegisterHeader_(title) || saveNeedFor_(title);
+  if (!h && title === SCORES_.file) h = SCORES_.need;
+  if (!h && title === SCORES_.lineFile) h = SCORES_.lineNeed;
+  if (!h && title === VISIT_.TYPE_FILE) h = VISIT_.TYPE_COLUMNS;
+  if (!h && title === VISIT_.FINDING_FILE) h = VISIT_.FINDING_NEED;
+  return h && h.length ? h.slice() : null;
+}
+/** Hook for the header of a set-up file (1.5.54 adds missing optional columns here). Changes nothing in 1.5.50. */
+function setupHeader_(spec, title, file) { return 'unchanged'; }
+function tableSetup_(key, now) {
+  key = String(key == null ? '' : key);
+  if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can set up.');
+  return withLock_(function () {
+    var a = editAuditRead_();   // no log, nothing made (says plainly why)
+    var files = setupFiles_(key), made = [], skipped = [], done = [];
+    files.forEach(function (title) {
+      var file = store_findOne_(title), was = !!file;
+      if (!file) {
+        var h = setupHeaderFor_(title);
+        if (!h) { skipped.push(title); return; }
+        file = store_createEmpty_(title, h, files);
+        made.push(title);
+      }
+      done.push({ title: title, made: !was, header: setupHeader_(specFor_(title), title, file) });
+    });
+    if (made.length || skipped.length) {
+      switchAudit_(a, key, 'table_setup', 'missing: ' + made.concat(skipped).join(' '), 'made: ' + (made.join(' ') || 'none'),
+        skipped.length ? 'no column list: ' + skipped.join(' ') : '', now);
+    }
+    var gone = switchMissing_(key), n = made.length;
+    var message = (n ? 'Set up: ' + n + (n === 1 ? ' list' : ' lists') + ' made.' : 'Already set up.') +
+      (gone.length ? ' Still missing: ' + gone.join(', ') + '. This one cannot be made here; ask for it to be added.' : '');
+    return { key: key, label: switchLabel_(key), made: made, files: done, ready: !gone.length, message: message };
+  });
+}
+
+/** Owner page (google.script.run). Owner only. */
+function ui_switchList() {
+  try { requireAdmin_(); return { ok: true, result: { switches: switchList_() } }; }
+  catch (ex) { return errorBody_(ex); }
+}
+function ui_switchSet(key, on) {
+  try { requireAdmin_(); return { ok: true, result: switchSet_(key, on === true || on === 'true' ? 'true' : (on === false || on === 'false' ? 'false' : String(on)), new Date()) }; }
+  catch (ex) { return errorBody_(ex); }
+}
+function ui_tableSetup(key) {
+  try { requireAdmin_(); return { ok: true, result: tableSetup_(key, new Date()) }; }
+  catch (ex) { return errorBody_(ex); }
+}

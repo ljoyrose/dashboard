@@ -288,7 +288,11 @@ function sinkPrefetch_(spec, req, nowMs) {
     // 8 Dec 2026 (live 1.5.43: a room reading asked Drive for the band file's change time on its own, about 0.2 s, beside
     // the one search for its lookup lists): the band file and the three files the rooms' dogs are counted from are asked
     // in the same one search (TEMP YOUNG BY CHANGE TIME, Specs.gs). Same freshness, one call.
-    if (spec.judgeRow) store_changeTimesFor_([TEMP_BAND_FILE_].concat(TEMP_YOUNG_FILES_, pre.lookups.filter(function (lk) {
+    // 8 Dec 2026 (TEST drill on 1.5.45: every room reading still asked BLD-retention_setting.csv's change time on its
+    // own, 170-210 ms, through the age cap's retention years): that list joins the same one search when the table has
+    // an age cap (room and visitor readings). Same freshness: still asked every save, inside the search that runs anyway.
+    var ahead = (spec.judgeRow ? [TEMP_BAND_FILE_].concat(TEMP_YOUNG_FILES_) : []).concat(spec.ageCap ? [BLD.RETENTION_FILE] : []);
+    if (ahead.length) store_changeTimesFor_(ahead.concat(pre.lookups.filter(function (lk) {
       return !(lk.onlyIfField && !String(f[lk.onlyIfField] || '').trim());
     }).map(function (lk) { return lk.file; })));
     if (pre.lookups.length) { store_lookups_(pre, tenant, f); step('pf_lookups'); }

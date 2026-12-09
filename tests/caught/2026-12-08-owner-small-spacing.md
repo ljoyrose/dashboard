@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The owner page still had off-step spacing: SOP rows 10px, link chips and due rows 10px sides, the Acting as strip 2px over and 4px under, the daily calendar 6px over and 10px under | "owner page: SOP rows and links, the Acting as strip, due rows and the daily calendar sit on the house steps @regression @live" (tests/mocked/owner-small-spacing.spec.js) |

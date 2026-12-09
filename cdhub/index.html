@@ -101,7 +101,7 @@ h3{font-size:var(--fs-head);margin:24px 0 12px;display:flex;align-items:center;g
 @media screen{:is(h2,h3):has(+:is(.card,.mcard,.mecards,.grid),+.help+:is(.card,.mcard,.mecards,.grid)){margin-bottom:var(--house-section-gap)}}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px;max-width:74ch}
 .mut{color:var(--muted);font-size:var(--fs-small)}
-.acting{color:var(--frame-ink);background:var(--frame);font-size:var(--fs-small);padding:2px 16px 4px}.acting [data-acting-who]{font-weight:600}.acting-note:not(:empty){display:inline-block;margin-left:4px}
+.acting{color:var(--frame-ink);background:var(--frame);font-size:var(--fs-small);padding:4px 16px}.acting [data-acting-who]{font-weight:600}.acting-note:not(:empty){display:inline-block;margin-left:4px}
 .szd{display:inline-block;width:10px;height:10px;border-radius:50%;border:3px solid;margin-right:4px;vertical-align:-1px;box-sizing:border-box}
 .note{font-size:var(--fs-small);color:var(--muted);margin:8px 0 12px}
 code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-nums;background:transparent;padding:0}
@@ -254,7 +254,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 #sopcard .mrow .sopopen:hover,#sopcard .mrow .sopopen:focus,#sopcard .mrow .sopopen:focus-visible{outline:none!important}
 #sopcard .mrow:has(.sopopen:focus-visible){border-color:var(--ink)}
 /* The card is the frame. The button is the words inside it, so it is not a second one-line control. */
-#main #sopcard button.sopopen{background:transparent;border:0;border-radius:0;box-shadow:none;min-height:44px;height:auto;padding:10px 12px;width:100%;min-width:0;display:flex;align-items:flex-start;text-align:left;cursor:pointer;color:inherit;font-weight:600}
+#main #sopcard button.sopopen{background:transparent;border:0;border-radius:0;box-shadow:none;min-height:44px;height:auto;padding:8px 12px;width:100%;min-width:0;display:flex;align-items:flex-start;text-align:left;cursor:pointer;color:inherit;font-weight:600}
 #sopcard .sopopen .t{display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:normal;overflow:visible;-webkit-line-clamp:unset;line-clamp:unset}
 #sopcard .sopopen .t .n{font-size:var(--fs-small);font-weight:600;line-height:1.2}
 #sopcard .sopopen .t small{display:block;font-size:var(--fs-small);font-weight:400;line-height:1.2;color:var(--ink)}
@@ -297,7 +297,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .sopbody .sopmeta{display:flex;align-items:center;gap:6px;font-size:var(--fs-small);color:var(--muted);margin:4px 0}
 .sopbody .sopmeta .ti{width:18px;height:18px}
 .sopbody ul.soplinks{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;padding:0;list-style:none}
-.soplink{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius);color:inherit;font-size:var(--fs-small);font-weight:600;text-decoration:none}
+.soplink{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius);color:inherit;font-size:var(--fs-small);font-weight:600;text-decoration:none}
 .soplink .ti{width:18px;height:18px}
 .soplink.none{color:var(--muted);font-weight:400}
 .sopsec{border-top:1px solid var(--line)}
@@ -387,10 +387,10 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .dogphoto-turn{display:flex;gap:6px}.dogphoto-turn [hidden]{display:none !important}.dogphoto-turn .btn{flex:1 1 0;justify-content:center;padding:0 8px}
 .dogphoto-msg{margin:0 12px 8px}
 .dogphoto-msg:empty{display:none}
-/* gallery: small square thumbnails, files and links as plain links */
-.glist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+/* gallery: square photos in a centred grid; files and links as plain links */
+.glist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,6.5rem);justify-content:center;gap:8px}
 .glist .gi{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small);max-width:100%}
-.gph{display:block;width:88px;height:auto;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:var(--line)}
+.gph{display:block;height:auto;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:var(--line)}
 .gph img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 .gph img.off{visibility:hidden}
 /* × remove and ✎ edit on the photo itself (the owner 17 Nov 2026) */
@@ -591,8 +591,8 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .skip{position:absolute;left:-999px;top:8px;z-index:50;background:var(--card);color:var(--ink);padding:8px 14px;border-radius:var(--radius);border:1px solid var(--ink)}
 .skip:focus{left:8px}
 .boot{padding:40px 0;text-align:center;color:var(--ink);font-size:var(--fs-body)}
-.boot .bootline{margin:14px 0 0;color:var(--ink);font-weight:400}
-.boot .rows{margin-top:14px;font-size:var(--fs-small);line-height:1.9;min-height:8px}
+.boot .bootline{margin:16px 0 0;color:var(--ink);font-weight:400}
+.boot .rows{margin-top:16px;font-size:var(--fs-small);line-height:1.9;min-height:8px}
 .bootmark{display:inline-flex;color:var(--ink)}
 .bootspin{width:48px;height:48px;display:block}
 .botring{fill:none;stroke:var(--ljr-5);stroke-width:1.5;stroke-linecap:round;stroke-dasharray:34 98;transform-box:fill-box;transform-origin:center;animation:bootspin 1.1s linear infinite}
@@ -656,7 +656,7 @@ label.dcs-row+.frow,.job-amt-row+.frow,.sop-ticks+.frow{margin-top:12px}   /* No
 .dday-miss{color:var(--ljr-2-text);font-weight:600}
 .dday-asn-h{padding:6px 12px 2px;font-size:var(--fs-small);border-top:1px solid var(--press)}
 .dday-notes{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.dday-notes ul{margin:4px 0;padding-left:18px}
-.dday-cal{margin:6px 12px 10px}.dday-cal select{min-height:44px}
+.dday-cal{margin:6px 12px}.dday-cal select{min-height:44px}
 /* 2 Dec 2026, 390px phone: a daily line wraps rather than cut its end off; the calendar title has its own line */
 .dcs-line.dday-line{height:auto;min-height:44px;padding-top:6px;padding-bottom:6px}
 .dday-line .dcs-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
@@ -666,7 +666,7 @@ label.dcs-row+.frow,.job-amt-row+.frow,.sop-ticks+.frow{margin-top:12px}   /* No
 .dday-cal .jcal-nav{flex-wrap:nowrap;gap:4px;margin-left:auto}.dday-cal .jcal-nav .btn{min-width:44px;min-height:44px;padding:0 8px}
 @media print{.dday-cal,.dday-notes button{display:none}}
 .ddue{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.ddue-h{margin-bottom:4px}
-.ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
+.ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
 .ddue .btn,.ddue input,.djobs .btn,.djobs .ddue-in input,.job-amt{min-height:44px!important}   /* over the 36px house button rule: a tap here is 44px */.ddue input,.djobs .ddue-in input,.job-amt{width:7em;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}
 /* SOP card list (4 Dec 2026): 44px rows, 8px gaps, status beside the button */
@@ -988,7 +988,7 @@ var LAZY={
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items','dl'],imports:['imp']};   /* the dog card shows the Breed Better section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq'],enquiries:['enq'],items:['items'],compliance:['items','dl'],imports:['imp']};   /* the dog card shows the BB section and the household line */
 var LAZY_ERR='';
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
@@ -1017,7 +1017,7 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={};
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
 var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1};
-/* LIVE_PAGES: Compliance ("What was true on", the inspection export) and Yearly print show a read at most COMP_FRESH_MS old, always with its "As of" time; older waits for the live read */
+/* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
 function readAgeMs(){ var t=LOAD&&LOAD.storedAt?Date.parse(LOAD.storedAt):NaN; return t>0?Math.max(0,Date.now()-t):Infinity; }
@@ -1064,7 +1064,7 @@ function docMay(){ var w=ruleText('link_kind.document.who_may'); return w===null
 /* the owner's file rules: file.types (pipes of types) and file.max_bytes; the save script checks them too */
 function fileRules(){ var ty=ruleText('file.types'), mb=parseInt(ruleText('file.max_bytes')||'',10);
  return {types:ty?ty.split('|').map(function(x){ return x.trim().toLowerCase(); }).filter(Boolean):null, maxBytes:mb>0?mb:0}; }
-/* every proof offer on this page (Round, Jobs, vaccination, medicine, Compliance, Breed Better ...) follows the same two rows */
+/* every proof offer on this page (Round, Jobs, vaccination, medicine, Compliance, BB ...) follows the same two rows */
 if(window.BLDEvidencePhoto&&BLDEvidencePhoto.useRules) BLDEvidencePhoto.useRules(fileRules);
 /* Add a document: the chosen type opens the shared offer (Take photo / Choose photo or PDF / Skip); the file joins the dog
    with the role "document" and the type in the link's source, doc_type:<code> (BLDDocsView). It lists after the next refresh. */
@@ -1401,14 +1401,10 @@ if(window.DashAuth) DashAuth.onChange(function(saved){
 });
 (function waitGoogle(n){ if(!initGoogle() && n<100) setTimeout(function(){ waitGoogle(n+1); },100);
   else if(!auth.ready()){ LOAD.err='Google sign-in could not load. Check the connection and reload the page.'; render(); } })(0);
-/* READ_AT_ONCE: present files are read together, this many at a time, after the one folder list.
-   Do not put await readDriveFile back inside a for-loop: that waited on every file in turn.
-   The mocked boot test fails if this becomes one-by-one or an unlimited burst.
-   The friendly line stays until a read has been waiting BOOT_SLOW_MS. A read that never answers
-   is given up after BOOT_READ_MS so the page cannot sit on the spinner.
-   Compliance speed (the owner 22 Nov 2026): the first-screen and later files share ONE queue of READ_AT_ONCE (first-screen
-   files at the front), so the later files no longer wait for the first screen to finish; and a file whose Drive
-   modifiedTime is the same as at the last read on this device is not read again (the folder list is always live). */
+/* READ_AT_ONCE: present files are read together, this many at a time, after the one folder list (never one-by-one: the
+   mocked boot test fails then). The friendly line shows after BOOT_SLOW_MS; a read is given up after BOOT_READ_MS.
+   First-screen and later files share ONE queue (first-screen first); a file whose Drive modifiedTime is unchanged since the
+   last read on this device is not read again (the folder list is always live). */
 var READ_AT_ONCE=10, READ_AT_ONCE_SLOW=3;
 /* WEAK LINK (OV13 follow-up): fewer reads at once when the browser says the link is slow (Network Information API:
    effectiveType slow-2g/2g/3g, or downlink under 1.5 Mbit/s). Browsers without it (Safari) read READ_AT_ONCE. */
@@ -1685,7 +1681,7 @@ function build(){
   Object.keys(DSP).forEach(function(k){ DSP[k].sort(byDateDesc); });
   CD.dispense=DSP;
 
-  /* codes match without case, as in Breed Better (dna-panel.js) */
+  /* codes match without case, as in BB (dna-panel.js) */
   CD.markers={}; (T['BLD-dna_marker.csv']||[]).forEach(function(r){ if(r.code) CD.markers[String(r.code).trim().toLowerCase()]=r; });
   var DNA={}; (T['BLD-dna_result.csv']||[]).forEach(function(r){
     (DNA[r.subject_id]=DNA[r.subject_id]||[]).push({code:r.marker_code,genotype:r.genotype,
@@ -2117,7 +2113,7 @@ var BREED_RULES=[
  ['min_dam_age_months','Youngest age a {f} can be mated','months'],
  ['max_litters_per_dam','Most {g}s per {f}','{g}s'],
  ['min_months_between_litters','Shortest time between {g}s','months']];
-/* settings kept in the same rule list (one rule list, the owner 9 Nov), not breeding checks: not in the "3 rules not set" count */
+/* settings kept in the same rule list (one rule list, the owner 9 Nov), not breeding checks */
 var SETTING_RULES=[['compliance.look_back_days','Days Compliance looks back','days'],['compliance.due_soon_days','Days ahead that count as due soon','days'],
  ['staffing.adults_per_full_time','Adults per full-time carer','adults'],['staffing.adults_per_part_time','Adults per part-time carer','adults'],
  ['dog.adult_from_months','Age that counts as an adult','months'],
@@ -2126,7 +2122,7 @@ var SETTING_RULES=[['compliance.look_back_days','Days Compliance looks back','da
 /* RULES BY TOPIC (the owner 17 Nov 2026, option A): one foldable card per topic instead of one long list. The topic comes from
    the start of the rule's name, so a new rule joins its group with no code change; anything unmatched goes in "Other".
    Each row: rule, value, from. Source and versions sit behind the (i). Search and "Not set only" filter the rows. */
-var RULE_GROUPS=[['breeding','Breeding',/^(min_dam_age_months|max_litters_per_dam|min_months_between_litters|gestation\.|litters\.)/],
+var RULE_GROUPS=[['breeding','{B} and {g}s',/^(min_dam_age_months|max_litters_per_dam|min_months_between_litters|gestation\.|litters\.)/],
  ['space','Space and rooms',/^(space\.|size_from_kg\.|size_colour\.|size_override\.|room\.|move_check\.|move\.)/],
  ['staffing','Staffing',/^staffing\./],['dogs','Adults',/^dog\./],['temps','Temperatures',/^temp_round\./],
  ['jobs','Jobs and checks',/^(job\.|items\.|compliance\.)/],['records','Records and files',/^(link_kind\.|file\.)/],['other','Other',/./]];
@@ -2148,7 +2144,7 @@ function ruleLabel(k){ var kn=BREED_RULES.concat(SETTING_RULES).filter(function(
  if(m) return {label:(m[2]==='adult'?m[4]+' '+m[3]+(m[4]==='1'?' adult':' adults'):'With young, '+m[3])+', '+m[1]+' access',unit:'m\u00b2 needed'};
  return {label:k.replace(/_/g,' ').split('.').join(' \u00b7 '),unit:''}; }
 function compRulesHtml(today){
- var keys={}; BREED_RULES.concat(SETTING_RULES).forEach(function(b){ keys[b[0]]=1; });
+ var keys={}; BREED_RULES.concat(SETTING_RULES).forEach(function(b){ if(!RULE_GROUPS[0][2].test(b[0])) keys[b[0]]=1; });   /* a breeding rule is listed once set */
  (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ var k=String(r.rule_key||'').trim(); if(k) keys[k]=1; });
  var GROUPS=ruleGroups(today);
  var by={}; Object.keys(keys).sort().forEach(function(k){ var g=GROUPS.filter(function(x){ return x[2].test(k); })[0]; (by[g[0]]=by[g[0]]||[]).push(k); });
@@ -2161,8 +2157,8 @@ function compRulesHtml(today){
    var info=c?[(c.source&&hideSource(c.source))?'Source: '+hideSource(c.source):'',all.length>1?'Versions: '+all.map(function(r){ return r.value+' from '+dmy(r.effective_from); }).join(' \u2192 '):''].filter(Boolean):[];
    return '<tr data-rule="'+esc(k)+'" data-unset="'+(c?'0':'1')+'"><td><b>'+esc(L.label)+'</b>'+(info.length?' <ul class="notes">'+info.map(function(t){ return '<li>'+esc(t)+'</li>'; }).join('')+'</ul>':'')+'</td>'
     +'<td>'+(c?'<b>'+esc(c.value)+'</b> '+esc(L.unit):'<span class="pill w">not set</span>')+'</td><td>'+(c?esc(dmy(c.effective_from)):'\u2014')+'</td></tr>'; }).join('');
-  body+='<details class="rgroup" data-rule-group="'+g[0]+'"'+(unset?' open':'')+'><summary><h4>'+esc(g[1])+cntPill(ks.length)+(unset?' <span class="pill w">'+unset+' not set</span>':'')+'</h4></summary>'
-   +'<div class="scroll" tabindex="0" role="group" aria-label="'+esc(g[1])+' rules"><table><thead><tr><th>rule</th><th>in force today</th><th>from</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>'; });
+  body+='<details class="rgroup" data-rule-group="'+g[0]+'"'+(unset?' open':'')+'><summary><h4>'+esc(spT(g[1]))+cntPill(ks.length)+(unset?' <span class="pill w">'+unset+' not set</span>':'')+'</h4></summary>'
+   +'<div class="scroll" tabindex="0" role="group" aria-label="'+esc(spT(g[1]))+' rules"><table><thead><tr><th>rule</th><th>in force today</th><th>from</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>'; });
  return compFold('compRules','rules','Your rules',body+((T['BLD-breeding_rule.csv']||[]).length?'':'<p class="mut" data-rules-empty>No rules saved yet. <a class="cb" href="#/compliance" data-change-window="">Add a rule</a></p>'));
 }
 document.addEventListener('input',function(e){ var box=e.target.closest&&e.target.closest('[data-rules-find]'); if(!box) return;
@@ -2248,7 +2244,6 @@ function litterCountBreaches(){
  Object.keys(by).forEach(function(d){ by[d].forEach(function(l,i){ var r=breedRule('max_litters_per_dam',litDob(l)); if(r&&i+1>+r.value) out.push({dam:d,litter:l,n:i+1,max:+r.value,rule:r}); }); });
  return out;
 }
-function breedRulesMissing(){ return BREED_RULES.filter(function(b){ return !breedRuleRows(b[0]).length; }); }
 function checks(){
  var c=counts(), out=[];
  var man=CD.manifest||[], mism=[], rc=LOAD.rowCounts;
@@ -2281,28 +2276,23 @@ function checks(){
    msg:sw.length? sw.length+' reading'+(sw.length===1?' has':'s have')+' max lower than min (typed the wrong way round?): '
      +sw.slice(0,5).map(function(x){ return x.area.replace(/^area-/,'')+' '+dmy(x.date)+' '+x.min+'\u2013'+x.max; }).join(', ')+(sw.length>5?' \u2026':'')
      :'every saved reading has max at or above min'});
- var unset=breedRulesMissing().map(function(b){ return spT(b[1]).toLowerCase(); });
+ /* the three rule checks are built only when their rule is set (no rule = not run, and not shown) */
  var lg=litterGaps();
- out.push({k:'litter gap',ok:!lg.length,skip:!breedRuleRows('min_months_between_litters').length,
-   msg:!breedRuleRows('min_months_between_litters').length?'not checked: set the shortest time between litters on Compliance'
-     :lg.length? lg.length+' litter'+(lg.length===1?' is':'s are')+' closer to the same dam’s last one than your rule allows (check the date or a duplicate): '
+ if(breedRuleRows('min_months_between_litters').length) out.push({k:'litter gap',ok:!lg.length,
+   msg:lg.length? lg.length+spT(' {g}')+(lg.length===1?' is':'s are')+spT(' closer to the same {f}’s last one than your rule allows (check the date or a duplicate): ')
      +lg.slice(0,5).map(function(x){ return (nameOf(x.dam)||x.dam)+' '+dmy(litDob(x.prev))+' → '+dmy(litDob(x.next))+(x.days===0?' (same day)':' ('+x.days+' days, rule '+x.months+' months)'); }).join(', ')+(lg.length>5?' …':'')
-     :'every dam’s litters meet your rule on time between litters'});
+     :spT('every {f}’s {g}s meet your rule on time between {g}s')});
  var da=damAgeBreaches();
- out.push({k:'dam age',ok:!da.length,skip:!breedRuleRows('min_dam_age_months').length,
-   msg:(!breedRuleRows('min_dam_age_months').length?spT('not checked: set the youngest age a {f} can be mated on Compliance')
-     :da.length? da.length+' mating'+(da.length===1?' was':'s were')+' younger than your rule allows: '
+ if(breedRuleRows('min_dam_age_months').length) out.push({k:'dam age',ok:!da.length,
+   msg:(da.length? da.length+' mating'+(da.length===1?' was':'s were')+' younger than your rule allows: '
      +da.slice(0,5).map(function(x){ return (nameOf(x.dam)||x.dam)+' mated '+dmy(x.on)+(x.est?' (estimated)':'')+', born '+dmy(x.dob)+' (rule '+x.months+' months)'; }).join(', ')+(da.length>5?' …':'')
      :'every mating meets your rule on the youngest age')
-   +(breedRuleRows('min_dam_age_months').length&&da.unest?' · '+da.unest+' litter'+(da.unest===1?'':'s')+' with no mating row not checked: days from mating to due date not set':'')});
+   +(da.unest?' · '+da.unest+spT(' {g}')+(da.unest===1?'':'s')+' with no mating row not checked: days from mating to due date not set':'')});
  var lc=litterCountBreaches();
- out.push({k:'litter count',ok:!lc.length,skip:!breedRuleRows('max_litters_per_dam').length,
-   msg:!breedRuleRows('max_litters_per_dam').length?spT('not checked: set the most {g}s per {f} on Compliance')
-     :lc.length? spT(lc.length+' {g}'+(lc.length===1?' takes a {f}':'s take {f}s')+' past your most {g}s: ')
-     +lc.slice(0,5).map(function(x){ return (nameOf(x.dam)||x.dam)+' litter '+x.n+' of '+x.max+' allowed ('+dmy(litDob(x.litter))+')'; }).join(', ')+(lc.length>5?' …':'')
+ if(breedRuleRows('max_litters_per_dam').length) out.push({k:'litter count',ok:!lc.length,
+   msg:lc.length? spT(lc.length+' {g}'+(lc.length===1?' takes a {f}':'s take {f}s')+' past your most {g}s: ')
+     +lc.slice(0,5).map(function(x){ return (nameOf(x.dam)||x.dam)+spT(' {g} ')+x.n+' of '+x.max+' allowed ('+dmy(litDob(x.litter))+')'; }).join(', ')+(lc.length>5?' …':'')
      :spT('no {f} is over your most {g}s')});
- out.push({k:'breeding rules',ok:!unset.length,
-   msg:unset.length? unset.length+' of 3 not set yet: '+unset.join(', ')+'. Set them on Compliance.':'All 3 set.'});
 
  var rl=roomAudit(todayISO());
  out.push({k:'room limits',ok:!rl.over.length&&!rl.unknown.length,rooms:rl.over.concat(rl.unknown).map(function(x){ return {id:x.areaId,label:x.label}; }),   /* each room named opens the room */
@@ -2339,8 +2329,7 @@ function strip(){
 
 
 /* ---------- Live feed: the Bloodline home screens, built only from what this page already reads. ---------- */
-var BREED_CHECKS={'litter gap':1,'dam age':1,'litter count':1,'breeding rules':1};
-var CHECKNAME={'time zone':'Time zone','room temps':'Room temperatures','litter gap':'Time between litters','dam age':'Age at mating','litter count':'Most litters','breeding rules':'Breeding rules','tables':'Tables read','law vs yours':'Licence counts','date of birth':'Date of birth','microchip':'Microchip',
+var CHECKNAME={'time zone':'Time zone','room temps':'Room temperatures','litter gap':'Time between {g}s','dam age':'Age at mating','litter count':'Most {g}s','tables':'Tables read','law vs yours':'Licence counts','date of birth':'Date of birth','microchip':'Microchip',
  'placed in an area':'Placed in a cabin','joins':'Links between records','dates':'Date formats','rule changes':'Rule history','saving off':'Saving'};
 function capFirst(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(1); }
 function dmyShort(iso){ return BLDDates.long(iso||''); }
@@ -2514,7 +2503,7 @@ function needsToday(){
  var out=[];
  /* foundation: check (a data check that fails) */
  checks().forEach(function(x){ if(x.ok||x.k==='saving off') return;
-  out.push({title:(CHECKNAME[x.k]||capFirst(x.k))+' needs a look',sub:x.msg,go:x.list?'today':'compliance/'+ckId(x.k),list:x.list||'',tone:'',kind:'check'}); });
+  out.push({title:capFirst(spT(CHECKNAME[x.k]||x.k))+' needs a look',sub:x.msg,go:x.list?'today':'compliance/'+ckId(x.k),list:x.list||'',tone:'',kind:'check'}); });
  /* kit: animal (a pregnancy getting close to its whelping window, from the mating rows) */
  inWhelp(date).forEach(function(x){
   if(x.unknown){ out.push({title:x.dog.name+': mating date not recorded',sub:'No due date can be worked out',go:'today',tone:'',kind:'kit'}); return; }
@@ -2720,8 +2709,8 @@ function okFold(rows,n,others){ if(!n) return '';
 var ckRow=function(x){
    /* skip: a rule check with no rule set is not run, so it shows a grey dash, never a green tick (17 Nov 2026) */
    return '<div id="'+ckId(x.k)+'" class="mrow ckrow'+(x.wait?' wait':x.skip?' notrun':x.ok?' ok':' bad')+'"'+(x.list?' data-open-row':'')+'><span class="mk'+(x.skip?' notrun':x.ok?'':' bad')+'" aria-hidden="true">'+(x.wait?'\u2026':x.skip?'\u2013':x.ok?'✓':'✗')+'</span>'
-    +'<span class="t">'+esc(CHECKNAME[x.k]||capFirst(x.k))+'<span class="sr">'+(x.wait?' checking':x.skip?' not checked':x.ok?' passes':' fails')+'</span><small>'+esc(x.msg)+'</small>'+(x.fix&&!x.ok?'<small class="help">'+esc(x.fix)+'</small>':'')+(x.rooms&&x.rooms.length&&!x.ok?'<small class="help" data-ck-rooms>Open: '+x.rooms.slice(0,5).map(function(r){ return roomLink(r.id,r.label); }).join(', ')+'</small>':'')+'</span>'
-    +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show them: '+esc(CHECKNAME[x.k]||x.k)+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; };
+    +'<span class="t">'+esc(capFirst(spT(CHECKNAME[x.k]||x.k)))+'<span class="sr">'+(x.wait?' checking':x.skip?' not checked':x.ok?' passes':' fails')+'</span><small>'+esc(x.msg)+'</small>'+(x.fix&&!x.ok?'<small class="help">'+esc(x.fix)+'</small>':'')+(x.rooms&&x.rooms.length&&!x.ok?'<small class="help" data-ck-rooms>Open: '+x.rooms.slice(0,5).map(function(r){ return roomLink(r.id,r.label); }).join(', ')+'</small>':'')+'</span>'
+    +(x.list?'<button type="button" class="btn ci house-open" data-list="'+x.list+'" aria-label="Show them: '+esc(spT(CHECKNAME[x.k]||x.k))+'" title="'+esc(x.msg)+'">Show</button>':'')+'</div>'; };
 function checksCard(){
  var all0=checks(), bad=all0.filter(function(x){return !x.ok;}).length;
  var good=all0.filter(function(x){ return x.ok&&!x.wait&&!x.skip; }), all=all0.filter(function(x){ return good.indexOf(x)<0; });
@@ -3930,18 +3919,38 @@ function photoShow(img,url,id){ if(!img||!url) return; img.src=url; if(id) img.s
 function loadGalleryThumb(img){
  var id=img&&(img.getAttribute('data-gal-id')||img.getAttribute('data-photo-id')); if(!id) return;
  img.setAttribute('loading','lazy'); img.setAttribute('data-photo-id',id);
+ if(!img.onerror) img.onerror=function(){ thumbFail(img); };
  var mem=PHOTO_MEM[id]; if(mem&&mem.thumb){ photoShow(img,mem.thumb,id); return; }
  photoCacheGet('thumb',id).then(function(blob){
   if(!img.isConnected) return;
   if(blob){ photoShow(img,photoMemUrl(id,'thumb',blob),id); return; }
-  var saved=photoUrlsGet()[id], link=(mem&&mem.thumbLink)||(saved&&saved.thumb)||'';
+  var saved=photoUrlsGet()[id], link=(mem&&mem.thumbLink)||(saved&&Date.now()-(saved.at||0)<36e5&&saved.thumb)||'';
   if(link){ fetchThumb(img,id,link); return; }
   if(!TOKEN){ pawDogPhoto(img); return; }
-  gget(DRIVE+'/'+encodeURIComponent(id)+'?fields=thumbnailLink&supportsAllDrives=true').then(function(meta){
-   var raw=meta&&meta.thumbnailLink, sized=thumbSize(raw);
-   if(sized&&/^https:\/\//i.test(sized)){ photoRememberLink(id,sized); fetchThumb(img,id,sized); }
-  }).catch(function(){});
+  img.setAttribute('data-gt','fresh'); thumbFresh(img,id);
  });
+}
+/* gallery thumbs (8 Dec 2026): a saved Drive link counts 1 hour; on error, one fresh link, then the picture (2 at a time, in view), then the paw */
+function thumbFresh(img,id){
+ gget(DRIVE+'/'+encodeURIComponent(id)+'?fields=thumbnailLink&supportsAllDrives=true').then(function(m){
+  var l=thumbSize(m&&m.thumbnailLink);
+  if(l&&/^https:\/\//i.test(l)){ photoRememberLink(id,l); fetchThumb(img,id,l); } else thumbFail(img);
+ }).catch(function(){ thumbFail(img); });
+}
+function thumbFail(img){
+ var id=img.getAttribute('data-photo-id'), step=img.getAttribute('data-gt'), o=photoUrlsGet(), s=PHOTO_MEM[id];
+ if(o[id]){ delete o[id]; photoUrlsSet(o); } if(s){ delete s.thumb; delete s.thumbLink; }
+ if(!TOKEN||step==='bytes'){ pawDogPhoto(img); return; }
+ if(!step){ img.setAttribute('data-gt','fresh'); thumbFresh(img,id); return; }
+ img.setAttribute('data-gt','bytes'); img.removeAttribute('src');
+ (GT_SEE=GT_SEE||new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ GT_SEE.unobserve(e.target); GT_Q.push(e.target); gtNext(); } }); })).observe(img);
+}
+var GT_Q=[], GT_RUN=0, GT_SEE=null;
+function gtNext(){
+ if(GT_RUN>=2||!GT_Q.length) return;
+ var img=GT_Q.shift(), id=img.getAttribute('data-photo-id'); if(!img.isConnected){ gtNext(); return; }
+ GT_RUN++;
+ photoFull(id).then(function(u){ if(u) photoShow(img,u,id); else pawDogPhoto(img); }).catch(function(){ pawDogPhoto(img); }).then(function(){ GT_RUN--; gtNext(); });
 }
 function fetchThumb(img,id,link){
  if(PHOTO_MEM[id]&&PHOTO_MEM[id].thumb){ photoShow(img,PHOTO_MEM[id].thumb,id); return; }
@@ -4051,7 +4060,7 @@ function cardPhotoId(d,ph){
    as before. Sorting never changes; only the label is hidden. */
 var PHOTO_DATES_ME='photos.show_dates.owner', PHOTO_DATES_ALL='photos.show_dates';
 function photoDatesOn(iso){ var r=breedRule(PHOTO_DATES_ME,iso)||breedRule(PHOTO_DATES_ALL,iso); return !r||String(r.value)!=='0'; }
-/* The Photos list itself is staff/lib/gallery.js (BLDGallery), shared with Breed Better; this is the hub's adapter */
+/* The Photos list itself is staff/lib/gallery.js (BLDGallery), shared with BB; this is the hub's adapter */
 function galA(dates){ return {esc:esc,photoId:dogPhotoId,dateText:dmyShort,fileName:fileShown,msgHtml:saveHtml,dates:dates}; }
 function galleryItem(f,mainId,dates,ended,lite){ return BLDGallery.item(f,mainId,dates,ended,lite,galA(dates)); }
 /* a file's name as shown: no machine tag, no ending (the owner 4 Dec 2026); the Drive file is never renamed */
@@ -4169,7 +4178,7 @@ async function pgSave(gid,box){
 /* 1 Dec 2026 (the owner: a dog with a main photo and no gallery had no Photos section, so neither the main photo nor the
    place to add more could be found): on a dog card the main photo is listed in Photos too, marked Main. */
 function galWithMain(ph){ return BLDGallery.withMain(ph); }
-/* keep: the gallery stays with no photos, so Take and Choose are there (Breed Better's animal view) */
+/* keep: the gallery stays with no photos, so Take and Choose are there (BB's animal view) */
 function galleryHtml(d,ph,table,open,keep){
  var tb=galTable(table), dates=photoDatesOn(todayISO());
  return BLDGallery.html({id:d.id,table:tb},ph,galA(dates),{dog:galIsDog(tb),open:open,keep:keep,msg:GAL_MSG[galKey(d.id,tb)]||''});
@@ -4488,7 +4497,7 @@ function galleryRetile(li,f,mainId,dates,ended,lite){
  else if(fresh) loadGalleryThumb(fresh);
  li.replaceWith(neu); return neu;
 }
-/* the Breed Better animal header shows the same main photo: changed in place after Make main, Remove or a first photo */
+/* the BB animal header shows the same main photo: changed in place after Make main, Remove or a first photo */
 function bbHeadPhotoSync(dog,ph){
  var h=document.querySelector('.bb-dhead[data-bb-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"]'), box=h&&h.querySelector('.bb-dpic'); if(!box) return;
  var id=cardPhotoId(CD._byId[dog]||{id:dog},ph), img=box.querySelector('img.dogphoto');
@@ -5677,13 +5686,10 @@ function markSeen(areaId, sid, state){
  if(presenceSessionOn(pt,date)) presentNote(date,areaId,sid,now,fixing&&already?already.id:'',m);
  else presenceSave(areaId,sid,now,date,pt,m,fixing&&already?already.id:'');
 }
-/* PRESENT ONCE A DAY (the owner 28 Nov 2026: "all dogs present, once a day, is sufficient"). Every Present tap used to send
-   the room's whole list again (8 taps = 8 rows, about 25 s each, in the same line as the temperatures). Now a tap is noted
-   on this phone only, and ONE row for the whole site goes for the day: 2 minutes after the last tap, when the round page
-   is left, when the phone locks or the page is hidden, or when the page opens again with taps still noted. The row lists
-   every dog seen, with not here as exceptions, and no room. Dogs already sent today are not written again; a dog first
-   seen later that day goes in one more row. Correct writes one row that corrects today's row. Nothing is lost: the
-   noted taps stay on the phone until they are handed to the save outbox, which keeps them until saved. */
+/* PRESENT ONCE A DAY (the owner 28 Nov 2026): a Present is noted on this device, and ONE row for the whole site goes for the day
+   (2 minutes after the last, when the round page is left or hidden, or when the page opens with notes still kept). It lists
+   every one seen, not here as exceptions; one seen later goes in one more row; Correct corrects today's row. Notes stay on
+   the device until handed to the save outbox. */
 var PRESENT_IDLE_MS=120000, presentTimer=null;
 function presentKey(date){ return 'cdhub.present.'+date; }
 function presentGet(date){ var d=null; try{ d=JSON.parse(localStorage.getItem(presentKey(date))||'null'); }catch(e){ d=null; }
@@ -6764,14 +6770,10 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'no connection. Try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
-/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026: the owner's round showed "Could not reach the save script" for most rooms, yet the
-   script ran every save that reached it without an error. The others waited their turn behind 13-99 s saves and were
-   dropped by the phone when it slept or the signal blinked, and nothing was kept). Every save is kept on this phone
-   (cdhub.outbox) the moment it is pressed and leaves only when the script answers. With no answer it is sent again by
-   itself with the SAME request id (the script remembers ids for 6 hours, so it never saves twice): soon after the page
-   opens, every minute while anything waits, when the signal returns or the page is shown again, and on Send now.
-   After 5 hours an entry is no longer sent by itself: the person checks the records, then sends or removes it.
-   A refusal (a check failed) leaves the box and is listed as Not saved. The code and Google token are never kept. */
+/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
+   only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
+   soon after opening, every minute while anything waits, when the signal returns or the page is shown, and on Send now.
+   After 5 hours it is no longer sent by itself. A refusal leaves the box as Not saved. Code and token are never kept. */
 var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3600000,
     HUB_RETRY={NETWORK:1,UNREACHABLE:1,BAD_ANSWER:1,TIMEOUT:1,BUSY:1,CHANGED_DURING_WRITE:1,LOG_FAILED:1,SAVE_OFF:1,TABLE_OFF:1,NOT_CONFIGURED:1,NOT_SET_UP:1,GOOGLE_UNREACHABLE:1,FOLDER_UNREACHABLE:1,NO_CODE:1},   /* 'not this time': kept and tried again; any other answered error is a refusal */
     HUB_KEPT_MSG='Not sent yet, will retry. Kept on this phone: do not type it again.', hubInFlight={}, hubTimer=null, hubFlushing=null,
@@ -8231,14 +8233,10 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days, best to worst: in range, Room empty (flagged, never counted),
-   out of range, missing. Missing = BLDThermometer.missingOn: a thermometer is only flagged on days its need rows cover.
-   N is a user row (no assumed timings): BLD-breeding_rule compliance.look_back_days, the version in force today. No row =
-   not set: the look-back is not run and the page says so (the owner 12 Nov: no quiet defaults).
-   A reading with a thermometer_id is its own line (a room may have more than one named thermometer).
-   Linked rooms (BLD-area_link, the owner 12 Nov 2026 "I need the temps to show continously so they are links"): a reading in an
-   old room inside a link's dates also counts for the new room (BLDAreaLink.expand). The room's own reading wins; two linked
-   readings in one slot are never averaged: the lowest MIN and highest MAX are kept, and the line says which rooms. */
+/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
+   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
+   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
+   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
@@ -8809,12 +8807,12 @@ function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.
 }
 window.addEventListener('afterprint',function(){ document.body.classList.remove('ckr-printing'); document.body.classList.remove('yp-printing'); });
 function pageCompliance(){
- var today=todayISO(), lg=litterGaps(), da=damAgeBreaches(), lc=litterCountBreaches(), unset=breedRulesMissing();
+ var today=todayISO(), lg=litterGaps(), da=damAgeBreaches(), lc=litterCountBreaches();
  var probs=[];
- lg.forEach(function(x){ probs.push({who:x.dam,t:'Litters too close: '+(x.days===0?'same day':x.days+' days apart'),s:litName(x.prev)+' ('+dmy(litDob(x.prev))+') → '+litName(x.next)+' ('+dmy(litDob(x.next))+'). Your rule: '+x.months+' months.'}); });
- da.forEach(function(x){ probs.push({who:x.dam,t:'Mated too young',s:'Mated '+dmy(x.on)+(x.est?' (estimated from the litter, no mating row)':'')+', born '+dmy(x.dob)+'. Your rule: '+x.months+' months.'}); });
- lc.forEach(function(x){ probs.push({who:x.dam,t:'Too many litters',s:'Litter '+x.n+' ('+litName(x.litter)+', '+dmy(litDob(x.litter))+'). Your rule: '+x.max+'.'}); });
- var h='<h2>Compliance</h2><p class="sub help">Data checks, breeding rules and room limits.</p>';
+ lg.forEach(function(x){ probs.push({who:x.dam,t:capFirst(spT('{g}s too close: '))+(x.days===0?'same day':x.days+' days apart'),s:litName(x.prev)+' ('+dmy(litDob(x.prev))+') → '+litName(x.next)+' ('+dmy(litDob(x.next))+'). Your rule: '+x.months+' months.'}); });
+ da.forEach(function(x){ probs.push({who:x.dam,t:'Mated too young',s:'Mated '+dmy(x.on)+(x.est?spT(' (estimated from the {g}, no mating row)'):'')+', born '+dmy(x.dob)+'. Your rule: '+x.months+' months.'}); });
+ lc.forEach(function(x){ probs.push({who:x.dam,t:spT('Too many {g}s'),s:capFirst(spT('{g} '))+x.n+' ('+litName(x.litter)+', '+dmy(litDob(x.litter))+'). Your rule: '+x.max+'.'}); });
+ var h='<h2>Compliance</h2><p class="sub help">Data checks, your rules and room limits.</p>';
  h+=jobCalHtml();
  var asAt=/^\d{4}-\d{2}-\d{2}$/.test(COMP.asAt)&&COMP.asAt<=today?COMP.asAt:today, past=asAt!==today;
  h+='<div class="frow" id="asAtRow"><label for="compAsAt">What was true on</label> <input id="compAsAt" type="date" max="'+today+'" value="'+asAt+'">'
@@ -8823,10 +8821,9 @@ function pageCompliance(){
  h+=compUrgentHtml(today)+compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt);
  h+=checksCard();
  var pb='';
- if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+' litter'+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
- if(unset.length) pb+='<p><button type="button" class="pill w" data-goto="#compRules" aria-label="'+unset.length+' of 3 rules not set, go to Your rules">'+unset.length+' of 3 rules not set</button> '+esc(unset.map(function(b){return spT(b[1]).toLowerCase();}).join(', '))+'. Those checks are not run until you set them.</p>';
+ if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+spT(' {g}')+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
  pb+=probs.length?'<ul class="notes" data-calm="off">'+probs.map(function(p){ return '<li><b><a href="#/dogs/'+esc(p.who)+'" data-dog-link>'+esc(nameOf(p.who)||p.who)+'</a></b> — '+esc(p.t)+'<br><span class="mut">'+esc(p.s)+'</span></li>'; }).join('')+'</ul>'
-   :(unset.length<3?'<p class="mut">Nothing breaks the rules you have set.</p>':'');
+   :(BREED_RULES.some(function(b){ return breedRuleRows(b[0]).length; })?'<p class="mut">Nothing breaks the rules you have set.</p>':'');
  h+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
  var rl=roomAudit(today), cl=closedAudit(today), clBad=cl.filter(function(x){ return x.dogs; });
  h+=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
@@ -9239,18 +9236,18 @@ function bbScoreOn(){
  return on; }
 function bbV(){var u=sinkGet(SINK_URL_KEY);return Object.assign({T:T,today:todayISO(),esc:esc,tableOff:function(k){ return sinkTableOff(k)?sinkOffNote(k):''; },dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },gallery:function(id){ var d=CD._byId&&CD._byId[id]; return d?galleryHtml(d,dogPhotos(d),GAL_DOG,!!GAL_OPEN[galKey(id,GAL_DOG)],true):''; },after:function(){ loadDogPhotos(); recThumbsLoad(); },ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
  canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,refresh:function(){ go(SHOWN,false); }},window.BBHOST);}   /* ownerPage: Inspector links (BB More) */
-/* Breed Better enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
+/* BB enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */
 function bbSaved(j){ if(!(j&&j.ok&&j.result&&j.result.status==='saved')) throw new Error(sinkMsg(j||{})); return j.result; }
-/* Breed Better "Save result" (29 Nov 2026): a check whose evidence is the job log is saved as one check_log row; the page's copy gets it too */
+/* BB "Save result" (29 Nov 2026): a check whose evidence is the job log is saved as one check_log row; the page's copy gets it too */
 function bbSaveCheck(f){
  return sinkPost('check_log',f).then(function(j){ var r=bbSaved(j);
   (T['BLD-check_log.csv']=T['BLD-check_log.csv']||[]).push({id:r.id,check_type_id:f.check_type_id,subject_id:f.subject_id,happened_at:f.happened_at,outcome:f.outcome,note:f.note||'',taken_at:r.at||''}); }); }
-/* Breed Better: one row of the vet's Fit to Breed form (owner only, fit_to_breed on the save script); the page's copy gets it too */
+/* BB: one row of the vet's Fit to Breed form (owner only, fit_to_breed on the save script); the page's copy gets it too */
 function bbSaveFtb(f){
  return sinkPost('fit_to_breed',f).then(function(j){ var r=bbSaved(j);
   (T['BLD-fit_to_breed.csv']=T['BLD-fit_to_breed.csv']||[]).push(Object.assign({id:r.id},f)); }); }
-/* Breed Better certificates (29 Nov 2026): the files linked to one record (role certificate or evidence, link still open),
+/* BB certificates (29 Nov 2026): the files linked to one record (role certificate or evidence, link still open),
    newest first, each with a Drive View address; and the add offer (shared helper staff/lib/evidence-photo.js, photo or PDF). */
 /* The certificates kept with a record (links role certificate or evidence). o {subject, date}: when the record itself has none,
    the latest certificate kept with the same dog's Fit to Breed record (a cty-fit_to_breed check or a fit_to_breed row) dated
@@ -9295,9 +9292,9 @@ function bbSaveScore(f){
  return sinkAct('score_save',f).then(function(j){ var r=bbSaved(j);
   (T['BLD-score_assessment.csv']=T['BLD-score_assessment.csv']||[]).push({id:r.id,subject_id:f.subject_id,scheme_id:f.scheme_id,period:f.period,verdict:f.verdict,
    points_earned:f.points_earned,points_available:f.points_available,status:'saved',calculated_at:r.at||'',replaces_id:r.replaces_id||''}); }); }
-/* Breed Better is the owner's: shown only to someone who can read its score files (staff cannot) */
+/* BB is the owner's: shown only to someone who can read its score files (staff cannot) */
 function bbOn(){return (T['BLD-score_scheme.csv']||[]).length>0;}
-PAGES.breed=function(){return BBHubView.page(bbV());}; SECTIONS.push(['breed','Breed Better']);   /* loads on first open (LAZY.bb) */
+PAGES.breed=function(){return BBHubView.page(bbV());}; SECTIONS.push(['breed',BB_NAME]);   /* loads on first open (LAZY.bb) */
 function enqV(){ return { T:T, token:(typeof TOKEN!=='undefined'?TOKEN:''), sinkPost:sinkPost, redraw:function(){ go((location.hash||'#/enquiries/home').replace('#/',''), false); } }; }
 PAGES.enquiries=function(){ return CDEnquiries.page(enqV()); }; SECTIONS.push(['enquiries','Enquiries']);   /* loads on first open (LAZY.enq) */
 /* Admin is the owner's: shown only to a sign-in that can read the permission rows (admin.js) */
@@ -9716,7 +9713,7 @@ function goBody(id,push){
      roundSave(sel.value,{add:el.dataset.sub},m2); }); }); });
  }
  goPush(id,sub,full,push,prevShown,leaveY);
- /* a record page: back to where you came from, or a way to its list when opened cold. Breed Better draws its own. */
+ /* a record page: back to where you came from, or a way to its list when opened cold. BB draws its own. */
  if(sub&&id!=='breed'&&!medGo) main.insertAdjacentHTML('afterbegin','<p class="hbackrow">'+HubNav.back.button({hash:'#/'+id,label:label(id)})+'</p>');
  Array.prototype.forEach.call(document.querySelectorAll('[data-find-in]'),function(b){ findApply(b.getAttribute('data-find-in')); });
  if(window.DashKit&&DashKit.fold&&DashKit.fold.run) DashKit.fold.run();
@@ -9737,7 +9734,7 @@ function goPush(id,sub,full,push,prevShown,leaveY){
   HubNav.back.push('#/'+at,{label:pb&&PAGES[pb]?((HubNav.VIEWS[pb]||{}).label||label(pb)):'',y:leaveY,state:{id:at}});
  }
 }
-/* Add photo on the Breed Better dog page (4 Dec 2026): opens that dog's card with its photo menu (Take / Upload) open. */
+/* Add photo on the BB dog page (4 Dec 2026): opens that dog's card with its photo menu (Take / Upload) open. */
 var DOGPHOTO='';
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-go]'); if(b){ DOGPHOTO=b.getAttribute('data-bb-photo')||''; go(b.dataset.go); focusView(); } });
 document.addEventListener('click',function(e){

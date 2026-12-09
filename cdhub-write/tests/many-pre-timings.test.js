@@ -18,10 +18,10 @@ function counted() {
   env.ctx.PropertiesService.getScriptProperties = function () { const p = gp(); const g = p.getProperty; p.getProperty = function () { c.props++; return g.apply(this, arguments); }; return p; };
   return { env, c };
 }
-// counted on main before this change (1.5.44, then 1.5.45: a room reading's one Drive search before the lock, the same on
+// counted on main before this change (1.5.44; 1.5.45: a room reading's one Drive search before the lock; 1.5.49: one settings call per save; the same on
 // both sides of this change) with these two lists; this change must not move them
-const BASE = [{ drive: 10, sheets: 0, props: 29, get: 8, put: 19, remove: 7, getAll: 4, putAll: 0 },
-  { drive: 15, sheets: 0, props: 51, get: 13, put: 22, remove: 8, getAll: 8, putAll: 1 }];
+const BASE = [{ drive: 10, sheets: 0, props: 17, get: 8, put: 19, remove: 7, getAll: 4, putAll: 0 },
+  { drive: 15, sheets: 0, props: 27, get: 13, put: 22, remove: 8, getAll: 8, putAll: 1 }];
 const post = (env, b) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(b) } }).getContent());
 const list = (env, tag, areas) => ({ v: 1, request_id: 'r-batch-' + tag, code: env.codes.staff, action: 'add_many', items:
   areas.map((a, i) => ({ request_id: 'r-item-' + tag + i, table: 'area_reading', fields: { area_id: a, min_c: '18.0', max_c: '21.0' } })) });

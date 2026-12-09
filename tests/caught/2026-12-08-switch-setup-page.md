@@ -1,0 +1,1 @@
+| 8 Dec 2026 | A feature that was not ready could only be refused on the owner page, with no way to set it up there (a dead end) | "a feature that is not ready gets a Set up button; Set up makes its lists, then the feature turns on" (tests/mocked/owner-switches-page.spec.js) |

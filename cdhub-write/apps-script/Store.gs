@@ -985,8 +985,9 @@ function store_deleteRow_(title, expectedHeader, index, read) {
  * Create a header-only table. Used ONLY by adminCreateEmptyTables (from the editor).
  * A new table is a Google Sheet with the ".csv" name, every cell plain text, like the rest of BLD-app-tables.
  */
-function store_createEmpty_(title, header) {
-  if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'Not on the allow-list.');
+// `allowed` (Set up, 1.5.50): the files the code names for one switch, which may be made before that switch is on
+function store_createEmpty_(title, header, allowed) {
+  if ((allowed || allowedFiles_()).indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'Not on the allow-list.');
   if (store_findOne_(title)) throw err_('ALREADY_EXISTS', title + ' already exists. Nothing was changed.');
   var ss = SpreadsheetApp.create(title, 100, header.length), sh = ss.getSheets()[0];
   sh.setName(title.replace(/\.csv$/, ''));

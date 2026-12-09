@@ -266,6 +266,7 @@ test('no form address in the seed: no link and no "form not on hub yet" noise', 
 
 test('each SOP is a card with its colour as a 3px full-height line; the search box has no square focus ring', async ({ page }) => {
   await openSops(page);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');   // the later reads redraw the SOP list: read the card after them (it read empty 4 in 9)
   const card = page.locator('#soprows [data-sop="Care Rounds"]');
   await expect(card.locator('.t')).toHaveText('Daily: Care Rounds');
   const look = await card.evaluate((e) => { const s = getComputedStyle(e), b = getComputedStyle(e, '::before'); return { left: s.borderLeftWidth, bar: b.borderLeftWidth, same: b.borderLeftColor !== s.borderTopColor, radius: parseFloat(s.borderTopLeftRadius) > 0 }; });

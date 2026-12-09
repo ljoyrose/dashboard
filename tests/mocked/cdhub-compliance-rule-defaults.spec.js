@@ -98,7 +98,7 @@ test.describe('CD Hub: Compliance links and findings', () => {
     await tab(page, 'compliance');
     const p = page.locator('#compProblems ul.notes li');
     await expect(p).toContainText('Mated too young');
-    await expect(p).toContainText('estimated from the litter');
+    await expect(p).toContainText('estimated from the birth group');   // no species words: the neutral word
     await expect(p.locator('a[data-dog-link]')).toBeVisible();
   });
 });
