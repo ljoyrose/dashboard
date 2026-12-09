@@ -72,13 +72,14 @@ asOwner.describe('CD Hub Admin: owner', () => {
       var path = location.pathname, i = path.indexOf('/cdhub/');
       return location.origin + (i >= 0 ? path.slice(0, i) : '') + '/cdhub/staff/';
     });
-    await expect(page.locator('#adm-phone')).toContainText(new URL(page.url()).host);
-    await expect(page.locator('#adm-phone')).not.toContainText('github.io');
+    await expect(page.locator('#adm-phone')).toContainText('ljoyrose.github.io');
+    await expect(page.locator('#adm-phone')).not.toContainText('pages.dev');
     await page.locator('[data-adm-qr]').click();
     await expect(page.locator('.adm-qr svg')).toBeVisible();
     const held = await page.evaluate(() => { const b = BLDQr.svg; let t = ''; BLDQr.svg = (x, l) => { t = x; return b(x, l); }; go('admin', false); return new Promise((r) => setTimeout(() => r(t), 300)); });
-    expect(held.indexOf(staff + '#setup=')).toBe(0);
-    expect(held).not.toContain('github.io');
+    expect(held.indexOf('https://ljoyrose.github.io/dashboard/cdhub/staff/#setup=')).toBe(0);
+    expect(held).not.toContain('pages.dev');
+    expect(held.indexOf(staff)).toBe(-1);
     expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /code/i.test(k)).map((k) => localStorage.getItem(k)).join(''))).toBe('');
   });
 

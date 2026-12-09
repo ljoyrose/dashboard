@@ -62,7 +62,7 @@
   }
   function foot() {
     var d = new Date(), when = d.getDate() + ' ' + MON[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear();
-    return '<div class="rp-foot"><span>Printed ' + e(when) + '</span><span>Checked by ______________________ &nbsp; Signed ______________________</span></div>';
+    return '<div class="rp-foot"><span>Printed ' + e(when) + '</span></div>';
   }
 
   /** B: one small calendar per room for the month. */
@@ -70,7 +70,7 @@
     var y = md.y, m = md.m, lead = (new Date(y, m, 1).getDay() + 6) % 7;
     var h = '<section class="rp-page" data-rp="summary" data-month="' + y + '-' + (m < 9 ? '0' : '') + (m + 1) + '">'
       + head('Room temperatures: summary', MON[m] + ' ' + y);
-    if (!md.rooms.length) return h + '<p>No room readings were needed or taken this month.</p>' + foot() + '</section>';
+    if (!md.rooms.length) return '';
     /* The biggest day square that lets every room's calendar fit across and down the sheet (mm). */
     var weeks = Math.ceil((lead + days(y, m).length) / 7), n = md.rooms.length, cols = 1, cell = 0;
     for (var c = 1; c <= Math.min(n, 14); c++) {
@@ -80,8 +80,7 @@
       var sq = Math.min(byW, byH, 12);
       if (sq > cell) { cell = sq; cols = c; }
     }
-    h += '<p class="rp-key"><i class="rk done">✓</i> every reading inside its limit &nbsp; <i class="rk out">!</i> a reading outside its limit &nbsp; <i class="rk">E</i> room empty all day</p>'
-      + '<div class="rp-cals" style="grid-template-columns:repeat(' + cols + ',max-content);--c:' + (Math.floor(cell * 100) / 100) + 'mm">';
+    h += '<div class="rp-cals" style="grid-template-columns:repeat(' + cols + ',max-content);--c:' + (Math.floor(cell * 100) / 100) + 'mm">';
     md.rooms.forEach(function (r) {
       h += '<div class="rp-cal" data-room="' + e(r.aid) + '"><b>' + e(r.name) + '</b><div class="rp-g">'
         + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="rh">' + w + '</span>'; }).join('');
@@ -108,12 +107,11 @@
     var y = md.y, m = md.m, ds = days(y, m);
     var h = '<section class="rp-page" data-rp="table" data-month="' + y + '-' + (m < 9 ? '0' : '') + (m + 1) + '">'
       + head('Room temperatures °C: lowest–highest', MON[m] + ' ' + y);
-    if (!md.rooms.length) return h + '<p>No room readings were needed or taken this month.</p>' + foot() + '</section>';
+    if (!md.rooms.length) return '';
     var colW = (PAGE_W - 30) / ds.length, rowH = (BODY_H - 4) / (md.rooms.length * 2 + 1);
     var fs = Math.max(4.5, Math.min(9, colW * 3.78 / 5.2, rowH * 3.78 / 1.25));   // px: 9 characters across a day, one line high
     var rh = Math.min(6, rowH - 0.1);                                              // rows grow to fill the sheet, up to 6 mm
-    h += '<p class="rp-key">! outside the limit &nbsp; E room empty (no dog) &nbsp; P photo kept with the reading</p>';
-    h += '<table class="rp-t" style="--fs:' + fs.toFixed(2) + 'px;--rh:' + rh.toFixed(2) + 'mm"><thead><tr><th>Room</th><th></th>' + ds.map(function (iso) { return '<th>' + (+iso.slice(8)) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    h += '<table class="rp-t" style="--fs:' + fs.toFixed(2) + 'px;--rh:' + rh.toFixed(2) + 'mm"><thead><tr class="rp-cap"><th colspan="' + (ds.length + 2) + '">Room temperatures ' + e(MON[m] + ' ' + y) + '</th></tr><tr><th>Room</th><th></th>' + ds.map(function (iso) { return '<th>' + (+iso.slice(8)) + '</th>'; }).join('') + '</tr></thead><tbody>';
     md.rooms.forEach(function (r) {
       ['am', 'pm'].forEach(function (slot, i) {
         h += '<tr' + (i ? ' class="pm"' : '') + '>' + (i ? '' : '<th rowspan="2">' + e(r.name) + '</th>') + '<th class="sl">' + slot.toUpperCase() + '</th>'

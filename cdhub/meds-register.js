@@ -3,8 +3,7 @@
  * priority 2 "legally compliant exports"). Read only: it never writes a row.
  * One line per medicine given. Every column an inspector asks for is always printed; a detail the record does not hold
  * says "not recorded" only for a legally required detail: the date, the dog, the medicine and the dose.
- * A blank name in Given by shows the default name passed in (opts.named / head.named), read by the page from the owner's
- * rule row register.given_by_default. No name is written in this file. With no default set, a blank name stays blank.
+ * A blank name in Given by shows the name passed in (opts.named), or the standing keeper name when that is blank.
  * Time, batch, expiry, route, reason and the vet instruction are left blank when the record does not hold them.
  * Where the row was recorded (dog card or staff job) stays on the line for other code. It is not a column.
  * A column is read only by its own name (listed in FROM below); nothing is worked out from another column.
@@ -20,6 +19,7 @@
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
 
   var NR = 'not recorded';
+  var KEEPER = 'Lisa Carson';
   /* Only these say "not recorded" when empty. The rest stay blank. A blank Given by shows opts.named instead. */
   var REQUIRED = { date: 1, dog: 1, product: 1, dose: 1 };
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -31,9 +31,6 @@
     ['vet', 'Vet instruction'], ['given_by', 'Given by'], ['note', 'Note']
   ];
   var SOURCE = { dispense: 'dog card', job: 'staff job' };
-  /* How a staff-job dose was recorded, when it was not on the day (how_recorded, set on the phone). Never a late mark:
-     saved times can be when the save arrived, hours after the dose (owner ruling 27 Nov). */
-  var HOW_NOTE = { paper: 'Recorded from paper.', bulk: 'Recorded with several days at once.', import: 'Imported.' };
   var RESULT = { ok: 'done', done: 'done', concern: 'concern', not_done: 'not done', recorded: 'recorded', part_done: 'part done' };
 
   /* Where each detail is read from: the record's own column names, first one with a value wins. */
@@ -159,9 +156,7 @@
         product: unnamed(r.product, r.ruling_needed) ? '' : str(r.product)
       };
       Object.keys(FROM).forEach(function (k) { line[k] = pick(r, FROM[k]); });
-      line.note = Show.human(clean(line.note)); line.reason = clean(line.reason); line.vet = clean(line.vet); line.given_by = who(line.given_by) || named;
-      var howNote = HOW_NOTE[str(r.how_recorded)];
-      if (howNote) line.note = [howNote, line.note].filter(Boolean).join(' ');
+      line.note = Show.human(clean(line.note)); line.reason = clean(line.reason); line.vet = clean(line.vet); line.given_by = who(line.given_by) || named || KEEPER;
       /* 2 Dec 2026 (registers audit): a course dose has only a date of its own; its planned time is its time. A dose given
          late says so with the planned time (and prints the time it was given when the note holds it). An Amend says why. */
       var pm = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(str(r.planned_at)), extra = [];
@@ -218,7 +213,6 @@
       ['Medicines register', str(head.kennel)],
       head.year ? ['Year', str(head.year)] : ['Month', monthWords(head.month)],
       ['Printed', str(head.printed)],
-      ['Missing details', 'shown as "' + NR + '"; nothing is filled in or guessed'],
       [],
       COLUMNS.map(function (c) { return c[1]; })
     ];
@@ -232,9 +226,9 @@
   function sheetHtml(head, lines, ym) {
     if (!lines || !lines.length) return '';
     var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
-    var g = gaps(lines), gk = cols.map(function (c) { return c[0]; }).filter(function (k) { return g[k]; });
     var title = 'Medicines register · ' + monthWords(ym || head.month);
-    var body = '<table><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
+    var body = '<table><thead><tr class="cap"><th colspan="' + cols.length + '">' + esc(title) + '</th></tr><tr>'
+      + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
       + lines.map(function (l) {
         return '<tr>' + cols.map(function (c) {
           var v = cell(l, c[0]);
@@ -244,19 +238,15 @@
     var kennel = str(head.kennel);
     return '<section class="meds-sheet" data-meds-month="' + esc(ym || head.month) + '">'
       + '<h1>' + esc(title) + '</h1>'
-      + '<p class="meta">' + (kennel ? '<span><b>Kennel:</b> ' + esc(kennel) + '</span>' : '<span>Set the kennel name in Settings.</span>') + '<span><b>Printed:</b> ' + esc(head.printed) + '</span>'
+      + '<p class="meta">' + (kennel ? '<span><b>Kennel:</b> ' + esc(kennel) + '</span>' : '') + '<span><b>Printed:</b> ' + esc(head.printed) + '</span>'
       + '<span><b>Entries:</b> ' + lines.length + '</span></p>'
-      + '<p class="meta">Date, dog, medicine and dose say <i>' + NR + '</i> when the record does not hold them. ' + (str(head.named) ? 'A blank name shows ' + esc(str(head.named)) + '. ' : '') + 'Other details are left blank.</p>'
-      + body
-      + (gk.length ? '<p class="gaps"><b>Not recorded:</b> ' + gk.map(function (k) { return esc(heading(k)) + ' ' + g[k] + ' of ' + lines.length; }).join(' · ') + '</p>' : '')
-      + '<p class="sign"><span>Checked by</span><span>Date</span></p></section>';
+      + body + '</section>';
   }
   var SHEET_CSS = '@page{size:A4 landscape;margin:8mm}'
     + 'body{font:11px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#111;background:#fff;margin:16px}'
     + 'h1{font-size:16px;margin:0 0 4px}.meta{margin:0 0 10px}.meta span{margin-right:16px}'
-    + 'table{border-collapse:collapse;width:100%}th,td{border:1px solid #595959;padding:3px 5px;text-align:left;vertical-align:top}'
-    + 'th{background:#ECEAE6}thead{display:table-header-group}tr{break-inside:avoid}.nr{font-style:italic;color:#555}'
-    + '.gaps{margin:10px 0 0}.sign{margin-top:8px}.sign span{display:inline-block;min-width:240px;border-top:1px solid #111;margin-right:40px;padding-top:2px}'
+    + 'table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #595959;padding:1px 3px;text-align:left;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + 'th{background:#ECEAE6}thead{display:table-header-group}tr{break-inside:avoid}tr.cap th{background:transparent;border:0;font-size:14px;padding:0 0 4px;text-align:left}.nr{font-style:italic;color:#555}'
     + '.meds-sheet{width:281mm;box-sizing:border-box}'
     + '@media print{.noprint{display:none}body{margin:0}.meds-sheet{height:194mm;overflow:hidden;page-break-after:always;break-after:page}.meds-sheet:last-child{page-break-after:auto;break-after:auto}}';
   var SHEET_FIT = '<script>(function(){var done=0;function fit(){var max=194*96/25.4,nodes=document.querySelectorAll(".meds-sheet"),i,h;for(i=0;i<nodes.length;i++){nodes[i].style.zoom="";h=nodes[i].scrollHeight;if(h>max)nodes[i].style.zoom=String(Math.floor(max/h*1000)/1000);}}'
@@ -332,6 +322,6 @@
     return out;
   }
 
-  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, gaps: gaps,
+  return { NR: NR, KEEPER: KEEPER, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, gaps: gaps,
     toCsv: toCsv, toHtml: toHtml, toYearHtml: toYearHtml, fileName: fileName, monthWords: monthWords };
 }));

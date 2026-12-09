@@ -63,6 +63,16 @@ test('a page-host setting does not replace the settings default', async ({ page 
   expect(await page.evaluate(() => window.__qr)).toEqual([staff + '#s/AAAAAAAA']);
 });
 
+test('a Cloudflare host is never the address in a printed QR @regression', async ({ page }) => {
+  await open(page, [
+    { rule_key: 'qr.base_url', value: 'https://dashboard-eyo.pages.dev/cdhub/staff/', from_date: '2026-01-01', source: 'Pretend' }]);
+  await page.getByRole('button', { name: 'Dog cards' }).click();
+  await expect(page.locator('.dcard')).toHaveCount(1);
+  const qr = await page.evaluate(() => window.__qr);
+  expect(qr[0].indexOf('https://ljoyrose.github.io/dashboard/cdhub/staff/#s/')).toBe(0);
+  expect(qr.join(' ')).not.toContain('pages.dev');
+});
+
 test('the owner\'s qr.base_url row in force wins; a future row, an ended row and a bad address do not', async ({ page }) => {
   await open(page, [
     { rule_key: 'qr.base_url', value: 'https://example.org/old/', from_date: '2026-01-01', to_date: '2026-02-01', source: 'Pretend' },

@@ -204,11 +204,10 @@
       ['Month', monthWords(head.month)],
       ['Checks', str(head.which) || 'All checks'],
       ['Printed', str(head.printed)],
-      ['Missing details', 'shown as "' + NR + '"; nothing is filled in or guessed'],
       [],
-      COLUMNS.map(function (c) { return c[1]; })
+      csvCols().map(function (c) { return c[1]; })
     ];
-    lines.forEach(function (l) { out.push(COLUMNS.map(function (c) { return cell(l, c[0], true); })); });
+    lines.forEach(function (l) { if (blankLine(l)) return; out.push(csvCols().map(function (c) { return cell(l, c[0], true); })); });
     if (missed && missed.length) {
       out.push([], [MISSED_HEAD], ['Check', 'Dog / area', 'Days', 'How many']);
       missed.forEach(function (m) { out.push([m.check, m.subject, m.when, String(m.count)]); });
@@ -223,30 +222,29 @@
     + '@media print{@page{size:A4 landscape;margin:10mm}body.ckr-printing>*:not(#ckrReport){display:none!important}'
     + 'body.ckr-printing{background:#FFFFFF!important}body.ckr-printing #ckrReport{display:block;color:#111111;font:10px/1.3 system-ui,sans-serif}'
     + '#ckrReport h1{font-size:15px;margin:0 0 4px}#ckrReport .meta{margin:0 0 8px}#ckrReport .meta span{margin-right:14px}'
-    + '#ckrReport table{border-collapse:collapse;width:100%}#ckrReport th,#ckrReport td{border:1px solid #595959;padding:2px 4px;text-align:left;vertical-align:top}'
+    + '#ckrReport table{border-collapse:collapse;width:100%;table-layout:fixed}#ckrReport th,#ckrReport td{border:1px solid #595959;padding:1px 3px;text-align:left;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '#ckrReport th{background:#ECEAE6}#ckrReport thead{display:table-header-group}#ckrReport tr{break-inside:avoid}#ckrReport .nr{font-style:italic}'
-    + '#ckrReport .sign{margin-top:20px}#ckrReport .sign span{display:inline-block;min-width:220px;border-top:1px solid #111111;margin-right:36px;padding-top:2px}}';
+    + '#ckrReport tr.cap th{background:transparent;border:0;font-size:14px;text-align:left;padding:0 0 4px}}';
 
+  function showCols() { return COLUMNS.filter(function (c) { return c[0] !== 'note' && c[0] !== 'how'; }); }
+  function csvCols() { return COLUMNS.filter(function (c) { return c[0] !== 'how'; }); }
+  function blankLine(l) { return !str(l.date) && !str(l.check) && !str(l.subject) && !str(l.result); }
   /** The report's inner HTML (put inside #ckrReport). */
   function reportHtml(head, lines, missed) {
-    lines = lines || [];
+    lines = (lines || []).filter(function (l) { return !blankLine(l); });
     if (!lines.length && !(missed && missed.length)) return '';
-    var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
-    var g = gaps(lines), gk = cols.map(function (c) { return c[0]; }).filter(function (k) { return g[k]; });
-    return '<h1>Checks register · ' + esc(monthWords(head.month)) + '</h1>'
-      + '<p class="meta"><span><b>Kennel:</b> ' + esc(str(head.kennel) || NR) + '</span><span><b>Checks:</b> ' + esc(str(head.which) || 'All checks') + '</span>'
+    var cols = showCols();
+    var title = 'Checks register · ' + monthWords(head.month);
+    return '<p class="meta"><span><b>Kennel:</b> ' + esc(str(head.kennel) || '') + '</span><span><b>Checks:</b> ' + esc(str(head.which) || 'All checks') + '</span>'
       + '<span><b>Printed:</b> ' + esc(head.printed) + '</span><span><b>Entries:</b> ' + lines.length + '</span></p>'
-      + '<p class="meta">A detail the record does not hold is shown as <i>' + NR + '</i>. Nothing is filled in or guessed. A corrected record stays, with its correction on its own line.</p>'
       + (lines.length
-        ? '<table><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
+        ? '<table><thead><tr class="cap"><th colspan="' + cols.length + '">' + esc(title) + '</th></tr><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
           + lines.map(function (l) {
             return '<tr>' + cols.map(function (c) { var v = cell(l, c[0]); return '<td' + (v === NR || v === NO_TIME ? ' class="nr"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>';
           }).join('') + '</tbody></table>'
         : '')
-      + (missed && missed.length ? '<h2 data-ckr-missed>' + MISSED_HEAD + '</h2><table><thead><tr><th scope="col">Check</th><th scope="col">Dog / area</th><th scope="col">Days</th><th scope="col">How many</th></tr></thead><tbody>'
-        + missed.map(function (m) { return '<tr><td>' + esc(m.check) + '</td><td>' + esc(m.subject) + '</td><td>' + esc(m.when) + '</td><td>' + m.count + '</td></tr>'; }).join('') + '</tbody></table>' : '')
-      + (gk.length ? '<p><b>Not recorded:</b> ' + gk.map(function (k) { return esc(heading(k)) + ' ' + g[k] + ' of ' + lines.length; }).join(' · ') + '</p>' : '')
-      + '<p class="sign"><span>Checked by</span><span>Date</span></p>';
+      + (missed && missed.length ? '<table><thead><tr class="cap"><th colspan="4" data-ckr-missed>' + MISSED_HEAD + '</th></tr><tr><th scope="col">Check</th><th scope="col">Dog / area</th><th scope="col">Days</th><th scope="col">How many</th></tr></thead><tbody>'
+        + missed.map(function (m) { return '<tr><td>' + esc(m.check) + '</td><td>' + esc(m.subject) + '</td><td>' + esc(m.when) + '</td><td>' + m.count + '</td></tr>'; }).join('') + '</tbody></table>' : '');
   }
 
   function fileName(ym) { return 'checks-register-' + (str(ym) || 'month') + '.csv'; }

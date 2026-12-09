@@ -748,7 +748,7 @@
     return '<div class="yp-head" data-kennel="' + (name ? 'set' : 'missing') + '"><b>' + e(left) + '</b><span>' + e(sub) + '</span></div>';
   }
   function foot(printed) {
-    return '<div class="yp-foot"><span>Printed ' + e(printed || '') + '</span><span>Checked by ______________________ &nbsp; Signed ______________________</span></div>';
+    return '<div class="yp-foot"><span>Printed ' + e(printed || '') + '</span></div>';
   }
   function pageOpen(source, ym, layout) {
     return '<section class="yp-page" data-yp-page data-yp-id="' + e(source.id) + '" data-month="' + e(ym) + '" data-layout="' + e(layout) + '">';
@@ -771,12 +771,18 @@
     // item photos fit inside the row height (at most 12 mm), so they add no pages; under 4 mm they are left out
     var ph = source.layout === 'items' && ctx && ctx.itemPhoto ? Math.min(12, rowH - 1) : 0;
     if (ph < 4) ph = 0;
-    var h = '<p class="yp-key"><i class="yk tick">' + MARK.tick + '</i> done <i class="yk part">' + MARK.part + '</i> part <i class="yk concern">' + MARK.concern + '</i> concern <i class="yk miss">' + MARK.miss + '</i> missed</p>';
-    if (!g.rows.length) return h + '<p>No dogs, rooms or items to list for this month.</p>';
-    h += '<table class="yp-t" style="--fs:' + fs.toFixed(2) + 'px' + (ph ? ';--ph:' + ph.toFixed(1) + 'mm' : '') + '"><thead><tr><th>' + (source.layout === 'dogs' ? 'Dog' : source.layout === 'areas' ? 'Area' : source.layout === 'items' ? 'Item' : '') + '</th>';
+    var rows = (g.rows || []).filter(function (row) {
+      var marks = g.marks[row.id] || {};
+      return g.days.some(function (iso) { return marks[iso]; });
+    });
+    if (!rows.length) return '';
+    var title = source.label || '';
+    var h = '<table class="yp-t" style="--fs:' + fs.toFixed(2) + 'px' + (ph ? ';--ph:' + ph.toFixed(1) + 'mm' : '') + '"><thead>'
+      + '<tr class="yp-cap"><th colspan="' + (g.days.length + 1) + '">' + e(title) + '</th></tr>'
+      + '<tr><th>' + (source.layout === 'dogs' ? 'Dog' : source.layout === 'areas' ? 'Area' : source.layout === 'items' ? 'Item' : '') + '</th>';
     g.days.forEach(function (iso) { h += '<th>' + Number(iso.slice(8)) + '</th>'; });
     h += '</tr></thead><tbody>';
-    g.rows.forEach(function (row) {
+    rows.forEach(function (row) {
       h += '<tr><th>' + (ph ? '<span class="yp-ph">' + itemPhoto(ctx, row.id) + '</span>' : '') + e(row.name) + '</th>';
       g.days.forEach(function (iso) {
         var mark = (g.marks[row.id] || {})[iso] || '';
@@ -787,19 +793,13 @@
     });
     h += '</tbody></table>';
     h += '<p class="yp-tot" data-yp-totals>Done <b>' + counts.tick + '</b> \u00b7 part <b>' + counts.part + '</b> \u00b7 concern <b>' + counts.concern + '</b> \u00b7 missed <b>' + counts.miss + '</b></p>';
-    if (g.entries && g.entries.length) {
-      h += '<ul class="yp-log">';
-      g.entries.forEach(function (en) {
-        h += '<li>' + e([ymd(en.date), en.name, en.who].filter(Boolean).join(' \u00b7 ')) + '</li>';
-      });
-      h += '</ul>';
-    }
     return h;
   }
 
-  function listHtml(cols, lines, cell) {
+  function listHtml(cols, lines, cell, title) {
     if (!lines.length) return '';
-    var h = '<table class="yp-list"><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + e(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var cap = title ? '<tr class="yp-cap"><th colspan="' + cols.length + '">' + e(title) + '</th></tr>' : '';
+    var h = '<table class="yp-list"><thead>' + cap + '<tr>' + cols.map(function (c) { return '<th scope="col">' + e(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>';
     lines.forEach(function (l) {
       h += '<tr>' + cols.map(function (c) {
         if (c[0] === '_photo') return '<td class="yp-phc">' + (l._photo || '') + '</td>';   // built by itemPhoto, already escaped
@@ -818,9 +818,16 @@
     if (!lines.length) return '';
     var title = monthWords(ym);
     cols = (cols || []).filter(function (c) { return !noteCol(c); });
-    var shown = cell ? lines : lines.map(showLine);
-    var body = listHtml(cols, shown, cell);
-    var n = '<p class="yp-tot" data-yp-totals>Entries <b>' + lines.length + '</b></p>';
+    var shown = (cell ? lines : lines.map(showLine)).filter(function (l) {
+      return cols.some(function (c) {
+        if (c[0] === '_photo') return !!l._photo;
+        var v = cell ? cell(l, c[0]) : (l[c[0]] || '');
+        return str(v);
+      });
+    });
+    if (!shown.length) return '';
+    var body = listHtml(cols, shown, cell, source.label);
+    var n = '<p class="yp-tot" data-yp-totals>Entries <b>' + shown.length + '</b></p>';
     return sheet(source, ym, 'list', ctx.kennel, source.label, title, body + n, ctx.printed);
   }
 
@@ -880,8 +887,8 @@
     var colW = (PAGE_W - 50) / Math.max(1, g.days.length);
     var rowH = (BODY_H - 8) / Math.max(1, g.rooms.length + 1);
     var fs = Math.max(4.5, Math.min(8, colW * 3.78 / 4.2, rowH * 3.78 / 1.3));
-    var h = '<p class="yp-key">Each day is that room\u2019s lowest and highest \u00b0C; empty = no dog in the room.</p>';
-    h += '<table class="yp-t" data-temp-grid style="--fs:' + fs.toFixed(2) + 'px"><thead><tr><th>Room</th>';
+    var h = '<table class="yp-t" data-temp-grid style="--fs:' + fs.toFixed(2) + 'px"><thead>'
+      + '<tr class="yp-cap"><th colspan="' + (g.days.length + 1) + '">Room temperatures</th></tr><tr><th>Room</th>';
     g.days.forEach(function (iso) { h += '<th>' + Number(iso.slice(8)) + '</th>'; });
     h += '</tr></thead><tbody>';
     g.rooms.forEach(function (room) {
@@ -928,7 +935,9 @@
           var g = gridMonth(source, mo.ym, ctx);
           if (!g.entries.length) return;
           var title = monthWords(mo.ym);
-          var one = sheet(source, mo.ym, source.layout, ctx.kennel, source.label, title, gridHtml(source, g, ctx), ctx.printed);
+          var body = gridHtml(source, g, ctx);
+          if (!body) return;
+          var one = sheet(source, mo.ym, source.layout, ctx.kennel, source.label, title, body, ctx.printed);
           pages.push({ id: source.id, month: mo.ym, layout: source.layout, html: one });
           html += one;
         });
@@ -959,11 +968,17 @@
         html += one;
       });
       if (undated.length) {
-        var u = sheet(source, 'undated', 'list', ctx.kennel, source.label, 'No date on the record',
-          listHtml(printCols(source, ctx), undated.map(showLine), null)
-          + '<p class="yp-tot" data-yp-totals>Entries <b>' + undated.length + '</b></p>', ctx.printed);
-        pages.push({ id: source.id, month: 'undated', layout: 'list', html: u });
-        html += u;
+        var colsU = printCols(source, ctx);
+        var shownU = undated.map(showLine).filter(function (l) {
+          return colsU.some(function (c) { return c[0] !== '_photo' && str(l[c[0]]); });
+        });
+        if (shownU.length) {
+          var u = sheet(source, 'undated', 'list', ctx.kennel, source.label, 'No date',
+            listHtml(colsU, shownU, null, source.label)
+            + '<p class="yp-tot" data-yp-totals>Entries <b>' + shownU.length + '</b></p>', ctx.printed);
+          pages.push({ id: source.id, month: 'undated', layout: 'list', html: u });
+          html += u;
+        }
       }
     });
     return pack(pages);
@@ -1190,15 +1205,13 @@
     + '#ypReport .yp-page{box-sizing:border-box}'
     + '#ypReport .yp-head{display:flex;justify-content:space-between;gap:8px;font-size:13px;border-bottom:1px solid var(--ink);margin-bottom:4px}'
     + '#ypReport .yp-foot{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:8px}'
-    + '#ypReport .yp-key{margin:2px 0 4px}#ypReport .yp-tot{margin:4px 0}#ypReport .yp-notes{margin:2px 0 0 14px;padding:0}'
+    + '#ypReport .yp-tot{margin:4px 0}#ypReport .yp-cap th{text-align:left;font-size:11px;font-weight:700;border:0;padding:1px 0 2px;background:transparent}'
     + '.yp-ph{display:inline-block;width:var(--ph,0);height:var(--ph,0);vertical-align:middle;margin-right:1mm}.yp-ph img{width:100%;height:100%;object-fit:contain;object-position:center;display:block}'
     + '.yp-list td.yp-phc{width:14mm}.yp-phc img{width:13mm;height:13mm;object-fit:contain;object-position:center;display:block}'
     + '#ypReport .yp-t,#ypReport .yp-list{width:100%;border-collapse:collapse;table-layout:fixed}'
     + '#ypReport .yp-t th,#ypReport .yp-t td,#ypReport .yp-list th,#ypReport .yp-list td{border:0.5px solid var(--line);padding:0 1px;text-align:center;font-size:var(--fs,7px);line-height:1.2;white-space:nowrap;overflow:hidden}'
-    + '#ypReport .yp-list td,#ypReport .yp-list th{text-align:left;white-space:normal;font-size:8px;padding:2px 3px;vertical-align:top}'
-    + '#ypReport .yp-t tbody th{text-align:left;font-size:8px;width:46mm;white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.15;vertical-align:top}'
-    + '#ypReport .yp-log{margin:2px 0 0;padding:0;list-style:none;font-size:7px;line-height:1.2}'
-    + '#ypReport .yp-log li{display:inline;margin-right:6px;white-space:normal}'
+    + '#ypReport .yp-list td,#ypReport .yp-list th{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:8px;padding:1px 3px;vertical-align:middle}'
+    + '#ypReport .yp-t tbody th{text-align:left;font-size:8px;width:46mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15;vertical-align:middle}'
     + '#ypReport td.m-tick{background:var(--ljr-5);color:var(--paper);font-weight:700}'
     + '#ypReport td.m-part{outline:1.5px solid var(--ljr-3);outline-offset:-1.5px;font-weight:700}'
     + '#ypReport td.m-concern{background:var(--ljr-3);color:var(--ink);font-weight:700}'
