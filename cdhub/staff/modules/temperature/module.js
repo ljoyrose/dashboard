@@ -112,9 +112,8 @@
     page: SVG + '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 9h1M9 13h6M9 17h6"/></svg>',
     upload: SVG + '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 9l5-5 5 5"/><path d="M12 4v12"/></svg>'
   };
-  /* can(c, key): may this code use the feature named by key? One helper, so the rule can move to BLD-permission rows
-     (People & access design) without touching each button. Today: owner codes only, from the role the save script
-     reported on the last read (save.role(), STAFF PR 443); '' or any other role is no. The script still decides what is read. */
+  /* can(c, key): may this code use the feature named by key? One helper, so the rule can move to permission rows. Today:
+     owner codes only, from the role the save script reported (save.role()); anything else is no. The script decides reads. */
   function can(c, key) {
     return !!(c && c.save && typeof c.save.role === 'function' && c.save.role() === 'OWNER');
   }
@@ -466,9 +465,10 @@
           msg.parentNode.insertBefore(anyway, msg.nextSibling);
           return;
         }
+        if (!r.ok && r.code === 'DUPLICATE') { if (o.onSaved) o.onSaved(f); setMsg(msg, 'Already saved for this ' + slot.label.toLowerCase() + ', so not saved twice.', 'good'); return; }
         if (!r.ok) {
           var extra = r.fields ? ' ' + Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
-          setMsg(msg, (r.code === 'DUPLICATE' ? 'Already saved for this ' + slot.label.toLowerCase() + '.' : r.message) + extra, 'bad'); return;
+          setMsg(msg, r.message + extra, 'bad'); return;
         }
         form.hidden = true; camBox.textContent = ''; camMsg.textContent = '';
         // the item shows its tick as soon as the save reply is OK, even if CLR pressed / Done is never tapped

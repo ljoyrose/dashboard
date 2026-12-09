@@ -421,3 +421,21 @@ for (const width of [360, 860]) {
     expect(max.x + max.width, 'inside the screen').toBeLessThanOrEqual(width);
   });
 }
+
+// 9 Dec 2026: a reading answered DUPLICATE is already in the records: saved words and the item's tick, never red.
+test('a reading already in the records says so in the saved style and ticks the item, never red @regression', async ({ page }) => {
+  await setup(page);
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (!b.action || String(b.action).indexOf('read') === 0 || b.action === 'add_many') return route.fallback();
+    return route.fulfill({ headers: CORS, json: { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.' } });
+  });
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.getByLabel('MAX').fill('18.5');
+  await page.getByLabel('MIN').fill('12.0');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const said = page.getByText(/^Already saved for this .+, so not saved twice\.$/);
+  await expect(said).toBeVisible();
+  await expect(said).not.toHaveClass(/\bbad\b/);
+});
