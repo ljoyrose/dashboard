@@ -39,6 +39,9 @@
 var BLD = {
   VERSION: '1.5.52',
   TZ: 'Europe/London',
+  // 8 Dec 2026 (owner): the scoring product's name on screen, one constant so a rename is one line. Folders, files,
+  // tables and TABLE_ON_ keys keep their names. The hub's own copy is BB_NAME in cdhub/hub-nav.js.
+  PRODUCT_SCORES_NAME: 'Breed 7',
   PROP: {
     SAVE_ENABLED: 'SAVE_ENABLED',
     TABLE_ON_PREFIX: 'TABLE_ON_',

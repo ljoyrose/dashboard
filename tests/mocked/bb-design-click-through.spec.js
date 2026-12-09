@@ -85,7 +85,7 @@ async function openBB(page, hash) {
   await page.goto('cdhub/' + (hash || ''));
   await signIn(page);
   if (!hash) await tabClick(page, '#nav button[data-go="breed"]');
-  await expect(page.locator('#main h2')).toContainText('Breed Better');
+  await expect(page.locator('#main h2')).toContainText('Breed 7');
 }
 const root = (page) => page.locator('#bbRoot');
 const tab = (page, k) => page.locator('#bbRoot nav.bb-tabs [data-bb-tab="' + k + '"]');
@@ -109,7 +109,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await noSideways(page);
       await shot(page, 'list', w);
       const lands = [['cal', /#\/breed\/calendar$/, 'Calendar'], ['more', /#\/breed\/more$/, 'More'], ['evidence', /#\/breed\/evidence\.sub-test-dog-1$/, 'Evidence'],
-        ['score', /#\/breed\/score\.sub-test-dog-1$/, 'Breed Better verdict'], ['dogs', /#\/breed\/dogs$/, 'All dogs']];
+        ['score', /#\/breed\/score\.sub-test-dog-1$/, 'Breed 7 verdict'], ['dogs', /#\/breed\/dogs$/, 'All dogs']];
       for (const [k, url, text] of lands) {
         await tab(page, k).click();
         await expect(page).toHaveURL(url);
@@ -378,7 +378,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       const card = page.locator('article.dc[data-dog="sub-test-dog-1"]');
       await card.locator('section.bb-sec .bb-sechd').click();
       await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog One');
-      await expect(page.locator('#bbRoot .bb-vbox')).toContainText('Breed Better verdict');
+      await expect(page.locator('#bbRoot .bb-vbox')).toContainText('Breed 7 verdict');
       await expect(page.locator('#bbRoot nav.bb-tabs .bb-tab')).toHaveCount(5);
       await expect(tab(page, 'score')).toHaveAttribute('aria-current', 'page');
       await page.getByRole('button', { name: /Back to Test Dog One/ }).click();

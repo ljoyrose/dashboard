@@ -43,9 +43,9 @@ test.describe('CD Hub dog card: Breed Better section', () => {
     await openDogs(page);
     const sec = card(page, 'Test Dog Two').locator('section.bb-sec');
     await expect(sec).toHaveCount(1);
-    await expect(sec.locator('img.bb-logo')).toHaveAttribute('alt', 'Breed Better logo');
+    await expect(sec.locator('img.bb-logo')).toHaveAttribute('alt', 'Breed 7 logo');
     await expect.poll(() => sec.locator('img.bb-logo').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
-    await expect(sec.locator('.bb-sect')).toHaveText('Breed Better');
+    await expect(sec.locator('.bb-sect')).toHaveText('Breed 7');
     await expect(sec.locator('.bb-sechd')).toContainText('Fail');
     await expect(sec.locator('.bb-sechd')).toContainText('Testing');
     await expect(sec.locator('.bb-bar')).toHaveAttribute('aria-label', /^\d+ of \d+ points/);   // the score shows without a tap
@@ -61,7 +61,7 @@ test.describe('CD Hub dog card: Breed Better section', () => {
     const shots = process.env.DOGCARD_SHOTS;
     if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.addStyleTag({ content: '#nav{display:none!important}' }); await card(page, 'Test Dog Two').screenshot({ path: path.join(shots, 'after-desktop.png') }); }
     await sec.locator('.bb-sechd').click();
-    await expect(page.locator('#main h2')).toContainText('Breed Better');
+    await expect(page.locator('#main h2')).toContainText('Breed 7');
     await expect(page.locator('#bbRoot h3')).toContainText('Test Dog Two');
   });
 
@@ -119,7 +119,7 @@ test.describe('CD Hub dog card: Breed Better section', () => {
   test('dog card, Breed Better, Open on Fit to Breed lands on add/edit, and Back returns to that dog @regression', async ({ page }) => {
     await openDogs(page);
     await card(page, 'Test Dog Two').locator('section.bb-sec .bb-sechd').click();
-    await expect(page.locator('#main h2')).toContainText('Breed Better');
+    await expect(page.locator('#main h2')).toContainText('Breed 7');
     await expect(page.locator('#bbRoot h3')).toContainText('Test Dog Two');
     const band = page.locator('details.bb-band', { hasText: 'Fit to Breed' });
     await band.locator('summary').click();
@@ -130,13 +130,13 @@ test.describe('CD Hub dog card: Breed Better section', () => {
     await expect(screen.locator('.dhead-sub')).toContainText('add result');
     await expect(screen.locator('[name="answer"]')).toBeVisible();   // a pick-list when the rule rows name the answers (29 Nov 2026)
     await expect(screen.locator('input[name="on"]')).toHaveAttribute('type', 'date');
-    await expect(page.locator('#main h2')).toContainText('Breed Better');
+    await expect(page.locator('#main h2')).toContainText('Breed 7');
     await expect(page).toHaveURL(/#\/breed$/);
     await expect(page.locator('#rows')).toHaveCount(0);
     await screen.getByRole('button', { name: 'Back' }).click();
     await expect(page.locator('[data-bb-edit-screen]')).toHaveCount(0);
     await expect(page.locator('#bbRoot h3')).toContainText('Test Dog Two');
-    await expect(page.locator('#main h2')).toContainText('Breed Better');
+    await expect(page.locator('#main h2')).toContainText('Breed 7');
     await expect(page).toHaveURL(/#\/breed$/);
   });
 

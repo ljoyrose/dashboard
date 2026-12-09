@@ -46,7 +46,42 @@ base.test('owner page: buttons never touch or overlap, sit one gap apart, and ha
   expect(bad).toEqual([]);
 });
 
-// TODO (REGISTERS, after PR #1317): fix .bs-yn on m/where and the Board cards, then add the staff screens (cdhub/staff) here.
+// The same check on the staff screens (8 Dec 2026): the Board "Moved" row sat 12px under the room line and 24px over the card edge.
+// Home, Where, Jobs and Temperature at 412px and 1280px. Pretend rooms and dogs; fake code and save address only.
+base.test.describe('staff screens', () => {
+  base.test.use({ allowedConsole: [/404/] });
+  const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
+  const CORS = { 'access-control-allow-origin': '*' };
+  const dogs = ['a', 'b', 'c', 'd'];
+  const T = {
+    area: [{ id: 'area-1', code: 'R1' }, { id: 'area-2', code: 'R2' }],
+    subject: dogs.map((x) => ({ id: 'dog-' + x, name: 'Dog ' + x.toUpperCase() })),
+    occupancy: dogs.map((x, i) => ({ subject_id: 'dog-' + x, area_id: 'area-' + (1 + (i % 2)), moved_in: '2025-01-01' })),
+    subject_status: [], litter: [], check_type: [], check_log: [], qr_tag: []
+  };
+  base.test('staff screens: buttons never touch or overlap, sit one gap apart, and have the same space above and below, at 412px and 1280px @regression @live', async ({ page }) => {
+    base.test.setTimeout(120_000);
+    await page.route(SCRIPT, (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'occupancy', on: true, mode: 'direct' }], version: 'test' } });
+      const b = JSON.parse(route.request().postData());
+      return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: T[b.table] || [], tables: T } } });
+    });
+    await page.addInitScript(([c, u]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKE-CODE-1', SCRIPT]);
+    const bad = [];
+    for (const width of [412, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const h of ['#', '#m/where', '#m/jobs', '#m/temperature']) {
+        await page.goto('cdhub/staff/' + h);
+        await page.waitForLoadState('networkidle').catch(() => {});
+        if (h === '#m/where') await expect(page.locator('.bs-card.bs-dog'), 'the Board cards are drawn').toHaveCount(4);
+        await page.waitForTimeout(300);
+        bad.push(...(await page.evaluate(RUN + '("body")')).map((g) => `${width} ${h}: even: ${g.what}: ${g.above}px above, ${g.below}px below`));
+        bad.push(...(await page.evaluate(CLASH + '("body")')).map((g) => `${width} ${h}: ${g.rule}: ${g.what}: ${g.got}`));
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+});
 
 // Section gaps and the dog card (8 Dec 2026): one gap (--house-section-gap, 4px) from each section heading to the card under it; a dog card
 // summary line wraps between its pieces, never inside a date, with the same space between lines as above and below; the

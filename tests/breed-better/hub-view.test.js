@@ -2,6 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const View = require('../../breed-better/hub-view.js');
+/* the product name the page shows comes from cdhub/hub-nav.js (BB_NAME), as on the hub */
+global.BB_NAME = /var BB_NAME = '([^']+)'/.exec(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../cdhub/hub-nav.js'), 'utf8'))[1];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, '');
 function tables(extra) {
@@ -392,7 +394,7 @@ test('an enrolled card has Un-enrol (off without a save route); a card not enrol
   const on = View.section({ T, today: '2026-06-17', esc, canWrite: () => true, enrol() {}, unenrol() {} }, 'a1');
   assert.match(on, /data-bb-unenrol="a1">Un-enrol/);
   const out = View.section({ T, today: '2026-06-18', esc, canWrite: () => true, enrol() {}, unenrol() {} }, 'a2');
-  assert.match(out, /Not in Breed Better/);
+  assert.match(out, /Not in Breed 7/);
   assert.match(out, /Ended 1 Mar 2026: Rehomed/);
   assert.match(out, /data-bb-enrol="a2" data-bb-scheme="s1">Enrol/);
   assert.equal(View.section({ T: tables({ 'BLD-score_scheme.csv': [] }), today: '2026-06-19', esc }, 'a3'), '');
@@ -701,4 +703,21 @@ test('a moved item scores in its NEW group with its moved answers from the move 
   assert.equal(earlier.r.points_available, 9);
   assert.equal(View.totalsFor(earlier.S, 's1', '2026-12-03').bands.find((b) => b.id === 'h').items, 9);
   assert.equal(T['BLD-score_criterion.csv'].find((c) => c.id === 'h1').to_date, undefined);   // saved rows untouched
+});
+
+/* Product renamed on screen (8 Dec 2026): the name a person sees comes only from BB_NAME in cdhub/hub-nav.js. "Breed Better"
+   stays only in comments and in values saved to rows or compared with saved rows (a source tag, a host tag, rule-row reasons). */
+test('the product name on screen comes from BB_NAME only; the old name is left only in saved values', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const KEEP = ["source:'Breed Better certificate'", "'Breed Better My system: '", "'Owner setting, Breed Better My system'", "host:'CD Hub, Breed Better'"];
+  const left = [];
+  ['cdhub/hub-nav.js', 'cdhub/index.html', 'cdhub/bb-host.js', 'breed-better/hub-view.js'].forEach((f) => {
+    const code = fs.readFileSync(path.join(__dirname, '../..', f), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, ' ').replace(/(^|\s)\/\/.*$/gm, ' ');   // comments out
+    code.split('\n').forEach((line) => {
+      if (line.includes('Breed Better') && !KEEP.some((k) => line.replace(/\s+/g, '').includes(k.replace(/\s+/g, '')))) left.push(f + ': ' + line.trim().slice(0, 100));
+    });
+  });
+  assert.deepStrictEqual(left, [], 'Use BB_NAME (hub-view.js: nm()) for the name on screen');
+  assert.match(fs.readFileSync(path.join(__dirname, '../../cdhub/hub-nav.js'), 'utf8'), /^var BB_NAME = '[^']+';/m);
 });
