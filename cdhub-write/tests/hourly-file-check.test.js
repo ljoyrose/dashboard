@@ -27,7 +27,7 @@ test('a checked file is still trusted 65 minutes (the hourly check renews it, it
   assert.equal(envH().ctx.FIND_TRUST_S_, 3900);
 });
 
-test('one run asks Drive once per file a save finds, and renews only the file trust @regression', () => {
+test('one run renews every file a save finds, and renews only the file trust @regression', () => {
   const env = envH();
   env.ctx.adminSaveWarmup();                       // every file found and trusted once
   env.cache['save:warm'] = JSON.stringify({ at: ago(env, 66) });   // the warm-up ran over an hour ago
@@ -45,7 +45,9 @@ test('one run asks Drive once per file a save finds, and renews only the file tr
   assert.equal(out.renewed, present, JSON.stringify(out));
   assert.equal(out.renewed + out.missing, titles.length, 'each file once');
   assert.equal(out.failed, 0);
-  assert.equal(asks, present, 'one Drive ask per known file');
+  assert.equal(asks, 0, '1.5.60: no Drive check per file when each is where it was');
+  assert.equal(out.listed, present, 'one listing gave every file');
+  assert.equal(out.fallback, out.missing, 'only the files not there took the single-file way');
   assert.deepEqual(calls, [], 'no list, settings, words or rooms read; nothing written');
   assert.equal(JSON.stringify(env.drive), drive0, 'no record or file touched');
   titles.filter((t) => env.file(t).length).forEach((t) => assert.ok(env.cache['filetrust:' + t], 'trust renewed: ' + t));
@@ -83,8 +85,8 @@ test('?status=1 shows the last run as numbers and a skip code only', () => {
   const env = envH();
   env.ctx.adminTrustRenew();
   const body = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
-  assert.deepEqual(Object.keys(body.lastTrustRenew).sort(), ['at', 'failed', 'missing', 'ms', 'renewed', 'skipped']);
-  ['failed', 'missing', 'ms', 'renewed'].forEach((k) => assert.equal(typeof body.lastTrustRenew[k], 'number'));
+  assert.deepEqual(Object.keys(body.lastTrustRenew).sort(), ['at', 'failed', 'fallback', 'listed', 'missing', 'ms', 'renewed', 'skipped']);
+  ['failed', 'fallback', 'listed', 'missing', 'ms', 'renewed'].forEach((k) => assert.equal(typeof body.lastTrustRenew[k], 'number'));
   assert.ok(['', 'warm', 'busy'].includes(body.lastTrustRenew.skipped));
 });
 

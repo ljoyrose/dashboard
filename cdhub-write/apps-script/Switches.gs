@@ -274,7 +274,7 @@ var TRUST_RENEW_ROW_ = 'HOURLY_FILE_CHECK';
 function trustRenewRow_() {
   return {
     key: TRUST_RENEW_ROW_, label: 'Quick first save after a quiet spell (hourly check)',
-    hint: 'Checks every hour where each list is kept, so the first save after a quiet spell doesn\'t wait. Uses about 6 minutes of script time a day.',
+    hint: 'Checks every hour where each list is kept, so the first save after a quiet spell doesn\'t wait. Uses under 2 minutes of script time a day.',
     on: trustRenewOn_()
   };
 }

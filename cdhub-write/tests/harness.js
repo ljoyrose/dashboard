@@ -160,7 +160,8 @@ function makeEnv(opts = {}) {
       remove: (k) => { env.cacheCalls.remove++; delete env.cache[k]; },
       // 4 Dec 2026: one round trip for many keys, as Apps Script's CacheService.getAll / putAll
       getAll: (keys) => { env.cacheCalls.getAll++; const o = {}; keys.forEach((k) => { if (k in env.cache) o[k] = env.cache[k]; }); return o; },
-      putAll: (o) => { env.cacheCalls.putAll++; Object.keys(o).forEach((k) => { env.cache[k] = String(o[k]); }); }
+      putAll: (o) => { env.cacheCalls.putAll++; Object.keys(o).forEach((k) => { env.cache[k] = String(o[k]); }); },
+      removeAll: (keys) => { env.cacheCalls.removeAll = (env.cacheCalls.removeAll || 0) + 1; keys.forEach((k) => { delete env.cache[k]; }); }
     }) },
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
