@@ -226,7 +226,8 @@ function store_trustFile_(cache, title, f) {
  * (store_findOne_ with the full check, exactly as before): no remembered id, a different id (renamed or replaced), two
  * files under one name (that check refuses them), no file (binned or gone), or the listing itself failing.
  * Returns counts only: listed (files the listing gave), renewed, fallback (titles that took the single-file way),
- * missing, failed. FIND_TRUST_S_ is unchanged.
+ * missing, failed. FIND_TRUST_S_ is unchanged. 1.5.61: while LKAT_ is set, each file renewed from the listing also has
+ * its change time kept from that same answer.
  */
 var TRUST_Q_MAX_ = 1200, TRUST_Q_SEARCHES_ = 3;
 function store_trustRenewAll_(titles) {
@@ -265,6 +266,9 @@ function store_trustRenewAll_(titles) {
     var id = known['fileid:' + t];
     if (listedOk && inList[t] && hits.length === 1 && id && hits[0].getId() === id) {
       puts['filetrust:' + t] = JSON.stringify({ id: id, mime: hits[0].getMimeType() });
+      // 1.5.61: the same answer carries the file's change time; kept for the run that asked (the warm-up sets LKAT_),
+      // exactly as this save's one change-time search would give it (store_changeTimesFor_: same id, same time)
+      if (LKAT_ && !Object.prototype.hasOwnProperty.call(LKAT_, t)) { try { LKAT_[t] = String(hits[0].getLastUpdated().getTime()); } catch (e) { /* asked of the file later */ } }
       drops.push('filetrustlog:' + t);
       out.renewed++;
     } else slow.push(t);
@@ -1239,7 +1243,7 @@ function store_lookupForget_(title) {
 function store_warmSmall_(title) {
   var file = store_findOne_(title);
   if (!file) return 'missing';
-  var cache = CacheService.getScriptCache(), key = 'small:' + file.getId(), at = String(file.getLastUpdated().getTime());
+  var cache = CacheService.getScriptCache(), key = 'small:' + file.getId(), at = store_changeTime_(title, file);   // 1.5.61: from the warm-up's listing
   var hit = cache.get(key);
   if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }   // kept as it was: the warm-up does not renew the trust (7 Dec 2026)
   return store_readSmall_(title, 21600) ? 'read' : 'missing';

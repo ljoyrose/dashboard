@@ -237,11 +237,20 @@ function adminSaveWarmup() {
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   if (!tenant || !cache) { out.failed = -1; return out; }
   var seen = {};
-  FIND_FULL_CHECK_ = true;   // the warm-up always asks Drive (Store.gs TRUSTED FOR 10 MINUTES)
   // 8 Dec 2026 (overseer; live 12:03Z run took 119 s, twice the usual, and ?status could not say which part): each part
   // of the run is timed, numbers only (lists_ms, settings_ms, files_ms; with words_ms and young_ms below).
+  // ONE LISTING FIRST (1.5.61, 9 Dec 2026, overseer; live 12:03Z: lists_ms 29.2 s, about 220 Drive calls, each of 32 lookup
+  // sets checking its file with Drive twice and asking its change time once). The warm-up still checks every file with
+  // Drive, now in one listing (Store.gs ONE LISTING RENEWS EVERY TRUST), which also gives each file's change time for this
+  // run (LKAT_). A file the listing cannot vouch for took the full single-file check there. The parts below then use the
+  // trust just renewed and those change times: same files, same change times, same keep-or-read rule, no per-file call.
+  var tList = Date.now(), wasAt = LKAT_;
+  LKAT_ = {};
   var tPart = Date.now();
   try {
+  var lr = store_trustRenewAll_(trustTitles_());
+  out.listed = lr.listed; out.files_fallback = lr.fallback; out.failed += lr.failed;
+  out.list_ms = Date.now() - tList; tPart = Date.now();
   Object.keys(TABLES).forEach(function (name) {
     (TABLES[name].lookups || []).forEach(function (lk) {
       var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
@@ -265,15 +274,12 @@ function adminSaveWarmup() {
   // 3 Dec 2026 (live 1.5.2: the first check_log save of the afternoon searched the folder for 6 files, 7.6 s, though the
   // warm-up had run 2.7 h before): the files saves WRITE to were never looked up here, only the lists they check against.
   // Every table's own file and the approvals queue are now found too, so their ids stay remembered between saves.
-  // 9 Dec 2026 (1.5.60): one Drive listing for all of them (Store.gs ONE LISTING RENEWS EVERY TRUST), not one check each
-  var fileTitles = [];
+  // 9 Dec 2026 (1.5.60/1.5.61): checked with Drive in the one listing above; here each is only counted (no Drive call)
   Object.keys(TABLES).map(function (k) { return TABLES[k].file; }).concat([BLD.PENDING_FILE]).forEach(function (title) {
-    if (!title || seen['file|' + title]) return; seen['file|' + title] = true; fileTitles.push(title);
+    if (!title || seen['file|' + title]) return; seen['file|' + title] = true;
+    try { if (store_findOne_(title)) out.files = (out.files || 0) + 1; } catch (e) { out.failed++; }
   });
-  var fr = store_trustRenewAll_(fileTitles);
-  out.files = fr.renewed; out.files_fallback = fr.fallback; out.failed += fr.failed;
   out.files_ms = Date.now() - tPart;
-  } finally { FIND_FULL_CHECK_ = false; }
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
   // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
   var tYoung = Date.now();
@@ -282,6 +288,7 @@ function adminSaveWarmup() {
   var tWords = Date.now();
   out.words = wordsRefresh_(tenant) ? 1 : 0;   // STAFF WORDS: kept for every read (Read.gs)
   out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
+  } finally { LKAT_ = wasAt; }
   out.ms = Date.now() - t0;
   if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));
   var kept = {}; Object.keys(out).forEach(function (k) { if (k !== 'missing_names') kept[k] = out[k]; });
