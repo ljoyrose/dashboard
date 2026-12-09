@@ -74,7 +74,7 @@ test('saveChip and saveArea write the folder file and refuse when it is missing 
   expect(writes[0].kind).toBe('sheet');
   expect(writes[0].url).toContain('/spreadsheets/bld-chip-live/values/A1:append');
   expect(writes[0].url).not.toContain('SENTINEL');
-  expect(JSON.parse(writes[0].body).values).toEqual([['mc-test-dog-1', 'sub-test-dog-1', '123456789012345', 'dashboard']]);
+  expect(JSON.parse(writes[0].body).values).toEqual([['mc-test-dog-1', 'sub-test-dog-1', '123456789012345', 'App, Microchips']]);
   const chipReads = guard.world.calls.slice(chipMark).filter((c) => c.path.indexOf('/files/bld-chip-live') === 0);
   expect(chipReads.some((c) => c.path === '/files/bld-chip-live/export')).toBe(true);
   expect(chipReads.some((c) => /alt=media/.test(c.url))).toBe(false);
@@ -86,7 +86,7 @@ test('saveChip and saveArea write the folder file and refuse when it is missing 
   expect(writes[1].kind).toBe('sheet');
   expect(writes[1].url).toContain('/spreadsheets/' + occ.id + '/values/A1:append');
   expect(writes[1].url).not.toContain('SENTINEL');
-  expect(JSON.parse(writes[1].body).values).toEqual([['occ-test-dog-1', 'sub-test-dog-1', 'area-1', 'dashboard']]);
+  expect(JSON.parse(writes[1].body).values).toEqual([['occ-test-dog-1', 'sub-test-dog-1', 'area-1', 'App, Areas']]);
   const areaReads = guard.world.calls.slice(areaMark).filter((c) => c.path.indexOf('/files/' + occ.id) === 0);
   expect(areaReads.some((c) => c.path === '/files/' + occ.id + '/export')).toBe(true);
   expect(areaReads.some((c) => /alt=media/.test(c.url))).toBe(false);
