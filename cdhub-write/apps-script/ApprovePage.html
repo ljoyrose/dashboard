@@ -448,6 +448,24 @@
     });
     if(sb) sb.setAttribute('data-setup','1');
   }
+  /* Add new fields (1.5.54): a list made before newer optional fields gets one button that adds them to the end of its
+     header row, through the same Set up. Asked once, after the list is drawn; only the lists that need it get a button. */
+  function swFields(){
+    google.script.run.withSuccessHandler(function(r){
+      if(!r || !r.ok) return;
+      ((r.result && r.result.tables)||[]).forEach(function(t){
+        var row=document.querySelector('#sw-list .sw[data-sw="'+t.key+'"]'); if(!row) return;
+        if(t.state==='odd'){ row.querySelector('.msg').textContent='This list has columns this page does not expect, so new fields cannot be added here.'; return; }
+        swAction(t.key, 'Add new fields', function(btn, m, done){
+          m.textContent='Adding...';
+          google.script.run.withSuccessHandler(function(x){
+            if(!x || !x.ok){ m.textContent=(x&&x.message)||'Not added. Try again.'; done(); return; }
+            m.textContent=x.result.message+' Up to date.'; btn.remove();
+          }).withFailureHandler(function(e){ m.textContent='Not added: '+whyFailed(e); done(); }).ui_tableSetup(t.key);
+        });
+      });
+    }).ui_tableFields();
+  }
   function swCount(){
     var all=document.querySelectorAll('#sw-list [role=switch]'), on=document.querySelectorAll('#sw-list [role=switch][aria-checked=true]');
     swMsg(on.length+' of '+all.length+' on.');
@@ -465,6 +483,7 @@
       list.forEach(function(s){ box.appendChild(swRow(s)); });
       swCount();
       box.hidden=!list.length; document.getElementById('sw-tools').hidden=!list.length; swFilter();
+      if(list.length) swFields();
     }).withFailureHandler(function(e){ swMsg('Could not load: '+whyFailed(e)); }).ui_switchList();
   }
   document.getElementById('sw-show').onclick=showSwitches;

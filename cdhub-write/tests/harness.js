@@ -74,12 +74,16 @@ function makeEnv(opts = {}) {
     const cell = (rr, cc) => (f.sheet[rr - 1] || [])[cc - 1];
     return {
     getLastRow: () => lastRow(f), getLastColumn: () => lastCol(f), getMaxRows: () => Math.max(f.maxRows, f.sheet.length),
+    // f.maxCols (opt-in, 9 Dec 2026): a grid exactly that wide, as Sheets has; a range past it throws until columns are inserted
+    getMaxColumns: () => (f.maxCols != null ? f.maxCols : Math.max(26, lastCol(f))),
+    insertColumnsAfter: (after, n) => { if (f.maxCols != null) f.maxCols += n; },
     getFilter: () => (f.filter ? { pretend: 'filter' } : null),
     insertRowsAfter: (after, n) => { f.maxRows = Math.max(f.maxRows, after + n); },
     deleteRow: (n) => { if (env.breakDeleteRow) return; f.sheet.splice(n - 1, 1); },   // breakDeleteRow: the delete does nothing (for the verify test)
     insertRowBefore: (n) => { f.sheet.splice(n - 1, 0, []); },
     setName: (n) => { f.tabName = n; },
-    getRange: (r, c, nr, nc) => { env.ranges.push([f.title, r, c, nr || 1, nc || 1]); const grid = (fn) => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(fn(i, j)); out.push(row); } return out; }; return {
+    getRange: (r, c, nr, nc) => { env.ranges.push([f.title, r, c, nr || 1, nc || 1]);
+      if (f.maxCols != null && c + (nc || 1) - 1 > f.maxCols) throw new Error('Those coordinates are outside the dimensions of the sheet.'); const grid = (fn) => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(fn(i, j)); out.push(row); } return out; }; return {
       // cells may hold text, real numbers or real dates (as Sheets does); shown the way the cell's number format says
       getDisplayValues: () => grid((i, j) => shown(cell(r + i, c + j), f.cfmt[(r + i) + ':' + (c + j)])),
       getValues: () => grid((i, j) => { const v = cell(r + i, c + j); return v === undefined ? '' : v; }),
@@ -221,7 +225,8 @@ function makeEnv(opts = {}) {
     },
     SpreadsheetApp: {
       flush() {},
-      openById: (id) => { const f = env.drive.find((x) => x.id === id && x.sheet); if (!f) throw new Error('no sheet'); return { getSheets: () => [tabOf(f)], getId: () => f.id }; },
+      // f.extraTabs (opt-in): more tabs after the first, e.g. a removed-rows tab; the save system uses the first tab only
+      openById: (id) => { const f = env.drive.find((x) => x.id === id && x.sheet); if (!f) throw new Error('no sheet'); return { getSheets: () => [tabOf(f)].concat((f.extraTabs || []).map(tabOf)), getId: () => f.id }; },
       create: (title, rows, cols) => { env.created.push(title); const f = addSheet(title, []); f.maxRows = rows; return { getSheets: () => [tabOf(f)], getId: () => f.id }; }
     },
     ContentService: {
