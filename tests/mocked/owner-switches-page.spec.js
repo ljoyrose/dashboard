@@ -8,7 +8,7 @@ const HTML = fs.readFileSync(path.resolve(__dirname, '..', '..', 'cdhub-write', 
 const LIST = [
   { key: 'TABLE_ON_score_scheme', label: 'Breed 7: scoring scheme', on: false },
   { key: 'TABLE_ON_check_log', label: 'Checks: ticking a check', on: true },
-  { key: 'TABLE_ON_area_reading', label: 'Rooms: temperatures', on: true }
+  { key: 'TABLE_ON_area_reading', label: 'Areas: temperatures', on: true }
 ];
 
 /** The owner page with a pretend script: each call answers after `delay` ms; `fail` makes ui_switchSet refuse. */
@@ -24,7 +24,7 @@ async function open(page, o = {}) {
       ui_tableSetup: (key) => { window.__setUp = true; return opt.setupFail ? { ok: false, code: 'NOT_SAVED', message: 'Not set up: the change log could not be written.' }
         : opt.fields ? { ok: true, result: { key, ready: true, made: [], message: 'New fields added to Courses: how it repeats, number of doses.' } }
         : { ok: true, result: { key, ready: true, made: ['BLD-x.csv', 'BLD-y.csv'], message: 'Set up: 2 lists made.' } }; },
-      ui_switchSet: (key, on) => (opt.notReady && on && !window.__setUp ? { ok: false, code: 'NOT_READY', message: 'This feature isn\'t ready: its list BLD-x.csv (and 1 more) hasn\'t been set up yet, so it was left off. Select Set up first.' }
+      ui_switchSet: (key, on) => (opt.notReady && on && !window.__setUp ? { ok: false, code: 'NOT_READY', message: 'This feature isn\'t ready: the list "Feeding: plans" (and 1 more) hasn\'t been set up yet, so it was left off. Select Set up first.' }
         : opt.fail ? { ok: false, code: 'NOT_SAVED', message: 'The change could not be written to the change log, so the feature was left as it was. Try again.' }
         : { ok: true, result: { key, label: list.find((s) => s.key === key).label, on, changed: true } })
     };
