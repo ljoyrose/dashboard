@@ -259,12 +259,19 @@ function store_trustRenewAll_(titles) {
   }
   var known = {};
   if (listedOk) { try { known = cache.getAll(titles.map(function (t) { return 'fileid:' + t; })) || {}; } catch (e) { known = {}; } }
-  var puts = {}, drops = [];
+  var puts = {}, drops = [], ids = {};
   titles.forEach(function (t) {
     var hits = [];
     if (listedOk) store_names_(t).forEach(function (n) { hits = hits.concat(byName[n] || []); });
     var id = known['fileid:' + t];
-    if (listedOk && inList[t] && hits.length === 1 && id && hits[0].getId() === id) {
+    // 1.5.62 (live 1.5.61 16:03Z: 35 of 49 files took the single-file check, 25.7 s, because a remembered id lasts
+    // 6 hours and only a folder search wrote it): the listing IS that folder search (same folder, not in the bin, same
+    // names), so exactly one file and no remembered id is remembered and trusted here, as that search would. Every id
+    // renewed here is kept another 6 hours. A different remembered id still takes the single-file check (renamed or
+    // replaced: its warning names the table).
+    if (listedOk && inList[t] && hits.length === 1 && (!id || hits[0].getId() === id)) {
+      id = hits[0].getId();
+      ids[t] = id;
       puts['filetrust:' + t] = JSON.stringify({ id: id, mime: hits[0].getMimeType() });
       // 1.5.61: the same answer carries the file's change time; kept for the run that asked (the warm-up sets LKAT_),
       // exactly as this save's one change-time search would give it (store_changeTimesFor_: same id, same time)
@@ -273,7 +280,13 @@ function store_trustRenewAll_(titles) {
       out.renewed++;
     } else slow.push(t);
   });
-  try { if (drops.length) { cache.putAll(puts, FIND_TRUST_S_); cache.removeAll(drops); } } catch (e) { /* only a speed-up */ }
+  try {
+    if (drops.length) {
+      cache.putAll(puts, FIND_TRUST_S_); cache.removeAll(drops);
+      var keep = {}; Object.keys(ids).forEach(function (t) { keep['fileid:' + t] = ids[t]; });
+      cache.putAll(keep, FIND_KEEP_S_);
+    }
+  } catch (e) { /* only a speed-up */ }
   if (slow.length) {
     var was = FIND_FULL_CHECK_;
     FIND_FULL_CHECK_ = true;

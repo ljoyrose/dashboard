@@ -56,3 +56,14 @@ test('a file not where it was is checked on its own, and the rest still use the 
   assert.equal(w.failed, 0);
   assert.ok(c.asks >= 1 && c.asks <= 3, 'only that file asked on its own: ' + c.asks);
 });
+
+test('a warm-up 6 hours after the last search (every remembered id lapsed) still needs no per-file check @regression', () => {
+  const { env, c } = counted();
+  env.ctx.adminSaveWarmup(); const base = env.ctx.adminSaveWarmup().files_fallback;   // the files this pretend folder lacks
+  Object.keys(env.cache).filter((k) => k.indexOf('fileid:') === 0).forEach((k) => delete env.cache[k]);
+  c.asks = 0;
+  const w = env.ctx.adminSaveWarmup();
+  assert.equal(w.files_fallback, base, JSON.stringify(w));
+  assert.equal(w.failed, 0);
+  assert.equal(c.asks, 0);
+});
