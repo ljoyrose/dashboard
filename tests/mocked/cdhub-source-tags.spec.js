@@ -22,7 +22,7 @@ test('an old product-name check type and an old "not CD Hub" work row still matc
   expect(got).toEqual({ bb: [true, true, true, true, false, false], work: ['w3'] });
 });
 
-test('old source tags show in today\'s words on the hub, and the saved row keeps its value @regression', async ({ page }) => {
+test('old source tags show in the current words on the hub, and the saved row keeps its value @regression', async ({ page }) => {
   await signedIn(page);
   const got = await page.evaluate(() => {
     const row = { source: 'CD Hub, Arrange Main' };
