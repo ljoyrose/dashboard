@@ -171,8 +171,9 @@ function setupHeaderFor_(title) {
   return h && h.length ? h.slice() : null;
 }
 /** A list's plain name for the owner page (9 Dec 2026, owner: the business's own words, never a file name): the label of
- *  the feature that saves into that file, as on its Features on/off row; the owner's own lists by their plain names. */
-var LIST_WORDS_ = { 'BLD-area.csv': 'Rooms', 'BLD-audience.csv': 'Audiences', 'BLD-reading_kinds.csv': 'Reading kinds' };
+ *  the feature that saves into that file, as on its Features on/off row. The owner's own lists have no business word in
+ *  the data, so they take the hub's generic names: Areas (its Areas section), and the section each list feeds. */
+var LIST_WORDS_ = { 'BLD-area.csv': 'Areas', 'BLD-audience.csv': 'Who sees what: groups', 'BLD-reading_kinds.csv': 'Items: reading kinds' };
 function listLabel_(title) {
   if (Object.prototype.hasOwnProperty.call(LIST_WORDS_, title)) return LIST_WORDS_[title];
   var keys = switchKeys_();

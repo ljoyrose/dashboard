@@ -121,7 +121,7 @@ test('every file a switch needs can be made by Set up, except the owner\'s own m
   const r = env.ctx.ui_tableSetup('TABLE_ON_area_access');
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.result.ready, false);
-  assert.match(r.result.message, / Still missing: Rooms\. This one cannot be made here; ask for it to be added\.$/);
+  assert.match(r.result.message, / Still missing: Areas\. This one cannot be made here; ask for it to be added\.$/);
   assert.ok(Array.from(r.result.made).indexOf('BLD-area.csv') < 0, 'never made empty');
   assert.equal(env.ctx.ui_switchSet('TABLE_ON_area_access', true).code, 'NOT_READY', 'and the feature stays off');
 });
