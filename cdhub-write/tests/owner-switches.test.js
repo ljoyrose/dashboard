@@ -138,7 +138,8 @@ test('a feature whose lists are not set up is not turned on: it says which list,
   const r = env.ctx.ui_switchSet('TABLE_ON_feeding_plan_lines', true);
   assert.equal(r.ok, false);
   assert.equal(r.code, 'NOT_READY');
-  assert.match(r.message, /isn't ready: its list BLD-[a-z_]+\.csv/);
+  assert.match(r.message, /isn't ready: the list "[A-Z][^"]+"/);
+  assert.doesNotMatch(r.message, /BLD-|\.csv/, 'no file names on the owner page');
   assert.match(r.message, /Select Set up first\./);
   assert.notEqual(env.props.TABLE_ON_feeding_plan_lines, 'true', 'left off');
   const a = audit(env);

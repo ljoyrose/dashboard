@@ -22,7 +22,7 @@ async function open(page, o = {}) {
       ui_switchList: () => ({ ok: true, result: { switches: list } }),
       ui_tableSetup: (key) => { window.__setUp = true; return opt.setupFail ? { ok: false, code: 'NOT_SAVED', message: 'Not set up: the change log could not be written.' }
         : { ok: true, result: { key, ready: true, made: ['BLD-x.csv', 'BLD-y.csv'], message: 'Set up: 2 lists made.' } }; },
-      ui_switchSet: (key, on) => (opt.notReady && on && !window.__setUp ? { ok: false, code: 'NOT_READY', message: 'This feature isn\'t ready: its list BLD-x.csv (and 1 more) hasn\'t been set up yet, so it was left off. Select Set up first.' }
+      ui_switchSet: (key, on) => (opt.notReady && on && !window.__setUp ? { ok: false, code: 'NOT_READY', message: 'This feature isn\'t ready: the list "Feeding: plans" (and 1 more) hasn\'t been set up yet, so it was left off. Select Set up first.' }
         : opt.fail ? { ok: false, code: 'NOT_SAVED', message: 'The change could not be written to the change log, so the feature was left as it was. Try again.' }
         : { ok: true, result: { key, label: list.find((s) => s.key === key).label, on, changed: true } })
     };

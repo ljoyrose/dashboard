@@ -121,7 +121,25 @@ test('every file a switch needs can be made by Set up, except the owner\'s own m
   const r = env.ctx.ui_tableSetup('TABLE_ON_area_access');
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.result.ready, false);
-  assert.match(r.result.message, /Still missing: BLD-area\.csv\. This one cannot be made here; ask for it to be added\./);
+  assert.match(r.result.message, / Still missing: Rooms\. This one cannot be made here; ask for it to be added\.$/);
   assert.ok(Array.from(r.result.made).indexOf('BLD-area.csv') < 0, 'never made empty');
   assert.equal(env.ctx.ui_switchSet('TABLE_ON_area_access', true).code, 'NOT_READY', 'and the feature stays off');
+});
+
+test('the owner page never shows a file name: each list is named by its plain label, as on the Features on/off rows @regression', () => {
+  const env = envS();
+  const bad = [];
+  env.ctx.switchKeys_().forEach((k) => Array.from(env.ctx.setupFiles_(k)).forEach((f) => {
+    const w = env.ctx.listLabel_(f);
+    if (!w || /BLD-|\.csv|_/.test(w)) bad.push(f + ' -> ' + w);
+  }));
+  assert.deepEqual(bad, []);
+  // a list a feature saves into reads as that feature's own row label
+  assert.equal(env.ctx.listLabel_('BLD-feeding_plans.csv'), env.ctx.switchLabel_('TABLE_ON_feeding_plans'));
+  assert.equal(env.ctx.listLabel_('BLD-feed_products.csv'), env.ctx.switchLabel_('TABLE_ON_feed_products'));
+  // the not-ready refusal names the list the same way
+  const r = env.ctx.ui_switchSet('TABLE_ON_feeding_plan_lines', true);
+  assert.equal(r.code, 'NOT_READY');
+  assert.doesNotMatch(r.message, /BLD-|\.csv/);
+  assert.match(r.message, new RegExp('"' + env.ctx.listLabel_(env.ctx.switchMissing_('TABLE_ON_feeding_plan_lines')[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"'));
 });

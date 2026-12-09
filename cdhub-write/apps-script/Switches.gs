@@ -125,7 +125,7 @@ function switchSet_(key, value, now) {
       var gone = switchMissing_(key);
       if (gone.length) {
         try { log('switch_refused', before, 'not ready: ' + gone.join(' ')); } catch (e) { /* the refusal stands either way */ }
-        throw err_('NOT_READY', 'This feature isn\'t ready: its list ' + gone[0] + (gone.length > 1 ? ' (and ' + (gone.length - 1) + ' more)' : '') +
+        throw err_('NOT_READY', 'This feature isn\'t ready: the list "' + listLabel_(gone[0]) + '"' + (gone.length > 1 ? ' (and ' + (gone.length - 1) + ' more)' : '') +
           ' hasn\'t been set up yet, so it was left off. Select Set up first.');
       }
     }
@@ -170,6 +170,21 @@ function setupHeaderFor_(title) {
   if (!h && title === VISIT_.FINDING_FILE) h = VISIT_.FINDING_NEED;
   return h && h.length ? h.slice() : null;
 }
+/** A list's plain name for the owner page (9 Dec 2026, owner: the business's own words, never a file name): the label of
+ *  the feature that saves into that file, as on its Features on/off row; the owner's own lists by their plain names. */
+var LIST_WORDS_ = { 'BLD-area.csv': 'Rooms', 'BLD-audience.csv': 'Audiences', 'BLD-reading_kinds.csv': 'Reading kinds' };
+function listLabel_(title) {
+  if (Object.prototype.hasOwnProperty.call(LIST_WORDS_, title)) return LIST_WORDS_[title];
+  var keys = switchKeys_();
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i].slice(BLD.PROP.TABLE_ON_PREFIX.length), own = null;
+    Object.keys(TABLES).forEach(function (t) { if (!own && TABLES[t].key === k && TABLES[t].file === title) own = keys[i]; });
+    if (own) return switchLabel_(own);
+  }
+  for (var j = 0; j < keys.length; j++) if (switchNeeds_(keys[j])[0] === title) return switchLabel_(keys[j]);
+  var w = String(title).replace(/^BLD-/, '').replace(/\.csv$/, '').replace(/_/g, ' ');
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
 /** Hook for the header of a set-up file (1.5.54 adds missing optional columns here). Changes nothing in 1.5.50. */
 function setupHeader_(spec, title, file) { return 'unchanged'; }
 function tableSetup_(key, now) {
@@ -194,7 +209,8 @@ function tableSetup_(key, now) {
     }
     var gone = switchMissing_(key), n = made.length;
     var message = (n ? 'Set up: ' + n + (n === 1 ? ' list' : ' lists') + ' made.' : 'Already set up.') +
-      (gone.length ? ' Still missing: ' + gone.join(', ') + '. This one cannot be made here; ask for it to be added.' : '');
+      (gone.length ? ' Still missing: ' + gone.map(function (f) { return listLabel_(f); }).join(', ') + '. ' +
+        (gone.length === 1 ? 'This one cannot' : 'These cannot') + ' be made here; ask for ' + (gone.length === 1 ? 'it' : 'them') + ' to be added.' : '');
     return { key: key, label: switchLabel_(key), made: made, files: done, ready: !gone.length, message: message };
   });
 }
