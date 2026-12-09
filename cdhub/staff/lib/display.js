@@ -1,7 +1,13 @@
 /* Display-only cleaning: never show source-material wording from note or description cells. */
 var BLDDisplay = (function () {
+  /* A source tag the app wrote under an old name shows in today's words; the saved cell is not rewritten */
+  function tag(s) {
+    s = String(s == null ? '' : s).replace(/^CD Hub( Settings)?\b/, function (m, x) { return x ? 'App settings' : 'App'; })
+      .replace(/^staff phone$/, 'App, Jobs').replace(/^dashboard$/, 'App, Medicines');
+    return typeof BB_NAME == 'string' ? s.replace(/\bBreed Better\b/g, BB_NAME) : s;
+  }
   function hideSource(s) {
-    s = (typeof BLDPlain !== 'undefined') ? BLDPlain.plain(s) : String(s == null ? '' : s);
+    s = tag(plain(s));
     s = s.replace(/\s*\((?:needs remeasure|[^)]*Cabin List[^)]*|internal capacity[^)]*|Lisa\s+\d{1,2}\s+\w+[^)]*)\)/gi, '');
     s = s.replace(/\bCabin List 2026(?:\s+internal capacity)?(?:,[^.|]*)?/gi, '');
     s = s.replace(/\bneeds remeasure\b/gi, '');
@@ -24,6 +30,6 @@ var BLDDisplay = (function () {
     return 'z-' + letter + '-merle' + (num ? '-' + num : '');
   }
   function plain(s) { return (typeof BLDPlain !== 'undefined') ? BLDPlain.plain(s) : String(s == null ? '' : s); }
-  return { hideSource: hideSource, marblePupName: marblePupName, plain: plain };
+  return { hideSource: hideSource, tag: tag, marblePupName: marblePupName, plain: plain };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = { BLDDisplay: BLDDisplay };

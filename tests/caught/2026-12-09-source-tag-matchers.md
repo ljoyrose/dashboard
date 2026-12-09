@@ -1,0 +1,1 @@
+| 9 Dec 2026 | After the app and product rename, an owner-typed check type grouped under the old product name, or a work row marked "not CD Hub", would stop matching; both old and new wording now match | "an old product-name check type and an old" (tests/mocked/cdhub-source-tags.spec.js) |

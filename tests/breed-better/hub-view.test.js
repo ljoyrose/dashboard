@@ -705,11 +705,12 @@ test('a moved item scores in its NEW group with its moved answers from the move 
   assert.equal(T['BLD-score_criterion.csv'].find((c) => c.id === 'h1').to_date, undefined);   // saved rows untouched
 });
 
-/* Product renamed on screen (8 Dec 2026): the name a person sees comes only from BB_NAME in cdhub/hub-nav.js. "Breed Better"
-   stays only in comments and in values saved to rows or compared with saved rows (a source tag, a host tag, rule-row reasons). */
-test('the product name on screen comes from BB_NAME only; the old name is left only in saved values', () => {
+/* Product renamed on screen (8 Dec 2026): the name a person sees comes only from BB_NAME in cdhub/hub-nav.js. Source tags
+   (9 Dec 2026): new saves write BB_NAME too; old saved values are matched in lower case (bbOnlyType) and shown through
+   BLDDisplay.tag. "Breed Better" stays only in comments. */
+test('the product name on screen and in new saves comes from BB_NAME only', () => {
   const fs = require('node:fs'), path = require('node:path');
-  const KEEP = ["source:'Breed Better certificate'", "'Breed Better My system: '", "'Owner setting, Breed Better My system'", "host:'CD Hub, Breed Better'"];
+  const KEEP = [];
   const left = [];
   ['cdhub/hub-nav.js', 'cdhub/index.html', 'cdhub/bb-host.js', 'breed-better/hub-view.js'].forEach((f) => {
     const code = fs.readFileSync(path.join(__dirname, '../..', f), 'utf8')
