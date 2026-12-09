@@ -126,7 +126,7 @@ function switchSet_(key, value, now) {
       if (gone.length) {
         try { log('switch_refused', before, 'not ready: ' + gone.join(' ')); } catch (e) { /* the refusal stands either way */ }
         throw err_('NOT_READY', 'This feature isn\'t ready: its list ' + gone[0] + (gone.length > 1 ? ' (and ' + (gone.length - 1) + ' more)' : '') +
-          ' hasn\'t been set up yet, so it was left off. Once the list is set up, turn it on again.');
+          ' hasn\'t been set up yet, so it was left off. Select Set up first.');
       }
     }
     setProp_(key, value);
@@ -142,6 +142,63 @@ function switchSet_(key, value, now) {
   });
 }
 
+/**
+ * SET UP A FEATURE (1.5.50, 8 Dec 2026, overseer yes): the owner selects Set up on a feature that is not ready, and the
+ * script makes the empty lists it needs (header row only), then she turns it on as usual. Owner only, switch keys only.
+ *   - Only files this code itself names for that switch (setupFiles_): its own file, the lists behind its fields (needed
+ *     or optional), never anything else. A file that already exists is left alone: never overwritten, never emptied.
+ *   - The header comes from the code's own column list for that file (setupHeaderFor_); a file with none is not made.
+ *   - Each made file then goes through setupHeader_ under the same lock (1.5.54 fills in missing optional columns there;
+ *     here it changes nothing).
+ *   - One change-log line per Set up: which files were missing and which were made. No log, nothing made.
+ */
+function setupFiles_(key) {
+  var k = String(key).slice(BLD.PROP.TABLE_ON_PREFIX.length), out = switchNeeds_(key).slice();
+  Object.keys(TABLES).forEach(function (t) {
+    var sp = TABLES[t]; if (sp.key !== k) return;
+    (sp.lookups || []).forEach(function (lk) { if (lk.file && out.indexOf(lk.file) < 0) out.push(lk.file); });
+  });
+  return out;
+}
+/** The code's own column list for a file, or null (then it is not made here). */
+function setupHeaderFor_(title) {
+  var sp = specFor_(title);
+  var h = (sp && sp.file === title && sp.columns) || inspectHeader_(title) || codeRegisterHeader_(title) || saveNeedFor_(title);
+  if (!h && title === SCORES_.file) h = SCORES_.need;
+  if (!h && title === SCORES_.lineFile) h = SCORES_.lineNeed;
+  if (!h && title === VISIT_.TYPE_FILE) h = VISIT_.TYPE_COLUMNS;
+  if (!h && title === VISIT_.FINDING_FILE) h = VISIT_.FINDING_NEED;
+  return h && h.length ? h.slice() : null;
+}
+/** Hook for the header of a set-up file (1.5.54 adds missing optional columns here). Changes nothing in 1.5.50. */
+function setupHeader_(spec, title, file) { return 'unchanged'; }
+function tableSetup_(key, now) {
+  key = String(key == null ? '' : key);
+  if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can set up.');
+  return withLock_(function () {
+    var a = editAuditRead_();   // no log, nothing made (says plainly why)
+    var files = setupFiles_(key), made = [], skipped = [], done = [];
+    files.forEach(function (title) {
+      var file = store_findOne_(title), was = !!file;
+      if (!file) {
+        var h = setupHeaderFor_(title);
+        if (!h) { skipped.push(title); return; }
+        file = store_createEmpty_(title, h, files);
+        made.push(title);
+      }
+      done.push({ title: title, made: !was, header: setupHeader_(specFor_(title), title, file) });
+    });
+    if (made.length || skipped.length) {
+      switchAudit_(a, key, 'table_setup', 'missing: ' + made.concat(skipped).join(' '), 'made: ' + (made.join(' ') || 'none'),
+        skipped.length ? 'no column list: ' + skipped.join(' ') : '', now);
+    }
+    var gone = switchMissing_(key), n = made.length;
+    var message = (n ? 'Set up: ' + n + (n === 1 ? ' list' : ' lists') + ' made.' : 'Already set up.') +
+      (gone.length ? ' Still missing: ' + gone.join(', ') + '. This one cannot be made here; ask for it to be added.' : '');
+    return { key: key, label: switchLabel_(key), made: made, files: done, ready: !gone.length, message: message };
+  });
+}
+
 /** Owner page (google.script.run). Owner only. */
 function ui_switchList() {
   try { requireAdmin_(); return { ok: true, result: { switches: switchList_() } }; }
@@ -149,5 +206,9 @@ function ui_switchList() {
 }
 function ui_switchSet(key, on) {
   try { requireAdmin_(); return { ok: true, result: switchSet_(key, on === true || on === 'true' ? 'true' : (on === false || on === 'false' ? 'false' : String(on)), new Date()) }; }
+  catch (ex) { return errorBody_(ex); }
+}
+function ui_tableSetup(key) {
+  try { requireAdmin_(); return { ok: true, result: tableSetup_(key, new Date()) }; }
   catch (ex) { return errorBody_(ex); }
 }
