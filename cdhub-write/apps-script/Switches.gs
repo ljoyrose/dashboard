@@ -148,8 +148,7 @@ function switchSet_(key, value, now) {
  *   - Only files this code itself names for that switch (setupFiles_): its own file, the lists behind its fields (needed
  *     or optional), never anything else. A file that already exists is left alone: never overwritten, never emptied.
  *   - The header comes from the code's own column list for that file (setupHeaderFor_); a file with none is not made.
- *   - Each made file then goes through setupHeader_ under the same lock (1.5.54 fills in missing optional columns there;
- *     here it changes nothing).
+ *   - Each file then goes through setupHeader_ under the same lock (1.5.54: missing optional columns are added there).
  *   - One change-log line per Set up: which files were missing and which were made. No log, nothing made.
  */
 function setupFiles_(key) {
@@ -170,8 +169,38 @@ function setupHeaderFor_(title) {
   if (!h && title === VISIT_.FINDING_FILE) h = VISIT_.FINDING_NEED;
   return h && h.length ? h.slice() : null;
 }
-/** Hook for the header of a set-up file (1.5.54 adds missing optional columns here). Changes nothing in 1.5.50. */
-function setupHeader_(spec, title, file) { return 'unchanged'; }
+/* ADD NEW FIELDS (1.5.54, 9 Dec 2026): a list made before the code had its newer optional columns gets them added to the
+ * END of its header row, nothing else changed (store_addColumns_). Only these tables, only when the header is exactly the
+ * table's own columns plus a leading part of its optional columns; any other header is left alone and said so. */
+var ADD_FIELDS_TABLES_ = ['med_course', 'dispense'];
+/** The optional columns a live header still lacks ([] = up to date), or null when the header is not one this code expects. */
+function headerMissing_(spec, header) {
+  var more = optionalCols_(spec);
+  for (var k = more.length; k >= 0; k--) if (sameHeader_(header, spec.columns.concat(more.slice(0, k)))) return more.slice(k);
+  return null;
+}
+/** Set up's header step: 'unchanged', 'added: <cols>' or 'refused' (an unexpected header: nothing written). */
+function setupHeader_(spec, title, file) {
+  if (!file || !spec || spec.file !== title || ADD_FIELDS_TABLES_.indexOf(spec.key) < 0) return 'unchanged';
+  var header = store_headerOf_(title);
+  var add = header ? headerMissing_(spec, header) : null;
+  if (!add) return 'refused';
+  if (!add.length) return 'unchanged';
+  store_addColumns_(title, header, add);
+  return 'added: ' + add.join(' ');
+}
+/** Owner page: the switches whose list lacks newer optional columns (state 'add') or has an unexpected header ('odd'). */
+function tableFields_() {
+  var out = [];
+  ADD_FIELDS_TABLES_.forEach(function (t) {
+    var spec = TABLES[t], header = spec && store_headerOf_(spec.file);
+    if (!header) return;
+    var add = headerMissing_(spec, header), key = BLD.PROP.TABLE_ON_PREFIX + spec.key;
+    if (!add) out.push({ key: key, state: 'odd' });
+    else if (add.length) out.push({ key: key, state: 'add', add: add });
+  });
+  return out;
+}
 function tableSetup_(key, now) {
   key = String(key == null ? '' : key);
   if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can set up.');
@@ -192,10 +221,15 @@ function tableSetup_(key, now) {
       switchAudit_(a, key, 'table_setup', 'missing: ' + made.concat(skipped).join(' '), 'made: ' + (made.join(' ') || 'none'),
         skipped.length ? 'no column list: ' + skipped.join(' ') : '', now);
     }
+    var added = done.filter(function (d) { return /^added: /.test(d.header); });
+    var odd = done.filter(function (d) { return d.header === 'refused'; });
+    added.forEach(function (d) { switchAudit_(a, key, 'table_columns', d.title, d.header, '', now); });
     var gone = switchMissing_(key), n = made.length;
-    var message = (n ? 'Set up: ' + n + (n === 1 ? ' list' : ' lists') + ' made.' : 'Already set up.') +
+    var message = (n ? 'Set up: ' + n + (n === 1 ? ' list' : ' lists') + ' made.' : (added.length || odd.length ? '' : 'Already set up.')) +
+      added.map(function (d) { return ' New fields added to ' + d.title + ': ' + d.header.slice(7).split(' ').join(', ') + '.'; }).join('') +
+      odd.map(function (d) { return ' ' + d.title + ' has columns this page does not expect, so no fields were added. Nothing in it was changed.'; }).join('') +
       (gone.length ? ' Still missing: ' + gone.join(', ') + '. This one cannot be made here; ask for it to be added.' : '');
-    return { key: key, label: switchLabel_(key), made: made, files: done, ready: !gone.length, message: message };
+    return { key: key, label: switchLabel_(key), made: made, files: done, ready: !gone.length, message: message.trim() };
   });
 }
 
@@ -206,6 +240,10 @@ function ui_switchList() {
 }
 function ui_switchSet(key, on) {
   try { requireAdmin_(); return { ok: true, result: switchSet_(key, on === true || on === 'true' ? 'true' : (on === false || on === 'false' ? 'false' : String(on)), new Date()) }; }
+  catch (ex) { return errorBody_(ex); }
+}
+function ui_tableFields() {
+  try { requireAdmin_(); return { ok: true, result: { tables: tableFields_() } }; }
   catch (ex) { return errorBody_(ex); }
 }
 function ui_tableSetup(key) {

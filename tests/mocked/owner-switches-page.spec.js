@@ -20,7 +20,9 @@ async function open(page, o = {}) {
     const answer = {
       ui_pending: () => ({ ok: true, items: [] }),
       ui_switchList: () => ({ ok: true, result: { switches: list } }),
+      ui_tableFields: () => ({ ok: true, result: { tables: opt.fields || [] } }),
       ui_tableSetup: (key) => { window.__setUp = true; return opt.setupFail ? { ok: false, code: 'NOT_SAVED', message: 'Not set up: the change log could not be written.' }
+        : opt.fields ? { ok: true, result: { key, ready: true, made: [], message: 'New fields added to BLD-x.csv: repeat, doses.' } }
         : { ok: true, result: { key, ready: true, made: ['BLD-x.csv', 'BLD-y.csv'], message: 'Set up: 2 lists made.' } }; },
       ui_switchSet: (key, on) => (opt.notReady && on && !window.__setUp ? { ok: false, code: 'NOT_READY', message: 'This feature isn\'t ready: its list BLD-x.csv (and 1 more) hasn\'t been set up yet, so it was left off. Select Set up first.' }
         : opt.fail ? { ok: false, code: 'NOT_SAVED', message: 'The change could not be written to the change log, so the feature was left as it was. Try again.' }
@@ -153,4 +155,32 @@ test('a Set up that fails says why and its button stays, ready to try again', as
   await expect(r.locator('.msg')).toHaveText('Not set up: the change log could not be written.');
   await expect(su).toBeEnabled();
   await expect(r.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+});
+
+test('a list made before newer fields gets one Add new fields button; it adds them through Set up and then reads up to date @regression', async ({ page }) => {
+  const fields = [{ key: 'TABLE_ON_area_reading', state: 'add', add: ['repeat', 'doses'] }, { key: 'TABLE_ON_check_log', state: 'odd' }];
+  await open(page, { section: 'switches', fields });
+  const r = row(page, 'TABLE_ON_area_reading'), b = r.getByRole('button', { name: 'Add new fields' });
+  await expect(b).toHaveCount(1);
+  await expect(row(page, 'TABLE_ON_score_scheme').getByRole('button', { name: 'Add new fields' })).toHaveCount(0);
+  await expect(row(page, 'TABLE_ON_check_log').getByRole('button', { name: 'Add new fields' })).toHaveCount(0);
+  await expect(row(page, 'TABLE_ON_check_log').locator('.msg')).toHaveText('Its list has columns this page does not expect, so new fields cannot be added here.');
+  const bg = await b.evaluate((e) => getComputedStyle(e).backgroundColor), n = bg.match(/[\d.]+/g).map(Number), k = /^color\(srgb/.test(bg) ? 255 : 1;
+  expect(Math.min(...n.slice(0, 3).map((x) => x * k)), 'no solid fill: ' + bg).toBeGreaterThan(200);
+  await b.click();
+  await expect(r.locator('.msg')).toHaveText('New fields added to BLD-x.csv: repeat, doses. Up to date.');
+  await expect(b).toHaveCount(0);
+  const calls = await page.evaluate(() => window.__calls.map((c) => c[0] + ':' + (c[1][0] || '')));
+  expect(calls.filter((c) => c.startsWith('ui_tableFields')).length).toBe(1);
+  expect(calls).toContain('ui_tableSetup:TABLE_ON_area_reading');
+  await expect(row(page, 'TABLE_ON_area_reading').getByRole('switch')).toHaveAttribute('aria-checked', 'true');   // the switch itself is not touched
+  expect(await r.textContent()).not.toMatch(/\b(dogs?|puppy|puppies|kennel|litters?|phones?|mobile|tablet|laptop|hub)\b/i);
+});
+
+test('Add new fields that fails says why and can be tried again', async ({ page }) => {
+  await open(page, { section: 'switches', fields: [{ key: 'TABLE_ON_area_reading', state: 'add', add: ['doses'] }], setupFail: true });
+  const r = row(page, 'TABLE_ON_area_reading'), b = r.getByRole('button', { name: 'Add new fields' });
+  await b.click();
+  await expect(r.locator('.msg')).toHaveText('Not set up: the change log could not be written.');
+  await expect(b).toBeEnabled();
 });

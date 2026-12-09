@@ -194,7 +194,7 @@ test('a plain dose with no given_by stamps the saver; an owner import with a bla
 test('an older header without saved_by still saves (saved_by is left out, nothing refused)', () => {
   const env = standardEnv({ nowMs: NOW, props: { TABLE_ON_dispense: 'true' } });
   const spec = env.ctx.TABLES.dispense;
-  const header = spec.columns.concat([spec.requestIdCol], spec.moreColumns.filter((c) => c !== 'saved_by'));
+  const header = spec.columns.concat([spec.requestIdCol], spec.moreColumns.slice(0, spec.moreColumns.indexOf('saved_by')));
   env.addSheet(FILE, [header]);
   const r = save(env, req(env, { code: env.codes.owner, table: 'dispense', fields: dose({ source: 'import: paper.csv', given_by: 'Staff 1' }) }));
   assert.equal(r.ok, true, JSON.stringify(r));
