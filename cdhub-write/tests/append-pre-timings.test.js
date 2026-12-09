@@ -42,7 +42,9 @@ test('timing only: two saves make exactly the Drive, cache and property calls th
   // 1.5.49 (switches in one call): a save asks every setting once and its switches never one by one: 29 -> 18 calls
   // (one getProperties; the rest are settings a save always asks fresh, and the two switches the room-moves pass asks
   // before the save starts). Nothing else changed.
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 18, get: 10, put: 19, remove: 7, getAll: 2, putAll: 0 });
+  // 1.5.62 (change times shared 60 s): each save asks the folder once more (the shared key, +1 props) and puts the shared
+  // times in the end-of-save batch (+1 putAll); the second save, within 60 s, makes one Drive search fewer (-1 drive).
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 19, get: 10, put: 19, remove: 7, getAll: 2, putAll: 1 });
   assert.equal(post(env, req(env, { fields: { area_id: 'area-t2', min_c: '11.0', max_c: '14.0' } })).ok, true);
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 15, sheets: 0, props: 29, get: 17, put: 22, remove: 8, getAll: 4, putAll: 1 });
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 30, get: 17, put: 22, remove: 8, getAll: 4, putAll: 2 });
 });
