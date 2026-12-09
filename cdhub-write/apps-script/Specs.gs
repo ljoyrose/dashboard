@@ -16,7 +16,7 @@ var ROLE_ALL = ['OWNER', 'STAFF', 'VET', 'TRAINER'];
 var ROLE_GUEST = 'GUEST';
 
 /** The default allow-list: the temperature log (plus the approvals queue, see Config.gs PENDING_FILE). */
-var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo (11 Nov 2026): typed later from a photo. Saved, never shown (Lisa 11 Nov)
+var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo (11 Nov 2026): typed later from a photo. Saved, never shown (the owner 11 Nov)
 
 var TABLES = {
 
@@ -37,8 +37,8 @@ var TABLES = {
       'mitigation_note',    // PROPOSED: what was done when a reading is out of band
       'read_method',        // PROPOSED 8 Nov 2026: 'camera' or 'typed'; 'photo' (11 Nov) = typed later from a photo
       'camera_value_changed', // PROPOSED 8 Nov 2026: 'true' if staff changed the number the camera read
-      'room_empty',         // PROPOSED 11 Nov 2026 (Lisa): 'yes' = no dog in the room for this slot; blank = not said
-      'thermometer_id'      // PROPOSED 11 Nov 2026 (Lisa): which named thermometer, so a room with 2 has 2 readings a slot
+      'room_empty',         // PROPOSED 11 Nov 2026 (the owner): 'yes' = no dog in the room for this slot; blank = not said
+      'thermometer_id'      // PROPOSED 11 Nov 2026 (the owner): which named thermometer, so a room with 2 has 2 readings a slot
     ],
     proposedColumns: ['corrects_id', 'mitigation_note', 'read_method', 'camera_value_changed', 'room_empty', 'thermometer_id'],
     computedColumns: ['applied_limit_id', 'in_range', 'compliant', 'mitigation_required'],
@@ -57,7 +57,7 @@ var TABLES = {
     ownerCorrectDirect: true,   // 29 Nov 2026 (owner): an OWNER correction is written at once (then the original is deleted, above); others queue
     ownerEditable: true,
     alwaysPending: false,
-    defaultMode: 'direct',   // Lisa 16 Oct: temperature readings go straight in; corrections always wait
+    defaultMode: 'direct',   // the owner 16 Oct: temperature readings go straight in; corrections always wait
     // Report 11 Nov 2026 ("remove 7 day limit on readings"): any role may send a period_start older than 7 days, back as
     // far as temperature records are kept (BLD-retention_setting row for section temperature, else the default in
     // Config.gs). Never a future time. taken_at/taken_by still show when it was typed.
@@ -89,7 +89,7 @@ var TABLES = {
     // 3 Dec 2026 (owner request 3): the computed columns are filled from the room's band as the row is saved (tempJudgeRow_)
     judgeRow: function (row, ctx) { tempJudgeRow_(row, ctx.tenant); },
     stamp: function (row, ctx) {
-      row.precision_dp = '1';   // Lisa 7 Nov 2026: room temperatures are kept to 1 decimal place
+      row.precision_dp = '1';   // the owner 7 Nov 2026: room temperatures are kept to 1 decimal place
       if (row.min_c !== '' && row.max_c !== '') row[''] = (parseFloat(row.max_c) - parseFloat(row.min_c)).toFixed(1);   // the 7th column (blank or variance_c)
       row.taken_at = ctx.nowIso;
       row.taken_by = ctx.who;
@@ -134,7 +134,7 @@ var TABLES = {
     noCorrect: true,
     alwaysPending: false,
     defaultMode: 'direct',
-    ageCap: { retentionSection: 'temperature', field: 'period_start' },   // as area_reading (Lisa 11 Nov 2026)
+    ageCap: { retentionSection: 'temperature', field: 'period_start' },   // as area_reading (the owner 11 Nov 2026)
     input: {
       area_id:              { type: 'ref', lookup: 'area', required: true },
       min_c:                { type: 'temp', required: true },
@@ -249,7 +249,7 @@ var TABLES = {
       target_id:    { type: 'text', required: true },
       from_date:    { type: 'date', required: true },
       to_date:      { type: 'date' },                   // blank = no end
-      source:       { type: 'text' }                    // why: a licence condition, a document, Lisa's decision
+      source:       { type: 'text' }                    // why: a licence condition, a document, the owner's decision
     },
     dupKey: ['need_type', 'target_table', 'target_id', 'from_date'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
@@ -284,7 +284,7 @@ var TABLES = {
       to_area_id:   { type: 'ref', lookup: 'area', required: true },   // the room it also counts for
       from_date:    { type: 'date', required: true },
       to_date:      { type: 'date' },                                  // blank = no end
-      source:       { type: 'text' }                                   // why: Lisa's decision, an inspector's note
+      source:       { type: 'text' }                                   // why: the owner's decision, an inspector's note
     },
     dupKey: ['from_area_id', 'to_area_id', 'from_date'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
@@ -540,7 +540,7 @@ var TABLES = {
     // (fastAppend) instead of every column of every row. A row inside that window higher up the sheet still forces
     // the checked columns to be read. Nothing here rewrites an existing row.
     fastAppend: true,
-    dupDateCols: ['happened_at'],   // S2: a different day written on paper is a different record   // outcome: a concern, not done or part done after a done is a new record, not a repeat (Lisa 13 Nov 2026)
+    dupDateCols: ['happened_at'],   // S2: a different day written on paper is a different record   // outcome: a concern, not done or part done after a done is a new record, not a repeat (the owner 13 Nov 2026)
     dupSkip: function (r) { return r.outcome === 'note'; },   // a note is in addition to done: never a duplicate, never blocks one
     stamp: function (row, ctx) { row.taken_at = ctx.nowIso; row.taken_by = ctx.who; },
     checkRow: function (row, errors, lookups) {
@@ -1240,7 +1240,7 @@ var TABLES = {
   },
 
   // ---------------------------------------------------------------- who sees what (Breed Better, 4 Dec 2026)
-  // Master BLD-SCHEMA 20.1 Q3 (Lisa 15 Nov): who sees what lives in the LIVE field_visibility rows, no new table. This save
+  // Master BLD-SCHEMA 20.1 Q3 (the owner 15 Nov): who sees what lives in the LIVE field_visibility rows, no new table. This save
   // writes ONLY the rows that say what an outside viewer sees of Breed Better: table_name score_view, one of the four things
   // that can be shared, for an outside audience. It can NEVER write a row for staff, the owner or the platform
   // (aud-staff, aud-admin, aud-platform): those rows decide what a staff code may read (Read.gs), so this path cannot change
@@ -1449,9 +1449,9 @@ var TABLES = {
       make:        { type: 'text' },
       model:       { type: 'text' },
       serial_no:   { type: 'text' },
-      size:        { type: 'text' },                   // e.g. 2.2 kg, 6 L (Lisa 14 Nov: extinguisher type and size)
+      size:        { type: 'text' },                   // e.g. 2.2 kg, 6 L (the owner 14 Nov: extinguisher type and size)
       made_on:     { type: 'date' },                   // date of manufacture, from the label (a fact about the thing, not a period: S4.15 not engaged)
-      expires_on:  { type: 'date' },                   // the maker's end-of-life / expiry date from the label (Lisa 14 Nov: "expiry date")
+      expires_on:  { type: 'date' },                   // the maker's end-of-life / expiry date from the label (the owner 14 Nov: "expiry date")
       photo:       { type: 'text' },                   // a file id from the photo save
       note:        { type: 'text' },
       corrects_id: { type: 'text' }                    // a change: the item's FIRST row id

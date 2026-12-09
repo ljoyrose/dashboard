@@ -275,8 +275,11 @@ test('new row ids (Q4, 15 Nov 2026): table prefix and 8 random letters, never a 
   assert.match(one, /^sub-[a-z2-9]{8}$/);
 });
 
-test('no script writer saves the old app name as a source tag', () => {
+test('no script file saves the old app name as a source tag or names the owner', () => {
   const fs = require('fs'); const path = require('path'); const dir = path.join(__dirname, '..', 'apps-script');
-  const hits = fs.readdirSync(dir).filter((f) => f.endsWith('.gs')).filter((f) => /'CD Hub\b/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
-  assert.deepEqual(hits, []);
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.gs')).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
+  assert.deepEqual(files.filter(([, s]) => /'CD Hub\b/.test(s)).map(([f]) => f), []);
+  // public repo: the owner's first name is kept out of the code and this test (built from char codes, whole word, any case)
+  const owner = new RegExp('\\b' + String.fromCharCode(76, 105, 115, 97) + '\\b', 'i');
+  assert.deepEqual(files.filter(([, s]) => owner.test(s)).map(([f]) => f), []);
 });
