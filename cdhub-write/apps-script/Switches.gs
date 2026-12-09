@@ -9,8 +9,8 @@
  *   - A change applies to the next save; a phone already open needs a reload to show it.
  */
 var SWITCH_LABELS_ = {
-  area_reading: 'Rooms: temperatures', guest_reading: 'Temperatures: visitor readings', sensor_reading: 'Temperatures: sensor readings',
-  thermometer: 'Temperatures: thermometers', requirement: 'Checks: requirements', area_link: 'Rooms: linked rooms',
+  area_reading: 'Areas: temperatures', guest_reading: 'Temperatures: visitor readings', sensor_reading: 'Temperatures: sensor readings',
+  thermometer: 'Temperatures: thermometers', requirement: 'Checks: requirements', area_link: 'Areas: linked rooms',
   check_type: 'Checks: check types', check_field: 'Checks: extra questions', check_value: 'Checks: extra answers',
   check_log: 'Checks: ticking a check', check_setting: 'Checks: settings',
   dispense: 'Medicines: doses given', med_course: 'Medicines: courses', prescription: 'Medicines: prescriptions', med_batch: 'Medicines: batches',
@@ -19,8 +19,8 @@ var SWITCH_LABELS_ = {
   score_point: '{Product}: points', score_assessment: '{Product}: saving scores', fit_to_breed: '{Product}: fit to breed',
   field_visibility: 'Who sees what', subject_status: '{Many}: status', subject_owner: '{Many}: owners',
   readings: 'Items: readings', items: 'Items', item_kinds: 'Items: kinds',
-  occupancy: 'Rooms: moving in', occupancy_out: 'Rooms: moving out', area_access: 'Rooms: access',
-  occupancy_check: 'Rooms: headcount check', qr_tag: 'QR tags', code_vaults: 'Codes: sealed copies', code_register: 'Codes: list copy',
+  occupancy: 'Areas: moving in', occupancy_out: 'Areas: moving out', area_access: 'Areas: access',
+  occupancy_check: 'Areas: headcount check', qr_tag: 'QR tags', code_vaults: 'Codes: sealed copies', code_register: 'Codes: list copy',
   retention_setting: 'How long records are kept', breeding_rule: 'Settings rows',
   person: 'People', household: 'Households', household_member: 'Household members', sale: 'Sales',
   inspection: 'Inspections', finding: 'Inspection findings', credential: 'Licences and certificates', credential_version: 'Licence versions',

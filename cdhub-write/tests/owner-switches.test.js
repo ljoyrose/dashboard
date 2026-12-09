@@ -96,7 +96,7 @@ test('a change writes one change-log line and applies to the next save', () => {
   assert.equal(save(env, req(env, {})).ok, true, 'on: a reading saves');
   const r = env.ctx.ui_switchSet('TABLE_ON_area_reading', false);
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual(JSON.parse(JSON.stringify(r.result)), { key: 'TABLE_ON_area_reading', label: 'Rooms: temperatures', on: false, changed: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(r.result)), { key: 'TABLE_ON_area_reading', label: 'Areas: temperatures', on: false, changed: true });
   assert.equal(env.props.TABLE_ON_area_reading, 'false');
   const a = audit(env);
   assert.equal(a.length, 1);
@@ -193,5 +193,5 @@ test('switch names use the business\'s own words, never an industry or device wo
   assert.equal(label('TABLE_ON_subject_status'), 'Cats: status');
   env.cache['words:' + env.props.TENANT_ID] = JSON.stringify({ n: 'horse', p: 'horses' });
   assert.equal(label('TABLE_ON_subject_owner'), 'Horses: owners');
-  assert.equal(label('TABLE_ON_occupancy'), 'Rooms: moving in');
+  assert.equal(label('TABLE_ON_occupancy'), 'Areas: moving in');
 });

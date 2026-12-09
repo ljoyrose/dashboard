@@ -8,7 +8,7 @@ const HTML = fs.readFileSync(path.resolve(__dirname, '..', '..', 'cdhub-write', 
 const LIST = [
   { key: 'TABLE_ON_score_scheme', label: 'Breed 7: scoring scheme', on: false },
   { key: 'TABLE_ON_check_log', label: 'Checks: ticking a check', on: true },
-  { key: 'TABLE_ON_area_reading', label: 'Rooms: temperatures', on: true }
+  { key: 'TABLE_ON_area_reading', label: 'Areas: temperatures', on: true }
 ];
 
 /** The owner page with a pretend script: each call answers after `delay` ms; `fail` makes ui_switchSet refuse. */
