@@ -97,13 +97,13 @@ test('every title the job asks fits Drive\'s query length: at most 3 searches, e
 
 test('a title with an apostrophe or a backslash is escaped in the query and still renewed', () => {
   const { env } = envL();
-  const odd = ["BLD-o'neill.csv", 'BLD-back\\slash.csv'];
+  const odd = ["BLD-it's-test.csv", 'BLD-back\\slash.csv'];
   odd.forEach((t) => { const f = env.addFile(t, 'id\r\n'); env.cache['fileid:' + t] = f.id; });
   const qs = []; const s = env.ctx.DriveApp.searchFiles;
   env.ctx.DriveApp.searchFiles = (q) => { qs.push(q); return s(q); };
   const r = env.ctx.store_trustRenewAll_(odd);
   assert.equal(qs.length, 1);
-  assert.ok(qs[0].indexOf("title = 'BLD-o\\'neill.csv'") >= 0, qs[0]);
+  assert.ok(qs[0].indexOf("title = 'BLD-it\\'s-test.csv'") >= 0, qs[0]);
   assert.ok(qs[0].indexOf("title = 'BLD-back\\\\slash.csv'") >= 0, qs[0]);
   assert.equal(r.renewed, 2); assert.equal(r.fallback, 0);
 });
