@@ -976,7 +976,7 @@
       });
       /* a record with no date is a data fault for the owner, never a print section (Steward, 9 Dec 2026): listed on screen by gapsHtml */
       var ucols = printCols(source, ctx).filter(function (c) { return !noteCol(c); });
-      undated.map(showLine).filter(filled(ucols, null)).forEach(function (l) { gaps.push({ label: source.label, what: l.what || l.who || l.outcome }); });
+      undated.map(showLine).filter(filled(ucols, null)).forEach(function (l) { gaps.push({ label: source.label, fields: [l.what, l.who, l.outcome].filter(Boolean) }); });
     });
     var out = pack(pages);
     out.gaps = gaps;
@@ -986,9 +986,9 @@
   /** Screen only, beside the Print button: the records the print left out because they have no date, for the owner to fix. */
   function gapsHtml(gaps) {
     if (!gaps || !gaps.length) return '';
-    return '<div class="card acc2" data-yp-gaps><h4>Not printed: ' + gaps.length + ' record' + (gaps.length === 1 ? '' : 's') + ' with no date</h4><ul>'
-      + gaps.map(function (g) { return '<li>' + e(g.label) + ': ' + e(g.what) + '</li>'; }).join('')
-      + '</ul><p class="mut">Add the date to each record and it prints under that date.</p></div>';
+    return '<div class="card acc2" data-yp-gaps><h4>Not printed, no date: ' + gaps.length + '</h4><ul>'   // the records as entered, nothing added
+      + gaps.map(function (g) { return '<li>' + e(g.label) + ': ' + e(g.fields.join(', ')) + '</li>'; }).join('')
+      + '</ul></div>';
   }
 
   /* ---- CSV ------------------------------------------------------------- */

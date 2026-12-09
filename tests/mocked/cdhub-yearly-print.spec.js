@@ -457,7 +457,9 @@ test('yearly print names staff in full, never by initials, and a record with no 
   expect(built.pages.map((p) => p.month)).not.toContain('undated');
   expect(built.gaps.length).toBe(1);
   const gaps = YPrint.gapsHtml(built.gaps);
-  expect(gaps).toContain('Not printed: 1 record with no date');
+  expect(gaps).toContain('Not printed, no date: 1');
+  expect(gaps).toContain('Placements: Dog A, Cabin A');
+  expect(gaps).not.toMatch(/Add the date|prints under/);   // the records as entered, no added commentary
   expect(gaps).toContain('Dog A');
   expect(YPrint.gapsHtml([])).toBe('');
 });
@@ -474,7 +476,7 @@ test('Print on Yearly print lists a record with no date under the button and lea
   await page.locator('input[name="ypType"][value="microchip"]').check();
   await page.locator('#ypPrint').click();
   await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
-  await expect(page.locator('#ypGaps [data-yp-gaps]')).toContainText('Not printed: 1 record with no date');
+  await expect(page.locator('#ypGaps [data-yp-gaps]')).toContainText('Not printed, no date: 1');
   await expect(page.locator('#ypReport')).not.toContainText('900000000000009');
   await expect(page.locator('#ypReport')).not.toContainText('No date on the record');
 });
