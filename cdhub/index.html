@@ -777,7 +777,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .meds .mq{width:12px;height:12px;border-radius:3px;background:var(--ljr-0-tint);border:1px solid var(--line);display:inline-block}
 .meds .mq-given{background:var(--ljr-5);border-color:var(--ljr-5)} .meds .mq-late{background:var(--ljr-3);border-color:var(--ljr-3)}
 .meds .mq-missed,.meds .mq-not_given{background:var(--ljr-3-tint);border:2px solid var(--ljr-3)} .meds .mq-due{background:var(--ljr-6-tint);border:2px solid var(--ljr-6)}
-.meds .mq-stopped{opacity:.35}
+.meds .mq-stopped,.meds .mq-history{opacity:.35}
 .meds .med-stock{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad)}
 .meds .med-batch{display:flex;flex-direction:column;gap:4px;padding:4px 0 8px;border-top:1px solid var(--line)}
 .meds .med-rxs{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad)}
@@ -3161,6 +3161,7 @@ document.addEventListener('click',function(e){
    owner's meds.missed_after_minutes (default 120) after its time is missed, in orange. Amend course and Stop early are
    new course rows (corrects_id) with a reason. BLDMedCourse (med-course.js) works the plan out. */
 var MED_NOT_GIVEN=['Dog refused','Dog was sick','Vet said skip','None left','Dog not on site'];
+var MED_ST_WORDS={history:'Before this course was added'};   /* a slot's words where its state name is not plain; one place, so the owner can ask for other words */
 var MED_STOP=['Vet stopped it','Side effects','Dog recovered, vet agreed','Started in error'];
 function londonNow(){ try{ var p={}; new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){ p[x.type]=x.value; });
  return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute; }catch(e){ return new Date().toISOString().slice(0,16); } }
@@ -3171,7 +3172,7 @@ function medCoursesFor(dogId){
  doses.forEach(function(r){ if(r.corrects_id) gone[r.corrects_id]=1; });
  var live=doses.filter(function(r){ return !gone[r.id]; });
  return C.current(rows,dogId).map(function(c){
-  var root=C.rootId(rows,c), plan=C.plan(c,live,now,miss,root), last=c.end_reason?String(c.end_on||''):C.lastDay(c);
+  var root=C.rootId(rows,c), plan=C.plan(c,live,now,miss,root,C.importedAt(rows,c)), last=c.end_reason?String(c.end_on||''):C.lastDay(c);
   return {c:c,root:root,plan:plan,prog:C.progress(plan),last:last,stopped:!!String(c.end_reason||'').trim()};
  }).filter(function(x){ return x.last>=back||x.plan.some(function(s){ return s.st==='due'; }); })
   .sort(function(a,b){ return a.stopped-b.stopped||String(b.c.start_on).localeCompare(String(a.c.start_on)); });
@@ -3200,8 +3201,8 @@ function medCoursesHtml(d){
  var list=medCoursesFor(d.id); if(!list.length) return '';
  var h=medDueHtml([d.id],{k:'med-due',title:'Due today'});
  h+='<div class="med-courses" data-k="med-courses"><b>Courses</b>'+list.map(function(x){
-  var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+s.st.replace('_',' '))+'"></i>'; }).join('');
-  return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b>'+medRxChip(d.id,c.prescription_id)+'<span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+'</span></div>'
+  var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+(MED_ST_WORDS[s.st]||s.st.replace('_',' ')))+'"></i>'; }).join('');
+  return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b>'+medRxChip(d.id,c.prescription_id)+'<span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+(window.BLDMedCourse.repeatWords(c)?' · '+esc(BLDMedCourse.repeatWords(c)):'')+'</span></div>'
    +'<div class="mut med-sub">From '+esc(dmyShort(c.start_on))+' to '+esc(dmyShort(x.last))+(x.stopped?' · stopped: '+esc(c.end_reason):'')+'</div>'
    +'<div class="med-sub" data-k="med-progress"><b>'+p.given+' of '+p.total+' given</b>'+(p.next&&!x.stopped?' · next '+esc(medSlotWords(p.next)):'')+(p.missed?' · <span class="med-miss">'+p.missed+' missed</span>':'')+'</div>'
    +'<div class="mqs" aria-hidden="true">'+sq+'</div>'
@@ -3209,28 +3210,6 @@ function medCoursesHtml(d){
  }).join('')+'</div>';
  return h;
 }
-function medTimesHtml(vals){ vals=vals&&vals.length?vals:['08:00','18:00'];
- return '<div class="dcs-row med-times"><label>Times a day<select name="tpd">'+[1,2,3,4].map(function(n){ return '<option'+(n===vals.length?' selected':'')+'>'+n+'</option>'; }).join('')+'</select></label>'
-  +[0,1,2,3].map(function(i){ return '<label'+(i>=vals.length?' hidden':'')+'>Time '+(i+1)+'<input type="time" name="t'+i+'" value="'+esc(vals[i]||['08:00','18:00','13:00','22:00'][i])+'"></label>'; }).join('')+'</div>'; }
-function medCourseForm(d){
- var today=todayLondon();
- return '<form class="dcs-form med-cform" data-k="med-course-form" aria-label="Start a course">'
-  +'<b>Start a course</b>'
-  +'<div class="dcs-row"><label style="flex:2">Medicine<input type="text" name="product" required></label><label>Dose<input type="text" name="dose" placeholder="e.g. 1 tablet" required></label></div>'
-  +'<div class="dcs-row"><label>Route<select name="route"><option value="">—</option><option value="oral">Oral</option><option value="topical">Topical</option><option value="injection">Injection</option><option value="other">Other</option></select></label><label>Start<input type="date" name="start" value="'+today+'"></label></div>'
-  +medTimesHtml()
-  +'<div class="dcs-row"><label>Number of days<input type="number" name="days" min="1" max="365" value="7"></label><label>or end date<input type="date" name="end"></label></div>'
-  +'<label>Prescription<select name="rx"><option value="">None on file</option>'+medRxFor(d.id).filter(function(r){ return r.state.st==='ok'||r.state.st==='used'; }).map(function(r){ return '<option value="'+esc(r.rx.id)+'">'+esc(r.rx.product+' \u00b7 '+r.rx.vet+' \u00b7 '+dmyShort(r.rx.issued_on))+'</option>'; }).join('')+'</select></label>'
-  +'<label>Notes (optional)<input type="text" name="note" placeholder="e.g. with food"></label>'
-  +'<p class="mut" data-k="med-plan-words"></p>'
-  +'<button type="submit">Start course</button></form>';
-}
-function medFormTimes(f){ var n=+f.tpd.value||1, out=[]; for(var i=0;i<4;i++){ var lab=f['t'+i]&&f['t'+i].closest('label'); if(lab) lab.hidden=i>=n; if(i<n&&f['t'+i].value) out.push(f['t'+i].value); }
- return out.filter(function(t,i,a){ return a.indexOf(t)===i; }).sort(); }
-function medPlanWords(f){ var C=window.BLDMedCourse, el=f.querySelector('[data-k="med-plan-words"]'); if(!C||!el) return;
- var c={times:medFormTimes(f).join('|'),start_on:f.start.value,days:f.end.value?'':f.days.value,end_on:f.end.value}, s=C.slots(c), now=londonNow();
- var left=s.filter(function(x){ return x>=now; });
- el.textContent=s.length?s.length+' doses, '+medSlotWords(s[0])+' to '+dmyShort(s[s.length-1].slice(0,10))+' '+s[s.length-1].slice(11)+(left.length<s.length?' ('+(s.length-left.length)+' already past: they show as missed unless recorded)':'')+'. Nothing is given until someone taps Given.':'Give a start date, times and a number of days or an end date.'; }
 async function medSend(table,fields,btn,msg){
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))){ showSave(msg,'Not saved: courses need the save script on this device'); return null; }
@@ -3245,42 +3224,21 @@ function medMsg(host){ var m=host.querySelector(':scope > [data-med-msg]'); if(!
 function medRedraw(box,dogId,note){ var d=CD._byId[dogId], bd=box&&box.querySelector('.dcs-bd'); if(!d||!bd) return;
  bd.innerHTML=medsBody(d); if(note){ var s=document.createElement('p'); s.className='med-saved'; s.setAttribute('role','status'); s.setAttribute('data-k','med-saved'); s.textContent=note; var bar=bd.querySelector('.med-bar'); if(bar) bar.insertAdjacentElement('afterend',s); } }
 function medCourseRow(id){ return (T['BLD-med_course.csv']||[]).filter(function(r){ return r.id===id; })[0]; }
-document.addEventListener('submit',async function(e){
- var f=e.target; if(!f.matches||!f.matches('form.med-cform')) return; e.preventDefault();
- var box=f.closest('details.meds'), dogId=box.getAttribute('data-dog'), btn=f.querySelector('button[type=submit]'), msg=medMsg(f);
- var times=medFormTimes(f), fields={subject_id:dogId,product:f.product.value.trim(),dose_volume:f.dose.value.trim(),route:f.route.value,times:times.join('|'),start_on:f.start.value,note:f.note.value.trim()};
- if(f.rx&&f.rx.value) fields.prescription_id=f.rx.value;
- if(f.end.value) fields.end_on=f.end.value; else fields.days=f.days.value;
- var cur=f.getAttribute('data-corrects'); if(cur){ fields.corrects_id=cur; fields.change_reason=(f.why&&f.why.value||'').trim(); }
- if(!times.length){ showSave(msg,'Not saved: give at least one time of day'); return; }
- var id=await medSend('med_course',fields,btn,msg); if(!id) return;
- (T['BLD-med_course.csv']||(T['BLD-med_course.csv']=[])).push(Object.assign({id:id},fields));
- medRedraw(box,dogId,(cur?'Course changed ':'Course started ')+hhmmNow());
-});
-document.addEventListener('change',function(e){ var f=e.target.form; if(f&&f.matches&&f.matches('form.med-cform')) medPlanWords(f); });
-document.addEventListener('input',function(e){ var f=e.target.form; if(f&&f.matches&&f.matches('form.med-cform')&&e.target.type!=='text') medPlanWords(f); });
 document.addEventListener('click',async function(e){
  var b=e.target.closest&&e.target.closest('[data-med-slot],[data-med-act="course"],[data-med-act="camend"],[data-med-act="cstop"]'); if(!b) return;
  var box=b.closest('details.meds'), slotEl=b.closest('.med-slot'), dogId=(slotEl&&slotEl.getAttribute('data-dog'))||(box&&box.getAttribute('data-dog')); if(!dogId) return;
  var act=b.getAttribute('data-med-act');
- var cfHost=box&&box.querySelector('[data-k="med-cform-host"]');
- function cform(){ var x=box.querySelector('form.med-cform'); if(x) return x; cfHost.innerHTML=medCourseForm(CD._byId[dogId]); x=cfHost.firstChild; x.hidden=true; return x; }
- if(act==='course'){ var f=cform(); f.removeAttribute('data-corrects'); var w=f.querySelector('[data-k="med-why"]'); if(w) w.remove();
-  f.querySelector('b').textContent='Start a course'; f.querySelector('button[type=submit]').textContent='Start course';
-  f.hidden=!f.hidden; b.setAttribute('aria-expanded',String(!f.hidden)); if(!f.hidden){ medPlanWords(f); f.product.focus(); } return; }
- if(act==='camend'){ var host=b.closest('[data-k="med-course"]'), c=medCourseRow(host.getAttribute('data-cur')), cf=cform(); if(!c) return;
-  cf.hidden=false; cf.setAttribute('data-corrects',c.id); cf.querySelector('b').textContent='Amend course'; cf.querySelector('button[type=submit]').textContent='Save change';
-  if(cf.rx) cf.rx.value=c.prescription_id||'';
-  cf.product.value=c.product||''; cf.dose.value=c.dose_volume||''; cf.route.value=String(c.route||'').toLowerCase(); cf.start.value=c.start_on||''; cf.days.value=c.days||''; cf.end.value=c.end_on||''; cf.note.value=c.note||'';
-  var ts=String(c.times||'').split('|'); cf.tpd.value=String(Math.min(4,ts.length)); ts.forEach(function(t,i){ if(cf['t'+i]) cf['t'+i].value=t; });
-  if(!cf.querySelector('[data-k="med-why"]')) cf.querySelector('button[type=submit]').insertAdjacentHTML('beforebegin','<label data-k="med-why">Why change it<input type="text" name="why" required minlength="3" placeholder="e.g. vet extended it to 10 days"></label>');
-  medPlanWords(cf); cf.scrollIntoView({block:'start'}); cf.product.focus({preventScroll:true}); return; }
+ if(act==='course'||act==='camend'){   /* the form (med-course-form.js) loads on the first tap, never on first open */
+  if(typeof medCourseOpen!=='function'){ b.disabled=true; try{ await BLDLazy.load(['med-course-form.js']); }catch(err){ b.disabled=false; showSave(medMsg(b.parentNode),'Could not open: try again'); return; } b.disabled=false; }
+  medCourseOpen(act,b,box,dogId); return; }
  if(act==='cstop'){ var hs=b.closest('[data-k="med-course"]'); if(hs.querySelector('form.med-stop')) return;
   hs.insertAdjacentHTML('beforeend','<form class="dcs-form med-stop" aria-label="Stop course early"><label>Why stop it<select name="why" required><option value="">Pick a reason</option>'+MED_STOP.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">Doses not yet given come off Due today. The course stays on the record as stopped.</p><button type="submit">Stop course</button></form>');
   var sf=hs.querySelector('form.med-stop');
   sf.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(sf), c0=medCourseRow(hs.getAttribute('data-cur')); if(!sf.why.value){ showSave(m,'Not saved: pick a reason'); return; }
    var fields={subject_id:dogId,product:c0.product,dose_volume:c0.dose_volume,route:c0.route||'',times:c0.times,start_on:c0.start_on,end_on:todayLondon(),corrects_id:c0.id,end_reason:sf.why.value};
    if(fields.end_on<c0.start_on) fields.end_on=c0.start_on;
+   ['days','doses','repeat','repeat_n','repeat_weekday'].forEach(function(k){ if(c0[k]) fields[k]=c0[k]; });   /* the stop keeps the plan's length, so doses given stay counted */
+   var span=Math.round((Date.parse(c0.end_on)-Date.parse(c0.start_on))/864e5)+1; if(!c0.days&&!c0.doses&&span>=1&&span<=365) fields.days=String(span);
    var id=await medSend('med_course',fields,sf.querySelector('button[type=submit]'),m); if(!id) return;
    T['BLD-med_course.csv'].push(Object.assign({id:id},fields)); medRedraw(box,dogId,'Course stopped '+hhmmNow()); });
   sf.why.focus(); return; }

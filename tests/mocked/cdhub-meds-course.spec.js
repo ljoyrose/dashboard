@@ -10,10 +10,10 @@ const STATUS = csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active']);
 const COURSE_HEAD = 'id,tenant_id,subject_id,product,dose_volume,route,times,start_on,days,end_on,prescription_id,note,corrects_id,change_reason,end_reason,set_by,set_at';
 const DSP_HEAD = 'id,tenant_id,subject_id,given_on,product,dose_volume,route,given_by,note,end_reason,corrects_id,change_reason,course_id,planned_at,outcome,outcome_reason';
 
-async function open(page, guard, courses, doses) {
+async function open(page, guard, courses, doses, head) {
   await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));   // December: UK time is UTC
   put(guard.world, 'BLD-subject.csv', SUBJECT); put(guard.world, 'BLD-subject_status.csv', STATUS);
-  put(guard.world, 'BLD-med_course.csv', csv(COURSE_HEAD, courses || []));
+  put(guard.world, 'BLD-med_course.csv', csv(head || COURSE_HEAD, courses || []));
   put(guard.world, 'BLD-dispense.csv', csv(DSP_HEAD, doses || []));
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
@@ -51,6 +51,7 @@ test('Start a course: twice a day for 7 days saves one plan row, not doses @regr
   const b = st.bodies[0];
   expect(b.table).toBe('med_course');
   expect(b.fields).toMatchObject({ subject_id: 'sub-x1', product: 'Pretend tablet', dose_volume: '1 tablet', route: 'oral', times: '08:00|18:00', start_on: '2026-12-01', days: '7' });   // 3 Dec 2026: routes are saved lowercase, as imported rows
+  expect(Object.keys(b.fields).filter((k) => /^repeat|^doses$/.test(k))).toEqual([]);   // every day sends no repeat fields, as before
   await expect(meds.locator('[data-k="med-saved"]')).toContainText('Course started');
   const c = meds.locator('[data-k="med-course"]');
   await expect(c.locator('[data-k="med-progress"]')).toContainText('0 of 14 given');
@@ -120,11 +121,68 @@ test('Amend course sends a new row with corrects_id and why; Stop early sends en
   await s.locator('select[name=why]').selectOption('Vet stopped it');
   await s.getByRole('button', { name: 'Stop course' }).click();
   await expect.poll(() => st.bodies.length).toBe(2);
-  expect(st.bodies[1].fields).toMatchObject({ corrects_id: 'mcr-new1', end_reason: 'Vet stopped it', end_on: '2026-12-01' });
+  expect(st.bodies[1].fields).toMatchObject({ corrects_id: 'mcr-new1', end_reason: 'Vet stopped it', end_on: '2026-12-01', days: '10' });   // the stop keeps the course length
   await expect(meds.locator('[data-k="med-due"]')).toHaveCount(0);
+  await expect(meds.locator('[data-k="med-course"] [data-k="med-progress"]')).toContainText('2 of 4 given');   // the doses given before the stop still count
   await expect(meds.locator('[data-k="med-course"]')).toContainText('stopped: Vet stopped it');
   // the doses given under the course are on the history once each, the not-given one is not a dose
   await meds.locator('[data-k="med-month"]').filter({ hasText: 'November 2026' }).locator('summary').click();
   await expect(meds.locator('.med-dose').filter({ hasText: '29 Nov 2026' })).toHaveCount(2);
   await expect(meds.locator('.med-dose').filter({ hasText: '30 Nov 2026' })).toHaveCount(0);
+});
+
+// Repeating courses (1.5.54): every N days or the Nth weekday of each month, and a number of doses. The form loads on the
+// first tap (med-course-form.js), not on first open.
+test('Start a course every 3 days: saves the repeat with the plan; the list says so and shows the right due days @regression @live', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard);
+  expect(await page.evaluate(() => typeof medCourseOpen)).toBe('undefined');   // the form code is not loaded on first open
+  await meds.getByRole('button', { name: 'Start a course' }).click();
+  const f = meds.locator('form.med-cform');
+  await f.locator('input[name=product]').fill('Pretend tablet');
+  await f.locator('input[name=dose]').fill('1 tablet');
+  await f.locator('select[name=repeat]').selectOption({ label: 'Every few days' });
+  await f.locator('input[name=rn]').fill('3');
+  await f.locator('input[name=days]').fill('10');
+  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('8 doses');   // 1, 4, 7 and 10 Dec, twice a day
+  await f.locator('button[type=submit]').click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  expect(st.bodies[0].fields).toMatchObject({ repeat: 'every_n_days', repeat_n: '3', days: '10', start_on: '2026-12-01', times: '08:00|18:00' });
+  const c = meds.locator('[data-k="med-course"]');
+  await expect(c).toContainText('every 3 days');
+  await expect(c.locator('[data-k="med-progress"]')).toContainText('0 of 8 given');
+  await expect(c.locator('[data-k="med-progress"]')).toContainText('next 08:00');
+  await expect(c.locator('.mq')).toHaveCount(8);
+  await expect(c.locator('.mq').nth(2)).toHaveAttribute('title', /^4 Dec.* 08:00: later$/);
+});
+
+test('Start a course once a month by number of doses: 1st Tuesday, 3 doses, no number of days sent @regression @live', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard);
+  await meds.getByRole('button', { name: 'Start a course' }).click();
+  const f = meds.locator('form.med-cform');
+  await f.locator('input[name=product]').fill('Pretend drops');
+  await f.locator('input[name=dose]').fill('1 pipette');
+  await f.locator('select[name=tpd]').selectOption('1');
+  await f.locator('select[name=repeat]').selectOption({ label: 'Once a month' });
+  await expect(f.locator('input[name=rn]')).toBeHidden();
+  await f.locator('select[name=rwk]').selectOption({ label: '1st' });
+  await f.locator('select[name=rwd]').selectOption({ label: 'Tuesday' });
+  await f.locator('input[name=doses]').fill('3');
+  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('3 doses');
+  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('2 Feb');
+  await f.locator('button[type=submit]').click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  expect(st.bodies[0].fields).toMatchObject({ repeat: 'monthly_nth_weekday', repeat_n: '1', repeat_weekday: 'tue', doses: '3', times: '08:00' });
+  expect(st.bodies[0].fields.days).toBeUndefined();
+  await expect(meds.locator('[data-k="med-course"]')).toContainText('1st Tuesday of the month');
+  await expect(meds.locator('[data-k="med-course"] [data-k="med-progress"]')).toContainText('0 of 3 given');
+});
+
+test('an imported course: a dose from before it was added is not missed and not counted', async ({ page, guard }) => {
+  const head = COURSE_HEAD + ',repeat,repeat_n,repeat_weekday,doses,how_recorded';
+  const row = 'mcr-i,t,sub-x1,Pretend drops,1 pipette,Oral,09:00,2026-10-01,,,,,,,,Owner,2026-11-20T10:00:00Z,monthly_nth_weekday,1,sat,4,import';
+  const { meds } = await open(page, guard, [row], ['g1,t,sub-x1,2026-10-03,Pretend drops,1 pipette,Oral,Staff A,,,,,mcr-i,2026-10-03T09:00,given,'], head);
+  const c = meds.locator('[data-k="med-course"]');
+  await expect(c.locator('.mq').nth(1)).toHaveAttribute('title', /: Before this course was added$/);   // 7 Nov, before it was entered on 20 Nov
+  await expect(c.locator('[data-k="med-progress"]')).toContainText('1 of 3 given');
+  await expect(c).toContainText('1st Saturday of the month');
 });
