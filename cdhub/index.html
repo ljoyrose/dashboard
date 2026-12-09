@@ -3621,7 +3621,7 @@ function pageDogs(){
     ['Colour',fsel('fc','Colour','')],['Screening',fsel('ft','Screening','')],
     /* kit: animal (status chips), folded into Filter so the first dog shows on a phone (quality review 12 Nov 2026) */
     ['Status','<div class="key stf">'+statusList().map(function(x){return '<button type="button" class="st sfb '+x[2]+'" data-code="'+x[0]+'" aria-pressed="false">'+x[1]+'</button>';}).join('')+'<button type="button" class="st sfb st-all" data-code="" aria-pressed="true">All</button>'
-     +'<span class="info" tabindex="0" role="button" aria-expanded="false" title="Tap a status to filter, tap All to clear. Collected and deceased are hidden until you tap them.">i</span></div>']]})
+     +'<span class="info" tabindex="0" role="button" aria-expanded="false" title="Select a status to filter, All to clear. Collected and deceased are hidden until you select them.">i</span></div>']]})
  +(miss?'<div class="card acc2"><h4>'+miss+' here carry no sex</h4><p style="margin-bottom:0">A blank sex drops a dog out of the breeding-bitch count silently.'+(missGone?' A further <b>'+missGone+'</b> have no sex but have been collected or have died — nothing to fix there.':'')+'</p></div>':(missGone?'<div class="card acc5"><h4>Every dog still here has a sex recorded</h4><p style="margin-bottom:0">'+missGone+' subjects carry no sex, and <b>all of them have been collected or have died</b>. Nothing to chase.</p></div>':''))
  /* foundation: record media and named people, not held yet */
   +playGroupsHtml()
@@ -6725,7 +6725,7 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
  var gone=function(){ if(live){ var i=SINK_LIVE.indexOf(live); if(i>=0) SINK_LIVE.splice(i,1); } };
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
-   function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: tap Refresh and check before trying again.':'no connection. Try again.'}; }); }
+   function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
    only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
@@ -8722,7 +8722,7 @@ function ckrMissedHtml(x){ var m=x.missed||[]; if(!m.length) return '';
   return '<li data-ckr-miss><b>'+esc(l.check)+'</b> \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+esc(l.subject)+'</a>':esc(l.subject))+': '+esc(l.when)+' <span class="mut">('+l.count+' day'+(l.count===1?'':'s')+')</span></li>'; }).join('')+'</ul>'; }
 function ckrListHtml(R,x){ return ckrListHtml1(R,x)+ckrMissedHtml(x); }
 function ckrListHtml1(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
- if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done on the staff phone, or with Done today on the calendars at the top of this page.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
+ if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done in the staff app, or with Done today on the calendars at the top of this page.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
  return '<ul class="ctl" data-ckr-lines>'+x.lines.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
   return '<li data-ckr-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time?' '+esc(l.time):l.part?' '+esc(l.part):'')+'</b> '+c(l,'check')+' \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+c(l,'subject')+'</a>':c(l,'subject'))
    +': '+c(l,'result')+(l.note?' <span class="mut">'+esc(l.note)+'</span>':'')+(l.by?' <span class="mut">by '+esc(l.by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }

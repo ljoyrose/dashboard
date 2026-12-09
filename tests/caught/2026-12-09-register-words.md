@@ -1,0 +1,1 @@
+| 9 Dec 2026 | The daily checks register, the no-answer save message and the status filter tip said "tap" and "staff phone" on screen, against the any-device wording rule | "the daily checks, save and status filter texts say select and the staff app, never tap or phone" (tests/mocked/register-words.spec.js) |
