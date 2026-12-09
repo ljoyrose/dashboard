@@ -104,7 +104,7 @@
   function dlGroupHtml(e, g, inSoon, words) {
     var u = dlUnit(words, g.unit), n = g.rows.length;
     return '<section class="dl-job" data-dl-job="' + e(g.key) + '"><div class="dl-jh"><b>' + e(g.label) + '</b><span>every ' + g.every_days + ' days · ' + n + ' ' + (n === 1 ? u[1] : u[2]) + '</span></div>'
-      + '<table><thead><tr><th class="dl-box">Done</th><th>' + u[0] + '</th><th class="dl-state">Due</th>' + (g.column ? '<th class="dl-x">' + e(g.column.label) + '</th>' : '') + '<th class="dl-who">Initials</th></tr></thead><tbody>'
+      + '<table><thead><tr><th class="dl-box">Done</th><th>' + u[0] + '</th><th class="dl-state">Due</th>' + (g.column ? '<th class="dl-x">' + e(g.column.label) + '</th>' : '') + '<th class="dl-who">Name</th></tr></thead><tbody>'
       + g.rows.map(function (r) {
         return '<tr data-dl-row="' + e(r.kind + ':' + r.id) + '"><td class="dl-box"><span class="dl-tick"></span></td><td>' + e(r.name) + (r.room ? ' · ' + e(r.room) : '') + '</td>'
           + '<td class="dl-state' + (r.late && !inSoon ? ' dl-late' : '') + '">' + e(r.state) + '</td>' + (g.column ? '<td class="dl-x"></td>' : '') + '<td class="dl-who"></td></tr>';
@@ -135,7 +135,7 @@
     + '#dlReport .dl-job{break-inside:avoid;margin-bottom:4mm}#dlReport .dl-jh{display:flex;justify-content:space-between;background:var(--card);padding:1.5mm 2mm;border:1px solid var(--line);border-bottom:0}'
     + '#dlReport table{width:100%;border-collapse:collapse;table-layout:fixed}#dlReport th,#dlReport td{border:1px solid var(--line);padding:1.4mm 2mm;text-align:left}'
     + '#dlReport th{font-size:8pt;font-weight:600}#dlReport .dl-box{width:11mm;text-align:center}#dlReport .dl-tick{display:inline-block;width:4.5mm;height:4.5mm;border:1.2px solid var(--ink)}'
-    + '#dlReport .dl-state{width:52mm}#dlReport .dl-x{width:28mm}#dlReport .dl-who{width:20mm}#dlReport .dl-late{font-weight:600}'
+    + '#dlReport .dl-state{width:40mm}#dlReport .dl-x{width:28mm}#dlReport .dl-who{width:32mm}#dlReport .dl-late{font-weight:600}'
     + '#dlReport .dl-soon{font-size:11pt;margin:5mm 0 2mm}#dlReport .dl-foot{display:flex;justify-content:space-between;font-size:8pt;border-top:1px solid var(--line);padding-top:2mm;margin-top:4mm}'
     + '@media print{@page{size:A4 portrait;margin:12mm 12mm 14mm}body.dl-printing>*:not(#dlReport){display:none!important}body.dl-printing #dlReport{display:block}'
     + '#dlReport .dl-foot{position:fixed;bottom:0;left:0;right:0;background:var(--paper)}#dlReport .dl-pages:after{content:"Page " counter(page) " of " counter(pages)}}';
