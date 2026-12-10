@@ -1,0 +1,1 @@
+| 9 Dec 2026 | The owner had no way to record a young one as collected from the owner page; a first attempt put the control on every card, grown ones too | "Collected: only a young one still here gets the control, under Amend; her own word for Collected must exist" (tests/mocked/owner-collected.spec.js) |

@@ -2342,13 +2342,10 @@ function dmyShort(iso){ return BLDDates.long(iso||''); }
    with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
 var DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''};   /* the open calendar: one dog, one job, a month or a year */
 function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],records:{dispense:T['BLD-dispense.csv']||[]},today:todayISO(),esc:esc,dmy:ukDate}; }   /* doses count for the parasites and medicine jobs (3 Dec 2026) */
-/* THE DOG CARD'S JOBS, GROUPED (the owner approved the design 2 Dec 2026, artifact "Dog Card Jobs"): one section with a
-   Grouped / One by one switch. Grouped is the default: "Every day" groups with a 14-day strip per job (done, concern, not
-   here, missed), its latest concern, and Year view / Month; then "Repeating jobs" grouped by check_type.group, each group
-   folded to one line that always shows anything late or due, open by itself when it has one. As-needed jobs (blank
-   every_days) show their last date, never "not yet today". One by one lists every job: needs doing, up to date, as needed.
-   The switch is kept on this device for the person signed in (a staff code or the owner), never on the shared sheets.
-   Done saves the same check_log add as Compliance (ddueDone). Drawing is BLDDogJobs (dog-jobs.js). */
+/* THE DOG CARD'S JOBS (owner 2 Dec 2026): Grouped (default) or One by one. Grouped: "Every day" with a 14-day strip
+   per job, then "Repeating jobs" by check_type.group, a group folded to one line showing anything late or due. As-needed
+   jobs show their last date. The switch is kept per person on this device. Done = Compliance's check_log add (ddueDone);
+   drawn by BLDDogJobs. */
 var DJ={open:{}};   /* dog id -> {group name: open?}: a person's taps, kept while the page is open */
 /* "forget the folds" (the house fold memory, DashKit.fold, the storage event on dash-fold): the groups go back to their
    default (open when late or due) and an open calendar shuts, like every other fold on the hub */
@@ -3630,6 +3627,9 @@ function pageDogs(){
 function ageBand(m){ if(m===null) return '__none'; return isPupM(m)?'p':(isAdultM(m)?'a':''); }
 /* Edit the card header : name, sex, date of birth, colour, entire/neutered, microchip. One save,
    action dog_details, owner code only, behind SAVE_ENABLED and TABLE_ON_dog_details. Size comes from weight unless an owner size_override row is set. */
+/* Collected: the owner's control for a young one under Amend; its code loads on first use (collected.js) */
+function colMount(h,d){ if(d.off||actingState()!=='owner'||statusOf(d).code!=='PU') return; var s=document.createElement('div'); h.appendChild(s);
+ BLDLazy.load(['collected.js']).then(function(){ BLDCollected.mount(s,d); },function(){ s.textContent='Could not open: try again'; }); }
 function dEditForm(d){
  var cols=Object.keys(CD.colour||{}).map(function(k){ return CD.colour[k]; }).filter(function(c){ return c&&c.id; })
   .sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); });
@@ -5169,7 +5169,7 @@ document.addEventListener('submit',async function(ev){
 document.addEventListener('click',async function(ev){
  var eb=ev.target&&ev.target.closest?ev.target.closest('[data-dog-edit],[data-dog-edit-at],[data-dedit-cancel]'):null;
  if(eb){ var art=eb.closest('article.dc'), host=art&&art.querySelector('[data-dog-edit-host]'), ed=art&&CD._byId[art.getAttribute('data-dog')]; if(!host||!ed) return;
-  var open=(eb.hasAttribute('data-dog-edit')||eb.hasAttribute('data-dog-edit-at'))&&host.hidden; host.innerHTML=open?dEditForm(ed)+dietFormSlot(ed):''; host.hidden=!open;
+  var open=(eb.hasAttribute('data-dog-edit')||eb.hasAttribute('data-dog-edit-at'))&&host.hidden; host.innerHTML=open?dEditForm(ed)+dietFormSlot(ed):''; host.hidden=!open; if(open) colMount(host,ed);
   var tb=art.querySelector('[data-dog-edit]'); if(tb) tb.setAttribute('aria-expanded',open?'true':'false');
   if(open){ var nm=host.querySelector('input[name="'+(eb.getAttribute('data-focus')||'name')+'"]')||host.querySelector('input[name=name]'); if(nm) nm.focus(); } return; }
  var b=ev.target&&ev.target.closest?ev.target.closest('[data-vax-void],[data-vax-del]'):null; if(!b) return;
@@ -7425,12 +7425,9 @@ var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
-/* PHOTO OUTBOX (the owner 1 Dec 2026: "Saving is more important with photo"). A proof photo for a Round reading is put in
-   this phone's IndexedDB first, then sent: file_add, then link_add evidence to the reading. It is never held in memory
-   only, so an app close or a reload does not lose it; it is retried every minute and when the signal returns, and the
-   line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
-   photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
-   the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
+/* PHOTO OUTBOX (owner 1 Dec 2026): a Round proof photo goes to IndexedDB first (too big for the localStorage outbox), then
+   file_add + link_add evidence; retried each minute and when the signal returns ("Photo waiting to send" until linked).
+   The reading saves first. Same request ids each time, so a repeat is answered from the script's cache (6 h). */
 var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0;
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }

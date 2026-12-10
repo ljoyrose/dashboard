@@ -221,6 +221,21 @@ test('occupancy_out: waits for approval, then is written to the occupancy file w
   assert.ok(rows[before].moved_in);
 });
 
+test('occupancy_out: the owner\'s leaving row may carry the licence label Collected; it still waits for approval (1.5.67)', () => {
+  const env = env1();
+  const before = recs(env, 'BLD-occupancy.csv').length;
+  const r = send(env, 'occupancy_out', { subject_id: dog(env), off_site_kind: 'sold', classification: 'Collected', moved_in: '2026-10-14' }, env.codes.owner);
+  assert.equal(r.result.status, 'queued', JSON.stringify(r));
+  assert.equal(recs(env, 'BLD-occupancy.csv').length, before);
+  env.ctx.sinkDecide_(r.result.pending_id, 'approve', '', 'owner@example.test');
+  const rows = recs(env, 'BLD-occupancy.csv');
+  assert.equal(rows.length, before + 1);
+  assert.equal(rows[before].classification, 'Collected');
+  assert.equal(rows[before].off_site_kind, 'sold');
+  assert.equal(rows[before].area_id, '');
+  assert.equal(rows[before].moved_in, '2026-10-14');
+});
+
 test('occupancy_out: a waiting move out is never applied by the automatic room-move step; only the owner approves it', () => {
   const env = env1();
   const before = recs(env, 'BLD-occupancy.csv').length;
