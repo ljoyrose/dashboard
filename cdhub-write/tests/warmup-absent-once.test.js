@@ -1,6 +1,6 @@
 'use strict';
 /**
- * WARM-UP: ABSENT ONCE (1.5.65, 10 Dec 2026, overseer yes; live 1.5.64 00:03Z: the 2 missing lists were searched for
+ * WARM-UP: ABSENT ONCE (1.5.66, 10 Dec 2026, overseer yes; live 1.5.64 00:03Z: the 2 missing lists were searched for
  * in the listing's fallback, again in the lists part and again in the files part, 3-5 s). A title the warm-up's listing
  * finds absent, with no remembered id, is missing for the rest of that run: no search. Saves unchanged. Invented rows.
  */
@@ -48,7 +48,7 @@ test('a remembered file that is now gone still takes the full check, not the abs
   assert.ok(c.byName + c.single >= 1, 'the full check searched for it');
 });
 
-// 1.5.65 (overseer yes; live 04:03Z words_ms 9.0 s): the staff words' dog-to-species set was only read by the words
+// 1.5.66 (overseer yes; live 04:03Z words_ms 9.0 s): the staff words' dog-to-species set was only read by the words
 // step, which never re-puts a set it finds, so it lapsed 6 hours after its last read and the whole dog list was read
 // again every second warm-up. The warm-up now keeps it like the other sets, re-put every run.
 test('the warm-up re-puts the dog-to-species set every run, so it never lapses between warm-ups @regression', () => {

@@ -245,7 +245,7 @@ function adminSaveWarmup() {
   // run (LKAT_). A file the listing cannot vouch for took the full single-file check there. The parts below then use the
   // trust just renewed and those change times: same files, same change times, same keep-or-read rule, no per-file call.
   var tList = Date.now(), wasAt = LKAT_, wasAbsent = FIND_ABSENT_;
-  FIND_ABSENT_ = {};   // 1.5.65: a title the listing finds absent is not searched again in this run
+  FIND_ABSENT_ = {};   // 1.5.66: a title the listing finds absent is not searched again in this run
   LKAT_ = {};
   var tPart = Date.now();
   try {
@@ -314,7 +314,7 @@ function adminSaveWarmup() {
   try { cache.put(WARM_KEY_, JSON.stringify(kept), 21600); } catch (e) { /* only a help */ }
   return out;
 }
-/** Every lookup set the warm-up keeps: each table's lookups, and (1.5.65, overseer yes; live 04:03Z words_ms 9.0 s) the
+/** Every lookup set the warm-up keeps: each table's lookups, and (1.5.66, overseer yes; live 04:03Z words_ms 9.0 s) the
  *  staff words' dog-to-species set (Read.gs WORDS_SPECIES_LK_). That set was only ever read by the words step, which
  *  never re-puts a set it finds, so it lapsed 6 hours after its last read and the whole dog list was read again every
  *  second warm-up (every 8 hours). Kept here like the others, it is re-put every run. */
@@ -360,7 +360,7 @@ function trustTitles_() {
   warmSmallTitles_().forEach(add);
   Object.keys(TABLES).forEach(function (k) { add(TABLES[k].file); });
   add(BLD.PENDING_FILE);
-  add(typeof SPECIES_FILE_ !== 'undefined' ? SPECIES_FILE_ : '');   // 1.5.65: the staff words' species list (Read.gs)
+  add(typeof SPECIES_FILE_ !== 'undefined' ? SPECIES_FILE_ : '');   // 1.5.66: the staff words' species list (Read.gs)
   return out;
 }
 function adminTrustRenew() {

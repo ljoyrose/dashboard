@@ -49,7 +49,7 @@ function store_findOne0_(title) {
   // refusing every item): a two-files-one-name refusal is kept for the rest of the save too, so each later step gets the
   // same refusal without searching again. Only that refusal; any other error is not kept, and a found file or no file
   // is kept exactly as before.
-  if (FIND_ABSENT_ && FIND_ABSENT_[title]) return null;   // 1.5.65: found absent by this warm-up's listing (store_trustRenewAll_)
+  if (FIND_ABSENT_ && FIND_ABSENT_[title]) return null;   // 1.5.66: found absent by this warm-up's listing (store_trustRenewAll_)
   var once = READ_ONCE_ ? 'find\u0000' + title : '';
   if (once && Object.prototype.hasOwnProperty.call(READ_ONCE_, once)) {
     var kept = READ_ONCE_[once];
@@ -75,7 +75,7 @@ var FIND_KEEP_S_ = 21600;
 // renews it; live: the first save after 10 quiet minutes re-checked every file with Drive, several seconds). After a
 // planned change to a table by hand, run adminSaveWarmup once: it checks every file with Drive and renews the trust.
 var FIND_TRUST_S_ = 3900, FIND_FULL_CHECK_ = false, FIND_RIDS_ = [];
-// 1.5.65: titles one warm-up run's listing found absent (no file, no remembered id); null outside that run, so a save
+// 1.5.66: titles one warm-up run's listing found absent (no file, no remembered id); null outside that run, so a save
 // never uses it and a list added by hand works on the next save, as before
 var FIND_ABSENT_ = null;
 // ONE CACHE TRIP, NOT THIRTY (4 Dec 2026, live: a check save spent 9.3 s in cache reads and much of 12.2 s finding files;
@@ -323,7 +323,7 @@ function store_trustRenewAll_(titles) {
       drops.push('filetrustlog:' + t);
       out.renewed++;
     } else if (FIND_ABSENT_ && listedOk && inList[t] && !hits.length && !id) {
-      // 1.5.65 (overseer yes): in a run that keeps an absent list (the warm-up), a title the listing found no file for,
+      // 1.5.66 (overseer yes): in a run that keeps an absent list (the warm-up), a title the listing found no file for,
       // with no remembered id, is missing for the rest of that run: no search here or in its later parts
       FIND_ABSENT_[t] = 1; out.missing++;
     } else slow.push(t);
