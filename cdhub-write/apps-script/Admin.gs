@@ -333,8 +333,9 @@ function adminSaveWarmup() {
 // 1.5.71 (overseer; live 16:03Z: the slowest kept set, 5.4 s of lists_ms 9.9 s, was check_log_outcome, built from the
 // whole check log, which every check save makes stale; the live log has 12,783 rows and not one note in it): sets that
 // only a rarely used field needs, and that are built from a log written on every check save, are not kept ahead. The
-// lookup itself, its checks and its refusals are unchanged: a note save reads it as before.
-var WARM_SKIP_LOOKUPS_ = { check_log_outcome: true };
+// lookup itself, its checks and its refusals are unchanged: a note save reads it as before. check_log_item (item
+// readings, built from the whole check log the same way) is skipped too: no live readings save in 7 days.
+var WARM_SKIP_LOOKUPS_ = { check_log_outcome: true, check_log_item: true };   // 1.5.71: check_log_item too (readings; 0 live readings saves in 7 days)
 function warmLookups_() {
   var out = [];
   Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { if (!WARM_SKIP_LOOKUPS_[lk.name]) out.push(lk); }); });
