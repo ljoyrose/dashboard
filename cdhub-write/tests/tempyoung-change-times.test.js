@@ -207,3 +207,41 @@ test('one list that moves a dog and then records a reading judges the reading on
   assert.ok(r.result.items.every((x) => x.ok), JSON.stringify(r.result.items));
   assert.equal(judged(env, r.result.items[1].result.id), 'tb-pup', 'the move is above the reading in the records');
 });
+
+// WRITE MARKS ON KEPT COPIES (1.5.69, overseer; TEST 10 Dec 2026: Drive kept the first room move's change time for 32 s
+// after a second move's row was in the sheet). A reading that read the rooms just before a move, and put its count back
+// after the move cleared it, must not leave that count for the next reading when Drive's change time has not moved.
+const SAVE_GLOBALS = ['READ_ONCE_', 'PROP_MEMO_', 'CMEMO_', 'CMEMO_LATER_', 'LKAT_', 'PARSED_', 'TEMP_YOUNG_GEN_',
+  'TEMP_YOUNG_FRESH_', 'TEMP_YOUNG_SEEN_', 'WROTE_', 'LOCK_PUTS_', 'SAVE_TIMING_'];
+/** Another phone's save, run while this one is part-way: its own request state, then this one's back. */
+function asOtherRequest(env, fn) {
+  const kept = {}; SAVE_GLOBALS.forEach((k) => { if (k in env.ctx) { kept[k] = env.ctx[k]; env.ctx[k] = null; } });
+  try { return fn(); } finally { Object.keys(kept).forEach((k) => { env.ctx[k] = kept[k]; }); }
+}
+test('a count read before a room move and kept after it is not used by the next reading when Drive\'s change time did not move @regression', () => {
+  const env = envT({ props: { TABLE_ON_occupancy: 'true' } });
+  reading(env, 'area-t2');   // no puppy in area-t2: adult
+  const occ = env.file('BLD-occupancy.csv')[0];
+  occ.frozenAt = env.ctx.DriveApp.getFileById(occ.id).getLastUpdated().getTime();   // Drive's change time stays put
+  env.cache['tempyoung:2026-10-15'] && delete env.cache['tempyoung:2026-10-15'];   // the reading below counts afresh
+  env.nowMs += 1 * MIN;
+  // the reading reads the rooms; straight after, another phone's room move is saved (puppy into area-t2 today)
+  const read = env.ctx.store_read_; let moved = false;
+  env.ctx.store_read_ = (t, m) => {
+    const r = read(t, m);
+    if (t === 'BLD-occupancy.csv' && !moved) {
+      moved = true;
+      asOtherRequest(env, () => {
+        const mv = post(env, req(env, { code: env.codes.owner, table: 'occupancy', fields: { subject_id: 'sub-test-p', area_id: 'area-t2' } }));
+        assert.equal(mv.ok, true, JSON.stringify(mv));
+      });
+    }
+    return r;
+  };
+  const b = reading(env, 'area-t2');
+  env.ctx.store_read_ = read;
+  assert.equal(judged(env, b.result.id), 'tb-pup', 'this reading saw the move inside the lock (1.5.68)');
+  env.nowMs += 1 * MIN;
+  const c = reading(env, 'area-t2');
+  assert.equal(judged(env, c.result.id), 'tb-pup', 'the next reading does not use the count made before the move');
+});

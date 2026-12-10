@@ -48,7 +48,9 @@ test('timing only: two saves make exactly the Drive, cache and property calls th
   // -1 remove, +1 putAll per save: one cache trip fewer); the filter is asked once per table per 10 minutes.
   // 1.5.68 (moved while waiting): a room reading's resend check inside the lock also reads the three dog files' write
   // marks, so that one get becomes a getAll (-1 get, +1 getAll per reading: the same number of cache trips).
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 19, get: 9, put: 18, remove: 6, getAll: 3, putAll: 2 });
+  // 1.5.69 (write marks on kept copies): the save's resend note and the after-write mark of the file it wrote go in ONE
+  // putAll before the lock is released (-1 put, +1 putAll per save: the same number of cache trips).
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 19, get: 9, put: 17, remove: 6, getAll: 3, putAll: 3 });
   assert.equal(post(env, req(env, { fields: { area_id: 'area-t2', min_c: '11.0', max_c: '14.0' } })).ok, true);
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 30, get: 15, put: 20, remove: 6, getAll: 6, putAll: 4 });
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 30, get: 15, put: 18, remove: 6, getAll: 6, putAll: 6 });
 });

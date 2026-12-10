@@ -106,6 +106,45 @@ function store_cachePrefetch_(keys) {
   miss.forEach(function (k) { CMEMO_[k] = Object.prototype.hasOwnProperty.call(got, k) ? got[k] : null; });
   timing_('in_cache_batch', Date.now() - t0);
 }
+// WRITE MARKS ON KEPT COPIES (1.5.69, overseer; TEST 10 Dec 2026: two room moves 19 s apart, the second row in the
+// sheet, and Drive's change time still showed the first move 32 s later). A kept copy checked only against Drive's change
+// time can outlive a write: a save that read the rows just before another save wrote them could put its copy back after
+// the writer cleared it, under a change time Drive had not moved. Kept copies (the whole-records copies 'small:' and the
+// rooms' youngest dogs 'tempyoung:') now also carry each file's write mark (lkgen) as it was BEFORE the rows were read,
+// and are used only while the mark is unchanged. Every write by this script sets the mark before the row is written
+// (store_lookupForget_) and again after it, before the lock is released (store_marksAfterWrite_), so a read made while
+// the write was under way never matches. The marks come from the save's opening cache trip: no trip and no Drive call.
+var WROTE_ = null, LOCK_PUTS_ = null;
+/** Settings files kept as whole-records copies that are not save tables (their marks join the opening trip). */
+function SMALL_MARK_TITLES_() {
+  return ['BLD-check_setting.csv', TEMP_BAND_FILE_, BLD.RETENTION_FILE, 'BLD-breeding_rule.csv', SPECIES_FILE_];
+}
+/** This file's write mark now ('0' when never written). From the save's opening trip; one cache read outside a save. */
+function store_markOf_(title) {
+  var k = 'lkgen:' + title;
+  if (CMEMO_ && Object.prototype.hasOwnProperty.call(CMEMO_, k)) return CMEMO_[k] || '0';
+  var v = null, t0 = Date.now();
+  try { v = CacheService.getScriptCache().get(k); } catch (e) { return null; }   // unknown: the copy is not used
+  if (CMEMO_) { CMEMO_[k] = v; timing_('in_mark_get', Date.now() - t0); }
+  return v || '0';
+}
+/** Inside the lock: a note this save puts anyway, carried in the same trip as the after-write marks (same 6-hour life). */
+function store_lockedPut_(k, v, ttl) {
+  if (LOCK_PUTS_ && ttl === 21600) { LOCK_PUTS_[k] = v; return; }
+  CacheService.getScriptCache().put(k, v, ttl);
+}
+/** Before the lock is released: each file this save wrote gets a new mark, with any held notes, in one putAll. */
+function store_marksAfterWrite_() {
+  var o = {}, n = 0;
+  Object.keys(WROTE_ || {}).forEach(function (t) { o['lkgen:' + t] = 'w' + String(new Date().getTime()) + Math.random(); n++; });
+  Object.keys(LOCK_PUTS_ || {}).forEach(function (k) { o[k] = LOCK_PUTS_[k]; n++; });
+  if (!n) return;
+  try { CacheService.getScriptCache().putAll(o, 21600); } catch (e) {
+    // the marks are the safety: if the batch fails, each is put on its own
+    Object.keys(o).forEach(function (k) { try { CacheService.getScriptCache().put(k, o[k], 21600); } catch (e2) { /* the before-write mark stands */ } });
+  }
+  if (CMEMO_) Object.keys(o).forEach(function (k) { if (/^lkgen:/.test(k)) CMEMO_[k] = o[k]; });
+}
 /** Start of a save: every table's remembered file, trust, use note and lookup generation in one trip. */
 function store_cacheStart_() {
   CMEMO_ = {}; CMEMO_LATER_ = {}; LKAT_ = {}; PARSED_ = {};
@@ -116,6 +155,8 @@ function store_cacheStart_() {
   var keys = [];
   titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t, 'filterseen:' + t); });
   try { keys.push(store_chgKey_()); } catch (e) { /* no folder: nothing shared */ }   // 1.5.63: the shared change times, same trip
+  // 1.5.69: the write marks of the settings files kept as whole-records copies that are not tables (same trip)
+  try { SMALL_MARK_TITLES_().forEach(function (t) { if (titles.indexOf(t) < 0) keys.push('lkgen:' + t); }); } catch (e) { /* asked one by one */ }
   store_cachePrefetch_(keys);
 }
 /** End of a save: the notes kept for later go in one putAll per expiry, then the memo is dropped. */
@@ -1220,14 +1261,15 @@ var SMALL_KEEP_S_ = 21600;
 function store_readSmall_(title, keepSec, trustSec) {
   var file = store_findOne_(title);
   if (!file) return null;
-  var cache = null, at = '';
+  var cache = null, at = '', g = store_markOf_(title);   // 1.5.69: the write mark before anything is read
+  var markOk = function (o) { return g !== null && (o.g || '0') === g; };
   if (trustSec) {
     try {
       var c0 = store_cache_(), h0 = c0 && c0.get('small:' + file.getId());
       // 7 Dec 2026 (TEST 1.5.38: a hand edit waited out the whole trust although this save's one search had its new change
       // time): inside the window the copy is used only if this save has not already been told, for free, that it changed.
       var known = LKAT_ && Object.prototype.hasOwnProperty.call(LKAT_, title) ? LKAT_[title] : null;
-      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records && (known === null || known === o0.at)) return { records: o0.records, cached: true, trusted: true }; }
+      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records && (known === null || known === o0.at) && markOk(o0)) return { records: o0.records, cached: true, trusted: true }; }
     } catch (e) { /* not trusted: check the change time below */ }
   }
   try { cache = store_cache_(); at = store_changeTime_(title, file); } catch (e) { cache = null; }   // Drive's last-change time (one search per save for lookup files)
@@ -1241,14 +1283,14 @@ function store_readSmall_(title, keepSec, trustSec) {
         var o = store_parseKept_(key, hit);
         // 7 Dec 2026: an "unchanged" answer does not renew the trust (1.5.38 did; while Drive was late to report an edit
         // that could stretch the wait past 10 minutes). The trust runs from the last read only.
-        if (o.at === at) return { records: o.records, cached: true };
+        if (o.at === at && markOk(o)) return { records: o.records, cached: true };
       }
     } catch (e) { /* unreadable: read the file */ }
   }
   var r = store_readOnce_(title, false);
   if (!r) return null;
   if (cache && at) {
-    try { var text = JSON.stringify({ at: at, t: Date.now(), records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || SMALL_KEEP_S_); }
+    try { var text = JSON.stringify({ at: at, g: g, t: Date.now(), records: r.records }); if (g !== null && text.length < 90000) cache.put(key, text, keepSec || SMALL_KEEP_S_); }
     catch (e) { /* remembering is only a speed-up */ }
   }
   return { records: r.records };
@@ -1310,6 +1352,7 @@ function store_lookupHasAll_(set, want) {
 /** A write by this script to a table: its remembered lookup sets are no longer used (the next save reads it again). */
 function store_lookupForget_(title) {
   if (LKAT_) delete LKAT_[title];   // this save changed it: its change time is asked again
+  if (WROTE_) WROTE_[title] = 1;   // 1.5.69: marked again after the write, before the lock is released
   try {
     // 1.5.67 (overseer: the mark must be set before the lock is released, so it stays here, before the row is written):
     // the write mark and the cleared copy go in ONE putAll, not a put and a remove. The cleared copy is '{}', which
@@ -1333,7 +1376,7 @@ function store_warmSmall_(title) {
   if (!file) return 'missing';
   var cache = CacheService.getScriptCache(), key = 'small:' + file.getId(), at = store_changeTime_(title, file);   // 1.5.61: from the warm-up's listing
   var hit = cache.get(key);
-  if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }   // kept as it was: the warm-up does not renew the trust (7 Dec 2026)
+  if (hit) { try { var oh = JSON.parse(hit); if (oh.at === at && (oh.g || '0') === store_markOf_(title)) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }   // kept as it was: the warm-up does not renew the trust (7 Dec 2026)
   return store_readSmall_(title, 21600) ? 'read' : 'missing';
 }
 // KEPT 6 HOURS, TRUSTED 10 MINUTES (6 Dec 2026, overseer; TEST runs on 1.5.31: a save more than 10 minutes after the last

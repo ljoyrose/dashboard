@@ -18,7 +18,14 @@ function withLock_(fn) {
   var lock = LockService.getScriptLock();
   try { lock.waitLock(BLD.LIMITS.LOCK_WAIT_MS); }
   catch (e) { throw err_('BUSY', 'Someone else is saving right now. Wait a moment and press save again.'); }
-  try { return fn(); } finally { lock.releaseLock(); }
+  // 1.5.69 (WRITE MARKS ON KEPT COPIES, Store.gs): the files written inside are marked again before the lock is released
+  var wrote = WROTE_, puts = LOCK_PUTS_;
+  WROTE_ = {}; LOCK_PUTS_ = {};
+  try { return fn(); } finally {
+    try { store_marksAfterWrite_(); } catch (e) { /* the before-write mark stands */ }
+    WROTE_ = wrote; LOCK_PUTS_ = puts;
+    lock.releaseLock();
+  }
 }
 
 function tableOn_(spec) { return prop_(BLD.PROP.TABLE_ON_PREFIX + spec.key) === 'true'; }
@@ -347,7 +354,7 @@ function sinkHandle_(req) {
     if (inLock) { var dup = JSON.parse(inLock); dup.repeat = true; return dup; }
     if (req.action === 'correct') sinkLockedNote_(spec, req, tIn - tLock);   // kept before the work, so a run that never finishes still shows
     var r = (req.action === 'add_site' || req.action === 'add_session') ? sinkSiteProcess_(spec, req, who, now, nowMs) : sinkProcess_(spec, req, who, now, nowMs);
-    cache.put('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);
+    store_lockedPut_('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
     return r;
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
@@ -452,7 +459,7 @@ function sinkHandleMany_(req, now, nowMs) {
           store_appendMany_(g.spec.file, g.spec.columns, g.items.map(function (s) { return s.written; }), g.target);
           timing_('write', Date.now() - tWrite);
           g.items.forEach(function (s) {
-            cache.put('rid:' + s.rid, JSON.stringify(s.result), BLD.LIMITS.REQUEST_CACHE_SEC);
+            store_lockedPut_('rid:' + s.rid, JSON.stringify(s.result), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
             out[s.i] = { request_id: s.rid, ok: true, result: s.result };
           });
         } catch (e) {
@@ -491,7 +498,7 @@ function sinkHandleMany_(req, now, nowMs) {
         if (act === 'add_site') {
           if (held.defer.length) flushStaged_();
           var rs = sinkSiteProcess_(spec, one, who, now, nowMs);
-          cache.put('rid:' + rid, JSON.stringify(rs), BLD.LIMITS.REQUEST_CACHE_SEC);
+          store_lockedPut_('rid:' + rid, JSON.stringify(rs), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
           out[i] = { request_id: rid, ok: true, result: rs };
           held.read = null; held.extra = [];   // the log moved: the next item reads it again
           return;
@@ -502,7 +509,7 @@ function sinkHandleMany_(req, now, nowMs) {
         var r = sinkProcess_(spec, one, who, now, nowMs, stage ? held : null);
         if (held.defer.length > n0) held.defer[held.defer.length - 1].i = i;
         else {
-          cache.put('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);
+          store_lockedPut_('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
           out[i] = { request_id: rid, ok: true, result: r };
           // This item was not staged. Write any rows already accepted, then drop the read: the sheet moved,
           // or this item was queued and the next one must not trust a read from before that decision.
