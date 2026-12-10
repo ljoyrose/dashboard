@@ -2994,7 +2994,9 @@ function tempYoungAt_() {
 // moved (a room move, a dog's details or status saved meanwhile, by another save or earlier in this list) means the
 // dogs are counted again from the files for the rest of this save: not from the kept count, not from this save's earlier
 // copies, and that count is not kept (the writer clears today's count after its own lock).
-var TEMP_YOUNG_GEN_ = null, TEMP_YOUNG_FRESH_ = null;
+// The marks are read inside the lock in the same cache trip as the save's own resend check (tempYoungMarkKeys_ and
+// tempYoungSeen_, Sink.gs), so this adds no trip; a write by this save later in the lock updates what was seen.
+var TEMP_YOUNG_GEN_ = null, TEMP_YOUNG_FRESH_ = null, TEMP_YOUNG_SEEN_ = null;
 function tempYoungGens_(fromMemo) {
   var keys = TEMP_YOUNG_FILES_.map(function (t) { return 'lkgen:' + t; }), got = null;
   if (fromMemo && CMEMO_ && keys.every(function (k) { return Object.prototype.hasOwnProperty.call(CMEMO_, k); })) got = CMEMO_;
@@ -3003,11 +3005,19 @@ function tempYoungGens_(fromMemo) {
 }
 /** Read-ahead: the marks the rooms' dogs are read under (once per save). */
 function tempYoungNote_() { if (READ_ONCE_ && TEMP_YOUNG_GEN_ === null) TEMP_YOUNG_GEN_ = tempYoungGens_(true); }
+/** The mark keys to add to the in-lock resend check (none when no reading was read ahead in this save). */
+function tempYoungMarkKeys_() { return TEMP_YOUNG_GEN_ === null ? [] : TEMP_YOUNG_FILES_.map(function (t) { return 'lkgen:' + t; }); }
+/** What that trip returned for the mark keys (got: the getAll answer; null when the trip failed). */
+function tempYoungSeen_(got) {
+  if (TEMP_YOUNG_GEN_ === null || !got) return;
+  TEMP_YOUNG_SEEN_ = {};
+  TEMP_YOUNG_FILES_.forEach(function (t) { TEMP_YOUNG_SEEN_['lkgen:' + t] = got['lkgen:' + t] || '0'; });
+}
 /** Inside the lock: a mark moved (or cannot be read) since the read-ahead, so this save counts again from the files. */
 function tempYoungCheck_() {
   if (TEMP_YOUNG_GEN_ === null) return;
-  var t0 = Date.now(), now = tempYoungGens_(false);
-  timing_('in_young_marks', Date.now() - t0);
+  var t0 = Date.now(), now = TEMP_YOUNG_SEEN_ ? TEMP_YOUNG_FILES_.map(function (t) { return TEMP_YOUNG_SEEN_['lkgen:' + t]; }).join('|') : tempYoungGens_(false);
+  if (!TEMP_YOUNG_SEEN_) timing_('in_young_marks', Date.now() - t0);   // only when the shared trip did not carry them
   if (now !== null && now === TEMP_YOUNG_GEN_) return;
   TEMP_YOUNG_FILES_.forEach(function (t) { store_forget_(t); if (LKAT_) delete LKAT_[t]; });
   if (now !== null) TEMP_YOUNG_GEN_ = now;

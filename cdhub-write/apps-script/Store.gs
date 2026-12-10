@@ -1319,6 +1319,7 @@ function store_lookupForget_(title) {
     if (f) o['small:' + f.getId()] = '{}';   // and its whole-records copy (settings, small lists)
     CacheService.getScriptCache().putAll(o, 21600);
     if (CMEMO_) Object.keys(o).forEach(function (k) { CMEMO_[k] = o[k]; if (CMEMO_LATER_) delete CMEMO_LATER_[k]; });
+    if (TEMP_YOUNG_SEEN_ && Object.prototype.hasOwnProperty.call(TEMP_YOUNG_SEEN_, 'lkgen:' + title)) TEMP_YOUNG_SEEN_['lkgen:' + title] = o['lkgen:' + title];   // MOVED WHILE WAITING: this save's own write
   } catch (e) { /* only a speed-up */ }
 }
 /** A settings table (check types, check settings, check fields) for a save (1 Dec 2026: these were read in full on every

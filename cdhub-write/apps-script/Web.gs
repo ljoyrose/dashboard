@@ -104,7 +104,7 @@ function doPost(e) {
       if (saved && typeof saved === 'object') { saved.timing = SAVE_TIMING_; if (AUTH_VIA_CODE_) saved.saved_via = 'code'; }
       visRepairOnce_();   // after a save that worked: the one-off permissions-file repair (Admin.gs); one property read once it has run; never throws
       return jsonOut_({ ok: true, result: saved });
-    } finally { READ_ONCE_ = null; PROP_MEMO_ = null; TEMP_YOUNG_GEN_ = null; TEMP_YOUNG_FRESH_ = null; var tClose = Date.now(); store_cacheEnd_(); timing_('save_close', Date.now() - tClose); lastTiming_(tSave); }
+    } finally { READ_ONCE_ = null; PROP_MEMO_ = null; TEMP_YOUNG_GEN_ = null; TEMP_YOUNG_FRESH_ = null; TEMP_YOUNG_SEEN_ = null; var tClose = Date.now(); store_cacheEnd_(); timing_('save_close', Date.now() - tClose); lastTiming_(tSave); }
   } catch (ex) {
     var errOut = errorBody_(ex);
     lastRefusal_(req, errOut);

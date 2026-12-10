@@ -181,13 +181,29 @@ test('a room move saved while a reading waits for the lock is used for that read
   const d = reading(env, 'area-t2');
   assert.equal(judged(env, d.result.id), 'tb-pup', 'and on the next reading');
 });
-test('no move while waiting: the lock reads the three marks once and counts nothing again', () => {
+test('no move while waiting: the marks ride the lock\'s resend check (no extra cache trip) and nothing is counted again', () => {
   const env = envT();
   reading(env, 'area-t2');
   env.nowMs += 6 * MIN;
-  const c = dogReads(env);
+  const c = dogReads(env), trips = { get: 0, getAll: 0, carried: 0 }, real = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => { const k = real(); return Object.assign({}, k, {
+    get: (x) => { trips.get++; return k.get(x); },
+    getAll: (xs) => { trips.getAll++; if (xs.some((x) => /^rid:/.test(x)) && xs.indexOf('lkgen:BLD-occupancy.csv') >= 0) trips.carried++; return k.getAll(xs); }
+  }); };
   const b = reading(env, 'area-t3-1');
   assert.equal(c.n, 0);
   assert.equal(b.result.timing.young_recount, undefined);
-  assert.ok('in_young_marks' in b.result.timing);
+  assert.equal(b.result.timing.in_young_marks, undefined, 'no trip of its own');
+  assert.equal(trips.carried, 1, 'the resend check inside the lock carries the three marks');
+});
+test('one list that moves a dog and then records a reading judges the reading on the room after the move', () => {
+  const env = envT({ props: { TABLE_ON_occupancy: 'true' } });
+  reading(env, 'area-t2');   // the count is kept: no puppy in area-t2
+  env.nowMs += 1 * MIN;
+  const r = post(env, { v: 1, request_id: 'many-move-0001', code: env.codes.owner, action: 'add_many', items: [
+    { request_id: 'many-move-0001-a', table: 'occupancy', fields: { subject_id: 'sub-test-p', area_id: 'area-t2' } },
+    { request_id: 'many-move-0001-b', table: 'area_reading', fields: { area_id: 'area-t2', min_c: '11', max_c: '14', spot_c: '27', period_start: '2026-10-15T05:30:00Z' } }] });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.result.items.every((x) => x.ok), JSON.stringify(r.result.items));
+  assert.equal(judged(env, r.result.items[1].result.id), 'tb-pup', 'the move is above the reading in the records');
 });
