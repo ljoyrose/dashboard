@@ -1373,7 +1373,7 @@ var TABLES = {
       { name: 'limit_high', file: 'BLD-reading_limits.csv', idCol: 'id', valCol: 'high' },
       { name: 'limit_from', file: 'BLD-reading_limits.csv', idCol: 'id', valCol: 'from_date' },
       { name: 'limit_to', file: 'BLD-reading_limits.csv', idCol: 'id', valCol: 'to_date' },
-      { name: 'check_log_item', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'item_id' },
+      { name: 'check_log_item', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'item_id', tailFirst: true },   // 1.5.72: TAIL FIRST (Store.gs)
       { name: 'items', file: 'BLD-items.csv', idCol: 'id' },
       { name: 'area', file: 'BLD-area.csv', idCol: 'id' },
       { name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }

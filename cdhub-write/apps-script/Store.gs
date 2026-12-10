@@ -843,7 +843,7 @@ function store_readOnce_(title, must) {
   return READ_ONCE_[title];
 }
 /** A table that is written during the save is read fresh afterwards. */
-function store_forget_(title) { if (READ_ONCE_) delete READ_ONCE_[title]; }
+function store_forget_(title) { if (READ_ONCE_) { delete READ_ONCE_[title]; delete READ_ONCE_['tail\u0000' + title]; } }   // 1.5.72: and its last-rows read
 
 /** Read a table (Google Sheet or CSV). If `must` and it is missing, say so plainly. */
 function store_read_(title, must) {
@@ -1316,6 +1316,17 @@ function store_lookups_(spec, tenantId, fields) {
     if (lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()) continue;
     var hit = store_lookupCached_(cache, lk, tenantId);
     if (hit.set && store_lookupHasAll_(hit.set, store_lookupWanted_(spec, lk, fields))) { out[lk.name] = hit.set; continue; }
+    // TAIL FIRST (1.5.72, overseer): a lookup marked tailFirst whose kept set is not current, on a save that names its
+    // ids, looks for them in the file's last rows first (the newest: an equipment test's values name the test saved a
+    // moment before). Found: this save gets those rows only, never kept and never shared with another save or list item
+    // (each call builds its own answer; out is this call's). Not found, or anything unclear: the full set, as before.
+    if (lk.tailFirst && fields) {
+      var wantT = store_lookupWanted_(spec, lk, fields), tailSet = wantT.length ? store_tailSet_(lk, tenantId) : null;
+      if (tailSet && store_lookupHasAll_(tailSet, wantT)) {
+        var part = {}; wantT.forEach(function (w) { part[w] = tailSet[w]; });
+        out[lk.name] = part; timing_('lk_tail_hit', 1); continue;
+      }
+    }
     // a remembered set that lacks an id: the file itself is read (not the whole-records cache, which has the same lag)
     if (hit.set) { var fresh = store_readOnce_(lk.file, false); got[lk.file] = fresh ? { records: fresh.records } : null; }
     if (!Object.prototype.hasOwnProperty.call(got, lk.file)) got[lk.file] = store_readSmall_(lk.file);
@@ -1332,6 +1343,22 @@ function store_lookups_(spec, tenantId, fields) {
     }
   }
   return out;
+}
+/** One lookup's id -> value from the file's last SAVE_TAIL_ROWS rows, read once per request (READ_ONCE_, dropped with
+ *  the file's copy when this save writes it). null when it cannot be read: the caller then reads the full set. */
+function store_tailSet_(lk, tenantId) {
+  var k = 'tail\u0000' + lk.file, r = null;
+  if (READ_ONCE_ && Object.prototype.hasOwnProperty.call(READ_ONCE_, k)) r = READ_ONCE_[k];
+  else {
+    var t0 = Date.now();
+    try { r = store_readTail_(lk.file, BLD.LIMITS.SAVE_TAIL_ROWS, []); } catch (e) { r = null; }
+    timing_('in_tail_read', Date.now() - t0);
+    if (READ_ONCE_) READ_ONCE_[k] = r;
+  }
+  if (!r || !r.records) return null;
+  var set = {};
+  r.records.forEach(function (rec) { if (!rec.tenant_id || rec.tenant_id === tenantId) set[rec[lk.idCol]] = lk.valCol ? (rec[lk.valCol] || true) : true; });
+  return set;
 }
 /** The ids this save sends that a lookup must hold: every field checked against it (a list field split on |), and the
  *  dogs of a whole-site tap for the dog list. No fields (an edit): none, so the remembered set is used as it is. */
