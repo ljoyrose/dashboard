@@ -69,3 +69,25 @@ test('the warm-up re-puts the dog-to-species set every run, so it never lapses b
   assert.equal(w.failed, 0);
   assert.ok(put.some(isSpecies), 'the species set is put again in the second run: ' + put.filter((k) => k.indexOf('lk:') === 0).join(' '));
 });
+
+// 1.5.66 (overseer yes; live 08:03Z young_ms 5.1 s after 0.4 s at 04:03): today's rooms count was never put again on a
+// hit, so it lapsed 6 hours after it was made and every second warm-up counted again. The warm-up now re-puts it.
+test('the warm-up re-puts today\'s rooms count on a hit; a save never does @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  env.ctx.adminSaveWarmup();
+  const isYoung = (k) => k.indexOf('tempyoung:') === 0;
+  assert.ok(Object.keys(env.cache).some(isYoung), 'counted on the first run');
+  const put = [];
+  const raw = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = function () {
+    const c = raw.apply(this, arguments);
+    return Object.assign({}, c, { put: (k, v, t) => { put.push(k); return c.put(k, v, t); } });
+  };
+  const w = env.ctx.adminSaveWarmup();
+  assert.equal(w.young, 1);
+  assert.ok(put.some(isYoung), 'kept another 6 hours on the second run');
+  put.length = 0;
+  const day = Object.keys(env.cache).filter(isYoung)[0].slice('tempyoung:'.length);
+  env.ctx.tempYoungest_(env.props.TENANT_ID, day);   // as a save asks it
+  assert.equal(put.some(isYoung), false, 'a save never re-puts it');
+});

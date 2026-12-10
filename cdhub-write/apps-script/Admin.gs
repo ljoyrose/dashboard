@@ -302,7 +302,7 @@ function adminSaveWarmup() {
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
   // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
   var tYoung = Date.now();
-  try { tempYoungest_(tenant, todayLondon_(new Date())); out.young = 1; } catch (e) { out.young = 0; out.failed++; }
+  try { tempYoungest_(tenant, todayLondon_(new Date()), true); out.young = 1; } catch (e) { out.young = 0; out.failed++; }
   out.young_ms = Date.now() - tYoung;
   var tWords = Date.now();
   out.words = wordsRefresh_(tenant) ? 1 : 0;   // STAFF WORDS: kept for every read (Read.gs)
