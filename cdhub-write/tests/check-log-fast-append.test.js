@@ -132,6 +132,7 @@ test('a table with a filter on is named on ?status=1 after a save, and drops off
   assert.equal(w[0].file, LOG);
   assert.match(w[0].message, /filter on: saves are slower/);
   env.file(LOG)[0].filter = false;
+  delete env.cache['filterseen:' + LOG];   // 1.5.66: the filter is asked once per table per 10 minutes; here they have passed
   const r2 = post(req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') }));
   assert.equal(r2.ok, true, JSON.stringify(r2));
   assert.deepEqual(status().sheetWarnings, []);
@@ -202,4 +203,60 @@ test('one request id twice in a list is saved once and the second answers as a r
   assert.equal(res[2].result.id, res[0].result.id);
   assert.equal(env.rows(LOG).length, before + 2);
   assert.equal(env.rows(LOG).filter((x) => x.includes('pretend-changed')).length, 0);
+});
+
+// 1.5.66 (10 Dec 2026, overseer yes; live 1.5.64: a warm single save 2.1-3.9 s, about 13 Sheets and cache calls in a
+// row). Three calls that check nothing about the row written are cut; every safety step stays.
+const postIt = (env, r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
+
+test('the filter is asked once per table per 10 minutes, not on every save @regression', () => {
+  const { env, typeId } = bigLog();
+  let asked = 0; const f = env.file(LOG)[0];
+  Object.defineProperty(f, 'filter', { get() { asked++; return false; }, configurable: true });
+  assert.equal(postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') })).ok, true);
+  assert.equal(postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') })).ok, true);
+  assert.equal(asked, 1, 'once for the two saves');
+  delete env.cache['filterseen:' + LOG];   // 10 minutes later
+  assert.equal(postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-c') })).ok, true);
+  assert.equal(asked, 2, 'asked again after 10 minutes');
+});
+
+test('a save does not ask the sheet\'s size when the new row fits, and grows a sheet shortened by hand @regression', () => {
+  const { env, typeId, before } = bigLog();
+  const f = env.file(LOG)[0];
+  let sized = 0;
+  const open = env.ctx.SpreadsheetApp.openById;
+  env.ctx.SpreadsheetApp.openById = function (id) {
+    const ss = open.apply(this, arguments), tabs = ss.getSheets();
+    tabs.forEach((t) => { const g = t.getMaxRows; t.getMaxRows = function () { if (id === f.id) sized++; return g.apply(this, arguments); }; });
+    return Object.assign({}, ss, { getSheets: () => tabs });
+  };
+  const r1 = postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r1.ok, true, JSON.stringify(r1));
+  assert.equal(sized, 0, 'the row fits: the size is not asked');
+  f.maxRows = f.sheet.length;   // shortened by hand: no spare row below the data
+  const r2 = postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') }));
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  assert.equal(f.sheet.length, before + 2, 'both rows written');
+  assert.ok(f.maxRows >= f.sheet.length, 'the sheet grew to fit');
+  assert.equal(sized, 1, 'asked once, only when the row did not fit');
+});
+
+test('the write mark is set before the row is written, so a save that fails after writing still leaves it @regression', () => {
+  const { env, typeId } = bigLog();
+  env.cache['lkgen:' + LOG] = 'before';
+  const real = env.ctx.store_backShown_;
+  env.ctx.store_backShown_ = () => { throw new Error('pretend failure after the row was written'); };
+  const r = postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.ok, false);
+  env.ctx.store_backShown_ = real;
+  assert.notEqual(env.cache['lkgen:' + LOG], 'before', 'the next save sees the new mark');
+});
+
+test('the time outside the steps is timed: save_open and save_close on ?status=1 (numbers only)', () => {
+  const { env, typeId } = bigLog();
+  assert.equal(postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') })).ok, true);
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.equal(typeof st.lastSaveTimings[0].save_open, 'number');
+  assert.equal(typeof st.lastSaveTimings[0].save_close, 'number');
 });
