@@ -149,3 +149,45 @@ test('a room reading asks Drive for change times in one search, and no file on i
   assert.ok(c.searches <= 1, 'one search: ' + c.searches);
   assert.deepEqual(c.one, {}, 'no band or dog file asked on its own');
 });
+
+// MOVED WHILE WAITING (1.5.68, overseer; live 1.5.66 09:41:28: a room reading came 2 s after a room move and waited
+// 1.4 s for the lock). A room move saved after a reading's read-ahead and before its lock must be seen by that reading.
+/** The next save's lock opens only after a row is added to a file by this script's way of writing (its write mark set). */
+function saveDuringWait(env, title, row) {
+  const wl = env.ctx.withLock_; let done = false;
+  env.ctx.withLock_ = (fn) => {
+    if (!done) {
+      done = true;
+      const save = env.ctx.READ_ONCE_, memo = env.ctx.CMEMO_, at = env.ctx.LKAT_;
+      env.ctx.READ_ONCE_ = null; env.ctx.CMEMO_ = null; env.ctx.LKAT_ = null;   // the other save is another request
+      env.ctx.store_lookupForget_(title);
+      const f = env.file(title)[0]; f.content = f.content.replace(/\r\n$/, '') + '\r\n' + row + '\r\n';
+      env.ctx.READ_ONCE_ = save; env.ctx.CMEMO_ = memo; env.ctx.LKAT_ = at;
+    }
+    return wl(fn);
+  };
+}
+test('a room move saved while a reading waits for the lock is used for that reading @regression', () => {
+  const env = envT();
+  const a = reading(env, 'area-t2');
+  assert.equal(judged(env, a.result.id), 'tb-adult', 'no puppy in area-t2 yet');
+  env.nowMs += 1 * MIN;
+  saveDuringWait(env, 'BLD-occupancy.csv', `occ-p2,${fx.TENANT},sub-test-p,area-t2,,2026-10-15,,,`);
+  const c = dogReads(env);
+  const b = reading(env, 'area-t2');
+  assert.equal(judged(env, b.result.id), 'tb-pup', 'the puppy moved in before this reading took the lock');
+  assert.ok(c.n >= 1, 'the dogs were counted again inside the lock');
+  env.nowMs += 1 * MIN;
+  const d = reading(env, 'area-t2');
+  assert.equal(judged(env, d.result.id), 'tb-pup', 'and on the next reading');
+});
+test('no move while waiting: the lock reads the three marks once and counts nothing again', () => {
+  const env = envT();
+  reading(env, 'area-t2');
+  env.nowMs += 6 * MIN;
+  const c = dogReads(env);
+  const b = reading(env, 'area-t3-1');
+  assert.equal(c.n, 0);
+  assert.equal(b.result.timing.young_recount, undefined);
+  assert.ok('in_young_marks' in b.result.timing);
+});

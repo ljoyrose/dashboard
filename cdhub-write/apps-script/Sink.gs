@@ -299,6 +299,7 @@ function sinkPrefetch_(spec, req, nowMs) {
     if (spec.ageCap) { ageCap_(spec, tenant, nowMs, f); step('pf_age_cap'); }
     // 3 Dec 2026: the band rows and the rooms' dogs a reading is judged against, read before the lock
     if (spec.judgeRow) {
+      tempYoungNote_();   // MOVED WHILE WAITING (Specs.gs): the marks the dogs below are read under
       store_readSetting_(TEMP_BAND_FILE_, false);
       var ps = Date.parse(f.period_start || '');
       tempYoungest_(tenant, store_isoOf_(isNaN(ps) ? new Date(nowMs) : new Date(ps)).slice(0, 10));
