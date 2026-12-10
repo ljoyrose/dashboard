@@ -14,6 +14,8 @@ Nothing else, ever. The staff roster is only a proposal in the code and is refus
 
 **Please do not edit those files by hand in Drive.** A hand edit can collide with a save, and it leaves no record. If an entry is wrong: **staff tell you** (they cannot see past entries, so they cannot correct them); you fix it yourself from your approvals page (section G).
 
+If a file is edited by hand anyway (for example a settings list), saves can take up to about 3 minutes to use the change, because Drive reports a file's change time at most every 3 minutes. Settings lists can take up to 10 minutes.
+
 **Time:** about 50 minutes the first time. Do the practice run (step 8) before the real folder.
 
 Words used here:
