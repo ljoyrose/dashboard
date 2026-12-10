@@ -330,9 +330,14 @@ function adminSaveWarmup() {
  *  staff words' dog-to-species set (Read.gs WORDS_SPECIES_LK_). That set was only ever read by the words step, which
  *  never re-puts a set it finds, so it lapsed 6 hours after its last read and the whole dog list was read again every
  *  second warm-up (every 8 hours). Kept here like the others, it is re-put every run. */
+// 1.5.71 (overseer; live 16:03Z: the slowest kept set, 5.4 s of lists_ms 9.9 s, was check_log_outcome, built from the
+// whole check log, which every check save makes stale; the live log has 12,783 rows and not one note in it): sets that
+// only a rarely used field needs, and that are built from a log written on every check save, are not kept ahead. The
+// lookup itself, its checks and its refusals are unchanged: a note save reads it as before.
+var WARM_SKIP_LOOKUPS_ = { check_log_outcome: true };
 function warmLookups_() {
   var out = [];
-  Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { out.push(lk); }); });
+  Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { if (!WARM_SKIP_LOOKUPS_[lk.name]) out.push(lk); }); });
   if (typeof WORDS_SPECIES_LK_ !== 'undefined') out.push(WORDS_SPECIES_LK_);
   return out;
 }
