@@ -3024,6 +3024,11 @@ function tempYoungCheck_() {
   TEMP_YOUNG_FRESH_ = {};
   timing_('young_recount', 1);
 }
+/** The three files' write marks joined (WRITE MARKS ON KEPT COPIES, Store.gs), or null when one cannot be had. */
+function tempYoungMarks_() {
+  var m = TEMP_YOUNG_FILES_.map(function (t) { return store_markOf_(t); });
+  return m.indexOf(null) >= 0 ? null : m.join('|');
+}
 /** A save to this table changes who is in which room, or a dog's details or status. */
 function tempYoungTouched_(table) { var sp = TABLES[table]; return !!sp && TEMP_YOUNG_FILES_.indexOf(sp.file) >= 0; }
 var TEMP_GONE_KIND_ = { sold: true, owned_by_family: true, deceased: true }, TEMP_GONE_STATE_ = { sold: true, collected: true, deceased: true };
@@ -3082,11 +3087,11 @@ function tempYoungest_(tenant, day, renew) {
     if (!Object.prototype.hasOwnProperty.call(TEMP_YOUNG_FRESH_, day)) TEMP_YOUNG_FRESH_[day] = tempYoungCount_(tenant, day);
     return TEMP_YOUNG_FRESH_[day];
   }
-  var cache = null, key = 'tempyoung:' + day, at = tempYoungAt_();
+  var cache = null, key = 'tempyoung:' + day, at = tempYoungAt_(), g = tempYoungMarks_();   // 1.5.69: marks before the read
   try {
     cache = CacheService.getScriptCache();
     var hit = at && cache && cache.get(key), o = hit ? JSON.parse(hit) : null;
-    if (o && o.at === at && o.out && typeof o.out === 'object') {
+    if (o && o.at === at && g !== null && (o.g || '0|0|0') === g && o.out && typeof o.out === 'object') {
       // 1.5.66 (overseer yes; live 08:03Z young_ms 5.1 s after 0.4 s at 04:03): a hit was never put again, so the count
       // lapsed 6 hours after it was made and every second warm-up counted again. The warm-up (renew) keeps it 6 more
       // hours, same change times; a save never re-puts it.
@@ -3095,7 +3100,7 @@ function tempYoungest_(tenant, day, renew) {
     }
   } catch (e) { cache = null; }
   var out = tempYoungCount_(tenant, day);
-  try { if (cache && at) cache.put(key, JSON.stringify({ at: at, out: out }), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
+  try { if (cache && at && g !== null) cache.put(key, JSON.stringify({ at: at, g: g, out: out }), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
   return out;
 }
 /** The youngest dog's age in days per room on that day, counted from the three files. */

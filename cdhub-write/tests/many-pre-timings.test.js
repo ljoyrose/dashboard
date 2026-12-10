@@ -23,8 +23,9 @@ function counted() {
 // 1.5.63 (change times shared 60 s): +1 props (the shared key's folder) and +1 putAll (shared times, end-of-save batch) per
 // save; the second list save, within 60 s, makes one Drive search fewer (-1 drive).
 // 1.5.67: per save -1 put, -1 remove, +1 putAll (the write mark and cleared copy in one trip).
-const BASE = [{ drive: 10, sheets: 0, props: 18, get: 8, put: 18, remove: 6, getAll: 4, putAll: 2 },
-  { drive: 14, sheets: 0, props: 28, get: 13, put: 20, remove: 6, getAll: 8, putAll: 4 }];
+// 1.5.69: each list's resend note and the after-write mark go in one putAll before the lock is released (-1 put, +1 putAll).
+const BASE = [{ drive: 10, sheets: 0, props: 18, get: 8, put: 17, remove: 6, getAll: 4, putAll: 3 },
+  { drive: 14, sheets: 0, props: 28, get: 13, put: 18, remove: 6, getAll: 8, putAll: 6 }];
 const post = (env, b) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(b) } }).getContent());
 const list = (env, tag, areas) => ({ v: 1, request_id: 'r-batch-' + tag, code: env.codes.staff, action: 'add_many', items:
   areas.map((a, i) => ({ request_id: 'r-item-' + tag + i, table: 'area_reading', fields: { area_id: a, min_c: '18.0', max_c: '21.0' } })) });
