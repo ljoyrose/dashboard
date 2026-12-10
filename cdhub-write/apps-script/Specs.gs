@@ -3040,12 +3040,18 @@ function tempAgeDays_(dob, day) {
 /** {areaId: youngest age in days} for the dogs on site in each room on `day`, as the staff page's daily list counts them
  *  (staff/lib/occupancy.js dailyList: not sold/collected/deceased, not away, the stay in force that day). Kept under the
  *  three files' change times (TEMP YOUNG BY CHANGE TIME). */
-function tempYoungest_(tenant, day) {
+function tempYoungest_(tenant, day, renew) {
   var cache = null, key = 'tempyoung:' + day, at = tempYoungAt_();
   try {
     cache = CacheService.getScriptCache();
     var hit = at && cache && cache.get(key), o = hit ? JSON.parse(hit) : null;
-    if (o && o.at === at && o.out && typeof o.out === 'object') return o.out;
+    if (o && o.at === at && o.out && typeof o.out === 'object') {
+      // 1.5.66 (overseer yes; live 08:03Z young_ms 5.1 s after 0.4 s at 04:03): a hit was never put again, so the count
+      // lapsed 6 hours after it was made and every second warm-up counted again. The warm-up (renew) keeps it 6 more
+      // hours, same change times; a save never re-puts it.
+      if (renew) { try { cache.put(key, hit, 21600); } catch (e2) { /* only a speed-up */ } }
+      return o.out;
+    }
   } catch (e) { cache = null; }
   var occ = store_readOnce_(TABLES.occupancy.file, false), subj = store_readOnce_('BLD-subject.csv', false), st = store_readOnce_('BLD-subject_status.csv', false);
   var mine = function (f) { return f ? f.records.filter(function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; }) : []; };
