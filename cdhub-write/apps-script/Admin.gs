@@ -305,7 +305,9 @@ function adminSaveWarmup() {
   try { tempYoungest_(tenant, todayLondon_(new Date()), true); out.young = 1; } catch (e) { out.young = 0; out.failed++; }
   out.young_ms = Date.now() - tYoung;
   var tWords = Date.now();
-  out.words = wordsRefresh_(tenant) ? 1 : 0;   // STAFF WORDS: kept for every read (Read.gs)
+  WORDS_TIMING_ = {};   // 1.5.70: the step's parts and the two copies' sizes, numbers only
+  try { out.words = wordsRefresh_(tenant) ? 1 : 0; }   // STAFF WORDS: kept for every read (Read.gs)
+  finally { Object.keys(WORDS_TIMING_).forEach(function (k) { out[k] = WORDS_TIMING_[k]; }); WORDS_TIMING_ = null; }
   out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
   } finally { LKAT_ = wasAt; FIND_ABSENT_ = wasAbsent; }
   out.ms = Date.now() - t0;
@@ -326,7 +328,8 @@ function warmLookups_() {
 }
 /** The settings tables the warm-up keeps (and whose files the hourly check renews). */
 function warmSmallTitles_() {
-  return [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_];
+  return [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_,
+    SPECIES_FILE_, TABLES.breeding_rule && TABLES.breeding_rule.file];   // 1.5.70: the staff words read these (Read.gs WORDS FROM KEPT COPIES)
 }
 function adminInstallSaveWarmup() {
   var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });

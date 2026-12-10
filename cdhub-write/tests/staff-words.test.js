@@ -144,3 +144,40 @@ test('the species chosen is the same as the old full read, ties included, blanks
     assert.equal(got.n, wantN, 'case ' + i + ': ' + JSON.stringify(got));
   });
 });
+
+// WORDS FROM KEPT COPIES (1.5.70, overseer; live warm-ups: words_ms 7.0-9.0 s): the warm-up keeps whole-records copies of
+// the species rows and the breeding rules, and its words step reads them from those copies, not the files.
+const SP_RULE_FILES = ['BLD-species.csv', 'BLD-breeding_rule.csv'];
+test('the warm-up words step reads no species or rule file in full once their copies are kept @regression', () => {
+  const env = env0();
+  env.ctx.adminSaveWarmup();   // keeps the copies
+  const c = countReads(env);
+  env.ctx.adminSaveWarmup();
+  assert.equal(SP_RULE_FILES.reduce((n, t) => n + (c[t] || 0), 0), 0, JSON.stringify(c));
+  const w = JSON.parse(env.cache['save:warm']);
+  assert.equal(w.words_species_kept, 1);
+  assert.equal(w.words_rules_kept, 1);
+  ['words_lk_ms', 'words_species_ms', 'words_rules_ms', 'words_species_bytes', 'words_rules_bytes'].forEach((k) => assert.equal(typeof w[k], 'number', k));
+  assert.equal(read(env).words.n, 'Xpet');
+});
+
+test('a species rule saved after the copies are kept is used: the save marks the file and the refresh reads it again', () => {
+  const env = env0();
+  env.ctx.adminSaveWarmup();
+  const r = post(env, req(env, { code: env.codes.owner, table: 'breeding_rule', fields: { rule_key: 'species.sp-x.young_word', value: 'newling', effective_from: today() } }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(read(env).words.y, 'newling');
+  env.ctx.adminSaveWarmup();   // and the next warm-up keeps it
+  assert.equal(read(env).words.y, 'newling');
+});
+
+test('a species row changed by hand after the copies are kept is read in full on the next warm-up (the copy is stale)', () => {
+  const env = env0();
+  env.ctx.adminSaveWarmup();
+  const sp = env.file('BLD-species.csv')[0];
+  sp.content = sp.content.replace('sp-x,xa,Xpet,', 'sp-x,xa,Wpet,');   // Drive's change time moves with the content
+  const c = countReads(env);
+  env.ctx.adminSaveWarmup();
+  assert.ok((c['BLD-species.csv'] || 0) >= 1, 'read again: ' + JSON.stringify(c));
+  assert.equal(read(env).words.n, 'Wpet');
+});
