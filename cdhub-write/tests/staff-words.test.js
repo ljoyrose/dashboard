@@ -181,3 +181,13 @@ test('a species row changed by hand after the copies are kept is read in full on
   assert.ok((c['BLD-species.csv'] || 0) >= 1, 'read again: ' + JSON.stringify(c));
   assert.equal(read(env).words.n, 'Wpet');
 });
+
+// 1.5.70 (overseer; live 12:03Z lists_ms 17.5 s): lastWarm gives the slowest kept set by its place in warmLookups_(),
+// a number, so ?status stays numbers only.
+test('the warm-up times each kept set: slowest set (its place, a number), sets over 1 s, sets read', () => {
+  const env = env0();
+  env.ctx.adminSaveWarmup();
+  const w = JSON.parse(env.cache['save:warm']);
+  ['lists_set_max_ms', 'lists_sets_over_1s', 'lists_read', 'lists_slowest_at'].forEach((k) => assert.equal(typeof w[k], 'number', k));
+  assert.ok(w.lists_slowest_at >= 0 && w.lists_slowest_at < env.ctx.warmLookups_().length);
+});
