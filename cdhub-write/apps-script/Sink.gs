@@ -299,6 +299,7 @@ function sinkPrefetch_(spec, req, nowMs) {
     if (spec.ageCap) { ageCap_(spec, tenant, nowMs, f); step('pf_age_cap'); }
     // 3 Dec 2026: the band rows and the rooms' dogs a reading is judged against, read before the lock
     if (spec.judgeRow) {
+      tempYoungNote_();   // MOVED WHILE WAITING (Specs.gs): the marks the dogs below are read under
       store_readSetting_(TEMP_BAND_FILE_, false);
       var ps = Date.parse(f.period_start || '');
       tempYoungest_(tenant, store_isoOf_(isNaN(ps) ? new Date(nowMs) : new Date(ps)).slice(0, 10));
@@ -338,7 +339,11 @@ function sinkHandle_(req) {
   var result = withLock_(function () {
     tIn = Date.now();
     // 20 Nov 2026: a resend that arrived while the first try was still saving waited here; it gets the first answer.
-    var inLock = cache.get('rid:' + rid);
+    // 1.5.68: the rooms' dogs' write marks ride this one trip (MOVED WHILE WAITING, Specs.gs)
+    var mk = tempYoungMarkKeys_(), inGot = null, inLock = null;
+    if (mk.length) { try { inGot = cache.getAll(['rid:' + rid].concat(mk)) || {}; } catch (e) { inGot = null; } }
+    inLock = inGot ? (inGot['rid:' + rid] || null) : cache.get('rid:' + rid);
+    tempYoungSeen_(inGot);
     if (inLock) { var dup = JSON.parse(inLock); dup.repeat = true; return dup; }
     if (req.action === 'correct') sinkLockedNote_(spec, req, tIn - tLock);   // kept before the work, so a run that never finishes still shows
     var r = (req.action === 'add_site' || req.action === 'add_session') ? sinkSiteProcess_(spec, req, who, now, nowMs) : sinkProcess_(spec, req, who, now, nowMs);
@@ -386,10 +391,10 @@ function sinkSpecFor_(req, who) {
  */
 /** The saved-request notes for a list, in one cache trip (each key 'rid:' + id). If the batch read fails, each id is
  *  read on its own, as before: a resend must still be found. */
-function sinkRidGetAll_(cache, rids) {
+function sinkRidGetAll_(cache, rids, extra) {
   var keys = rids.map(function (r) { return 'rid:' + r; });
   if (!keys.length) return {};
-  try { return cache.getAll(keys) || {}; }
+  try { var got = cache.getAll(keys.concat(extra || [])) || {}; tempYoungSeen_(extra && extra.length ? got : null); return got; }
   catch (e) { var o = {}; keys.forEach(function (k) { var v = cache.get(k); if (v) o[k] = v; }); return o; }
 }
 function sinkHandleMany_(req, now, nowMs) {
@@ -466,7 +471,7 @@ function sinkHandleMany_(req, now, nowMs) {
       return held.read.fast === fast && held.read.tailWanted === tailWanted;
     }
     var tRidIn = Date.now();
-    var knownIn = sinkRidGetAll_(cache, todo.map(function (i) { return String(items[i].request_id); }));   // saved by another save while this one waited
+    var knownIn = sinkRidGetAll_(cache, todo.map(function (i) { return String(items[i].request_id); }), tempYoungMarkKeys_());   // saved by another save while this one waited
     timing_('rid_check', Date.now() - tRidIn);
     todo.forEach(function (i) {
       var it = items[i], rid = String(it.request_id);

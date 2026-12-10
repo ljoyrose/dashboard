@@ -2987,6 +2987,43 @@ function tempYoungAt_() {
     return TEMP_YOUNG_FILES_.map(function (t) { var f = store_findOne_(t); return f ? store_changeTime_(t, f) : 'none'; }).join('|');
   } catch (e) { return null; }
 }
+// MOVED WHILE WAITING (1.5.68, overseer; live 1.5.66 09:41:28: a room reading came 2 s after a room move and waited 1.4 s
+// for the lock; harness drill: a move saved between the read-ahead and the lock was not seen, and the reading was judged
+// on the rooms as they were before the move). The read-ahead notes the three files' write marks (lkgen, set by every
+// write of this script before the row is written). Inside the lock they are read again in one cache trip. A mark that
+// moved (a room move, a dog's details or status saved meanwhile, by another save or earlier in this list) means the
+// dogs are counted again from the files for the rest of this save: not from the kept count, not from this save's earlier
+// copies, and that count is not kept (the writer clears today's count after its own lock).
+// The marks are read inside the lock in the same cache trip as the save's own resend check (tempYoungMarkKeys_ and
+// tempYoungSeen_, Sink.gs), so this adds no trip; a write by this save later in the lock updates what was seen.
+var TEMP_YOUNG_GEN_ = null, TEMP_YOUNG_FRESH_ = null, TEMP_YOUNG_SEEN_ = null;
+function tempYoungGens_(fromMemo) {
+  var keys = TEMP_YOUNG_FILES_.map(function (t) { return 'lkgen:' + t; }), got = null;
+  if (fromMemo && CMEMO_ && keys.every(function (k) { return Object.prototype.hasOwnProperty.call(CMEMO_, k); })) got = CMEMO_;
+  else { try { got = CacheService.getScriptCache().getAll(keys) || {}; } catch (e) { return null; } }
+  return keys.map(function (k) { return got[k] || '0'; }).join('|');
+}
+/** Read-ahead: the marks the rooms' dogs are read under (once per save). */
+function tempYoungNote_() { if (READ_ONCE_ && TEMP_YOUNG_GEN_ === null) TEMP_YOUNG_GEN_ = tempYoungGens_(true); }
+/** The mark keys to add to the in-lock resend check (none when no reading was read ahead in this save). */
+function tempYoungMarkKeys_() { return TEMP_YOUNG_GEN_ === null ? [] : TEMP_YOUNG_FILES_.map(function (t) { return 'lkgen:' + t; }); }
+/** What that trip returned for the mark keys (got: the getAll answer; null when the trip failed). */
+function tempYoungSeen_(got) {
+  if (TEMP_YOUNG_GEN_ === null || !got) return;
+  TEMP_YOUNG_SEEN_ = {};
+  TEMP_YOUNG_FILES_.forEach(function (t) { TEMP_YOUNG_SEEN_['lkgen:' + t] = got['lkgen:' + t] || '0'; });
+}
+/** Inside the lock: a mark moved (or cannot be read) since the read-ahead, so this save counts again from the files. */
+function tempYoungCheck_() {
+  if (TEMP_YOUNG_GEN_ === null) return;
+  var t0 = Date.now(), now = TEMP_YOUNG_SEEN_ ? TEMP_YOUNG_FILES_.map(function (t) { return TEMP_YOUNG_SEEN_['lkgen:' + t]; }).join('|') : tempYoungGens_(false);
+  if (!TEMP_YOUNG_SEEN_) timing_('in_young_marks', Date.now() - t0);   // only when the shared trip did not carry them
+  if (now !== null && now === TEMP_YOUNG_GEN_) return;
+  TEMP_YOUNG_FILES_.forEach(function (t) { store_forget_(t); if (LKAT_) delete LKAT_[t]; });
+  if (now !== null) TEMP_YOUNG_GEN_ = now;
+  TEMP_YOUNG_FRESH_ = {};
+  timing_('young_recount', 1);
+}
 /** A save to this table changes who is in which room, or a dog's details or status. */
 function tempYoungTouched_(table) { var sp = TABLES[table]; return !!sp && TEMP_YOUNG_FILES_.indexOf(sp.file) >= 0; }
 var TEMP_GONE_KIND_ = { sold: true, owned_by_family: true, deceased: true }, TEMP_GONE_STATE_ = { sold: true, collected: true, deceased: true };
@@ -3041,6 +3078,10 @@ function tempAgeDays_(dob, day) {
  *  (staff/lib/occupancy.js dailyList: not sold/collected/deceased, not away, the stay in force that day). Kept under the
  *  three files' change times (TEMP YOUNG BY CHANGE TIME). */
 function tempYoungest_(tenant, day, renew) {
+  if (TEMP_YOUNG_FRESH_) {   // MOVED WHILE WAITING: counted from the files, once per day per save, never kept
+    if (!Object.prototype.hasOwnProperty.call(TEMP_YOUNG_FRESH_, day)) TEMP_YOUNG_FRESH_[day] = tempYoungCount_(tenant, day);
+    return TEMP_YOUNG_FRESH_[day];
+  }
   var cache = null, key = 'tempyoung:' + day, at = tempYoungAt_();
   try {
     cache = CacheService.getScriptCache();
@@ -3053,6 +3094,12 @@ function tempYoungest_(tenant, day, renew) {
       return o.out;
     }
   } catch (e) { cache = null; }
+  var out = tempYoungCount_(tenant, day);
+  try { if (cache && at) cache.put(key, JSON.stringify({ at: at, out: out }), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
+  return out;
+}
+/** The youngest dog's age in days per room on that day, counted from the three files. */
+function tempYoungCount_(tenant, day) {
   var occ = store_readOnce_(TABLES.occupancy.file, false), subj = store_readOnce_('BLD-subject.csv', false), st = store_readOnce_('BLD-subject_status.csv', false);
   var mine = function (f) { return f ? f.records.filter(function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; }) : []; };
   var state = {}, byDog = {}, out = {};
@@ -3077,7 +3124,6 @@ function tempYoungest_(tenant, day, renew) {
     if (a === null || a < 0) return;
     if (!Object.prototype.hasOwnProperty.call(out, best.area_id) || a < out[best.area_id]) out[best.area_id] = a;
   });
-  try { if (cache && at) cache.put(key, JSON.stringify({ at: at, out: out }), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
   return out;
 }
 /** A room move or a dog's details changed: the next reading counts the rooms' dogs again. */
@@ -3095,6 +3141,7 @@ function tempJudgeRow_(row, tenant) {
     var bf = store_readSetting_(TEMP_BAND_FILE_, false);
     var bands = bf ? bf.records.filter(function (b) { return !tenant || !b.tenant_id || b.tenant_id === tenant; }) : [];
     if (!bands.length) return;
+    tempYoungCheck_();   // MOVED WHILE WAITING: a room move saved since the read-ahead is seen
     var young = tempYoungest_(tenant, day), y = Object.prototype.hasOwnProperty.call(young, row.area_id) ? young[row.area_id] : null;
     var lim = tempLimitFor_(row.area_id, bands, y, day);
     if (!lim) return;

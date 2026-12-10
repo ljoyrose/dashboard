@@ -149,3 +149,61 @@ test('a room reading asks Drive for change times in one search, and no file on i
   assert.ok(c.searches <= 1, 'one search: ' + c.searches);
   assert.deepEqual(c.one, {}, 'no band or dog file asked on its own');
 });
+
+// MOVED WHILE WAITING (1.5.68, overseer; live 1.5.66 09:41:28: a room reading came 2 s after a room move and waited
+// 1.4 s for the lock). A room move saved after a reading's read-ahead and before its lock must be seen by that reading.
+/** The next save's lock opens only after a row is added to a file by this script's way of writing (its write mark set). */
+function saveDuringWait(env, title, row) {
+  const wl = env.ctx.withLock_; let done = false;
+  env.ctx.withLock_ = (fn) => {
+    if (!done) {
+      done = true;
+      const save = env.ctx.READ_ONCE_, memo = env.ctx.CMEMO_, at = env.ctx.LKAT_;
+      env.ctx.READ_ONCE_ = null; env.ctx.CMEMO_ = null; env.ctx.LKAT_ = null;   // the other save is another request
+      env.ctx.store_lookupForget_(title);
+      const f = env.file(title)[0]; f.content = f.content.replace(/\r\n$/, '') + '\r\n' + row + '\r\n';
+      env.ctx.READ_ONCE_ = save; env.ctx.CMEMO_ = memo; env.ctx.LKAT_ = at;
+    }
+    return wl(fn);
+  };
+}
+test('a room move saved while a reading waits for the lock is used for that reading @regression', () => {
+  const env = envT();
+  const a = reading(env, 'area-t2');
+  assert.equal(judged(env, a.result.id), 'tb-adult', 'no puppy in area-t2 yet');
+  env.nowMs += 1 * MIN;
+  saveDuringWait(env, 'BLD-occupancy.csv', `occ-p2,${fx.TENANT},sub-test-p,area-t2,,2026-10-15,,,`);
+  const c = dogReads(env);
+  const b = reading(env, 'area-t2');
+  assert.equal(judged(env, b.result.id), 'tb-pup', 'the puppy moved in before this reading took the lock');
+  assert.ok(c.n >= 1, 'the dogs were counted again inside the lock');
+  env.nowMs += 1 * MIN;
+  const d = reading(env, 'area-t2');
+  assert.equal(judged(env, d.result.id), 'tb-pup', 'and on the next reading');
+});
+test('no move while waiting: the marks ride the lock\'s resend check (no extra cache trip) and nothing is counted again', () => {
+  const env = envT();
+  reading(env, 'area-t2');
+  env.nowMs += 6 * MIN;
+  const c = dogReads(env), trips = { get: 0, getAll: 0, carried: 0 }, real = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => { const k = real(); return Object.assign({}, k, {
+    get: (x) => { trips.get++; return k.get(x); },
+    getAll: (xs) => { trips.getAll++; if (xs.some((x) => /^rid:/.test(x)) && xs.indexOf('lkgen:BLD-occupancy.csv') >= 0) trips.carried++; return k.getAll(xs); }
+  }); };
+  const b = reading(env, 'area-t3-1');
+  assert.equal(c.n, 0);
+  assert.equal(b.result.timing.young_recount, undefined);
+  assert.equal(b.result.timing.in_young_marks, undefined, 'no trip of its own');
+  assert.equal(trips.carried, 1, 'the resend check inside the lock carries the three marks');
+});
+test('one list that moves a dog and then records a reading judges the reading on the room after the move', () => {
+  const env = envT({ props: { TABLE_ON_occupancy: 'true' } });
+  reading(env, 'area-t2');   // the count is kept: no puppy in area-t2
+  env.nowMs += 1 * MIN;
+  const r = post(env, { v: 1, request_id: 'many-move-0001', code: env.codes.owner, action: 'add_many', items: [
+    { request_id: 'many-move-0001-a', table: 'occupancy', fields: { subject_id: 'sub-test-p', area_id: 'area-t2' } },
+    { request_id: 'many-move-0001-b', table: 'area_reading', fields: { area_id: 'area-t2', min_c: '11', max_c: '14', spot_c: '27', period_start: '2026-10-15T05:30:00Z' } }] });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.result.items.every((x) => x.ok), JSON.stringify(r.result.items));
+  assert.equal(judged(env, r.result.items[1].result.id), 'tb-pup', 'the move is above the reading in the records');
+});

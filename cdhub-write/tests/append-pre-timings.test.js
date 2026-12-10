@@ -46,7 +46,9 @@ test('timing only: two saves make exactly the Drive, cache and property calls th
   // times in the end-of-save batch (+1 putAll); the second save, within 60 s, makes one Drive search fewer (-1 drive).
   // 1.5.67 (fewer calls per save): a write's mark and cleared copy go in one putAll, not a put and a remove (-1 put,
   // -1 remove, +1 putAll per save: one cache trip fewer); the filter is asked once per table per 10 minutes.
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 19, get: 10, put: 18, remove: 6, getAll: 2, putAll: 2 });
+  // 1.5.68 (moved while waiting): a room reading's resend check inside the lock also reads the three dog files' write
+  // marks, so that one get becomes a getAll (-1 get, +1 getAll per reading: the same number of cache trips).
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 19, get: 9, put: 18, remove: 6, getAll: 3, putAll: 2 });
   assert.equal(post(env, req(env, { fields: { area_id: 'area-t2', min_c: '11.0', max_c: '14.0' } })).ok, true);
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 30, get: 17, put: 20, remove: 6, getAll: 4, putAll: 4 });
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 30, get: 15, put: 20, remove: 6, getAll: 6, putAll: 4 });
 });
