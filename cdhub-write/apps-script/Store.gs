@@ -114,7 +114,7 @@ function store_cacheStart_() {
   try { Object.keys(TABLES).forEach(function (k) { var sp = TABLES[k]; if (!sp) return; add(sp.file); (sp.lookups || []).forEach(function (lk) { add(lk.file); }); }); } catch (e) { /* none known */ }   // the lists saves look ids up in (rooms, dogs, litters) too
   try { if (BLD.PENDING_FILE && titles.indexOf(BLD.PENDING_FILE) < 0) titles.push(BLD.PENDING_FILE); } catch (e) { /* none */ }
   var keys = [];
-  titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t); });
+  titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t, 'filterseen:' + t); });
   try { keys.push(store_chgKey_()); } catch (e) { /* no folder: nothing shared */ }   // 1.5.63: the shared change times, same trip
   store_cachePrefetch_(keys);
 }
@@ -480,6 +480,17 @@ function store_sameTyped_(got, want) {
   return true;
 }
 
+/** 1.5.67 (overseer yes): the rows to write, without asking the sheet's size first. A sheet too short for them (full, or
+ *  shortened by hand) refuses the range; only then is its size asked and it is grown to fit, and the range taken again. */
+function store_rangeGrow_(sh, at, n, w) {
+  try { return sh.getRange(at, 1, n, w); }
+  catch (e) {
+    var max = sh.getMaxRows();
+    if (max >= at + n - 1) throw e;   // not a size problem
+    sh.insertRowsAfter(max, at + n - 1 - max);
+    return sh.getRange(at, 1, n, w);
+  }
+}
 function store_isSheet_(file) { return !!(file && file.getMimeType && file.getMimeType() === SHEET_MIME_); }
 
 function store_tab_(file) {
@@ -496,11 +507,17 @@ function store_tab_(file) {
  * 27 s to read 200 rows and 27 s to write one). Each table opened is checked once per request (one cheap call); the
  * tables found with a filter on are kept in the script cache and listed on ?status=1. Nothing is changed in the sheet:
  * taking a filter off is the owner's choice. Only the table name is kept. */
-var STORE_FILTER_SEEN_ = {};
+var STORE_FILTER_SEEN_ = {}, FILTER_SEEN_S_ = 600;
 function store_noteFilter_(sh, title) {
   try {
     if (STORE_FILTER_SEEN_[title] || !sh || typeof sh.getFilter !== 'function') return;
     STORE_FILTER_SEEN_[title] = true;
+    // 1.5.67 (overseer yes; live: 0.11 s of every save): asked once per table per 10 minutes, not on every save. The
+    // mark comes in the save's first cache trip (store_cacheStart_) and goes in its end putAll. A filter switched on by
+    // hand is still listed on ?status=1 within 10 minutes.
+    var mc = store_cache_(), fk = 'filterseen:' + title;
+    if (mc && mc.get(fk)) return;
+    if (mc) { if (mc.later) mc.later(fk, '1', FILTER_SEEN_S_); else mc.put(fk, '1', FILTER_SEEN_S_); }
     var on = !!sh.getFilter(), c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:filters') || '[]');
     var has = list.indexOf(title) >= 0;
     if (on === has) return;
@@ -682,8 +699,7 @@ function store_appendSheet_(title, rowValues, read) {
   var w = read.width, vals = rowValues.slice(0, w).map(function (v) { return v === null || v === undefined ? '' : String(v); });
   while (vals.length < w) vals.push('');
   var at = read.lastRow + 1, tSet = Date.now();
-  if (sh.getMaxRows() < at) sh.insertRowsAfter(sh.getMaxRows(), 1);
-  var rg = sh.getRange(at, 1, 1, w), typed = store_typedRows_([vals], read.types);
+  var rg = store_rangeGrow_(sh, at, 1, w), typed = store_typedRows_([vals], read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : [vals]);
   var tFlush = Date.now();
@@ -869,8 +885,7 @@ function store_appendManySheet_(title, rows, read) {
   if (!same) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
   var w = read.width, n = rows.length, at = read.lastRow + 1, tSet = Date.now();
   var vals = rows.map(function (r) { var v = r.slice(0, w).map(function (x) { return x === null || x === undefined ? '' : String(x); }); while (v.length < w) v.push(''); return v; });
-  if (sh.getMaxRows() < at + n - 1) sh.insertRowsAfter(sh.getMaxRows(), at + n - 1 - sh.getMaxRows());
-  var rg = sh.getRange(at, 1, n, w), typed = store_typedRows_(vals, read.types);
+  var rg = store_rangeGrow_(sh, at, n, w), typed = store_typedRows_(vals, read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : vals);
   var tFlush = Date.now();
@@ -1296,8 +1311,14 @@ function store_lookupHasAll_(set, want) {
 function store_lookupForget_(title) {
   if (LKAT_) delete LKAT_[title];   // this save changed it: its change time is asked again
   try {
-    var c = store_cache_(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600);
-    var f = store_findOne_(title); if (f) c.remove('small:' + f.getId());   // and its whole-records copy (settings, small lists)
+    // 1.5.67 (overseer: the mark must be set before the lock is released, so it stays here, before the row is written):
+    // the write mark and the cleared copy go in ONE putAll, not a put and a remove. The cleared copy is '{}', which
+    // every reader takes as no copy (it carries no change time, so it never matches).
+    var f = store_findOne_(title), o = {};
+    o['lkgen:' + title] = String(new Date().getTime()) + Math.random();
+    if (f) o['small:' + f.getId()] = '{}';   // and its whole-records copy (settings, small lists)
+    CacheService.getScriptCache().putAll(o, 21600);
+    if (CMEMO_) Object.keys(o).forEach(function (k) { CMEMO_[k] = o[k]; if (CMEMO_LATER_) delete CMEMO_LATER_[k]; });
   } catch (e) { /* only a speed-up */ }
 }
 /** A settings table (check types, check settings, check fields) for a save (1 Dec 2026: these were read in full on every

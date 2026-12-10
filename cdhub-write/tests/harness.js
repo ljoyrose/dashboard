@@ -83,7 +83,9 @@ function makeEnv(opts = {}) {
     insertRowBefore: (n) => { f.sheet.splice(n - 1, 0, []); },
     setName: (n) => { f.tabName = n; },
     getRange: (r, c, nr, nc) => { env.ranges.push([f.title, r, c, nr || 1, nc || 1]);
-      if (f.maxCols != null && c + (nc || 1) - 1 > f.maxCols) throw new Error('Those coordinates are outside the dimensions of the sheet.'); const grid = (fn) => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(fn(i, j)); out.push(row); } return out; }; return {
+      if (f.maxCols != null && c + (nc || 1) - 1 > f.maxCols) throw new Error('Those coordinates are outside the dimensions of the sheet.');
+      // 1.5.67: rows past the sheet's size are refused too, as Sheets does (the save grows the sheet first)
+      if (f.sheet && r + (nr || 1) - 1 > Math.max(f.maxRows || 0, f.sheet.length)) throw new Error('Those coordinates are outside the dimensions of the sheet.'); const grid = (fn) => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(fn(i, j)); out.push(row); } return out; }; return {
       // cells may hold text, real numbers or real dates (as Sheets does); shown the way the cell's number format says
       getDisplayValues: () => grid((i, j) => shown(cell(r + i, c + j), f.cfmt[(r + i) + ':' + (c + j)])),
       getValues: () => grid((i, j) => { const v = cell(r + i, c + j); return v === undefined ? '' : v; }),
