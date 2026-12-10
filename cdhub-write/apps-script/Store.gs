@@ -480,7 +480,7 @@ function store_sameTyped_(got, want) {
   return true;
 }
 
-/** 1.5.66 (overseer yes): the rows to write, without asking the sheet's size first. A sheet too short for them (full, or
+/** 1.5.67 (overseer yes): the rows to write, without asking the sheet's size first. A sheet too short for them (full, or
  *  shortened by hand) refuses the range; only then is its size asked and it is grown to fit, and the range taken again. */
 function store_rangeGrow_(sh, at, n, w) {
   try { return sh.getRange(at, 1, n, w); }
@@ -512,7 +512,7 @@ function store_noteFilter_(sh, title) {
   try {
     if (STORE_FILTER_SEEN_[title] || !sh || typeof sh.getFilter !== 'function') return;
     STORE_FILTER_SEEN_[title] = true;
-    // 1.5.66 (overseer yes; live: 0.11 s of every save): asked once per table per 10 minutes, not on every save. The
+    // 1.5.67 (overseer yes; live: 0.11 s of every save): asked once per table per 10 minutes, not on every save. The
     // mark comes in the save's first cache trip (store_cacheStart_) and goes in its end putAll. A filter switched on by
     // hand is still listed on ?status=1 within 10 minutes.
     var mc = store_cache_(), fk = 'filterseen:' + title;
@@ -1311,7 +1311,7 @@ function store_lookupHasAll_(set, want) {
 function store_lookupForget_(title) {
   if (LKAT_) delete LKAT_[title];   // this save changed it: its change time is asked again
   try {
-    // 1.5.66 (overseer: the mark must be set before the lock is released, so it stays here, before the row is written):
+    // 1.5.67 (overseer: the mark must be set before the lock is released, so it stays here, before the row is written):
     // the write mark and the cleared copy go in ONE putAll, not a put and a remove. The cleared copy is '{}', which
     // every reader takes as no copy (it carries no change time, so it never matches).
     var f = store_findOne_(title), o = {};

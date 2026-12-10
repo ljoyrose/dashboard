@@ -22,7 +22,7 @@ function counted() {
 // both sides of this change) with these two lists; this change must not move them
 // 1.5.63 (change times shared 60 s): +1 props (the shared key's folder) and +1 putAll (shared times, end-of-save batch) per
 // save; the second list save, within 60 s, makes one Drive search fewer (-1 drive).
-// 1.5.66: per save -1 put, -1 remove, +1 putAll (the write mark and cleared copy in one trip).
+// 1.5.67: per save -1 put, -1 remove, +1 putAll (the write mark and cleared copy in one trip).
 const BASE = [{ drive: 10, sheets: 0, props: 18, get: 8, put: 18, remove: 6, getAll: 4, putAll: 2 },
   { drive: 14, sheets: 0, props: 28, get: 13, put: 20, remove: 6, getAll: 8, putAll: 4 }];
 const post = (env, b) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(b) } }).getContent());

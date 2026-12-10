@@ -308,7 +308,7 @@ test('a removed row clears the remembered lookup sets and the whole-records copy
     env.cache['lkgen:' + T2] = 'old'; env.cache['small:' + id] = '{"at":"x"}';
     try { env.ctx[fn](T2, rd.header, rd.records.length, rd); } catch (e) { /* out of range: nothing removed, the copies still go */ }
     assert.notEqual(env.cache['lkgen:' + T2], 'old', fn + ' bumps the lookup generation');
-    assert.ok(!('small:' + id in env.cache) || env.cache['small:' + id] === '{}', fn + ' drops the whole-records copy');   // 1.5.66: '{}' in the same putAll
+    assert.ok(!('small:' + id in env.cache) || env.cache['small:' + id] === '{}', fn + ' drops the whole-records copy');   // 1.5.67: '{}' in the same putAll
   });
 });
 

@@ -132,7 +132,7 @@ test('a table with a filter on is named on ?status=1 after a save, and drops off
   assert.equal(w[0].file, LOG);
   assert.match(w[0].message, /filter on: saves are slower/);
   env.file(LOG)[0].filter = false;
-  delete env.cache['filterseen:' + LOG];   // 1.5.66: the filter is asked once per table per 10 minutes; here they have passed
+  delete env.cache['filterseen:' + LOG];   // 1.5.67: the filter is asked once per table per 10 minutes; here they have passed
   const r2 = post(req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') }));
   assert.equal(r2.ok, true, JSON.stringify(r2));
   assert.deepEqual(status().sheetWarnings, []);
@@ -205,7 +205,7 @@ test('one request id twice in a list is saved once and the second answers as a r
   assert.equal(env.rows(LOG).filter((x) => x.includes('pretend-changed')).length, 0);
 });
 
-// 1.5.66 (10 Dec 2026, overseer yes; live 1.5.64: a warm single save 2.1-3.9 s, about 13 Sheets and cache calls in a
+// 1.5.67 (10 Dec 2026, overseer yes; live 1.5.64: a warm single save 2.1-3.9 s, about 13 Sheets and cache calls in a
 // row). Three calls that check nothing about the row written are cut; every safety step stays.
 const postIt = (env, r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
 

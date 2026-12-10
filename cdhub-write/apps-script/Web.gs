@@ -99,7 +99,7 @@ function doPost(e) {
       PROP_MEMO_ = {};   // script properties asked once in this save (Auth.gs SCRIPT PROPERTIES READ ONCE PER SAVE)
       var tOpen = Date.now();
       store_cacheStart_();   // the cache keys every save needs, in one trip (Store.gs ONE CACHE TRIP, NOT THIRTY)
-      timing_('save_open', Date.now() - tOpen);   // 1.5.66: the time outside before_lock, lock_wait and work, timed
+      timing_('save_open', Date.now() - tOpen);   // 1.5.67: the time outside before_lock, lock_wait and work, timed
       var saved = sinkHandle_(req);
       if (saved && typeof saved === 'object') { saved.timing = SAVE_TIMING_; if (AUTH_VIA_CODE_) saved.saved_via = 'code'; }
       visRepairOnce_();   // after a save that worked: the one-off permissions-file repair (Admin.gs); one property read once it has run; never throws
