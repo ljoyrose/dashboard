@@ -47,3 +47,25 @@ test('a remembered file that is now gone still takes the full check, not the abs
   assert.ok(w.files_fallback >= 1);
   assert.ok(c.byName + c.single >= 1, 'the full check searched for it');
 });
+
+// 1.5.65 (overseer yes; live 04:03Z words_ms 9.0 s): the staff words' dog-to-species set was only read by the words
+// step, which never re-puts a set it finds, so it lapsed 6 hours after its last read and the whole dog list was read
+// again every second warm-up. The warm-up now keeps it like the other sets, re-put every run.
+test('the warm-up re-puts the dog-to-species set every run, so it never lapses between warm-ups @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  env.ctx.adminSaveWarmup();
+  const isSpecies = (k) => /^lk:.*:id:species:/.test(k);
+  assert.ok(Object.keys(env.cache).some(isSpecies), 'kept after the first run');
+  const put = [];
+  const raw = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = function () {
+    const c = raw.apply(this, arguments);
+    return Object.assign({}, c, {
+      put: (k, v, t) => { put.push(k); return c.put(k, v, t); },
+      putAll: (o, t) => { Object.keys(o).forEach((k) => put.push(k)); return c.putAll(o, t); }
+    });
+  };
+  const w = env.ctx.adminSaveWarmup();
+  assert.equal(w.failed, 0);
+  assert.ok(put.some(isSpecies), 'the species set is put again in the second run: ' + put.filter((k) => k.indexOf('lk:') === 0).join(' '));
+});

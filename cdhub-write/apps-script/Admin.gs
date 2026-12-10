@@ -263,24 +263,22 @@ function adminSaveWarmup() {
     store_cacheStart_();
     LKAT_ = at;
     var lkAll = [];
-    Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { lkAll.push(lk); }); });
+    warmLookups_().forEach(function (lk) { lkAll.push(lk); });
     try { store_cachePrefetchFor_([], lkAll, tenant); } catch (e) { /* read one by one, as before */ }
   }
   var mc = store_cache_() || cache;
   tPart = Date.now();
   try {
-  Object.keys(TABLES).forEach(function (name) {
-    (TABLES[name].lookups || []).forEach(function (lk) {
-      var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
-      if (seen[id]) return; seen[id] = true;
-      try {
-        if (!store_findOne_(lk.file)) { out.missing++; warmMissing_(out, lk.file); return; }   // a list this tenant does not have: nothing to keep
-        var hit = store_lookupCached_(mc, lk, tenant);
-        if (hit.set && hit.key) { var kv = JSON.stringify({ at: hit.at, set: hit.set }); if (mc.later) mc.later(hit.key, kv, 21600); else mc.put(hit.key, kv, 21600); out.kept++; return; }
-        store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
-        out.read++;
-      } catch (e) { out.failed++; }
-    });
+  warmLookups_().forEach(function (lk) {
+    var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
+    if (seen[id]) return; seen[id] = true;
+    try {
+      if (!store_findOne_(lk.file)) { out.missing++; warmMissing_(out, lk.file); return; }   // a list this tenant does not have: nothing to keep
+      var hit = store_lookupCached_(mc, lk, tenant);
+      if (hit.set && hit.key) { var kv = JSON.stringify({ at: hit.at, set: hit.set }); if (mc.later) mc.later(hit.key, kv, 21600); else mc.put(hit.key, kv, 21600); out.kept++; return; }
+      store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
+      out.read++;
+    } catch (e) { out.failed++; }
   });
   out.lists_ms = Date.now() - tPart; tPart = Date.now();
   // 2 Dec 2026 (a cold whole-site save spent 6.7 s on its settings and 3.8 s on its form): the settings tables too
@@ -314,6 +312,16 @@ function adminSaveWarmup() {
   if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));
   var kept = {}; Object.keys(out).forEach(function (k) { if (k !== 'missing_names') kept[k] = out[k]; });
   try { cache.put(WARM_KEY_, JSON.stringify(kept), 21600); } catch (e) { /* only a help */ }
+  return out;
+}
+/** Every lookup set the warm-up keeps: each table's lookups, and (1.5.65, overseer yes; live 04:03Z words_ms 9.0 s) the
+ *  staff words' dog-to-species set (Read.gs WORDS_SPECIES_LK_). That set was only ever read by the words step, which
+ *  never re-puts a set it finds, so it lapsed 6 hours after its last read and the whole dog list was read again every
+ *  second warm-up (every 8 hours). Kept here like the others, it is re-put every run. */
+function warmLookups_() {
+  var out = [];
+  Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { out.push(lk); }); });
+  if (typeof WORDS_SPECIES_LK_ !== 'undefined') out.push(WORDS_SPECIES_LK_);
   return out;
 }
 /** The settings tables the warm-up keeps (and whose files the hourly check renews). */
