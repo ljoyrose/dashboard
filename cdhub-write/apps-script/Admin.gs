@@ -244,7 +244,8 @@ function adminSaveWarmup() {
   // Drive, now in one listing (Store.gs ONE LISTING RENEWS EVERY TRUST), which also gives each file's change time for this
   // run (LKAT_). A file the listing cannot vouch for took the full single-file check there. The parts below then use the
   // trust just renewed and those change times: same files, same change times, same keep-or-read rule, no per-file call.
-  var tList = Date.now(), wasAt = LKAT_;
+  var tList = Date.now(), wasAt = LKAT_, wasAbsent = FIND_ABSENT_;
+  FIND_ABSENT_ = {};   // 1.5.66: a title the listing finds absent is not searched again in this run
   LKAT_ = {};
   var tPart = Date.now();
   try {
@@ -262,24 +263,22 @@ function adminSaveWarmup() {
     store_cacheStart_();
     LKAT_ = at;
     var lkAll = [];
-    Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { lkAll.push(lk); }); });
+    warmLookups_().forEach(function (lk) { lkAll.push(lk); });
     try { store_cachePrefetchFor_([], lkAll, tenant); } catch (e) { /* read one by one, as before */ }
   }
   var mc = store_cache_() || cache;
   tPart = Date.now();
   try {
-  Object.keys(TABLES).forEach(function (name) {
-    (TABLES[name].lookups || []).forEach(function (lk) {
-      var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
-      if (seen[id]) return; seen[id] = true;
-      try {
-        if (!store_findOne_(lk.file)) { out.missing++; warmMissing_(out, lk.file); return; }   // a list this tenant does not have: nothing to keep
-        var hit = store_lookupCached_(mc, lk, tenant);
-        if (hit.set && hit.key) { var kv = JSON.stringify({ at: hit.at, set: hit.set }); if (mc.later) mc.later(hit.key, kv, 21600); else mc.put(hit.key, kv, 21600); out.kept++; return; }
-        store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
-        out.read++;
-      } catch (e) { out.failed++; }
-    });
+  warmLookups_().forEach(function (lk) {
+    var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
+    if (seen[id]) return; seen[id] = true;
+    try {
+      if (!store_findOne_(lk.file)) { out.missing++; warmMissing_(out, lk.file); return; }   // a list this tenant does not have: nothing to keep
+      var hit = store_lookupCached_(mc, lk, tenant);
+      if (hit.set && hit.key) { var kv = JSON.stringify({ at: hit.at, set: hit.set }); if (mc.later) mc.later(hit.key, kv, 21600); else mc.put(hit.key, kv, 21600); out.kept++; return; }
+      store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
+      out.read++;
+    } catch (e) { out.failed++; }
   });
   out.lists_ms = Date.now() - tPart; tPart = Date.now();
   // 2 Dec 2026 (a cold whole-site save spent 6.7 s on its settings and 3.8 s on its form): the settings tables too
@@ -303,16 +302,26 @@ function adminSaveWarmup() {
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
   // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
   var tYoung = Date.now();
-  try { tempYoungest_(tenant, todayLondon_(new Date())); out.young = 1; } catch (e) { out.young = 0; out.failed++; }
+  try { tempYoungest_(tenant, todayLondon_(new Date()), true); out.young = 1; } catch (e) { out.young = 0; out.failed++; }
   out.young_ms = Date.now() - tYoung;
   var tWords = Date.now();
   out.words = wordsRefresh_(tenant) ? 1 : 0;   // STAFF WORDS: kept for every read (Read.gs)
   out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
-  } finally { LKAT_ = wasAt; }
+  } finally { LKAT_ = wasAt; FIND_ABSENT_ = wasAbsent; }
   out.ms = Date.now() - t0;
   if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));
   var kept = {}; Object.keys(out).forEach(function (k) { if (k !== 'missing_names') kept[k] = out[k]; });
   try { cache.put(WARM_KEY_, JSON.stringify(kept), 21600); } catch (e) { /* only a help */ }
+  return out;
+}
+/** Every lookup set the warm-up keeps: each table's lookups, and (1.5.66, overseer yes; live 04:03Z words_ms 9.0 s) the
+ *  staff words' dog-to-species set (Read.gs WORDS_SPECIES_LK_). That set was only ever read by the words step, which
+ *  never re-puts a set it finds, so it lapsed 6 hours after its last read and the whole dog list was read again every
+ *  second warm-up (every 8 hours). Kept here like the others, it is re-put every run. */
+function warmLookups_() {
+  var out = [];
+  Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { out.push(lk); }); });
+  if (typeof WORDS_SPECIES_LK_ !== 'undefined') out.push(WORDS_SPECIES_LK_);
   return out;
 }
 /** The settings tables the warm-up keeps (and whose files the hourly check renews). */
@@ -351,6 +360,7 @@ function trustTitles_() {
   warmSmallTitles_().forEach(add);
   Object.keys(TABLES).forEach(function (k) { add(TABLES[k].file); });
   add(BLD.PENDING_FILE);
+  add(typeof SPECIES_FILE_ !== 'undefined' ? SPECIES_FILE_ : '');   // 1.5.66: the staff words' species list (Read.gs)
   return out;
 }
 function adminTrustRenew() {

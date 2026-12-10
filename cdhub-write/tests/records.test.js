@@ -221,7 +221,7 @@ test('occupancy_out: waits for approval, then is written to the occupancy file w
   assert.ok(rows[before].moved_in);
 });
 
-test('occupancy_out: the owner\'s leaving row may carry the licence label Collected; it still waits for approval (1.5.65)', () => {
+test('occupancy_out: the owner\'s leaving row may carry the licence label Collected; it still waits for approval (1.5.67)', () => {
   const env = env1();
   const before = recs(env, 'BLD-occupancy.csv').length;
   const r = send(env, 'occupancy_out', { subject_id: dog(env), off_site_kind: 'sold', classification: 'Collected', moved_in: '2026-10-14' }, env.codes.owner);
