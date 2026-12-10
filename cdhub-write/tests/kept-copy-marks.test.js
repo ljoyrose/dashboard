@@ -49,7 +49,7 @@ test('a copy read before a write and put back after it is not used when Drive\'s
   assert.equal(readValue(env), 'new', 'the next save reads the file again');
 });
 
-test('a save that starts after the mark but reads before the row lands does not leave its copy for the next save', () => {
+test('a save whose opening trip lands between the before-write mark and the row landing does not leave its copy for the next save @regression', () => {
   const { env, f } = envS();
   assert.equal(readValue(env), 'old');
   // the writer has set its before-write mark; a whole other save runs now and keeps a copy of the rows as they still are
