@@ -59,3 +59,15 @@ test('readings: wrong unit, wrong limit kind, limit not in force, test on anothe
   assert.equal(add(env, step({ value: '' })).code, 'INVALID');
   assert.equal(recs(env).length, 0);
 });
+
+// 1.5.71 (overseer; live: 0 readings saves in 7 days): the warm-up no longer keeps the check_log_item set ahead (built
+// from the whole check log, stale after every check save). A reading still checks its test is on the same item.
+test('after the warm-up a reading still checks its linked test: same item saves, another item is refused', () => {
+  const env = env0();
+  assert.ok(!env.ctx.warmLookups_().some((lk) => lk.name === 'check_log_item'));
+  env.ctx.adminSaveWarmup();
+  assert.equal(add(env, step({ item_id: 'itm-2' })).code, 'INVALID');
+  const ok = add(env, step());
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(recs(env).length, 1);
+});
