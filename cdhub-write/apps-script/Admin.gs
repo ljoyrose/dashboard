@@ -244,7 +244,8 @@ function adminSaveWarmup() {
   // Drive, now in one listing (Store.gs ONE LISTING RENEWS EVERY TRUST), which also gives each file's change time for this
   // run (LKAT_). A file the listing cannot vouch for took the full single-file check there. The parts below then use the
   // trust just renewed and those change times: same files, same change times, same keep-or-read rule, no per-file call.
-  var tList = Date.now(), wasAt = LKAT_;
+  var tList = Date.now(), wasAt = LKAT_, wasAbsent = FIND_ABSENT_;
+  FIND_ABSENT_ = {};   // 1.5.65: a title the listing finds absent is not searched again in this run
   LKAT_ = {};
   var tPart = Date.now();
   try {
@@ -308,7 +309,7 @@ function adminSaveWarmup() {
   var tWords = Date.now();
   out.words = wordsRefresh_(tenant) ? 1 : 0;   // STAFF WORDS: kept for every read (Read.gs)
   out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
-  } finally { LKAT_ = wasAt; }
+  } finally { LKAT_ = wasAt; FIND_ABSENT_ = wasAbsent; }
   out.ms = Date.now() - t0;
   if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));
   var kept = {}; Object.keys(out).forEach(function (k) { if (k !== 'missing_names') kept[k] = out[k]; });
@@ -351,6 +352,7 @@ function trustTitles_() {
   warmSmallTitles_().forEach(add);
   Object.keys(TABLES).forEach(function (k) { add(TABLES[k].file); });
   add(BLD.PENDING_FILE);
+  add(typeof SPECIES_FILE_ !== 'undefined' ? SPECIES_FILE_ : '');   // 1.5.65: the staff words' species list (Read.gs)
   return out;
 }
 function adminTrustRenew() {
