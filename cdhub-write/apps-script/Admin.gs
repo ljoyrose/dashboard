@@ -269,16 +269,26 @@ function adminSaveWarmup() {
   var mc = store_cache_() || cache;
   tPart = Date.now();
   try {
-  warmLookups_().forEach(function (lk) {
+  // 1.5.70 (overseer; live 12:03Z lists_ms 17.5 s, the largest part): each kept set is timed. lastWarm shows the slowest
+  // set's time and its place in warmLookups_() (lists_slowest_at: a number, so lastWarm stays numbers only; the list it
+  // names is read off the code), how many took over 1 s, and how many were read.
+  out.lists_set_max_ms = 0; out.lists_sets_over_1s = 0; out.lists_read = 0; out.lists_slowest_at = -1;
+  warmLookups_().forEach(function (lk, at) {
     var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
     if (seen[id]) return; seen[id] = true;
+    var tSet = Date.now();
     try {
       if (!store_findOne_(lk.file)) { out.missing++; warmMissing_(out, lk.file); return; }   // a list this tenant does not have: nothing to keep
       var hit = store_lookupCached_(mc, lk, tenant);
       if (hit.set && hit.key) { var kv = JSON.stringify({ at: hit.at, set: hit.set }); if (mc.later) mc.later(hit.key, kv, 21600); else mc.put(hit.key, kv, 21600); out.kept++; return; }
       store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
-      out.read++;
+      out.read++; out.lists_read++;
     } catch (e) { out.failed++; }
+    finally {
+      var ms = Date.now() - tSet;
+      if (ms > 1000) out.lists_sets_over_1s++;
+      if (ms > out.lists_set_max_ms || out.lists_slowest_at < 0) { out.lists_set_max_ms = Math.max(ms, out.lists_set_max_ms); out.lists_slowest_at = at; }
+    }
   });
   out.lists_ms = Date.now() - tPart; tPart = Date.now();
   // 2 Dec 2026 (a cold whole-site save spent 6.7 s on its settings and 3.8 s on its form): the settings tables too
@@ -305,7 +315,9 @@ function adminSaveWarmup() {
   try { tempYoungest_(tenant, todayLondon_(new Date()), true); out.young = 1; } catch (e) { out.young = 0; out.failed++; }
   out.young_ms = Date.now() - tYoung;
   var tWords = Date.now();
-  out.words = wordsRefresh_(tenant) ? 1 : 0;   // STAFF WORDS: kept for every read (Read.gs)
+  WORDS_TIMING_ = {};   // 1.5.70: the step's parts and the two copies' sizes, numbers only
+  try { out.words = wordsRefresh_(tenant) ? 1 : 0; }   // STAFF WORDS: kept for every read (Read.gs)
+  finally { Object.keys(WORDS_TIMING_).forEach(function (k) { out[k] = WORDS_TIMING_[k]; }); WORDS_TIMING_ = null; }
   out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
   } finally { LKAT_ = wasAt; FIND_ABSENT_ = wasAbsent; }
   out.ms = Date.now() - t0;
@@ -326,7 +338,8 @@ function warmLookups_() {
 }
 /** The settings tables the warm-up keeps (and whose files the hourly check renews). */
 function warmSmallTitles_() {
-  return [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_];
+  return [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_,
+    SPECIES_FILE_, TABLES.breeding_rule && TABLES.breeding_rule.file];   // 1.5.70: the staff words read these (Read.gs WORDS FROM KEPT COPIES)
 }
 function adminInstallSaveWarmup() {
   var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });

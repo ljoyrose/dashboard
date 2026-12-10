@@ -240,13 +240,35 @@ var WORDS_COLS_ = { n: 'common_name', p: 'plural_word', y: 'young_word', g: 'gro
 // id -> species set (store_lookups_, kept 6 h under the dog list's change time), not a full read of every dog row and
 // column. Same rows (this tenant's, or no tenant), same order, so the same species wins, ties included (first to the top).
 var WORDS_SPECIES_LK_ = { name: 'species_of', file: 'BLD-subject.csv', idCol: 'id', valCol: 'species' };
+// WORDS FROM KEPT COPIES (1.5.70, overseer; live warm-ups: words_ms 7.0-9.0 s): the species rows and the breeding rules
+// are read through their whole-records copies (store_readSmall_: Drive's change time AND the write mark, 1.5.69), which
+// the warm-up keeps (warmSmallTitles_, Admin.gs); a copy that is missing, stale or too big is read in full, as before.
+// A species-word rule save refreshes the words after its own write, which marked the file and cleared its copy, so the
+// new rule is read. Only the words step changes: the dog-card save path keeps its own fresh reads (dogcardRows_).
+// While the warm-up runs, WORDS_TIMING_ collects this step's parts (ms) and the two copies' sizes (bytes), numbers only.
+var WORDS_TIMING_ = null;
+function wordsRows_(file, part) {
+  var t0 = Date.now(), r = null, out;
+  try { r = store_readSmall_(file, SMALL_KEEP_S_); } catch (e) { r = null; }
+  if (r) {
+    var tenant = prop_(BLD.PROP.TENANT_ID);
+    out = r.records.filter(function (x) { return !tenant || !x.tenant_id || x.tenant_id === tenant; });
+  } else out = dogcardRows_(file);
+  if (WORDS_TIMING_) {
+    WORDS_TIMING_['words_' + part + '_ms'] = Date.now() - t0;
+    WORDS_TIMING_['words_' + part + '_kept'] = r && r.cached ? 1 : 0;
+    try { WORDS_TIMING_['words_' + part + '_bytes'] = JSON.stringify(r ? r.records : out).length; } catch (e) { /* a number only */ }
+  }
+  return out;
+}
 function speciesWords_(day) {
-  var n = {}, best = '', top = 0, sp = null;
+  var n = {}, best = '', top = 0, sp = null, t0 = Date.now();
   try { sp = store_lookups_({ lookups: [WORDS_SPECIES_LK_] }, prop_(BLD.PROP.TENANT_ID) || '', null).species_of; } catch (e) { sp = null; }
+  if (WORDS_TIMING_) WORDS_TIMING_.words_lk_ms = Date.now() - t0;
   Object.keys(sp || {}).forEach(function (id) { var v = sp[id], k = typeof v === 'string' ? v.trim() : ''; if (k && (n[k] = (n[k] || 0) + 1) > top) { top = n[k]; best = k; } });
-  var all = dogcardRows_(SPECIES_FILE_);
+  var all = wordsRows_(SPECIES_FILE_, 'species');
   var row = speciesRowOf_(all, best) || (all.length === 1 ? all[0] : null);
-  var out = speciesRowWords_(row, day, row ? dogcardRows_(TABLES.breeding_rule.file) : []);
+  var out = speciesRowWords_(row, day, row ? wordsRows_(TABLES.breeding_rule.file, 'rules') : []);
   if (!out.n && !row && best) out.n = best.replace(/^sp-/i, '');
   return out;
 }
