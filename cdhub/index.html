@@ -855,7 +855,8 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main[data-view="round"] .rcabins .filt{margin:0!important;min-height:0}
 #main[data-view="round"] .chips{margin:0 0 1mm!important}
 #main[data-view="round"] .drow{display:block;margin:0 0 0.8mm}
-#main[data-view="round"] .dchip{display:inline-block!important;min-height:0!important;height:auto!important;padding:0 0 0 1.5mm!important;margin:0!important;border:0!important;border-left:1.2mm solid var(--sz,var(--ljr-0-icon))!important;border-radius:0!important;font-size:9pt;font-weight:600;background:none!important;text-align:left;white-space:normal;color:var(--ljr-8)}
+#main[data-view="round"] .dchip{display:flex!important;align-items:baseline;gap:4px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:0!important;height:auto!important;padding:0 0 0 1.5mm!important;margin:0!important;border:0!important;border-left:1.2mm solid var(--sz,var(--ljr-0-icon))!important;border-radius:0!important;font-size:9pt;font-weight:600;background:none!important;text-align:left;overflow:hidden;color:var(--ljr-8)}
+#main[data-view="round"] .dchip .dnm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #main[data-view="round"] .dchip .mut{font-weight:400}
 #main[data-view="round"] .tmp{grid-template-columns:auto 1fr 1fr;gap:1mm 2mm;padding-top:1mm;margin-top:1mm}
 #main[data-view="round"] .tmp input{height:7mm;min-height:0!important;width:100%;box-sizing:border-box;border:1px solid var(--house-muted);border-radius:2mm;background:#fff;font-size:9pt}
@@ -867,7 +868,7 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main[data-view="dogs"] #rows>.dc:nth-child(odd){margin-right:4mm}
 .dc .wtc{margin:0;padding:0}
 .dc .ph{break-inside:avoid}
-#main .dc .nm{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}#main .dc .nm .nmw{display:inline;white-space:normal;overflow:visible}   /* the whole name on paper, never cut to "…" */
+#main .dc .nm{display:block;min-width:0}#main .dc .nm .nmw{display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}   /* one line on paper */
 #main[data-view="dogs"] .dc .ph{width:30mm!important;height:auto!important;aspect-ratio:1/1!important}
 #main[data-view="dogs"] .dc .dogphoto-col{width:30mm!important}
 #main[data-view="dogs"] .dc .dc-top{flex-direction:row;align-items:flex-start}
@@ -5479,7 +5480,7 @@ function dogMoveChip(d, fromId, sid){
  var col=(typeof colourLabel==='function'?colourLabel(d):'')||'';
  return '<button type="button" class="dchip" data-move-dog="'+esc(d.id)+'" data-from="'+esc(fromId||'')+'"'
   +(d.sizeWord?' data-size="'+esc(d.sizeWord)+'"':'')+(szC?' style="--sz:'+esc(szC)+'"':'')
-  +' aria-label="'+esc((d.name||d.id)+(col?' '+col:''))+', move">'+esc(d.name||d.id)+(col?' <span class="mut">'+esc(col)+'</span>':'')+'</button>';
+  +' aria-label="'+esc((d.name||d.id)+(col?' '+col:''))+', move"><span class="dnm">'+esc(d.name||d.id)+'</span>'+(col?' <span class="mut">'+esc(col)+'</span>':'')+'</button>';
 }
 function dogFact(id){
  var d=CD._byId[id]||{}, dam='';

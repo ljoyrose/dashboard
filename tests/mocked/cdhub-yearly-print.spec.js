@@ -98,8 +98,8 @@ test('a yearly print leaves out declarations, empty months and notes', async ({ 
   const pages = page.locator('#ypReport [data-yp-page]');
   await expect(pages).toHaveCount(1);
   await expect(pages).toHaveAttribute('data-month', '2026-02');
-  await expect(pages).toContainText('Checked by');
-  await expect(pages).toContainText('Signed');
+  await expect(pages).not.toContainText('Checked by');
+  await expect(pages).not.toContainText('Signed');
   await expect(pages).not.toContainText('steady remark');
   await expect(pages).not.toContainText('No records');
   await expect(pages).not.toContainText('Declarations');
@@ -357,8 +357,10 @@ test('a month with exercise records paints marks in the yearly grid @regression'
   expect(year.html).not.toContain('Kennel not recorded');
   expect(year.html).not.toContain('Dog C x Dog D');
   expect(year.html).toContain('data-mark="tick"');
-  expect(year.html).toContain('Checked by');
-  expect(year.html).toContain('Signed');
+  expect(year.html).not.toContain('Checked by');
+  expect(year.html).not.toContain('Signed');
+  expect(year.html).not.toContain('yp-key');
+  expect(year.html).toContain('class="yp-cap"');
 });
 
 test('the yearly print page loads with no console errors @regression', async ({ page, guard }) => {

@@ -83,7 +83,7 @@ test('a per-dog month is a grid: tick, part, missed, and a pup is not missed bef
   assert.match(built.html, /Sample Kennel/);
   assert.match(built.html, /Health check/);
   assert.match(built.html, /March 2026/);
-  assert.match(built.html, /Signed/);
+  assert.doesNotMatch(built.html, /Checked by|Signed|yp-key/);
   assert.match(built.html, /data-mark="tick"/);
   assert.match(built.pages[0].html, /\u2713/);
 });
@@ -276,7 +276,7 @@ test('area rows keep one active room, names stay unique, and an empty grid is on
   const g = Y.gridMonth(src, '2026-03', c);
   assert.deepEqual(g.rows.map((r) => r.name), ['Room A', 'Room A (2)', 'Room D']);
   const built = Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:water_bowls'], today: today }, c);
-  assert.match(built.html, /AB 09:15/);
+  assert.match(built.html, /data-day="2026-03-02" data-mark="tick"/);
   assert.match(built.html, /class="yp-stick"/);
   assert.match(built.html, /Room A/);
   assert.doesNotMatch(built.html, /Kind X/);
@@ -291,7 +291,7 @@ test('area rows keep one active room, names stay unique, and an empty grid is on
   assert.doesNotMatch(Y.CSS, /page-break-after:always/);
   assert.match(Y.CSS, /padding:0!important/);
   assert.match(Y.CSS, /width:46mm/);
-  assert.match(Y.CSS, /tbody th\{[^}]*white-space:normal/);
+  assert.match(Y.CSS, /tbody th\{[^}]*white-space:nowrap/);
   assert.match(Y.CSS, /\.yp-t tr,#ypReport \.yp-list tr\{break-inside:avoid/);
   assert.match(Y.CSS, /\.yp-stick\{break-inside:avoid/);
 });
@@ -319,9 +319,9 @@ test('an all-subject grid lists only subjects on site in that month', () => {
   const feb = Y.gridMonth(Y.catalogue(c).find((s) => s.typeKey === 'type_a'), '2026-02', c);
   assert.deepEqual(feb.rows.map((r) => r.id), ['s1', 's2']);
   const html = Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:type_a'], today: today }, c).html;
-  assert.match(html, /AB 08:05/);
-  assert.match(html, /One/);
-  assert.doesNotMatch(html, /CD/);
+  assert.match(html, /data-day="2026-03-04" data-mark="tick"/);
+  assert.match(html, />One</);
+  assert.doesNotMatch(html, />Two</);
   assert.match(html, /class="yp-stick"/);
 });
 
@@ -343,8 +343,7 @@ test('declarations are left off the print, and notes and empty months are left o
   const weight = Y.build({ period: 'year', year: 2026, ids: ['weight'], today: TODAY }, c);
   assert.deepEqual(weight.pages.map((p) => p.month), ['2026-01']);
   assert.match(weight.html, /12 kg/);
-  assert.match(weight.html, /Checked by/);
-  assert.match(weight.html, /Signed/);
+  assert.doesNotMatch(weight.html, /Checked by|Signed|yp-key/);
   assert.doesNotMatch(weight.html, /steady|DELIBERATELY|Declarations|No records/);
   assert.equal(weight.html.includes('>Note<'), false);
 });

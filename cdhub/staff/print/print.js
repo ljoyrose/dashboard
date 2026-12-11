@@ -6,16 +6,23 @@
   'use strict';
   var CODE_KEY = 'bld.device.code', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LEN = 8;
   var screen = document.getElementById('screen'), save = BLDSave.create({});
+  function qrHostOk(v) {
+    v = String(v || '').trim();
+    if (!/^https:\/\/[^\s#?]+\/$/.test(v)) return '';
+    var host = v.replace(/^https:\/\/([^/]+).*$/, '$1').toLowerCase();
+    if (/(^|\.)pages\.dev$/.test(host) || host.indexOf('cloudflare') >= 0) return '';
+    return v;
+  }
   function qrSettingsDefault() {
     var v = '';
     try { v = String((typeof DASH_CONFIG !== 'undefined' && DASH_CONFIG.cdhub && DASH_CONFIG.cdhub.qrBaseUrl) || '').trim(); } catch (e) { v = ''; }
-    return /^https:\/\/[^\s#?]+\/$/.test(v) ? v : '';
+    return qrHostOk(v);
   }
   function qrBase() {
     var day = typeof BLDNeeds !== 'undefined' ? BLDNeeds.today() : '', best = null;
     ((T && T.breeding_rule) || []).forEach(function (r) {
-      var f = String(r.from_date || r.effective_from || ''), v = String(r.value || '').trim();
-      if (r.rule_key !== 'qr.base_url' || !/^https:\/\/[^\s#?]+\/$/.test(v) || (f && f > day) || (r.to_date && String(r.to_date) < day)) return;
+      var f = String(r.from_date || r.effective_from || ''), v = qrHostOk(r.value);
+      if (r.rule_key !== 'qr.base_url' || !v || (f && f > day) || (r.to_date && String(r.to_date) < day)) return;
       if (!best || f >= best.f) best = { f: f, v: v };
     });
     return best ? best.v : qrSettingsDefault();

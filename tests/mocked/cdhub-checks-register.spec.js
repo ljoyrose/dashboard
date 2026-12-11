@@ -98,8 +98,8 @@ test.describe('Checks register: the rules', () => {
     expect(Buffer.from(csv, 'utf8').subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
     const rows = csv.replace(/^﻿/, '').split('\r\n');
     expect(rows.slice(0, 4)).toEqual(['Checks register,Sample Kennel', 'Month,February 2026', 'Checks,All checks', 'Printed,21 Nov 2026 10:00']);
-    expect(rows[6]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
-    expect(rows[7].startsWith('2026-02-03,08:05,Feeding,Test Dog One,done,')).toBe(true);
+    expect(rows[5]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
+    expect(rows[6].startsWith('2026-02-03,08:05,Feeding,Test Dog One,done,')).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain("'-x");
     expect(csv).not.toMatch(/,[=+\-@][^,]/);
@@ -124,10 +124,11 @@ test.describe('Checks register: the rules', () => {
     const html = R.reportHtml({ kennel: 'Sample <Kennel>', month: '2026-02', printed: 'x' }, lines);
     expect(html).toContain('Checks register · February 2026');
     expect(html).toContain('Sample &lt;Kennel&gt;');
-    R.COLUMNS.filter((c) => c[0] !== 'note').forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
+    R.COLUMNS.filter((c) => c[0] !== 'note' && c[0] !== 'how').forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
     expect(html).not.toContain('<th scope="col">Note</th>');
-    expect(html).toContain('Time 1 of 5');
-    expect(html).toContain('Action taken 1 of 5');
+    expect(html).not.toContain('How recorded');
+    expect(html).not.toContain('Checked by');
+    expect(html).not.toContain('Not recorded:');
     expect(R.reportHtml({ kennel: 'K', month: '2026-04', printed: '' }, [])).toBe('');
   });
 });
@@ -159,7 +160,9 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     await card.locator('#ckrPrint').click();
     await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
     const rep = page.locator('#ckrReport');
-    await expect(rep.locator('h1')).toHaveText('Checks register · February 2026');
+    await expect(rep.locator('tr.cap th').first()).toHaveText('Checks register · February 2026');
+    await expect(rep).not.toContainText('Checked by');
+    await expect(rep).not.toContainText('How recorded');
     await expect(rep.locator('.meta').first()).toContainText('Checks: Clean the room');
     await expect(rep.locator('table').first().locator('tbody tr')).toHaveCount(1);   // the records; days with no record follow in their own table
     await expect(page.locator('body')).toHaveClass(/ckr-printing/);

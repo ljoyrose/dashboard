@@ -58,7 +58,8 @@ test('Print / PDF: P marks a kept photo, E a reading while empty, an all-empty d
   await expect(day(row(0, 'AM'), 6)).toHaveText('13.0–16.0 P');          // the correction, with the photo kept with its original
   await expect(day(row(1, 'AM'), 6)).toHaveText('12.5–15.5 E');          // read while the room was empty
   await expect(day(row(1, 'AM'), 5)).toHaveText('empty');
-  await expect(tbl.locator('.rp-key')).toContainText('P photo kept with the reading');
+  await expect(tbl.locator('.rp-key')).toHaveCount(0);
+  await expect(tbl).not.toContainText('Checked by');
   const cal = page.locator('#report [data-rp="summary"] .rp-cal[data-room="area-r2"]');
   await expect(cal.locator('.rd').nth(4)).toHaveText('E');                // 5 Jan: both slots empty, not a tick
   await expect(cal.locator('.rd').nth(4)).not.toHaveClass(/done/);
