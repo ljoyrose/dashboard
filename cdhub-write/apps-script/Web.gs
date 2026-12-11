@@ -129,6 +129,7 @@ function doGet(e) {
     body.switches = switchesStatus_();
     body.lastSaveTimings = lastTimings_();   // numbers only: how long the last saves' steps took (no data, no names)
     body.lastReadTimings = lastTimings_('save:read_timings');
+    body.slowestSave = slowestSave_();   // 1.5.74: the slowest save of the last 6 hours, numbers only
     try { body.lastWarm = JSON.parse(CacheService.getScriptCache().get('save:warm') || 'null'); } catch (e) { body.lastWarm = null; }   // the save warm-up's last run (Admin.gs 9): counts and ms only   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
     try { body.lastTrustRenew = JSON.parse(CacheService.getScriptCache().get('save:trustrenew') || 'null'); } catch (e) { body.lastTrustRenew = null; }   // the hourly file check's last run (Admin.gs 10): numbers and a skip code only
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
@@ -151,10 +152,27 @@ function lastTiming_(t0) {
     if (!SAVE_TIMING_ || !SAVE_TIMING_.table) return;
     // 1 Dec 2026: ten reads in a row pushed every save out of the one list, so saves and reads keep a list each
     var key = READ_ONLY_TIMED_.indexOf(SAVE_TIMING_.table) >= 0 ? 'save:read_timings' : 'save:timings';
-    var c = CacheService.getScriptCache(), list = JSON.parse(c.get(key) || '[]');
+    var c = CacheService.getScriptCache();
     var t = {}; for (var k in SAVE_TIMING_) if (Object.prototype.hasOwnProperty.call(SAVE_TIMING_, k)) t[k] = SAVE_TIMING_[k];
     t.total = Date.now() - t0; t.at = Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19);
-    list.unshift(t); c.put(key, JSON.stringify(list.slice(0, 10)), 21600);
+    if (key !== 'save:timings') {
+      var rl = JSON.parse(c.get(key) || '[]'); rl.unshift(t); c.put(key, JSON.stringify(rl.slice(0, 10)), 21600);
+      return;
+    }
+    // SLOWEST SAVE IN 6 HOURS (1.5.74, overseer; 11 Dec: the round's cold first save had dropped out of the last ten
+    // before anyone read it). Beside the last ten, the slowest save of the last 6 hours is kept: the same timing keys
+    // and numbers as a list entry, nothing else. It rides the same cache trip as the list (one getAll, one putAll in
+    // place of one get and one put), so a save makes no extra trip.
+    var got = c.getAll([key, SLOWEST_KEY_]) || {}, list = JSON.parse(got[key] || '[]'), slow = null;
+    try { slow = JSON.parse(got[SLOWEST_KEY_] || 'null'); } catch (e2) { slow = null; }
+    var nowMs = Date.now();
+    if (!slow || !slow.ms_at || nowMs - slow.ms_at > SLOWEST_KEEP_MS_ || (t.total || 0) > (slow.total || 0)) {
+      slow = {}; for (var k2 in t) if (Object.prototype.hasOwnProperty.call(t, k2)) slow[k2] = t[k2];
+      slow.ms_at = nowMs;
+    }
+    list.unshift(t);
+    var o = {}; o[key] = JSON.stringify(list.slice(0, 10)); o[SLOWEST_KEY_] = JSON.stringify(slow);
+    c.putAll(o, 21600);
   } catch (e) { /* timings are only a help */ }
 }
 /** 3 Dec 2026 (LIVECHECK: an owner correction held the lock for minutes and, never finishing, logged nothing): a
@@ -167,6 +185,17 @@ function sinkLockedNote_(spec, req, lockWaitMs) {
       at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19) });
     c.put('save:timings', JSON.stringify(list.slice(0, 10)), 21600);
   } catch (e) { /* timings are only a help */ }
+}
+var SLOWEST_KEY_ = 'save:slowest', SLOWEST_KEEP_MS_ = 6 * 3600000;
+/** The slowest save of the last 6 hours (?status=1 slowestSave), or null. Numbers and the table key only. */
+function slowestSave_() {
+  try {
+    var s = JSON.parse(CacheService.getScriptCache().get(SLOWEST_KEY_) || 'null');
+    if (!s || !s.ms_at || Date.now() - s.ms_at > SLOWEST_KEEP_MS_) return null;
+    var out = {}; for (var k in s) if (Object.prototype.hasOwnProperty.call(s, k) && k !== 'ms_at') out[k] = s[k];
+    out.age_min = Math.round((Date.now() - s.ms_at) / 60000);
+    return out;
+  } catch (e) { return null; }
 }
 function lastTimings_(key) {
   try { return JSON.parse(CacheService.getScriptCache().get(key || 'save:timings') || '[]'); } catch (e) { return []; }
