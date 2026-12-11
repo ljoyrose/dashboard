@@ -330,3 +330,23 @@ test('a burst with blank times among its rows: blank rows are skipped, the block
   assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
   assert.equal(tallCols(env).length, 0);
 });
+
+// Overseer (live: the 226 rows were an import of past records; happened_at mixes 2025 and 2026 dates, not in row order):
+// the window and the order check go by taken_at, the save time, never by happened_at.
+test('an import-sized burst with old, mixed happened_at dates uses the block by taken_at, and a repeat in it is refused', () => {
+  const { env, typeId } = burstLog(1500, 600, { dupAt: 400 });
+  const sheet = env.file(LOG)[0].sheet, hap = LOG_H.indexOf('happened_at'), how = LOG_H.indexOf('how_recorded');
+  const dupRow = sheet.length - 400;
+  for (let i = sheet.length - 600; i < sheet.length; i++) {
+    if (i === dupRow) continue;   // the repeat itself: the same check, so the same happened_at as the new save
+    sheet[i][hap] = iso(Date.UTC(i % 2 ? 2025 : 2026, (i * 7) % 12, 1 + (i % 27), 9, 0, 0));   // past dates, out of order
+    sheet[i][how] = 'import';
+  }
+  sheet[dupRow][hap] = iso(NOW);
+  const r = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
+  assert.equal(tallCols(env).length, 0, 'the block by taken_at, not the whole sheet');
+  const ok = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-c') }));
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(tallCols(env).length, 0);
+});
