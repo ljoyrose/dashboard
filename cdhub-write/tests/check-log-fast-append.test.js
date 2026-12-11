@@ -157,7 +157,10 @@ test('a job log whose last rows start with blank taken_at reads only the last ro
   all.env.file(LOG)[0].sheet.slice(1).forEach((rw) => { rw[at] = ''; });
   const r2 = save(all.env, req(all.env, { table: 'check_log', fields: fields(all.typeId, 'sub-test-b') }));
   assert.equal(r2.ok, true, JSON.stringify(r2));
-  assert.ok(tall(all.env).length > 0, 'falls back to reading the whole columns');
+  // 1.5.73 (A BURST GROWS THE TAIL): a sheet that fits in the first larger block is read whole, every row in full;
+  // either way every row is checked
+  const everyRow = (e) => e.ranges.some((x) => x[0] === LOG && x[1] <= 2 && x[3] >= OLD_N);
+  assert.ok(tall(all.env).length > 0 || everyRow(all.env), 'every row is read: ' + JSON.stringify(all.env.ranges.filter((x) => x[0] === LOG)));
 });
 
 // 4 Dec 2026 (drill: 0.2-0.4 s of work per list item, two single cache trips each): the saved-request check is one
@@ -259,4 +262,91 @@ test('the time outside the steps is timed: save_open and save_close on ?status=1
   const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
   assert.equal(typeof st.lastSaveTimings[0].save_open, 'number');
   assert.equal(typeof st.lastSaveTimings[0].save_close, 'number');
+});
+
+// A BURST GROWS THE TAIL (1.5.73, overseer; live 11 Dec 00:39-00:40Z: 226 check rows in six minutes, then every list read
+// the repeat columns of all 13,054 rows inside the lock, in_full_cols 9.6 s). Invented rows only.
+function burstLog(nOld, nRecent, opts = {}) {
+  const b = bigLog();
+  const sheet = [LOG_H.slice()];
+  for (let i = 0; i < nOld; i++) { const at = iso(NOW - (nOld - i + 10) * 3600000); sheet.push(row({ id: 'clg-o' + i, check_type_id: b.typeId, subject_id: 'sub-old-' + i, happened_at: at, taken_at: at })); }
+  for (let i = 0; i < nRecent; i++) {
+    const at = iso(NOW - 25 * 60000 + Math.floor(i * (24 * 60000) / nRecent));   // all inside the last 25 minutes, in order
+    sheet.push(row({ id: 'clg-r' + i, check_type_id: b.typeId, subject_id: 'sub-burst-' + i, happened_at: at, taken_at: at }));
+  }
+  if (opts.dupAt != null) { const r = sheet.length - opts.dupAt; sheet[r] = row({ id: 'clg-dup', check_type_id: b.typeId, subject_id: 'sub-test-a', happened_at: sheet[r][LOG_H.indexOf('taken_at')], taken_at: sheet[r][LOG_H.indexOf('taken_at')] }); }
+  const f = b.env.file(LOG)[0];
+  f.sheet = sheet; f.maxRows = sheet.length + 20;
+  b.env.ranges.length = 0;
+  return Object.assign(b, { before: sheet.length });
+}
+const tallCols = (e) => e.ranges.filter((x) => x[0] === LOG && x[3] > 200 && x[4] === 1);   // a whole column
+const blocks = (e) => e.ranges.filter((x) => x[0] === LOG && x[4] > 1).map((x) => x[3]);
+
+test('a burst of more than 200 rows inside the repeat window reads a bigger last block, not every row\'s columns @regression', () => {
+  const { env, typeId, before } = burstLog(1500, 300);
+  const r = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(env.rows(LOG).length, before + 1);
+  assert.equal(tallCols(env).length, 0, 'no whole column read: ' + JSON.stringify(tallCols(env)));
+  assert.ok(blocks(env).some((n) => n === 1000), 'the 1,000-row block: ' + JSON.stringify(blocks(env)));
+});
+
+test('in a burst, a repeat 250 rows up and inside the window is still refused', () => {
+  const { env, typeId, before } = burstLog(1500, 300, { dupAt: 250 });
+  const r = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
+  assert.equal(r.duplicate_of || (r.fields && r.fields.duplicate_of) || 'clg-dup', 'clg-dup');
+  assert.equal(env.rows(LOG).length, before);
+  assert.equal(tallCols(env).length, 0);
+});
+
+test('a longer burst grows the block twice (1,000 then 2,000) and still reads no whole column', () => {
+  const { env, typeId } = burstLog(1500, 1500);
+  const r = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const b = blocks(env);
+  assert.ok(b.includes(1000) && b.includes(2000), JSON.stringify(b));
+  assert.equal(tallCols(env).length, 0);
+});
+
+test('a burst block whose times go backwards takes today\'s whole-sheet path, and a repeat above the block is still refused', () => {
+  const { env, typeId } = burstLog(1500, 300);
+  const sheet = env.file(LOG)[0].sheet, at = LOG_H.indexOf('taken_at');
+  const k = sheet.length - 100;
+  sheet[k][at] = iso(NOW - 3 * 3600000);   // one row in the block out of time order
+  // and a repeat far above the block, inside the window (out of order): today's whole-sheet path finds it
+  sheet[5] = row({ id: 'clg-high', check_type_id: typeId, subject_id: 'sub-test-a', happened_at: iso(NOW - 60000), taken_at: iso(NOW - 60000) });
+  const r = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
+  assert.ok(tallCols(env).length > 0, 'whole columns read, as before');
+});
+
+test('a burst with blank times among its rows: blank rows are skipped, the block is used, a repeat is still refused', () => {
+  const { env, typeId } = burstLog(1500, 300, { dupAt: 150 });
+  const sheet = env.file(LOG)[0].sheet, at = LOG_H.indexOf('taken_at');
+  for (let i = sheet.length - 280; i < sheet.length - 200; i++) sheet[i][at] = '';
+  const r = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
+  assert.equal(tallCols(env).length, 0);
+});
+
+// Overseer (live: the 226 rows were an import of past records; happened_at mixes 2025 and 2026 dates, not in row order):
+// the window and the order check go by taken_at, the save time, never by happened_at.
+test('an import-sized burst with old, mixed happened_at dates uses the block by taken_at, and a repeat in it is refused', () => {
+  const { env, typeId } = burstLog(1500, 600, { dupAt: 400 });
+  const sheet = env.file(LOG)[0].sheet, hap = LOG_H.indexOf('happened_at'), how = LOG_H.indexOf('how_recorded');
+  const dupRow = sheet.length - 400;
+  for (let i = sheet.length - 600; i < sheet.length; i++) {
+    if (i === dupRow) continue;   // the repeat itself: the same check, so the same happened_at as the new save
+    sheet[i][hap] = iso(Date.UTC(i % 2 ? 2025 : 2026, (i * 7) % 12, 1 + (i % 27), 9, 0, 0));   // past dates, out of order
+    sheet[i][how] = 'import';
+  }
+  sheet[dupRow][hap] = iso(NOW);
+  const r = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') }));
+  assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
+  assert.equal(tallCols(env).length, 0, 'the block by taken_at, not the whole sheet');
+  const ok = save(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-c') }));
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(tallCols(env).length, 0);
 });
