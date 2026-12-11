@@ -718,8 +718,18 @@ function appendRead_(spec, req, nowMs) {
   // checked columns read for every row, as before.
   var target = fast ? store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, tailOnly ? [] : fastCols_(spec)) : store_read_(spec.file, true);
   if (tailOnly && target.tail && !target.complete && windowReachesTail_(spec, target, nowMs)) {
-    tailOnly = false;
-    target = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, fastCols_(spec));
+    // A BURST GROWS THE TAIL (1.5.73, overseer; live 11 Dec 00:39-00:40Z: a phone's kept lists, 226 check rows in six
+    // minutes, made every later list read the repeat columns of all 13,054 rows inside the lock, in_full_cols 9.6 s,
+    // lists of 10-15 s). The last rows are read again in bigger blocks (1,000, then 2,000, then 4,000) until the oldest
+    // timed row of the block is outside the repeat window. That block then holds every row the window can reach, the
+    // same rule as the last 200 rows above. A block whose times go backwards, or a burst past 4,000 rows, takes the
+    // whole-sheet path below, as before.
+    var grown = burstTail_(spec, nowMs);
+    if (grown) target = grown;
+    else {
+      tailOnly = false;
+      target = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, fastCols_(spec));
+    }
   }
   // idsPartial: not every old id was read, so the new id is the long kind (12 characters)
   return { target: target, tailOnly: tailOnly, fast: fast, tailWanted: tailWanted, file: spec.file, idsPartial: !!(tailOnly && target.tail && !target.complete) };
@@ -753,6 +763,35 @@ function lateSlot_(spec, fields, nowMs) {
   return isNaN(t) || t < nowMs - BLD.LIMITS.PERIOD_MAX_AGE_HOURS * 3600000 + 3600000;
 }
 
+var BURST_TAIL_ROWS_ = [1000, 2000, 4000];
+/** A BURST GROWS THE TAIL (see appendRead_): the smallest block whose oldest timed row is outside the repeat window and
+ *  whose times never go backwards, or the whole sheet when the block reaches its first row. null: take the whole-sheet
+ *  path (times out of order, no time to go by, or a burst past the largest block). */
+function burstTail_(spec, nowMs) {
+  var t0 = Date.now();
+  try {
+    for (var i = 0; i < BURST_TAIL_ROWS_.length; i++) {
+      var b = store_readTail_(spec.file, BURST_TAIL_ROWS_[i], []);
+      timing_('tail_grow_rows', BURST_TAIL_ROWS_[i]);
+      if (!b || !b.records) return null;
+      if (!burstInOrder_(spec, b.records)) return null;
+      if (b.complete || !b.tail) return b;   // the whole sheet, every row in full
+      if (!windowReachesTail_(spec, b, nowMs)) return b;
+    }
+    return null;
+  } catch (e) { return null; } finally { timing_('in_tail_grow', Date.now() - t0); }
+}
+/** The block's timed rows never go back in time (blank times are skipped, as the repeat check skips them). */
+function burstInOrder_(spec, recs) {
+  var last = -Infinity;
+  for (var i = 0; i < recs.length; i++) {
+    var t = Date.parse(recs[i][spec.dupTimeCol]);
+    if (isNaN(t)) continue;
+    if (t < last) return false;
+    last = t;
+  }
+  return true;
+}
 /** Could a row above the last rows be inside the repeat window? Rows are appended in taken_at order, so only if the
  *  FIRST of the last rows is itself inside it, or its time cannot be read (then the full check runs, as before). */
 function windowReachesTail_(spec, read, nowMs) {
