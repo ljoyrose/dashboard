@@ -1352,7 +1352,7 @@ function hubExpiryCheck(){
 }
 function hubLockSignedOut(){
  bootTicket++;   /* a read still under way must not put the records back */
- T={}; CD={};
+ T={}; CD={}; photoWipe();
  LOAD={state:'signin',err:'Your Google sign-in has ended. Sign in again to see the hub. Anything waiting to send is kept on this device.',storedAt:null,notes:[]};
  try{ document.documentElement.classList.add('dash-locked'); }catch(e){}
  render();
@@ -1376,7 +1376,7 @@ function signOut(){
   if(window.DashAuth) DashAuth.clear();
   if(t&&window.google&&google.accounts&&google.accounts.oauth2) google.accounts.oauth2.revoke(t,function(){});
   bootTicket++;   /* a read still under way stops here: it must not put an error card, or the tables, back after Sign out (20 Nov 2026) */
-  T={}; CD={}; copyWipe(); LOAD={state:'signin',err:null,storedAt:null,notes:[]}; render();
+  T={}; CD={}; photoWipe(); copyWipe(); LOAD={state:'signin',err:null,storedAt:null,notes:[]}; render();
 }
 function initGoogle(){
   if(!auth.init()) return false;
@@ -1395,7 +1395,7 @@ function restoreShared(){
 restoreShared();
 
 if(window.DashAuth) DashAuth.onChange(function(saved){
-  if(!saved||!DashAuth.hasScope(saved,SCOPE)){ if(TOKEN){ TOKEN=null; TOKEN_EXP=0; T={}; CD={}; copyWipe(); LOAD={state:'signin',err:'Signed out in another tab.',storedAt:null,notes:[]}; render(); } return; }
+  if(!saved||!DashAuth.hasScope(saved,SCOPE)){ if(TOKEN){ TOKEN=null; TOKEN_EXP=0; T={}; CD={}; photoWipe(); copyWipe(); LOAD={state:'signin',err:'Signed out in another tab.',storedAt:null,notes:[]}; render(); } return; }
   var was=TOKEN; TOKEN=saved.access_token; TOKEN_EXP=saved.expires_at;
   if(!was||LOAD.state==='signin'||LOAD.state==='err') load();
 });
@@ -3023,12 +3023,9 @@ async function saveListed(file,word,pre,subjectId,more,btn){
 }
 function saveChip(dogId,subjectId,chipVal,btn){ return saveListed('BLD-microchip.csv','microchip list','mc-',subjectId,{chip_number:chipVal, source:'App, Microchips'},btn); }
 function saveArea(dogId,subjectId,areaId,btn){ return saveListed('BLD-occupancy.csv','occupancy list','occ-',subjectId,{area_id:areaId, source:'App, Areas'},btn); }
-/* DOG CARD MEDICINES (owner 1 Dec 2026, "build it"; mockup artifact 6ZWbj8kypuUe3wQWyV4kXR). Lists reach 100+ doses, so:
-   the add form is at the top under a bar that stays in view, a summary comes first, then the history by month (newest
-   first, only the newest month open) with a search and a filter per medicine. Each dose saved here can be amended
-   (a new row with corrects_id and why), removed (a new row with corrects_id and a fixed reason; nothing is deleted)
-   or given proof (photo or PDF through the photo outbox). Doses copied from job records have no Amend: they are
-   changed where they were recorded. */
+/* DOG CARD MEDICINES (owner 1 Dec 2026): add form at the top under a bar in view, a summary, then history by month (newest
+   open) with search and a filter per medicine. A dose saved here can be amended or removed (a new corrects_id row; nothing
+   deleted) or given proof (photo outbox). Doses copied from job records are changed where they were recorded. */
 var MED_END_REASONS=['Not given: dog refused','Entered on the wrong dog','Entered twice','Wrong medicine entered','Vet stopped it'];
 function medMonthName(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+m[1]:'No date'; }
 function medName(t){ return medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named'); }
@@ -3865,6 +3862,8 @@ function photoCacheGet(kind,id){ return photoCacheOpen().then(function(c){ retur
 function photoCachePut(kind,id,blob){ if(!blob) return Promise.resolve(); return photoCacheOpen().then(function(c){ if(!c) return; return c.put(photoCacheKey(kind,id), new Response(blob,{headers:{'Content-Type':blob.type||'image/jpeg'}})); }).catch(function(){}); }
 function photoMemUrl(id,kind,blob){ var slot=PHOTO_MEM[id]||(PHOTO_MEM[id]={}); if(slot[kind]) return slot[kind]; var url=URL.createObjectURL(blob); slot[kind]=url; return url; }   /* kept: a redraw reuses it */
 function photoRememberLink(id,link){ var o=photoUrlsGet(); o[id]={thumb:link,at:Date.now()}; photoUrlsSet(o); var slot=PHOTO_MEM[id]||(PHOTO_MEM[id]={}); slot.thumbLink=link; }
+/* signed out: the pictures leave memory too (owner 2 Dec 2026 rule); this device's photo store stays, like the copy */
+function photoWipe(){ for(var k in PHOTO_MEM) for(var x in PHOTO_MEM[k]) if(/^blob:/.test(PHOTO_MEM[k][x])) try{ URL.revokeObjectURL(PHOTO_MEM[k][x]); }catch(e){} PHOTO_MEM={}; }
 function photoShow(img,url,id){ if(!img||!url) return; img.src=url; if(id) img.setAttribute('data-loaded',id); showDogPhoto(img); }
 /* a picture already in memory; a remembered link that is refused is forgotten, then the picture itself, then the paw (12 Dec 2026) */
 function memShow(img,id){ var m=PHOTO_MEM[id]; if(!m||!(m.thumb||m.full)) return false;
@@ -6567,12 +6566,9 @@ function askStaffCode(force){
    that this account is not an owner (or that route is off), this device goes back to asking for the code. */
 var SINK_GOOGLE_NO=false;
 function sinkGoogle(){ return !SINK_GOOGLE_NO&&!offHere()&&TOKEN&&Date.now()<TOKEN_EXP?TOKEN:''; }   /* Switch off here wins */
-/* NEVER SAVE AS A REMEMBERED CODE ON THE OWNER'S DEVICE (the owner 2 Dec 2026: the desktop hub saved as a test staff code
-   after the Google sign-in ended, and said so only afterwards). A device whose Google saves the script accepted as the
-   owner (or that is signed in with Google now) never sends a remembered code once that sign-in has ended: its saves are
-   kept on the device and it asks to sign in again; they then go as the owner (a code typed in this tab still works, and
-   a remembered code no longer stops the quiet renewal). A staff device
-   (no Google sign-in, or a Google account that is not an owner) keeps using its remembered code as before. */
+/* NEVER SAVE AS A REMEMBERED CODE ON THE OWNER'S DEVICE (owner 2 Dec 2026): a device the script accepted as the owner
+   (or signed in with Google now) never sends a remembered code once that sign-in has ended; saves are kept and it asks
+   to sign in again, then they go as the owner. A staff device keeps its remembered code. */
 function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!!TOKEN); }
 /* Who this device saves as, on one line under the header of every signed-in page (the owner 2 Dec 2026: "always show WHO
    the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
