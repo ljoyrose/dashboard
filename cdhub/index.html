@@ -6568,7 +6568,8 @@ var SINK_GOOGLE_NO=false;
 function sinkGoogle(){ return !SINK_GOOGLE_NO&&!offHere()&&TOKEN&&Date.now()<TOKEN_EXP?TOKEN:''; }   /* Switch off here wins */
 /* NEVER SAVE AS A REMEMBERED CODE ON THE OWNER'S DEVICE (owner 2 Dec 2026): a device the script accepted as the owner
    (or signed in with Google now) never sends a remembered code once that sign-in has ended; saves are kept and it asks
-   to sign in again, then they go as the owner. A staff device keeps its remembered code. */
+   to sign in again, then they go as the owner. A code typed in this tab still works, and a remembered code no longer
+   stops the quiet renewal. A staff device keeps its remembered code. */
 function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!!TOKEN); }
 /* Who this device saves as, on one line under the header of every signed-in page (the owner 2 Dec 2026: "always show WHO
    the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
