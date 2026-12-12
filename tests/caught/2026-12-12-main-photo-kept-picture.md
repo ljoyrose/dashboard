@@ -1,0 +1,1 @@
+| 12 Dec 2026 | Every redraw threw away the addresses of pictures kept on this device while still reusing them, so the dog card photo turned into a broken picture | "main photo: a picture kept on this device still shows after the card redraws" (tests/mocked/owner-main-photo-redraw.spec.js) |
