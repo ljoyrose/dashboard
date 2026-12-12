@@ -1,0 +1,1 @@
+| 12 Dec 2026 | The dog card's main photo showed a broken picture after the card redrew (e.g. after Save amendment): a refused Drive thumbnail link stayed remembered and was reused with no fallback | "main photo: a refused thumbnail link never comes back as a broken picture after the card redraws" (tests/mocked/owner-main-photo-redraw.spec.js) |

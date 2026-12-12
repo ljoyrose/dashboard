@@ -1338,11 +1338,9 @@ function onCdSilentFail(hadExpired){
   LOAD.state='signin'; LOAD.err='Sign-in expired. Sign in again.'; render();
 }
 var auth=DashAuth.bind({clientId:CLIENT_ID,scope:SCOPE,onToken:onCdToken,onError:onCdError,onSilentFail:onCdSilentFail});
-/* SIGNED OUT MEANS NOTHING SHOWS (the owner 2 Dec 2026: "if I'm logged out I should not see [anything] and only see the
-   login screen"). The page was locked only when it opened; an open page whose hour-long Google sign-in ran out went on
-   showing every record. Now: a quiet renewal is asked 3 minutes before the end; if the hour still runs out, the records
-   leave the screen and memory and only the sign-in shows. The device copy and the outbox are kept: after signing in the
-   copy shows at once and what waits is sent. Checked every 15 s and whenever the page is shown again (a laptop lid). */
+/* SIGNED OUT MEANS NOTHING SHOWS (owner 2 Dec 2026): a quiet renewal 3 minutes before the hour-long sign-in ends; if it
+   still ends, the records leave screen and memory and only the sign-in shows. The device copy and outbox stay (copy shows
+   at once after signing in; what waits is sent). Checked every 15 s and when the page is shown again. */
 var hubExpAsked=0;
 function hubExpiryCheck(){
  if(DEMO||!TOKEN||LOAD.state==='signin') return;
@@ -3865,9 +3863,13 @@ function photoCacheOpen(){ try{ return window.caches?caches.open(PHOTO_CACHE):Pr
 function photoCacheKey(kind,id){ return 'https://cdhub.photo/'+kind+'/'+encodeURIComponent(id); }
 function photoCacheGet(kind,id){ return photoCacheOpen().then(function(c){ return c?c.match(photoCacheKey(kind,id)):null; }).then(function(res){ return res?res.blob():null; }).catch(function(){ return null; }); }
 function photoCachePut(kind,id,blob){ if(!blob) return Promise.resolve(); return photoCacheOpen().then(function(c){ if(!c) return; return c.put(photoCacheKey(kind,id), new Response(blob,{headers:{'Content-Type':blob.type||'image/jpeg'}})); }).catch(function(){}); }
-function photoMemUrl(id,kind,blob){ var slot=PHOTO_MEM[id]||(PHOTO_MEM[id]={}); if(slot[kind]) return slot[kind]; var url=URL.createObjectURL(blob); slot[kind]=url; DOGPHOTO_URLS.push(url); return url; }
+function photoMemUrl(id,kind,blob){ var slot=PHOTO_MEM[id]||(PHOTO_MEM[id]={}); if(slot[kind]) return slot[kind]; var url=URL.createObjectURL(blob); slot[kind]=url; return url; }   /* kept: a redraw reuses it */
 function photoRememberLink(id,link){ var o=photoUrlsGet(); o[id]={thumb:link,at:Date.now()}; photoUrlsSet(o); var slot=PHOTO_MEM[id]||(PHOTO_MEM[id]={}); slot.thumbLink=link; }
 function photoShow(img,url,id){ if(!img||!url) return; img.src=url; if(id) img.setAttribute('data-loaded',id); showDogPhoto(img); }
+/* a picture already in memory; a remembered link that is refused is forgotten, then the picture itself, then the paw (12 Dec 2026) */
+function memShow(img,id){ var m=PHOTO_MEM[id]; if(!m||!(m.thumb||m.full)) return false;
+ if(!img.onerror) img.onerror=function(){ img.onerror=null; var s=PHOTO_MEM[id]||{}; delete s.thumb; delete s.thumbLink; (s.full?Promise.resolve(s.full):photoFull(id)).then(function(u){ if(u) photoShow(img,u,id); else pawDogPhoto(img); }); };
+ photoShow(img,m.thumb||m.full,id); return true; }
 function loadGalleryThumb(img){
  var id=img&&(img.getAttribute('data-gal-id')||img.getAttribute('data-photo-id')); if(!id) return;
  img.setAttribute('loading','lazy'); img.setAttribute('data-photo-id',id);
@@ -3931,7 +3933,7 @@ function dogPhotoBytes(img,id){
   if(!res.ok){ pawDogPhoto(img); return; }
   return res.blob().then(function(b){
    if(!b||!/^image\//.test(b.type||'')){ pawDogPhoto(img); return; }
-   var url=URL.createObjectURL(b); DOGPHOTO_URLS.push(url); img.src=url;
+   img.src=photoMemUrl(id,'full',b);
   });
  }).catch(function(){ pawDogPhoto(img); });
 }
@@ -3961,7 +3963,7 @@ function loadPhotoImg(img){
   if(img&&img.classList&&img.classList.contains('galph')){ loadGalleryThumb(img); return; }
   var id=img.getAttribute('data-photo-id');
   if(!id||!TOKEN){ pawDogPhoto(img); return; }
-  var mem=PHOTO_MEM[id]; if(mem&&(mem.thumb||mem.full)){ photoShow(img,mem.thumb||mem.full,id); return; }
+  if(memShow(img,id)) return;
   if(img.getAttribute('data-wired')==='1') return;
   img.setAttribute('data-wired','1');
   img.addEventListener('load', function(){ if(img.getAttribute('src')) showDogPhoto(img); });
@@ -3970,6 +3972,7 @@ function loadPhotoImg(img){
   if(!id||!TOKEN){ pawDogPhoto(img); return; }
   img.addEventListener('load', function(){ if(img.getAttribute('src')){ showDogPhoto(img); applyTurn(img,+img.getAttribute('data-rot')||0); } });
   img.addEventListener('error', function(){
+   var s=PHOTO_MEM[id]; if(s&&s.thumb===img.getAttribute('src')){ delete s.thumb; delete s.thumbLink; }
    if(img.getAttribute('data-tried')==='bytes'){ pawDogPhoto(img); return; }
    if(main){ dogPhotoBytes(img,id); return; }
    /* a gallery thumbnail: one bytes try only, then the paw, so it never retries a signed-out Drive thumbnail */
@@ -4457,7 +4460,7 @@ function bbHeadPhotoSync(dog,ph){
  if(img&&img.getAttribute('data-photo-id')===id) return;
  if(!img){ var s=document.createElement('span'); s.className='bb-dpic'; img=document.createElement('img'); img.className='dogphoto off'; img.alt=''; img.setAttribute('referrerpolicy','no-referrer'); s.appendChild(img); box.replaceWith(s); }
  img.setAttribute('data-photo-id',id);
- var mem=PHOTO_MEM[id]; if(mem&&(mem.thumb||mem.full)){ photoShow(img,mem.thumb||mem.full,id); return; }
+ if(memShow(img,id)) return;
  loadGalleryThumb(img);
 }
 function cardPhotoSync(dog,ph){
@@ -4469,7 +4472,7 @@ function cardPhotoSync(dog,ph){
  if(!img){ if(!btn) return; img=document.createElement('img'); img.className='dogphoto off'; img.alt=''; img.setAttribute('referrerpolicy','no-referrer'); btn.appendChild(img); }
  if(img.getAttribute('data-photo-id')===id&&img.getAttribute('src')) return;
  img.setAttribute('data-photo-id',id);
- var mem=PHOTO_MEM[id]; if(mem&&(mem.thumb||mem.full)){ photoShow(img,mem.thumb||mem.full,id); return; }
+ if(memShow(img,id)) return;
  loadGalleryThumb(img);
 }
 /* A record's small main-photo thumbnail off the dog card (items): the main photo (else the latest gallery photo) as a
@@ -7184,11 +7187,9 @@ function stripAuthBody(body){
  stripAuthFields(body.fields);
  if(Array.isArray(body.items)) body.items.forEach(function(it){ if(it) stripAuthFields(it.fields); });
 }
-/* SAVE SWITCHES (4 Dec 2026: 30 Fit to Breed records were made while fit_to_breed was switched off on the save script;
-   each was refused TABLE_OFF and retried for ever as "Other · Waiting for update"). Never lose a tap: a save answered
-   "switched off" stays on this phone, HELD (not tried again by itself), named by its table and "Switched off on the save
-   script"; it goes when Send now is pressed. For the next 10 minutes saves to that table are not sent at all, only held
-   the same way, and the buttons that save to it say why. Learned from the answer only (no extra request). */
+/* SAVE SWITCHES (4 Dec 2026): a save answered "switched off" (TABLE_OFF) is HELD on this phone, never retried by itself,
+   named by its table, and goes on Send now. For 10 minutes saves to that table are only held, and its buttons say why.
+   Learned from the answer only (no extra request). */
 var SINK_TABLES_KEY='cdhub.sink.tables', SINK_OFF_MS=10*60000, SINK_TABLES=(function(){ try{ var o=JSON.parse(localStorage.getItem(SINK_TABLES_KEY)||'null'); return o&&o.learned?o:{learned:{}}; }catch(e){ return {learned:{}}; } })();
 var TABLE_WORDS={fit_to_breed:'Fit to Breed',check_log:'Daily checks',area_reading:'Temperatures',health_screen:'Health screens',occupancy:'Room moves',
  weighing:'Weights',vaccination:'Vaccinations',dispense:'Medicines',inspection:'Inspections',finding:'Findings',credential:'Requirements',credential_version:'Renewals',breeding_rule:'Setting'};
