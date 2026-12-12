@@ -472,7 +472,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 /* 3 Dec 2026 (the owner: no button alone on its own line): on The round the dog's chip gives way so present / not here sit
    beside it; the chip's words wrap inside it. Its tap stays 44px on a phone. Screen only. */
 @media screen{.drow>.dchip:first-child{flex:1 1 9em;min-width:0;white-space:normal;text-align:left;flex-wrap:wrap}}
-.dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}
+.dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}.dedit-form h4+.dcs-row{display:grid;align-items:start}@media(min-width:768px){.dedit-form h4+.dcs-row{grid-template-columns:1fr 1fr}}
 .lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
 .lbtrack{display:flex;gap:4px;width:100%}.lbseg{min-width:0;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);padding:0 8px;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
 .lbseg.lb-b{background:var(--ljr-7-tint);border-color:var(--ljr-7)}.lbseg.lb-r{background:var(--ljr-3-tint);border-color:var(--ljr-3)}.lbseg.lb-s{background:var(--ljr-6-tint);border-color:var(--ljr-6)}
@@ -8650,12 +8650,10 @@ function donePhotoHub(key,res){
  var card=[].slice.call(document.querySelectorAll('[data-jcal]')).filter(function(x){return x.getAttribute('data-jcal')===key;})[0];
  hubDonePhoto(card,key,ids,todayISO(),'check_log',key);
 }
-/* JOB EVIDENCE PHOTOS (the owner 4 Dec 2026: "cross industry... a group of items with frequency and evidence as normal,
-   nothing specific"). Driven only by the job's check_type row in force: evidence = optional or required. Its Done shows
-   "+ Photo" (as many as wanted, each removable, no labels). Required: Done waits for one. Each photo picked is held in
-   the photo outbox at once (8 Dec 2026: pqRun skips it), keyed id|day, so a refresh brings today's back (evBack). Done
-   releases them: file_add, then a link from each saved row, role evidence. A save kept on this phone: they wait for it by
-   request id. A save not kept leaves them held, to press Done again. Remove drops one. */
+/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): from the job's check_type row in force, evidence optional or required. Done shows
+   "+ Photo" (many, each removable); required: Done waits for one. Each photo is held in the photo outbox at once (pqRun
+   skips it), keyed id|day, so a refresh brings today's back (evBack). Done releases them: file_add, then a link per saved
+   row, role evidence; a kept save: they wait for its request id; a save not kept leaves them held. Remove drops one. */
 var EV_PICK={};
 function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO();
  if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
