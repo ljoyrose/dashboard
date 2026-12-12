@@ -171,6 +171,7 @@ function adminDailyBackup() {
     Logger.log('Copied ' + title + ' to ' + BACKUP_FOLDER_NAME + '/' + name);
   });
   backupTrashOld_(dest);
+  visRepairOnce_();   // after today's copies: the one-off permissions-file repair (below), if it has not run yet
 }
 
 var PRE_DAILY_RE = /^(.+)\.pre-daily-(\d{4}-\d{2}-\d{2})\.bak$/;
@@ -223,43 +224,128 @@ function adminInstallDailyBackup() {
  * Run adminInstallSaveWarmup once to schedule it; adminRemoveSaveWarmup stops it.
  */
 var WARM_KEY_ = 'save:warm', WARM_EVERY_H_ = 4;
+/** 6 Dec 2026: missing_names lists which files the warm-up could not find, so a missing count can be acted on. At most
+ *  20. Shown in the run's own log (Executions) and the editor's return value only: ?status=1 lastWarm stays counts only
+ *  (no file names on the public status), so it is taken out before the run is remembered. */
+function warmMissing_(out, title) {
+  out.missing_names = out.missing_names || [];
+  if (out.missing_names.length < 20 && out.missing_names.indexOf(title) < 0) out.missing_names.push(title);
+}
 function adminSaveWarmup() {
   var t0 = Date.now(), out = { at: new Date().toISOString(), kept: 0, read: 0, missing: 0, failed: 0, ms: 0 };
   var tenant = prop_(BLD.PROP.TENANT_ID), cache = null;
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   if (!tenant || !cache) { out.failed = -1; return out; }
   var seen = {};
-  FIND_FULL_CHECK_ = true;   // the warm-up always asks Drive (Store.gs TRUSTED FOR 10 MINUTES)
+  // 8 Dec 2026 (overseer; live 12:03Z run took 119 s, twice the usual, and ?status could not say which part): each part
+  // of the run is timed, numbers only (lists_ms, settings_ms, files_ms; with words_ms and young_ms below).
+  // ONE LISTING FIRST (1.5.61, 9 Dec 2026, overseer; live 12:03Z: lists_ms 29.2 s, about 220 Drive calls, each of 32 lookup
+  // sets checking its file with Drive twice and asking its change time once). The warm-up still checks every file with
+  // Drive, now in one listing (Store.gs ONE LISTING RENEWS EVERY TRUST), which also gives each file's change time for this
+  // run (LKAT_). A file the listing cannot vouch for took the full single-file check there. The parts below then use the
+  // trust just renewed and those change times: same files, same change times, same keep-or-read rule, no per-file call.
+  var tList = Date.now(), wasAt = LKAT_, wasAbsent = FIND_ABSENT_;
+  FIND_ABSENT_ = {};   // 1.5.66: a title the listing finds absent is not searched again in this run
+  LKAT_ = {};
+  var tPart = Date.now();
   try {
-  Object.keys(TABLES).forEach(function (name) {
-    (TABLES[name].lookups || []).forEach(function (lk) {
-      var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
-      if (seen[id]) return; seen[id] = true;
-      try {
-        if (!store_findOne_(lk.file)) { out.missing++; return; }   // a list this tenant does not have: nothing to keep
-        var hit = store_lookupCached_(cache, lk, tenant);
-        if (hit.set && hit.key) { cache.put(hit.key, JSON.stringify({ at: hit.at, set: hit.set }), 21600); out.kept++; return; }
-        store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
-        out.read++;
-      } catch (e) { out.failed++; }
-    });
+  var lr = store_trustRenewAll_(trustTitles_());
+  out.listed = lr.listed; out.files_fallback = lr.fallback; out.failed += lr.failed;
+  out.list_ms = Date.now() - tList;
+  out.list_search_ms = lr.search_ms; out.list_fallback_ms = lr.fallback_ms;   // 1.5.64: the listing's two parts, numbers only
+  // ONE CACHE TRIP, NOT A HUNDRED (1.5.64, 9 Dec 2026, overseer yes; live 1.5.62 20:03Z: lists_ms 30.4 s and files_ms 7.6 s
+  // with no Drive call at all, about 5 single cache trips per lookup set and 2 per file, 75-190 ms each). The lists and
+  // files parts now run under the same cache memo a save uses (Store.gs ONE CACHE TRIP, NOT THIRTY): every file's id,
+  // trust and write mark in one getAll, every kept set in one more, the keep-puts in the end-of-part putAll. Same keys, same
+  // values, same keep-or-read rule; the listing's change times are kept for the run.
+  var memo = !CMEMO_, at = LKAT_;
+  if (memo) {
+    store_cacheStart_();
+    LKAT_ = at;
+    var lkAll = [];
+    warmLookups_().forEach(function (lk) { lkAll.push(lk); });
+    try { store_cachePrefetchFor_([], lkAll, tenant); } catch (e) { /* read one by one, as before */ }
+  }
+  var mc = store_cache_() || cache;
+  tPart = Date.now();
+  try {
+  // 1.5.70 (overseer; live 12:03Z lists_ms 17.5 s, the largest part): each kept set is timed. lastWarm shows the slowest
+  // set's time and its place in warmLookups_() (lists_slowest_at: a number, so lastWarm stays numbers only; the list it
+  // names is read off the code), how many took over 1 s, and how many were read.
+  out.lists_set_max_ms = 0; out.lists_sets_over_1s = 0; out.lists_read = 0; out.lists_slowest_at = -1;
+  warmLookups_().forEach(function (lk, at) {
+    var id = lk.file + '|' + lk.idCol + '|' + (lk.valCol || '');
+    if (seen[id]) return; seen[id] = true;
+    var tSet = Date.now();
+    try {
+      if (!store_findOne_(lk.file)) { out.missing++; warmMissing_(out, lk.file); return; }   // a list this tenant does not have: nothing to keep
+      var hit = store_lookupCached_(mc, lk, tenant);
+      if (hit.set && hit.key) { var kv = JSON.stringify({ at: hit.at, set: hit.set }); if (mc.later) mc.later(hit.key, kv, 21600); else mc.put(hit.key, kv, 21600); out.kept++; return; }
+      store_lookups_({ lookups: [lk] }, tenant, null);   // reads the list and remembers its set
+      out.read++; out.lists_read++;
+    } catch (e) { out.failed++; }
+    finally {
+      var ms = Date.now() - tSet;
+      if (ms > 1000) out.lists_sets_over_1s++;
+      if (ms > out.lists_set_max_ms || out.lists_slowest_at < 0) { out.lists_set_max_ms = Math.max(ms, out.lists_set_max_ms); out.lists_slowest_at = at; }
+    }
   });
+  out.lists_ms = Date.now() - tPart; tPart = Date.now();
   // 2 Dec 2026 (a cold whole-site save spent 6.7 s on its settings and 3.8 s on its form): the settings tables too
-  [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE].forEach(function (title) {
+  warmSmallTitles_().forEach(function (title) {
     if (!title || seen['small|' + title]) return; seen['small|' + title] = true;
-    try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; } catch (e) { out.failed++; }
+    try { var st = store_warmSmall_(title); out[st === 'kept' ? 'kept' : st === 'read' ? 'read' : 'missing']++; if (st !== 'kept' && st !== 'read') warmMissing_(out, title); } catch (e) { out.failed++; }
   });
+  out.settings_ms = Date.now() - tPart; tPart = Date.now();
   // 3 Dec 2026 (live 1.5.2: the first check_log save of the afternoon searched the folder for 6 files, 7.6 s, though the
   // warm-up had run 2.7 h before): the files saves WRITE to were never looked up here, only the lists they check against.
   // Every table's own file and the approvals queue are now found too, so their ids stay remembered between saves.
+  // 9 Dec 2026 (1.5.60/1.5.61): checked with Drive in the one listing above; here each is only counted (no Drive call)
   Object.keys(TABLES).map(function (k) { return TABLES[k].file; }).concat([BLD.PENDING_FILE]).forEach(function (title) {
     if (!title || seen['file|' + title]) return; seen['file|' + title] = true;
     try { if (store_findOne_(title)) out.files = (out.files || 0) + 1; } catch (e) { out.failed++; }
   });
-  } finally { FIND_FULL_CHECK_ = false; }
+  out.files_ms = Date.now() - tPart;
+  } finally {
+    if (memo) { var keepAt = LKAT_; store_cacheEnd_(); LKAT_ = keepAt; }   // the kept sets go in one putAll here
+  }
+  // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
+  // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
+  var tYoung = Date.now();
+  try { tempYoungest_(tenant, todayLondon_(new Date()), true); out.young = 1; } catch (e) { out.young = 0; out.failed++; }
+  out.young_ms = Date.now() - tYoung;
+  var tWords = Date.now();
+  WORDS_TIMING_ = {};   // 1.5.70: the step's parts and the two copies' sizes, numbers only
+  try { out.words = wordsRefresh_(tenant) ? 1 : 0; }   // STAFF WORDS: kept for every read (Read.gs)
+  finally { Object.keys(WORDS_TIMING_).forEach(function (k) { out[k] = WORDS_TIMING_[k]; }); WORDS_TIMING_ = null; }
+  out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
+  } finally { LKAT_ = wasAt; FIND_ABSENT_ = wasAbsent; }
   out.ms = Date.now() - t0;
-  try { cache.put(WARM_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }
+  if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));
+  var kept = {}; Object.keys(out).forEach(function (k) { if (k !== 'missing_names') kept[k] = out[k]; });
+  try { cache.put(WARM_KEY_, JSON.stringify(kept), 21600); } catch (e) { /* only a help */ }
   return out;
+}
+/** Every lookup set the warm-up keeps: each table's lookups, and (1.5.66, overseer yes; live 04:03Z words_ms 9.0 s) the
+ *  staff words' dog-to-species set (Read.gs WORDS_SPECIES_LK_). That set was only ever read by the words step, which
+ *  never re-puts a set it finds, so it lapsed 6 hours after its last read and the whole dog list was read again every
+ *  second warm-up (every 8 hours). Kept here like the others, it is re-put every run. */
+// 1.5.71 (overseer; live 16:03Z: the slowest kept set, 5.4 s of lists_ms 9.9 s, was check_log_outcome, built from the
+// whole check log, which every check save makes stale; the live log has 12,783 rows and not one note in it): sets that
+// only a rarely used field needs, and that are built from a log written on every check save, are not kept ahead. The
+// lookup itself, its checks and its refusals are unchanged: a note save reads it as before. check_log_item (item
+// readings, built from the whole check log the same way) is skipped too: no live readings save in 7 days.
+var WARM_SKIP_LOOKUPS_ = { check_log_outcome: true, check_log_item: true };   // 1.5.71: check_log_item too (readings; 0 live readings saves in 7 days)
+function warmLookups_() {
+  var out = [];
+  Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { if (!WARM_SKIP_LOOKUPS_[lk.name]) out.push(lk); }); });
+  if (typeof WORDS_SPECIES_LK_ !== 'undefined') out.push(WORDS_SPECIES_LK_);
+  return out;
+}
+/** The settings tables the warm-up keeps (and whose files the hourly check renews). */
+function warmSmallTitles_() {
+  return [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_,
+    SPECIES_FILE_, TABLES.breeding_rule && TABLES.breeding_rule.file];   // 1.5.70: the staff words read these (Read.gs WORDS FROM KEPT COPIES)
 }
 function adminInstallSaveWarmup() {
   var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });
@@ -271,6 +357,72 @@ function adminRemoveSaveWarmup() {
   var n = 0;
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'adminSaveWarmup') { ScriptApp.deleteTrigger(t); n++; } });
   Logger.log(n ? 'Stopped the save warm-up.' : 'No save warm-up was scheduled.');
+}
+
+/**
+ * 10. Hourly file check (1.5.59, 9 Dec 2026, overseer yes; live: the first save after 65+ quiet minutes spent 2.8 s in
+ * in_find_file, because a checked file is trusted 65 min (Store.gs FIND_TRUST_S_) but the warm-up runs every 4 hours).
+ * Every hour this asks Drive once for each file a save finds (lists, settings, tables, approvals queue) and renews its
+ * trusted window. Nothing else: no list is read, no kept copy is written, no record is touched, no script lock is taken.
+ * It skips when the warm-up ran under 55 minutes ago (that run already renewed every file), and a cache flag stops two
+ * runs overlapping. ?status=1 lastTrustRenew: at, ms, listed, renewed, fallback, missing, failed, skipped ('' | 'warm' | 'busy').
+ * 1.5.60: one Drive listing for every file, not one check each (Store.gs ONE LISTING RENEWS EVERY TRUST).
+ * The owner turns it on or off on the owner page (Features on/off); adminInstallTrustRenew / adminRemoveTrustRenew are the
+ * same from the editor (docs/SETUP.md). Either way it never touches the warm-up's or the backup's schedule.
+ */
+var TRUST_RENEW_FN_ = 'adminTrustRenew', TRUST_RENEW_KEY_ = 'save:trustrenew', TRUST_RENEW_RUN_ = 'trustrenew:run', TRUST_RENEW_SKIP_MS_ = 55 * 60000;
+/** Every file title a save may find, once each: the lists, the settings tables, each table's own file, the queue. */
+function trustTitles_() {
+  var seen = {}, out = [];
+  var add = function (t) { if (t && !seen[t]) { seen[t] = 1; out.push(t); } };
+  Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { add(lk.file); }); });
+  warmSmallTitles_().forEach(add);
+  Object.keys(TABLES).forEach(function (k) { add(TABLES[k].file); });
+  add(BLD.PENDING_FILE);
+  add(typeof SPECIES_FILE_ !== 'undefined' ? SPECIES_FILE_ : '');   // 1.5.66: the staff words' species list (Read.gs)
+  return out;
+}
+function adminTrustRenew() {
+  var t0 = Date.now(), out = { at: new Date(t0).toISOString(), ms: 0, listed: 0, renewed: 0, fallback: 0, missing: 0, failed: 0, skipped: '' };
+  var cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
+  if (!cache) { out.failed = -1; return out; }
+  try {
+    var w = JSON.parse(cache.get(WARM_KEY_) || 'null');
+    if (w && w.at && t0 - Date.parse(w.at) < TRUST_RENEW_SKIP_MS_) out.skipped = 'warm';
+  } catch (e) { /* no warm-up record: check now */ }
+  if (!out.skipped && cache.get(TRUST_RENEW_RUN_)) out.skipped = 'busy';
+  if (!out.skipped) {
+    try { cache.put(TRUST_RENEW_RUN_, '1', 600); } catch (e) { /* the flag only stops an overlap */ }
+    try {
+      // 1.5.60: one Drive listing renews every file that is where it was; the rest get the full single-file check
+      var r = store_trustRenewAll_(trustTitles_());
+      out.listed = r.listed; out.renewed = r.renewed; out.fallback = r.fallback; out.missing = r.missing; out.failed = r.failed;
+    } finally {
+      try { cache.remove(TRUST_RENEW_RUN_); } catch (e) { /* it lapses in 10 min */ }
+    }
+  }
+  out.ms = Date.now() - t0;
+  try { cache.put(TRUST_RENEW_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }
+  return out;
+}
+/** True when the hourly file check is scheduled. Read from the project's real schedule, never a stored flag. */
+function trustRenewOn_() {
+  return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === TRUST_RENEW_FN_; });
+}
+/** Schedules the hourly file check. A second run adds no second schedule. Returns true when it added one. */
+function adminInstallTrustRenew() {
+  if (trustRenewOn_()) { Logger.log('The hourly file check is already scheduled. Nothing changed.'); return false; }
+  ScriptApp.newTrigger(TRUST_RENEW_FN_).timeBased().everyHours(1).create();
+  Logger.log('Hourly file check scheduled. It only asks Drive where each file is.');
+  return true;
+}
+/** Stops the hourly file check only; every other schedule (warm-up, backup) is left as it is. Returns how many it removed. */
+function adminRemoveTrustRenew() {
+  var n = 0;
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === TRUST_RENEW_FN_) { ScriptApp.deleteTrigger(t); n++; } });
+  Logger.log(n ? 'Stopped the hourly file check.' : 'No hourly file check was scheduled.');
+  return n;
 }
 
 /** Run to stop the nightly backup. Leaves every copy already made exactly where it is. */
@@ -371,4 +523,85 @@ function isRoomMove_(queued) {
   var row = null;
   try { row = JSON.parse(queued.payload_json || '{}'); } catch (e) { row = null; }
   return !!row && !String(row.off_site_kind || '') && !!String(row.area_id || '');
+}
+
+/* ---------------------------------------------------------------- one-off repair of the permissions file
+ * Overseer ruling A (4 Dec 2026). The live BLD-field_visibility.csv is a plain CSV that no connector can edit, so the
+ * script repairs it ONCE, by itself (on the next save, or the daily backup), under the save lock:
+ *  - runs only while the Script Property VIS_REPAIR_DONE is empty AND the header is exactly the live 13 cells
+ *    (… set_on, reason, then 2 blank cells): a header that already has row_id … source is never touched again;
+ *  - 8 rows (fv-demo245 … fv-demo252) had their reason, which holds commas, written unquoted, so it spilled into the 2
+ *    blank cells. Exactly those rows are rewritten with the reason joined back and properly quoted; the 2 cells stay blank;
+ *  - the header gains row_id, role_code, from_date, to_date, source after the 2 blank cells (master 20.1 Q3);
+ *  - every other byte of the file is kept exactly as it was (each other row is copied, not re-written);
+ *  - first a copy BAK_RR_BLD-field_visibility_<date>_pre-repair in BLD-backups; no copy, no repair;
+ *  - written once, read back; a mismatch puts the old text back. Anything unexpected changes nothing and is noted in
+ *    VIS_REPAIR_DONE ("skipped: …") so it is not retried on every save. Delete that property to let it try again.
+ */
+var VIS_REPAIR_ = {
+  PROP: 'VIS_REPAIR_DONE',
+  OLD_HEADER: ['id', 'tenant_id', 'table_name', 'field_name', 'audience_id', 'visible', 'condition', 'redaction', 'set_by', 'set_on', 'reason', '', ''],
+  ADD: ['row_id', 'role_code', 'from_date', 'to_date', 'source'],
+  SPILLED: ['fv-demo245', 'fv-demo246', 'fv-demo247', 'fv-demo248', 'fv-demo249', 'fv-demo250', 'fv-demo251', 'fv-demo252']
+};
+
+/** Cheap when done: one property read. Never throws (a save must not fail because of it). */
+function visRepairOnce_() {
+  try {
+    if (prop_(VIS_REPAIR_.PROP)) return 'done before';
+    return withLock_(visRepair_);
+  } catch (e) { Logger.log('Permissions file repair did not run: ' + (e.userMessage || e)); return 'not run'; }
+}
+
+function visRepair_() {
+  if (prop_(VIS_REPAIR_.PROP)) return 'done before';
+  var title = BLD.VISIBILITY_FILE, day = todayLondon_();
+  var skip = function (why) { setProp_(VIS_REPAIR_.PROP, 'skipped ' + day + ': ' + why); Logger.log('Permissions file repair skipped: ' + why); return 'skipped: ' + why; };
+  var file = store_findOne_(title);
+  if (!file) return skip('the file was not found');
+  if (store_isSheet_(file)) return skip('the file is a Google Sheet, not a CSV');
+  var text = file.getBlob().getDataAsString('UTF-8');
+  var rows = csvParse_(text).filter(function (r) { return !(r.length === 1 && r[0] === ''); });
+  var spans = csvSpans_(text);
+  if (!rows.length || rows.length !== spans.length) return skip('the file could not be read safely');
+  var head = rows[0], want = VIS_REPAIR_.OLD_HEADER;
+  if (head.join('\u0001') === want.concat(VIS_REPAIR_.ADD).join('\u0001')) return skip('the header already has row_id to source');
+  if (head.join('\u0001') !== want.join('\u0001')) return skip('the header is not the expected 13 cells');
+  var spilled = [], targets = {};
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (r.length > want.length) return skip('a row has more cells than the header');
+    if (r.length > 11 && (r[11] || r[12])) { spilled.push(r[0]); targets[i] = r; }
+  }
+  if (spilled.slice().sort().join(',') !== VIS_REPAIR_.SPILLED.join(',')) return skip('the spilled rows are not exactly ' + VIS_REPAIR_.SPILLED[0] + ' to ' + VIS_REPAIR_.SPILLED[VIS_REPAIR_.SPILLED.length - 1]);
+
+  /* the new text: the header and the 8 rows rebuilt; every other byte copied as it is */
+  var out = '', at = 0;
+  spans.forEach(function (s, k) {
+    var line = null;
+    if (k === 0) line = csvLine_(want.concat(VIS_REPAIR_.ADD));
+    else if (targets[k]) { var r = targets[k]; line = csvLine_(r.slice(0, 10).concat([r.slice(10, 13).join(','), '', ''])); }
+    if (line === null) return;
+    out += text.slice(at, s.start) + line; at = s.end;
+  });
+  var next = out + text.slice(at);
+
+  /* a copy first */
+  var folder = store_folder_(), it = folder.getFoldersByName(BACKUP_FOLDER_NAME);
+  var dest = it.hasNext() ? it.next() : folder.createFolder(BACKUP_FOLDER_NAME);
+  var bak = 'BAK_RR_BLD-field_visibility_' + day + '_pre-repair';
+  if (!dest.getFilesByName(bak).hasNext()) file.makeCopy(bak, dest);
+  if (!dest.getFilesByName(bak).hasNext()) return 'not run: the copy could not be made';
+
+  if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== textHash_(text)) return 'not run: the file changed while reading';
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table
+  file.setContent(next);
+  if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== textHash_(next)) {
+    file.setContent(text);
+    var back = textHash_(file.getBlob().getDataAsString('UTF-8')) === textHash_(text);
+    return skip('the written file did not read back the same; the old text was ' + (back ? 'put back' : 'NOT put back, restore from ' + bak));
+  }
+  setProp_(VIS_REPAIR_.PROP, 'repaired ' + day + ': header + ' + spilled.length + ' rows, copy ' + bak);
+  Logger.log('Permissions file repaired: header + ' + spilled.length + ' rows. Copy: ' + BACKUP_FOLDER_NAME + '/' + bak);
+  return 'repaired';
 }

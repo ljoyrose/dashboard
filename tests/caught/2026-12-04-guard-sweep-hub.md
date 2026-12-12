@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Hub views carried long help lines, internal names and side notes above the main content | "hub views keep one short help line with no internal words, and side notes after the main content" (tests/mocked/guard-sweep.spec.js) |

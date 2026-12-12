@@ -105,7 +105,7 @@ for (const run of RUNS) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
       await tabClick(page, '#nav button[data-go="compliance"]');
       await page.locator('[data-hc-pick]').click();
-      await expect(page.locator('[data-hc-dog]')).toBeVisible();
+      await expect(page.locator('[data-hc-who]')).toBeVisible();
       bad = bad.concat((await page.evaluate(`(${U})('#jobCals')`)).map((o) => `compliance: ${o.rule}: ${o.el} "${o.text}": ${o.got}`));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
       expect(bad).toEqual([]);

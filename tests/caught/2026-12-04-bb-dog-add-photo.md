@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The Breed Better dog page showed the name small with no photo, and no way to add one | "Breed Better dog page with no photo offers Add photo, which opens the dog card photo menu" (tests/mocked/bb-design-click-through.spec.js) |

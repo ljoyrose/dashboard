@@ -1,0 +1,1 @@
+| 9 Dec 2026 | A list made before newer optional fields could only get them by a hand edit of its header row | "a list made before newer fields gets one Add new fields button" (tests/mocked/owner-switches-page.spec.js) |

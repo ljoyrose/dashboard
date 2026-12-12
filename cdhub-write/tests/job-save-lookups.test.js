@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { standardEnv, req, save } = require('./harness');
 const fx = require('./fixtures');
 
-const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups'];
+const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency', 'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'];
 const LOG_H = ['id', 'tenant_id', 'check_type_id', 'area_id', 'subject_id', 'item', 'amount', 'outcome', 'happened_at', 'note', 'taken_at', 'taken_by', 'corrects_id', 'photo', 'how_recorded', 'litter_id', 'note_for_id', 'item_id', 'time_given', 'grant_id', 'counts_due', 'covered_ids', 'exceptions'];
 const NOW = Date.UTC(2026, 10, 22, 10, 0, 0);
 
@@ -55,4 +55,40 @@ test('a note with no record named is still refused, and a done job naming a reco
   assert.equal(a.code, 'INVALID'); assert.match(a.fields.note_for_id, /Say which record/);
   const b = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: typeId, area_id: 'area-t1', outcome: 'ok', note_for_id: 'clg-old5' } }));
   assert.equal(b.code, 'INVALID'); assert.match(b.fields.note_for_id, /Only a note/);
+});
+
+// 1.5.71 (overseer; live 16:03Z: the warm-up's slowest kept set, 5.4 s, was check_log_outcome, built from the whole check
+// log; the live log had 12,783 rows and no note in 7 days): the warm-up no longer keeps that set ahead.
+test('the warm-up builds no note-outcome set from the check log @regression', () => {
+  const { env } = env1079();
+  const built = [], orig = env.ctx.store_lookups_;
+  env.ctx.store_lookups_ = (spec, tenant, f) => { (spec.lookups || []).forEach((lk) => built.push(lk.name)); return orig(spec, tenant, f); };
+  env.ctx.adminSaveWarmup();
+  assert.ok(built.length > 0, 'the warm-up still builds the other sets');
+  assert.equal(built.filter((n) => n === 'check_log_outcome').length, 0, JSON.stringify(built));
+  assert.ok(!env.ctx.warmLookups_().some((lk) => lk.name === 'check_log_outcome'));
+});
+
+test('after the warm-up a note still checks its record exactly as before: real saves, unknown and note-on-a-note refused', () => {
+  const { env, typeId } = env1079();
+  env.ctx.adminSaveWarmup();
+  const ok = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: typeId, area_id: 'area-t1', outcome: 'note', note: 'Pretend note', note_for_id: 'clg-old5' } }));
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  const bad = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: typeId, area_id: 'area-t1', outcome: 'note', note: 'Pretend note', note_for_id: 'clg-nothere' } }));
+  assert.equal(bad.code, 'INVALID'); assert.match(bad.fields.note_for_id, /not found/);
+  const onNote = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: typeId, area_id: 'area-t1', outcome: 'note', note: 'Pretend note', note_for_id: ok.result.id } }));
+  assert.equal(onNote.code, 'INVALID', JSON.stringify(onNote));
+});
+
+// A record's id is made by the save, so a note cannot name a record in its own list; the nearest case is a record saved
+// just before the list, with another record in the list ahead of the note.
+test('a note in a list, on a record saved just before that list, is checked against that record', () => {
+  const { env, typeId } = env1079();
+  env.ctx.adminSaveWarmup();
+  const first = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: typeId, area_id: 'area-t1', outcome: 'ok' } }));
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const r = env.ctx.sinkHandle_({ v: 1, request_id: 'many-note-0001', code: env.codes.staff, action: 'add_many', items: [
+    { request_id: 'many-note-0001-a', table: 'check_log', fields: { check_type_id: typeId, area_id: 'area-t2', outcome: 'ok' } },
+    { request_id: 'many-note-0001-b', table: 'check_log', fields: { check_type_id: typeId, area_id: 'area-t1', outcome: 'note', note: 'Pretend note', note_for_id: first.result.id } }] });
+  assert.ok(r.items.every((x) => x.ok), JSON.stringify(r.items));
 });

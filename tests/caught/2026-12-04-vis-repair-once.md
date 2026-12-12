@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A one-off repair of the permissions file must never run twice or on a repaired header | node test in cdhub-write/tests/visibility-repair.test.js: the repair runs once: a second run, and a run on a header that already has row_id to source, change nothing @regression |

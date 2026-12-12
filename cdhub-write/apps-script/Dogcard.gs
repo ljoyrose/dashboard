@@ -122,7 +122,7 @@ function sinkWeighing_(req) {
       if (why) throw err_('INVALID', why, { fields: { corrects_id: why } });
     }
     var values = { subject_id: subjectId, performed_on: on, weight_kg: kg, unit: 'kg',
-      body_condition_score: bcs, bcs_scale: bcs ? '9' : '', source: 'CD Hub, ' + who.who };
+      body_condition_score: bcs, bcs_scale: bcs ? '9' : '', source: 'App, ' + who.who };
     if (corrects) values.corrects_id = corrects;
     var id = dogcardAppend_(spec, values);
     return { status: 'saved', id: id, subject_id: subjectId };
@@ -144,7 +144,7 @@ function sinkVaccination_(req) {
     if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
     dogcardSubject_(subjectId);
     var id = dogcardAppend_(spec, { subject_id: subjectId, event_kind: 'vaccination', product: product, product_shorthand: product,
-      diseases_covered: covers, given_on: on, practice: vet, certificate_media_id: card, source: 'CD Hub, ' + who.who });
+      diseases_covered: covers, given_on: on, practice: vet, certificate_media_id: card, source: 'App, ' + who.who });
     return { status: 'saved', id: id, subject_id: subjectId };
   });
 }
@@ -233,7 +233,7 @@ function sinkDogDetails_(req) {
         store_replaceRow_(CHIP_FILE_, mc.header, at, mc.header.map(function (h) { return h === 'chip_number' ? chip : (m[h] == null ? '' : String(m[h])); }), mc);
         changed.push('chip_number');
       } else if (at < 0 && chip) {
-        dogcardAppend_({ file: CHIP_FILE_, need: ['id', 'subject_id', 'chip_number'], idPrefix: 'mc' }, { subject_id: subjectId, chip_number: chip, source: 'CD Hub, ' + who.who });
+        dogcardAppend_({ file: CHIP_FILE_, need: ['id', 'subject_id', 'chip_number'], idPrefix: 'mc' }, { subject_id: subjectId, chip_number: chip, source: 'App, ' + who.who });
         changed.push('chip_number');
       }
     }
@@ -355,7 +355,7 @@ function sinkSubjectCreate_(req) {
 
     var allIds = {}; read.records.forEach(function (r) { allIds[r.id] = 1; });
     var id = dogcardSubjectId_(allIds);
-    var host = dogcardText_(f.host, 'host', {}, 40) || 'CD Hub';
+    var host = dogcardText_(f.host, 'host', {}, 40) || 'App';
     var values = { id: id, tenant_id: tenant, name: name, sex: sex, dob: dob, size_band: '', coat_type: coatType, kind: kind,
       neuter_status: neuter, species: species, breed: breed, coat_colour_id: ids.coat_colour_id, coat_pattern_id: ids.coat_pattern_id,
       nose_pigment_id: ids.nose_pigment_id, birth_litter_id: litterId,
@@ -367,7 +367,7 @@ function sinkSubjectCreate_(req) {
     st.records.some(function (r) { var v = String(r.state || '').trim(); if (v.toLowerCase() === 'active') { activeWord = v; return true; } return false; });
     dogcardAppend_({ file: STATUS_FILE_, need: ['id', 'subject_id', 'state', 'from_date'], idPrefix: 'sst' },
       { subject_id: id, state: activeWord, from_date: today, to_date: '', reason: 'added in ' + host });
-    if (chip) dogcardAppend_({ file: CHIP_FILE_, need: ['id', 'subject_id', 'chip_number'], idPrefix: 'mc' }, { subject_id: id, chip_number: chip, source: 'CD Hub, ' + who.who });
+    if (chip) dogcardAppend_({ file: CHIP_FILE_, need: ['id', 'subject_id', 'chip_number'], idPrefix: 'mc' }, { subject_id: id, chip_number: chip, source: 'App, ' + who.who });
     // 15 Nov 2026 (BB): a pup gets its parents' open links of kinds the owner set to inherit at birth (e.g. a scheme)
     var inherited = litterId ? linkInheritAtBirth_(id, litterId, dob, who, now) : [];
     // 15 Nov 2026 (print job, Addendum 2): the dog's QR code is made now when the owner's qr.on_add.subject rule says yes (QrTag.gs)
@@ -438,7 +438,7 @@ function sinkSubjectLink_(req) {
     })[0];
     if (clash) throw err_('DUPLICATE', 'These two dogs already have that link.', { duplicate_of: clash.id });
     var id = dogcardAppend_(spec, { subject_id: a, other_subject_id: b, kind: kind, from_date: from, to_date: '',
-      source: source || ('CD Hub, ' + who.who + ', ' + today), note: note,
+      source: source || ('App, ' + who.who + ', ' + today), note: note,
       set_at: Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"), set_by: who.who });
     return { status: 'saved', id: id, subject_id: a, other_subject_id: b, kind: kind };
   });

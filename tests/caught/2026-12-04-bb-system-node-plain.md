@@ -1,0 +1,1 @@
+| 4 Dec 2026 | The same, from the page code: rules in plain words, and disabled Add and Amend with the reason | My system shows the rules in force today in plain words (tests/breed-better/hub-view.test.js) |

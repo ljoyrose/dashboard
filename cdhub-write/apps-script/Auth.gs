@@ -5,13 +5,57 @@
  * No code, name, email or URL is ever stored in the repository.
  */
 
+// Save drill (4 Dec 2026): the throwaway TEST copy of this script is a separate project whose extra file ZZ_Drill.gs
+// declares DRILL_PROPS_ (test folder ids, a fake staff code). That file is never in the repo and never uploaded to the live
+// project (publish.mjs refuses it), so on live DRILL_PROPS_ is undefined and every setting comes from Script Properties.
+// Nothing in this script ever assigns it: it cannot come from a request, a parameter or a sheet (ci guard + unit test).
+function drillProps_() {
+  return (typeof DRILL_PROPS_ === 'object' && DRILL_PROPS_ !== null && !Array.isArray(DRILL_PROPS_)) ? DRILL_PROPS_ : null;
+}
+
+// SCRIPT PROPERTIES READ ONCE PER SAVE (4 Dec 2026, overseer; harness on 1.5.26: a list save asked the script properties
+// 4 times per item, TABLE_ON_ / TENANT_ID / MODE_ / TABLE_ON_check_value, 152 slow calls for 38 items, about 170 ms per
+// item live). While one save runs (PROP_MEMO_ set by doPost with READ_ONCE_, cleared in its finally), the SWITCHES only
+// (TABLE_ON_*, MODE_*, TENANT_ID: read by every save, never written by one) are asked once and kept for that save; the
+// next save asks again, so an owner's switch flip applies to the next save exactly as before. Every other property
+// (the code register, the salt, the moves date, repair flags) is read-modify-written by saves and other runs, so it is
+// always asked afresh: a kept copy could write back an old register and undo another run's change (overseer, 4 Dec).
+// SWITCHES IN ONE CALL (8 Dec 2026, overseer; live 1.5.44: in_allowed 255-622 ms, median 442, on every save: the list of
+// files a save may write asks six feature switches, each its first ask of the save, one call apiece, about 70 ms). The
+// first switch a save asks now fetches every setting in ONE call and keeps only the switches (TABLE_ON_*, MODE_*,
+// TENANT_ID); every other value from that call (the salt, the code register, folder ids) is dropped at once and never
+// kept, logged or returned. A switch with no setting reads '' as before. Same freshness: the next save asks again, and a
+// switch changed during a save by this script (setProp_) is kept as changed. If the one call fails, each switch is asked
+// on its own, as before.
+var PROP_MEMO_ = null;
+var PROP_MEMO_KEYS_ = /^(TABLE_ON_|MODE_)[A-Za-z0-9_]+$|^TENANT_ID$/;
+var PROP_MEMO_ALL_ = ' all';   // marks a memo filled from the one call (a key no setting can have: it starts with a space)
+function propMemoFill_() {
+  var all = null;
+  try { all = PropertiesService.getScriptProperties().getProperties(); } catch (e) { all = null; }
+  if (!all) { PROP_MEMO_[PROP_MEMO_ALL_] = 'failed'; return; }
+  Object.keys(all).forEach(function (k) {
+    if (PROP_MEMO_KEYS_.test(k) && !Object.prototype.hasOwnProperty.call(PROP_MEMO_, k)) PROP_MEMO_[k] = all[k] === null || all[k] === undefined ? '' : String(all[k]);
+  });
+  all = null;
+  PROP_MEMO_[PROP_MEMO_ALL_] = 'ok';
+}
 function prop_(name) {
+  var d = drillProps_();
+  if (d && Object.prototype.hasOwnProperty.call(d, name)) return String(d[name]);
+  var keep = !!PROP_MEMO_ && PROP_MEMO_KEYS_.test(name);
+  if (keep && !Object.prototype.hasOwnProperty.call(PROP_MEMO_, PROP_MEMO_ALL_)) propMemoFill_();
+  if (keep && Object.prototype.hasOwnProperty.call(PROP_MEMO_, name)) return PROP_MEMO_[name];
+  if (keep && PROP_MEMO_[PROP_MEMO_ALL_] === 'ok') { PROP_MEMO_[name] = ''; return ''; }   // filled: no such setting
   var v = PropertiesService.getScriptProperties().getProperty(name);
-  return v === null || v === undefined ? '' : String(v);
+  var out = v === null || v === undefined ? '' : String(v);
+  if (keep) PROP_MEMO_[name] = out;
+  return out;
 }
 
 function setProp_(name, value) {
   PropertiesService.getScriptProperties().setProperty(name, value);
+  if (PROP_MEMO_ && PROP_MEMO_KEYS_.test(name)) PROP_MEMO_[name] = value === null || value === undefined ? '' : String(value);
 }
 
 function hex_(bytes) {

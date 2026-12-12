@@ -44,7 +44,7 @@ test('Compliance opens with a calendar per daily job; yesterday done is green; D
   await expect(page.locator('[data-jcal="food_bowls"] [data-jcal-done]')).toHaveCount(0);
   await expect(page.locator('[data-jcal="food_bowls"]')).toContainText('Done today');
   const sent = await page.evaluate(() => window.__sent);
-  expect(sent).toEqual([{ table: 'check_log', action: 'add_site', fields: { check_type_id: 'j1', outcome: 'ok', how_recorded: 'site_tap' } }]);
+  expect(sent).toEqual([{ table: 'check_log', action: 'add_site', fields: { check_type_id: 'j1', outcome: 'ok', how_recorded: 'site_tap', happened_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) } }]);   // never blank (8 Dec 2026)
 });
 
 // the owner 17 Nov 2026: "Board is hard to find" and "I need to print areas and dogs": one tap each from Main.
@@ -339,7 +339,8 @@ test('Import: a large daily records file shows a short preview and says how many
   // the size line counts the rows written: 300 one-line rows plus one row per dog for each per-dog day
   const expected = await page.evaluate(() => { const v = jobsV(); return JCAL.rows.filter((x) => x.ok).reduce((n, x) => n + BLDJobCal.rowsAdded(v, x), 0); });
   expect(expected).toBeGreaterThan(600);
-  await expect(page.locator('[data-jcal-imp-size]')).toHaveText('Importing adds ' + expected + ' rows to the daily records (a job recorded per dog adds one row for each dog).');
+  const one = await page.evaluate(() => spW('common_name', 'animal').toLowerCase());   // the species word (cross-species, 6 Dec 2026)
+  await expect(page.locator('[data-jcal-imp-size]')).toHaveText('Importing adds ' + expected + ' rows to the daily records (a job recorded per ' + one + ' adds one row for each).');
   await expect(page.locator('[data-jcal-imp-size]')).toHaveClass(/warn/);
 });
 

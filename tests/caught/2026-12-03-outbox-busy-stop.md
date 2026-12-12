@@ -1,0 +1,1 @@
+| 3 Dec 2026 | An entry kept resending into a busy save script, holding its lock, and the bar never said why it waited | "the bar says why an entry waits, and after 3 busy answers in a row stops trying" (tests/mocked/cdhub-never-lose.spec.js) |

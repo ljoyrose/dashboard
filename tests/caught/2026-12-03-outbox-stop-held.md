@@ -1,0 +1,1 @@
+| 3 Dec 2026 | After Stop sending the outbox bar still said "paused, not sent yet" and still offered Stop sending, so it looked as if nothing had stopped | "stop sending: the bar says the entry is held on this phone and offers only Send now" (tests/mocked/cdhub-never-lose.spec.js) |

@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A job could not take photos as evidence at its Done, only one optional photo after it | "Job evidence: an optional job takes several photos at Done, each kept and joined to the saved row; a job with no evidence setting shows none @regression @live" (tests/mocked/cdhub-job-evidence-photos.spec.js) |

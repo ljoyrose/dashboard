@@ -16,7 +16,7 @@ var ROLE_ALL = ['OWNER', 'STAFF', 'VET', 'TRAINER'];
 var ROLE_GUEST = 'GUEST';
 
 /** The default allow-list: the temperature log (plus the approvals queue, see Config.gs PENDING_FILE). */
-var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo (11 Nov 2026): typed later from a photo. Saved, never shown (Lisa 11 Nov)
+var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo (11 Nov 2026): typed later from a photo. Saved, never shown (the owner 11 Nov)
 
 var TABLES = {
 
@@ -37,8 +37,8 @@ var TABLES = {
       'mitigation_note',    // PROPOSED: what was done when a reading is out of band
       'read_method',        // PROPOSED 8 Nov 2026: 'camera' or 'typed'; 'photo' (11 Nov) = typed later from a photo
       'camera_value_changed', // PROPOSED 8 Nov 2026: 'true' if staff changed the number the camera read
-      'room_empty',         // PROPOSED 11 Nov 2026 (Lisa): 'yes' = no dog in the room for this slot; blank = not said
-      'thermometer_id'      // PROPOSED 11 Nov 2026 (Lisa): which named thermometer, so a room with 2 has 2 readings a slot
+      'room_empty',         // PROPOSED 11 Nov 2026 (the owner): 'yes' = no dog in the room for this slot; blank = not said
+      'thermometer_id'      // PROPOSED 11 Nov 2026 (the owner): which named thermometer, so a room with 2 has 2 readings a slot
     ],
     proposedColumns: ['corrects_id', 'mitigation_note', 'read_method', 'camera_value_changed', 'room_empty', 'thermometer_id'],
     computedColumns: ['applied_limit_id', 'in_range', 'compliant', 'mitigation_required'],
@@ -57,7 +57,7 @@ var TABLES = {
     ownerCorrectDirect: true,   // 29 Nov 2026 (owner): an OWNER correction is written at once (then the original is deleted, above); others queue
     ownerEditable: true,
     alwaysPending: false,
-    defaultMode: 'direct',   // Lisa 16 Oct: temperature readings go straight in; corrections always wait
+    defaultMode: 'direct',   // the owner 16 Oct: temperature readings go straight in; corrections always wait
     // Report 11 Nov 2026 ("remove 7 day limit on readings"): any role may send a period_start older than 7 days, back as
     // far as temperature records are kept (BLD-retention_setting row for section temperature, else the default in
     // Config.gs). Never a future time. taken_at/taken_by still show when it was typed.
@@ -76,7 +76,7 @@ var TABLES = {
       camera_value_changed: { type: 'bool' },
       // Report 11 Nov 2026: a room with no dog in it. The slot counts as covered and is shown flagged "Room empty", never
       // as non-compliant. A reading is optional then (staff may still read it: a dog may move in later), but both
-      // min and max or neither. in_range / compliant stay blank: the save never judges a reading.
+      // min and max or neither. in_range / compliant stay blank for a room-empty row (3 Dec 2026: other rows are judged).
       room_empty:          { type: 'enum', values: ['yes'] },
       // Report 11 Nov 2026: "room H5/6 has 2 named thermometers". Optional: blank = one reading per room per slot, as before.
       thermometer_id:      { type: 'ref', lookup: 'thermometer' }
@@ -86,8 +86,10 @@ var TABLES = {
     dupKey: ['area_id', 'thermometer_id', 'period_start'], dupTimeCol: 'taken_at',
     // 16 Nov 2026: ~31,000 rows; an add reads the last rows in full and only the checked columns of the rest (Sink.gs)
     fastAppend: true,
+    // 3 Dec 2026 (owner request 3): the computed columns are filled from the room's band as the row is saved (tempJudgeRow_)
+    judgeRow: function (row, ctx) { tempJudgeRow_(row, ctx.tenant); },
     stamp: function (row, ctx) {
-      row.precision_dp = '1';   // Lisa 7 Nov 2026: room temperatures are kept to 1 decimal place
+      row.precision_dp = '1';   // the owner 7 Nov 2026: room temperatures are kept to 1 decimal place
       if (row.min_c !== '' && row.max_c !== '') row[''] = (parseFloat(row.max_c) - parseFloat(row.min_c)).toFixed(1);   // the 7th column (blank or variance_c)
       row.taken_at = ctx.nowIso;
       row.taken_by = ctx.who;
@@ -132,7 +134,7 @@ var TABLES = {
     noCorrect: true,
     alwaysPending: false,
     defaultMode: 'direct',
-    ageCap: { retentionSection: 'temperature', field: 'period_start' },   // as area_reading (Lisa 11 Nov 2026)
+    ageCap: { retentionSection: 'temperature', field: 'period_start' },   // as area_reading (the owner 11 Nov 2026)
     input: {
       area_id:              { type: 'ref', lookup: 'area', required: true },
       min_c:                { type: 'temp', required: true },
@@ -247,7 +249,7 @@ var TABLES = {
       target_id:    { type: 'text', required: true },
       from_date:    { type: 'date', required: true },
       to_date:      { type: 'date' },                   // blank = no end
-      source:       { type: 'text' }                    // why: a licence condition, a document, Lisa's decision
+      source:       { type: 'text' }                    // why: a licence condition, a document, the owner's decision
     },
     dupKey: ['need_type', 'target_table', 'target_id', 'from_date'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
@@ -282,7 +284,7 @@ var TABLES = {
       to_area_id:   { type: 'ref', lookup: 'area', required: true },   // the room it also counts for
       from_date:    { type: 'date', required: true },
       to_date:      { type: 'date' },                                  // blank = no end
-      source:       { type: 'text' }                                   // why: Lisa's decision, an inspector's note
+      source:       { type: 'text' }                                   // why: the owner's decision, an inspector's note
     },
     dupKey: ['from_area_id', 'to_area_id', 'from_date'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
@@ -303,9 +305,9 @@ var TABLES = {
     file: 'BLD-check_type.csv',
     idPrefix: 'cty',
     columns: ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency',
-              'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups'],
+              'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'],
     proposedColumns: ['type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency',
-                      'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups'],
+                      'active', 'effective_from', 'source', 'note', 'set_at', 'set_by', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'],
     computedColumns: [],
     lookups: [],
     perms: { add: ['OWNER'], correct: [] },
@@ -337,7 +339,9 @@ var TABLES = {
       not_in_areas:   { type: 'text' },                                             // per_dog: room ids a whole-site tap never covers (isolation), by |, or none
       only_in_areas:  { type: 'text' },                                             // a room job for these rooms only (e.g. isolation), by |; blank = every room
       item_kind:      { type: 'text' },                                             // 14 Nov 2026 (ITEMS): target item only: the item_kinds.kind_key it tests; blank = every item
-      only_groups:    { type: 'text' }                                               // 15 Nov 2026 (FTB): dog jobs for these groups only (BLD-links member_of → group), by |; blank = every dog
+      only_groups:    { type: 'text' },                                              // 15 Nov 2026 (FTB): dog jobs for these groups only (BLD-links member_of → group), by |; blank = every dog
+      adults_only:    { type: 'bool' },                                              // 4 Dec 2026 (owner): TRUE leaves young dogs (pups not yet grown) out of this job; blank = every dog
+      due_soon_days:  { type: 'count' }                                              // 4 Dec 2026 (owner, Items): days before the next test that count as due soon; blank = items.due_soon_days; 0 = never
     },
     dupKey: ['type_key', 'effective_from'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_at = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
@@ -536,7 +540,7 @@ var TABLES = {
     // (fastAppend) instead of every column of every row. A row inside that window higher up the sheet still forces
     // the checked columns to be read. Nothing here rewrites an existing row.
     fastAppend: true,
-    dupDateCols: ['happened_at'],   // S2: a different day written on paper is a different record   // outcome: a concern, not done or part done after a done is a new record, not a repeat (Lisa 13 Nov 2026)
+    dupDateCols: ['happened_at'],   // S2: a different day written on paper is a different record   // outcome: a concern, not done or part done after a done is a new record, not a repeat (the owner 13 Nov 2026)
     dupSkip: function (r) { return r.outcome === 'note'; },   // a note is in addition to done: never a duplicate, never blocks one
     stamp: function (row, ctx) { row.taken_at = ctx.nowIso; row.taken_by = ctx.who; },
     checkRow: function (row, errors, lookups) {
@@ -629,13 +633,17 @@ var TABLES = {
       outcome_reason:      { type: 'text' },
       prescription_id:     { type: 'text' },   // 1 Dec 2026 (PR 3): the vet prescription this dose was given under
       // kept only for an owner's import (source "import: ..."); every other save is stamped with who saves (see stamp)
-      given_by:            { type: 'text' }
+      given_by:            { type: 'text' },
+      // 9 Dec 2026 (1.5.54): how the dose came to be recorded. 'reported' = told about it, not seen; 'import' is owner only
+      how_recorded:        { type: 'enum', values: ['tapped', 'typed', 'reported', 'import'] }
     },
+    ownerOnlyValues: { how_recorded: ['import'] },
     dupKey: ['id'], dupTimeCol: null,
     // Optional columns after the 22 above, in this order: request_id, then corrects_id and change_reason (moreColumns).
     // The live header may stop after any of them; a field whose column is missing is refused, never dropped.
     // saved_by (last) is never input: stamp sets it, so a header without it simply leaves it out.
-    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'prescription_id', 'saved_by'],
+    // how_recorded (1.5.54) comes after saved_by, so a live header that already ends in saved_by stays valid.
+    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'prescription_id', 'saved_by', 'how_recorded'],
     checkAgainst: function (row, records, errors) {
       if (row.course_id && !ID_RE_.test(row.course_id)) errors.course_id = 'That is not a valid id.';
       if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
@@ -688,7 +696,11 @@ var TABLES = {
     columns: ['id', 'tenant_id', 'subject_id', 'product', 'dose_volume', 'route', 'times', 'start_on', 'days', 'end_on',
               'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
     proposedColumns: ['id', 'tenant_id', 'subject_id', 'product', 'dose_volume', 'route', 'times', 'start_on', 'days', 'end_on',
-              'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+              'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at',
+              'repeat', 'repeat_n', 'repeat_weekday', 'doses', 'how_recorded'],
+    // 9 Dec 2026 (1.5.54, repeating courses): optional columns after set_at. The live header may stop after any of them; a
+    // field whose column is missing is refused with the column named, never dropped. A daily course needs none of them.
+    moreColumns: ['repeat', 'repeat_n', 'repeat_weekday', 'doses', 'how_recorded'],
     computedColumns: ['set_by', 'set_at'],
     lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
     perms: { add: ['OWNER', 'STAFF'], correct: [] },
@@ -708,14 +720,30 @@ var TABLES = {
       note:            { type: 'text' },
       corrects_id:     { type: 'text' },
       change_reason:   { type: 'text' },
-      end_reason:      { type: 'text' }
+      end_reason:      { type: 'text' },
+      // 1.5.54: blank repeat = every day, as before. every_n_days: repeat_n = the gap in days (2 to 90), from start_on.
+      // monthly_nth_weekday: repeat_n = which week of the month (1 to 4, 5 = the last) and repeat_weekday, from the first
+      // match on or after start_on. doses = how many in all; it ends the course. how_recorded 'import' is owner only.
+      repeat:          { type: 'enum', values: ['daily', 'every_n_days', 'monthly_nth_weekday'] },
+      repeat_n:        { type: 'count' },
+      repeat_weekday:  { type: 'enum', values: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] },
+      doses:           { type: 'count' },
+      how_recorded:    { type: 'enum', values: ['app', 'import'] }
     },
+    ownerOnlyValues: { how_recorded: ['import'] },
     dupKey: ['id'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
     checkRow: function (row, errors) {
       var ts = String(row.times || '').split('|');
       if (!errors.times && (!ts.length || ts.length > 6 || ts.some(function (t) { return !/^([01]\d|2[0-3]):[0-5]\d$/.test(t); }))) errors.times = 'Give 1 to 6 times of day as HH:MM, e.g. 08:00|18:00.';
-      if (!errors.days && !errors.end_on && !row.days && !row.end_on) errors.days = 'Give a number of days or an end date.';
+      var rp = row.repeat || 'daily';
+      if (!errors.repeat_n && rp === 'every_n_days' && !(+row.repeat_n >= 2 && +row.repeat_n <= 90)) errors.repeat_n = 'Say every how many days, from 2 to 90.';
+      if (!errors.repeat_n && rp === 'monthly_nth_weekday' && !(+row.repeat_n >= 1 && +row.repeat_n <= 5)) errors.repeat_n = 'Say which week of the month: 1 to 4, or 5 for the last.';
+      if (!errors.repeat_weekday && rp === 'monthly_nth_weekday' && !row.repeat_weekday) errors.repeat_weekday = 'Say which day of the week.';
+      if (rp === 'daily' && row.repeat_n && !errors.repeat_n) errors.repeat_n = 'Every day needs no number. Choose how it repeats first.';
+      if (rp !== 'monthly_nth_weekday' && row.repeat_weekday && !errors.repeat_weekday) errors.repeat_weekday = 'A day of the week is only for monthly repeats.';
+      if (!errors.doses && row.doses && (+row.doses < 1 || +row.doses > 400)) errors.doses = 'A course is 1 to 400 doses.';
+      if (!errors.days && !errors.end_on && !errors.doses && !row.days && !row.end_on && !row.doses) errors.days = 'Give a number of days, an end date or a number of doses.';
       if (!errors.days && row.days && (+row.days < 1 || +row.days > 365)) errors.days = 'A course is 1 to 365 days.';
       if (!errors.end_on && row.end_on && row.start_on && row.end_on < row.start_on) errors.end_on = 'The end date is before the start.';
       if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
@@ -843,6 +871,480 @@ var TABLES = {
     }
   },
 
+  // ---------------------------------------------------------------- diet
+  // 3 Dec 2026 (feeding PR 1, owner approved): what one dog eats. Food (free text; the page offers the foods already
+  // used), grams per meal, meals a day, a note (e.g. an allergy) and the date it starts. A change is a NEW row with a
+  // later effective_from: the row in force on a day is the newest effective_from on or before it, so the history stays.
+  // Removed is a NEW row with end_reason (hidden from the card, kept). A wrong row is hidden by a NEW row whose
+  // corrects_id names it, with change_reason. Nothing is edited or deleted. NEW file BLD-diet; switch TABLE_ON_diet, OFF.
+  diet: {
+    key: 'diet',
+    file: 'BLD-diet.csv',
+    idPrefix: 'dit',
+    columns: ['id', 'tenant_id', 'subject_id', 'food', 'grams', 'meals', 'note', 'effective_from',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    proposedColumns: ['id', 'tenant_id', 'subject_id', 'food', 'grams', 'meals', 'note', 'effective_from',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+    computedColumns: ['set_by', 'set_at'],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id:     { type: 'ref', lookup: 'subject', required: true },
+      food:           { type: 'text' },
+      grams:          { type: 'number' },
+      meals:          { type: 'count' },
+      note:           { type: 'text' },
+      effective_from: { type: 'date', required: true },
+      corrects_id:    { type: 'text' },
+      change_reason:  { type: 'text' },
+      end_reason:     { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
+    checkRow: function (row, errors) {
+      if (row.end_reason) return;   // a removal carries no food
+      if (!errors.food && !String(row.food || '').trim()) errors.food = 'Say which food.';
+      if (!errors.grams && !(Number(row.grams) > 0 && Number(row.grams) <= 5000)) errors.grams = 'Give grams per meal (more than 0).';
+      if (!errors.meals && !(+row.meals >= 1 && +row.meals <= 12)) errors.meals = 'Meals a day is 1 to 12.';
+    },
+    checkAgainst: function (row, records, errors) {
+      if (!row.corrects_id) {
+        if (row.change_reason) errors.change_reason = 'Say which diet row this hides.';
+        if (row.end_reason && !records.some(function (r) { return r.subject_id === row.subject_id && !r.end_reason; })) errors.end_reason = 'This dog has no diet to remove.';
+        return;
+      }
+      if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
+      var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+      if (!orig) errors.corrects_id = 'That diet row was not found.';
+      else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That diet row is for another dog.';
+      else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That row has already been amended. Amend the newer one.';
+      if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
+    }
+  },
+
+  // ---------------------------------------------------------------- feeding (design tables, 4 Dec 2026)
+  // Beside the BLD-diet table of 3 Dec (kept: the dog card's Food line saves to it, OV13 4 Dec 2026 option A). The BLOODLINE design's feeding tables, named plural (master
+  // 20) and dated by the master's rules: feed_products (the foods), feeding_plans (one animal's or one birth group's plan
+  // from a date: feeds a day) and feeding_plan_lines (what goes in: food, amount, unit, meal). A change is a NEW plan from
+  // a later from_date (the plan in force on a day is the newest on or before it); a wrong row is fixed by a new row with
+  // corrects_id + change_reason; an end is to_date + end_reason (R5). Words such as dry or wet, morning or evening, g or
+  // scoop are the owner's own text, never a fixed list here. tenant_id is stamped by the script, set_on is UTC.
+  // Three switches, TABLE_ON_feed_products / _feeding_plans / _feeding_plan_lines, all OFF. Nothing is created live.
+  feed_products: {
+    key: 'feed_products',
+    file: 'BLD-feed_products.csv',
+    idPrefix: 'fdp',
+    columns: ['id', 'tenant_id', 'name', 'brand', 'form', 'life_stage', 'kcal_per_100g', 'protein_pct', 'fat_pct', 'product_id', 'supplier_id',
+              'from_date', 'to_date', 'source', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      name:          { type: 'text', max: 120 },
+      brand:         { type: 'text', max: 120 },
+      form:          { type: 'text', max: 60 },
+      life_stage:    { type: 'text', max: 60 },
+      kcal_per_100g: { type: 'number' },
+      protein_pct:   { type: 'number' },
+      fat_pct:       { type: 'number' },
+      product_id:    { type: 'text', max: 80 },
+      supplier_id:   { type: 'text', max: 80 },
+      from_date:     { type: 'date', required: true },
+      to_date:       { type: 'date' },
+      source:        { type: 'text' },
+      corrects_id:   { type: 'text' },
+      change_reason: { type: 'text' },
+      end_reason:    { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      ['product_id', 'supplier_id'].forEach(function (k) { if (!errors[k] && row[k] && !ID_RE_.test(row[k])) errors[k] = 'That is not a valid id.'; });
+      if (row.end_reason) return;
+      if (!errors.name && !row.name) errors.name = 'Give the food a name.';
+      ['kcal_per_100g', 'protein_pct', 'fat_pct'].forEach(function (k) { if (!errors[k] && row[k] !== '' && Number(row[k]) < 0) errors[k] = 'Use 0 or more.'; });
+      ['protein_pct', 'fat_pct'].forEach(function (k) { if (!errors[k] && row[k] !== '' && Number(row[k]) > 100) errors[k] = 'A percent is 100 or less.'; });
+    },
+    checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'food', null); }
+  },
+
+  feeding_plans: {
+    key: 'feeding_plans',
+    file: 'BLD-feeding_plans.csv',
+    idPrefix: 'fpl',
+    columns: ['id', 'tenant_id', 'subject_id', 'birth_group_id', 'feeds_per_day', 'is_vet_directed', 'notes', 'from_date', 'to_date', 'source',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id', onlyIfField: 'subject_id' },
+              { name: 'birth_group', file: 'BLD-litter.csv', idCol: 'id', onlyIfField: 'birth_group_id' }],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id:      { type: 'ref', lookup: 'subject' },
+      birth_group_id:  { type: 'ref', lookup: 'birth_group' },
+      feeds_per_day:   { type: 'count' },
+      is_vet_directed: { type: 'bool' },
+      notes:           { type: 'text' },
+      from_date:       { type: 'date', required: true },
+      to_date:         { type: 'date' },
+      source:          { type: 'text' },
+      corrects_id:     { type: 'text' },
+      change_reason:   { type: 'text' },
+      end_reason:      { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (!errors.subject_id && !errors.birth_group_id && !row.subject_id === !row.birth_group_id) errors.subject_id = 'Say which animal, or which birth group (one of the two).';
+      if (row.end_reason) return;
+      if (!errors.feeds_per_day && !(+row.feeds_per_day >= 1 && +row.feeds_per_day <= 12)) errors.feeds_per_day = 'Feeds a day is 1 to 12.';
+    },
+    checkAgainst: function (row, records, errors) {
+      setupAgainst_(row, records, errors, 'plan', row.subject_id ? 'subject_id' : 'birth_group_id');
+    }
+  },
+
+  feeding_plan_lines: {
+    key: 'feeding_plan_lines',
+    file: 'BLD-feeding_plan_lines.csv',
+    idPrefix: 'fpi',
+    columns: ['id', 'tenant_id', 'feeding_plan_id', 'meal_slot', 'feed_product_id', 'amount', 'unit', 'amount_max', 'sort_order', 'instruction',
+              'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [{ name: 'feeding_plan', file: 'BLD-feeding_plans.csv', idCol: 'id' },
+              { name: 'feed_product', file: 'BLD-feed_products.csv', idCol: 'id' }],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      feeding_plan_id: { type: 'ref', lookup: 'feeding_plan', required: true },
+      meal_slot:       { type: 'text', max: 40 },
+      feed_product_id: { type: 'ref', lookup: 'feed_product' },
+      amount:          { type: 'number' },
+      unit:            { type: 'text', max: 20 },
+      amount_max:      { type: 'number' },
+      sort_order:      { type: 'count' },
+      instruction:     { type: 'text' },
+      corrects_id:     { type: 'text' },
+      change_reason:   { type: 'text' },
+      end_reason:      { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      if (row.end_reason) return;
+      if (!errors.feed_product_id && !row.feed_product_id) errors.feed_product_id = 'Say which food.';
+      if (!errors.amount && !(Number(row.amount) > 0)) errors.amount = 'Give the amount (more than 0).';
+      if (!errors.unit && !row.unit) errors.unit = 'Give the unit.';
+      if (!errors.amount_max && row.amount_max !== '' && Number(row.amount_max) < Number(row.amount)) errors.amount_max = 'The most cannot be below the amount.';
+    },
+    checkAgainst: function (row, records, errors) {
+      if (row.end_reason && !row.corrects_id && !errors.corrects_id) errors.corrects_id = 'Say which line this ends.';
+      if (!row.corrects_id) { if (row.change_reason) errors.change_reason = 'Say which line this hides.'; return; }
+      var hidden = {}; records.forEach(function (r) { if (r.corrects_id) hidden[r.corrects_id] = true; });
+      var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+      if (!orig) errors.corrects_id = 'That line was not found.';
+      else if (hidden[row.corrects_id]) errors.corrects_id = 'That line has already been amended. Amend the newer one.';
+      else if (orig.feeding_plan_id !== row.feeding_plan_id) errors.corrects_id = 'That line is on another plan.';
+      if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
+    }
+  },
+
+  // ---------------------------------------------------------------- Breed Better set-up (S1, 4 Dec 2026)
+  // The owner: "If these criteria would be rows in the app then this needs to be in the set up not helper code." Her
+  // scheme, sections (bands), checks (criteria) and answers (points) are saved from Breed Better > More > My system.
+  // Owner only. Append-only: a change is a NEW row (a check or answer from a later from_date, same key / criterion);
+  // a wrong row is hidden by a new row naming it in corrects_id with a change_reason; a removal is a new row with
+  // to_date and an end_reason (R5). Nothing is edited or deleted, so an old score can always be worked out again.
+  // BLD-SCHEMA conformance (4 Dec 2026): each live table keeps its live columns in their live order (R6) with the new
+  // ones after them, as the S4.15 plan in section 18: dates from_date / to_date (scheme keeps its live effective_from),
+  // source (criterion: the live authority column is its source), set_by, set_on; corrects_id (R8); change_reason and
+  // end_reason (R5). tenant_id is stamped by the script from its own tenant, never from the page; on the four live
+  // sheets it comes last (they have none and live columns are never moved; an R7 exception). set_on is a UTC date-time
+  // ending in Z (master section 14, 13 Nov 21:4x). Nothing is pre-filled: a blank choice stays blank ("Not set up" on the
+  // page). Four switches, all OFF (R9). Who sees what is NOT here: it is field_visibility (master 20.1 Q3).
+  score_scheme: {
+    key: 'score_scheme',
+    file: 'BLD-score_scheme.csv',
+    idPrefix: 'scs',
+    columns: ['id', 'name', 'species_id', 'breed', 'version', 'effective_from', 'status', 'source', 'target_points', 'target_is', 'verdict_words',
+              'to_date', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on', 'tenant_id'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
+    lookups: [],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      name:               { type: 'text', max: 120 },
+      species_id:         { type: 'text', max: 80 },
+      breed:              { type: 'text', max: 120 },
+      version:            { type: 'count' },
+      effective_from:     { type: 'date', required: true },
+      status:             { type: 'enum', values: ['active', 'retired'] },
+      source:             { type: 'text' },
+      target_points:      { type: 'number' },
+      target_is:          { type: 'enum', values: ['points', 'percent'] },
+      verdict_words:      { type: 'text' },
+      to_date:            { type: 'date' },
+      corrects_id:        { type: 'text' },
+      change_reason:      { type: 'text' },
+      end_reason:         { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'effective_from');
+      if (row.end_reason) return;
+      if (!errors.name && !row.name) errors.name = 'Give the scheme a name.';
+      if (!errors.species_id && row.species_id && !ID_RE_.test(row.species_id)) errors.species_id = 'That is not a valid id.';
+      if (!errors.target_points && row.target_points !== '' && !(Number(row.target_points) >= 0)) errors.target_points = 'The target is 0 or more.';
+      if (!errors.target_is && row.target_points !== '' && !row.target_is) errors.target_is = 'Say whether the target is points or a percent.';
+      if (!errors.target_points && row.target_is === 'percent' && Number(row.target_points) > 100) errors.target_points = 'A percent target is 100 or less.';
+    },
+    checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'scheme', null); }
+  },
+
+  score_band: {
+    key: 'score_band',
+    file: 'BLD-score_band.csv',
+    idPrefix: 'scb',
+    columns: ['id', 'scheme_id', 'key', 'label', 'colour', 'sort_order', 'kind', 'points_in_band', 'icon',
+              'from_date', 'to_date', 'source', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on', 'tenant_id'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
+    lookups: [{ name: 'score_scheme', file: 'BLD-score_scheme.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      scheme_id:      { type: 'ref', lookup: 'score_scheme', required: true },
+      key:            { type: 'text', max: 40 },
+      label:          { type: 'text', max: 120 },
+      colour:         { type: 'text', max: 20 },
+      sort_order:     { type: 'count' },
+      kind:           { type: 'enum', values: ['gate', 'points', 'status'] },
+      points_in_band: { type: 'number' },
+      icon:           { type: 'text', max: 40 },
+      from_date:      { type: 'date', required: true },
+      to_date:        { type: 'date' },
+      source:         { type: 'text' },
+      corrects_id:    { type: 'text' },
+      change_reason:  { type: 'text' },
+      end_reason:     { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      setupKey_(row, errors);
+      if (row.end_reason) return;
+      if (!errors.label && !row.label) errors.label = 'Give the section a name.';
+      if (!errors.kind && !row.kind) errors.kind = 'Choose must pass, points or shown only.';
+      if (!errors.colour && row.colour && !/^(#[0-9a-fA-F]{6}|[a-z]{3,20})$/.test(row.colour)) errors.colour = 'Pick a colour.';
+    },
+    checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'section', 'key'); }
+  },
+
+  score_criterion: {
+    key: 'score_criterion',
+    file: 'BLD-score_criterion.csv',
+    idPrefix: 'scc',
+    columns: ['id', 'scheme_id', 'band_id', 'key', 'label', 'evidence_source', 'subject_field', 'evidence_match', 'answer_field', 'date_field', 'reads',
+              'applies_to', 'valid_months', 'when_missing', 'guidance', 'authority', 'lapsed_affects_verdict', 'due_soon_days', 'age_weight',
+              'from_date', 'to_date', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on', 'tenant_id'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
+    lookups: [{ name: 'score_scheme', file: 'BLD-score_scheme.csv', idCol: 'id' },
+              { name: 'score_band', file: 'BLD-score_band.csv', idCol: 'id', valCol: 'scheme_id', onlyIfField: 'band_id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      scheme_id:              { type: 'ref', lookup: 'score_scheme', required: true },
+      band_id:                { type: 'ref', lookup: 'score_band' },
+      key:                    { type: 'text', max: 40, required: true },
+      label:                  { type: 'text', max: 200 },
+      evidence_source:        { type: 'text', max: 80 },
+      subject_field:          { type: 'text', max: 60 },
+      evidence_match:         { type: 'text', max: 300 },
+      answer_field:           { type: 'text', max: 60 },
+      date_field:             { type: 'text', max: 60 },
+      reads:                  { type: 'enum', values: ['latest', 'lowest', 'count'] },
+      applies_to:             { type: 'text', max: 300 },
+      valid_months:           { type: 'count' },
+      when_missing:           { type: 'enum', values: ['unknown', 'zero', 'skip'] },
+      guidance:               { type: 'text' },
+      authority:              { type: 'text' },
+      lapsed_affects_verdict: { type: 'enum', values: ['TRUE', 'FALSE'] },
+      due_soon_days:          { type: 'count' },
+      age_weight:             { type: 'text', max: 200 },
+      from_date:              { type: 'date', required: true },
+      to_date:                { type: 'date' },
+      corrects_id:            { type: 'text' },
+      change_reason:          { type: 'text' },
+      end_reason:             { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors, lookups) {
+      setupDates_(row, errors, 'from_date');
+      setupKey_(row, errors);
+      if (row.end_reason) return;
+      if (!errors.label && !row.label) errors.label = 'Give the check a name.';
+      if (!errors.band_id && !row.band_id) errors.band_id = 'Choose its section.';
+      if (!errors.band_id && row.band_id && lookups && lookups.score_band && lookups.score_band[row.band_id] !== true &&
+          lookups.score_band[row.band_id] !== row.scheme_id) errors.band_id = 'That section belongs to another scheme.';
+      ['evidence_source', 'subject_field', 'answer_field', 'date_field'].forEach(function (f) {
+        if (!errors[f] && row[f] && !/^[A-Za-z][A-Za-z0-9_\-]{0,79}$/.test(row[f])) errors[f] = 'Pick it from the list.';
+      });
+      if (!errors.evidence_match && row.evidence_match && !setupPairs_(row.evidence_match)) errors.evidence_match = 'Use field=value, more than one joined by ;';
+      if (!errors.applies_to && row.applies_to && !setupPairs_(row.applies_to)) errors.applies_to = 'Use field=value, more than one joined by ;';
+      if (!errors.age_weight && row.age_weight && !/^\s*\d+-\d+\s*:\s*(0(\.\d+)?|1(\.0+)?)\s*(;\s*\d+-\d+\s*:\s*(0(\.\d+)?|1(\.0+)?)\s*)*$/.test(row.age_weight)) errors.age_weight = 'Use from-to months : share (0 to 1), e.g. 0-11:0.5.';
+      if (!errors.valid_months && row.valid_months !== '' && !row.date_field) errors.valid_months = 'Lasting needs the record\'s date field.';
+      if (!errors.due_soon_days && row.due_soon_days !== '' && row.valid_months === '') errors.due_soon_days = 'A warning needs how many months it lasts.';
+    },
+    checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'check', 'key'); }
+  },
+
+  score_point: {
+    key: 'score_point',
+    file: 'BLD-score_point.csv',
+    idPrefix: 'scp',
+    columns: ['id', 'criterion_id', 'answer_match', 'points', 'gate_outcome', 'note',
+              'from_date', 'to_date', 'source', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_on', 'tenant_id'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
+    lookups: [{ name: 'score_criterion', file: 'BLD-score_criterion.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      criterion_id:  { type: 'ref', lookup: 'score_criterion', required: true },
+      answer_match:  { type: 'text', max: 300 },
+      points:        { type: 'number' },
+      gate_outcome:  { type: 'enum', values: ['pass', 'fail', 'unverified'] },
+      note:          { type: 'text' },
+      from_date:     { type: 'date', required: true },
+      to_date:       { type: 'date' },
+      source:        { type: 'text' },
+      corrects_id:   { type: 'text' },
+      change_reason: { type: 'text' },
+      end_reason:    { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (row.end_reason) return;
+      if (!errors.answer_match && !row.answer_match) errors.answer_match = 'Give the answer.';
+      else if (!errors.answer_match && !/^(any|is:.+|in:.+|range:-?\d+(\.\d+)?--?\d+(\.\d+)?)$/.test(row.answer_match)) errors.answer_match = 'Use one word, a list, a number range, or any.';
+      if (!errors.points && !errors.gate_outcome && row.points === '' && !row.gate_outcome) errors.points = 'Give the points, or pass, fail or not decided.';
+      if (!errors.points && row.points !== '' && Number(row.points) < 0) errors.points = 'Points are 0 or more.';
+    },
+    checkAgainst: function (row, records, errors) { setupAgainst_(row, records, errors, 'answer', null); }
+  },
+
+  // ---------------------------------------------------------------- who sees what (Breed Better, 4 Dec 2026)
+  // Master BLD-SCHEMA 20.1 Q3 (the owner 15 Nov): who sees what lives in the LIVE field_visibility rows, no new table. This save
+  // writes ONLY the rows that say what an outside viewer sees of Breed Better: table_name score_view, one of the four things
+  // that can be shared, for an outside audience. It can NEVER write a row for staff, the owner or the platform
+  // (aud-staff, aud-admin, aud-platform): those rows decide what a staff code may read (Read.gs), so this path cannot change
+  // anyone's read rights. Points, target, ranking, notes and programme answers are never shared (the owner: keep in code).
+  // Dated (Q3): a change is a new row from a later from_date; an end is to_date + reason. The live header keeps its two blank
+  // cells after reason (8 live rows have text spilled into them), and Q3's columns follow them. Switch TABLE_ON_field_visibility, OFF.
+  field_visibility: {
+    key: 'field_visibility',
+    file: 'BLD-field_visibility.csv',
+    idPrefix: 'fv',
+    columns: ['id', 'tenant_id', 'table_name', 'field_name', 'audience_id', 'visible', 'condition', 'redaction', 'set_by', 'set_on', 'reason', '', '',
+              'row_id', 'role_code', 'from_date', 'to_date', 'source'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on'],
+    lookups: [{ name: 'audience', file: 'BLD-audience.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      table_name:  { type: 'enum', values: ['score_view'], required: true },
+      field_name:  { type: 'text', max: 40, required: true },
+      audience_id: { type: 'ref', lookup: 'audience', required: true },
+      visible:     { type: 'enum', values: ['yes', 'no'], required: true },
+      from_date:   { type: 'date', required: true },
+      to_date:     { type: 'date' },
+      reason:      { type: 'text' },
+      source:      { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (!errors.audience_id && VIS_NEVER_AUDIENCE_.indexOf(row.audience_id) >= 0) errors.audience_id = 'Only an outside viewer can be set here. Staff and owner access is not changed from ' + BLD.PRODUCT_SCORES_NAME + '.';
+      if (!errors.field_name && VIS_NEVER_SHARED_.indexOf(row.field_name) >= 0) errors.field_name = 'Points, the target, ranking, notes and programme answers are never shown outside.';
+      else if (!errors.field_name && VIS_SHAREABLE_.indexOf(row.field_name) < 0) errors.field_name = 'Only records, grades, due dates and must-pass results can be shared.';
+      if (!errors.to_date && row.to_date && !row.reason) errors.reason = 'Say why it ends.';
+    }
+  },
+
+  // ---------------------------------------------------------------- an animal's own status (Breed Better, 4 Dec 2026)
+  // The animal's status everywhere (Active, Sold, Collected …), changed from Breed Better's result form. OWNER ONLY, append
+  // only: a change is a new dated row; an end is to_date + end_reason; no row is ever edited or removed (APPEND_ONLY_FILES_).
+  // The status words are hers: a row may only use a state her rows already hold. Live columns kept in their order; set_by,
+  // set_on (UTC) and end_reason follow. subject_create writes the first Active row (Dogcard.gs). Switch TABLE_ON_subject_status, OFF.
+  subject_status: {
+    key: 'subject_status',
+    file: 'BLD-subject_status.csv',
+    idPrefix: 'sst',
+    columns: ['id', 'tenant_id', 'subject_id', 'state', 'from_date', 'to_date', 'reason', 'end_reason', 'set_by', 'set_on'],
+    proposedColumns: [],
+    computedColumns: ['set_by', 'set_on', 'tenant_id'],
+    lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
+    perms: { add: ['OWNER'], correct: [] },
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      subject_id: { type: 'ref', lookup: 'subject', required: true },
+      state:      { type: 'text', max: 40, required: true },
+      from_date:  { type: 'date', required: true },
+      to_date:    { type: 'date' },
+      reason:     { type: 'text' },
+      end_reason: { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
+    checkRow: function (row, errors) {
+      setupDates_(row, errors, 'from_date');
+      if (!errors.to_date && row.to_date && !row.end_reason) errors.end_reason = 'Say why it ends.';
+    },
+    checkAgainst: function (row, records, errors) {
+      var words = {};
+      records.forEach(function (r) { var w = String(r.state || '').trim(); if (w) words[w.toLowerCase()] = w; });
+      var w = String(row.state || '').trim().toLowerCase();
+      if (!errors.state && !words[w]) errors.state = 'Pick a status from the list.';
+      else if (!errors.state) row.state = words[w];   /* her own spelling */
+    }
+  },
+
   // ---------------------------------------------------------------- readings
   // 14 Nov 2026 (READINGS = B; TEMPS plan AA_TEMPS_2026-11-14-0033 §1; ITEMS item tests): ONE record for any
   // measured value. What is measured is an owner row (BLD-reading_kinds: label, unit); limits are dated owner rows
@@ -871,7 +1373,7 @@ var TABLES = {
       { name: 'limit_high', file: 'BLD-reading_limits.csv', idCol: 'id', valCol: 'high' },
       { name: 'limit_from', file: 'BLD-reading_limits.csv', idCol: 'id', valCol: 'from_date' },
       { name: 'limit_to', file: 'BLD-reading_limits.csv', idCol: 'id', valCol: 'to_date' },
-      { name: 'check_log_item', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'item_id' },
+      { name: 'check_log_item', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'item_id', tailFirst: true },   // 1.5.72: TAIL FIRST (Store.gs)
       { name: 'items', file: 'BLD-items.csv', idCol: 'id' },
       { name: 'area', file: 'BLD-area.csv', idCol: 'id' },
       { name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }
@@ -971,9 +1473,9 @@ var TABLES = {
       make:        { type: 'text' },
       model:       { type: 'text' },
       serial_no:   { type: 'text' },
-      size:        { type: 'text' },                   // e.g. 2.2 kg, 6 L (Lisa 14 Nov: extinguisher type and size)
+      size:        { type: 'text' },                   // e.g. 2.2 kg, 6 L (the owner 14 Nov: extinguisher type and size)
       made_on:     { type: 'date' },                   // date of manufacture, from the label (a fact about the thing, not a period: S4.15 not engaged)
-      expires_on:  { type: 'date' },                   // the maker's end-of-life / expiry date from the label (Lisa 14 Nov: "expiry date")
+      expires_on:  { type: 'date' },                   // the maker's end-of-life / expiry date from the label (the owner 14 Nov: "expiry date")
       photo:       { type: 'text' },                   // a file id from the photo save
       note:        { type: 'text' },
       corrects_id: { type: 'text' }                    // a change: the item's FIRST row id
@@ -1083,6 +1585,8 @@ var TABLES = {
   // ---------------------------------------------------------------- occupancy_out
   // A dog taken out of its room (staff page, 8 Nov 2026). A second way in to BLD-occupancy.csv: the same file and
   // columns, area_id blank, moved_in = today. Every one waits for the owner, because a dog recorded as gone stops being asked about.
+  // 7 Dec 2026 (owner: moves off site importable): moved_in may be sent, the day it left (an import of past moves); blank
+  // is today, as before. Never in the future, never before the dog's latest move on file.
   occupancy_out: {
     key: 'occupancy_out',
     file: 'BLD-occupancy.csv',
@@ -1098,16 +1602,19 @@ var TABLES = {
     input: {
       subject_id:          { type: 'ref', lookup: 'subject', required: true },
       off_site_kind:       { type: 'enum', values: ['temporary', 'sold', 'owned_by_family', 'deceased'], required: true },
-      classification_note: { type: 'text' }
+      classification_note: { type: 'text' },
+      moved_in:            { type: 'date' }
     },
     dupKey: ['subject_id', 'off_site_kind'], dupTimeCol: null, dupDayCol: 'moved_in',
-    stamp: function (row, ctx) { row.moved_in = ctx.today; },
+    stamp: function (row, ctx) { if (!row.moved_in) row.moved_in = ctx.today; },
     checkRow: function () {},
-    checkAgainst: function (clean, records, errors) {
-      if (errors.subject_id) return;
-      if (permanentlyGone_(occupancyLatest_(records, clean.subject_id))) {
-        errors.subject_id = 'This dog is already recorded as no longer on site.';
-      }
+    checkAgainst: function (clean, records, errors, ctx) {
+      if (errors.subject_id || errors.moved_in) return;
+      var today = String((ctx && ctx.today) || ''), latest = occupancyLatest_(records, clean.subject_id);
+      if (clean.moved_in && today && clean.moved_in > today) { errors.moved_in = 'That date is in the future.'; return; }
+      if (permanentlyGone_(latest)) { errors.subject_id = 'This dog is already recorded as no longer on site.'; return; }
+      var lastIn = latest ? String(latest.moved_in || '').slice(0, 10) : '';
+      if (clean.moved_in && lastIn && clean.moved_in < lastIn) errors.moved_in = 'That is before this dog\'s latest move on file (' + lastIn + ').';
     }
   },
 
@@ -1361,8 +1868,10 @@ var TABLES = {
       // not a column: "yes" keeps a value outside the usual range (overseer 12 Nov 2026: a council may allow it)
       confirm_unusual: { type: 'enum', values: ['yes'] }
     },
-    // the same rule given twice from the same date is a repeat tap
-    dupKey: ['rule_key', 'effective_from'], dupTimeCol: null,
+    // SAME DAY (owner 4 Dec 2026: a setting could not be corrected on the day it was set). The same rule, date, value and end
+    // again is a repeat: answered as saved, nothing written (dupRepeat). A different value from the same date is a new row;
+    // every reader takes the later row on a tie (rows are appended), so the newest change wins from that date.
+    dupKey: ['rule_key', 'effective_from', 'value', 'to_date'], dupTimeCol: null, dupRepeat: true,
     stamp: function (row, ctx) { row.set_at = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       if (row.to_date && row.effective_from && !errors.to_date && !errors.effective_from && row.to_date < row.effective_from) {
@@ -1383,13 +1892,14 @@ var TABLES = {
         }
       }
     },
-    // a new version must start after the latest one already saved for that rule (history is never rewritten)
+    // a new version starts on or after the latest one already saved for that rule (history is never rewritten: a change
+    // dated before a later version is refused; the same date is a same-day change, 4 Dec 2026)
     checkAgainst: function (clean, records, errors) {
       if (errors.rule_key || errors.effective_from) return;
       for (var i = 0; i < records.length; i++) {
         var r = records[i];
-        if (r.rule_key === clean.rule_key && (r.effective_from || '') >= clean.effective_from) {
-          errors.effective_from = 'This rule already has a version from ' + r.effective_from + '. A change must start after that date.';
+        if (r.rule_key === clean.rule_key && (r.effective_from || '') > clean.effective_from) {
+          errors.effective_from = 'This rule already has a version from ' + r.effective_from + '. A change must start on or after that date.';
           return;
         }
       }
@@ -2205,6 +2715,63 @@ var PROPOSED_TABLES = {
 };
 
 /** A kind word sent as a row value (dose_type, reason, kind_key): lower case, never free text. */
+/** Breed Better set-up (S1): set_on is a UTC date-time ending in Z (master BLD-SCHEMA section 14, 13 Nov 21:4x: datetime stored UTC). */
+function setupUtc_(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? String(iso || '') : d.toISOString().replace(/\.\d{3}Z$/, 'Z'); }
+/** Breed Better set-up (S1): a to_date is not before the row's own start date. */
+function setupDates_(row, errors, fromCol) {
+  if (!errors.to_date && row.to_date && row[fromCol] && row.to_date < row[fromCol]) errors.to_date = 'The end date cannot be before the start date.';
+}
+/** Breed Better set-up (S1): a key is a short lower-case name the versions of one check (or section) share. */
+function setupKey_(row, errors) {
+  if (!errors.key && row.key && !/^[a-z0-9][a-z0-9_\-]{0,39}$/.test(row.key)) errors.key = 'Use lower-case letters, numbers and _ only.';
+}
+/** field=value pairs joined by ; (the calculator's evidence_match and applies_to form). */
+function setupPairs_(v) {
+  return String(v).split(';').every(function (p) { var at = p.indexOf('='); return at > 0 && at < p.length - 1 && /^[A-Za-z][A-Za-z0-9_]*$/.test(p.slice(0, at).trim()); });
+}
+/**
+ * Breed Better set-up (S1), the append-only rules shared by the four tables:
+ *  - corrects_id hides one earlier row of the same table, once, with a change_reason (3+ characters);
+ *  - a change_reason with no corrects_id is refused;
+ *  - two live versions of one key from the same date are refused (amend the first instead);
+ *  - a removal (end_reason) needs a live row of that key to remove, when the table has keys.
+ */
+var VIS_SHAREABLE_ = ['records', 'grades', 'due_dates', 'must_pass'];
+var VIS_NEVER_SHARED_ = ['points', 'target', 'ranking', 'notes', 'programme'];
+var VIS_NEVER_AUDIENCE_ = ['aud-staff', 'aud-admin', 'aud-platform'];
+/* HARD LOCK (overseer ruling A, 4 Dec 2026), not switch-dependent: the permissions file is append-only for every path.
+   No edit, archive, delete or replace of any row, ever; and an appended row must be a score_view row for an outside
+   viewer. A staff, owner or platform row (they decide what a staff code may read) can never be written by the script. */
+var APPEND_ONLY_FILES_ = ['BLD-field_visibility.csv', 'BLD-subject_status.csv'];
+function appendOnly_(title) { return APPEND_ONLY_FILES_.indexOf(String(title || '')) >= 0; }
+function visRowRefused_(title, header, values) {
+  if (String(title || '') !== 'BLD-field_visibility.csv') return false;
+  var a = header.indexOf('audience_id'), t = header.indexOf('table_name');
+  var aud = a < 0 ? '' : String(values[a] || '').trim(), tab = t < 0 ? '' : String(values[t] || '').trim();
+  return !aud || VIS_NEVER_AUDIENCE_.indexOf(aud) >= 0 || tab !== 'score_view';
+}
+function setupAgainst_(row, records, errors, what, keyCol) {
+  var hidden = {};
+  records.forEach(function (r) { if (r.corrects_id) hidden[r.corrects_id] = true; });
+  var fromCol = row.from_date !== undefined ? 'from_date' : 'effective_from';
+  // R5: remove means end. An end is a new row naming the live row it ends (corrects_id), with its to_date and a reason.
+  if (row.end_reason && !row.to_date && !errors.to_date) errors.to_date = 'Say the last day it applies.';
+  if (row.end_reason && !row.corrects_id && !errors.corrects_id) errors.corrects_id = 'Say which ' + what + ' this ends.';
+  if (!row.corrects_id) {
+    if (row.change_reason) errors.change_reason = 'Say which ' + what + ' row this hides.';
+    if (keyCol && row[keyCol]) {
+      var same = records.filter(function (r) { return r[keyCol] === row[keyCol] && (r.scheme_id || '') === (row.scheme_id || '') && !hidden[r.id] && !r.corrects_id; });
+      if (!errors[fromCol] && same.some(function (r) { return (r[fromCol] || '') === row[fromCol]; })) errors[fromCol] = 'There is already a version from that date. Amend it instead.';
+    }
+    return;
+  }
+  if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
+  var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+  if (!orig) errors.corrects_id = 'That ' + what + ' row was not found.';
+  else if (hidden[row.corrects_id]) errors.corrects_id = 'That row has already been amended. Amend the newer one.';
+  else if (keyCol && orig[keyCol] && row[keyCol] && orig[keyCol] !== row[keyCol]) errors.corrects_id = 'That row is for another ' + what + '.';
+  if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
+}
 function checkKindKey_(row, errors, col, eg) {
   if (!errors[col] && row[col] !== '' && !/^[a-z][a-z0-9_]{1,39}$/.test(row[col])) errors[col] = 'Use lower-case letters, numbers and underscores, e.g. ' + eg + '.';
 }
@@ -2349,6 +2916,11 @@ var READABLE = {
   // rows allow; the planned rows are aud-staff: med_course all rows, dispense rows_days<=14.
   med_course:      { file: 'BLD-med_course.csv',      vis: 'med_course',      authorCol: 'set_by',      dateCol: 'set_at' },
   dispense:        { file: 'BLD-dispense.csv',        vis: 'dispense',        authorCol: 'given_by',    dateCol: 'given_on' },
+  // 3 Dec 2026 (feeding PR 1): what each dog eats, for staff feeding sheets. Read only as far as visibility rows allow.
+  diet:            { file: 'BLD-diet.csv',            vis: 'diet',            authorCol: 'set_by',      dateCol: 'set_at' },
+  feed_products:   { file: 'BLD-feed_products.csv',   vis: 'feed_products',   authorCol: 'set_by',      dateCol: 'set_on' },
+  feeding_plans:   { file: 'BLD-feeding_plans.csv',   vis: 'feeding_plans',   authorCol: 'set_by',      dateCol: 'set_on' },
+  feeding_plan_lines: { file: 'BLD-feeding_plan_lines.csv', vis: 'feeding_plan_lines', authorCol: 'set_by', dateCol: 'set_on' },
   check_setting:   { file: 'BLD-check_setting.csv',   vis: 'check_setting',   authorCol: 'set_by',      dateCol: 'set_at' },
   retention_setting: { file: 'BLD-retention_setting.csv', vis: 'retention_setting', authorCol: 'set_by', dateCol: 'set_on' },
   check_field:     { file: 'BLD-check_field.csv',     vis: 'check_field',     authorCol: 'set_by',      dateCol: 'set_at' },
@@ -2388,3 +2960,205 @@ var READABLE = {
   // read only as far as visibility rows allow (owner print rows exist; no staff rows)
   files:           { file: 'BLD-files.csv',           vis: 'files',           authorCol: 'set_by',      dateCol: 'set_on', joinList: true }
 };
+
+/* TEMPERATURE COMPLIANCE ON SAVE (3 Dec 2026, owner request 3: "out-of-range temps trigger no action"). Each room reading
+ * is judged as it is saved, by the same rule the staff page shows (cdhub/staff/modules/temperature/module.js limitFor and
+ * cdhub/staff/lib/temp-judge.js, the owner's "Temps A" of 17 Nov 2026), and the four computed columns are filled:
+ *   applied_limit_id     the BLD-temperature_band row that applied (in force on the reading's day; the youngest dog in
+ *                        the room that day picks the age row; a row for this room beats one for every room)
+ *   in_range             N when the room or the bed spot is outside it (below, over, or a puppy bed spot out), else Y
+ *   compliant            N only for a breach: below the room minimum, or a puppy bed spot outside its row. Over the room
+ *                        maximum is cooling action, not a breach (temp-judge.js), so it stays Y
+ *   mitigation_required  Y whenever in_range is N (the staff page asks "What was done?" for each of these), else N
+ * A room-empty row, a row with no reading, or no band row that fits leaves all four blank. Judging never stops a save.
+ * The rooms' dogs are counted once and kept under the change times of the three files they come from (TEMP YOUNG BY
+ * CHANGE TIME below), so a round of readings, or the first one of the morning after the warm-up, reads them once. */
+var TEMP_BAND_FILE_ = 'BLD-temperature_band.csv', TEMP_YOUNG_KEEP_S_ = 21600;
+// TEMP YOUNG BY CHANGE TIME (8 Dec 2026, overseer; live 1.5.43: the first room reading of the morning took 11.3 s, 5.2 s
+// of it counting the rooms' dogs again from three whole files because the count was kept only 5 minutes, and a dog's
+// details or status changed inside those 5 minutes were not seen). The count is now kept up to 6 hours under the change
+// times of occupancy, subject and subject_status, the same rule as the lookup sets: it is used only when all three
+// change times are had and match; any change, or any change time that cannot be had, counts again. A write by this
+// script to any of the three clears today's count at once; the warm-up (Admin.gs 9) counts today ahead of the first save.
+var TEMP_YOUNG_FILES_ = ['BLD-occupancy.csv', 'BLD-subject.csv', 'BLD-subject_status.csv'];
+/** The three files' change times joined, or null when any of them cannot be had (the count is then made again). */
+function tempYoungAt_() {
+  try {
+    return TEMP_YOUNG_FILES_.map(function (t) { var f = store_findOne_(t); return f ? store_changeTime_(t, f) : 'none'; }).join('|');
+  } catch (e) { return null; }
+}
+// MOVED WHILE WAITING (1.5.68, overseer; live 1.5.66 09:41:28: a room reading came 2 s after a room move and waited 1.4 s
+// for the lock; harness drill: a move saved between the read-ahead and the lock was not seen, and the reading was judged
+// on the rooms as they were before the move). The read-ahead notes the three files' write marks (lkgen, set by every
+// write of this script before the row is written). Inside the lock they are read again in one cache trip. A mark that
+// moved (a room move, a dog's details or status saved meanwhile, by another save or earlier in this list) means the
+// dogs are counted again from the files for the rest of this save: not from the kept count, not from this save's earlier
+// copies, and that count is not kept (the writer clears today's count after its own lock).
+// The marks are read inside the lock in the same cache trip as the save's own resend check (tempYoungMarkKeys_ and
+// tempYoungSeen_, Sink.gs), so this adds no trip; a write by this save later in the lock updates what was seen.
+var TEMP_YOUNG_GEN_ = null, TEMP_YOUNG_FRESH_ = null, TEMP_YOUNG_SEEN_ = null;
+function tempYoungGens_(fromMemo) {
+  var keys = TEMP_YOUNG_FILES_.map(function (t) { return 'lkgen:' + t; }), got = null;
+  if (fromMemo && CMEMO_ && keys.every(function (k) { return Object.prototype.hasOwnProperty.call(CMEMO_, k); })) got = CMEMO_;
+  else { try { got = CacheService.getScriptCache().getAll(keys) || {}; } catch (e) { return null; } }
+  return keys.map(function (k) { return got[k] || '0'; }).join('|');
+}
+/** Read-ahead: the marks the rooms' dogs are read under (once per save). */
+function tempYoungNote_() { if (READ_ONCE_ && TEMP_YOUNG_GEN_ === null) TEMP_YOUNG_GEN_ = tempYoungGens_(true); }
+/** The mark keys to add to the in-lock resend check (none when no reading was read ahead in this save). */
+function tempYoungMarkKeys_() { return TEMP_YOUNG_GEN_ === null ? [] : TEMP_YOUNG_FILES_.map(function (t) { return 'lkgen:' + t; }); }
+/** What that trip returned for the mark keys (got: the getAll answer; null when the trip failed). */
+function tempYoungSeen_(got) {
+  if (TEMP_YOUNG_GEN_ === null || !got) return;
+  TEMP_YOUNG_SEEN_ = {};
+  TEMP_YOUNG_FILES_.forEach(function (t) { TEMP_YOUNG_SEEN_['lkgen:' + t] = got['lkgen:' + t] || '0'; });
+}
+/** Inside the lock: a mark moved (or cannot be read) since the read-ahead, so this save counts again from the files. */
+function tempYoungCheck_() {
+  if (TEMP_YOUNG_GEN_ === null) return;
+  var t0 = Date.now(), now = TEMP_YOUNG_SEEN_ ? TEMP_YOUNG_FILES_.map(function (t) { return TEMP_YOUNG_SEEN_['lkgen:' + t]; }).join('|') : tempYoungGens_(false);
+  if (!TEMP_YOUNG_SEEN_) timing_('in_young_marks', Date.now() - t0);   // only when the shared trip did not carry them
+  if (now !== null && now === TEMP_YOUNG_GEN_) return;
+  TEMP_YOUNG_FILES_.forEach(function (t) { store_forget_(t); if (LKAT_) delete LKAT_[t]; });
+  if (now !== null) TEMP_YOUNG_GEN_ = now;
+  TEMP_YOUNG_FRESH_ = {};
+  timing_('young_recount', 1);
+}
+/** The three files' write marks joined (WRITE MARKS ON KEPT COPIES, Store.gs), or null when one cannot be had. */
+function tempYoungMarks_() {
+  var m = TEMP_YOUNG_FILES_.map(function (t) { return store_markOf_(t); });
+  return m.indexOf(null) >= 0 ? null : m.join('|');
+}
+/** A save to this table changes who is in which room, or a dog's details or status. */
+function tempYoungTouched_(table) { var sp = TABLES[table]; return !!sp && TEMP_YOUNG_FILES_.indexOf(sp.file) >= 0; }
+var TEMP_GONE_KIND_ = { sold: true, owned_by_family: true, deceased: true }, TEMP_GONE_STATE_ = { sold: true, collected: true, deceased: true };
+
+function tempNum_(v) { if (v === '' || v === null || v === undefined) return null; var s = String(v).trim(); return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; }
+
+/** temp-judge.js judge(), the same rule: 'ok' | 'cold' | 'warm' | 'spotcold' | 'spothot' | 'nospot' | 'unknown'. */
+function tempJudge_(r, band, adult, puppy) {
+  var lo = tempNum_(r && r.min), hi = tempNum_(r && r.max), sp = tempNum_(r && r.spot);
+  puppy = !!(puppy && band && adult && band !== adult);
+  var roomRow = puppy ? adult : (band || adult);
+  if (!roomRow) return 'unknown';
+  var room = lo !== null && lo < roomRow.min ? 'cold' : (hi !== null && hi > roomRow.max ? 'warm' : 'ok');
+  if (room === 'cold') return 'cold';
+  if (puppy) {
+    if (sp === null) return room === 'warm' ? 'warm' : 'nospot';
+    if (sp < band.min) return 'spotcold';
+    if (sp > band.max) return 'spothot';
+  }
+  return room;
+}
+
+/** module.js limitFor(): the band for one room on a day from the rows in force and the youngest dog's age in days. */
+function tempLimitFor_(areaId, bands, young, day) {
+  bands = rowsInForce_(bands || [], day);
+  if (!bands.length) return null;
+  var fits = bands.filter(function (b) {
+    if (b.area_id && b.area_id !== areaId) return false;
+    var from = tempNum_(b.age_from_days), to = tempNum_(b.age_to_days), lo = tempNum_(b.min_temp), hi = tempNum_(b.max_temp);
+    if (lo === null || hi === null) return false;
+    if (from === null && to === null) return true;
+    if (young === null) return to === null;
+    return young >= (from || 0) && (to === null || young <= to);
+  });
+  if (!fits.length) return null;
+  fits.sort(function (a, b) { return (b.area_id ? 1 : 0) - (a.area_id ? 1 : 0) || (tempNum_(b.age_from_days) || 0) - (tempNum_(a.age_from_days) || 0) || String(b.from_date || '').localeCompare(String(a.from_date || '')); });
+  var f = fits[0];
+  var adult = bands.filter(function (b) { return (!b.area_id || b.area_id === areaId) && tempNum_(b.age_to_days) === null && tempNum_(b.min_temp) !== null && tempNum_(b.max_temp) !== null; })
+    .sort(function (a, b) { return (b.area_id ? 1 : 0) - (a.area_id ? 1 : 0) || String(b.from_date || '').localeCompare(String(a.from_date || '')); })[0];
+  var band = { min: tempNum_(f.min_temp), max: tempNum_(f.max_temp) };
+  var puppy = tempNum_(f.age_to_days) !== null && !!adult && adult !== f;
+  return { id: f.id || '', band: band, adult: adult ? (adult === f ? band : { min: tempNum_(adult.min_temp), max: tempNum_(adult.max_temp) }) : null, puppy: puppy };
+}
+
+/** Age in whole days on `day` (YYYY-MM-DD) from a date of birth, or null. */
+function tempAgeDays_(dob, day) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(dob || '')) return null;
+  return Math.floor((Date.parse(day.slice(0, 10) + 'T00:00:00Z') - Date.parse(String(dob).slice(0, 10) + 'T00:00:00Z')) / 86400000);
+}
+
+/** {areaId: youngest age in days} for the dogs on site in each room on `day`, as the staff page's daily list counts them
+ *  (staff/lib/occupancy.js dailyList: not sold/collected/deceased, not away, the stay in force that day). Kept under the
+ *  three files' change times (TEMP YOUNG BY CHANGE TIME). */
+function tempYoungest_(tenant, day, renew) {
+  if (TEMP_YOUNG_FRESH_) {   // MOVED WHILE WAITING: counted from the files, once per day per save, never kept
+    if (!Object.prototype.hasOwnProperty.call(TEMP_YOUNG_FRESH_, day)) TEMP_YOUNG_FRESH_[day] = tempYoungCount_(tenant, day);
+    return TEMP_YOUNG_FRESH_[day];
+  }
+  var cache = null, key = 'tempyoung:' + day, at = tempYoungAt_(), g = tempYoungMarks_();   // 1.5.69: marks before the read
+  try {
+    cache = CacheService.getScriptCache();
+    var hit = at && cache && cache.get(key), o = hit ? JSON.parse(hit) : null;
+    if (o && o.at === at && g !== null && (o.g || '0|0|0') === g && o.out && typeof o.out === 'object') {
+      // 1.5.66 (overseer yes; live 08:03Z young_ms 5.1 s after 0.4 s at 04:03): a hit was never put again, so the count
+      // lapsed 6 hours after it was made and every second warm-up counted again. The warm-up (renew) keeps it 6 more
+      // hours, same change times; a save never re-puts it.
+      if (renew) { try { cache.put(key, hit, 21600); } catch (e2) { /* only a speed-up */ } }
+      return o.out;
+    }
+  } catch (e) { cache = null; }
+  var out = tempYoungCount_(tenant, day);
+  try { if (cache && at && g !== null) cache.put(key, JSON.stringify({ at: at, g: g, out: out }), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
+  return out;
+}
+/** The youngest dog's age in days per room on that day, counted from the three files. */
+function tempYoungCount_(tenant, day) {
+  var occ = store_readOnce_(TABLES.occupancy.file, false), subj = store_readOnce_('BLD-subject.csv', false), st = store_readOnce_('BLD-subject_status.csv', false);
+  var mine = function (f) { return f ? f.records.filter(function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; }) : []; };
+  var state = {}, byDog = {}, out = {};
+  mine(st).forEach(function (s) { state[s.subject_id] = String(s.state || '').toLowerCase(); });
+  mine(occ).forEach(function (r) { if (r.subject_id) (byDog[r.subject_id] = byDog[r.subject_id] || []).push(r); });
+  mine(subj).forEach(function (s) {
+    var stt = state[s.id];
+    if (stt !== undefined && TEMP_GONE_STATE_[stt]) return;
+    if (stt === 'off_site_temp') return;                                     // away: not counted in the room
+    var best = null, bestKey = '', rows = byDog[s.id] || [];
+    for (var i = 0; i < rows.length; i++) {
+      var mi = String(rows[i].moved_in || '').slice(0, 10);
+      if (mi && mi > day) continue;
+      if (best === null || mi >= bestKey) { best = rows[i]; bestKey = mi; }
+    }
+    if (!best || !best.area_id) return;
+    var kind = String(best.off_site_kind || '').toLowerCase(), cls = String(best.classification || '').toLowerCase();
+    if (TEMP_GONE_KIND_[kind] || cls === 'collected' || cls === 'deceased' || kind === 'temporary') return;
+    var mo = String(best.moved_out || '').slice(0, 10);
+    if (mo && mo < day) return;
+    var a = tempAgeDays_(s.dob, day);
+    if (a === null || a < 0) return;
+    if (!Object.prototype.hasOwnProperty.call(out, best.area_id) || a < out[best.area_id]) out[best.area_id] = a;
+  });
+  return out;
+}
+/** A room move or a dog's details changed: the next reading counts the rooms' dogs again. */
+function tempYoungestForget_(day) { try { CacheService.getScriptCache().remove('tempyoung:' + day); } catch (e) { /* a changed file still counts again */ } }
+
+/** Fills the four computed columns on an area_reading row (see above). Never throws. */
+function tempJudgeRow_(row, tenant) {
+  ['applied_limit_id', 'in_range', 'compliant', 'mitigation_required'].forEach(function (c) { row[c] = ''; });
+  try {
+    if (String(row.room_empty || '') === 'yes') return;
+    if (tempNum_(row.min_c) === null && tempNum_(row.max_c) === null) return;
+    var when = Date.parse(row.period_start || row.taken_at || '');
+    if (isNaN(when)) return;
+    var day = store_isoOf_(new Date(when)).slice(0, 10);
+    var bf = store_readSetting_(TEMP_BAND_FILE_, false);
+    var bands = bf ? bf.records.filter(function (b) { return !tenant || !b.tenant_id || b.tenant_id === tenant; }) : [];
+    if (!bands.length) return;
+    tempYoungCheck_();   // MOVED WHILE WAITING: a room move saved since the read-ahead is seen
+    var young = tempYoungest_(tenant, day), y = Object.prototype.hasOwnProperty.call(young, row.area_id) ? young[row.area_id] : null;
+    var lim = tempLimitFor_(row.area_id, bands, y, day);
+    if (!lim) return;
+    var k = tempJudge_({ min: row.min_c, max: row.max_c, spot: row.spot_c }, lim.band, lim.adult, lim.puppy);
+    if (k === 'unknown') return;
+    var out = k === 'cold' || k === 'warm' || k === 'spotcold' || k === 'spothot';
+    var breach = k === 'cold' || k === 'spotcold' || k === 'spothot';
+    row.applied_limit_id = lim.id;
+    row.in_range = out ? 'N' : 'Y';
+    row.compliant = breach ? 'N' : 'Y';
+    row.mitigation_required = out ? 'Y' : 'N';
+  } catch (e) {
+    ['applied_limit_id', 'in_range', 'compliant', 'mitigation_required'].forEach(function (c) { row[c] = ''; });
+  }
+}

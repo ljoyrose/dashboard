@@ -218,7 +218,8 @@ test.describe('CD Hub: navigation', () => {
     expect(await bar.evaluateAll((b) => b.map((x) => [x.dataset.go, x.dataset.slot]))).toEqual([['map', '1'], ['compliance', '2'], ['dogs', '4'], ['staff', '5']]);
     const more = page.locator('#nav .house-more > [data-slot]');
     expect(await more.evaluateAll((b) => b.map((x) => x.dataset.slot))).toEqual(await more.evaluateAll((b) => b.map((x) => x.dataset.slot).sort()));   // colour order
-    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Items', 'Yearly print', 'Litters', 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
+    const lit = await page.evaluate(() => HubNav.VIEWS.litters.label);   // the species group word
+    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
     await expect(page.locator('#nav .house-more a[href="./history.html"]')).toHaveText('Temps');
     await expect(page.locator('#nav button[data-reload], #nav button[data-signout]')).toHaveCount(0);
     await expect(page.locator('header button[data-reload]')).toHaveCount(1);
@@ -242,7 +243,7 @@ test.describe('CD Hub: navigation', () => {
     await tabClick(page, '#nav button[data-go="dogs"]');
     const chips = page.locator('#chips');
     await expect(chips).toBeVisible();
-    await expect(chips.locator('.hchip .hcl')).toHaveText(['Dogs', 'Litters', 'Areas', 'The round', 'SOPs', 'Temps']);
+    await expect(chips.locator('.hchip .hcl')).toHaveText(['Dogs', await page.evaluate(() => HubNav.VIEWS.litters.label), 'Areas', 'The round', 'SOPs', 'Temps']);
     await expect(chips.locator('[data-go="dogs"]')).toHaveAttribute('aria-current', 'page');
     await expect(chips.locator('[data-go="dogs"] .cnt')).toHaveText(/^\d+$/);
     await chips.locator('[data-go="areas"]').click();
@@ -571,12 +572,16 @@ test.describe('CD Hub house look', () => {
     setFile(guard.world, 'BLD-WORK.csv', rows.join('\n') + '\n');
     await page.goto('cdhub/');
     await signIn(page);
+    // 3 Dec 2026: "Tables read needs a look" (files not in the folder) joins Main once the later reads land: 16 before, 17 after
+    // (the unset-rules row left Needs you, Dec 2026).
+    // Measuring straight after sign-in raced it (2 of 3 runs failed on main), so wait for the later reads.
+    await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
     const measure = () => page.evaluate(() => [...document.querySelectorAll('.cnt')].filter((e) => e.getBoundingClientRect().width > 1).map((e) => {
       const r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.textContent, r.width, r.height, s.borderTopLeftRadius, s.whiteSpace, s.fontVariantNumeric]; }));
     for (const wide of [false, true]) {
       if (wide) await page.addStyleTag({ content: '.cnt{font-family:Verdana,"DejaVu Sans",sans-serif!important;letter-spacing:.12em!important}' });
       const sizes = await measure();
-      expect(sizes.map((x) => x[0]), 'one- and two-digit counts on Main').toEqual(expect.arrayContaining(['18']));
+      expect(sizes.map((x) => x[0]), 'one- and two-digit counts on Main').toEqual(expect.arrayContaining(['17']));
       // The tab counts are the corner ring (tab picks, 2 Nov) holding a 14px number (pick A): 24 x 24 whatever the font, the two digits on one line.
       const tc = await page.locator('#nav button[data-section="main"] .n').evaluate((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.textContent, r.width, r.height, s.borderTopLeftRadius, s.whiteSpace, s.fontSize]; });
       expect(tc[0], 'the Main tab count holds Do (12) and Decide').toMatch(/^\d{2}$/);   // menu option A: Do sits inside Main
@@ -638,14 +643,14 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(page.locator('#summary')).toHaveCount(0);   // the On track / Needs you / Overdue trio became the 3 numbers
     await expect(page.locator('[data-hm="next"] .hm-what')).toHaveText('Tables read needs a look');
     await expect(page.locator('[data-hm="needs"] .hm-row')).toHaveCount(5);
-    await expect(page.locator('[data-hm="needs"] .hm-head .cnt')).toHaveText('7');   // + Breeding rules not set (8 Nov 2026)
+    await expect(page.locator('[data-hm="needs"] .hm-head .cnt')).toHaveText('6');   // unset breeding rules are no longer a row (Dec 2026)
     await expect(page.locator('[data-hm="nums"] .hm-n[data-k="Temps"] .hm-v')).toHaveText('0 of 2');
-    await expect(page.locator('#nav button[data-section="main"] .n')).toHaveText('7');   // Main holds Decide (7); Do's 1 waiting item is one of those 7, so it is not counted twice (audit 17 Nov 2026)
-    // Each row carries its action: unset breeding rules open Compliance (8 Nov 2026); the waiting item now sits on Do (Outstanding).
-    await page.locator('[data-hm="needs"] .hm-row', { hasText: 'Breeding rules' }).locator('a[data-hm-act]').click();
+    await expect(page.locator('#nav button[data-section="main"] .n')).toHaveText('6');   // Main holds Decide (6); Do's 1 waiting item is one of those 6, so it is not counted twice (audit 17 Nov 2026)
+    // Each row carries its action: a failed data check opens Compliance; the waiting item now sits on Do (Outstanding).
+    await page.locator('[data-hm="needs"] .hm-row', { hasText: 'Room limits' }).locator('a[data-hm-act]').click();
     await expect(page.locator('#nav button[data-go="compliance"]')).toHaveAttribute('aria-current', 'page');
     await openTab(page, 'work');
-    await expect(page.locator('#needsCard .mrow')).toHaveCount(7);
+    await expect(page.locator('#needsCard .mrow')).toHaveCount(6);
     await expect(page.locator('#needsCard')).toContainText('Sample item waiting on the owner');
     // Rose = late only (the owner's sweep, 3 Nov 2026): the count is rose exactly when one of its rows is late.
     const anyLate = (await page.locator('#needsCard .mrow .ic.late').count()) > 0;
@@ -655,12 +660,12 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(page.locator('#tempsCard')).toContainText('0 of 2');
     await expect(page.locator('#tempsCard')).toContainText('No reading today');
     await openTab(page, 'shape');
-    await expect(page.locator('#checksCard h3 .cnt')).toHaveText('6');
-    await expect(page.locator('#checksCard .mk.bad')).toHaveCount(6);
-    // Failed checks are broken: the black badge, never rose, read out as "6 failed" (3 Nov 2026).
+    await expect(page.locator('#checksCard h3 .cnt')).toHaveText('5');   // the unset-rules meta-check is gone (Dec 2026)
+    await expect(page.locator('#checksCard .mk.bad')).toHaveCount(5);
+    // Failed checks are broken: the black badge, never rose, read out as "5 failed" (3 Nov 2026).
     await expect(page.locator('#checksCard h3 .cnt')).toHaveClass(/\bbroken\b/);
     await expect(page.locator('#checksCard h3 .cnt')).not.toHaveClass(/\bneed\b/);
-    await expect(page.locator('#checksCard h3')).toContainText('6 failed');
+    await expect(page.locator('#checksCard h3')).toContainText('5 failed');
   });
 
   test('Needs you: late first, then soon; Next is the most urgent and opens Today; Do keeps the date pills; Litters shows both', async ({ page, guard }) => {
@@ -705,9 +710,9 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(page.locator('[data-hm="needs"] .hm-row')).toHaveCount(5);
     await page.locator('[data-hm-more]').click();
     await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(7);
-    await expect(page.locator('#needsCard .mfoot')).toContainText('Showing 7 of 12');
+    await expect(page.locator('#needsCard .mfoot')).toContainText('Showing 7 of 11');
     await page.locator('#needsCard [data-needall]').click();
-    await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(12);
+    await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(11);
   });
 
   test('Temperatures today: no saving-off notice, and Temperature history opens history.html @regression', async ({ page }) => {
@@ -853,7 +858,8 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await signIn(page);
     await openTab(page, 'today');
     const card = page.locator('#todayChecklist');
-    await expect(card.locator('.mrow')).toHaveCount(6);
+    await expect(card.locator(':scope > .mrow.ckrow:not(.ck-sum)')).toHaveCount(5);   // only show if problem (4 Dec 2026): the 5 not done in full
+    await expect(card.locator('[data-ck-ok="1"]')).toHaveText('✓All 1 others OK');   // the done one folds into one line, with Details
     await expect(card).toContainText('1 of 6 done');
     await expect(card.locator('.mrow', { hasText: 'No cabin over its headcount' }).locator('.mk')).toHaveText('✓');
     await expect(card.locator('.mrow', { hasText: 'Morning temperature in every cabin' }).locator('.mk')).toHaveText('✗');

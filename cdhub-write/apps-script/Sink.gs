@@ -18,7 +18,14 @@ function withLock_(fn) {
   var lock = LockService.getScriptLock();
   try { lock.waitLock(BLD.LIMITS.LOCK_WAIT_MS); }
   catch (e) { throw err_('BUSY', 'Someone else is saving right now. Wait a moment and press save again.'); }
-  try { return fn(); } finally { lock.releaseLock(); }
+  // 1.5.69 (WRITE MARKS ON KEPT COPIES, Store.gs): the files written inside are marked again before the lock is released
+  var wrote = WROTE_, puts = LOCK_PUTS_;
+  WROTE_ = {}; LOCK_PUTS_ = {};
+  try { return fn(); } finally {
+    try { store_marksAfterWrite_(); } catch (e) { /* the before-write mark stands */ }
+    WROTE_ = wrote; LOCK_PUTS_ = puts;
+    lock.releaseLock();
+  }
 }
 
 function tableOn_(spec) { return prop_(BLD.PROP.TABLE_ON_PREFIX + spec.key) === 'true'; }
@@ -28,7 +35,11 @@ function addDays_(ymd, n) {
   return t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2);
 }
 
-function todayLondon_(d) { return Utilities.formatDate(d || new Date(), BLD.TZ, 'yyyy-MM-dd'); }
+// TODAY WITHOUT A CALL OUT (4 Dec 2026, overseer; harness on 1.5.26: a list of 38 made ~1,900 Utilities.formatDate calls,
+// most from the duplicate check's dupDay_, one per candidate row compared). The day is the first ten characters of the
+// same London text store_isoOf_ gives (worked out in the script for Europe/London; any other zone still asks Utilities),
+// so it is the same yyyy-MM-dd as before.
+function todayLondon_(d) { return store_isoOf_(d || new Date()).slice(0, 10); }
 
 /**
  * Where does a new row go? Order: an explicit MODE_<key> wins. Otherwise, for dog moves (spec.movesQueue) the date
@@ -78,6 +89,11 @@ function appendPendingEvent_(ev) {
   var full = {};
   BLD.PENDING_COLUMNS.forEach(function (c) { full[c] = ev[c] === undefined ? '' : ev[c]; });
   store_append_(BLD.PENDING_FILE, BLD.PENDING_COLUMNS, rowValues_(BLD.PENDING_COLUMNS, full), p);
+  // 6 Dec 2026: anything queued, approved or failed for the occupancy file may be a waiting room move, so the next
+  // save runs the pass (Web.gs ROOM MOVES ONLY WHEN SOME WAIT). Clearing more often than needed only costs one pass.
+  if (TABLES.occupancy && full.target_file === TABLES.occupancy.file && ['queued', 'approved', 'apply_failed'].indexOf(full.event) >= 0) {
+    try { CacheService.getScriptCache().remove(MOVES_NONE_KEY_); } catch (e) { /* the 15-minute mark still runs out */ }
+  }
 }
 
 /** If the read-back check failed, record it in the approvals queue (append-only) so the owner can see it. */
@@ -247,21 +263,63 @@ function sinkPrefetch_(spec, req, nowMs) {
     var tenant = prop_(BLD.PROP.TENANT_ID);
     if (!tenant || !spec) return;
     var f = (req && req.fields && typeof req.fields === 'object') ? req.fields : {};
+    var tStep = Date.now();
+    // 3 Dec 2026 (live 15:28: a check save spent 13.4 s here and the named reads added up to 3.9 s): each part is timed.
+    var step = function (name) { var n = Date.now(); timing_(name, n - tStep); tStep = n; };
     if (spec.key === 'check_log') {
+      var setTitles = [TABLES.check_type.file, 'BLD-check_setting.csv'].concat(TABLES.check_field ? [TABLES.check_field.file] : []);
+      store_cachePrefetchFor_(setTitles, [], tenant);   // their remembered copies in one trip
+      // ONE CHANGE-TIME SEARCH (7 Dec 2026, overseer; live 1.5.37: in_updated 0.9-1.8 s on every save, about 0.4 s the one
+      // search for the lookup lists and 0.6-1.3 s asking each settings sheet on its own once its 10-minute trust had run
+      // out). The settings sheets and this save's lookup lists are asked in the same single Drive search. Same freshness:
+      // every file is still asked on every save once its trust has run out, only in one call instead of several.
+      store_changeTimesFor_(setTitles.concat((spec.lookups || []).filter(function (lk) {
+        return lk.file !== spec.file && !(lk.onlyIfField && !String(f[lk.onlyIfField] || '').trim());
+      }).map(function (lk) { return lk.file; })));
       store_readSetting_(TABLES.check_type.file, false);
       store_readSetting_('BLD-check_setting.csv', false);
       if (TABLES.check_field) store_readSetting_(TABLES.check_field.file, false);
-      if (req.action === 'add_site' || req.action === 'add_session') store_readOnce_(TABLES.occupancy.file, false);   // who is in which room (site_rooms)
+      // 6 Dec 2026 (live: 4 of 5 whole-site ticks read the whole room list here, 0.9-2.4 s before the lock, then saved as
+      // an ordinary add that never used it): rooms are read ahead only when siteMode_ says the save will use them. Only
+      // a speed-up: if this guesses wrong, the locked save reads the rooms itself (sinkSiteProcess_ site_rooms).
+      if (req.action === 'add_site' || req.action === 'add_session') {
+        var ct = store_readSetting_(TABLES.check_type.file, false), cid = String(f.check_type_id || '');
+        var ty = ct && ct.records ? ct.records.filter(function (r) { return r.id === cid && r.tenant_id === tenant; })[0] : null;
+        var need = false; try { need = !!ty && siteMode_(ty, Utilities.formatDate(new Date(nowMs), BLD.TZ, 'yyyy-MM-dd'), req.action).rooms; } catch (e) { need = false; }   // a refused tap: the save says why
+        if (need) store_readOnce_(TABLES.occupancy.file, false);   // who is in which room (site_rooms)
+      }
+      step('pf_settings');
     }
     var pre = Object.create(spec);
     pre.lookups = (spec.lookups || []).filter(function (lk) { return lk.file !== spec.file; });
-    if (pre.lookups.length) store_lookups_(pre, tenant, f);
-    if (spec.ageCap) ageCap_(spec, tenant, nowMs, f);
+    // 8 Dec 2026 (live 1.5.43: a room reading asked Drive for the band file's change time on its own, about 0.2 s, beside
+    // the one search for its lookup lists): the band file and the three files the rooms' dogs are counted from are asked
+    // in the same one search (TEMP YOUNG BY CHANGE TIME, Specs.gs). Same freshness, one call.
+    // 8 Dec 2026 (TEST drill on 1.5.45: every room reading still asked BLD-retention_setting.csv's change time on its
+    // own, 170-210 ms, through the age cap's retention years): that list joins the same one search when the table has
+    // an age cap (room and visitor readings). Same freshness: still asked every save, inside the search that runs anyway.
+    var ahead = (spec.judgeRow ? [TEMP_BAND_FILE_].concat(TEMP_YOUNG_FILES_) : []).concat(spec.ageCap ? [BLD.RETENTION_FILE] : []);
+    if (ahead.length) store_changeTimesFor_(ahead.concat(pre.lookups.filter(function (lk) {
+      return !(lk.onlyIfField && !String(f[lk.onlyIfField] || '').trim());
+    }).map(function (lk) { return lk.file; })));
+    if (pre.lookups.length) { store_lookups_(pre, tenant, f); step('pf_lookups'); }
+    if (spec.ageCap) { ageCap_(spec, tenant, nowMs, f); step('pf_age_cap'); }
+    // 3 Dec 2026: the band rows and the rooms' dogs a reading is judged against, read before the lock
+    if (spec.judgeRow) {
+      tempYoungNote_();   // MOVED WHILE WAITING (Specs.gs): the marks the dogs below are read under
+      store_readSetting_(TEMP_BAND_FILE_, false);
+      var ps = Date.parse(f.period_start || '');
+      tempYoungest_(tenant, store_isoOf_(isNaN(ps) ? new Date(nowMs) : new Date(ps)).slice(0, 10));
+      step('pf_judge');
+    }
   } catch (e) { /* only a speed-up: the save inside the lock reads what it needs */ }
   timing_('prefetch', Date.now() - t0);
 }
 
 /** Main entry for a save. Returns a result object or throws err_. */
+/** A breeding_rule row that sets a species word (species.<id>.<column>): only these refresh the staff words. */
+function wordsRule_(f) { return /^species\./.test(String((f && f.rule_key) || '')); }
+
 function sinkHandle_(req) {
   var now = new Date(), nowMs = now.getTime();
   if (!saveEnabled_()) throw err_('SAVE_OFF', 'Saving is switched off.');
@@ -288,15 +346,21 @@ function sinkHandle_(req) {
   var result = withLock_(function () {
     tIn = Date.now();
     // 20 Nov 2026: a resend that arrived while the first try was still saving waited here; it gets the first answer.
-    var inLock = cache.get('rid:' + rid);
+    // 1.5.68: the rooms' dogs' write marks ride this one trip (MOVED WHILE WAITING, Specs.gs)
+    var mk = tempYoungMarkKeys_(), inGot = null, inLock = null;
+    if (mk.length) { try { inGot = cache.getAll(['rid:' + rid].concat(mk)) || {}; } catch (e) { inGot = null; } }
+    inLock = inGot ? (inGot['rid:' + rid] || null) : cache.get('rid:' + rid);
+    tempYoungSeen_(inGot);
     if (inLock) { var dup = JSON.parse(inLock); dup.repeat = true; return dup; }
     if (req.action === 'correct') sinkLockedNote_(spec, req, tIn - tLock);   // kept before the work, so a run that never finishes still shows
     var r = (req.action === 'add_site' || req.action === 'add_session') ? sinkSiteProcess_(spec, req, who, now, nowMs) : sinkProcess_(spec, req, who, now, nowMs);
-    cache.put('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);
+    store_lockedPut_('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
     return r;
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
   if (SAVE_TIMING_) SAVE_TIMING_.table = spec.key;
+  if (tempYoungTouched_(spec.key)) tempYoungestForget_(todayLondon_(now));   // a room move or a dog's details: the next reading counts the rooms' dogs again
+  if (spec.key === 'breeding_rule' && wordsRule_(req.fields)) wordsRefresh_(prop_(BLD.PROP.TENANT_ID), now);   // STAFF WORDS (rare saves only)
   return result;
 }
 
@@ -332,6 +396,14 @@ function sinkSpecFor_(req, who) {
  * for 6 hours like a single save, so any later resend of one item gets its first answer). One item refused does not stop
  * the rest. Returns {items:[{request_id, ok, result} or {request_id, ok:false, code, message, fields}]} in the order sent.
  */
+/** The saved-request notes for a list, in one cache trip (each key 'rid:' + id). If the batch read fails, each id is
+ *  read on its own, as before: a resend must still be found. */
+function sinkRidGetAll_(cache, rids, extra) {
+  var keys = rids.map(function (r) { return 'rid:' + r; });
+  if (!keys.length) return {};
+  try { var got = cache.getAll(keys.concat(extra || [])) || {}; tempYoungSeen_(extra && extra.length ? got : null); return got; }
+  catch (e) { var o = {}; keys.forEach(function (k) { var v = cache.get(k); if (v) o[k] = v; }); return o; }
+}
 function sinkHandleMany_(req, now, nowMs) {
   var items = req.items;
   if (!Array.isArray(items) || !items.length || items.length > BLD.LIMITS.MAX_BATCH_ITEMS) {
@@ -342,13 +414,24 @@ function sinkHandleMany_(req, now, nowMs) {
   timing_('sign_in', Date.now() - tAuth);
   if (who.role === ROLE_INSPECTOR) throw err_('NOT_ALLOWED', 'An inspector link can only look. It cannot save anything.');
   var cache = CacheService.getScriptCache(), out = [], todo = [], manyTables = [];
+  // 4 Dec 2026 (drill: 0.2-0.4 s of work per item; two single cache trips per item): the saved-request check is one
+  // getAll before the lock and one inside it. An id sent twice in one list is answered from its first item (repeat),
+  // never processed twice.
+  var valid = [], firstOf = {}, follow = {};
   items.forEach(function (it, i) {
     var rid = String((it && it.request_id) || '');
     if (!it || typeof it !== 'object' || !/^[A-Za-z0-9_\-]{8,64}$/.test(rid)) { out[i] = { request_id: rid, ok: false, code: 'BAD_REQUEST', message: 'The entry had no valid reference.' }; return; }
-    var known = cache.get('rid:' + rid);
+    if (Object.prototype.hasOwnProperty.call(firstOf, rid)) { follow[i] = firstOf[rid]; return; }
+    firstOf[rid] = i; valid.push(i);
+  });
+  var tRid = Date.now();
+  var knownPre = sinkRidGetAll_(cache, valid.map(function (i) { return String(items[i].request_id); }));
+  valid.forEach(function (i) {
+    var rid = String(items[i].request_id), known = knownPre['rid:' + rid];
     if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
     todo.push(i);
   });
+  timing_('rid_check', Date.now() - tRid);
   // read before the lock for each table this list saves to (sinkPrefetch_), at most once per table
   var pre = {};
   todo.forEach(function (i) {
@@ -376,7 +459,7 @@ function sinkHandleMany_(req, now, nowMs) {
           store_appendMany_(g.spec.file, g.spec.columns, g.items.map(function (s) { return s.written; }), g.target);
           timing_('write', Date.now() - tWrite);
           g.items.forEach(function (s) {
-            cache.put('rid:' + s.rid, JSON.stringify(s.result), BLD.LIMITS.REQUEST_CACHE_SEC);
+            store_lockedPut_('rid:' + s.rid, JSON.stringify(s.result), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
             out[s.i] = { request_id: s.rid, ok: true, result: s.result };
           });
         } catch (e) {
@@ -394,10 +477,13 @@ function sinkHandleMany_(req, now, nowMs) {
       var tailWanted = fast && !!spec.dupTimeCol && !lateSlot_(spec, one.fields, nowMs);
       return held.read.fast === fast && held.read.tailWanted === tailWanted;
     }
+    var tRidIn = Date.now();
+    var knownIn = sinkRidGetAll_(cache, todo.map(function (i) { return String(items[i].request_id); }), tempYoungMarkKeys_());   // saved by another save while this one waited
+    timing_('rid_check', Date.now() - tRidIn);
     todo.forEach(function (i) {
       var it = items[i], rid = String(it.request_id);
       try {
-        var known = cache.get('rid:' + rid);
+        var known = knownIn['rid:' + rid];
         if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
         // 29 Nov 2026 (the owner's daily records import, one whole-site save per row at 17-37 s each): an item may be a
         // whole-site tap (add_site) too. It is checked and written exactly as a single add_site, on its own (never staged),
@@ -405,12 +491,14 @@ function sinkHandleMany_(req, now, nowMs) {
         var act = it.action === 'add_site' ? 'add_site' : 'add';
         var one = { v: 1, request_id: rid, action: act, table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
         if (act === 'add' && it.values && typeof it.values === 'object') one.values = it.values;   // a check's form answers go with their item (22 Nov 2026)
+        var tSpec = Date.now();
         var spec = sinkSpecFor_(one, who);
+        timing_('item_spec', Date.now() - tSpec);
         if (spec && spec.key && manyTables.indexOf(spec.key) < 0) manyTables.push(spec.key);
         if (act === 'add_site') {
           if (held.defer.length) flushStaged_();
           var rs = sinkSiteProcess_(spec, one, who, now, nowMs);
-          cache.put('rid:' + rid, JSON.stringify(rs), BLD.LIMITS.REQUEST_CACHE_SEC);
+          store_lockedPut_('rid:' + rid, JSON.stringify(rs), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
           out[i] = { request_id: rid, ok: true, result: rs };
           held.read = null; held.extra = [];   // the log moved: the next item reads it again
           return;
@@ -421,7 +509,7 @@ function sinkHandleMany_(req, now, nowMs) {
         var r = sinkProcess_(spec, one, who, now, nowMs, stage ? held : null);
         if (held.defer.length > n0) held.defer[held.defer.length - 1].i = i;
         else {
-          cache.put('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);
+          store_lockedPut_('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
           out[i] = { request_id: rid, ok: true, result: r };
           // This item was not staged. Write any rows already accepted, then drop the read: the sheet moved,
           // or this item was queued and the next one must not trust a read from before that decision.
@@ -434,9 +522,29 @@ function sinkHandleMany_(req, now, nowMs) {
     flushStaged_();
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn ? tIn - tLock : 0); timing_('work', tIn ? Date.now() - tIn : 0);
+  Object.keys(follow).forEach(function (k) {   // the same id again in this list: the first item's answer, as a repeat
+    var o = out[follow[k]], rid = String(items[k].request_id);
+    if (o && o.ok) { var a = JSON.parse(JSON.stringify(o.result || {})); a.repeat = true; out[k] = { request_id: rid, ok: true, result: a }; }
+    else { var b = JSON.parse(JSON.stringify(o || { ok: false, code: 'BAD_REQUEST', message: 'The entry had no valid reference.' })); b.request_id = rid; out[k] = b; }
+  });
+  if (todo.some(function (i) { return items[i] && tempYoungTouched_(items[i].table); })) tempYoungestForget_(todayLondon_(now));   // room moves, dogs' details: count again
+  if (todo.some(function (i) { return items[i] && items[i].table === 'breeding_rule' && wordsRule_(items[i].fields); })) wordsRefresh_(prop_(BLD.PROP.TENANT_ID), now);   // STAFF WORDS
   // 1 Dec 2026 (live: a 25.6 s list save showed table 'add_many' and no write, so nobody could tell which table or how
   // long the one append took): the list keeps table 'add_many' and also names the tables its items went to.
   if (SAVE_TIMING_) { SAVE_TIMING_.table = 'add_many'; SAVE_TIMING_.items = items.length; if (manyTables.length) SAVE_TIMING_.item_tables = manyTables.join(','); }
+  // 4 Dec 2026 (live 05:22: a list of 2 check items wrote nothing and ?status=1 could not say why): each item turned
+  // down is listed with the refusals, and the list's timing counts saved, repeated and refused items (numbers only).
+  // 5 Dec 2026 (test copy 1.5.28: a list of 38 refusals spent ~4.7 s here, untimed): all of them in one cache read and write.
+  var nSaved = 0, nRepeat = 0, nRefused = 0, refused = [], tRef = Date.now();
+  out.forEach(function (o, i) {
+    if (o && o.ok) { if (o.result && o.result.repeat) nRepeat++; else nSaved++; return; }
+    nRefused++;
+    var it = items[i] || {};
+    refused.push({ req: { action: 'add_many:' + (it.action || 'add'), table: it.table, fields: it.fields, request_id: it.request_id }, out: o });
+  });
+  lastRefusalsMany_(refused);
+  timing_('refusals_log', Date.now() - tRef);
+  if (SAVE_TIMING_) { SAVE_TIMING_.items_saved = nSaved; SAVE_TIMING_.items_repeat = nRepeat; SAVE_TIMING_.items_refused = nRefused; }
   return { status: 'many', items: out };
 }
 
@@ -481,6 +589,15 @@ function sessionWanted_(type, day, action) {
   return on;
 }
 
+/** How a whole-site tap is saved (6 Dec 2026, shared with sinkPrefetch_): a session row, per dog, in one room, and
+ *  whether it reads who is in which room (only a session row or a per-dog tap does; a plain tap is an ordinary add). */
+function siteMode_(type, day, action) {
+  var session = sessionWanted_(type, day, action);
+  var scopeSet = checkSettingFor_(type.type_key, day);
+  var scope = (scopeSet && String(scopeSet.site_scope || '').trim()) || type.site_scope;   // no setting: the check's own site_scope, which is today's behaviour
+  return { session: session, scope: scope, room: type.target === 'area' && scope === 'per_dog', rooms: !!session || scope === 'per_dog' };
+}
+
 function sinkSiteProcess_(spec, req, who, now, nowMs) {
   var tenant = prop_(BLD.PROP.TENANT_ID);
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
@@ -492,10 +609,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   if (!type) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { check_type_id: 'That check was not found.' } });
   var today0 = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
   assertCheckMayLog_(type, today0);
-  var session = sessionWanted_(type, today0, req.action);
-  var scopeSet = checkSettingFor_(type.type_key, today0);
-  var scope = (scopeSet && String(scopeSet.site_scope || '').trim()) || type.site_scope;   // no setting: the check's own site_scope, which is today's behaviour
-  var room = type.target === 'area' && scope === 'per_dog';
+  var mode = siteMode_(type, today0, req.action), session = mode.session, scope = mode.scope, room = mode.room;
   if (type.target !== 'none' && !room && !session) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { check_type_id: 'That check is not a whole-site check.' } });
   if (room && !f.area_id) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { area_id: 'Say which room.' } });
 
@@ -521,7 +635,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   var tOcc = Date.now();
   var occ = store_readOnce_(TABLES.occupancy.file, true).records.filter(function (r) { return r.tenant_id === tenant; });
   timing_('site_rooms', Date.now() - tOcc);
-  var today = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
+  var today = todayLondon_(now);
   var ids = {}, rows = [], made = [], kept = [], left = { isolation: 0, no_room: 0, off_site: 0, repeat: 0 };
   // A session row is one ordinary add (it reads the log itself). A per-dog tap reads the tail, not every column.
   var read = null, pool = null;
@@ -574,6 +688,9 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   return { status: 'saved', table: spec.key, file: spec.file, id: made[0].id, ids: made.map(function (r) { return r.id; }), saved: made.length, left_out: left, at: made[0].taken_at, who: who.who };
 }
 
+/** The optional columns a table may have after its own, in order: request_id first when it has one, then moreColumns. */
+function optionalCols_(spec) { return (spec.requestIdCol ? [spec.requestIdCol] : []).concat(spec.moreColumns || []); }
+
 /**
  * Read a table before an append. fastAppend tables (room temperatures, and the job log) do not read every column of
  * every row. The last SAVE_TAIL_ROWS rows are read in full. Every other row contributes only its id and its time,
@@ -601,8 +718,18 @@ function appendRead_(spec, req, nowMs) {
   // checked columns read for every row, as before.
   var target = fast ? store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, tailOnly ? [] : fastCols_(spec)) : store_read_(spec.file, true);
   if (tailOnly && target.tail && !target.complete && windowReachesTail_(spec, target, nowMs)) {
-    tailOnly = false;
-    target = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, fastCols_(spec));
+    // A BURST GROWS THE TAIL (1.5.73, overseer; live 11 Dec 00:39-00:40Z: a phone's kept lists, 226 check rows in six
+    // minutes, made every later list read the repeat columns of all 13,054 rows inside the lock, in_full_cols 9.6 s,
+    // lists of 10-15 s). The last rows are read again in bigger blocks (1,000, then 2,000, then 4,000) until the oldest
+    // timed row of the block is outside the repeat window. That block then holds every row the window can reach, the
+    // same rule as the last 200 rows above. A block whose times go backwards, or a burst past 4,000 rows, takes the
+    // whole-sheet path below, as before.
+    var grown = burstTail_(spec, nowMs);
+    if (grown) target = grown;
+    else {
+      tailOnly = false;
+      target = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, fastCols_(spec));
+    }
   }
   // idsPartial: not every old id was read, so the new id is the long kind (12 characters)
   return { target: target, tailOnly: tailOnly, fast: fast, tailWanted: tailWanted, file: spec.file, idsPartial: !!(tailOnly && target.tail && !target.complete) };
@@ -636,10 +763,45 @@ function lateSlot_(spec, fields, nowMs) {
   return isNaN(t) || t < nowMs - BLD.LIMITS.PERIOD_MAX_AGE_HOURS * 3600000 + 3600000;
 }
 
+var BURST_TAIL_ROWS_ = [1000, 2000, 4000];
+/** A BURST GROWS THE TAIL (see appendRead_): the smallest block whose oldest timed row is outside the repeat window and
+ *  whose times never go backwards, or the whole sheet when the block reaches its first row. null: take the whole-sheet
+ *  path (times out of order, no time to go by, or a burst past the largest block). */
+function burstTail_(spec, nowMs) {
+  var t0 = Date.now();
+  try {
+    for (var i = 0; i < BURST_TAIL_ROWS_.length; i++) {
+      var b = store_readTail_(spec.file, BURST_TAIL_ROWS_[i], []);
+      timing_('tail_grow_rows', BURST_TAIL_ROWS_[i]);
+      if (!b || !b.records) return null;
+      if (!burstInOrder_(spec, b.records)) return null;
+      if (b.complete || !b.tail) return b;   // the whole sheet, every row in full
+      if (!windowReachesTail_(spec, b, nowMs)) return b;
+    }
+    return null;
+  } catch (e) { return null; } finally { timing_('in_tail_grow', Date.now() - t0); }
+}
+/** The block's timed rows never go back in time (blank times are skipped, as the repeat check skips them). */
+function burstInOrder_(spec, recs) {
+  var last = -Infinity;
+  for (var i = 0; i < recs.length; i++) {
+    var t = Date.parse(recs[i][spec.dupTimeCol]);
+    if (isNaN(t)) continue;
+    if (t < last) return false;
+    last = t;
+  }
+  return true;
+}
 /** Could a row above the last rows be inside the repeat window? Rows are appended in taken_at order, so only if the
  *  FIRST of the last rows is itself inside it, or its time cannot be read (then the full check runs, as before). */
 function windowReachesTail_(spec, read, nowMs) {
-  var first = (read.records || [])[0], t = first ? Date.parse(first[spec.dupTimeCol]) : NaN;
+  // 4 Dec 2026 (live: every check_log save read the whole id and repeat columns, in_full_cols 10-12 s): 197 of the last
+  // 200 rows had a blank taken_at (an earlier backfill of whole-site taps), so the FIRST tail row never parsed and the
+  // window was taken to reach the tail. A blank time is never a repeat (newestDuplicate_ skips it), and every row above
+  // the tail that has a time was written before the tail's rows that have one. So the oldest tail row WITH a time
+  // decides; a tail with no time at all still reads everything, as before.
+  var recs = read.records || [], t = NaN;
+  for (var i = 0; i < recs.length && isNaN(t); i++) t = Date.parse(recs[i][spec.dupTimeCol]);
   return isNaN(t) || Math.abs(nowMs - t) < BLD.LIMITS.DUP_WINDOW_MIN * 60000;
 }
 
@@ -678,13 +840,13 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   // saved with, so a resend at any age is found and answered as saved (the request cache lasts 6 hours). Without the
   // column the table saves exactly as before.
   var cols = spec.columns;
-  if (spec.requestIdCol) {
-    // 1 Dec 2026 (medicines build): more optional columns may follow request_id (spec.moreColumns), the header stopping after any one
-    var more = [spec.requestIdCol].concat(spec.moreColumns || []);
-    for (var mc = more.length; mc >= 1; mc--) {
-      if (sameHeader_(target.header, spec.columns.concat(more.slice(0, mc)))) { cols = spec.columns.concat(more.slice(0, mc)); break; }
-    }
+  // 1 Dec 2026 (medicines build): more optional columns may follow request_id (spec.moreColumns), the header stopping after
+  // any one. 1.5.54: a table with moreColumns and no requestIdCol (med_course) gets the same rule (optionalCols_).
+  var more = optionalCols_(spec);
+  for (var mc = more.length; mc >= 1; mc--) {
+    if (sameHeader_(target.header, spec.columns.concat(more.slice(0, mc)))) { cols = spec.columns.concat(more.slice(0, mc)); break; }
   }
+  var hasReq = !!spec.requestIdCol && cols.indexOf(spec.requestIdCol) >= 0;
   if (!sameHeader_(target.header, cols)) {
     throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
@@ -702,12 +864,20 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
       throw err_('OWNER_ONLY_FIELD', 'Only ' + ownerName_() + ' can send ' + k.replace(/_/g, ' ') + '. Nothing was saved.', { fields: (function (o) { o[k] = 'Only the owner can set this.'; return o; }({})) });
     }
   });
+  // ownerOnlyValues (1.5.54, how_recorded 'import'): a value only an OWNER may send, so a staff save cannot mark rows as
+  // imported (an imported course's earlier slots are not shown as missed)
+  Object.keys(spec.ownerOnlyValues || {}).forEach(function (k) {
+    var f = req.fields && typeof req.fields === 'object' ? String(req.fields[k] == null ? '' : req.fields[k]).trim() : '';
+    if (who.role !== 'OWNER' && spec.ownerOnlyValues[k].indexOf(f) >= 0) {
+      throw err_('OWNER_ONLY_FIELD', 'Only ' + ownerName_() + ' can send ' + k.replace(/_/g, ' ') + ' ' + f + '. Nothing was saved.', { fields: (function (o) { o[k] = 'Only the owner can set this.'; return o; }({})) });
+    }
+  });
   var v = validateInput_(spec, req.fields, lookups, nowMs, late);
   var errors = v.errors;
   (spec.moreColumns || []).forEach(function (c) {
-    if (v.clean[c] && cols.indexOf(c) < 0 && !errors[c]) errors[c] = spec.file + ' has no ' + c + ' column yet, so this cannot be saved. ' + OwnerName_() + ' needs to add it to the file header.';
+    if (v.clean[c] && cols.indexOf(c) < 0 && !errors[c]) errors[c] = 'This list has no place for ' + fieldWords_(c) + ' yet, so this cannot be saved. ' + OwnerName_() + ' can add it: owner page, Features on/off, Add new fields.';
   });
-  var today = Utilities.formatDate(now, BLD.TZ, 'yyyy-MM-dd');
+  var today = todayLondon_(now);
   if (spec.key === 'check_log' && req.action === 'add') {
     var logTypeId = String((req.fields && req.fields.check_type_id) || '');
     var logKey = lookups.check_type_key && lookups.check_type_key[logTypeId];
@@ -756,12 +926,14 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
 
   var tDup = Date.now();
   var reqId = String(req.request_id || '');
-  if (req.action === 'add' && cols !== spec.columns && reqId) {
+  if (req.action === 'add' && hasReq && reqId) {
     var again = all.filter(function (r) { return r && r[spec.requestIdCol] === reqId; })[0];
     if (again) return { status: 'saved', table: spec.key, file: spec.file, id: again.id || '', at: '', who: who.who, repeat: true };
   }
   if (req.action === 'add') {
     var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
+    // a repeat of a setting already in force (dupRepeat): answered as saved, nothing written (4 Dec 2026)
+    if (dup && spec.dupRepeat) return { status: 'saved', table: spec.key, file: spec.file, id: dup.id || '', at: '', who: who.who, repeat: true };
     if (dup) {
       throw err_('DUPLICATE', 'This looks like the same entry as one already saved' + (dup.id ? ' (' + dup.id + ')' : '') +
         '. If that one is wrong, tell the owner.', { duplicate_of: dup.id || '' });
@@ -778,6 +950,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var row = buildRow_(spec, v.clean, {
     rowId: rowId, tenantId: tenant, nowIso: londonIso_(now), today: today, who: who.who, whoId: who.id || '', role: who.role, correctsId: correctsId
   });
+  if (spec.judgeRow) { var tJudge = Date.now(); spec.judgeRow(row, { tenant: tenant }); timing_('judge', Date.now() - tJudge); }
 
   if (!needPending) {
     // a form's answers go in first: if the check_log row then fails, the answers point at no record and are never
@@ -794,7 +967,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
       try { store_appendMany_(vSpec.file, vSpec.columns, vRows, form.read); }
       catch (e) { logWriteFailure_(e, vSpec, rowId, who.who, now); throw e; }
     }
-    if (cols !== spec.columns) row[spec.requestIdCol] = reqId;
+    if (hasReq) row[spec.requestIdCol] = reqId;
     var written = rowValues_(cols, row);
     // A list of plain adds is written once, after every item in the list has been checked. The rows accepted
     // earlier in this list are already in `extra`, so a second tap of the same dog is still a repeat.
@@ -817,7 +990,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     // 15 Nov 2026 (print job, Addendum 2): a new item's QR code in the same save, when the owner's qr.on_add rule says yes.
     // Only a first row: a correction row (corrects_id) is the same item and keeps its code.
     var qr = spec.qrKind && req.action === 'add' && !row.corrects_id ? qrOnAdd_(spec.qrKind, rowId, spec.qrSub ? String(row[spec.qrSub] || '') : '', who, now) : null;
-    var out = { status: 'saved', table: spec.key, file: spec.file, id: rowId, at: row.taken_at || row.confirmed_at || row.moved_in || '', who: who.who };  // who: the tick on the item says who did it (Lisa: every save shows a tick)
+    var out = { status: 'saved', table: spec.key, file: spec.file, id: rowId, at: row.taken_at || row.confirmed_at || row.moved_in || '', who: who.who };  // who: the tick on the item says who did it (the owner: every save shows a tick)
     if (form) out.answers = form.answers.length;
     if (qr) out.qr = qr.qr;
     if (ownerDirect) { out.corrects_id = correctsId; if (original) out.original = original; }
@@ -910,13 +1083,17 @@ function sinkPendingList_() {
 
 /** Apply waiting occupancy moves (not corrections, not occupancy_out) so queued room changes land without an approval step.
  *  Safe to call often: already-applied items are skipped; a row already in the table is marked applied. */
+// waiting: how many room moves the pass found waiting (0 lets doPost skip the pass for MOVES_NONE_S_), or null when it
+// could not look (saving off, the table off, the queue unreadable), so no skip mark is left. A move dated later (moved_in
+// in the future) is applied by the same pass, as before: there is no due time, so it never waits behind the mark.
+var MOVES_NONE_KEY_ = 'moves:none', MOVES_NONE_S_ = 900;
 function applyWaitingOccupancyMoves_() {
-  if (!saveEnabled_()) return { applied: 0 };
+  if (!saveEnabled_()) return { applied: 0, waiting: null };
   var spec = TABLES.occupancy;
-  if (!spec || !tableOn_(spec)) return { applied: 0 };
+  if (!spec || !tableOn_(spec)) return { applied: 0, waiting: null };
   var p;
-  try { p = loadPending_(); } catch (e) { return { applied: 0 }; }
-  if (!p || !p.records) return { applied: 0 };
+  try { p = loadPending_(); } catch (e) { return { applied: 0, waiting: null }; }
+  if (!p || !p.records) return { applied: 0, waiting: null };
   var st = pendingState_(p.records), n = 0, ids = [], k;
   for (k in st) if (Object.prototype.hasOwnProperty.call(st, k)) {
     var s = st[k];
@@ -934,7 +1111,7 @@ function applyWaitingOccupancyMoves_() {
     try { sinkDecide_(id, 'approve', '', 'script:apply-direct-occupancy'); n++; }
     catch (e) { Logger.log('applyWaitingOccupancyMoves_ skipped ' + id + ': ' + (e.userMessage || e.message || e)); }
   });
-  return { applied: n };
+  return { applied: n, waiting: ids.length };
 }
 
 /** Approve or reject one queued item. Approval writes the row to the real table. */
@@ -1076,7 +1253,7 @@ function ownerEditSpec_(tableKey) {
   if (!ownerEditEnabled_()) throw err_('EDIT_OFF', 'Editing an entry in place is switched off.');
   var spec = specFor_(String(tableKey || ''));
   // only the lists the owner edit is built for: never the approvals queue, the daily check log or anything else
-  if (!spec || spec.file === BLD.PENDING_FILE || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (!spec || spec.file === BLD.PENDING_FILE || appendOnly_(spec.file) || spec.ownerEditable !== true) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   return spec;
 }
 

@@ -10,6 +10,8 @@ const SUBJECT = csv('id,tenant_id,name,sex,dob,kind,neuter_status', [
   'sub-f3,t,Dog C,Female,2021-01-01,Breeding Female,entire']);
 const STATUS = csv('id,tenant_id,subject_id,state', ['s1,t,sub-f1,Active', 's2,t,sub-f2,Active', 's3,t,sub-f3,Active']);
 const RULES = csv('id,tenant_id,rule_key,value,effective_from,source', ['r1,t,link_kind.bff,BFFs,2020-01-01,Pretend', 'r2,t,link_kind.not_with,Fren.,2020-01-01,Pretend']);
+// all three on site (4 Dec 2026: the chooser offers only dogs on site today)
+const STAYS = csv('subject_id,area_id,classification,off_site_kind,moved_in,moved_out', ['sub-f1,area-1,Resident,,2020-01-01,', 'sub-f2,area-1,Resident,,2020-01-01,', 'sub-f3,area-2,Resident,,2020-01-01,']);
 const LINKS = csv('id,tenant_id,subject_id,other_subject_id,kind,from_date,to_date,source,note,set_at,set_by', ['slk-1,t,sub-f2,sub-f1,bff,2026-01-01,,Pretend,,,']);
 
 test('the dog card shows BFFs and frienemies even when empty; Add saves one link for the pair and End ends it @regression @live', async ({ page, guard }) => {
@@ -18,6 +20,7 @@ test('the dog card shows BFFs and frienemies even when empty; Add saves one link
   put(w, 'BLD-subject_status.csv', STATUS);
   put(w, 'BLD-breeding_rule.csv', RULES);
   put(w, 'BLD-subject_link.csv', LINKS);
+  put(w, 'BLD-occupancy.csv', STAYS);
   await HUBS.cdhub.open(page, guard);
   const bodies = [];
   await page.route(SINK, async (route) => {

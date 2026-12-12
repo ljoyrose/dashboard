@@ -14,6 +14,7 @@
    Chips (the owner 15 Nov 2026): every section shows all its views as chips at the top, with counts. They replace the
    "Next: X" buttons at the foot of the page, so any view is one tap away at any number of records.
    No nav rows: the app's starting layout (STARTER), reported as not set so Settings can say so. */
+var BB_NAME = 'Breed 7';   /* the scores product's name on screen, one place (hub-view.js reads it) */
 (function (root) {
   'use strict';
   /* Every view, by route. Temps opens the temperature history page. */
@@ -25,7 +26,7 @@
     compliance: { label: 'Compliance', icon: 's-check' },
     yearly: { label: 'Yearly print', icon: 's-check' },
     items: { label: 'Items', icon: 't-box' },
-    breed: { label: 'Breed Better', icon: 's-check' },
+    breed: { label: BB_NAME, icon: 's-check' },
     dogs: { label: 'Dogs', icon: 't-paw' },
     litters: { label: 'Litters', icon: 't-paw' },
     areas: { label: 'Areas', icon: 't-room' },
@@ -35,18 +36,19 @@
     staff: { label: 'Staff', icon: 't-user' },
     enquiries: { label: 'Enquiries', icon: 't-world' },
     admin: { label: 'Settings', icon: 't-box' },
+    imports: { label: 'Import & export', icon: 't-box' },   /* the owner's: templates and imports (import-ui.js) */
     qrprint: { label: 'Print QR cards', icon: 't-print', href: printCardsHref }
   };
   /* Main, then the sections in colour order, then Settings. go = the view the tab opens. */
   var SECTIONS = [
     { id: 'main', label: 'Main', slot: '1', icon: 't-main', go: 'map', views: ['map', 'today', 'work', 'decide'] },
-    { id: 'compliance', label: 'Compliance', slot: '2', icon: 's-check', go: 'compliance', views: ['compliance', 'items', 'breed', 'yearly'] },   /* Breed Better: a welfare and standards scheme, its own brick. Yearly print: one A4 page per month for every record */
+    { id: 'compliance', label: 'Compliance', slot: '2', icon: 's-check', go: 'compliance', views: ['compliance', 'items', 'breed', 'yearly'] },   /* BB: a welfare and standards scheme, its own brick. Yearly print: one A4 page per month for every record */
     { id: 'money', label: 'Money', slot: '3', icon: 't-money', go: 'money', views: [] },
     { id: 'ops', label: 'Records', slot: '4', icon: 't-box', go: 'dogs', views: ['dogs', 'litters', 'areas', 'round', 'sops', 'temps'] },
     { id: 'people', label: 'People', slot: '5', icon: 't-user', go: 'staff', views: ['staff'] },
     { id: 'sales', label: 'Sales', slot: '6', icon: 't-bag', go: 'enquiries', views: ['enquiries'] },
     { id: 'ideas', label: 'Ideas', slot: '7', icon: 't-line', go: 'ideas', views: [] },
-    { id: 'settings', label: 'Settings', slot: '8', icon: 't-box', go: 'admin', views: ['admin', 'qrprint'] }
+    { id: 'settings', label: 'Settings', slot: '8', icon: 't-box', go: 'admin', views: ['admin', 'imports', 'qrprint'] }
   ];
   /* The starting layout for a new app (the owner 14 Nov): Main · Compliance · Records · People · More. Proposed default, not a rule. */
   var STARTER = { on: { compliance: 1, ops: 1, people: 1, sales: 1 }, tabs: ['compliance', 'ops', 'people'] };
@@ -147,7 +149,7 @@
       return '<a href="' + esc(u + '?page=approve&section=inspect') + '" target="_blank" rel="noopener" data-inspect-links>' + icon + '<span class="htl">Inspector links</span></a>';
     }
     if (saveAddress()) {
-      return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> Owner page link not set up yet. <a class="cb" href="' + (opts.links === 'href' ? './index.html#/admin' : '#/admin') + '">Add it in Settings</a></div>';
+      return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> Owner page link not set up yet. <a class="cb" href="' + (opts.links === 'href' ? './index.html#/admin/owner-url' : '#/admin/owner-url') + '">Add it in Settings</a></div>';
     }
     var setup = '<a class="cb" href="' + (opts.links === 'href' ? './index.html#/round' : '#/round') + '">Set it up</a>';
     return '<div class="mut" data-inspect-links>' + icon + '<span class="htl">Inspector links</span> No save address in this browser. ' + setup + '</div>';
@@ -168,7 +170,7 @@
   function html(opts) {
     opts = opts || {};
     var DK = root.DashKit;
-    var has = opts.has || function (id) { return id !== 'breed' && id !== 'admin' && id !== 'qrprint'; };   /* pages without the rows (temperature history); Print QR cards are the owner's, like Settings */
+    var has = opts.has || function (id) { return !/^(breed|admin|qrprint|imports)$/.test(id); };   /* pages without the rows (temperature history); Print QR cards are the owner's, like Settings */
     var lay = opts.layout || layout({ has: has });
     var cur = opts.current ? sectionOf(opts.current) : null;
     var bar = [section('main')].concat(lay.tabs.map(section)), onBar = {};

@@ -60,7 +60,7 @@ test('photo approval @regression @live: Matches photo, then Show to inspector, t
   expect(sent[2]).toMatchObject({ action: 'link_end', fields: { id: 'lnk-new-2' } });
 });
 
-test('Amend reading from the photo: a correction row, then the photo joins the new reading as matching it', async ({ page, guard }) => {
+test('Amend reading from the photo: a correction row, then the photo joins the new reading as matching it @live', async ({ page, guard }) => {
   const { sent, box } = await setUp(page, guard);
   const one = box.locator('[data-pr-item="rdg-1|fil-1"]');
   await one.getByRole('button', { name: 'Amend reading' }).click();
@@ -75,7 +75,7 @@ test('Amend reading from the photo: a correction row, then the photo joins the n
 
 test('not set up: no gate rule rows, so no buttons and a set-up note; nothing is sent', async ({ page, guard }) => {
   const { sent, box } = await setUp(page, guard, { noRules: true });
-  await expect(box.locator('#prSetup')).toContainText('two photo settings');
+  await expect(box.locator('#prSetup')).toContainText('Photo checks are off');   // 4 Dec 2026: plain words, a link to Settings
   await expect(box.locator('#prSetup')).not.toContainText('link_kind');   // plain words only, never an internal key
   await expect(box.locator('[data-pr-item] button')).toHaveCount(0);
   expect(sent).toHaveLength(0);

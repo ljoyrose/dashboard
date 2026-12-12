@@ -18,6 +18,7 @@ const allSpecText = () => specFiles().map(read).join('\n');
 // Slowest shard's last measured run, in minutes. Update it when a shard gets slower: the shard timeout must stay at least 2x.
 // 27 Nov 2026, PR #856 (two lanes, 8 shards): crawl 1/4 13.7, rest 2/4 11.6, the rest 3.7-7.7.
 const SLOWEST_SHARD_MIN = 13.7;
+const DRILL_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID'];   // drill-script.yml: never the deployment or status address
 const GAS_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID', 'GAS_DEPLOYMENT_ID', 'GAS_STATUS_URL', 'GAS_OWNER_DEPLOYMENT_ID'];   // the last is optional
 const SAME_SUITE = /npx playwright test \$\{\{ matrix\.projects \}\} --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.of \}\}/;
 const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
@@ -139,6 +140,38 @@ test.describe('Alarm wiring @ci-guard', () => {
     execFileSync('bash', ['-n', path.join(REPO, 'tools/ci-local/browser-deps.sh')]);
   });
 
+  // 8 Dec 2026: a slow apt mirror (30 s per package) spent 13-15 minutes on optional fonts and cut off three live checks.
+  // apt now has a time limit in deps mode; after that the cached browser's libraries decide: all present carries on,
+  // any missing fails loudly. Proved here with a pretend npx that hangs and a pretend ldd.
+  test('a slow apt mirror cannot hang the browser library step, and a really missing library still fails it @regression', () => {
+    const { spawnSync } = require('child_process');
+    const os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deps-'));
+    const bin = path.join(tmp, 'bin'), cache = path.join(tmp, 'cache', 'chromium-1', 'chrome-linux');
+    fs.mkdirSync(bin); fs.mkdirSync(cache, { recursive: true });
+    fs.writeFileSync(path.join(cache, 'chrome'), '', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'npx'), '#!/bin/bash\nsleep 30\n', { mode: 0o755 });
+    const run = (lddOut, browsers) => {
+      fs.writeFileSync(path.join(bin, 'ldd'), `#!/bin/bash\necho "${lddOut}"\n`, { mode: 0o755 });
+      const started = Date.now();
+      const r = spawnSync('bash', [path.join(REPO, 'tools/ci-local/browser-deps.sh'), 'deps'], {
+        encoding: 'utf8', timeout: 20000,
+        env: { ...process.env, PATH: bin + ':' + process.env.PATH, DEPS_LIMIT: '1', PLAYWRIGHT_BROWSERS_PATH: browsers },
+      });
+      return { code: r.status, out: r.stdout + r.stderr, secs: (Date.now() - started) / 1000 };
+    };
+    const ok = run('libnss3.so => /usr/lib/libnss3.so', path.join(tmp, 'cache'));
+    expect(ok.code, ok.out).toBe(0);
+    expect(ok.out).toContain('ran out of time');
+    expect(ok.secs, 'no second try after a timeout').toBeLessThan(15);
+    const missing = run('libasound.so.2 => not found', path.join(tmp, 'cache'));
+    expect(missing.code, missing.out).toBe(1);
+    expect(missing.out).toContain('libasound.so.2 => not found');
+    const none = run('', path.join(tmp, 'nothing-here'));
+    expect(none.code, none.out).toBe(1);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
   // 27 Nov 2026: broken "keep both sides" merges (#835, #817, #819) only showed after ~30 minutes of browser shards.
   test('a fast syntax check runs on every pull request: parse every script file and inline script, and load every spec', () => {
     const wf = read('.github/workflows/lint.yml');
@@ -165,7 +198,9 @@ test.describe('Alarm wiring @ci-guard', () => {
     fs.readdirSync(path.join(REPO, '.github', 'workflows')).forEach((f) => {
       // One exception: the privacy guard reads its denylist from the PRIVACY_DENYLIST secret (it can never live in this public repo).
       // Second: the save-script publish uses exactly its GAS_ secrets (six, plus the optional owner page one), and nothing else.
-      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
+      // Third (4 Dec 2026): the save-drill test copy uses only the Google sign-in and the live id (to refuse it), never the
+      // live deployment or status address.
+      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1])) && !(f === 'drill-script.yml' && DRILL_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
     });
     expect(secrets).toEqual([]);
   });
@@ -200,6 +235,15 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
 
   // 27 Nov 2026: one job ran about 53 of its 60 minutes (#814 was cut off at 60), so the suite runs in shards.
   // Every shard runs the whole mocked+phone command with its own --shard=i/N; one job merges and carries the required name.
+  // 4 Dec 2026: uncapped PR test runs held the account's runners, and the publish gate on main waited up to 49 min to start.
+  test('a pull request test run holds at most 4 runners, while the publish gate on main runs all 8 shards at once @regression', () => {
+    const tests = read('.github/workflows/tests.yml');
+    const shardJob = tests.slice(tests.indexOf('\n  shards:'), tests.indexOf('    steps:', tests.indexOf('\n  shards:')));
+    expect(shardJob).toContain("max-parallel: ${{ github.event_name == 'pull_request' && 4 || 8 }}");
+    const gate = pages().slice(pages().indexOf('\n  gate-shards:'), pages().indexOf('    steps:', pages().indexOf('\n  gate-shards:')));
+    expect(gate).not.toMatch(/max-parallel/);
+  });
+
   test('the suite runs in at least 3 shards (a crawl lane and a rest lane), each with at least 2x its share of time, merged into the one required check', () => {
     const tests = read('.github/workflows/tests.yml');
     // Matrix rows: { lane: rest|crawl, shard: i, of: N, projects: '...' }. Each lane must list shards 1..N with none missing
@@ -398,6 +442,18 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(wf).toMatch(/browser-deps\.sh deps/);
     expect(wf).toMatch(/continue-on-error: true\n {8}run: bash tools\/ci-local\/browser-deps\.sh deps/);
     expect(wf).not.toMatch(/summary\.js smoke-results\.json &&/);
+  });
+
+  // 8 Dec 2026: the 15-minute job limit cancelled three live checks in a row; a slow apt mirror spent 13-15 minutes on
+  // optional fonts before any test ran. The library step has its own short limit and the job has room for both checks.
+  test('a slow apt mirror cannot use up the live check after deploy before its tests run @regression', () => {
+    const wf = read('.github/workflows/live-after-deploy.yml');
+    const job = Number(/\n  live:\n[\s\S]*?\n    timeout-minutes:\s*(\d+)\n/.exec(wf)[1]);
+    const step = /\n      - name: Install the browser's system libraries[^\n]*\n[\s\S]*?\n {8}timeout-minutes:\s*(\d+)\n {8}continue-on-error: true\n {8}run: bash tools\/ci-local\/browser-deps\.sh deps/.exec(wf);
+    expect(step, 'the library step has its own time limit').not.toBeNull();
+    expect(Number(step[1])).toBeLessThanOrEqual(5);
+    expect(job).toBeGreaterThanOrEqual(30);
+    expect(job - Number(step[1])).toBeGreaterThanOrEqual(20);
   });
 
   // 29 Nov 2026: a run triggered by a cancelled publish skips its job but still joined the one shared group, and its

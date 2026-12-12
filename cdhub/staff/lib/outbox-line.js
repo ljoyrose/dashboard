@@ -5,8 +5,7 @@
  *     opts.above = a fixed bottom bar (the tabs): the line sits just above it; opts.room = the element whose bottom
  *     padding makes room to scroll past the line (CSS reads --outbox-room). --bottom-cover on the page root says how much of
  *     the screen bottom the tabs and the line cover, for sticky bottom actions.
- * The line lies over the page, fixed above the bottom tabs (1 Dec 2026): put in the page, it pushed everything below it down
- * while a save was on its way, and browsers without scroll anchoring (Safari) made the page jump on every save.
+ * The line lies over the page, fixed above the tabs (1 Dec 2026): in the page, it pushed the page down on each save.
  * Fewest words (staff screens). The phone also sends by itself every minute; "Send now" tries at once.
  * An entry held over 5 hours is not sent by itself: the person checks the records, then sends or removes it.
  */
@@ -21,7 +20,7 @@
   function el(doc, tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(doc, text, quiet, fn) { var b = el(doc, 'button', quiet ? 'btn quiet' : 'btn', text); b.type = 'button'; b.onclick = fn; return b; }
   function what(f, table) {
-    var w = (f && (f.area_id || f.check_type_id || f.subject_id)) || table || 'entry';
+    var w = (f && (f.area_id || f.check_type_id || f.subject_id)) || (table === 'breeding_rule' ? 'setting' : table) || 'entry';
     return String(w).replace(/^(area|cty|sub)-/, '');
   }
   function hhmm(at) { return String(at || '').slice(11, 16); }
@@ -51,10 +50,14 @@
     function draw() {
       var items = save.outbox.items(), rf = save.outbox.refused();
       var fresh = items.filter(function (x) { return !x.old; }), old = items.filter(function (x) { return x.old; });
-      box.textContent = ''; box.hidden = !items.length && !rf.length;
+      var asideN = save.outbox.aside ? save.outbox.aside().length : 0;
+      box.textContent = ''; box.hidden = !items.length && !rf.length && !asideN;
       if (fresh.length) {
         var signIn = !!(save.outbox.needsSignIn && save.outbox.needsSignIn());   // 22 Nov 2026: the sign-in has ended
-        var p1 = el(doc, 'p', '', fresh.length + (signIn ? ' waiting: sign in again to send. ' : ' waiting to send. ') + 'Kept on this phone: do not type again.');
+        var stopped = !!(save.outbox.stopped && save.outbox.stopped());   // 3 Dec 2026: busy 3 times, so it stopped trying
+        var p1 = el(doc, 'p', '', fresh.length + (stopped ? ' held: the records were busy 3 times, so sending stopped. Press Send now when ready. '
+          : signIn ? ' waiting: sign in again to send. ' : ' waiting to send. ') + 'Kept on this phone: do not type again.');
+        if (stopped) p1.setAttribute('data-outbox-busy-stop', '');
         p1.setAttribute('data-outbox-waiting', String(fresh.length));
         if (signIn) p1.setAttribute('data-outbox-sign-in', '');
         var go = btn(doc, busy ? 'Sending...' : 'Send now', false, function () {
@@ -77,6 +80,14 @@
         var ok = btn(doc, 'OK', true, function () { save.outbox.dismissRefused(x.id); });
         var r2 = el(doc, 'div', 'row'); r2.appendChild(p2); r2.appendChild(ok); box.appendChild(r2);
       });
+      var aside = asideN;
+      if (aside) {
+        var p3 = el(doc, 'p', '', aside + ' removed: kept aside on this phone, not sent.');
+        p3.setAttribute('data-outbox-aside', String(aside));
+        var undo = btn(doc, 'Undo', true, function () { save.outbox.undoAside(); });
+        undo.setAttribute('data-outbox-undo', '');
+        var r3 = el(doc, 'div', 'row'); r3.appendChild(p3); r3.appendChild(undo); box.appendChild(r3);
+      }
       place();
     }
     save.outbox.onChange(draw); draw();

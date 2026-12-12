@@ -1,0 +1,1 @@
+| 3 Dec 2026 | A whole-site exercise or fresh food tap left each dog card saying Exercise, Feeding and Enrichment were not done or late | "one site exercise tap: a present dog shows Exercise ✓ today and Enrichment up to date" (tests/mocked/cdhub-dog-card-site-cover.spec.js) |

@@ -85,7 +85,9 @@ test('faster saves: a room the owner adds is accepted on the very next save (the
   assert.equal(r.ok, true, JSON.stringify(r));
 });
 
-test('faster saves: a remembered list is never used past 2 minutes, and a big list is not remembered', () => {
+// 4 Dec 2026 (overseer yes): kept 6 hours like the warm-up (was 2 minutes); a copy is still used only while the file's
+// change time matches, and any write of the script clears it.
+test('faster saves: a remembered list is kept 6 hours under its change time, and a big list is not remembered', () => {
   const env = standardEnv();
   const puts = [];
   const real = env.ctx.CacheService.getScriptCache;
@@ -93,7 +95,7 @@ test('faster saves: a remembered list is never used past 2 minutes, and a big li
   env.ctx.store_readSmall_('BLD-area.csv');
   const small = puts.filter((p) => p[0].indexOf('small:') === 0);
   assert.equal(small.length, 1);
-  assert.ok(small[0][1] <= 120);
+  assert.equal(small[0][1], 21600);
   const a = env.file('BLD-area.csv')[0];
   for (let i = 0; i < 2000; i++) a.content += `area-x${i},${fx.TENANT},X${i},X - a long grouping name for size,1,8,u-m2,yes,a note to make the row longer\r\n`;
   puts.length = 0;
@@ -284,4 +286,45 @@ test('save warm-up also finds the files saves write to: the first save after it 
   assert.equal(save(env, req(env, { fields: { area_id: 'area-t1', min_c: '11.0', max_c: '14.2' } })).ok, true);
   ['BLD-area_reading.csv', env.ctx.BLD.PENDING_FILE].forEach((t) => assert.ok(!searched.includes(t), t + ' was searched for: ' + JSON.stringify(searched)));
   assert.ok(!/@|tenant|BLD-/.test(JSON.stringify(JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastWarm)), 'counts only');
+});
+
+// SLOWEST SAVE IN 6 HOURS (1.5.74, overseer; 11 Dec: a round's cold first save dropped out of the last ten before it was
+// read). ?status=1 keeps the slowest save of the last 6 hours beside the last ten: timing keys and numbers only.
+test('?status=1 shows the slowest save of the last 6 hours, numbers only @regression', () => {
+  const { standardEnv: se, req: rq } = require('./harness');
+  const env = se({ props: { TABLE_ON_area: 'true' } });
+  JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(rq(env, { fields: { area_id: 'area-t1', min_c: '11', max_c: '14' } })) } }).getContent());
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.ok(st.slowestSave && typeof st.slowestSave.total === 'number', JSON.stringify(st.slowestSave));
+  assert.equal(typeof st.slowestSave.age_min, 'number');
+  assert.equal(st.slowestSave.ms_at, undefined, 'the stored clock stays inside');
+  for (const [k, v] of Object.entries(st.slowestSave)) {
+    assert.ok(typeof v === 'number' || k === 'table' || k === 'at' || k === 'action', k + ' must be a number');
+  }
+  assert.ok(!/area-t1|@/.test(JSON.stringify(st.slowestSave)), 'no ids or names');
+});
+
+test('the slowest save is kept over quicker ones, replaced by a slower one, and dropped after 6 hours @regression', () => {
+  const { standardEnv: se } = require('./harness');
+  const env = se({});
+  const now = () => env.ctx.Date.now();
+  const c = env.ctx.CacheService.getScriptCache();
+  const keep = (total, agoMs) => c.put('save:slowest', JSON.stringify({ table: 'area_reading', total, ms_at: now() - agoMs }), 21600);
+  const save = (ms) => { env.ctx.SAVE_TIMING_ = { table: 'check_log', work: 10 }; env.ctx.lastTiming_(now() - ms); };
+  const slowest = () => JSON.parse(c.get('save:slowest'));
+  keep(9000, 60000);
+  save(2000);
+  assert.equal(slowest().total, 9000, 'a quicker save leaves the slow one');
+  save(12000);
+  assert.equal(slowest().total, 12000, 'a slower save replaces it');
+  keep(30000, 7 * 3600000);
+  assert.equal(env.ctx.slowestSave_(), null, 'older than 6 hours is not shown');
+  save(1000);
+  assert.equal(slowest().total, 1000, 'and the next save takes its place');
+  // the last ten are as before: newest first, at most ten, the same entries
+  for (let i = 0; i < 12; i++) save(100 + i);
+  const list = JSON.parse(c.get('save:timings'));
+  assert.equal(list.length, 10);
+  assert.equal(list[0].total, 111);
+  assert.equal(list[0].ms_at, undefined);
 });

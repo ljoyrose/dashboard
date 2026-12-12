@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Buttons side by side with no gap (Grouped / One by one, the staff This phone buttons) were not caught | "usability guard: buttons touching side by side are found; 8px apart or one joined control is fine @regression" (tests/mocked/usability-guard-touch.spec.js) |

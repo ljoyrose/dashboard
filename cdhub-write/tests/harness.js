@@ -13,7 +13,7 @@ const fx = require('./fixtures');
 // Works in the repo layout (cdhub-write/apps-script) and in the zip layout (code/apps-script).
 const CODE = fs.existsSync(path.join(__dirname, '..', 'code')) ? path.join(__dirname, '..', 'code') : path.join(__dirname, '..');
 const GS_DIR = path.join(CODE, 'apps-script');
-const ORDER = ['Config', 'Csv', 'Specs', 'Validate', 'Auth', 'Store', 'Photo', 'Dogcard', 'Files', 'Links', 'QrTag', 'Edit', 'Scores', 'Sink', 'Read', 'Inspect', 'Codes', 'Visit', 'Delegate', 'Web', 'Admin'];
+const ORDER = ['Config', 'Csv', 'Specs', 'Validate', 'Auth', 'Store', 'Photo', 'Dogcard', 'Files', 'Links', 'QrTag', 'Edit', 'Scores', 'Sink', 'Read', 'Inspect', 'Codes', 'Visit', 'Delegate', 'Web', 'Admin', 'Switches'];
 
 // 2026-10-15 22:30:00 UTC = 23:30 BST (London is +01:00 until 25 Oct 2026)
 const DEFAULT_NOW = Date.UTC(2026, 9, 15, 22, 30, 0);
@@ -35,7 +35,7 @@ function makeEnv(opts = {}) {
     nowMs: opts.nowMs || DEFAULT_NOW,
     props: Object.assign({}, opts.props || {}),
     fetches: [], google: opts.google || null, ranges: [],
-    cache: {},
+    cache: {}, cacheCalls: { get: 0, put: 0, remove: 0, getAll: 0, putAll: 0 },
     email: opts.email || '',
     drive: [],          // [{id,title,content}]
     writes: [],         // every setContent: {title, old, next}
@@ -74,12 +74,18 @@ function makeEnv(opts = {}) {
     const cell = (rr, cc) => (f.sheet[rr - 1] || [])[cc - 1];
     return {
     getLastRow: () => lastRow(f), getLastColumn: () => lastCol(f), getMaxRows: () => Math.max(f.maxRows, f.sheet.length),
+    // f.maxCols (opt-in, 9 Dec 2026): a grid exactly that wide, as Sheets has; a range past it throws until columns are inserted
+    getMaxColumns: () => (f.maxCols != null ? f.maxCols : Math.max(26, lastCol(f))),
+    insertColumnsAfter: (after, n) => { if (f.maxCols != null) f.maxCols += n; },
     getFilter: () => (f.filter ? { pretend: 'filter' } : null),
     insertRowsAfter: (after, n) => { f.maxRows = Math.max(f.maxRows, after + n); },
     deleteRow: (n) => { if (env.breakDeleteRow) return; f.sheet.splice(n - 1, 1); },   // breakDeleteRow: the delete does nothing (for the verify test)
     insertRowBefore: (n) => { f.sheet.splice(n - 1, 0, []); },
     setName: (n) => { f.tabName = n; },
-    getRange: (r, c, nr, nc) => { env.ranges.push([f.title, r, c, nr || 1, nc || 1]); const grid = (fn) => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(fn(i, j)); out.push(row); } return out; }; return {
+    getRange: (r, c, nr, nc) => { env.ranges.push([f.title, r, c, nr || 1, nc || 1]);
+      if (f.maxCols != null && c + (nc || 1) - 1 > f.maxCols) throw new Error('Those coordinates are outside the dimensions of the sheet.');
+      // 1.5.67: rows past the sheet's size are refused too, as Sheets does (the save grows the sheet first)
+      if (f.sheet && r + (nr || 1) - 1 > Math.max(f.maxRows || 0, f.sheet.length)) throw new Error('Those coordinates are outside the dimensions of the sheet.'); const grid = (fn) => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(fn(i, j)); out.push(row); } return out; }; return {
       // cells may hold text, real numbers or real dates (as Sheets does); shown the way the cell's number format says
       getDisplayValues: () => grid((i, j) => shown(cell(r + i, c + j), f.cfmt[(r + i) + ':' + (c + j)])),
       getValues: () => grid((i, j) => { const v = cell(r + i, c + j); return v === undefined ? '' : v; }),
@@ -106,7 +112,8 @@ function makeEnv(opts = {}) {
   const wrap = (f) => ({
     getName: () => f.title, getId: () => f.id,
     // Drive's "last changed" time: any change to the file's text or cells gives a different time
-    getLastUpdated: () => new Date(parseInt(crypto.createHash('sha256').update(JSON.stringify([f.content, f.sheet, f.title])).digest('hex').slice(0, 10), 16)),
+    // f.frozenAt (1.5.69, TEST 10 Dec 2026): Drive kept the change time of an earlier write after a later one (coalesced)
+    getLastUpdated: () => (f.frozenAt ? new Date(f.frozenAt) : new Date(parseInt(crypto.createHash('sha256').update(JSON.stringify([f.content, f.sheet, f.title])).digest('hex').slice(0, 10), 16))),
     getMimeType: () => (f.sheet ? SHEET_MIME : 'text/csv'),
     moveTo(dest) { f.parent = 'folder'; return this; },
     getSize: () => Buffer.byteLength(f.content, 'utf8'),
@@ -147,12 +154,17 @@ function makeEnv(opts = {}) {
     Logger: { log: (m) => env.logs.push(String(m)) },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: (k) => (k in env.props ? env.props[k] : null),
+      getProperties: () => Object.assign({}, env.props),
       setProperty: (k, v) => { env.props[k] = String(v); }
     }) },
     CacheService: { getScriptCache: () => ({
-      get: (k) => (k in env.cache ? env.cache[k] : null),
-      put: (k, v) => { env.cache[k] = String(v); },
-      remove: (k) => { delete env.cache[k]; }
+      get: (k) => { env.cacheCalls.get++; return k in env.cache ? env.cache[k] : null; },
+      put: (k, v) => { env.cacheCalls.put++; env.cache[k] = String(v); },
+      remove: (k) => { env.cacheCalls.remove++; delete env.cache[k]; },
+      // 4 Dec 2026: one round trip for many keys, as Apps Script's CacheService.getAll / putAll
+      getAll: (keys) => { env.cacheCalls.getAll++; const o = {}; keys.forEach((k) => { if (k in env.cache) o[k] = env.cache[k]; }); return o; },
+      putAll: (o) => { env.cacheCalls.putAll++; Object.keys(o).forEach((k) => { env.cache[k] = String(o[k]); }); },
+      removeAll: (keys) => { env.cacheCalls.removeAll = (env.cacheCalls.removeAll || 0) + 1; keys.forEach((k) => { delete env.cache[k]; }); }
     }) },
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
@@ -205,11 +217,21 @@ function makeEnv(opts = {}) {
         }
         throw new Error('no folder');
       },
-      getFileById: (id) => { const f = env.drive.find((x) => x.id === id); if (!f) throw new Error('no file'); return wrap(f); }
+      getFileById: (id) => { env.fileFetches = (env.fileFetches || 0) + 1; const f = env.drive.find((x) => x.id === id); if (!f) throw new Error('no file'); return wrap(f); },
+      // 4 Dec 2026: Drive's search, for the files named by title in the BLD folder (one call, files with their details)
+      searchFiles: (q) => {
+        (env.driveSearches = env.driveSearches || []).push(q);
+        if (env.breakSearch) throw new Error('search failed');
+        // a title as Drive's query language writes it: backslash and apostrophe escaped with a backslash
+        const titles = Array.from(String(q).matchAll(/title = '((?:[^'\\]|\\.)*)'/g)).map((m) => m[1].replace(/\\(.)/g, '$1'));
+        const m = env.drive.filter((f) => titles.includes(f.title) && !f.trashed).map(wrap); let i = 0;
+        return { hasNext: () => i < m.length, next: () => m[i++] };
+      }
     },
     SpreadsheetApp: {
       flush() {},
-      openById: (id) => { const f = env.drive.find((x) => x.id === id && x.sheet); if (!f) throw new Error('no sheet'); return { getSheets: () => [tabOf(f)], getId: () => f.id }; },
+      // f.extraTabs (opt-in): more tabs after the first, e.g. a removed-rows tab; the save system uses the first tab only
+      openById: (id) => { const f = env.drive.find((x) => x.id === id && x.sheet); if (!f) throw new Error('no sheet'); return { getSheets: () => [tabOf(f)].concat((f.extraTabs || []).map(tabOf)), getId: () => f.id }; },
       create: (title, rows, cols) => { env.created.push(title); const f = addSheet(title, []); f.maxRows = rows; return { getSheets: () => [tabOf(f)], getId: () => f.id }; }
     },
     ContentService: {

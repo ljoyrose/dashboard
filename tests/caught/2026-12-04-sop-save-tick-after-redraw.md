@@ -1,0 +1,1 @@
+| 4 Dec 2026 | A Done on an SOP card said Saving and then nothing: the card was drawn again and the good result was never put beside the new button | "SOP dog list: Select all and Clear, a count" (tests/mocked/cdhub-sop-list.spec.js) |

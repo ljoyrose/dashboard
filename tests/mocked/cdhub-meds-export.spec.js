@@ -60,7 +60,7 @@ test('the dog card Export opens the panel for that dog; the register Export is f
   await open(page, guard);
   const p = await fromDogCard(page);
   await expect(p.locator('input[name="mxp-who"][value="dog"]')).toBeChecked();
-  await expect(p.locator('.mxp-opt', { hasText: 'This dog (Dog A)' })).toBeVisible();
+  await expect(p.locator('.mxp-opt', { hasText: 'This animal (Dog A)' })).toBeVisible();
   await expect(p.locator('[data-k="mxp-sum"]')).toContainText('Dog A,');
   await expect(p.locator('[data-k="mxp-sum"]')).toContainText('2 doses, 1 removed');
   // the quick ranges: the dates follow, and "last 3 months" names its first day
@@ -88,7 +88,7 @@ test('the dog card Export opens the panel for that dog; the register Export is f
   await page.locator('#compMeds [data-med-export]').click();
   const q = page.locator('.mxp[data-k="meds-export"]');
   await expect(q.locator('input[name="mxp-who"][value="all"]')).toBeChecked();
-  await expect(q.locator('[data-k="mxp-sum"]')).toContainText('All dogs,');
+  await expect(q.locator('[data-k="mxp-sum"]')).toContainText('All animals,');   // no species on these records: the neutral word
   await expect(q.locator('[data-k="mxp-sum"]')).toContainText('3 doses');
 });
 
@@ -154,4 +154,19 @@ test('the PDF report prints a removed dose as REMOVED, struck through, never as 
   await expect(pop.locator('.foot')).toContainText('Nothing on this record has been deleted');
   await expect.poll(() => pop.evaluate(() => window.__printed || 0)).toBeGreaterThan(0);
   expect(await pop.evaluate(() => parseFloat(getComputedStyle(document.querySelector('td')).fontSize))).toBeGreaterThanOrEqual(16);   // 12pt
+});
+
+test('Medicines export and import name the animals in the species words: a cat site says Cats and a cat @live', async ({ page, guard }) => {
+  world(guard.world);
+  put(guard.world, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status,species', ['sub-a,t,Dog A,Female,2021-01-01,Adult,entire,cat', 'sub-b,t,Dog B,Male,2021-01-01,Adult,entire,cat']));
+  put(guard.world, 'BLD-species.csv', csv('id,code,common_name,young_word,group_of_young_word,adult_female_word,adult_male_word', ['sp-zz,cat,Cat,kitten,litter,queen,tom']));
+  await HUBS.cdhub.open(page, guard);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('#compMeds [data-med-export]').click();
+  const q = page.locator('.mxp[data-k="meds-export"]');
+  await expect(q.locator('legend').filter({ hasText: 'Cats' })).toHaveCount(1);
+  await expect(q.locator('[data-k="mxp-sum"]')).toContainText('All cats,');
+  await q.locator('input[name="mxp-who"][value="dog"]').check();
+  await expect(q.locator('[data-mxp-dog] option').first()).toHaveText('Choose a cat');
+  await expect(q).not.toContainText(/\bdogs?\b/i);
 });

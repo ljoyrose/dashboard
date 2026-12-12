@@ -23,6 +23,7 @@
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return '';
     return (+m[3]) + ' ' + MON[+m[2] - 1] + (m[1] !== String(today || '').slice(0, 4) ? ' ' + m[1] : '');
   }
+  function safe(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lower(s) { s = String(s || ''); return s.charAt(0).toLowerCase() + s.slice(1); }
 
   /**
@@ -97,7 +98,7 @@
     var missed = Math.max(0, (l.of || 0) - (l.done || 0));   /* of counts done and missed days only (not here and today are apart) */
     /* nothing in the last 30 days (a job that stopped, or a dog away): the last day it was done, with its year */
     var last = !l.of && l.last ? ' · last ' + day(l.last, '') : '';
-    return '<span class="dj-stat">' + (l.today ? '✓ today' : '<span class="dj-due">not yet today</span>') + (l.of ? ' · ' + l.done + '/' + l.of : '') + last
+    return '<span class="dj-stat">' + (l.today ? '✓ today' + (l.via ? ' <span class="mut" data-dj-via>via ' + safe(lower(l.via)) + '</span>' : '') : '<span class="dj-due">not yet today</span>') + (l.of ? ' · ' + l.done + '/' + l.of : '') + last
       + (l.away ? ' · <span data-dday-away>' + l.away + ' not here</span>' : '')
       + (missed ? ' · <span class="dday-miss" data-dj-missed>' + missed + ' missed</span>' : '') + '</span>';
   }
@@ -119,13 +120,18 @@
     if (r.asksAmount) ask += '<label class="ddue-in">' + e(r.unit ? 'Amount (' + r.unit + ')' : 'Amount') + ' <input inputmode="decimal" data-ddue-amount="' + e(r.key) + '" aria-label="' + e((r.unit ? 'Amount (' + r.unit + ')' : 'Amount') + ': ' + r.label) + '"></label>';
     if (r.asksNote) ask += '<label class="ddue-in">' + e(r.noteLabel || 'Note') + ' <input data-ddue-note="' + e(r.key) + '" aria-label="' + e((r.noteLabel || 'Note') + ': ' + r.label) + '"></label>';
     var word = r.asksAmount && r.unit && !r.asksItem ? 'Add ' + r.unit : 'Done';
-    return '<span class="ddue-act">' + ask + '<button type="button" class="btn" data-ddue-done="' + e(r.key) + '" aria-label="' + e(word + ': ' + r.label) + '">' + e(word) + '</button></span>';
+    /* job evidence photos (4 Dec 2026): the hub's "+ Photo" for a job whose evidence is optional or required, beside Done */
+    var ev = EVPICK ? EVPICK(r.key, dog) || '' : '';
+    return '<span class="ddue-act">' + ask + ev + '<button type="button" class="btn" data-ddue-done="' + e(r.key) + '" aria-label="' + e(word + ': ' + r.label) + '">' + e(word) + '</button></span>';
   }
+  /* the last save's words for one job, shown at its own button (3 Dec 2026: "no messages far down the card") */
+  var ROWMSG = null, EVPICK = null;
+  function rowMsg(r) { return ROWMSG && ROWMSG.key === r.key ? '<span class="ddue-rmsg" data-ddue-rmsg role="status">' + ROWMSG.html + '</span>' : ''; }
   function row(e, r, dog, open) {
     var name = r.hasDays ? '<button type="button" class="dj-n dday-line' + (r.asNeeded ? ' dday-asn' : '') + '" data-dday-key="' + e(r.ck) + '" data-dday-dog="' + e(dog) + '" aria-expanded="' + (open === r.ck ? 'true' : 'false') + '">' + e(r.label) + '</button>'
       : '<span class="dj-n">' + e(r.label) + '</span>';
     return '<div class="dj-row ddue-row"' + (r.done ? ' data-ddue="' + e(r.key) + '"' : ' data-djob="' + e(r.key) + '"') + '>' + name
-      + '<span class="dj-s' + (r.tone ? ' ' + r.tone : '') + '"' + (r.done && !r.asNeeded ? ' data-ddue-state="' + (r.status === 'today' ? 'today' : r.status) + '"' : '') + '>' + e(r.text) + '</span>' + doneBtn(e, r, dog) + '</div>';
+      + '<span class="dj-s' + (r.tone ? ' ' + r.tone : '') + '"' + (r.done && !r.asNeeded ? ' data-ddue-state="' + (r.status === 'today' ? 'today' : r.status) + '"' : '') + '>' + e(r.text) + '</span>' + doneBtn(e, r, dog) + rowMsg(r) + '</div>';
   }
   /* A hook for another screen to add under one daily line (e.g. "Check this dog" under the health check): extra(dog,
      key) returns its own HTML, or '' / undefined for nothing. A hook that throws adds nothing; the card still draws. */
@@ -145,6 +151,7 @@
    * group opens when it has a late or due job.
    */
   function html(m, o) {
+    ROWMSG = o.rowMsg || null; EVPICK = typeof o.evPick === 'function' ? o.evPick : null;
     var e = o.esc, dog = o.dog, st = o.state || {}, view = st.view === 'one' ? 'one' : 'grouped', open = st.calKey || '', today = o.today, dmy = o.dmy;
     var sw = '<div class="dj-sw"><span class="dj-swl mut" id="djl-' + e(dog) + '">Show jobs</span><span class="dj-seg" role="group" aria-labelledby="djl-' + e(dog) + '">'
       + '<button type="button" data-dj-view="grouped" aria-pressed="' + (view === 'grouped') + '">Grouped</button>'

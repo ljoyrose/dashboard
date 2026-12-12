@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better said dog, dogs, puppy, pup, litter, sire and dam in its own text; the owner wants it cross-species, with her own species words | node test in tests/breed-better/no-dog-words.test.js: no screen of Breed Better says dog, pup, litter, sire, dam or any other dog word; the neutral words stand in @regression |

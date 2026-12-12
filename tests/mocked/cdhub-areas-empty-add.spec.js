@@ -18,7 +18,7 @@ test('an empty room offers Add a dog, which opens the round at that room ready t
   const add = page.locator('#main a[data-round-focus][data-round-what="add"]').first();
   await expect(add).toBeVisible();
   const area = await add.getAttribute('data-round-focus');
-  await expect(page.locator(`#main [data-in-here="${area}"]`)).toContainText('No dogs in here.');
+  await expect(page.locator(`#main [data-in-here="${area}"]`)).toContainText('Empty');   // 3 Dec 2026: an empty cabin says Empty, in grey
   expect((await add.boundingBox()).height).toBeGreaterThanOrEqual(36);
   await add.click();
   await expect(page).toHaveURL(/#\/round$/);

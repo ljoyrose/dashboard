@@ -17,7 +17,7 @@
   dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0}
   dt{color:var(--mut)} dd{margin:0;word-break:break-word}
   select{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:6px 0}
-  input[type=text]{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:6px 0}
+  input[type=text],input[type=search]{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:6px 0}
   button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 16px;margin-right:8px;cursor:pointer;min-height:44px}
   .ok{background:var(--good);color:#fff}.no{background:transparent;color:var(--bad);border:1px solid var(--bad)}
   .msg{margin-top:8px;font-weight:600}
@@ -27,6 +27,17 @@
   input[type=date]{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:6px 0}
   .once{word-break:break-all;font:600 15px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0}
   .empty{padding:18px;border:1px dashed var(--line);border-radius:14px;color:var(--mut);text-align:center}
+  .sw{display:flex;align-items:center;gap:12px;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}
+  .sw:first-child{border-top:0}
+  .sw[hidden]{display:none}
+  .sw small{display:block;color:var(--mut);font:12px/1.4 ui-monospace,monospace;word-break:break-all}
+  .sw .msg{margin:4px 0 0;font-weight:600}
+  /* 8 Dec 2026 (the owner: no bright solid buttons): the house press, paper with its one line; On is the green tint with a
+     green line and a tick, so on and off differ by more than colour. No new colours: the house tokens where loaded, else this page's own. */
+  .sw-btn,.sw button{margin:0;background:var(--card);color:var(--ink);border:1px solid var(--house-press,var(--line));border-radius:12px;font-weight:600}
+  .sw button{min-width:84px}
+  .sw-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.sw-acts:empty{display:none}
+  .sw button[aria-checked=true]{background:var(--ljr-5-tint,color-mix(in srgb,var(--good) 12%,var(--card)));border-color:var(--ljr-5,var(--good))}
 </style>
 </head>
 <body>
@@ -38,7 +49,7 @@
   <h1 style="margin-top:28px">Edit an entry (owner only)</h1>
   <p class="sub">Overwrites a wrong entry <b>in place</b>. <b>No record of the old value is kept</b> by this system. Staff cannot do this: they can only add rows, and they tell you about a wrong entry.</p>
   <div class="card">
-    <select id="ed-table" aria-label="Which list"><option value="area_reading">Room temperatures</option><option value="occupancy">Where the dogs are</option><option value="thermometer">Thermometers</option><option value="requirement">Needs</option><option value="area_link">Room links</option></select>
+    <select id="ed-table" aria-label="Which list"><option value="area_reading">Room temperatures</option><option value="occupancy">Room moves</option><option value="thermometer">Thermometers</option><option value="requirement">Needs</option><option value="area_link">Room links</option></select>
     <button class="ok" id="ed-show" type="button">Show newest entries</button>
     <div class="msg" id="ed-msg"></div>
   </div>
@@ -58,7 +69,7 @@
     <b>Your code: type this (shown once, keep it safe)</b>
     <div class="sub" id="sc-once-who"></div>
     <p style="font:700 32px/1.3 monospace;letter-spacing:3px;margin:8px 0;user-select:all" id="sc-once-code"></p>
-    <p class="sub">Type it on the phone or the hub. The name tag (sc-...) is not the code. It cannot be shown again.</p>
+    <p class="sub">Type it where they sign in. The name tag (sc-...) is not the code. It cannot be shown again.</p>
     <button class="ok" id="sc-once-copy" type="button">Copy</button>
     <button class="ok" id="sc-once-hide" type="button">I've copied it</button>
     <div class="msg" id="sc-once-msg"></div>
@@ -72,7 +83,7 @@
     <p class="sub">Adds every code that is not yet in BLD-code_register (names, roles and dates only). Safe to press again.</p></div>
 
   <h1 style="margin-top:28px" id="inspect">Inspector links (owner only)</h1>
-  <p class="sub">A link an inspector opens with no login. It shows only the dogs and fields you tick, never scores, and it cannot save anything. It ends by itself after its last day, or when you press Stop.</p>
+  <p class="sub">A link an inspector opens with no login. It shows only the records and fields you tick, never scores, and it cannot save anything. It ends by itself after its last day, or when you press Stop.</p>
   <div class="card">
     <button class="ok" id="in-new" type="button">Make a link</button>
     <button class="no" id="in-show" type="button">Show links</button>
@@ -80,6 +91,16 @@
   </div>
   <div id="in-form"></div>
   <div id="in-list"></div>
+
+  <h1 style="margin-top:28px" id="switches">Features on/off (owner only)</h1>
+  <p class="sub">Changes apply from the next save. Reload any open screen to see them.</p>
+  <div class="card">
+    <button class="sw-btn" id="sw-show" type="button">Show features</button>
+    <div class="msg" id="sw-msg" role="status"></div>
+  </div>
+  <div class="card" id="sw-tools" hidden><input id="sw-find" type="search" autocomplete="off" placeholder="Find a feature" aria-label="Find a feature"></div>
+  <div class="card" id="sw-list" hidden></div>
+  <div class="card" id="sw-jobs" hidden></div>
 </main>
 <script>
   /* 15 Nov 2026: "Failed: undefined" told the owner nothing. Google can hand back a plain string or an empty error, so say what came back. */
@@ -197,6 +218,7 @@
     google.script.url.getLocation(function(loc){
       if((loc.parameter && loc.parameter.section==='codes') || loc.hash==='codes'){ document.getElementById('codes').scrollIntoView(); showStaff(); }
       if((loc.parameter && loc.parameter.section==='inspect') || loc.hash==='inspect'){ var box=document.getElementById('inspect'); if(box&&box.scrollIntoView) box.scrollIntoView(); }
+      if((loc.parameter && loc.parameter.section==='switches') || loc.hash==='switches'){ var sw=document.getElementById('switches'); if(sw&&sw.scrollIntoView) sw.scrollIntoView(); showSwitches(); }
     });
   } catch(e) { /* not inside Apps Script: nothing to do */ }
 
@@ -379,6 +401,99 @@
     }).withFailureHandler(function(e){ inMsg('Failed: '+whyFailed(e)); }).ui_inspectLinks();
   }
   document.getElementById('in-show').onclick=showLinks;
+
+  /* ---- features on/off (8 Dec 2026, the owner: "yes build the switch page"). Only the switches the save script knows.
+     A switch shows its new state only once the script has saved it and written the change log. ---- */
+  function swMsg(t){ document.getElementById('sw-msg').textContent=t; }
+  /* job (1.5.59): a scheduled job rather than a feature (the hourly file check): its own setter, its plain hint in place of
+     the key, and no "nobody can save" question on Off (turning it off only makes the first quiet-spell save slower). */
+  function swRow(s, job){
+    var row=el('div','sw'); row.setAttribute('data-sw',s.key);
+    var txt=el('div'); txt.appendChild(el('b','',s.label)); txt.appendChild(el('small','',job?s.hint:s.key));
+    var msg=el('div','msg'); msg.setAttribute('role','status'); txt.appendChild(msg);
+    txt.appendChild(el('div','sw-acts'));   // per-row actions (swAction): Set up, Add new fields
+    var b=el('button'); b.type='button'; b.setAttribute('role','switch');
+    var paint=function(on){ b.setAttribute('aria-checked',on?'true':'false'); b.textContent=on?'\u2713 On':'Off'; b.setAttribute('aria-label',s.label+': '+(on?'on':'off')); };
+    paint(s.on);
+    b.onclick=function(){
+      var on=b.getAttribute('aria-checked')==='true';
+      if(on && !job && !window.confirm('Turn off "'+s.label+'"?\n\nNobody can save this until you turn it back on.')) return;
+      b.disabled=true; msg.textContent='Saving...';
+      var run=google.script.run.withSuccessHandler(function(r){
+        b.disabled=false;
+        if(!r || !r.ok){ msg.textContent=(r&&r.message)||'Not changed. Try again.'; if(r&&r.code==='NOT_READY') swSetup(s.key, b); return; }
+        paint(r.result.on); s.on=r.result.on; swCount();
+        msg.textContent=r.result.changed?((r.result.on?'On':'Off')+(job?'.':'. Applies from the next save.')):'Already '+(r.result.on?'on':'off')+'.';
+      }).withFailureHandler(function(e){ b.disabled=false; msg.textContent='Not changed: '+whyFailed(e); });
+      if(job) run.ui_trustRenewSet(!on); else run.ui_switchSet(s.key, !on);
+    };
+    row.appendChild(txt); row.appendChild(b);
+    return row;
+  }
+  /* One way to add a per-row action (8 Dec 2026, shared with Set up 1.5.50 and Add new fields 1.5.54): a house button in the
+     row's action slot. fn(btn, msg) runs on press; the button is disabled until fn calls done(). Returns the button. */
+  function swAction(key, label, fn){
+    var row=document.querySelector('#sw-list .sw[data-sw="'+key+'"]'); if(!row) return null;
+    var slot=row.querySelector('.sw-acts'), msg=row.querySelector('.msg');
+    var b=el('button','sw-btn',label); b.type='button';
+    b.onclick=function(){ b.disabled=true; fn(b, msg, function(){ b.disabled=false; }); };
+    slot.appendChild(b); return b;
+  }
+  /* Set up (1.5.50): shown on a feature that is not ready. Makes its empty lists, then tries the switch again. */
+  function swSetup(key, sw){
+    var row=document.querySelector('#sw-list .sw[data-sw="'+key+'"]'); if(!row || row.querySelector('[data-setup]')) return;
+    var sb=swAction(key, 'Set up', function(btn, m, done){
+      m.textContent='Setting up...';
+      google.script.run.withSuccessHandler(function(x){
+        if(!x || !x.ok){ m.textContent=(x&&x.message)||'Not set up. Try again.'; done(); return; }
+        m.textContent=x.result.message;
+        if(x.result.ready){ btn.remove(); sw.click(); } else done();
+      }).withFailureHandler(function(e){ m.textContent='Not set up: '+whyFailed(e); done(); }).ui_tableSetup(key);
+    });
+    if(sb) sb.setAttribute('data-setup','1');
+  }
+  /* Add new fields (1.5.54): a list made before newer optional fields gets one button that adds them to the end of its
+     header row, through the same Set up. Asked once, after the list is drawn; only the lists that need it get a button. */
+  function swFields(){
+    google.script.run.withSuccessHandler(function(r){
+      if(!r || !r.ok) return;
+      ((r.result && r.result.tables)||[]).forEach(function(t){
+        var row=document.querySelector('#sw-list .sw[data-sw="'+t.key+'"]'); if(!row) return;
+        if(t.state==='odd'){ row.querySelector('.msg').textContent='This list has columns this page does not expect, so new fields cannot be added here.'; return; }
+        swAction(t.key, 'Add new fields', function(btn, m, done){
+          m.textContent='Adding...';
+          google.script.run.withSuccessHandler(function(x){
+            if(!x || !x.ok){ m.textContent=(x&&x.message)||'Not added. Try again.'; done(); return; }
+            m.textContent=x.result.message+' Up to date.'; btn.remove();
+          }).withFailureHandler(function(e){ m.textContent='Not added: '+whyFailed(e); done(); }).ui_tableSetup(t.key);
+        });
+      });
+    }).ui_tableFields();
+  }
+  function swCount(){
+    var all=document.querySelectorAll('#sw-list [role=switch]'), on=document.querySelectorAll('#sw-list [role=switch][aria-checked=true]');
+    swMsg(on.length+' of '+all.length+' on.');
+  }
+  function swFilter(){
+    var q=document.getElementById('sw-find').value.trim().toLowerCase();
+    Array.prototype.forEach.call(document.querySelectorAll('#sw-list .sw'),function(r){ r.hidden=!!q && r.textContent.toLowerCase().indexOf(q)<0; });
+  }
+  function showSwitches(){
+    swMsg('Loading...');
+    google.script.run.withSuccessHandler(function(r){
+      var box=document.getElementById('sw-list'); box.textContent='';
+      if(!r || !r.ok){ swMsg((r&&r.message)||'Could not load. Reload this page.'); box.hidden=true; return; }
+      var list=r.result.switches||[];
+      list.forEach(function(s){ box.appendChild(swRow(s)); });
+      swCount();
+      var jobs=r.result.jobs||[], jb=document.getElementById('sw-jobs'); jb.textContent='';
+      jobs.forEach(function(s){ jb.appendChild(swRow(s, true)); }); jb.hidden=!jobs.length;
+      box.hidden=!list.length; document.getElementById('sw-tools').hidden=!list.length; swFilter();
+      if(list.length) swFields();
+    }).withFailureHandler(function(e){ swMsg('Could not load: '+whyFailed(e)); }).ui_switchList();
+  }
+  document.getElementById('sw-show').onclick=showSwitches;
+  document.getElementById('sw-find').oninput=swFilter;
 </script>
 </body>
 </html>

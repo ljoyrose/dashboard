@@ -1,7 +1,7 @@
 // Job screen on the staff page. Pretend rooms, dogs, tags and jobs; fake code and fake save address only.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404/] });
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // the no-signal test cuts sends off on purpose
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -24,7 +24,7 @@ const TABLES = {
   qr_tag: [{ tag: 'DOG2TAG2', kind: 'subject', ref_id: 'dog-1', active: 'true' }, { tag: 'ROOMTAG2', kind: 'area', ref_id: 'area-1', active: 'true' }, { tag: 'SITETAG2', kind: 'site', ref_id: 'site', active: 'true' }]
 };
 
-async function setup(page, over) {
+async function setup(page, over, net) {
   const data = Object.assign({}, TABLES, over || {}), sent = [];
   await page.route(SCRIPT, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'direct' }, { key: 'occupancy', on: true, mode: 'direct' }], version: 'test' } });
@@ -34,6 +34,8 @@ async function setup(page, over) {
       return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: data[b.table] || [], tables: data } } });
     }
     sent.push(b);
+    if (net && net.down) { b.noSignal = true; return route.abort('internetdisconnected'); }   // no signal: the save never reaches the script
+    if (b.action === 'add_many') return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'clg-' + sent.length + '-' + i } })) } } });   // a list save: one answer per item
     const site = b.action === 'add_site' && b.fields.dog_ids;
     return route.fulfill({ headers: CORS, json: { ok: true, result: Object.assign({ status: 'saved', id: 'clg-' + sent.length }, site ? { saved: 2, left_out: { isolation: 1, no_room: 0, off_site: 0, repeat: 0 } } : {}) } });
   });
@@ -650,7 +652,7 @@ test('Earlier, owner time choices: part of day, exact, not known and now each sa
   expect(Math.abs(Date.parse(f.happened_at) - Date.now())).toBeLessThan(5 * 60000);
 });
 
-test('Earlier, several days: a row per room per day, each judged and saved for its own day, each ticks', async ({ page }) => {
+test('Earlier, several days: a row per room per day, each judged and saved for its own day, each ticks @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/SITETAG2');
   const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
@@ -663,17 +665,27 @@ test('Earlier, several days: a row per room per day, each judged and saved for i
   const rows = page.locator('.job-row');
   await expect(rows).toHaveCount(3);   // two days ago, yesterday, today: never a future day
   await page.getByRole('button', { name: 'Done all' }).click();
-  await expect.poll(() => sent.length).toBe(3);
-  expect(sent.map((b) => london(new Date(b.fields.happened_at)))).toEqual([day(2), day(1), day(0)]);
-  sent.forEach((b) => expect(b).toMatchObject({ action: 'add', fields: { check_type_id: 'cty-clean', area_id: 'area-1', outcome: 'ok', how_recorded: 'bulk', time_given: 'false' } }));
+  await expect.poll(() => sent.length).toBe(1);   // one list save for the three rows
+  expect(sent[0].action).toBe('add_many');
+  expect(sent[0].items.map((b) => london(new Date(b.fields.happened_at)))).toEqual([day(2), day(1), day(0)]);
+  sent[0].items.forEach((b) => expect(b).toMatchObject({ action: 'add', fields: { check_type_id: 'cty-clean', area_id: 'area-1', outcome: 'ok', how_recorded: 'bulk', time_given: 'false' } }));
   await expect(rows.locator('.done-line.good')).toHaveCount(3);
   // a whole-site job saves as a whole-site row
   await page.getByLabel('Job').selectOption('bowls');
   await page.getByLabel('Days', { exact: true }).selectOption('1');
   await page.getByRole('button', { name: 'Show' }).click();
   await rows.first().getByRole('button', { name: /^Done:/ }).click();
-  await expect.poll(() => sent.length).toBe(4);
-  expect(sent[3]).toMatchObject({ action: 'add_site', fields: { check_type_id: 'cty-bowls' } });
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toMatchObject({ action: 'add_site', fields: { check_type_id: 'cty-bowls' } });
+  // Done all for whole-site rows: each list item keeps add_site
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('button', { name: 'Done all' }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2].action).toBe('add_many');
+  expect(sent[2].items.length).toBe(2);   // today's row was saved above
+  sent[2].items.forEach((b) => expect(b).toMatchObject({ action: 'add_site', fields: { check_type_id: 'cty-bowls' } }));
+  await expect(rows.locator('.done-line.good')).toHaveCount(3);
 });
 
 test('Earlier, several days: dogs as they were on each day, and a job group enters every job in it', async ({ page }) => {
@@ -752,7 +764,7 @@ test('a job done today (not Earlier) offers no diary photo', async ({ page }) =>
 });
 
 // the owner 22 Nov 2026: a multi-dog job showed its ticks but no button to save them, so the card stayed "Due".
-test('a whole-site dog job: the Done N dogs button by the ticks saves the ticked dogs and the card says N of M dogs @regression', async ({ page }) => {
+test('a whole-site dog job: the Done N dogs button by the ticks saves the ticked dogs and the card says N of M dogs @regression @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/SITETAG2');
   const card = page.locator('[data-job="walk"]');
@@ -971,4 +983,323 @@ test('one line for all dogs: untick a dog left out under Dogs, and only the tick
   await page.getByRole('button', { name: 'Yes, done: Health check: all dogs' }).click();
   await expect.poll(() => sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-health_check_all').length).toBe(1);
   expect(sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-health_check_all')[0].fields.dog_ids).toBe('dog-1');
+});
+
+test('no signal at Done: the job is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live', async ({ page }) => {
+  test.setTimeout(120000);   // allows the once-a-minute retry (see the poll below)
+  const net = { down: true };
+  const sent = await setup(page, null, net);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible();
+  await page.locator('[data-group="Grooming"]').click();
+  await page.getByRole('button', { name: 'Done: Nails' }).click();
+  await expect.poll(() => sent.length).toBeGreaterThan(0);                                   // it tried once
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length)).toBe(1);   // kept on the phone
+  const tries = sent.length, rid = sent[0].request_id || sent[0].requestId;
+  expect(rid, 'the save carries a request id').toBeTruthy();
+  // the signal comes back: nobody presses anything, the kept Done goes by itself
+  net.down = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').length), { timeout: 75000 }).toBe(0);   // a send already under way when the signal returns is tried again within the minute
+  const all = sent.slice(tries);
+  all.forEach((b) => expect(b.request_id || b.requestId).toBe(rid));                          // every try carries the same id
+  const after = all.filter((b) => !b.noSignal);                                               // the tries that reached the script
+  expect(after).toHaveLength(1);                                                              // saved once, not twice
+  expect(after[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-nails', subject_id: 'dog-1', outcome: 'ok' } });
+  expect(after[0].request_id || after[0].requestId).toBe(rid);                                // same id: the script cannot save it twice
+  await page.waitForTimeout(500);
+  expect(sent.slice(tries).filter((b) => !b.noSignal)).toHaveLength(1);
+});
+
+// Owner 8 Dec 2026 (phone, live): on "Health check: all dogs" and "Exercise and play: all dogs" the bottom-row buttons
+// ran together as text ("DogsCheck one dog…Problem/Note?"), "+ Earlier" sat higher, and the hover box did not fit "Dogs".
+for (const width of [390, 1200]) {
+  test(`job card bottom-row buttons at ${width}px: outlined, 8px or more apart, never overlapping, level on each row @regression @live`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const extra = [['health_check_all', 'Health check: all dogs'], ['exercise_all', 'Exercise and play: all dogs']]
+      .map(([k, l]) => J(k, l, 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' }));
+    await setup(page, { check_type: TYPES.concat(extra) });
+    await page.goto('cdhub/staff/#s/SITETAG2');
+    for (const key of ['health_check_all', 'exercise_all']) {
+      const card = page.locator(`[data-job="${key}"]`);
+      await expect(card.locator(':scope > .job-prob')).toHaveCount(key === 'health_check_all' ? 4 : 3);   // Dogs, (Check one dog…), Problem/Note?, Earlier
+      const g = await card.evaluate((c) => [...c.querySelectorAll(':scope > .job-prob')].map((b) => {
+        const r = b.getBoundingClientRect(), s = getComputedStyle(b);
+        return { l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height, border: parseFloat(s.borderTopWidth), pad: parseFloat(s.paddingLeft), text: b.textContent.trim() };
+      }));
+      for (const b of g) {
+        expect(b.h, b.text).toBeGreaterThanOrEqual(44);
+        expect(b.border, b.text + ' looks like a button').toBeGreaterThan(0);
+        expect(b.pad, b.text + ' hover box fits round the words').toBeGreaterThanOrEqual(8);
+      }
+      for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+        const a = g[i], b = g[j], sameRow = a.t < b.b && b.t < a.b;
+        if (!sameRow) continue;
+        expect(Math.abs(a.t - b.t), `${a.text} and ${b.text} level`).toBeLessThan(2);
+        const gap = a.r <= b.l ? b.l - a.r : a.l - b.r;
+        expect(gap, `${a.text} | ${b.text}`).toBeGreaterThanOrEqual(8);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  });
+}
+
+// Owner 8 Dec 2026 (house spacing, phase 1): the "Due by dog, room or litter" cards touched while the cards above had a
+// gap, and "+ Earlier" under More was indented and narrower. Every run of cards keeps the house gap (tokens.css --house-gap).
+for (const width of [390, 1280]) {
+  test(`staff Today at ${width}px: every card list keeps the house gap, and Earlier under More is as wide as More @regression @live`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    await page.goto('cdhub/staff/#s/SITETAG2');
+    await expect(page.locator('[data-due-site] .card').first()).toBeVisible();
+    const r = await page.evaluate(() => {
+      const want = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--house-gap'));
+      const gaps = [...document.querySelectorAll('.cards, [data-due-site]')].map((list) => {
+        const cards = [...list.children].filter((c) => c.classList.contains('card') && c.offsetParent);
+        return cards.slice(1).map((c, i) => Math.round(c.getBoundingClientRect().top - cards[i].getBoundingClientRect().bottom));
+      });
+      const more = [...document.querySelectorAll('.cards > .btn')].find((b) => b.textContent.trim() === 'More');
+      const earlier = document.querySelector('.cards > .job-earlier-all');
+      const box = (e) => e && e.getBoundingClientRect();
+      return { want, gaps, more: box(more) && { l: box(more).left, w: box(more).width }, earlier: box(earlier) && { l: box(earlier).left, w: box(earlier).width } };
+    });
+    expect(r.want).toBe(12);
+    expect(r.gaps.length).toBeGreaterThanOrEqual(2);
+    expect(r.gaps.find((g) => g.length), 'the due cards are a list').toBeTruthy();
+    r.gaps.forEach((list) => list.forEach((g) => expect(g).toBe(r.want)));
+    if (r.more) expect(r.earlier).toEqual(r.more);
+    // Earlier (several days), owner screenshot 8 Dec: Show spilled out of a narrow box and the job select cut its words
+    await page.locator('.cards > .job-earlier-all').click();
+    const row = page.locator('.job-paper').filter({ has: page.getByRole('button', { name: 'Show' }) });
+    await expect(row).toBeVisible();
+    const back = await page.locator('.cards > .back').evaluate((b) => b.getBoundingClientRect().left - b.parentElement.getBoundingClientRect().left);
+    expect(back, '"All jobs" starts at the left edge').toBeLessThan(1);
+    const p = await row.evaluate((el) => [...el.children].map((c) => {
+      const b = c.getBoundingClientRect();
+      return { tag: c.tagName, l: b.left, r: b.right, t: b.top, h: Math.round(b.height), w: b.width, fits: c.tagName !== 'BUTTON' || c.scrollWidth <= c.clientWidth };
+    }));
+    expect(new Set(p.map((x) => x.h)).size, JSON.stringify(p)).toBe(1);                 // every control one height
+    expect(p.every((x) => x.fits), 'Show fits its text').toBe(true);
+    expect(p[0].w, 'the job select has room for its words').toBeGreaterThanOrEqual(140);
+    p.forEach((a, i) => p.slice(i + 1).forEach((b) => {
+      if (a.t !== b.t) return;
+      expect(Math.min(Math.abs(b.l - a.r), Math.abs(a.l - b.r))).toBeGreaterThanOrEqual(r.want);
+    }));
+  });
+}
+
+/* 8 Dec 2026: Earlier, several days closed by itself. A sign-in saved by another tab (the owner page renewing its Google
+   sign-in) fired the shell's sign-in listener, which redrew the whole screen. Only a real sign-in or sign-out redraws now. */
+test('Earlier, several days stays open when another tab renews its sign-in; a real sign-out still redraws @regression', async ({ page }) => {
+  await setup(page);
+  const auth = (n) => JSON.stringify({ access_token: 'fake-token-' + n, expires_at: Date.now() + 3600000, scope: '' });
+  await page.addInitScript((v) => localStorage.setItem('ljr-dash-auth', v), auth(1));
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  const earlier = page.getByRole('heading', { name: 'Earlier' });
+  await expect(earlier).toBeVisible();
+  // what the browser does in this tab when another tab saves the sign-in (the storage event reaches only the other tabs)
+  const fromOtherTab = (v) => page.evaluate((x) => {
+    if (x === null) localStorage.removeItem('ljr-dash-auth'); else localStorage.setItem('ljr-dash-auth', x);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ljr-dash-auth', newValue: x }));
+  }, v);
+  await fromOtherTab(auth(2));   // a quiet renewal: still signed in
+  await page.waitForTimeout(300);
+  await expect(earlier).toBeVisible();
+  await fromOtherTab(null);      // signed out in the other tab: the screen is drawn again
+  await expect(earlier).toHaveCount(0);
+});
+
+test('Earlier, several days: up to 31 days, rows in batches, Done all says how many and warns over 100 @live', async ({ page }) => {
+  const dogs = [1, 2, 3, 4].map((i) => ({ id: 'dog-' + i, name: 'Pretend ' + i }));
+  const sent = await setup(page, { subject: dogs, occupancy: dogs.map((x) => ({ subject_id: x.id, area_id: 'area-1', moved_in: '2026-01-01' })) });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await expect(page.getByLabel('Days', { exact: true }).locator('option')).toHaveText(['1 day', '7 days', '14 days', '31 days']);
+  await page.getByLabel('Job').selectOption('weigh');
+  await page.getByLabel('First day').fill(london(new Date(Date.now() - 30 * 86400000)));
+  await page.getByLabel('Days', { exact: true }).selectOption('31');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(124);   // 4 dogs x 31 days, today included
+  await expect(page.getByRole('button', { name: 'Done all: 124' })).toBeVisible();
+  await expect(page.locator('.job-grid .msg.warn')).toHaveText('Done all saves 124 records, 25 at a time. That is a lot: it can take several minutes. Keep this page open.');
+  // a short list says the count without the warning, and pressing Show again replaces the long one
+  await page.getByLabel('Days', { exact: true }).selectOption('1');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(4);
+  await expect(page.locator('.job-grid .msg.warn')).toHaveCount(0);
+  await expect(page.locator('.job-grid p.sub')).toHaveText('Done all saves 4 records, 25 at a time.');
+  expect(sent.length).toBe(0);   // nothing saved until Done is pressed
+});
+
+/* 8 Dec 2026: Done all sent one save per row, and one live save takes 17-37 s, so 31 days for 4 dogs (124 rows) was 124
+   requests, about an hour. It now sends them 25 to a list save: 5 requests. */
+test('Earlier, several days: Done all sends the rows 25 to a request (124 rows: 5 requests, not 124) and every row ticks @regression', async ({ page }) => {
+  const dogs = [1, 2, 3, 4].map((i) => ({ id: 'dog-' + i, name: 'Pretend ' + i }));
+  const sent = await setup(page, { subject: dogs, occupancy: dogs.map((x) => ({ subject_id: x.id, area_id: 'area-1', moved_in: '2026-01-01' })) });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('ears');
+  await page.getByLabel('First day').fill(london(new Date(Date.now() - 30 * 86400000)));
+  await page.getByLabel('Days', { exact: true }).selectOption('31');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('button', { name: 'Done all: 124' }).click();
+  await expect(page.locator('.job-grid .msg.warn')).toHaveText('Saved 124 of 124.', { timeout: 20000 });
+  expect(sent.map((b) => b.action)).toEqual(['add_many', 'add_many', 'add_many', 'add_many', 'add_many']);
+  expect(sent.map((b) => b.items.length)).toEqual([25, 25, 25, 25, 24]);
+  expect(new Set(sent.flatMap((b) => b.items.map((x) => x.request_id))).size).toBe(124);   // each row its own request id
+  await expect(page.locator('.job-row .done-line.good')).toHaveCount(124);
+});
+
+test('Earlier, several days: Done all for a per-dog whole-site job sends each row as add_site in the list, each with its own dog in dog_ids @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('walk');
+  await page.getByLabel('First day').fill(day(1));
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(4);   // 2 dogs x yesterday and today
+  await page.getByRole('button', { name: 'Done all: 4' }).click();
+  await expect(page.locator('.job-row .done-line.good')).toHaveCount(4);
+  expect(sent.map((b) => b.action)).toEqual(['add_many']);
+  const items = sent[0].items;
+  items.forEach((x) => expect(x).toMatchObject({ action: 'add_site', table: 'check_log', fields: { check_type_id: 'cty-walk', how_recorded: 'bulk' } }));
+  expect(items.map((x) => x.fields.dog_ids)).toEqual(['dog-1', 'dog-2', 'dog-1', 'dog-2']);
+  expect(items.map((x) => london(new Date(x.fields.happened_at)))).toEqual([day(1), day(1), day(0), day(0)]);
+});
+
+/* 8 Dec 2026: Earlier, several days lives in jobs/earlier.js, fetched on the first press only, so the Jobs page loads no more
+   than before. If it cannot load (no signal), the page says so, offers Try again, and the list is still there. */
+test('Earlier, several days: earlier.js is not fetched until pressed; a failed load says so and Try again opens it @regression', async ({ page }) => {
+  await setup(page);
+  const asked = [];
+  let fail = true;
+  await page.route('**/modules/jobs/earlier.js*', (route) => { asked.push(route.request().url()); return fail ? route.abort('internetdisconnected') : route.continue(); });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await expect(page.getByRole('button', { name: 'Earlier: several days' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(asked.length).toBe(0);   // the Jobs page alone never asks for it
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await expect(page.locator('[data-earlier-fail]')).toHaveText('Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.');
+  expect(asked.length).toBe(1);
+  fail = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Earlier' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show' })).toBeVisible();
+  expect(asked.length).toBe(2);
+  await page.getByRole('button', { name: '← All jobs' }).click();
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();   // loaded once: no second fetch
+  await expect(page.getByRole('heading', { name: 'Earlier' })).toBeVisible();
+  expect(asked.length).toBe(2);
+});
+
+/* 8 Dec 2026: a one-line job for all dogs, Done first, then "+ Photo": the photos sat on the card ("2 photos") and were never
+   sent, because a later Done on a job done today writes nothing. Now they join today's session row at once and the card says so. */
+test('one line for all dogs, Done first, then + Photo: the photos join the session row saved today at once; the card says saved @regression @live', async ({ page }) => {
+  const job = J('exercise_all', 'Exercise and play: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none', evidence: 'optional' });
+  const sent = await setup(page, { check_type: TYPES.concat([job]) });
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : null;
+    if (b && (b.action === 'file_add' || b.action === 'link_add')) { sent.push(b); return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: b.action + '-' + sent.length } } }); }
+    if (!b || b.action !== 'add_site' || !b.fields || b.fields.check_type_id !== job.id) return route.fallback();
+    sent.push(b);
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', table: 'check_log', id: 'clg-session-1', session: true, saved: 1, covered: 2, covered_ids: b.fields.dog_ids, exceptions: '', left_out: { isolation: 0, no_room: 0, off_site: 0, repeat: 0 } } } });
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="exercise_all"]');
+  await page.getByRole('button', { name: 'Yes, done: Exercise and play: all dogs' }).click();
+  await expect(card.locator('.done-line')).toContainText('2 of 2 dogs');
+  await card.locator('[data-ev-file]').setInputFiles([1, 2].map((n) => ({ name: 'pretend-' + n + '.png', mimeType: 'image/png', buffer: PNG })));
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(2);
+  sent.filter((b) => b.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-session-1', role: 'evidence', to_table: 'files' }));
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(2);
+  await expect(card.locator('[data-ev-sent]')).toHaveText('2 photos saved.');
+  await expect(card.locator('.ev-th img')).toHaveCount(0);
+  expect(sent.filter((b) => b.action === 'add_site')).toHaveLength(1);   // no second job row
+});
+
+/* 8 Dec 2026: the job photo code (jobs/photos.js) is loaded when first needed, so the Jobs page loads no more than before:
+   a screen with no photo job asks for it only at the first Done (for the photo offer), and only once. */
+test('job photos: photos.js is not fetched on a screen with no photo job until the first Done, then only once @regression', async ({ page }) => {
+  await setup(page);
+  const asked = [];
+  page.on('request', (q) => { if (/\/modules\/jobs\/photos\.js/.test(q.url())) asked.push(q.url()); });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.getByRole('heading', { name: 'Pretend A' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(0);
+  await page.locator('[data-group="Grooming"]').click();
+  await page.getByRole('button', { name: 'Done: Nails' }).click();
+  await expect(page.locator('[data-job="nails"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect.poll(() => asked.length).toBe(1);
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(1);
+});
+
+// 9 Dec 2026 (live: three DUPLICATE answers in an evening round; the entries were already in the records). An Earlier
+// entry answered DUPLICATE is saved already: a tick and plain words, never red "Not saved ... Try again later".
+const DUP = { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.', duplicate_of: 'clg-old-1' };
+test('an Earlier entry already in the records ticks with plain words, never red or "try again" @regression', async ({ page }) => {
+  await setup(page);
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action !== 'add' && b.action !== 'add_site') return route.fallback();
+    return route.fulfill({ headers: CORS, json: DUP });
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.locator('[data-group="Grooming"]').click();
+  const ears = page.locator('[data-job="ears"]');
+  const yesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(Date.now() - 86400000));
+  await page.getByRole('button', { name: 'Earlier: Ears' }).click();
+  await ears.getByLabel('Day done').fill(yesterday);
+  await ears.getByRole('button', { name: 'Done: Ears' }).click();
+  await expect(ears.locator('.done-line.good')).toBeVisible();
+  await expect(ears.locator('.done-note')).toHaveText('Already in the records, so not saved twice.');
+  await expect(ears.locator('.done-line.bad')).toHaveCount(0);
+  await expect(page.getByText(/try again later/i)).toHaveCount(0);
+});
+
+test('Earlier, several days: rows already in the records tick, never red @regression', async ({ page }) => {
+  await setup(page);
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action !== 'add_many') return route.fallback();
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it) => Object.assign({ request_id: it.request_id }, DUP)) } } });
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const day = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(Date.now() - n * 86400000));
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('clean');
+  await page.getByLabel('First day').fill(day(2));
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  const rows = page.locator('.job-row');
+  await expect(rows).toHaveCount(3);
+  await page.getByRole('button', { name: 'Done all' }).click();
+  await expect(rows.locator('.done-line.good')).toHaveCount(3);
+  await expect(rows.locator('.done-note').first()).toHaveText('Already in the records, so not saved twice.');
+  await expect(rows.locator('.done-line.bad')).toHaveCount(0);
+});
+
+test('a real refusal on an Earlier entry is still red and says why', async ({ page }) => {
+  await setup(page);
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action !== 'add' && b.action !== 'add_site') return route.fallback();
+    return route.fulfill({ headers: CORS, json: { ok: false, code: 'INVALID', message: 'Pretend reason.' } });
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.locator('[data-group="Grooming"]').click();
+  const ears = page.locator('[data-job="ears"]');
+  const yesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(Date.now() - 86400000));
+  await page.getByRole('button', { name: 'Earlier: Ears' }).click();
+  await ears.getByLabel('Day done').fill(yesterday);
+  await ears.getByRole('button', { name: 'Done: Ears' }).click();
+  await expect(ears.locator('.done-line.bad')).toContainText('Not saved: Pretend reason.');
 });

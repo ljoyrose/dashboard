@@ -323,6 +323,26 @@ test('a parasite dose joins the medicines register once, and a vet procedure dru
   expect(R.toHtml({ kennel: 'Sample Kennel', month: '2026-11', printed: '25 Nov 2026' }, lines)).not.toMatch(/Propofol|backfill/i);
 });
 
+/* 8 Dec 2026: job and import commentary comes out of live notes. A dog-card copy of a staff job dose then keeps the job's
+   record id in source ("clg-..."), not "from clg-..." in its note. Both forms must still print the dose once, and the staff
+   due count must not count the copy as well as the job record. */
+test('a dose copied from a staff job prints once whether the job id is in its note or in its source; staff due skips the copy too @regression', () => {
+  const types = [{ id: 'ct-med', type_key: 'medicine', label: 'Medicine given', amount_unit: 'dose' }];
+  const job = (id, day) => ({ id, check_type_id: 'ct-med', subject_id: 'sub-test-dog-1', item: 'Sample Drops', amount: '2 ml', outcome: 'ok', happened_at: day + 'T09:00:00Z' });
+  const logs = [job('clg-20261201-090000-aa01', '2026-12-01'), job('clg-20261202-090000-aa02', '2026-12-02')];
+  const dispense = [
+    { id: 'dsp-src', subject_id: 'sub-test-dog-1', given_on: '2026-12-01', product: 'Sample Drops', dose_volume: '2 ml', note: 'dose 1 of 4', source: 'clg-20261201-090000-aa01' },
+    { id: 'dsp-note', subject_id: 'sub-test-dog-1', given_on: '2026-12-02', product: 'Sample Drops', dose_volume: '2 ml', note: 'from clg-20261202-090000-aa02', source: 'staff phone' }
+  ];
+  const lines = R.build(R.combine(dispense, logs, types, '2026-12-08'), { month: '2026-12', dog });
+  expect(lines.map((l) => l.id)).toEqual(['dsp-src', 'dsp-note']);   // each dose once, the dog-card row kept
+  expect(R.cell(lines[0], 'note')).toBe('dose 1 of 4');
+  expect(R.counts(R.combine(dispense, logs, types, '2026-12-08'))['2026-12']).toBe(2);
+  const Due = require('../../cdhub/staff/lib/due.js');
+  const plain = { id: 'dsp-own', subject_id: 'sub-test-dog-1', given_on: '2026-12-03', product: 'Sample Drops', note: 'dose 3 of 4', source: 'staff phone' };
+  expect(Due.ownRows({ dispense: dispense.concat([plain]) }, 'dispense').map((r) => r.id)).toEqual(['dsp-own']);   // copies are counted by their job record
+});
+
 test('a parenthesised authorship suffix is left off the medicines print, the CSV and the name', () => {
   const [named, visit] = R.build([
     { id: 's', subject_id: 'sub-test-dog-1', given_on: '2026-02-03', product: 'Med C', dose_volume: '1 tablet', given_by: 'Sample Person (written by Tool)', note: 'with food (imported by Tool) (via Tool)' },
@@ -454,4 +474,32 @@ test('medicines print, CSV and the dog card leave off an authorship suffix', asy
   await expect(dose).toContainText('with food');
   await expect(dose).not.toContainText('written by');
   await expect(dose).not.toContainText('imported by');
+});
+
+// 8 Dec 2026: the month picker counted with rules of its own (medicine jobs only, replaced doses kept), so a month could say
+// one number and list another. The number is now the register's own count. A flea job (February) and an Amend (March) are
+// put in different months so the two old mistakes cannot cancel out.
+test('the month picker number equals the entries shown: a flea job counts, a replaced dose does not @regression @live', async ({ page, guard }) => {
+  setFile(guard.world, 'BLD-dispense.csv', [
+    'id,tenant_id,subject_id,given_on,product,dose_volume,route,source,note,corrects_id,change_reason',
+    'dsp-1,ten-test,sub-test-dog-1,2026-02-03,Med C,1 tablet,Oral,invented,,,',
+    'dsp-2,ten-test,sub-test-dog-2,2026-02-05,Med C,1 tablet,Oral,invented,,,',
+    'dsp-3,ten-test,sub-test-dog-1,2026-03-01,Med C,1 tablet,Oral,invented,,,',
+    'dsp-4,ten-test,sub-test-dog-2,2026-03-04,Med C,1 tablet,Oral,invented,,,',
+    'dsp-5,ten-test,sub-test-dog-2,2026-03-04,Med C,2 tablets,Oral,invented,,dsp-4,dose typed wrong',
+  ].join('\n') + '\n');
+  setFile(guard.world, 'BLD-check_type.csv', 'id,tenant_id,type_key,label,target,asks_item,item_label,asks_amount,amount_unit\nct-med,ten-test,medicine,Medicine given,dog,true,Medicine,true,dose\nct-flea,ten-test,litter_flea,Flea treatment,dog,true,Product,true,dose\n');
+  setFile(guard.world, 'BLD-check_log.csv', 'id,tenant_id,check_type_id,subject_id,item,amount,outcome,happened_at,taken_at,taken_by,note,note_for_id,corrects_id,time_given\njb-flea-1,ten-test,ct-flea,sub-test-dog-1,Sample Spot-on,1,ok,2026-02-10T09:00:00Z,2026-02-10T09:00:00Z,Sample Staff A,,,,\n');
+  await page.goto('cdhub/');
+  await signIn(page);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  const card = page.locator('#compMeds'), month = card.locator('#medsMonth');
+  await expect(month.locator('option[value="2026-02"]')).toHaveText('Feb 2026 (3)');   // two doses and the flea job
+  await expect(month.locator('option[value="2026-03"]')).toHaveText('Mar 2026 (2)');   // the Amend replaces dsp-4
+  for (const [ym, n] of [['2026-02', 3], ['2026-03', 2]]) {
+    await month.selectOption(ym);
+    await card.locator('#medsShow').click();
+    await expect(card.locator('#medsMsg')).toHaveText(n + ' entries shown.');
+    await expect(card.locator('[data-meds-lines] li')).toHaveCount(n);
+  }
 });

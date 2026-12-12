@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Adults only could only be set by writing a sheet row; the owner needs it where she edits a job. Young dogs in Check settings now saves a new job version | "Check settings: Young dogs" (tests/mocked/cdhub-admin.spec.js) |

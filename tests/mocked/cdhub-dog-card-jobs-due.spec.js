@@ -76,7 +76,7 @@ test('Done on the dog card sends one check_log add with the exact fields, and th
   expect(f.happened_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   const due = page.locator('#rows article.dc[data-dog="sub-j1"] [data-k="due"]');
   await expect(due.locator('[data-ddue="grooming"]')).toHaveCount(0);
-  await expect(due.locator('[data-ddue-msg]')).toContainText(/Full groom: Saved \d\d:\d\d/);
+  await expect(due.locator('[data-djob="grooming"] [data-ddue-rmsg]')).toContainText(/Saved \d\d:\d\d/);   // at the job's row (3 Dec 2026)
 });
 
 test('a weight job needs its amount before Done; the amount is sent @regression', async ({ page, guard }) => {
@@ -90,7 +90,7 @@ test('a weight job needs its amount before Done; the amount is sent @regression'
   const wt = c.locator('[data-ddue="weight_condition"]');
   await expect(wt.locator('[data-ddue-state]')).toHaveText('Never recorded, due since 29 Jan 2020');   // never weighed: counted from the job start (#1045), over 60 days late
   await wt.getByRole('button', { name: 'Add kg: Weight and condition' }).click();   // the approved card: "Add kg" (2 Dec 2026)
-  await expect(c.locator('[data-ddue-msg]')).toContainText('type the amount first. Nothing was sent.');
+  await expect(wt.locator('[data-ddue-rmsg]')).toContainText('Type the amount first. Nothing was sent.');   // next to the button (3 Dec 2026)
   expect(bodies).toHaveLength(0);
   await wt.getByRole('textbox', { name: 'Amount (kg): Weight and condition' }).fill('13,4');
   await wt.getByRole('button', { name: 'Add kg: Weight and condition' }).click();

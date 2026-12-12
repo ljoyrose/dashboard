@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Breed Better My system showed the owner raw rule code ("in:yes|ok: 5 points · any: 0 points") and had no visible place to add or amend sections, checks or answers | "My system shows answers in plain words and a disabled Add and Amend on every list" (tests/mocked/bb-system-plain.spec.js) |

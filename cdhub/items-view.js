@@ -8,7 +8,8 @@
  * force on the day: TEMPS, OV11 14 Nov), other answers are BLD-check_field / BLD-check_value rows, the room is a shared
  * BLD-links row (role placed_in, set by rule rows link_kind.<role>; STAFF owns links and its link_add / link_end saves), proof photos and
  * certificates are BLD-files rows joined by links (evidence, certificate, main; DOGCARD's file_add), in use / archived is
- * a BLD-requirement row (need_type item.in_use), "due soon" is the rule row items.due_soon_days. Status is worked out on
+ * a BLD-requirement row (need_type item.in_use), "due soon" is the test's own due_soon_days (its check_type row), else
+ * the rule row items.due_soon_days. Status is worked out on
  * read, never stored.
  * Works in a browser (window.CDItems) and in Node (module.exports) so the maths can be tested.
  */
@@ -171,15 +172,26 @@
       .sort(function (a, b) { return b.on.localeCompare(a.on); });
   }
 
-  function dueSoonDays(T, on) {
+  function dueSoonDays(T, on) { return ruleDays(T, on, 'items.due_soon_days'); }
+  /* PER TEST (owner 4 Dec 2026: "a setting in the item in the app, not a code decision"). The test's own due_soon_days, on
+     its check_type row in force, is its due-soon window: shared by every item of that kind. Blank: items.due_soon_days.
+     0: never amber for that test. The expiry date always keeps items.due_soon_days. */
+  function testSoon(ty, soon) {
+    var own = t(ty && ty.due_soon_days);
+    if (own === '') return soon;
+    var n = parseInt(own, 10);
+    return isNaN(n) || n < 0 ? soon : n;
+  }
+  /** A whole-number rule row in force on a day (latest effective_from on or before it); null when there is none. */
+  function ruleDays(T, on, key) {
     var best = null;
     rows(T, 'BLD-breeding_rule.csv').forEach(function (r) {
       var k = r.rule_key || r.key || r.rule || '';
-      if (k !== 'items.due_soon_days') return;
+      if (k !== key) return;
       var f = t(r.effective_from || r.from_date);
       if (f && f > on) return;
       if (t(r.to_date) && t(r.to_date) < on) return;
-      if (!best || f > t(best.effective_from || best.from_date)) best = r;
+      if (!best || f >= t(best.effective_from || best.from_date)) best = r;
     });
     var n = best ? parseInt(best.value, 10) : NaN;
     return isNaN(n) ? null : n;   // no row = no amber (nothing invented)
@@ -193,14 +205,14 @@
       var last = mine[0], pass = mine.filter(function (r) { return r.outcome === 'ok'; })[0];
       var every = parseInt((pass ? typeOn(T, ty.type_key, pass.on) || ty : ty).every_days, 10);
       var next = pass && !isNaN(every) ? addDays(pass.on, every) : '';
-      var st;
+      var st, win;
       if (last && last.outcome === 'concern') st = 'fail';
       else if (!pass) st = isNaN(parseInt(ty.every_days, 10)) ? 'none' : 'due';
       else if (!next) st = 'ok';
       else if (next < on) st = 'due';
-      else if (soon !== null && addDays(on, soon) >= next) st = 'soon';
+      else if ((win = testSoon(ty, soon)) !== null && win > 0 && addDays(on, win) >= next) st = 'soon';
       else st = 'ok';
-      lines.push({ key: ty.type_key, label: ty.label, sop: ty.sop || '', last: last ? last.on : '', next: next, st: st });
+      lines.push({ key: ty.type_key, label: ty.label, sop: ty.sop || '', last: last ? last.on : '', next: next, st: st, own: t(ty.due_soon_days) });
     });
     var exp = t(it.expires_on), est = '';
     if (exp) est = exp < on ? 'expired' : (soon !== null && addDays(on, soon) >= exp ? 'soon' : 'ok');
@@ -209,7 +221,7 @@
     // which tests were never done (16 Nov 2026: an extinguisher with a service but no monthly look said "never tested")
     var never = lines.filter(function (l) { return !l.last && l.st === 'due'; }).map(function (l) { return l.label; });
     var all = never.length && never.length === lines.length;
-    return { st: worst, lines: lines, next: nexts[0] || '', never: all ? true : never.length ? never : false, expiry: est };
+    return { st: worst, lines: lines, next: nexts[0] || '', never: all ? true : never.length ? never : false, expiry: est, soon: soon };
   }
 
   /** Every item with its kind, room, use and status on a day, best to worst. */
@@ -251,6 +263,22 @@
         var rec = l ? records(T, x.it.id, x.it.kind_key).filter(function (r) { return r.type.type_key === l.key; })[0] : null;
         var rd = rec ? rec.values.map(function (v) { return v.key + '=' + v.value + (v.unit ? ' ' + v.unit : '') + (v.inr === false ? ' (outside)' : ''); }).join('; ') : '';
         out.push(base.concat(l ? [l.label, l.last, l.next, WORD[l.st], rd] : ['', '', '', '', '']).map(q).join(','));
+      });
+    });
+    return out.join('\r\n') + '\r\n';
+  }
+
+  /** Test history CSV (More > Import & export): one line per test record, every item, newest first within each item. */
+  function history(T, on) {
+    var q = function (x) { x = String(x == null ? '' : x); if (/^[=+\-@\t]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    var out = [['item_no', 'name', 'kind', 'room', 'archived', 'test', 'done_on', 'outcome', 'readings', 'note', 'by'].join(',')];
+    list(T, on).forEach(function (x) {
+      var base = [x.it.item_no, x.it.name, x.kind, x.place, x.archived ? 'yes' : ''];
+      var recs = records(T, x.it.id, x.it.kind_key);
+      if (!recs.length) out.push(base.concat(['', '', '', '', '', '']).map(q).join(','));   // never tested: still listed
+      recs.forEach(function (r) {
+        var rd = r.values.map(function (v) { return v.key + '=' + v.value + (v.unit ? ' ' + v.unit : '') + (v.inr === false ? ' (outside)' : ''); }).join('; ');
+        out.push(base.concat([r.type.label || r.type.type_key, r.on, r.outcome, rd, r.note, r.by]).map(q).join(','));
       });
     });
     return out.join('\r\n') + '\r\n';
@@ -300,7 +328,7 @@
   function page(v) {
     var e = v.esc, on = v.today, all = list(v.T, on);
     if (!rows(v.T, 'BLD-item_kinds.csv').length && !rows(v.T, 'BLD-items.csv').length) {
-      return '<section class="card" id="itmPage"><h2 class="adm-h">' + ic('item', 'c2') + 'Items</h2><p class="mut">No items yet. Items show here once their list is set up.</p></section>';
+      return '<section class="card" id="itmPage"><h2 class="adm-h">' + ic('item', 'c2') + 'Items</h2><p class="mut">No items yet.</p></section>';
     }
     if (S.open) return cardHtml(v, all.filter(function (x) { return x.it.id === S.open; })[0]);
     var counts = { all: 0, ok: 0, soon: 0, due: 0, archived: 0 };
@@ -384,7 +412,7 @@
       + '<p>' + ic('place') + ' ' + e(x.place || 'No room') + (x.placeRow ? ' <span class="mut">since ' + e(v.dmy(x.placeRow.from_date)) + '</span>' : '') + '</p>'
       + (it.made_on || it.expires_on ? '<p class="mut">' + (it.made_on ? 'Made ' + e(v.dmy(it.made_on)) + ' ' : '') + (it.expires_on ? 'Expiry ' + e(v.dmy(it.expires_on)) : '') + '</p>' : '')
       + (pics.length || it.photo ? '<p><a href="' + e(pics.length ? pics[pics.length - 1].href : fileHref(it.photo)) + '" target="_blank" rel="noopener">Photo</a>' + (pics.length && pics[pics.length - 1].on ? ' <span class="mut">' + e(v.dmy(pics[pics.length - 1].on)) + '</span>' : '') + '</p>' : '')
-      + (x.archived && x.useRow ? '<p class="mut">Last in use ' + e(v.dmy(x.useRow.to_date)) + (x.useRow.source ? ': ' + e(x.useRow.source) : '') + '</p>' : '')
+      + (x.archived && x.useRow ? '<p class="mut">Last in use ' + e(v.dmy(x.useRow.to_date)) + (x.useRow.source ? ': ' + e(BLDDisplay.hideSource(x.useRow.source)) : '') + '</p>' : '')
       + (S.msg ? '<p role="status">' + e(S.msg) + '</p>' : '');
     if (!x.archived) {
       h += '<div class="itm-btns"><button type="button" class="btn" data-itm-form="photo">' + ic('camera') + 'Photo</button>' + x.s.lines.map(function (l) { return '<button type="button" class="btn" data-itm-form="test:' + e(l.key) + '">' + ic('test') + e(l.label) + '</button>'; }).join('')
@@ -401,7 +429,13 @@
     if (x.s.lines.length) {
       h += '<h3>Tests</h3><table><thead><tr><th>test</th><th>last</th><th>next</th><th></th></tr></thead><tbody>' + x.s.lines.map(function (l) {
         return '<tr><td>' + e(l.label) + '</td><td>' + e(l.last ? v.dmy(l.last) : '—') + '</td><td>' + e(l.next ? v.dmy(l.next) : '—') + '</td><td>' + pill(l.st) + '</td></tr>';
-      }).join('') + '</tbody></table>';
+      }).join('') + '</tbody></table>'
+        // each test's due-soon window, under the table so it fits a phone (owner 4 Dec 2026)
+        + '<div class="itm-soon">' + x.s.lines.map(function (l) {
+          return '<div class="dcs-row" data-itm-soon="' + e(l.key) + '"><b>' + e(l.label) + '</b><span class="mut">Due soon: ' + e(soonWords(l.own, x.s.soon)) + '</span>'
+            + (x.archived ? '' : '<button type="button" class="btn" data-itm-form="soon:' + e(l.key) + '" aria-label="' + e('Change due soon: ' + l.label) + '">Change</button>') + '</div>';
+        }).join('') + '</div>';
+      if (S.form.indexOf('soon:') === 0) h += soonForm(v, x, S.form.slice(5));
     }
     h += '<h3>Records</h3>' + (recs.length ? recs.map(function (r) {
       return '<div class="dcs-row"><span class="mut">' + e(v.dmy(r.on)) + '</span><b>' + e(r.type.label) + '</b>' + (r.outcome === 'ok' ? '<span class="pill itm-g">Pass</span>' : r.outcome === 'concern' ? '<span class="pill no">Fail</span>' : '<span class="pill">' + e(r.outcome) + '</span>')
@@ -411,6 +445,25 @@
     }).join('') : '<p class="mut">No records.</p>');
     return h + '</section>';
   }
+
+  /* Due soon per test (owner 4 Dec 2026): what the Tests table says, and the form that changes it. The value is on the test
+     (its check_type row), so it changes every item of that kind; a change is a new check_type row from today. */
+  function soonWords(own, soon) {
+    if (own === '') return soon === null ? 'not set' : soon + ' days before (general)';
+    var n = parseInt(own, 10);
+    return n === 0 ? 'never' : n + (n === 1 ? ' day' : ' days') + ' before';
+  }
+  function soonForm(v, x, key) {
+    var e = v.esc, line = x.s.lines.filter(function (l) { return l.key === key; })[0] || { label: key, own: '' };
+    return '<form class="itm-form" data-itm-save="soon" data-key="' + e(key) + '"><h3>Due soon: ' + e(line.label) + '</h3>'
+      + '<p class="mut">Days before the next ' + e(line.label) + ' that it shows as due soon. This changes the test for every '
+      + e(x.kind || 'item') + ', not only this one. Blank: the general setting' + (x.s.soon === null ? '' : ' (' + x.s.soon + ' days)') + '. 0: never shown as due soon.</p>'
+      + '<label>Days before<input name="due_soon_days" type="number" inputmode="numeric" min="0" max="999" step="1" value="' + e(line.own) + '"></label>'
+      + '<div class="itm-btns"><button type="submit" class="btn yes">Save</button><button type="button" class="btn" data-itm-form="">Cancel</button></div></form>';
+  }
+  /* the check_type columns a new version copies from the row in force (set_at, set_by and the id are the save's own) */
+  var TYPE_COPY = ['type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency',
+    'active', 'note', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'];
 
   function fileHref(p) { p = t(p); if (/^https:\/\//.test(p)) return p; return /^[A-Za-z0-9_\-]{20,}$/.test(p) ? 'https://drive.google.com/file/d/' + p + '/view' : '#'; }
 
@@ -575,6 +628,21 @@
 
   /** Send readings rows for a saved test; each has its own request id (<test>-r<n>) so a resend is safe. Rows that
       fail wait in S.retry for the Retry button, which resends only them, never the test row. Resolves the count left. */
+  /* The time on a test record (4 Dec 2026): now for today; for an earlier day 12:00 London on that day, with confirm_unusual,
+     since an old date is normal here (a service or a certificate). Before, an earlier day was noon UTC and only marked when
+     over 7 days by the calendar, so a day exactly 7 days back could still be stopped by the save script. */
+  function londonNoon(on) {
+    var p = String(on || '').split('-').map(Number);
+    if (p.length < 3 || !(p[0] > 0)) return '';
+    var guess = Date.UTC(p[0], p[1] - 1, p[2], 12, 0), g = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(guess)).forEach(function (x) { g[x.type] = Number(x.value); });
+    return new Date(guess - (Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute) - guess)).toISOString();
+  }
+  function testAt(on, today, nowIso) {
+    if (!on || on === today) return { at: nowIso || new Date().toISOString(), earlier: false };
+    return { at: londonNoon(on), earlier: true };
+  }
   function sendReads(v, logId, reads) {
     return Promise.all(reads.map(function (x) {
       return post(v, 'readings', x.fields, { request_id: x.rid }).then(function (r) { return r && (r.ok || r.code === 'DUPLICATE') ? null : x; }, function () { return x; });   // DUPLICATE = already saved (STAFF readings save)
@@ -602,6 +670,18 @@
     var ITEM = ['item_no', 'name', 'kind_key', 'make', 'model', 'serial_no', 'size', 'made_on', 'expires_on', 'note'];
     var pick = function () { var f = {}; ITEM.forEach(function (k) { if (d[k]) f[k] = d[k]; }); return f; };
     var place = function (id, area, from, why2) { return linkAdd(v, { from_table: 'items', from_id: id, to_table: 'area', to_id: area, role: PLACE, from_date: from, source: why2 }); };
+    if (kind === 'soon') {
+      var key = form.getAttribute('data-key'), cur = typeOn(v.T, key, v.today);
+      if (!cur) return fail({ message: 'That test is not set up.' });
+      if (d.due_soon_days !== '' && !/^\d{1,3}$/.test(d.due_soon_days)) return fail({ message: 'Use a whole number of days, 0 or more, or leave it blank.' });
+      if (t(cur.effective_from) === v.today) return fail({ message: 'This test was already changed today. A test can change once a day: change it again tomorrow.' });
+      var f = {}; TYPE_COPY.forEach(function (k) { if (t(cur[k]) !== '') f[k] = cur[k]; });
+      delete f.due_soon_days;   // blank clears it back to the general setting
+      f.effective_from = v.today; f.source = 'Items: due soon changed';
+      if (d.due_soon_days !== '') f.due_soon_days = d.due_soon_days;
+      post(v, 'check_type', f).then(function (r) { if (!r || !r.ok) return fail(r); done('', 'Saved: due soon for ' + (cur.label || key) + (d.due_soon_days === '' ? ' follows the general setting.' : ' is ' + soonWords(d.due_soon_days, null) + '.')); }, fail);
+      return;
+    }
     if (kind === 'add') {
       post(v, 'items', pick()).then(function (r) {
         if (!r || !r.ok) return fail(r);
@@ -652,10 +732,10 @@
         }
       });
       if (Object.keys(d).some(function (k) { return k.indexOf('r_') === 0 && d[k] !== '' && num(d[k]) === ''; })) return fail({ message: 'Type each reading as a number, e.g. 0.09.' });
-      var at = d.on === v.today ? new Date().toISOString() : d.on + 'T12:00:00Z';
+      var when = testAt(d.on, v.today), at = when.at;
       var lf = { check_type_id: ty.id, item_id: S.open, outcome: d.outcome, happened_at: at, how_recorded: 'typed' };
       if (d.note || d.by) lf.note = [d.by ? 'by ' + d.by : '', d.note].filter(Boolean).join('. ');
-      if (d.on < addDays(v.today, -7)) lf.confirm_unusual = 'yes';   // an Earlier entry: the owner chose the date
+      if (when.earlier) lf.confirm_unusual = 'yes';   // an Earlier entry: the owner chose the date
       if (d.outcome === 'concern' && !d.note) return fail({ message: 'Say briefly what failed.' });
       var rid = 'itm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       post(v, 'check_log', lf, { values: values, request_id: rid }).then(function (r) {
@@ -669,6 +749,7 @@
           x.rid = rid + '-r' + (n + 1);
           x.fields = { kind_id: x.kind_id, item_id: S.open, check_log_id: logId, value: x.value, unit_id: k.unit_id || '', precision_dp: k.precision_dp || '',
             limit_id: (L && L.id) || '', in_range: inr === null ? '' : String(inr), taken_at: at, how_entered: 'typed', source: 'staff' };
+          if (when.earlier) x.fields.confirm_unusual = 'yes';
           if (v.who) x.fields.taken_by = v.who;
         });
         S.testOn = '';
@@ -801,5 +882,52 @@
     if (a) { S.filter = a.getAttribute('data-itm-go'); S.open = ''; S.form = ''; }
   }, true);
 
-  return { FILES: FILES, complianceHtml: complianceHtml, current: current, inUse: inUse, placeOn: placeOn, filesFor: filesFor, testsFor: testsFor, fieldsOn: fieldsOn, readingKindsFor: readingKindsFor, limitOn: limitOn, inLimit: inLimit, _sendReads: sendReads, num: num, _fileAdd: fileAdd, records: records, status: status, list: list, csv: csv, page: page, bind: bind, open: function (id) { S.open = id || ''; S.form = ''; }, _state: S };
+  return { testAt: testAt, londonNoon: londonNoon, FILES: FILES, complianceHtml: complianceHtml, current: current, inUse: inUse, placeOn: placeOn, filesFor: filesFor, testsFor: testsFor, fieldsOn: fieldsOn, readingKindsFor: readingKindsFor, limitOn: limitOn, inLimit: inLimit, _sendReads: sendReads, num: num, _fileAdd: fileAdd, records: records, status: status, list: list, csv: csv, history: history, page: page, bind: bind, open: function (id) { S.open = id || ''; S.form = ''; }, _state: S };
 }));
+
+/* Compliance: inspections and findings (moved from index.html, 6 Dec 2026). They run only when Compliance opens, after this
+   file has loaded (LAZY_FOR.compliance), so the first open of the hub does not carry them. Globals of the hub page. */
+/* INSPECTIONS (mock-up 7 Nov, H-03/H-05): BLD-inspection rows (kind external or internal, authority, inspection_date,
+   outcome_summary, visibility private or disclosable, source). External and internal are listed apart; an internal one is
+   Private unless its row says disclosable, and is never counted in any figure on this page. */
+function compInspectionsHtml(iso){ var on=hasTable('BLD-inspection.csv');
+ var rows=(T['BLD-inspection.csv']||[]).filter(function(r){ var d=isoDay(r.inspection_date); return d&&d<=iso; }).sort(function(a,b){ return a.inspection_date<b.inspection_date?1:-1; });
+ var nf=function(id){ return findingsNow().filter(function(f){ return f.inspection_id===id&&isoDay(f.raised_on)<=iso; }).length; };
+ var li=function(r,priv){ var n=nf(r.id); return '<li data-insp="'+esc(r.id)+'"><b>'+esc(r.authority||(priv?'Self-check':'Inspection'))+'</b> <span class="dpill">'+esc(dmyShort(r.inspection_date))+'</span>'
+  +(priv?' <span class="pill">Private</span>':'')+'<br><span class="mut">'+(r.outcome_summary?esc(r.outcome_summary)+' · ':'')+n+' finding'+(n===1?'':'s')+'</span></li>'; };
+ var ext=rows.filter(function(r){ return String(r.kind||'').toLowerCase()!=='internal'; }), int=rows.filter(function(r){ return String(r.kind||'').toLowerCase()==='internal'; });
+ return compFold('compInspections','inspections','Inspections',!on?'<p class="mut" id="inspOff">Not set up yet. Inspections will show here once their list exists.</p>'
+  :'<h4>External</h4>'+(ext.length?'<ul class="ctl" id="inspExt">'+ext.map(function(r){ return li(r,false); }).join('')+'</ul>':'<p class="mut">None yet.</p>')
+  +'<h4>Internal</h4>'+(int.length?'<ul class="ctl" id="inspInt">'+int.map(function(r){ return li(r,String(r.visibility||'private').toLowerCase()!=='disclosable'); }).join('')+'</ul>':'<p class="mut">None yet.</p>')
+  +'<p class="mut help">Internal checks are never counted in any figure here.</p>'+compInspAddHtml()); }
+/* FINDINGS (mock-up 7 Nov): BLD-finding rows as at a date. Open = raised on or before it and not closed by it.
+   Recurrence = every finding on the same requirement (outcome_id) raised by that date: "failed N times", with its trail.
+   A finding from a PRIVATE internal inspection (BLD-inspection, when that table exists) stays off this list (H-03, H-05);
+   level words are the issuer's own (finding_kind), never mapped to a grade here. */
+/* A finding closed later is a correction row (corrects_id, 29 Nov 2026): the newer row replaces the one it points at. */
+function findingsNow(){ var rows=T['BLD-finding.csv']||[], gone={}; rows.forEach(function(r){ if(r.corrects_id) gone[r.corrects_id]=1; });
+ return rows.filter(function(r){ return !gone[r.id]; }); }
+function findingIsPrivate(f){ var i=(T['BLD-inspection.csv']||[]).filter(function(x){ return x.id===f.inspection_id; })[0];
+ return !!i&&String(i.kind||'').toLowerCase()==='internal'&&String(i.visibility||'private').toLowerCase()!=='disclosable'; }
+function compFindings(iso){
+ var oc={}; (T['BLD-outcome.csv']||[]).forEach(function(o){ oc[o.id]=o.text||o.code||o.id; });
+ var all=findingsNow().filter(function(f){ var r=isoDay(f.raised_on); return r&&r<=iso&&!findingIsPrivate(f); });
+ var by={}; all.forEach(function(f){ var k=f.outcome_id||('f:'+f.id); (by[k]=by[k]||[]).push(isoDay(f.raised_on)); });
+ Object.keys(by).forEach(function(k){ by[k].sort(); });
+ var open=all.filter(function(f){ var c=isoDay(f.closed_on); return !c||c>iso; }).map(function(f){ var k=f.outcome_id||('f:'+f.id), due=isoDay(f.due_on);
+  return {id:f.id,label:oc[f.outcome_id]||f.wording_as_given||'Finding',words:f.wording_as_given||'',by:f.authority||'',raised:isoDay(f.raised_on),
+   level:f.finding_kind||'',done:f.action_agreed||f.tenant_response||'',due:due,late:!!due&&due<iso,times:by[k].length,trail:by[k]}; });
+ open.sort(function(a,b){ return (a.late-b.late)||(a.times-b.times)||(a.raised<b.raised?-1:1); });   /* best to worst */
+ return {open:open,closed:all.length-open.length,on:(T['BLD-finding.csv']||[]).length>0};
+}
+function compFindingsHtml(iso){ var c=compFindings(iso), closeOn=hasTable('BLD-finding.csv');
+ return compFold('compFindings','findings','Findings'+cntPill(c.open.length),
+  (c.open.length?'<ul class="ctl" id="findList">'+c.open.map(function(x){
+    return '<li data-finding="'+esc(x.id)+'" data-times="'+x.times+'"><b>'+esc(x.label)+'</b>'+(x.level?' <span class="pill w">'+esc(x.level)+'</span>':'')
+     +'<br><span class="mut">'+(x.by?esc(x.by)+', ':'')+'found <span class="dpill">'+esc(dmyShort(x.raised))+'</span>'
+     +(x.due?' · due <span class="dpill'+(x.late?' late':'')+'">'+esc(dmyShort(x.due))+(x.late?' (late)':'')+'</span>':'')+'</span>'
+     +(x.words&&x.words!==x.label?'<br><span class="mut">'+esc(x.words)+'</span>':'')
+     +(x.done?'<br><span class="mut">Done about it: '+esc(x.done)+'</span>':'')
+     +'<br><span class="mut" data-k="recur">'+(x.times>1?'<b>Found '+x.times+' times</b>: '+x.trail.map(dmyShort).join(', '):'First time')+'</span>'+(closeOn?findCloseHtml(x):'')+'</li>'; }).join('')+'</ul>'
+   :'<p class="mut">No open findings'+(c.on?'':' (no finding rows yet)')+'.</p>')
+  +(c.closed?'<p class="mut">'+c.closed+' closed.</p>':'')+(closeOn?'<div id="findClosed" aria-live="polite"></div>'+compFindAddHtml():'')); }

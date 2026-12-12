@@ -9,6 +9,9 @@
  */
 var AdminView = (function () {
   'use strict';
+  /* species words from the hub page (spW, spMany in index.html); neutral words without them */
+  function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
+    return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var FILES = ['BLD-field_visibility.csv', 'BLD-audience.csv', 'BLD-inspect_link.csv', 'BLD-retention_setting.csv', 'BLD-code_register.csv', 'BLD-grant_type.csv', 'BLD-qr_tag.csv', 'BLD-delegation.csv', 'BLD-person_role.csv', 'BLD-grant_right.csv', 'BLD-check_type.csv', 'BLD-check_setting.csv'];
   var S = { open: '', aud: '', cell: '', futureAll: false, future: null, futureErr: '', qr: false };
   var I = {   // Tabler outline paths, ours
@@ -30,7 +33,8 @@ var AdminView = (function () {
     board: 'M4 4h16v16H4zM4 9h16M9 9v11',
     where: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 10m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
     temp: 'M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0zM12 9v6',
-    check: 'M5 12l5 5L20 7'
+    check: 'M5 12l5 5L20 7',
+    toggle: 'M2 12a6 6 0 0 1 6-6h8a6 6 0 0 1 0 12H8a6 6 0 0 1-6-6zM16 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'
   };
   // card id, title, icon, slot colour (LJR7), group
   var CARDS = [
@@ -40,7 +44,7 @@ var AdminView = (function () {
     ['inspect', 'Inspector links', 'inspect', 7, 'People'], ['lost', 'Lost phone / code', 'lost', 2, 'People'],
     ['print', 'Print', 'print', 4, 'Tools'], ['rules', 'Rules & limits', 'rules', 3, 'Tools'],
     ['records', 'Records kept', 'records', 0, 'Tools'], ['checks', 'Check settings', 'check', 3, 'Tools'],
-    ['health', 'System health', 'health', 5, 'Tools'],
+    ['health', 'System health', 'health', 5, 'Tools'], ['features', 'Features on/off', 'toggle', 3, 'Tools'],
     ['display', 'Display', 'eye', 6, 'Tools']   // the owner 17 Nov 2026: display choices are settings here, not buttons on cards
   ];
 
@@ -126,7 +130,7 @@ var AdminView = (function () {
   function ownerPage(v, label, section) {
     var u = ownerUrl();
     if (u) return '<a class="btn" href="' + v.esc(u + '?page=approve' + (section ? '&section=' + section : '')) + '" target="_blank" rel="noopener">' + (label || 'Open owner page') + '</a>';
-    return scriptUrl() ? '<span class="mut" data-owner-url-missing>Owner page link not set up yet. Add it in Settings.</span>'
+    return scriptUrl() ? '<span class="mut" data-owner-url-missing>Owner page link not set up yet. <button type="button" class="cb" data-go="admin/owner-url">Add it in Settings</button></span>'
       : '<span class="mut">No save address in this browser. <button type="button" class="cb" data-go="round">Set it up</button></span>';
   }
   function ownerUrlForm(v) {
@@ -141,7 +145,7 @@ var AdminView = (function () {
     var box = btn.closest('[data-owner-url-form]'), inp = box && box.querySelector('#admOwnerUrl'), msg = box && box.querySelector('[data-owner-url-msg]');
     var u = String(inp && inp.value || '').trim();
     function say(t) { if (msg) msg.textContent = t; }
-    if (u && !EXEC_RE.test(u)) { say('That is not a save script address. It starts https://script.google.com/ and ends /exec.'); return false; }
+    if (u && !EXEC_RE.test(u)) { say('That address is not right. Copy it again.'); return false; }
     if (u && u === scriptUrl()) { say('That is the save address. The owner page needs its own address: the owner deployment.'); return false; }
     try { if (u) localStorage.setItem(OWNER_URL_KEY, u); else localStorage.removeItem(OWNER_URL_KEY); } catch (e) { say('This browser could not keep it.'); return false; }
     return true;
@@ -156,7 +160,7 @@ var AdminView = (function () {
     return id.replace(/^aud-/, '').replace(/^./, function (c) { return c.toUpperCase(); });
   }
   function audRank(T, id) { var a = rows(T, 'BLD-audience.csv').filter(function (r) { return r.id === id; })[0]; return a && a.rank !== '' && !isNaN(+a.rank) ? +a.rank : -1; }
-  function tblName(t) { return String(t || '').replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); }
+  function tblName(t) { if (t === 'breeding_rule') return 'Settings'; return String(t || '').replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); }
   function access(T, today) {
     var fv = rows(T, 'BLD-field_visibility.csv').filter(function (r) { var d = String(r.set_on || '').slice(0, 10); return !d || d <= today; });
     var auds = {}, tables = {}, cell = {};
@@ -245,13 +249,17 @@ var AdminView = (function () {
       if (t.evidence) floorBits.push('evidence ' + t.evidence);
       if (t.sop) floorBits.push('SOP ' + t.sop);
       if (ban) floorBits.push(ban);
-      var when = s ? (' · in force ' + v.esc(s.from_date || '') + (s.to_date ? ' to ' + v.esc(s.to_date) : '') + (s.set_by ? ', set by ' + v.esc(s.set_by) : '') + (s.source ? ', ' + v.esc(s.source) : '')) : '';
+      var when = s ? (' · in force ' + v.esc(s.from_date || '') + (s.to_date ? ' to ' + v.esc(s.to_date) : '') + (s.set_by ? ', set by ' + v.esc(s.set_by) : '') + (s.source ? ', ' + v.esc(BLDDisplay.hideSource(s.source)) : '')) : '';
       var scope = (t.target === 'none' || t.target === 'area')
-        ? '<label>How one tap is stored<select data-ck-scope>' + opt('per_dog', e.site_scope || 'per_dog', 'One line per dog') + opt('one_line', e.site_scope, 'One line for the session') + '</select></label>'
+        ? '<label>How one tap is stored<select data-ck-scope>' + opt('per_dog', e.site_scope || 'per_dog', 'One line per ' + sp().one) + opt('one_line', e.site_scope, 'One line for the session') + '</select></label>'
         : '';
       var session = R.sessionAllowed(t.type_key)
-        ? '<label>One line for the round<select data-ck-session>' + opt('false', e.session_row ? 'true' : 'false', 'Off: one line per dog') + opt('true', e.session_row ? 'true' : 'false', 'On: one row lists the dogs') + '</select></label>'
+        ? '<label>One line for the round<select data-ck-session>' + opt('false', e.session_row ? 'true' : 'false', 'Off: one line per ' + sp().one) + opt('true', e.session_row ? 'true' : 'false', 'On: one row lists the dogs') + '</select></label>'
         : '';
+      /* Adults only (owner 4 Dec 2026): a dog job can leave young dogs (pups not yet grown) out. It is on the job's own row
+         (check_type adults_only), so a change saves a new version of the job from the From day. */
+      var dogJob = t.target === 'dog' || t.target === 'either' || t.target === 'none' || t.target === 'area';
+      var adults = dogJob ? '<label>Young ' + sp().many + '<select data-ck-adults>' + opt('', flagOn(t.adults_only) ? 'true' : '', 'Every ' + sp().one + ', pups too') + opt('true', flagOn(t.adults_only) ? 'true' : '', 'Adults only: leave pups out') + '</select></label>' : '';
       var daily = R.every(e.every_days) === 1;
       var rules = rows(v.T, 'BLD-breeding_rule.csv');
       var timesNow = daily && window.BLDDue ? window.BLDDue.ruleValue(rules, 'job.times_per_day.' + t.type_key, today) : '';
@@ -273,7 +281,7 @@ var AdminView = (function () {
         + '<label>Record as<select data-ck-as>' + opt('logged', e.record_as, 'Logged') + opt('print', e.record_as, 'Print sheet only') + opt('both', e.record_as, 'Both') + '</select></label>'
         + '<label>How often, in days<input type="number" min="1" max="999" data-ck-days value="' + v.esc(e.every_days || '') + '" placeholder="' + (floor ? floor : 'as needed') + '"></label>'
         + '<label>How often, in words<input type="text" data-ck-freq value="' + v.esc(e.frequency || '') + '" maxlength="80"></label>'
-        + timesField + bands + scope + session
+        + timesField + bands + scope + session + adults
         + '<label>From<input type="date" data-ck-from value="' + v.esc(today) + '"></label>'
         + '<label>To<input type="date" data-ck-to value="' + v.esc((s && s.to_date) || '') + '"></label>'
         + '<label>Why<input type="text" data-ck-source value="' + v.esc((s && s.source) || 'owner') + '" maxlength="200"></label>'
@@ -379,8 +387,14 @@ var AdminView = (function () {
         var e = String(r.ends || '').slice(0, 10), live = e >= v.today;
         return '<li>' + mark(live) + ' <b>' + v.esc(r.label || r.id) + '</b> ends <span class="dpill' + (live ? '' : ' late') + '">' + v.esc(v.dmy(e)) + '</span>' + (live ? '' : ' <span class="mut">ended</span>') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No links yet.</p>') : '<p class="mut">Links not set up yet.</p>')
-        + steps(['Owner page → <b>Inspector links</b>', 'Tick the dogs and what they see', 'Send the link. It ends by itself'])
+        + steps(['Owner page → <b>Inspector links</b>', 'Tick the ' + sp().many + ' and what they see', 'Send the link. It ends by itself'])
         + '<p>' + ownerPage(v, 'Make or end a link', 'inspect') + '</p>' + (openN.length ? '<p class="mut">' + openN.length + ' open now.</p>' : '');
+    }
+    /* 8 Dec 2026 (the owner: "yes build the switch page"): parts of the save system on or off, on the owner page (her Google
+       account, never a code). Each change is logged there; nothing about the switches is read or shown here. */
+    if (id === 'features') {
+      return steps(['Owner page → <b>Features on/off</b>', 'Select a feature to turn it on or off', 'Changes apply from the next save. Reload any open screen to see them'])
+        + '<p>' + ownerPage(v, 'Open features on/off', 'switches') + '</p>';
     }
     if (id === 'lost') {
       return steps(['Owner page → <b>Revoke</b> their code', 'That phone is wiped on its next use', 'New code: <button type="button" class="cb" data-adm-open="staff">Add staff</button>', 'New phone: <button type="button" class="cb" data-adm-open="phone">Set up a phone</button>'])
@@ -398,14 +412,14 @@ var AdminView = (function () {
       return (keys.length ? '<ul class="adm-list">' + keys.map(function (k) {
         var list = by[k].slice().sort(function (a, b) { return (a.effective_from || '') < (b.effective_from || '') ? -1 : 1; });
         var now = list.filter(function (r) { return (r.effective_from || '') <= v.today && (!r.to_date || r.to_date >= v.today); }).slice(-1)[0];
-        return '<li><b>' + v.esc(k) + '</b> ' + (now ? '= <b>' + v.esc(now.value) + '</b> from <span class="dpill">' + v.esc(v.dmy(now.effective_from)) + '</span>' + (now.source ? ' <span class="mut">' + v.esc(now.source) + '</span>' : '') : '<span class="mut">not in force today</span>')
+        return '<li><b>' + v.esc(k) + '</b> ' + (now ? '= <b>' + v.esc(now.value) + '</b> from <span class="dpill">' + v.esc(v.dmy(now.effective_from)) + '</span>' + (now.source ? ' <span class="mut">' + v.esc(BLDDisplay.hideSource(now.source)) + '</span>' : '') : '<span class="mut">not in force today</span>')
           + (list.length > 1 ? ' <span class="mut">(' + list.length + ' versions)</span>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No rule rows.</p>')
         + '<p class="mut help">A change is a new row from a date; history stays.</p><p><button type="button" class="btn" data-go="compliance">Add a change</button></p>';
     }
     if (id === 'display') {
       var on1 = v.photoDates ? v.photoDates() : true;
-      return '<p><b>Photo dates</b> under each photo in a dog\u2019s gallery: <b>' + (on1 ? 'shown' : 'hidden') + '</b></p>'
+      return '<p><b>Photo dates</b> under each photo in a ' + sp().one + '\u2019s gallery: <b>' + (on1 ? 'shown' : 'hidden') + '</b></p>'
         + '<p><button type="button" class="btn" data-photo-dates="' + (on1 ? '0' : '1') + '" aria-pressed="' + (on1 ? 'true' : 'false') + '">' + (on1 ? 'Hide dates' : 'Show dates') + '</button> <span class="mut" data-photo-dates-msg role="status"></span></p>'
         + '<p class="mut help">Your own choice, from today. Order never changes. One change a day.</p>';
     }
@@ -440,6 +454,7 @@ var AdminView = (function () {
     if (id === 'visitor') return 'Ends by itself';
     if (id === 'inspect') { var o = rows(v.T, 'BLD-inspect_link.csv').filter(function (r) { return String(r.ends || '').slice(0, 10) >= v.today; }).length; return o ? o + ' open' : 'None open'; }
     if (id === 'lost') return 'Stop a code';
+    if (id === 'features') return 'Turn parts on or off';
     if (id === 'print') return 'Rooms · dogs · litters';
     if (id === 'rules') { var k = {}; rows(v.T, 'BLD-breeding_rule.csv').forEach(function (r) { if (r.rule_key) k[r.rule_key] = 1; }); return Object.keys(k).length + ' rules'; }
     if (id === 'records') return rows(v.T, 'BLD-retention_setting.csv').length ? 'Per section' : 'Coming';
@@ -495,8 +510,8 @@ var AdminView = (function () {
       }).join('') + '</div>';
     };
     return '<h2 class="adm-h">' + icon('staff') + ' Staff</h2>'
-      + g('Staff phone', [['Board', 'board', b, 5, 'Home'], ['Jobs', 'check', b + '#m/jobs', 5, 'Due today'], ['Scan', 'qr', b + '#scan', 4, 'Room, dog, litter'],
-        ['Temps', 'temp', b + '#m/temperature', 2, 'Room readings'], ['Where', 'where', b + '#m/where', 6, 'Dogs by room'], ['This phone', 'save', b + '#device', 0, 'Code, saving']])
+      + g('Staff phone', [['Board', 'board', b, 5, 'Home'], ['Jobs', 'check', b + '#m/jobs', 5, 'Due today'], ['Scan', 'qr', b + '#scan', 4, 'Room, ' + sp().one + ', ' + (typeof spW === 'function' ? spW('group_of_young_word', 'birth group') : 'birth group')],
+        ['Temps', 'temp', b + '#m/temperature', 2, 'Room readings'], ['Where', 'where', b + '#m/where', 6, sp().Many + ' by room'], ['This phone', 'save', b + '#device', 0, 'Code, saving']])
       + g('Other pages', [['Guest', 'visitor', b + 'guest/', 6, 'Visitor temps'], ['Inspector', 'inspect', b + 'inspect/', 7, 'Link only']])
       + (owner ? g('Only you', [['Print', 'print', b + 'print/', 4, 'QR cards'], ['Phone set-up', 'qr', '#/admin', 5, 'Show QR', 'phone'], ['Codes', 'key', '#/admin', 2, 'Who has one', 'codes']]) : '')
       + '<p class="mut help">Staff pages open as this device: they need a code here.</p>';
@@ -555,7 +570,7 @@ var AdminView = (function () {
       var word = r.result.status === 'queued' ? 'Sent, waiting for approval.' : 'Saved.';
       var from = fields.from_date, source = fields.source;
       function next(i) {
-        if (!built.rules.length || i >= built.rules.length) { msg.textContent = word; return; }
+        if (!built.rules.length || i >= built.rules.length) { adultsStep(); return; }
         var row = { rule_key: built.rules[i].rule_key, value: built.rules[i].value, effective_from: from, source: source };
         v.save('breeding_rule', row).then(function (rr) {
           if (rr && rr.ok && rr.result && (rr.result.status === 'saved' || rr.result.status === 'queued')) {
@@ -568,9 +583,31 @@ var AdminView = (function () {
           }
         });
       }
+      /* last: a new version of the job when Young dogs changed (copies the row in force, from the From day) */
+      function adultsStep() {
+        var sel = box.querySelector('[data-ck-adults]');
+        if (!sel || !type || (sel.value === 'true') === flagOn(type.adults_only)) { msg.textContent = word; return; }
+        if (String(type.effective_from || '') === from) { msg.textContent = 'Saved, but Young ' + sp().many + ' was not changed: this job already has a version from ' + from + '. Pick a later From day.'; return; }
+        var row = {}; TYPE_COPY.forEach(function (k) { var x = type[k]; if (x != null && String(x).trim() !== '') row[k] = x; });
+        row.adults_only = sel.value === 'true' ? 'true' : 'false'; row.effective_from = from; row.source = source || 'owner';
+        v.save('check_type', row).then(function (rt) {
+          if (rt && rt.ok && rt.result && (rt.result.status === 'saved' || rt.result.status === 'queued')) {
+            (v.T['BLD-check_type.csv'] = v.T['BLD-check_type.csv'] || []).push(Object.assign({ id: rt.result.id || '' }, row));
+            msg.textContent = rt.result.status === 'queued' ? 'Sent, waiting for approval.' : word;
+          } else {
+            var fk = rt && rt.fields && Object.keys(rt.fields)[0];
+            msg.textContent = 'Saved, but Young ' + sp().many + ' was not: ' + ((fk && rt.fields[fk]) || (rt && rt.message) || 'not saved.');
+          }
+        });
+      }
       next(0);
     });
   }
+  function flagOn(x) { var s = String(x == null ? '' : x).trim().toLowerCase(); return s === 'true' || s === 'yes' || s === 'on' || s === '1'; }
+  /* the check_type columns a new version copies from the row in force (the same list as items-view.js; set_at, set_by, the
+     id, effective_from and source are the new row's own) */
+  var TYPE_COPY = ['type_key', 'label', 'target', 'asks_item', 'item_label', 'asks_amount', 'amount_unit', 'note_label', 'note_required', 'asks_outcome', 'frequency',
+    'active', 'note', 'every_days', 'group', 'includes', 'sop', 'evidence', 'site_scope', 'not_in_areas', 'only_in_areas', 'item_kind', 'only_groups', 'adults_only', 'due_soon_days'];
   var bound = false;
   function bind(v) {
     AdminView._v = v;

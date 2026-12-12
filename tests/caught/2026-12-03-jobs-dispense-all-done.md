@@ -1,0 +1,1 @@
+| 3 Dec 2026 | All done today would have saved a parasites job row for a dog already wormed that day on the dog card | "All done today leaves out a dog already wormed today on the dog card: a parasite dose counts for the parasites job (3 Dec 2026) @regression" (tests/mocked/cdhub-jobcal-all-done.spec.js) |

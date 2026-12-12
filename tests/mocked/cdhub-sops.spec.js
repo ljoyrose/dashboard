@@ -83,7 +83,8 @@ test('bottom bar is Main, Compliance, Records, People (menu option A); SOPs sit 
   await expect(page.locator('#nav [data-go="buyers"]')).toHaveCount(0);
   await expect(page.locator('#nav .house-more button[data-go="sops"]')).toHaveAttribute('data-slot', '4');
   await page.locator('nav.house-tabs [data-house-more]').click();
-  await expect(page.locator('#houseMore > :is(button, a) .htl')).toHaveText(['Today', 'Do', 'Decide', 'Items', 'Yearly print', 'Litters', 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
+  const lit = await page.evaluate(() => HubNav.VIEWS.litters.label);   // the species group word (no species row here: the neutral word)
+  await expect(page.locator('#houseMore > :is(button, a) .htl')).toHaveText(['Today', 'Do', 'Decide', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
   await expect(page.locator('#houseMore a[href="./history.html"]')).toHaveText('Temps');
   await tabClick(page, '#nav button[data-go="sops"]');
   await expect(page).toHaveURL(/#\/sops$/);
@@ -265,6 +266,7 @@ test('no form address in the seed: no link and no "form not on hub yet" noise', 
 
 test('each SOP is a card with its colour as a 3px full-height line; the search box has no square focus ring', async ({ page }) => {
   await openSops(page);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');   // the later reads redraw the SOP list: read the card after them (it read empty 4 in 9)
   const card = page.locator('#soprows [data-sop="Care Rounds"]');
   await expect(card.locator('.t')).toHaveText('Daily: Care Rounds');
   const look = await card.evaluate((e) => { const s = getComputedStyle(e), b = getComputedStyle(e, '::before'); return { left: s.borderLeftWidth, bar: b.borderLeftWidth, same: b.borderLeftColor !== s.borderTopColor, radius: parseFloat(s.borderTopLeftRadius) > 0 }; });
@@ -524,7 +526,7 @@ test('a SOP with no wording in the master says it is not written yet', async ({ 
 test('no wording file: the SOP says the file is missing', async ({ page }) => {
   await openSops(page);
   await tapSop(page, 'Care Rounds');
-  await expect(sopBody(page, 'Care Rounds')).toContainText('not in the Drive folder yet');
+  await expect(sopBody(page, 'Care Rounds')).toContainText('SOP wording not added yet.');   // 4 Dec 2026: no folder names on screen
 });
 
 test('two wording files: the hub refuses to guess and names the file', async ({ page, world }) => {

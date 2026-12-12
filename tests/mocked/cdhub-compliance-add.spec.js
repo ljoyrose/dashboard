@@ -58,7 +58,7 @@ test.describe('CD Hub: Compliance add forms', () => {
     const ins = sent.filter((b) => b.table === 'inspection');
     expect(ins).toHaveLength(1);
     expect(ins[0].action).toBe('add');
-    expect(ins[0].fields).toEqual({ kind: 'external', authority: 'Pretend council', inspection_date: '2026-11-20', outcome_summary: 'Pretend pass', source: 'CD Hub, Compliance' });
+    expect(ins[0].fields).toEqual({ kind: 'external', authority: 'Pretend council', inspection_date: '2026-11-20', outcome_summary: 'Pretend pass', source: 'App, Compliance' });
     await expect(page.locator('#inspExt li[data-insp="new-1"]')).toContainText('Pretend council');
     // proof: a PDF report kept with the new inspection row
     await expect(again.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
@@ -97,7 +97,7 @@ test.describe('CD Hub: Compliance add forms', () => {
     await expect(page.locator('details[data-add="credential"] [data-comp-msg]')).toContainText('Saved');
     const cr = sent.filter((b) => b.table === 'credential');
     expect(cr).toHaveLength(1);
-    expect(cr[0].fields).toEqual({ label: 'Pretend licence', issuer: 'Pretend council', crucial: 'yes', source: 'CD Hub, Compliance' });
+    expect(cr[0].fields).toEqual({ label: 'Pretend licence', issuer: 'Pretend council', crucial: 'yes', source: 'App, Compliance' });
     await expect(page.locator('#compState li[data-cred="new-1"]')).toContainText('No record');
     const vb = page.locator('details[data-add="credential_version"]');
     await vb.locator('summary').click();
@@ -112,7 +112,7 @@ test.describe('CD Hub: Compliance add forms', () => {
     await expect(again.locator('[data-comp-msg]')).toContainText('Saved');
     const vs = sent.filter((b) => b.table === 'credential_version');
     expect(vs).toHaveLength(1);
-    expect(vs[0].fields).toEqual({ credential_id: 'new-1', from_date: '2026-11-01', to_date: '2099-11-01', source: 'CD Hub, Compliance' });
+    expect(vs[0].fields).toEqual({ credential_id: 'new-1', from_date: '2026-11-01', to_date: '2099-11-01', source: 'App, Compliance' });
     await expect(page.locator('#compState li[data-cred="new-1"]')).toHaveAttribute('data-state', 'ok');
     await again.locator('input[type="file"]').first().setInputFiles({ name: 'licence.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% invented test file\n') });
     await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
@@ -160,6 +160,6 @@ test.describe('CD Hub: Compliance add forms', () => {
     await box.getByRole('button', { name: 'Save' }).click();
     await expect(box.locator('[data-comp-msg]')).toHaveText('Not switched on yet. Saving inspections is turned on in the save script.');
     await expect(box).not.toContainText('BLD-');
-    expect(sent.filter((b) => b.table === 'inspection')[0].fields).toEqual({ kind: 'internal', inspection_date: await page.evaluate(() => todayISO()), visibility: 'private', source: 'CD Hub, Compliance' });
+    expect(sent.filter((b) => b.table === 'inspection')[0].fields).toEqual({ kind: 'internal', inspection_date: await page.evaluate(() => todayISO()), visibility: 'private', source: 'App, Compliance' });
   });
 });
