@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Yearly print sample refused: a symbol key and a note line, a sign-off line on every page, names wrapping over several lines, the temperature grid split from its title, loose list spacing and a blank handover row counted as an entry | "owner print rules on the yearly print: no key, no note line, no sign-off" (tests/mocked/cdhub-yearly-print.spec.js) |

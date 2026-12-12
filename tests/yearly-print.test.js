@@ -83,7 +83,7 @@ test('a per-dog month is a grid: tick, part, missed, and a pup is not missed bef
   assert.match(built.html, /Sample Kennel/);
   assert.match(built.html, /Health check/);
   assert.match(built.html, /March 2026/);
-  assert.match(built.html, /Signed/);
+  assert.doesNotMatch(built.html, /Signed|Checked by/);
   assert.match(built.html, /data-mark="tick"/);
   assert.match(built.pages[0].html, /\u2713/);
 });
@@ -290,8 +290,7 @@ test('area rows keep one active room, names stay unique, and an empty grid is on
   assert.match(Y.CSS, /counter\(pages\)/);
   assert.doesNotMatch(Y.CSS, /page-break-after:always/);
   assert.match(Y.CSS, /padding:0!important/);
-  assert.match(Y.CSS, /width:46mm/);
-  assert.match(Y.CSS, /tbody th\{[^}]*white-space:normal/);
+  assert.match(Y.CSS, /tbody th,#ypReport \.yp-t thead th:first-child\{[^}]*white-space:nowrap/);
   assert.match(Y.CSS, /\.yp-t tr,#ypReport \.yp-list tr\{break-inside:avoid/);
   assert.match(Y.CSS, /\.yp-stick\{break-inside:avoid/);
 });
@@ -343,8 +342,7 @@ test('declarations are left off the print, and notes and empty months are left o
   const weight = Y.build({ period: 'year', year: 2026, ids: ['weight'], today: TODAY }, c);
   assert.deepEqual(weight.pages.map((p) => p.month), ['2026-01']);
   assert.match(weight.html, /12 kg/);
-  assert.match(weight.html, /Checked by/);
-  assert.match(weight.html, /Signed/);
+  assert.doesNotMatch(weight.html, /Checked by|Signed/);
   assert.doesNotMatch(weight.html, /steady|DELIBERATELY|Declarations|No records/);
   assert.equal(weight.html.includes('>Note<'), false);
 });
