@@ -3024,8 +3024,9 @@ async function saveListed(file,word,pre,subjectId,more,btn){
 function saveChip(dogId,subjectId,chipVal,btn){ return saveListed('BLD-microchip.csv','microchip list','mc-',subjectId,{chip_number:chipVal, source:'App, Microchips'},btn); }
 function saveArea(dogId,subjectId,areaId,btn){ return saveListed('BLD-occupancy.csv','occupancy list','occ-',subjectId,{area_id:areaId, source:'App, Areas'},btn); }
 /* DOG CARD MEDICINES (owner 1 Dec 2026): add form at the top under a bar in view, a summary, then history by month (newest
-   open) with search and a filter per medicine. A dose saved here can be amended or removed (a new corrects_id row; nothing
-   deleted) or given proof (photo outbox). Doses copied from job records are changed where they were recorded. */
+   open) with search and a filter per medicine. A dose saved here can be amended (a new corrects_id row with why) or removed
+   (corrects_id and a fixed reason; nothing deleted) or given proof (photo or PDF, photo outbox).
+   Doses copied from job records have no Amend: they are changed where they were recorded. */
 var MED_END_REASONS=['Not given: dog refused','Entered on the wrong dog','Entered twice','Wrong medicine entered','Vet stopped it'];
 function medMonthName(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+m[1]:'No date'; }
 function medName(t){ return medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named'); }
@@ -6569,7 +6570,7 @@ function sinkGoogle(){ return !SINK_GOOGLE_NO&&!offHere()&&TOKEN&&Date.now()<TOK
 /* NEVER SAVE AS A REMEMBERED CODE ON THE OWNER'S DEVICE (owner 2 Dec 2026): a device the script accepted as the owner
    (or signed in with Google now) never sends a remembered code once that sign-in has ended; saves are kept and it asks
    to sign in again, then they go as the owner. A code typed in this tab still works, and a remembered code no longer
-   stops the quiet renewal. A staff device keeps its remembered code. */
+   stops the quiet renewal. A staff device (no Google sign-in, or not an owner's) keeps its remembered code. */
 function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!!TOKEN); }
 /* Who this device saves as, on one line under the header of every signed-in page (the owner 2 Dec 2026: "always show WHO
    the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
