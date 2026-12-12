@@ -1,0 +1,1 @@
+| 9 Dec 2026 | Print page screen messages said CD Hub and this phone, its stored source tag said CD Hub print page, its sign-in message could print, and the medicines print page tab title and message said CD Hub | "print page and medicines print page: no product name or device word in what the screen shows" (tests/mocked/print-page-wording.spec.js) |

@@ -297,7 +297,7 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
 
   test('the print page opened on its own says where to go, and shows nothing', async ({ page }) => {
     await page.goto('cdhub/meds-print.html');
-    await expect(page.locator('#medsPrintNone')).toContainText('Open this from CD Hub: Compliance, Medicines register, then Print.');
+    await expect(page.locator('#medsPrintNone')).toContainText('Open this from Compliance, Medicines register, then Print.');
     await expect(page.locator('table')).toHaveCount(0);
   });
 
