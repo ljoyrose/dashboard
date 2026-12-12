@@ -70,3 +70,22 @@ test('main photo: a picture kept on this device still shows after the card redra
   await expect.poll(() => state(page)).toBe('shown');
   expect(drive, 'no Drive call for a picture kept on this device').toBe(0);
 });
+
+for (const how of ['Sign out', 'sign-in ran out']) {
+  test(`signed out (${how}): the dog photos leave memory too, and their picture addresses stop working @regression`, async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/ERR_FILE_NOT_FOUND/);   // reading a thrown-away picture address, on purpose
+    put(guard.world, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status,photo', ['sub-g1,t,Dog A,Female,2021-03-02,Breeding,entire,DRIVEfakeMain03']));
+    put(guard.world, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-g1,Active']));
+    await page.route(/googleapis\.com\/drive\/v3\/files\/DRIVE/, (route) => (/alt=media/.test(route.request().url())
+      ? route.fulfill({ status: 200, contentType: 'image/png', body: PNG })
+      : route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })));   // no thumbnail link: the picture itself
+    await HUBS.cdhub.open(page, guard);
+    await page.evaluate(() => go('dogs'));
+    await expect.poll(() => state(page)).toBe('shown');
+    const blob = await page.evaluate(() => (PHOTO_MEM['DRIVEfakeMain03'] || {}).full || '');
+    expect(blob).toMatch(/^blob:/);
+    await page.evaluate((h) => (h === 'Sign out' ? signOut() : hubLockSignedOut()), how);
+    expect(await page.evaluate(() => Object.keys(PHOTO_MEM).length)).toBe(0);
+    expect(await page.evaluate((u) => fetch(u).then(() => 'still readable', () => 'gone'), blob)).toBe('gone');
+  });
+}
