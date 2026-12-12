@@ -9085,12 +9085,12 @@ function pageYearly(){
   html+='<section class="card" id="ypPreview"><h3>'+esc(sop)+' records</h3>'
    +'<p class="mut">This is the print view for this month. Nothing is sent until you press Print / PDF.</p>'
    +'<p><button type="button" class="btn" id="ypSopPrint">Print / PDF</button> <span class="mut" id="ypSopMsg" role="status"></span></p>'
-   /* the records table is wider than a phone: it scrolls inside its box, not the whole page sideways */
+   /* a wide records table scrolls in its own box, not the page */
    +'<div id="ypSopPages" style="overflow-x:auto">'+built.html+'</div></section>';
  }
  return html;
 }
-/* item photos on the printed pages load with this sign-in (staff/lib/photo-load.js) before the print opens; none: at once */
+/* printed item photos load before the print opens (staff/lib/photo-load.js) */
 function ypPhotos(rep){ return rep&&rep.querySelector('img[data-photo-drive]')&&window.BLDPhotoLoad?BLDPhotoLoad.fill(rep):Promise.resolve(); }
 function ypSay(t){ var m=document.getElementById('ypMsg'); if(m) m.textContent=t; }
 function ypApplyCounts(){
@@ -9132,6 +9132,7 @@ function ypGo(kind){
   if(kind==='csv'){ saveBlob(new Blob([BLDYearlyPrint.toCsv(choice,ctx)],{type:'text/csv;charset=utf-8'}),BLDYearlyPrint.fileName(choice)); ypSay('Downloaded '+choice.ids.length+' record '+(choice.ids.length===1?'type':'types')+'.'); return; }
   var built=BLDYearlyPrint.build(choice,ctx), rep=document.getElementById('ypReport');
   if(!rep){ rep=document.createElement('div'); rep.id='ypReport'; document.body.appendChild(rep); }
+  var gp=document.getElementById('ypGaps'); if(gp) gp.innerHTML=BLDYearlyPrint.gapsHtml(built.gaps);
   rep.innerHTML=built.html; BLDYearlyPrint.fit(rep); document.body.classList.add('yp-printing');
   ypSay('Printing '+built.pages.length+' page'+(built.pages.length===1?'':'s')+'. In the print window choose Save as PDF.');
   return ypPhotos(rep).then(function(){ window.print(); });
@@ -9225,7 +9226,7 @@ function bbCertOffer(host,table,id,done){ var P=window.BLDEvidencePhoto; if(!P||
   title:'Add certificate',hint:'A photo of the certificate, or its PDF.',kept:'\u2713 Certificate kept with the record.',onKept:function(fid){
    (T['BLD-files.csv']=T['BLD-files.csv']||[]).some(function(f){ return f.id===fid; })||T['BLD-files.csv'].push({id:fid,name:'Certificate',taken_on:todayISO()});
    if(done) setTimeout(done,1200); }}); }
-/* an owner setting: one new dated rule row (a change is a new row from today; old rows stay for the past) */
+/* an owner setting: a new dated rule row from today; old rows stay */
 /* Before sending (4 Dec 2026): only what the save would still refuse, a date before a later version of the same rule, is
    refused here, in plain words, and never queued. The same day is a same-day change; the same value again is a repeat. */
 function bbSetRule(key,value,from,source){

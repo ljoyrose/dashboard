@@ -1,0 +1,1 @@
+| 9 Dec 2026 | Yearly CSV export put the stored source tag (for example CD Hub, Settings) into the Note column, and every CSV began with a Missing details commentary line | "yearly CSV export keeps the record fact, never the stored source tag naming the app" (tests/mocked/cdhub-yearly-print.spec.js) |
