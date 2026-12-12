@@ -98,8 +98,8 @@ test('a yearly print leaves out declarations, empty months and notes', async ({ 
   const pages = page.locator('#ypReport [data-yp-page]');
   await expect(pages).toHaveCount(1);
   await expect(pages).toHaveAttribute('data-month', '2026-02');
-  await expect(pages).toContainText('Checked by');
-  await expect(pages).toContainText('Signed');
+  await expect(pages).not.toContainText('Checked by');
+  await expect(pages).not.toContainText('Signed');
   await expect(pages).not.toContainText('steady remark');
   await expect(pages).not.toContainText('No records');
   await expect(pages).not.toContainText('Declarations');
@@ -357,8 +357,8 @@ test('a month with exercise records paints marks in the yearly grid @regression'
   expect(year.html).not.toContain('Kennel not recorded');
   expect(year.html).not.toContain('Dog C x Dog D');
   expect(year.html).toContain('data-mark="tick"');
-  expect(year.html).toContain('Checked by');
-  expect(year.html).toContain('Signed');
+  expect(year.html).not.toContain('Checked by');
+  expect(year.html).not.toContain('Signed');
 });
 
 test('the yearly print page loads with no console errors @regression', async ({ page, guard }) => {
@@ -379,4 +379,61 @@ test('yearly who leaves off an authorship suffix and keeps a visitor label', () 
   expect(Y.who('Sample Person (written by Tool)')).toBe('Sample Person');
   expect(Y.who('Sample Person (via Tool)')).toBe('Sample Person');
   expect(Y.who('visit:lnk-1')).toBe('Visitor (shared link)');
+});
+
+test('owner print rules on the yearly print: no key, no note line, no sign-off, names on one line, register spacing, no blank row @regression', async ({ page }) => {
+  const today = '2026-03-15';
+  const types = [{ id: 'ct-h', type_key: 'health_check_all', label: 'Health check', target: 'none', site_scope: 'per_dog', every_days: '1', effective_from: '2026-01-01' }];
+  const long = 'Sample Animal With A Very Long Registered Name';
+  const dogs = [{ id: 'd1', name: long, dob: '2024-01-01', area_id: 'r1', onSite: true }, { id: 'd2', name: 'Dog B', dob: '2024-01-01', area_id: 'r1', onSite: true }];
+  const areas = [{ id: 'r1', name: 'Cabin A with a long name', onSite: true }];
+  const tables = {
+    'BLD-area_reading.csv': [{ id: 't1', area_id: 'r1', min_c: '12.0', max_c: '20.0', period_start: '2026-03-02T08:00:00Z' }],
+    'BLD-weight.csv': [{ id: 'w1', subject_id: 'd1', performed_on: '2026-03-05', weight_kg: '12', note: 'a remark' }],
+    'BLD-sale.csv': [{ id: 's1', subject_id: '', notes: '' }]
+  };
+  const ctx = {
+    today, kennel: 'Pretend Kennel', printed: '15 Mar 2026', types, dogs, areas, tables,
+    logs: [{ id: 'l1', check_type_id: 'ct-h', subject_id: 'd1', outcome: 'ok', happened_at: '2026-03-02T09:00:00Z', taken_by: 'Sample Staff' }],
+    dogName: (id) => (dogs.find((d) => d.id === id) || {}).name || '',
+    areaName: (id) => (areas.find((a) => a.id === id) || {}).name || ''
+  };
+  const built = YPrint.build({ period: 'month', year: 2026, month: 2, ids: ['check:health_check_all', 'area_reading', 'weight', 'sale'], today }, ctx);
+  expect(built.html).not.toContain('yp-key');
+  expect(built.html).not.toContain('lowest and highest');
+  expect(built.html).not.toMatch(/Checked by|Signed/);
+  expect(built.html).not.toContain('a remark');
+  expect(built.pages.map((p) => p.id)).not.toContain('sale');   // the sale row has nothing to show: no page, no "Entries 1"
+  expect(YPrint.CSS).toMatch(/\.yp-list td,#ypReport \.yp-list th\{[^}]*padding:3px 5px[^}]*border:1px solid #595959/);
+  await page.setContent('<!doctype html><html><head><style>:root{--ink:#111;--line:#999}' + YPrint.CSS + '#ypReport{display:block;width:281mm}</style></head><body><div id="ypReport">' + built.html + '</div></body></html>');
+  for (const name of [long, 'Cabin A with a long name']) {
+    const cell = page.locator('#ypReport .yp-t tbody th', { hasText: name }).first();
+    const box = await cell.boundingBox();
+    const lh = await cell.evaluate((el) => parseFloat(getComputedStyle(el).fontSize) * 1.15);
+    expect(box.height).toBeLessThan(lh * 1.6);   // one line, never wrapped
+    expect(await cell.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);   // and never cut
+  }
+  const temp = page.locator('#ypReport [data-temp-grid] td', { hasText: '12.0' });
+  expect(await temp.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  expect(await page.locator('#ypReport .yp-page[data-layout="temps"]').evaluate(() => {
+    const r = [...document.styleSheets].flatMap((s) => [...s.cssRules]).find((x) => x.media && x.media.mediaText === 'print');
+    return [...r.cssRules].some((c) => /yp-page:not\(\[data-layout="list"\]\)/.test(c.selectorText) && c.style.breakInside === 'avoid');
+  })).toBe(true);
+});
+
+test('yearly CSV export keeps the record fact, never the stored source tag naming the app, and no commentary line @regression', () => {
+  const ctx = {
+    today: '2026-03-15', kennel: 'Pretend Kennel', types: [], logs: [], dogs: [], areas: [],
+    tables: {
+      'BLD-credential.csv': [{ id: 'c1', label: 'Sample licence' }],
+      'BLD-credential_version.csv': [{ id: 'v1', credential_id: 'c1', from_date: '2026-02-01', to_date: '2027-01-31', source: 'CD Hub, Settings' }]
+    }
+  };
+  const text = YPrint.toCsv({ period: 'year', year: 2026, ids: ['credential'], today: '2026-03-15' }, ctx);
+  expect(text).toContain('Sample licence');
+  expect(text).not.toMatch(/Missing details|nothing is filled in or guessed/);   // no commentary line in an export
+  expect(text).toContain('until 2027-01-31');
+  expect(text).not.toMatch(/CD Hub|Settings/);
+  const html = YPrint.build({ period: 'year', year: 2026, ids: ['credential'], today: '2026-03-15' }, ctx).html;
+  expect(html).not.toMatch(/CD Hub/);
 });

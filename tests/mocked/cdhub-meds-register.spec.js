@@ -88,7 +88,7 @@ test.describe('Medicines register: the rules', () => {
     const bad = ['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx'];
     const rows = bad.map((v, i) => ({ id: 'b' + i, subject_id: 'sub-test-dog-1', given_on: '2026-06-0' + (i + 1), product: v, reason: v, note: v }));
     const csv = R.toCsv({ kennel: '=Kennel', month: '2026-06', printed: '' }, R.build(rows, { month: '2026-06', dog }));
-    const cells = csv.replace(/^\ufeff/, '').split('\r\n').slice(6, 12).map((r) => r.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"')));
+    const cells = csv.replace(/^\ufeff/, '').split('\r\n').slice(5, 11).map((r) => r.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"')));
     cells.forEach((r, i) => {
       [4, 9, 12].forEach((col) => {   // Medicine, Reason, Note
         // = + - @ get a leading '; a leading tab or return is trimmed off with the other spaces
@@ -115,14 +115,15 @@ test.describe('Medicines register: the rules', () => {
     expect(rows[0]).toBe('Medicines register,Sample Kennel');
     expect(rows[1]).toBe('Month,February 2026');
     expect(rows[2]).toBe('Printed,21 Nov 2026 10:00');
-    expect(rows[5]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
-    expect(rows.length).toBe(6 + 4 + 1);   // 6 header rows, 4 lines, final blank
+    expect(rows[3]).toBe('');   // no commentary line in the export: the blank row follows Printed
+    expect(rows[4]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
+    expect(rows.length).toBe(5 + 4 + 1);   // 5 header rows, 4 lines, final blank
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).not.toMatch(/,=HYPERLINK/);
     expect(R.fileName('2026-02')).toBe('medicines-register-2026-02.csv');
   });
 
-  test('print page: kennel, month, printed date, every column, the gaps counted', () => {
+  test('print page: kennel, month, printed date, every column; records only, no gaps commentary, note or sign-off @regression', () => {
     const lines = R.build(ROWS, { month: '2026-02', dog, named: 'Owner A' });
     const html = R.toHtml({ kennel: 'Sample <Kennel>', month: '2026-02', printed: '21 Nov 2026 10:00', named: 'Owner A' }, lines);
     expect(html).toContain('<title>Medicines register · February 2026</title>');
@@ -133,6 +134,8 @@ test.describe('Medicines register: the rules', () => {
     expect(html).not.toContain('Recorded in');
     expect(html).not.toContain('dog card');
     expect(html).toContain('Owner A');
+    expect(html).not.toMatch(/Not recorded:|Checked by|Other details are left blank|Set the kennel name/);
+    expect(R.toHtml({ kennel: '', month: '2026-02', printed: 'x' }, lines)).not.toContain('Settings');
     expect(R.toHtml({ kennel: 'K', month: '2026-05', printed: '' }, [])).not.toContain('No records this month.');
   });
 });
@@ -222,7 +225,7 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     expect(csv).toContain('2026-02-03,,Test Dog One,900000000000001,Med C,,,1 tablet,Oral,routine,,Owner A,with food');
     expect(csv).not.toContain('dog card');
     expect(csv).not.toContain('Recorded in');
-    expect(csv).toContain('Dog not on the current list');
+    expect(csv).not.toMatch(/Dog not on the current list|not recorded/);   // paper shows only what is recorded
     expect(csv).toContain('2026-02-12,09:30,Test Dog Two,,Sample Drops,,,2 dose,,,,Sample Staff A,');
     await expect(card.locator('#medsMsg')).toHaveText('Downloaded 4 entries.');
 
@@ -235,8 +238,8 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await expect(pop.locator('h1')).toHaveText('Medicines register · February 2026');
     await expect(pop.locator('tbody tr')).toHaveCount(4);
     await expect(pop.locator('.meta').first()).toContainText('Sample Kennel (invented)');
-    await expect(pop.locator('.gaps')).not.toContainText('Batch');
-    await expect(pop.locator('.gaps')).not.toContainText('Given by');
+    await expect(pop.locator('.gaps')).toHaveCount(0);
+    await expect(pop.locator('body')).not.toContainText('Checked by');
     await expect(pop.locator('tbody')).toContainText('Owner A');
     await expect(pop.locator('table')).not.toContainText('Recorded in');
     await expect(card.locator('#medsMsg')).toHaveText('Opened 4 entries to print.');
@@ -502,4 +505,18 @@ test('the month picker number equals the entries shown: a flea job counts, a rep
     await expect(card.locator('#medsMsg')).toHaveText(n + ' entries shown.');
     await expect(card.locator('[data-meds-lines] li')).toHaveCount(n);
   }
+});
+
+test('medicines and checks registers on paper show only what is recorded: a gap is a blank cell, while the screen list still says not recorded @regression', () => {
+  const C = require('../../cdhub/checks-register.js');
+  const lines = R.build([{ id: 'p1', subject_id: 'sub-x', given_on: '2026-02-11', given_by: 'Sample Staff' }], { month: '2026-02', dog: () => null });
+  const html = R.toHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: 'x' }, lines);
+  expect(html).not.toMatch(/not recorded|Dog not on the current list|class="nr"/);
+  expect(R.toCsv({ kennel: 'Sample Kennel', month: '2026-02', printed: 'x' }, lines)).not.toMatch(/not recorded|Dog not on the current list/);
+  expect(R.cell(lines[0], 'product')).toBe('not recorded');   // the screen list keeps the gap visible for the owner
+  expect(R.paperCell(lines[0], 'product')).toBe('');
+  const ck = C.build([{ id: 'c1', check_type_id: 't', outcome: 'ok', happened_at: '2026-02-03' }], { month: '2026-02', types: [{ id: 't', type_key: 'k', label: 'Sample check' }], subject: () => '' });
+  const ckHtml = C.reportHtml({ kennel: '', month: '2026-02', printed: 'x' }, ck);
+  expect(ckHtml).not.toMatch(/not recorded|class="nr"/);
+  expect(ckHtml).not.toContain('Kennel:');
 });
