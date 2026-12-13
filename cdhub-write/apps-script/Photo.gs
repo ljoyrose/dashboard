@@ -84,7 +84,7 @@ function sinkDogPhoto_(req) {
   var tLock = Date.now(), tIn = 0;
   timing_('before_lock', tLock - t0);   // sign-in and the repeat check
   var result;
-  try { result = withLock_(function () { tIn = Date.now(); return sinkDogPhotoLocked_(req); }); }
+  try { result = withLock_(function () { tIn = Date.now(); return sinkDogPhotoLocked_(req); }, 'dog_photo'); }
   finally { timing_('lock_wait', tIn ? tIn - tLock : 0); timing_('work', tIn ? Date.now() - tIn : 0); }
   cache.put('rid:' + rid, JSON.stringify(result), BLD.LIMITS.REQUEST_CACHE_SEC);
   return result;

@@ -262,7 +262,7 @@ function tableSetup_(key, now) {
       (gone.length ? ' Still missing: ' + gone.map(function (f) { return listLabel_(f); }).join(', ') + '. ' +
         (gone.length === 1 ? 'This one cannot' : 'These cannot') + ' be made here; ask for ' + (gone.length === 1 ? 'it' : 'them') + ' to be added.' : '');
     return { key: key, label: switchLabel_(key), made: made, files: done, ready: !gone.length, message: message.trim() };
-  });
+  }, 'table_setup');
 }
 
 /**

@@ -130,6 +130,7 @@ function doGet(e) {
     body.lastSaveTimings = lastTimings_();   // numbers only: how long the last saves' steps took (no data, no names)
     body.lastReadTimings = lastTimings_('save:read_timings');
     body.slowestSave = slowestSave_();   // 1.5.74: the slowest save of the last 6 hours, numbers only
+    body.lockHeld = lockHeld_();   // 1.5.75: a run that held the lock and was never let go of it (killed), numbers only
     try { body.lastWarm = JSON.parse(CacheService.getScriptCache().get('save:warm') || 'null'); } catch (e) { body.lastWarm = null; }   // the save warm-up's last run (Admin.gs 9): counts and ms only   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
     try { body.lastTrustRenew = JSON.parse(CacheService.getScriptCache().get('save:trustrenew') || 'null'); } catch (e) { body.lastTrustRenew = null; }   // the hourly file check's last run (Admin.gs 10): numbers and a skip code only
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
