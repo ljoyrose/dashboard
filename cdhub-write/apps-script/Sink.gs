@@ -14,18 +14,59 @@ function timing_(name, ms) {
   if (SAVE_TIMING_) SAVE_TIMING_[name] = (SAVE_TIMING_[name] || 0) + ms;
 }
 
-function withLock_(fn) {
+/* LOCK HELD TOO LONG (1.5.75, overseer; live 13 Dec 17:29:37-17:36:01Z: one run held the lock about 6 minutes, the
+ * script's run limit, 9 saves were told "busy", and the run that held it left no timing because it never finished).
+ * Apps Script cannot stop a Google call that hangs, so two things are done around the lock instead:
+ *  - a list (add_many) checks how long it has held the lock before each item; past LIST_BUDGET_MS_ it writes nothing
+ *    more and answers the rest TIMEOUT ("not saved yet"), which the phone keeps and sends again by itself (the request
+ *    id is not kept, so nothing is lost and nothing is saved twice);
+ *  - a note 'save:lock_held' (what: a table or step word, when, how long; numbers only) is written while the lock is
+ *    held, and removed when it is let go, so a run that is killed leaves it on ?status=1 (lockHeld). Only the rare holders
+ *    that create a Drive file or set up a table write it at the start; a list writes it once it has held the lock past
+ *    LOCK_NOTE_AFTER_MS_. A normal single save and a normal list make no extra call. */
+var LOCK_T0_ = 0, LOCK_NOTED_ = false, LOCK_HELD_KEY_ = 'save:lock_held', LIST_BUDGET_MS_ = 60000, LOCK_NOTE_AFTER_MS_ = 10000;
+function lockNote_(what, heldMs) {
+  try {
+    CacheService.getScriptCache().put(LOCK_HELD_KEY_, JSON.stringify({ what: String(what), held_ms: heldMs || 0, ms_at: Date.now(),
+      at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19) }), 21600);
+    LOCK_NOTED_ = true;
+  } catch (e) { /* only a help */ }
+}
+/** True once this lock has been held longer than a list may hold it (and notes it, once, past LOCK_NOTE_AFTER_MS_). */
+function lockOverBudget_(what) {
+  if (!LOCK_T0_) return false;
+  var held = Date.now() - LOCK_T0_;
+  if (held > LOCK_NOTE_AFTER_MS_ && !LOCK_NOTED_) lockNote_(what, held);
+  return held > LIST_BUDGET_MS_;
+}
+/** ?status=1 lockHeld: a run that held the lock and never let it go (killed), or null. Numbers and a step word only. */
+function lockHeld_() {
+  try {
+    var o = JSON.parse(CacheService.getScriptCache().get(LOCK_HELD_KEY_) || 'null');
+    if (!o) return null;
+    o.age_min = Math.round((Date.now() - (o.ms_at || 0)) / 60000); delete o.ms_at;
+    return o;
+  } catch (e) { return null; }
+}
+
+function withLock_(fn, noteAs) {
   var lock = LockService.getScriptLock();
   try { lock.waitLock(BLD.LIMITS.LOCK_WAIT_MS); }
   catch (e) { throw err_('BUSY', 'Someone else is saving right now. Wait a moment and press save again.'); }
   // 1.5.69 (WRITE MARKS ON KEPT COPIES, Store.gs): the files written inside are marked again before the lock is released
-  var wrote = WROTE_, puts = LOCK_PUTS_;
-  WROTE_ = {}; LOCK_PUTS_ = {};
+  var wrote = WROTE_, puts = LOCK_PUTS_, t0 = LOCK_T0_, noted = LOCK_NOTED_;
+  WROTE_ = {}; LOCK_PUTS_ = {}; LOCK_T0_ = Date.now(); LOCK_NOTED_ = false;
+  if (noteAs) lockNote_(noteAs, 0);
   try { return fn(); } finally {
     try { store_marksAfterWrite_(); } catch (e) { /* the before-write mark stands */ }
-    WROTE_ = wrote; LOCK_PUTS_ = puts;
+    if (LOCK_NOTED_) { try { CacheService.getScriptCache().remove(LOCK_HELD_KEY_); } catch (e) { /* only a help */ } }
+    WROTE_ = wrote; LOCK_PUTS_ = puts; LOCK_T0_ = t0; LOCK_NOTED_ = noted;
     lock.releaseLock();
   }
+}
+/** A list item not tried because the list held the lock too long: kept on the phone and sent again (TIMEOUT). */
+function sinkTooLong_(rid) {
+  return { request_id: rid, ok: false, code: 'TIMEOUT', message: 'Not saved yet: saving took too long. It is kept on this device and goes again by itself.' };
 }
 
 function tableOn_(spec) { return prop_(BLD.PROP.TABLE_ON_PREFIX + spec.key) === 'true'; }
@@ -480,8 +521,16 @@ function sinkHandleMany_(req, now, nowMs) {
     var tRidIn = Date.now();
     var knownIn = sinkRidGetAll_(cache, todo.map(function (i) { return String(items[i].request_id); }), tempYoungMarkKeys_());   // saved by another save while this one waited
     timing_('rid_check', Date.now() - tRidIn);
+    var stopped = false;
+    function stopList_() {   // 1.5.75: write nothing more; staged rows not yet written are tried again too
+      stopped = true;
+      held.defer.forEach(function (s) { out[s.i] = sinkTooLong_(s.rid); });
+      held.defer = []; held.extra = []; held.read = null;
+      if (SAVE_TIMING_) SAVE_TIMING_.lock_budget_stop = 1;
+    }
     todo.forEach(function (i) {
       var it = items[i], rid = String(it.request_id);
+      if (stopped || lockOverBudget_('add_many')) { if (!stopped) stopList_(); out[i] = sinkTooLong_(rid); return; }
       try {
         var known = knownIn['rid:' + rid];
         if (known) { var a = JSON.parse(known); a.repeat = true; out[i] = { request_id: rid, ok: true, result: a }; return; }
@@ -519,6 +568,7 @@ function sinkHandleMany_(req, now, nowMs) {
         var b = errorBody_(e); b.request_id = rid; out[i] = b;
       }
     });
+    if (!stopped && held.defer.length && lockOverBudget_('add_many')) stopList_();
     flushStaged_();
   });
   timing_('before_lock', tLock - nowMs); timing_('lock_wait', tIn ? tIn - tLock : 0); timing_('work', tIn ? Date.now() - tIn : 0);

@@ -79,7 +79,7 @@ function sinkDogcard_(req, kind, fn) {
   if (cached) { var again = JSON.parse(cached); again.repeat = true; return again; }
   var f = req.fields && typeof req.fields === 'object' ? req.fields : {};
   var tLock = Date.now(), tIn = 0;
-  var result = withLock_(function () { tIn = Date.now(); return fn(spec, f, who, new Date()); });
+  var result = withLock_(function () { tIn = Date.now(); return fn(spec, f, who, new Date()); }, spec.on);
   timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
   cache.put('rid:' + rid, JSON.stringify(result), BLD.LIMITS.REQUEST_CACHE_SEC);
   return result;
