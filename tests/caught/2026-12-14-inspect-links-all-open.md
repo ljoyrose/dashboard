@@ -1,1 +1,1 @@
-| 14 Dec 2026 | Admin Inspector links said "10 open" but listed only the newest 8, so two open links could not be found | "inspector links: \"N open\" lists all N open links, even more than 8" (tests/mocked/cdhub-admin.spec.js) |
+| 14 Dec 2026 | Admin Inspector links said "10 open" but listed only the newest 8, so two open links could not be found | "lists all N open links, even more than 8 @regression" (tests/mocked/cdhub-admin.spec.js) |
