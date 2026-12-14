@@ -1,0 +1,1 @@
+| 14 Dec 2026 | A Present for a past round day was refused "more than 7 days ago … save anyway?" and Not saved gave no day, no way to send it as meant | "Not saved names the entry and its day; a refused past-day Present saves once on Send again" (tests/mocked/cdhub-outbox-send-again.spec.js) |
