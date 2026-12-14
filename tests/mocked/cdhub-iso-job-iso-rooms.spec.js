@@ -39,3 +39,26 @@ test('a room list set on an isolation job still wins over the isolation room', a
   await expect(await card(page, 'sub-g1')).toContainText('Pretend isolation check');
   await expect(await card(page, 'sub-g2')).not.toContainText('Pretend isolation check');
 });
+
+// OV13 audit, 14 Dec 2026: an iso_ job is judged by the rooms the caller passes (opts.areas, or a room's own use). Every
+// call of forTarget in the page code passes its options (6th argument), so none falls back to "rooms not known".
+test('every forTarget call in the page code passes its options, so isolation rooms are known @regression', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '../../cdhub'), bad = [];
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { if (!/^(test|tests|node_modules)$/.test(e.name)) walk(p); return; }
+    if (!/\.(js|html)$/.test(e.name)) return;
+    const src = fs.readFileSync(p, 'utf8');
+    let at = 0;
+    while ((at = src.indexOf('forTarget(', at)) >= 0) {
+      const before = src.slice(Math.max(0, at - 9), at);
+      at += 10;
+      if (/function\s*$/.test(before) || /\*\s*$|jobs: BLDDue\.$/.test(src.slice(Math.max(0, at - 30), at - 10))) continue;
+      let depth = 1, commas = 0, i = at;
+      for (; i < src.length && depth; i++) { const ch = src[i]; if ('([{'.includes(ch)) depth++; else if (')]}'.includes(ch)) depth--; else if (ch === ',' && depth === 1) commas++; }
+      if (commas < 5) bad.push(path.relative(root, p) + ':' + src.slice(0, at).split('\n').length);
+    }
+  });
+  walk(root);
+  expect(bad).toEqual([]);
+});

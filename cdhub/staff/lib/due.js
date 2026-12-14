@@ -353,10 +353,10 @@
   /* a room job about dogs: one room tap saves one line for each dog ticked */
   function perDogRoom(job) { return job.target === 'area' && job.site_scope === 'per_dog'; }
   /* only_in_areas: room ids by |, the only rooms a room job belongs to (isolation jobs); blank = every room */
-  /* iso: the isolation rooms' ids (null: not known); an iso_ / isolation_ job with no list is theirs alone (14 Dec 2026) */
+  /* iso: the isolation rooms' ids; an iso_ / isolation_ job with no list is theirs alone (14 Dec 2026) */
   function inRooms(job, areaId, iso) {
     var only = listOf(job.only_in_areas);
-    if (!only.length && iso && /^iso(lation)?_/.test(job.type_key)) only = iso.concat('-');
+    if (!only.length && /^iso(lation)?_/.test(job.type_key)) only = (iso || []).concat('-');   /* rooms not known: none */
     return !only.length || only.indexOf(areaId || '') >= 0;
   }
   function isoRooms(a) { return a && a.filter(function (x) { return /^\s*isolation\b/i.test(x.use); }).map(function (x) { return x.id; }); }
