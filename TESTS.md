@@ -721,6 +721,7 @@ Each entity page draws its `FORECAST.csv` as a line, with a dashed £0 line, the
 - The dog card's main photo never turns into a broken picture when the card redraws: a refused or failed thumbnail link is forgotten and the picture itself is shown; pictures kept on this device keep their address (`tests/mocked/owner-main-photo-redraw.spec.js`).
 - Signing out (Sign out, or the sign-in running out) takes the dog photos out of memory too and their picture addresses stop working (`tests/mocked/owner-main-photo-redraw.spec.js`).
 - The dog card's Amend > Edit details puts one field per line on a narrow screen (each box at least 200px wide and 44px tall) and two columns on a wide one, with Save amendment and Cancel on their own row (`tests/mocked/owner-dedit-form.spec.js`).
+- A medicine course's "N missed" opens exactly those N doses (date and time) and its dose squares open a key a screen reader can reach (`tests/mocked/owner-med-missed.spec.js`).
 - Checks that read a value after a hover use one shared helper, `tests/support/settle.js`, which waits for the colour-bar transition to finish instead of a fixed pause.
 
 ## Phone install and keyboard keys
