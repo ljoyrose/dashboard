@@ -79,6 +79,8 @@
       var r = { key: (byKey[a.key] && byKey[a.key].type_key) || a.key, ck: a.key, label: a.label, status: 'as_needed', asNeeded: true, last: a.last, text: 'as needed · last ' + day(a.last, today), tone: '', done: false, includes: [], hasDays: true };
       rgroup(a.group || OTHER_GROUP).rows.push(r); flat.asNeeded.push(r);
     });
+    /* the owner, 14 Dec 2026: a count of not done names its jobs, so a daily line not yet done today comes first */
+    dOrder.forEach(function (n) { var ls = daily[n].lines; daily[n].lines = ls.filter(function (l) { return !l.today; }).concat(ls.filter(function (l) { return l.today; })); });
     var rank = function (r) { return r.asNeeded ? 3 : r.tone === 'late' ? 0 : r.tone === 'due' ? 1 : 2; };
     rOrder.forEach(function (n) { groups[n].rows.sort(function (a, b) { return rank(a) - rank(b) || (b.daysLate - a.daysLate) || String(a.next).localeCompare(String(b.next)) || String(a.label).localeCompare(String(b.label)); }); });
     flat.needs.sort(function (a, b) { return (LATE_RANK[a.status] - LATE_RANK[b.status]) || (b.daysLate - a.daysLate) || String(a.label).localeCompare(String(b.label)); });
@@ -98,16 +100,22 @@
     var missed = Math.max(0, (l.of || 0) - (l.done || 0));   /* of counts done and missed days only (not here and today are apart) */
     /* nothing in the last 30 days (a job that stopped, or a dog away): the last day it was done, with its year */
     var last = !l.of && l.last ? ' · last ' + day(l.last, '') : '';
-    return '<span class="dj-stat">' + (l.today ? '✓ today' + (l.via ? ' <span class="mut" data-dj-via>via ' + safe(lower(l.via)) + '</span>' : '') : '<span class="dj-due">not yet today</span>') + (l.of ? ' · ' + l.done + '/' + l.of : '') + last
+    return '<span class="dj-stat">' + (l.today ? 'done today' + (l.via ? ' <span class="mut" data-dj-via>via ' + safe(lower(l.via)) + '</span>' : '') : '<span class="dj-due">not yet today</span>') + (l.of ? ' · ' + l.done + ' of ' + l.of + ' days' : '') + last
       + (l.away ? ' · <span data-dday-away>' + l.away + ' not here</span>' : '')
-      + (missed ? ' · <span class="dday-miss" data-dj-missed>' + missed + ' missed</span>' : '') + '</span>';
+      + '</span>' + (missed ? missList(l, missed, today) : '');
   }
-  var STRIP_WORD = { done: 'done', away: 'not here', missed: 'missed', due: 'not yet', none: 'no record', before: 'before records' };
+  /* "N missed" opens the N dates (the owner, 14 Dec 2026); missedDays comes with the summary, the strip is the fallback */
+  function missList(l, n, today) {
+    var ds = l.missedDays || (l.strip || []).filter(function (c) { return c.st === 'missed'; }).map(function (c) { return c.iso; });
+    return '<details class="dj-miss"><summary class="dday-miss" data-dj-missed>' + n + ' missed</summary><span class="dj-mdays" data-dj-mdays>Missed: '
+      + ds.slice().reverse().map(function (d) { return safe(day(d, today)); }).join(', ') + '</span></details>';
+  }
+  var STRIP_WORD = { done: 'done', away: 'not here', missed: 'missed', due: 'not yet today', none: 'no record', before: 'before records' };
   function strip(e, l, dmy) {
     if (!l.strip || !l.strip.length) return '';
     var words = l.strip.map(function (c) { return (dmy ? dmy(c.iso) : c.iso) + ': ' + (c.concern ? 'done, concern' : STRIP_WORD[c.st] || c.st); });
     return '<span class="dj-strip" role="img" aria-label="' + e('Last 14 days. ' + words.join('; ')) + '">' + l.strip.map(function (c, i) {
-      return '<i class="dj-d ' + (c.st === 'none' || c.st === 'before' ? 'no' : c.st) + (c.concern ? ' con' : '') + (i === l.strip.length - 1 ? ' t' : '') + '" title="' + e(words[i]) + '"></i>'; }).join('') + '</span>';
+      return '<i class="dj-d ' + (c.st === 'none' ? 'no' : c.st === 'before' ? 'bf' : c.st) + (c.concern ? ' con' : '') + (i === l.strip.length - 1 ? ' t' : '') + '" title="' + e(words[i]) + '"></i>'; }).join('') + '</span>';
   }
   function concernLine(e, l, today) {
     if (!l.concern) return '';
@@ -141,7 +149,7 @@
     return h ? '<div class="dj-extra" data-dj-extra="' + key + '">' + h + '</div>' : '';
   }
   function dailyLine(e, l, dog, open, today, dmy, extra) {
-    return '<div class="dj-daily" data-dj-daily="' + e(l.key) + '"><div class="dj-dh">'
+    return '<div class="dj-daily' + (l.today ? '' : ' nt') + '" data-dj-daily="' + e(l.key) + '"><div class="dj-dh">'
       + '<button type="button" class="dj-n dday-line" data-dday-key="' + e(l.key) + '" data-dday-dog="' + e(dog) + '" aria-expanded="' + (open === l.key ? 'true' : 'false') + '"' + (l.none ? ' disabled' : '') + '>' + e(l.label) + '</button>'
       + stat(l, today) + '</div>' + strip(e, l, dmy) + concernLine(e, l, today) + extraHtml(extra, dog, e(l.key)) + '</div>';
   }
@@ -173,6 +181,8 @@
             + '<button type="button" class="btn quiet" data-dday-key="' + e(first.key) + '" data-dday-dog="' + e(dog) + '" data-dday-view="month">Month</button></div>' : '')
           + calIn(keys) + '</div></details>';
       });
+      if (m.daily.length) out += '<ul class="dj-key mut" aria-label="Day squares">' + [['done', 'done'], ['done con', 'done, concern'], ['away', 'not here'], ['missed', 'missed'], ['due t', 'not yet today'], ['no', 'no record'], ['bf', 'before records']]
+        .map(function (k) { return '<li><i class="dj-d ' + k[0] + '"></i>' + k[1] + '</li>'; }).join('') + '</ul>';
       if (m.repeat.length) out += '<div class="dj-sec">Repeating jobs</div>';
       m.repeat.forEach(function (g) {
         var dflt = g.late + g.due > 0, isOpen = st.open && st.open[g.name] != null ? st.open[g.name] : dflt;
@@ -193,8 +203,9 @@
       if (m.flat.asNeeded.length) out += '<div class="dj-sec">As needed</div>' + m.flat.asNeeded.map(function (r) { return row(e, r, dog, open); }).join('');
       out += cal;
     }
-    var key = m.daily.length && view === 'grouped' ? '<div class="dj-key mut" aria-hidden="true"><span><i class="dj-d done"></i>done</span><span><i class="dj-d done con"></i>done, concern</span><span><i class="dj-d away"></i>not here</span><span><i class="dj-d missed"></i>missed</span><span><i class="dj-d no"></i>not yet</span></div>' : '';
-    return sw + '<div class="dj-views" data-k="due" data-dog="' + e(dog) + '" data-dj-shown="' + view + '">' + out + key + '<p class="mut ddue-msg" data-ddue-msg role="status">' + (o.msg || '') + '</p></div>';
+    var key = '';
+    var who = o.who ? '<p class="dj-who" data-dj-who>Jobs for ' + e(o.who) + '</p>' : '';
+    return who + sw + '<div class="dj-views" data-k="due" data-dog="' + e(dog) + '" data-dj-shown="' + view + '">' + out + key + '<p class="mut ddue-msg" data-ddue-msg role="status">' + (o.msg || '') + '</p></div>';
   }
 
   return { model: model, html: html, day: day, DAILY_GROUP: DAILY_GROUP, OTHER_GROUP: OTHER_GROUP };

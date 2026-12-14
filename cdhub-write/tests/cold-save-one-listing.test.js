@@ -20,6 +20,7 @@ const reset = (env) => { env.fileFetches = 0; env.driveSearches = []; };
 const listings = (env) => (env.driveSearches || []).filter((q) => /in parents/.test(q)).length;
 function setup(disable) {
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  env.ctx.TRUST_BULK_ON_ = true;   // 1.5.78: switched off on live; these tests keep the code right for the guard
   if (disable) env.ctx.TRUST_BULK_MIN_ = 1e9;   // the path before 1.5.77, for comparison
   assert.equal(reading(env, 'area-t1').ok, true);   // the files are found and remembered
   return env;
@@ -72,4 +73,18 @@ test('a second file under one name gets the same answer as before (the remembere
     return reading(env, 'area-t2');
   });
   assert.deepEqual([answers[1].ok, answers[1].code], [answers[0].ok, answers[0].code], JSON.stringify(answers));
+});
+
+// SWITCHED OFF (1.5.78, overseer 14 Dec 16:12Z: the 16:03 warm-up's folder search took 22.1 s while single-file calls were
+// ~0.1 s each, so a cold save could pay far more for the one listing than for the per-file checks).
+test('1.5.78: the one listing is switched off, so a cold save checks each file on its own exactly as 1.5.76 did @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  assert.equal(env.ctx.TRUST_BULK_ON_, false);
+  assert.equal(reading(env, 'area-t1').ok, true);
+  lapse(env); reset(env);
+  const r = reading(env, 'area-t2');
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(listings(env), 0, 'no listing');
+  assert.ok(env.fileFetches >= 3, 'each file checked on its own (' + env.fileFetches + ')');
+  assert.equal(status(env).lastSaveTimings[0].trust_bulk, undefined);
 });
