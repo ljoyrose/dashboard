@@ -172,4 +172,16 @@ test.describe('CD Hub lazy load', () => {
     await expect.poll(() => urls.length).toBe(2);
     for (const u of urls) expect(u.searchParams.get('v'), u.pathname).toBe(want);
   });
+
+  test('with no Last-Modified from the host, lazy parts keep their plain address (never a new one per open) @regression', async ({ page }) => {
+    const urls = [];
+    page.on('requestfinished', (r) => { const u = new URL(r.url()); if (/\/cdhub\/(job-calendar|dog-jobs)\.js$/.test(u.pathname)) urls.push(u); });
+    await page.route(/\/cdhub\/(index\.html)?(\?|$)/, async (route) => { const r = await route.fetch(), h = { ...r.headers() }; delete h['last-modified']; await route.fulfill({ response: r, headers: h }); });
+    await page.goto('cdhub/');
+    await signIn(page);
+    await page.evaluate(() => go('dogs'));
+    await expect(page.locator('#main #q')).toBeVisible();
+    await expect.poll(() => urls.length).toBe(2);
+    for (const u of urls) expect(u.search, u.pathname).toBe('');
+  });
 });

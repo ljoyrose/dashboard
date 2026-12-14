@@ -8,7 +8,8 @@
   'use strict';
   var seen = {};   /* src -> Promise */
   var done = {};
-  var V = Date.parse(document.lastModified);   /* build id */
+  var V = Date.parse(document.lastModified);   /* build id; none sent reads as now: then none */
+  if (!(Date.now() - V > 5e3)) V = 0;
   function one(src) {
     if (seen[src]) return seen[src];
     seen[src] = new Promise(function (ok, no) {
