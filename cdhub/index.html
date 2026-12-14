@@ -7016,7 +7016,7 @@ function hubAgeText(ms){ var m=Math.floor(ms/60000); if(m<1) return 'under a min
 function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
  items.forEach(function(x){ var w=hubWhatOf(x.body); if(!by[w]){ by[w]=0; order.push(w); } by[w]++; var t=Date.parse(x.at); if(!isNaN(t)&&t<oldest) oldest=t; });
  return order.map(function(w){ return by[w]>1?w+' \u00d7'+by[w]:w; }).join(', ')+' \u00b7 waiting '+hubAgeText(now-oldest); }
-function hubJob(x){ var f=x.fields||{}; if(x.table) return hubWhatOf(x); return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
+function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
 /* Send again (14 Dec 2026): one round day is one row. Same-day refused Presents go as one send: every dog, the newest mark wins, the newest id. */
 function hubMerge(xs){ var by={}, out=[];
  xs.slice().sort(function(a,b){ return String(a.at)<String(b.at)?-1:1; }).forEach(function(x){ var f=x.fields||{}, k=f.check_type_id+'|'+String(f.happened_at||'').slice(0,10), m=by[k], ex={};
