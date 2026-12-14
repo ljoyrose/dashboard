@@ -156,7 +156,7 @@ test('while the diet code loads the card says Food: loading, and a failed load s
   allowedConsole.push(/Failed to load resource: net::ERR_FAILED/);   // the refused diet-card.js: that is the point of this test
   let hold, fail = true;
   const held = new Promise((r) => { hold = r; });
-  await page.route(/\/cdhub\/diet-card\.js$/, async (route) => {
+  await page.route(/\/cdhub\/diet-card\.js(\?|$)/, async (route) => {
     if (fail) { fail = false; await held; return route.abort(); }
     return route.continue();
   });

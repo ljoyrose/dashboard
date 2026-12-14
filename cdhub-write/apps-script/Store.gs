@@ -155,6 +155,7 @@ function store_cacheStart_() {
   var keys = [];
   titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t, 'filterseen:' + t); });
   try { keys.push(store_chgKey_()); } catch (e) { /* no folder: nothing shared */ }   // 1.5.63: the shared change times, same trip
+  keys.push(TRUST_LIST_KEY_);   // 1.5.79: the last listing's speed, same trip (no extra call)
   // 1.5.69: the write marks of the settings files kept as whole-records copies that are not tables (same trip)
   try { SMALL_MARK_TITLES_().forEach(function (t) { if (titles.indexOf(t) < 0) keys.push('lkgen:' + t); }); } catch (e) { /* asked one by one */ }
   store_cachePrefetch_(keys);
@@ -372,10 +373,15 @@ function store_trustRenewAll_(titles) {
       FIND_ABSENT_[t] = 1; out.missing++;
     } else slow.push(t);
   });
+  // 1.5.79 (LISTING SPEED, below): how long this listing took, kept in the same trip as the renewed ids (a failed or
+  // unused listing counts as slow), so a cold save can tell whether the listing is the quicker way just now
+  var listMark = JSON.stringify({ ms: listedOk ? Date.now() - tS : TRUST_LIST_FAILED_MS_, ms_at: Date.now() });
   try {
+    if (!drops.length && cache && titles.length) { cache.put(TRUST_LIST_KEY_, listMark, FIND_KEEP_S_); if (CMEMO_) CMEMO_[TRUST_LIST_KEY_] = listMark; }
     if (drops.length) {
       cache.putAll(puts, FIND_TRUST_S_); cache.removeAll(drops);
       var keep = {}; Object.keys(ids).forEach(function (t) { keep['fileid:' + t] = ids[t]; });
+      keep[TRUST_LIST_KEY_] = listMark;
       cache.putAll(keep, FIND_KEEP_S_);
       if (CMEMO_) {   // 1.5.77: the save's memo sees the renewed trust, so its single-file check is not asked again
         Object.keys(puts).forEach(function (k) { CMEMO_[k] = puts[k]; });
@@ -410,7 +416,19 @@ function store_trustRenewAll_(titles) {
 // were ~0.1 s each, so on a degraded Drive search the one listing can cost a cold save far more than the per-file checks.
 // Saves are back on the 1.5.76 path (each file checked on its own) until a guard picks the path from the last measured
 // listing time. The code stays for that guard; TRUST_BULK_ON_ turns it back on.
-var TRUST_BULK_MIN_ = 2, TRUST_BULK_ON_ = false;
+var TRUST_BULK_MIN_ = 2, TRUST_BULK_ON_ = true;
+/* LISTING SPEED (1.5.79, overseer; 14 Dec: the 16:03 warm-up's folder search took 22.1 s while single-file calls were
+ * ~0.1 s, so 1.5.78 switched the cold-save listing off). Every listing (warm-up, hourly check, a cold save's own) keeps
+ * how long it took in TRUST_LIST_KEY_, read in the save's opening trip. A cold save uses the one listing only when the
+ * last listing took at most TRUST_LIST_FAST_MS_ and was measured within TRUST_LIST_FRESH_MS_; otherwise (slow, failed,
+ * old or never measured) each file is checked on its own, exactly as on 1.5.76. A slow listing in a save marks it slow,
+ * so the next cold save checks file by file. No extra call: the mark rides trips that already happen. */
+var TRUST_LIST_KEY_ = 'trust:list_ms', TRUST_LIST_FAST_MS_ = 3000, TRUST_LIST_FRESH_MS_ = 2 * 3600000, TRUST_LIST_FAILED_MS_ = 999999;
+function store_listingFast_() {
+  if (!CMEMO_) return false;
+  var m = null; try { m = JSON.parse(CMEMO_[TRUST_LIST_KEY_] || 'null'); } catch (e) { m = null; }
+  return !!(m && typeof m.ms === 'number' && m.ms <= TRUST_LIST_FAST_MS_ && m.ms_at && Date.now() - m.ms_at <= TRUST_LIST_FRESH_MS_);
+}
 function store_trustRenewLapsed_(titles) {
   if (!TRUST_BULK_ON_) return;
   if (!CMEMO_ || !titles || !titles.length) return;
@@ -423,6 +441,7 @@ function store_trustRenewLapsed_(titles) {
     if (!tr || tr.id !== id) lapsed.push(t);
   });
   if (lapsed.length < TRUST_BULK_MIN_) return;   // one file: its own check is as quick as a listing
+  if (!store_listingFast_()) { if (SAVE_TIMING_) SAVE_TIMING_.trust_bulk_skip = 1; return; }   // 1.5.79: the listing is slow just now
   var t0 = Date.now(), r = null;
   try { r = store_trustRenewAll_(lapsed); } catch (e) { r = null; }   // anything unexpected: the single-file way, as before
   if (SAVE_TIMING_) {

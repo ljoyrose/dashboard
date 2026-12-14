@@ -353,7 +353,13 @@
   /* a room job about dogs: one room tap saves one line for each dog ticked */
   function perDogRoom(job) { return job.target === 'area' && job.site_scope === 'per_dog'; }
   /* only_in_areas: room ids by |, the only rooms a room job belongs to (isolation jobs); blank = every room */
-  function inRooms(job, areaId) { var only = listOf(job.only_in_areas); return !only.length || only.indexOf(areaId || '') >= 0; }
+  /* iso: the isolation rooms' ids (null: not known); an iso_ / isolation_ job with no list is theirs alone (14 Dec 2026) */
+  function inRooms(job, areaId, iso) {
+    var only = listOf(job.only_in_areas);
+    if (!only.length && iso && /^iso(lation)?_/.test(job.type_key)) only = iso.concat('-');
+    return !only.length || only.indexOf(areaId || '') >= 0;
+  }
+  function isoRooms(a) { return a && a.filter(function (x) { return /^\s*isolation\b/i.test(x.use); }).map(function (x) { return x.id; }); }
   /* a whole-site job about dogs (health check): each dog as they go, or all at once; one line per dog either way */
   function perDogSite(job) { return job.target === 'none' && job.site_scope === 'per_dog'; }
   /* the dogs such a job covers here: target.dogs ([{id, area_id}]) less those in rooms it never covers (isolation) */
@@ -386,18 +392,19 @@
         && (!k.from_date || k.from_date <= day) && (!k.to_date || k.to_date >= day);
     }).map(function (k) { return k.to_id; });
   }
-  function appliesTo(job, target) {
+  function appliesTo(job, target, iso) {
     var t = job.target;
+    iso = iso || target.areaUse != null && isoRooms([{ id: target.area_id, use: target.areaUse }]);
     if (target.litter_id) return t === 'litter';
     if (perDogSite(job) && target.dogs) return dogsFor(job, target).length > 0;
-    if (target.subject_id) return (t === 'dog' || t === 'either' || (!!target.everyDog && perDogRoom(job) && inRooms(job, target.dogArea))) && inGroups(job, target.groups);
+    if (target.subject_id) return (t === 'dog' || t === 'either' || (!!target.everyDog && perDogRoom(job) && inRooms(job, target.dogArea, iso))) && inGroups(job, target.groups);
     /* a room job saved per dog needs a dog there: with roomDogIds given and none in the room, it is not due (the owner 20 Nov 2026:
        isolation checks only when someone is in there) */
     if (target.area_id && perDogRoom(job) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
     /* a room job saved per dog, and daily clean / isolation clean, need someone there that day when roomDogIds is given */
     if (target.area_id && occupiedOnly(job) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
     if (target.area_id && roomOnlyJob(job) && (target.areaRetired || target.areaNoDogs || nonRoomKind(target.areaKind) || nonRoomKind(target.areaUse) || nonRoomKind(target.areaGroup))) return false;
-    if (target.area_id) return (t === 'area' || t === 'either') && inRooms(job, target.area_id);
+    if (target.area_id) return (t === 'area' || t === 'either') && inRooms(job, target.area_id, iso);
     return t === 'none';
   }
   function listOf(v) { return String(v || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean); }
@@ -623,7 +630,7 @@
   /* opts.rules: the owner's rule rows (optional), for times_per_day and by-age jobs. A litter target may carry born (its birth date).
      opts.records: weight, dispense, vaccination, microchip rows, used for those jobs' last date. */
   function forTarget(types, logs, target, today, visits, opts) {
-    var byId = {}, starts = startsOf(types), vm = visitCounts(visits), rules = (opts && opts.rules) || [], settings = (opts && opts.settings) || [], records = (opts && opts.records) || {}, todayCount = {}, dogToday = {};
+    var byId = {}, starts = startsOf(types), vm = visitCounts(visits), rules = (opts && opts.rules) || [], settings = (opts && opts.settings) || [], records = (opts && opts.records) || {}, todayCount = {}, dogToday = {}, iso = isoRooms(opts && opts.areas);
     (types || []).forEach(function (r) { byId[r.id] = r; });
     var alias = familyKeyOf(types, today);
     function asKey(id) { return alias[id] || (byId[id] && byId[id].type_key) || ''; }
@@ -769,7 +776,7 @@
     }
     return jobsInForce(types, today).filter(function (j) {
       var s = scoped(j);
-      if (!appliesTo(s, target)) return false;
+      if (!appliesTo(s, target, iso)) return false;
       if (target.area_id && ruleOn(rules, 'job.when_occupied.' + s.type_key, today) && !occupiedOnly(s) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
       if (perDogSite(s) && target.dogs && leavePupsOut(s, rules, today, settings) && !liveDogs(s).length) return false;
       if (target.subject_id && adultsOnly(s) && isJuvenile({ kind: target.kind || '', dob: target.dob || '' }, today, rules)) return false;   // a dog job for adults only
@@ -850,7 +857,7 @@
   function dueTargets(types, logs, targets, today, opts) {
     opts = opts || {};
     targets = targets || {};
-    var day = ymd(today), fo = { rules: opts.rules || [], settings: opts.settings || [], records: opts.records || {} };
+    var day = ymd(today), fo = { rules: opts.rules || [], settings: opts.settings || [], records: opts.records || {}, areas: opts.areas || targets.areas || null };
     var jobs = {};
     jobsInForce(types, day).forEach(function (j) {
       var s = scopeToday(j, fo.settings, day);

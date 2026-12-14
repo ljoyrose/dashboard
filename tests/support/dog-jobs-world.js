@@ -28,7 +28,7 @@ function world(w, opts) {
     'ct-med,t,medicine,Medicine given,dog,2020-01-01,true,,Parasites and medicine,,true,Medicine,true,dose',
     'ct-chip,t,microchip_check,Microchip checked,dog,2020-01-01,true,365,Records and ID,,,,,',
     'ct-seas,t,season,In season,dog,2020-01-01,true,,,,,,,'
-  ]));
+  ].concat(o.types || [])));
   const rows = [];
   for (let i = 0; i < 400; i++) {
     const d = day(-i);
