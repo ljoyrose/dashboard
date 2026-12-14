@@ -145,7 +145,7 @@ test.describe('CD Hub lazy load', () => {
   test('a part that fails to load says so; the next open tries again and the page shows', async ({ page, allowedConsole }) => {
     allowedConsole.push(/Failed to load resource: the server responded with a status of 500/);
     let fail = true;
-    await page.route('**/enquiries/core.js', (route) => (fail ? route.fulfill({ status: 500, body: '' }) : route.fallback()));
+    await page.route('**/enquiries/core.js*', (route) => (fail ? route.fulfill({ status: 500, body: '' }) : route.fallback()));
     await page.goto('cdhub/');
     await signIn(page);
     await page.evaluate(() => go('enquiries'));
@@ -155,5 +155,33 @@ test.describe('CD Hub lazy load', () => {
     await page.evaluate(() => go('enquiries'));
     await expect(page.locator('#cdWait')).toHaveCount(0);
     await expect(page.locator('#main h2').first()).toContainText('Enquiries');
+  });
+
+  // 14 Dec 2026 (OV13): a part loaded later could be an older cached copy than the page (the dog card ran last publish's
+  // dog-jobs.js for up to 10 minutes). Each lazy part now carries the page's own Last-Modified as ?v=, so a publish is a new address.
+  test('each lazy part carries the page build id (its own Last-Modified) as ?v=, so a publish never pairs a new page with an old part @regression', async ({ page }) => {
+    const urls = [];
+    page.on('requestfinished', (r) => { const u = new URL(r.url()); if (/\/cdhub\/(job-calendar|dog-jobs)\.js$/.test(u.pathname)) urls.push(u); });
+    const LM = 'Mon, 14 Dec 2026 20:31:11 GMT', want = Date.parse(LM).toString(36);   // a publish's stamp, as the live site sends it
+    await page.route(/\/cdhub\/(index\.html)?(\?|$)/, async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, headers: { ...r.headers(), 'last-modified': LM } }); });
+    await page.goto('cdhub/');
+    await signIn(page);
+    expect(await page.evaluate(() => document.lastModified)).toContain('2026');
+    await page.evaluate(() => go('dogs'));
+    await expect(page.locator('#main #q')).toBeVisible();
+    await expect.poll(() => urls.length).toBe(2);
+    for (const u of urls) expect(u.searchParams.get('v'), u.pathname).toBe(want);
+  });
+
+  test('with no Last-Modified from the host, lazy parts keep their plain address (never a new one per open) @regression', async ({ page }) => {
+    const urls = [];
+    page.on('requestfinished', (r) => { const u = new URL(r.url()); if (/\/cdhub\/(job-calendar|dog-jobs)\.js$/.test(u.pathname)) urls.push(u); });
+    await page.route(/\/cdhub\/(index\.html)?(\?|$)/, async (route) => { const r = await route.fetch(), h = { ...r.headers() }; delete h['last-modified']; await route.fulfill({ response: r, headers: h }); });
+    await page.goto('cdhub/');
+    await signIn(page);
+    await page.evaluate(() => go('dogs'));
+    await expect(page.locator('#main #q')).toBeVisible();
+    await expect.poll(() => urls.length).toBe(2);
+    for (const u of urls) expect(u.search, u.pathname).toBe('');
   });
 });
