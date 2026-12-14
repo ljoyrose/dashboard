@@ -603,10 +603,10 @@
          was done via the all-dogs job. With no per-dog line to cover (a health check), the all-dogs line stays. */
       if ((ix.tgt || {})[k] === 'none' && ((ix.incl || {})[k] || []).some(function (x) { return x !== k && mine[x]; })) return;
       if (ix.every[k] !== 1 && !ix.round[k]) { if (mine[k].last) asNeeded.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', last: mine[k].last }); return; }
-      var s = mine[k], from = s.first > addDays(today, -29) ? s.first : addDays(today, -29), done = 0, of = 0, away = 0, lastMissed = '';
+      var s = mine[k], from = s.first > addDays(today, -29) ? s.first : addDays(today, -29), done = 0, of = 0, away = 0, lastMissed = '', missedDays = [];
       for (var iso = from; iso <= today; iso = addDays(iso, 1)) {
         var st = dogDay(ix, s, k, iso, today);
-        if (st === 'done') { done++; of++; } else if (st === 'missed') of++; else if (st === 'away') away++;
+        if (st === 'done') { done++; of++; } else if (st === 'missed') { of++; missedDays.push(iso); } else if (st === 'away') away++;
       }
       var stop = s.first > addDays(today, -366) ? s.first : addDays(today, -366);
       for (var b = addDays(today, -1); b >= stop; b = addDays(b, -1)) if (dogDay(ix, s, k, b, today) === 'missed') { lastMissed = b; break; }
@@ -619,7 +619,7 @@
       s.notes.forEach(function (n) { if (n.word === 'concern' && n.iso >= c30 && n.iso <= today && (!concern || n.iso > concern.iso || (n.iso === concern.iso && String(n.at) > String(concern.at)))) concern = { iso: n.iso, text: n.text || '', at: n.at }; });
       if (concern) delete concern.at;
       var viaK = s.via && s.via[today] && !(s.own && s.own[today]) ? s.via[today] : '';
-      out.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', today: !!s.days[today], via: viaK ? (ix.label[viaK] || viaK) : '', done: done, of: of, away: away, lastMissed: lastMissed, last: s.last,
+      out.push({ key: k, label: ix.label[k] || k, group: ix.group[k] || '', today: !!s.days[today], via: viaK ? (ix.label[viaK] || viaK) : '', done: done, of: of, away: away, lastMissed: lastMissed, missedDays: missedDays, last: s.last,
         strip: strip, concern: concern, concernsYear: yearN });
     });
     var byLabel = function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; };

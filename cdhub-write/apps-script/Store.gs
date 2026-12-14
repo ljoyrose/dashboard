@@ -406,8 +406,13 @@ function store_trustRenewAll_(titles) {
  * the same one the warm-up and the hourly check use). The same safety: a file renamed, moved, binned or with two under one
  * name takes the full single-file check, as before; if the listing fails, every one of them does. A file still trusted is
  * not asked at all, so a warm save makes no extra call. timing: trust_bulk 1 when it ran, with its counts. */
-var TRUST_BULK_MIN_ = 2;
+// 1.5.78 (overseer, 14 Dec 16:12Z): SWITCHED OFF. The 16:03 warm-up's folder search took 22.1 s while single-file calls
+// were ~0.1 s each, so on a degraded Drive search the one listing can cost a cold save far more than the per-file checks.
+// Saves are back on the 1.5.76 path (each file checked on its own) until a guard picks the path from the last measured
+// listing time. The code stays for that guard; TRUST_BULK_ON_ turns it back on.
+var TRUST_BULK_MIN_ = 2, TRUST_BULK_ON_ = false;
 function store_trustRenewLapsed_(titles) {
+  if (!TRUST_BULK_ON_) return;
   if (!CMEMO_ || !titles || !titles.length) return;
   var lapsed = [];
   titles.forEach(function (t) {
