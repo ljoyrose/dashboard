@@ -252,7 +252,7 @@
     if (j.status === 'late' || j.status === 'today' || j.status === 'never') return true;
     return j.status === 'as_needed' && !j.last_done;
   }
-  function dueOpts(v) { return { rules: v.rules || [], settings: v.settings || [], records: v.records || null }; }
+  function dueOpts(v) { return { rules: v.rules || [], settings: v.settings || [], records: v.records || null, areas: v.areas || null }; }
   function dogsNow(v) {
     var list = v.subjects || v.dogs || [];
     if (!v.occupancy) return v.dogs || [];

@@ -349,12 +349,13 @@
   function checkWantsPups(type) {
     return /pup/i.test(str(type && type.type_key) + ' ' + str(type && type.label) + ' ' + str(type && type.only_groups));
   }
-  function expectedDog(type, dog, today) {
+  function expectedDog(type, dog, today, areas) {
     if (!dog) return false;
     if (litterPup(dog, today) && !checkWantsPups(type)) return false;
     var never = listOf(type.not_in_areas);
     if (dog.area_id && never.indexOf(dog.area_id) >= 0) return false;
     var only = listOf(type.only_in_areas);
+    if (!only.length && areas && /^iso(lation)?_/.test(str(type.type_key))) only = areas.filter(function (a) { return /^\s*isolation\b/i.test(str(a.use)); }).map(function (a) { return a.id; }).concat('-');   /* as Due inRooms */
     if (only.length && only.indexOf(dog.area_id || '') < 0) return false;
     return true;
   }
@@ -495,7 +496,7 @@
     var today = str(ctx.today).slice(0, 10);
     if (axis === 'dogs') {
       (ctx.dogs || []).forEach(function (dog) {
-        if (!onSiteIn(dog, ym, ctx) || !expectedDog(type, dog, today)) return;
+        if (!onSiteIn(dog, ym, ctx) || !expectedDog(type, dog, today, ctx.areas)) return;
         add(dog.id, dog.name || dogName(ctx, dog.id), true, dog.dob);
       });
     } else if (axis === 'areas') {
