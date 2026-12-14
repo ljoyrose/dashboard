@@ -57,11 +57,11 @@ test('a concern day counts as done, a not here day is not a miss, a real miss st
   await expect(daily.locator('.dday-line', { hasText: 'Dog note' })).toHaveCount(0);
   // the approved grouped card (2 Dec 2026): counts on the line, the miss as a count and a red day on the 14-day strip
   const health = daily.locator('[data-dj-daily="healthcheckall"]');
-  await expect(health).toContainText('✓ today · 30/30');
+  await expect(health).toContainText('done today · 30 of 30 days');
   await expect(health.locator('[data-dj-missed]')).toHaveCount(0);
   await expect(health.locator('.dj-d.con')).toHaveCount(1);   // the concern day is done, with a mark
   const present = daily.locator('[data-dj-daily="roundpresence"]');
-  await expect(present).toContainText('✓ today · 28/29');
+  await expect(present).toContainText('done today · 28 of 29 days');
   await expect(present.locator('[data-dday-away]')).toHaveText('1 not here');
   await expect(present.locator('[data-dj-missed]')).toHaveText('1 missed');
   await expect(present.locator('.dj-d.missed')).toHaveCount(1);
@@ -73,9 +73,9 @@ test('a six-year-old dog card shows one line per daily job, not one per day @reg
   const card = await open(page, guard);
   const daily = card.locator('[data-k="daily"]');
   await expect(daily.locator('.dday-line')).toHaveCount(2);
-  await expect(daily.locator('[data-dj-daily="roundpresence"]')).toContainText('✓ today · 29/30');
+  await expect(daily.locator('[data-dj-daily="roundpresence"]')).toContainText('done today · 29 of 30 days');
   await expect(daily.locator('[data-dj-daily="roundpresence"] [data-dj-missed]')).toHaveText('1 missed');
-  await expect(daily.locator('[data-dj-daily="healthcheckall"]')).toContainText('✓ today · 30/30');
+  await expect(daily.locator('[data-dj-daily="healthcheckall"]')).toContainText('done today · 30 of 30 days');
   await expect(daily.locator('[data-k="daily-notes"] li')).toHaveCount(1);
   await expect(daily.locator('[data-k="daily-notes"]')).toContainText('concern: sore paw');
   await expect(card).not.toContainText('included in the round');
@@ -127,8 +127,8 @@ test('an as needed job (blank every_days) shows one quiet line with its last dat
   const card = page.locator('#rows article.dc[data-dog="sub-x1"]');
   await expect(card).toBeVisible();
   const daily = card.locator('[data-k="daily"]');
-  await expect(daily.locator('[data-dj-daily="roundpresence"]')).toContainText('✓ today · 30/30');
-  await expect(daily.locator('[data-dj-daily="healthcheckall"]')).toContainText('✓ today · 30/30');
+  await expect(daily.locator('[data-dj-daily="roundpresence"]')).toContainText('done today · 30 of 30 days');
+  await expect(daily.locator('[data-dj-daily="healthcheckall"]')).toContainText('done today · 30 of 30 days');
   await expect(daily.locator('.dj-daily')).toHaveCount(2);
   // the approved grouped card (2 Dec 2026): an as-needed job with no group sits under Repeating jobs, "Other jobs"
   const other = daily.locator('details.dj-grp[data-dj-grp="Other jobs"]');
