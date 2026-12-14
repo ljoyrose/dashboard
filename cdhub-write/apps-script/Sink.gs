@@ -304,6 +304,14 @@ function sinkPrefetch_(spec, req, nowMs) {
     var tenant = prop_(BLD.PROP.TENANT_ID);
     if (!tenant || !spec) return;
     var f = (req && req.fields && typeof req.fields === 'object') ? req.fields : {};
+    // 1.5.77 (A COLD SAVE RENEWS ITS FILES WITH ONE LISTING, Store.gs): every file this save will look up, renewed together
+    try {
+      var need = [spec.file].concat((spec.lookups || []).map(function (lk) { return lk.file; }));
+      if (spec.key === 'check_log') need = need.concat([TABLES.check_type.file, 'BLD-check_setting.csv'].concat(TABLES.check_field ? [TABLES.check_field.file] : []));
+      if (spec.judgeRow) need = need.concat([TEMP_BAND_FILE_].concat(TEMP_YOUNG_FILES_));
+      if (spec.ageCap) need.push(BLD.RETENTION_FILE);
+      store_trustRenewLapsed_(need);
+    } catch (e) { /* only a speed-up: each file is checked on its own, as before */ }
     var tStep = Date.now();
     // 3 Dec 2026 (live 15:28: a check save spent 13.4 s here and the named reads added up to 3.9 s): each part is timed.
     var step = function (name) { var n = Date.now(); timing_(name, n - tStep); tStep = n; };

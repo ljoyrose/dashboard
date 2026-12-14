@@ -317,7 +317,9 @@ function store_trustFile_(cache, title, f) {
 var TRUST_Q_MAX_ = 1200, TRUST_Q_SEARCHES_ = 3;
 function store_trustRenewAll_(titles) {
   var out = { listed: 0, renewed: 0, fallback: 0, missing: 0, failed: 0 };
-  var tS = Date.now(), cache = store_cache_(), byName = {}, listedOk = false, slow = [];
+  // 1.5.77: always the script cache itself (in a save the memo below is updated by hand), never the save's memo wrapper
+  var raw = null; try { raw = CacheService.getScriptCache(); } catch (e) { raw = null; }
+  var tS = Date.now(), cache = raw, byName = {}, listedOk = false, slow = [];
   // 9 Dec 2026 (overseer): Drive's query has a length limit, so the titles go in searches of at most TRUST_Q_MAX_
   // characters each (two for today's 53 titles), at most TRUST_Q_SEARCHES_ of them; a title that would need a fourth
   // takes the single-file check. Each name is escaped (backslash, apostrophe) as Drive's query language needs.
@@ -343,7 +345,8 @@ function store_trustRenewAll_(titles) {
     });
   }
   var known = {};
-  if (listedOk) { try { known = cache.getAll(titles.map(function (t) { return 'fileid:' + t; })) || {}; } catch (e) { known = {}; } }
+  if (listedOk && CMEMO_) titles.forEach(function (t) { known['fileid:' + t] = CMEMO_['fileid:' + t]; });   // 1.5.77: a save has them from its opening trip
+  else if (listedOk) { try { known = cache.getAll(titles.map(function (t) { return 'fileid:' + t; })) || {}; } catch (e) { known = {}; } }
   var puts = {}, drops = [], ids = {};
   titles.forEach(function (t) {
     var hits = [];
@@ -374,6 +377,11 @@ function store_trustRenewAll_(titles) {
       cache.putAll(puts, FIND_TRUST_S_); cache.removeAll(drops);
       var keep = {}; Object.keys(ids).forEach(function (t) { keep['fileid:' + t] = ids[t]; });
       cache.putAll(keep, FIND_KEEP_S_);
+      if (CMEMO_) {   // 1.5.77: the save's memo sees the renewed trust, so its single-file check is not asked again
+        Object.keys(puts).forEach(function (k) { CMEMO_[k] = puts[k]; });
+        Object.keys(keep).forEach(function (k) { CMEMO_[k] = keep[k]; });
+        drops.forEach(function (k) { CMEMO_[k] = null; if (CMEMO_LATER_) delete CMEMO_LATER_[k]; });
+      }
     }
   } catch (e) { /* only a speed-up */ }
   var timed = { search_ms: Date.now() - tS, fallback_ms: 0 }, tF = Date.now();   // 1.5.64: returned apart from the counts
@@ -390,6 +398,32 @@ function store_trustRenewAll_(titles) {
   timed.fallback_ms = Date.now() - tF;
   out.search_ms = timed.search_ms; out.fallback_ms = timed.fallback_ms;
   return out;
+}
+/* A COLD SAVE RENEWS ITS FILES WITH ONE LISTING (1.5.77, overseer; live 14 Dec 13:39Z: the first save of the round took
+ * 16.1 s, 8.9 s of it in in_find_file: the files' 65-minute trust had run out, so each file the save uses was checked on
+ * its own, about 3-4 Drive calls each, ~20 calls at ~0.4 s on a slow Drive morning). Before the lock, a save whose files
+ * (remembered ids from its opening trip) have no trust left renews them all with ONE folder listing (store_trustRenewAll_,
+ * the same one the warm-up and the hourly check use). The same safety: a file renamed, moved, binned or with two under one
+ * name takes the full single-file check, as before; if the listing fails, every one of them does. A file still trusted is
+ * not asked at all, so a warm save makes no extra call. timing: trust_bulk 1 when it ran, with its counts. */
+var TRUST_BULK_MIN_ = 2;
+function store_trustRenewLapsed_(titles) {
+  if (!CMEMO_ || !titles || !titles.length) return;
+  var lapsed = [];
+  titles.forEach(function (t) {
+    if (!t || lapsed.indexOf(t) >= 0) return;
+    var id = CMEMO_['fileid:' + t];
+    if (!id) return;   // never found by this script: the single-file way finds it (a folder search), as before
+    var tr = null; try { tr = JSON.parse(CMEMO_['filetrust:' + t] || 'null'); } catch (e) { tr = null; }
+    if (!tr || tr.id !== id) lapsed.push(t);
+  });
+  if (lapsed.length < TRUST_BULK_MIN_) return;   // one file: its own check is as quick as a listing
+  var t0 = Date.now(), r = null;
+  try { r = store_trustRenewAll_(lapsed); } catch (e) { r = null; }   // anything unexpected: the single-file way, as before
+  if (SAVE_TIMING_) {
+    SAVE_TIMING_.trust_bulk = 1; SAVE_TIMING_.trust_bulk_ms = Date.now() - t0; SAVE_TIMING_.trust_bulk_files = lapsed.length;
+    if (r) { SAVE_TIMING_.trust_bulk_renewed = r.renewed; SAVE_TIMING_.trust_bulk_fallback = r.fallback; }
+  }
 }
 /** Notes which request used a trusted file, so a later "renamed or binned" warning can list it. */
 function store_trustUse_(cache, title) {
