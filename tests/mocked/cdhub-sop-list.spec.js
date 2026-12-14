@@ -65,3 +65,22 @@ test('SOP dog list: Select all and Clear, a count, Find on a long list, done dog
   const row = again.locator('[data-sop-save="microchip_check"]').locator('xpath=..');
   await expect(row.locator('[data-sop-msg] [data-saved="good"]')).toBeVisible();   // ✓ Saved beside the button after the card is drawn again
 });
+
+// Crawl 14 Dec 2026: on a record where every dog is already ticked, Select all changed nothing and said nothing.
+test('SOP dog list: Select all when every dog is already ticked says so, and Clear twice says none is selected @regression', async ({ page, guard }) => {
+  addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['t-chip,t,microchip_check,Microchip checked,dog,true,2020-01-01,,365,,,Microchip Audit']));
+  moreDogs(guard.world, 2);
+  await HUBS.cdhub.open(page, guard);
+  await tabClick(page, '#nav button[data-go="sops"]');
+  await page.locator('[data-sop-open="Microchip Audit"]').click();
+  const box = page.locator('[data-sop-record="microchip_check"]');
+  const count = box.locator('[data-sop-count="microchip_check"]');
+  const n = await box.locator('[data-sop-tick="microchip_check"]').count();
+  await expect(count).toHaveText(n + ' ticked · 0 of ' + n + ' done');
+  await box.getByRole('button', { name: 'Select all' }).click();
+  await expect(count).toHaveText('All are already selected.');
+  await box.getByRole('button', { name: 'Clear' }).click();
+  await expect(count).toHaveText('0 ticked · 0 of ' + n + ' done');
+  await box.getByRole('button', { name: 'Clear' }).click();
+  await expect(count).toHaveText('None is selected.');
+});

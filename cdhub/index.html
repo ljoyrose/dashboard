@@ -2537,7 +2537,7 @@ function lateJobRows(){
  var list; try{ list=BLDJobsView.lateJobs(compJobsV()); }catch(e){ return []; }
  var noun={dog:'dog',room:'room',litter:'litter'};
  var rows=list.slice(0,6).map(function(r){ var n=r.late, w=noun[r.kind];
-  return {title:r.label+': '+(w?plural(n,w)+' late':(r.kind==='mixed'?n+' late':'late')),sub:BLDJobsView.timing(r)||'',tone:'late',go:'compliance/compJobs',kind:'job'}; });
+  return {title:r.label+': '+(w?plural(n,w)+' late':(r.kind==='mixed'?n+' late':'late')),sub:((r.names||[]).length?r.names.join(', ')+' \u00b7 ':'')+(BLDJobsView.timing(r)||''),tone:'late',go:r.sop?'sops/'+encodeURIComponent(r.sop):'compliance/compJobs',kind:'job'}; });
  if(list.length>6) rows.push({title:'And '+plural(list.length-6,'more job')+' late',sub:'Compliance \u203a Jobs',tone:'late',go:'compliance/compJobs',kind:'job'});
  return rows;
 }
@@ -8082,9 +8082,9 @@ document.addEventListener('click',function(ev){
  var b=ev.target.closest&&ev.target.closest('[data-sop-all],[data-sop-clear]'); if(!b) return;
  var box=b.closest('[data-sop-record]'); if(!box) return;
  var on=b.hasAttribute('data-sop-all');
- Array.prototype.forEach.call(box.querySelectorAll('[data-sop-tick]'),function(el){ var r=el.closest('[data-sop-row]'); if(on&&r&&r.hidden) return; el.checked=on; });
+ var moved=0; Array.prototype.forEach.call(box.querySelectorAll('[data-sop-tick]'),function(el){ var r=el.closest('[data-sop-row]'); if(on&&r&&r.hidden) return; if(el.checked!==on) moved++; el.checked=on; });
  delete SAVE_MEM['sop:'+(b.getAttribute('data-sop-all')||b.getAttribute('data-sop-clear')||'')];
- sopCount(box);
+ sopCount(box); var c=box.querySelector('[data-sop-count]'); if(!moved&&c) c.textContent=on?'All are already selected.':'None is selected.';
 });
 document.addEventListener('input',function(ev){
  var f=ev.target.closest&&ev.target.closest('[data-sop-find]'); if(!f) return;
