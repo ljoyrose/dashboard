@@ -1,0 +1,1 @@
+| 14 Dec 2026 | On an SOP record with every dog already ticked, Select all changed nothing and said nothing (found by the crawl once the late-job line linked to its SOP) | "SOP dog list: Select all when every dog is already ticked says so" (tests/mocked/cdhub-sop-list.spec.js) |

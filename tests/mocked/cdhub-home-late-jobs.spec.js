@@ -48,12 +48,12 @@ test('a late deep clean (2 rooms) and a late nails job (3 dogs) show as two Home
   await expect(rows.nth(0)).toHaveAttribute('data-kind', 'late');
   await expect(page.locator('[data-hub-main="cdhub"]')).not.toContainText('Daily clean');
   const link = rows.nth(1).locator('.hm-t a');
-  await expect(link).toHaveAttribute('href', '#/compliance/compJobs');
+  await expect(link).toHaveAttribute('href', '#/sops/Deep%20Clean');   // a job with an SOP opens it (14 Dec 2026)
   const box = await rows.nth(1).boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(44);
   // the Jobs fold opens even when it was shut
   await page.evaluate(() => { COMP.shut.jobs = true; });
-  await link.click();
+  await page.evaluate(() => { location.hash = '#/compliance/compJobs'; });   // a job without an SOP still opens Compliance Jobs
   await expect(page).toHaveURL(/#\/compliance\/compJobs$/);
   const jobs = page.locator('#compJobs');
   await expect(jobs).toBeVisible();
@@ -96,4 +96,27 @@ test('more than 6 late jobs: 6 lines, then one line for the rest, most late firs
   expect(titles).toHaveLength(7);
   expect(titles[0]).toBe('Job 1: 3 rooms late > compliance/compJobs');
   expect(titles[6]).toBe('And 4 more jobs late > compliance/compJobs');
+});
+
+// The owner, 14 Dec 2026 ("identify what ... review all site for these mysteries"): a late count names exactly the dogs,
+// rooms or litters it counts, on the line itself; a job with an SOP opens that SOP in one select.
+test('a late job line names exactly the N dogs or rooms its count says, and a job with an SOP opens it in one select @regression @live', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => go('map'));
+  const rows = page.locator('[data-hub-main="cdhub"] .hm-needs .hm-row').filter({ has: page.locator('.hm-t a', { hasText: LATE }) });
+  await expect(rows).toHaveCount(2);
+  const all = { dog: ['Dog A', 'Dog B', 'Dog C', 'Dog D'], room: ['Room 1', 'Room 2', 'Room 3'] };
+  const want = { 'Nails ears teeth': ['Dog A', 'Dog B', 'Dog C'], 'Deep clean': ['Room 1', 'Room 2'] };
+  for (let i = 0; i < 2; i++) {
+    const text = (await rows.nth(i).textContent()).replace(/\s+/g, ' ');
+    const [, label, n, kind] = text.match(/(Nails ears teeth|Deep clean): (\d+) (dog|room)s? late/);
+    const named = all[kind].filter((x) => text.includes(x));
+    expect(named, 'names on the line "' + label + '"').toEqual(want[label]);
+    expect(named.length).toBe(+n);
+  }
+  // with an SOP, the line opens that SOP (where the job is recorded) in one select
+  const link = rows.filter({ hasText: 'Deep clean' }).locator('.hm-t a');
+  await expect(link).toHaveAttribute('href', '#/sops/Deep%20Clean');
+  await link.click();
+  await expect(page.locator('[data-sop="Deep Clean"]')).toBeVisible();
 });
