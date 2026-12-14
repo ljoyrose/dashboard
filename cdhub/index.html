@@ -40,7 +40,6 @@
 <script src="jobs-view.js"></script>
 <script src="staff/lib/lazy.js"></script>
 <script src="sop-records.js"></script>
-<script src="dog-jobs.js"></script>
 <script src="docs-view.js"></script>
 <script src="staff/lib/viewer-levels.js"></script>
 <script src="admin.js"></script>
@@ -716,11 +715,11 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .dj-d.done{background:var(--ljr-5)}.dj-d.missed{background:var(--ljr-2)}
 .dj-d.away{background:transparent;outline:2px dashed var(--muted);outline-offset:-2px}
 .dj-d.con::after{content:"";position:absolute;inset:28%;border-radius:50%;background:var(--ljr-3-tint);border:2px solid var(--ljr-3)}
-.dj-d.due,.dj-d.no{background:var(--press)}.dj-d.t{box-shadow:0 0 0 2px var(--ink)}
+.dj-d.due,.dj-d.no{background:var(--press)}.dj-d.bf{background:transparent;outline:1px solid var(--line);outline-offset:-1px}.dj-d.t{box-shadow:0 0 0 2px var(--ink)}
 .dj-alert{background:var(--ljr-3-tint);border-radius:var(--radius);padding:6px 12px}.dj-alert b{color:var(--ljr-3-text)}
 .dj-extra{display:flex;flex-wrap:wrap;gap:8px}.dj-extra button{min-height:44px!important}   /* over the 36px house button rule */
 .dj-links{display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}.dj-links .btn{min-height:44px}
-.dj-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-small)}.dj-key span{display:inline-flex;align-items:center;gap:4px}.dj-key .dj-d{width:12px}
+.dj-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-small);list-style:none;margin:0;padding:0}.dj-key li{display:inline-flex;align-items:center;gap:4px}.dj-daily.nt{box-shadow:inset 3px 0 0 var(--ljr-3);padding-left:8px}.dj-miss summary{cursor:pointer}.dj-mdays{display:block;font-size:var(--fs-small)}.dj-who{margin:0;font-weight:600}.dj-key .dj-d{width:12px}
 .dday-year .jyr{display:flex;align-items:center;gap:6px;min-width:0}.dday-year .jym{min-height:44px;min-width:52px;padding:0 6px}
 .jyd{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:1px;flex:1;min-width:0}
 .jy{display:block;aspect-ratio:1;border-radius:2px;background:var(--press)}.jy.done{background:var(--ljr-5)}.jy.missed{background:var(--ljr-2)}
@@ -772,11 +771,11 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .meds .med-course{display:flex;flex-direction:column;gap:4px;padding:4px 0 8px;border-top:1px solid var(--line)}
 .meds .med-miss{color:var(--ljr-3-text);font-weight:600}
 .meds .med-saved{margin:0;color:var(--ljr-5-text);font-weight:600}
-.meds .mqs{display:flex;flex-wrap:wrap;gap:4px}
-.meds .mq{width:12px;height:12px;border-radius:3px;background:var(--ljr-0-tint);border:1px solid var(--line);display:inline-block}
-.meds .mq-given{background:var(--ljr-5);border-color:var(--ljr-5)} .meds .mq-late{background:var(--ljr-3);border-color:var(--ljr-3)}
-.meds .mq-missed,.meds .mq-not_given{background:var(--ljr-3-tint);border:2px solid var(--ljr-3)} .meds .mq-due{background:var(--ljr-6-tint);border:2px solid var(--ljr-6)}
-.meds .mq-stopped,.meds .mq-history{opacity:.35}
+.meds .mqs{display:flex;flex-wrap:wrap;gap:4px;margin:0}.med-course summary{cursor:pointer;min-height:var(--house-pill);display:flex;align-items:center}.med-course ul{margin:4px 0}
+.meds .mq,.meds .mk{width:12px;height:12px;border-radius:3px;background:var(--ljr-0-tint);border:1px solid var(--line);display:inline-block}
+.meds .mq-given,.meds .mk-given{background:var(--ljr-5);border-color:var(--ljr-5)} .meds .mq-late,.meds .mk-late{background:var(--ljr-3);border-color:var(--ljr-3)}
+.meds .mq-missed,.meds .mq-not_given,.meds .mk-missed,.meds .mk-not_given{background:var(--ljr-3-tint);border:2px solid var(--ljr-3)} .meds .mq-due,.meds .mk-due{background:var(--ljr-6-tint);border:2px solid var(--ljr-6)}
+.meds .mq-stopped,.meds .mq-history,.meds .mk-stopped,.meds .mk-history{opacity:.35}
 .meds .med-stock{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad)}
 .meds .med-batch{display:flex;flex-direction:column;gap:4px;padding:4px 0 8px;border-top:1px solid var(--line)}
 .meds .med-rxs{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad)}
@@ -981,7 +980,7 @@ var LAZY={
   files:['BLD-score_scheme.csv','BLD-score_band.csv','BLD-score_criterion.csv','BLD-score_point.csv','BLD-score_enrolment.csv','BLD-fit_to_breed.csv','BLD-score_judgement.csv','BLD-score_assessment.csv','BLD-grade_band.csv','BLD-viewer_level.csv','BLD-check_value.csv']},
  /* Job calendar: job-calendar.js, about 58 KB, used by the dog card, Compliance and the yearly print only (4 Dec 2026).
     Its CSS is added the first time it is ready (jcalStyle). */
- jobcal:{src:['job-calendar.js'],ready:function(){ if(typeof BLDJobCal==='undefined') return false; jcalStyle(); return true; },files:[]},
+ jobcal:{src:['job-calendar.js','dog-jobs.js'],ready:function(){ if(typeof BLDJobCal==='undefined'||typeof BLDDogJobs==='undefined') return false; jcalStyle(); return true; },files:[]},
  /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
  items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},
   files:['BLD-items.csv','BLD-item_kinds.csv','BLD-links.csv','BLD-check_field.csv','BLD-check_value.csv','BLD-readings.csv','BLD-reading_kinds.csv','BLD-reading_limits.csv','BLD-files.csv']},
@@ -1460,11 +1459,10 @@ function readPool(items,limit,fn,slot){
   slot=slot||readQueue(limit);
   return Promise.all(items.map(function(item){ return slot(function(){ return fn(item); }).catch(function(){}); })).then(function(){});
 }
-/* Device copy (owner speed, the owner 13 Nov 2026): the owner's last full read is kept on this device (IndexedDB) and shown
-   at once on the next open, marked "updated x min ago", while the live read runs behind it. Wiped on Sign out and on
-   "Signed out in another tab", and when Google refuses this account. Only this owner page uses it: the inspector and
-   visitor pages never read it, and LIVE_PAGES (Compliance) wait for the live read. Saves wait for the live read too:
-   the file list saves look names up in is filled only by a live read. */
+/* Device copy (owner 13 Nov 2026): the last full read is kept on this device (IndexedDB) and shown at once next time,
+   "updated x min ago", while the live read runs. Wiped on Sign out, "Signed out in another tab" and when Google refuses
+   this account. Owner page only (never inspector or visitor pages); LIVE_PAGES and saves wait for the live read (the
+   file list saves look names up in comes only from a live read). */
 function copyOpen(){ return new Promise(function(res,rej){ if(!window.indexedDB){ rej(new Error('none')); return; }
   var r; try{ r=indexedDB.open(COPY_DB,1); }catch(e){ rej(e); return; }
   r.onupgradeneeded=function(){ r.result.createObjectStore('copy'); };
@@ -1757,11 +1755,10 @@ function build(){
   /* size colours: the owner's rule rows (size_colour.small etc.), never fixed in code */
   CD.sizeColour={}; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ var m=/^size_colour\.(\w+)$/.exec(r.rule_key||'');
    if(m && /^([a-z]+|#[0-9a-f]{3,6})$/i.test(r.value||'')) CD.sizeColour[m[1].toLowerCase()]=r.value; });
-  /* size from the latest weight (dog card mock-up, 7 Nov 2026): cut-offs are the owner's size_from_kg.* rows with a source.
-     12 Nov 2026 (the owner): size is ALWAYS worked out from the latest weight, never kept separately. No weight, or no
-     cut-off rows: no size. The card frame, lists, filters and the room check all read d.sizeWord. Colours: the owner's
-     size_colour.* rows; without one, small orange, medium green, large blue. The words are the owner's size_label.* rows
-     (OV12 17 Nov 2026, never fixed in code); without one, Small, Medium, Large as in SOP Care Rounds. */
+  /* size from the latest weight (mock-up 7 Nov 2026): cut-offs are the owner's size_from_kg.* rows with a source. Size is
+     ALWAYS worked out from the latest weight, never kept (owner 12 Nov); no weight or no cut-off rows: no size. Card frame,
+     lists, filters and the room check read d.sizeWord. Colours: size_colour.* rows, else small orange, medium green, large
+     blue. Words: size_label.* rows (never fixed in code, 17 Nov), else Small, Medium, Large as in SOP Care Rounds. */
   ['small','medium','large'].forEach(function(k,i){ if(!CD.sizeColour[k]) CD.sizeColour[k]=['var(--ljr-3)','var(--ljr-5)','var(--ljr-6)'][i]; });
   CD.sizeLabel=BLDCapacity.sizeLabels(T['BLD-breeding_rule.csv']||[],todayISO());   /* shared with the print cards (staff/lib/capacity.js) */
   CD.sizeCut=BLDCapacity.sizeCutoffs(T['BLD-breeding_rule.csv']||[],_day);
@@ -2373,7 +2370,7 @@ function dogDaysHtml(d){
  if(!m.daily.length&&!m.repeat.length&&!s.notes.length&&!msg) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
  var cal=!open?'':DDAY.view==='year'?BLDJobCal.dogYearHtml(v,d.id,DDAY.key,DDAY.year||v.today.slice(0,4)):BLDJobCal.dogCalHtml(v,d.id,DDAY.key,DDAY.ym||v.today.slice(0,7),DDAY.iso);
- var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,today:v.today,msg:msg&&!msg.atRow?esc(msg.label)+': '+saveHtml(msg.text):'',rowMsg:msg&&msg.atRow?{key:msg.key,html:saveHtml(msg.text)}:null,evPick:function(k,dg){ return evPickHtml(k,null,k+'|'+dg); },
+ var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,who:shownDogName(d),today:v.today,msg:msg&&!msg.atRow?esc(msg.label)+': '+saveHtml(msg.text):'',rowMsg:msg&&msg.atRow?{key:msg.key,html:saveHtml(msg.text)}:null,evPick:function(k,dg){ return evPickHtml(k,null,k+'|'+dg); },
   state:{view:DJ.mem||djView(),open:DJ.open[d.id]||{},cal:cal,calKey:open||''},
   extra:typeof window.BLDDogJobsExtra==='function'?window.BLDDogJobsExtra:null});   /* another screen's button under a daily line (health check, 2 Dec 2026) */
  var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
@@ -2540,7 +2537,7 @@ function lateJobRows(){
  var list; try{ list=BLDJobsView.lateJobs(compJobsV()); }catch(e){ return []; }
  var noun={dog:'dog',room:'room',litter:'litter'};
  var rows=list.slice(0,6).map(function(r){ var n=r.late, w=noun[r.kind];
-  return {title:r.label+': '+(w?plural(n,w)+' late':(r.kind==='mixed'?n+' late':'late')),sub:BLDJobsView.timing(r)||'',tone:'late',go:'compliance/compJobs',kind:'job'}; });
+  return {title:r.label+': '+(w?plural(n,w)+' late':(r.kind==='mixed'?n+' late':'late')),sub:((r.names||[]).length?r.names.join(', ')+' \u00b7 ':'')+(BLDJobsView.timing(r)||''),tone:'late',go:r.sop?'sops/'+encodeURIComponent(r.sop):'compliance/compJobs',kind:'job'}; });
  if(list.length>6) rows.push({title:'And '+plural(list.length-6,'more job')+' late',sub:'Compliance \u203a Jobs',tone:'late',go:'compliance/compJobs',kind:'job'});
  return rows;
 }
@@ -3153,11 +3150,10 @@ document.addEventListener('click',function(e){
  if(act==='proof'){ var host=row.querySelector('.med-acts'); medProof(host,t.id,{product:medName(t),given_on:t.on}); return; }
  medChangeForm(row,dogId,t,act);
 });
-/* MEDICINE COURSES (owner 1 Dec 2026: "start today, give med A twice daily for 7 days"). A course is a plan saved as one
-   BLD-med_course row; each planned dose shows under Due today with Given, Not given (with a reason) or Late, and saves a
-   dispense row with the course id and the planned slot. Progress counts the slots; a slot not recorded more than the
-   owner's meds.missed_after_minutes (default 120) after its time is missed, in orange. Amend course and Stop early are
-   new course rows (corrects_id) with a reason. BLDMedCourse (med-course.js) works the plan out. */
+/* MEDICINE COURSES (owner 1 Dec 2026): a course is one BLD-med_course row; each planned dose shows under Due today with
+   Given, Not given (with a reason) or Late, saving a dispense row with the course id and slot. Progress counts the slots;
+   a slot unrecorded past meds.missed_after_minutes (default 120) is missed, in orange. Amend and Stop early are new rows
+   (corrects_id) with a reason. BLDMedCourse (med-course.js) works the plan out. */
 var MED_NOT_GIVEN=['Dog refused','Dog was sick','Vet said skip','None left','Dog not on site'];
 var MED_ST_WORDS={history:'Before this course was added'};   /* a slot's words where its state name is not plain; one place, so the owner can ask for other words */
 var MED_STOP=['Vet stopped it','Side effects','Dog recovered, vet agreed','Started in error'];
@@ -3195,6 +3191,11 @@ function medDueHtml(dogIds,o){
     +'<div class="med-acts"><button type="button" class="btn med-given" data-med-slot="given"'+(o.names&&dog?' aria-label="'+esc('Given: '+c.product+' for '+dog.name+' '+r.s.at.slice(11,16))+'"':'')+'>Given</button><button type="button" class="cb" data-med-slot="not_given">Not given</button><button type="button" class="cb" data-med-slot="late">Given late</button></div></div>';
   }).join('')+'</div>';
 }
+/* "N missed" opens its doses; the squares open a key (14 Dec 2026) */
+function medMissedHtml(plan,n){ if(!n) return '';
+ return '<details class="med-missd" data-k="med-missed"><summary class="med-miss">'+n+' missed</summary><ul>'+plan.filter(function(s){ return s.st==='missed'||s.st==='not_given'; }).map(function(s){ return '<li>'+esc(dmyShort(s.at.slice(0,10))+' '+s.at.slice(11,16))+(s.st==='not_given'?' · not given':'')+'</li>'; }).join('')+'</ul></details>'; }
+function medKeyHtml(plan,sq){ var seen={}, k=plan.filter(function(s){ return !seen[s.st]&&(seen[s.st]=1); }).map(function(s){ return '<span><i class="mk mk-'+s.st+'"></i> '+esc(({late:'given late',later:'to come'})[s.st]||MED_ST_WORDS[s.st]||s.st.replace('_',' '))+'</span>'; }).join('');
+ return '<details class="mqd" data-k="med-key"><summary aria-label="Key to the dose squares"><span class="mqs" aria-hidden="true">'+sq+'</span></summary><p class="mqs">'+k+'</p></details>'; }
 function medCoursesHtml(d){
  var list=medCoursesFor(d.id); if(!list.length) return '';
  var h=medDueHtml([d.id],{k:'med-due',title:'Due today'});
@@ -3202,8 +3203,7 @@ function medCoursesHtml(d){
   var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+(MED_ST_WORDS[s.st]||s.st.replace('_',' ')))+'"></i>'; }).join('');
   return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b>'+medRxChip(d.id,c.prescription_id)+'<span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+(window.BLDMedCourse.repeatWords(c)?' · '+esc(BLDMedCourse.repeatWords(c)):'')+'</span></div>'
    +'<div class="mut med-sub">From '+esc(dmyShort(c.start_on))+' to '+esc(dmyShort(x.last))+(x.stopped?' · stopped: '+esc(c.end_reason):'')+'</div>'
-   +'<div class="med-sub" data-k="med-progress"><b>'+p.given+' of '+p.total+' given</b>'+(p.next&&!x.stopped?' · next '+esc(medSlotWords(p.next)):'')+(p.missed?' · <span class="med-miss">'+p.missed+' missed</span>':'')+'</div>'
-   +'<div class="mqs" aria-hidden="true">'+sq+'</div>'
+   +'<div class="med-sub" data-k="med-progress"><b>'+p.given+' of '+p.total+' given</b>'+(p.next&&!x.stopped?' · next '+esc(medSlotWords(p.next)):'')+medMissedHtml(x.plan,p.missed)+'</div>'+medKeyHtml(x.plan,sq)
    +(x.stopped?'':'<div class="med-acts"><button type="button" class="cb" data-med-act="camend">Amend course</button><button type="button" class="cb med-rm" data-med-act="cstop">Stop early</button></div>')+'</div>';
  }).join('')+'</div>';
  return h;
@@ -3263,11 +3263,10 @@ function medDoseSaved(box,dogId,id,fields,note){
  /* on the Round or Today: redraw that page where it was, with the saved line at the top of its medicines block */
  CD._medFlash=(d?d.name+': ':'')+note; var y=window.scrollY; go(SHOWN,false); window.scrollTo(0,y);
 }
-/* VET PRESCRIPTIONS (owner 1 Dec 2026: "upload prescription"). One BLD-prescription row per prescription: vet, date,
-   medicine, dose, course length, repeats, valid until. The photo or PDF goes through the photo outbox as proof
-   (from_table prescription). A course names its prescription; each course shows "Prescription on file", "No
-   prescription", "Prescription expired" or "Repeats used up" (more courses than 1 + repeats). Taking one off file is a
-   new row with a reason. Nothing is deleted. */
+/* VET PRESCRIPTIONS (owner 1 Dec 2026): one BLD-prescription row each (vet, date, medicine, dose, course length, repeats,
+   valid until); the photo or PDF goes through the photo outbox (from_table prescription). A course names its prescription
+   and shows "Prescription on file", "No prescription", "Prescription expired" or "Repeats used up" (more courses than
+   1 + repeats). Off file is a new row with a reason; nothing is deleted. */
 var MED_RX_OFF=['Vet withdrew it','Entered in error','Replaced by a new prescription','Course finished'];
 function medRxFor(dogId){
  var C=window.BLDMedCourse, rows=T['BLD-prescription.csv']||[], gone={}, today=todayLondon(), courses=(T['BLD-med_course.csv']||[]).filter(function(c){ return c.subject_id===dogId; });
@@ -3339,11 +3338,10 @@ document.addEventListener('click',function(e){
   T['BLD-prescription.csv'].push(Object.assign({id:nid},fields)); medRedraw(box,dogId,'Prescription taken off file '+hhmmNow()); });
  of.why.focus();
 });
-/* STOCK AND BATCHES (owner 1 Dec 2026; PR 4). A batch received is one BLD-med_batch row (medicine, batch, use-by, how
-   many, received on, supplier). What is left is worked out from the doses naming the batch. The card lists the batches of
-   the medicines this dog has had in the last 30 days or is on a course of, with "Show all stock"; a batch turns orange
-   within 60 days of its use-by and red once past it. A dose from a batch past its use-by is refused (here and by the
-   save script). Used up / thrown away / returned is a new row with a reason. */
+/* STOCK AND BATCHES (owner 1 Dec 2026): a batch received is one BLD-med_batch row (medicine, batch, use-by, how many,
+   received on, supplier); what is left comes from the doses naming it. The card lists batches of medicines given in 30 days
+   or on a course ("Show all stock"); orange within 60 days of use-by, red past it, and a dose from a batch past use-by is
+   refused (here and by the script). Used up / thrown away / returned is a new row with a reason. */
 var MED_BATCH_END=['Used up','Thrown away: past use-by','Thrown away: damaged','Returned to supplier','Entered in error'];
 function medStock(){ var C=window.BLDMedCourse; if(!C) return []; var gone={}, doses=T['BLD-dispense.csv']||[];
  doses.forEach(function(r){ if(r.corrects_id) gone[r.corrects_id]=1; });
@@ -4693,11 +4691,10 @@ document.addEventListener('click',async function(ev){
  var again=galBox(dog,tb);
  if(again){ again.open=true; var m2=again.querySelector('[data-gal-msg]'); if(m2) m2.textContent='\u2713 Saved'; }
 });
-/* ✎ Crop or adjust a photo already saved (the owner 17 Nov 2026: "a crop / adjust tool anywhere there is a photo, starting
-   with dog photos"). The same crop tool as Take/Upload photo opens on the saved picture (read from Drive with this
-   sign-in). The edited picture is saved as a NEW file (file_add); the original is never changed or deleted. In the
-   gallery the old photo's link ends (reason "Replaced by edited copy", so it is in Ended) and the copy takes its place;
-   if the photo was the main one, or this is the card's Edit photo, the copy becomes the main photo (link_add main). */
+/* ✎ Crop or adjust a saved photo (owner 17 Nov 2026): the Take/Upload crop tool opens on the saved picture (read from Drive
+   with this sign-in); the edit is saved as a NEW file (file_add), the original never changed or deleted. In the gallery the
+   old link ends ("Replaced by edited copy", in Ended) and the copy takes its place; if it was the main photo, or this is the
+   card's Edit photo, the copy becomes the main photo (link_add main). */
 var GAL_EDITED='Replaced by edited copy';
 async function photoEdit(dog,fileId,msg,table){
  var tb=galTable(table), isDog=galIsDog(tb);
@@ -5706,6 +5703,7 @@ async function presentSend(date){
  var at=d.first||(date===todayISO()?new Date().toISOString():isoAt(date,'12'));
  var why=d.why||{}, fields={check_type_id:pt.id,dog_ids:here.concat(not).join('|'),exceptions:not.map(function(id){ var w=presentReason(why[id]); return id+':not_here'+(w?':'+w:''); }).join('|'),outcome:'recorded',happened_at:at,how_recorded:'tapped'};
  if(d.fix) fields.corrects_id=d.fix;
+ if(date!==todayISO()) fields.confirm_unusual='yes';   /* a round day picked on purpose (14 Dec 2026) */
  ids.forEach(function(id){ d.sent[id]=1; delete d.why[id]; }); d.seen={}; d.fix=''; d.first=''; presentPut(date,d);   /* handed to the outbox below, which keeps it until saved */
  var r=await sinkSend({table:'check_log',action:'add_session',fields:fields});
  if(r.ok&&r.result&&r.result.status==='saved') (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push({id:r.result.id||'',check_type_id:pt.id,area_id:'',covered_ids:here.join('|'),exceptions:fields.exceptions,outcome:'recorded',happened_at:at,taken_at:new Date().toISOString(),how_recorded:'tapped',corrects_id:fields.corrects_id||''});
@@ -6699,10 +6697,9 @@ function sinkFetchBusy(body,url,n){ return sinkFetchNow(body,url).then(function(
   return (function wait(){ return new Promise(function(r){ setTimeout(r,500); }).then(function(){ return sinkOwnBusy()&&Date.now()<until?wait():null; }); })().then(function(){ return sinkFetchBusy(body,url,n); }); }
  if(j&&j.ok===false&&j.code==='BUSY'&&n<3) return new Promise(function(r){ setTimeout(r,1500+Math.floor(Math.random()*2500)); }).then(function(){ return sinkFetchBusy(body,url,n+1); });
  return j; }); }
-/* FRESH AFTER A SAVE (1 Dec 2026: the owner added a pup's photo, refreshed, and it was gone. The photo WAS saved: the
-   script wrote the dog's photo cell at 21:21, but Drive moved that sheet's modifiedTime only at 21:50, and this page reuses
-   its device copy of a sheet whose modifiedTime has not moved). After a save the script accepted, the sheets it writes are
-   read fresh on this device for the next FRESH_MS, whatever their modifiedTime says. Kept in localStorage so a reload keeps it. */
+/* FRESH AFTER A SAVE (1 Dec 2026: a saved photo seemed gone after refresh, as Drive moved the sheet's modifiedTime 29
+   minutes late and this page reuses a device copy whose modifiedTime has not moved). After a save the script accepted, the
+   sheets it writes are read fresh here for FRESH_MS, whatever their modifiedTime says; kept in localStorage over a reload. */
 var FRESH_KEY='cdhub.fresh', FRESH_MS=2*60*60*1000;
 var FRESH_BY_ACTION={dog_photo:['BLD-subject.csv'],dog_details:['BLD-subject.csv'],subject_create:['BLD-subject.csv','BLD-links.csv'],
  link_add:['BLD-links.csv'],link_end:['BLD-links.csv'],file_add:['BLD-files.csv'],weighing:['BLD-weight.csv'],
@@ -6944,11 +6941,9 @@ function hubFlush(o){
  var end=function(){ if(hubFlushRun===mine){ hubFlushRun=null; hubFlushing=null; } hubBoxDraw(); return hubList(HUB_BOX).length; };
  hubFlushing=p.then(end,end);
  return hubFlushing; }
-/* A SEND THAT NEVER ENDS IS LET GO (2 Dec 2026, the owner's phone: "1 not sent yet ... Sending..." for 22 minutes). A request
-   cut off while the phone slept may never answer, and while one send is under way every other try (page shown, signal
-   back, the timer) joined it. Now a send started before the page was hidden, or running longer than any answer can take,
-   is let go and a new one starts. Its entries are sent again with the SAME request id: the script answers a repeat with
-   the first answer, so nothing is saved twice. */
+/* A SEND THAT NEVER ENDS IS LET GO (2 Dec 2026: "Sending..." for 22 minutes): a request cut off while the phone slept may
+   never answer, and every other try joined it. A send started before the page was hidden, or running longer than any answer
+   can take, is let go and a new one starts, with the SAME request ids: the script answers a repeat with the first answer, so nothing is saved twice. */
 var hubFlushRun=null, HUB_FLUSH_MAX=SINK_WAIT_BASE+SINK_MANY_MAX*SINK_WAIT_PER_ROW+60000, hubHiddenAt=0;
 function hubFlushStale(now){ var r=hubFlushRun; return !!r&&((hubHiddenAt&&hubHiddenAt>r.at)||now-r.at>HUB_FLUSH_MAX); }
 function hubLetGo(){ var r=hubFlushRun; if(!r) return; hubFlushRun=null; hubFlushing=null; r.ids.forEach(function(id){ delete hubInFlight[id]; });
@@ -7252,11 +7247,10 @@ async function sinkSend(body){
  }catch(e){ if(!held) return hubNotKept({code:'NETWORK',requestId:rid}); hubRetry(60000); return {ok:false,code:'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; }
  finally{ delete hubInFlight[rid]; }
 }
-/* ONE TAP, LISTS OF 6 (3 Dec 2026, the owner: "All done today" on Daily records). Each item is kept on this phone first,
-   as a single save is, then they go as add_many lists of at most SINK_MANY_MAX (6), one after another. 4 Dec 2026: one
-   list of 17 held the save lane for up to 6 minutes (the phone waits 150 s + 12 s an item, near the script's own
-   6-minute limit) and nothing landed; lists of 6 each answer well inside it, and what one list saves stays saved if a
-   later one has no answer. Each item keeps its own request id and gets its own answer. Returns one answer per item. */
+/* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept on this phone first, then they go as add_many lists of at
+   most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
+   limit); lists of 6 answer well inside it, and what one list saves stays saved if a later one has no answer. Each item
+   keeps its own request id and answer; returns one answer per item. */
 /* A fixed request id for one All done today item: day, action, job and dog or room (8-64 letters, digits, - or _). */
 function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
@@ -7480,10 +7474,9 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
-   /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026: a proof photo's file landed, the link did not, and it was written by hand;
-      the phone still held the photo and would send the link again). A link already in the records, or the save script's
-      DUPLICATE ("That link is already there"), counts as done: the photo leaves the outbox and the line says Photo kept.
-      One file, one link per row (a job done for several dogs: one row each); the first link keeps its old request id. */
+   /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
+      already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
+      (a job for several dogs: one row each); the first link keeps its old request id. */
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
    for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue;
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
@@ -8106,9 +8099,9 @@ document.addEventListener('click',function(ev){
  var b=ev.target.closest&&ev.target.closest('[data-sop-all],[data-sop-clear]'); if(!b) return;
  var box=b.closest('[data-sop-record]'); if(!box) return;
  var on=b.hasAttribute('data-sop-all');
- Array.prototype.forEach.call(box.querySelectorAll('[data-sop-tick]'),function(el){ var r=el.closest('[data-sop-row]'); if(on&&r&&r.hidden) return; el.checked=on; });
+ var moved=0; Array.prototype.forEach.call(box.querySelectorAll('[data-sop-tick]'),function(el){ var r=el.closest('[data-sop-row]'); if(on&&r&&r.hidden) return; if(el.checked!==on) moved++; el.checked=on; });
  delete SAVE_MEM['sop:'+(b.getAttribute('data-sop-all')||b.getAttribute('data-sop-clear')||'')];
- sopCount(box);
+ sopCount(box); var c=box.querySelector('[data-sop-count]'); if(!moved&&c) c.textContent=on?'All are already selected.':'None is selected.';
 });
 document.addEventListener('input',function(ev){
  var f=ev.target.closest&&ev.target.closest('[data-sop-find]'); if(!f) return;
@@ -8834,9 +8827,9 @@ function compUrgentHtml(iso){ var u=compUrgent(iso); if(!SOP.rows&&!SOP.err) sop
   ?'<ul class="urgl" id="urgList">'+u.map(function(x){ return '<li data-k="'+x.k+'"><span class="urg"><span class="urg-ring" aria-hidden="true"><i style="--c:var(--ljr-'+sopSlot(x.sop)+')"></i></span><svg aria-hidden="true"><use href="#'+x.icon+'"/></svg>Urgent</span> <b>'+(x.area?roomLink(x.area,x.title):esc(x.title))+'</b><br><span class="mut">'+esc(x.sub)+(x.sop?' · '+esc(x.sop):'')+'</span></li>'; }).join('')+'</ul><p class="mut help">A warning never stops anyone working.</p>'
   :'<p class="mut">Nothing urgent.</p>'); }
 /* EXTERNAL REQUIREMENTS STATE (mock-up 7 Nov, H-07): BLD-credential is the thing (label, area_id, sop, crucial, issuer,
-   source); BLD-credential_version is a dated link row (credential_id, from_date, to_date, source). As at a date the version
-   in force is the latest from_date on or before it. Blank to_date = "Expiry not stated", never a guessed date. Due soon =
-   to_date within compliance.due_soon_days (a rule row; no row = not set: nothing is called due soon, and the page says so). No version = No record. */
+   source); BLD-credential_version a dated link row (credential_id, from_date, to_date, source); in force at a date = latest
+   from_date on or before it. Blank to_date = "Expiry not stated", never guessed. Due soon = to_date within
+   compliance.due_soon_days (no row = not set: nothing due soon, and the page says so). No version = No record. */
 /* an optional table is "set up" when its file is in the folder (an absent one still reads as no rows) */
 function hasTable(name){ return !!(window._driveIds&&window._driveIds[name]); }
 var DUE_SOON_KEY='compliance.due_soon_days';
