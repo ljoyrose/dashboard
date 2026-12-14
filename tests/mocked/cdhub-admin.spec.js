@@ -27,6 +27,9 @@ function world({ owner = true, codes = CODES } = {}) {
 }
 const asOwner = base.extend({ world: async ({}, use) => use(world()) });
 const asOther = base.extend({ world: async ({}, use) => use(world({ owner: false })) });
+// 14 Dec 2026 (the owner: a count must name its items): ten open links and one ended
+const MANY = 'id,tenant_id,code_id,label,ends,made_at,made_by\n' + Array.from({ length: 10 }, (_, i) => `il-${i},ten-x,ic-${i},Visit ${i + 1},2099-12-${String(i + 10).padStart(2, '0')},2026-11-01,test`).join('\n') + '\nil-x,ten-x,ic-x,Old visit,2020-01-01,2019-12-25,test\n';
+const asOwnerMany = base.extend({ world: async ({}, use) => { const d = world(); putTable(d, 'BLD-inspect_link.csv', MANY); await use(d); } });
 const asOwnerEmpty = base.extend({ world: async ({}, use) => use(world({ codes: 'id,tenant_id,code_id,who,role,from_date,to_date,ended_by\n' })) });
 function putTable(d, name, content) {
   const f = d.files.find((x) => x.name === name);
@@ -104,6 +107,17 @@ asOwner.describe('CD Hub Admin: owner', () => {
     await expect(page.locator('#adm-inspect')).toContainText('Test visit');
     await expect(page.locator('#adm-inspect')).toContainText('31 Dec 2099');
     await expect(page.locator('#adm-inspect')).toContainText('ended');
+  });
+
+  asOwnerMany('inspector links: "N open" lists all N open links, even more than 8 @regression @live', async ({ page }) => {
+    await open(page);
+    await tabClick(page, '#nav button[data-go="admin"]');
+    await expect(page.locator('[data-adm-open="inspect"] small')).toHaveText('10 open');
+    await page.locator('[data-adm-open="inspect"]').click();
+    const box = page.locator('#adm-inspect');
+    for (let i = 1; i <= 10; i++) await expect(box.locator('.adm-list li', { hasText: new RegExp('\\bVisit ' + i + '\\b') })).toHaveCount(1);
+    await expect(box.locator('.adm-list li').filter({ hasNotText: 'ended' })).toHaveCount(10);
+    await expect(box).toContainText('10 open now.');
   });
 
   asOwner('the 3-year list shows, most frequent first', async ({ page }) => {

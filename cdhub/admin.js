@@ -383,7 +383,8 @@ var AdminView = (function () {
     if (id === 'inspect') {
       var L = rows(T, 'BLD-inspect_link.csv').filter(function (r) { return r.id; }).sort(function (a, b) { return a.ends < b.ends ? 1 : -1; });
       var openN = L.filter(function (r) { return String(r.ends || '').slice(0, 10) >= v.today; });
-      return (v.hasTable('BLD-inspect_link.csv') ? (L.length ? '<ul class="adm-list">' + L.slice(0, 8).map(function (r) {
+      return (v.hasTable('BLD-inspect_link.csv') ? (L.length ? '<ul class="adm-list">' + L.slice(0, Math.max(8, openN.length)).map(function (r) {
+
         var e = String(r.ends || '').slice(0, 10), live = e >= v.today;
         return '<li>' + mark(live) + ' <b>' + v.esc(r.label || r.id) + '</b> ends <span class="dpill' + (live ? '' : ' late') + '">' + v.esc(v.dmy(e)) + '</span>' + (live ? '' : ' <span class="mut">ended</span>') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No links yet.</p>') : '<p class="mut">Links not set up yet.</p>')
