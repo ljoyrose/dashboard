@@ -1,0 +1,1 @@
+| 14 Dec 2026 | A Present save on The round for a day picked more than 7 days back was refused "more than 7 days ago ... save anyway?", with no Save anyway on that screen, and the marks were lost | "The round: Present for a day picked 9 days ago is saved (sent as meant), today sends no flag" (tests/mocked/cdhub-round-present-past-date.spec.js) |

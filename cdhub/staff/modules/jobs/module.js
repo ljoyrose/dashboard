@@ -143,7 +143,7 @@
       /* owner rule rows (the shared rule list): key.<type_key> beats key; the row in force on that day; none = the starting default */
       var rules = (v[6] && v[6].rows) || [], settings = (v[7] && v[7].rows) || [];
       /* a weights-table row is a done for the weight jobs (Weight, Weight and condition); not readable = judged from job records only */
-      var dueOpts = { rules: rules, settings: settings };
+      var dueOpts = { rules: rules, settings: settings, areas: (d && d.raw && d.raw.area) || null };
       if (v[10] && v[10].ok) dueOpts.records = { weight: v[10].rows || [] };
       /* doses: a dose given counts for the medicine job, a wormer, flea or tick dose for the parasites job (BLDDue.ownRows) */
       if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; }
