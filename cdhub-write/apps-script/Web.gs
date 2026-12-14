@@ -164,13 +164,11 @@ function lastTiming_(t0) {
     // before anyone read it). Beside the last ten, the slowest save of the last 6 hours is kept: the same timing keys
     // and numbers as a list entry, nothing else. It rides the same cache trip as the list (one getAll, one putAll in
     // place of one get and one put), so a save makes no extra trip.
-    var got = c.getAll([key, SLOWEST_KEY_]) || {}, list = JSON.parse(got[key] || '[]'), slow = null;
-    try { slow = JSON.parse(got[SLOWEST_KEY_] || 'null'); } catch (e2) { slow = null; }
-    var nowMs = Date.now();
-    if (!slow || !slow.ms_at || nowMs - slow.ms_at > SLOWEST_KEEP_MS_ || (t.total || 0) > (slow.total || 0)) {
-      slow = {}; for (var k2 in t) if (Object.prototype.hasOwnProperty.call(t, k2)) slow[k2] = t[k2];
-      slow.ms_at = nowMs;
-    }
+    var got = c.getAll([key, SLOWEST_KEY_]) || {}, list = JSON.parse(got[key] || '[]');
+    var nowMs = Date.now(), entry = {};
+    for (var k2 in t) if (Object.prototype.hasOwnProperty.call(t, k2)) entry[k2] = t[k2];
+    entry.ms_at = nowMs;
+    var slow = slowestAdd_(slowestKept_(got[SLOWEST_KEY_], nowMs), entry);
     list.unshift(t);
     var o = {}; o[key] = JSON.stringify(list.slice(0, 10)); o[SLOWEST_KEY_] = JSON.stringify(slow);
     c.putAll(o, 21600);
@@ -187,14 +185,32 @@ function sinkLockedNote_(spec, req, lockWaitMs) {
     c.put('save:timings', JSON.stringify(list.slice(0, 10)), 21600);
   } catch (e) { /* timings are only a help */ }
 }
-var SLOWEST_KEY_ = 'save:slowest', SLOWEST_KEEP_MS_ = 6 * 3600000;
+var SLOWEST_KEY_ = 'save:slowest', SLOWEST_KEEP_MS_ = 6 * 3600000, SLOWEST_MAX_ = 4;
+/* SLOWEST, THEN THE SLOWEST SINCE (1.5.76, overseer; LIVECHECK 14 Dec 00:10Z: the kept 9.3 s save passed 6 hours with no
+ * save since, so ?status=1 showed no slowest save although two saves of 3.1 and 3.5 s were inside the 6 hours). The value
+ * holds a short list, oldest first, each entry slower than every one after it: the slowest save, then the slowest since
+ * that one, and so on (at most SLOWEST_MAX_). A new save drops every kept entry it is at least as slow as, then goes last;
+ * an entry past 6 hours drops off the front. So the first entry is always the slowest save of the last 6 hours. It is
+ * written in the same putAll as the last ten (no extra trip); the 1.5.74 single entry is read as a list of one. */
+function slowestKept_(raw, nowMs) {
+  var a = null;
+  try { a = JSON.parse(raw || 'null'); } catch (e) { a = null; }
+  if (a && !Array.isArray(a)) a = a.ms_at ? [a] : [];
+  return (a || []).filter(function (x) { return x && x.ms_at && nowMs - x.ms_at <= SLOWEST_KEEP_MS_; });
+}
+function slowestAdd_(kept, entry) {
+  var a = kept.filter(function (x) { return (x.total || 0) > (entry.total || 0); });
+  a.push(entry);
+  while (a.length > SLOWEST_MAX_) a.splice(1, 1);   // the slowest stays first; the newest stays last
+  return a;
+}
 /** The slowest save of the last 6 hours (?status=1 slowestSave), or null. Numbers and the table key only. */
 function slowestSave_() {
   try {
-    var s = JSON.parse(CacheService.getScriptCache().get(SLOWEST_KEY_) || 'null');
-    if (!s || !s.ms_at || Date.now() - s.ms_at > SLOWEST_KEEP_MS_) return null;
+    var nowMs = Date.now(), s = slowestKept_(CacheService.getScriptCache().get(SLOWEST_KEY_), nowMs)[0];
+    if (!s) return null;
     var out = {}; for (var k in s) if (Object.prototype.hasOwnProperty.call(s, k) && k !== 'ms_at') out[k] = s[k];
-    out.age_min = Math.round((Date.now() - s.ms_at) / 60000);
+    out.age_min = Math.round((nowMs - s.ms_at) / 60000);
     return out;
   } catch (e) { return null; }
 }
