@@ -6797,7 +6797,7 @@ function hubRefuse(id,j){
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
  if(it){ var rf=hubList(HUB_REFUSED).filter(function(x){ return x.id!==id; }), errs={};
   if(hubHasFields(j)) Object.keys(j.fields).forEach(function(k){ errs[k]=j.fields[k]; });
-  rf.push({id:id,at:it.at,table:it.body.table||'',fields:it.body.fields||{},errors:errs,code:(j&&j.code)||'',message:(j&&(j.message||j.code))||''});
+  rf.push({id:id,at:it.at,table:it.body.table||'',action:it.body.action||'',fields:it.body.fields||{},errors:errs,code:(j&&j.code)||'',message:(j&&(j.message||j.code))||''});
   hubPut(HUB_REFUSED,rf.slice(-50)); }
  hubDrop(id);
 }
@@ -7008,7 +7008,7 @@ function hubWhatOf(b){ b=b||{}; var f=b.fields||{};
  /* R4: name the entry. A correction says which room and which part of the day it corrects, e.g. "Correction: 3B.4/5 am". */
  if(b.action==='correct'){ var ps=String(f.period_start||''), hr=/T(\d{2})/.exec(ps);
   return 'Correction: '+(f.area_id?hubRoomCode(f.area_id):(b.table||'entry'))+(hr?(parseInt(hr[1],10)<12?' am':' pm'):''); }
- if(b.table==='check_log'&&/round[._]presence/.test(String(f.check_type_id||''))) return 'Round: present / not here';
+ if(b.table==='check_log'&&/round[._]presence/.test(String(f.check_type_id||''))){ var pn=String(f.dog_ids||'').split('|').filter(Boolean).length; return pn?'Present \u00b7 '+pn+' '+dogWord(pn):'Round: present / not here'; }
  if(b.table==='area_reading') return 'Temperatures';
  if(b.table==='check_log') return 'Daily check';
  var k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table):'Other'); return k.charAt(0).toUpperCase()+k.slice(1); }
@@ -7016,7 +7016,14 @@ function hubAgeText(ms){ var m=Math.floor(ms/60000); if(m<1) return 'under a min
 function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
  items.forEach(function(x){ var w=hubWhatOf(x.body); if(!by[w]){ by[w]=0; order.push(w); } by[w]++; var t=Date.parse(x.at); if(!isNaN(t)&&t<oldest) oldest=t; });
  return order.map(function(w){ return by[w]>1?w+' \u00d7'+by[w]:w; }).join(', ')+' \u00b7 waiting '+hubAgeText(now-oldest); }
-function hubJob(x){ var f=x.fields||{}; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
+function hubJob(x){ var f=x.fields||{}; if(x.table) return hubWhatOf(x); return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
+/* Send again (14 Dec 2026): one round day is one row. Same-day refused Presents go as one send: every dog, the newest mark wins, the newest id. */
+function hubMerge(xs){ var by={}, out=[];
+ xs.slice().sort(function(a,b){ return String(a.at)<String(b.at)?-1:1; }).forEach(function(x){ var f=x.fields||{}, k=f.check_type_id+'|'+String(f.happened_at||'').slice(0,10), m=by[k], ex={};
+  if(!m){ m=by[k]={dogs:[],ex:{}}; out.push(m); } m.x=x;
+  String(f.exceptions||'').split('|').forEach(function(e){ if(e) ex[e.split(':')[0]]=e; });
+  String(f.dog_ids||'').split('|').forEach(function(d){ if(!d) return; if(m.dogs.indexOf(d)<0) m.dogs.push(d); if(ex[d]) m.ex[d]=ex[d]; else delete m.ex[d]; }); });
+ return out.map(function(m){ return {v:1,table:m.x.table,action:m.x.action||'add_session',request_id:m.x.id,fields:Object.assign({},m.x.fields,{confirm_unusual:'yes',dog_ids:m.dogs.join('|'),exceptions:m.dogs.filter(function(d){ return m.ex[d]; }).map(function(d){ return m.ex[d]; }).join('|')})}; }); }
 function hubGroups(rf){
  var map={}, order=[];
  rf.forEach(function(x){ var errs=x.errors||{}, ek=Object.keys(errs).sort().join(',');
@@ -7087,7 +7094,11 @@ function hubBoxDraw(){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|');
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
-  h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')+(names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))+'</span>'
+  var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+hhmmOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
+  var again=/^(confirm_unusual,)?happened_at$/.test(Object.keys(g.errors).sort().join())&&g.items.every(function(x){ return /round[._]presence/.test(String((x.fields||{}).check_type_id||'')); });   /* 14 Dec 2026 */
+  h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(days.length?' for '+esc(days.join(', ')):'')+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')
+   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))+'</span>'
+   +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
    +'<button type="button" class="btn quiet" data-outbox-why>Show what\u2019s wrong</button>'
    +'<button type="button" class="btn quiet" data-outbox-ok="'+esc(ids)+'">OK</button></div>'
    +(hubWhy&&detail?'<p class="mut" data-outbox-detail>'+esc(detail)+'</p>':'');
@@ -7127,6 +7138,11 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
   else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
  else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
+ else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|'), rfa=hubList(HUB_REFUSED);
+  var dk=function(x){ var f=x.fields||{}; return f.check_type_id+'|'+String(f.happened_at||'').slice(0,10); }, ks=rfa.filter(function(x){ return aid.indexOf(x.id)>=0; }).map(dk);
+  aid=rfa.filter(function(x){ return ks.indexOf(dk(x))>=0&&/^(confirm_unusual,)?happened_at$/.test(Object.keys(x.errors||{}).sort().join()); }).map(function(x){ return x.id; });   /* the same day in another row goes too */
+  hubMerge(rfa.filter(function(x){ return aid.indexOf(x.id)>=0; })).forEach(hubKeep);
+  hubPut(HUB_REFUSED,rfa.filter(function(x){ return aid.indexOf(x.id)<0; })); hubStop=false; hubFlush(); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
