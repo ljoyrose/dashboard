@@ -15,12 +15,13 @@ const status = (env) => JSON.parse(env.ctx.doGet({ parameter: { status: '1' } })
 let n = 0;
 const reading = (env, area) => post(env, { v: 1, request_id: 'r-cold-' + (++n) + '-' + area, code: env.codes.staff, action: 'add', table: 'area_reading',
   fields: { area_id: area, min_c: '12', max_c: '20' } });
+const fastMark = (env, ms, agoMs) => { env.cache['trust:list_ms'] = JSON.stringify({ ms: ms == null ? 1200 : ms, ms_at: env.nowMs - (agoMs || 60000) }); };
 const lapse = (env) => Object.keys(env.cache).filter((k) => /^filetrust:/.test(k)).forEach((k) => { delete env.cache[k]; });
 const reset = (env) => { env.fileFetches = 0; env.driveSearches = []; };
 const listings = (env) => (env.driveSearches || []).filter((q) => /in parents/.test(q)).length;
 function setup(disable) {
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
-  env.ctx.TRUST_BULK_ON_ = true;   // 1.5.78: switched off on live; these tests keep the code right for the guard
+  fastMark(env);   // 1.5.79: the last listing was quick, so a cold save may use it
   if (disable) env.ctx.TRUST_BULK_MIN_ = 1e9;   // the path before 1.5.77, for comparison
   assert.equal(reading(env, 'area-t1').ok, true);   // the files are found and remembered
   return env;
@@ -75,16 +76,53 @@ test('a second file under one name gets the same answer as before (the remembere
   assert.deepEqual([answers[1].ok, answers[1].code], [answers[0].ok, answers[0].code], JSON.stringify(answers));
 });
 
-// SWITCHED OFF (1.5.78, overseer 14 Dec 16:12Z: the 16:03 warm-up's folder search took 22.1 s while single-file calls were
-// ~0.1 s each, so a cold save could pay far more for the one listing than for the per-file checks).
-test('1.5.78: the one listing is switched off, so a cold save checks each file on its own exactly as 1.5.76 did @regression', () => {
+// LISTING SPEED (1.5.79, overseer; 14 Dec: the 16:03 warm-up's folder search took 22.1 s while single-file calls were
+// ~0.1 s, so 1.5.78 switched the cold-save listing off). A cold save now uses the listing only when the last measured one
+// was quick and recent; otherwise each file is checked on its own, exactly as on 1.5.76.
+const coldSave = (env) => { assert.equal(reading(env, 'area-t1').ok, true); lapse(env); reset(env); const r = reading(env, 'area-t2'); assert.equal(r.ok, true, JSON.stringify(r)); return status(env).lastSaveTimings[0]; };
+for (const [label, set] of [
+  ['the last listing was slow (22.1 s, as at 16:03 on 14 Dec)', (env) => fastMark(env, 22110)],
+  ['the last listing failed', (env) => fastMark(env, 999999)],
+  ['the last listing is more than 2 hours old', (env) => fastMark(env, 1200, 3 * 3600000)],
+  ['no listing has been measured yet', (env) => { delete env.cache['trust:list_ms']; }]
+]) {
+  test('1.5.79: ' + label + ': a cold save checks each file on its own, as 1.5.76 did, and makes no listing @regression', () => {
+    const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+    set(env);
+    const t = coldSave(env);
+    assert.equal(listings(env), 0, 'no listing');
+    assert.ok(env.fileFetches >= 3, 'each file on its own (' + env.fileFetches + ')');
+    assert.equal(t.trust_bulk, undefined);
+    assert.equal(t.trust_bulk_skip, 1);
+  });
+}
+
+test('1.5.79: a quick recent listing lets a cold save use it, and a listing records its own speed for the next save @regression', () => {
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
-  assert.equal(env.ctx.TRUST_BULK_ON_, false);
-  assert.equal(reading(env, 'area-t1').ok, true);
-  lapse(env); reset(env);
-  const r = reading(env, 'area-t2');
-  assert.equal(r.ok, true, JSON.stringify(r));
-  assert.equal(listings(env), 0, 'no listing');
-  assert.ok(env.fileFetches >= 3, 'each file checked on its own (' + env.fileFetches + ')');
-  assert.equal(status(env).lastSaveTimings[0].trust_bulk, undefined);
+  fastMark(env, 1400);
+  const t = coldSave(env);
+  assert.equal(t.trust_bulk, 1);
+  assert.equal(listings(env), 1);
+  const m = JSON.parse(env.cache['trust:list_ms']);
+  assert.equal(typeof m.ms, 'number'); assert.ok(m.ms_at > 0);
+});
+
+test('1.5.79: the warm-up and hourly listing keep its speed; a failed listing is kept as slow @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  delete env.cache['trust:list_ms'];
+  env.ctx.store_trustRenewAll_(['BLD-area_reading.csv', 'BLD-area.csv']);
+  assert.equal(typeof JSON.parse(env.cache['trust:list_ms']).ms, 'number');
+  env.breakSearch = true;
+  env.ctx.store_trustRenewAll_(['BLD-area_reading.csv', 'BLD-area.csv']);
+  env.breakSearch = false;
+  assert.equal(JSON.parse(env.cache['trust:list_ms']).ms, 999999);
+});
+
+test('1.5.79: a warm save shows no trust_bulk and no trust_bulk_skip @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  fastMark(env, 22110);
+  assert.equal(reading(env, 'area-t1').ok, true); reset(env);
+  assert.equal(reading(env, 'area-t2').ok, true);
+  const t = status(env).lastSaveTimings[0];
+  assert.equal(t.trust_bulk, undefined); assert.equal(t.trust_bulk_skip, undefined);
 });

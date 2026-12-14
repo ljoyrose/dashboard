@@ -1,0 +1,1 @@
+| 14 Dec 2026 | A cold save used the one folder listing even when Drive search was slow (22.1 s at 16:03); now it uses the listing only when the last measured one was quick and recent | cold-save-one-listing.test.js |
