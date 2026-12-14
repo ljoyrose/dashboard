@@ -77,7 +77,7 @@ test('Send again on four refused Presents for one past day saves one row: every 
   });
   const at = (m) => new Date(Date.now() - (10 - m) * 60000).toISOString();
   const one = (n, dogs, ex) => Object.assign({}, REFUSED[0], { id: 'rid-press-' + n, at: at(n), fields: Object.assign({}, REFUSED[0].fields, { dog_ids: dogs, exceptions: ex }) });
-  const four = [one(1, 'sub-test-dog-1', 'sub-test-dog-1:not_here'), one(2, 'sub-test-dog-1|sub-test-dog-2', ''), one(3, 'sub-test-dog-2', 'sub-test-dog-2:not_here:vet'), one(4, 'sub-test-dog-1', '')];
+  const four = [one(1, 'sub-test-dog-1|sub-test-dog-3', 'sub-test-dog-1:not_here|sub-test-dog-3:not_here:away'), one(2, 'sub-test-dog-1|sub-test-dog-2', ''), one(3, 'sub-test-dog-2', 'sub-test-dog-2:not_here:vet'), one(4, 'sub-test-dog-1', '')];
   await page.evaluate(([url, rf]) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); localStorage.setItem('cdhub.outbox.refused', JSON.stringify(rf)); hubBoxDraw(); }, [SINK, four]);
   const bar = page.locator('#hub-outbox');
   await expect(bar.locator('[data-outbox-again]').first()).toBeVisible();   // one row per wording (1 dog, 2 dogs): any of them sends the whole day
@@ -87,7 +87,7 @@ test('Send again on four refused Presents for one past day saves one row: every 
   expect(sent).toHaveLength(1);
   expect(sent[0].request_id).toBe('rid-press-4');
   expect(sent[0].fields.confirm_unusual).toBe('yes');
-  expect(sent[0].fields.dog_ids).toBe('sub-test-dog-1|sub-test-dog-2');
-  expect(sent[0].fields.exceptions).toBe('sub-test-dog-2:not_here:vet');   // dog 1: not here, then here (newest); dog 2: here, then not here
+  expect(sent[0].fields.dog_ids).toBe('sub-test-dog-1|sub-test-dog-3|sub-test-dog-2');   // dog 3 only in the oldest press: kept
+  expect(sent[0].fields.exceptions).toBe('sub-test-dog-3:not_here:away|sub-test-dog-2:not_here:vet');   // dog 1: not here, then here (newest); dog 2: here, then not here
   await expect(bar.locator('[data-outbox-refused]')).toHaveCount(0);
 });
