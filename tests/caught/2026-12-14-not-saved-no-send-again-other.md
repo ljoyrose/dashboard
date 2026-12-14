@@ -1,0 +1,1 @@
+| 14 Dec 2026 | Send again must only appear for a date-only refusal, never hide what else needs fixing | "Not saved: a Present refused for something other than its date has no Send again" (tests/mocked/cdhub-outbox-send-again.spec.js) |
