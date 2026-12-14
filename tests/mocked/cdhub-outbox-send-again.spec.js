@@ -91,3 +91,25 @@ test('Send again on four refused Presents for one past day saves one row: every 
   expect(sent[0].fields.exceptions).toBe('sub-test-dog-3:not_here:away|sub-test-dog-2:not_here:vet');   // dog 1: not here, then here (newest); dog 2: here, then not here
   await expect(bar.locator('[data-outbox-refused]')).toHaveCount(0);
 });
+
+// OV13, 14 Dec 2026 (speed): the Send again code is not in the page's first load; it is fetched once, the first time
+// Send again is selected, and a failed load says so on the button and works when selected again.
+test('Send again code is fetched only when first selected; a failed load says so and selecting again sends it @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource: the server responded with a status of 500/);
+  const got = [];
+  page.on('requestfinished', (r) => { if (/\/cdhub\/outbox-again\.js$/.test(new URL(r.url()).pathname)) got.push(r.url()); });
+  let fail = true;
+  await page.route(/\/cdhub\/outbox-again\.js(\?|$)/, (route) => (fail ? route.fulfill({ status: 500, body: '' }) : route.fallback()));
+  const sent = await open(page, guard);
+  expect(got).toHaveLength(0);
+  expect(await page.evaluate(() => typeof window.BLDOutboxAgain)).toBe('undefined');
+  const again = page.locator('#hub-outbox [data-outbox-again]');
+  await again.click();
+  await expect(again).toHaveText('Could not load: select again');
+  expect(sent).toHaveLength(0);
+  fail = false;
+  await again.click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].request_id).toBe('rid-present-past-1');
+  expect(got).toHaveLength(1);
+});

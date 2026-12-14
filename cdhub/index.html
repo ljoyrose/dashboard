@@ -7012,13 +7012,6 @@ function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
  items.forEach(function(x){ var w=hubWhatOf(x.body); if(!by[w]){ by[w]=0; order.push(w); } by[w]++; var t=Date.parse(x.at); if(!isNaN(t)&&t<oldest) oldest=t; });
  return order.map(function(w){ return by[w]>1?w+' \u00d7'+by[w]:w; }).join(', ')+' \u00b7 waiting '+hubAgeText(now-oldest); }
 function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
-/* Send again (14 Dec 2026): one round day is one row. Same-day refused Presents go as one send: every dog, the newest mark wins, the newest id. */
-function hubMerge(xs){ var by={}, out=[];
- xs.slice().sort(function(a,b){ return String(a.at)<String(b.at)?-1:1; }).forEach(function(x){ var f=x.fields||{}, k=f.check_type_id+'|'+String(f.happened_at||'').slice(0,10), m=by[k], ex={};
-  if(!m){ m=by[k]={dogs:[],ex:{}}; out.push(m); } m.x=x;
-  String(f.exceptions||'').split('|').forEach(function(e){ if(e) ex[e.split(':')[0]]=e; });
-  String(f.dog_ids||'').split('|').forEach(function(d){ if(!d) return; if(m.dogs.indexOf(d)<0) m.dogs.push(d); if(ex[d]) m.ex[d]=ex[d]; else delete m.ex[d]; }); });
- return out.map(function(m){ return {v:1,table:m.x.table,action:m.x.action||'add_session',request_id:m.x.id,fields:Object.assign({},m.x.fields,{confirm_unusual:'yes',dog_ids:m.dogs.join('|'),exceptions:m.dogs.filter(function(d){ return m.ex[d]; }).map(function(d){ return m.ex[d]; }).join('|')})}; }); }
 function hubGroups(rf){
  var map={}, order=[];
  rf.forEach(function(x){ var errs=x.errors||{}, ek=Object.keys(errs).sort().join(',');
@@ -7133,11 +7126,8 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
   else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
  else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
- else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|'), rfa=hubList(HUB_REFUSED);
-  var dk=function(x){ var f=x.fields||{}; return f.check_type_id+'|'+String(f.happened_at||'').slice(0,10); }, ks=rfa.filter(function(x){ return aid.indexOf(x.id)>=0; }).map(dk);
-  aid=rfa.filter(function(x){ return ks.indexOf(dk(x))>=0&&/^(confirm_unusual,)?happened_at$/.test(Object.keys(x.errors||{}).sort().join()); }).map(function(x){ return x.id; });   /* the same day in another row goes too */
-  hubMerge(rfa.filter(function(x){ return aid.indexOf(x.id)>=0; })).forEach(hubKeep);
-  hubPut(HUB_REFUSED,rfa.filter(function(x){ return aid.indexOf(x.id)<0; })); hubStop=false; hubFlush(); }
+ else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
+  BLDLazy.load(['outbox-again.js']).then(function(){ var r=BLDOutboxAgain.pick(hubList(HUB_REFUSED),aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
