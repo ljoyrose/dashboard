@@ -173,9 +173,11 @@
       m.daily.forEach(function (g) {
         var isOpen = st.open && st.open[g.name] != null ? st.open[g.name] : true;
         var keys = g.lines.map(function (l) { return l.key; }), first = g.lines.filter(function (l) { return !l.none; })[0];
+        var ny = g.lines.filter(function (l) { return !l.today; }).map(function (l) { return l.label; });   /* the owner, 14 Dec 2026: the count names its jobs */
         out += '<details class="dj-grp" data-dj-grp="' + e(g.name) + '"' + (isOpen ? ' open' : '') + '><summary><span class="dj-gname">' + e(g.name) + '</span>'
           + pill('i', g.lines.length + ' job' + (g.lines.length === 1 ? '' : 's'), 'n')
-          + (g.notYet ? pill('w', g.notYet + ' not yet today', 'due') : pill('dj-okp', 'all done today', 'ok')) + '</summary><div class="dj-body">'
+          + (g.notYet ? pill('w dj-ny', ny.length < 3 ? 'not yet today: ' + e(ny.join(' and ')) : ny.length + ' not yet today', 'due') : pill('dj-okp', 'all done today', 'ok')) + '</summary><div class="dj-body">'
+          + (ny.length > 2 ? '<p class="dj-who dj-nyl" data-dj-nyl>Not yet today: ' + e(ny.join(', ')) + '</p>' : '')
           + g.lines.map(function (l) { return dailyLine(e, l, dog, open, today, dmy, o.extra); }).join('')
           + (first ? '<div class="dj-links"><button type="button" class="btn quiet" data-dday-key="' + e(first.key) + '" data-dday-dog="' + e(dog) + '" data-dday-view="year">Year view</button>'
             + '<button type="button" class="btn quiet" data-dday-key="' + e(first.key) + '" data-dday-dog="' + e(dog) + '" data-dday-view="month">Month</button></div>' : '')
@@ -208,5 +210,10 @@
     return who + sw + '<div class="dj-views" data-k="due" data-dog="' + e(dog) + '" data-dj-shown="' + view + '">' + out + key + '<p class="mut ddue-msg" data-ddue-msg role="status">' + (o.msg || '') + '</p></div>';
   }
 
+  /* Selecting "not yet today" opens its group at the first job not yet done (a closed group showed only the count). */
+  if (typeof document !== 'undefined') document.addEventListener('click', function (ev) {
+    var p = ev.target.closest && ev.target.closest('.dj-ny'), d = p && p.closest('details'); if (!d) return;
+    ev.preventDefault(); d.open = true; var n = d.querySelector('.dj-daily.nt'); if (n) n.scrollIntoView({ block: 'center' });
+  });
   return { model: model, html: html, day: day, DAILY_GROUP: DAILY_GROUP, OTHER_GROUP: OTHER_GROUP };
 }));

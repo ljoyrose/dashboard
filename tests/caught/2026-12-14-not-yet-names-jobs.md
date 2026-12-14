@@ -1,0 +1,1 @@
+| 14 Dec 2026 | Dog card "Daily checks · 5 jobs · 1 not yet today" did not say which job, and a folded group hid it (owner: where can I see what is missing) | "dog card: not yet today names its 1-2 jobs, and selecting it opens a folded group at the first one" (tests/mocked/cdhub-dog-card-counts-name-items.spec.js) |

@@ -10,8 +10,8 @@ test('dog card daily checks: N not yet today marks exactly N jobs first, N misse
   const j = c.locator('[data-k="daily"]');
   await expect(j.locator('[data-dj-who]')).toHaveText('Jobs for Dog A');
   const daily = j.locator('details.dj-grp[data-dj-grp="Daily checks"]');
-  const badge = await daily.locator(':scope > summary [data-dj-pill="due"]').textContent();
-  const n = +badge.match(/^(\d+) not yet today$/)[1];
+  const n = await daily.locator('.dj-daily.nt').count();
+  expect(n).toBeGreaterThan(0);
   // exactly N lines are marked not done, and they are the first N lines
   const lines = daily.locator('.dj-daily');
   await expect(daily.locator('.dj-daily.nt')).toHaveCount(n);
@@ -39,4 +39,35 @@ test('dog card daily checks: N not yet today marks exactly N jobs first, N misse
   const keyKinds = await key.locator('.dj-d').evaluateAll((els) => els.map((e) => [...e.classList].filter((c) => c !== 'dj-d' && c !== 't').sort().join(' ')));
   const used = await daily.locator('.dj-strip .dj-d').evaluateAll((els) => [...new Set(els.map((e) => [...e.classList].filter((c) => c !== 'dj-d' && c !== 't').sort().join(' ')))]);
   for (const u of used) expect(keyKinds, 'key has an entry for squares "' + u + '"').toContain(u);
+});
+
+// The owner, 14 Dec 2026 (screenshot: "Daily checks · 5 jobs · 1 not yet today", "where can I see what is missing"):
+// the pill names the job when there are 1 or 2, and selecting it opens the group at the first job not yet done.
+test('dog card: not yet today names its 1-2 jobs, and selecting it opens a folded group at the first one @regression @live', async ({ page, guard }) => {
+  const c = await openCard(page, HUBS, guard);
+  const daily = c.locator('[data-k="daily"] details.dj-grp[data-dj-grp="Daily checks"]');
+  const nt = daily.locator('.dj-daily.nt');
+  const n = await nt.count();
+  expect(n).toBeGreaterThan(0); expect(n).toBeLessThan(3);
+  const labels = await nt.locator('.dday-line').allTextContents();
+  const pillEl = daily.locator(':scope > summary .dj-ny');
+  await expect(pillEl).toHaveText('not yet today: ' + labels.join(' and '));
+  await expect(daily.locator('[data-dj-nyl]')).toHaveCount(0);
+  await daily.locator(':scope > summary .dj-gname').click();   // fold it: only the summary shows
+  await expect(daily).not.toHaveAttribute('open', '');
+  await pillEl.click();
+  await expect(daily).toHaveAttribute('open', '');
+  await expect(nt.first()).toBeInViewport();
+  await pillEl.click();   // selecting it again keeps it open
+  await expect(daily).toHaveAttribute('open', '');
+});
+
+test('dog card: 3 or more not yet today shows the count and a "Not yet today:" line naming each job @regression @live', async ({ page, guard }) => {
+  const types = ['ct-d1,t,daily_one,Pretend daily one,dog,2020-01-01,true,1,Daily checks,,,,,', 'ct-d2,t,daily_two,Pretend daily two,dog,2020-01-01,true,1,Daily checks,,,,,'];
+  const c = await openCard(page, HUBS, guard, 'sub-g1', { types });
+  const daily = c.locator('[data-k="daily"] details.dj-grp[data-dj-grp="Daily checks"]');
+  const labels = await daily.locator('.dj-daily.nt .dday-line').allTextContents();
+  expect(labels.length).toBeGreaterThanOrEqual(3);
+  await expect(daily.locator(':scope > summary .dj-ny')).toHaveText(labels.length + ' not yet today');
+  await expect(daily.locator('[data-dj-nyl]')).toHaveText('Not yet today: ' + labels.join(', '));
 });

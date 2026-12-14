@@ -16,7 +16,7 @@ test('grouped is the default: every day groups with a 14-day strip, repeating gr
   const daily = j.locator('details.dj-grp[data-dj-grp="Daily checks"]');
   await expect(daily).toHaveAttribute('open', '');
   await expect(daily.locator(':scope > summary')).toContainText('3 jobs');
-  await expect(daily.locator(':scope > summary')).toContainText('1 not yet today');
+  await expect(daily.locator(':scope > summary')).toContainText('not yet today: Exercise and play');
   const present = daily.locator('[data-dj-daily="roundpresence"]');
   await expect(present).toContainText('done today · 28 of 29 days · 1 not here');
   await expect(present.locator('.dj-d')).toHaveCount(14);
