@@ -2540,7 +2540,7 @@ function lateJobRows(){
  var list; try{ list=BLDJobsView.lateJobs(compJobsV()); }catch(e){ return []; }
  var noun={dog:'dog',room:'room',litter:'litter'};
  var rows=list.slice(0,6).map(function(r){ var n=r.late, w=noun[r.kind];
-  return {title:r.label+': '+(w?plural(n,w)+' late':(r.kind==='mixed'?n+' late':'late')),sub:BLDJobsView.timing(r)||'',tone:'late',go:'compliance/compJobs',kind:'job'}; });
+  return {title:r.label+': '+(w?plural(n,w)+' late':(r.kind==='mixed'?n+' late':'late')),sub:((r.names||[]).length?r.names.join(', ')+' \u00b7 ':'')+(BLDJobsView.timing(r)||''),tone:'late',go:r.sop?'sops/'+encodeURIComponent(r.sop):'compliance/compJobs',kind:'job'}; });
  if(list.length>6) rows.push({title:'And '+plural(list.length-6,'more job')+' late',sub:'Compliance \u203a Jobs',tone:'late',go:'compliance/compJobs',kind:'job'});
  return rows;
 }

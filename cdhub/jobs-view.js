@@ -324,7 +324,7 @@
       var t = byKey[r.key];
       if (!t || !(r.every_days > 1)) return null;
       var kind = Due.perDogSite(t) || Due.perDogRoom(t) || t.target === 'dog' ? 'dog' : t.target === 'area' ? 'room' : t.target === 'litter' ? 'litter' : t.target === 'either' ? 'mixed' : 'site';
-      var n = r.late;
+      var n = r.late, names = [];   // 14 Dec 2026: name what is late
       if (Due.perDogSite(t)) {
         var young = Due.leavePupsOut ? Due.leavePupsOut(t, v.rules || [], v.today, v.settings || []) : Due.excludeJuvenile(v.rules || [], t.type_key, v.today, v.settings || []);
         var covered = {};
@@ -332,10 +332,13 @@
         n = dogsNow(v).filter(function (d) {
           if (!covered[d.id] || (young && Due.isJuvenile(d, v.today, v.rules || []))) return false;
           var j = jobFor(v, { dogs: [dogOne(v, d)] }, t.type_key);
-          return !!j && j.status === 'late';
+          return !!j && j.status === 'late' && names.push(d.name || d.label || d.id);
         }).length;
+      } else if (n) {
+        names = pickList(v, t).filter(function (p) { return p.late; }).map(function (p) { return p.label; });
+        if (names.length !== n) names = [];
       }
-      return n > 0 ? { key: r.key, label: r.label, every_days: r.every_days, frequency: r.frequency, late: n, kind: kind } : null;
+      return n > 0 ? { key: r.key, label: r.label, every_days: r.every_days, frequency: r.frequency, late: n, kind: kind, names: names, sop: r.sop || '' } : null;
     }).filter(Boolean).sort(function (a, b) { return b.late - a.late || String(a.label).localeCompare(String(b.label)); });
   }
   /**
@@ -350,7 +353,7 @@
       if (Due.perDogSite(t)) target = { dogs: [dogOne(v, d)] };
       var j = jobFor(v, target, t.type_key);
       if (!j) return null;
-      return { kind: 'dog', id: d.id, area_id: d.area_id || d.areaId || '', label: d.name || d.label || d.id, due: openJob(j) };
+      return { kind: 'dog', id: d.id, area_id: d.area_id || d.areaId || '', label: d.name || d.label || d.id, due: openJob(j), late: j.status === 'late' };
     }
     if (Due.perDogSite(t)) {
       var covered = {}, out = [];
@@ -365,21 +368,21 @@
       return areas.map(function (a) {
         var j = jobFor(v, areaTarget(a, dogs), t.type_key);
         if (!j) return null;
-        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j) };
+        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late' };
       }).filter(Boolean);
     }
     if (t.target === 'either') {
       return dogs.map(dogItem).filter(Boolean).concat(areas.map(function (a) {
         var j = jobFor(v, areaTarget(a, dogs), t.type_key);
         if (!j) return null;
-        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j) };
+        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late' };
       }).filter(Boolean));
     }
     if (t.target === 'litter') {
       return litters.map(function (l) {
         var j = jobFor(v, { litter_id: l.id, born: l.dob || l.born_on || l.born || '' }, t.type_key);
         if (!j) return null;
-        return { kind: 'litter', id: l.id, label: l.name || l.label || 'Litter', due: openJob(j) };
+        return { kind: 'litter', id: l.id, label: l.name || l.label || 'Litter', due: openJob(j), late: j.status === 'late' };
       }).filter(Boolean);
     }
     if (t.target === 'none') {
