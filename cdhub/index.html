@@ -8090,9 +8090,9 @@ document.addEventListener('click',function(ev){
  var b=ev.target.closest&&ev.target.closest('[data-sop-all],[data-sop-clear]'); if(!b) return;
  var box=b.closest('[data-sop-record]'); if(!box) return;
  var on=b.hasAttribute('data-sop-all');
- Array.prototype.forEach.call(box.querySelectorAll('[data-sop-tick]'),function(el){ var r=el.closest('[data-sop-row]'); if(on&&r&&r.hidden) return; el.checked=on; });
+ var moved=0; Array.prototype.forEach.call(box.querySelectorAll('[data-sop-tick]'),function(el){ var r=el.closest('[data-sop-row]'); if(on&&r&&r.hidden) return; if(el.checked!==on) moved++; el.checked=on; });
  delete SAVE_MEM['sop:'+(b.getAttribute('data-sop-all')||b.getAttribute('data-sop-clear')||'')];
- sopCount(box);
+ sopCount(box); var c=box.querySelector('[data-sop-count]'); if(!moved&&c) c.textContent=on?'All are already selected.':'None is selected.';
 });
 document.addEventListener('input',function(ev){
  var f=ev.target.closest&&ev.target.closest('[data-sop-find]'); if(!f) return;
