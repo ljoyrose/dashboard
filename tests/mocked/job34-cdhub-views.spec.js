@@ -417,6 +417,32 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     expect(sent.length).toBe(1);
   });
 
+  // 15 Dec 2026: a refused save replaced the slot's line with the error, and the Empty button was gone until a redraw.
+  test('a refused temps or Empty save shows the error and keeps the Empty button, which then saves @regression', async ({ page, guard }) => {
+    await setUp(page);
+    let refuse = true;
+    const sent = await sink(page, (b) => (refuse ? { ok: false, code: 'INVALID', message: 'Refused for this test.' } : { ok: true, result: { status: 'saved', table: b.table, id: 'rdg-test-f1', at: new Date().toISOString() } }));
+    await HUBS.cdhub.open(page, guard);
+    await tab(page, 'round');
+    const empty = page.locator('.tmsg .rempty[data-slot="am"]').first();
+    const area = await empty.getAttribute('data-area');
+    const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    await page.locator(`.tmin[data-area="${area}"][data-slot="am"]`).fill('11.3');
+    const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
+    await mx.fill('14.2'); await mx.blur();
+    await expect(msg).toContainText('Not saved');
+    await expect(msg.locator('.rempty')).toBeVisible();
+    const n = sent.length;
+    await msg.locator('.rempty').click();   // Empty refused too: the error, and Empty again
+    await expect.poll(() => sent.length).toBe(n + 1);
+    await expect(msg).toContainText('Not saved');
+    await expect(msg.locator('.rempty')).toBeVisible();
+    refuse = false;
+    await msg.locator('.rempty').click();
+    await expect(msg).toContainText('empty, saved');
+    await expect(msg.locator('.rempty')).toHaveCount(0);
+  });
+
   test('min then max: ONE reading is sent as a pair, 1 decimal place, with the morning slot; it says saved', async ({ page, guard }) => {
     await setUp(page);
     const sent = await sink(page, (b) => ({ ok: true, result: { status: 'saved', table: b.table, id: 'rdg-test-1', at: new Date().toISOString() } }));
@@ -453,7 +479,7 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     await box.fill('11'); await box.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12');
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).blur();
-    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toHaveText('Not saved: The low reading must be below the high reading.');
+    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="bad"]`)).toHaveText('Not saved: The low reading must be below the high reading.');
   });
 
   test('adding a dog to a cabin sends one move; a queued move says it is waiting for approval', async ({ page, guard }) => {
