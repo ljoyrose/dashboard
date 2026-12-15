@@ -2255,6 +2255,25 @@ function permanentlyGone_(row) {
  * Latest occupancy row for a dog: the highest moved_in. A row with no moved_in ranks below any dated row,
  * and a tie goes to the later row in the file. Nothing is ever edited, so "current" is always computed.
  */
+/**
+ * The occupancy row in force for a dog on a day (YYYY-MM-DD): the highest moved_in on or before that day (a row with no
+ * moved_in counts from the start), or null when that row says the dog moved out before the day. The same rule as the
+ * page lists (staff/lib/due.js recordOn and placedOn), so a save judges a dog as the round and the all-dogs list did:
+ * a go-home row entered ahead of time no longer drops a dog that is still here (15 Dec 2026).
+ */
+function occupancyOn_(records, subjectId, day) {
+  var best = null, bestKey = '', bestIdx = -1;
+  for (var i = 0; i < records.length; i++) {
+    var r = records[i];
+    if (r.subject_id !== subjectId) continue;
+    var key = String(r.moved_in || '').slice(0, 10);
+    if (key && day && key > day) continue;
+    if (best === null || key > bestKey || (key === bestKey && i >= bestIdx)) { best = r; bestKey = key; bestIdx = i; }
+  }
+  var out = best ? String(best.moved_out || '').slice(0, 10) : '';
+  return out && day && out < day ? null : best;
+}
+
 function occupancyLatest_(records, subjectId) {
   var best = null, bestKey = '', bestIdx = -1;
   for (var i = 0; i < records.length; i++) {

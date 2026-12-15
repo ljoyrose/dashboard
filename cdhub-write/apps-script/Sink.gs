@@ -705,8 +705,9 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     pool = dupRows_(read);
     fillIds_(read, ids);
   }
+  var onDay = /^\d{4}-\d{2}-\d{2}/.test(String(v.clean.happened_at || '')) ? todayLondon_(new Date(v.clean.happened_at)) : today;   // the record's own day
   dogs.clean.dog_ids.split('|').forEach(function (dog) {
-    var at = occupancyLatest_(occ, dog);
+    var at = occupancyOn_(occ, dog, onDay);
     if (at && (String(at.off_site_kind || '') !== '' || permanentlyGone_(at))) { left.off_site++; return; }
     if (!at || !at.area_id) { left.no_room++; return; }
     if (room && at.area_id !== v.clean.area_id) { left.no_room++; return; }
