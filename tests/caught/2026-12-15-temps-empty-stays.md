@@ -1,0 +1,1 @@
+| 15 Dec 2026 | A min or max box touched and left blank on The round wiped the slot's Empty button, so the slot could not be marked empty until a reload | "a blank min or max box keeps the Empty button beside any hint, and Empty still saves the slot" (tests/mocked/job34-cdhub-views.spec.js) |

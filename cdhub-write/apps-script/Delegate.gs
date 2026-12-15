@@ -190,7 +190,7 @@ function sinkDelegationGive_(req) {
       grant_type_ids: lists.grant_type_ids.join('|'), max_hours: mh, rights: lists.rights.join('|'), lists: lists.lists.join('|'),
       fields: lists.fields.join('|'), area_ids: lists.area_ids.join('|'), subject_ids: lists.subject_ids.join('|'),
       end_others: endOthers ? 'yes' : '', extend_others: extOthers ? 'yes' : '', end_issued: '',
-      set_by: owner ? 'owner' : who.id, set_on: todayLondon_(now), source: source || ('CD Hub, ' + who.who), notes: notes,
+      set_by: owner ? 'owner' : who.id, set_on: todayLondon_(now), source: source || ('App, ' + who.who), notes: notes,
       created_at: utcIso_(now), updated_at: ''
     });
     try {

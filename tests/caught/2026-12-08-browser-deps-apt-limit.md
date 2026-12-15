@@ -1,0 +1,1 @@
+| 8 Dec 2026 | A slow apt mirror could hang the browser library step in the test shards and the publish gate for 15 minutes (it cut off three live checks); now apt has a time limit and only a really missing library fails the step | "a slow apt mirror cannot hang the browser library step, and a really missing library still fails it" (tests/mocked/ci-guards.spec.js) |

@@ -287,3 +287,82 @@ test('save warm-up also finds the files saves write to: the first save after it 
   ['BLD-area_reading.csv', env.ctx.BLD.PENDING_FILE].forEach((t) => assert.ok(!searched.includes(t), t + ' was searched for: ' + JSON.stringify(searched)));
   assert.ok(!/@|tenant|BLD-/.test(JSON.stringify(JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastWarm)), 'counts only');
 });
+
+// SLOWEST SAVE IN 6 HOURS (1.5.74, overseer; 11 Dec: a round's cold first save dropped out of the last ten before it was
+// read). ?status=1 keeps the slowest save of the last 6 hours beside the last ten: timing keys and numbers only.
+test('?status=1 shows the slowest save of the last 6 hours, numbers only @regression', () => {
+  const { standardEnv: se, req: rq } = require('./harness');
+  const env = se({ props: { TABLE_ON_area: 'true' } });
+  JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(rq(env, { fields: { area_id: 'area-t1', min_c: '11', max_c: '14' } })) } }).getContent());
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  assert.ok(st.slowestSave && typeof st.slowestSave.total === 'number', JSON.stringify(st.slowestSave));
+  assert.equal(typeof st.slowestSave.age_min, 'number');
+  assert.equal(st.slowestSave.ms_at, undefined, 'the stored clock stays inside');
+  for (const [k, v] of Object.entries(st.slowestSave)) {
+    assert.ok(typeof v === 'number' || k === 'table' || k === 'at' || k === 'action', k + ' must be a number');
+  }
+  assert.ok(!/area-t1|@/.test(JSON.stringify(st.slowestSave)), 'no ids or names');
+});
+
+test('the slowest save is kept over quicker ones, replaced by a slower one, and dropped after 6 hours @regression', () => {
+  const { standardEnv: se } = require('./harness');
+  const env = se({});
+  const now = () => env.ctx.Date.now();
+  const c = env.ctx.CacheService.getScriptCache();
+  const keep = (total, agoMs) => c.put('save:slowest', JSON.stringify({ table: 'area_reading', total, ms_at: now() - agoMs }), 21600);
+  const save = (ms) => { env.ctx.SAVE_TIMING_ = { table: 'check_log', work: 10 }; env.ctx.lastTiming_(now() - ms); };
+  const slowest = () => [].concat(JSON.parse(c.get('save:slowest')))[0];   // 1.5.76: a short list, slowest first
+  keep(9000, 60000);
+  save(2000);
+  assert.equal(slowest().total, 9000, 'a quicker save leaves the slow one');
+  save(12000);
+  assert.equal(slowest().total, 12000, 'a slower save replaces it');
+  keep(30000, 7 * 3600000);
+  assert.equal(env.ctx.slowestSave_(), null, 'older than 6 hours is not shown');
+  save(1000);
+  assert.equal(slowest().total, 1000, 'and the next save takes its place');
+  // the last ten are as before: newest first, at most ten, the same entries
+  for (let i = 0; i < 12; i++) save(100 + i);
+  const list = JSON.parse(c.get('save:timings'));
+  assert.equal(list.length, 10);
+  assert.equal(list[0].total, 111);
+  assert.equal(list[0].ms_at, undefined);
+});
+
+// SLOWEST, THEN THE SLOWEST SINCE (1.5.76, overseer; LIVECHECK 14 Dec 00:10Z: the kept 9.3 s save passed 6 hours with no
+// save since and ?status=1 showed no slowest save, although saves of 3.1 and 3.5 s were inside the 6 hours).
+test('when the slowest save passes 6 hours, the slowest save since it is shown, not nothing @regression', () => {
+  const { standardEnv: se } = require('./harness');
+  const env = se({});
+  const c = env.ctx.CacheService.getScriptCache();
+  const save = (ms) => { env.ctx.SAVE_TIMING_ = { table: 'check_log', work: 10 }; env.ctx.lastTiming_(env.ctx.Date.now() - ms); };
+  save(9345);                                   // the slow one
+  env.nowMs += 3.5 * 3600000;
+  save(3087); save(3474); save(2000);           // quicker, later
+  assert.equal(env.ctx.slowestSave_().total, 9345);
+  env.nowMs += 3 * 3600000;                     // the slow one is now 6.5 h old, the others 3 h
+  const s = env.ctx.slowestSave_();
+  assert.ok(s, 'not null: saves inside the 6 hours exist');
+  assert.equal(s.total, 3474, 'the slowest of the saves still inside the 6 hours');
+  assert.equal(s.ms_at, undefined);
+  assert.equal(typeof s.age_min, 'number');
+  env.nowMs += 3.5 * 3600000;                   // all past 6 hours
+  assert.equal(env.ctx.slowestSave_(), null);
+  // the kept list stays short, slowest first, numbers and the table key only
+  for (let i = 0; i < 12; i++) save(5000 - i * 100);
+  const kept = JSON.parse(c.get('save:slowest'));
+  assert.ok(Array.isArray(kept) && kept.length <= 4, JSON.stringify(kept));
+  assert.equal(kept[0].total, 5000);
+  for (let i = 1; i < kept.length; i++) assert.ok(kept[i - 1].total > kept[i].total);
+  assert.ok(!/@|BLD-|area-/.test(JSON.stringify(kept)));
+});
+
+test('a slowest save kept by 1.5.74 (one entry) is still read after the update @regression', () => {
+  const { standardEnv: se } = require('./harness');
+  const env = se({});
+  const c = env.ctx.CacheService.getScriptCache();
+  c.put('save:slowest', JSON.stringify({ table: 'check_log', total: 9345, ms_at: env.ctx.Date.now() - 60000 }), 21600);
+  assert.equal(env.ctx.slowestSave_().total, 9345);
+  env.ctx.SAVE_TIMING_ = { table: 'check_log', work: 10 }; env.ctx.lastTiming_(env.ctx.Date.now() - 3000);
+  assert.deepEqual(JSON.parse(c.get('save:slowest')).map((x) => x.total), [9345, 3000]);
+});

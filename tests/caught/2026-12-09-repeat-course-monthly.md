@@ -1,0 +1,1 @@
+| 9 Dec 2026 | A monthly dose (the Nth weekday) or a course set by its number of doses could not be planned; a stopped course lost its length and showed 0 of 0 given | "Start a course once a month by number of doses: 1st Tuesday" (tests/mocked/cdhub-meds-course.spec.js) |

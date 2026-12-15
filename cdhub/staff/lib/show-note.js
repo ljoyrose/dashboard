@@ -17,7 +17,7 @@
   function systemOnly(p) {
     if (!SYSTEM.test(p)) return false;
     var rest = p.replace(SYSTEM, ' ').replace(DATE, ' ')
-      .replace(/\b(?:by|on|from|the|a|an|and|of|to|for|via|lisa|carson|staff|owner|system|script|row|rows|records?)\b/ig, ' ')
+      .replace(/\b(?:by|on|from|the|a|an|and|of|to|for|via|staff|owner|system|script|row|rows|records?)\b/ig, ' ')
       .replace(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\b/g, ' ')
       .replace(/[^a-z0-9]+/ig, ' ').replace(/\s+/g, ' ').trim();
     return rest.length < 3;

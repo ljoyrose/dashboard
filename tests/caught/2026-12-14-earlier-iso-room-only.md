@@ -1,0 +1,1 @@
+| 14 Dec 2026 | The staff Earlier room list judged a room job without the rooms, so an isolation job with no room list was offered for every room | "Earlier, several days: an isolation job with no room list lists only the isolation room" (tests/mocked/staff-jobs.spec.js) |

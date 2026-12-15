@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The owner page had no list of features to turn on or off, and a row hidden by the search box stayed visible (the row's own layout overrode hidden) | "the switches section opens from its link and lists each feature by its plain name" (tests/mocked/owner-switches-page.spec.js) |

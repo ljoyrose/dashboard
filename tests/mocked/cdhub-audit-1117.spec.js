@@ -74,16 +74,12 @@ test.describe('CD Hub audit 17 Nov 2026', () => {
     await expect(checks).not.toContainText('row 1');
   });
 
-  test('a rule check with no rule set shows "not checked" with a grey dash, never a green tick', async ({ page }) => {
+  test('a rule check with no rule set is not run and not shown: never a green tick, never a not-set nag', async ({ page }) => {
     await open(page, 860);
     await tabClick(page, '#nav [data-go="compliance"]');
-    const row = page.locator('#checksCard .ckrow').filter({ has: page.locator('.t', { hasText: /^Time between litters/ }) });
-    await expect(row).toHaveClass(/notrun/);
-    await expect(row.locator('.mk')).toHaveText('–');
-    await expect(row.locator('.sr')).toHaveText(' not checked');
-    await expect(row).toBeVisible();
-    const b = await box(row.locator('.t'));
-    expect(b.left).toBeGreaterThan(0);   // on the card, not hidden away like the skip link
+    await expect(page.locator('#checksCard .ckrow').first()).toBeVisible();
+    await expect(page.locator('#checksCard .ckrow').filter({ has: page.locator('.t', { hasText: /^(Time between|Age at mating|Most )/ }) })).toHaveCount(0);
+    await expect(page.locator('#checksCard')).not.toContainText('not checked');
   });
 
   for (const width of [390, 860]) {

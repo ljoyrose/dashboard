@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Earlier, several days moved to its own file so the staff Jobs page loads no more than before; with no signal the first press must say so and offer Try again, not hang | "Earlier, several days: earlier.js is not fetched until pressed; a failed load says so and Try again opens it @regression" (tests/mocked/staff-jobs.spec.js) |

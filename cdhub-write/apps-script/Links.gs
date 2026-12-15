@@ -156,7 +156,7 @@ function sinkLinkAdd_(req) {
     var id = newId_(LINKS_.idPrefix, now);
     while (ids[id]) id = newId_(LINKS_.idPrefix, now);
     var v = { id: id, tenant_id: tenant, from_table: ft, from_id: fid, to_table: tt, to_id: tid, role: key,
-      sort: sort, note: note, from_date: from, to_date: '', source: source || ('CD Hub, ' + who.who),
+      sort: sort, note: note, from_date: from, to_date: '', source: source || ('App, ' + who.who),
       set_by: who.id || who.who, set_on: today, created_at: stamp, updated_at: '' };
     store_append_(LINKS_.file, read.header, read.header.map(function (h) { return v[h] == null ? '' : String(v[h]); }), read);
     return { status: 'saved', id: id, role: key, ended: ended };

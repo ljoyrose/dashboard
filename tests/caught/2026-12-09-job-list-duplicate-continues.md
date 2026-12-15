@@ -1,0 +1,1 @@
+| 9 Dec 2026 | A job press for several dogs stopped at the first one already in the records: the rest were never sent and the job still looked open | "two ticked dogs, the first already in the records: the second is still sent and the job shows done" (tests/mocked/cdhub-compliance-jobs-amounts.spec.js) |

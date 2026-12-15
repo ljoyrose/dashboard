@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Live-site-red #1336: the staff outbox-line @live test loaded the file from the local checkout, so the live run loaded nothing from the live site and tested nothing live | "the staff line names a refused settings save as setting, never breeding_rule @regression @live" (tests/mocked/cdhub-setting-label.spec.js), now loads the file from the site under test |

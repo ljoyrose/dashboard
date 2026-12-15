@@ -100,7 +100,7 @@ test('the Current status result form offers her status words, not a text box, wi
   await expect(screen.getByRole('radio', { name: 'active' })).toBeChecked();
   await expect(screen.locator('legend')).toHaveText('Status');
   await expect(screen.locator('input[type="date"][name="on"]')).toHaveCount(0);   // this check has no date field
-  await expect(screen).toContainText('own status: it changes everywhere, not only in Breed Better.');
+  await expect(screen).toContainText('own status: it changes everywhere, not only in Breed 7.');
   await expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   await expect(screen).toContainText('Changing the status is not switched on yet.');
   await expect(screen).not.toContainText(/\bstate\b|from date/);

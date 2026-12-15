@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Two settings files (old and new name) could both be read or written | "both settings names in the folder: the hub refuses to guess and says keep one @regression" (tests/mocked/cdhub-settings-two-names.spec.js) |

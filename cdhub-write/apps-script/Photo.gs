@@ -50,6 +50,7 @@ function store_setSubjectPhoto_(slot, fileId) {
   for (h = 0; h < read.header.length; h++) row.push(read.records[idx][read.header[h]] || '');
   if (row[col] === fileId) return;
   row[col] = fileId;
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table, so no kept copy or shared change time outlives it
   if (read.kind === 'sheet') { store_replaceSheetRow_(title, idx, row, read); return; }
   var file = read.file, before = read.text, beforeHash = textHash_(before);
   if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== beforeHash) {
@@ -83,7 +84,7 @@ function sinkDogPhoto_(req) {
   var tLock = Date.now(), tIn = 0;
   timing_('before_lock', tLock - t0);   // sign-in and the repeat check
   var result;
-  try { result = withLock_(function () { tIn = Date.now(); return sinkDogPhotoLocked_(req); }); }
+  try { result = withLock_(function () { tIn = Date.now(); return sinkDogPhotoLocked_(req); }, 'dog_photo'); }
   finally { timing_('lock_wait', tIn ? tIn - tLock : 0); timing_('work', tIn ? Date.now() - tIn : 0); }
   cache.put('rid:' + rid, JSON.stringify(result), BLD.LIMITS.REQUEST_CACHE_SEC);
   return result;

@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Looking up the settings file cold must not cost two Drive searches | node test in cdhub-write/tests/settings-two-names.test.js: a cold lookup of the settings file is ONE Drive search for both names, never two @regression |

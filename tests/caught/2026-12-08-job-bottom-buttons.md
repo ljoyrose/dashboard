@@ -1,0 +1,1 @@
+| 8 Dec 2026 | On the staff Jobs cards (health check and exercise, all dogs) the bottom-row buttons ran together as text, Earlier sat higher, and the hover box did not fit | "job card bottom-row buttons at ${width}px: outlined, 8px or more apart" (tests/mocked/staff-jobs.spec.js) |

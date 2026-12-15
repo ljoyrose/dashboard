@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The medicines register month picker said one number and listed another (it missed parasite jobs and counted replaced doses) | "the month picker number equals the entries shown: a flea job counts, a replaced dose does not @regression @live" (tests/mocked/cdhub-meds-register.spec.js) |

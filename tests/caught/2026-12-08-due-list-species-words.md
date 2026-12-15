@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The due list print typed its unit words (Dog, Dog or room, Litter) instead of taking the species words, and its code sat on the CD Hub first load | "due list units use the species words: for dogs the sheet still says Dog, dogs and Dog or room; with none it uses plain words @regression" (tests/mocked/cdhub-due-list.spec.js) |

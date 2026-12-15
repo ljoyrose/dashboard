@@ -79,12 +79,14 @@ test('a typed reading far off asks "Check this reading"; Change goes back to the
   await mn.fill('1.0'); await mn.blur(); await mx.fill('1.0'); await mx.blur();
   const ask = msg.getByRole('alertdialog', { name: 'Check this reading' });
   await expect(ask).toContainText('Check this reading: 1.0 °C?');
+  await expect(msg.locator('.rempty')).toHaveCount(1);   // the room's empty button stays beside the question
   expect(sent.filter((b) => b.table === 'area_reading')).toEqual([]);   // asked first, nothing sent yet
   await page.emulateMedia({ media: 'print' });
   await expect(ask).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
   await ask.getByRole('button', { name: 'Change' }).click();
   await expect(mn).toBeFocused();
+  await expect(msg.locator('.rempty')).toHaveCount(1);   // and after Change
   expect(sent.filter((b) => b.table === 'area_reading')).toEqual([]);
   await mn.blur();   // the same numbers again: asked again
   await ask.getByRole('button', { name: 'Keep' }).click();

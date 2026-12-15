@@ -95,10 +95,10 @@ for (const scheme of ['light', 'dark']) {
       await HUBS.cdhub.open(page);
       await page.evaluate(() => { location.hash = '#/shape'; });   // Table map is off More (the owner 13 Nov); open by link
       const c = page.locator('#checksCard h3 .cnt');
-      await expect(c).toHaveText('6');
+      await expect(c).toHaveText('5');   // the unset-rules meta-check is gone (Dec 2026)
       await expect(c).toHaveClass(/\bbroken\b/);
       await expect(c).not.toHaveClass(/\bneed\b/);
-      await expect(page.locator('#checksCard h3')).toContainText('6 failed');
+      await expect(page.locator('#checksCard h3')).toContainText('5 failed');
       const v = await c.evaluate(look());
       expect([v.bg, v.ink]).toEqual(BLACK[scheme]);
     });

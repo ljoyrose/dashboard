@@ -1,0 +1,1 @@
+| 6 Dec 2026 | Staff screens need the site's species words without an extra fetch, and must never flip back or change before the first warm-up | "staff words: kept from the read, a reply without them keeps them, never had any reads as today @regression @live" (tests/mocked/staff-words-kept.spec.js) |

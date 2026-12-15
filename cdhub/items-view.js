@@ -268,6 +268,22 @@
     return out.join('\r\n') + '\r\n';
   }
 
+  /** Test history CSV (More > Import & export): one line per test record, every item, newest first within each item. */
+  function history(T, on) {
+    var q = function (x) { x = String(x == null ? '' : x); if (/^[=+\-@\t]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    var out = [['item_no', 'name', 'kind', 'room', 'archived', 'test', 'done_on', 'outcome', 'readings', 'note', 'by'].join(',')];
+    list(T, on).forEach(function (x) {
+      var base = [x.it.item_no, x.it.name, x.kind, x.place, x.archived ? 'yes' : ''];
+      var recs = records(T, x.it.id, x.it.kind_key);
+      if (!recs.length) out.push(base.concat(['', '', '', '', '', '']).map(q).join(','));   // never tested: still listed
+      recs.forEach(function (r) {
+        var rd = r.values.map(function (v) { return v.key + '=' + v.value + (v.unit ? ' ' + v.unit : '') + (v.inr === false ? ' (outside)' : ''); }).join('; ');
+        out.push(base.concat([r.type.label || r.type.type_key, r.on, r.outcome, rd, r.note, r.by]).map(q).join(','));
+      });
+    });
+    return out.join('\r\n') + '\r\n';
+  }
+
   /* ------------------------------------------------------------------ drawing */
   var I = {   // Tabler outline paths
     item: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5',
@@ -396,7 +412,7 @@
       + '<p>' + ic('place') + ' ' + e(x.place || 'No room') + (x.placeRow ? ' <span class="mut">since ' + e(v.dmy(x.placeRow.from_date)) + '</span>' : '') + '</p>'
       + (it.made_on || it.expires_on ? '<p class="mut">' + (it.made_on ? 'Made ' + e(v.dmy(it.made_on)) + ' ' : '') + (it.expires_on ? 'Expiry ' + e(v.dmy(it.expires_on)) : '') + '</p>' : '')
       + (pics.length || it.photo ? '<p><a href="' + e(pics.length ? pics[pics.length - 1].href : fileHref(it.photo)) + '" target="_blank" rel="noopener">Photo</a>' + (pics.length && pics[pics.length - 1].on ? ' <span class="mut">' + e(v.dmy(pics[pics.length - 1].on)) + '</span>' : '') + '</p>' : '')
-      + (x.archived && x.useRow ? '<p class="mut">Last in use ' + e(v.dmy(x.useRow.to_date)) + (x.useRow.source ? ': ' + e(x.useRow.source) : '') + '</p>' : '')
+      + (x.archived && x.useRow ? '<p class="mut">Last in use ' + e(v.dmy(x.useRow.to_date)) + (x.useRow.source ? ': ' + e(BLDDisplay.hideSource(x.useRow.source)) : '') + '</p>' : '')
       + (S.msg ? '<p role="status">' + e(S.msg) + '</p>' : '');
     if (!x.archived) {
       h += '<div class="itm-btns"><button type="button" class="btn" data-itm-form="photo">' + ic('camera') + 'Photo</button>' + x.s.lines.map(function (l) { return '<button type="button" class="btn" data-itm-form="test:' + e(l.key) + '">' + ic('test') + e(l.label) + '</button>'; }).join('')
@@ -866,7 +882,7 @@
     if (a) { S.filter = a.getAttribute('data-itm-go'); S.open = ''; S.form = ''; }
   }, true);
 
-  return { testAt: testAt, londonNoon: londonNoon, FILES: FILES, complianceHtml: complianceHtml, current: current, inUse: inUse, placeOn: placeOn, filesFor: filesFor, testsFor: testsFor, fieldsOn: fieldsOn, readingKindsFor: readingKindsFor, limitOn: limitOn, inLimit: inLimit, _sendReads: sendReads, num: num, _fileAdd: fileAdd, records: records, status: status, list: list, csv: csv, page: page, bind: bind, open: function (id) { S.open = id || ''; S.form = ''; }, _state: S };
+  return { testAt: testAt, londonNoon: londonNoon, FILES: FILES, complianceHtml: complianceHtml, current: current, inUse: inUse, placeOn: placeOn, filesFor: filesFor, testsFor: testsFor, fieldsOn: fieldsOn, readingKindsFor: readingKindsFor, limitOn: limitOn, inLimit: inLimit, _sendReads: sendReads, num: num, _fileAdd: fileAdd, records: records, status: status, list: list, csv: csv, history: history, page: page, bind: bind, open: function (id) { S.open = id || ''; S.form = ''; }, _state: S };
 }));
 
 /* Compliance: inspections and findings (moved from index.html, 6 Dec 2026). They run only when Compliance opens, after this

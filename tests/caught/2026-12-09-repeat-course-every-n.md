@@ -1,0 +1,1 @@
+| 9 Dec 2026 | A course could only repeat every day, so a dose every few days could not be planned | "Start a course every 3 days: saves the repeat with the plan" (tests/mocked/cdhub-meds-course.spec.js) |

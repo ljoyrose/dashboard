@@ -1,0 +1,1 @@
+| 8 Dec 2026 | On the staff Where screen the Board "Moved" button row sat 12px under the room line but 24px over the card edge, and the staff screens had no button-gap check | "staff screens: buttons never touch or overlap, sit one gap apart, and have the same space above and below, at 412px and 1280px" (tests/mocked/house-button-gaps.spec.js) |

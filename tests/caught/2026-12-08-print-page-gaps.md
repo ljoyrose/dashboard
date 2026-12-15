@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The staff print page controls and preview used their own gaps (8, 10, 12 and 14px) instead of the house gap and pad | "print page: controls and preview on the house gap and pad" (tests/mocked/cdhub-print-dog-card-box.spec.js) |

@@ -105,7 +105,7 @@ test.describe('CD Hub: addresses and the browser buttons', () => {
     await expect(page.locator('#signinbtn')).toBeEnabled();
     await page.locator('#signinbtn').click();
     await expect(page.locator('#nav button[data-go="litters"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#main h2')).toHaveText('Litters');
+    await expect(page.locator('#main h2')).toHaveText(await page.evaluate(() => HubNav.VIEWS.litters.label));   // the species group word
   });
 
   test('browser Back and Forward move between sections and put focus on the heading', async ({ page, guard }) => {
@@ -146,11 +146,11 @@ test.describe('CD Hub: entry boxes on The round and Areas (saving not set up, so
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="${slot}"]`);
     await box.fill('12.34');
     await box.blur();
-    await expect(msg).toHaveText('1 decimal place only, e.g. 18.5');
+    await expect(msg.locator('.tsay')).toHaveText('1 decimal place only, e.g. 18.5');
     await expect(box).toHaveClass(/\bbad\b/);
     await box.fill('12.5');
     await box.blur();
-    await expect(msg).toHaveText('type max too, then it saves');
+    await expect(msg.locator('.tsay')).toHaveText('type max too, then it saves');
     await expect(box).not.toHaveClass(/\bbad\b/);
   });
 
@@ -185,7 +185,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await mn.fill('18.2'); await mn.blur();
     await mx.fill('12.4'); await mx.blur();
     await expect(msg).toHaveAttribute('role', 'alert');
-    await expect(msg).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(msg.locator('.tsay')).toHaveText('The lowest reading cannot be higher than the highest reading.');
     await expect(mn).toHaveClass(/\bbad\b/);
     await expect(mx).toHaveClass(/\bbad\b/);
     expect(sent).toHaveLength(0);
@@ -204,7 +204,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await mn.fill('20'); await mn.blur();
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`);
     await mx.fill('19.9'); await mx.blur();
-    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`)).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="pm"] .tsay`)).toHaveText('The lowest reading cannot be higher than the highest reading.');
   });
 
   test('a saved reading with max below min fails the Room temperatures data check and is flagged on The round', async ({ page, guard }) => {
@@ -238,16 +238,20 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     'brl-2,ten-test,max_litters_per_dam,6,2020-01-01,invented,,2026-11-08,owner',
     'brl-3,ten-test,min_dam_age_months,12,2020-01-01,invented,,2026-11-08,owner'];
 
-  test('with no rules saved yet, nothing is judged and the breeder is sent to Compliance to set them', async ({ page, guard }) => {
+  test('with no rules saved yet, nothing is judged and no rule check or breeding rule row shows (they stay in Add a rule)', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'shape');
-    await expect(page.locator('#checksCard')).toContainText('Breeding rules');
-    await expect(page.locator('#checksCard')).toContainText('3 of 3 not set yet');
-    await expect(page.locator('#checksCard')).toContainText('not checked: set the shortest time between litters on Compliance');
+    await expect(page.locator('#checksCard')).toContainText('Date of birth');
+    await expect(page.locator('#checksCard')).not.toContainText('Breeding rules');
+    await expect(page.locator('#checksCard')).not.toContainText('Time between');
+    await expect(page.locator('#checksCard')).not.toContainText('not checked: set');
     await tab(page, 'compliance');
-    await expect(page.locator('#compProblems')).toContainText('3 of 3 rules not set');
-    await expect(page.locator('#compRules tr[data-rule]')).toHaveCount(17);   // 3 breeding rules + look-back + due-soon + 2 staffing ratios + adult age + 4 gestation + the sample file's 5 view switches
+    await expect(page.locator('#compProblems')).not.toContainText('rules not set');
+    await expect(page.locator('#compRules tr[data-rule]')).toHaveCount(10);   // look-back + due-soon + 2 staffing ratios + adult age + the sample file's 5 view switches; breeding and gestation rules show once set
+    await expect(page.locator('#compRules [data-rule-group="breeding"]')).toHaveCount(0);
     await expect(page.locator('#compRules')).toContainText('not set');
+    await expect(page.locator('#brKey option[value="min_months_between_litters"]')).toHaveCount(1);
+    await expect(page.locator('#brKey option[value="gestation.due_days"]')).toHaveCount(1);
   });
 
   test('rules 12/6/12 and a second litter 9 months after the first: flagged on the check, on Compliance and on Litters', async ({ page, guard }) => {
@@ -257,11 +261,10 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
       'lit-b,sub-test-dog-1,sub-test-dog-2,2025-11-01,Beta pairing,born,invented']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'shape');
-    await expect(page.locator('#checksCard')).toContainText('Time between litters');
+    await expect(page.locator('#checksCard')).toContainText('Time between birth groups');   // no species words: the neutral word
     await expect(page.locator('#checksCard')).toContainText('1 Feb 2025 → 1 Nov 2025 (273 days, rule 12 months)');
-    await expect(page.locator('#checksCard')).toContainText('All 3 set.');
     await tab(page, 'compliance');
-    await expect(page.locator('#compProblems')).toContainText('Litters too close: 273 days apart');
+    await expect(page.locator('#compProblems')).toContainText('Birth groups too close: 273 days apart');
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('12');
     await tab(page, 'litters');
     await expect(page.locator('#lrows .pill', { hasText: 'too close to another litter' })).toHaveCount(2);
@@ -285,7 +288,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
       'lit-b,sub-test-dog-1,sub-test-dog-2,2026-02-01,Beta pairing,born,invented']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'shape');
-    await expect(page.locator('#checksCard')).toContainText('every dam’s litters meet your rule on time between litters');
+    await expect(page.locator('#checksCard')).toContainText('every female’s birth groups meet your rule on time between birth groups');
     await tab(page, 'litters');
     await expect(page.locator('#lrows .pill', { hasText: 'too close to another litter' })).toHaveCount(0);
   });
@@ -301,7 +304,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'shape');
     const c = page.locator('#checksCard');
-    await expect(c).toContainText('1 litter is closer');
+    await expect(c).toContainText('1 birth group is closer');
     await expect(c).toContainText('1 Mar 2024 → 1 Jul 2025');
     await expect(c).toContainText('rule 18 months');
     await expect(c).not.toContainText('1 Jan 2023 → 1 Mar 2024');
@@ -331,10 +334,10 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
       'lit-c,sub-test-dog-1,sub-test-dog-2,2025-01-01,Gamma pairing,born,invented']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'shape');
-    await expect(page.locator('#checksCard')).toContainText('Most litters');
-    await expect(page.locator('#checksCard')).toContainText('litter 3 of 2 allowed (1 Jan 2025)');
+    await expect(page.locator('#checksCard')).toContainText('Most birth groups');
+    await expect(page.locator('#checksCard')).toContainText('birth group 3 of 2 allowed (1 Jan 2025)');
     await tab(page, 'compliance');
-    await expect(page.locator('#compProblems')).toContainText('Too many litters');
+    await expect(page.locator('#compProblems')).toContainText('Too many birth groups');
   });
 
   test('saving a rule sends ONE breeding_rule row; a change dated on or before the last version is refused in the hub @live', async ({ page, guard }) => {
@@ -389,6 +392,31 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     return sent;
   };
 
+  // 15 Dec 2026 (owner screenshot): a min or max box touched and left blank wiped the slot's Empty button, so the slot
+  // could not be marked empty until a reload. The hint now sits beside the button; both boxes blank shows the button alone.
+  test('a blank min or max box keeps the Empty button beside any hint, and Empty still saves the slot @regression', async ({ page, guard }) => {
+    await setUp(page);
+    const sent = await sink(page, (b) => ({ ok: true, result: { status: 'saved', table: b.table, id: 'rdg-test-e1', at: new Date().toISOString() } }));
+    await HUBS.cdhub.open(page, guard);
+    await tab(page, 'round');
+    const empty = page.locator('.tmsg .rempty[data-slot="am"]').first();
+    const area = await empty.getAttribute('data-area');
+    const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    const mn = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`);
+    await mn.focus(); await mn.blur();   // touched and left blank
+    await expect(msg.locator('.rempty')).toBeVisible();
+    await expect(msg.locator('.tsay')).toHaveCount(0);
+    await mn.fill('11.3'); await mn.blur();
+    await expect(msg.locator('.tsay')).toHaveText('type max too, then it saves');
+    await expect(msg.locator('.rempty')).toBeVisible();
+    await mn.fill(''); await mn.blur();   // both blank again: the button alone
+    await expect(msg.locator('.tsay')).toHaveCount(0);
+    expect(sent.length).toBe(0);
+    await msg.locator('.rempty').click();
+    await expect(msg).toContainText('empty, saved');
+    expect(sent.length).toBe(1);
+  });
+
   test('min then max: ONE reading is sent as a pair, 1 decimal place, with the morning slot; it says saved', async ({ page, guard }) => {
     await setUp(page);
     const sent = await sink(page, (b) => ({ ok: true, result: { status: 'saved', table: b.table, id: 'rdg-test-1', at: new Date().toISOString() } }));
@@ -399,7 +427,7 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     const area = await box.getAttribute('data-area');
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await box.fill('11.3'); await box.blur();
-    await expect(msg).toHaveText('type max too, then it saves');
+    await expect(msg.locator('.tsay')).toHaveText('type max too, then it saves');
     expect(sent.length).toBe(0);
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await mx.fill('14.2'); await mx.blur();

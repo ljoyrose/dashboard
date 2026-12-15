@@ -1,0 +1,1 @@
+| 12 Dec 2026 | A remembered thumbnail link that later failed left the dog card photo broken, with no try of the picture itself | "main photo: a remembered link that later fails falls back to the picture itself" (tests/mocked/owner-main-photo-redraw.spec.js) |

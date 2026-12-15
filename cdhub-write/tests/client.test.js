@@ -894,6 +894,51 @@ test('Bloodline patch: no escaped-newline text anywhere, and `git apply --check`
   } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('w(): species words from the last read that carried them, kept on the phone; a read without words keeps them; never had any gives the word in use today @regression', async () => {
+  const store = {}, ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const srv = scriptFake({ reads: { area: { ok: true, result: { table: 'area', fields: ['id'], rows: [], count: 0 } } } });
+  const s = mkSave(srv, { localStorage: ls }); await s.checkStatus(); s.setCode('C1');
+  assert.equal(s.w('y', 'pups'), 'pups');                     // never had words: today's word, unchanged
+  s.dropCache(); await s.read('area');
+  assert.equal(s.w('y', 'pups'), 'pups');                     // a cache miss sends none: still today's word
+  srv.st.reads.area = { ok: true, result: { table: 'area', fields: ['id'], rows: [], count: 0, words: { n: 'wordA', y: 'wordB' } } };
+  s.dropCache(); await s.read('area');
+  assert.equal(s.w('y', 'pups'), 'wordB');
+  assert.equal(s.w('g', 'litter'), 'litter');         // a word the reply left out: today's word
+  srv.st.reads.area = { ok: true, result: { table: 'area', fields: ['id'], rows: [], count: 0 } };
+  s.dropCache(); await s.read('area');
+  assert.equal(s.w('y', 'pups'), 'wordB');                     // a miss never flips back
+  s.setCode('C2');
+  assert.equal(s.w('n', 'dog'), 'wordA');                    // the words belong to the site, not the code
+  const again = mkSave(srv, { localStorage: ls });              // a fresh page on the same phone
+  assert.equal(again.w('n', 'dog'), 'wordA');
+  store['bld.words'] = 'not json';
+  assert.equal(mkSave(srv, { localStorage: ls }).w('n', 'dog'), 'dog');
+});
+
+test('banner: the list name follows the species words, unchanged with none @regression', async () => {
+  const store = {}, ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const srv = scriptFake({ tables: [] });
+  const s = mkSave(srv, { localStorage: ls }); await s.checkStatus();
+  assert.equal(s.banner('occupancy').text, 'Saving to "Where the dogs are" is not switched on yet.');   // no words: as today
+  store['bld.words'] = JSON.stringify({ n: 'Wordx', p: 'wordys' });
+  const t = mkSave(srv, { localStorage: ls }); await t.checkStatus();
+  assert.equal(t.banner('occupancy').text, 'Saving to "Where the wordys are" is not switched on yet.');
+  store['bld.words'] = JSON.stringify({ n: 'Wordx' });
+  const u = mkSave(srv, { localStorage: ls }); await u.checkStatus();
+  assert.equal(u.banner('occupancy').text, 'Saving to "Where the wordxs are" is not switched on yet.');   // no plural word: name + s
+  assert.equal(u.banner('area_reading').text, 'Saving to "' + BLDSave.TABLES.area_reading.label + '" is not switched on yet.');   // a name with no animal word is untouched
+});
+
+test('validate: the too-many-in-one-list message follows the species words, unchanged with none @regression', () => {
+  const store = {}, ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const ids = Array.from({ length: 501 }, (_, i) => 'x' + i);
+  const msg = (x) => x.validate('occupancy_check', { dog_ids: ids, moved_count: '0' }).errors.dog_ids;
+  assert.equal(msg(mkSave(scriptFake(), { localStorage: ls })), 'Too many dogs in one list (the limit is 500).');
+  store['bld.words'] = JSON.stringify({ n: 'Wordx', p: 'wordys' });
+  assert.equal(msg(mkSave(scriptFake(), { localStorage: ls })), 'Too many wordys in one list (the limit is 500).');
+});
+
 test('role(): the role the script reported on the last read, for showing owner-only buttons; cleared with the code (TEMPS, 12 Nov 2026)', async () => {
   const srv = scriptFake({ reads: { area: { ok: true, result: { table: 'area', fields: ['id'], rows: [], count: 0, role: 'OWNER' } } } });
   const s = mkSave(srv); await s.checkStatus();
@@ -1396,6 +1441,30 @@ test('submitMany: one add_many request for a list; each item kept until its own 
   const rs3 = await s.submitMany('area_reading', list.map((x, i) => ({ fields: x.fields, requestId: 'rq-off-000' + i })));
   assert.ok(rs3.every((r) => r.ok === false && r.kept === true));
   assert.equal(s.outbox.count(), 3);
+});
+
+test('submitMany: an item can be a whole-site add (add_site); it goes in the list with its action, and one by one with it on an old script @regression', async () => {
+  const local = memStore(); const posts = []; let mode = 'many';
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }], proposed: [] }) };
+    const b = JSON.parse(init.body); posts.push(b);
+    if (b.action === 'add_many') {
+      if (mode === 'old') return { json: async () => ({ ok: false, code: 'BAD_REQUEST', message: 'Unknown action.' }) };
+      return { json: async () => ({ ok: true, result: { items: b.items.map((it, i) => ({ request_id: it.request_id, ok: true, result: { status: 'saved', id: 'r-' + i } })) } }) };
+    }
+    return { json: async () => ({ ok: true, result: { status: 'saved', id: 'one' } }) };
+  };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC'); s.setLookups({ area: [{ id: 'area-t1' }] });
+  await s.checkStatus();
+  const fields = { area_id: 'area-t1', min_c: '12.0', max_c: '18.0' };
+  const rs = await s.submitMany('area_reading', [{ fields, requestId: 'rq-site-0001', action: 'add_site' }, { fields, requestId: 'rq-site-0002' }]);
+  assert.deepEqual(rs.map((r) => r.ok), [true, true]);
+  assert.equal(posts.length, 1);
+  assert.deepEqual(posts[0].items.map((x) => x.action), ['add_site', 'add']);
+  mode = 'old'; posts.length = 0;
+  await s.submitMany('area_reading', [{ fields, requestId: 'rq-site-0003', action: 'add_site' }, { fields, requestId: 'rq-site-0004' }]);
+  assert.deepEqual(posts.map((b) => b.action), ['add_many', 'add_site', 'add']);
 });
 
 // 29 Nov 2026: a photo kept in the phone's outbox could fill its storage (the whole box is one stored value), and then

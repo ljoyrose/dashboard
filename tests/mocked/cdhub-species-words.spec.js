@@ -44,6 +44,20 @@ test('Compliance names its breeding rules in the species words @live', async ({ 
   await expect(opts.filter({ hasText: '{' })).toHaveCount(0);
 });
 
+test('Compliance rules and checks: the topic and check names are species words, nothing says Breeding, and no rule-count nag shows @live', async ({ page }) => {
+  await signedIn(page);
+  await openView(page, 'compliance');
+  const w = await page.evaluate(() => ({ g: spW('group_of_young_word', 'birth group'), b: capFirst(spW('birth_event_word', 'birth')) }));
+  await expect(page.locator('#compliance, #main').first()).toContainText('Data checks, your rules and room limits.');
+  await expect(page.locator('#compProblems')).not.toContainText('rules not set');
+  await expect(page.locator('#checksCard')).not.toContainText('Breeding rules');
+  const grp = page.locator('#compRules [data-rule-group="breeding"] h4');
+  if (await grp.count()) await expect(grp).toContainText(w.b + ' and ' + w.g + 's');   // live: shown once a breeding rule is set
+  const names = await page.evaluate(() => [CHECKNAME['litter gap'], CHECKNAME['litter count'], RULE_GROUPS[0][1]].map(spT));
+  expect(names).toEqual(['Time between ' + w.g + 's', 'Most ' + w.g + 's', w.b + ' and ' + w.g + 's']);
+  await expect(page.locator('#compRules h4', { hasText: /^Breeding/ })).toHaveCount(0);
+});
+
 test('Rooms and the round count animals in the species words: 1 cat, 2 cats, and Areas names the site word @live', async ({ page }) => {
   await signedIn(page);
   const got = await page.evaluate(() => {
@@ -73,10 +87,33 @@ test('Jobs ask for the animal in the species word: a cat site says Tick a cat, a
   expect(got).toEqual(['Tick a cat.', 'Tick an animal.']);
 });
 
+test('Litters take the species group word with a right plural: litters for a dog row, clutches for a parrot row @live', async ({ page }) => {
+  await signedIn(page);
+  const got = await page.evaluate(() => {
+    const keepS = T['BLD-species.csv'], keepD = CD.dogs, out = [];
+    CD.dogs = [{ species: 'zz' }];
+    T['BLD-species.csv'] = [{ id: 'sp-zz', code: 'zz', common_name: 'Dog', group_of_young_word: 'litter' }]; out.push(spGs());
+    T['BLD-species.csv'] = [{ id: 'sp-zz', code: 'zz', common_name: 'Parrot', group_of_young_word: 'clutch' }]; out.push(spGs());
+    T['BLD-species.csv'] = keepS; CD.dogs = keepD;
+    return out;
+  });
+  expect(got).toEqual(['litters', 'clutches']);
+  const label = await page.evaluate(() => HubNav.VIEWS.litters.label);
+  await page.evaluate(() => go('litters', false));
+  await expect(page.locator('#main h2').first()).toHaveText(label);   // live: Litters
+});
+
 test('Main and Today use the species words: the here tile and the list button @live', async ({ page }) => {
   await signedIn(page);
   const many = await page.evaluate(() => spMany());
   await page.evaluate(() => go('today', false));
   await expect(page.locator('#main')).toContainText(many.toLowerCase() + ' here');
   await expect(page.locator('#main')).not.toContainText(/Show the dogs/i);
+});
+
+test('Staff page names the animals in the species words: the staff phone Where link lists them by room @live', async ({ page }) => {
+  await signedIn(page);
+  const many = await page.evaluate(() => spMany());
+  await page.evaluate(() => go('staff', false));
+  await expect(page.locator('#main')).toContainText(many + ' by room');
 });

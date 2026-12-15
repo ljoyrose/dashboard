@@ -1,0 +1,1 @@
+| 6 Dec 2026 | The scan-and-move screens said dog and litter in every message whatever the site's species | "scan and move: with no words every message reads exactly as today @regression @live" (tests/mocked/staff-words-moves.spec.js) |

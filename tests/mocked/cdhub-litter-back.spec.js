@@ -16,6 +16,7 @@ for (const how of ['browser Back', 'All litters link']) {
     put(guard.world, 'BLD-litter.csv', LITTER);
     await page.setViewportSize({ width: 390, height: 700 });
     await HUBS.cdhub.open(page, guard);
+    await page.waitForFunction(() => LOAD.later === 'ok');   // the later reads redraw the list: measure after them
     await page.evaluate(() => { location.hash = '#/litters'; });
     const link = page.locator('#lrows a[data-lit-open]').nth(40);
     await link.scrollIntoViewIfNeeded();

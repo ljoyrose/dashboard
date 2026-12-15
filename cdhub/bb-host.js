@@ -18,7 +18,7 @@ function bbSaveStatus(f){
 /* Breed Better Add and Edit (the owner, 4 Dec 2026): a new animal through the owner-only subject_create (its first status row,
    Active from today, comes with it); name, sex and date of birth through dog_details. The page's copy is updated too. */
 function bbCreateSubject(f){
- var fields={name:String(f.name||'').trim(),sex:f.sex||'',dob:f.dob||'',kind:f.kind||'',species:f.species||'',host:'CD Hub, Breed Better'};
+ var fields={name:String(f.name||'').trim(),sex:f.sex||'',dob:f.dob||'',kind:f.kind||'',species:f.species||'',host:'App, '+BB_NAME};
  if(f.chip) fields.chip_number=String(f.chip).replace(/\s+/g,'');
  return sinkAct('subject_create',fields).then(function(j){
   if(!(j&&j.ok&&j.result&&j.result.status==='saved')){ var e=new Error(j&&j.kept?sinkMsg(j):notSavedMsg(j)); e.fields=(j&&j.fields)||(j&&j.details&&j.details.fields)||{}; throw e; }

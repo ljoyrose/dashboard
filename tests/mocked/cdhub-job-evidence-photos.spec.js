@@ -143,3 +143,28 @@ test('Job evidence: photos for a Done that waits for approval stay on the phone 
   flat(sent).filter((x) => x.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: rowId, role: 'evidence' }));
   await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
 });
+
+test('Job evidence: photos picked before Done are kept on the phone: after a reload they are back on the job and go with the Done; a removed one stays removed @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, {});
+  let c = card(page, 'food_bowls');
+  await c.locator('[data-ev-file]').setInputFiles([pic(1), pic(2), pic(3)]);
+  await expect(c.locator('.ev-th img')).toHaveCount(3);
+  await c.locator('[data-ev-rm]').first().click();
+  await expect(c.locator('.ev-th img')).toHaveCount(2);
+  await expect.poll(() => page.evaluate(() => PQ.map((j) => j.hold))).toEqual([true, true]);   // held, not sent
+  expect(flat(sent).filter((x) => x.action === 'file_add')).toHaveLength(0);
+  await expect(page.locator('[data-outbox-photos]')).toHaveCount(0);                    // not "waiting to send" before Done
+  await page.reload();
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  c = card(page, 'food_bowls');
+  await expect(c.locator('.ev-th img')).toHaveCount(2);                                 // back on its job
+  await expect(c.locator('[data-ev-say]')).toHaveText('2 photos');
+  await c.locator('[data-jcal-done]').click();
+  await expect(c.locator(`[data-day="${londonToday()}"]`)).toHaveClass(/\bdone\b/);
+  await expect.poll(() => flat(sent).filter((x) => x.action === 'link_add').length).toBe(2);
+  const savedId = 'chk-' + (sent.indexOf(sent.find((b) => b.action === 'add_site')) + 1) + '-0';
+  expect(flat(sent).filter((x) => x.action === 'file_add')).toHaveLength(2);
+  flat(sent).filter((x) => x.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: savedId, role: 'evidence' }));
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+});

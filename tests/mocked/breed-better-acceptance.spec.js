@@ -57,7 +57,7 @@ const openBreed = async (page) => {
   await page.goto('cdhub/');
   await signIn(page);
   await tabClick(page, '#nav button[data-go="breed"]');
-  await expect(page.locator('#main h2')).toContainText('Breed Better');
+  await expect(page.locator('#main h2')).toContainText('Breed 7');
   await expect(page.locator('#bbRoot')).toBeVisible();   // Breed Better loads on first open (CD Hub lazy load, 15 Nov 2026)
 };
 const openDogs = async (page) => {
@@ -116,7 +116,7 @@ asOwner.describe('Breed Better acceptance: owner page', () => {
     await signIn(page);
     await expect(page.locator('nav.house-tabs > button[data-go="breed"]')).toHaveCount(0);
     await page.locator('nav.house-tabs [data-house-more]').click();
-    await expect(page.locator('#houseMore button', { hasText: 'Breed Better' })).toBeVisible();
+    await expect(page.locator('#houseMore button', { hasText: 'Breed 7' })).toBeVisible();
   });
 
   asOwner('S4.2 the heading says Breed Better and carries the Testing label', async ({ page }) => {
@@ -198,7 +198,7 @@ asOwner.describe('Breed Better acceptance: owner page', () => {
     const screen = page.locator('[data-bb-edit-screen]');
     await expect(screen).toBeVisible();
     await expect(screen.locator('.dhead-sub')).toContainText('Hips');
-    await expect(page.locator('#main h2')).toContainText('Breed Better');
+    await expect(page.locator('#main h2')).toContainText('Breed 7');
     await screen.getByRole('button', { name: 'Back' }).click();
     await expect(page.locator('#bbRoot h3')).toContainText('Test Dog One');
     // each tab has its own address (owner's design, 13 Nov 2026): the dog's Score tab
@@ -269,7 +269,7 @@ asOwner.describe('Breed Better acceptance: dog card chip', () => {
   asOwner('S5.3 tapping the chip opens that dog\'s Breed Better detail, and Back returns to the card', async ({ page }) => {
     await openDogs(page);
     await card(page, 'Test Dog Two').locator('.bb-chip').click();
-    await expect(page.locator('#main h2')).toContainText('Breed Better');
+    await expect(page.locator('#main h2')).toContainText('Breed 7');
     await expect(page.locator('#bbRoot h3')).toContainText('Test Dog Two');
     await expect(page.locator('#bbRoot')).toContainText('Fail');
     await page.getByRole('button', { name: 'Back to Test Dog Two' }).click();
@@ -286,7 +286,7 @@ notEnrolled.describe('Breed Better acceptance: animal not enrolled', () => {
     const out = card(page, 'Test Pup One').locator('section.bb-sec');
     await expect(out).toHaveCount(1);
     await expect(out).toHaveClass(/bb-out/);
-    await expect(out.locator('.bb-sechd')).toContainText('Not in Breed Better');
+    await expect(out.locator('.bb-sechd')).toContainText('Not in Breed 7');
     await expect(out.locator('.bb-secpts, .bb-bar')).toHaveCount(0);
     await expect(card(page, 'Test Dog One').locator('section.bb-sec:not(.bb-out) .bb-bar')).toHaveCount(1);   // the figure shows once, on the bar line (3 Dec 2026)
     await tabClick(page, '#nav button[data-go="breed"]');
@@ -318,7 +318,7 @@ asStaff.describe('Breed Better acceptance: staff see nothing (11 Nov 2026)', () 
     await page.goto('cdhub/');
     await signIn(page);
     await page.locator('nav.house-tabs [data-house-more]').click();
-    await expect(page.locator('#houseMore button', { hasText: 'Breed Better' })).toHaveCount(0);
+    await expect(page.locator('#houseMore button', { hasText: 'Breed 7' })).toHaveCount(0);
   });
 
   asStaff('S2 staff see no score chip on any dog card', async ({ page }) => {

@@ -44,7 +44,7 @@ test('Compliance opens with a calendar per daily job; yesterday done is green; D
   await expect(page.locator('[data-jcal="food_bowls"] [data-jcal-done]')).toHaveCount(0);
   await expect(page.locator('[data-jcal="food_bowls"]')).toContainText('Done today');
   const sent = await page.evaluate(() => window.__sent);
-  expect(sent).toEqual([{ table: 'check_log', action: 'add_site', fields: { check_type_id: 'j1', outcome: 'ok', how_recorded: 'site_tap' } }]);
+  expect(sent).toEqual([{ table: 'check_log', action: 'add_site', fields: { check_type_id: 'j1', outcome: 'ok', how_recorded: 'site_tap', happened_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) } }]);   // never blank (8 Dec 2026)
 });
 
 // the owner 17 Nov 2026: "Board is hard to find" and "I need to print areas and dogs": one tap each from Main.

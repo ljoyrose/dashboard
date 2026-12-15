@@ -126,6 +126,9 @@
   function ymd(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1].slice(0, 3) + ' ' + m[1] : ''; }
   function monthWords(ym) { var m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? MON[Number(m[2]) - 1] + ' ' + m[1] : ''; }
 
+  /** Lines per month ('YYYY-MM' -> n), by the same date build() files a row under: the month picker's number is the list's. */
+  function counts(rows) { var n = {}; (rows || []).forEach(function (r) { var d = when(r).date.slice(0, 7); if (d) n[d] = (n[d] || 0) + 1; }); return n; }
+
   /** The months that have a record, newest first, as 'YYYY-MM'. */
   function months(rows) {
     var seen = {};
@@ -288,12 +291,11 @@
 
   /**
    * Every medicine record once: the dog card's rows, then the staff job's rows that no dog-card row came from. A dog-card
-   * row whose note names a job record (e.g. "from clg-...", written when it was copied) is that same dose, so the job row
-   * is left out rather than printed twice.
+   * row naming a job record (note "from clg-...", or the bare id in source) is that dose: the job row is not printed twice.
    */
   function combine(dispense, logs, types, today) {
     var copied = {}, seen = {}, out = [];
-    (dispense || []).forEach(function (r) { ids(r.note).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
+    (dispense || []).forEach(function (r) { ids(r.note + ' ' + r.source).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
     var skip = MedRows.notDoses ? MedRows.notDoses(dispense) : function () { return false; };
     /* 2 Dec 2026 (registers audit): an Amend row carries only what the form sent. It keeps the slot, the course, how it
        was given and WHO GAVE IT from the first record of its chain (the amender is not the giver), and says why. */
@@ -330,6 +332,6 @@
     return out;
   }
 
-  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, gaps: gaps,
+  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, gaps: gaps,
     toCsv: toCsv, toHtml: toHtml, toYearHtml: toYearHtml, fileName: fileName, monthWords: monthWords };
 }));

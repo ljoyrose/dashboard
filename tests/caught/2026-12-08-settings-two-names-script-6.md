@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The warm-up full check must find the renamed settings file by its remembered id | node test in cdhub-write/tests/settings-two-names.test.js: after the rename, a full check (the warm-up) still finds the file under its new name with one id check, no search @regression |
