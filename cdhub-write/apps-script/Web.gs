@@ -239,6 +239,19 @@ function refusalEntry_(req, out, at) {
   };
   if (out.fields && typeof out.fields === 'object') x.fix = Object.keys(out.fields).map(function (k) { return keep(k, 40) + ': ' + keep(out.fields[k], 120); });
   if (out.duplicate_of) x.duplicate_of = keep(out.duplicate_of, 60);
+  // 1.5.80 (overseer; 14 Dec 16:00Z: one session refused 4 times "more than 7 days ago" and nothing showed whether the
+  // date was wrong or an old item was resent): the entry's own day (date only), how many dogs or items it carried, and,
+  // in the two list functions below, whether this request was refused before (resend). Numbers and a date only.
+  var day = String(f.happened_at || f.period_start || '').slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) x.happened_on = day;
+  var ids = f.dog_ids != null ? f.dog_ids : (f.subject_ids != null ? f.subject_ids : null);
+  if (ids != null) x.n_items = Array.isArray(ids) ? ids.length : String(ids).split(',').filter(function (v) { return String(v).trim(); }).length;
+  return x;
+}
+/** 1.5.80: marks an entry whose request was refused before (already in the list, or earlier in this batch): resend 1. */
+function refusalResend_(x, list) {
+  if (!x || !x.request_id) return x;
+  if ((list || []).some(function (y) { return y && y.request_id === x.request_id; })) x.resend = 1;
   return x;
 }
 function refusalNow_() { return Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(0, 19); }
@@ -247,6 +260,7 @@ function lastRefusal_(req, out) {
     if (!out || out.ok !== false) return;
     var x = refusalEntry_(req, out, refusalNow_());
     var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:refusals') || '[]');
+    refusalResend_(x, list);
     list.unshift(x); c.put('save:refusals', JSON.stringify(list.slice(0, 20)), 86400);
   } catch (e) { /* only a help */ }
 }
@@ -260,6 +274,7 @@ function lastRefusalsMany_(pairs) {
     pairs.forEach(function (p) { var x = refusalEntry_(p.req, p.out, at); if (x) add.unshift(x); });
     if (!add.length) return;
     var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:refusals') || '[]');
+    add.slice().reverse().forEach(function (x, i, inOrder) { refusalResend_(x, list.concat(inOrder.slice(0, i))); });
     c.put('save:refusals', JSON.stringify(add.concat(list).slice(0, 20)), 86400);
   } catch (e) { /* only a help */ }
 }
