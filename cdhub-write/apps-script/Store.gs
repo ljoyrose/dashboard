@@ -19,6 +19,15 @@ function store_folder_() {
   catch (e) { throw err_('FOLDER_UNREACHABLE', 'The script cannot open the BLD folder. Check BLD_FOLDER_ID and sharing.'); }
 }
 
+// ONE SETTINGS FILE, TWO NAMES (8 Dec 2026, the owner: "rename"; about 130 settings, 3 on breeding, the app is for any
+// business). The code and every remembered key keep ONE name, BLD-breeding_rule.csv, so nothing splits between two keys;
+// only where Drive is asked by name is either name accepted: BLD-setting.csv preferred. A rename keeps the Drive id, so a
+// remembered file stays good. Both in the folder = refused ("two settings files: keep one"); never merged, never both written.
+var SETTINGS_FILE_ = 'BLD-breeding_rule.csv', SETTINGS_NEW_ = 'BLD-setting.csv';
+/** The Drive names a code title may have: the settings file has two, every other file one. */
+function store_names_(title) { return title === SETTINGS_FILE_ ? [SETTINGS_NEW_, SETTINGS_FILE_] : [title]; }
+/** The code title for a Drive name (the settings file's new name maps back to the one code name). */
+function store_codeTitle_(name) { return name === SETTINGS_NEW_ ? SETTINGS_FILE_ : name; }
 /** Find exactly one file by exact title. null if none. Two with the same title = refuse (like CD Hub). */
 function store_findOne_(title) {
   // INSIDE THE STEPS (1 Dec 2026: the first save after a quiet evening took 25.6 s, 13.0 s of it in read_tail and 8.1 s in
@@ -40,6 +49,7 @@ function store_findOne0_(title) {
   // refusing every item): a two-files-one-name refusal is kept for the rest of the save too, so each later step gets the
   // same refusal without searching again. Only that refusal; any other error is not kept, and a found file or no file
   // is kept exactly as before.
+  if (FIND_ABSENT_ && FIND_ABSENT_[title]) return null;   // 1.5.66: found absent by this warm-up's listing (store_trustRenewAll_)
   var once = READ_ONCE_ ? 'find\u0000' + title : '';
   if (once && Object.prototype.hasOwnProperty.call(READ_ONCE_, once)) {
     var kept = READ_ONCE_[once];
@@ -65,6 +75,9 @@ var FIND_KEEP_S_ = 21600;
 // renews it; live: the first save after 10 quiet minutes re-checked every file with Drive, several seconds). After a
 // planned change to a table by hand, run adminSaveWarmup once: it checks every file with Drive and renews the trust.
 var FIND_TRUST_S_ = 3900, FIND_FULL_CHECK_ = false, FIND_RIDS_ = [];
+// 1.5.66: titles one warm-up run's listing found absent (no file, no remembered id); null outside that run, so a save
+// never uses it and a list added by hand works on the next save, as before
+var FIND_ABSENT_ = null;
 // ONE CACHE TRIP, NOT THIRTY (4 Dec 2026, live: a check save spent 9.3 s in cache reads and much of 12.2 s finding files;
 // each remembered file cost 3 separate cache reads and a write, each lookup 2 more, each settings list 1, a dozen or more
 // round trips of 0.1-0.4 s). While a save runs (CMEMO_ set by doPost, like READ_ONCE_), the keys every save needs are
@@ -93,6 +106,45 @@ function store_cachePrefetch_(keys) {
   miss.forEach(function (k) { CMEMO_[k] = Object.prototype.hasOwnProperty.call(got, k) ? got[k] : null; });
   timing_('in_cache_batch', Date.now() - t0);
 }
+// WRITE MARKS ON KEPT COPIES (1.5.69, overseer; TEST 10 Dec 2026: two room moves 19 s apart, the second row in the
+// sheet, and Drive's change time still showed the first move 32 s later). A kept copy checked only against Drive's change
+// time can outlive a write: a save that read the rows just before another save wrote them could put its copy back after
+// the writer cleared it, under a change time Drive had not moved. Kept copies (the whole-records copies 'small:' and the
+// rooms' youngest dogs 'tempyoung:') now also carry each file's write mark (lkgen) as it was BEFORE the rows were read,
+// and are used only while the mark is unchanged. Every write by this script sets the mark before the row is written
+// (store_lookupForget_) and again after it, before the lock is released (store_marksAfterWrite_), so a read made while
+// the write was under way never matches. The marks come from the save's opening cache trip: no trip and no Drive call.
+var WROTE_ = null, LOCK_PUTS_ = null;
+/** Settings files kept as whole-records copies that are not save tables (their marks join the opening trip). */
+function SMALL_MARK_TITLES_() {
+  return ['BLD-check_setting.csv', TEMP_BAND_FILE_, BLD.RETENTION_FILE, 'BLD-breeding_rule.csv', SPECIES_FILE_];
+}
+/** This file's write mark now ('0' when never written). From the save's opening trip; one cache read outside a save. */
+function store_markOf_(title) {
+  var k = 'lkgen:' + title;
+  if (CMEMO_ && Object.prototype.hasOwnProperty.call(CMEMO_, k)) return CMEMO_[k] || '0';
+  var v = null, t0 = Date.now();
+  try { v = CacheService.getScriptCache().get(k); } catch (e) { return null; }   // unknown: the copy is not used
+  if (CMEMO_) { CMEMO_[k] = v; timing_('in_mark_get', Date.now() - t0); }
+  return v || '0';
+}
+/** Inside the lock: a note this save puts anyway, carried in the same trip as the after-write marks (same 6-hour life). */
+function store_lockedPut_(k, v, ttl) {
+  if (LOCK_PUTS_ && ttl === 21600) { LOCK_PUTS_[k] = v; return; }
+  CacheService.getScriptCache().put(k, v, ttl);
+}
+/** Before the lock is released: each file this save wrote gets a new mark, with any held notes, in one putAll. */
+function store_marksAfterWrite_() {
+  var o = {}, n = 0;
+  Object.keys(WROTE_ || {}).forEach(function (t) { o['lkgen:' + t] = 'w' + String(new Date().getTime()) + Math.random(); n++; });
+  Object.keys(LOCK_PUTS_ || {}).forEach(function (k) { o[k] = LOCK_PUTS_[k]; n++; });
+  if (!n) return;
+  try { CacheService.getScriptCache().putAll(o, 21600); } catch (e) {
+    // the marks are the safety: if the batch fails, each is put on its own
+    Object.keys(o).forEach(function (k) { try { CacheService.getScriptCache().put(k, o[k], 21600); } catch (e2) { /* the before-write mark stands */ } });
+  }
+  if (CMEMO_) Object.keys(o).forEach(function (k) { if (/^lkgen:/.test(k)) CMEMO_[k] = o[k]; });
+}
 /** Start of a save: every table's remembered file, trust, use note and lookup generation in one trip. */
 function store_cacheStart_() {
   CMEMO_ = {}; CMEMO_LATER_ = {}; LKAT_ = {}; PARSED_ = {};
@@ -101,7 +153,11 @@ function store_cacheStart_() {
   try { Object.keys(TABLES).forEach(function (k) { var sp = TABLES[k]; if (!sp) return; add(sp.file); (sp.lookups || []).forEach(function (lk) { add(lk.file); }); }); } catch (e) { /* none known */ }   // the lists saves look ids up in (rooms, dogs, litters) too
   try { if (BLD.PENDING_FILE && titles.indexOf(BLD.PENDING_FILE) < 0) titles.push(BLD.PENDING_FILE); } catch (e) { /* none */ }
   var keys = [];
-  titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t); });
+  titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t, 'filterseen:' + t); });
+  try { keys.push(store_chgKey_()); } catch (e) { /* no folder: nothing shared */ }   // 1.5.63: the shared change times, same trip
+  keys.push(TRUST_LIST_KEY_);   // 1.5.79: the last listing's speed, same trip (no extra call)
+  // 1.5.69: the write marks of the settings files kept as whole-records copies that are not tables (same trip)
+  try { SMALL_MARK_TITLES_().forEach(function (t) { if (titles.indexOf(t) < 0) keys.push('lkgen:' + t); }); } catch (e) { /* asked one by one */ }
   store_cachePrefetch_(keys);
 }
 /** End of a save: the notes kept for later go in one putAll per expiry, then the memo is dropped. */
@@ -127,18 +183,57 @@ function store_changeTimesFor_(titles) {
   if (want.length < 2) return;   // one file: asking it directly is the same one call
   var ids = {}, ask = [];
   want.forEach(function (t) { try { var f = store_findOne_(t); if (f) { ids[t] = f.getId(); ask.push(t); } } catch (e) { /* asked one by one */ } });
+  // SHARED FOR 60 SECONDS (1.5.63): a time another save got from its search less than a minute ago is used without asking
+  var c = null, stamp = null, now = Date.now();
+  try { c = store_cache_(); stamp = c ? JSON.parse(c.get(store_chgKey_()) || 'null') : null; } catch (e) { stamp = null; }
+  if (stamp && stamp.f) {
+    ask = ask.filter(function (t) {
+      var e = stamp.f[t];
+      if (e && e.id === ids[t] && now - e.t >= 0 && now - e.t < CHG_KEEP_MS_ && e.g === (c.get('lkgen:' + t) || '0')) {
+        LKAT_[t] = e.at;
+        if (SAVE_TIMING_) SAVE_TIMING_.in_updated_shared = (SAVE_TIMING_.in_updated_shared || 0) + 1;   // a count, not ms
+        return false;
+      }
+      return true;
+    });
+  }
   if (ask.length < 2) return;
-  var t0 = Date.now();
+  var t0 = Date.now(), got = {}, ok = false;
   try {
-    var q = "'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (" + ask.map(function (t) { return "title = '" + t + "'"; }).join(' or ') + ')';
+    var q = "'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (" + [].concat.apply([], ask.map(store_names_)).map(function (t) { return "title = '" + t + "'"; }).join(' or ') + ')';
     var it = DriveApp.searchFiles(q);
     while (it.hasNext()) {
-      var f = it.next(), name = f.getName();
-      if (ids[name] && ids[name] === f.getId()) LKAT_[name] = String(f.getLastUpdated().getTime());
+      var f = it.next(), name = store_codeTitle_(f.getName());
+      if (ids[name] && ids[name] === f.getId()) { LKAT_[name] = String(f.getLastUpdated().getTime()); got[name] = LKAT_[name]; }
     }
-  } catch (e) { /* the search failed: each file is asked on its own */ }
+    ok = true;
+  } catch (e) { /* the search failed: each file is asked on its own, and nothing is shared */ }
   timing_('in_updated', Date.now() - t0);
   timing_('in_updated_search', Date.now() - t0);
+  if (ok && c) store_chgShare_(c, stamp, got, ids, now);
+}
+// SHARED FOR 60 SECONDS (1.5.63, 9 Dec 2026, overseer yes; live 1.5.58 11:49Z: six check saves in 20 s each spent
+// 580-770 ms on the same change-time search). The times one save's search gave are kept for the next saves for 60 s,
+// per folder ('chg:' + folder id, so a test copy and live never share). Kept only from a search that worked, only for
+// files whose answer matched the trusted id, each with the table's write mark (lkgen): any write by this script to that
+// table (store_lookupForget_) changes the mark, so its time is never used again. A hand edit is seen at most 60 s later
+// than before; the settings' own 10 minutes and the lookups' "safe on a miss" are unchanged. Too big (90,000): not kept.
+var CHG_KEEP_MS_ = 60000;
+function store_chgKey_() {
+  if (CMEMO_ && CMEMO_[' chgkey']) return CMEMO_[' chgkey'];   // the folder asked once per save
+  var k = 'chg:' + prop_(BLD.PROP.FOLDER_ID);
+  if (CMEMO_) CMEMO_[' chgkey'] = k;
+  return k;
+}
+function store_chgShare_(c, stamp, got, ids, now) {
+  try {
+    var f = {};
+    if (stamp && stamp.f) Object.keys(stamp.f).forEach(function (t) { var e = stamp.f[t]; if (e && now - e.t >= 0 && now - e.t < CHG_KEEP_MS_) f[t] = e; });
+    Object.keys(got).forEach(function (t) { f[t] = { id: ids[t], at: got[t], t: now, g: c.get('lkgen:' + t) || '0' }; });
+    var text = JSON.stringify({ f: f });
+    if (text.length >= 90000) return;
+    if (c.later) c.later(store_chgKey_(), text, 120); else c.put(store_chgKey_(), text, 120);
+  } catch (e) { /* sharing is only a speed-up */ }
 }
 // EACH KEPT COPY PARSED ONCE PER SAVE (4 Dec 2026, overseer; drill on 1.5.21: lookups_rules grew 40-90 ms per list item,
 // 786 ms for 6 items and 1505 ms for 38, because every item turned each remembered set, the dog list above all, from
@@ -185,13 +280,19 @@ function store_findOne1_(title) {
   if (known) {
     try {
       var f = DriveApp.getFileById(known);
-      if (f.getName() === title && !f.isTrashed()) { store_trustFile_(cache, title, f); return f; }
+      if (store_names_(title).indexOf(f.getName()) >= 0 && !f.isTrashed()) { store_trustFile_(cache, title, f); return f; }
     } catch (e) { /* gone or unreadable: search again */ }
     store_fileMoved_(cache, title);   // the remembered file is not there under this name any more
   }
   if (SAVE_TIMING_) SAVE_TIMING_.files_searched = (SAVE_TIMING_.files_searched || 0) + 1;
-  var it = store_folder_().getFilesByName(title), found = [];
+  var names = store_names_(title), found = [];
+  var it = names.length > 1
+    ? DriveApp.searchFiles("'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (" + names.map(function (n) { return "title = '" + n + "'"; }).join(' or ') + ')')
+    : store_folder_().getFilesByName(title);
   while (it.hasNext()) found.push(it.next());
+  if (names.length > 1 && found.some(function (f) { return f.getName() === names[0]; }) && found.some(function (f) { return f.getName() === names[1]; })) {
+    throw err_('TWO_SETTINGS_FILES', 'There are two settings files, ' + names[0] + ' and ' + names[1] + '. Keep one (delete or rename the other); until then saving cannot use either.');
+  }
   if (found.length > 1) {
     throw err_('DUPLICATE_TITLE', 'There are two files called ' + title + ' in the folder. ' + OwnerName_() + ' needs to rename one before saving can use it.');
   }
@@ -202,6 +303,151 @@ function store_findOne1_(title) {
 function store_trustFile_(cache, title, f) {
   if (!cache) return;
   try { cache.put('filetrust:' + title, JSON.stringify({ id: f.getId(), mime: f.getMimeType() }), FIND_TRUST_S_); cache.remove('filetrustlog:' + title); } catch (e) { /* only a speed-up */ }
+}
+/**
+ * ONE LISTING RENEWS EVERY TRUST (1.5.60, 9 Dec 2026, overseer; live 1.5.59: the warm-up's file part took 12.8, 17.9 and
+ * 21.2 s on its three runs today, one Drive check per file, and the hourly check does the same). Drive is asked ONCE for
+ * every file under the given titles in the folder that is not in the bin. A title with exactly one such file, whose id is
+ * the remembered one, has its trusted window renewed from that one answer. Anything else goes the full single-file way
+ * (store_findOne_ with the full check, exactly as before): no remembered id, a different id (renamed or replaced), two
+ * files under one name (that check refuses them), no file (binned or gone), or the listing itself failing.
+ * Returns counts only: listed (files the listing gave), renewed, fallback (titles that took the single-file way),
+ * missing, failed. FIND_TRUST_S_ is unchanged. 1.5.61: while LKAT_ is set, each file renewed from the listing also has
+ * its change time kept from that same answer.
+ */
+var TRUST_Q_MAX_ = 1200, TRUST_Q_SEARCHES_ = 3;
+function store_trustRenewAll_(titles) {
+  var out = { listed: 0, renewed: 0, fallback: 0, missing: 0, failed: 0 };
+  // 1.5.77: always the script cache itself (in a save the memo below is updated by hand), never the save's memo wrapper
+  var raw = null; try { raw = CacheService.getScriptCache(); } catch (e) { raw = null; }
+  var tS = Date.now(), cache = raw, byName = {}, listedOk = false, slow = [];
+  // 9 Dec 2026 (overseer): Drive's query has a length limit, so the titles go in searches of at most TRUST_Q_MAX_
+  // characters each (two for today's 53 titles), at most TRUST_Q_SEARCHES_ of them; a title that would need a fourth
+  // takes the single-file check. Each name is escaped (backslash, apostrophe) as Drive's query language needs.
+  var inList = {};
+  if (cache && titles.length) {
+    var head = "'" + prop_(BLD.PROP.FOLDER_ID) + "' in parents and trashed = false and (", groups = [], cur = [], len = 0;
+    titles.forEach(function (t) {
+      var parts = store_names_(t).map(function (n) { return "title = '" + String(n).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; });
+      var add = parts.join(' or ').length + 4;
+      if (cur.length && head.length + len + add > TRUST_Q_MAX_) { groups.push(cur); cur = []; len = 0; }
+      cur.push({ t: t, parts: parts }); len += add;
+    });
+    if (cur.length) groups.push(cur);
+    listedOk = true;
+    groups.slice(0, TRUST_Q_SEARCHES_).forEach(function (g) {
+      if (!listedOk) return;
+      try {
+        var q = head + [].concat.apply([], g.map(function (x) { return x.parts; })).join(' or ') + ')';
+        var it = DriveApp.searchFiles(q);
+        while (it.hasNext()) { var f = it.next(), nm = f.getName(); (byName[nm] = byName[nm] || []).push(f); out.listed++; }
+        g.forEach(function (x) { inList[x.t] = 1; });
+      } catch (e) { listedOk = false; }
+    });
+  }
+  var known = {};
+  if (listedOk && CMEMO_) titles.forEach(function (t) { known['fileid:' + t] = CMEMO_['fileid:' + t]; });   // 1.5.77: a save has them from its opening trip
+  else if (listedOk) { try { known = cache.getAll(titles.map(function (t) { return 'fileid:' + t; })) || {}; } catch (e) { known = {}; } }
+  var puts = {}, drops = [], ids = {};
+  titles.forEach(function (t) {
+    var hits = [];
+    if (listedOk) store_names_(t).forEach(function (n) { hits = hits.concat(byName[n] || []); });
+    var id = known['fileid:' + t];
+    // 1.5.62 (live 1.5.61 16:03Z: 35 of 49 files took the single-file check, 25.7 s, because a remembered id lasts
+    // 6 hours and only a folder search wrote it): the listing IS that folder search (same folder, not in the bin, same
+    // names), so exactly one file and no remembered id is remembered and trusted here, as that search would. Every id
+    // renewed here is kept another 6 hours. A different remembered id still takes the single-file check (renamed or
+    // replaced: its warning names the table).
+    if (listedOk && inList[t] && hits.length === 1 && (!id || hits[0].getId() === id)) {
+      id = hits[0].getId();
+      ids[t] = id;
+      puts['filetrust:' + t] = JSON.stringify({ id: id, mime: hits[0].getMimeType() });
+      // 1.5.61: the same answer carries the file's change time; kept for the run that asked (the warm-up sets LKAT_),
+      // exactly as this save's one change-time search would give it (store_changeTimesFor_: same id, same time)
+      if (LKAT_ && !Object.prototype.hasOwnProperty.call(LKAT_, t)) { try { LKAT_[t] = String(hits[0].getLastUpdated().getTime()); } catch (e) { /* asked of the file later */ } }
+      drops.push('filetrustlog:' + t);
+      out.renewed++;
+    } else if (FIND_ABSENT_ && listedOk && inList[t] && !hits.length && !id) {
+      // 1.5.66 (overseer yes): in a run that keeps an absent list (the warm-up), a title the listing found no file for,
+      // with no remembered id, is missing for the rest of that run: no search here or in its later parts
+      FIND_ABSENT_[t] = 1; out.missing++;
+    } else slow.push(t);
+  });
+  // 1.5.79 (LISTING SPEED, below): how long this listing took, kept in the same trip as the renewed ids (a failed or
+  // unused listing counts as slow), so a cold save can tell whether the listing is the quicker way just now
+  var listMark = JSON.stringify({ ms: listedOk ? Date.now() - tS : TRUST_LIST_FAILED_MS_, ms_at: Date.now() });
+  try {
+    if (!drops.length && cache && titles.length) { cache.put(TRUST_LIST_KEY_, listMark, FIND_KEEP_S_); if (CMEMO_) CMEMO_[TRUST_LIST_KEY_] = listMark; }
+    if (drops.length) {
+      cache.putAll(puts, FIND_TRUST_S_); cache.removeAll(drops);
+      var keep = {}; Object.keys(ids).forEach(function (t) { keep['fileid:' + t] = ids[t]; });
+      keep[TRUST_LIST_KEY_] = listMark;
+      cache.putAll(keep, FIND_KEEP_S_);
+      if (CMEMO_) {   // 1.5.77: the save's memo sees the renewed trust, so its single-file check is not asked again
+        Object.keys(puts).forEach(function (k) { CMEMO_[k] = puts[k]; });
+        Object.keys(keep).forEach(function (k) { CMEMO_[k] = keep[k]; });
+        drops.forEach(function (k) { CMEMO_[k] = null; if (CMEMO_LATER_) delete CMEMO_LATER_[k]; });
+      }
+    }
+  } catch (e) { /* only a speed-up */ }
+  var timed = { search_ms: Date.now() - tS, fallback_ms: 0 }, tF = Date.now();   // 1.5.64: returned apart from the counts
+  if (slow.length) {
+    var was = FIND_FULL_CHECK_;
+    FIND_FULL_CHECK_ = true;
+    try {
+      slow.forEach(function (t) {
+        out.fallback++;
+        try { if (store_findOne_(t)) out.renewed++; else out.missing++; } catch (e) { out.failed++; }
+      });
+    } finally { FIND_FULL_CHECK_ = was; }
+  }
+  timed.fallback_ms = Date.now() - tF;
+  out.search_ms = timed.search_ms; out.fallback_ms = timed.fallback_ms;
+  return out;
+}
+/* A COLD SAVE RENEWS ITS FILES WITH ONE LISTING (1.5.77, overseer; live 14 Dec 13:39Z: the first save of the round took
+ * 16.1 s, 8.9 s of it in in_find_file: the files' 65-minute trust had run out, so each file the save uses was checked on
+ * its own, about 3-4 Drive calls each, ~20 calls at ~0.4 s on a slow Drive morning). Before the lock, a save whose files
+ * (remembered ids from its opening trip) have no trust left renews them all with ONE folder listing (store_trustRenewAll_,
+ * the same one the warm-up and the hourly check use). The same safety: a file renamed, moved, binned or with two under one
+ * name takes the full single-file check, as before; if the listing fails, every one of them does. A file still trusted is
+ * not asked at all, so a warm save makes no extra call. timing: trust_bulk 1 when it ran, with its counts. */
+// 1.5.78 (overseer, 14 Dec 16:12Z): SWITCHED OFF. The 16:03 warm-up's folder search took 22.1 s while single-file calls
+// were ~0.1 s each, so on a degraded Drive search the one listing can cost a cold save far more than the per-file checks.
+// Saves are back on the 1.5.76 path (each file checked on its own) until a guard picks the path from the last measured
+// listing time. The code stays for that guard; TRUST_BULK_ON_ turns it back on.
+var TRUST_BULK_MIN_ = 2, TRUST_BULK_ON_ = true;
+/* LISTING SPEED (1.5.79, overseer; 14 Dec: the 16:03 warm-up's folder search took 22.1 s while single-file calls were
+ * ~0.1 s, so 1.5.78 switched the cold-save listing off). Every listing (warm-up, hourly check, a cold save's own) keeps
+ * how long it took in TRUST_LIST_KEY_, read in the save's opening trip. A cold save uses the one listing only when the
+ * last listing took at most TRUST_LIST_FAST_MS_ and was measured within TRUST_LIST_FRESH_MS_; otherwise (slow, failed,
+ * old or never measured) each file is checked on its own, exactly as on 1.5.76. A slow listing in a save marks it slow,
+ * so the next cold save checks file by file. No extra call: the mark rides trips that already happen. */
+var TRUST_LIST_KEY_ = 'trust:list_ms', TRUST_LIST_FAST_MS_ = 3000, TRUST_LIST_FRESH_MS_ = 2 * 3600000, TRUST_LIST_FAILED_MS_ = 999999;
+function store_listingFast_() {
+  if (!CMEMO_) return false;
+  var m = null; try { m = JSON.parse(CMEMO_[TRUST_LIST_KEY_] || 'null'); } catch (e) { m = null; }
+  return !!(m && typeof m.ms === 'number' && m.ms <= TRUST_LIST_FAST_MS_ && m.ms_at && Date.now() - m.ms_at <= TRUST_LIST_FRESH_MS_);
+}
+function store_trustRenewLapsed_(titles) {
+  if (!TRUST_BULK_ON_) return;
+  if (!CMEMO_ || !titles || !titles.length) return;
+  var lapsed = [];
+  titles.forEach(function (t) {
+    if (!t || lapsed.indexOf(t) >= 0) return;
+    var id = CMEMO_['fileid:' + t];
+    if (!id) return;   // never found by this script: the single-file way finds it (a folder search), as before
+    var tr = null; try { tr = JSON.parse(CMEMO_['filetrust:' + t] || 'null'); } catch (e) { tr = null; }
+    if (!tr || tr.id !== id) lapsed.push(t);
+  });
+  if (lapsed.length < TRUST_BULK_MIN_) return;   // one file: its own check is as quick as a listing
+  if (!store_listingFast_()) { if (SAVE_TIMING_) SAVE_TIMING_.trust_bulk_skip = 1; return; }   // 1.5.79: the listing is slow just now
+  var t0 = Date.now(), r = null;
+  try { r = store_trustRenewAll_(lapsed); } catch (e) { r = null; }   // anything unexpected: the single-file way, as before
+  if (SAVE_TIMING_) {
+    SAVE_TIMING_.trust_bulk = 1; SAVE_TIMING_.trust_bulk_ms = Date.now() - t0; SAVE_TIMING_.trust_bulk_files = lapsed.length;
+    if (r) { SAVE_TIMING_.trust_bulk_renewed = r.renewed; SAVE_TIMING_.trust_bulk_fallback = r.fallback; }
+  }
 }
 /** Notes which request used a trusted file, so a later "renamed or binned" warning can list it. */
 function store_trustUse_(cache, title) {
@@ -333,6 +579,17 @@ function store_sameTyped_(got, want) {
   return true;
 }
 
+/** 1.5.67 (overseer yes): the rows to write, without asking the sheet's size first. A sheet too short for them (full, or
+ *  shortened by hand) refuses the range; only then is its size asked and it is grown to fit, and the range taken again. */
+function store_rangeGrow_(sh, at, n, w) {
+  try { return sh.getRange(at, 1, n, w); }
+  catch (e) {
+    var max = sh.getMaxRows();
+    if (max >= at + n - 1) throw e;   // not a size problem
+    sh.insertRowsAfter(max, at + n - 1 - max);
+    return sh.getRange(at, 1, n, w);
+  }
+}
 function store_isSheet_(file) { return !!(file && file.getMimeType && file.getMimeType() === SHEET_MIME_); }
 
 function store_tab_(file) {
@@ -349,11 +606,17 @@ function store_tab_(file) {
  * 27 s to read 200 rows and 27 s to write one). Each table opened is checked once per request (one cheap call); the
  * tables found with a filter on are kept in the script cache and listed on ?status=1. Nothing is changed in the sheet:
  * taking a filter off is the owner's choice. Only the table name is kept. */
-var STORE_FILTER_SEEN_ = {};
+var STORE_FILTER_SEEN_ = {}, FILTER_SEEN_S_ = 600;
 function store_noteFilter_(sh, title) {
   try {
     if (STORE_FILTER_SEEN_[title] || !sh || typeof sh.getFilter !== 'function') return;
     STORE_FILTER_SEEN_[title] = true;
+    // 1.5.67 (overseer yes; live: 0.11 s of every save): asked once per table per 10 minutes, not on every save. The
+    // mark comes in the save's first cache trip (store_cacheStart_) and goes in its end putAll. A filter switched on by
+    // hand is still listed on ?status=1 within 10 minutes.
+    var mc = store_cache_(), fk = 'filterseen:' + title;
+    if (mc && mc.get(fk)) return;
+    if (mc) { if (mc.later) mc.later(fk, '1', FILTER_SEEN_S_); else mc.put(fk, '1', FILTER_SEEN_S_); }
     var on = !!sh.getFilter(), c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:filters') || '[]');
     var has = list.indexOf(title) >= 0;
     if (on === has) return;
@@ -505,6 +768,13 @@ function store_completeTail_(t) {
  * just the new rows and the row above them. A row ADDED by anyone between read and write still stops the save
  * (CHANGED_DURING_WRITE). In-place edits (owner edit) keep the full whole-tab checks. */
 function store_rowShown_(sh, rowNum, w) { return csvLine_(sh.getRange(rowNum, 1, 1, w).getDisplayValues()[0]); }
+/** After an append: the new rows as shown, and is the row above them still as read? One read when the row above sits
+ *  right on top of them (9 Dec 2026: one getRange, not two); the same answer as two reads. */
+function store_backShown_(sh, read, at, n, w) {
+  var sh2 = read.shown, last = read.rowNums[read.rowNums.length - 1], want = sh2.length < 2 ? null : csvLine_(sh2[sh2.length - 1]);
+  if (want !== null && last === at - 1) { var v = sh.getRange(last, 1, n + 1, w).getDisplayValues(); return { ok: csvLine_(v[0]) === want, back: v.slice(1) }; }
+  return { ok: want === null || store_rowShown_(sh, last, w) === want, back: sh.getRange(at, 1, n, w).getDisplayValues() };
+}
 /** Is the tab still exactly as read where an append could disturb it: same last row, same header, same last row text? */
 function store_tailSame_(sh, read) {
   if (sh.getLastRow() !== read.lastRow) return false;
@@ -515,27 +785,34 @@ function store_tailSame_(sh, read) {
   return shown.length < 2 || store_rowShown_(sh, lastNum, w) === csvLine_(shown[shown.length - 1]);
 }
 
-/** Same as the CSV append, for a Sheet. `read` is store_readSheet_ taken inside the same lock. */
+/** Same as the CSV append, for a Sheet. `read` is store_readSheet_ taken inside the same lock.
+ *  7 Dec 2026 (live 1.5.38: write took 1.0-3.9 s and nothing said where): in_pre_check, in_set, in_flush and in_readback
+ *  sit inside write. Timing only; the same Sheets calls as before. */
 function store_appendSheet_(title, rowValues, read) {
-  var sh = read.tab;
-  if (!store_tailSame_(sh, read)) {
+  var sh = read.tab, tPre = Date.now();
+  var same = store_tailSame_(sh, read);
+  timing_('in_pre_check', Date.now() - tPre);
+  if (!same) {
     throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
   }
   var w = read.width, vals = rowValues.slice(0, w).map(function (v) { return v === null || v === undefined ? '' : String(v); });
   while (vals.length < w) vals.push('');
-  var at = read.lastRow + 1;
-  if (sh.getMaxRows() < at) sh.insertRowsAfter(sh.getMaxRows(), 1);
-  var rg = sh.getRange(at, 1, 1, w), typed = store_typedRows_([vals], read.types);
+  var at = read.lastRow + 1, tSet = Date.now();
+  var rg = store_rangeGrow_(sh, at, 1, w), typed = store_typedRows_([vals], read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : [vals]);
+  var tFlush = Date.now();
+  timing_('in_set', tFlush - tSet);
   SpreadsheetApp.flush();
+  var tBack = Date.now();
+  timing_('in_flush', tBack - tFlush);
   // read back only the new row and the row above it (see FAST APPEND CHECKS)
-  var aboveOk = read.shown.length < 2 || store_rowShown_(sh, read.rowNums[read.rowNums.length - 1], w) === csvLine_(read.shown[read.shown.length - 1]);
-  var newShown = sh.getRange(at, 1, 1, w).getDisplayValues()[0];
-  if (sh.getLastRow() === at && aboveOk) {
-    if (!read.types) { if (csvLine_(newShown) === csvLine_(vals)) return read.text + csvLine_(vals) + '\r\n'; }
-    else if (store_sameTyped_(rg.getValues(), typed.values)) return read.text + csvLine_(newShown) + '\r\n';   // exactly the numbers and dates sent
+  var bk = store_backShown_(sh, read, at, 1, w), newShown = bk.back[0];
+  if (sh.getLastRow() === at && bk.ok) {
+    if (!read.types) { if (csvLine_(newShown) === csvLine_(vals)) { timing_('in_readback', Date.now() - tBack); return read.text + csvLine_(vals) + '\r\n'; } }
+    else if (store_sameTyped_(rg.getValues(), typed.values)) { timing_('in_readback', Date.now() - tBack); return read.text + csvLine_(newShown) + '\r\n'; }   // exactly the numbers and dates sent
   }
+  timing_('in_readback', Date.now() - tBack);
   var restored = false;
   try {
     if (sh.getLastRow() === at) sh.deleteRow(at);
@@ -624,7 +901,7 @@ function store_readOnce_(title, must) {
   return READ_ONCE_[title];
 }
 /** A table that is written during the save is read fresh afterwards. */
-function store_forget_(title) { if (READ_ONCE_) delete READ_ONCE_[title]; }
+function store_forget_(title) { if (READ_ONCE_) { delete READ_ONCE_[title]; delete READ_ONCE_['tail\u0000' + title]; } }   // 1.5.72: and its last-rows read
 
 /** Read a table (Google Sheet or CSV). If `must` and it is missing, say so plainly. */
 function store_read_(title, must) {
@@ -670,41 +947,59 @@ function textHash_(text) {
  */
 /** Several rows in one write: all of them are saved or none are. Same guards and read-back as store_append_. */
 function store_appendMany_(title, expectedHeader, rows, read) {
+  // 8 Dec 2026 (live 1.5.44: list saves showed none of the steps before the write that store_append_ times): the same
+  // in_forget and in_allowed, summed per request. rows_written counts the rows each append wrote, once it is written
+  // (a count, not ms, so it is set directly, never through timing_). Timing only: the same calls in the same order.
   if (rows) rows.forEach(function (r) { store_stripPerson_(expectedHeader, r); });
+  var tForget = Date.now();
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
-  if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
-  if (rows && rows.some(function (r) { return visRowRefused_(title, expectedHeader, r); })) throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of Breed Better can be set here. Staff and owner access is not changed from the app.');   // hard lock (Specs.gs)
+  var tAllowed = Date.now();
+  timing_('in_forget', tAllowed - tForget);
+  var allowed = allowedFiles_();
+  timing_('in_allowed', Date.now() - tAllowed);
+  if (allowed.indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  if (rows && rows.some(function (r) { return visRowRefused_(title, expectedHeader, r); })) throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of ' + BLD.PRODUCT_SCORES_NAME + ' can be set here. Staff and owner access is not changed from the app.');   // hard lock (Specs.gs)
   if (!sameHeader_(read.header, expectedHeader)) {
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
-  if (read.kind === 'sheet') return store_appendManySheet_(title, rows, read);
+  if (read.kind === 'sheet') return store_rowsWritten_(rows, store_appendManySheet_(title, rows, read));
   var file = read.file, before = read.text, beforeHash = textHash_(before);
   if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== beforeHash) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
   var eol = csvEol_(before), base = before;
   if (base.length && !/(\r\n|\n)$/.test(base)) base += eol;
   var after = base + rows.map(function (r) { return csvLine_(r) + eol; }).join('');
-  return store_commit_(file, title, before, beforeHash, after, function (check) { return check.indexOf(before) === 0; });
+  return store_rowsWritten_(rows, store_commit_(file, title, before, beforeHash, after, function (check) { return check.indexOf(before) === 0; }));
+}
+/** Runs after the append returned (a write that throws is not counted); passes its answer through unchanged. */
+function store_rowsWritten_(rows, out) {
+  if (SAVE_TIMING_) SAVE_TIMING_.rows_written = (SAVE_TIMING_.rows_written || 0) + rows.length;
+  return out;
 }
 
 function store_appendManySheet_(title, rows, read) {
-  var sh = read.tab;
-  if (!store_tailSame_(sh, read)) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
-  var w = read.width, n = rows.length, at = read.lastRow + 1;
+  var sh = read.tab, tPre = Date.now();
+  var same = store_tailSame_(sh, read);
+  timing_('in_pre_check', Date.now() - tPre);
+  if (!same) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
+  var w = read.width, n = rows.length, at = read.lastRow + 1, tSet = Date.now();
   var vals = rows.map(function (r) { var v = r.slice(0, w).map(function (x) { return x === null || x === undefined ? '' : String(x); }); while (v.length < w) v.push(''); return v; });
-  if (sh.getMaxRows() < at + n - 1) sh.insertRowsAfter(sh.getMaxRows(), at + n - 1 - sh.getMaxRows());
-  var rg = sh.getRange(at, 1, n, w), typed = store_typedRows_(vals, read.types);
+  var rg = store_rangeGrow_(sh, at, n, w), typed = store_typedRows_(vals, read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : vals);
+  var tFlush = Date.now();
+  timing_('in_set', tFlush - tSet);
   SpreadsheetApp.flush();
+  var tBack = Date.now();
+  timing_('in_flush', tBack - tFlush);
   // read back only the new rows and the row above them (see FAST APPEND CHECKS)
-  var aboveOk = read.shown.length < 2 || store_rowShown_(sh, read.rowNums[read.rowNums.length - 1], w) === csvLine_(read.shown[read.shown.length - 1]);
-  var back = sh.getRange(at, 1, n, w).getDisplayValues();
-  if (sh.getLastRow() === at + n - 1 && aboveOk) {
+  var bk = store_backShown_(sh, read, at, n, w), back = bk.back;
+  if (sh.getLastRow() === at + n - 1 && bk.ok) {
     if (!read.types) {
-      if (back.map(csvLine_).join('\n') === vals.map(csvLine_).join('\n')) return read.text + vals.map(function (v) { return csvLine_(v) + '\r\n'; }).join('');
-    } else if (store_sameTyped_(rg.getValues(), typed.values)) return read.text + back.map(function (v) { return csvLine_(v) + '\r\n'; }).join('');
+      if (back.map(csvLine_).join('\n') === vals.map(csvLine_).join('\n')) { timing_('in_readback', Date.now() - tBack); return read.text + vals.map(function (v) { return csvLine_(v) + '\r\n'; }).join(''); }
+    } else if (store_sameTyped_(rg.getValues(), typed.values)) { timing_('in_readback', Date.now() - tBack); return read.text + back.map(function (v) { return csvLine_(v) + '\r\n'; }).join(''); }
   }
+  timing_('in_readback', Date.now() - tBack);
   var restored = false;
   try {
     for (var i = n - 1; i >= 0; i--) { if (sh.getLastRow() === at + i) sh.deleteRow(at + i); else sh.getRange(at + i, 1, 1, w).clearContent(); }
@@ -734,14 +1029,21 @@ function store_stripPerson_(header, values) {
 }
 
 function store_append_(title, expectedHeader, rowValues, read) {
+  // 8 Dec 2026 (live 1.5.43: about 0.74 s of a 1.7 s write was outside the four timed steps of the sheet write): the two
+  // steps before it are timed too. Timing only: the same calls in the same order, the same answer.
   store_stripPerson_(expectedHeader, rowValues);
+  var tForget = Date.now();
   store_lookupForget_(title);   // its remembered lookup sets are stale from now (SAFE ON A MISS)
   store_forget_(title);
-  if (allowedFiles_().indexOf(title) < 0) {
+  var tAllowed = Date.now();
+  timing_('in_forget', tAllowed - tForget);
+  var allowed = allowedFiles_();
+  timing_('in_allowed', Date.now() - tAllowed);
+  if (allowed.indexOf(title) < 0) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
   if (visRowRefused_(title, expectedHeader, rowValues)) {   // hard lock: never a staff, owner or platform row (Specs.gs)
-    throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of Breed Better can be set here. Staff and owner access is not changed from the app.');
+    throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of ' + BLD.PRODUCT_SCORES_NAME + ' can be set here. Staff and owner access is not changed from the app.');
   }
   if (!sameHeader_(read.header, expectedHeader)) {
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
@@ -845,6 +1147,7 @@ function store_deleteRowById_(title, expectedHeader, id, tenant, mustHave, befor
     return 'deleted';
   }
   if (allowedFiles_().indexOf(title) < 0 || title === BLD.PENDING_FILE || appendOnly_(title)) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table (the CSV way above goes through store_deleteRow_)
   store_forget_(title);
   var sh = store_tab_(file), lr = sh.getLastRow(), lc = sh.getLastColumn();
   if (lr < 2 || !lc) return mustHave ? 'no correction' : 'not found';
@@ -934,9 +1237,55 @@ function store_deleteRow_(title, expectedHeader, index, read) {
  * Create a header-only table. Used ONLY by adminCreateEmptyTables (from the editor).
  * A new table is a Google Sheet with the ".csv" name, every cell plain text, like the rest of BLD-app-tables.
  */
-function store_createEmpty_(title, header) {
-  if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'Not on the allow-list.');
+// `allowed` (Set up, 1.5.50): the files the code names for one switch, which may be made before that switch is on
+/** A table's header row only (a Google Sheet reads row 1; a CSV list is read whole). null when the file is missing. */
+function store_headerOf_(title) {
+  var file = store_findOne_(title);
+  if (!file) return null;
+  if (!store_isSheet_(file)) return store_read_(title, true).header;
+  var sh = store_tab_(file), lc = sh.getLastColumn();
+  var head = lc ? sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice() : [];
+  while (head.length && head[head.length - 1] === '') head.pop();
+  return head;
+}
+
+/**
+ * ADD NEW FIELDS (1.5.54): put `add` at the END of a table's header row. Nothing is reordered or removed and no row is
+ * touched: in a Google Sheet the rows already there read the new cells as blank. A CSV list is changed only while it has
+ * no rows. Owner Set up only, inside the save lock. The header must still be `header` just before the write, and must
+ * read back as `header` + `add` after it.
+ */
+function store_addColumns_(title, header, add) {
+  if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
+  store_lookupForget_(title);
+  store_forget_(title);
+  var file = store_findOne_(title), want = header.concat(add);
+  if (!file) throw err_('FILE_MISSING', title + ' does not exist yet.');
+  if (store_isSheet_(file)) {
+    var sh = store_tab_(file), lc = sh.getLastColumn();
+    var head = lc ? sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice() : [];
+    while (head.length && head[head.length - 1] === '') head.pop();
+    if (!sameHeader_(head, header)) throw err_('CHANGED_DURING_WRITE', title + ' changed while adding fields. Nothing was changed. Try again.');
+    if (sh.getMaxColumns() < want.length) sh.insertColumnsAfter(sh.getMaxColumns(), want.length - sh.getMaxColumns());
+    sh.getRange(1, header.length + 1, Math.max(sh.getMaxRows(), 1), add.length).setNumberFormat('@');
+    sh.getRange(1, header.length + 1, 1, add.length).setValues([add]);
+    SpreadsheetApp.flush();
+    if (!sameHeader_(sh.getRange(1, 1, 1, want.length).getDisplayValues()[0], want)) {
+      throw err_('VERIFY_FAILED', title + ' did not read back with the new fields. Check its first row before saving to it.', { file: title });
+    }
+    return want;
+  }
+  var read = store_read_(title, true);
+  if (!sameHeader_(read.header, header)) throw err_('CHANGED_DURING_WRITE', title + ' changed while adding fields. Nothing was changed. Try again.');
+  if (read.records.length) throw err_('NOT_ALLOWED', title + ' is a CSV list that already has rows, so fields cannot be added here. Nothing was changed.');
+  store_commit_(file, title, read.text, textHash_(read.text), csvLine_(want) + csvEol_(read.text), function () { return true; });
+  return want;
+}
+
+function store_createEmpty_(title, header, allowed) {
+  if ((allowed || allowedFiles_()).indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'Not on the allow-list.');
   if (store_findOne_(title)) throw err_('ALREADY_EXISTS', title + ' already exists. Nothing was changed.');
+  store_lookupForget_(title);   // 1.5.63: every write path marks its table (a new file has no copy, but the rule holds)
   var ss = SpreadsheetApp.create(title, 100, header.length), sh = ss.getSheets()[0];
   sh.setName(title.replace(/\.csv$/, ''));
   sh.getRange(1, 1, sh.getMaxRows(), header.length).setNumberFormat('@');
@@ -970,11 +1319,15 @@ var SMALL_KEEP_S_ = 21600;
 function store_readSmall_(title, keepSec, trustSec) {
   var file = store_findOne_(title);
   if (!file) return null;
-  var cache = null, at = '';
+  var cache = null, at = '', g = store_markOf_(title);   // 1.5.69: the write mark before anything is read
+  var markOk = function (o) { return g !== null && (o.g || '0') === g; };
   if (trustSec) {
     try {
       var c0 = store_cache_(), h0 = c0 && c0.get('small:' + file.getId());
-      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records) return { records: o0.records, cached: true, trusted: true }; }
+      // 7 Dec 2026 (TEST 1.5.38: a hand edit waited out the whole trust although this save's one search had its new change
+      // time): inside the window the copy is used only if this save has not already been told, for free, that it changed.
+      var known = LKAT_ && Object.prototype.hasOwnProperty.call(LKAT_, title) ? LKAT_[title] : null;
+      if (h0) { var o0 = store_parseKept_('small:' + file.getId(), h0); if (o0.t && Date.now() - o0.t < trustSec * 1000 && o0.records && (known === null || known === o0.at) && markOk(o0)) return { records: o0.records, cached: true, trusted: true }; }
     } catch (e) { /* not trusted: check the change time below */ }
   }
   try { cache = store_cache_(); at = store_changeTime_(title, file); } catch (e) { cache = null; }   // Drive's last-change time (one search per save for lookup files)
@@ -984,13 +1337,18 @@ function store_readSmall_(title, keepSec, trustSec) {
       var tC = Date.now();
       var hit = cache.get(key);
       timing_('in_cache_get', Date.now() - tC);
-      if (hit) { var o = store_parseKept_(key, hit); if (o.at === at) return { records: o.records, cached: true }; }
+      if (hit) {
+        var o = store_parseKept_(key, hit);
+        // 7 Dec 2026: an "unchanged" answer does not renew the trust (1.5.38 did; while Drive was late to report an edit
+        // that could stretch the wait past 10 minutes). The trust runs from the last read only.
+        if (o.at === at && markOk(o)) return { records: o.records, cached: true };
+      }
     } catch (e) { /* unreadable: read the file */ }
   }
   var r = store_readOnce_(title, false);
   if (!r) return null;
   if (cache && at) {
-    try { var text = JSON.stringify({ at: at, t: Date.now(), records: r.records }); if (text.length < 90000) cache.put(key, text, keepSec || SMALL_KEEP_S_); }
+    try { var text = JSON.stringify({ at: at, g: g, t: Date.now(), records: r.records }); if (g !== null && text.length < 90000) cache.put(key, text, keepSec || SMALL_KEEP_S_); }
     catch (e) { /* remembering is only a speed-up */ }
   }
   return { records: r.records };
@@ -1016,6 +1374,17 @@ function store_lookups_(spec, tenantId, fields) {
     if (lk.onlyIfField && fields && !String(fields[lk.onlyIfField] || '').trim()) continue;
     var hit = store_lookupCached_(cache, lk, tenantId);
     if (hit.set && store_lookupHasAll_(hit.set, store_lookupWanted_(spec, lk, fields))) { out[lk.name] = hit.set; continue; }
+    // TAIL FIRST (1.5.72, overseer): a lookup marked tailFirst whose kept set is not current, on a save that names its
+    // ids, looks for them in the file's last rows first (the newest: an equipment test's values name the test saved a
+    // moment before). Found: this save gets those rows only, never kept and never shared with another save or list item
+    // (each call builds its own answer; out is this call's). Not found, or anything unclear: the full set, as before.
+    if (lk.tailFirst && fields) {
+      var wantT = store_lookupWanted_(spec, lk, fields), tailSet = wantT.length ? store_tailSet_(lk, tenantId) : null;
+      if (tailSet && store_lookupHasAll_(tailSet, wantT)) {
+        var part = {}; wantT.forEach(function (w) { part[w] = tailSet[w]; });
+        out[lk.name] = part; timing_('lk_tail_hit', 1); continue;
+      }
+    }
     // a remembered set that lacks an id: the file itself is read (not the whole-records cache, which has the same lag)
     if (hit.set) { var fresh = store_readOnce_(lk.file, false); got[lk.file] = fresh ? { records: fresh.records } : null; }
     if (!Object.prototype.hasOwnProperty.call(got, lk.file)) got[lk.file] = store_readSmall_(lk.file);
@@ -1032,6 +1401,22 @@ function store_lookups_(spec, tenantId, fields) {
     }
   }
   return out;
+}
+/** One lookup's id -> value from the file's last SAVE_TAIL_ROWS rows, read once per request (READ_ONCE_, dropped with
+ *  the file's copy when this save writes it). null when it cannot be read: the caller then reads the full set. */
+function store_tailSet_(lk, tenantId) {
+  var k = 'tail\u0000' + lk.file, r = null;
+  if (READ_ONCE_ && Object.prototype.hasOwnProperty.call(READ_ONCE_, k)) r = READ_ONCE_[k];
+  else {
+    var t0 = Date.now();
+    try { r = store_readTail_(lk.file, BLD.LIMITS.SAVE_TAIL_ROWS, []); } catch (e) { r = null; }
+    timing_('in_tail_read', Date.now() - t0);
+    if (READ_ONCE_) READ_ONCE_[k] = r;
+  }
+  if (!r || !r.records) return null;
+  var set = {};
+  r.records.forEach(function (rec) { if (!rec.tenant_id || rec.tenant_id === tenantId) set[rec[lk.idCol]] = lk.valCol ? (rec[lk.valCol] || true) : true; });
+  return set;
 }
 /** The ids this save sends that a lookup must hold: every field checked against it (a list field split on |), and the
  *  dogs of a whole-site tap for the dog list. No fields (an edit): none, so the remembered set is used as it is. */
@@ -1052,9 +1437,17 @@ function store_lookupHasAll_(set, want) {
 /** A write by this script to a table: its remembered lookup sets are no longer used (the next save reads it again). */
 function store_lookupForget_(title) {
   if (LKAT_) delete LKAT_[title];   // this save changed it: its change time is asked again
+  if (WROTE_) WROTE_[title] = 1;   // 1.5.69: marked again after the write, before the lock is released
   try {
-    var c = store_cache_(); c.put('lkgen:' + title, String(new Date().getTime()) + Math.random(), 21600);
-    var f = store_findOne_(title); if (f) c.remove('small:' + f.getId());   // and its whole-records copy (settings, small lists)
+    // 1.5.67 (overseer: the mark must be set before the lock is released, so it stays here, before the row is written):
+    // the write mark and the cleared copy go in ONE putAll, not a put and a remove. The cleared copy is '{}', which
+    // every reader takes as no copy (it carries no change time, so it never matches).
+    var f = store_findOne_(title), o = {};
+    o['lkgen:' + title] = String(new Date().getTime()) + Math.random();
+    if (f) o['small:' + f.getId()] = '{}';   // and its whole-records copy (settings, small lists)
+    CacheService.getScriptCache().putAll(o, 21600);
+    if (CMEMO_) Object.keys(o).forEach(function (k) { CMEMO_[k] = o[k]; if (CMEMO_LATER_) delete CMEMO_LATER_[k]; });
+    if (TEMP_YOUNG_SEEN_ && Object.prototype.hasOwnProperty.call(TEMP_YOUNG_SEEN_, 'lkgen:' + title)) TEMP_YOUNG_SEEN_['lkgen:' + title] = o['lkgen:' + title];   // MOVED WHILE WAITING: this save's own write
   } catch (e) { /* only a speed-up */ }
 }
 /** A settings table (check types, check settings, check fields) for a save (1 Dec 2026: these were read in full on every
@@ -1066,9 +1459,9 @@ function store_lookupForget_(title) {
 function store_warmSmall_(title) {
   var file = store_findOne_(title);
   if (!file) return 'missing';
-  var cache = CacheService.getScriptCache(), key = 'small:' + file.getId(), at = String(file.getLastUpdated().getTime());
+  var cache = CacheService.getScriptCache(), key = 'small:' + file.getId(), at = store_changeTime_(title, file);   // 1.5.61: from the warm-up's listing
   var hit = cache.get(key);
-  if (hit) { try { if (JSON.parse(hit).at === at) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }
+  if (hit) { try { var oh = JSON.parse(hit); if (oh.at === at && (oh.g || '0') === store_markOf_(title)) { cache.put(key, hit, 21600); return 'kept'; } } catch (e) { /* read it again */ } }   // kept as it was: the warm-up does not renew the trust (7 Dec 2026)
   return store_readSmall_(title, 21600) ? 'read' : 'missing';
 }
 // KEPT 6 HOURS, TRUSTED 10 MINUTES (6 Dec 2026, overseer; TEST runs on 1.5.31: a save more than 10 minutes after the last
@@ -1100,4 +1493,37 @@ function store_lookupCached_(cache, lk, tenantId) {
     if (raw) { var o = store_parseKept_(key, raw); if (o.at === at && o.set) return { set: o.set, key: key, at: at }; }   // key and at too: a set read again on a miss, or kept warm, is put back under them
     return { key: key, at: at };
   } catch (e) { return {}; }
+}
+
+// CHANGE SEARCH PROBE (7 Dec 2026, overseer; TEST copy only). Times the one change-time search a check save makes (DriveApp
+// searchFiles and getLastUpdated) against the Drive advanced service's Files.list asking only id, name and modifiedTime,
+// 10 runs each on the same files, and whether both report the same times. Numbers only; reads no rows, writes nothing.
+// Refused unless DRILL_PROPS_ is set (it exists only in the throwaway TEST copy, never live), so on live it does nothing.
+// The advanced service is added to the TEST copy's manifest only by drill.mjs (DRILL_ADVANCED_DRIVE); never to live.
+function probeChangeSearch_() {
+  if (!drillProps_()) return { ok: false, code: 'NOT_TEST', message: 'Only the test copy runs this.' };
+  var titles = [TABLES.check_type.file, 'BLD-check_setting.csv'].concat(TABLES.check_field ? [TABLES.check_field.file] : [])
+    .concat((TABLES.check_log.lookups || []).map(function (lk) { return lk.file; }).filter(function (t) { return t !== TABLES.check_log.file; }));
+  titles = titles.filter(function (t, i) { return t && titles.indexOf(t) === i && /^[A-Za-z0-9 ._()\-]+$/.test(t); });
+  var folder = prop_(BLD.PROP.FOLDER_ID), out = { ok: true, files: titles.length, runs: 10, a: [], b: [], same: null, b_error: '' };
+  var qA = "'" + folder + "' in parents and trashed = false and (" + titles.map(function (t) { return "title = '" + t + "'"; }).join(' or ') + ')';
+  var qB = "'" + folder + "' in parents and trashed = false and (" + titles.map(function (t) { return "name = '" + t + "'"; }).join(' or ') + ')';
+  var timesA = {}, timesB = {};
+  for (var i = 0; i < 10; i++) {
+    var t0 = Date.now(), it = DriveApp.searchFiles(qA);
+    while (it.hasNext()) { var f = it.next(); timesA[f.getId()] = f.getLastUpdated().getTime(); }
+    out.a.push(Date.now() - t0);
+  }
+  if (typeof Drive === 'undefined' || !Drive.Files || !Drive.Files.list) out.b_error = 'no_advanced_service';
+  else {
+    try {
+      for (var j = 0; j < 10; j++) {
+        var t1 = Date.now(), r = Drive.Files.list({ q: qB, fields: 'files(id,name,modifiedTime)', pageSize: 100, supportsAllDrives: true, includeItemsFromAllDrives: true });
+        (r.files || []).forEach(function (x) { timesB[x.id] = Date.parse(x.modifiedTime); });
+        out.b.push(Date.now() - t1);
+      }
+      out.same = Object.keys(timesA).length > 0 && Object.keys(timesA).every(function (id) { return timesB[id] === timesA[id]; });
+    } catch (e) { out.b_error = /auth|permission|scope|consent|401|403/i.test(String(e && e.message)) ? 'auth' : 'error'; }   // no message text: it may carry ids
+  }
+  return out;
 }

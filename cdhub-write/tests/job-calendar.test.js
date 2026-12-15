@@ -48,9 +48,11 @@ test('the owner chooses which calendars show and in what order; no rows = the st
   assert.deepEqual(C.chosen(base([], rules)), ['whole_site_clean', 'health_check_all']);
 });
 
-test('Done today sends one whole-site record; a per-dog job lists every dog it covers', () => {
-  assert.deepEqual(C.doneFields(base([]), 'health_check_all'), { check_type_id: 'cty-hc', outcome: 'ok', how_recorded: 'site_tap', dog_ids: 'd1|d2' });
-  assert.deepEqual(C.doneFields(base([]), 'food_bowls'), { check_type_id: 'cty-fb', outcome: 'ok', how_recorded: 'site_tap' });
+test('Done today sends one whole-site record with the real time; a per-dog job lists every dog it covers @regression', () => {
+  const v = Object.assign(base([]), { nowIso: '2026-11-20T09:30:00.000Z' });
+  assert.deepEqual(C.doneFields(v, 'health_check_all'), { check_type_id: 'cty-hc', outcome: 'ok', how_recorded: 'site_tap', happened_at: '2026-11-20T09:30:00.000Z', dog_ids: 'd1|d2' });
+  assert.deepEqual(C.doneFields(v, 'food_bowls'), { check_type_id: 'cty-fb', outcome: 'ok', how_recorded: 'site_tap', happened_at: '2026-11-20T09:30:00.000Z' });
+  assert.match(C.doneFields(base([]), 'food_bowls').happened_at, /^\d{4}-\d\d-\d\dT/);   // 8 Dec 2026 (live): never blank
 });
 
 test('the calendar shows a Done today button until done, then a tick', () => {

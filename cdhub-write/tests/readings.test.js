@@ -59,3 +59,64 @@ test('readings: wrong unit, wrong limit kind, limit not in force, test on anothe
   assert.equal(add(env, step({ value: '' })).code, 'INVALID');
   assert.equal(recs(env).length, 0);
 });
+
+// 1.5.71 (overseer; live: 0 readings saves in 7 days): the warm-up no longer keeps the check_log_item set ahead (built
+// from the whole check log, stale after every check save). A reading still checks its test is on the same item.
+test('after the warm-up a reading still checks its linked test: same item saves, another item is refused', () => {
+  const env = env0();
+  assert.ok(!env.ctx.warmLookups_().some((lk) => lk.name === 'check_log_item'));
+  env.ctx.adminSaveWarmup();
+  assert.equal(add(env, step({ item_id: 'itm-2' })).code, 'INVALID');
+  const ok = add(env, step());
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(recs(env).length, 1);
+});
+
+// TAIL FIRST (1.5.72, overseer): an equipment test's value names the test saved a moment before. Its check_log row is
+// looked for in the check log's last rows first; the full log is read only when it is not there. Invented rows only.
+function envSheet(nOld) {
+  const env = env0();
+  const t = env.props.TENANT_ID;
+  const f = env.file('BLD-check_log.csv')[0];
+  env.drive.splice(env.drive.indexOf(f), 1);   // the log as a sheet, as on live
+  const rows = [['id', 'tenant_id', 'check_type_id', 'item_id']];
+  for (let i = 0; i < nOld; i++) rows.push(['clg-old' + i, t, 'ct-pat', i === 0 ? 'itm-2' : 'itm-1']);
+  rows.push(['clg-1', t, 'ct-pat', 'itm-1']);   // the test just saved: the last row
+  env.addSheet('BLD-check_log.csv', rows);
+  const full = { n: 0 }, read = env.ctx.store_read_;
+  env.ctx.store_read_ = (title, m) => { if (title === 'BLD-check_log.csv') full.n++; return read(title, m); };
+  return { env, full };
+}
+test('a value linked to the test just saved finds it in the last rows: no full read of the check log @regression', () => {
+  const { env, full } = envSheet(400);
+  const r = add(env, step());
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(full.n, 0, 'the whole check log was not read');
+});
+test('a value on an old test (beyond the last rows) falls back to the full log and saves; another item is still refused', () => {
+  const { env, full } = envSheet(400);
+  const ok = add(env, step({ check_log_id: 'clg-old5' }));
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.ok(full.n >= 1, 'read in full');
+  const wrong = add(env, step({ check_log_id: 'clg-old0' }));   // clg-old0 is a test on itm-2
+  assert.equal(wrong.code, 'INVALID'); assert.match(wrong.fields.check_log_id, /different item/);
+});
+test('a value naming a test that does not exist is refused, as before', () => {
+  const { env } = envSheet(10);
+  const r = add(env, step({ check_log_id: 'clg-nothere' }));
+  assert.equal(r.code, 'INVALID', JSON.stringify(r));
+  assert.equal(recs(env).length, 0);
+});
+test('a list of two values, one on the test just saved and one on an old test, saves both: the last-rows answer is not shared', () => {
+  const { env } = envSheet(400);
+  const r = env.ctx.sinkHandle_({ v: 1, request_id: 'many-rdg-0001', code: env.codes.staff, action: 'add_many', items: [
+    { request_id: 'many-rdg-0001-a', table: 'readings', fields: step() },
+    { request_id: 'many-rdg-0001-b', table: 'readings', fields: step({ check_log_id: 'clg-old5', kind_id: 'rk-ins', limit_id: 'rl-ins', value: '5' }) }] });
+  assert.ok(r.items.every((x) => x.ok), JSON.stringify(r.items));
+  assert.equal(recs(env).length, 2);
+});
+test('callers with no fields (edits, the warm-up) still get the full set from the whole log', () => {
+  const { env } = envSheet(400);
+  const s = env.ctx.store_lookups_({ lookups: env.ctx.TABLES.readings.lookups.filter((lk) => lk.name === 'check_log_item') }, env.props.TENANT_ID).check_log_item;
+  assert.equal(s['clg-old5'], 'itm-1'); assert.equal(s['clg-1'], 'itm-1'); assert.equal(Object.keys(s).length, 401);
+});

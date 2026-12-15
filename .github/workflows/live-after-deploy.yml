@@ -33,7 +33,9 @@ jobs:
     name: Live site check after deploy (never blocks)
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 8 Dec 2026: 15 minutes cut off three runs in a row (48090086416, 48100649091, 48106234905) while a slow apt mirror
+    # took 13-15 minutes to fetch optional fonts. The library step now has its own short limit; 30 leaves room for both checks.
+    timeout-minutes: 30
     continue-on-error: true
     permissions:
       contents: read
@@ -53,7 +55,7 @@ jobs:
           echo "Checked out:     $(git rev-parse HEAD)"
           test "$(git rev-parse HEAD)" = "$DEPLOYED_SHA"
           echo "Checked against deployed commit \`$DEPLOYED_SHA\`." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -70,6 +72,8 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
         # The runner image already holds these libraries; an apt mirror outage here (run 728, 27 Nov: a 403 from a
         # third-party apt source) must not skip the live check. If a library is really missing, the tests go red.
+        # A slow mirror (8 Dec 2026: 30 s waits per package, 13:45 for fonts the runner can do without) is cut off here.
+        timeout-minutes: 4
         continue-on-error: true
         run: bash tools/ci-local/browser-deps.sh deps # drops a third-party apt source that 403s; tries twice
       - name: Give the web address a moment to show the new version

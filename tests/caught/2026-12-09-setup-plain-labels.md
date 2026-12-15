@@ -1,0 +1,1 @@
+| 9 Dec 2026 | Set up and a not-ready feature named lists by their file names on the owner page, not by the business's own words | the owner page never shows a file name: each list is named by its plain label, as on the Features on/off rows (cdhub-write/tests/table-setup.test.js) |

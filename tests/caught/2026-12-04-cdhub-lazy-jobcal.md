@@ -1,0 +1,1 @@
+| 4 Dec 2026 | CD Hub first open loaded job-calendar.js (about 58 KB) although only the dog card, Compliance and the yearly print use it | "first open fetches no job calendar code; Compliance and Dogs load it once, with its look @regression" (tests/mocked/cdhub-lazy-load.spec.js) |

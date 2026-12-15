@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The SOP card colour-line check read empty styles about 4 runs in 9: it read the card while the later reads were redrawing the SOP list | "each SOP is a card with its colour as a 3px full-height line; the search box has no square focus ring" (tests/mocked/cdhub-sops.spec.js) |

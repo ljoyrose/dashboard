@@ -1,0 +1,1 @@
+| 9 Dec 2026 | New course fields would have stopped every course save on a list with the older header | an older course list (17 columns) still saves a daily course exactly as before (cdhub-write/tests/repeat-course-save.test.js) |

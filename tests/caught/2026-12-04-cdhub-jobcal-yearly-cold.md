@@ -1,0 +1,1 @@
+| 4 Dec 2026 | Moving the job calendar off first load could have let a cold yearly print draw before the calendar code existed, printing no chosen jobs | "yearly print opened cold prints the same as with the calendar already loaded: same text, ticks, chosen jobs and pages @regression" (tests/mocked/cdhub-lazy-load.spec.js) |

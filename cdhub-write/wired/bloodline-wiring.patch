@@ -13,7 +13,7 @@
 +<script src="wired/bloodline-wire.js"></script>
  <script>
  /* ---------------- BLD hub. Hub code BLD. Base files would be BLD-*.csv. ----------------
-    STORE: collection "answers", one doc per question id. Named reader: Claude, when Lisa
+    STORE: collection "answers", one doc per question id. Named reader: Claude, when the owner
 @@ -327,6 +334,9 @@
  var STAGES=[
   ['map','Map','Where this build is'],

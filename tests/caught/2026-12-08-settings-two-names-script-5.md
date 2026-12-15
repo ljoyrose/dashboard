@@ -1,0 +1,1 @@
+| 8 Dec 2026 | A rename inside the trusted hour could make saves search Drive again or warn the file moved | node test in cdhub-write/tests/settings-two-names.test.js: the owner renames the file between two saves inside the trusted hour: same file, no folder search, no warning @regression |

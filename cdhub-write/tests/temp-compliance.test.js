@@ -106,7 +106,7 @@ test('the script judges exactly as the staff page (temp-judge.js) on every combi
   assert.ok(n > 2000);
 });
 
-test('the rooms\' dogs are counted once and kept 5 minutes; a room move clears them', () => {
+test('the rooms\' dogs are counted once and kept; a room move clears them', () => {
   const env = envT({ props: { MODE_occupancy: 'direct', TABLE_ON_occupancy: 'true' } });
   add(env, { area_id: 'area-t2', min_c: '11', max_c: '14' });
   const young = () => Object.keys(env.cache).filter((k) => k.indexOf('tempyoung:') === 0);

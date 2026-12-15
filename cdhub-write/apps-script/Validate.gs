@@ -9,7 +9,7 @@ function err_(code, message, extra) {
   return e;
 }
 
-var TEMP_RE_ = /^-?\d{1,2}(\.\d)?$/;   // 1 decimal place (Lisa, 7 Nov 2026)
+var TEMP_RE_ = /^-?\d{1,2}(\.\d)?$/;   // 1 decimal place (the owner, 7 Nov 2026)
 var ID_RE_ = /^[A-Za-z0-9][A-Za-z0-9_.\-]{0,80}$/;
 var DATE_RE_ = /^\d{4}-\d{2}-\d{2}$/;
 var ISO_DT_RE_ = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+\-]\d{2}:\d{2})$/;

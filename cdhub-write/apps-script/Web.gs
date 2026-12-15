@@ -97,12 +97,14 @@ function doPost(e) {
     try {
       READ_ONCE_ = {};   // lists the save only reads are opened once (Store.gs READ ONCE PER SAVE)
       PROP_MEMO_ = {};   // script properties asked once in this save (Auth.gs SCRIPT PROPERTIES READ ONCE PER SAVE)
+      var tOpen = Date.now();
       store_cacheStart_();   // the cache keys every save needs, in one trip (Store.gs ONE CACHE TRIP, NOT THIRTY)
+      timing_('save_open', Date.now() - tOpen);   // 1.5.67: the time outside before_lock, lock_wait and work, timed
       var saved = sinkHandle_(req);
       if (saved && typeof saved === 'object') { saved.timing = SAVE_TIMING_; if (AUTH_VIA_CODE_) saved.saved_via = 'code'; }
       visRepairOnce_();   // after a save that worked: the one-off permissions-file repair (Admin.gs); one property read once it has run; never throws
       return jsonOut_({ ok: true, result: saved });
-    } finally { READ_ONCE_ = null; PROP_MEMO_ = null; store_cacheEnd_(); lastTiming_(tSave); }
+    } finally { READ_ONCE_ = null; PROP_MEMO_ = null; TEMP_YOUNG_GEN_ = null; TEMP_YOUNG_FRESH_ = null; TEMP_YOUNG_SEEN_ = null; var tClose = Date.now(); store_cacheEnd_(); timing_('save_close', Date.now() - tClose); lastTiming_(tSave); }
   } catch (ex) {
     var errOut = errorBody_(ex);
     lastRefusal_(req, errOut);
@@ -119,14 +121,20 @@ function doPost(e) {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.page === 'approve') return approvePage_();
+  if (p.probe === 'change_search') return jsonOut_(probeChangeSearch_());   // TEST copy only: refused on live (Store.gs CHANGE SEARCH PROBE)
+  if (p.probe === 'add_fields') return jsonOut_(probeAddFields_(p.key));   // TEST copy only: refused on live (Switches.gs ADD NEW FIELDS DRILL)
   if (p.status === '1') {
     var body = statusBody_();
     body.sideEffectFree = true;
     body.switches = switchesStatus_();
     body.lastSaveTimings = lastTimings_();   // numbers only: how long the last saves' steps took (no data, no names)
     body.lastReadTimings = lastTimings_('save:read_timings');
+    body.slowestSave = slowestSave_();   // 1.5.74: the slowest save of the last 6 hours, numbers only
+    body.lockHeld = lockHeld_();   // 1.5.75: a run that held the lock and was never let go of it (killed), numbers only
     try { body.lastWarm = JSON.parse(CacheService.getScriptCache().get('save:warm') || 'null'); } catch (e) { body.lastWarm = null; }   // the save warm-up's last run (Admin.gs 9): counts and ms only   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
+    try { body.lastTrustRenew = JSON.parse(CacheService.getScriptCache().get('save:trustrenew') || 'null'); } catch (e) { body.lastTrustRenew = null; }   // the hourly file check's last run (Admin.gs 10): numbers and a skip code only
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
+    body.visibilityGaps = visGapsStatus_();   // staff-needed check_log columns no field_visibility row shows (names only; null = not known yet)
     body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
   }
@@ -145,10 +153,25 @@ function lastTiming_(t0) {
     if (!SAVE_TIMING_ || !SAVE_TIMING_.table) return;
     // 1 Dec 2026: ten reads in a row pushed every save out of the one list, so saves and reads keep a list each
     var key = READ_ONLY_TIMED_.indexOf(SAVE_TIMING_.table) >= 0 ? 'save:read_timings' : 'save:timings';
-    var c = CacheService.getScriptCache(), list = JSON.parse(c.get(key) || '[]');
+    var c = CacheService.getScriptCache();
     var t = {}; for (var k in SAVE_TIMING_) if (Object.prototype.hasOwnProperty.call(SAVE_TIMING_, k)) t[k] = SAVE_TIMING_[k];
     t.total = Date.now() - t0; t.at = Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19);
-    list.unshift(t); c.put(key, JSON.stringify(list.slice(0, 10)), 21600);
+    if (key !== 'save:timings') {
+      var rl = JSON.parse(c.get(key) || '[]'); rl.unshift(t); c.put(key, JSON.stringify(rl.slice(0, 10)), 21600);
+      return;
+    }
+    // SLOWEST SAVE IN 6 HOURS (1.5.74, overseer; 11 Dec: the round's cold first save had dropped out of the last ten
+    // before anyone read it). Beside the last ten, the slowest save of the last 6 hours is kept: the same timing keys
+    // and numbers as a list entry, nothing else. It rides the same cache trip as the list (one getAll, one putAll in
+    // place of one get and one put), so a save makes no extra trip.
+    var got = c.getAll([key, SLOWEST_KEY_]) || {}, list = JSON.parse(got[key] || '[]');
+    var nowMs = Date.now(), entry = {};
+    for (var k2 in t) if (Object.prototype.hasOwnProperty.call(t, k2)) entry[k2] = t[k2];
+    entry.ms_at = nowMs;
+    var slow = slowestAdd_(slowestKept_(got[SLOWEST_KEY_], nowMs), entry);
+    list.unshift(t);
+    var o = {}; o[key] = JSON.stringify(list.slice(0, 10)); o[SLOWEST_KEY_] = JSON.stringify(slow);
+    c.putAll(o, 21600);
   } catch (e) { /* timings are only a help */ }
 }
 /** 3 Dec 2026 (LIVECHECK: an owner correction held the lock for minutes and, never finishing, logged nothing): a
@@ -161,6 +184,35 @@ function sinkLockedNote_(spec, req, lockWaitMs) {
       at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19) });
     c.put('save:timings', JSON.stringify(list.slice(0, 10)), 21600);
   } catch (e) { /* timings are only a help */ }
+}
+var SLOWEST_KEY_ = 'save:slowest', SLOWEST_KEEP_MS_ = 6 * 3600000, SLOWEST_MAX_ = 4;
+/* SLOWEST, THEN THE SLOWEST SINCE (1.5.76, overseer; LIVECHECK 14 Dec 00:10Z: the kept 9.3 s save passed 6 hours with no
+ * save since, so ?status=1 showed no slowest save although two saves of 3.1 and 3.5 s were inside the 6 hours). The value
+ * holds a short list, oldest first, each entry slower than every one after it: the slowest save, then the slowest since
+ * that one, and so on (at most SLOWEST_MAX_). A new save drops every kept entry it is at least as slow as, then goes last;
+ * an entry past 6 hours drops off the front. So the first entry is always the slowest save of the last 6 hours. It is
+ * written in the same putAll as the last ten (no extra trip); the 1.5.74 single entry is read as a list of one. */
+function slowestKept_(raw, nowMs) {
+  var a = null;
+  try { a = JSON.parse(raw || 'null'); } catch (e) { a = null; }
+  if (a && !Array.isArray(a)) a = a.ms_at ? [a] : [];
+  return (a || []).filter(function (x) { return x && x.ms_at && nowMs - x.ms_at <= SLOWEST_KEEP_MS_; });
+}
+function slowestAdd_(kept, entry) {
+  var a = kept.filter(function (x) { return (x.total || 0) > (entry.total || 0); });
+  a.push(entry);
+  while (a.length > SLOWEST_MAX_) a.splice(1, 1);   // the slowest stays first; the newest stays last
+  return a;
+}
+/** The slowest save of the last 6 hours (?status=1 slowestSave), or null. Numbers and the table key only. */
+function slowestSave_() {
+  try {
+    var nowMs = Date.now(), s = slowestKept_(CacheService.getScriptCache().get(SLOWEST_KEY_), nowMs)[0];
+    if (!s) return null;
+    var out = {}; for (var k in s) if (Object.prototype.hasOwnProperty.call(s, k) && k !== 'ms_at') out[k] = s[k];
+    out.age_min = Math.round((nowMs - s.ms_at) / 60000);
+    return out;
+  } catch (e) { return null; }
 }
 function lastTimings_(key) {
   try { return JSON.parse(CacheService.getScriptCache().get(key || 'save:timings') || '[]'); } catch (e) { return []; }
@@ -187,6 +239,19 @@ function refusalEntry_(req, out, at) {
   };
   if (out.fields && typeof out.fields === 'object') x.fix = Object.keys(out.fields).map(function (k) { return keep(k, 40) + ': ' + keep(out.fields[k], 120); });
   if (out.duplicate_of) x.duplicate_of = keep(out.duplicate_of, 60);
+  // 1.5.80 (overseer; 14 Dec 16:00Z: one session refused 4 times "more than 7 days ago" and nothing showed whether the
+  // date was wrong or an old item was resent): the entry's own day (date only), how many dogs or items it carried, and,
+  // in the two list functions below, whether this request was refused before (resend). Numbers and a date only.
+  var day = String(f.happened_at || f.period_start || '').slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) x.happened_on = day;
+  var ids = f.dog_ids != null ? f.dog_ids : (f.subject_ids != null ? f.subject_ids : null);
+  if (ids != null) x.n_items = Array.isArray(ids) ? ids.length : String(ids).split(',').filter(function (v) { return String(v).trim(); }).length;
+  return x;
+}
+/** 1.5.80: marks an entry whose request was refused before (already in the list, or earlier in this batch): resend 1. */
+function refusalResend_(x, list) {
+  if (!x || !x.request_id) return x;
+  if ((list || []).some(function (y) { return y && y.request_id === x.request_id; })) x.resend = 1;
   return x;
 }
 function refusalNow_() { return Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(0, 19); }
@@ -195,6 +260,7 @@ function lastRefusal_(req, out) {
     if (!out || out.ok !== false) return;
     var x = refusalEntry_(req, out, refusalNow_());
     var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:refusals') || '[]');
+    refusalResend_(x, list);
     list.unshift(x); c.put('save:refusals', JSON.stringify(list.slice(0, 20)), 86400);
   } catch (e) { /* only a help */ }
 }
@@ -208,6 +274,7 @@ function lastRefusalsMany_(pairs) {
     pairs.forEach(function (p) { var x = refusalEntry_(p.req, p.out, at); if (x) add.unshift(x); });
     if (!add.length) return;
     var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:refusals') || '[]');
+    add.slice().reverse().forEach(function (x, i, inOrder) { refusalResend_(x, list.concat(inOrder.slice(0, i))); });
     c.put('save:refusals', JSON.stringify(add.concat(list).slice(0, 20)), 86400);
   } catch (e) { /* only a help */ }
 }

@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Owner page jobs: photos picked before Done were lost on a refresh | "Job evidence: photos picked before Done are kept on the phone: after a reload they are back on the job and go with the Done; a removed one stays removed @regression" (tests/mocked/cdhub-job-evidence-photos.spec.js) |

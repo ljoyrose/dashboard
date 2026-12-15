@@ -1,0 +1,1 @@
+| 9 Dec 2026 | A room reading already in the records showed red with no tick, so it looked unsaved | "a reading already in the records says so in the saved style and ticks the item, never red" (tests/mocked/staff-temperature.spec.js) |

@@ -232,7 +232,7 @@ var VisitView = (function () {
       + '<label>Records back (years)<input type="number" name="data_years" min="0" step="1" value="' + v.esc(t.data_years || '') + '"></label>'
       + '<label>Role<select name="role_code"><option value="">–</option>' + roles.map(function (r) { return '<option' + (r.code === t.role_code ? ' selected' : '') + '>' + v.esc(r.code) + '</option>'; }).join('') + '</select></label></div>'
       + pick(v, 'grant_basis', 'Basis', t.grant_basis || 'voluntary') + grant(v, t, 't_')
-      + '<label>Source or reason<input type="text" name="source" autocomplete="off" value="' + v.esc(t.source || '') + '"></label>'
+      + '<label>Source or reason<input type="text" name="source" autocomplete="off" value="' + v.esc(BLDDisplay.tag(t.source)) + '"></label>'
       + '<div class="vis-ticks"><label><input type="checkbox" name="active" value="yes"' + (t.to_date ? '' : ' checked') + '> In use</label></div>'
       + '<p><button type="submit" class="btn"' + (S.busy ? ' disabled' : '') + '>Save type</button> <button type="button" class="cb" data-vis-edit="">Back</button></p>'
       + '<p class="mut">A change is a new row from today; earlier visits keep what they were given.</p></form>';
@@ -291,7 +291,7 @@ var VisitView = (function () {
       + '<label>Pass on (layers, 0 = no)<input type="number" name="depth_left" min="0" step="1" value="' + v.esc(d.depth_left || '0') + '"></label>'
       + '<label>Last day DD/MM/YY (blank = until ended)<input type="text" name="td" inputmode="numeric" placeholder="DD/MM/YY" value="' + v.esc(d.td || '') + '"></label></div>'
       + '<div class="vis-ticks">' + tick('end_others', 'yes', d.end_others === 'yes', 'May end visits others gave') + tick('extend_others', 'yes', d.extend_others === 'yes', 'May extend visits others gave') + '</div>'
-      + '<label>Reason<input type="text" name="source" autocomplete="off" value="' + v.esc(d.source || '') + '"></label>'
+      + '<label>Reason<input type="text" name="source" autocomplete="off" value="' + v.esc(BLDDisplay.tag(d.source)) + '"></label>'
       + '<p><button type="submit" class="btn">Save</button> <button type="button" class="cb" data-vis-dnew="">Back</button></p></form>';
   }
   async function saveDeleg(v, form) {

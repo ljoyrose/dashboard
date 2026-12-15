@@ -25,7 +25,7 @@ test.describe('CD Hub: every small control answers a tap', () => {
     await i.click();
     const note = page.locator('#fp-dogs .infonote');
     await expect(note).toBeVisible();
-    await expect(note).toHaveText('Tap a status to filter, tap All to clear. Collected and deceased are hidden until you tap them.');
+    await expect(note).toHaveText('Select a status to filter, All to clear. Collected and deceased are hidden until you select them.');
     await expect(i).toHaveAttribute('aria-expanded', 'true');
     await i.click();
     await expect(note).toHaveCount(0);

@@ -20,13 +20,33 @@ function drillProps_() {
 // next save asks again, so an owner's switch flip applies to the next save exactly as before. Every other property
 // (the code register, the salt, the moves date, repair flags) is read-modify-written by saves and other runs, so it is
 // always asked afresh: a kept copy could write back an old register and undo another run's change (overseer, 4 Dec).
+// SWITCHES IN ONE CALL (8 Dec 2026, overseer; live 1.5.44: in_allowed 255-622 ms, median 442, on every save: the list of
+// files a save may write asks six feature switches, each its first ask of the save, one call apiece, about 70 ms). The
+// first switch a save asks now fetches every setting in ONE call and keeps only the switches (TABLE_ON_*, MODE_*,
+// TENANT_ID); every other value from that call (the salt, the code register, folder ids) is dropped at once and never
+// kept, logged or returned. A switch with no setting reads '' as before. Same freshness: the next save asks again, and a
+// switch changed during a save by this script (setProp_) is kept as changed. If the one call fails, each switch is asked
+// on its own, as before.
 var PROP_MEMO_ = null;
 var PROP_MEMO_KEYS_ = /^(TABLE_ON_|MODE_)[A-Za-z0-9_]+$|^TENANT_ID$/;
+var PROP_MEMO_ALL_ = ' all';   // marks a memo filled from the one call (a key no setting can have: it starts with a space)
+function propMemoFill_() {
+  var all = null;
+  try { all = PropertiesService.getScriptProperties().getProperties(); } catch (e) { all = null; }
+  if (!all) { PROP_MEMO_[PROP_MEMO_ALL_] = 'failed'; return; }
+  Object.keys(all).forEach(function (k) {
+    if (PROP_MEMO_KEYS_.test(k) && !Object.prototype.hasOwnProperty.call(PROP_MEMO_, k)) PROP_MEMO_[k] = all[k] === null || all[k] === undefined ? '' : String(all[k]);
+  });
+  all = null;
+  PROP_MEMO_[PROP_MEMO_ALL_] = 'ok';
+}
 function prop_(name) {
   var d = drillProps_();
   if (d && Object.prototype.hasOwnProperty.call(d, name)) return String(d[name]);
   var keep = !!PROP_MEMO_ && PROP_MEMO_KEYS_.test(name);
+  if (keep && !Object.prototype.hasOwnProperty.call(PROP_MEMO_, PROP_MEMO_ALL_)) propMemoFill_();
   if (keep && Object.prototype.hasOwnProperty.call(PROP_MEMO_, name)) return PROP_MEMO_[name];
+  if (keep && PROP_MEMO_[PROP_MEMO_ALL_] === 'ok') { PROP_MEMO_[name] = ''; return ''; }   // filled: no such setting
   var v = PropertiesService.getScriptProperties().getProperty(name);
   var out = v === null || v === undefined ? '' : String(v);
   if (keep) PROP_MEMO_[name] = out;

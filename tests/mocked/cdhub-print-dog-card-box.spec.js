@@ -176,7 +176,8 @@ test('every print QR uses the staff rule or the staff page @regression @live', a
     expect(text.indexOf(staff + '#'), text).toBe(0);
     expect(text).not.toContain('/print/');
     expect(text).not.toContain('pages.dev');
-    expect(text.indexOf(host), text).not.toBe(0);
+    // a QR must not point at the print page's own host, unless that host is the staff page's host too (live: both on github.io)
+    if (host !== new URL(staff).origin) expect(text.indexOf(host), text).not.toBe(0);
   }
   const marks = qr.map((t) => new URL(t).hash.split(/[=/]/)[0]);
   expect(marks).toContain('#s');
@@ -204,4 +205,32 @@ test('a photo that does not load is counted on screen @regression', async ({ pag
   await page.getByRole('button', { name: 'Dog cards', exact: true }).click();
   await expect(page.locator('.msg')).toContainText('1 photo did not load');
   await expect(page.locator('.sheet')).not.toContainText('did not load');
+});
+
+// Owner 8 Dec 2026 (house spacing, print phase): the print page's own controls and its on-screen preview use the house gap
+// and pad (tokens.css). Paper is untouched: in print every sheet is a block with no margin, so the screen gap never
+// reaches the A4 (the card sizes and the 4mm card margins above stay as they are).
+test('print page: controls and preview on the house gap and pad; in print each sheet is a block with no margin, cards as before @regression @live', async ({ page }) => {
+  await open(page);
+  await page.goto('cdhub/staff/print/');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('button', { name: 'Dog cards', exact: true }).click();
+  await expect(page.locator('article.dcard').first()).toBeVisible();
+  const scr = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement), px = (v) => parseFloat(v);
+    const s = (sel) => document.querySelector(sel) && getComputedStyle(document.querySelector(sel));
+    return { gap: px(root.getPropertyValue('--house-gap')), pad: px(root.getPropertyValue('--house-pad')),
+      sheetGap: px(s('.sheet').rowGap), sheetTop: px(s('.sheet').marginTop), opts: px(s('.opts').marginTop),
+      pick: s('.pick') && [px(s('.pick').paddingTop), px(s('.pick').marginBottom)] };
+  });
+  expect([scr.sheetGap, scr.sheetTop, scr.opts]).toEqual([scr.gap, scr.gap, scr.gap]);
+  if (scr.pick) expect(scr.pick).toEqual([scr.pad, scr.gap]);
+  for (const label of LAYOUTS) {
+    await page.emulateMedia({ media: 'screen' });
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await page.getByRole('button', { name: 'Dog cards', exact: true }).click();
+    await page.emulateMedia({ media: 'print' });
+    const p = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.sheet')); return [s.display, s.marginTop]; });
+    expect(p, label).toEqual(['block', '0px']);
+  }
 });

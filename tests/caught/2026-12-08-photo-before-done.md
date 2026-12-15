@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Staff Jobs: a photo picked before Done was lost on a refresh | "Staff jobs: a photo picked before Done is kept on the phone: after a reload it is back on its card and goes with the Done @regression" (tests/mocked/staff-job-evidence.spec.js) |

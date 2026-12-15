@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Staff Jobs, Earlier: a list save sent whole-site rows as plain adds, so a per-dog whole-site row lost its own dog | "Earlier, several days: Done all for a per-dog whole-site job sends each row as add_site in the list, each with its own dog in dog_ids @regression" (tests/mocked/staff-jobs.spec.js) |

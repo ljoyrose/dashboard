@@ -15,10 +15,10 @@ test('grouped is the default: every day groups with a 14-day strip, repeating gr
   await expect(j.getByRole('button', { name: 'One by one' })).toHaveAttribute('aria-pressed', 'false');
   const daily = j.locator('details.dj-grp[data-dj-grp="Daily checks"]');
   await expect(daily).toHaveAttribute('open', '');
-  await expect(daily.locator('summary')).toContainText('3 jobs');
-  await expect(daily.locator('summary')).toContainText('1 not yet today');
+  await expect(daily.locator(':scope > summary')).toContainText('3 jobs');
+  await expect(daily.locator(':scope > summary')).toContainText('not yet today: Exercise and play');
   const present = daily.locator('[data-dj-daily="roundpresence"]');
-  await expect(present).toContainText('✓ today · 28/29 · 1 not here · 1 missed');
+  await expect(present).toContainText('done today · 28 of 29 days · 1 not here');
   await expect(present.locator('.dj-d')).toHaveCount(14);
   await expect(present.locator('.dj-d.missed')).toHaveCount(1);
   await expect(present.locator('.dj-d.away')).toHaveCount(1);
@@ -28,9 +28,9 @@ test('grouped is the default: every day groups with a 14-day strip, repeating gr
   await expect(health.locator('[data-dj-concern]')).toHaveText('Concern ' + words(day(-1)) + ': sore paw.' + (day(-90).slice(0, 4) === TODAY.slice(0, 4) ? ' 2 this year.' : ''));
   await expect(daily.locator('[data-dj-daily="exerciseall"]')).toContainText('not yet today');
   const groom = j.locator('details.dj-grp[data-dj-grp="Grooming"]');
-  await expect(groom.locator('summary')).toContainText('5 jobs');
-  await expect(groom.locator('summary [data-dj-pill="late"]')).toHaveText('1 late');
-  await expect(groom.locator('summary [data-dj-pill="due"]')).toHaveText('1 due');
+  await expect(groom.locator(':scope > summary')).toContainText('5 jobs');
+  await expect(groom.locator(':scope > summary [data-dj-pill="late"]')).toHaveText('1 late');
+  await expect(groom.locator(':scope > summary [data-dj-pill="due"]')).toHaveText('1 due');
   await expect(groom).toHaveAttribute('open', '');   // late or due: open by itself
   await expect(groom.locator('[data-ddue="brush_bath_clip"] [data-ddue-state="late"]')).toHaveText('Late by 12 days');
   await expect(groom.locator('[data-ddue="ear_strip"] [data-ddue-state="today"]')).toHaveText('Due today');
@@ -40,7 +40,7 @@ test('grouped is the default: every day groups with a 14-day strip, repeating gr
   const health2 = j.locator('details.dj-grp[data-dj-grp="Health"]');
   await expect(health2.locator('[data-ddue="weight_condition"]').getByRole('button', { name: 'Add kg: Weight and condition' })).toBeVisible();
   const para = j.locator('details.dj-grp[data-dj-grp="Parasites and medicine"]');
-  await expect(para.locator('summary [data-dj-pill="ok"]')).toHaveText('up to date');
+  await expect(para.locator(':scope > summary [data-dj-pill="ok"]')).toHaveText('up to date');
   await expect(para).not.toHaveAttribute('open', '');   // nothing late or due: folded
   const rec = j.locator('details.dj-grp[data-dj-grp="Records and ID"]');
   await expect(rec).not.toHaveAttribute('open', '');
@@ -52,7 +52,7 @@ test('grouped is the default: every day groups with a 14-day strip, repeating gr
 test('an as-needed job never says not yet today; medicine has no Done on the card (its own form) @regression @live', async ({ page, guard }) => {
   const c = await openCard(page, HUBS, guard);
   const para = c.locator('details.dj-grp[data-dj-grp="Parasites and medicine"]');
-  await para.locator('summary').click();
+  await para.locator(':scope > summary').click();
   await expect(para.locator('[data-ddue="parasites"]')).toContainText('as needed · last ' + words(day(-18)));
   await expect(para.locator('[data-ddue="parasites"]')).not.toContainText('not yet');
   await expect(para.locator('[data-djob="medicine"]')).toContainText('as needed · none recorded');

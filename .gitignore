@@ -30,6 +30,8 @@ playwright-report/
 !cdhub/sop-index.json
 # Public file-type and file-format labels for the SOP page. Codes and labels only.
 !cdhub/asset-types.json
+# The save script's own table rules for Import and export (generated from Specs.gs). Rules only: no rows, no names.
+!cdhub/import-specs.json
 
 # Cloudflare Pages build output (tools/build-site)
 _site/
@@ -37,3 +39,6 @@ _site/
 # PR autopilot standing approval (Lisa-owned, no data)
 !merge-policy.json
 __pycache__/
+
+# The hub dog-words baseline (on-screen text strings only: no names, no personal data)
+!tests/hub-words/known.json

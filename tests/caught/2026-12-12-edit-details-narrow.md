@@ -1,0 +1,1 @@
+| 12 Dec 2026 | On a narrow screen the dog card's Amend > Edit details put all 7 fields in one row: labels ran into each other and each box was about 50px wide, so values were cut off | "Edit details at 375px: one field per line, every input at least 200px wide and 44px tall, no labels overlapping" (tests/mocked/owner-dedit-form.spec.js) |

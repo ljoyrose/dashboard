@@ -1,6 +1,7 @@
 // The dog card's jobs, grouped (the owner approved the design 2 Dec 2026): one invented dog with daily jobs (a miss, a not
 // here day, a concern), repeating jobs late, due today and up to date, and as-needed jobs. Invented dogs and rows only.
 const { SINK, csv, put } = require('./dog-photo-world');
+const { partsFor } = require('./lazy');
 
 const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
 const TODAY = london(new Date());
@@ -12,6 +13,7 @@ function world(w, opts) {
   const o = opts || {};
   put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-g1,t,Dog A,Female,2020-01-01,Breeding Female,entire', 'sub-g2,t,Dog B,Male,2020-01-01,Stud,entire']));
   put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-g1,Active', 's2,t,sub-g2,Active']));
+  if (!o.noRoom) put(w, 'BLD-occupancy.csv', csv('id,tenant_id,subject_id,area_id,off_site_kind,moved_in,moved_out,classification,classification_note', ['oc1,t,sub-g1,area-dj1,,2020-01-01,,,', 'oc2,t,sub-g2,area-dj1,,2020-01-01,,,'].concat(o.occ || [])));   // in a room, so on the round (15 Dec 2026)
   put(w, 'BLD-check_type.csv', csv(TYPE_H, [
     'ct-p,t,round.presence,Present,dog,2020-01-01,true,,Daily checks,,,,,',
     'ct-h,t,health_check_all,Health check,dog,2020-01-01,true,1,Daily checks,,,,,',
@@ -27,7 +29,7 @@ function world(w, opts) {
     'ct-med,t,medicine,Medicine given,dog,2020-01-01,true,,Parasites and medicine,,true,Medicine,true,dose',
     'ct-chip,t,microchip_check,Microchip checked,dog,2020-01-01,true,365,Records and ID,,,,,',
     'ct-seas,t,season,In season,dog,2020-01-01,true,,,,,,,'
-  ]));
+  ].concat(o.types || [])));
   const rows = [];
   for (let i = 0; i < 400; i++) {
     const d = day(-i);
@@ -51,6 +53,7 @@ async function openCard(page, HUBS, guard, id, opts) {
   world(guard.world, opts);
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  await partsFor(page, 'dogs');   // the Dogs page's on-demand parts (job calendar, Breed Better, Enquiries) before the card
   await page.evaluate((d) => go('dogs/' + d), id || 'sub-g1');
   const c = page.locator('#rows article.dc[data-dog="' + (id || 'sub-g1') + '"]');
   return c;

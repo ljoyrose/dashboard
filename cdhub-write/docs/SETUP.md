@@ -14,6 +14,8 @@ Nothing else, ever. The staff roster is only a proposal in the code and is refus
 
 **Please do not edit those files by hand in Drive.** A hand edit can collide with a save, and it leaves no record. If an entry is wrong: **staff tell you** (they cannot see past entries, so they cannot correct them); you fix it yourself from your approvals page (section G).
 
+If a file is edited by hand anyway (for example a settings list), saves can take up to about 3 minutes to use the change, because Drive reports a file's change time at most every 3 minutes. Settings lists can take up to 10 minutes.
+
 **Time:** about 50 minutes the first time. Do the practice run (step 8) before the real folder.
 
 Words used here:
@@ -127,6 +129,13 @@ The first save after a quiet spell is slow (about 7 s of it is reading the room,
 
 - **Turn on:** run `adminInstallSaveWarmup` once (after publishing).
 - **Turn off:** run `adminRemoveSaveWarmup`.
+
+### Hourly file check (optional)
+
+A file the script has checked is trusted for 65 minutes, but the warm-up runs every 4 hours, so the first save after a quiet hour asks Drive for every file again (about 3 s). The hourly check asks Drive where the files are once an hour and renews that trust. It reads no list and writes no record. It skips when the warm-up ran under 55 minutes ago. `?status=1` shows its last run under `lastTrustRenew` (`at`, `ms`, `listed`, `renewed`, `fallback`, `missing`, `failed`, `skipped`). Since 1.5.60 it asks Drive once for all the files (one listing); a file not where it was (renamed, replaced, binned, two with one name) is checked on its own, as before.
+
+- **Turn on or off:** the owner page, Features on/off, the row "Quick first save after a quiet spell (hourly check)".
+- **If the owner page cannot be used:** run `adminInstallTrustRenew` once to turn it on, or `adminRemoveTrustRenew` to turn it off. Neither touches the warm-up's or the backup's schedule.
 
 ## I. Switch off or undo
 

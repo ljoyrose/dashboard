@@ -10,10 +10,7 @@
  * and when the link ends. This page only shows what comes back. It never asks for scores; the script refuses
  * score lists to inspector codes anyway. Dates read like 2 Mar 2026.
  *
- * Layout (the owner's inspector design, 13 Nov 2026): dogs A to Z; each with sex, date of birth and the chip's last 4 (the
- * script sends only those 4); then the must-pass checks, each with its grade or result, date and an Open fold holding the
- * full shared record; Fit to Breed with when it is next due; litters as "x of <limit>" with the last date and how many in the
- * last 12 months. The limit is the breeder's own rule row, sent by the script when shared; never a number in this page.
+ * The litter limit is the breeder's own rule row, sent by the script when shared; never a number in this page.
  * Pass / Unverified / Fail show on the must-pass checks only when the script sends a must-pass summary for the link AND the
  * link's viewer level shows them (BLDViewerLevels). Never points, the target, Below target, ranking, notes or programme answers.
  */
@@ -28,11 +25,10 @@
     { key: 'microchip', title: 'Microchip', dog: 'subject_id', date: '' },
     { key: 'subject_status', title: 'Status', dog: 'subject_id', date: 'from_date' },
     { key: 'health_screen', title: 'Health tests', dog: 'subject_id', date: 'tested_on' },
-    { key: 'fit_to_breed', title: 'Fit to Breed', dog: 'subject_id', date: 'assessed_on|done_on' },   // done_on: a job record (15 Nov 2026)
+    { key: 'fit_to_breed', title: 'Fit to Breed', dog: 'subject_id', date: 'assessed_on|done_on' },   // done_on: a job record
     { key: 'litter', title: 'Litters', dog: 'dam_subject_id', date: 'dob' }
   ];
-  /* 18 Nov 2026: records for a room or the whole site, shown after the dogs, grouped by day, newest first.
-     The script sends them newest first and adds readable names (room, job, dog). */
+  /* records for a room or the whole site, after the dogs, by day, newest first */
   var SITE = [
     { key: 'area_reading', title: 'Temperatures', date: 'taken_at|period_start' },
     { key: 'check_log', title: 'Jobs: health checks, bowls, cleaning', date: 'happened_at|taken_at' }
@@ -71,7 +67,7 @@
         days[at[d]].rows.push(fields.map(function (c) {
           var v = r[c];
           if (isDateCol(c) && /_at$/.test(c)) return { label: words(c), value: time(v) || day(v) };   // the day is the heading
-          // 30 Nov 2026: a kept photo the breeder approved for inspectors; the value is the reading it belongs to
+          // a kept photo the breeder approved for inspectors; the value is the reading it belongs to
           if (c === 'photo') return { label: 'Photo', value: '', photo: /^[A-Za-z0-9_\-]{3,64}$/.test(txt(v)) ? txt(v) : '' };
           return { label: words(c), value: show(c, v) };
         }));
@@ -154,7 +150,7 @@
       var ws = checks.map(function (c) { return c.word; }).filter(Boolean);
       var word = ws.length && ws.length === checks.length ? ws.reduce(function (w, x) { return RANK[x] < RANK[w] ? x : w; }, 'pass') : (ws.indexOf('fail') >= 0 ? 'fail' : '');
       return {
-        name: d.name || 'Dog', facts: facts, word: word, checks: checks, litters: litters,
+        name: d.name || cap(w('n', 'dog')), facts: facts, word: word, checks: checks, litters: litters,
         lists: LISTS.filter(function (L) { return L.key === 'subject_status' && res[L.key] && res[L.key].rows; }).map(function (L) {
           var rows = res[L.key].rows.filter(function (r) { return r[L.dog] === d.id; }).sort(function (a, b) { return String(dateOf(b, L.date)).localeCompare(String(dateOf(a, L.date))); });
           return { title: L.title, rows: rows.map(function (r) { return cells(res[L.key].fields, r); }) };
@@ -162,11 +158,16 @@
       };
     });
   }
+  /* species words; today's text without */
+  var sv = null;
+  function w(k, d) { return sv && sv.w ? sv.w(k, d) : d; }
+  function cap(t) { t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function none() { return 'No ' + String(w('p', w('n', 'dog') + 's')).toLowerCase() + ' have been shared on this link.'; }
   function cells(fields, r) { return clean(fields).map(function (c) { return { label: words(c), value: show(c, r[c]) }; }); }
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
-  /* the save app's own words for the codes an inspector can meet (PR 442) */
+  /* the save app's own words for the codes an inspector can meet */
   var SAY = {
     BAD_CODE: 'This link has ended. Ask the breeder for a new one if you still need it.',
     READ_NOT_CONFIGURED: 'These records are not set up for sharing yet. Ask the breeder.',
@@ -188,7 +189,7 @@
     if (ends) screen.appendChild(el('p', 'ins-ends', 'Read only. This link ends ' + day(ends) + '.'));
     var dogs = build(res, null, shows);
     if (notShared && notShared.length) screen.appendChild(el('p', 'ins-ends ins-not', 'Not shared on this link: ' + notShared.join(', ') + '.'));
-    if (!dogs.length) screen.appendChild(el('p', 'sub', 'No dogs have been shared on this link.'));
+    if (!dogs.length) screen.appendChild(el('p', 'sub', none()));
     dogs.forEach(function (d) {
       var card = el('section', 'ins-dog' + (d.word ? ' ins-l-' + d.word : ''));
       var head = el('div', 'ins-head');
@@ -218,8 +219,9 @@
       if (d.litters) {
         var li = el('div', 'ins-check');
         var lt = el('div', 'ins-top');
-        lt.appendChild(el('span', 'ins-lab', 'Litters'));
-        lt.appendChild(el('span', 'ins-n', d.litters.limit !== null ? d.litters.n + ' of ' + d.litters.limit : d.litters.n + (d.litters.n === 1 ? ' litter' : ' litters')));
+        var g = w('g', 'litter');
+        lt.appendChild(el('span', 'ins-lab', title('litter')));
+        lt.appendChild(el('span', 'ins-n', d.litters.limit !== null ? d.litters.n + ' of ' + d.litters.limit : d.litters.n + ' ' + g + (d.litters.n === 1 ? '' : 's')));
         li.appendChild(lt);
         li.appendChild(el('div', 'ins-sub', [d.litters.last ? 'Last ' + d.litters.last : '', d.litters.recent + ' in last 12 months'].filter(Boolean).join(' · ')));
         card.appendChild(li);
@@ -265,7 +267,7 @@
     /* clear the link from the address bar and history at once */
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
     if (!link) { message(screen, 'This link is not complete. Ask the breeder to send it again.'); return; }
-    var save = root_BLDSave().create({ scriptUrl: link.script, localStorage: null, sessionStorage: null }), scriptUrl = link.script;
+    var save = sv = root_BLDSave().create({ scriptUrl: link.script, localStorage: null, sessionStorage: null }), scriptUrl = link.script;
     save.setCode(link.code, false);
     link = null;
     message(screen, 'Loading…');
@@ -280,7 +282,7 @@
           if (r.ok) { res[k] = r; if (r.ends) ends = r.ends; return true; }
           if (quiet[k]) return true;   // not sent for this link: the page shows records only
           if (r.code === 'NOT_ALLOWED') {
-            if (k === 'subject') { message(screen, 'No dogs have been shared on this link.'); return false; }
+            if (k === 'subject') { message(screen, none()); return false; }
             notShared.push(title(k)); return true;   // that list was not ticked for this link
           }
           message(screen, SAY[r.code] || 'These records cannot be shown right now.');
@@ -318,7 +320,7 @@
       });
     }, Promise.resolve());
   }
-  function title(k) { var L = LISTS.concat(SITE).filter(function (x) { return x.key === k; })[0]; return L ? L.title : k; }
+  function title(k) { var L = LISTS.concat(SITE).filter(function (x) { return x.key === k; })[0]; return k === 'litter' ? cap(w('g', 'litter')) + 's' : L ? L.title : k; }
   function root_BLDSave() { return (typeof self !== 'undefined' ? self : this).BLDSave; }
   function root_Levels() { return (typeof self !== 'undefined' ? self : this).BLDViewerLevels; }
 

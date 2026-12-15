@@ -1,0 +1,1 @@
+| 7 Dec 2026 | The inspector link page said dog and litter whatever the species shared on the link | "inspector page: with no words it reads exactly as today @regression @live" (tests/mocked/inspect-words.spec.js) |

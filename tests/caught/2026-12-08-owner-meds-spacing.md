@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The dog card Medications boxes padded 6px 8px (not the house 12px), rows inside them sat 3px apart and the due box 4px from the next | "dog card Medications: every inner box pads 12px, rows 4px apart, boxes 8px apart, button rows even, at 412px and 1280px @regression @live" (tests/mocked/owner-meds-spacing.spec.js) |

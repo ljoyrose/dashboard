@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The dog card used off-step spacing (10px header and section padding, 7px, 5px and 3px gaps) instead of the house 12 and 4/6/8 steps | "dog card: header, body and sections pad 12px and every gap is on the house steps, at 412px and 1280px @regression @live" (tests/mocked/owner-dogcard-spacing.spec.js) |

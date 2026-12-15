@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Staff Jobs: one line for all dogs, photos added after Done never joined the session row | "one line for all dogs, Done first, then + Photo: the photos join the session row saved today at once; the card says saved @regression @live" (tests/mocked/staff-jobs.spec.js) |

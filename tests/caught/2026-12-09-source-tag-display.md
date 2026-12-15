@@ -1,0 +1,1 @@
+| 9 Dec 2026 | Source tags the app saved under its old name ("CD Hub, …", "dashboard", "staff phone", the old product name) showed raw on screen; they now show in the current words and the saved row is not rewritten | "old source tags show in the current words on the hub, and the saved row keeps its value" (tests/mocked/cdhub-source-tags.spec.js) |

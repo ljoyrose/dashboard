@@ -50,7 +50,7 @@ test('limit: by the youngest dog when rows have ages; unknown age says "by age";
   assert.equal(limitFor('s', []), null);
 });
 
-test('limit: only rows in force on the day count; the later from_date wins (Lisa 12 Nov: every limit is a dated row)', () => {
+test('limit: only rows in force on the day count; the later from_date wins (owner 12 Nov: every limit is a dated row)', () => {
   const dated = [{ id: 'old', min_temp: '10', max_temp: '20', to_date: '2026-11-11' }, { id: 'new', min_temp: '10', max_temp: '26', from_date: '2026-11-12' },
     { id: 'open', min_temp: '5', max_temp: '30' }];
   assert.equal(limitFor('s', dated, null, '2026-11-11').source, 'old');

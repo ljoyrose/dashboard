@@ -1,0 +1,1 @@
+| 8 Dec 2026 | On the staff Today screen the "Due by dog, room or litter" cards touched while the cards above had a gap, and Earlier under More was indented and narrower | "staff Today at ${width}px: every card list keeps the house gap" (tests/mocked/staff-jobs.spec.js) |

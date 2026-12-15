@@ -1,0 +1,1 @@
+| 8 Dec 2026 | With no settings file, nothing may be created silently | node test in cdhub-write/tests/settings-two-names.test.js: no settings file at all: refused as a missing file, as before, and nothing is created @regression |

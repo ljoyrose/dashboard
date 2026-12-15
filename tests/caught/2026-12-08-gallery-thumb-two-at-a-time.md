@@ -1,0 +1,1 @@
+| 8 Dec 2026 | The gallery picture fallback must not download a dog's whole gallery at once (the owner: nothing may slow the app) | "gallery thumbnails: the picture fallback downloads at most 2 at a time @regression" (tests/mocked/owner-gallery-thumb-fallback.spec.js) |

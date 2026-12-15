@@ -79,3 +79,19 @@ test('sealReply round-trips and a bad key fails before anything is made', async 
   assert.equal(g.calls.length, 0);
   assert.equal(drillFile({ A: 'b' }).name, 'ZZ_Drill');
 });
+
+// CHANGE SEARCH PROBE (7 Dec 2026): the Drive advanced service reaches the TEST copy's manifest only, and only when asked.
+import { withAdvancedDrive } from '../drill.mjs';
+import { repoFiles } from '../publish.mjs';
+const REPO_SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', '..', 'cdhub-write', 'apps-script');
+test('the live publish manifest has no advanced services; the test copy gains Drive only when asked @regression', () => {
+  const live = repoFiles(REPO_SCRIPT).find((f) => f.name === 'appsscript');
+  assert.ok(live, 'the repo manifest is published');
+  assert.ok(!/enabledAdvancedServices/.test(live.source), 'live manifest stays free of advanced services');
+  const off = withAdvancedDrive(repoFiles(REPO_SCRIPT), false).find((f) => f.name === 'appsscript');
+  assert.equal(off.source, live.source);
+  const on = withAdvancedDrive(repoFiles(REPO_SCRIPT), true).find((f) => f.name === 'appsscript');
+  const m = JSON.parse(on.source);
+  assert.deepEqual(m.dependencies.enabledAdvancedServices, [{ userSymbol: 'Drive', serviceId: 'drive', version: 'v3' }]);
+  assert.equal(m.webapp.executeAs, JSON.parse(live.source).webapp.executeAs, 'nothing else changes');
+});

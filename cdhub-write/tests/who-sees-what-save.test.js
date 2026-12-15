@@ -38,10 +38,12 @@ test('an outside viewer row saves once the switch is on, owner only, dated, with
 
 test('rows for staff, the owner or the platform are ALWAYS refused, so staff read rights can never change here @regression', () => {
   const env = world();
+  if (env.ctx.BLD.PRODUCT_SCORES_NAME === undefined) env.ctx.BLD.PRODUCT_SCORES_NAME = 'Breed 7';   // stub until 1.5.48 (Config.gs) is merged in
   for (const aud of ['aud-staff', 'aud-admin', 'aud-platform']) {
     const r = owner(env, row({ audience_id: aud }));
     assert.equal(r.ok, false, aud);
     assert.match(errs(r).audience_id || '', /Only an outside viewer/, aud);
+    assert.match(errs(r).audience_id, /not changed from Breed 7\.$/, 'the product name comes from BLD.PRODUCT_SCORES_NAME');
   }
   assert.ok(errs(owner(env, row({ table_name: 'subject', field_name: 'name' }))).table_name);   // only score_view rows
   assert.equal(rows(env).length, 0);

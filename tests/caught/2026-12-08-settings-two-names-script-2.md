@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Once renamed to BLD-setting.csv, settings saves had no file to write to | node test in cdhub-write/tests/settings-two-names.test.js: settings under the new name only: saves go to BLD-setting.csv, and no old-name file is made @regression |

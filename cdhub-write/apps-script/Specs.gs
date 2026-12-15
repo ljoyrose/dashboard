@@ -16,7 +16,7 @@ var ROLE_ALL = ['OWNER', 'STAFF', 'VET', 'TRAINER'];
 var ROLE_GUEST = 'GUEST';
 
 /** The default allow-list: the temperature log (plus the approvals queue, see Config.gs PENDING_FILE). */
-var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo (11 Nov 2026): typed later from a photo. Saved, never shown (Lisa 11 Nov)
+var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo (11 Nov 2026): typed later from a photo. Saved, never shown (the owner 11 Nov)
 
 var TABLES = {
 
@@ -37,8 +37,8 @@ var TABLES = {
       'mitigation_note',    // PROPOSED: what was done when a reading is out of band
       'read_method',        // PROPOSED 8 Nov 2026: 'camera' or 'typed'; 'photo' (11 Nov) = typed later from a photo
       'camera_value_changed', // PROPOSED 8 Nov 2026: 'true' if staff changed the number the camera read
-      'room_empty',         // PROPOSED 11 Nov 2026 (Lisa): 'yes' = no dog in the room for this slot; blank = not said
-      'thermometer_id'      // PROPOSED 11 Nov 2026 (Lisa): which named thermometer, so a room with 2 has 2 readings a slot
+      'room_empty',         // PROPOSED 11 Nov 2026 (the owner): 'yes' = no dog in the room for this slot; blank = not said
+      'thermometer_id'      // PROPOSED 11 Nov 2026 (the owner): which named thermometer, so a room with 2 has 2 readings a slot
     ],
     proposedColumns: ['corrects_id', 'mitigation_note', 'read_method', 'camera_value_changed', 'room_empty', 'thermometer_id'],
     computedColumns: ['applied_limit_id', 'in_range', 'compliant', 'mitigation_required'],
@@ -57,7 +57,7 @@ var TABLES = {
     ownerCorrectDirect: true,   // 29 Nov 2026 (owner): an OWNER correction is written at once (then the original is deleted, above); others queue
     ownerEditable: true,
     alwaysPending: false,
-    defaultMode: 'direct',   // Lisa 16 Oct: temperature readings go straight in; corrections always wait
+    defaultMode: 'direct',   // the owner 16 Oct: temperature readings go straight in; corrections always wait
     // Report 11 Nov 2026 ("remove 7 day limit on readings"): any role may send a period_start older than 7 days, back as
     // far as temperature records are kept (BLD-retention_setting row for section temperature, else the default in
     // Config.gs). Never a future time. taken_at/taken_by still show when it was typed.
@@ -89,7 +89,7 @@ var TABLES = {
     // 3 Dec 2026 (owner request 3): the computed columns are filled from the room's band as the row is saved (tempJudgeRow_)
     judgeRow: function (row, ctx) { tempJudgeRow_(row, ctx.tenant); },
     stamp: function (row, ctx) {
-      row.precision_dp = '1';   // Lisa 7 Nov 2026: room temperatures are kept to 1 decimal place
+      row.precision_dp = '1';   // the owner 7 Nov 2026: room temperatures are kept to 1 decimal place
       if (row.min_c !== '' && row.max_c !== '') row[''] = (parseFloat(row.max_c) - parseFloat(row.min_c)).toFixed(1);   // the 7th column (blank or variance_c)
       row.taken_at = ctx.nowIso;
       row.taken_by = ctx.who;
@@ -134,7 +134,7 @@ var TABLES = {
     noCorrect: true,
     alwaysPending: false,
     defaultMode: 'direct',
-    ageCap: { retentionSection: 'temperature', field: 'period_start' },   // as area_reading (Lisa 11 Nov 2026)
+    ageCap: { retentionSection: 'temperature', field: 'period_start' },   // as area_reading (the owner 11 Nov 2026)
     input: {
       area_id:              { type: 'ref', lookup: 'area', required: true },
       min_c:                { type: 'temp', required: true },
@@ -249,7 +249,7 @@ var TABLES = {
       target_id:    { type: 'text', required: true },
       from_date:    { type: 'date', required: true },
       to_date:      { type: 'date' },                   // blank = no end
-      source:       { type: 'text' }                    // why: a licence condition, a document, Lisa's decision
+      source:       { type: 'text' }                    // why: a licence condition, a document, the owner's decision
     },
     dupKey: ['need_type', 'target_table', 'target_id', 'from_date'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
@@ -284,7 +284,7 @@ var TABLES = {
       to_area_id:   { type: 'ref', lookup: 'area', required: true },   // the room it also counts for
       from_date:    { type: 'date', required: true },
       to_date:      { type: 'date' },                                  // blank = no end
-      source:       { type: 'text' }                                   // why: Lisa's decision, an inspector's note
+      source:       { type: 'text' }                                   // why: the owner's decision, an inspector's note
     },
     dupKey: ['from_area_id', 'to_area_id', 'from_date'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
@@ -540,7 +540,7 @@ var TABLES = {
     // (fastAppend) instead of every column of every row. A row inside that window higher up the sheet still forces
     // the checked columns to be read. Nothing here rewrites an existing row.
     fastAppend: true,
-    dupDateCols: ['happened_at'],   // S2: a different day written on paper is a different record   // outcome: a concern, not done or part done after a done is a new record, not a repeat (Lisa 13 Nov 2026)
+    dupDateCols: ['happened_at'],   // S2: a different day written on paper is a different record   // outcome: a concern, not done or part done after a done is a new record, not a repeat (the owner 13 Nov 2026)
     dupSkip: function (r) { return r.outcome === 'note'; },   // a note is in addition to done: never a duplicate, never blocks one
     stamp: function (row, ctx) { row.taken_at = ctx.nowIso; row.taken_by = ctx.who; },
     checkRow: function (row, errors, lookups) {
@@ -633,13 +633,17 @@ var TABLES = {
       outcome_reason:      { type: 'text' },
       prescription_id:     { type: 'text' },   // 1 Dec 2026 (PR 3): the vet prescription this dose was given under
       // kept only for an owner's import (source "import: ..."); every other save is stamped with who saves (see stamp)
-      given_by:            { type: 'text' }
+      given_by:            { type: 'text' },
+      // 9 Dec 2026 (1.5.54): how the dose came to be recorded. 'reported' = told about it, not seen; 'import' is owner only
+      how_recorded:        { type: 'enum', values: ['tapped', 'typed', 'reported', 'import'] }
     },
+    ownerOnlyValues: { how_recorded: ['import'] },
     dupKey: ['id'], dupTimeCol: null,
     // Optional columns after the 22 above, in this order: request_id, then corrects_id and change_reason (moreColumns).
     // The live header may stop after any of them; a field whose column is missing is refused, never dropped.
     // saved_by (last) is never input: stamp sets it, so a header without it simply leaves it out.
-    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'prescription_id', 'saved_by'],
+    // how_recorded (1.5.54) comes after saved_by, so a live header that already ends in saved_by stays valid.
+    moreColumns: ['corrects_id', 'change_reason', 'course_id', 'planned_at', 'outcome', 'outcome_reason', 'prescription_id', 'saved_by', 'how_recorded'],
     checkAgainst: function (row, records, errors) {
       if (row.course_id && !ID_RE_.test(row.course_id)) errors.course_id = 'That is not a valid id.';
       if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
@@ -692,7 +696,11 @@ var TABLES = {
     columns: ['id', 'tenant_id', 'subject_id', 'product', 'dose_volume', 'route', 'times', 'start_on', 'days', 'end_on',
               'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
     proposedColumns: ['id', 'tenant_id', 'subject_id', 'product', 'dose_volume', 'route', 'times', 'start_on', 'days', 'end_on',
-              'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at'],
+              'prescription_id', 'note', 'corrects_id', 'change_reason', 'end_reason', 'set_by', 'set_at',
+              'repeat', 'repeat_n', 'repeat_weekday', 'doses', 'how_recorded'],
+    // 9 Dec 2026 (1.5.54, repeating courses): optional columns after set_at. The live header may stop after any of them; a
+    // field whose column is missing is refused with the column named, never dropped. A daily course needs none of them.
+    moreColumns: ['repeat', 'repeat_n', 'repeat_weekday', 'doses', 'how_recorded'],
     computedColumns: ['set_by', 'set_at'],
     lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
     perms: { add: ['OWNER', 'STAFF'], correct: [] },
@@ -712,14 +720,30 @@ var TABLES = {
       note:            { type: 'text' },
       corrects_id:     { type: 'text' },
       change_reason:   { type: 'text' },
-      end_reason:      { type: 'text' }
+      end_reason:      { type: 'text' },
+      // 1.5.54: blank repeat = every day, as before. every_n_days: repeat_n = the gap in days (2 to 90), from start_on.
+      // monthly_nth_weekday: repeat_n = which week of the month (1 to 4, 5 = the last) and repeat_weekday, from the first
+      // match on or after start_on. doses = how many in all; it ends the course. how_recorded 'import' is owner only.
+      repeat:          { type: 'enum', values: ['daily', 'every_n_days', 'monthly_nth_weekday'] },
+      repeat_n:        { type: 'count' },
+      repeat_weekday:  { type: 'enum', values: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] },
+      doses:           { type: 'count' },
+      how_recorded:    { type: 'enum', values: ['app', 'import'] }
     },
+    ownerOnlyValues: { how_recorded: ['import'] },
     dupKey: ['id'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_by = ctx.who; row.set_at = ctx.nowIso; },
     checkRow: function (row, errors) {
       var ts = String(row.times || '').split('|');
       if (!errors.times && (!ts.length || ts.length > 6 || ts.some(function (t) { return !/^([01]\d|2[0-3]):[0-5]\d$/.test(t); }))) errors.times = 'Give 1 to 6 times of day as HH:MM, e.g. 08:00|18:00.';
-      if (!errors.days && !errors.end_on && !row.days && !row.end_on) errors.days = 'Give a number of days or an end date.';
+      var rp = row.repeat || 'daily';
+      if (!errors.repeat_n && rp === 'every_n_days' && !(+row.repeat_n >= 2 && +row.repeat_n <= 90)) errors.repeat_n = 'Say every how many days, from 2 to 90.';
+      if (!errors.repeat_n && rp === 'monthly_nth_weekday' && !(+row.repeat_n >= 1 && +row.repeat_n <= 5)) errors.repeat_n = 'Say which week of the month: 1 to 4, or 5 for the last.';
+      if (!errors.repeat_weekday && rp === 'monthly_nth_weekday' && !row.repeat_weekday) errors.repeat_weekday = 'Say which day of the week.';
+      if (rp === 'daily' && row.repeat_n && !errors.repeat_n) errors.repeat_n = 'Every day needs no number. Choose how it repeats first.';
+      if (rp !== 'monthly_nth_weekday' && row.repeat_weekday && !errors.repeat_weekday) errors.repeat_weekday = 'A day of the week is only for monthly repeats.';
+      if (!errors.doses && row.doses && (+row.doses < 1 || +row.doses > 400)) errors.doses = 'A course is 1 to 400 doses.';
+      if (!errors.days && !errors.end_on && !errors.doses && !row.days && !row.end_on && !row.doses) errors.days = 'Give a number of days, an end date or a number of doses.';
       if (!errors.days && row.days && (+row.days < 1 || +row.days > 365)) errors.days = 'A course is 1 to 365 days.';
       if (!errors.end_on && row.end_on && row.start_on && row.end_on < row.start_on) errors.end_on = 'The end date is before the start.';
       if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
@@ -1240,7 +1264,7 @@ var TABLES = {
   },
 
   // ---------------------------------------------------------------- who sees what (Breed Better, 4 Dec 2026)
-  // Master BLD-SCHEMA 20.1 Q3 (Lisa 15 Nov): who sees what lives in the LIVE field_visibility rows, no new table. This save
+  // Master BLD-SCHEMA 20.1 Q3 (the owner 15 Nov): who sees what lives in the LIVE field_visibility rows, no new table. This save
   // writes ONLY the rows that say what an outside viewer sees of Breed Better: table_name score_view, one of the four things
   // that can be shared, for an outside audience. It can NEVER write a row for staff, the owner or the platform
   // (aud-staff, aud-admin, aud-platform): those rows decide what a staff code may read (Read.gs), so this path cannot change
@@ -1274,7 +1298,7 @@ var TABLES = {
     stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       setupDates_(row, errors, 'from_date');
-      if (!errors.audience_id && VIS_NEVER_AUDIENCE_.indexOf(row.audience_id) >= 0) errors.audience_id = 'Only an outside viewer can be set here. Staff and owner access is not changed from Breed Better.';
+      if (!errors.audience_id && VIS_NEVER_AUDIENCE_.indexOf(row.audience_id) >= 0) errors.audience_id = 'Only an outside viewer can be set here. Staff and owner access is not changed from ' + BLD.PRODUCT_SCORES_NAME + '.';
       if (!errors.field_name && VIS_NEVER_SHARED_.indexOf(row.field_name) >= 0) errors.field_name = 'Points, the target, ranking, notes and programme answers are never shown outside.';
       else if (!errors.field_name && VIS_SHAREABLE_.indexOf(row.field_name) < 0) errors.field_name = 'Only records, grades, due dates and must-pass results can be shared.';
       if (!errors.to_date && row.to_date && !row.reason) errors.reason = 'Say why it ends.';
@@ -1349,7 +1373,7 @@ var TABLES = {
       { name: 'limit_high', file: 'BLD-reading_limits.csv', idCol: 'id', valCol: 'high' },
       { name: 'limit_from', file: 'BLD-reading_limits.csv', idCol: 'id', valCol: 'from_date' },
       { name: 'limit_to', file: 'BLD-reading_limits.csv', idCol: 'id', valCol: 'to_date' },
-      { name: 'check_log_item', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'item_id' },
+      { name: 'check_log_item', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'item_id', tailFirst: true },   // 1.5.72: TAIL FIRST (Store.gs)
       { name: 'items', file: 'BLD-items.csv', idCol: 'id' },
       { name: 'area', file: 'BLD-area.csv', idCol: 'id' },
       { name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }
@@ -1449,9 +1473,9 @@ var TABLES = {
       make:        { type: 'text' },
       model:       { type: 'text' },
       serial_no:   { type: 'text' },
-      size:        { type: 'text' },                   // e.g. 2.2 kg, 6 L (Lisa 14 Nov: extinguisher type and size)
+      size:        { type: 'text' },                   // e.g. 2.2 kg, 6 L (the owner 14 Nov: extinguisher type and size)
       made_on:     { type: 'date' },                   // date of manufacture, from the label (a fact about the thing, not a period: S4.15 not engaged)
-      expires_on:  { type: 'date' },                   // the maker's end-of-life / expiry date from the label (Lisa 14 Nov: "expiry date")
+      expires_on:  { type: 'date' },                   // the maker's end-of-life / expiry date from the label (the owner 14 Nov: "expiry date")
       photo:       { type: 'text' },                   // a file id from the photo save
       note:        { type: 'text' },
       corrects_id: { type: 'text' }                    // a change: the item's FIRST row id
@@ -1561,6 +1585,8 @@ var TABLES = {
   // ---------------------------------------------------------------- occupancy_out
   // A dog taken out of its room (staff page, 8 Nov 2026). A second way in to BLD-occupancy.csv: the same file and
   // columns, area_id blank, moved_in = today. Every one waits for the owner, because a dog recorded as gone stops being asked about.
+  // 7 Dec 2026 (owner: moves off site importable): moved_in may be sent, the day it left (an import of past moves); blank
+  // is today, as before. Never in the future, never before the dog's latest move on file.
   occupancy_out: {
     key: 'occupancy_out',
     file: 'BLD-occupancy.csv',
@@ -1576,16 +1602,19 @@ var TABLES = {
     input: {
       subject_id:          { type: 'ref', lookup: 'subject', required: true },
       off_site_kind:       { type: 'enum', values: ['temporary', 'sold', 'owned_by_family', 'deceased'], required: true },
-      classification_note: { type: 'text' }
+      classification_note: { type: 'text' },
+      moved_in:            { type: 'date' }
     },
     dupKey: ['subject_id', 'off_site_kind'], dupTimeCol: null, dupDayCol: 'moved_in',
-    stamp: function (row, ctx) { row.moved_in = ctx.today; },
+    stamp: function (row, ctx) { if (!row.moved_in) row.moved_in = ctx.today; },
     checkRow: function () {},
-    checkAgainst: function (clean, records, errors) {
-      if (errors.subject_id) return;
-      if (permanentlyGone_(occupancyLatest_(records, clean.subject_id))) {
-        errors.subject_id = 'This dog is already recorded as no longer on site.';
-      }
+    checkAgainst: function (clean, records, errors, ctx) {
+      if (errors.subject_id || errors.moved_in) return;
+      var today = String((ctx && ctx.today) || ''), latest = occupancyLatest_(records, clean.subject_id);
+      if (clean.moved_in && today && clean.moved_in > today) { errors.moved_in = 'That date is in the future.'; return; }
+      if (permanentlyGone_(latest)) { errors.subject_id = 'This dog is already recorded as no longer on site.'; return; }
+      var lastIn = latest ? String(latest.moved_in || '').slice(0, 10) : '';
+      if (clean.moved_in && lastIn && clean.moved_in < lastIn) errors.moved_in = 'That is before this dog\'s latest move on file (' + lastIn + ').';
     }
   },
 
@@ -2942,8 +2971,66 @@ var READABLE = {
  *                        maximum is cooling action, not a breach (temp-judge.js), so it stays Y
  *   mitigation_required  Y whenever in_range is N (the staff page asks "What was done?" for each of these), else N
  * A room-empty row, a row with no reading, or no band row that fits leaves all four blank. Judging never stops a save.
- * The rooms' dogs are read once and kept 5 minutes (TEMP_YOUNG_KEEP_S_), so a round of readings reads them once. */
-var TEMP_BAND_FILE_ = 'BLD-temperature_band.csv', TEMP_YOUNG_KEEP_S_ = 300;
+ * The rooms' dogs are counted once and kept under the change times of the three files they come from (TEMP YOUNG BY
+ * CHANGE TIME below), so a round of readings, or the first one of the morning after the warm-up, reads them once. */
+var TEMP_BAND_FILE_ = 'BLD-temperature_band.csv', TEMP_YOUNG_KEEP_S_ = 21600;
+// TEMP YOUNG BY CHANGE TIME (8 Dec 2026, overseer; live 1.5.43: the first room reading of the morning took 11.3 s, 5.2 s
+// of it counting the rooms' dogs again from three whole files because the count was kept only 5 minutes, and a dog's
+// details or status changed inside those 5 minutes were not seen). The count is now kept up to 6 hours under the change
+// times of occupancy, subject and subject_status, the same rule as the lookup sets: it is used only when all three
+// change times are had and match; any change, or any change time that cannot be had, counts again. A write by this
+// script to any of the three clears today's count at once; the warm-up (Admin.gs 9) counts today ahead of the first save.
+var TEMP_YOUNG_FILES_ = ['BLD-occupancy.csv', 'BLD-subject.csv', 'BLD-subject_status.csv'];
+/** The three files' change times joined, or null when any of them cannot be had (the count is then made again). */
+function tempYoungAt_() {
+  try {
+    return TEMP_YOUNG_FILES_.map(function (t) { var f = store_findOne_(t); return f ? store_changeTime_(t, f) : 'none'; }).join('|');
+  } catch (e) { return null; }
+}
+// MOVED WHILE WAITING (1.5.68, overseer; live 1.5.66 09:41:28: a room reading came 2 s after a room move and waited 1.4 s
+// for the lock; harness drill: a move saved between the read-ahead and the lock was not seen, and the reading was judged
+// on the rooms as they were before the move). The read-ahead notes the three files' write marks (lkgen, set by every
+// write of this script before the row is written). Inside the lock they are read again in one cache trip. A mark that
+// moved (a room move, a dog's details or status saved meanwhile, by another save or earlier in this list) means the
+// dogs are counted again from the files for the rest of this save: not from the kept count, not from this save's earlier
+// copies, and that count is not kept (the writer clears today's count after its own lock).
+// The marks are read inside the lock in the same cache trip as the save's own resend check (tempYoungMarkKeys_ and
+// tempYoungSeen_, Sink.gs), so this adds no trip; a write by this save later in the lock updates what was seen.
+var TEMP_YOUNG_GEN_ = null, TEMP_YOUNG_FRESH_ = null, TEMP_YOUNG_SEEN_ = null;
+function tempYoungGens_(fromMemo) {
+  var keys = TEMP_YOUNG_FILES_.map(function (t) { return 'lkgen:' + t; }), got = null;
+  if (fromMemo && CMEMO_ && keys.every(function (k) { return Object.prototype.hasOwnProperty.call(CMEMO_, k); })) got = CMEMO_;
+  else { try { got = CacheService.getScriptCache().getAll(keys) || {}; } catch (e) { return null; } }
+  return keys.map(function (k) { return got[k] || '0'; }).join('|');
+}
+/** Read-ahead: the marks the rooms' dogs are read under (once per save). */
+function tempYoungNote_() { if (READ_ONCE_ && TEMP_YOUNG_GEN_ === null) TEMP_YOUNG_GEN_ = tempYoungGens_(true); }
+/** The mark keys to add to the in-lock resend check (none when no reading was read ahead in this save). */
+function tempYoungMarkKeys_() { return TEMP_YOUNG_GEN_ === null ? [] : TEMP_YOUNG_FILES_.map(function (t) { return 'lkgen:' + t; }); }
+/** What that trip returned for the mark keys (got: the getAll answer; null when the trip failed). */
+function tempYoungSeen_(got) {
+  if (TEMP_YOUNG_GEN_ === null || !got) return;
+  TEMP_YOUNG_SEEN_ = {};
+  TEMP_YOUNG_FILES_.forEach(function (t) { TEMP_YOUNG_SEEN_['lkgen:' + t] = got['lkgen:' + t] || '0'; });
+}
+/** Inside the lock: a mark moved (or cannot be read) since the read-ahead, so this save counts again from the files. */
+function tempYoungCheck_() {
+  if (TEMP_YOUNG_GEN_ === null) return;
+  var t0 = Date.now(), now = TEMP_YOUNG_SEEN_ ? TEMP_YOUNG_FILES_.map(function (t) { return TEMP_YOUNG_SEEN_['lkgen:' + t]; }).join('|') : tempYoungGens_(false);
+  if (!TEMP_YOUNG_SEEN_) timing_('in_young_marks', Date.now() - t0);   // only when the shared trip did not carry them
+  if (now !== null && now === TEMP_YOUNG_GEN_) return;
+  TEMP_YOUNG_FILES_.forEach(function (t) { store_forget_(t); if (LKAT_) delete LKAT_[t]; });
+  if (now !== null) TEMP_YOUNG_GEN_ = now;
+  TEMP_YOUNG_FRESH_ = {};
+  timing_('young_recount', 1);
+}
+/** The three files' write marks joined (WRITE MARKS ON KEPT COPIES, Store.gs), or null when one cannot be had. */
+function tempYoungMarks_() {
+  var m = TEMP_YOUNG_FILES_.map(function (t) { return store_markOf_(t); });
+  return m.indexOf(null) >= 0 ? null : m.join('|');
+}
+/** A save to this table changes who is in which room, or a dog's details or status. */
+function tempYoungTouched_(table) { var sp = TABLES[table]; return !!sp && TEMP_YOUNG_FILES_.indexOf(sp.file) >= 0; }
 var TEMP_GONE_KIND_ = { sold: true, owned_by_family: true, deceased: true }, TEMP_GONE_STATE_ = { sold: true, collected: true, deceased: true };
 
 function tempNum_(v) { if (v === '' || v === null || v === undefined) return null; var s = String(v).trim(); return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; }
@@ -2993,10 +3080,31 @@ function tempAgeDays_(dob, day) {
 }
 
 /** {areaId: youngest age in days} for the dogs on site in each room on `day`, as the staff page's daily list counts them
- *  (staff/lib/occupancy.js dailyList: not sold/collected/deceased, not away, the stay in force that day). Kept 5 minutes. */
-function tempYoungest_(tenant, day) {
-  var cache = null, key = 'tempyoung:' + day;
-  try { cache = CacheService.getScriptCache(); var hit = cache && cache.get(key); if (hit) return JSON.parse(hit); } catch (e) { cache = null; }
+ *  (staff/lib/occupancy.js dailyList: not sold/collected/deceased, not away, the stay in force that day). Kept under the
+ *  three files' change times (TEMP YOUNG BY CHANGE TIME). */
+function tempYoungest_(tenant, day, renew) {
+  if (TEMP_YOUNG_FRESH_) {   // MOVED WHILE WAITING: counted from the files, once per day per save, never kept
+    if (!Object.prototype.hasOwnProperty.call(TEMP_YOUNG_FRESH_, day)) TEMP_YOUNG_FRESH_[day] = tempYoungCount_(tenant, day);
+    return TEMP_YOUNG_FRESH_[day];
+  }
+  var cache = null, key = 'tempyoung:' + day, at = tempYoungAt_(), g = tempYoungMarks_();   // 1.5.69: marks before the read
+  try {
+    cache = CacheService.getScriptCache();
+    var hit = at && cache && cache.get(key), o = hit ? JSON.parse(hit) : null;
+    if (o && o.at === at && g !== null && (o.g || '0|0|0') === g && o.out && typeof o.out === 'object') {
+      // 1.5.66 (overseer yes; live 08:03Z young_ms 5.1 s after 0.4 s at 04:03): a hit was never put again, so the count
+      // lapsed 6 hours after it was made and every second warm-up counted again. The warm-up (renew) keeps it 6 more
+      // hours, same change times; a save never re-puts it.
+      if (renew) { try { cache.put(key, hit, 21600); } catch (e2) { /* only a speed-up */ } }
+      return o.out;
+    }
+  } catch (e) { cache = null; }
+  var out = tempYoungCount_(tenant, day);
+  try { if (cache && at && g !== null) cache.put(key, JSON.stringify({ at: at, g: g, out: out }), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
+  return out;
+}
+/** The youngest dog's age in days per room on that day, counted from the three files. */
+function tempYoungCount_(tenant, day) {
   var occ = store_readOnce_(TABLES.occupancy.file, false), subj = store_readOnce_('BLD-subject.csv', false), st = store_readOnce_('BLD-subject_status.csv', false);
   var mine = function (f) { return f ? f.records.filter(function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; }) : []; };
   var state = {}, byDog = {}, out = {};
@@ -3021,11 +3129,10 @@ function tempYoungest_(tenant, day) {
     if (a === null || a < 0) return;
     if (!Object.prototype.hasOwnProperty.call(out, best.area_id) || a < out[best.area_id]) out[best.area_id] = a;
   });
-  try { if (cache) cache.put(key, JSON.stringify(out), TEMP_YOUNG_KEEP_S_); } catch (e) { /* only a speed-up */ }
   return out;
 }
 /** A room move or a dog's details changed: the next reading counts the rooms' dogs again. */
-function tempYoungestForget_(day) { try { CacheService.getScriptCache().remove('tempyoung:' + day); } catch (e) { /* kept 5 minutes at most */ } }
+function tempYoungestForget_(day) { try { CacheService.getScriptCache().remove('tempyoung:' + day); } catch (e) { /* a changed file still counts again */ } }
 
 /** Fills the four computed columns on an area_reading row (see above). Never throws. */
 function tempJudgeRow_(row, tenant) {
@@ -3039,6 +3146,7 @@ function tempJudgeRow_(row, tenant) {
     var bf = store_readSetting_(TEMP_BAND_FILE_, false);
     var bands = bf ? bf.records.filter(function (b) { return !tenant || !b.tenant_id || b.tenant_id === tenant; }) : [];
     if (!bands.length) return;
+    tempYoungCheck_();   // MOVED WHILE WAITING: a room move saved since the read-ahead is seen
     var young = tempYoungest_(tenant, day), y = Object.prototype.hasOwnProperty.call(young, row.area_id) ? young[row.area_id] : null;
     var lim = tempLimitFor_(row.area_id, bands, y, day);
     if (!lim) return;
