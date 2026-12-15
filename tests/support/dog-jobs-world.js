@@ -13,6 +13,7 @@ function world(w, opts) {
   const o = opts || {};
   put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-g1,t,Dog A,Female,2020-01-01,Breeding Female,entire', 'sub-g2,t,Dog B,Male,2020-01-01,Stud,entire']));
   put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-g1,Active', 's2,t,sub-g2,Active']));
+  if (!o.noRoom) put(w, 'BLD-occupancy.csv', csv('id,tenant_id,subject_id,area_id,off_site_kind,moved_in,moved_out,classification,classification_note', ['oc1,t,sub-g1,area-dj1,,2020-01-01,,,', 'oc2,t,sub-g2,area-dj1,,2020-01-01,,,'].concat(o.occ || [])));   // in a room, so on the round (15 Dec 2026)
   put(w, 'BLD-check_type.csv', csv(TYPE_H, [
     'ct-p,t,round.presence,Present,dog,2020-01-01,true,,Daily checks,,,,,',
     'ct-h,t,health_check_all,Health check,dog,2020-01-01,true,1,Daily checks,,,,,',
