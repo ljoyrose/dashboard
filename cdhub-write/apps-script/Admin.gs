@@ -312,7 +312,18 @@ function adminSaveWarmup() {
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
   // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
   var tYoung = Date.now();
+  // YOUNG BY PARTS (1.5.81, overseer; live 15 Dec 00:03Z: young_ms 23.4 s at the new-day recount, ~10x the usual, for three
+  // files of 51-169 rows, and nothing said which step took it): the steps the count already times inside (finding each
+  // file, change times, opening and reading its rows, date columns) are kept for this part alone and shown in lastWarm
+  // as young_<step>, numbers only. Only the warm-up does this: a save is unchanged (no call, no work added).
+  var savedTiming = SAVE_TIMING_;
+  SAVE_TIMING_ = {};
   try { tempYoungest_(tenant, todayLondon_(new Date()), true); out.young = 1; } catch (e) { out.young = 0; out.failed++; }
+  finally {
+    var yt = SAVE_TIMING_ || {};
+    SAVE_TIMING_ = savedTiming;
+    Object.keys(yt).forEach(function (k) { if (typeof yt[k] === 'number' && /^[a-z0-9_]+$/.test(k)) out['young_' + k] = yt[k]; });
+  }
   out.young_ms = Date.now() - tYoung;
   var tWords = Date.now();
   WORDS_TIMING_ = {};   // 1.5.70: the step's parts and the two copies' sizes, numbers only
