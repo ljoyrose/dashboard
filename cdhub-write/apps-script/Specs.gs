@@ -1340,7 +1340,10 @@ var TABLES = {
       var words = {};
       records.forEach(function (r) { var w = String(r.state || '').trim(); if (w) words[w.toLowerCase()] = w; });
       var w = String(row.state || '').trim().toLowerCase();
-      if (!errors.state && !words[w]) errors.state = 'Pick a status from the list.';
+      // Collected is the leaving word (owner, 15 Dec 2026). It is allowed the first time, and her own spelling is kept
+      // when a row already uses it. Every other word still has to be one her rows already hold.
+      if (!errors.state && w === 'collected') row.state = words[w] || 'Collected';
+      else if (!errors.state && !words[w]) errors.state = 'Pick a status from the list.';
       else if (!errors.state) row.state = words[w];   /* her own spelling */
     }
   },
@@ -1602,6 +1605,7 @@ var TABLES = {
     input: {
       subject_id:          { type: 'ref', lookup: 'subject', required: true },
       off_site_kind:       { type: 'enum', values: ['temporary', 'sold', 'owned_by_family', 'deceased'], required: true },
+      classification:      { type: 'text' },   // the licence label, e.g. Collected (15 Dec 2026); an existing column
       classification_note: { type: 'text' },
       moved_in:            { type: 'date' }
     },

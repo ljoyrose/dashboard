@@ -1859,7 +1859,7 @@ function statusOf(d){
 
  if(d.dod) return {code:'DE',label:'Deceased',cls:'st-de'};
  var here=/^(active|in training)$/i.test(d.state||'');
- if(w==='Collected' || (!here && (/otherowner/i.test(d.vetStatus||'') || (d.vetActive||'')==='false')))
+ if(/^collected$/i.test(w) || /^collected$/i.test(d.state||'') || (!here && (/otherowner/i.test(d.vetStatus||'') || (d.vetActive||'')==='false')))
    return {code:'CL',label:'Collected',cls:'st-cl'};
 
  var kl=keeperStatus(d); if(kl) return kl;
@@ -3624,6 +3624,14 @@ function pageDogs(){
 function ageBand(m){ if(m===null) return '__none'; return isPupM(m)?'p':(isAdultM(m)?'a':''); }
 /* Edit the card header : name, sex, date of birth, colour, entire/neutered, microchip. One save,
    action dog_details, owner code only, behind SAVE_ENABLED and TABLE_ON_dog_details. Size comes from weight unless an owner size_override row is set. */
+/* Collected: the owner's control under Amend, for one dog still here (puppy or adult). Its code loads on first use. */
+function colMount(h,d){
+ if(!d||actingState()!=='owner') return;
+ var st=statusOf(d), off=String(d.off||'').toLowerCase();
+ if(d.dod||st.code==='CL'||st.code==='DE'||off==='sold'||off==='owned_by_family'||off==='deceased') return;
+ var s=document.createElement('div'); h.appendChild(s);
+ BLDLazy.load(['collected.js']).then(function(){ BLDCollected.mount(s,d); },function(){ s.textContent='Could not open: try again'; });
+}
 function dEditForm(d){
  var cols=Object.keys(CD.colour||{}).map(function(k){ return CD.colour[k]; }).filter(function(c){ return c&&c.id; })
   .sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); });
@@ -5169,7 +5177,7 @@ document.addEventListener('submit',async function(ev){
 document.addEventListener('click',async function(ev){
  var eb=ev.target&&ev.target.closest?ev.target.closest('[data-dog-edit],[data-dog-edit-at],[data-dedit-cancel]'):null;
  if(eb){ var art=eb.closest('article.dc'), host=art&&art.querySelector('[data-dog-edit-host]'), ed=art&&CD._byId[art.getAttribute('data-dog')]; if(!host||!ed) return;
-  var open=(eb.hasAttribute('data-dog-edit')||eb.hasAttribute('data-dog-edit-at'))&&host.hidden; host.innerHTML=open?dEditForm(ed)+dietFormSlot(ed):''; host.hidden=!open;
+  var open=(eb.hasAttribute('data-dog-edit')||eb.hasAttribute('data-dog-edit-at'))&&host.hidden; host.innerHTML=open?dEditForm(ed)+dietFormSlot(ed):''; host.hidden=!open; if(open) colMount(host,ed);
   var tb=art.querySelector('[data-dog-edit]'); if(tb) tb.setAttribute('aria-expanded',open?'true':'false');
   if(open){ var nm=host.querySelector('input[name="'+(eb.getAttribute('data-focus')||'name')+'"]')||host.querySelector('input[name=name]'); if(nm) nm.focus(); } return; }
  var b=ev.target&&ev.target.closest?ev.target.closest('[data-vax-void],[data-vax-del]'):null; if(!b) return;

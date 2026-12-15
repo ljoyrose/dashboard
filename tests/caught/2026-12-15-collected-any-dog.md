@@ -1,0 +1,1 @@
+| 15 Dec 2026 | The owner could not record an adult, or a puppy, as collected from Amend; saving one dog has to take it off the active lists while earlier days and the room itself stay | "Collected: an adult or a young one still here gets the control under Amend, and saving one dog drops it from the active lists" (tests/mocked/owner-collected.spec.js) |
