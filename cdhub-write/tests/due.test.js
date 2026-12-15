@@ -249,7 +249,7 @@ test('only_groups: a dog job belongs only to dogs in those groups on the day; bl
 });
 
 test('times a day: an owner row makes a daily job stay due until done that many times today; no row = once', () => {
-  const room = { area_id: 'iso' };
+  const room = { area_id: 'iso', areaUse: 'Isolation' };   // an iso_ job with no list is for an isolation room (14 Dec 2026)
   const types = [T('iso_check', 'area', '1'), T('clean', 'area', '1')];
   const A = (key, at) => ({ id: 'x' + (++n), check_type_id: 'cty-' + key + '-1', area_id: 'iso', outcome: 'ok', happened_at: at, taken_at: at });
   const R = (k, v, from, to) => ({ rule_key: k, value: v, effective_from: from, to_date: to || '', source: 'test' });
@@ -266,6 +266,14 @@ test('times a day: an owner row makes a daily job stay due until done that many 
   // the row in force on the day: an ended row no longer counts
   assert.equal(D.timesPerDay([R('job.times_per_day.iso_check', '2', '2026-01-01', '2026-06-30')], 'iso_check', '2026-10-02'), 1);
   assert.equal(D.timesPerDay([R('job.times_per_day', '3', '2026-01-01')], 'iso_check', '2026-10-02'), 3);
+});
+
+test('an iso_ room job with no room list, judged where no room is known (no areaUse, no areas), is for no room', () => {
+  const types = [T('iso_check', 'area', '1'), T('clean', 'area', '1')];
+  const keys = (t, o) => D.forTarget(types, [], t, '2026-10-02', null, o).map((j) => j.type_key);
+  assert.deepEqual(keys({ area_id: 'iso' }), ['clean']);
+  assert.deepEqual(keys({ area_id: 'iso' }, { areas: [{ id: 'iso', use: 'Isolation' }] }), ['iso_check', 'clean']);
+  assert.deepEqual(keys({ area_id: 'r1', areaUse: 'room' }), ['clean']);
 });
 
 test('a room job saved per dog: not due in an empty room; times a day counted per dog, by its least-checked dog', () => {

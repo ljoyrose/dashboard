@@ -1303,3 +1303,22 @@ test('a real refusal on an Earlier entry is still red and says why', async ({ pa
   await ears.getByRole('button', { name: 'Done: Ears' }).click();
   await expect(ears.locator('.done-line.bad')).toContainText('Not saved: Pretend reason.');
 });
+
+// OV13 audit, 14 Dec 2026: the Earlier room list judged a room job without the rooms, so an isolation job (iso_ key, no
+// room list) was offered for every room. It is offered for the isolation room only.
+test('Earlier, several days: an isolation job with no room list lists only the isolation room @regression', async ({ page }) => {
+  const types = TABLES.check_type.concat([J('iso_checks', 'Pretend isolation check', 'area', { every_days: '1' })]);
+  await setup(page, { area: [{ id: 'area-1', code: 'R1' }, { id: 'area-iso', code: 'H2', use: 'Isolation' }], check_type: types });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('iso_checks');
+  await page.getByLabel('First day').fill(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date()));
+  await page.getByLabel('Days', { exact: true }).selectOption('1');
+  await page.getByRole('button', { name: 'Show' }).click();
+  const rows = page.locator('.job-row');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('H2');
+  await page.getByLabel('Job').selectOption('clean');   // a room job with no isolation key: every room, as before
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(rows).toHaveCount(2);
+});
