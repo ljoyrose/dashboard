@@ -1,0 +1,1 @@
+| 14 Dec 2026 | One session was refused 4 times "more than 7 days ago" and the refusal log could not say whether the date was wrong or an old item was resent; refusals now carry the day, the item count and a resend mark | refusal-fields.test.js |
