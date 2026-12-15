@@ -283,14 +283,14 @@ test('sales: an existing animal and approved people only; unknown people refused
 
 test('moves off site: an existing animal, a date-only day it left, and an export that reads back with 0 to save', () => {
   const h = E.headings(S.tables.occupancy_out);
-  assert.deepEqual(h, ['subject', 'subject_id', 'off_site_kind', 'classification_note', 'moved_in']);
+  assert.deepEqual(h, ['subject', 'subject_id', 'off_site_kind', 'classification', 'classification_note', 'moved_in']);
   const p = E.check(S, 'occupancy_out', fill('occupancy_out', [rowOf('occupancy_out', { subject: 'TEST animal A', off_site_kind: 'sold', moved_in: '2026-10-03' }), rowOf('occupancy_out', { subject: 'TEST animal A', off_site_kind: 'sold', moved_in: '2026-10-03T09:00:00Z' })]), SCTX);
   assert.deepEqual(p.rows[0].fields, { subject_id: 'TEST-sub-a', off_site_kind: 'sold', moved_in: '2026-10-03' });
   assert.equal(p.rows[0].pending, true);
   assert.equal(p.rows[1].state, 'bad');   // a date and time is not a day
   const onFile = [{ id: 'TEST-occ-1', subject_id: 'TEST-sub-a', area_id: '', off_site_kind: 'sold', moved_in: '2026-10-03' }];
   const x = E.exportCsv(S, 'occupancy_out', onFile, (lk, id) => (lk === 'subject' && id === 'TEST-sub-a' ? 'TEST animal A' : ''));
-  assert.equal(x.text.split('\r\n')[2], 'TEST animal A,TEST-sub-a,sold,,2026-10-03');
+  assert.equal(x.text.split('\r\n')[2], 'TEST animal A,TEST-sub-a,sold,,,2026-10-03');
   const back = E.check(S, 'occupancy_out', x.text, Object.assign({}, SCTX, { existing: onFile }));
   assert.deepEqual(E.counts(back), { ready: 0, have: 1, blank: 0, bad: 0, held: 0 });
 });

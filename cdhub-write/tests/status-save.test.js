@@ -33,6 +33,28 @@ test('the owner changes an animal\'s status: one new dated row in her own spelli
   assert.deepEqual(all.slice(0, 2).map((x) => x.state), ['Active', 'Sold']);
 });
 
+test('Collected is allowed the first time, and her own spelling is kept when a row already uses it @regression', () => {
+  const env = world();
+  const first = owner(env, { subject_id: 'sub-a', state: 'Collected', from_date: '2026-12-03' });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(rows(env).at(-1).state, 'Collected');
+  assert.equal(rows(env).at(-1).subject_id, 'sub-a');
+  assert.deepEqual(rows(env).slice(0, 2).map((x) => x.state), ['Active', 'Sold']);
+
+  const spelled = world();
+  fresh(spelled, 'BLD-subject_status.csv', [COLS,
+    ['sst-1', 'ten-test', 'sub-a', 'Active', '2026-01-01', '', '', '', '', ''],
+    ['sst-9', 'ten-test', 'sub-b', 'collected', '2026-02-01', '', '', '', '', '']]);
+  const kept = owner(spelled, { subject_id: 'sub-a', state: 'COLLECTED', from_date: '2026-12-04' });
+  assert.equal(kept.ok, true, JSON.stringify(kept));
+  assert.equal(rows(spelled).at(-1).state, 'collected');
+
+  const off = world({});
+  assert.equal(owner(off, { subject_id: 'sub-a', state: 'Collected', from_date: '2026-12-03' }).ok, true);
+  assert.equal(owner(off, { subject_id: 'sub-a', state: 'Sold', from_date: '2026-12-03' }).code, 'TABLE_OFF');
+  assert.equal(save(off, req(off, { table: 'subject_status', fields: { subject_id: 'sub-a', state: 'Collected', from_date: '2026-12-03' } })).code, 'TABLE_OFF');
+});
+
 test('only her own status words; an end needs its reason; staff and a switched-off table are refused @regression', () => {
   const env = world();
   assert.match(errs(owner(env, { subject_id: 'sub-a', state: 'Lost', from_date: '2026-12-03' })).state || '', /from the list/);
