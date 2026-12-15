@@ -174,12 +174,12 @@ test.describe('CD Hub: The round controls', () => {
     const amMsg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await amMin.fill('12.34');
     await amMin.blur();
-    await expect(amMsg).toHaveText('1 decimal place only, e.g. 18.5');
+    await expect(amMsg.locator('.tsay')).toHaveText('1 decimal place only, e.g. 18.5');
     await amMin.fill('18.2');
     await amMin.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12.4');
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).blur();
-    await expect(amMsg).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(amMsg.locator('.tsay')).toHaveText('The lowest reading cannot be higher than the highest reading.');
     await expect(amMsg).toHaveAttribute('role', 'alert');
     expect(sent, 'a swapped pair must not be posted').toHaveLength(0);
 
@@ -190,7 +190,7 @@ test.describe('CD Hub: The round controls', () => {
     await pmMin.blur();
     await pmMax.fill('16.0');
     await pmMax.blur();
-    await expect(pmMsg).toHaveText('the afternoon reading can be saved from 12:00');
+    await expect(pmMsg.locator('.tsay')).toHaveText('the afternoon reading can be saved from 12:00');
     expect(sent).toHaveLength(0);
 
     const flap = page.locator('.racc[data-area="area-1"]');

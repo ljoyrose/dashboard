@@ -5540,7 +5540,7 @@ function openOverMove(fromId, near){
 
 async function applyDogMove(dogId, toId, msgEl){
  if(!toId) return;
- if(msgEl) msgEl.textContent=SAVING_MSG;
+ tSay(msgEl,SAVING_MSG);
  var r=await sinkPost('occupancy',{subject_id:dogId,area_id:toId});
  if(!(r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ if(msgEl) showSave(msgEl,sinkMsg(r,'move')); return; }
  var d=CD._byId[dogId], a=(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===toId; })[0];
@@ -5555,7 +5555,7 @@ async function applyDogMove(dogId, toId, msgEl){
  go(page==='dogs'?'dogs':(page==='round'?'round':'areas'), false);
 }
 async function applyDogOff(dogId, msgEl){
- if(msgEl) msgEl.textContent=SAVING_MSG;
+ tSay(msgEl,SAVING_MSG);
  var r=await sinkPost('occupancy_out',{subject_id:dogId,off_site_kind:'temporary'});
  if(msgEl) showSave(msgEl,sinkMsg(r,'move'));
  if(!(r.ok&&r.result&&r.result.status==='saved')) return;
@@ -5742,9 +5742,9 @@ async function presenceSave(areaId,sid,state,date,pt,m,correctsId){
 }
 
 async function accessSave(aid,mode,msgEl){
- if(mode!=='free'&&mode!=='limited'){ if(msgEl) msgEl.textContent=''; return; }
- if(accessOf(aid)===mode){ if(msgEl) msgEl.textContent='Already set.'; return; }
- if(msgEl) msgEl.textContent=SAVING_MSG;
+ if(mode!=='free'&&mode!=='limited'){ tSay(msgEl,''); return; }
+ if(accessOf(aid)===mode){ tSay(msgEl,'Already set.'); return; }
+ tSay(msgEl,SAVING_MSG);
  var ar=await sinkPost('area_access',{area_id:aid,access_type:mode});
  if(!(ar.ok&&ar.result&&(ar.result.status==='saved'||ar.result.status==='queued'))){ if(msgEl) showSave(msgEl,sinkMsg(ar)); return; }
  ACCESS[aid]={area_id:aid,access_type:mode,at:(ar.result&&ar.result.at)||new Date().toISOString()};
@@ -7312,6 +7312,8 @@ function showSave(el,text){ if(el) el.innerHTML=saveHtml(text); }
 /* a time on the round's date, with this device's offset, e.g. 2026-11-07T12:00:00+00:00 */
 function isoAt(dateISO,hh){ var d=new Date(dateISO+'T'+hh+':00:00'), off=-d.getTimezoneOffset(), sg=off<0?'-':'+'; off=Math.abs(off);
  return dateISO+'T'+hh+':00:00'+sg+('0'+Math.floor(off/60)).slice(-2)+':'+('0'+(off%60)).slice(-2); }
+/* a temps slot keeps Empty (15 Dec 2026) */
+function tSay(m,s){if(!m)return;var b=m.querySelector('.rempty'),x=document.createElement('span');x.className='tsay';x.textContent=s;m.textContent='';if(b)m.append(b,' ');if(s)m.append(x)}
 function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) return {ok:true,val:''};   /* "25,3" = 25.3 (OV11 15 Nov 2026) */
  if(!/^-?\d+(\.\d+)?$/.test(v)) return {ok:false,nan:true};
  if(!/^-?\d{1,2}(\.\d)?$/.test(v)) return {ok:false};
@@ -7320,7 +7322,7 @@ function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) retu
 var TYPED={};   /* min/max typed on this page but not yet saved as a pair: TYPED[date__area__slot]={min,max} */
 async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var c=temp1dp(raw);
- if(!c.ok){ if(el&&el.classList) el.classList.add('bad'); if(msgEl) msgEl.textContent=c.nan?'Not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5'; return; }
+ if(!c.ok){ if(el&&el.classList) el.classList.add('bad'); tSay(msgEl,c.nan?'Not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5'); return; }
  if(el&&el.classList) el.classList.remove('bad');
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
  var have=(ROUND[k]&&ROUND[k][sk])||{}, thSel=multi&&th?'[data-th="'+th+'"]':'';
@@ -7331,12 +7333,12 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var sw=!have.at&&window.BLDTempPair&&window.BLDTempPair.swapped(t.min,t.max);
  Array.prototype.forEach.call(pair,function(b){ if(!sw&&b.classList.contains('swap')) b.classList.remove('bad'); b.classList.toggle('swap',sw); if(sw) b.classList.add('bad'); });
  if(msgEl){ msgEl.classList.toggle('swapalert',sw); if(sw) msgEl.setAttribute('role','alert'); else msgEl.removeAttribute('role'); }
- if(sw){ if(msgEl) msgEl.textContent=window.BLDTempPair.message; return; }
+ if(sw){ tSay(msgEl,window.BLDTempPair.message); return; }
  var startH=slot==='am'?'00':'12', ps=isoAt(date,startH);
  if(have.at&&msgEl) Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
  if(have.at){ if(msgEl) msgEl.textContent=sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'; return; }
- if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ if(msgEl) msgEl.textContent=slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'; return; }
- if(t.min===''||t.max===''){ if(msgEl) msgEl.textContent='type '+(t.min===''?'min':'max')+' too, then it saves'; return; }
+ if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
+ if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return; t.busy=true;
  if(msgEl) msgEl.textContent=SAVING_MSG;
  var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
@@ -7607,7 +7609,7 @@ async function roomEmptySave(areaId,slot,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), have=(ROUND[k]&&ROUND[k][sk])||{};
  if(have.at){ if(msgEl) msgEl.textContent='already saved'; return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
- if(Date.parse(ps)>Date.now()){ if(msgEl) msgEl.textContent=slot==='pm'?'the afternoon can be marked from 12:00':'That time has not arrived yet.'; return; }
+ if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon can be marked from 12:00':'That time has not arrived yet.'); return; }
  if(msgEl) msgEl.textContent=SAVING_MSG;
  var f={area_id:areaId,room_empty:'yes',period_start:ps}; if(th) f.thermometer_id=th;
  var rid=sinkRid(); if(msgEl) msgEl.setAttribute('data-rid',rid);
@@ -7626,9 +7628,9 @@ async function roundAddLitter(areaId,litterId,msgEl){
  var ids=CD.dogs.filter(function(d){ return d.birthLitter===litterId&&months(d.dob)!==null&&months(d.dob)<6&&!d.off; }).map(function(d){ return d.id; });
  if(l.dam_subject_id) ids.unshift(l.dam_subject_id);
  ids=ids.filter(function(id){ return here.indexOf(id)<0; });
- if(!ids.length){ if(msgEl) msgEl.textContent='They are all here already.'; return; }
+ if(!ids.length){ tSay(msgEl,'They are all here already.'); return; }
  var ok=0, bad='';
- for(var i=0;i<ids.length;i++){ if(msgEl) msgEl.textContent='saving '+(i+1)+' of '+ids.length+'\u2026';
+ for(var i=0;i<ids.length;i++){ tSay(msgEl,'saving '+(i+1)+' of '+ids.length+'\u2026');
   var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId});
   if(r.ok&&r.result&&r.result.status==='saved'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; } else { bad=sinkMsg(r); break; } }
  var date=(CD._roundDate||todayISO()), k=roundKey(date,areaId), cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
@@ -7640,9 +7642,9 @@ async function roundAddLitter(areaId,litterId,msgEl){
 async function roundSave(areaId,patch,msgEl,sel){
  if(patch.access!=null){
   var mode=patch.access, back=function(){ if(sel) sel.value=accessOf(areaId)||''; };
-  if(mode!=='free'&&mode!=='limited'){ if(msgEl) msgEl.textContent='Choose free access or limited.'; back(); return; }
-  if(accessOf(areaId)===mode){ if(msgEl) msgEl.textContent='Already set to '+(mode==='free'?'free access':'limited')+'.'; return; }
-  if(msgEl) msgEl.textContent=SAVING_MSG;
+  if(mode!=='free'&&mode!=='limited'){ tSay(msgEl,'Choose free access or limited.'); back(); return; }
+  if(accessOf(areaId)===mode){ tSay(msgEl,'Already set to '+(mode==='free'?'free access':'limited')+'.'); return; }
+  tSay(msgEl,SAVING_MSG);
   var ar=await sinkPost('area_access',{area_id:areaId,access_type:mode});
   if(!(ar.ok&&ar.result&&(ar.result.status==='saved'||ar.result.status==='queued'))){ if(msgEl) showSave(msgEl,sinkMsg(ar)); back(); return; }
   ACCESS[areaId]={area_id:areaId,access_type:mode,at:(ar.result&&ar.result.at)||new Date().toISOString()};
@@ -7653,8 +7655,8 @@ async function roundSave(areaId,patch,msgEl,sel){
   go('round',false);
   return;
  }
- if(!patch.add){ if(msgEl) msgEl.textContent='To move a dog, add them to the cabin they moved to.'; return; }
- if(msgEl) msgEl.textContent=SAVING_MSG;
+ if(!patch.add){ tSay(msgEl,'To move a dog, add them to the cabin they moved to.'); return; }
+ tSay(msgEl,SAVING_MSG);
  var r=await sinkPost('occupancy',{subject_id:patch.add,area_id:areaId});
  if(msgEl) showSave(msgEl,sinkMsg(r,'move'));
  if(r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued')){ var d=CD._byId[patch.add]; if(d) d.area_id=areaId;
