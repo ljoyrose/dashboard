@@ -35,7 +35,7 @@
         return here.filter(function (x) { return site || x.areaId === target.area_id; }).map(function (x) { return { label: nameOf[x.id] || x.label || spCap(sp1), fields: { subject_id: x.id } }; });
       }
       if (t.target === 'area' && !target.area_id) {
-        return (on.areas || []).filter(function (a) { return BLDDue.forTarget([t], [], { area_id: a.id }, day).length; })
+        return (on.areas || []).filter(function (a) { return BLDDue.forTarget([t], [], { area_id: a.id }, day, null, dueOpts).length; })
           .map(function (a) { return { label: a.label, fields: { area_id: a.id } }; });
       }
       if (target.subject_id && !target.litter_id && !here.some(function (x) { return x.id === target.subject_id; })) return [];   // not here that day
