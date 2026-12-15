@@ -1,0 +1,1 @@
+| 15 Dec 2026 | A dog on site with no room is not on the round, so its daily count never cleared and did not say why | "dog card: a dog on site with no room says so beside the not-yet count" (tests/mocked/cdhub-dog-card-counts-name-items.spec.js) |
