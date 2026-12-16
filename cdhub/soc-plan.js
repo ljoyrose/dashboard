@@ -541,23 +541,31 @@
     if (!date) return { state: 'bad', why: 'Type the date.' };
     if (ctx.today && date > ctx.today) return { state: 'bad', why: 'That date is in the future.' };
     if (!d.litter_id && !d.subject_id) return { state: 'bad', why: 'Choose the litter or the dog.' };
-    if (d.subject_id && d.litter_id) {
-      var dog = null;
-      (ctx.dogs || []).some(function (x) { if (x.id === d.subject_id) { dog = x; return true; } });
-      if (d.litter_id && dog && dog.litter_id !== d.litter_id) return { state: 'bad', why: 'That puppy is not in this litter.' };
-    }
+    var dog = null;
+    if (d.subject_id) (ctx.dogs || []).some(function (x) { if (x.id === d.subject_id) { dog = x; return true; } });
+    if (d.subject_id && d.litter_id && dog && dog.litter_id !== d.litter_id) return { state: 'bad', why: 'That puppy is not in this litter.' };
     if (!activity) return { state: 'bad', why: 'Type what this shows.' };
     if (d.videoFile && !str(d.videoUrl)) return { state: 'bad', why: 'Paste a video link. Videos are not copied into the hub.' };
     if (d.photoUrl && !isHttps(d.photoUrl)) return { state: 'bad', why: 'The photo link must start with https://' };
     if (d.videoUrl && !isHttps(d.videoUrl)) return { state: 'bad', why: 'The video link must start with https://' };
     var big = d.videoFile ? '' : sizeProblem(d.size, ctx.maxBytes || 0);
     if (big && !d.photoUrl && d.bytes) return { state: 'bad', why: big };
-    var hasE = (d.goals || []).some(function (g) { return g[0] === 'E'; });
-    var hasS = (d.goals || []).some(function (g) { return g[0] === 'S'; });
-    var kind = hasE && !hasS ? 'adult' : (hasS || d.litter_id ? 'puppy' : (d.subject_id ? 'adult' : 'puppy'));
+    var goals = d.goals || [];
+    var hasE = goals.some(function (g) { return g[0] === 'E'; });
+    var hasS = goals.some(function (g) { return g[0] === 'S'; });
+    if (hasE && hasS) return { state: 'bad', why: 'Use puppy goals or adult goals, not both.' };
+    var litterId = d.litter_id || '', kind;
+    if (hasE) {
+      if (dog && dog.litter_id) return { state: 'bad', why: 'A puppy uses the SG goals.' };
+      kind = 'adult';
+      litterId = '';
+    } else if (hasS || litterId || (dog && dog.litter_id)) {
+      kind = 'puppy';
+      if (!litterId && dog) litterId = dog.litter_id || '';
+    } else kind = d.subject_id ? 'adult' : 'puppy';
     var built = activityFields({
-      types: ctx.types, dogs: ctx.dogs, kind: kind, activity: activity, goals: d.goals, note: note,
-      reaction: d.reaction, date: date, today: ctx.today, litter_id: d.litter_id, subject_id: d.subject_id
+      types: ctx.types, dogs: ctx.dogs, kind: kind, activity: activity, goals: goals, note: note,
+      reaction: d.reaction, date: date, today: ctx.today, litter_id: litterId, subject_id: d.subject_id, how: 'import'
     });
     if (built.error) return { state: 'bad', why: built.error };
     var dup = null;
@@ -569,7 +577,7 @@
     var fresh = media.some(function (item) { return item.url && !mediaOn(dup, item.url, ctx); });
     var localNew = !!(d.local && !namedFileOn(dup, d.name, ctx));
     if (dup && !fresh && !localNew) return { state: 'skip', why: 'Already on file.', fields: built.fields };
-    return { state: 'ready', why: dup ? 'Already on file. The new photo or video will be linked.' : '', fields: dup ? null : built.fields, linkOnly: !!dup, logId: dup ? dup.id : '', media: media, date: date };
+    return { state: 'ready', why: dup ? 'Already on file. The new photo or video will be linked.' : '', fields: dup ? null : built.fields, linkOnly: !!dup, logId: dup ? dup.id : '', subject_id: d.subject_id || (dup && dup.subject_id) || '', media: media, date: date };
   }
   function draftsFromDrive(files, ctx) {
     return (files || []).map(function (f, i) {
@@ -581,7 +589,7 @@
         n: i + 1, name: f.name || '', date: named.ambiguous && !exifStamp(f.capture) ? '' : date,
         ambiguous: !!(named.ambiguous && !exifStamp(f.capture)),
         litter_id: who.litter_id || '', subject_id: who.id || '', note: '', goals: [], reaction: '',
-        photoUrl: video ? '' : link, videoUrl: video ? link : '', mime: f.mime || '', suggested: who.label || ''
+        photoUrl: video ? '' : link, videoUrl: video ? link : '', mime: f.mime || '', suggested: who.label || '', driveId: f.id || ''
       };
     });
   }
@@ -614,7 +622,7 @@
       else if (reaction && !REACT_SET[reaction]) why = 'Reaction must be confident, neutral, cautious or worried, or blank.';
       else if (photoUrl && !isHttps(photoUrl)) why = 'The photo link must start with https://';
       else if (videoUrl && !isHttps(videoUrl)) why = 'The video link must start with https://';
-      else if (filename && ctx.filesByName && !dropped) why = 'No added file is named ' + filename + '.';
+      else if (filename && !photoUrl && !videoUrl && ctx.filesByName && !dropped) why = 'No added file is named ' + filename + '.';
       var kind = goals.some(function (g) { return g[0] === 'E'; }) ? 'adult' : 'puppy';
       if (!why && goals.some(function (g) { return (g[0] === 'E') !== (kind === 'adult'); })) why = 'Use puppy goals (SG) or adult goals (EG), not both.';
       var litter = null, pup = null;
@@ -684,13 +692,14 @@
       return true;
     }).map(function (l) {
       var parsed = parseNote(l.note), day = logDay(l), born = bornOf[l.litter_id] || '';
-      var age = ageOn(born, day);
+      var age = ageOn(born, day), media = linkedMedia(l, ctx);
       return {
         date: day, litter: nameL[l.litter_id] || '', litter_id: l.litter_id || '',
         puppy: nameD[l.subject_id] || '', puppy_id: l.subject_id || '',
         activity: activityName(l) || (typeKeyOf(types, l.check_type_id) || ''),
         goal: parsed.goals.join(' '), note: isActivity(l) ? parsed.text : (parsed.goals.length ? parsed.text : str(l.note)),
-        reaction: parsed.reaction, age_days: age ? String(age.days) : '', age_weeks: age ? String(age.weeks) : '',
+        reaction: parsed.reaction, photo_url: media.photo_url, video_url: media.video_url, filename: media.filename,
+        age_days: age ? String(age.days) : '', age_weeks: age ? String(age.weeks) : '',
         who: str(l.taken_by), how: str(l.how_recorded)
       };
     }).sort(function (a, b) { return (a.date + a.activity).localeCompare(b.date + b.activity); });
@@ -718,7 +727,7 @@
       (o.dogs || []).some(function (d) { if (d.id === o.subject_id) { dog = d; return true; } });
       if (o.litter_id && dog && dog.litter_id !== o.litter_id) return { error: 'That puppy is not in this litter. Nothing was saved.' };
     }
-    var fields = { check_type_id: type.id, item: MARK + activity, outcome: 'ok', happened_at: day === o.today && o.now ? o.now : londonIso(day), note: note, how_recorded: 'typed' };
+    var fields = { check_type_id: type.id, item: MARK + activity, outcome: 'ok', happened_at: day === o.today && o.now ? o.now : londonIso(day), note: note, how_recorded: o.how === 'import' ? 'import' : 'typed' };
     if (o.litter_id) fields.litter_id = o.litter_id;
     if (o.subject_id) fields.subject_id = o.subject_id;
     if (o.today && daysBetween(day, o.today) >= 7) fields.confirm_unusual = 'yes';
@@ -741,10 +750,27 @@
     var st = document.createElement('style'); st.id = 'soc-plan-css'; st.textContent = STYLE;
     document.head.appendChild(st);
   }
-  function chipButtons(e, kind) {
+  function chipButtons(e, kind, pressed) {
+    var on = {};
+    (pressed || []).forEach(function (g) { on[g] = 1; });
     return codes(kind).map(function (g) {
-      return '<button type="button" class="btn quiet" data-soc-goal="' + e(g.code) + '" aria-pressed="false" aria-label="' + e(g.code + ': ' + g.title) + '">' + e(g.code) + '</button>';
+      return '<button type="button" class="btn quiet" data-soc-goal="' + e(g.code) + '" aria-pressed="' + (on[g.code] ? 'true' : 'false') + '" aria-label="' + e(g.code + ': ' + g.title) + '">' + e(g.code) + '</button>';
     }).join('');
+  }
+  function linkedMedia(log, ctx) {
+    var photo = '', video = '', name = '', ids = {};
+    (ctx.links || []).forEach(function (l) {
+      if (!l || l.from_id !== log.id || str(l.role) !== 'evidence' || ymd(l.to_date)) return;
+      ids[l.to_id] = 1;
+    });
+    (ctx.files || []).forEach(function (f) {
+      if (!f || !ids[f.id]) return;
+      var url = str(f.url) || (f.drive_file_id ? 'https://drive.google.com/file/d/' + f.drive_file_id + '/view' : '');
+      if (videoIsClip(url) || /^video\//.test(str(f.mime))) { if (!video && url) video = url; }
+      else if (url && !photo) { photo = url; if (f.name) name = f.name; }
+      else if (!name && f.name) name = f.name;
+    });
+    return { photo_url: photo, video_url: video, filename: name };
   }
   function optionalHtml(e, typeKey) {
     var kind = forType(typeKey);
@@ -779,7 +805,7 @@
       var f = byFile[l.to_id];
       if (!f || seen[l.from_id + ':' + l.to_id]) return;
       seen[l.from_id + ':' + l.to_id] = 1;
-      out.push({ logId: l.from_id, fileId: f.id, name: f.name || 'Photo', driveId: f.drive_file_id || '', day: ymd(l.from_date) });
+      out.push({ logId: l.from_id, fileId: f.id, name: f.name || 'Photo', driveId: f.drive_file_id || driveId(f.url) || '', day: ymd(l.from_date) });
     });
     return out;
   }
@@ -954,7 +980,7 @@
   function bind(root, ctx, actions) {
     ensureStyle();
     if (!root || !actions) return;
-    var pending = [], pendingSkip = 0, pendingBad = 0, drafts = [];
+    var pending = [], pendingSkip = 0, pendingBad = 0, drafts = [], draftFrom = 0, driveFrom = null;
     function msg(t) { var m = root.querySelector('[data-soc-msg]'); if (m) m.textContent = t || ''; }
     function litter() {
       var id = (root.querySelector('[data-soc-litter]') || {}).value || '';
@@ -985,12 +1011,22 @@
       var goal = ev.target.closest && ev.target.closest('[data-soc-goal]');
       if (goal && root.contains(goal)) {
         goal.setAttribute('aria-pressed', goal.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+        if (goal.closest('[data-draft]')) { readDraftCards(); showCounts(); }
         return;
       }
       var b = ev.target.closest && ev.target.closest('[data-soc-act]');
       if (!b || !root.contains(b)) return;
       var act = b.getAttribute('data-soc-act');
       if (act === 'template') { download('socialisation-activities-template.csv', templateCsv()); return; }
+      if (act === 'draft-next' || act === 'draft-prev') {
+        readDraftCards();
+        var pages = Math.max(1, Math.ceil(drafts.length / 40));
+        var page = Math.floor(draftFrom / 40);
+        page = act === 'draft-next' ? Math.min(pages - 1, page + 1) : Math.max(0, page - 1);
+        draftFrom = page * 40;
+        renderDrafts();
+        return;
+      }
       if (act === 'gap' || act === 'pack' || act === 'export-litter') {
         var lit = litter();
         var out = root.querySelector('[data-soc-out]');
@@ -1064,28 +1100,67 @@
       }
       if (act === 'drive') {
         if (!actions.listSocial) { msg('Drive lookup is not available here.'); return; }
+        readDraftCards();
         b.disabled = true;
-        actions.listSocial().then(function (list) {
+        actions.listSocial(driveFrom).then(function (list) {
           b.disabled = false;
           if (!list || list.error) { msg((list && list.error) || 'Drive could not be read.'); return; }
-          drafts = draftsFromDrive(list.files || [], ctx);
+          var have = {};
+          drafts.forEach(function (d) { if (d.driveId) have[d.driveId] = 1; });
+          draftsFromDrive(list.files || [], ctx).forEach(function (d) {
+            if (d.driveId && have[d.driveId]) return;
+            drafts.push(d);
+          });
+          driveFrom = list.next || null;
           renderDrafts();
           showCounts();
-          if (list.capped) msg('Showing the first 300 files. Save these, then look again.');
+          if (list.capped) msg('More files are still in the folder. Save these, then look again.');
         }, function () { b.disabled = false; msg('Drive could not be read.'); });
         return;
       }
       if (act === 'import') {
         readDraftCards();
-        var batch = pending.concat(drafts.map(function (d) { var j = judgeDraft(d, ctx); j.file = d.file; j.fields = j.fields; return j.state === 'ready' ? j : null; }).filter(Boolean));
-        if (!batch.length) { msg('Nothing is ready. Fill the dates and what each one shows.'); return; }
+        var byFile = {}, used = {};
+        drafts.forEach(function (d) { if (d.name && d.file) byFile[d.name.toLowerCase()] = d; });
+        var batch = [];
+        pending.forEach(function (item) {
+          var local = (item.media || []).filter(function (m) { return m.local && m.name; })[0];
+          var hit = local && byFile[String(local.name).toLowerCase()];
+          if (hit) { item.file = hit.file; used[hit.name.toLowerCase()] = hit; }
+          var live = absorb(item);
+          if (live) batch.push({ item: live, pending: item, draft: hit || null });
+        });
+        drafts.forEach(function (d) {
+          if (d.name && used[d.name.toLowerCase()]) return;
+          var j = judgeDraft(d, ctx);
+          if (j.state !== 'ready') return;
+          j.file = d.file;
+          j.subject_id = d.subject_id || j.subject_id;
+          batch.push({ item: j, draft: d });
+        });
+        if (!batch.length) { msg('Nothing is ready. Fill the dates and what each one shows.'); renderDrafts(); showCounts(); return; }
         b.disabled = true;
         var i = 0, saved = 0;
         function next() {
-          if (i >= batch.length) { b.disabled = false; msg('Saved ' + saved + '. Already on file was skipped.'); if (actions.redraw) actions.redraw(); return; }
-          saveReady(batch[i]).then(function (r) {
-            if (!r || !r.ok) { b.disabled = false; msg('Stopped. ' + saved + ' saved. Nothing already on file was changed.'); return; }
-            saved++; i++; next();
+          if (i >= batch.length) {
+            b.disabled = false;
+            msg('Saved ' + saved + '.' + (drafts.length ? ' ' + drafts.length + ' still need a date and a description.' : ' Already on file was skipped.'));
+            if (!drafts.length && !pending.length && actions.redraw) actions.redraw();
+            else { renderDrafts(); showCounts(); }
+            return;
+          }
+          var job = batch[i];
+          var live = absorb(job.item);
+          if (!live) {
+            dropJob(job);
+            i++; next(); return;
+          }
+          saveReady(live).then(function (r) {
+            if (r && r.logId) { live.logId = r.logId; live.linkOnly = true; live.fields = null; }
+            if (!r || !r.ok) { b.disabled = false; msg('Stopped. ' + saved + ' saved. Press save again for the rest. Nothing already on file was changed.'); renderDrafts(); showCounts(); return; }
+            saved++;
+            dropJob(job);
+            i++; next();
           }, function (err) { b.disabled = false; msg(err && err.message ? err.message : 'Not saved.'); });
         }
         next();
@@ -1126,21 +1201,49 @@
         return '<option value="' + esc(d.id) + '" data-litter="' + esc(d.litter_id || '') + '"' + (d.id === selected ? ' selected' : '') + '>' + esc(d.name || 'Dog') + '</option>';
       }).join('');
     }
+    function needsMedia(item, log) {
+      var media = item.media || [];
+      if (media.some(function (m) { return m.url && !mediaOn(log, m.url, ctx); })) return true;
+      var local = media.filter(function (m) { return m.local; })[0];
+      return !!(item.file && local && !namedFileOn(log, local.name, ctx));
+    }
+    function absorb(item) {
+      if (!item) return null;
+      var dup = null;
+      if (item.linkOnly && item.logId) (ctx.logs || []).some(function (l) { if (l.id === item.logId) { dup = l; return true; } });
+      else if (item.fields) standing(ctx.logs).forEach(function (l) { if (!dup && sameActivity(l, item.fields)) dup = l; });
+      if (!dup) return item.fields || item.linkOnly ? item : null;
+      item.linkOnly = true;
+      item.logId = dup.id;
+      item.fields = null;
+      item.subject_id = item.subject_id || dup.subject_id || '';
+      return needsMedia(item, dup) ? item : null;
+    }
+    function dropJob(job) {
+      if (job.pending) pending = pending.filter(function (p) { return p !== job.pending; });
+      if (job.draft) drafts = drafts.filter(function (d) { return d !== job.draft; });
+      if (draftFrom >= drafts.length) draftFrom = drafts.length ? Math.floor((drafts.length - 1) / 40) * 40 : 0;
+    }
     function renderDrafts() {
       var host = root.querySelector('[data-soc-drafts]');
       if (!host) return;
-      host.innerHTML = drafts.slice(0, 40).map(function (d, i) {
-        var j = judgeDraft(d, ctx);
-        return '<article class="soc-line" data-draft="' + i + '"><p><b>' + esc(d.name || 'Photo') + '</b>' + (d.suggested ? ' · folder matches ' + esc(d.suggested) : '') + '</p>'
+      if (draftFrom > 0 && draftFrom >= drafts.length) draftFrom = 0;
+      var slice = drafts.slice(draftFrom, draftFrom + 40);
+      host.innerHTML = slice.map(function (d, i) {
+        var n = draftFrom + i, j = judgeDraft(d, ctx);
+        return '<article class="soc-line" data-draft="' + n + '"><p><b>' + esc(d.name || 'Photo') + '</b>' + (d.suggested ? ' · folder matches ' + esc(d.suggested) : '') + '</p>'
           + (j.why ? '<p class="mut">' + esc(j.why) + '</p>' : '')
           + '<label>Date <input type="date" data-draft-date value="' + esc(d.date || '') + '" max="' + esc(ctx.today || '') + '" aria-label="Date for ' + esc(d.name || 'photo') + '"></label>'
           + '<label>Litter <select data-draft-litter aria-label="Litter for ' + esc(d.name || 'photo') + '">' + litterOpts(d.litter_id) + '</select></label>'
           + '<label>Dog <select data-draft-dog aria-label="Dog for ' + esc(d.name || 'photo') + '">' + dogOpts(d.subject_id) + '</select></label>'
-          + '<div class="soc-chips" role="group" aria-label="Goals">' + chipButtons(esc, 'puppy') + '</div>'
+          + '<div class="soc-chips" role="group" aria-label="Puppy goals">' + chipButtons(esc, 'puppy', d.goals) + '</div>'
+          + '<div class="soc-chips" role="group" aria-label="Adult goals">' + chipButtons(esc, 'adult', d.goals) + '</div>'
           + '<label>What this shows <input data-draft-note value="' + esc(d.note || '') + '" aria-label="What this shows" autocomplete="off"></label>'
           + (d.videoFile || d.videoUrl ? '<label>Video link <input data-draft-video value="' + esc(d.videoUrl || '') + '" aria-label="Video link" autocomplete="off"></label>' : '')
           + '</article>';
-      }).join('') + (drafts.length > 40 ? '<p class="mut">Showing the first 40. Save these, then add the rest.</p>' : '');
+      }).join('') + (drafts.length > 40
+        ? '<p class="mut">Showing ' + (draftFrom + 1) + '–' + (draftFrom + slice.length) + ' of ' + drafts.length + '.</p><p><button type="button" class="btn" data-soc-act="draft-prev">Previous</button> <button type="button" class="btn" data-soc-act="draft-next">Next</button></p>'
+        : '');
     }
     function readDraftCards() {
       Array.prototype.forEach.call(root.querySelectorAll('[data-draft]'), function (card) {
@@ -1181,8 +1284,10 @@
             return actions.saveFile({ kind: 'photo', mime: 'image/jpeg', data_base64: pic.b64, name: pic.name, taken_on: day, source: 'Socialisation import' });
           }).then(linked);
           if (m.url && actions.saveFile) {
-            var clip = m.kind === 'clip' && item.fields && item.fields.subject_id && actions.saveVideo
-              ? actions.saveVideo({ subject_id: item.fields.subject_id, video_url: m.url, title: String(m.name || 'Video').slice(0, 80) }).then(function () { return null; }, function () { return null; })
+            var subject = item.subject_id || (item.fields && item.fields.subject_id) || '';
+            if (!subject && item.logId) (ctx.logs || []).some(function (l) { if (l.id === item.logId) { subject = l.subject_id || ''; return true; } });
+            var clip = m.kind === 'clip' && subject && actions.saveVideo
+              ? actions.saveVideo({ subject_id: subject, video_url: m.url, title: String(m.name || 'Video').slice(0, 80) }).then(function () { return null; }, function () { return null; })
               : Promise.resolve(null);
             return clip.then(function () {
               return actions.saveFile({ kind: 'link', url: m.url, name: String(m.name || 'link').slice(0, 180), taken_on: day, source: 'Socialisation import' });
@@ -1192,11 +1297,12 @@
         }
         return step();
       }
-      if (item.linkOnly) return afterLog(item.logId);
+      if (item.linkOnly) return afterLog(item.logId).then(function (r) { return r && r.ok === false ? { ok: false, logId: item.logId } : { ok: true, logId: item.logId }; });
       return actions.saveLog(item.fields).then(function (r) {
         if (!r || !r.ok) return r;
         var id = r.result && r.result.id;
-        return id ? afterLog(id) : r;
+        if (!id) return r;
+        return afterLog(id).then(function (lr) { return lr && lr.ok === false ? { ok: false, logId: id } : { ok: true, logId: id }; });
       });
     }
     var file = root.querySelector('[data-soc-file]');
@@ -1234,6 +1340,7 @@
       document.body.classList.remove('soc-printing-pack', 'soc-printing-home');
     });
     function takeDrop(list) {
+      readDraftCards();
       var files = Array.prototype.slice.call(list || []), left = files.length;
       if (!left) return;
       files.forEach(function (file) {

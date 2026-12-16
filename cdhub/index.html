@@ -2550,25 +2550,34 @@ async function socDriveQuery(query, fields){
  }while(pt&&out.length<400);
  return out;
 }
-async function socDriveSocial(){
+async function socDriveSocial(start){
  if(!TOKEN||Date.now()>TOKEN_EXP) return {error:'Sign in to read Drive.'};
  var roots=await socDriveQuery("name = 'EN/SOC_proof' and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name');
  if(!roots.length) return {error:'No folder named EN/SOC_proof was found for this sign-in.'};
  var kids=await socDriveQuery("'"+roots[0].id+"' in parents and trashed = false", 'id,name,mimeType');
  var folders=kids.filter(function(f){ return f.mimeType==='application/vnd.google-apps.folder'; });
  if(!folders.length) folders=[roots[0]];
- var files=[], capped=false;
- for(var i=0;i<folders.length;i++){
+ var known={};
+ (T['BLD-files.csv']||[]).forEach(function(f){
+  var id=String(f.drive_file_id||''), m=String(f.url||'').match(/\/file\/d\/([^/?]+)/);
+  if(m) id=id||m[1];
+  if(id) known[id]=1;
+ });
+ var fromFolder=start&&start.folder||0, fromFile=start&&start.file||0;
+ var files=[], capped=false, next=null;
+ for(var i=fromFolder;i<folders.length;i++){
   var pics=await socDriveQuery("'"+folders[i].id+"' in parents and trashed = false", 'id,name,mimeType,imageMediaMetadata');
-  for(var j=0;j<pics.length;j++){
-   if(files.length>=300){ capped=true; break; }
-   var p=pics[j], time=p.imageMediaMetadata&&p.imageMediaMetadata.time;
+  for(var j=(i===fromFolder?fromFile:0);j<pics.length;j++){
+   var p=pics[j];
    if(String(p.mimeType||'').indexOf('image/')!==0 && String(p.mimeType||'').indexOf('video/')!==0) continue;
+   if(known[p.id]) continue;
+   if(files.length>=80){ capped=true; next={folder:i, file:j}; break; }
+   var time=p.imageMediaMetadata&&p.imageMediaMetadata.time;
    files.push({id:p.id, name:p.name, mime:p.mimeType, folder:folders[i].name, capture:time||'', url:'https://drive.google.com/file/d/'+p.id+'/view'});
   }
   if(capped) break;
  }
- return {files:files, capped:capped};
+ return {files:files, capped:capped, next:next};
 }
 function pageSoc(){
  if(typeof BLDSocPlan==='undefined') return '<p>This page could not load.</p>';
@@ -2581,12 +2590,12 @@ function pageSoc(){
    if(r&&r.ok) (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:(r.result&&r.result.id)||'',rule_key:key,value:value,effective_from:todayISO(),source:'Socialisation plan',to_date:''});
    return r; }); },
   saveFile:function(fields){ return sinkAct('file_add', fields).then(function(r){
-   if(r&&r.ok&&r.result&&r.result.id) (T['BLD-files.csv']=T['BLD-files.csv']||[]).push({id:r.result.id, kind:fields.kind, url:fields.url||'', name:fields.name||'', mime:fields.mime||'', taken_on:fields.taken_on||''});
+   if(r&&r.ok&&r.result&&r.result.id) (T['BLD-files.csv']=T['BLD-files.csv']||[]).push({id:r.result.id, kind:fields.kind, url:fields.url||'', name:fields.name||'', mime:fields.mime||'', taken_on:fields.taken_on||'', drive_file_id:r.result.drive_file_id||''});
    return r; }); },
   saveVideo:function(fields){ return sinkAct('subject_video', fields).then(function(r){
    if(r&&r.ok&&r.result&&r.result.id) (T['BLD-subject_video.csv']=T['BLD-subject_video.csv']||[]).push({id:r.result.id, subject_id:fields.subject_id, video_url:fields.video_url, title:fields.title||'', active:'yes'});
    return r; }); },
-  listSocial:function(){ return socDriveSocial(); },
+  listSocial:function(start){ return socDriveSocial(start); },
   linkFile:function(logId, fileId, day){ return sinkAct('link_add', {from_table:'check_log', from_id:logId, role:'evidence', to_table:'files', to_id:fileId, from_date:day||todayISO(), source:'Socialisation photo'}).then(function(r){
    if(r&&r.ok) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push({id:(r.result&&r.result.id)||'',from_table:'check_log',from_id:logId,role:'evidence',to_table:'files',to_id:fileId,from_date:day||todayISO()});
    return r; }); },

@@ -263,6 +263,25 @@ test('a sheet can attach a photo or video link, and a second run skips it', () =
   const extra = S.previewImport(header + row.replace('clip1', 'clip2'), ctx({ logs: [saved], files: files, links: links }));
   assert.equal(extra.ready.length, 1);
   assert.equal(extra.ready[0].linkOnly, true);
+  const namedLink = S.previewImport(header + row, ctx({ filesByName: {} }));
+  assert.equal(namedLink.ready.length, 1);
+  const missingFile = S.previewImport(header + '2026-04-01,Litter of Dam A,Handling,SG1,Brush,, , ,missing.jpg\r\n', ctx({ filesByName: {} }));
+  assert.match(missingFile.bad[0].why, /No added file/);
+  const out = S.exportCsv(ctx({ logs: [saved], files: files, links: links }), { litter_id: 'lit-1' });
+  assert.match(out, /https:\/\/drive\.google\.com\/file\/d\/abc123\/view/);
+  assert.match(out, /clip1/);
+});
+
+test('a puppy photo stays socialisation, and an adult photo can use an enrichment goal', () => {
+  const pup = S.judgeDraft({ date: '2026-04-01', subject_id: 'pup-1', note: 'Brush', goals: [] }, ctx());
+  assert.equal(pup.state, 'ready');
+  assert.equal(pup.fields.check_type_id, 'cty-soc');
+  assert.equal(pup.fields.litter_id, 'lit-1');
+  assert.equal(pup.fields.how_recorded, 'import');
+  const adult = S.judgeDraft({ date: '2026-04-01', subject_id: 'dog-m', note: 'Puzzle feeder', goals: ['EG1'] }, ctx({ dogs: DOGS.concat([{ id: 'dog-m', name: 'Marble', litter_id: '' }]) }));
+  assert.equal(adult.state, 'ready');
+  assert.equal(adult.fields.check_type_id, 'cty-enr');
+  assert.equal(adult.fields.litter_id, undefined);
 });
 
 test('Drive folders suggest one dog, and a photo with no description is not ready', () => {
