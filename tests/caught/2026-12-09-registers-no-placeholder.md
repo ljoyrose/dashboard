@@ -1,0 +1,1 @@
+| 9 Dec 2026 | Medicines and checks registers printed placeholder wording for gaps (not recorded, time not recorded, Dog not on the current list, Kennel: not recorded) on paper and in the CSV; the Steward ruled paper shows only what is recorded | "medicines and checks registers on paper show only what is recorded" (tests/mocked/cdhub-meds-register.spec.js) |
