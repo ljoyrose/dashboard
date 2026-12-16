@@ -292,6 +292,8 @@ test('area rows keep one active room, names stay unique, and an empty grid is on
   assert.doesNotMatch(Y.CSS, /page-break-after:always/);
   assert.match(Y.CSS, /padding:0!important/);
   assert.match(Y.CSS, /tbody th,#ypReport \.yp-t thead th:first-child\{[^}]*white-space:nowrap/);
+  assert.match(Y.CSS, /\.yp-list td,#ypReport \.yp-list th\{[^}]*overflow-wrap:break-word[^}]*overflow:visible/);
+  assert.doesNotMatch(Y.CSS, /overflow-wrap:anywhere/);
   assert.match(Y.CSS, /\.yp-t tr,#ypReport \.yp-list tr\{break-inside:avoid/);
   assert.match(Y.CSS, /\.yp-stick\{break-inside:avoid/);
 });
