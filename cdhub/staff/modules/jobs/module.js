@@ -188,7 +188,7 @@
       function todays(key) {
         var replaced = {};
         logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = true; });
-        return logs.filter(function (l) { return !replaced[l.id] && keyOf[l.check_type_id] === key && BLDDue.londonDate(l.happened_at || l.taken_at) === today; })
+        return logs.filter(function (l) { return !replaced[l.id] && keyOf[l.check_type_id] === key && BLDDue.londonDate(l.happened_at || l.taken_at) === today && String(l.item || '').indexOf('[activity] ') !== 0; })   // a plan activity is not today's tick
           .sort(function (a, b) { return String(b.taken_at).localeCompare(String(a.taken_at)); });
       }
       /* the dogs a whole-site session row (one line for all dogs) covers: covered_ids, less its exceptions */

@@ -997,7 +997,8 @@ var LAZY_ERR='';
 function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
 function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
  var run=function(){ setTimeout(function(){ BLDLazy.load(z.src).then(function(){ CD._needs=null; if(LOAD.state!=='ok') return;
-  if(SHOWN==='map'&&!typing()) go('map',false); else { document.getElementById('nav').innerHTML=navHtml(); navCurrent(SHOWN); } },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
+  document.getElementById('nav').innerHTML=navHtml(); navCurrent(SHOWN);
+  var main=function(){ if(SHOWN!=='map') return; if(typing()) addEventListener('focusout',function(){ setTimeout(main,0); },{once:true}); else go('map',false); }; main(); },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
  if(document.readyState==='complete') run(); else addEventListener('load',run,{once:true}); }
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
@@ -2426,7 +2427,7 @@ async function ddueDone(btn){
  var msg=row.querySelector('[data-ddue-rmsg]'); if(!msg){ msg=document.createElement('span'); msg.className='ddue-rmsg'; msg.setAttribute('data-ddue-rmsg',''); msg.setAttribute('role','status'); row.appendChild(msg); }
  var it=row.querySelector('[data-ddue-item]'), am=row.querySelector('[data-ddue-amount]'), nt=row.querySelector('[data-ddue-note]');
  if(it) extra.item=it.value.trim(); if(nt) extra.note=nt.value.trim();
- if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(row); if(sn) extra.note=sn; }
+ if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(row,extra.note); if(sn) extra.note=sn; }
  if(am){ var a=am.value.trim().replace(',','.');
   if(!a){ msg.textContent='Type the amount first. Nothing was sent.'; am.focus(); return; }
   if(!/^\d+(\.\d+)?$/.test(a)||!(parseFloat(a)>0)){ msg.textContent='The amount must be a number, like 12.1. Nothing was sent.'; am.focus(); return; }
@@ -8007,7 +8008,7 @@ function skippedWords(root, ids){
 function readExtra(root, prefix){
  var extra={}, item=root.querySelector('[data-'+prefix+'-item]'), amount=root.querySelector('[data-'+prefix+'-amount]'), note=root.querySelector('[data-'+prefix+'-note]');
  if(item) extra.item=item.value.trim(); if(amount) extra.amount=amount.value.trim(); if(note) extra.note=note.value.trim();
- if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(root); if(sn) extra.note=sn; }
+ if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(root,extra.note); if(sn) extra.note=sn; }
  return extra;
 }
 /* Record a due or never-recorded SOP check. Same payload as The Board → Jobs, on the chosen day (today is the real time). */

@@ -51,6 +51,7 @@
     v.logs.forEach(function (l) {
       var k = keyOf[l.check_type_id], d = Due.londonDate(l.happened_at || l.taken_at);
       if (!k || !d || d > v.today || l.outcome === 'note' || l.outcome === 'not_done' || l.outcome === 'part_done') return;
+      if (String(l.item || '').indexOf('[activity] ') === 0) return;   // a plan activity is not the job's own tick (as in due.js)
       if (!lastOf[k] || d > lastOf[k]) lastOf[k] = d;
     });
     function ownLast(t) {
@@ -603,7 +604,7 @@
     var own = {};
     if (done.length) {
       var ids = {}; (v.types || []).forEach(function (x) { if (x.type_key === t.type_key) ids[x.id] = 1; });
-      (v.logs || []).forEach(function (l) { if (ids[l.check_type_id]) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
+      (v.logs || []).forEach(function (l) { if (ids[l.check_type_id] && String(l.item || '').indexOf('[activity] ') !== 0) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
     }
     var doneRows = done.map(function (p) {
       var how = own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;

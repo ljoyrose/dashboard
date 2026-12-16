@@ -359,3 +359,26 @@ test('logging an activity builds one new row and leaves the tick fields alone', 
   assert.equal(built.fields.note, 'SG3 | Ten minutes');
   assert.match(S.activityFields({ types: TYPES, kind: 'puppy', activity: '', date: TODAY, today: TODAY }).error, /Nothing was saved/);
 });
+
+/* Review fixes on the lazy-load follow-up (16 Dec 2026) */
+test('a plan activity is not the job\'s last tick on Compliance @regression', () => {
+  const V = require('../cdhub/jobs-view.js');
+  const types = [{ id: 'cty-soc', type_key: 'socialisation', label: 'Socialisation', target: 'none', active: 'true', effective_from: '2026-01-01', every_days: '1' }];
+  const logs = [
+    { id: 'a', check_type_id: 'cty-soc', outcome: 'ok', happened_at: '2026-12-14T10:00:00Z' },
+    { id: 'b', check_type_id: 'cty-soc', item: '[activity] Car ride', outcome: 'ok', happened_at: '2026-12-16T10:00:00Z' }
+  ];
+  const rows = V.summary({ types, logs, today: '2026-12-16', areas: [], dogs: [], litters: [] });
+  assert.equal(rows[0].last_done, '2026-12-14');
+});
+
+test('the optional box adds to a note already typed for the job, never replaces it @regression', () => {
+  const box = {
+    querySelector: (q) => (q === '[data-soc-note]' ? { value: 'Car ride' } : null),
+    querySelectorAll: () => [{ getAttribute: () => 'SG1' }]
+  };
+  const root = { querySelector: (q) => (q === '[data-soc-box]' ? box : null) };
+  assert.equal(S.readBox(root, 'Ate well'), 'SG1 | Car ride \u00b7 Ate well');
+  assert.equal(S.readBox(root, ''), 'SG1 | Car ride');
+  assert.equal(S.readBox({ querySelector: () => null }, 'Ate well'), '');   // no box: the caller keeps its own note
+});

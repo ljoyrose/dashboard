@@ -850,12 +850,13 @@
     Array.prototype.forEach.call(root.querySelectorAll('[data-soc-goal][aria-pressed="true"]'), function (b) { out.push(b.getAttribute('data-soc-goal')); });
     return normGoals(out);
   }
-  function readBox(root) {
+  /** typed: a note the job's own box already holds; kept, after what we did, never replaced */
+  function readBox(root, typed) {
     if (!root || !root.querySelector) return '';
     var box = root.querySelector('[data-soc-box]');
     if (!box) return '';
-    var note = box.querySelector('[data-soc-note]');
-    return encodeNote(pickedGoals(box), note ? note.value : '', '');
+    var note = box.querySelector('[data-soc-note]'), said = [note ? oneLine(note.value).trim() : '', oneLine(typed).trim()].filter(Boolean).join(' \u00b7 ');
+    return encodeNote(pickedGoals(box), said, '');
   }
 
   function photoList(logIds, links, files) {
