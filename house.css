@@ -167,6 +167,8 @@ header.house-head > .house-row, .house-page.house-page { box-sizing: border-box;
 .adm-card.sel::before { position: absolute; top: 8px; right: 10px; line-height: 1; }
 /* The side line: a layer over the box with a curved left border, like the card colour lines (section 10), so nothing moves. */
 :is(.btn[aria-pressed="true"], .btn.on, button.pill.on, a.pill.on, button.pill[aria-pressed="true"], button.chip[aria-pressed="true"], button.chip.on, a.chip.on, .chip[aria-pressed="true"], .ch.on, .fbtn.on, .achip.on, .ico.on, .sfb[aria-pressed="true"], .subnav a[aria-current="page"], .seg button[aria-pressed="true"], .vsw button[aria-pressed="true"], .adm-card.sel)::after { content: ""; position: absolute; inset: calc(-1 * var(--house-line)); border-left: var(--sel-side-w) solid var(--hc-bar); border-radius: inherit; pointer-events: none; }
+/* A studio board card clears ::before, so it has no stage bar. The side line uses ::after and does not replace the list row's bar. */
+.col-list .crow.sel::after { content: ""; position: absolute; inset: calc(-1 * var(--house-line)); border-left: var(--sel-side-w) solid var(--hc-bar); border-radius: inherit; pointer-events: none; }
 @media (hover: hover) {
   .btn:hover, button.pill:hover, a.pill:hover, button.chip:hover, a.chip:hover, .ch:hover, .fbtn:hover, .achip:hover, .more:hover, .undo:hover, .lk:hover, .ico:hover, .copy:hover, .flagb:hover, .subnav a:hover, .seg button:hover, .vsw button:hover, a.card:hover {
     outline: var(--house-line) solid var(--hmc, var(--hov-line)); outline-offset: calc(-1 * var(--house-line)); }
