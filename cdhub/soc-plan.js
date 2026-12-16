@@ -517,16 +517,17 @@
     return true;
   }
 
-  function namedFileOn(log, name, ctx) {
-    if (!log || !str(name)) return false;
-    var id = '';
-    var want = str(name).toLowerCase(), jpg = want.replace(/\.\w+$/, '') + '.jpg';
-    (ctx.files || []).forEach(function (f) {
-      var n = str(f.name).toLowerCase();
-      if (n === want || n === jpg) id = f.id;
-    });
-    if (!id) return false;
-    return (ctx.links || []).some(function (l) { return l.from_id === log.id && l.to_id === id && str(l.role) === 'evidence' && !ymd(l.to_date); });
+  function linkedTo(logId, fileId, ctx) {
+    if (!logId || !fileId) return false;
+    return (ctx.links || []).some(function (l) { return l.from_id === logId && l.to_id === fileId && str(l.role) === 'evidence' && !ymd(l.to_date); });
+  }
+  /* A birth litter stays on an adult dog. Only a dog still in that litter counts as a puppy. */
+  function puppyLitter(dog, ctx) {
+    if (!dog || dog.puppy === false || !dog.litter_id) return '';
+    if (dog.puppy === true) return dog.litter_id;
+    var current = false;
+    (ctx.litters || []).some(function (l) { if (l.id === dog.litter_id) current = true; });
+    return current ? dog.litter_id : '';
   }
   function mediaOn(log, url, ctx) {
     if (!log || !url) return false;
@@ -547,7 +548,8 @@
     if (!d.litter_id && !d.subject_id) return { state: 'bad', why: 'Choose the litter or the dog.' };
     var dog = null;
     if (d.subject_id) (ctx.dogs || []).some(function (x) { if (x.id === d.subject_id) { dog = x; return true; } });
-    if (d.subject_id && d.litter_id && dog && dog.litter_id !== d.litter_id) return { state: 'bad', why: 'That puppy is not in this litter.' };
+    var born = puppyLitter(dog, ctx);
+    if (d.subject_id && d.litter_id && born !== d.litter_id) return { state: 'bad', why: 'That puppy is not in this litter.' };
     if (!activity) return { state: 'bad', why: 'Type what this shows.' };
     if (d.videoFile && !str(d.videoUrl)) return { state: 'bad', why: 'Paste a video link. Videos are not copied into the hub.' };
     if (d.photoUrl && !isHttps(d.photoUrl)) return { state: 'bad', why: 'The photo link must start with https://' };
@@ -558,7 +560,7 @@
     var hasE = goals.some(function (g) { return g[0] === 'E'; });
     var hasS = goals.some(function (g) { return g[0] === 'S'; });
     if (hasE && hasS) return { state: 'bad', why: 'Use puppy goals or adult goals, not both.' };
-    var litterId = d.litter_id || ((dog && dog.litter_id) || '');
+    var litterId = d.litter_id || born;
     var kind = litterId ? 'puppy' : (hasS ? '' : (d.subject_id ? 'adult' : 'puppy'));
     if (!kind) return { state: 'bad', why: 'Choose the litter for puppy goals.' };
     var built = activityFields({
@@ -573,7 +575,7 @@
     if (d.videoUrl) media.push({ kind: videoIsClip(d.videoUrl) ? 'clip' : 'link', url: d.videoUrl, name: d.name || 'video', mime: d.mime || 'video/mp4' });
     if (d.local) media.push({ kind: 'file', name: d.name || '', local: true });
     var fresh = media.some(function (item) { return item.url && !mediaOn(dup, item.url, ctx); });
-    var localNew = !!(d.local && !namedFileOn(dup, d.name, ctx));
+    var localNew = !!d.local;
     if (dup && !fresh && !localNew) return { state: 'skip', why: 'Already on file.', fields: built.fields };
     return { state: 'ready', why: dup ? 'Already on file. The new photo or video will be linked.' : '', fields: dup ? null : built.fields, linkOnly: !!dup, logId: dup ? dup.id : '', subject_id: d.subject_id || (dup && dup.subject_id) || '', media: media, date: date };
   }
@@ -621,8 +623,11 @@
       else if (photoUrl && !isHttps(photoUrl)) why = 'The photo link must start with https://';
       else if (videoUrl && !isHttps(videoUrl)) why = 'The video link must start with https://';
       else if (filename && !photoUrl && !videoUrl && ctx.filesByName && !dropped) why = 'No added file is named ' + filename + '.';
-      var kind = goals.some(function (g) { return g[0] === 'E'; }) ? 'adult' : 'puppy';
-      if (!why && goals.some(function (g) { return (g[0] === 'E') !== (kind === 'adult'); })) why = 'Use puppy goals (SG) or adult goals (EG), not both.';
+      var hasE = goals.some(function (g) { return g[0] === 'E'; });
+      var hasS = goals.some(function (g) { return g[0] === 'S'; });
+      var litterNamed = !!(cellOf(row, map, 'litter') || cellOf(row, map, 'litter_id'));
+      if (!why && hasE && hasS) why = 'Use puppy goals (SG) or adult goals (EG), not both.';
+      var kind = hasE && !hasS && !litterNamed ? 'adult' : 'puppy';
       var litter = null, pup = null;
       if (!why) {
         var lf = findOne(ctx.litters, cellOf(row, map, 'litter_id'), cellOf(row, map, 'litter'), function (x) { return x.name || x.label || ''; });
@@ -631,7 +636,7 @@
         if (!why && kind === 'puppy' && !litter) why = 'Name the litter.';
       }
       if (!why && (cellOf(row, map, 'puppy') || cellOf(row, map, 'puppy_id'))) {
-        var pool = (ctx.dogs || ctx.pups || []).filter(function (d) { return !litter || d.litter_id === litter.id; });
+        var pool = (ctx.dogs || ctx.pups || []).filter(function (d) { return d.puppy !== false && (!litter || d.litter_id === litter.id); });
         var pf = findOne(pool, cellOf(row, map, 'puppy_id'), cellOf(row, map, 'puppy'), function (x) { return x.name || ''; });
         if (pf.why) why = pf.why;
         else pup = pf.hit;
@@ -903,7 +908,7 @@
     }
     var litterOpts = '<option value="">Choose a litter</option>' + litters.map(function (l) { return opt(l, l.id, l.name || 'Litter'); }).join('');
     var dogOpts = '<option value="">Whole litter</option>' + dogs.map(function (d) {
-      return '<option value="' + e(d.id) + '" data-litter="' + e(d.litter_id || '') + '">' + e(d.name || 'Dog') + '</option>';
+      return '<option value="' + e(d.id) + '" data-litter="' + e(puppyLitter(d, ctx)) + '">' + e(d.name || 'Dog') + '</option>';
     }).join('');
     var adultOpts = '<option value="">Choose a dog</option>' + dogs.map(function (d) { return opt(d, d.id, d.name || 'Dog'); }).join('');
     var weeks = planWeeks(ctx.rules, ctx.today);
@@ -1204,14 +1209,13 @@
     }
     function dogOpts(selected) {
       return '<option value="">Choose a dog</option>' + (ctx.dogs || []).map(function (d) {
-        return '<option value="' + esc(d.id) + '" data-litter="' + esc(d.litter_id || '') + '"' + (d.id === selected ? ' selected' : '') + '>' + esc(d.name || 'Dog') + '</option>';
+        return '<option value="' + esc(d.id) + '" data-litter="' + esc(puppyLitter(d, ctx)) + '"' + (d.id === selected ? ' selected' : '') + '>' + esc(d.name || 'Dog') + '</option>';
       }).join('');
     }
     function needsMedia(item, log) {
       var media = item.media || [];
       if (media.some(function (m) { return m.url && !mediaOn(log, m.url, ctx); })) return true;
-      var local = media.filter(function (m) { return m.local; })[0];
-      return !!(item.file && local && !namedFileOn(log, local.name, ctx));
+      return media.some(function (m) { return m.local && item.file && !(m.savedId && linkedTo(log.id, m.savedId, ctx)); });
     }
     function absorb(item) {
       if (!item) return null;
@@ -1281,8 +1285,8 @@
           if (k >= media.length) return Promise.resolve({ ok: true });
           var m = media[k++], day = item.date || (item.fields && logDay({ happened_at: item.fields.happened_at })) || ctx.today;
           var log = { id: logId };
+          if (m.savedId && linkedTo(logId, m.savedId, ctx)) return step();
           if (m.url && mediaOn(log, m.url, ctx)) return step();
-          if (m.local && namedFileOn(log, m.name, ctx)) return step();
           function found(match) {
             var id = '';
             (ctx.files || []).some(function (f) { if (match(f)) { id = f.id; return true; } });
@@ -1291,18 +1295,15 @@
           function linked(r) {
             if (!r || !r.ok) return Promise.resolve(r || { ok: false });
             var id = r.result && r.result.id;
+            if (id) m.savedId = id;
             if (!id || !actions.linkFile) return step();
             return actions.linkFile(logId, id, day).then(function (lr) { return lr && lr.ok === false ? lr : step(); });
           }
+          if (m.savedId && actions.linkFile) return actions.linkFile(logId, m.savedId, day).then(function (lr) { return lr && lr.ok === false ? lr : step(); });
           if (m.local && item.file) {
-            var named = found(function (f) {
-              var n = str(f.name).toLowerCase(), want = str(m.name).toLowerCase();
-              return n === want || n === want.replace(/\.\w+$/, '') + '.jpg';
-            });
-            if (named && actions.linkFile) return actions.linkFile(logId, named, day).then(function (lr) { return lr && lr.ok === false ? lr : step(); });
             return shrink(item.file).then(function (pic) {
-            return actions.saveFile({ kind: 'photo', mime: 'image/jpeg', data_base64: pic.b64, name: pic.name, taken_on: day, source: 'Socialisation import' });
-          }).then(linked);
+              return actions.saveFile({ kind: 'photo', mime: 'image/jpeg', data_base64: pic.b64, name: pic.name, taken_on: day, source: 'Socialisation import' });
+            }).then(linked);
           }
           if (m.url && actions.saveFile) {
             var have = found(function (f) { return f.url === m.url || (driveId(f.url) && driveId(f.url) === driveId(m.url)); });

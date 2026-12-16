@@ -282,6 +282,18 @@ test('a puppy photo stays socialisation, and an adult photo can use an enrichmen
   assert.equal(adult.state, 'ready');
   assert.equal(adult.fields.check_type_id, 'cty-enr');
   assert.equal(adult.fields.litter_id, undefined);
+  const bornHere = S.judgeDraft({ date: '2026-04-01', subject_id: 'dog-m', note: 'Puzzle feeder', goals: ['EG1'] }, ctx({ dogs: [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }] }));
+  assert.equal(bornHere.state, 'ready');
+  assert.equal(bornHere.fields.check_type_id, 'cty-enr');
+  assert.equal(bornHere.fields.litter_id, undefined);
+  const sheet = 'date,litter,activity,goal,note\r\n2026-04-12,Litter of Dam A,Yard time,EG2,Yard time\r\n';
+  const eg = S.previewImport(sheet, ctx());
+  assert.equal(eg.ready[0].fields.check_type_id, 'cty-soc');
+  assert.equal(eg.ready[0].fields.litter_id, 'lit-1');
+  const savedEg = Object.assign({ id: 'eg-1' }, eg.ready[0].fields);
+  const rerun = S.previewImport(sheet, ctx({ logs: [savedEg] }));
+  assert.equal(rerun.ready.length, 0);
+  assert.equal(rerun.skip.length, 1);
   const yard = S.judgeDraft({ date: '2026-04-12', litter_id: 'lit-1', note: 'Yard time', goals: ['EG2'] }, ctx());
   assert.equal(yard.state, 'ready');
   assert.equal(yard.fields.check_type_id, 'cty-soc');
