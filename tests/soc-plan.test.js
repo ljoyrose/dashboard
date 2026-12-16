@@ -294,6 +294,25 @@ test('a puppy photo stays socialisation, and an adult photo can use an enrichmen
   const rerun = S.previewImport(sheet, ctx({ logs: [savedEg] }));
   assert.equal(rerun.ready.length, 0);
   assert.equal(rerun.skip.length, 1);
+  const adultSheet = 'date,puppy,activity,goal,note\r\n2026-04-01,Marble,Puzzle feeder,EG1,Puzzle feeder\r\n';
+  const named = S.previewImport(adultSheet, ctx({ dogs: [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }] }));
+  assert.equal(named.bad.length, 0);
+  assert.equal(named.ready[0].fields.check_type_id, 'cty-enr');
+  assert.equal(named.ready[0].fields.subject_id, 'dog-m');
+  assert.equal(named.ready[0].fields.litter_id, undefined);
+  const folder = S.judgeDraft({ date: '2026-04-01', subject_id: 'dog-m', litter_id: 'lit-1', note: 'Puzzle feeder', goals: ['EG1'] }, ctx({ dogs: [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }] }));
+  assert.equal(folder.state, 'ready');
+  assert.equal(folder.fields.check_type_id, 'cty-enr');
+  assert.equal(folder.fields.litter_id, undefined);
+  const againPhoto = S.judgeDraft({
+    date: '2026-04-01', subject_id: 'dog-m', note: 'Puzzle feeder', goals: ['EG1'], name: 'IMG_0001.jpg', local: true
+  }, ctx({
+    dogs: [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }],
+    logs: [Object.assign({ id: 'en-1' }, bornHere.fields)],
+    files: [{ id: 'old', name: 'IMG_0001.jpg' }, { id: 'mine', name: 'IMG_0001.jpg' }],
+    links: [{ from_id: 'other', to_id: 'old', role: 'evidence' }, { from_id: 'en-1', to_id: 'mine', role: 'evidence' }]
+  }));
+  assert.equal(againPhoto.state, 'skip');
   const yard = S.judgeDraft({ date: '2026-04-12', litter_id: 'lit-1', note: 'Yard time', goals: ['EG2'] }, ctx());
   assert.equal(yard.state, 'ready');
   assert.equal(yard.fields.check_type_id, 'cty-soc');
@@ -312,6 +331,7 @@ test('a puppy photo stays socialisation, and an adult photo can use an enrichmen
 test('Drive folders suggest one dog, and a photo with no description is not ready', () => {
   const dogs = DOGS.concat([{ id: 'dog-m', name: 'Marble', litter_id: '' }]);
   assert.equal(S.suggestFromFolder('Marble_Social', dogs).id, 'dog-m');
+  assert.equal(S.suggestFromFolder('Marble_Social', [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }]).litter_id, '');
   assert.equal(S.suggestFromFolder('Puppies_Social', dogs).id, '');
   assert.equal(S.suggestFromFolder('Twins_Social', [{ id: 'a', name: 'Twins' }, { id: 'b', name: 'Twins' }]).id, '');
   const drafts = S.draftsFromDrive([

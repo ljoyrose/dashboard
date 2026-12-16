@@ -457,7 +457,8 @@
     if (name === 'puppies' || name === 'puppy' || name === 'retired dogs') return { id: '', litter_id: '', label: '' };
     var hits = (dogs || []).filter(function (d) { return str(d.name).toLowerCase() === name; });
     if (hits.length !== 1) return { id: '', litter_id: '', label: '' };
-    return { id: hits[0].id, litter_id: hits[0].litter_id || '', label: hits[0].name || '' };
+    var litter = hits[0].puppy === false ? '' : (hits[0].litter_id || '');
+    return { id: hits[0].id, litter_id: litter, label: hits[0].name || '' };
   }
   function sizeProblem(bytes, maxBytes) {
     if (!bytes || bytes < 1) return '';
@@ -538,6 +539,19 @@
     if (!id) return false;
     return (ctx.links || []).some(function (l) { return l.from_id === log.id && l.to_id === id && str(l.role) === 'evidence' && !ymd(l.to_date); });
   }
+  /* A camera name repeats. It counts as the same photo only when that file is already linked to this activity. */
+  function localAlready(log, name, ctx) {
+    if (!log || !log.id || !str(name)) return false;
+    var want = str(name).toLowerCase(), jpg = want.replace(/\.\w+$/, '') + '.jpg', ids = {};
+    (ctx.links || []).forEach(function (l) {
+      if (l.from_id === log.id && str(l.role) === 'evidence' && !ymd(l.to_date)) ids[l.to_id] = 1;
+    });
+    return (ctx.files || []).some(function (f) {
+      if (!ids[f.id]) return false;
+      var n = str(f.name).toLowerCase();
+      return n === want || n === jpg;
+    });
+  }
   function judgeDraft(d, ctx) {
     ctx = ctx || {};
     d = d || {};
@@ -549,6 +563,7 @@
     var dog = null;
     if (d.subject_id) (ctx.dogs || []).some(function (x) { if (x.id === d.subject_id) { dog = x; return true; } });
     var born = puppyLitter(dog, ctx);
+    if (dog && dog.puppy === false && d.litter_id && !born) d.litter_id = '';
     if (d.subject_id && d.litter_id && born !== d.litter_id) return { state: 'bad', why: 'That puppy is not in this litter.' };
     if (!activity) return { state: 'bad', why: 'Type what this shows.' };
     if (d.videoFile && !str(d.videoUrl)) return { state: 'bad', why: 'Paste a video link. Videos are not copied into the hub.' };
@@ -575,7 +590,7 @@
     if (d.videoUrl) media.push({ kind: videoIsClip(d.videoUrl) ? 'clip' : 'link', url: d.videoUrl, name: d.name || 'video', mime: d.mime || 'video/mp4' });
     if (d.local) media.push({ kind: 'file', name: d.name || '', local: true });
     var fresh = media.some(function (item) { return item.url && !mediaOn(dup, item.url, ctx); });
-    var localNew = !!d.local;
+    var localNew = !!(d.local && !localAlready(dup, d.name, ctx));
     if (dup && !fresh && !localNew) return { state: 'skip', why: 'Already on file.', fields: built.fields };
     return { state: 'ready', why: dup ? 'Already on file. The new photo or video will be linked.' : '', fields: dup ? null : built.fields, linkOnly: !!dup, logId: dup ? dup.id : '', subject_id: d.subject_id || (dup && dup.subject_id) || '', media: media, date: date };
   }
@@ -636,7 +651,10 @@
         if (!why && kind === 'puppy' && !litter) why = 'Name the litter.';
       }
       if (!why && (cellOf(row, map, 'puppy') || cellOf(row, map, 'puppy_id'))) {
-        var pool = (ctx.dogs || ctx.pups || []).filter(function (d) { return d.puppy !== false && (!litter || d.litter_id === litter.id); });
+        var pool = (ctx.dogs || ctx.pups || []).filter(function (d) {
+          if (kind === 'adult') return true;
+          return d.puppy !== false && (!litter || d.litter_id === litter.id);
+        });
         var pf = findOne(pool, cellOf(row, map, 'puppy_id'), cellOf(row, map, 'puppy'), function (x) { return x.name || ''; });
         if (pf.why) why = pf.why;
         else pup = pf.hit;
@@ -1215,7 +1233,11 @@
     function needsMedia(item, log) {
       var media = item.media || [];
       if (media.some(function (m) { return m.url && !mediaOn(log, m.url, ctx); })) return true;
-      return media.some(function (m) { return m.local && item.file && !(m.savedId && linkedTo(log.id, m.savedId, ctx)); });
+      return media.some(function (m) {
+        if (!m.local || !item.file) return false;
+        if (m.savedId && linkedTo(log.id, m.savedId, ctx)) return false;
+        return !localAlready(log, m.name, ctx);
+      });
     }
     function absorb(item) {
       if (!item) return null;
@@ -1350,13 +1372,18 @@
     root.addEventListener('change', function (ev) {
       var card = ev.target && ev.target.closest && ev.target.closest('[data-draft]');
       if (!card) return;
-      var litterId = (card.querySelector('[data-draft-litter]') || {}).value || '';
+      var litterSel = card.querySelector('[data-draft-litter]');
       var sel = card.querySelector('[data-draft-dog]');
+      var litterId = litterSel ? litterSel.value || '' : '';
+      var chosen = sel && sel.selectedOptions && sel.selectedOptions[0];
+      var home = chosen ? (chosen.getAttribute('data-litter') || '') : '';
+      if (litterSel && litterId && chosen && chosen.value && !home) { litterSel.value = ''; litterId = ''; }
+      else if (sel && litterId && home && home !== litterId) sel.value = '';
       if (sel) Array.prototype.forEach.call(sel.options, function (o) {
         if (!o.value) { o.hidden = false; return; }
-        o.hidden = !!(litterId && (o.getAttribute('data-litter') || '') !== litterId);
+        var lit = o.getAttribute('data-litter') || '';
+        o.hidden = !!(litterId && lit && lit !== litterId);
       });
-      if (sel && sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].hidden) sel.value = '';
       readDraftCards();
       showCounts();
     });
