@@ -206,6 +206,13 @@ test('a puppy activity needs its own litter, and the litter export includes site
     litter_id: 'lit-1', subject_id: 'pup-x', dogs: [{ id: 'pup-x', name: 'Other', litter_id: 'lit-9' }]
   });
   assert.match(mismatch.error, /not in this litter/);
+  const adult = S.activityFields({
+    types: TYPES, kind: 'puppy', activity: 'Crate', date: TODAY, today: TODAY,
+    litter_id: 'lit-1', subject_id: 'dog-m', dogs: [{ id: 'dog-m', name: 'Marble', litter_id: '' }]
+  });
+  assert.match(adult.error, /not in this litter/);
+  const otherDog = { id: 'e9', check_type_id: 'cty-ex', subject_id: 'dog-m', outcome: 'ok', happened_at: '2026-04-14T09:00:00.000Z', how_recorded: 'tapped' };
+  assert.doesNotMatch(S.exportCsv(ctx({ logs: [otherDog], dogs: DOGS.concat([{ id: 'dog-m', name: 'Marble', litter_id: '' }]) }), { litter_id: 'lit-1' }), /exercise_all/);
   const text = S.exportCsv(ctx({ logs: [{ id: 'e1', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-04-14T09:00:00.000Z', note: '', how_recorded: 'site_tap' }] }), { litter_id: 'lit-1' });
   assert.match(text, /exercise_all/);
   const early = { id: 'e0', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-02-01T09:00:00.000Z', how_recorded: 'site_tap' };

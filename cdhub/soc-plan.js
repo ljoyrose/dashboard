@@ -324,7 +324,7 @@
       if (l.subject_id && pups[l.subject_id]) return true;
       /* Exercise and toy rotation are usually one record for the whole site. Include them for the
          days this litter was here, so the pack can show them without copying them onto the litter. */
-      if ((exerciseKeys(key) || key === 'toys') && inWindow(logDay(l), born, today)) return true;
+      if ((exerciseKeys(key) || key === 'toys') && !l.subject_id && !l.litter_id && inWindow(logDay(l), born, today)) return true;
       return false;
     }).map(function (l) { return { log: l, key: typeKeyOf(types, l.check_type_id), day: logDay(l) }; });
   }
@@ -544,7 +544,7 @@
     if (d.subject_id && d.litter_id) {
       var dog = null;
       (ctx.dogs || []).some(function (x) { if (x.id === d.subject_id) { dog = x; return true; } });
-      if (dog && dog.litter_id && dog.litter_id !== d.litter_id) return { state: 'bad', why: 'That puppy is not in this litter.' };
+      if (d.litter_id && dog && dog.litter_id !== d.litter_id) return { state: 'bad', why: 'That puppy is not in this litter.' };
     }
     if (!activity) return { state: 'bad', why: 'Type what this shows.' };
     if (d.videoFile && !str(d.videoUrl)) return { state: 'bad', why: 'Paste a video link. Videos are not copied into the hub.' };
@@ -625,7 +625,7 @@
         if (!why && kind === 'puppy' && !litter) why = 'Name the litter.';
       }
       if (!why && (cellOf(row, map, 'puppy') || cellOf(row, map, 'puppy_id'))) {
-        var pool = (ctx.dogs || ctx.pups || []).filter(function (d) { return !litter || !d.litter_id || d.litter_id === litter.id; });
+        var pool = (ctx.dogs || ctx.pups || []).filter(function (d) { return !litter || d.litter_id === litter.id; });
         var pf = findOne(pool, cellOf(row, map, 'puppy_id'), cellOf(row, map, 'puppy'), function (x) { return x.name || ''; });
         if (pf.why) why = pf.why;
         else pup = pf.hit;
@@ -677,8 +677,9 @@
       if (filter.subject_id && l.subject_id !== filter.subject_id) return false;
       if (filter.litter_id) {
         var born = bornOf[filter.litter_id] || '';
-        var site = (exerciseKeys(key) || key === 'toys') && inWindow(logDay(l), born, ctx.today);
-        if (l.litter_id !== filter.litter_id && !(filter.pupIds && filter.pupIds[l.subject_id]) && !site) return false;
+        var own = l.litter_id === filter.litter_id || (filter.pupIds && filter.pupIds[l.subject_id]);
+        var siteWide = (exerciseKeys(key) || key === 'toys') && !l.subject_id && !l.litter_id && inWindow(logDay(l), born, ctx.today);
+        if (!own && !siteWide) return false;
       }
       return true;
     }).map(function (l) {
@@ -715,7 +716,7 @@
     if (o.subject_id && o.dogs) {
       var dog = null;
       (o.dogs || []).some(function (d) { if (d.id === o.subject_id) { dog = d; return true; } });
-      if (dog && dog.litter_id && o.litter_id && dog.litter_id !== o.litter_id) return { error: 'That puppy is not in this litter. Nothing was saved.' };
+      if (o.litter_id && dog && dog.litter_id !== o.litter_id) return { error: 'That puppy is not in this litter. Nothing was saved.' };
     }
     var fields = { check_type_id: type.id, item: MARK + activity, outcome: 'ok', happened_at: day === o.today && o.now ? o.now : londonIso(day), note: note, how_recorded: 'typed' };
     if (o.litter_id) fields.litter_id = o.litter_id;
@@ -731,7 +732,9 @@
     '.soc-page .frow,.soc-page .soc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}' +
     '.soc-page label{display:block;margin:8px 0}.soc-page input,.soc-page select,.soc-page textarea{width:100%;max-width:40rem}' +
     '.soc-line{border-bottom:1px solid var(--line);padding:8px 0}.soc-pack h3{margin:16px 0 6px}' +
-    '@media print{#nav,#chips,.soc-noprint{display:none!important}#socPrint{display:block!important}}';
+    '@media print{#nav,#chips,.soc-noprint{display:none!important}#socPrint{display:block!important}' +
+      'body.soc-printing-pack .soc-page>section:not([data-soc-pack-sec]){display:none!important}' +
+      'body.soc-printing-home .soc-page>section:not([data-soc-home-sec]){display:none!important}}';
 
   function ensureStyle() {
     if (typeof document === 'undefined' || document.getElementById('soc-plan-css')) return;
@@ -882,7 +885,7 @@
     var adult = adultPlan(ctx.rules, ctx.today);
     var h = '<div class="soc-page"><h2 class="soc-noprint">Socialisation and enrichment</h2>';
     h += '<p class="mut soc-noprint">The daily tick is unchanged. Notes, goals and photos are optional. Nothing already saved is edited.</p>';
-    h += '<section class="card"><h3 class="soc-noprint">This litter</h3><label class="soc-noprint">Litter <select data-soc-litter aria-label="Litter">' + litterOpts + '</select></label>';
+    h += '<section class="card" data-soc-pack-sec><h3 class="soc-noprint">This litter</h3><label class="soc-noprint">Litter <select data-soc-litter aria-label="Litter">' + litterOpts + '</select></label>';
     h += '<div class="soc-row soc-noprint"><button type="button" class="btn" data-soc-act="gap">Show the gap</button> <button type="button" class="btn" data-soc-act="pack">Inspector pack</button> <button type="button" class="btn" data-soc-act="export-litter">Export this litter</button></div>';
     h += '<div data-soc-out></div></section>';
     h += '<section class="card soc-noprint"><h3>Log an activity</h3><p class="mut">One line for what you did. It does not replace the daily tick.</p>';
@@ -894,8 +897,8 @@
     h += '<label>Note (optional) <input data-soc-act-note aria-label="Activity note" autocomplete="off"></label>';
     h += '<label>Reaction (optional) <select data-soc-reaction aria-label="Reaction"><option value="">No reaction</option>' + REACTIONS.map(function (r) { return '<option value="' + r + '">' + r + '</option>'; }).join('') + '</select></label>';
     h += '<button type="button" class="btn" data-soc-act="save-activity">Save activity</button> <p class="mut" data-soc-msg role="status"></p></section>';
-    h += '<section class="card soc-noprint"><h3>Go-home summary</h3><label>Puppy <select data-soc-home-pup aria-label="Go-home puppy">' + adultOpts + '</select></label>';
-    h += '<button type="button" class="btn" data-soc-act="home">Show summary</button> <button type="button" class="btn" data-soc-act="export-dog">Export this dog</button><div data-soc-home></div></section>';
+    h += '<section class="card" data-soc-home-sec><h3 class="soc-noprint">Go-home summary</h3><label class="soc-noprint">Puppy <select data-soc-home-pup aria-label="Go-home puppy">' + adultOpts + '</select></label>';
+    h += '<p class="soc-noprint"><button type="button" class="btn" data-soc-act="home">Show summary</button> <button type="button" class="btn" data-soc-act="export-dog">Export this dog</button> <button type="button" class="btn" data-soc-act="print-home">Print summary</button></p><div data-soc-home></div></section>';
     h += '<section class="card soc-noprint"><h3>Week-by-week plan</h3><p class="mut">Suggested from the programme and the Welsh guidance. Each line is days|goal|what to do|plan (or welsh). Separate lines with ;; . Edit, then save that week. Saving writes a new setting. It does not fill in any log.</p>';
     weeks.forEach(function (w) {
       h += '<details><summary>Days ' + w.from + '–' + w.to + (w.saved ? ' (saved)' : ' (suggested)') + '</summary>';
@@ -972,7 +975,7 @@
       Array.prototype.forEach.call(sel.options, function (o) {
         if (!o.value) { o.hidden = false; return; }
         var lit = o.getAttribute('data-litter') || '';
-        o.hidden = !!(id && lit && lit !== id);
+        o.hidden = !!(id && lit !== id);
       });
       if (sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].hidden) sel.value = '';
     }
@@ -1004,7 +1007,12 @@
         if (typeof loadCalPhotos === 'function') loadCalPhotos();
         return;
       }
-      if (act === 'print') { window.print(); return; }
+      if (act === 'print' || act === 'print-home') {
+        document.body.classList.remove('soc-printing-pack', 'soc-printing-home');
+        document.body.classList.add(act === 'print' ? 'soc-printing-pack' : 'soc-printing-home');
+        window.print();
+        return;
+      }
       if (act === 'home' || act === 'export-dog') {
         var pid = (root.querySelector('[data-soc-home-pup]') || {}).value || '';
         var pup = (ctx.dogs || []).filter(function (d) { return d.id === pid; })[0];
@@ -1209,7 +1217,22 @@
     });
     var drop = root.querySelector('[data-soc-drop]');
     if (drop) drop.addEventListener('change', function () { takeDrop(drop.files); drop.value = ''; });
-    root.addEventListener('change', function () { if (root.querySelector('[data-draft]')) { readDraftCards(); showCounts(); } });
+    root.addEventListener('change', function (ev) {
+      var card = ev.target && ev.target.closest && ev.target.closest('[data-draft]');
+      if (!card) return;
+      var litterId = (card.querySelector('[data-draft-litter]') || {}).value || '';
+      var sel = card.querySelector('[data-draft-dog]');
+      if (sel) Array.prototype.forEach.call(sel.options, function (o) {
+        if (!o.value) { o.hidden = false; return; }
+        o.hidden = !!(litterId && (o.getAttribute('data-litter') || '') !== litterId);
+      });
+      if (sel && sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].hidden) sel.value = '';
+      readDraftCards();
+      showCounts();
+    });
+    if (typeof window !== 'undefined') window.addEventListener('afterprint', function () {
+      document.body.classList.remove('soc-printing-pack', 'soc-printing-home');
+    });
     function takeDrop(list) {
       var files = Array.prototype.slice.call(list || []), left = files.length;
       if (!left) return;
