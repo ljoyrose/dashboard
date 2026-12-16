@@ -24,6 +24,20 @@
     return (+m[3]) + ' ' + MON[+m[2] - 1] + (m[1] !== String(today || '').slice(0, 4) ? ' ' + m[1] : '');
   }
   function safe(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  /* OWNER ONLY (16 Dec 2026): the dog's stay in force today follows an earlier open stay in the same room (no moved_out, no
+     other row between), i.e. the room was recorded twice and the first stay never closed. A notice only: no button, no write.
+     Reads the page's own rows (T) and who is acting (actingState), so the dog card passes nothing new. */
+  function twice(dog, today) {
+    var G = typeof self !== 'undefined' ? self : {};
+    if (!G.actingState || !/^owner/.test(G.actingState()) || !G.T) return '';
+    var rows = (G.T['BLD-occupancy.csv'] || []).map(function (r, i) { return { r: r, i: i, k: String(r.moved_in || '').slice(0, 10) }; })
+      .filter(function (x) { return x.r.subject_id === dog && (!x.k || x.k <= today); })
+      .sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i; });
+    var cur = rows.pop(), prev = rows.pop();
+    if (!cur || !prev || !cur.r.area_id || cur.r.moved_out || prev.r.moved_out || prev.r.area_id !== cur.r.area_id) return '';
+    var on = function (x) { return x.k ? day(x.k, today) : 'a row with no date'; };   // an undated stay still reads as a phrase
+    return '<p class="dj-who mut" data-dj-twice>Room recorded twice (from ' + safe(on(prev)) + ' and ' + safe(on(cur)) + '); the earlier stay was never closed.</p>';
+  }
   function lower(s) { s = String(s || ''); return s.charAt(0).toLowerCase() + s.slice(1); }
 
   /**
@@ -164,7 +178,7 @@
     var sw = '<div class="dj-sw"><span class="dj-swl mut" id="djl-' + e(dog) + '">Show jobs</span><span class="dj-seg" role="group" aria-labelledby="djl-' + e(dog) + '">'
       + '<button type="button" data-dj-view="grouped" aria-pressed="' + (view === 'grouped') + '">Grouped</button>'
       + '<button type="button" data-dj-view="one" aria-pressed="' + (view === 'one') + '">One by one</button></span></div>';
-    if (!m.daily.length && !m.repeat.length) return '';
+    if (!m.daily.length && !m.repeat.length) return twice(dog, today);   // no jobs: the owner's notice still shows
     var cal = st.cal || '';
     function calIn(keys) { return cal && keys.indexOf(open) >= 0 ? cal : ''; }
     var out = '';
@@ -210,7 +224,7 @@
       out += cal;
     }
     var key = '';
-    var who = o.who ? '<p class="dj-who" data-dj-who>Jobs for ' + e(o.who) + '</p>' : '';
+    var who = (o.who ? '<p class="dj-who" data-dj-who>Jobs for ' + e(o.who) + '</p>' : '') + twice(dog, today);
     return who + sw + '<div class="dj-views" data-k="due" data-dog="' + e(dog) + '" data-dj-shown="' + view + '">' + out + key + '<p class="mut ddue-msg" data-ddue-msg role="status">' + (o.msg || '') + '</p></div>';
   }
 
