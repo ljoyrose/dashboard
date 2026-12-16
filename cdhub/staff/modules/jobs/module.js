@@ -709,6 +709,14 @@
       function draw() {
         var jobs = BLDDue.forTarget(types, logs, target, today, null, dueOpts), freq = byFrequency(jobs);
         jobs.sort(function (a, b) { return (pos(a) - pos(b)) || freq(a, b); });
+        /* socialisation and enrichment cards take their goal chips from soc-plan.js, fetched the first time such a job is on
+           the list (16 Dec 2026: it no longer loads with the page); drawn again when it arrives unless a box is being typed in */
+        if (!window.BLDSocPlan && jobs.some(function (j) { return /^(socialisation|enrichment)$/.test(j.type_key); })) {
+          lazy('../../../soc-plan.js', 'BLDSocPlan').then(function (L) {
+            var a = document.activeElement;
+            if (L && !(a && list.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) draw();
+          });
+        }
         list.textContent = ''; dueBox.hidden = !!group;
         if (group) {
           list.appendChild(h('button', { class: 'back', type: 'button', text: '← All jobs', onclick: function () { group = ''; say(''); draw(); } }));

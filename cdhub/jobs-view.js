@@ -527,11 +527,7 @@
     }
     return plan;
   }
-  function socBox(e, t) {
-    var S = typeof BLDSocPlan !== 'undefined' ? BLDSocPlan : null;
-    if (!S || !S.forType(t.type_key)) return '';
-    return S.optionalHtml(e, t.type_key);
-  }
+  function socBox(e, t) { return typeof BLDSocPlan !== 'undefined' ? BLDSocPlan.optionalHtml(e, t.type_key) : ''; }   // '' for any other job
   function recordFields(e, t, prefix, noAmount) {
     prefix = prefix || 'sop';
     var h = '';

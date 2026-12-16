@@ -37,7 +37,6 @@
 <script src="staff/lib/photos.js"></script>
 <script src="staff/lib/gallery.js"></script>
 <script src="staff/lib/photo-load.js"></script>
-<script src="soc-plan.js"></script>
 <script src="jobs-view.js"></script>
 <script src="staff/lib/lazy.js"></script>
 <script src="sop-records.js"></script>
@@ -985,13 +984,21 @@ var LAZY={
  /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
  items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},
   files:['BLD-items.csv','BLD-item_kinds.csv','BLD-links.csv','BLD-check_field.csv','BLD-check_value.csv','BLD-readings.csv','BLD-reading_kinds.csv','BLD-reading_limits.csv','BLD-files.csv']},
+ /* Socialisation, about 99 KB: for its page, a job box while such a job is set up (socif), Home's lines via socSoon (16 Dec 2026) */
+ soc:{src:['soc-plan.js','soc-page.js'],ready:function(){return typeof BLDSocPlan!=='undefined'&&typeof pageSoc==='function';},files:[]},
+ socif:{src:['soc-plan.js','soc-page.js'],ready:function(){return LAZY.soc.ready()||!socWanted();},files:[]},
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
 var LAZY_ERR='';
+function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
+function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
+ var run=function(){ setTimeout(function(){ BLDLazy.load(z.src).then(function(){ CD._needs=null; if(LOAD.state!=='ok') return;
+  if(SHOWN==='map'&&!typing()) go('map',false); else { document.getElementById('nav').innerHTML=navHtml(); navCurrent(SHOWN); } },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
+ if(document.readyState==='complete') run(); else addEventListener('load',run,{once:true}); }
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
 function lazyWait(id){
@@ -1485,7 +1492,7 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); dietPaint(); return; }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); dietPaint(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
@@ -2516,7 +2523,7 @@ function needsToday(){
  closedAudit(date).forEach(function(x){ if(x.dogs) out.push({title:x.label+' is closed but in use',sub:x.message,date:date,tone:'late',go:'compliance',kind:'rule'}); });
  /* foundation: repeating job (every_days over 1) with a late dog, room or litter: one line per job, most late first, at most 6 (2 Dec 2026). Opens Compliance > Jobs. */
  lateJobRows().forEach(function(x){ out.push(x); });
- if(window.BLDSocPlan){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){} }
+ if(LAZY.soc.ready()){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){ console.warn('Socialisation lines:',e); } }
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
  (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
@@ -2534,88 +2541,6 @@ function needsToday(){
  out=out.map(function(x,i){x.i=i;return x;}).sort(function(a,b){ return rank(a)-rank(b) || (a.date||'').localeCompare(b.date||'') || a.i-b.i; });
  CD._needs={date:date,built:CD._built,list:out};
  return out;
-}
-function socView(){
- var dogs=(CD.dogs||[]).filter(function(d){ return d.area_id&&!d.off; }).map(function(d){ return {id:d.id,name:nameOf(d.id)||d.name||'',litter_id:d.birthLitter||'',dob:d.dob||'',puppy:pupOnSite(d)}; });
- var cap=0; try{ cap=fileRules().maxBytes||0; }catch(e){ cap=0; }
- return {today:todayISO(),litters:currentLitters(),dogs:dogs,pups:dogs.filter(function(d){ return d.litter_id; }),logs:T['BLD-check_log.csv']||[],types:T['BLD-check_type.csv']||[],rules:T['BLD-breeding_rule.csv']||[],files:T['BLD-files.csv']||[],links:T['BLD-links.csv']||[],maxBytes:cap,esc:esc,dmy:ukDate};
-}
-async function socDriveQuery(query, fields, opt){
- opt=opt||{};
- if(opt.onePage){
-  var one=new URLSearchParams({q:query, fields:'nextPageToken,files('+fields+')', pageSize:'100', supportsAllDrives:'true', includeItemsFromAllDrives:'true', corpora:'allDrives'});
-  if(opt.pageToken) one.set('pageToken', opt.pageToken);
-  var page=await gget(DRIVE+'?'+one.toString());
-  var rows=page.files||[];
-  rows.nextPageToken=page.nextPageToken||'';
-  return rows;
- }
- var out=[], pt=opt.pageToken||'', limit=opt.limit==null?400:opt.limit;
- do{
-  var p=new URLSearchParams({q:query, fields:'nextPageToken,files('+fields+')', pageSize:'100', supportsAllDrives:'true', includeItemsFromAllDrives:'true', corpora:'allDrives'});
-  if(pt) p.set('pageToken', pt);
-  var r=await gget(DRIVE+'?'+p.toString());
-  out=out.concat(r.files||[]); pt=r.nextPageToken||'';
- }while(pt&&out.length<limit);
- out.nextPageToken=pt;
- return out;
-}
-async function socDriveSocial(start){
- if(!TOKEN||Date.now()>TOKEN_EXP) return {error:'Sign in to read Drive.'};
- var roots=await socDriveQuery("name = 'EN/SOC_proof' and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name');
- if(!roots.length) return {error:'No folder named EN/SOC_proof was found for this sign-in.'};
- var kids=await socDriveQuery("'"+roots[0].id+"' in parents and trashed = false", 'id,name,mimeType');
- var folders=kids.filter(function(f){ return f.mimeType==='application/vnd.google-apps.folder'; });
- if(!folders.length) folders=[roots[0]];
- var known={};
- (T['BLD-files.csv']||[]).forEach(function(f){
-  var id=String(f.drive_file_id||''), m=String(f.url||'').match(/\/file\/d\/([^/?]+)/);
-  if(m) id=id||m[1];
-  if(id) known[id]=1;
- });
- var fromFolder=start&&start.folder||0;
- var files=[], capped=false, next=null;
- for(var i=fromFolder;i<folders.length && !capped;i++){
-  var token=i===fromFolder&&start?start.pageToken||'':'';
-  while(!capped){
-   var pics=await socDriveQuery("'"+folders[i].id+"' in parents and trashed = false", 'id,name,mimeType,imageMediaMetadata', {pageToken:token, onePage:true});
-   for(var j=0;j<pics.length;j++){
-    var p=pics[j];
-    if(String(p.mimeType||'').indexOf('image/')!==0 && String(p.mimeType||'').indexOf('video/')!==0) continue;
-    if(known[p.id]) continue;
-    var time=p.imageMediaMetadata&&p.imageMediaMetadata.time;
-    files.push({id:p.id, name:p.name, mime:p.mimeType, folder:folders[i].name, capture:time||'', url:'https://drive.google.com/file/d/'+p.id+'/view'});
-   }
-   if(pics.nextPageToken && files.length>=80){ capped=true; next={folder:i, pageToken:pics.nextPageToken}; break; }
-   if(!pics.nextPageToken) break;
-   token=pics.nextPageToken;
-  }
- }
- return {files:files, capped:capped, next:next};
-}
-function pageSoc(){
- if(typeof BLDSocPlan==='undefined') return '<p>This page could not load.</p>';
- var ctx=socView();
- setTimeout(function(){ var root=document.querySelector('.soc-page'); if(root) BLDSocPlan.bind(root, ctx, {
-  saveLog:function(fields){ return sinkPost('check_log', fields).then(function(r){
-   if(r&&r.ok&&r.result&&r.result.id) (T['BLD-check_log.csv']=T['BLD-check_log.csv']||[]).push(Object.assign({id:r.result.id,taken_by:r.result.who||'',taken_at:r.result.at||''}, fields));
-   return r; }); },
-  saveRule:function(key, value){ return sinkPost('breeding_rule', {rule_key:key, value:value, effective_from:todayISO(), source:'Socialisation plan'}).then(function(r){
-   if(r&&r.ok) (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:(r.result&&r.result.id)||'',rule_key:key,value:value,effective_from:todayISO(),source:'Socialisation plan',to_date:''});
-   return r; }); },
-  saveFile:function(fields){ return sinkAct('file_add', fields).then(function(r){
-   if(r&&r.ok&&r.result&&r.result.id) (T['BLD-files.csv']=T['BLD-files.csv']||[]).push({id:r.result.id, kind:fields.kind, url:fields.url||'', name:fields.name||'', mime:fields.mime||'', taken_on:fields.taken_on||'', drive_file_id:r.result.drive_file_id||''});
-   return r; }); },
-  saveVideo:function(fields){ return sinkAct('subject_video', fields).then(function(r){
-   if(r&&r.ok&&r.result&&r.result.id) (T['BLD-subject_video.csv']=T['BLD-subject_video.csv']||[]).push({id:r.result.id, subject_id:fields.subject_id, video_url:fields.video_url, title:fields.title||'', active:'yes'});
-   return r; }); },
-  listSocial:function(start){ return socDriveSocial(start); },
-  linkFile:function(logId, fileId, day){ return sinkAct('link_add', {from_table:'check_log', from_id:logId, role:'evidence', to_table:'files', to_id:fileId, from_date:day||todayISO(), source:'Socialisation photo'}).then(function(r){
-   if(r&&r.ok) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push({id:(r.result&&r.result.id)||'',from_table:'check_log',from_id:logId,role:'evidence',to_table:'files',to_id:fileId,from_date:day||todayISO()});
-   return r; }); },
-  redraw:function(){ go('soc', false); }
- }); }, 0);
- return BLDSocPlan.pageHtml(ctx);
 }
 function lateJobRows(){
  if(typeof BLDJobsView==='undefined'||!BLDJobsView.lateJobs) return [];
@@ -9258,7 +9183,7 @@ document.addEventListener('change',function(ev){
  if(id==='ypPeriod'||id==='ypMonth'||id==='ypYear') ypApplyCounts();
 });
 window.addEventListener('afterprint',function(){ document.body.classList.remove('yp-printing'); });
-var PAGES={decide:pageDecide,work:pageWork,shape:pageShape,map:pageMap,round:pageRound,today:pageToday,dogs:pageDogs,areas:pageAreas,litters:pageLitters,buyers:pageBuyers,sops:pageSops,compliance:pageCompliance,yearly:pageYearly,soc:pageSoc};
+var PAGES={decide:pageDecide,work:pageWork,shape:pageShape,map:pageMap,round:pageRound,today:pageToday,dogs:pageDogs,areas:pageAreas,litters:pageLitters,buyers:pageBuyers,sops:pageSops,compliance:pageCompliance,yearly:pageYearly,soc:function(){ return pageSoc(); }};
 var SECTIONS=[['map','Live feed'],['decide','Decide'],['work','Outstanding'],['shape','Table map'],['today','Today'],['round','The round'],['dogs','Dogs'],['areas','Areas'],['litters','Litters'],['buyers','Assocs'],['sops','SOPs'],['compliance','Compliance'],['yearly','Yearly print'],['soc','Socialisation']];
 function label(id){ for(var i=0;i<SECTIONS.length;i++) if(SECTIONS[i][0]===id) return SECTIONS[i][1]; return id; }
 

@@ -1449,9 +1449,6 @@
       readDraftCards();
       showCounts();
     });
-    if (typeof window !== 'undefined') window.addEventListener('afterprint', function () {
-      document.body.classList.remove('soc-printing-pack', 'soc-printing-home');
-    });
     function takeDrop(list) {
       readDraftCards();
       var files = Array.prototype.slice.call(list || []), left = files.length;
@@ -1468,6 +1465,12 @@
     }
   }
 
+  if (typeof window !== 'undefined') {
+    /* once per page, not once per redraw of the page (bind runs again after every save) */
+    window.addEventListener('afterprint', function () {
+      document.body.classList.remove('soc-printing-pack', 'soc-printing-home');
+    });
+  }
   if (typeof document !== 'undefined') {
     document.addEventListener('click', function (ev) {
       var b = ev.target && ev.target.closest && ev.target.closest('[data-soc-goal]');

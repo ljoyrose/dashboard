@@ -576,6 +576,8 @@ test.describe('CD Hub house look', () => {
     // (the unset-rules row left Needs you, Dec 2026). The overdue programme line makes that 18.
     // Measuring straight after sign-in raced it (2 of 3 runs failed on main), so wait for the later reads.
     await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+    // the programme line comes with soc-plan.js, fetched 2 s after the page load when a litter is current (16 Dec 2026)
+    await page.waitForFunction(() => [...document.querySelectorAll('.cnt')].some((e) => e.textContent === '18'));
     const measure = () => page.evaluate(() => [...document.querySelectorAll('.cnt')].filter((e) => e.getBoundingClientRect().width > 1).map((e) => {
       const r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.textContent, r.width, r.height, s.borderTopLeftRadius, s.whiteSpace, s.fontVariantNumeric]; }));
     for (const wide of [false, true]) {
@@ -708,6 +710,7 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await page.goto('cdhub/');
     await signIn(page);
     await expect(page.locator('[data-hm="needs"] .hm-row')).toHaveCount(5);
+    await page.waitForFunction(() => typeof BLDSocPlan !== 'undefined');   // the programme line comes with soc-plan.js, 2 s after the page load (16 Dec 2026)
     await page.locator('[data-hm-more]').click();
     await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(7);
     await expect(page.locator('#needsCard .mfoot')).toContainText('Showing 7 of 12');
