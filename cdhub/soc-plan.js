@@ -799,6 +799,7 @@
     '.soc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.soc-chips .btn[aria-pressed="true"]{border-color:var(--ink)}' +
     '.soc-page section.card{display:flex;flex-direction:column;gap:12px;padding:12px}' +
     '.soc-page section.card>*{margin:0}' +
+    '.soc-page section.card>:empty{display:none}' +
     '.soc-page .soc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}' +
     '.soc-page label{display:block;margin:0}.soc-page :is(input,select,textarea){width:100%;max-width:40rem;box-sizing:border-box;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}' +
     '.soc-line{border-bottom:1px solid var(--line);padding:8px 0}.soc-pack h3{margin:16px 0 6px}' +

@@ -219,7 +219,7 @@ test.describe('CD Hub: navigation', () => {
     const more = page.locator('#nav .house-more > [data-slot]');
     expect(await more.evaluateAll((b) => b.map((x) => x.dataset.slot))).toEqual(await more.evaluateAll((b) => b.map((x) => x.dataset.slot).sort()));   // colour order
     const lit = await page.evaluate(() => HubNav.VIEWS.litters.label);   // the species group word
-    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
+    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Socialisation', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
     await expect(page.locator('#nav .house-more a[href="./history.html"]')).toHaveText('Temps');
     await expect(page.locator('#nav button[data-reload], #nav button[data-signout]')).toHaveCount(0);
     await expect(page.locator('header button[data-reload]')).toHaveCount(1);
@@ -573,7 +573,7 @@ test.describe('CD Hub house look', () => {
     await page.goto('cdhub/');
     await signIn(page);
     // 3 Dec 2026: "Tables read needs a look" (files not in the folder) joins Main once the later reads land: 16 before, 17 after
-    // (the unset-rules row left Needs you, Dec 2026).
+    // (the unset-rules row left Needs you, Dec 2026). The overdue programme line makes that 18.
     // Measuring straight after sign-in raced it (2 of 3 runs failed on main), so wait for the later reads.
     await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
     const measure = () => page.evaluate(() => [...document.querySelectorAll('.cnt')].filter((e) => e.getBoundingClientRect().width > 1).map((e) => {
@@ -581,7 +581,7 @@ test.describe('CD Hub house look', () => {
     for (const wide of [false, true]) {
       if (wide) await page.addStyleTag({ content: '.cnt{font-family:Verdana,"DejaVu Sans",sans-serif!important;letter-spacing:.12em!important}' });
       const sizes = await measure();
-      expect(sizes.map((x) => x[0]), 'one- and two-digit counts on Main').toEqual(expect.arrayContaining(['17']));
+      expect(sizes.map((x) => x[0]), 'one- and two-digit counts on Main').toEqual(expect.arrayContaining(['18']));   // 17 after the later reads, plus the overdue programme line
       // The tab counts are the corner ring (tab picks, 2 Nov) holding a 14px number (pick A): 24 x 24 whatever the font, the two digits on one line.
       const tc = await page.locator('#nav button[data-section="main"] .n').evaluate((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.textContent, r.width, r.height, s.borderTopLeftRadius, s.whiteSpace, s.fontSize]; });
       expect(tc[0], 'the Main tab count holds Do (12) and Decide').toMatch(/^\d{2}$/);   // menu option A: Do sits inside Main
@@ -645,7 +645,7 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(page.locator('[data-hm="needs"] .hm-row')).toHaveCount(5);
     await expect(page.locator('[data-hm="needs"] .hm-head .cnt')).toHaveText('7');   // socialisation overdue joins the list; unset breeding rules are no longer a row (Dec 2026)
     await expect(page.locator('[data-hm="nums"] .hm-n[data-k="Temps"] .hm-v')).toHaveText('0 of 2');
-    await expect(page.locator('#nav button[data-section="main"] .n')).toHaveText('6');   // Main holds Decide (6); Do's 1 waiting item is one of those 6, so it is not counted twice (audit 17 Nov 2026)
+    await expect(page.locator('#nav button[data-section="main"] .n')).toHaveText('7');   // Main holds Decide plus the overdue programme line; Do's waiting item is already in that count (audit 17 Nov 2026)
     // Each row carries its action: a failed data check opens Compliance; the waiting item now sits on Do (Outstanding).
     await page.locator('[data-hm="needs"] .hm-row', { hasText: 'Room limits' }).locator('a[data-hm-act]').click();
     await expect(page.locator('#nav button[data-go="compliance"]')).toHaveAttribute('aria-current', 'page');
