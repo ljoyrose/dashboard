@@ -74,7 +74,7 @@ test('age is days and weeks from the birth date, and a passed goal with no recor
   const ex = [{ id: 'e1', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-04-14T09:00:00.000Z', note: '' }];
   assert.equal(S.gapFor(LITTERS[0], DOGS, ex, TYPES, [], TODAY).lines.filter((l) => l.goals.indexOf('EG2') >= 0)[0].state, 'done');
   const home = S.homeLines(ctx({ logs: [] }));
-  assert.equal(home[0].tone, 'late');
+  assert.equal(home[0].tone, '');
   assert.match(home[0].title, /overdue/);
   const young = S.gapFor({ id: 'lit-2', name: 'New', dob: '2026-04-18' }, [], [], TYPES, [], TODAY);
   assert.equal(young.lines.filter((l) => l.from === 14)[0].state, 'later');

@@ -144,7 +144,7 @@ test.describe('CD Hub: sign-in and reading the BLD tables (mocked)', () => {
     await Promise.all(waiting.splice(0).map((r) => r.fallback().catch(() => {})));
     await expect(page.locator('#livepill')).toContainText('live');
     await expect(page.locator('#boot')).toHaveCount(0);
-    await expect(page.locator('#nav button[data-go]')).toHaveCount(14);   // Yearly print added beside Items; Decide added in Main
+    await expect(page.locator('#nav button[data-go]')).toHaveCount(15);   // Socialisation added under Compliance; Yearly print beside Items; Decide in Main
   });
 
   test('a failed Drive read shows the message @regression', async ({ page, guard, allowedConsole }) => {
@@ -643,14 +643,14 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(page.locator('#summary')).toHaveCount(0);   // the On track / Needs you / Overdue trio became the 3 numbers
     await expect(page.locator('[data-hm="next"] .hm-what')).toHaveText('Tables read needs a look');
     await expect(page.locator('[data-hm="needs"] .hm-row')).toHaveCount(5);
-    await expect(page.locator('[data-hm="needs"] .hm-head .cnt')).toHaveText('6');   // unset breeding rules are no longer a row (Dec 2026)
+    await expect(page.locator('[data-hm="needs"] .hm-head .cnt')).toHaveText('7');   // socialisation overdue joins the list; unset breeding rules are no longer a row (Dec 2026)
     await expect(page.locator('[data-hm="nums"] .hm-n[data-k="Temps"] .hm-v')).toHaveText('0 of 2');
     await expect(page.locator('#nav button[data-section="main"] .n')).toHaveText('6');   // Main holds Decide (6); Do's 1 waiting item is one of those 6, so it is not counted twice (audit 17 Nov 2026)
     // Each row carries its action: a failed data check opens Compliance; the waiting item now sits on Do (Outstanding).
     await page.locator('[data-hm="needs"] .hm-row', { hasText: 'Room limits' }).locator('a[data-hm-act]').click();
     await expect(page.locator('#nav button[data-go="compliance"]')).toHaveAttribute('aria-current', 'page');
     await openTab(page, 'work');
-    await expect(page.locator('#needsCard .mrow')).toHaveCount(6);
+    await expect(page.locator('#needsCard .mrow')).toHaveCount(7);
     await expect(page.locator('#needsCard')).toContainText('Sample item waiting on the owner');
     // Rose = late only (the owner's sweep, 3 Nov 2026): the count is rose exactly when one of its rows is late.
     const anyLate = (await page.locator('#needsCard .mrow .ic.late').count()) > 0;
@@ -710,9 +710,9 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(page.locator('[data-hm="needs"] .hm-row')).toHaveCount(5);
     await page.locator('[data-hm-more]').click();
     await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(7);
-    await expect(page.locator('#needsCard .mfoot')).toContainText('Showing 7 of 11');
+    await expect(page.locator('#needsCard .mfoot')).toContainText('Showing 7 of 12');
     await page.locator('#needsCard [data-needall]').click();
-    await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(11);
+    await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(12);
   });
 
   test('Temperatures today: no saving-off notice, and Temperature history opens history.html @regression', async ({ page }) => {

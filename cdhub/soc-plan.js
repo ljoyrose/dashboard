@@ -414,7 +414,7 @@
       out.push({
         title: (litter.name || cap(spGroup(1))) + ': ' + late.length + ' socialisation goal' + (late.length === 1 ? '' : 's') + ' overdue for their age',
         sub: codes.slice(0, 6).join(', ') + (codes.length > 6 ? '…' : '') + '. A plain tick is not counted as a named goal.',
-        go: 'soc', tone: 'late', kind: 'job'
+        go: 'soc', tone: '', kind: 'job'
       });
     });
     return out;
@@ -797,8 +797,10 @@
   /* ---- drawing. Optional, and empty until someone types or taps a chip. ---- */
   var STYLE = '.soc-box{margin:8px 0}.soc-box summary{min-height:44px;display:flex;align-items:center;cursor:pointer}' +
     '.soc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.soc-chips .btn[aria-pressed="true"]{border-color:var(--ink)}' +
-    '.soc-page .frow,.soc-page .soc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}' +
-    '.soc-page label{display:block;margin:8px 0}.soc-page :is(input,select,textarea){width:100%;max-width:40rem;box-sizing:border-box;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}' +
+    '.soc-page section.card{display:flex;flex-direction:column;gap:12px;padding:12px}' +
+    '.soc-page section.card>*{margin:0}' +
+    '.soc-page .soc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}' +
+    '.soc-page label{display:block;margin:0}.soc-page :is(input,select,textarea){width:100%;max-width:40rem;box-sizing:border-box;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}' +
     '.soc-line{border-bottom:1px solid var(--line);padding:8px 0}.soc-pack h3{margin:16px 0 6px}' +
     '@media print{#nav,#chips,.soc-noprint{display:none!important}#socPrint{display:block!important}' +
       'body.soc-printing-pack .soc-page>section:not([data-soc-pack-sec]){display:none!important}' +
@@ -970,7 +972,7 @@
     var weeks = planWeeks(ctx.rules, ctx.today);
     var adult = adultPlan(ctx.rules, ctx.today);
     var h = '<div class="soc-page"><h2 class="soc-noprint">Socialisation and enrichment</h2>';
-    h += '<p class="mut soc-noprint">The daily tick is unchanged. Notes, goals and photos are optional. Nothing already saved is edited.</p>';
+    h += '<p class="mut soc-noprint">The daily record is unchanged. Notes, goals and photos are optional. Nothing already saved is edited.</p><p class="mut" data-soc-said role="status"></p>';
     h += '<section class="card" data-soc-pack-sec><h3 class="soc-noprint">This ' + e(spGroup(1)) + '</h3><label class="soc-noprint">' + e(cap(spGroup(1))) + ' <select data-soc-litter aria-label="' + e(cap(spGroup(1))) + '">' + litterOpts + '</select></label>';
     h += '<div class="soc-row soc-noprint"><button type="button" class="btn" data-soc-act="gap">Show the gap</button> <button type="button" class="btn" data-soc-act="pack">Inspector pack</button> <button type="button" class="btn" data-soc-act="export-litter">Export this ' + e(spGroup(1)) + '</button></div>';
     h += '<div data-soc-out></div></section>';
@@ -984,7 +986,7 @@
     h += '<label>Reaction (optional) <select data-soc-reaction aria-label="Reaction"><option value="">No reaction</option>' + REACTIONS.map(function (r) { return '<option value="' + r + '">' + r + '</option>'; }).join('') + '</select></label>';
     h += '<button type="button" class="btn" data-soc-act="save-activity">Save activity</button> <p class="mut" data-soc-msg role="status"></p></section>';
     h += '<section class="card" data-soc-home-sec><h3 class="soc-noprint">Go-home summary</h3><label class="soc-noprint">' + e(cap(spYoung(1))) + ' <select data-soc-home-pup aria-label="Go-home ' + e(spYoung(1)) + '">' + adultOpts + '</select></label>';
-    h += '<p class="soc-noprint"><button type="button" class="btn" data-soc-act="home">Show summary</button> <button type="button" class="btn" data-soc-act="export-dog">Export this ' + e(spOne()) + '</button> <button type="button" class="btn" data-soc-act="print-home">Print summary</button></p><div data-soc-home></div></section>';
+    h += '<div class="soc-row soc-noprint"><button type="button" class="btn" data-soc-act="home">Show summary</button> <button type="button" class="btn" data-soc-act="export-dog">Export this ' + e(spOne()) + '</button> <button type="button" class="btn" data-soc-act="print-home">Print summary</button></div><div data-soc-home></div></section>';
     h += '<section class="card soc-noprint"><h3>Week-by-week plan</h3><p class="mut">Suggested from the programme and the Welsh guidance. Each line is days|goal|what to do|plan (or welsh). Separate lines with ;; . Edit, then save that week. Saving writes a new setting. It does not fill in any log.</p>';
     weeks.forEach(function (w) {
       h += '<details><summary>Days ' + w.from + '–' + w.to + (w.saved ? ' (saved)' : ' (suggested)') + '</summary>';
@@ -1006,11 +1008,11 @@
     h += '<section class="card soc-noprint"><h3>Import and export</h3>';
     h += '<p class="mut" data-soc-limit>' + e(limitWords(ctx.maxBytes || 0)) + '</p>';
     h += '<p class="mut">Drop photos, add a video link, or use a sheet. A date is taken from the photo or the file name. If it cannot be read, type it. Nothing is written until you save. The same file again skips what is already on file.</p>';
-    h += '<label class="btn">Add photos or videos<input type="file" accept="image/*,video/*" multiple class="ev-sr" data-soc-drop aria-label="Add photos or videos"></label> ';
-    h += '<button type="button" class="btn" data-soc-act="template">Download the template</button> ';
-    h += '<button type="button" class="btn" data-soc-act="drive">Look in Drive for EN/SOC_proof</button>';
+    h += '<div class="soc-row"><label class="btn">Add photos or videos<input type="file" accept="image/*,video/*" multiple class="ev-sr" data-soc-drop aria-label="Add photos or videos"></label>';
+    h += '<button type="button" class="btn" data-soc-act="template">Download the template</button>';
+    h += '<button type="button" class="btn" data-soc-act="drive">Look in Drive for EN/SOC_proof</button></div>';
     h += '<label>Sheet (optional) <input type="file" accept=".csv,text/csv" data-soc-file aria-label="Activity CSV"></label>';
-    h += '<p class="mut">The sheet may include photo_url, video_url and filename. A filename matches a photo you added. Drive links and other https links are kept as links, not copied.</p>';
+    h += '<p class="mut">The sheet can name a photo link, a video link and a file name. A file name matches a photo you added. Drive links and other https links are kept as links, not copied.</p>';
     h += '<div data-soc-counts></div><div data-soc-import></div><div data-soc-drafts></div>';
     h += '<button type="button" class="btn" data-soc-act="import" hidden>Save the ready rows</button></section>';
     h += '<section class="card soc-noprint"><h3>Link a photo already saved</h3><p class="mut">Joins a photo already in the hub to a socialisation or enrichment record. The photo itself is not changed.</p>';
@@ -1042,6 +1044,7 @@
     if (!root || !actions) return;
     var pending = [], pendingSkip = 0, pendingBad = 0, drafts = [], draftFrom = 0, driveFrom = null;
     function msg(t) { var m = root.querySelector('[data-soc-msg]'); if (m) m.textContent = t || ''; }
+    function said(t) { var m = root.querySelector('[data-soc-said]'); if (m) m.textContent = t || ''; }
     function litter() {
       var id = (root.querySelector('[data-soc-litter]') || {}).value || '';
       return (ctx.litters || []).filter(function (l) { return l.id === id; })[0] || null;
@@ -1099,13 +1102,14 @@
           out.innerHTML = late.length ? late.map(function (l) { return '<p class="soc-line">' + esc(l.state + ': day ' + l.from + '–' + l.to + ' ' + l.goals.join(' ') + ' ' + say(l.activity)) + '</p>'; }).join('') : '<p>Nothing overdue or due for this age.</p>';
           return;
         }
-        out.innerHTML = packHtml(model, esc) + '<p class="soc-noprint"><button type="button" class="btn" data-soc-act="print">Print or save as PDF</button></p>';
+        out.innerHTML = packHtml(model, esc) + '<div class="soc-row soc-noprint"><button type="button" class="btn" data-soc-act="print">Print or save as PDF</button></div>';
         if (typeof loadCalPhotos === 'function') loadCalPhotos();
         return;
       }
       if (act === 'print' || act === 'print-home') {
         document.body.classList.remove('soc-printing-pack', 'soc-printing-home');
         document.body.classList.add(act === 'print' ? 'soc-printing-pack' : 'soc-printing-home');
+        said(act === 'print' ? 'Ready to print the inspector pack.' : 'Ready to print the summary.');
         window.print();
         return;
       }
@@ -1312,7 +1316,7 @@
           + (d.videoFile || d.videoUrl ? '<label>Video link <input data-draft-video value="' + esc(d.videoUrl || '') + '" aria-label="Video link" autocomplete="off"></label>' : '')
           + '</article>';
       }).join('') + (drafts.length > 40
-        ? '<p class="mut">Showing ' + (draftFrom + 1) + '–' + (draftFrom + slice.length) + ' of ' + drafts.length + '.</p><p><button type="button" class="btn" data-soc-act="draft-prev">Previous</button> <button type="button" class="btn" data-soc-act="draft-next">Next</button></p>'
+        ? '<p class="mut">Showing ' + (draftFrom + 1) + '–' + (draftFrom + slice.length) + ' of ' + drafts.length + '.</p><div class="soc-row"><button type="button" class="btn" data-soc-act="draft-prev">Previous</button> <button type="button" class="btn" data-soc-act="draft-next">Next</button></div>'
         : '');
     }
     function readDraftCards() {
@@ -1408,6 +1412,8 @@
     var drop = root.querySelector('[data-soc-drop]');
     if (drop) drop.addEventListener('change', function () { takeDrop(drop.files); drop.value = ''; });
     root.addEventListener('change', function (ev) {
+      var pick = ev.target && ev.target.closest && ev.target.closest('[data-soc-photo-log],[data-soc-photo-file]');
+      if (pick) said('Chosen.');
       var card = ev.target && ev.target.closest && ev.target.closest('[data-draft]');
       if (!card) return;
       var litterSel = card.querySelector('[data-draft-litter]');
