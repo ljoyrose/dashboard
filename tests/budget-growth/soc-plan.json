@@ -1,4 +1,4 @@
 {
-  "cdhub": 2200,
-  "why": "Socialisation and enrichment (#1427 and its lazy-load follow-up): routes, lazy-load hooks and job-box calls on the first open, measured +2127 bytes; soc-plan.js and soc-page.js load later, only when needed"
+  "cdhub": 2800,
+  "why": "Socialisation and enrichment (#1427 and its lazy-load follow-up): routes, lazy-load hooks, job-box calls and the tab patch that keeps hover on a redraw, on the first open, measured +2768 bytes; soc-plan.js and soc-page.js load later, only when needed"
 }

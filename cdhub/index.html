@@ -997,7 +997,7 @@ var LAZY_ERR='';
 function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
 function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
  var run=function(){ setTimeout(function(){ BLDLazy.load(z.src).then(function(){ CD._needs=null; if(LOAD.state!=='ok') return;
-  document.getElementById('nav').innerHTML=navHtml(); navCurrent(SHOWN);
+  navPatch();
   var main=function(){ if(SHOWN!=='map') return; if(typing()) addEventListener('focusout',function(){ setTimeout(main,0); },{once:true}); else go('map',false); }; main(); },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
  if(document.readyState==='complete') run(); else addEventListener('load',run,{once:true}); }
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
@@ -9450,6 +9450,13 @@ function focusView(){
 
 function cdIn(on){ document.documentElement.classList.toggle('cd-in',on); actingDraw(on); ['cdRefresh','cdSignout'].forEach(function(id){ document.getElementById(id).classList.toggle('hidden',!on); }); }
 /* Marks the open view in More and its section's tab on the bar. */
+/* Redraws only tabs whose words or counts changed: a tab under the pointer keeps its hover. */
+function navPatch(){ var nav=document.getElementById('nav'), t=document.createElement('div'); t.innerHTML=navHtml();
+ var sig=function(e){ return e.tagName+'|'+(e.dataset.go||'')+'|'+e.textContent+'|'+Array.prototype.map.call(e.querySelectorAll('.cnt'),function(c){ return c.className; }).join(); };
+ var old=nav.children, neu=Array.prototype.slice.call(t.children);
+ if(old.length!==neu.length||neu.some(function(n,i){ return n.tagName!==old[i].tagName||(n.dataset.go||'')!==(old[i].dataset.go||''); })) nav.innerHTML=t.innerHTML;
+ else neu.forEach(function(n,i){ if(sig(n)!==sig(old[i])) nav.replaceChild(n,old[i]); });
+ navCurrent(SHOWN); }
 function navCurrent(id){
  var sec=HubNav.sectionOf(id);
  Array.prototype.forEach.call(document.querySelectorAll('#nav [data-go]'),function(b){
@@ -9507,7 +9514,7 @@ function goBody(id,push){
  if(medGo) CD._medGo={month:{jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,med:0}[sub], token:sub};
  else if(id==='dogs') CD._medGo=null;
  cdIn(true);
- document.getElementById('nav').innerHTML=navHtml();
+ navPatch();
  if(id==='breed'&&sub&&typeof BBHubView!=='undefined') BBHubView.open(sub);   /* #/breed/<dog id> opens that dog */
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.open(sub||'home');
  /* A read up to COMP_FRESH_MS old is shown at once with its time; an older one is read again first. */
