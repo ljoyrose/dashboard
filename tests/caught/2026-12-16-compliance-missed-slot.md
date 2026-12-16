@@ -1,0 +1,1 @@
+| 16 Dec 2026 | A day counted as covered on Compliance once any reading was entered, so a missed evening reading showed nowhere | "compliance temperatures: a missed evening reading is listed even when the morning was entered" (tests/mocked/cdhub-compliance-temp-add.spec.js) |
