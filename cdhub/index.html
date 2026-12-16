@@ -9450,12 +9450,11 @@ function focusView(){
 
 function cdIn(on){ document.documentElement.classList.toggle('cd-in',on); actingDraw(on); ['cdRefresh','cdSignout'].forEach(function(id){ document.getElementById(id).classList.toggle('hidden',!on); }); }
 /* Marks the open view in More and its section's tab on the bar. */
-/* Redraws only tabs whose words or counts changed: a tab under the pointer keeps its hover. */
+/* Redraws only tabs whose drawn markup changed (words, counts, late marks): a tab under the pointer keeps its hover. */
 function navPatch(){ var nav=document.getElementById('nav'), t=document.createElement('div'); t.innerHTML=navHtml();
- var sig=function(e){ return e.tagName+'|'+(e.dataset.go||'')+'|'+e.textContent+'|'+Array.prototype.map.call(e.querySelectorAll('.cnt'),function(c){ return c.className; }).join(); };
- var old=nav.children, neu=Array.prototype.slice.call(t.children);
- if(old.length!==neu.length||neu.some(function(n,i){ return n.tagName!==old[i].tagName||(n.dataset.go||'')!==(old[i].dataset.go||''); })) nav.innerHTML=t.innerHTML;
- else neu.forEach(function(n,i){ if(sig(n)!==sig(old[i])) nav.replaceChild(n,old[i]); });
+ var old=nav.children, neu=Array.prototype.slice.call(t.children), put=function(n,o){ n._src=n.outerHTML; if(o) nav.replaceChild(n,o); else nav.appendChild(n); };
+ if(old.length!==neu.length){ nav.innerHTML=''; neu.forEach(function(n){ put(n); }); }
+ else neu.forEach(function(n,i){ if(old[i]._src!==n.outerHTML) put(n,old[i]); });
  navCurrent(SHOWN); }
 function navCurrent(id){
  var sec=HubNav.sectionOf(id);

@@ -47,3 +47,27 @@ base('with a litter on site, Home fetches soc-plan.js after the read and lists t
   await expect.poll(() => page.evaluate(() => needsToday().some((x) => /socialisation goal/.test(x.title)))).toBe(true);
   await expect(page.locator('[data-hm="needs"] .hm-head .cnt')).toHaveText('7');   // the count on Main includes it once loaded
 });
+
+base('a tab redraw keeps an unchanged tab and redraws one whose late mark alone changed @regression', async ({ page }) => {
+  await page.goto('cdhub/');
+  await signIn(page);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  const r = await page.evaluate(() => {
+    navPatch();
+    const tabs = () => Array.prototype.slice.call(document.querySelectorAll('#nav > *'));
+    const before = tabs(), list = needsToday();
+    const anyLate = list.some((x) => x.tone === 'late');
+    CD._needs.list = list.map((x) => Object.assign({}, x, { tone: anyLate ? 'due' : 'late' }));   // same count, late mark flips
+    navPatch();
+    const after = tabs(), fresh = document.createElement('div');
+    fresh.innerHTML = navHtml();
+    const strip = (e) => { const c = e.cloneNode(true); c.removeAttribute('aria-current'); c.removeAttribute('aria-label'); return c.outerHTML; };   // both are set on the live tab after drawing
+    const main = after.findIndex((e) => e.dataset.go === 'map' || e.dataset.section === 'main' || e.querySelector('[data-go="map"]'));
+    return { n: list.length, kept: after.filter((e, i) => e === before[i]).length, total: after.length,
+      same: after.every((e, i) => strip(e) === strip(fresh.children[i])), mainNew: main >= 0 && after[main] !== before[main] };
+  });
+  expect(r.n, 'the world has something waiting').toBeGreaterThan(0);
+  expect(r.same, 'every tab matches a fresh draw').toBe(true);
+  expect(r.mainNew, 'the tab whose late mark changed is redrawn').toBe(true);
+  expect(r.kept, 'the other tabs are left as they are').toBe(r.total - 1);
+});
