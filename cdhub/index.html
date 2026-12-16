@@ -37,6 +37,7 @@
 <script src="staff/lib/photos.js"></script>
 <script src="staff/lib/gallery.js"></script>
 <script src="staff/lib/photo-load.js"></script>
+<script src="soc-plan.js"></script>
 <script src="jobs-view.js"></script>
 <script src="staff/lib/lazy.js"></script>
 <script src="sop-records.js"></script>
@@ -1017,7 +1018,7 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={};
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
-var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1};
+var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
@@ -2418,6 +2419,7 @@ async function ddueDone(btn){
  var msg=row.querySelector('[data-ddue-rmsg]'); if(!msg){ msg=document.createElement('span'); msg.className='ddue-rmsg'; msg.setAttribute('data-ddue-rmsg',''); msg.setAttribute('role','status'); row.appendChild(msg); }
  var it=row.querySelector('[data-ddue-item]'), am=row.querySelector('[data-ddue-amount]'), nt=row.querySelector('[data-ddue-note]');
  if(it) extra.item=it.value.trim(); if(nt) extra.note=nt.value.trim();
+ if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(row); if(sn) extra.note=sn; }
  if(am){ var a=am.value.trim().replace(',','.');
   if(!a){ msg.textContent='Type the amount first. Nothing was sent.'; am.focus(); return; }
   if(!/^\d+(\.\d+)?$/.test(a)||!(parseFloat(a)>0)){ msg.textContent='The amount must be a number, like 12.1. Nothing was sent.'; am.focus(); return; }
@@ -2514,6 +2516,7 @@ function needsToday(){
  closedAudit(date).forEach(function(x){ if(x.dogs) out.push({title:x.label+' is closed but in use',sub:x.message,date:date,tone:'late',go:'compliance',kind:'rule'}); });
  /* foundation: repeating job (every_days over 1) with a late dog, room or litter: one line per job, most late first, at most 6 (2 Dec 2026). Opens Compliance > Jobs. */
  lateJobRows().forEach(function(x){ out.push(x); });
+ if(window.BLDSocPlan){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){} }
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
  (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
@@ -2531,6 +2534,27 @@ function needsToday(){
  out=out.map(function(x,i){x.i=i;return x;}).sort(function(a,b){ return rank(a)-rank(b) || (a.date||'').localeCompare(b.date||'') || a.i-b.i; });
  CD._needs={date:date,built:CD._built,list:out};
  return out;
+}
+function socView(){
+ var dogs=(CD.dogs||[]).filter(function(d){ return d.area_id&&!d.off; }).map(function(d){ return {id:d.id,name:nameOf(d.id)||d.name||'',litter_id:d.birthLitter||'',dob:d.dob||''}; });
+ return {today:todayISO(),litters:currentLitters(),dogs:dogs,pups:dogs.filter(function(d){ return d.litter_id; }),logs:T['BLD-check_log.csv']||[],types:T['BLD-check_type.csv']||[],rules:T['BLD-breeding_rule.csv']||[],files:T['BLD-files.csv']||[],links:T['BLD-links.csv']||[],esc:esc,dmy:ukDate};
+}
+function pageSoc(){
+ if(typeof BLDSocPlan==='undefined') return '<p>This page could not load.</p>';
+ var ctx=socView();
+ setTimeout(function(){ var root=document.querySelector('.soc-page'); if(root) BLDSocPlan.bind(root, ctx, {
+  saveLog:function(fields){ return sinkPost('check_log', fields).then(function(r){
+   if(r&&r.ok&&r.result&&r.result.id) (T['BLD-check_log.csv']=T['BLD-check_log.csv']||[]).push(Object.assign({id:r.result.id,taken_by:r.result.who||'',taken_at:r.result.at||''}, fields));
+   return r; }); },
+  saveRule:function(key, value){ return sinkPost('breeding_rule', {rule_key:key, value:value, effective_from:todayISO(), source:'Socialisation plan'}).then(function(r){
+   if(r&&r.ok) (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:(r.result&&r.result.id)||'',rule_key:key,value:value,effective_from:todayISO(),source:'Socialisation plan',to_date:''});
+   return r; }); },
+  linkFile:function(logId, fileId, day){ return sinkAct('link_add', {from_table:'check_log', from_id:logId, role:'evidence', to_table:'files', to_id:fileId, from_date:day||todayISO(), source:'Socialisation photo'}).then(function(r){
+   if(r&&r.ok) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push({id:(r.result&&r.result.id)||'',from_table:'check_log',from_id:logId,role:'evidence',to_table:'files',to_id:fileId,from_date:day||todayISO()});
+   return r; }); },
+  redraw:function(){ go('soc', false); }
+ }); }, 0);
+ return BLDSocPlan.pageHtml(ctx);
 }
 function lateJobRows(){
  if(typeof BLDJobsView==='undefined'||!BLDJobsView.lateJobs) return [];
@@ -7997,6 +8021,7 @@ function skippedWords(root, ids){
 function readExtra(root, prefix){
  var extra={}, item=root.querySelector('[data-'+prefix+'-item]'), amount=root.querySelector('[data-'+prefix+'-amount]'), note=root.querySelector('[data-'+prefix+'-note]');
  if(item) extra.item=item.value.trim(); if(amount) extra.amount=amount.value.trim(); if(note) extra.note=note.value.trim();
+ if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(root); if(sn) extra.note=sn; }
  return extra;
 }
 /* Record a due or never-recorded SOP check. Same payload as The Board → Jobs, on the chosen day (today is the real time). */
@@ -9169,8 +9194,8 @@ document.addEventListener('change',function(ev){
  if(id==='ypPeriod'||id==='ypMonth'||id==='ypYear') ypApplyCounts();
 });
 window.addEventListener('afterprint',function(){ document.body.classList.remove('yp-printing'); });
-var PAGES={decide:pageDecide,work:pageWork,shape:pageShape,map:pageMap,round:pageRound,today:pageToday,dogs:pageDogs,areas:pageAreas,litters:pageLitters,buyers:pageBuyers,sops:pageSops,compliance:pageCompliance,yearly:pageYearly};
-var SECTIONS=[['map','Live feed'],['decide','Decide'],['work','Outstanding'],['shape','Table map'],['today','Today'],['round','The round'],['dogs','Dogs'],['areas','Areas'],['litters','Litters'],['buyers','Assocs'],['sops','SOPs'],['compliance','Compliance'],['yearly','Yearly print']];
+var PAGES={decide:pageDecide,work:pageWork,shape:pageShape,map:pageMap,round:pageRound,today:pageToday,dogs:pageDogs,areas:pageAreas,litters:pageLitters,buyers:pageBuyers,sops:pageSops,compliance:pageCompliance,yearly:pageYearly,soc:pageSoc};
+var SECTIONS=[['map','Live feed'],['decide','Decide'],['work','Outstanding'],['shape','Table map'],['today','Today'],['round','The round'],['dogs','Dogs'],['areas','Areas'],['litters','Litters'],['buyers','Assocs'],['sops','SOPs'],['compliance','Compliance'],['yearly','Yearly print'],['soc','Socialisation']];
 function label(id){ for(var i=0;i<SECTIONS.length;i++) if(SECTIONS[i][0]===id) return SECTIONS[i][1]; return id; }
 
 function cntPill(n,cls){ return '<span class="cnt'+(String(n).length>2?' wide':'')+(cls?' '+cls:'')+'">'+(n===0||n==='0'?'':n)+'</span>'; }

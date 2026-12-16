@@ -127,6 +127,7 @@
     if (r.asksItem) ask += '<label class="ddue-in">' + e(r.itemLabel || 'What') + ' <input data-ddue-item="' + e(r.key) + '" aria-label="' + e((r.itemLabel || 'What') + ': ' + r.label) + '"></label>';
     if (r.asksAmount) ask += '<label class="ddue-in">' + e(r.unit ? 'Amount (' + r.unit + ')' : 'Amount') + ' <input inputmode="decimal" data-ddue-amount="' + e(r.key) + '" aria-label="' + e((r.unit ? 'Amount (' + r.unit + ')' : 'Amount') + ': ' + r.label) + '"></label>';
     if (r.asksNote) ask += '<label class="ddue-in">' + e(r.noteLabel || 'Note') + ' <input data-ddue-note="' + e(r.key) + '" aria-label="' + e((r.noteLabel || 'Note') + ': ' + r.label) + '"></label>';
+    if (typeof BLDSocPlan !== 'undefined' && BLDSocPlan.forType(r.key)) ask += BLDSocPlan.optionalHtml(e, r.key);
     var word = r.asksAmount && r.unit && !r.asksItem ? 'Add ' + r.unit : 'Done';
     /* job evidence photos (4 Dec 2026): the hub's "+ Photo" for a job whose evidence is optional or required, beside Done */
     var ev = EVPICK ? EVPICK(r.key, dog) || '' : '';

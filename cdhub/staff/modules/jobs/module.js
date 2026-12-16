@@ -305,6 +305,10 @@
         if (inputs.item) entry.item = inputs.item.value.trim();
         if (inputs.amount) entry.amount = inputs.amount.value.trim();
         if (inputs.note) entry.note = inputs.note.value.trim();
+        if (window.BLDSocPlan && BLDSocPlan.forType(t.type_key)) {
+          var socNote = BLDSocPlan.encodeNote(BLDSocPlan.pickedGoals(state.card), entry.note || '', '');
+          if (socNote) entry.note = socNote;
+        }
         if (noteFor) {   // a note added to a job already done: its own row, same room, dog or litter as the done row, pointing at it
           ['subject_id', 'area_id', 'litter_id'].forEach(function (k) { if (noteFor[k]) entry[k] = noteFor[k]; else delete entry[k]; });
           entry.note_for_id = noteFor.id;
@@ -435,7 +439,14 @@
         function input(key, label) { inputs[key] = h('input', { class: 'inp', 'aria-label': label, placeholder: label, oninput: function () { state.rid = null; } }); panel.appendChild(inputs[key]); }
         if (a.item) input('item', t.item_label || 'What');
         if (a.amount) input('amount', t.amount_unit ? 'Amount (' + t.amount_unit + ')' : 'Amount');
-        input('note', t.note_label || 'Note');
+        input('note', (window.BLDSocPlan && BLDSocPlan.forType(t.type_key)) ? 'What we did (optional)' : (t.note_label || 'Note'));
+        if (window.BLDSocPlan && BLDSocPlan.forType(t.type_key)) {
+          var chips = h('div', { class: 'soc-chips', 'data-soc-box': '1', role: 'group', 'aria-label': 'Plan goals' });
+          BLDSocPlan.codes(BLDSocPlan.forType(t.type_key)).forEach(function (g) {
+            chips.appendChild(h('button', { type: 'button', class: 'btn quiet', 'data-soc-goal': g.code, 'aria-pressed': 'false', 'aria-label': g.code + ': ' + g.title, text: g.code }));
+          });
+          panel.insertBefore(chips, inputs.note);
+        }
         var done = a.outcome ? 'ok' : 'recorded', roomList = null;
         var EP = window.BLDEvidencePhoto, evMode = EP && EP.evidenceMode ? EP.evidenceMode(t) : '', evHost = null;
         state.evMode = evMode;
@@ -495,7 +506,8 @@
         var doneLine = (dogIds && dogIds.length > 1) ? null : todays(t.type_key).filter(function (l) { return l.outcome !== 'not_done' && l.outcome !== 'note' && !l._queued && !l._noId && (dogIds ? dogIds.indexOf(l.subject_id) >= 0 : here(l)); })[0];
         var problems = h('div', { class: 'job-btns', hidden: true }, [
           h('button', { class: 'btn quiet', type: 'button', text: 'Note', onclick: function () {
-            if (!inputs.note.value.trim()) { BLDDone.fail(state.card, 'Write the note.'); return; }
+            var goals = window.BLDSocPlan ? BLDSocPlan.pickedGoals(state.card) : [];
+            if (!inputs.note.value.trim() && !goals.length) { BLDDone.fail(state.card, 'Write the note.'); return; }
             if (doneLine) send(job, t, 'note', inputs, panelMsg, state, doneLine);   // already done today: add the note, not a second done
             else send(job, t, done, inputs, panelMsg, state);
           } })
@@ -542,6 +554,7 @@
         if (one && state.ticks && state.ticks.length) kids.push(h('button', { class: 'job-prob', type: 'button', 'data-one-dogs': '1', text: spCap(spN), 'aria-label': spCap(spN) + ': ' + job.label + ' (untick a ' + sp1 + ' left out)', onclick: function () { panel.hidden = false; } }));
         if (one && t.type_key === 'health_check_all' && state.dogIds && state.dogIds.length) kids = kids.concat(oneDogCheck(state.dogIds));
         if (a.outcome) kids.push(h('button', { class: 'job-prob', type: 'button', text: 'Problem/Note?', 'aria-label': 'Problem: ' + job.label, onclick: function () { panel.hidden = false; problems.hidden = false; } }));
+        if (window.BLDSocPlan && BLDSocPlan.forType(t.type_key)) kids.push(h('button', { class: 'job-prob', type: 'button', text: 'What we did', 'aria-label': 'What we did: ' + job.label, onclick: function () { panel.hidden = false; } }));
         /* "Earlier" + plus icon (AA_BLD-SCHEMA §14): one word for any late entry, from paper, an app or memory */
         kids.push(earlierBtn('job-prob job-paper-btn', 'Earlier: ' + job.label, function () { panel.hidden = false; paperRow.hidden = false; if (a.outcome) problems.hidden = false; }));
         kids.push(panel);

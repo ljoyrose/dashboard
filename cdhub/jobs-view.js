@@ -527,6 +527,11 @@
     }
     return plan;
   }
+  function socBox(e, t) {
+    var S = typeof BLDSocPlan !== 'undefined' ? BLDSocPlan : null;
+    if (!S || !S.forType(t.type_key)) return '';
+    return S.optionalHtml(e, t.type_key);
+  }
   function recordFields(e, t, prefix, noAmount) {
     prefix = prefix || 'sop';
     var h = '';
@@ -561,7 +566,7 @@
     if (items.length || asks) {
       var pre = !Due.perDogSite(t);
       var perAmt = yes(t.asks_amount) && items.length > 1 ? { attr: 'data-job-amount-for', unit: t.amount_unit || '' } : null;
-      pick = '<div data-job-pick="' + e(row.key) + '" hidden>' + choiceHtml(e, 'data-job-tick', 'data-job-all', row.key, items, function (p) { return pre && p.due; }, perAmt) + recordFields(e, t, 'job', !!perAmt) + '</div>';
+      pick = '<div data-job-pick="' + e(row.key) + '" hidden>' + choiceHtml(e, 'data-job-tick', 'data-job-all', row.key, items, function (p) { return pre && p.due; }, perAmt) + recordFields(e, t, 'job', !!perAmt) + socBox(e, t) + '</div>';
     }
     var flash = v.doneNote && v.doneNote.key === row.key ? (v.doneNote.html || '') : '';
     return '<div class="frow" data-job-box="' + e(row.key) + '">' + dayInput(e, 'data-job-day', row.key, v.today, row.label)
@@ -618,7 +623,7 @@
     if (many) ticks = bar + '<div class="sop-ticks" data-sop-ticks="' + e(row.key) + '">' + ticks + doneRows + '</div>';
     var one = many ? '' : ' data-one-kind="' + e(items[0].kind) + '" data-one-id="' + e(items[0].id || '') + '"' + (items[0].area_id ? ' data-one-area="' + e(items[0].area_id) + '"' : '');
     var who = (!many && items[0].kind !== 'site') ? '<span class="mut">' + e(items[0].label) + '</span>' : '';
-    return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t, 'sop', !!perAmt)
+    return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t, 'sop', !!perAmt) + socBox(e, t)
       + '<div class="frow">' + day + '<button type="button" class="btn" data-sop-save="' + e(row.key) + '">' + e(text) + '</button>'
       + '<span class="mut sop-msg" data-sop-msg="' + e(row.key) + '" role="status"></span></div>'
       + (v.evPick ? v.evPick(row.key) : '') + (v.sopPics ? picsHtml(v, row.key) : '') + '</div>';

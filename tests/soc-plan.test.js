@@ -1,0 +1,181 @@
+'use strict';
+/** Socialisation and enrichment: notes, the plan, and import/export. Invented rows only. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const S = require('../cdhub/soc-plan.js');
+const Photo = require('../cdhub/staff/lib/evidence-photo.js');
+
+const TODAY = '2026-04-20';
+const TYPES = [
+  { id: 'cty-soc', type_key: 'socialisation', label: 'Socialisation', active: 'true', effective_from: '2020-01-01' },
+  { id: 'cty-enr', type_key: 'enrichment', label: 'Enrichment', active: 'true', effective_from: '2020-01-01' },
+  { id: 'cty-ex', type_key: 'exercise_all', label: 'Exercise and play', active: 'true', effective_from: '2020-01-01' },
+  { id: 'cty-toy', type_key: 'toys', label: 'Toys', active: 'true', effective_from: '2020-01-01' }
+];
+const LITTERS = [{ id: 'lit-1', name: 'Litter of Dam A', dob: '2026-03-01' }];
+const DOGS = [{ id: 'pup-1', name: 'Pup A', litter_id: 'lit-1', dob: '2026-03-01' }, { id: 'pup-2', name: 'Pup B', litter_id: 'lit-1', dob: '2026-03-01' }];
+
+function ctx(extra) {
+  return Object.assign({ today: TODAY, litters: LITTERS, dogs: DOGS, pups: DOGS, types: TYPES, logs: [], rules: [], files: [], links: [] }, extra);
+}
+
+test('an existing plain note stays a note, and chips are only what was chosen', () => {
+  const plain = 'Done on the day, handling and a short crate time';
+  assert.deepEqual(S.parseNote(plain), { goals: [], text: plain, reaction: '' });
+  assert.equal(S.encodeNote([], '', ''), '');
+  assert.equal(S.encodeNote(['SG1', 'SG3'], 'Gentle handling', ''), 'SG1 SG3 | Gentle handling');
+  assert.deepEqual(S.parseNote('SG1 SG3 | Gentle handling'), { goals: ['SG1', 'SG3'], text: 'Gentle handling', reaction: '' });
+  assert.equal(S.encodeNote(['SG1', 'nope', 'SG1'], '  hi\n', 'Confident'), 'SG1 | hi | reaction: confident');
+  assert.equal(S.parseNote('SG1 | hi | reaction: confident').reaction, 'confident');
+  const html = S.optionalHtml((s) => String(s), 'socialisation');
+  assert.match(html, /What we did \(optional\)/);
+  assert.match(html, /data-soc-goal="SG1"/);
+  assert.equal(html.indexOf('value='), -1);
+  assert.equal(S.optionalHtml((s) => s, 'feeding'), '');
+});
+
+test('a photo is offered for socialisation and enrichment even when the row says none', () => {
+  assert.equal(Photo.evidenceMode({ type_key: 'socialisation', evidence: 'none' }), 'optional');
+  assert.equal(Photo.evidenceMode({ type_key: 'enrichment', evidence: '' }), 'optional');
+  assert.equal(Photo.evidenceMode({ type_key: 'bowls', evidence: 'none' }), '');
+  assert.equal(Photo.evidenceMode({ type_key: 'socialisation', evidence: 'required' }), 'required');
+});
+
+test('the suggested plan follows the Welsh ages and each week fits in one setting', () => {
+  const weeks = S.planWeeks([], TODAY);
+  function line(from, code) { return weeks.some((w) => w.items.some((it) => it.from === from && it.goals.indexOf(code) >= 0 && it.source === 'welsh')); }
+  assert.equal(line(14, 'SG3'), true);
+  assert.equal(line(21, 'SG1'), true);
+  assert.equal(line(42, 'EG2'), true);
+  weeks.forEach((w) => {
+    assert.ok(w.value.length <= 500, 'week ' + w.week + ' is ' + w.value.length);
+    assert.deepEqual(S.parseWeekValue(w.value).map((it) => it.activity), w.items.map((it) => it.activity));
+  });
+  const saved = S.planWeeks([{ rule_key: 'soc.plan.w2', value: '14-20|SG3|Only the noise|added', effective_from: '2026-01-01' }], TODAY);
+  assert.deepEqual(saved[2].items.map((it) => it.activity), ['Only the noise']);
+  assert.equal(saved[3].saved, false);
+});
+
+test('age is days and weeks from the birth date, and a passed goal with no record is overdue', () => {
+  assert.deepEqual(S.ageOn('2026-03-01', '2026-03-01'), { days: 0, weeks: 0 });
+  assert.deepEqual(S.ageOn('2026-03-01', '2026-04-12'), { days: 42, weeks: 6 });
+  assert.equal(S.ageOn('', '2026-04-12'), null);
+  const gap = S.gapFor(LITTERS[0], DOGS, [], TYPES, [], TODAY);
+  const noise = gap.lines.filter((l) => l.from === 14 && l.goals.indexOf('SG3') >= 0)[0];
+  const people = gap.lines.filter((l) => l.from === 21 && l.source === 'welsh')[0];
+  const exercise = gap.lines.filter((l) => l.goals.indexOf('EG2') >= 0)[0];
+  assert.equal(noise.state, 'overdue');
+  assert.equal(people.state, 'overdue');
+  assert.equal(exercise.state, 'overdue');
+  const noted = [{ id: 'c1', check_type_id: 'cty-soc', litter_id: 'lit-1', outcome: 'ok', happened_at: '2026-03-16T12:00:00.000Z', note: 'SG3 | Hoover in the next room' }];
+  const again = S.gapFor(LITTERS[0], DOGS, noted, TYPES, [], TODAY);
+  assert.equal(again.lines.filter((l) => l.from === 14 && l.goals.indexOf('SG3') >= 0)[0].state, 'done');
+  assert.equal(again.lines.filter((l) => l.from === 21 && l.goals.indexOf('SG3') >= 0)[0].state, 'overdue');
+  const ex = [{ id: 'e1', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-04-14T09:00:00.000Z', note: '' }];
+  assert.equal(S.gapFor(LITTERS[0], DOGS, ex, TYPES, [], TODAY).lines.filter((l) => l.goals.indexOf('EG2') >= 0)[0].state, 'done');
+  const home = S.homeLines(ctx({ logs: [] }));
+  assert.equal(home[0].tone, 'late');
+  assert.match(home[0].title, /overdue/);
+  const young = S.gapFor({ id: 'lit-2', name: 'New', dob: '2026-04-18' }, [], [], TYPES, [], TODAY);
+  assert.equal(young.lines.filter((l) => l.from === 14)[0].state, 'later');
+});
+
+test('import skips a row already on file and never sends a name of its own', () => {
+  const csv = S.templateCsv() + '2026-04-01,Litter of Dam A,,Pup A,,Gentle handling,SG1,Brush and voices,cautious\r\n2026-04-02,Litter of Dam A,,, ,Crate time,SG3,,\r\n';
+  const first = S.previewImport(csv, ctx());
+  assert.equal(first.bad.length, 0);
+  assert.equal(first.ready.length, 2);
+  assert.equal(first.skip.length, 0);
+  const row = first.ready[0].fields;
+  assert.equal(row.check_type_id, 'cty-soc');
+  assert.equal(row.litter_id, 'lit-1');
+  assert.equal(row.subject_id, 'pup-1');
+  assert.equal(row.item, '[activity] Gentle handling');
+  assert.equal(row.how_recorded, 'import');
+  assert.equal(row.outcome, 'ok');
+  assert.equal(row.note, 'SG1 | Brush and voices | reaction: cautious');
+  assert.equal(row.taken_by, undefined);
+  assert.equal(row.set_by, undefined);
+  assert.equal(row.confirm_unusual, 'yes');
+  const saved = Object.assign({ id: 'saved-1', taken_by: 'A Person', taken_at: row.happened_at }, row);
+  const second = S.previewImport(csv, ctx({ logs: [saved] }));
+  assert.equal(second.ready.length, 1);
+  assert.equal(second.skip.length, 1);
+  assert.equal(second.skip[0].why, 'Already on file.');
+  const third = S.previewImport(csv, ctx({ logs: [saved, Object.assign({}, second.ready[0].fields, { id: 'saved-2' })] }));
+  assert.equal(third.ready.length, 0);
+  assert.equal(third.skip.length, 2);
+});
+
+test('import refuses a future date, a bad reaction, an unknown litter and a formula', () => {
+  const csv = 'date,litter,activity,goal,note,reaction\r\n' +
+    '2026-04-21,Litter of Dam A,Later,SG1,,\r\n' +
+    '2026-04-01,Litter of Dam A,Handling,SG1,,terrified\r\n' +
+    '2026-04-01,No such litter,Handling,SG1,,\r\n' +
+    '2026-04-01,Litter of Dam A,=cmd,SG1,,\r\n' +
+    '2026-04-01,Litter of Dam A,Both,SG1 EG1,,\r\n';
+  const res = S.previewImport(csv, ctx());
+  assert.equal(res.ready.length, 0);
+  assert.equal(res.bad.length, 5);
+  assert.match(res.bad[0].why, /future/);
+  assert.match(res.bad[1].why, /Reaction/);
+  assert.match(res.bad[2].why, /No match/);
+  assert.match(res.bad[3].why, /=/);
+  assert.match(res.bad[4].why, /not both/);
+});
+
+test('export lists the litter and the dog, keeps a plain note, and neutralises a formula', () => {
+  const logs = [
+    { id: 'd1', check_type_id: 'cty-soc', litter_id: 'lit-1', outcome: 'ok', happened_at: '2026-03-20T12:00:00.000Z', note: 'Done on the day', taken_by: 'A Person', how_recorded: 'tapped' },
+    { id: 'a1', check_type_id: 'cty-soc', litter_id: 'lit-1', subject_id: 'pup-1', outcome: 'ok', happened_at: '2026-03-22T12:00:00.000Z', item: '[activity] =Gentle handling', note: 'SG1 | reaction: confident', taken_by: 'A Person', how_recorded: 'typed' },
+    { id: 'o1', check_type_id: 'cty-soc', litter_id: 'lit-9', outcome: 'ok', happened_at: '2026-03-22T12:00:00.000Z', note: 'Other litter' }
+  ];
+  const text = S.exportCsv(ctx({ logs: logs }), { litter_id: 'lit-1' });
+  assert.match(text, /^date,litter,litter_id,puppy,puppy_id,activity,goal,note,reaction,age_days,age_weeks,who,how\r\n/);
+  assert.match(text, /Done on the day/);
+  assert.match(text, /A Person/);
+  assert.match(text, /' =Gentle handling|'=Gentle handling/);
+  assert.doesNotMatch(text, /Other litter/);
+  assert.match(text, /,19,2,/);   // 1 Mar to 20 Mar is 19 days, week 2
+  const dog = S.exportCsv(ctx({ logs: logs }), { subject_id: 'pup-1' });
+  assert.match(dog, /pup-1/);
+  assert.doesNotMatch(dog, /Done on the day/);
+  const rows = S.exportRows(ctx({ logs: logs }), { litter_id: 'lit-1' });
+  const act = rows.filter((r) => r.puppy_id === 'pup-1')[0];
+  assert.equal(act.goal, 'SG1');
+  assert.equal(act.reaction, 'confident');
+  assert.equal(act.note, '');
+});
+
+test('the inspector pack quotes the programme and does not invent a note or a photo', () => {
+  const logs = [
+    { id: 'd1', check_type_id: 'cty-soc', litter_id: 'lit-1', outcome: 'ok', happened_at: '2026-03-20T12:00:00.000Z', note: 'SG1 | Brush', taken_by: 'A Person', how_recorded: 'tapped' },
+    { id: 't1', check_type_id: 'cty-toy', outcome: 'ok', happened_at: '2026-03-21T08:00:00.000Z', note: '', how_recorded: 'tapped' }
+  ];
+  const files = [{ id: 'file-1', name: 'pups.jpg', mime: 'image/jpeg', drive_file_id: 'drive-photo-1' }];
+  const links = [{ from_table: 'check_log', from_id: 'd1', role: 'evidence', to_table: 'files', to_id: 'file-1', from_date: '2026-03-20' }];
+  const model = S.packModel(LITTERS[0], DOGS, ctx({ logs: logs, files: files, links: links }));
+  assert.equal(model.daily.length, 1);
+  assert.equal(model.daily[0].note.text, 'Brush');
+  assert.equal(model.toys.length, 1);
+  assert.equal(model.photos.length, 1);
+  const html = S.packHtml(model);
+  assert.match(html, /Pups handled by vets/);
+  assert.match(html, /Brush/);
+  assert.match(html, /pups.jpg/);
+  assert.doesNotMatch(html, /confident|cautious|worried/);
+  const home = S.goHome(DOGS[0], LITTERS[0], ctx({ logs: logs }));
+  assert.ok(home.goals.SG1);
+  assert.equal(home.goals.SG4, undefined);
+  assert.match(S.goHomeHtml(home), /No record/);
+});
+
+test('logging an activity builds one new row and leaves the tick fields alone', () => {
+  const built = S.activityFields({ types: TYPES, kind: 'puppy', activity: 'Crate time', goals: ['SG3'], note: 'Ten minutes', date: TODAY, today: TODAY, now: '2026-04-20T15:00:00.000Z', litter_id: 'lit-1' });
+  assert.equal(built.fields.item, '[activity] Crate time');
+  assert.equal(built.fields.how_recorded, 'typed');
+  assert.equal(built.fields.litter_id, 'lit-1');
+  assert.equal(built.fields.taken_by, undefined);
+  assert.equal(built.fields.note, 'SG3 | Ten minutes');
+  assert.match(S.activityFields({ types: TYPES, kind: 'puppy', activity: '', date: TODAY, today: TODAY }).error, /Nothing was saved/);
+});
