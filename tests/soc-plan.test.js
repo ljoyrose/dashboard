@@ -160,7 +160,7 @@ test('the inspector pack quotes the programme and does not invent a note or a ph
   assert.equal(model.toys.length, 1);
   assert.equal(model.photos.length, 1);
   const html = S.packHtml(model);
-  assert.match(html, /Pups handled by vets/);
+  assert.match(html, /handled by vets/);
   assert.match(html, /Brush/);
   assert.match(html, /pups.jpg/);
   assert.doesNotMatch(html, /confident|cautious|worried/);
@@ -200,17 +200,17 @@ test('a goal named on a later note counts, and a line done in its week stays don
 });
 
 test('a puppy activity needs its own litter, and the litter export includes site exercise', () => {
-  assert.match(S.activityFields({ types: TYPES, kind: 'puppy', activity: 'Crate', date: TODAY, today: TODAY }).error, /litter/);
+  assert.match(S.activityFields({ types: TYPES, kind: 'puppy', activity: 'Crate', date: TODAY, today: TODAY }).error, /birth group/);
   const mismatch = S.activityFields({
     types: TYPES, kind: 'puppy', activity: 'Crate', date: TODAY, today: TODAY,
     litter_id: 'lit-1', subject_id: 'pup-x', dogs: [{ id: 'pup-x', name: 'Other', litter_id: 'lit-9' }]
   });
-  assert.match(mismatch.error, /not in this litter/);
+  assert.match(mismatch.error, /not in this birth group/);
   const adult = S.activityFields({
     types: TYPES, kind: 'puppy', activity: 'Crate', date: TODAY, today: TODAY,
     litter_id: 'lit-1', subject_id: 'dog-m', dogs: [{ id: 'dog-m', name: 'Marble', litter_id: '' }]
   });
-  assert.match(adult.error, /not in this litter/);
+  assert.match(adult.error, /not in this birth group/);
   const otherDog = { id: 'e9', check_type_id: 'cty-ex', subject_id: 'dog-m', outcome: 'ok', happened_at: '2026-04-14T09:00:00.000Z', how_recorded: 'tapped' };
   assert.doesNotMatch(S.exportCsv(ctx({ logs: [otherDog], dogs: DOGS.concat([{ id: 'dog-m', name: 'Marble', litter_id: '' }]) }), { litter_id: 'lit-1' }), /exercise_all/);
   const text = S.exportCsv(ctx({ logs: [{ id: 'e1', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-04-14T09:00:00.000Z', note: '', how_recorded: 'site_tap' }] }), { litter_id: 'lit-1' });

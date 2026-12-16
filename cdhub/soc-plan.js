@@ -23,39 +23,77 @@
   var ADULT = ['EG1', 'EG2', 'EG3', 'EG4', 'EG5', 'EG6', 'EG7', 'EG8'];
   var FOR_TYPE = { socialisation: 'puppy', enrichment: 'adult' };
 
+  function spOne() {
+    var w = typeof spW === 'function' ? spW('common_name', 'animal') : 'animal';
+    return String(w || 'animal').toLowerCase();
+  }
+  function pluralWord(w) {
+    if (w === 'young') return w;
+    var bits = String(w).split(' '), last = bits.pop();
+    if (/[^aeiou]y$/.test(last)) last = last.slice(0, -1) + 'ies';
+    else last += (/(s|x|z|ch|sh)$/.test(last) ? 'es' : 's');
+    bits.push(last);
+    return bits.join(' ');
+  }
+  function spYoung(n) {
+    var w = typeof spW === 'function' ? spW('young_word', 'young') : 'young';
+    w = String(w || 'young').toLowerCase();
+    return n === 1 ? w : pluralWord(w);
+  }
+  function spGroup(n) {
+    var w = typeof spG === 'function' ? spG() : 'birth group';
+    w = String(w || 'birth group').toLowerCase();
+    return n === 1 ? w : pluralWord(w);
+  }
+  function spBirth() {
+    var w = typeof spW === 'function' ? spW('birth_event_word', 'birth') : 'birth';
+    return String(w || 'birth').toLowerCase();
+  }
+  function spFemale(n) {
+    var w = typeof spW === 'function' ? spW('adult_female_word', 'female') : 'female';
+    w = String(w || 'female').toLowerCase();
+    return n === 1 ? w : pluralWord(w);
+  }
+  function cap(s) { s = String(s || ''); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function say(s) {
+    return String(s || '').replace(/\{(A|As|Y|Ys|G|Gs|B)\}/g, function (_, k) {
+      return { A: spOne(), As: (typeof spMany === 'function' ? spMany().toLowerCase() : 'animals'), Y: spYoung(1), Ys: spYoung(2), G: spGroup(1), Gs: spGroup(2), B: spBirth(), F: spFemale(1), Fs: spFemale(2) }[k];
+    });
+  }
+
   var GOALS = {
-    SG1: { code: 'SG1', kind: 'puppy', title: 'Relaxed with people and other dogs',
-      text: 'Staff experienced in whelping and gentle handling. Toys rotated. Pups handled by vets, vet nurses and staff. Gentle grooming (brushing, nails, and hair around eyes, ears, paws and bum). Exposure to people of different ages and both genders. Litter-mate play balanced with the risk of infectious disease.' },
+    SG1: { code: 'SG1', kind: 'puppy', title: 'Relaxed with people and other {As}',
+      text: 'Staff experienced in {B} and gentle handling. Toys rotated. {Ys} handled by vets, vet nurses and staff. Gentle grooming (brushing, nails, and hair around eyes, ears, paws and bum). Exposure to people of different ages and both genders. {G}-mate play balanced with the risk of infectious disease.' },
     SG2: { code: 'SG2', kind: 'puppy', title: 'Understanding others',
-      text: 'Bite inhibition from mum and siblings. A single-born pup introduced to similar-aged pups from another litter, in a controlled way. Exposure to common human gestures and voices. Watching mum with staff.' },
+      text: 'Bite inhibition from mum and siblings. A single-born {Y} introduced to similar-aged {Ys} from another {G}, in a controlled way. Exposure to common human gestures and voices. Watching mum with staff.' },
     SG3: { code: 'SG3', kind: 'puppy', title: 'Familiar encounters',
-      text: 'Normal house noises (children, voices, doors, hoovers, bustle). Pen and crate training. House, car and plane crates on the premises. Photos of pups so they are used to this before adoption. Grooming started. Short periods away from the dam, with siblings or staff.' },
+      text: 'Normal house noises (children, voices, doors, hoovers, bustle). Pen and crate training. House, car and plane crates on the premises. Photos of {Ys} so they are used to this before adoption. Grooming started. Short periods away from the dam, with siblings or staff.' },
     SG4: { code: 'SG4', kind: 'puppy', title: 'Investigate different situations',
-      text: 'Vet examination room. Toys of different colour, taste, texture and smell. Car journey to the vet. Grooming equipment. Different rooms as pups grow. Natural light in the puppy rooms.' },
+      text: 'Vet examination room. Toys of different colour, taste, texture and smell. Car journey to the vet. Grooming equipment. Different rooms as {Ys} grow. Natural light in the {Y} rooms.' },
     SG5: { code: 'SG5', kind: 'puppy', title: 'Confident with new things',
       text: 'Toy rotation (balls, kong, wobblers, squeakers), different colours and textures. Grooming. On walks, larger toys such as tunnels and interactive feeders, to encourage investigation.' },
     SG6: { code: 'SG6', kind: 'puppy', title: 'Physical skills',
-      text: 'Kong wobbler feeders. Different bowls at weaning, shallow bowls when younger. Toys for litter-mate play, play rules and bite inhibition.' },
+      text: 'Kong wobbler feeders. Different bowls at weaning, shallow bowls when younger. Toys for {G}-mate play, play rules and bite inhibition.' },
     SG7: { code: 'SG7', kind: 'puppy', title: 'Parent skills',
-      text: 'As pups grow and teeth bud, mum has time out. Sibling relationships and positive play. Staff watch for maternal stress and encourage breaks.' },
+      text: 'As {Ys} grow and teeth bud, mum has time out. Sibling relationships and positive play. Staff watch for maternal stress and encourage breaks.' },
     SG8: { code: 'SG8', kind: 'puppy', title: 'A wide range of stimuli',
       text: 'Non-slip textures. Staff encourage maternal licking, not excessive licking. A variety of toys. Staff interaction. A warm birthing environment, heating and disposable bedding. Natural daylight. Cleanliness to support later toilet training.' },
     EG1: { code: 'EG1', kind: 'adult', title: 'Natural behaviour',
-      text: 'A variety of toys, including chewing, treat dispensers, meal wobblers and bones. Green areas for digging, rolling, running and playing when safe (restricted while raising pups, for sterility). Toys chosen for sight, smell and texture. Communal areas for companionship.' },
+      text: 'A variety of toys, including chewing, treat dispensers, meal wobblers and bones. Green areas for digging, rolling, running and playing when safe (restricted while raising {Ys}, for sterility). Toys chosen for sight, smell and texture. Communal areas for companionship.' },
     EG2: { code: 'EG2', kind: 'adult', title: 'Exercise',
-      text: 'Many cabins have daily access to an exercise area, many of them communal. Field areas on site. Lead training from 3 months, once vaccinations are complete. Dogs with limited access are exercised by staff. At least 30 minutes a day for dogs and puppies over 6 weeks.' },
+      text: 'Many cabins have daily access to an exercise area, many of them communal. Field areas on site. Lead training from 3 months, once vaccinations are complete. {As} with limited access are exercised by staff. At least 30 minutes a day for {As} and {Ys} over 6 weeks.' },
     EG3: { code: 'EG3', kind: 'adult', title: 'Variety',
-      text: 'Sleeping cabins are changed for a different kennel experience and different companions. Varied outdoor areas (steps, raised platforms, grass, patio, views). Toys are rotated, with treat dispensers for renewed interest.' },
-    EG4: { code: 'EG4', kind: 'adult', title: 'Play with other dogs',
-      text: 'Communal runs and a large fenced field. Some dogs are housed alone at times (entire males, or for season, temperament or health). Where appropriate, dogs share a cabin overnight. Dogs in the house have play time if access is limited or they are under vet care.' },
+      text: 'Sleeping cabins are changed for a different cabin experience and different companions. Varied outdoor areas (steps, raised platforms, grass, patio, views). Toys are rotated, with treat dispensers for renewed interest.' },
+    EG4: { code: 'EG4', kind: 'adult', title: 'Play with other {As}',
+      text: 'Communal runs and a large fenced field. Some {As} are housed alone at times (entire males, or for season, temperament or health). Where appropriate, {As} share a cabin overnight. {As} in the house have play time if access is limited or they are under vet care.' },
     EG5: { code: 'EG5', kind: 'adult', title: 'Learn and develop',
-      text: 'Pen and crate training. Car training. Socialisation with other dogs by changing groups and area. Educational and anti-boredom toys. Contact with staff and visitors.' },
+      text: 'Pen and crate training. Car training. Socialisation with other {As} by changing groups and area. Educational and anti-boredom toys. Contact with staff and visitors.' },
     EG6: { code: 'EG6', kind: 'adult', title: 'Reducing stress',
-      text: 'Anti-boredom and chewing toys, companionship, wobbler feeders, a complete diet, grooming, and flea and worm treatment. Bitches in season are kept away from males.' },
+      text: 'Anti-boredom and chewing toys, companionship, wobbler feeders, a complete diet, grooming, and flea and worm treatment. {Fs} in season are kept away from males.' },
     EG7: { code: 'EG7', kind: 'adult', title: 'Choices and control',
       text: 'Levels and steps, varied surfaces, toys for playing alone or in a group, choice of where to be, choice of when to interact, and choice of companions.' },
     EG8: { code: 'EG8', kind: 'adult', title: 'Preventing abnormal behaviour',
-      text: 'Cabins sized for the dogs in them. Variety of area and toys, with toys rotated. Positive reinforcement. Exercise access, vet and dental checks, parasite control and a complete food.' }
+      text: 'Cabins sized for the {As} in them. Variety of area and toys, with toys rotated. Positive reinforcement. Exercise access, vet and dental checks, parasite control and a complete food.' }
   };
 
   /* Suggested weeks. Welsh guidance sets the day-14 noise, day-21 people and 6-week exercise lines.
@@ -65,7 +103,7 @@
     week(0, 0, 6, [
       item(['SG8'], 'Warm birth pen, bedding, daylight and cleanliness', 'plan'),
       item(['SG7'], 'Watch mum and offer a break if she is stressed', 'plan'),
-      item(['SG2'], 'Litter-mates stay together', 'plan')
+      item(['SG2'], '{G}-mates stay together', 'plan')
     ]),
     week(1, 7, 13, [
       item(['SG1'], 'Gentle handling by staff', 'plan'),
@@ -74,12 +112,12 @@
     week(2, 14, 20, [
       item(['SG3'], 'Low-level household noise from day 14', 'welsh'),
       item(['SG1'], 'Gentle handling', 'plan'),
-      item(['SG2'], 'Time with mum, litter-mates and everyday voices', 'plan')
+      item(['SG2'], 'Time with mum, {G}-mates and everyday voices', 'plan')
     ]),
     week(3, 21, 27, [
       item(['SG1'], 'A variety of people every day from day 21', 'welsh'),
       item(['SG2'], 'Everyday gestures and voices', 'plan'),
-      item(['SG3'], 'A short time away from mum, with litter-mates or staff', 'plan'),
+      item(['SG3'], 'A short time away from mum, with {G}-mates or staff', 'plan'),
       item(['SG5'], 'A few toys of different colour and feel, once old enough', 'plan')
     ]),
     week(4, 28, 34, [
@@ -96,12 +134,12 @@
       item(['EG2'], 'At least 30 minutes of exercise a day from 6 weeks', 'welsh'),
       item(['SG4'], 'Vet room and car journey when a vet visit happens', 'plan'),
       item(['SG1'], 'Handling by the vet or a vet nurse', 'plan'),
-      item(['SG3'], 'Photos, so pups are used to a camera', 'plan')
+      item(['SG3'], 'Photos, so {Ys} are used to a camera', 'plan')
     ]),
     week(7, 49, 55, [
       item(['SG5'], 'Larger toys, tunnels or feeders, when a walk is appropriate', 'plan'),
       item(['SG1'], 'People every day', 'welsh'),
-      item(['SG6'], 'Play between litter-mates, with a break if it gets sharp', 'plan')
+      item(['SG6'], 'Play between {G}-mates, with a break if it gets sharp', 'plan')
     ]),
     week(8, 56, 69, [
       item(['SG1'], 'People every day until collection', 'plan'),
@@ -114,7 +152,7 @@
     item(['EG1'], 'Chews, treat toys and different textures', 'plan'),
     item(['EG2'], 'Exercise and play, at least 30 minutes', 'welsh'),
     item(['EG3'], 'Change cabin or companions, and rotate toys', 'plan'),
-    item(['EG4'], 'Play with other dogs where it is appropriate', 'plan'),
+    item(['EG4'], 'Play with other {As} where it is appropriate', 'plan'),
     item(['EG5'], 'Crate, car, or a change of group', 'plan'),
     item(['EG6'], 'A chew, a companion, grooming, or a wobbler feeder', 'plan'),
     item(['EG7'], 'A choice of surface, toy or companion', 'plan'),
@@ -366,7 +404,7 @@
       var pups = (ctx.pups || ctx.dogs || []).filter(function (p) { return p.litter_id === litter.id; });
       var gap = gapFor(litter, pups, ctx.logs, ctx.types, ctx.rules, ctx.today);
       if (!gap.born) {
-        out.push({ title: (litter.name || 'Litter') + ': birth date not recorded', sub: 'Age goals cannot be checked until the litter has a birth date.', go: 'soc', tone: '', kind: 'job' });
+        out.push({ title: (litter.name || cap(spGroup(1))) + ': birth date not recorded', sub: 'Age goals cannot be checked until the ' + spGroup(1) + ' has a birth date.', go: 'soc', tone: '', kind: 'job' });
         return;
       }
       var late = gap.lines.filter(function (l) { return l.state === 'overdue'; });
@@ -374,7 +412,7 @@
       var codes = [];
       late.forEach(function (l) { l.goals.forEach(function (g) { if (codes.indexOf(g) < 0) codes.push(g); }); });
       out.push({
-        title: (litter.name || 'Litter') + ': ' + late.length + ' socialisation goal' + (late.length === 1 ? '' : 's') + ' overdue for their age',
+        title: (litter.name || cap(spGroup(1))) + ': ' + late.length + ' socialisation goal' + (late.length === 1 ? '' : 's') + ' overdue for their age',
         sub: codes.slice(0, 6).join(', ') + (codes.length > 6 ? '…' : '') + '. A plain tick is not counted as a named goal.',
         go: 'soc', tone: 'late', kind: 'job'
       });
@@ -559,12 +597,12 @@
     if (d.ambiguous && !date) return { state: 'bad', why: 'The date in the file name could be day-month or month-day. Type the date.' };
     if (!date) return { state: 'bad', why: 'Type the date.' };
     if (ctx.today && date > ctx.today) return { state: 'bad', why: 'That date is in the future.' };
-    if (!d.litter_id && !d.subject_id) return { state: 'bad', why: 'Choose the litter or the dog.' };
+    if (!d.litter_id && !d.subject_id) return { state: 'bad', why: 'Choose the ' + spGroup(1) + ' or the ' + spOne() + '.' };
     var dog = null;
     if (d.subject_id) (ctx.dogs || []).some(function (x) { if (x.id === d.subject_id) { dog = x; return true; } });
     var born = puppyLitter(dog, ctx);
     if (dog && dog.puppy === false && d.litter_id && !born) d.litter_id = '';
-    if (d.subject_id && d.litter_id && born !== d.litter_id) return { state: 'bad', why: 'That puppy is not in this litter.' };
+    if (d.subject_id && d.litter_id && born !== d.litter_id) return { state: 'bad', why: 'That ' + spYoung(1) + ' is not in this ' + spGroup(1) + '.' };
     if (!activity) return { state: 'bad', why: 'Type what this shows.' };
     if (d.videoFile && !str(d.videoUrl)) return { state: 'bad', why: 'Paste a video link. Videos are not copied into the hub.' };
     if (d.photoUrl && !isHttps(d.photoUrl)) return { state: 'bad', why: 'The photo link must start with https://' };
@@ -574,10 +612,10 @@
     var goals = d.goals || [];
     var hasE = goals.some(function (g) { return g[0] === 'E'; });
     var hasS = goals.some(function (g) { return g[0] === 'S'; });
-    if (hasE && hasS) return { state: 'bad', why: 'Use puppy goals or adult goals, not both.' };
+    if (hasE && hasS) return { state: 'bad', why: 'Use ' + spYoung(1) + ' goals or adult goals, not both.' };
     var litterId = d.litter_id || born;
     var kind = litterId ? 'puppy' : (hasS ? '' : (d.subject_id ? 'adult' : 'puppy'));
-    if (!kind) return { state: 'bad', why: 'Choose the litter for puppy goals.' };
+    if (!kind) return { state: 'bad', why: 'Choose the ' + spGroup(1) + ' for ' + spYoung(1) + ' goals.' };
     var built = activityFields({
       types: ctx.types, dogs: ctx.dogs, kind: kind, activity: activity, goals: goals, note: note,
       reaction: d.reaction, date: date, today: ctx.today, litter_id: litterId, subject_id: d.subject_id, how: 'import'
@@ -641,14 +679,14 @@
       var hasE = goals.some(function (g) { return g[0] === 'E'; });
       var hasS = goals.some(function (g) { return g[0] === 'S'; });
       var litterNamed = !!(cellOf(row, map, 'litter') || cellOf(row, map, 'litter_id'));
-      if (!why && hasE && hasS) why = 'Use puppy goals (SG) or adult goals (EG), not both.';
+      if (!why && hasE && hasS) why = 'Use ' + spYoung(1) + ' goals (SG) or adult goals (EG), not both.';
       var kind = hasE && !hasS && !litterNamed ? 'adult' : 'puppy';
       var litter = null, pup = null;
       if (!why) {
         var lf = findOne(ctx.litters, cellOf(row, map, 'litter_id'), cellOf(row, map, 'litter'), function (x) { return x.name || x.label || ''; });
         if (lf.why && (kind === 'puppy' || cellOf(row, map, 'litter') || cellOf(row, map, 'litter_id'))) why = lf.why;
         else litter = lf.hit;
-        if (!why && kind === 'puppy' && !litter) why = 'Name the litter.';
+        if (!why && kind === 'puppy' && !litter) why = 'Name the ' + spGroup(1) + '.';
       }
       if (!why && (cellOf(row, map, 'puppy') || cellOf(row, map, 'puppy_id'))) {
         var pool = (ctx.dogs || ctx.pups || []).filter(function (d) {
@@ -658,7 +696,7 @@
         var pf = findOne(pool, cellOf(row, map, 'puppy_id'), cellOf(row, map, 'puppy'), function (x) { return x.name || ''; });
         if (pf.why) why = pf.why;
         else pup = pf.hit;
-        if (!why && !pup) why = 'Name the puppy, or leave puppy blank for the whole litter.';
+        if (!why && !pup) why = 'Name the ' + spYoung(1) + ', or leave the name blank for the whole ' + spGroup(1) + '.';
       }
       var typeKey = kind === 'adult' ? 'enrichment' : 'socialisation';
       var type = typeByKey(ctx.types, typeKey);
@@ -742,11 +780,11 @@
     var day = ymd(o.date) || ymd(o.today);
     if (!day) return { error: 'Pick a date. Nothing was saved.' };
     if (o.today && day > o.today) return { error: 'Pick today or an earlier day. Nothing was saved.' };
-    if (o.kind !== 'adult' && !o.litter_id) return { error: 'Choose the litter. Nothing was saved.' };
+    if (o.kind !== 'adult' && !o.litter_id) return { error: 'Choose the ' + spGroup(1) + '. Nothing was saved.' };
     if (o.subject_id && o.dogs) {
       var dog = null;
       (o.dogs || []).some(function (d) { if (d.id === o.subject_id) { dog = d; return true; } });
-      if (o.litter_id && dog && dog.litter_id !== o.litter_id) return { error: 'That puppy is not in this litter. Nothing was saved.' };
+      if (o.litter_id && dog && dog.litter_id !== o.litter_id) return { error: 'That ' + spYoung(1) + ' is not in this ' + spGroup(1) + '. Nothing was saved.' };
     }
     var fields = { check_type_id: type.id, item: MARK + activity, outcome: 'ok', happened_at: day === o.today && o.now ? o.now : londonIso(day), note: note, how_recorded: o.how === 'import' ? 'import' : 'typed' };
     if (o.litter_id) fields.litter_id = o.litter_id;
@@ -760,7 +798,7 @@
   var STYLE = '.soc-box{margin:8px 0}.soc-box summary{min-height:44px;display:flex;align-items:center;cursor:pointer}' +
     '.soc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.soc-chips .btn[aria-pressed="true"]{border-color:var(--ink)}' +
     '.soc-page .frow,.soc-page .soc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}' +
-    '.soc-page label{display:block;margin:8px 0}.soc-page input,.soc-page select,.soc-page textarea{width:100%;max-width:40rem}' +
+    '.soc-page label{display:block;margin:8px 0}.soc-page :is(input,select,textarea){width:100%;max-width:40rem;box-sizing:border-box;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}' +
     '.soc-line{border-bottom:1px solid var(--line);padding:8px 0}.soc-pack h3{margin:16px 0 6px}' +
     '@media print{#nav,#chips,.soc-noprint{display:none!important}#socPrint{display:block!important}' +
       'body.soc-printing-pack .soc-page>section:not([data-soc-pack-sec]){display:none!important}' +
@@ -866,14 +904,14 @@
 
   function packHtml(model, e) {
     e = e || esc;
-    var h = '<article class="soc-pack" id="socPrint"><h2>' + e(model.litter.name || 'Litter') + '</h2>';
+    var h = '<article class="soc-pack" id="socPrint"><h2>' + e(model.litter.name || cap(spGroup(1))) + '</h2>';
     h += '<p>' + e(model.born ? 'Born ' + model.born + '. ' + ageWords(model.age) + '.' : 'No birth date, so ages are not shown.') + '</p>';
     h += '<h3>Programme</h3>';
-    model.goals.forEach(function (g) { h += '<p><b>' + e(g.code + ' ' + g.title) + '.</b> ' + e(g.text) + '</p>'; });
+    model.goals.forEach(function (g) { h += '<p><b>' + e(g.code + ' ' + say(g.title)) + '.</b> ' + e(say(g.text)) + '</p>'; });
     h += '<h3>Plan against what is recorded</h3>';
     if (!model.lines.length) h += '<p>No plan lines.</p>';
     model.lines.forEach(function (l) {
-      h += '<p class="soc-line">' + e('Day ' + l.from + '–' + l.to + ' · ' + l.goals.join(' ') + ' · ' + l.activity) + ' <b>' + e(l.state) + '</b></p>';
+      h += '<p class="soc-line">' + e('Day ' + l.from + '–' + l.to + ' · ' + l.goals.join(' ') + ' · ' + say(l.activity)) + ' <b>' + e(l.state) + '</b></p>';
     });
     function block(title, rows, extra) {
       h += '<h3>' + e(title) + '</h3>';
@@ -887,7 +925,7 @@
       return (r.note.goals.length ? r.note.goals.join(' ') + (r.note.text ? ' | ' + r.note.text : '') : r.note.text);
     });
     block('Activities', model.activities, function (r) {
-      return r.item + (r.note.goals.length ? ' (' + r.note.goals.join(' ') + ')' : '') + (r.note.reaction ? ', ' + r.note.reaction : '') + (r.note.text ? '. ' + r.note.text : '');
+      return say(r.item) + (r.note.goals.length ? ' (' + r.note.goals.join(' ') + ')' : '') + (r.note.reaction ? ', ' + r.note.reaction : '') + (r.note.text ? '. ' + say(r.note.text) : '');
     });
     block('Exercise and play', model.exercise, function (r) { return r.note.text || r.key; });
     block('Toys washed and rotated', model.toys, function (r) { return r.note.text || 'Recorded'; });
@@ -902,11 +940,11 @@
 
   function goHomeHtml(model, e) {
     e = e || esc;
-    var h = '<article class="soc-pack"><h2>Go-home socialisation: ' + e(model.pup.name || 'Puppy') + '</h2>';
+    var h = '<article class="soc-pack"><h2>Go-home socialisation: ' + e(model.pup.name || cap(spYoung(1))) + '</h2>';
     h += '<p>' + e(ageWords(model.age)) + (model.born ? e('. Born ' + model.born + '.') : '') + '</p>';
     model.catalogue.forEach(function (g) {
       var hits = model.goals[g.code] || [];
-      h += '<p><b>' + e(g.code + ' ' + g.title) + '.</b> ';
+      h += '<p><b>' + e(g.code + ' ' + say(g.title)) + '.</b> ';
       h += hits.length ? e(hits.map(function (x) { return (x.day || '') + (x.activity ? ' ' + x.activity : '') + (x.text ? ' ' + x.text : ''); }).join('; ')) : 'No record.';
       h += '</p>';
     });
@@ -924,38 +962,38 @@
     function opt(list, id, label) {
       return '<option value="' + e(id) + '">' + e(label) + '</option>';
     }
-    var litterOpts = '<option value="">Choose a litter</option>' + litters.map(function (l) { return opt(l, l.id, l.name || 'Litter'); }).join('');
-    var dogOpts = '<option value="">Whole litter</option>' + dogs.map(function (d) {
-      return '<option value="' + e(d.id) + '" data-litter="' + e(puppyLitter(d, ctx)) + '">' + e(d.name || 'Dog') + '</option>';
+    var litterOpts = '<option value="">Choose a ' + e(spGroup(1)) + '</option>' + litters.map(function (l) { return opt(l, l.id, l.name || cap(spGroup(1))); }).join('');
+    var dogOpts = '<option value="">Whole ' + e(spGroup(1)) + '</option>' + dogs.map(function (d) {
+      return '<option value="' + e(d.id) + '" data-litter="' + e(puppyLitter(d, ctx)) + '">' + e(d.name || cap(spOne())) + '</option>';
     }).join('');
-    var adultOpts = '<option value="">Choose a dog</option>' + dogs.map(function (d) { return opt(d, d.id, d.name || 'Dog'); }).join('');
+    var adultOpts = '<option value="">Choose a ' + e(spOne()) + '</option>' + dogs.map(function (d) { return opt(d, d.id, d.name || cap(spOne())); }).join('');
     var weeks = planWeeks(ctx.rules, ctx.today);
     var adult = adultPlan(ctx.rules, ctx.today);
     var h = '<div class="soc-page"><h2 class="soc-noprint">Socialisation and enrichment</h2>';
     h += '<p class="mut soc-noprint">The daily tick is unchanged. Notes, goals and photos are optional. Nothing already saved is edited.</p>';
-    h += '<section class="card" data-soc-pack-sec><h3 class="soc-noprint">This litter</h3><label class="soc-noprint">Litter <select data-soc-litter aria-label="Litter">' + litterOpts + '</select></label>';
-    h += '<div class="soc-row soc-noprint"><button type="button" class="btn" data-soc-act="gap">Show the gap</button> <button type="button" class="btn" data-soc-act="pack">Inspector pack</button> <button type="button" class="btn" data-soc-act="export-litter">Export this litter</button></div>';
+    h += '<section class="card" data-soc-pack-sec><h3 class="soc-noprint">This ' + e(spGroup(1)) + '</h3><label class="soc-noprint">' + e(cap(spGroup(1))) + ' <select data-soc-litter aria-label="' + e(cap(spGroup(1))) + '">' + litterOpts + '</select></label>';
+    h += '<div class="soc-row soc-noprint"><button type="button" class="btn" data-soc-act="gap">Show the gap</button> <button type="button" class="btn" data-soc-act="pack">Inspector pack</button> <button type="button" class="btn" data-soc-act="export-litter">Export this ' + e(spGroup(1)) + '</button></div>';
     h += '<div data-soc-out></div></section>';
     h += '<section class="card soc-noprint"><h3>Log an activity</h3><p class="mut">One line for what you did. It does not replace the daily tick.</p>';
     h += '<label>Date <input type="date" data-soc-date max="' + e(ctx.today || '') + '" value="' + e(ctx.today || '') + '" aria-label="Activity date"></label>';
-    h += '<label>Litter <select data-soc-act-litter aria-label="Activity litter">' + litterOpts + '</select></label>';
-    h += '<label>Puppy (optional) <select data-soc-pup aria-label="Puppy">' + dogOpts + '</select></label>';
+    h += '<label>' + e(cap(spGroup(1))) + ' <select data-soc-act-litter aria-label="Activity ' + e(spGroup(1)) + '">' + litterOpts + '</select></label>';
+    h += '<label>' + e(cap(spYoung(1))) + ' (optional) <select data-soc-pup aria-label="' + e(cap(spYoung(1))) + '">' + dogOpts + '</select></label>';
     h += '<label>Activity <input data-soc-activity aria-label="Activity" autocomplete="off"></label>';
     h += '<div class="soc-chips" role="group" aria-label="Goals for this activity" data-soc-act-goals>' + chipButtons(e, 'puppy') + chipButtons(e, 'adult') + '</div>';
     h += '<label>Note (optional) <input data-soc-act-note aria-label="Activity note" autocomplete="off"></label>';
     h += '<label>Reaction (optional) <select data-soc-reaction aria-label="Reaction"><option value="">No reaction</option>' + REACTIONS.map(function (r) { return '<option value="' + r + '">' + r + '</option>'; }).join('') + '</select></label>';
     h += '<button type="button" class="btn" data-soc-act="save-activity">Save activity</button> <p class="mut" data-soc-msg role="status"></p></section>';
-    h += '<section class="card" data-soc-home-sec><h3 class="soc-noprint">Go-home summary</h3><label class="soc-noprint">Puppy <select data-soc-home-pup aria-label="Go-home puppy">' + adultOpts + '</select></label>';
-    h += '<p class="soc-noprint"><button type="button" class="btn" data-soc-act="home">Show summary</button> <button type="button" class="btn" data-soc-act="export-dog">Export this dog</button> <button type="button" class="btn" data-soc-act="print-home">Print summary</button></p><div data-soc-home></div></section>';
+    h += '<section class="card" data-soc-home-sec><h3 class="soc-noprint">Go-home summary</h3><label class="soc-noprint">' + e(cap(spYoung(1))) + ' <select data-soc-home-pup aria-label="Go-home ' + e(spYoung(1)) + '">' + adultOpts + '</select></label>';
+    h += '<p class="soc-noprint"><button type="button" class="btn" data-soc-act="home">Show summary</button> <button type="button" class="btn" data-soc-act="export-dog">Export this ' + e(spOne()) + '</button> <button type="button" class="btn" data-soc-act="print-home">Print summary</button></p><div data-soc-home></div></section>';
     h += '<section class="card soc-noprint"><h3>Week-by-week plan</h3><p class="mut">Suggested from the programme and the Welsh guidance. Each line is days|goal|what to do|plan (or welsh). Separate lines with ;; . Edit, then save that week. Saving writes a new setting. It does not fill in any log.</p>';
     weeks.forEach(function (w) {
       h += '<details><summary>Days ' + w.from + '–' + w.to + (w.saved ? ' (saved)' : ' (suggested)') + '</summary>';
-      h += '<textarea data-soc-week="' + w.week + '" aria-label="Plan for days ' + w.from + ' to ' + w.to + '" rows="4">' + e(w.value) + '</textarea>';
+      h += '<textarea data-soc-week="' + w.week + '" aria-label="Plan for days ' + w.from + ' to ' + w.to + '" rows="4">' + e(say(w.value)) + '</textarea>';
       h += '<button type="button" class="btn" data-soc-act="save-week" data-week="' + w.week + '">Save this week</button></details>';
     });
     h += '</section>';
-    h += '<section class="card soc-noprint"><h3>Adult enrichment</h3><p class="mut">Toy rotation, a change of group or companion, and a note. Optional. The exercise tap is unchanged.</p>';
-    h += '<label>Dog <select data-soc-adult aria-label="Adult dog">' + adultOpts + '</select></label>';
+    h += '<section class="card soc-noprint"><h3>Adult enrichment</h3><p class="mut">Toy rotation, a change of group or companion, and a note. Optional. The exercise record is unchanged.</p>';
+    h += '<label>' + e(cap(spOne())) + ' <select data-soc-adult aria-label="Adult ' + e(spOne()) + '">' + adultOpts + '</select></label>';
     h += '<label>Date <input type="date" data-soc-adult-date max="' + e(ctx.today || '') + '" value="' + e(ctx.today || '') + '" aria-label="Enrichment date"></label>';
     h += '<div class="soc-chips" role="group" aria-label="Enrichment goals" data-soc-adult-goals>' + chipButtons(e, 'adult') + '</div>';
     h += '<label>Toy rotation (optional) <input data-soc-toys aria-label="Toy rotation" autocomplete="off"></label>';
@@ -963,7 +1001,7 @@
     h += '<label>Note (optional) <input data-soc-adult-note aria-label="Enrichment note" autocomplete="off"></label>';
     h += '<button type="button" class="btn" data-soc-act="save-adult">Save enrichment</button>';
     h += '<details><summary>Suggested adult plan' + (adult.saved ? ' (saved)' : '') + '</summary>';
-    h += '<textarea data-soc-adult-plan aria-label="Adult enrichment plan" rows="4">' + e(adult.value) + '</textarea>';
+    h += '<textarea data-soc-adult-plan aria-label="Adult enrichment plan" rows="4">' + e(say(adult.value)) + '</textarea>';
     h += '<button type="button" class="btn" data-soc-act="save-adult-plan">Save adult plan</button></details></section>';
     h += '<section class="card soc-noprint"><h3>Import and export</h3>';
     h += '<p class="mut" data-soc-limit>' + e(limitWords(ctx.maxBytes || 0)) + '</p>';
@@ -1052,13 +1090,13 @@
       if (act === 'gap' || act === 'pack' || act === 'export-litter') {
         var lit = litter();
         var out = root.querySelector('[data-soc-out]');
-        if (!lit) { if (out) out.textContent = 'Choose a litter.'; return; }
+        if (!lit) { if (out) out.textContent = 'Choose a ' + spGroup(1) + '.'; return; }
         var pups = pupsOf(lit.id);
         if (act === 'export-litter') { download('socialisation-' + (lit.name || 'litter') + '.csv', exportCsv(ctx, { litter_id: lit.id, pupIds: pups.reduce(function (m, p) { m[p.id] = 1; return m; }, {}) })); return; }
         var model = packModel(lit, pups, ctx);
         if (act === 'gap') {
           var late = model.lines.filter(function (l) { return l.state === 'overdue' || l.state === 'due'; });
-          out.innerHTML = late.length ? late.map(function (l) { return '<p class="soc-line">' + esc(l.state + ': day ' + l.from + '–' + l.to + ' ' + l.goals.join(' ') + ' ' + l.activity) + '</p>'; }).join('') : '<p>Nothing overdue or due for this age.</p>';
+          out.innerHTML = late.length ? late.map(function (l) { return '<p class="soc-line">' + esc(l.state + ': day ' + l.from + '–' + l.to + ' ' + l.goals.join(' ') + ' ' + say(l.activity)) + '</p>'; }).join('') : '<p>Nothing overdue or due for this age.</p>';
           return;
         }
         out.innerHTML = packHtml(model, esc) + '<p class="soc-noprint"><button type="button" class="btn" data-soc-act="print">Print or save as PDF</button></p>';
@@ -1074,7 +1112,7 @@
       if (act === 'home' || act === 'export-dog') {
         var pid = (root.querySelector('[data-soc-home-pup]') || {}).value || '';
         var pup = (ctx.dogs || []).filter(function (d) { return d.id === pid; })[0];
-        if (!pup) { msg('Choose a dog.'); return; }
+        if (!pup) { msg('Choose a ' + spOne() + '.'); return; }
         if (act === 'export-dog') { download('socialisation-' + (pup.name || 'dog') + '.csv', exportCsv(ctx, { subject_id: pup.id })); return; }
         var lit2 = (ctx.litters || []).filter(function (l) { return l.id === pup.litter_id; })[0] || { id: pup.litter_id || '', dob: pup.dob || '', name: '' };
         root.querySelector('[data-soc-home]').innerHTML = goHomeHtml(goHome(pup, lit2, ctx), esc);
@@ -1089,7 +1127,7 @@
         if (!value) { msg('Type the week, or "none". Nothing was saved.'); return; }
         if (value !== 'none' && !parseWeekValue(value).length) { msg('That plan could not be read. Nothing was saved.'); return; }
         if (current && str(current.value) === value) { msg('Already saved. Nothing new was written.'); return; }
-        if (!current && value === (act === 'save-week' ? weekValue(DEFAULT_WEEKS[+b.getAttribute('data-week')]) : adultPlan([], ctx.today).value)) { msg('That is the suggested plan. Nothing was written.'); return; }
+        if (!current && value === say(act === 'save-week' ? weekValue(DEFAULT_WEEKS[+b.getAttribute('data-week')]) : adultPlan([], ctx.today).value)) { msg('That is the suggested plan. Nothing was written.'); return; }
         b.disabled = true;
         actions.saveRule(key, value).then(function (r) { b.disabled = false; msg(r && r.ok ? 'Saved.' : 'Not saved.'); if (r && r.ok && actions.redraw) actions.redraw(); }, function () { b.disabled = false; msg('Not saved.'); });
         return;
@@ -1097,7 +1135,7 @@
       if (act === 'save-activity' || act === 'save-adult') {
         var adultMode = act === 'save-adult';
         var goals = pickedGoals(root.querySelector(adultMode ? '[data-soc-adult-goals]' : '[data-soc-act-goals]'));
-        if (goals.some(function (g) { return g[0] === 'S'; }) && goals.some(function (g) { return g[0] === 'E'; })) { msg('Use puppy goals or adult goals, not both. Nothing was saved.'); return; }
+        if (goals.some(function (g) { return g[0] === 'S'; }) && goals.some(function (g) { return g[0] === 'E'; })) { msg('Use ' + spYoung(1) + ' goals or adult goals, not both. Nothing was saved.'); return; }
         var toys = adultMode ? oneLine((root.querySelector('[data-soc-toys]') || {}).value) : '';
         var group = adultMode ? oneLine((root.querySelector('[data-soc-group]') || {}).value) : '';
         var note = oneLine((root.querySelector(adultMode ? '[data-soc-adult-note]' : '[data-soc-act-note]') || {}).value);
@@ -1115,7 +1153,7 @@
         });
         if (built.error) { msg(built.error); return; }
         if (adultMode && !bits && !goals.length) { msg('Type a toy, a companion change, a note, or pick a goal. Nothing was saved.'); return; }
-        if (adultMode && !built.fields.subject_id) { msg('Choose the dog. Nothing was saved.'); return; }
+        if (adultMode && !built.fields.subject_id) { msg('Choose the ' + spOne() + '. Nothing was saved.'); return; }
         b.disabled = true;
         actions.saveLog(built.fields).then(function (r) { b.disabled = false; msg(r && r.ok ? 'Saved.' : 'Not saved.'); if (r && r.ok && actions.redraw) actions.redraw(); }, function () { b.disabled = false; msg('Not saved.'); });
         return;
@@ -1221,13 +1259,13 @@
       if (go) go.hidden = !(pending.length + dReady);
     }
     function litterOpts(selected) {
-      return '<option value="">Choose a litter</option>' + (ctx.litters || []).map(function (l) {
-        return '<option value="' + esc(l.id) + '"' + (l.id === selected ? ' selected' : '') + '>' + esc(l.name || 'Litter') + '</option>';
+      return '<option value="">Choose a ' + esc(spGroup(1)) + '</option>' + (ctx.litters || []).map(function (l) {
+        return '<option value="' + esc(l.id) + '"' + (l.id === selected ? ' selected' : '') + '>' + esc(l.name || cap(spGroup(1))) + '</option>';
       }).join('');
     }
     function dogOpts(selected) {
-      return '<option value="">Choose a dog</option>' + (ctx.dogs || []).map(function (d) {
-        return '<option value="' + esc(d.id) + '" data-litter="' + esc(puppyLitter(d, ctx)) + '"' + (d.id === selected ? ' selected' : '') + '>' + esc(d.name || 'Dog') + '</option>';
+      return '<option value="">Choose a ' + esc(spOne()) + '</option>' + (ctx.dogs || []).map(function (d) {
+        return '<option value="' + esc(d.id) + '" data-litter="' + esc(puppyLitter(d, ctx)) + '"' + (d.id === selected ? ' selected' : '') + '>' + esc(d.name || cap(spOne())) + '</option>';
       }).join('');
     }
     function needsMedia(item, log) {
@@ -1266,9 +1304,9 @@
         return '<article class="soc-line" data-draft="' + n + '"><p><b>' + esc(d.name || 'Photo') + '</b>' + (d.suggested ? ' · folder matches ' + esc(d.suggested) : '') + '</p>'
           + (j.why ? '<p class="mut">' + esc(j.why) + '</p>' : '')
           + '<label>Date <input type="date" data-draft-date value="' + esc(d.date || '') + '" max="' + esc(ctx.today || '') + '" aria-label="Date for ' + esc(d.name || 'photo') + '"></label>'
-          + '<label>Litter <select data-draft-litter aria-label="Litter for ' + esc(d.name || 'photo') + '">' + litterOpts(d.litter_id) + '</select></label>'
-          + '<label>Dog <select data-draft-dog aria-label="Dog for ' + esc(d.name || 'photo') + '">' + dogOpts(d.subject_id) + '</select></label>'
-          + '<div class="soc-chips" role="group" aria-label="Puppy goals">' + chipButtons(esc, 'puppy', d.goals) + '</div>'
+          + '<label>' + esc(cap(spGroup(1))) + ' <select data-draft-litter aria-label="' + esc(cap(spGroup(1))) + ' for ' + esc(d.name || 'photo') + '">' + litterOpts(d.litter_id) + '</select></label>'
+          + '<label>' + esc(cap(spOne())) + ' <select data-draft-dog aria-label="' + esc(cap(spOne())) + ' for ' + esc(d.name || 'photo') + '">' + dogOpts(d.subject_id) + '</select></label>'
+          + '<div class="soc-chips" role="group" aria-label="' + esc(cap(spYoung(1))) + ' goals">' + chipButtons(esc, 'puppy', d.goals) + '</div>'
           + '<div class="soc-chips" role="group" aria-label="Adult goals">' + chipButtons(esc, 'adult', d.goals) + '</div>'
           + '<label>What this shows <input data-draft-note value="' + esc(d.note || '') + '" aria-label="What this shows" autocomplete="off"></label>'
           + (d.videoFile || d.videoUrl ? '<label>Video link <input data-draft-video value="' + esc(d.videoUrl || '') + '" aria-label="Video link" autocomplete="off"></label>' : '')
