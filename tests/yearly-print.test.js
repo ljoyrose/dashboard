@@ -83,7 +83,7 @@ test('a per-dog month is a grid: tick, part, missed, and a pup is not missed bef
   assert.match(built.html, /Sample Kennel/);
   assert.match(built.html, /Health check/);
   assert.match(built.html, /March 2026/);
-  assert.match(built.html, /Signed/);
+  assert.doesNotMatch(built.html, /Signed|Checked by/);
   assert.match(built.html, /data-mark="tick"/);
   assert.match(built.pages[0].html, /\u2713/);
 });
@@ -106,13 +106,16 @@ test('a sparse type is one list page, and a year is one page per started month',
   assert.doesNotMatch(future.html, /No records in/);
 });
 
-test('a whole year of a fixed table keeps undated rows on their own page, and the CSV cannot run a formula', () => {
+test('a whole year of a fixed table prints dated rows by month and lists an undated row for the owner, never as a page; the CSV cannot run a formula', () => {
   const tables = { 'BLD-microchip.csv': [
     { id: 'mc-1', subject_id: 'd-a', chip_number: '900000000000001' },
     { id: 'mc-2', subject_id: 'd-b', chip_number: '900000000000002', registered_on: '2026-01-04' }
   ] };
   const built = Y.build({ period: 'year', year: 2026, ids: ['microchip'], today: TODAY }, ctx({ tables: tables }));
-  assert.ok(built.pages.some((p) => p.month === 'undated' && /900000000000001/.test(p.html) && /Dog A/.test(p.html)));
+  assert.ok(!built.pages.some((p) => p.month === 'undated'));   // no undated section (Steward, 9 Dec 2026)
+  assert.doesNotMatch(built.html, /900000000000001/);
+  assert.deepEqual(built.gaps.map((g) => g.label), ['Microchip register']);
+  assert.match(Y.gapsHtml(built.gaps), /Dog A/);
   assert.match(built.pages.find((p) => p.month === '2026-01').html, /900000000000002/);
   const csv = Y.toCsv({ period: 'month', year: 2026, month: 1, ids: ['check:parasites'], today: TODAY }, ctx({
     logs: [log('l9', 'ct-p', '2026-02-02', 'd-a', 'ok', '=CMD()')]
@@ -142,9 +145,9 @@ test('PR 785 year pack: chip number, registration, fit to breed, medicines, vacc
   const choice = { period: 'month', year: 2026, month: 1, today: TODAY };
   function page(id) { return Y.build(Object.assign({ ids: [id] }, choice), c).html; }
   function csv(id) { return Y.toCsv(Object.assign({ ids: [id] }, choice), c); }
-  assert.match(page('microchip'), /900000000000001/);
-  assert.match(page('microchip'), /Dog A/);
-  assert.match(csv('microchip'), /900000000000001/);
+  assert.doesNotMatch(page('microchip'), /900000000000001/);   // no date: not printed, listed for the owner
+  assert.equal(Y.build(Object.assign({ ids: ['microchip'] }, choice), c).gaps.length, 1);
+  assert.match(csv('microchip'), /900000000000001/);   // the export keeps every record
   const reg = page('microchip_registration');
   assert.match(reg, /February 2026/);
   assert.match(reg, /900000000000001/);
@@ -158,9 +161,7 @@ test('PR 785 year pack: chip number, registration, fit to breed, medicines, vacc
   assert.match(page('visit'), /Sample check/);
   assert.match(page('mating'), /natural/);
   assert.match(page('mating'), /Dog B/);
-  const grade = page('health_screen');
-  assert.match(grade, /hips/);
-  assert.match(grade, />A</);
+  assert.doesNotMatch(page('health_screen'), /hips/);   // no date: not printed, listed for the owner
   assert.match(csv('health_screen'), /,A/);
   const meds = page('medicines');
   assert.match(meds, /Med C/);
@@ -276,7 +277,7 @@ test('area rows keep one active room, names stay unique, and an empty grid is on
   const g = Y.gridMonth(src, '2026-03', c);
   assert.deepEqual(g.rows.map((r) => r.name), ['Room A', 'Room A (2)', 'Room D']);
   const built = Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:water_bowls'], today: today }, c);
-  assert.match(built.html, /AB 09:15/);
+  assert.match(built.html, /A B 09:15/);   // the full name, never initials
   assert.match(built.html, /class="yp-stick"/);
   assert.match(built.html, /Room A/);
   assert.doesNotMatch(built.html, /Kind X/);
@@ -290,8 +291,7 @@ test('area rows keep one active room, names stay unique, and an empty grid is on
   assert.match(Y.CSS, /counter\(pages\)/);
   assert.doesNotMatch(Y.CSS, /page-break-after:always/);
   assert.match(Y.CSS, /padding:0!important/);
-  assert.match(Y.CSS, /width:46mm/);
-  assert.match(Y.CSS, /tbody th\{[^}]*white-space:normal/);
+  assert.match(Y.CSS, /tbody th,#ypReport \.yp-t thead th:first-child\{[^}]*white-space:nowrap/);
   assert.match(Y.CSS, /\.yp-t tr,#ypReport \.yp-list tr\{break-inside:avoid/);
   assert.match(Y.CSS, /\.yp-stick\{break-inside:avoid/);
 });
@@ -319,9 +319,9 @@ test('an all-subject grid lists only subjects on site in that month', () => {
   const feb = Y.gridMonth(Y.catalogue(c).find((s) => s.typeKey === 'type_a'), '2026-02', c);
   assert.deepEqual(feb.rows.map((r) => r.id), ['s1', 's2']);
   const html = Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:type_a'], today: today }, c).html;
-  assert.match(html, /AB 08:05/);
+  assert.match(html, /A B 08:05/);
   assert.match(html, /One/);
-  assert.doesNotMatch(html, /CD/);
+  assert.doesNotMatch(html, /C D/);
   assert.match(html, /class="yp-stick"/);
 });
 
@@ -343,8 +343,7 @@ test('declarations are left off the print, and notes and empty months are left o
   const weight = Y.build({ period: 'year', year: 2026, ids: ['weight'], today: TODAY }, c);
   assert.deepEqual(weight.pages.map((p) => p.month), ['2026-01']);
   assert.match(weight.html, /12 kg/);
-  assert.match(weight.html, /Checked by/);
-  assert.match(weight.html, /Signed/);
+  assert.doesNotMatch(weight.html, /Checked by|Signed/);
   assert.doesNotMatch(weight.html, /steady|DELIBERATELY|Declarations|No records/);
   assert.equal(weight.html.includes('>Note<'), false);
 });

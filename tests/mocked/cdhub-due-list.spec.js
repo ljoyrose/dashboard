@@ -1,6 +1,6 @@
 // Printed due list for repeating jobs (owner 2 Dec 2026, mockup "Printed due list"): one A4 portrait sheet, Today or This
 // week, grouped by job with late first, a kg column for weighings and "Chip read OK?" for microchip checks, "Late since"
-// past 60 days (#1054), as-needed and daily jobs left out (#1067), then "Coming up (next 7 days)". Initials, no signatures.
+// past 60 days (#1054), as-needed and daily jobs left out (#1067), then "Coming up (next 7 days)". A Name column for who did it (full name, never initials), no signatures.
 // Invented dogs, rooms and rows only.
 const { test, expect } = require('../support/test');
 const J = require('../../cdhub/staff/print/due-list.js');   // loaded on demand by the hub (8 Dec 2026)
@@ -40,10 +40,10 @@ test('due list This week takes in jobs due in the next 7 days, still late first 
   expect([x.late, x.due]).toEqual([3, 2]);
 });
 
-test('due list sheet: title, Initials column (no signatures, no notes), Coming up only when there is something, print date and page count in the footer @regression', () => {
+test('due list sheet: title, Name column (no signatures, no notes), Coming up only when there is something, print date and page count in the footer @regression', () => {
   const html = J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, J.dueList(V(), { span: 'week' }));
   expect(html).toContain('Due list · week of 2 Dec – 8 Dec 2026');
-  expect(html).toContain('<th class="dl-who">Initials</th>');
+  expect(html).toContain('<th class="dl-who">Name</th>');   // a full name, never initials (Steward, 9 Dec 2026)
   expect(html).not.toMatch(/Sign(ed|ature)/);
   expect(html).not.toMatch(/>Notes?</);   // no notes column on any print
   expect(html).not.toContain('Coming up');   // nothing coming up after this week: the section is left out, no "nothing" line
@@ -56,12 +56,20 @@ test('due list sheet: title, Initials column (no signatures, no notes), Coming u
   expect(none).not.toMatch(/Nothing|No records|data-dl-job/);
 });
 
+test('due list sheet is records only: no legend line and no app name in the footer @regression', () => {
+  const html = J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, J.dueList(V(), { span: 'week' }));
+  expect(html).not.toContain('dl-legend');
+  expect(html).not.toMatch(/tick when done|Initials of who did it|Late first in each job/);
+  expect(html).not.toMatch(/CD Hub|Compliance ›/);
+  expect(html).toMatch(/<footer class="dl-foot"><span>Printed Wed 2 Dec 2026, 09:15<\/span>/);
+});
+
 // Part 2: the button on Compliance > Jobs prints the sheet inside the page. The job34 world's own dogs and rooms; invented job rows.
 const { test: hubTest, expect: hubExpect, HUBS } = require('../fixtures/job34/load');
 const { csv, put } = require('../support/dog-photo-world');
 const TYPE_H = 'id,tenant_id,type_key,label,target,effective_from,active,every_days';
 
-hubTest('Compliance > Jobs: Print due list (This week) prints the A4 sheet with kg, Chip read OK?, Initials and Coming up; no as-needed job @regression @live', async ({ page, guard }) => {
+hubTest('Compliance > Jobs: Print due list (This week) prints the A4 sheet with kg, Chip read OK?, Name and Coming up; no as-needed job @regression @live', async ({ page, guard }) => {
   put(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
     'ct-wt,t,weight_condition,Weight and condition,dog,2020-01-01,true,30',
     'ct-chip,t,microchip_check,Microchip checked,dog,2020-01-01,true,365',
@@ -84,7 +92,7 @@ hubTest('Compliance > Jobs: Print due list (This week) prints the A4 sheet with 
   await hubExpect(rep.locator('[data-dl-job="weight_condition"] th').nth(1)).toHaveText('Dog');   // from the species words (dog kennel): as before
   await hubExpect(rep.locator('[data-dl-job="microchip_check"] th').nth(3)).toHaveText('Chip read OK?');
   await hubExpect(rep.locator('[data-dl-job="weight_condition"] tbody tr').first()).toContainText('Never recorded');
-  await hubExpect(rep.locator('th.dl-who').first()).toHaveText('Initials');
+  await hubExpect(rep.locator('th.dl-who').first()).toHaveText('Name');
   await hubExpect(rep.locator('[data-dl-coming]')).toContainText('Coming up (next 7 days');
   await hubExpect(rep.locator('[data-dl-coming] ~ [data-dl-job="weight_condition"] tbody tr')).toHaveCount(1);
   await hubExpect(rep.locator('.dl-foot')).toContainText('Printed ');

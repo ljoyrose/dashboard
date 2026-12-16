@@ -6,6 +6,7 @@
  * A blank name in Given by shows the default name passed in (opts.named / head.named), read by the page from the owner's
  * rule row register.given_by_default. No name is written in this file. With no default set, a blank name stays blank.
  * Time, batch, expiry, route, reason and the vet instruction are left blank when the record does not hold them.
+ * A how-recorded mark (paper, import, several days) stays on the row for other code. It is not turned into a sentence on the print or the CSV.
  * Where the row was recorded (dog card or staff job) stays on the line for other code. It is not a column.
  * A column is read only by its own name (listed in FROM below); nothing is worked out from another column.
  * No licence number or staff code is in this file: the header names the kennel from the tenant row at run time.
@@ -31,9 +32,8 @@
     ['vet', 'Vet instruction'], ['given_by', 'Given by'], ['note', 'Note']
   ];
   var SOURCE = { dispense: 'dog card', job: 'staff job' };
-  /* How a staff-job dose was recorded, when it was not on the day (how_recorded, set on the phone). Never a late mark:
-     saved times can be when the save arrived, hours after the dose (owner ruling 27 Nov). */
-  var HOW_NOTE = { paper: 'Recorded from paper.', bulk: 'Recorded with several days at once.', import: 'Imported.' };
+  /* how_recorded stays on the row. It is not printed as a sentence (records only, 9 Dec 2026). A late save is never
+     marked late: taken_at can be when the save arrived, hours after the dose (owner ruling 27 Nov). */
   var RESULT = { ok: 'done', done: 'done', concern: 'concern', not_done: 'not done', recorded: 'recorded', part_done: 'part done' };
 
   /* Where each detail is read from: the record's own column names, first one with a value wins. */
@@ -160,8 +160,6 @@
       };
       Object.keys(FROM).forEach(function (k) { line[k] = pick(r, FROM[k]); });
       line.note = Show.human(clean(line.note)); line.reason = clean(line.reason); line.vet = clean(line.vet); line.given_by = who(line.given_by) || named;
-      var howNote = HOW_NOTE[str(r.how_recorded)];
-      if (howNote) line.note = [howNote, line.note].filter(Boolean).join(' ');
       /* 2 Dec 2026 (registers audit): a course dose has only a date of its own; its planned time is its time. A dose given
          late says so with the planned time (and prints the time it was given when the note holds it). An Amend says why. */
       var pm = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(str(r.planned_at)), extra = [];
@@ -183,7 +181,13 @@
 
   /** A line's value for a column as printed: "not recorded" for a missing detail. Note may be blank.
    *  iso: the date as YYYY-MM-DD (the CSV), so a spreadsheet in any country reads it the same. */
-  function cell(line, key, iso) {
+  /* paper (the print and the CSV) shows only what is recorded: a gap is a blank cell, never placeholder wording (Steward, 9 Dec 2026).
+     The screen list keeps the wording, so the owner sees each gap to fix. */
+  function cell(line, key, iso, paper) {
+    var v = screenCell(line, key, iso);
+    return paper && (v === NR || v === 'Dog not on the current list') ? '' : v;
+  }
+  function screenCell(line, key, iso) {
     if (key === 'date') return line.date ? (iso ? line.date : ymd(line.date)) : NR;
     if (key === 'dog') return line.dog || (line.sid ? 'Dog not on the current list' : NR);
     if (key === 'note') return Plain.plain(line.note || '');
@@ -218,11 +222,10 @@
       ['Medicines register', str(head.kennel)],
       head.year ? ['Year', str(head.year)] : ['Month', monthWords(head.month)],
       ['Printed', str(head.printed)],
-      ['Missing details', 'shown as "' + NR + '"; nothing is filled in or guessed'],
       [],
       COLUMNS.map(function (c) { return c[1]; })
     ];
-    lines.forEach(function (l) { out.push(COLUMNS.map(function (c) { return cell(l, c[0], true); })); });
+    lines.forEach(function (l) { out.push(COLUMNS.map(function (c) { return cell(l, c[0], true, true); })); });
     return '﻿' + out.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
   }
 
@@ -232,31 +235,27 @@
   function sheetHtml(head, lines, ym) {
     if (!lines || !lines.length) return '';
     var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
-    var g = gaps(lines), gk = cols.map(function (c) { return c[0]; }).filter(function (k) { return g[k]; });
     var title = 'Medicines register · ' + monthWords(ym || head.month);
     var body = '<table><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
       + lines.map(function (l) {
         return '<tr>' + cols.map(function (c) {
-          var v = cell(l, c[0]);
-          return '<td' + (v === NR ? ' class="nr"' : '') + '>' + esc(v) + '</td>';
+          var v = cell(l, c[0], false, true);
+          return '<td>' + esc(v) + '</td>';
         }).join('') + '</tr>';
       }).join('') + '</tbody></table>';
     var kennel = str(head.kennel);
     return '<section class="meds-sheet" data-meds-month="' + esc(ym || head.month) + '">'
       + '<h1>' + esc(title) + '</h1>'
-      + '<p class="meta">' + (kennel ? '<span><b>Kennel:</b> ' + esc(kennel) + '</span>' : '<span>Set the kennel name in Settings.</span>') + '<span><b>Printed:</b> ' + esc(head.printed) + '</span>'
+      + '<p class="meta">' + (kennel ? '<span><b>Kennel:</b> ' + esc(kennel) + '</span>' : '') + '<span><b>Printed:</b> ' + esc(head.printed) + '</span>'
       + '<span><b>Entries:</b> ' + lines.length + '</span></p>'
-      + '<p class="meta">Date, dog, medicine and dose say <i>' + NR + '</i> when the record does not hold them. ' + (str(head.named) ? 'A blank name shows ' + esc(str(head.named)) + '. ' : '') + 'Other details are left blank.</p>'
       + body
-      + (gk.length ? '<p class="gaps"><b>Not recorded:</b> ' + gk.map(function (k) { return esc(heading(k)) + ' ' + g[k] + ' of ' + lines.length; }).join(' · ') + '</p>' : '')
-      + '<p class="sign"><span>Checked by</span><span>Date</span></p></section>';
+      + '</section>';   // records only: no gaps commentary and no sign-off line (owner print rules, 8 Dec 2026)
   }
   var SHEET_CSS = '@page{size:A4 landscape;margin:8mm}'
     + 'body{font:11px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#111;background:#fff;margin:16px}'
     + 'h1{font-size:16px;margin:0 0 4px}.meta{margin:0 0 10px}.meta span{margin-right:16px}'
     + 'table{border-collapse:collapse;width:100%}th,td{border:1px solid #595959;padding:3px 5px;text-align:left;vertical-align:top}'
     + 'th{background:#ECEAE6}thead{display:table-header-group}tr{break-inside:avoid}.nr{font-style:italic;color:#555}'
-    + '.gaps{margin:10px 0 0}.sign{margin-top:8px}.sign span{display:inline-block;min-width:240px;border-top:1px solid #111;margin-right:40px;padding-top:2px}'
     + '.meds-sheet{width:281mm;box-sizing:border-box}'
     + '@media print{.noprint{display:none}body{margin:0}.meds-sheet{height:194mm;overflow:hidden;page-break-after:always;break-after:page}.meds-sheet:last-child{page-break-after:auto;break-after:auto}}';
   var SHEET_FIT = '<script>(function(){var done=0;function fit(){var max=194*96/25.4,nodes=document.querySelectorAll(".meds-sheet"),i,h;for(i=0;i<nodes.length;i++){nodes[i].style.zoom="";h=nodes[i].scrollHeight;if(h>max)nodes[i].style.zoom=String(Math.floor(max/h*1000)/1000);}}'
@@ -332,6 +331,6 @@
     return out;
   }
 
-  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, gaps: gaps,
+  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, paperCell: function (l, k) { return cell(l, k, false, true); }, gaps: gaps,
     toCsv: toCsv, toHtml: toHtml, toYearHtml: toYearHtml, fileName: fileName, monthWords: monthWords };
 }));

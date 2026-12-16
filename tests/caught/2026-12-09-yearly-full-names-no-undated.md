@@ -1,0 +1,1 @@
+| 9 Dec 2026 | Yearly print showed staff as initials (SS 09:00) on the grid pages and printed a No date on the record section; the Steward ruled full names on every page and undated records listed for the owner, not printed | "yearly print names staff in full, never by initials, and a record with no date is listed on screen" (tests/mocked/cdhub-yearly-print.spec.js) |
