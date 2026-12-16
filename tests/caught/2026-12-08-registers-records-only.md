@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Checks and medicines registers printed a Checked by / Date sign-off line, a Not recorded gaps line and an explanatory paragraph, and the medicines register printed a Settings instruction when the kennel name was missing | "print page: kennel, month, printed date, every column; records only" (tests/mocked/cdhub-meds-register.spec.js) |

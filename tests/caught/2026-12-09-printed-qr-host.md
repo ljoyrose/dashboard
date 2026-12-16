@@ -1,0 +1,1 @@
+| 9 Dec 2026 | A printed QR followed the page host, so a Cloudflare copy printed a Cloudflare address | "a Cloudflare host is never the address in a printed QR @regression" (tests/mocked/print-qr-base.spec.js) |

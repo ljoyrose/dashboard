@@ -1,0 +1,1 @@
+| 8 Dec 2026 | Due list sheet printed a legend line (tick when done, initials, late first) and named the app in its footer (from CD Hub, Compliance › Jobs) | "due list sheet is records only: no legend line and no app name in the footer" (tests/mocked/cdhub-due-list.spec.js) |

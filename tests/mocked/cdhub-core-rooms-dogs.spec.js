@@ -228,12 +228,14 @@ test.describe('CD Hub core: rooms and dogs', () => {
     });
     expect(c.empty).toEqual(['ar-a']);
     expect(c.bad).toEqual(['ar-b']);
-    // A needed from today only: never flagged for earlier days. B: always needed, read yesterday and today, so missing only on the other 5 days.
-    // C: always needed, never read. Room empty with no reading counts as a reading.
+    // Missing is per half day (16 Dec 2026): morning, and evening from 12:00. At 09:00 today's evening is not due yet.
+    // A needed from today only: never flagged for earlier days. B: always needed, read yesterday morning and today morning,
+    // so missing yesterday evening and both halves of the other 5 days (11). C: always needed, never read: 6 days x 2 plus
+    // this morning (13). Room empty with no reading counts as a reading.
     expect(c.miss.filter((m) => m.startsWith('Pretend A'))).toEqual([]);
-    expect(c.miss.filter((m) => m.startsWith('Pretend B'))).toHaveLength(5);
-    expect(c.miss.filter((m) => m.startsWith('Pretend C'))).toHaveLength(7);
-    await expect(page.locator('#compTemps h3 .cnt')).toHaveText(String(1 + 5 + 7));
+    expect(c.miss.filter((m) => m.startsWith('Pretend B'))).toHaveLength(11);
+    expect(c.miss.filter((m) => m.startsWith('Pretend C'))).toHaveLength(13);
+    await expect(page.locator('#compTemps h3 .cnt')).toHaveText(String(1 + 11 + 13));
     await expect(page.locator('#compTemps [data-k="empty"]')).toContainText('in an empty room, not counted');
     await expect(page.locator('#compTemps [data-k="empty"] a[data-room-link]')).toHaveAttribute('href', '#/areas/ar-a');
     const order = await page.locator('#compTemps > details > ul > li').evaluateAll((ls) => ls.map((l) => l.dataset.k));
@@ -251,7 +253,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
       return { n: x.win.n, c: x.miss.filter((m) => m.name === 'Pretend C').length, bad: x.bad.map((b) => b.th) };
     });
     expect(d.n).toBe(3);
-    expect(d.c).toBe(3);
+    expect(d.c).toBe(5);   // per half day: 2 earlier days x 2, plus this morning (09:00)
     expect(d.bad.sort()).toEqual(['', 'Pretend B']);
     await expect(page.locator('#compTemps [data-window]')).toContainText('Last 3 days');
     await expect(page.locator('#compTemps [data-k="bad"]')).toContainText('Pretend B');
@@ -320,6 +322,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
     put(w, 'BLD-subject_status.csv', STATUS);
     put(w, 'BLD-occupancy.csv', OCC);
     put(w, 'BLD-requirement.csv', REQ);
+    await page.clock.setFixedTime(new Date(new Date().toISOString().slice(0, 10) + 'T09:00:00Z'));   // morning: missing is per half day, the evening is not due yet
     await HUBS.cdhub.open(page, guard);
     const c = await page.evaluate(() => {
       const t = todayISO(), y = dayMinus(t, 1);

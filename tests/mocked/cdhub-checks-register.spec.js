@@ -75,6 +75,14 @@ test.describe('Checks register: the rules', () => {
     expect(R.cell(byId(lines, 'cl-6'), 'correction')).toBe('Corrects the record of 5 Feb 2026 08:00 (was not done)');
   });
 
+  test('a correction with no new outcome does not invent "not recorded"', () => {
+    const extra = logs.concat(parse([H, 'cl-8,ten-test,ct-feed,,sub-test-dog-1,,,,2026-02-06T09:00:00Z,,2026-02-06T09:00:00Z,Sample Staff A,cl-1,,typed,,,,'].join('\n') + '\n'));
+    const lines = R.build(extra, { month: '2026-02', types, subject });
+    const text = R.cell(byId(lines, 'cl-1'), 'correction', true, true);
+    expect(text).toBe('Corrected on 6 Feb 2026 09:00 by Sample Staff A');
+    expect(text).not.toContain('not recorded');
+  });
+
   test('a time the default filled in prints "time not recorded"; a whole-site check names the site', () => {
     const l = byId(R.build(logs, { month: '2026-02', types, subject }), 'cl-4');
     expect(R.cell(l, 'time')).toBe(R.NO_TIME);
@@ -98,11 +106,15 @@ test.describe('Checks register: the rules', () => {
     expect(Buffer.from(csv, 'utf8').subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
     const rows = csv.replace(/^﻿/, '').split('\r\n');
     expect(rows.slice(0, 4)).toEqual(['Checks register,Sample Kennel', 'Month,February 2026', 'Checks,All checks', 'Printed,21 Nov 2026 10:00']);
-    expect(rows[6]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
-    expect(rows[7].startsWith('2026-02-03,08:05,Feeding,Test Dog One,done,')).toBe(true);
+    expect(rows[4]).toBe('');   // no commentary line in the export: the blank row follows Printed
+    expect(rows[5]).toBe(R.COLUMNS.map((c) => c[1]).join(','));
+    expect(rows[6].startsWith('2026-02-03,08:05,Feeding,Test Dog One,done,')).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain("'-x");
     expect(csv).not.toMatch(/,[=+\-@][^,]/);
+    const blankKennel = R.toCsv({ kennel: '', month: '2026-02', which: 'All checks', printed: '21 Nov 2026 10:00' }, R.build(logs, { month: '2026-02', types, subject }));
+    expect(blankKennel.replace(/^﻿/, '').split('\r\n')[0]).toBe('Checks register,');
+    expect(blankKennel.split('\r\n')[0]).not.toContain('not recorded');
   });
 
   test('a session row names every saved dog and marks the exception', () => {
@@ -119,15 +131,16 @@ test.describe('Checks register: the rules', () => {
     expect(html).toContain('concern');
   });
 
-  test('print: kennel, month, every column, the gaps counted; an empty month says so', () => {
+  test('print: kennel, month, every column; records only, no gaps commentary or sign-off; an empty month prints nothing', () => {
     const lines = R.build(logs, { month: '2026-02', types, subject });
     const html = R.reportHtml({ kennel: 'Sample <Kennel>', month: '2026-02', printed: 'x' }, lines);
     expect(html).toContain('Checks register · February 2026');
     expect(html).toContain('Sample &lt;Kennel&gt;');
     R.COLUMNS.filter((c) => c[0] !== 'note').forEach((c) => expect(html).toContain('<th scope="col">' + c[1] + '</th>'));
     expect(html).not.toContain('<th scope="col">Note</th>');
-    expect(html).toContain('Time 1 of 5');
-    expect(html).toContain('Action taken 1 of 5');
+    expect(html).not.toContain('Not recorded:');
+    expect(html).not.toContain('Checked by');
+    expect(html).not.toContain('Nothing is filled in or guessed');
     expect(R.reportHtml({ kennel: 'K', month: '2026-04', printed: '' }, [])).toBe('');
   });
 });
@@ -151,7 +164,8 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     const csv = fs.readFileSync(await dl.path(), 'utf8');
     expect(csv).toContain('Checks register,Sample Kennel (invented)');
     expect(csv).toContain('2026-02-03,09:00,Clean the room,Test Cabin A,concern,,Drain blocked,"At the time: Drain blocked | Later, 3 Feb 2026 15:30, by Sample Staff B: Drain cleared and room re-cleaned",Sample Staff A,tapped,');
-    expect(csv).toContain('time not recorded,Fire exits clear,Whole site');
+    expect(csv).toContain(',,Fire exits clear,Whole site');   // a time the default filled in is blank on paper, never placeholder wording
+    expect(csv).not.toContain('not recorded');
     await expect(card.locator('#ckrMsg')).toHaveText('Downloaded 5 entries.');
 
     await page.waitForFunction(() => !!window.BLDChecksRegister);
