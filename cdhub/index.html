@@ -2537,7 +2537,38 @@ function needsToday(){
 }
 function socView(){
  var dogs=(CD.dogs||[]).filter(function(d){ return d.area_id&&!d.off; }).map(function(d){ return {id:d.id,name:nameOf(d.id)||d.name||'',litter_id:d.birthLitter||'',dob:d.dob||''}; });
- return {today:todayISO(),litters:currentLitters(),dogs:dogs,pups:dogs.filter(function(d){ return d.litter_id; }),logs:T['BLD-check_log.csv']||[],types:T['BLD-check_type.csv']||[],rules:T['BLD-breeding_rule.csv']||[],files:T['BLD-files.csv']||[],links:T['BLD-links.csv']||[],esc:esc,dmy:ukDate};
+ var cap=0; try{ cap=fileRules().maxBytes||0; }catch(e){ cap=0; }
+ return {today:todayISO(),litters:currentLitters(),dogs:dogs,pups:dogs.filter(function(d){ return d.litter_id; }),logs:T['BLD-check_log.csv']||[],types:T['BLD-check_type.csv']||[],rules:T['BLD-breeding_rule.csv']||[],files:T['BLD-files.csv']||[],links:T['BLD-links.csv']||[],maxBytes:cap,esc:esc,dmy:ukDate};
+}
+async function socDriveQuery(query, fields){
+ var out=[], pt='';
+ do{
+  var p=new URLSearchParams({q:query, fields:'nextPageToken,files('+fields+')', pageSize:'100', supportsAllDrives:'true', includeItemsFromAllDrives:'true', corpora:'allDrives'});
+  if(pt) p.set('pageToken', pt);
+  var r=await gget(DRIVE+'?'+p.toString());
+  out=out.concat(r.files||[]); pt=r.nextPageToken||'';
+ }while(pt&&out.length<400);
+ return out;
+}
+async function socDriveSocial(){
+ if(!TOKEN||Date.now()>TOKEN_EXP) return {error:'Sign in to read Drive.'};
+ var roots=await socDriveQuery("name = 'EN/SOC_proof' and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name');
+ if(!roots.length) return {error:'No folder named EN/SOC_proof was found for this sign-in.'};
+ var kids=await socDriveQuery("'"+roots[0].id+"' in parents and trashed = false", 'id,name,mimeType');
+ var folders=kids.filter(function(f){ return f.mimeType==='application/vnd.google-apps.folder'; });
+ if(!folders.length) folders=[roots[0]];
+ var files=[], capped=false;
+ for(var i=0;i<folders.length;i++){
+  var pics=await socDriveQuery("'"+folders[i].id+"' in parents and trashed = false", 'id,name,mimeType,imageMediaMetadata');
+  for(var j=0;j<pics.length;j++){
+   if(files.length>=300){ capped=true; break; }
+   var p=pics[j], time=p.imageMediaMetadata&&p.imageMediaMetadata.time;
+   if(String(p.mimeType||'').indexOf('image/')!==0 && String(p.mimeType||'').indexOf('video/')!==0) continue;
+   files.push({id:p.id, name:p.name, mime:p.mimeType, folder:folders[i].name, capture:time||'', url:'https://drive.google.com/file/d/'+p.id+'/view'});
+  }
+  if(capped) break;
+ }
+ return {files:files, capped:capped};
 }
 function pageSoc(){
  if(typeof BLDSocPlan==='undefined') return '<p>This page could not load.</p>';
@@ -2549,6 +2580,13 @@ function pageSoc(){
   saveRule:function(key, value){ return sinkPost('breeding_rule', {rule_key:key, value:value, effective_from:todayISO(), source:'Socialisation plan'}).then(function(r){
    if(r&&r.ok) (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:(r.result&&r.result.id)||'',rule_key:key,value:value,effective_from:todayISO(),source:'Socialisation plan',to_date:''});
    return r; }); },
+  saveFile:function(fields){ return sinkAct('file_add', fields).then(function(r){
+   if(r&&r.ok&&r.result&&r.result.id) (T['BLD-files.csv']=T['BLD-files.csv']||[]).push({id:r.result.id, kind:fields.kind, url:fields.url||'', name:fields.name||'', mime:fields.mime||'', taken_on:fields.taken_on||''});
+   return r; }); },
+  saveVideo:function(fields){ return sinkAct('subject_video', fields).then(function(r){
+   if(r&&r.ok&&r.result&&r.result.id) (T['BLD-subject_video.csv']=T['BLD-subject_video.csv']||[]).push({id:r.result.id, subject_id:fields.subject_id, video_url:fields.video_url, title:fields.title||'', active:'yes'});
+   return r; }); },
+  listSocial:function(){ return socDriveSocial(); },
   linkFile:function(logId, fileId, day){ return sinkAct('link_add', {from_table:'check_log', from_id:logId, role:'evidence', to_table:'files', to_id:fileId, from_date:day||todayISO(), source:'Socialisation photo'}).then(function(r){
    if(r&&r.ok) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push({id:(r.result&&r.result.id)||'',from_table:'check_log',from_id:logId,role:'evidence',to_table:'files',to_id:fileId,from_date:day||todayISO()});
    return r; }); },

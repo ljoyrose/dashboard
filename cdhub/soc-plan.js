@@ -383,7 +383,88 @@
   }
 
   /* ---- import and export. A second run skips a row that is already on file. Nothing is rewritten. ---- */
-  var IMPORT_HEAD = ['date', 'litter', 'litter_id', 'puppy', 'puppy_id', 'activity', 'goal', 'note', 'reaction'];
+  var IMPORT_HEAD = ['date', 'litter', 'litter_id', 'puppy', 'puppy_id', 'activity', 'goal', 'note', 'reaction', 'photo_url', 'video_url', 'filename'];
+  /* The save script refuses a file whose base64 is longer than this. Photos are reduced first. Videos are links, not copies. */
+  var MAX_FILE_B64 = 1800000;
+
+  function validDate(d) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    var p = d.split('-').map(Number), t = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    return t.getUTCFullYear() === p[0] && t.getUTCMonth() === p[1] - 1 && t.getUTCDate() === p[2];
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  /** A date written in a file name. Blank when there is none. Ambiguous UK/US numbers are not guessed. */
+  function dateFromName(name) {
+    var s = String(name || '');
+    var iso = s.match(/(20\d{2})[-_.](\d{2})[-_.](\d{2})/);
+    if (iso) { var d = iso[1] + '-' + iso[2] + '-' + iso[3]; return validDate(d) ? { date: d } : { date: '' }; }
+    var compact = s.match(/(20\d{2})(\d{2})(\d{2})/);
+    if (compact) { var c = compact[1] + '-' + compact[2] + '-' + compact[3]; return validDate(c) ? { date: c } : { date: '' }; }
+    var dmy = s.match(/(?:^|[^0-9])(\d{2})[-_.](\d{2})[-_.](20\d{2})(?:[^0-9]|$)/);
+    if (dmy) {
+      var a = +dmy[1], b = +dmy[2];
+      if (a > 12 && b >= 1 && b <= 12) return { date: dmy[3] + '-' + pad2(b) + '-' + pad2(a) };
+      if (b > 12 && a >= 1 && a <= 12) return { date: dmy[3] + '-' + pad2(a) + '-' + pad2(b) };
+      if (a >= 1 && a <= 12 && b >= 1 && b <= 12) return { date: '', ambiguous: true };
+    }
+    return { date: '' };
+  }
+  /** JPEG capture date (DateTimeOriginal), or '' when the file does not say. */
+  function dateFromExif(bytes) {
+    if (!bytes || bytes.length < 16) return '';
+    var b = function (i) { return bytes[i] & 255; };
+    if (b(0) !== 0xFF || b(1) !== 0xD8) return '';
+    var i = 2;
+    while (i + 4 < bytes.length) {
+      if (b(i) !== 0xFF) return '';
+      var marker = b(i + 1);
+      if (marker === 0xDA || marker === 0xD9) return '';
+      var len = (b(i + 2) << 8) + b(i + 3);
+      if (len < 2 || i + 2 + len > bytes.length) return '';
+      if (marker === 0xE1 && b(i + 4) === 0x45 && b(i + 5) === 0x78 && b(i + 6) === 0x69 && b(i + 7) === 0x66) {
+        var text = '';
+        for (var k = i + 4; k < i + 2 + len; k++) { var ch = b(k); text += (ch >= 32 && ch < 127) ? String.fromCharCode(ch) : ' '; }
+        var m = text.match(/(20\d{2}):(\d{2}):(\d{2}) \d{2}:\d{2}:\d{2}/);
+        if (m) { var d = m[1] + '-' + m[2] + '-' + m[3]; if (validDate(d)) return d; }
+      }
+      i += 2 + len;
+    }
+    return '';
+  }
+  function exifStamp(s) {
+    var m = String(s || '').match(/(20\d{2}):(\d{2}):(\d{2})/);
+    if (!m) return '';
+    var d = m[1] + '-' + m[2] + '-' + m[3];
+    return validDate(d) ? d : '';
+  }
+  function isHttps(url) { return /^https:\/\/[^\s"'<>]{3,2000}$/i.test(str(url)); }
+  function driveId(url) {
+    var s = str(url);
+    var m = s.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i) || s.match(/[?&]id=([A-Za-z0-9_-]+)/);
+    return m ? m[1] : '';
+  }
+  function driveLink(id) { return id ? 'https://drive.google.com/file/d/' + id + '/view' : ''; }
+  function videoIsClip(url) { return /^https:\/\/share\.puppyclassroom\.com\/v\/[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(str(url)); }
+  function limitWords(maxBytes) {
+    var kb = maxBytes > 0 ? ' The saved-file limit is ' + Math.round(maxBytes / 1024) + ' KB.' : '';
+    return 'Photos are reduced before they are saved.' + kb + ' A file still over about 1.3 MB cannot be sent. Videos are not copied in: paste an https link (a Drive share link, or a video share link).';
+  }
+  /** Folder "Name_Social" matches one dog of that name. "Puppies_Social" matches no single dog. */
+  function suggestFromFolder(folderName, dogs) {
+    var m = /^(.*)_Social$/i.exec(str(folderName));
+    if (!m) return { id: '', litter_id: '', label: '' };
+    var name = m[1].trim().toLowerCase();
+    if (name === 'puppies' || name === 'puppy' || name === 'retired dogs') return { id: '', litter_id: '', label: '' };
+    var hits = (dogs || []).filter(function (d) { return str(d.name).toLowerCase() === name; });
+    if (hits.length !== 1) return { id: '', litter_id: '', label: '' };
+    return { id: hits[0].id, litter_id: hits[0].litter_id || '', label: hits[0].name || '' };
+  }
+  function sizeProblem(bytes, maxBytes) {
+    if (!bytes || bytes < 1) return '';
+    if (maxBytes > 0 && bytes > maxBytes) return 'Too large for the hub limit (' + Math.round(maxBytes / 1024) + ' KB).';
+    if (Math.ceil(bytes * 4 / 3) > MAX_FILE_B64) return 'Too large to send (about 1.3 MB).';
+    return '';
+  }
 
   function templateCsv() {
     return IMPORT_HEAD.join(',') + '\r\n';
@@ -436,6 +517,74 @@
     return true;
   }
 
+  function namedFileOn(log, name, ctx) {
+    if (!log || !str(name)) return false;
+    var id = '';
+    (ctx.files || []).forEach(function (f) { if (str(f.name).toLowerCase() === str(name).toLowerCase()) id = f.id; });
+    if (!id) return false;
+    return (ctx.links || []).some(function (l) { return l.from_id === log.id && l.to_id === id && str(l.role) === 'evidence' && !ymd(l.to_date); });
+  }
+  function mediaOn(log, url, ctx) {
+    if (!log || !url) return false;
+    var id = '';
+    (ctx.files || []).forEach(function (f) {
+      if (f.url === url || (driveId(f.url) && driveId(f.url) === driveId(url))) id = f.id;
+    });
+    if (!id) return false;
+    return (ctx.links || []).some(function (l) { return l.from_id === log.id && l.to_id === id && str(l.role) === 'evidence' && !ymd(l.to_date); });
+  }
+  function judgeDraft(d, ctx) {
+    ctx = ctx || {};
+    d = d || {};
+    var date = ymd(d.date), note = oneLine(d.note), activity = oneLine(d.activity) || (note ? note.slice(0, 180) : '');
+    if (d.ambiguous && !date) return { state: 'bad', why: 'The date in the file name could be day-month or month-day. Type the date.' };
+    if (!date) return { state: 'bad', why: 'Type the date.' };
+    if (ctx.today && date > ctx.today) return { state: 'bad', why: 'That date is in the future.' };
+    if (!d.litter_id && !d.subject_id) return { state: 'bad', why: 'Choose the litter or the dog.' };
+    if (d.subject_id && d.litter_id) {
+      var dog = null;
+      (ctx.dogs || []).some(function (x) { if (x.id === d.subject_id) { dog = x; return true; } });
+      if (dog && dog.litter_id && dog.litter_id !== d.litter_id) return { state: 'bad', why: 'That puppy is not in this litter.' };
+    }
+    if (!activity) return { state: 'bad', why: 'Type what this shows.' };
+    if (d.videoFile && !str(d.videoUrl)) return { state: 'bad', why: 'Paste a video link. Videos are not copied into the hub.' };
+    if (d.photoUrl && !isHttps(d.photoUrl)) return { state: 'bad', why: 'The photo link must start with https://' };
+    if (d.videoUrl && !isHttps(d.videoUrl)) return { state: 'bad', why: 'The video link must start with https://' };
+    var big = d.videoFile ? '' : sizeProblem(d.size, ctx.maxBytes || 0);
+    if (big && !d.photoUrl && d.bytes) return { state: 'bad', why: big };
+    var hasE = (d.goals || []).some(function (g) { return g[0] === 'E'; });
+    var hasS = (d.goals || []).some(function (g) { return g[0] === 'S'; });
+    var kind = hasE && !hasS ? 'adult' : (hasS || d.litter_id ? 'puppy' : (d.subject_id ? 'adult' : 'puppy'));
+    var built = activityFields({
+      types: ctx.types, dogs: ctx.dogs, kind: kind, activity: activity, goals: d.goals, note: note,
+      reaction: d.reaction, date: date, today: ctx.today, litter_id: d.litter_id, subject_id: d.subject_id
+    });
+    if (built.error) return { state: 'bad', why: built.error };
+    var dup = null;
+    standing(ctx.logs).forEach(function (l) { if (!dup && sameActivity(l, built.fields)) dup = l; });
+    var media = [];
+    if (d.photoUrl) media.push({ kind: 'link', url: d.photoUrl, name: d.name || 'photo' });
+    if (d.videoUrl) media.push({ kind: videoIsClip(d.videoUrl) ? 'clip' : 'link', url: d.videoUrl, name: d.name || 'video' });
+    if (d.local) media.push({ kind: 'file', name: d.name || '', local: true });
+    var fresh = media.some(function (item) { return item.url && !mediaOn(dup, item.url, ctx); });
+    var localNew = !!(d.local && !namedFileOn(dup, d.name, ctx));
+    if (dup && !fresh && !localNew) return { state: 'skip', why: 'Already on file.', fields: built.fields };
+    return { state: 'ready', why: dup ? 'Already on file. The new photo or video will be linked.' : '', fields: dup ? null : built.fields, linkOnly: !!dup, logId: dup ? dup.id : '', media: media, date: date };
+  }
+  function draftsFromDrive(files, ctx) {
+    return (files || []).map(function (f, i) {
+      var named = dateFromName(f.name);
+      var date = exifStamp(f.capture) || named.date || '';
+      var who = suggestFromFolder(f.folder || '', (ctx && ctx.dogs) || []);
+      var link = f.url || driveLink(f.id), video = /^video\//.test(f.mime || '');
+      return {
+        n: i + 1, name: f.name || '', date: named.ambiguous && !exifStamp(f.capture) ? '' : date,
+        ambiguous: !!(named.ambiguous && !exifStamp(f.capture)),
+        litter_id: who.litter_id || '', subject_id: who.id || '', note: '', goals: [], reaction: '',
+        photoUrl: video ? '' : link, videoUrl: video ? link : '', mime: f.mime || '', suggested: who.label || ''
+      };
+    });
+  }
   function previewImport(text, ctx) {
     ctx = ctx || {};
     var table = parseCsv(text), ready = [], skip = [], bad = [], seen = {};
@@ -448,15 +597,24 @@
       var date = ymd(cellOf(row, map, 'date')), activity = oneLine(cellOf(row, map, 'activity'));
       var note = oneLine(cellOf(row, map, 'note')), reaction = cellOf(row, map, 'reaction').toLowerCase();
       var goals = splitGoals(cellOf(row, map, 'goal'));
-      if (!date && !activity && !note && !cellOf(row, map, 'litter') && !cellOf(row, map, 'goal')) return;
+      var photoUrl = cellOf(row, map, 'photo_url'), videoUrl = cellOf(row, map, 'video_url'), filename = cellOf(row, map, 'filename');
+      var named = filename ? dateFromName(filename) : { date: '' };
+      var dropped = filename && ctx.filesByName ? ctx.filesByName[filename.toLowerCase()] : null;
+      if (!date && dropped && ymd(dropped.date)) date = ymd(dropped.date);
+      if (!date && named.date) date = named.date;
+      if (!date && !activity && !note && !cellOf(row, map, 'litter') && !cellOf(row, map, 'goal') && !photoUrl && !videoUrl && !filename) return;
       var why = '';
-      if (!date) why = 'Date must be YYYY-MM-DD.';
+      if (named.ambiguous && !ymd(cellOf(row, map, 'date')) && !(dropped && ymd(dropped.date))) why = 'The date in the file name could be day-month or month-day. Type the date.';
+      else if (!date) why = 'Type the date.';
       else if (ctx.today && date > ctx.today) why = 'That date is in the future.';
       else if (!activity) why = 'Activity is needed.';
       else if (activity.length > 180) why = 'Shorten the activity (180 characters).';
       else if (/[|;]/.test(activity)) why = 'Leave | and ; out of the activity.';
       else if (/^[=+\-@]/.test(activity) || /^[=+\-@]/.test(note)) why = 'Do not start a cell with = + - or @.';
       else if (reaction && !REACT_SET[reaction]) why = 'Reaction must be confident, neutral, cautious or worried, or blank.';
+      else if (photoUrl && !isHttps(photoUrl)) why = 'The photo link must start with https://';
+      else if (videoUrl && !isHttps(videoUrl)) why = 'The video link must start with https://';
+      else if (filename && ctx.filesByName && !dropped) why = 'No added file is named ' + filename + '.';
       var kind = goals.some(function (g) { return g[0] === 'E'; }) ? 'adult' : 'puppy';
       if (!why && goals.some(function (g) { return (g[0] === 'E') !== (kind === 'adult'); })) why = 'Use puppy goals (SG) or adult goals (EG), not both.';
       var litter = null, pup = null;
@@ -491,11 +649,17 @@
       if (pup) fields.subject_id = pup.id;
       if (ctx.today && daysBetween(date, ctx.today) >= 7) fields.confirm_unusual = 'yes';
       var parsedKey = parseNote(noteText);
-      var key = [date, fields.check_type_id, fields.litter_id || '', fields.subject_id || '', fields.item, parsedKey.goals.join(' '), parsedKey.text, reaction].join('|');
-      var dup = have.some(function (l) { return sameActivity(l, fields); });
-      if (dup || seen[key]) { skip.push({ row: n, why: 'Already on file.' }); return; }
+      var media = [];
+      if (photoUrl) media.push({ kind: 'link', url: photoUrl, name: filename || 'photo' });
+      if (videoUrl) media.push({ kind: videoIsClip(videoUrl) ? 'clip' : 'link', url: videoUrl, name: filename || 'video' });
+      if (!photoUrl && !videoUrl && filename && dropped) media.push({ kind: 'file', name: filename, local: true });
+      var key = [date, fields.check_type_id, fields.litter_id || '', fields.subject_id || '', fields.item, parsedKey.goals.join(' '), parsedKey.text, reaction, photoUrl, videoUrl, filename.toLowerCase()].join('|');
+      var dupLog = null;
+      have.forEach(function (l) { if (!dupLog && sameActivity(l, fields)) dupLog = l; });
+      var mediaNew = media.some(function (item) { return item.url && !mediaOn(dupLog, item.url, ctx); });
+      if ((dupLog && !mediaNew) || seen[key]) { skip.push({ row: n, why: 'Already on file.' }); return; }
       seen[key] = 1;
-      ready.push({ row: n, fields: fields });
+      ready.push({ row: n, fields: dupLog ? null : fields, linkOnly: !!dupLog, logId: dupLog ? dupLog.id : '', media: media, date: date });
     });
     return { ready: ready, skip: skip, bad: bad };
   }
@@ -750,10 +914,16 @@
     h += '<details><summary>Suggested adult plan' + (adult.saved ? ' (saved)' : '') + '</summary>';
     h += '<textarea data-soc-adult-plan aria-label="Adult enrichment plan" rows="4">' + e(adult.value) + '</textarea>';
     h += '<button type="button" class="btn" data-soc-act="save-adult-plan">Save adult plan</button></details></section>';
-    h += '<section class="card soc-noprint"><h3>Import and export</h3><p class="mut">The template is empty apart from the header. A row already on file is skipped, so the same file can be imported again.</p>';
+    h += '<section class="card soc-noprint"><h3>Import and export</h3>';
+    h += '<p class="mut" data-soc-limit>' + e(limitWords(ctx.maxBytes || 0)) + '</p>';
+    h += '<p class="mut">Drop photos, add a video link, or use a sheet. A date is taken from the photo or the file name. If it cannot be read, type it. Nothing is written until you save. The same file again skips what is already on file.</p>';
+    h += '<label class="btn">Add photos or videos<input type="file" accept="image/*,video/*" multiple class="ev-sr" data-soc-drop aria-label="Add photos or videos"></label> ';
     h += '<button type="button" class="btn" data-soc-act="template">Download the template</button> ';
-    h += '<label>CSV <input type="file" accept=".csv,text/csv" data-soc-file aria-label="Activity CSV"></label>';
-    h += '<div data-soc-import></div><button type="button" class="btn" data-soc-act="import" hidden>Import the new rows</button></section>';
+    h += '<button type="button" class="btn" data-soc-act="drive">Look in Drive for EN/SOC_proof</button>';
+    h += '<label>Sheet (optional) <input type="file" accept=".csv,text/csv" data-soc-file aria-label="Activity CSV"></label>';
+    h += '<p class="mut">The sheet may include photo_url, video_url and filename. A filename matches a photo you added. Drive links and other https links are kept as links, not copied.</p>';
+    h += '<div data-soc-counts></div><div data-soc-import></div><div data-soc-drafts></div>';
+    h += '<button type="button" class="btn" data-soc-act="import" hidden>Save the ready rows</button></section>';
     h += '<section class="card soc-noprint"><h3>Link a photo already saved</h3><p class="mut">Joins a photo already in the hub to a socialisation or enrichment record. The photo itself is not changed.</p>';
     h += '<label>Record <select data-soc-photo-log aria-label="Record to link"><option value="">Choose a record</option></select></label>';
     h += '<label>Photo <select data-soc-photo-file aria-label="Photo already saved"><option value="">Choose a photo</option>';
@@ -781,7 +951,7 @@
   function bind(root, ctx, actions) {
     ensureStyle();
     if (!root || !actions) return;
-    var pending = [];
+    var pending = [], pendingSkip = 0, pendingBad = 0, drafts = [];
     function msg(t) { var m = root.querySelector('[data-soc-msg]'); if (m) m.textContent = t || ''; }
     function litter() {
       var id = (root.querySelector('[data-soc-litter]') || {}).value || '';
@@ -884,15 +1054,31 @@
         actions.saveLog(built.fields).then(function (r) { b.disabled = false; msg(r && r.ok ? 'Saved.' : 'Not saved.'); if (r && r.ok && actions.redraw) actions.redraw(); }, function () { b.disabled = false; msg('Not saved.'); });
         return;
       }
-      if (act === 'import') {
+      if (act === 'drive') {
+        if (!actions.listSocial) { msg('Drive lookup is not available here.'); return; }
         b.disabled = true;
-        var i = 0;
+        actions.listSocial().then(function (list) {
+          b.disabled = false;
+          if (!list || list.error) { msg((list && list.error) || 'Drive could not be read.'); return; }
+          drafts = draftsFromDrive(list.files || [], ctx);
+          renderDrafts();
+          showCounts();
+          if (list.capped) msg('Showing the first 300 files. Save these, then look again.');
+        }, function () { b.disabled = false; msg('Drive could not be read.'); });
+        return;
+      }
+      if (act === 'import') {
+        readDraftCards();
+        var batch = pending.concat(drafts.map(function (d) { var j = judgeDraft(d, ctx); j.file = d.file; j.fields = j.fields; return j.state === 'ready' ? j : null; }).filter(Boolean));
+        if (!batch.length) { msg('Nothing is ready. Fill the dates and what each one shows.'); return; }
+        b.disabled = true;
+        var i = 0, saved = 0;
         function next() {
-          if (i >= pending.length) { b.disabled = false; msg('Imported ' + pending.length + '. Rows already on file were skipped.'); if (actions.redraw) actions.redraw(); return; }
-          actions.saveLog(pending[i].fields).then(function (r) {
-            if (!r || !r.ok) { b.disabled = false; msg('Stopped at row ' + pending[i].row + '. Earlier new rows in this run were saved. Nothing already on file was changed.'); return; }
-            i++; next();
-          }, function () { b.disabled = false; msg('Not saved.'); });
+          if (i >= batch.length) { b.disabled = false; msg('Saved ' + saved + '. Already on file was skipped.'); if (actions.redraw) actions.redraw(); return; }
+          saveReady(batch[i]).then(function (r) {
+            if (!r || !r.ok) { b.disabled = false; msg('Stopped. ' + saved + ' saved. Nothing already on file was changed.'); return; }
+            saved++; i++; next();
+          }, function (err) { b.disabled = false; msg(err && err.message ? err.message : 'Not saved.'); });
         }
         next();
         return;
@@ -908,22 +1094,135 @@
         actions.linkFile(logId, fileId, log ? logDay(log) : ctx.today).then(function (r) { b.disabled = false; msg(r && r.ok ? 'Linked.' : 'Not linked.'); if (r && r.ok && actions.redraw) actions.redraw(); }, function () { b.disabled = false; msg('Not linked.'); });
       }
     });
+    function showCounts() {
+      readDraftCards();
+      var dReady = 0, dSkip = 0, dBad = 0;
+      drafts.forEach(function (d) {
+        var j = judgeDraft(d, ctx);
+        if (j.state === 'ready') dReady++;
+        else if (j.state === 'skip') dSkip++;
+        else dBad++;
+      });
+      var box = root.querySelector('[data-soc-counts]');
+      if (box) box.textContent = 'To import ' + (pending.length + dReady) + '. Already on file ' + (pendingSkip + dSkip) + '. Problem ' + (pendingBad + dBad) + '.';
+      var go = root.querySelector('[data-soc-act="import"]');
+      if (go) go.hidden = !(pending.length + dReady);
+    }
+    function litterOpts(selected) {
+      return '<option value="">Choose a litter</option>' + (ctx.litters || []).map(function (l) {
+        return '<option value="' + esc(l.id) + '"' + (l.id === selected ? ' selected' : '') + '>' + esc(l.name || 'Litter') + '</option>';
+      }).join('');
+    }
+    function dogOpts(selected) {
+      return '<option value="">Choose a dog</option>' + (ctx.dogs || []).map(function (d) {
+        return '<option value="' + esc(d.id) + '" data-litter="' + esc(d.litter_id || '') + '"' + (d.id === selected ? ' selected' : '') + '>' + esc(d.name || 'Dog') + '</option>';
+      }).join('');
+    }
+    function renderDrafts() {
+      var host = root.querySelector('[data-soc-drafts]');
+      if (!host) return;
+      host.innerHTML = drafts.slice(0, 40).map(function (d, i) {
+        var j = judgeDraft(d, ctx);
+        return '<article class="soc-line" data-draft="' + i + '"><p><b>' + esc(d.name || 'Photo') + '</b>' + (d.suggested ? ' · folder matches ' + esc(d.suggested) : '') + '</p>'
+          + (j.why ? '<p class="mut">' + esc(j.why) + '</p>' : '')
+          + '<label>Date <input type="date" data-draft-date value="' + esc(d.date || '') + '" max="' + esc(ctx.today || '') + '" aria-label="Date for ' + esc(d.name || 'photo') + '"></label>'
+          + '<label>Litter <select data-draft-litter aria-label="Litter for ' + esc(d.name || 'photo') + '">' + litterOpts(d.litter_id) + '</select></label>'
+          + '<label>Dog <select data-draft-dog aria-label="Dog for ' + esc(d.name || 'photo') + '">' + dogOpts(d.subject_id) + '</select></label>'
+          + '<div class="soc-chips" role="group" aria-label="Goals">' + chipButtons(esc, 'puppy') + '</div>'
+          + '<label>What this shows <input data-draft-note value="' + esc(d.note || '') + '" aria-label="What this shows" autocomplete="off"></label>'
+          + (d.videoFile || d.videoUrl ? '<label>Video link <input data-draft-video value="' + esc(d.videoUrl || '') + '" aria-label="Video link" autocomplete="off"></label>' : '')
+          + '</article>';
+      }).join('') + (drafts.length > 40 ? '<p class="mut">Showing the first 40. Save these, then add the rest.</p>' : '');
+    }
+    function readDraftCards() {
+      Array.prototype.forEach.call(root.querySelectorAll('[data-draft]'), function (card) {
+        var d = drafts[+card.getAttribute('data-draft')];
+        if (!d) return;
+        d.date = (card.querySelector('[data-draft-date]') || {}).value || '';
+        d.litter_id = (card.querySelector('[data-draft-litter]') || {}).value || '';
+        d.subject_id = (card.querySelector('[data-draft-dog]') || {}).value || '';
+        d.note = (card.querySelector('[data-draft-note]') || {}).value || '';
+        d.videoUrl = (card.querySelector('[data-draft-video]') || {}).value || d.videoUrl || '';
+        d.goals = pickedGoals(card);
+        if (d.date) d.ambiguous = false;
+      });
+    }
+    function shrink(file) {
+      var P = window.BLDEvidencePhoto;
+      if (!P || !P.readPhoto) return Promise.reject(new Error('Photos could not be prepared on this page.'));
+      return P.readPhoto(file, { name: file.name, day: '' }).then(function (pic) {
+        var b64 = pic && pic.fields && pic.fields.data_base64;
+        var too = sizeProblem(Math.floor(String(b64 || '').length * 3 / 4), ctx.maxBytes || 0);
+        if (!b64 || too) throw new Error(too || 'That photo could not be read.');
+        return { b64: b64, name: String(file.name || 'photo').replace(/\.\w+$/, '') + '.jpg' };
+      });
+    }
+    function saveReady(item) {
+      function afterLog(logId) {
+        var media = item.media || [], k = 0;
+        function step() {
+          if (k >= media.length) return Promise.resolve({ ok: true });
+          var m = media[k++], day = item.date || (item.fields && logDay({ happened_at: item.fields.happened_at })) || ctx.today;
+          function linked(r) {
+            if (!r || !r.ok) return Promise.resolve(r || { ok: false });
+            var id = r.result && r.result.id;
+            if (!id || !actions.linkFile) return step();
+            return actions.linkFile(logId, id, day).then(function (lr) { return lr && lr.ok === false ? lr : step(); });
+          }
+          if (m.local && item.file) return shrink(item.file).then(function (pic) {
+            return actions.saveFile({ kind: 'photo', mime: 'image/jpeg', data_base64: pic.b64, name: pic.name, taken_on: day, source: 'Socialisation import' });
+          }).then(linked);
+          if (m.url && actions.saveFile) {
+            var clip = m.kind === 'clip' && item.fields && item.fields.subject_id && actions.saveVideo
+              ? actions.saveVideo({ subject_id: item.fields.subject_id, video_url: m.url, title: String(m.name || 'Video').slice(0, 80) }).then(function () { return null; }, function () { return null; })
+              : Promise.resolve(null);
+            return clip.then(function () {
+              return actions.saveFile({ kind: 'link', url: m.url, name: String(m.name || 'link').slice(0, 180), taken_on: day, source: 'Socialisation import' });
+            }).then(linked);
+          }
+          return step();
+        }
+        return step();
+      }
+      if (item.linkOnly) return afterLog(item.logId);
+      return actions.saveLog(item.fields).then(function (r) {
+        if (!r || !r.ok) return r;
+        var id = r.result && r.result.id;
+        return id ? afterLog(id) : r;
+      });
+    }
     var file = root.querySelector('[data-soc-file]');
     if (file) file.addEventListener('change', function () {
       var f = file.files && file.files[0]; if (!f) return;
       var reader = new FileReader();
       reader.onload = function () {
-        var res = previewImport(String(reader.result || ''), ctx);
-        pending = res.ready;
+        var byName = {};
+        drafts.forEach(function (d) { if (d.name) byName[d.name.toLowerCase()] = { date: d.date }; });
+        var res = previewImport(String(reader.result || ''), Object.assign({}, ctx, { filesByName: byName }));
+        pending = res.ready; pendingSkip = res.skip.length; pendingBad = res.bad.length;
         var box = root.querySelector('[data-soc-import]');
-        var go = root.querySelector('[data-soc-act="import"]');
-        if (go) go.hidden = !res.ready.length;
-        box.innerHTML = '<p>' + res.ready.length + ' new, ' + res.skip.length + ' already on file, ' + res.bad.length + ' need a look.</p>' +
-          res.bad.slice(0, 12).map(function (x) { return '<p class="soc-line">Row ' + x.row + ': ' + esc(x.why) + '</p>'; }).join('') +
-          res.skip.slice(0, 8).map(function (x) { return '<p class="soc-line">Row ' + x.row + ': ' + esc(x.why) + '</p>'; }).join('');
+        if (box) box.innerHTML = res.bad.slice(0, 12).map(function (x) { return '<p class="soc-line">Row ' + x.row + ': ' + esc(x.why) + '</p>'; }).join('')
+          + res.skip.slice(0, 8).map(function (x) { return '<p class="soc-line">Row ' + x.row + ': ' + esc(x.why) + '</p>'; }).join('');
+        showCounts();
       };
       reader.readAsText(f);
     });
+    var drop = root.querySelector('[data-soc-drop]');
+    if (drop) drop.addEventListener('change', function () { takeDrop(drop.files); drop.value = ''; });
+    root.addEventListener('change', function () { if (root.querySelector('[data-draft]')) { readDraftCards(); showCounts(); } });
+    function takeDrop(list) {
+      var files = Array.prototype.slice.call(list || []), left = files.length;
+      if (!left) return;
+      files.forEach(function (file) {
+        var base = { name: file.name, size: file.size, mime: file.type, videoFile: /^video\//.test(file.type), local: /^image\//.test(file.type), file: /^image\//.test(file.type) ? file : null, note: '', goals: [], reaction: '', litter_id: '', subject_id: '', photoUrl: '', videoUrl: '' };
+        function add(date, amb) { base.date = date || ''; base.ambiguous = !!amb && !date; drafts.push(base); if (--left === 0) { renderDrafts(); showCounts(); } }
+        if (!/^image\/jpe?g$/i.test(file.type) && !/\.jpe?g$/i.test(file.name)) { var named = dateFromName(file.name); add(named.date, named.ambiguous); return; }
+        var rd = new FileReader();
+        rd.onload = function () { var ex = dateFromExif(new Uint8Array(rd.result)), named = dateFromName(file.name); add(ex || named.date, !ex && named.ambiguous); };
+        rd.onerror = function () { var named = dateFromName(file.name); add(named.date, named.ambiguous); };
+        rd.readAsArrayBuffer(file);
+      });
+    }
   }
 
   if (typeof document !== 'undefined') {
@@ -942,6 +1241,8 @@
     gapFor: gapFor, homeLines: homeLines, previewImport: previewImport, templateCsv: templateCsv, exportCsv: exportCsv, exportRows: exportRows,
     activityFields: activityFields, packModel: packModel, packHtml: packHtml, goHome: goHome, goHomeHtml: goHomeHtml,
     photoList: photoList, optionalHtml: optionalHtml, readBox: readBox, pickedGoals: pickedGoals,
+    dateFromName: dateFromName, dateFromExif: dateFromExif, driveId: driveId, limitWords: limitWords,
+    suggestFromFolder: suggestFromFolder, draftsFromDrive: draftsFromDrive, judgeDraft: judgeDraft, sizeProblem: sizeProblem,
     pageHtml: pageHtml, bind: bind
   };
 }));

@@ -131,7 +131,7 @@ test('export lists the litter and the dog, keeps a plain note, and neutralises a
     { id: 'o1', check_type_id: 'cty-soc', litter_id: 'lit-9', outcome: 'ok', happened_at: '2026-03-22T12:00:00.000Z', note: 'Other litter' }
   ];
   const text = S.exportCsv(ctx({ logs: logs }), { litter_id: 'lit-1' });
-  assert.match(text, /^date,litter,litter_id,puppy,puppy_id,activity,goal,note,reaction,age_days,age_weeks,who,how\r\n/);
+  assert.match(text, /^date,litter,litter_id,puppy,puppy_id,activity,goal,note,reaction,photo_url,video_url,filename,age_days,age_weeks,who,how\r\n/);
   assert.match(text, /Done on the day/);
   assert.match(text, /A Person/);
   assert.match(text, /' =Gentle handling|'=Gentle handling/);
@@ -215,6 +215,68 @@ test('a puppy activity needs its own litter, and the litter export includes site
 test('a record just after midnight London time keeps the London day', () => {
   const rows = S.exportRows(ctx({ logs: [{ id: 'z', check_type_id: 'cty-soc', litter_id: 'lit-1', outcome: 'ok', happened_at: '2026-06-15T23:30:00.000Z', note: 'Night' }] }), { litter_id: 'lit-1' });
   assert.equal(rows[0].date, '2026-06-16');
+});
+
+test('a photo date comes from the file or its name, and is never guessed', () => {
+  assert.equal(S.dateFromName('pups-2026-03-16.jpg').date, '2026-03-16');
+  assert.equal(S.dateFromName('IMG_20260316_120000.jpg').date, '2026-03-16');
+  assert.equal(S.dateFromName('16-03-2026-play.jpg').date, '2026-03-16');
+  assert.equal(S.dateFromName('03-16-2026-play.jpg').date, '2026-03-16');
+  assert.equal(S.dateFromName('01-02-2026-play.jpg').ambiguous, true);
+  assert.equal(S.dateFromName('01-02-2026-play.jpg').date, '');
+  assert.equal(S.dateFromName('no-date.jpg').date, '');
+  var exif = [0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x1B, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00];
+  '2026:03:16 10:00:00'.split('').forEach((c) => exif.push(c.charCodeAt(0)));
+  assert.equal(S.dateFromExif(exif), '2026-03-16');
+  assert.equal(S.dateFromExif([0xFF, 0xD8, 0xFF, 0xD9]), '');
+  const draft = S.judgeDraft({ name: 'no-date.jpg', note: '', date: '' }, ctx());
+  assert.equal(draft.state, 'bad');
+  assert.match(draft.why, /date/i);
+  assert.equal(draft.fields, undefined);
+});
+
+test('a sheet can attach a photo or video link, and a second run skips it', () => {
+  const header = 'date,litter,activity,goal,note,reaction,photo_url,video_url,filename\r\n';
+  const row = '2026-04-01,Litter of Dam A,Handling,SG1,Brush,cautious,https://drive.google.com/file/d/abc123/view,https://share.puppyclassroom.com/v/clip1,brush.jpg\r\n';
+  const bad = S.previewImport(header + '2026-04-01,Litter of Dam A,Handling,SG1,Brush,,http://example.com/a.jpg,,\r\n', ctx());
+  assert.match(bad.bad[0].why, /https/);
+  const first = S.previewImport(header + row, ctx());
+  assert.equal(first.ready.length, 1);
+  assert.equal(first.ready[0].media.length, 2);
+  assert.equal(S.driveId(first.ready[0].media[0].url), 'abc123');
+  const saved = Object.assign({ id: 'row-1' }, first.ready[0].fields);
+  const files = [{ id: 'file-9', url: 'https://drive.google.com/file/d/abc123/view', name: 'brush.jpg' }, { id: 'file-8', url: 'https://share.puppyclassroom.com/v/clip1', name: 'video' }];
+  const links = [
+    { from_id: 'row-1', to_id: 'file-9', role: 'evidence' },
+    { from_id: 'row-1', to_id: 'file-8', role: 'evidence' }
+  ];
+  const again = S.previewImport(header + row, ctx({ logs: [saved], files: files, links: links }));
+  assert.equal(again.ready.length, 0);
+  assert.equal(again.skip.length, 1);
+  const extra = S.previewImport(header + row.replace('clip1', 'clip2'), ctx({ logs: [saved], files: files, links: links }));
+  assert.equal(extra.ready.length, 1);
+  assert.equal(extra.ready[0].linkOnly, true);
+});
+
+test('Drive folders suggest one dog, and a photo with no description is not ready', () => {
+  const dogs = DOGS.concat([{ id: 'dog-m', name: 'Marble', litter_id: '' }]);
+  assert.equal(S.suggestFromFolder('Marble_Social', dogs).id, 'dog-m');
+  assert.equal(S.suggestFromFolder('Puppies_Social', dogs).id, '');
+  assert.equal(S.suggestFromFolder('Twins_Social', [{ id: 'a', name: 'Twins' }, { id: 'b', name: 'Twins' }]).id, '');
+  const drafts = S.draftsFromDrive([
+    { id: 'p1', name: 'no-date.jpg', mime: 'image/jpeg', folder: 'Puppies_Social' },
+    { id: 'p2', name: 'IMG_20260316.jpg', mime: 'image/jpeg', folder: 'Marble_Social', capture: '' }
+  ], ctx({ dogs: dogs }));
+  assert.equal(drafts[0].date, '');
+  assert.equal(drafts[0].subject_id, '');
+  assert.equal(drafts[0].note, '');
+  assert.equal(drafts[1].date, '2026-03-16');
+  assert.equal(drafts[1].subject_id, 'dog-m');
+  const judged = S.judgeDraft(drafts[1], ctx({ dogs: dogs }));
+  assert.equal(judged.state, 'bad');
+  assert.match(judged.why, /what this shows/i);
+  assert.match(S.limitWords(1500000), /1\.3 MB/);
+  assert.match(S.sizeProblem(2000000, 0), /1\.3 MB/);
 });
 
 test('logging an activity builds one new row and leaves the tick fields alone', () => {
