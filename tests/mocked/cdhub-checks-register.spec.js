@@ -75,6 +75,14 @@ test.describe('Checks register: the rules', () => {
     expect(R.cell(byId(lines, 'cl-6'), 'correction')).toBe('Corrects the record of 5 Feb 2026 08:00 (was not done)');
   });
 
+  test('a correction with no new outcome does not invent "not recorded"', () => {
+    const extra = logs.concat(parse([H, 'cl-8,ten-test,ct-feed,,sub-test-dog-1,,,,2026-02-06T09:00:00Z,,2026-02-06T09:00:00Z,Sample Staff A,cl-1,,typed,,,,'].join('\n') + '\n'));
+    const lines = R.build(extra, { month: '2026-02', types, subject });
+    const text = R.cell(byId(lines, 'cl-1'), 'correction', true, true);
+    expect(text).toBe('Corrected on 6 Feb 2026 09:00 by Sample Staff A');
+    expect(text).not.toContain('not recorded');
+  });
+
   test('a time the default filled in prints "time not recorded"; a whole-site check names the site', () => {
     const l = byId(R.build(logs, { month: '2026-02', types, subject }), 'cl-4');
     expect(R.cell(l, 'time')).toBe(R.NO_TIME);
@@ -104,6 +112,9 @@ test.describe('Checks register: the rules', () => {
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain("'-x");
     expect(csv).not.toMatch(/,[=+\-@][^,]/);
+    const blankKennel = R.toCsv({ kennel: '', month: '2026-02', which: 'All checks', printed: '21 Nov 2026 10:00' }, R.build(logs, { month: '2026-02', types, subject }));
+    expect(blankKennel.replace(/^﻿/, '').split('\r\n')[0]).toBe('Checks register,');
+    expect(blankKennel.split('\r\n')[0]).not.toContain('not recorded');
   });
 
   test('a session row names every saved dog and marks the exception', () => {

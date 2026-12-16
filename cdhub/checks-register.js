@@ -125,7 +125,10 @@
       else if (notes.length) action = notes.join(' | ');
       var corr = [];
       if (str(r.corrects_id)) { var o = byId[str(r.corrects_id)]; corr.push('Corrects the record of ' + (o ? stamp(o) : 'an earlier date') + (o && str(o.outcome) ? ' (was ' + (RESULT[str(o.outcome)] || str(o.outcome)) + ')' : '')); }
-      (fixedBy[id] || []).forEach(function (c) { corr.push('Corrected on ' + stamp(c) + (who(c.taken_by) ? ' by ' + who(c.taken_by) : '') + ' (now ' + (RESULT[str(c.outcome)] || str(c.outcome) || NR) + ')'); });
+      (fixedBy[id] || []).forEach(function (c) {
+        var now = RESULT[str(c.outcome)] || str(c.outcome);
+        corr.push('Corrected on ' + stamp(c) + (who(c.taken_by) ? ' by ' + who(c.taken_by) : '') + (now ? ' (now ' + now + ')' : ''));
+      });
       var part = partOf(r), timeGiven = exact(r);
       var how = HOW[str(r.how_recorded)] || str(r.how_recorded), entered = london(r.taken_at).date;
       if (ENTERED_LATER[str(r.how_recorded)] && entered && entered !== w.date) how += ' on ' + ymd(entered);
@@ -206,7 +209,7 @@
   /** CSV (UTF-8 with a BOM): header lines, a blank line, then the table. Dates YYYY-MM-DD. */
   function toCsv(head, lines, missed) {
     var out = [
-      ['Checks register', str(head.kennel) || NR],
+      ['Checks register', str(head.kennel)],
       ['Month', monthWords(head.month)],
       ['Checks', str(head.which) || 'All checks'],
       ['Printed', str(head.printed)],

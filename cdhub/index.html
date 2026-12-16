@@ -9086,10 +9086,12 @@ function pageYearly(){
  if(!sop && YP.sub && String(YP.sub).indexOf('sop-')===0){ try{ sop=decodeURIComponent(String(YP.sub).slice(4)); }catch(e){ sop=String(YP.sub).slice(4); } YP.sop=sop; }
  if(sop && window.BLDSopRecords){
   var ids=BLDSopRecords.yearlyIds(sop, BLDYearlyPrint.catalogue(ctx)), today=todayISO();
-  var built=ids.length?BLDYearlyPrint.build({period:'month',year:Number(today.slice(0,4)),month:Number(today.slice(5,7))-1,ids:ids,today:today}, ctx):{html:'<p>No records are linked to this SOP yet.</p>'};
+  var built=ids.length?BLDYearlyPrint.build({period:'month',year:Number(today.slice(0,4)),month:Number(today.slice(5,7))-1,ids:ids,today:today}, ctx):{html:'<p>No records are linked to this SOP yet.</p>',gaps:[]};
   html+='<section class="card" id="ypPreview"><h3>'+esc(sop)+' records</h3>'
    +'<p class="mut">This is the print view for this month. Nothing is sent until you press Print / PDF.</p>'
    +'<p><button type="button" class="btn" id="ypSopPrint">Print / PDF</button> <span class="mut" id="ypSopMsg" role="status"></span></p>'
+   /* undated records stay on screen (same list as the yearly print) and are not copied into the print */
+   +BLDYearlyPrint.gapsHtml(built.gaps||[])
    /* a wide records table scrolls in its own box, not the page */
    +'<div id="ypSopPages" style="overflow-x:auto">'+built.html+'</div></section>';
  }

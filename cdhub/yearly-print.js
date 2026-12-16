@@ -1219,8 +1219,8 @@
     + '#ypReport .yp-list{width:100%;border-collapse:collapse;table-layout:auto}#ypReport .yp-list.yp-hug{width:auto}'
     + '#ypReport .yp-t th,#ypReport .yp-t td,#ypReport .yp-list th,#ypReport .yp-list td{border:0.5px solid var(--line);padding:0 1px;text-align:center;font-size:var(--fs,7px);line-height:1.2;white-space:nowrap;overflow:hidden}'
     /* list spacing = the registers (checks and medicines): 1px #595959 rules, 3px 5px cells, shaded heading row */
-    + '#ypReport .yp-list td,#ypReport .yp-list th{text-align:left;white-space:nowrap;font-size:8px;line-height:1.25;padding:3px 5px;vertical-align:top;border:1px solid #595959;width:1%;overflow:visible}'
-    + '#ypReport .yp-list th{background:#ECEAE6}#ypReport .yp-list .yp-grow{width:auto;white-space:normal}'
+    + '#ypReport .yp-list td,#ypReport .yp-list th{text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:8px;line-height:1.25;padding:3px 5px;vertical-align:top;border:1px solid #595959;width:1%;overflow:hidden}'
+    + '#ypReport .yp-list th{background:#ECEAE6}#ypReport .yp-list .yp-grow{width:auto}'
     + '#ypReport .yp-t tbody th,#ypReport .yp-t thead th:first-child{text-align:left;font-size:var(--nfs,8px);white-space:nowrap;overflow:hidden;text-overflow:clip;line-height:1.15;vertical-align:top}'
     + '#ypReport .yp-log{margin:2px 0 0;padding:0;list-style:none;font-size:7px;line-height:1.2}'
     + '#ypReport .yp-log li{display:inline;margin-right:6px;white-space:normal}'
