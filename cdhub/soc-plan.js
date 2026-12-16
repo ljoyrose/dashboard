@@ -520,7 +520,11 @@
   function namedFileOn(log, name, ctx) {
     if (!log || !str(name)) return false;
     var id = '';
-    (ctx.files || []).forEach(function (f) { if (str(f.name).toLowerCase() === str(name).toLowerCase()) id = f.id; });
+    var want = str(name).toLowerCase(), jpg = want.replace(/\.\w+$/, '') + '.jpg';
+    (ctx.files || []).forEach(function (f) {
+      var n = str(f.name).toLowerCase();
+      if (n === want || n === jpg) id = f.id;
+    });
     if (!id) return false;
     return (ctx.links || []).some(function (l) { return l.from_id === log.id && l.to_id === id && str(l.role) === 'evidence' && !ymd(l.to_date); });
   }
@@ -554,15 +558,9 @@
     var hasE = goals.some(function (g) { return g[0] === 'E'; });
     var hasS = goals.some(function (g) { return g[0] === 'S'; });
     if (hasE && hasS) return { state: 'bad', why: 'Use puppy goals or adult goals, not both.' };
-    var litterId = d.litter_id || '', kind;
-    if (hasE) {
-      if (dog && dog.litter_id) return { state: 'bad', why: 'A puppy uses the SG goals.' };
-      kind = 'adult';
-      litterId = '';
-    } else if (hasS || litterId || (dog && dog.litter_id)) {
-      kind = 'puppy';
-      if (!litterId && dog) litterId = dog.litter_id || '';
-    } else kind = d.subject_id ? 'adult' : 'puppy';
+    var litterId = d.litter_id || ((dog && dog.litter_id) || '');
+    var kind = litterId ? 'puppy' : (hasS ? '' : (d.subject_id ? 'adult' : 'puppy'));
+    if (!kind) return { state: 'bad', why: 'Choose the litter for puppy goals.' };
     var built = activityFields({
       types: ctx.types, dogs: ctx.dogs, kind: kind, activity: activity, goals: goals, note: note,
       reaction: d.reaction, date: date, today: ctx.today, litter_id: litterId, subject_id: d.subject_id, how: 'import'
@@ -572,7 +570,7 @@
     standing(ctx.logs).forEach(function (l) { if (!dup && sameActivity(l, built.fields)) dup = l; });
     var media = [];
     if (d.photoUrl) media.push({ kind: 'link', url: d.photoUrl, name: d.name || 'photo' });
-    if (d.videoUrl) media.push({ kind: videoIsClip(d.videoUrl) ? 'clip' : 'link', url: d.videoUrl, name: d.name || 'video' });
+    if (d.videoUrl) media.push({ kind: videoIsClip(d.videoUrl) ? 'clip' : 'link', url: d.videoUrl, name: d.name || 'video', mime: d.mime || 'video/mp4' });
     if (d.local) media.push({ kind: 'file', name: d.name || '', local: true });
     var fresh = media.some(function (item) { return item.url && !mediaOn(dup, item.url, ctx); });
     var localNew = !!(d.local && !namedFileOn(dup, d.name, ctx));
@@ -766,7 +764,8 @@
     (ctx.files || []).forEach(function (f) {
       if (!f || !ids[f.id]) return;
       var url = str(f.url) || (f.drive_file_id ? 'https://drive.google.com/file/d/' + f.drive_file_id + '/view' : '');
-      if (videoIsClip(url) || /^video\//.test(str(f.mime))) { if (!video && url) video = url; }
+      var videoFile = videoIsClip(url) || /^video\//.test(str(f.mime)) || /\.(mp4|mov|webm|m4v|avi|mkv)$/i.test(str(f.name));
+      if (videoFile) { if (!video && url) video = url; if (!name && f.name) name = f.name; }
       else if (url && !photo) { photo = url; if (f.name) name = f.name; }
       else if (!name && f.name) name = f.name;
     });
@@ -1122,14 +1121,16 @@
         readDraftCards();
         var byFile = {}, used = {};
         drafts.forEach(function (d) { if (d.name && d.file) byFile[d.name.toLowerCase()] = d; });
-        var batch = [];
+        var batch = [], stillPending = [];
         pending.forEach(function (item) {
           var local = (item.media || []).filter(function (m) { return m.local && m.name; })[0];
           var hit = local && byFile[String(local.name).toLowerCase()];
           if (hit) { item.file = hit.file; used[hit.name.toLowerCase()] = hit; }
           var live = absorb(item);
-          if (live) batch.push({ item: live, pending: item, draft: hit || null });
+          if (live) { batch.push({ item: live, pending: item, draft: hit || null }); stillPending.push(item); }
+          else pendingSkip++;
         });
+        pending = stillPending;
         drafts.forEach(function (d) {
           if (d.name && used[d.name.toLowerCase()]) return;
           var j = judgeDraft(d, ctx);
@@ -1138,7 +1139,12 @@
           j.subject_id = d.subject_id || j.subject_id;
           batch.push({ item: j, draft: d });
         });
-        if (!batch.length) { msg('Nothing is ready. Fill the dates and what each one shows.'); renderDrafts(); showCounts(); return; }
+        if (!batch.length) {
+          msg(pendingSkip ? 'Already on file. Nothing new was written.' : 'Nothing is ready. Fill the dates and what each one shows.');
+          if (!drafts.length && !pending.length && actions.redraw) actions.redraw();
+          else { renderDrafts(); showCounts(); }
+          return;
+        }
         b.disabled = true;
         var i = 0, saved = 0;
         function next() {
@@ -1274,23 +1280,40 @@
         function step() {
           if (k >= media.length) return Promise.resolve({ ok: true });
           var m = media[k++], day = item.date || (item.fields && logDay({ happened_at: item.fields.happened_at })) || ctx.today;
+          var log = { id: logId };
+          if (m.url && mediaOn(log, m.url, ctx)) return step();
+          if (m.local && namedFileOn(log, m.name, ctx)) return step();
+          function found(match) {
+            var id = '';
+            (ctx.files || []).some(function (f) { if (match(f)) { id = f.id; return true; } });
+            return id;
+          }
           function linked(r) {
             if (!r || !r.ok) return Promise.resolve(r || { ok: false });
             var id = r.result && r.result.id;
             if (!id || !actions.linkFile) return step();
             return actions.linkFile(logId, id, day).then(function (lr) { return lr && lr.ok === false ? lr : step(); });
           }
-          if (m.local && item.file) return shrink(item.file).then(function (pic) {
+          if (m.local && item.file) {
+            var named = found(function (f) {
+              var n = str(f.name).toLowerCase(), want = str(m.name).toLowerCase();
+              return n === want || n === want.replace(/\.\w+$/, '') + '.jpg';
+            });
+            if (named && actions.linkFile) return actions.linkFile(logId, named, day).then(function (lr) { return lr && lr.ok === false ? lr : step(); });
+            return shrink(item.file).then(function (pic) {
             return actions.saveFile({ kind: 'photo', mime: 'image/jpeg', data_base64: pic.b64, name: pic.name, taken_on: day, source: 'Socialisation import' });
           }).then(linked);
+          }
           if (m.url && actions.saveFile) {
+            var have = found(function (f) { return f.url === m.url || (driveId(f.url) && driveId(f.url) === driveId(m.url)); });
+            if (have && actions.linkFile) return actions.linkFile(logId, have, day).then(function (lr) { return lr && lr.ok === false ? lr : step(); });
             var subject = item.subject_id || (item.fields && item.fields.subject_id) || '';
             if (!subject && item.logId) (ctx.logs || []).some(function (l) { if (l.id === item.logId) { subject = l.subject_id || ''; return true; } });
             var clip = m.kind === 'clip' && subject && actions.saveVideo
               ? actions.saveVideo({ subject_id: subject, video_url: m.url, title: String(m.name || 'Video').slice(0, 80) }).then(function () { return null; }, function () { return null; })
               : Promise.resolve(null);
             return clip.then(function () {
-              return actions.saveFile({ kind: 'link', url: m.url, name: String(m.name || 'link').slice(0, 180), taken_on: day, source: 'Socialisation import' });
+              return actions.saveFile({ kind: 'link', url: m.url, mime: m.mime || '', name: String(m.name || 'link').slice(0, 180), taken_on: day, source: 'Socialisation import' });
             }).then(linked);
           }
           return step();

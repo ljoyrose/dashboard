@@ -282,6 +282,19 @@ test('a puppy photo stays socialisation, and an adult photo can use an enrichmen
   assert.equal(adult.state, 'ready');
   assert.equal(adult.fields.check_type_id, 'cty-enr');
   assert.equal(adult.fields.litter_id, undefined);
+  const yard = S.judgeDraft({ date: '2026-04-12', litter_id: 'lit-1', note: 'Yard time', goals: ['EG2'] }, ctx());
+  assert.equal(yard.state, 'ready');
+  assert.equal(yard.fields.check_type_id, 'cty-soc');
+  assert.equal(yard.fields.litter_id, 'lit-1');
+  const video = S.exportCsv(ctx({
+    logs: [{ id: 'row-v', check_type_id: 'cty-soc', litter_id: 'lit-1', outcome: 'ok', happened_at: '2026-04-12T12:00:00.000Z', item: '[activity] Yard', note: 'EG2 | Yard time' }],
+    files: [{ id: 'file-v', url: 'https://drive.google.com/file/d/vid1/view', name: 'play.mp4' }],
+    links: [{ from_id: 'row-v', to_id: 'file-v', role: 'evidence' }]
+  }), { litter_id: 'lit-1' });
+  const line = video.split('\r\n').filter((l) => l.indexOf('vid1') >= 0)[0].split(',');
+  assert.equal(line[9], '');
+  assert.equal(line[10], 'https://drive.google.com/file/d/vid1/view');
+  assert.equal(line[11], 'play.mp4');
 });
 
 test('Drive folders suggest one dog, and a photo with no description is not ready', () => {

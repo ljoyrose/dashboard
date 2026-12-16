@@ -2540,14 +2540,16 @@ function socView(){
  var cap=0; try{ cap=fileRules().maxBytes||0; }catch(e){ cap=0; }
  return {today:todayISO(),litters:currentLitters(),dogs:dogs,pups:dogs.filter(function(d){ return d.litter_id; }),logs:T['BLD-check_log.csv']||[],types:T['BLD-check_type.csv']||[],rules:T['BLD-breeding_rule.csv']||[],files:T['BLD-files.csv']||[],links:T['BLD-links.csv']||[],maxBytes:cap,esc:esc,dmy:ukDate};
 }
-async function socDriveQuery(query, fields){
- var out=[], pt='';
+async function socDriveQuery(query, fields, opt){
+ opt=opt||{};
+ var out=[], pt=opt.pageToken||'', limit=opt.limit==null?400:opt.limit;
  do{
   var p=new URLSearchParams({q:query, fields:'nextPageToken,files('+fields+')', pageSize:'100', supportsAllDrives:'true', includeItemsFromAllDrives:'true', corpora:'allDrives'});
   if(pt) p.set('pageToken', pt);
   var r=await gget(DRIVE+'?'+p.toString());
   out=out.concat(r.files||[]); pt=r.nextPageToken||'';
- }while(pt&&out.length<400);
+ }while(pt&&out.length<limit);
+ out.nextPageToken=pt;
  return out;
 }
 async function socDriveSocial(start){
@@ -2563,19 +2565,25 @@ async function socDriveSocial(start){
   if(m) id=id||m[1];
   if(id) known[id]=1;
  });
- var fromFolder=start&&start.folder||0, fromFile=start&&start.file||0;
+ var fromFolder=start&&start.folder||0;
  var files=[], capped=false, next=null;
- for(var i=fromFolder;i<folders.length;i++){
-  var pics=await socDriveQuery("'"+folders[i].id+"' in parents and trashed = false", 'id,name,mimeType,imageMediaMetadata');
-  for(var j=(i===fromFolder?fromFile:0);j<pics.length;j++){
-   var p=pics[j];
-   if(String(p.mimeType||'').indexOf('image/')!==0 && String(p.mimeType||'').indexOf('video/')!==0) continue;
-   if(known[p.id]) continue;
-   if(files.length>=80){ capped=true; next={folder:i, file:j}; break; }
-   var time=p.imageMediaMetadata&&p.imageMediaMetadata.time;
-   files.push({id:p.id, name:p.name, mime:p.mimeType, folder:folders[i].name, capture:time||'', url:'https://drive.google.com/file/d/'+p.id+'/view'});
+ for(var i=fromFolder;i<folders.length && !capped;i++){
+  var token=i===fromFolder&&start?start.pageToken||'':'', skip=i===fromFolder&&start?start.skip||0:0;
+  while(!capped){
+   var pics=await socDriveQuery("'"+folders[i].id+"' in parents and trashed = false", 'id,name,mimeType,imageMediaMetadata', {pageToken:token, limit:100});
+   for(var j=skip;j<pics.length;j++){
+    var p=pics[j];
+    if(String(p.mimeType||'').indexOf('image/')!==0 && String(p.mimeType||'').indexOf('video/')!==0) continue;
+    if(known[p.id]) continue;
+    if(files.length>=80){ capped=true; next={folder:i, pageToken:token, skip:j}; break; }
+    var time=p.imageMediaMetadata&&p.imageMediaMetadata.time;
+    files.push({id:p.id, name:p.name, mime:p.mimeType, folder:folders[i].name, capture:time||'', url:'https://drive.google.com/file/d/'+p.id+'/view'});
+   }
+   skip=0;
+   if(capped) break;
+   if(!pics.nextPageToken) break;
+   token=pics.nextPageToken;
   }
-  if(capped) break;
  }
  return {files:files, capped:capped, next:next};
 }
