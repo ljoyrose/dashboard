@@ -1016,13 +1016,30 @@
     h += '<div data-soc-counts></div><div data-soc-import></div><div data-soc-drafts></div>';
     h += '<button type="button" class="btn" data-soc-act="import" hidden>Save the ready rows</button></section>';
     h += '<section class="card soc-noprint"><h3>Link a photo already saved</h3><p class="mut">Joins a photo already in the hub to a socialisation or enrichment record. The photo itself is not changed.</p>';
-    h += '<label>Record <select data-soc-photo-log aria-label="Record to link"><option value="">Choose a record</option></select></label>';
-    h += '<label>Photo <select data-soc-photo-file aria-label="Photo already saved"><option value="">Choose a photo</option>';
-    (ctx.files || []).forEach(function (f) {
-      var img = /^image\//.test(str(f.mime)) || /\.(jpe?g|png|webp)$/i.test(str(f.name));
-      if (img) h += '<option value="' + e(f.id) + '">' + e(f.name || f.id) + '</option>';
+    var linkLogs = standing(ctx.logs).filter(function (l) {
+      var key = typeKeyOf(ctx.types, l.check_type_id);
+      return key === 'socialisation' || key === 'enrichment';
+    }).slice(-40);
+    var linkPhotos = (ctx.files || []).filter(function (f) {
+      return /^image\//.test(str(f.mime)) || /\.(jpe?g|png|webp)$/i.test(str(f.name));
     });
-    h += '</select></label><button type="button" class="btn" data-soc-act="link">Link photo</button></section></div>';
+    if (!linkLogs.length) h += '<p class="mut">No record to link yet.</p>';
+    else {
+      h += '<label>Record <select data-soc-photo-log aria-label="Record to link"><option value="">Choose a record</option>';
+      linkLogs.forEach(function (l) {
+        var name = activityName(l) || typeKeyOf(ctx.types, l.check_type_id);
+        h += '<option value="' + e(l.id) + '">' + e((logDay(l) || '') + ' ' + name) + '</option>';
+      });
+      h += '</select></label>';
+    }
+    if (!linkPhotos.length) h += '<p class="mut">No photo saved yet.</p>';
+    else {
+      h += '<label>Photo <select data-soc-photo-file aria-label="Photo already saved"><option value="">Choose a photo</option>';
+      linkPhotos.forEach(function (f) { h += '<option value="' + e(f.id) + '">' + e(f.name || f.id) + '</option>'; });
+      h += '</select></label>';
+    }
+    if (linkLogs.length && linkPhotos.length) h += '<button type="button" class="btn" data-soc-act="link">Link photo</button>';
+    h += '</section></div>';
     return h;
   }
 
