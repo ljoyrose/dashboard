@@ -102,13 +102,13 @@ test.describe('Home: house look', () => {
         expect(bad, `${look} ${title}`).toEqual([]);
       }
       await goTab(page, 'map', 'Dashboard');
-      // Hover (the owner, 12 Nov 2026): the pale grey fill and no line, on a button, a tile and a link card.
+      // Hover (the owner, 15 Nov 2026; replaces 12 Nov grey): one 1px line inside, no fill, on a button, a tile and a link card.
       for (const sel of ['#urgentOne a.btn', 'a.hometile >> nth=0', 'a.keytile >> nth=0']) {
         const el = page.locator(sel);
         if (!(await el.count())) continue;
         await el.hover(); await settle(el);
-        const o = await el.evaluate((e) => { const c = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return [c.outlineStyle, c.backgroundColor === hov]; });
-        expect(o, sel + ' hover').toEqual(['none', true]);
+        const o = await el.evaluate((e) => { const c = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return [c.outlineStyle, c.outlineWidth, c.outlineOffset]; });
+        expect(o, sel + ' hover').toEqual(['solid', '1px', '-1px']);
       }
       // Read-only pills: hovering changes nothing.
       for (const sel of ['#needsToday .mtag >> nth=0']) {
@@ -127,8 +127,7 @@ test.describe('Home: house look', () => {
         const box = await el.boundingBox();
         await el.hover(); await settle(el);
         const o = await el.evaluate((e) => { const c = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return { os: c.outlineStyle, grey: c.backgroundColor === hov }; });
-        expect(o.os, 'no line on hover').toBe('none');
-        expect(o.grey, 'the pale grey fill on hover').toBe(true);
+        expect(o.os, 'one line on hover (15 Nov 2026)').toBe('solid');
         expect(await el.boundingBox()).toEqual(box);
       }
     });
@@ -163,13 +162,13 @@ test.describe('Home: house look', () => {
       const coloured = [['a.ment.bad', 'rose money entity'], ['a.ment:not(.bad)', 'copper money entity']];
       const run = async (list) => { for (const [sel, name] of list) {
         const r = await check(sel, true);
-        expect(r.os, name + ': no coloured line on hover').toBe('none');
-        expect(r.bg, name + ': the pale grey fill on hover').toBe(r.hov);
+        expect(r.os, name + ': a line on hover').toBe('solid');
+        expect(r.bg, name + ': no fill on hover').toBe(r.rest);
       } };
       for (const sel of ['#urgentOne a.btn']) {
         const r = await check(sel, false);
-        expect(r.os, sel + ': no line on hover').toBe('none');
-        expect(r.bg, sel + ': the pale grey fill on hover').toBe(r.hov);
+        expect(r.os, sel + ': a line on hover').toBe('solid');
+        expect(r.bg, sel + ': no fill on hover').toBe(r.rest);
       }
       // A hub tile's links (its name and its 3 numbers): the pale grey fill on hover, no ring (the owner, 12 Nov 2026).
       for (const sel of ['.hubtile a.hgo', '.hubtile a.hk']) {
@@ -183,8 +182,7 @@ test.describe('Home: house look', () => {
           const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
           return { os: c.outlineStyle, oc: c.outlineColor, sc, bg: c.backgroundColor, hov };
         });
-        expect(r.os, sel + ': no ring on hover').toBe('none');
-        expect(r.bg, sel + ': the pale grey fill on hover').toBe(r.hov);
+        expect(r.os, sel + ': one line on hover (15 Nov 2026)').toBe('solid');
       }
       await goTab(page, 'money', 'Money'); // the money entity cards moved off Main into More (the owner, 2 Nov)
       await run(coloured);

@@ -787,11 +787,11 @@ test.describe('GA Hub house look', () => {
         const restBg = await el.evaluate((e) => getComputedStyle(e).backgroundColor);
         await el.hover();
         const hv = await el.evaluate((e) => { const s = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return { os: s.outlineStyle, bw: s.borderTopWidth, bc: s.borderTopColor, coloured: e.matches('.yes, .no'), bg: s.backgroundColor, hov }; });
-        // the owner (12 Nov 2026): every control hovers with the pale grey fill and no line (a selected one keeps its quiet grey line).
+        // The owner (15 Nov 2026; replaces 12 Nov grey): every control hovers with one 1px line inside and no fill.
         expect(hv.bw).toBe('1px');
-        if (!st.pressed) expect(hv.os, `${tab}: no line on hover`).toBe('none');
+        expect(hv.os, `${tab}: one line on hover`).toBe('solid');
         if (hv.coloured) expect(hv.bc, 'keeps its resting colour line').toBe(st.c);
-        expect(hv.bg, `${tab}: the pale grey fill on hover`).toBe(hv.hov);
+        expect(hv.bg, `${tab}: no fill on hover`).toBe(restBg);
         const after = await el.boundingBox();
         expect(after).toEqual(before);
       }
@@ -833,7 +833,7 @@ test.describe('GA Hub house look', () => {
         const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
         return { os: s.outlineStyle, own: oc, bc: s.borderTopColor, bg: s.backgroundColor, hov }; });
       const check = (l, what) => {
-        expect(l.os, what + ': no coloured line on hover').toBe('none');
+        expect(l.os, what + ': its meaning-colour line on hover (15 Nov 2026)').toBe('solid');
         expect(l.bc, what + ': keeps its resting line in its own colour').toBe(l.own);
         expect(l.bc, what + ': resting line is not ink').not.toBe(ink);
         expect(l.bg, what + ': the pale grey fill on hover (12 Nov 2026)').toBe(l.hov);
