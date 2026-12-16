@@ -125,7 +125,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .filt select,.fpanel select,.sortsel{padding:0 10px}
 .btn[disabled],#main button[disabled]{cursor:not-allowed;opacity:.6}
 @media (hover:hover){.filt select:hover, .fpanel select:hover, .frow select:hover, #main select:hover {outline:1px solid var(--hov-line);outline-offset:-1px;}
-:root.sel-calm :is(.filt select, .fpanel select, .frow select):hover {background:var(--hov);}
+:root.sel-calm :is(.filt select, .fpanel select, .frow select, #main select):hover {background:var(--hov);}
 .btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main button:not(.tile):not(.ttl):not(.dj-n):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add):hover, .sortsel:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
 :root.sel-calm :is(.btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main button:not(.tile):not(.ttl):not(.dj-n):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add):hover, .sortsel:hover){background:var(--hov)}
 .mrow.go:hover {background:var(--hov);}}
@@ -411,7 +411,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .gthumb img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center;display:block}.gthumb img.off{visibility:hidden}
 /* an item's gallery: the whole photo, letterboxed and centred */
 details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:contain;object-position:center}
-.gthumb:focus-visible{outline:2px solid var(--sel-bd)}
+.gthumb:focus-visible{outline:2px solid var(--ink)}
 /* Add photo fills the same 48px square slot, so every row lines up */
 .gthumb-add{box-sizing:border-box;flex:0 0 48px;width:48px;height:48px;min-height:48px;padding:0 2px;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;font-size:var(--fs-small);line-height:1.1}
 .gal-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
