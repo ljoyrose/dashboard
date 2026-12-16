@@ -780,6 +780,19 @@ function optionalCols_(spec) { return (spec.requestIdCol ? [spec.requestIdCol] :
 var CORRECT_COLS_ = ['id', 'tenant_id', 'corrects_id'];
 function appendRead_(spec, req, nowMs) {
   if (spec.fastAppend && req && req.action === 'correct' && !spec.checkAgainst) {
+    // CORRECTION, LAST ROWS FIRST (1.5.84, overseer; live 16 Dec 14:44-14:48Z: re-ticking a site as dogs came back is a
+    // correction of the earlier tick, and each read id, tenant and corrects_id of all 13,700 rows, in_full_cols 4-5.4 s).
+    // A row correcting another is appended after it, so when the row corrected is in the last rows and their taken_at
+    // run in order (burstInOrder_), the last rows answer both checks (found; not already corrected). Otherwise every
+    // row's three columns are read, as before. Same checks, same refusals.
+    var cid = String(req.corrects_id || '').trim();
+    if (cid && spec.dupTimeCol) {
+      var last = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, []);
+      if (last && last.records && burstInOrder_(spec, last.records) && last.records.some(function (r) { return r && r.id === cid; })) {
+        if (SAVE_TIMING_) SAVE_TIMING_.correct_tail = 1;
+        return { target: last, tailOnly: true, fast: true, tailWanted: false, file: spec.file, idsPartial: !!(last.tail && !last.complete) };
+      }
+    }
     return { target: store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, CORRECT_COLS_), tailOnly: false, fast: true, tailWanted: false, file: spec.file, idsPartial: false };
   }
   var fast = !!spec.fastAppend && req && req.action === 'add' && !spec.checkAgainst;
