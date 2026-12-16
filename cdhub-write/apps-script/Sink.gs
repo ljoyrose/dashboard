@@ -718,8 +718,12 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     pool = dupRows_(read);
     fillIds_(read, ids);
   }
+  // each dog by its stay on the record's own day, the rule the page lists use (16 Dec 2026: a dated go-home or leave row
+  // no longer drops a dog from an earlier day's save)
+  var onDay = /^\d{4}-\d{2}-\d{2}/.test(String(v.clean.happened_at || '')) ? todayLondon_(new Date(v.clean.happened_at)) : today, occBy = {};
+  occ.forEach(function (r) { (occBy[r.subject_id] = occBy[r.subject_id] || []).push(r); });
   dogs.clean.dog_ids.split('|').forEach(function (dog) {
-    var at = occupancyLatest_(occ, dog);
+    var at = occupancyStayOn_(occBy[dog] || [], onDay);
     if (at && (String(at.off_site_kind || '') !== '' || permanentlyGone_(at))) { left.off_site++; return; }
     if (!at || !at.area_id) { left.no_room++; return; }
     if (room && at.area_id !== v.clean.area_id) { left.no_room++; return; }

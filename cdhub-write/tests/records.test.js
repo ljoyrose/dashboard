@@ -4,7 +4,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { standardEnv, req, save } = require('./harness');
+const { standardEnv, req, save, DEFAULT_NOW } = require('./harness');
 const fx = require('./fixtures');
 
 const GUEST_HEADER = ['id', 'tenant_id', 'area_id', 'min_c', 'max_c', 'spot_c', 'precision_dp', 'period_start', 'taken_at', 'taken_by', 'read_method', 'camera_value_changed', 'mitigation_note', 'note'];
@@ -385,6 +385,48 @@ test('room tap: a room job about dogs writes one line per ticked dog in that roo
   assert.equal(siteTap(env, { check_type_id: id, outcome: 'ok', dog_ids: 'sub-test-b' }).code, 'INVALID');
   const clean = addType(env, 'cleaned', { target: 'area' });
   assert.equal(siteTap(env, { check_type_id: clean, area_id: 'area-t1', outcome: 'ok', dog_ids: 'sub-test-b' }).code, 'INVALID');
+});
+
+// 15 Dec 2026: the save judges each dog by the room row in force on the record's day, the same rule as the lists (due.js).
+const dayOff = (n) => new Date(DEFAULT_NOW + n * 864e5).toISOString().slice(0, 10);   // the test clock's day, not the real one
+const addOcc = (env, line) => { const f = env.file('BLD-occupancy.csv')[0]; f.content = f.content.replace(/\s*$/, '') + '\r\n' + line + '\r\n'; };
+
+test('a future go-home row does not drop a dog today', () => {
+  const env = siteEnv(); const id = addType(env, 'health_future', { target: 'none', site_scope: 'per_dog', not_in_areas: 'none' });
+  addOcc(env, `occ-b2,${fx.TENANT},sub-test-b,,sold,${dayOff(20)},,,`);
+  const r = siteTap(env, { check_type_id: id, outcome: 'ok', dog_ids: 'sub-test-b' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.saved, 1);
+  assert.equal(r.result.left_out.off_site, 0);
+  assert.deepEqual(recs(env, 'BLD-check_log.csv').map((x) => x.subject_id), ['sub-test-b']);
+});
+
+test('a save dated the day before a dog left keeps that dog, not off site @regression', () => {
+  const env = siteEnv(); const id = addType(env, 'health_left', { target: 'none', site_scope: 'per_dog', not_in_areas: 'none' });
+  addOcc(env, `occ-b3,${fx.TENANT},sub-test-b,,sold,${dayOff(-2)},,Collected,`);   // B left two days ago (no moved_out, as the owner's leave row)
+  const r = siteTap(env, { check_type_id: id, outcome: 'ok', dog_ids: 'sub-test-b', happened_at: dayOff(-3) + 'T09:00:00Z', confirm_unusual: 'yes' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.saved, 1);
+  assert.equal(r.result.left_out.off_site, 0);
+  const today = siteTap(env, { check_type_id: id, outcome: 'ok', dog_ids: 'sub-test-b', item: 'today' });   // and today it is off site
+  assert.equal(today.ok, false);
+});
+
+test('the round and the save agree on who is on site for the same day', () => {
+  const due = require('../records/due.js');
+  const env = siteEnv(); const id = addType(env, 'health_agree', { target: 'none', site_scope: 'per_dog', not_in_areas: 'none' });
+  addOcc(env, `occ-b2,${fx.TENANT},sub-test-b,,sold,${dayOff(-3)},,,`);   // B went home three days ago
+  addOcc(env, `occ-a3,${fx.TENANT},sub-test-a,,sold,${dayOff(20)},,,`);   // A goes home in twenty days
+  const occ = recs(env, 'BLD-occupancy.csv');
+  const days = [dayOff(-5), dayOff(0)];
+  days.forEach((day, n) => {
+    const at = day + 'T12:00:00Z';
+    const r = siteTap(env, { check_type_id: id, outcome: 'ok', dog_ids: 'sub-test-a|sub-test-b', happened_at: at, confirm_unusual: 'yes', item: 'run' + n });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const saved = recs(env, 'BLD-check_log.csv').filter((x) => x.happened_at.slice(0, 10) === day).map((x) => x.subject_id).sort();
+    const round = ['sub-test-a', 'sub-test-b'].filter((d) => due.onSite({ id: d }, occ, [], day)).sort();
+    assert.deepEqual(saved, round, 'day ' + day);
+  });
 });
 
 test('site tap: a repeat tap saves nothing new; no one eligible is refused', () => {
