@@ -197,7 +197,7 @@
       return { goals: [], text: '', reaction: s.slice(10).toLowerCase() };
     }
     var m = /^((?:SG[1-8]|EG[1-8])(?: (?:SG[1-8]|EG[1-8]))*)(?: \| (.*))?$/.exec(s);
-    if (!m) return { goals: [], text: raw, reaction: '' };
+    if (!m) return { goals: [], text: s, reaction: reaction };
     return { goals: m[1].split(' '), text: m[2] || '', reaction: reaction };
   }
 
@@ -265,7 +265,38 @@
     (logs || []).forEach(function (l) { if (l.corrects_id) gone[l.corrects_id] = 1; });
     return (logs || []).filter(function (l) { return l && !gone[l.id] && l.outcome !== 'note'; });
   }
-  function logDay(l) { return ymd(l.happened_at) || ymd(l.taken_at); }
+  /* A note added after Done (outcome note) names goals too. Fold those onto the record they point at. */
+  function folded(logs) {
+    var extra = {};
+    (logs || []).forEach(function (l) {
+      if (!l || str(l.outcome) !== 'note' || !l.note_for_id) return;
+      (extra[l.note_for_id] = extra[l.note_for_id] || []).push(l);
+    });
+    return standing(logs).map(function (l) {
+      var more = extra[l.id];
+      if (!more || !more.length) return l;
+      var parsed = parseNote(l.note);
+      more.forEach(function (n) {
+        var p = parseNote(n.note);
+        p.goals.forEach(function (g) { if (parsed.goals.indexOf(g) < 0) parsed.goals.push(g); });
+        if (p.text) parsed.text = [parsed.text, p.text].filter(Boolean).join('. ');
+        if (p.reaction && !parsed.reaction) parsed.reaction = p.reaction;
+      });
+      var note = encodeNote(parsed.goals, parsed.text, parsed.reaction);
+      return note ? Object.assign({}, l, { note: note }) : l;
+    });
+  }
+  function londonDay(v) {
+    var s = str(v);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s) && s.length === 10) return s;
+    var t = Date.parse(s);
+    if (isNaN(t)) return ymd(s);
+    var f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(t));
+    var g = {};
+    f.forEach(function (x) { g[x.type] = x.value; });
+    return g.year && g.month && g.day ? g.year + '-' + g.month + '-' + g.day : ymd(s);
+  }
+  function logDay(l) { return londonDay(l.happened_at) || londonDay(l.taken_at); }
   function litterBorn(litter) { return ymd(litter && (litter.dob || litter.born_on || litter.born)); }
 
   function covers(log, planItem) {
@@ -287,7 +318,7 @@
   function litterLogs(logs, types, litterId, pupIds, born, today) {
     var pups = {};
     (pupIds || []).forEach(function (id) { if (id) pups[id] = 1; });
-    return standing(logs).filter(function (l) {
+    return folded(logs).filter(function (l) {
       var key = typeKeyOf(types, l.check_type_id);
       if (l.litter_id === litterId) return true;
       if (l.subject_id && pups[l.subject_id]) return true;
@@ -306,20 +337,21 @@
     var lines = [];
     weeks.forEach(function (w) {
       w.items.forEach(function (it) {
-        var covered = false, late = false;
+        var onTime = false, after = false;
         mine.forEach(function (row) {
           if (!row.day || !born) return;
           var a = ageOn(born, row.day);
           if (!a || a.days < it.from) return;   // a record from an earlier week does not clear a later line
           var hit = covers(row.log, it);
-          if (!hit && it.goals.indexOf('EG2') >= 0 && exerciseKeys(row.key) && a.days <= it.to) hit = true;
+          if (!hit && it.goals.indexOf('EG2') >= 0 && exerciseKeys(row.key)) hit = true;
           if (!hit) return;
-          covered = true;
-          if (a.days > it.to) late = true;
+          if (a.days > it.to) after = true;
+          else onTime = true;
         });
         var state = 'later';
         if (!age) state = 'no-age';
-        else if (covered) state = late ? 'late' : 'done';
+        else if (onTime) state = 'done';
+        else if (after) state = 'late';
         else if (age.days > it.to) state = 'overdue';
         else if (age.days >= it.from) state = 'due';
         lines.push({ week: w.week, from: it.from, to: it.to, goals: it.goals, activity: it.activity, source: it.source, state: state });
@@ -400,6 +432,7 @@
     var a = parseNote(log.note), b = parseNote(fields.note);
     if (a.goals.join(' ') !== b.goals.join(' ')) return false;
     if (a.reaction !== b.reaction) return false;
+    if (a.text !== b.text) return false;
     return true;
   }
 
@@ -457,7 +490,8 @@
       if (litter) fields.litter_id = litter.id;
       if (pup) fields.subject_id = pup.id;
       if (ctx.today && daysBetween(date, ctx.today) >= 7) fields.confirm_unusual = 'yes';
-      var key = [date, fields.check_type_id, fields.litter_id || '', fields.subject_id || '', fields.item, parseNote(noteText).goals.join(' '), reaction].join('|');
+      var parsedKey = parseNote(noteText);
+      var key = [date, fields.check_type_id, fields.litter_id || '', fields.subject_id || '', fields.item, parsedKey.goals.join(' '), parsedKey.text, reaction].join('|');
       var dup = have.some(function (l) { return sameActivity(l, fields); });
       if (dup || seen[key]) { skip.push({ row: n, why: 'Already on file.' }); return; }
       seen[key] = 1;
@@ -473,11 +507,15 @@
     var nameL = {}, nameD = {};
     (ctx.litters || []).forEach(function (l) { nameL[l.id] = l.name || l.label || ''; });
     (ctx.dogs || ctx.pups || []).forEach(function (d) { nameD[d.id] = d.name || ''; if (d.litter_id && !bornOf[d.litter_id] && d.dob) bornOf[d.litter_id] = ymd(d.dob); });
-    return standing(ctx.logs).filter(function (l) {
+    return folded(ctx.logs).filter(function (l) {
       var key = typeKeyOf(types, l.check_type_id);
       if (key !== 'socialisation' && key !== 'enrichment' && key !== 'toys' && !exerciseKeys(key)) return false;
-      if (filter.litter_id && l.litter_id !== filter.litter_id && !(filter.pupIds && filter.pupIds[l.subject_id])) return false;
       if (filter.subject_id && l.subject_id !== filter.subject_id) return false;
+      if (filter.litter_id) {
+        var born = bornOf[filter.litter_id] || '';
+        var site = (exerciseKeys(key) || key === 'toys') && inWindow(logDay(l), born, ctx.today);
+        if (l.litter_id !== filter.litter_id && !(filter.pupIds && filter.pupIds[l.subject_id]) && !site) return false;
+      }
       return true;
     }).map(function (l) {
       var parsed = parseNote(l.note), day = logDay(l), born = bornOf[l.litter_id] || '';
@@ -509,6 +547,12 @@
     var day = ymd(o.date) || ymd(o.today);
     if (!day) return { error: 'Pick a date. Nothing was saved.' };
     if (o.today && day > o.today) return { error: 'Pick today or an earlier day. Nothing was saved.' };
+    if (o.kind !== 'adult' && !o.litter_id) return { error: 'Choose the litter. Nothing was saved.' };
+    if (o.subject_id && o.dogs) {
+      var dog = null;
+      (o.dogs || []).some(function (d) { if (d.id === o.subject_id) { dog = d; return true; } });
+      if (dog && dog.litter_id && o.litter_id && dog.litter_id !== o.litter_id) return { error: 'That puppy is not in this litter. Nothing was saved.' };
+    }
     var fields = { check_type_id: type.id, item: MARK + activity, outcome: 'ok', happened_at: day === o.today && o.now ? o.now : londonIso(day), note: note, how_recorded: 'typed' };
     if (o.litter_id) fields.litter_id = o.litter_id;
     if (o.subject_id) fields.subject_id = o.subject_id;
@@ -666,16 +710,18 @@
       return '<option value="' + e(id) + '">' + e(label) + '</option>';
     }
     var litterOpts = '<option value="">Choose a litter</option>' + litters.map(function (l) { return opt(l, l.id, l.name || 'Litter'); }).join('');
-    var dogOpts = '<option value="">Whole litter</option>' + dogs.map(function (d) { return opt(d, d.id, d.name || 'Dog'); }).join('');
+    var dogOpts = '<option value="">Whole litter</option>' + dogs.map(function (d) {
+      return '<option value="' + e(d.id) + '" data-litter="' + e(d.litter_id || '') + '">' + e(d.name || 'Dog') + '</option>';
+    }).join('');
     var adultOpts = '<option value="">Choose a dog</option>' + dogs.map(function (d) { return opt(d, d.id, d.name || 'Dog'); }).join('');
     var weeks = planWeeks(ctx.rules, ctx.today);
     var adult = adultPlan(ctx.rules, ctx.today);
-    var h = '<div class="soc-page"><h2>Socialisation and enrichment</h2>';
-    h += '<p class="mut">The daily tick is unchanged. Notes, goals and photos are optional. Nothing already saved is edited.</p>';
-    h += '<section class="card"><h3>This litter</h3><label>Litter <select data-soc-litter aria-label="Litter">' + litterOpts + '</select></label>';
+    var h = '<div class="soc-page"><h2 class="soc-noprint">Socialisation and enrichment</h2>';
+    h += '<p class="mut soc-noprint">The daily tick is unchanged. Notes, goals and photos are optional. Nothing already saved is edited.</p>';
+    h += '<section class="card"><h3 class="soc-noprint">This litter</h3><label class="soc-noprint">Litter <select data-soc-litter aria-label="Litter">' + litterOpts + '</select></label>';
     h += '<div class="soc-row soc-noprint"><button type="button" class="btn" data-soc-act="gap">Show the gap</button> <button type="button" class="btn" data-soc-act="pack">Inspector pack</button> <button type="button" class="btn" data-soc-act="export-litter">Export this litter</button></div>';
     h += '<div data-soc-out></div></section>';
-    h += '<section class="card"><h3>Log an activity</h3><p class="mut">One line for what you did. It does not replace the daily tick.</p>';
+    h += '<section class="card soc-noprint"><h3>Log an activity</h3><p class="mut">One line for what you did. It does not replace the daily tick.</p>';
     h += '<label>Date <input type="date" data-soc-date max="' + e(ctx.today || '') + '" value="' + e(ctx.today || '') + '" aria-label="Activity date"></label>';
     h += '<label>Litter <select data-soc-act-litter aria-label="Activity litter">' + litterOpts + '</select></label>';
     h += '<label>Puppy (optional) <select data-soc-pup aria-label="Puppy">' + dogOpts + '</select></label>';
@@ -684,7 +730,7 @@
     h += '<label>Note (optional) <input data-soc-act-note aria-label="Activity note" autocomplete="off"></label>';
     h += '<label>Reaction (optional) <select data-soc-reaction aria-label="Reaction"><option value="">No reaction</option>' + REACTIONS.map(function (r) { return '<option value="' + r + '">' + r + '</option>'; }).join('') + '</select></label>';
     h += '<button type="button" class="btn" data-soc-act="save-activity">Save activity</button> <p class="mut" data-soc-msg role="status"></p></section>';
-    h += '<section class="card"><h3>Go-home summary</h3><label>Puppy <select data-soc-home-pup aria-label="Go-home puppy">' + adultOpts + '</select></label>';
+    h += '<section class="card soc-noprint"><h3>Go-home summary</h3><label>Puppy <select data-soc-home-pup aria-label="Go-home puppy">' + adultOpts + '</select></label>';
     h += '<button type="button" class="btn" data-soc-act="home">Show summary</button> <button type="button" class="btn" data-soc-act="export-dog">Export this dog</button><div data-soc-home></div></section>';
     h += '<section class="card soc-noprint"><h3>Week-by-week plan</h3><p class="mut">Suggested from the programme and the Welsh guidance. Each line is days|goal|what to do|plan (or welsh). Separate lines with ;; . Edit, then save that week. Saving writes a new setting. It does not fill in any log.</p>';
     weeks.forEach(function (w) {
@@ -693,7 +739,7 @@
       h += '<button type="button" class="btn" data-soc-act="save-week" data-week="' + w.week + '">Save this week</button></details>';
     });
     h += '</section>';
-    h += '<section class="card"><h3>Adult enrichment</h3><p class="mut">Toy rotation, a change of group or companion, and a note. Optional. The exercise tap is unchanged.</p>';
+    h += '<section class="card soc-noprint"><h3>Adult enrichment</h3><p class="mut">Toy rotation, a change of group or companion, and a note. Optional. The exercise tap is unchanged.</p>';
     h += '<label>Dog <select data-soc-adult aria-label="Adult dog">' + adultOpts + '</select></label>';
     h += '<label>Date <input type="date" data-soc-adult-date max="' + e(ctx.today || '') + '" value="' + e(ctx.today || '') + '" aria-label="Enrichment date"></label>';
     h += '<div class="soc-chips" role="group" aria-label="Enrichment goals" data-soc-adult-goals>' + chipButtons(e, 'adult') + '</div>';
@@ -749,6 +795,19 @@
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     }
     fillPhotoLogs(root.querySelector('[data-soc-photo-log]'), ctx, '');
+    function filterPups() {
+      var id = (root.querySelector('[data-soc-act-litter]') || {}).value || '';
+      var sel = root.querySelector('[data-soc-pup]');
+      if (!sel) return;
+      Array.prototype.forEach.call(sel.options, function (o) {
+        if (!o.value) { o.hidden = false; return; }
+        var lit = o.getAttribute('data-litter') || '';
+        o.hidden = !!(id && lit && lit !== id);
+      });
+      if (sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].hidden) sel.value = '';
+    }
+    var litPick = root.querySelector('[data-soc-act-litter]');
+    if (litPick) litPick.addEventListener('change', filterPups);
     root.addEventListener('click', function (ev) {
       var goal = ev.target.closest && ev.target.closest('[data-soc-goal]');
       if (goal && root.contains(goal)) {
@@ -809,7 +868,8 @@
         var activity = adultMode ? (toys ? 'Toy rotation' : group ? 'Companion change' : 'Enrichment') : oneLine((root.querySelector('[data-soc-activity]') || {}).value);
         var bits = [toys, group, note].filter(Boolean).join('. ');
         var built = activityFields({
-          types: ctx.types, kind: adultMode || goals.some(function (g) { return g[0] === 'E'; }) ? 'adult' : 'puppy',
+          types: ctx.types, dogs: ctx.dogs || ctx.pups || [],
+          kind: adultMode || goals.some(function (g) { return g[0] === 'E'; }) ? 'adult' : 'puppy',
           activity: activity, goals: goals, note: adultMode ? bits : note,
           reaction: adultMode ? '' : (root.querySelector('[data-soc-reaction]') || {}).value,
           date: (root.querySelector(adultMode ? '[data-soc-adult-date]' : '[data-soc-date]') || {}).value,

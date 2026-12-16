@@ -170,6 +170,53 @@ test('the inspector pack quotes the programme and does not invent a note or a ph
   assert.match(S.goHomeHtml(home), /No record/);
 });
 
+test('a reaction with no goal chips is kept, and a different note is a new row', () => {
+  assert.deepEqual(S.parseNote('Brush | reaction: cautious'), { goals: [], text: 'Brush', reaction: 'cautious' });
+  const csv = 'date,litter,activity,goal,note,reaction\r\n' +
+    '2026-04-01,Litter of Dam A,Handling,,Morning brush,cautious\r\n' +
+    '2026-04-01,Litter of Dam A,Handling,,Afternoon brush,cautious\r\n';
+  const first = S.previewImport(csv, ctx());
+  assert.equal(first.ready.length, 2);
+  assert.equal(first.ready[0].fields.note, 'Morning brush | reaction: cautious');
+  const saved = Object.assign({ id: 'n1' }, first.ready[0].fields);
+  const again = S.previewImport(csv, ctx({ logs: [saved] }));
+  assert.equal(again.skip.length, 1);
+  assert.equal(again.ready.length, 1);
+  assert.match(again.ready[0].fields.note, /Afternoon brush/);
+});
+
+test('a goal named on a later note counts, and a line done in its week stays done', () => {
+  const logs = [
+    { id: 'd1', check_type_id: 'cty-soc', litter_id: 'lit-1', outcome: 'ok', happened_at: '2026-03-16T12:00:00.000Z', note: 'Done on the day' },
+    { id: 'n1', check_type_id: 'cty-soc', litter_id: 'lit-1', outcome: 'note', note_for_id: 'd1', happened_at: '2026-03-16T18:00:00.000Z', note: 'SG3 | Hoover' },
+    { id: 'd2', check_type_id: 'cty-soc', litter_id: 'lit-1', outcome: 'ok', happened_at: '2026-03-29T12:00:00.000Z', note: 'SG3 | Crate' }
+  ];
+  const gap = S.gapFor(LITTERS[0], DOGS, logs, TYPES, [], TODAY);
+  assert.equal(gap.lines.filter((l) => l.from === 14 && l.goals.indexOf('SG3') >= 0)[0].state, 'done');
+  const week4 = gap.lines.filter((l) => l.from === 28 && l.goals.indexOf('SG3') >= 0)[0];
+  assert.equal(week4.state, 'done');
+  const ex = [{ id: 'e2', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-04-20T09:00:00.000Z' }];
+  assert.equal(S.gapFor(LITTERS[0], DOGS, ex, TYPES, [], TODAY).lines.filter((l) => l.goals.indexOf('EG2') >= 0)[0].state, 'late');
+});
+
+test('a puppy activity needs its own litter, and the litter export includes site exercise', () => {
+  assert.match(S.activityFields({ types: TYPES, kind: 'puppy', activity: 'Crate', date: TODAY, today: TODAY }).error, /litter/);
+  const mismatch = S.activityFields({
+    types: TYPES, kind: 'puppy', activity: 'Crate', date: TODAY, today: TODAY,
+    litter_id: 'lit-1', subject_id: 'pup-x', dogs: [{ id: 'pup-x', name: 'Other', litter_id: 'lit-9' }]
+  });
+  assert.match(mismatch.error, /not in this litter/);
+  const text = S.exportCsv(ctx({ logs: [{ id: 'e1', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-04-14T09:00:00.000Z', note: '', how_recorded: 'site_tap' }] }), { litter_id: 'lit-1' });
+  assert.match(text, /exercise_all/);
+  const early = { id: 'e0', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-02-01T09:00:00.000Z', how_recorded: 'site_tap' };
+  assert.doesNotMatch(S.exportCsv(ctx({ logs: [early] }), { litter_id: 'lit-1' }), /exercise_all/);
+});
+
+test('a record just after midnight London time keeps the London day', () => {
+  const rows = S.exportRows(ctx({ logs: [{ id: 'z', check_type_id: 'cty-soc', litter_id: 'lit-1', outcome: 'ok', happened_at: '2026-06-15T23:30:00.000Z', note: 'Night' }] }), { litter_id: 'lit-1' });
+  assert.equal(rows[0].date, '2026-06-16');
+});
+
 test('logging an activity builds one new row and leaves the tick fields alone', () => {
   const built = S.activityFields({ types: TYPES, kind: 'puppy', activity: 'Crate time', goals: ['SG3'], note: 'Ten minutes', date: TODAY, today: TODAY, now: '2026-04-20T15:00:00.000Z', litter_id: 'lit-1' });
   assert.equal(built.fields.item, '[activity] Crate time');
