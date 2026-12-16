@@ -35,8 +35,8 @@
       .sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i; });
     var cur = rows.pop(), prev = rows.pop();
     if (!cur || !prev || !cur.r.area_id || cur.r.moved_out || prev.r.moved_out || prev.r.area_id !== cur.r.area_id) return '';
-    return '<p class="dj-who mut" data-dj-twice>Room recorded twice (from ' + safe(day(prev.k, today)) + ' and ' + safe(day(cur.k, today))
-      + '); the earlier stay was never closed.</p>';
+    var on = function (x) { return x.k ? day(x.k, today) : 'a row with no date'; };   // an undated stay still reads as a phrase
+    return '<p class="dj-who mut" data-dj-twice>Room recorded twice (from ' + safe(on(prev)) + ' and ' + safe(on(cur)) + '); the earlier stay was never closed.</p>';
   }
   function lower(s) { s = String(s || ''); return s.charAt(0).toLowerCase() + s.slice(1); }
 
@@ -178,7 +178,7 @@
     var sw = '<div class="dj-sw"><span class="dj-swl mut" id="djl-' + e(dog) + '">Show jobs</span><span class="dj-seg" role="group" aria-labelledby="djl-' + e(dog) + '">'
       + '<button type="button" data-dj-view="grouped" aria-pressed="' + (view === 'grouped') + '">Grouped</button>'
       + '<button type="button" data-dj-view="one" aria-pressed="' + (view === 'one') + '">One by one</button></span></div>';
-    if (!m.daily.length && !m.repeat.length) return '';
+    if (!m.daily.length && !m.repeat.length) return twice(dog, today);   // no jobs: the owner's notice still shows
     var cal = st.cal || '';
     function calIn(keys) { return cal && keys.indexOf(open) >= 0 ? cal : ''; }
     var out = '';

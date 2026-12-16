@@ -117,3 +117,10 @@ test('dog card: one open stay, or a move to another room, shows no room-recorded
   await expect(c.locator('[data-k="daily"] [data-dj-who]')).toBeVisible();
   await expect(c.locator('[data-k="daily"] [data-dj-twice]')).toHaveCount(0);
 });
+
+test('dog card: a room recorded twice with an undated first stay still reads as a sentence', async ({ page, guard }) => {
+  const c = await openCard(page, HUBS, guard, 'sub-g1', { noRoom: true });
+  await page.evaluate(() => {   // only these two rows, the first with no date
+    T['BLD-occupancy.csv'] = [{ id: 'oc4', subject_id: 'sub-g1', area_id: 'area-dj1', moved_in: '', moved_out: '' }, { id: 'oc5', subject_id: 'sub-g1', area_id: 'area-dj1', moved_in: '2026-12-01', moved_out: '' }]; go('dogs/sub-g1'); });
+  await expect(c.locator('[data-k="daily"] [data-dj-twice]')).toContainText('from a row with no date and');
+});
