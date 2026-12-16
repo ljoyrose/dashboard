@@ -401,6 +401,17 @@ test('a future go-home row does not drop a dog today', () => {
   assert.deepEqual(recs(env, 'BLD-check_log.csv').map((x) => x.subject_id), ['sub-test-b']);
 });
 
+test('a save dated the day before a dog left keeps that dog, not off site @regression', () => {
+  const env = siteEnv(); const id = addType(env, 'health_left', { target: 'none', site_scope: 'per_dog', not_in_areas: 'none' });
+  addOcc(env, `occ-b3,${fx.TENANT},sub-test-b,,sold,${dayOff(-2)},,Collected,`);   // B left two days ago (no moved_out, as the owner's leave row)
+  const r = siteTap(env, { check_type_id: id, outcome: 'ok', dog_ids: 'sub-test-b', happened_at: dayOff(-3) + 'T09:00:00Z', confirm_unusual: 'yes' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.saved, 1);
+  assert.equal(r.result.left_out.off_site, 0);
+  const today = siteTap(env, { check_type_id: id, outcome: 'ok', dog_ids: 'sub-test-b', item: 'today' });   // and today it is off site
+  assert.equal(today.ok, false);
+});
+
 test('the round and the save agree on who is on site for the same day', () => {
   const due = require('../records/due.js');
   const env = siteEnv(); const id = addType(env, 'health_agree', { target: 'none', site_scope: 'per_dog', not_in_areas: 'none' });

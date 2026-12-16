@@ -1,0 +1,1 @@
+| 16 Dec 2026 | The save script judged each dog by its newest room row whatever the date, so a tick dated before a dog left was left out as off site | "a save dated the day before a dog left keeps that dog, not off site" (cdhub-write/tests/records.test.js) |
