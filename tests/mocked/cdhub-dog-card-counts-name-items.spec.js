@@ -98,3 +98,22 @@ test('dog card: a dog on site with no room says so beside the not-yet count, and
   await expect(c.locator('[data-move-panel]')).toBeVisible();   // the existing room list (no new write path)
   await expect(c.locator('[data-move-panel] .movehead')).toContainText('to:');
 });
+
+// 16 Dec 2026 (overseer): a dog's room added again without the first stay being closed leaves two open stays in one room.
+// Harmless to the lists, but the owner should see it on the card: one quiet line, no button, no save. Staff never see it.
+test('dog card: a room recorded twice shows the owner one line, never staff', async ({ page, guard }) => {
+  const c = await openCard(page, HUBS, guard, 'sub-g1', { occ: ['oc3,t,sub-g1,area-dj1,,2026-12-01,,,'] });
+  const j = c.locator('[data-k="daily"]');
+  await expect(j.locator('[data-dj-twice]')).toContainText('Room recorded twice');
+  await expect(j.locator('[data-dj-twice]')).toContainText('the earlier stay was never closed');
+  await expect(j.locator('[data-dj-twice] button, [data-dj-twice] a')).toHaveCount(0);
+  await page.evaluate(() => { window.actingState = () => 'staff'; go('dogs/sub-g1'); });
+  await expect(c.locator('[data-k="daily"] [data-dj-who]')).toBeVisible();
+  await expect(c.locator('[data-k="daily"] [data-dj-twice]')).toHaveCount(0);
+});
+
+test('dog card: one open stay, or a move to another room, shows no room-recorded-twice line', async ({ page, guard }) => {
+  const c = await openCard(page, HUBS, guard, 'sub-g1', { occ: ['oc3,t,sub-g1,area-dj2,,2026-12-01,,,'] });
+  await expect(c.locator('[data-k="daily"] [data-dj-who]')).toBeVisible();
+  await expect(c.locator('[data-k="daily"] [data-dj-twice]')).toHaveCount(0);
+});
