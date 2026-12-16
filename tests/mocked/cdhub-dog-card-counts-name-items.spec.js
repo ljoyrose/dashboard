@@ -71,3 +71,30 @@ test('dog card: 3 or more not yet today shows the count and a "Not yet today:" l
   await expect(daily.locator(':scope > summary .dj-ny')).toHaveText(labels.length + ' not yet today');
   await expect(daily.locator('[data-dj-nyl]')).toHaveText('Not yet today: ' + labels.join(', '));
 });
+
+// LIVECHECK records, 15 Dec 2026: dogs not on today's lists showed every daily job as "not yet today". A dog off site,
+// collected or deceased today is not here: no not-yet count, and its done-today lines stay as they are.
+test('dog card: a dog off site today shows its daily jobs as not here today, with no not-yet count @regression @live', async ({ page, guard }) => {
+  const c = await openCard(page, HUBS, guard, 'sub-g1', { noRoom: true, occ: [] });
+  await page.evaluate(() => { const d = CD._byId['sub-g1']; d.off = 'pretend boarding'; d.area_id = ''; go('dogs/sub-g1'); });
+  const daily = c.locator('[data-k="daily"] details.dj-grp[data-dj-grp="Daily checks"]');
+  await expect(daily.locator(':scope > summary [data-dj-pill="away"]')).toHaveText('not here today');
+  await expect(daily.locator(':scope > summary .dj-ny')).toHaveCount(0);
+  await expect(daily.locator('.dj-daily.nt')).toHaveCount(0);
+  await expect(daily.locator('[data-dj-noroom]')).toHaveCount(0);
+  await expect(daily.locator('[data-dj-daily="exerciseall"] .dj-stat')).toContainText('not here today');
+  await expect(daily.locator('[data-dj-daily="roundpresence"] .dj-stat')).toContainText('done today');   // today's records stay
+});
+
+// The same: a dog on site with no room is not on the round, so its jobs stay due but the count says why, and one
+// select opens the existing room list for that dog.
+test('dog card: a dog on site with no room says so beside the not-yet count, and Choose a room opens the room list @regression', async ({ page, guard }) => {
+  const c = await openCard(page, HUBS, guard, 'sub-g1', { noRoom: true });
+  const daily = c.locator('[data-k="daily"] details.dj-grp[data-dj-grp="Daily checks"]');
+  await expect(daily.locator(':scope > summary .dj-ny')).toHaveText('not yet today: Exercise and play · no room recorded, so not on the round');
+  const why = daily.locator('[data-dj-noroom]');
+  await expect(why).toContainText('No room recorded, so not on the round.');
+  await why.getByRole('button', { name: 'Choose a room' }).click();
+  await expect(c.locator('[data-move-panel]')).toBeVisible();   // the existing room list (no new write path)
+  await expect(c.locator('[data-move-panel] .movehead')).toContainText('to:');
+});

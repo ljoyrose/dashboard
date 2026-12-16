@@ -146,11 +146,11 @@ test.describe('CD Hub: entry boxes on The round and Areas (saving not set up, so
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="${slot}"]`);
     await box.fill('12.34');
     await box.blur();
-    await expect(msg).toHaveText('1 decimal place only, e.g. 18.5');
+    await expect(msg.locator('.tsay')).toHaveText('1 decimal place only, e.g. 18.5');
     await expect(box).toHaveClass(/\bbad\b/);
     await box.fill('12.5');
     await box.blur();
-    await expect(msg).toHaveText('type max too, then it saves');
+    await expect(msg.locator('.tsay')).toHaveText('type max too, then it saves');
     await expect(box).not.toHaveClass(/\bbad\b/);
   });
 
@@ -185,7 +185,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await mn.fill('18.2'); await mn.blur();
     await mx.fill('12.4'); await mx.blur();
     await expect(msg).toHaveAttribute('role', 'alert');
-    await expect(msg).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(msg.locator('.tsay')).toHaveText('The lowest reading cannot be higher than the highest reading.');
     await expect(mn).toHaveClass(/\bbad\b/);
     await expect(mx).toHaveClass(/\bbad\b/);
     expect(sent).toHaveLength(0);
@@ -204,7 +204,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await mn.fill('20'); await mn.blur();
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`);
     await mx.fill('19.9'); await mx.blur();
-    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`)).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="pm"] .tsay`)).toHaveText('The lowest reading cannot be higher than the highest reading.');
   });
 
   test('a saved reading with max below min fails the Room temperatures data check and is flagged on The round', async ({ page, guard }) => {
@@ -392,6 +392,57 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     return sent;
   };
 
+  // 15 Dec 2026 (owner screenshot): a min or max box touched and left blank wiped the slot's Empty button, so the slot
+  // could not be marked empty until a reload. The hint now sits beside the button; both boxes blank shows the button alone.
+  test('a blank min or max box keeps the Empty button beside any hint, and Empty still saves the slot @regression', async ({ page, guard }) => {
+    await setUp(page);
+    const sent = await sink(page, (b) => ({ ok: true, result: { status: 'saved', table: b.table, id: 'rdg-test-e1', at: new Date().toISOString() } }));
+    await HUBS.cdhub.open(page, guard);
+    await tab(page, 'round');
+    const empty = page.locator('.tmsg .rempty[data-slot="am"]').first();
+    const area = await empty.getAttribute('data-area');
+    const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    const mn = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`);
+    await mn.focus(); await mn.blur();   // touched and left blank
+    await expect(msg.locator('.rempty')).toBeVisible();
+    await expect(msg.locator('.tsay')).toHaveCount(0);
+    await mn.fill('11.3'); await mn.blur();
+    await expect(msg.locator('.tsay')).toHaveText('type max too, then it saves');
+    await expect(msg.locator('.rempty')).toBeVisible();
+    await mn.fill(''); await mn.blur();   // both blank again: the button alone
+    await expect(msg.locator('.tsay')).toHaveCount(0);
+    expect(sent.length).toBe(0);
+    await msg.locator('.rempty').click();
+    await expect(msg).toContainText('empty, saved');
+    expect(sent.length).toBe(1);
+  });
+
+  // 15 Dec 2026: a refused save replaced the slot's line with the error, and the Empty button was gone until a redraw.
+  test('a refused temps or Empty save shows the error and keeps the Empty button, which then saves @regression', async ({ page, guard }) => {
+    await setUp(page);
+    let refuse = true;
+    const sent = await sink(page, (b) => (refuse ? { ok: false, code: 'INVALID', message: 'Refused for this test.' } : { ok: true, result: { status: 'saved', table: b.table, id: 'rdg-test-f1', at: new Date().toISOString() } }));
+    await HUBS.cdhub.open(page, guard);
+    await tab(page, 'round');
+    const empty = page.locator('.tmsg .rempty[data-slot="am"]').first();
+    const area = await empty.getAttribute('data-area');
+    const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    await page.locator(`.tmin[data-area="${area}"][data-slot="am"]`).fill('11.3');
+    const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
+    await mx.fill('14.2'); await mx.blur();
+    await expect(msg).toContainText('Not saved');
+    await expect(msg.locator('.rempty')).toBeVisible();
+    const n = sent.length;
+    await msg.locator('.rempty').click();   // Empty refused too: the error, and Empty again
+    await expect.poll(() => sent.length).toBe(n + 1);
+    await expect(msg).toContainText('Not saved');
+    await expect(msg.locator('.rempty')).toBeVisible();
+    refuse = false;
+    await msg.locator('.rempty').click();
+    await expect(msg).toContainText('empty, saved');
+    await expect(msg.locator('.rempty')).toHaveCount(0);
+  });
+
   test('min then max: ONE reading is sent as a pair, 1 decimal place, with the morning slot; it says saved', async ({ page, guard }) => {
     await setUp(page);
     const sent = await sink(page, (b) => ({ ok: true, result: { status: 'saved', table: b.table, id: 'rdg-test-1', at: new Date().toISOString() } }));
@@ -402,7 +453,7 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     const area = await box.getAttribute('data-area');
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await box.fill('11.3'); await box.blur();
-    await expect(msg).toHaveText('type max too, then it saves');
+    await expect(msg.locator('.tsay')).toHaveText('type max too, then it saves');
     expect(sent.length).toBe(0);
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await mx.fill('14.2'); await mx.blur();
@@ -428,7 +479,7 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     await box.fill('11'); await box.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12');
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).blur();
-    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toHaveText('Not saved: The low reading must be below the high reading.');
+    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="bad"]`)).toHaveText('Not saved: The low reading must be below the high reading.');
   });
 
   test('adding a dog to a cabin sends one move; a queued move says it is waiting for approval', async ({ page, guard }) => {

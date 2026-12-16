@@ -70,6 +70,19 @@ function sinkTooLong_(rid) {
 }
 
 function tableOn_(spec) { return prop_(BLD.PROP.TABLE_ON_PREFIX + spec.key) === 'true'; }
+/** The owner's Collected leaving (15 Dec 2026): she records one dog as sold with the licence label Collected.
+ *  That row is written at once. A staff move off site, and any leaving row without that label, still waits. */
+function ownerCollectedLeave_(spec, req, who) {
+  if (!who || who.role !== 'OWNER' || !spec || spec.key !== 'occupancy_out' || !req || !req.fields) return false;
+  var f = req.fields;
+  return String(f.off_site_kind || '').toLowerCase() === 'sold' && /^collected$/i.test(String(f.classification || '').trim());
+}
+/** Collected status for one dog, owner only. Allowed even when TABLE_ON_subject_status is off, so recording a
+ *  leaving does not wait on the wider status switch. Every other status word still needs that switch. */
+function ownerCollectedStatus_(req, who, spec) {
+  return !!(who && who.role === 'OWNER' && spec && spec.key === 'subject_status' && req && req.fields
+    && /^collected$/i.test(String(req.fields.state || '').trim()));
+}
 /** A YYYY-MM-DD date plus n whole days (calendar arithmetic, so a clock change cannot shift it). */
 function addDays_(ymd, n) {
   var p = ymd.split('-'), t = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
@@ -420,7 +433,7 @@ function sinkSpecFor_(req, who) {
   if (!spec || (req.table && req.file && specFor_(String(req.file)) !== spec)) {
     throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   }
-  if (!tableOn_(spec)) throw err_('TABLE_OFF', 'Saving to ' + spec.file + ' is switched off.');
+  if (!tableOn_(spec) && !ownerCollectedStatus_(req, who, spec)) throw err_('TABLE_OFF', 'Saving to ' + spec.file + ' is switched off.');
   if (req.action === 'correct' && spec.noCorrect) {
     throw err_('CORRECT_NOT_SUPPORTED', 'This list has no way to point at an earlier row. Fix a wrong room by moving the dog again.');
   }
@@ -948,7 +961,8 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var pendingRead = null, pendState = {};
   // 29 Nov 2026 (owner): an OWNER correction saves at once. Script property OWNER_CORRECT_DIRECT = false sends it to approval again.
   var ownerDirect = req.action === 'correct' && !!spec.ownerCorrectDirect && who.role === 'OWNER' && String(prop_('OWNER_CORRECT_DIRECT') || '').toLowerCase() !== 'false';
-  var needPending = (req.action === 'correct' && !ownerDirect) || spec.alwaysPending || modeFor_(spec) !== 'direct';
+  var ownerLeave = ownerCollectedLeave_(spec, req, who);
+  var needPending = (req.action === 'correct' && !ownerDirect) || (!ownerLeave && (spec.alwaysPending || modeFor_(spec) !== 'direct'));
   if (needPending) { pendingRead = loadPending_(); pendState = pendingState_(pendingRead.records); }
   timing_('approvals_queue', Date.now() - tPend);
   var waiting = waitingRows_(pendState, spec);
