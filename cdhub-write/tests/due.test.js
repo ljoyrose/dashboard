@@ -201,8 +201,8 @@ test('part done is never counted as done', () => {
 });
 
 // Owner 17 Dec 2026: a missed or due job can be marked Not needed (check_log outcome not_needed). It never counts as
-// late or missing, and it is kept out of "last done". Undo is a correction row with outcome needed: due again.
-test('not needed: the job is not late and last done stays empty; the needed correction makes it due again @regression', () => {
+// late or missing, and it is kept out of "last done". Undo is a needed row with note_for_id: due again.
+test('not needed: the job is not late and last done stays empty; the needed undo makes it due again @regression', () => {
   const types = [T('bowls', 'none', '1')];
   const nn = { id: 'n1', check_type_id: 'cty-bowls-1', outcome: 'not_needed', taken_at: '2026-03-02T09:00:00Z' };
   let r = D.forTarget(types, [nn], {}, '2026-03-02')[0];
@@ -210,9 +210,16 @@ test('not needed: the job is not late and last done stays empty; the needed corr
   assert.notEqual(r.status, 'never');
   assert.equal(r.last_done, '');
   assert.equal(r.not_needed, true);
-  r = D.forTarget(types, [nn, { id: 'n2', corrects_id: 'n1', check_type_id: 'cty-bowls-1', outcome: 'needed', taken_at: '2026-03-02T09:05:00Z' }], {}, '2026-03-02')[0];
+  // Undo: a needed row with note_for_id = the marker (not corrects_id: staff corrections go to approval)
+  const undo = { id: 'n2', note_for_id: 'n1', check_type_id: 'cty-bowls-1', outcome: 'needed', taken_at: '2026-03-02T09:05:00Z' };
+  r = D.forTarget(types, [nn, undo], {}, '2026-03-02')[0];
   assert.equal(r.status, 'never');
   assert.equal(r.last_done, '');
+  assert.equal(r.not_needed, false);
+  // undone after a real done: the day is not covered, so the job is late again
+  r = D.forTarget(types, [{ id: 'd0', check_type_id: 'cty-bowls-1', outcome: 'ok', taken_at: '2026-03-01T09:00:00Z' }, nn, undo], {}, '2026-03-03')[0];
+  assert.equal(r.status, 'late');
+  assert.equal(r.last_done, '2026-03-01');
   // an earlier real done stays the last done under a later Not needed
   r = D.forTarget(types, [{ id: 'd1', check_type_id: 'cty-bowls-1', outcome: 'ok', taken_at: '2026-03-01T09:00:00Z' }, nn], {}, '2026-03-02')[0];
   assert.equal(r.last_done, '2026-03-01');

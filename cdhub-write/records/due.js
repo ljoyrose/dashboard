@@ -644,6 +644,8 @@
     function mark(key, date, by, nn) { var c = done[key] = done[key] || { date: '', real: '' }; if (!nn && date > c.real) c.real = date; if (date > c.date) { c.date = date; c.by = by; c.nn = nn; } else if (date === c.date) { if (!by) c.by = ''; if (!nn) c.nn = 0; } }
     function coveredOf(log) { return String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean); }
     function exceptionIds(log) { var m = {}; String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) m[id] = 1; }); return m; }
+    var undone = {};   // a Not needed taken back: a needed row with note_for_id
+    (logs || []).forEach(function (l) { if (l.outcome === 'needed' && l.note_for_id) undone[l.note_for_id] = 1; });
     var sessionUse = {}, sessionAt = {}, away = notHereDays(standing(logs), target.subject_id), since = realDay(target.since || '');
     standing(logs).forEach(function (log) {
       if (!String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
@@ -667,9 +669,9 @@
     }
     standing(logs).forEach(function (log) {
       var version = byId[log.check_type_id];
-      if (!version || /^(not_done|note|part_done|needed)$/.test(log.outcome)) return;   // a note, or part done, is never a done
+      if (!version || log.outcome === 'not_done' || log.outcome === 'note' || log.outcome === 'part_done') return;   // a note, or part done, is never a done
       version = scoped(version);
-      if (!counts(log, version, vm)) return;
+      if (!counts(log, version, vm) || log.outcome === 'needed' || undone[log.id]) return;
       var date = londonDate(log.happened_at || log.taken_at);
       if (!date || date > today) return;
       var cov = coveredOf(log), exm = exceptionIds(log), slot = log.check_type_id + '|' + date + '|' + (log.area_id || ''), key = asKey(log.check_type_id);

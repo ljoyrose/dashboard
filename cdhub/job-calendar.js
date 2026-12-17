@@ -92,7 +92,7 @@
     var ids = {}, replaced = {}, out = {}, logs = withDoses(v);
     var group = familyFor(v, key);
     (group.length ? group : (v.types || []).filter(function (r) { return r.type_key === key; })).forEach(function (r) { ids[r.id] = 1; });
-    logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
+    logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; if (l.outcome === 'needed' && l.note_for_id) replaced[l.note_for_id] = 1; });
     logs.forEach(function (l) {
       if (!ids[l.check_type_id] || replaced[l.id] || SKIP[l.outcome] || String(l.how_recorded || '') === 'owner_note') return;
       var d = Due.londonDate(l.happened_at || l.taken_at); if (!d) return;
