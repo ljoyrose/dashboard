@@ -565,17 +565,10 @@
     var turn = M.yourTurn(R.data).filter(function (x) { return (x.r.entity || '').split(';').indexOf(code) >= 0; });
     cut.push(h.length);
     if (turn.length) h += '<section class="card c-ops"><h3>To-dos</h3>' + listWithMore(turn, 5, turnLi, 'ent-turn-' + code) + src('MON-REGISTER.csv', meta('register')) + '</section>';
-    // One company's page in four groups with a Show menu (the owner, 17 Dec 2026: long pages get a group menu, as on CD Hub's Compliance page).
-    return sections([['Accounts', h.slice(0, cut[0]), (m.accounts || []).length], ['Cash ahead', h.slice(cut[0], cut[1]), (due || []).length],
+    // Long pages in counted groups (the owner, 17 Dec 2026).
+    return DashKit.sections([['Accounts', h.slice(0, cut[0]), (m.accounts || []).length], ['Cash ahead', h.slice(cut[0], cut[1]), (due || []).length],
       ['Tax and dates', h.slice(cut[1], cut[2]), (m.liab ? m.liab.rows.length : 0) + dts.length + rules.length], ['To-dos', h.slice(cut[2]), turn.length]]
-      .filter(function (g) { return g[1]; }), { id: 'ent', head: 'h2' });
-  }
-  // ../section-menu.js loads lazily; until then the groups show one after another with a counted heading.
-  var smLoad;
-  function sections(g, o) {
-    if (window.SectionMenu) return SectionMenu.html(g, o);
-    smLoad = smLoad || document.head.appendChild(Object.assign(document.createElement('script'), { src: '../section-menu.js', onload: render }));
-    return g.map(function (x) { return '<' + o.head + '>' + esc(x[0]) + ' ' + cnt(x[2]) + '</' + o.head + '>' + x[1]; }).join('');
+      .filter(function (g) { return g[1]; }), { head: 'h2' }, render);
   }
   function xeroCards(code, m) {
     var h = '', pay = efile(code, 'pay'), recv = efile(code, 'recv'), pnl = efile(code, 'pnl'), inc = efile(code, 'income'), un = efile(code, 'unrec');
@@ -707,7 +700,7 @@
         return '<tr><td>' + esc(f.scope) + '</td><td>' + (f.link ? '<a href="' + esc(f.link) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a>' : esc(f.name)) + '</td><td>' +
           tag(f.state === 'fail' ? 'c-risk' : f.state === 'warn' ? 'c-ops' : f.state === 'ok' ? 'c-ok' : 'c-mute', f.state === 'ok' ? 'OK' : f.state === 'warn' ? 'Count off' : f.state === 'fail' ? 'Problem' : 'Not read') + '<div class="lbl">' + esc(f.note) + '</div></td><td>' + d(f.asOf) + '</td></tr>';
       }).join('') + '</table></div>' + (bad.length || warn.length ? '' : '</details>') + '</section>';
-    var cut = [h.length], checks = R.data.checks || [], latest = {};
+    var checks = R.data.checks || [], latest = {};
     checks.forEach(function (c) { if (!latest[c.check_id] || c.run_on > latest[c.check_id].run_on) latest[c.check_id] = c; });
     var ks = Object.keys(latest).sort(function (a, b) { return a.localeCompare(b, 'en-GB', { numeric: true }); }).map(function (k) { return latest[k]; });
     var failing = ks.filter(function (c) { return !/^(PASS|INFO)/i.test(c.result || ''); });
@@ -724,7 +717,6 @@
         return '<tr><td><b>' + esc(t.trigger_id) + '</b><div class="lbl">' + esc(String(t.name || '').replace(/^TR-\S+ · /, '')) + '</div></td><td>' + esc(t.cadence_uk) + '</td><td><code>' + esc(t.mechanism_id) + '</code></td><td>' + esc(t.status) + '</td></tr>';
       }).join('') + '</table></div></details>' : '<p class="note">TRIGGERS.csv not read' + (tm && tm.error ? ': ' + esc(tm.error) : '') + '.</p>') +
       src('TRIGGERS.csv', tm) + '</section>';
-    cut.push(h.length);
     var intake = R.data.intake || [], od = M.intakeOverdue(R.data, R.today).map(function (r) { return r.id; });
     var byE = {}; intake.forEach(function (r) { (byE[r.entity] = byE[r.entity] || []).push(r); });
     h += '<section class="card ' + (od.length ? 'c-ops' : 'c-ok') + '"><div class="cardhead"><h3>Statements to drop</h3>' + tag(od.length ? 'c-ops' : 'c-ok', od.length + ' past due') + '</div>' +
@@ -735,14 +727,11 @@
           return '<li><div class="itext">' + esc(r.account) + '</div><div class="meta">' + tag(late ? 'c-ops' : r.status === 'live' ? 'c-ok' : r.last_received ? 'c-ok' : 'c-mute', late ? 'Due ' + M.fmtDate(r.next_due, R.today) : r.status === 'live' ? 'Live' : r.next_due ? 'Next ' + M.fmtDate(r.next_due, R.today) : r.status) + plain([r.cadence, r.last_received ? 'last ' + M.fmtDate(r.last_received, R.today) : 'never received']) + '</div></li>';
         }).join('') + '</ul>';
       }).join('') + src('MON-INTAKE.csv', meta('intake')) + '</section>';
-    cut.push(h.length);
     h += '<section class="card c-mute"><h3>Connections</h3><ul class="items">' +
       '<li><div class="itext">Xero and PayPal</div><div class="meta">' + tag('c-mute', 'Not configured') + '</div></li>' +
       '<li><div class="itext">Saving</div><div class="meta">' + tag('c-mute', 'Off') + '</div></li>' +
       '</ul></section>';
-    // Counted by what needs you: files with a problem, failing checks, statements past due (the owner, 17 Dec 2026: group menu).
-    return sections([['Files and statements', h.slice(0, cut[0]) + h.slice(cut[1], cut[2]), bad.length + warn.length + od.length],
-      ['Checks and jobs', h.slice(cut[0], cut[1]), failing.length], ['Connections', h.slice(cut[2]), 0]], { id: 'ctl', head: 'h2' });
+    return h;
   }
   function whenOf(s) { var t = new Date(s); return s && !isNaN(t) ? whenFmt.format(t).replace(/\bSept\b/, 'Sep') : String(s || ''); }
 
