@@ -339,7 +339,7 @@
       + '<div class="itm-btns"><button type="button" class="btn" data-itm-form="add">' + ic('plus') + 'Add</button>'
       + '<button type="button" class="btn" data-itm-report="print">' + ic('report') + 'Report</button>'
       + '<button type="button" class="btn" data-itm-report="csv">' + ic('csv') + 'CSV</button></div>'
-      + (S.form === 'add' ? addForm(v) : '') + (S.msg ? '<p role="status">' + e(S.msg) + '</p>' : '')
+      + (S.form === 'add' ? addForm(v) : '') + stat(e)
       + '<div class="itm-bar" role="group" aria-label="Show">'
       + [['all', 'All'], ['ok', 'In date'], ['soon', 'Due soon'], ['due', 'Overdue'], ['archived', 'Archived']].map(function (f) {
         return '<button type="button" class="itm-f" data-itm-filter="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + f[1] + ' ' + counts[f[0]] + '</button>';
@@ -413,7 +413,7 @@
       + (it.made_on || it.expires_on ? '<p class="mut">' + (it.made_on ? 'Made ' + e(v.dmy(it.made_on)) + ' ' : '') + (it.expires_on ? 'Expiry ' + e(v.dmy(it.expires_on)) : '') + '</p>' : '')
       + (pics.length || it.photo ? '<p><a href="' + e(pics.length ? pics[pics.length - 1].href : fileHref(it.photo)) + '" target="_blank" rel="noopener">Photo</a>' + (pics.length && pics[pics.length - 1].on ? ' <span class="mut">' + e(v.dmy(pics[pics.length - 1].on)) + '</span>' : '') + '</p>' : '')
       + (x.archived && x.useRow ? '<p class="mut">Last in use ' + e(v.dmy(x.useRow.to_date)) + (x.useRow.source ? ': ' + e(BLDDisplay.hideSource(x.useRow.source)) : '') + '</p>' : '')
-      + (S.msg ? '<p role="status">' + e(S.msg) + '</p>' : '');
+      + stat(e);
     if (!x.archived) {
       h += '<div class="itm-btns"><button type="button" class="btn" data-itm-form="photo">' + ic('camera') + 'Photo</button>' + x.s.lines.map(function (l) { return '<button type="button" class="btn" data-itm-form="test:' + e(l.key) + '">' + ic('test') + e(l.label) + '</button>'; }).join('')
         + '<button type="button" class="btn" data-itm-form="move">' + ic('place') + 'Move</button>'
@@ -617,12 +617,15 @@
       return send({ kind: fkind, mime: f.mime, data_base64: f.b64, name: file.name || '', taken_on: d.on || v.today, source: el.getAttribute('data-src') || 'upload' });
     }).then(function (r) { return join(r, fkind); });
   }
+  /* the save line; one that names what was not saved is in the warning colour */
+  function stat(e) { return S.msg ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(S.msg) + '</p>' : ''; }
   function why(r) { if (!r) return 'Not saved.'; if (r instanceof Error) return r.message; if (r.fields) return Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' '); return r.message || 'Not saved.'; }
-  /** After the main row saved: run the follow-on saves; the item still gets its tick, any that failed are named. */
+  /** After the main row saved: run the follow-on saves. Any that failed are named as not saved, and the item gets no tick
+      (17 Dec 2026, owner: never "Saved" unless all of it was). */
   function after(steps, id, done) {
     return Promise.all(steps.map(function (p) { return p.then(function (r) { return r; }, function (x) { return x; }); })).then(function (rs) {
       var bad = rs.filter(function (x) { return x && (x instanceof Error || x.ok === false); }).map(why);
-      done(id, bad.length ? 'Saved. Not saved: ' + bad.join(' ') : 'Saved.');
+      done(id, bad.length ? 'Not saved: ' + bad.join(' ') + ' The rest is saved.' : 'Saved.');
     });
   }
 
@@ -656,7 +659,7 @@
   function onSave(v, form) {
     var kind = form.getAttribute('data-itm-save'), d = {};
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) d[el.name] = t(el.value); });
-    var done = function (id, msg) { S.busy = false; S.form = ''; S.msg = msg; if (id) S.ticks[id] = true; v.redraw(); };
+    var done = function (id, msg) { S.busy = false; S.form = ''; S.msg = msg; if (id && !/^Not saved/.test(msg)) S.ticks[id] = true; v.redraw(); };
     var hadFile = !!chosenFile(form);
     // a refused save keeps what was typed (the page redraws from rows, so the answers are put back); a chosen file
     // cannot be put back by a page, so it says so
@@ -755,8 +758,8 @@
         S.testOn = '';
         return sendReads(v, logId, reads).then(function (left) {
           return fileAdd(v, form, d, 'check_log', logId, d.file_kind === 'certificate' ? 'certificate' : 'evidence').then(function (r3) { return r3; }, function (x) { return x; }).then(function (r3) {
-            var fileBad = r3 && (r3 instanceof Error || r3.ok === false) ? ' File not saved: ' + why(r3) : '';
-            done(S.open, (left ? 'Test saved. Values not all saved.' : 'Saved.') + fileBad);
+            var no = (left ? ['the values (Retry below)'] : []).concat(r3 && (r3 instanceof Error || r3.ok === false) ? ['the file: ' + why(r3)] : []);
+            done(S.open, no.length ? 'Not saved: ' + no.join('; ') + '. The test is saved.' : 'Saved.');
           });
         });
       }, fail);
@@ -823,7 +826,7 @@
         var logId = b.getAttribute('data-itm-retry');
         if (S.busy || !S.retry[logId]) return;
         S.busy = true; S.msg = 'Saving…'; v.redraw();
-        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; S.msg = left ? 'Values not all saved.' : 'Saved.'; if (!left) S.ticks[S.open] = true; v.redraw(); });
+        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; S.msg = left ? 'Not saved: the values (Retry below).' : 'Saved.'; if (!left) S.ticks[S.open] = true; v.redraw(); });
         return;
       }
       v.redraw();

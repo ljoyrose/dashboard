@@ -205,7 +205,7 @@ test.describe('CD Hub: items, click by click', () => {
     expect(sent.find((b) => b.table === 'check_log').fields.note).toBe('by GA Fire');
   });
 
-  test('café, Europe: a fridge probe typed with a decimal comma; a failed reading save shows Retry', async ({ page, guard }) => {
+  test('café, Europe: a fridge probe typed with a decimal comma; a failed reading save gets no tick, says not saved, and Retry saves it @regression', async ({ page, guard }) => {
     const sent = await open(page, guard, { readingFails: 1 });
     await page.locator('#itmPage .itm-row', { hasText: 'Pretend chiller' }).click();
     await expect(card(page)).toContainText('120 L');
@@ -217,7 +217,12 @@ test.describe('CD Hub: items, click by click', () => {
     await expect(page.locator('.itm-lim').first()).toHaveText('outside limit');
     await page.locator('[name="r_r2"]').fill('3,5');
     await page.locator('form[data-itm-save="test"] button[type="submit"]').click();
-    await expect(card(page).locator('[role="status"]')).toHaveText('Test saved. Values not all saved.');
+    // 17 Dec 2026 (owner: never "Saved" unless all of it was): a part not saved means no tick, and the line names it
+    // in the warning colour
+    const line = card(page).locator('[role="status"]');
+    await expect(line).toHaveText('Not saved: the values (Retry below). The test is saved.');
+    await expect(line).toHaveClass(/itm-lim no/);
+    await expect(card(page).locator('.itm-tick')).toHaveCount(0);
     await expect(card(page).locator('[data-itm-retry]')).toBeVisible();
     await shot(page, 'cafe-retry');
     const first = sent.filter((b) => b.table === 'readings');
@@ -227,6 +232,7 @@ test.describe('CD Hub: items, click by click', () => {
     await page.locator('[data-itm-retry]').click();
     await expect(card(page).locator('[role="status"]')).toHaveText('Saved.');
     await expect(card(page).locator('[data-itm-retry]')).toHaveCount(0);
+    await expect(card(page).locator('.itm-tick')).toBeVisible();   // every part saved: now the tick
     expect(sent.filter((b) => b.table === 'check_log').length).toBe(1);   // the test row is never resent
     const rs = sent.filter((b) => b.table === 'readings');
     expect(rs.length).toBe(2);
