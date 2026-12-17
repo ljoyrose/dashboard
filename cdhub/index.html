@@ -7570,7 +7570,7 @@ document.addEventListener('change',function(ev){
  var thSel=th?'[data-th="'+th+'"]':'', hk=roundKey(date,area)+'__'+slot+(th?'@'+th:'');
  var proof=box.hasAttribute('data-proof')||!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
  msg.textContent=proof?'Keeping the photo\u2026':'Reading the photo\u2026';
- var q=area+slot+th, sq=ROUND_PHOTO_SEQ[q]=(ROUND_PHOTO_SEQ[q]||0)+1, bad=function(w){ if(ROUND_PHOTO_SEQ[q]===sq) roundPhotoBad(area,slot,th,date,w); };   /* newest picture wins */
+ var q=area+slot+th+date, sq=ROUND_PHOTO_SEQ[q]=(ROUND_PHOTO_SEQ[q]||0)+1, bad=function(w){ if(ROUND_PHOTO_SEQ[q]===sq) roundPhotoBad(area,slot,th,date,w); };   /* newest picture wins */
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo tools could not load. Try again.':'The photo reader could not load. Type min and max.'; bad('the photo tools could not load'); return; }
   if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; bad('the picture could not be opened'); return; } roundProof(area,slot,th,date,res.photo); }); return; }
