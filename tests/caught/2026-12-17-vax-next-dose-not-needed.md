@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A next vaccination dose that was not needed could only show as late or due, never Not needed | "vaccinations: Next dose not needed closes the late due date" (tests/mocked/owner-vax-not-needed.spec.js) |

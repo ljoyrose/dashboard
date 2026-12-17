@@ -1685,8 +1685,9 @@ function build(){
     (DNA[r.subject_id]=DNA[r.subject_id]||[]).push({code:r.marker_code,genotype:r.genotype,
       copies:r.copies,interp:r.interpretation,need:r.ruling_needed,lab:r.lab||'',on:r.tested_on||''}); });
   CD.dna=DNA;
-  var VAC={}, VACA={}; (T['BLD-vaccination.csv']||[]).forEach(function(r){ if(!r.subject_id) return;
+  var VAC={}, VACA={}, VNN={}; (T['BLD-vaccination.csv']||[]).forEach(function(r){ if(!r.subject_id) return;
     var arch=!!String(r.voided_on||'').trim();   /* Archive (owner, 17 Nov 2026): the row stays in the sheet, marked voided_on, shown under Archived */
+    if(r.event_kind==='next_dose_not_needed'){ if(!arch) (VNN[r.subject_id]=VNN[r.subject_id]||[]).push({id:r.id,due:r.next_due_on_card,on:r.given_on,by:r.recorded_by}); return; }   /* a Not needed marker */
     ((arch?VACA:VAC)[r.subject_id]=(arch?VACA:VAC)[r.subject_id]||[]).push({id:r.id||'',vet:r.practice||r.administered_by||'',card:r.certificate_media_id||'',on:r.given_on||'',kind:r.event_kind||'',product:r.product_shorthand||r.product||'',
       covers:r.diseases_covered||'',titre:r.titre_result||'',protective:r.titre_protective||'',due:r.next_due_on_card||'',dueSrc:r.next_due_source||''}); });
   [VAC,VACA].forEach(function(M){ Object.keys(M).forEach(function(k){ M[k].sort(function(a,b){return a.on<b.on?-1:(a.on>b.on?1:0);}); }); });
@@ -1719,7 +1720,7 @@ function build(){
       neuter:r.neuter_status,state:s.state||'',classification:o.classification||'',area_id:o.area_id||'',birthLitter:r.birth_litter_id||'',
 
       where:'',off:o.off_site_kind||'',
-      treats:DSP[r.id]||[], dna:DNA[r.id]||[], vacc:VAC[r.id]||[],
+      treats:DSP[r.id]||[], dna:DNA[r.id]||[], vacc:VAC[r.id]||[], vaxNN:VNN[r.id]||[],
       chip:m.chip_number||'',source:r.source,
       rxExpiry:r.rx_moxi_expiry||'',rxUrl:r.rx_moxi_file_url||'',
       photo:r.photo||'',
@@ -1928,18 +1929,24 @@ async function fileAddSure(fields){
  return j;
 }
 function tile(c,n,k,s){ return '<div class="tile '+c+'"><div class="n">'+n+'</div><div class="k">'+k+'</div>'+(s?'<div class="src">'+s+'</div>':'')+'</div>'; }
+/* data checks a dog is marked Not applicable for (the owner 17 Dec 2026): check_log data_check rows, outcome not_needed,
+   not corrected since. A dog marked is never counted as missing. */
+function dcNA(){ var L=T['BLD-check_log.csv']||[], fix={}, o={date_of_birth:{},microchip:{},placed_in_area:{}};
+ L.forEach(function(r){ if(r.corrects_id) fix[r.corrects_id]=1; });
+ L.forEach(function(r){ if(r.check_type_id==='data_check'&&r.outcome==='not_needed'&&o[r.item]&&!fix[r.id]) o[r.item][r.subject_id]=r; }); return o; }
+var DC_ITEM={nodob:'date_of_birth',nochip:'microchip',noarea:'placed_in_area'};
 function counts(){
  if(CD._cnt) return CD._cnt;
- var here=CD.dogs.filter(onPrem);
+ var here=CD.dogs.filter(onPrem), na=dcNA();
  var adults=here.filter(function(d){return isAdultM(months(d.dob));});
  CD._cnt={here:here,adults:adults,
   bitches:adults.filter(function(d){return d.sex==='Female'&&isEntire(d);}),
   active:here.filter(function(d){return statusOf(d).code==='BI';}),
   studs:here.filter(function(d){return statusOf(d).code==='ST';}),
   pups:here.filter(function(d){return isPupM(months(d.dob));}),
-  nodob:here.filter(function(d){return months(d.dob)===null;}),
-  nochip:here.filter(function(d){return !d.chip;}),
-  noarea:here.filter(function(d){return !d.area_id;}),
+  nodob:here.filter(function(d){return months(d.dob)===null&&!na.date_of_birth[d.id];}),
+  nochip:here.filter(function(d){return !d.chip&&!na.microchip[d.id];}),
+  noarea:here.filter(function(d){return !d.area_id&&!na.placed_in_area[d.id];}), na:na,
   offsite:CD.dogs.filter(function(d){return d.off==='owned_by_family';})};
  return CD._cnt;
 }
@@ -2924,7 +2931,7 @@ function showList(key){
   +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>name</th><th>age</th><th>sex</th><th>status</th><th>colour</th><th>where (location)</th><th></th></tr></thead><tbody>';
  list.slice().sort(function(a,b){return shownDogName(a)<shownDogName(b)?-1:1;}).forEach(function(d){
   var m=months(d.dob), st=statusOf(d);
-  h+='<tr><td><b>'+esc(shownDogName(d))+'</b></td>'
+  h+='<tr data-dog="'+esc(d.id)+'"><td><b>'+esc(shownDogName(d))+'</b></td>'
    +'<td>'+(m===null?'<span class="pill no">no DOB</span>':(m<12?m+'m':Math.floor(m/12)+'y'+(m%12?' '+(m%12)+'m':'')))+'</td>'
    +'<td>'+esc(d.sex||'?')+(isEntire(d)?'':' <span class="mut">'+(d.sex==='Female'?'spayed':'neutered')+'</span>')+'</td>'
    +'<td><span class="st '+st.cls+'">'+esc(st.label)+'</span></td>'
@@ -2933,6 +2940,7 @@ function showList(key){
    +(key==='nochip'?'<td><input class="cb chinp" type="text" placeholder="chip #" style="width:120px"> '+'<button class="cb savchipb" data-dog="'+esc(d.id)+'" data-sub="'+esc(d.sub||d.id)+'">Save</button></td>':'<td>'+placeCell(d)+'</td>')+'</tr>'; });
  h+='</tbody></table></div><button id="tclose" class="cb" style="margin-top:8px">close</button></div>';
  el.innerHTML=h;
+ if(window.NN_ON&&DC_ITEM[key]) BLDLazy.load(['not-needed.js']).then(function(){ BLDNotNeeded.dataList(el,key,DC_ITEM[key]); });   /* Not applicable, per dog */
  var cl=document.getElementById('tclose'); if(cl) cl.addEventListener('click',function(){ el.innerHTML=''; });
  Array.prototype.forEach.call(document.querySelectorAll('.placeb'),function(b){
   b.addEventListener('click',function(){ placeDog(b.dataset.dog,b); }); });
@@ -3771,11 +3779,11 @@ function vaxBtns(v,d,arch){ if(!v.id) return '';
   +'<button type="button" class="cb" data-vax-del="'+esc(v.id)+'" data-dog="'+esc(d.id)+'">Delete forever</button>'; }
 function vaccRow(d){ var x=d.vacc||[], ax=(CD.vaxArch||{})[d.id]||[];
  var last='', due='', dueSrc=''; x.forEach(function(v){ if(v.on&&v.on>=last){ last=v.on; } if(v.due&&v.due>due){ due=v.due; dueSrc=v.dueSrc; } });
- var late=due&&due<BLDNeeds.today();
+ var nn=due&&(d.vaxNN||[]).filter(function(m){ return m.due===due; })[0], late=due&&!nn&&due<BLDNeeds.today();
  return '<details class="dcs vacc"><summary>'
   +'<svg class="ricon" aria-hidden="true"><use href="#i-check"/></svg>'
   +'<span class="dcs-label" data-k="vacc">'+(!x.length?'<span class="mut">no vaccinations</span>':'<b>'+x.length+'</b> vaccination'+(x.length!==1?'s':''))+(last?' <span class="mut">\u00b7 last '+esc(dmyShort(last))+'</span>':'')
-  +(due?' <span class="'+(late?'pill w':'mut')+'" data-due="'+(late?'late':'ok')+'"'+(dueSrc?' title="'+esc(dueSrc)+'"':'')+'>due '+esc(dmyShort(due))+'</span>':(x.length?' <span class="mut" data-due="none">\u00b7 next due not entered</span>':''))+'</span>'
+  +(due?' <span class="'+(late?'pill w':'mut')+'" data-due="'+(nn?'not-needed':late?'late':'ok')+'"'+(dueSrc?' title="'+esc(dueSrc)+'"':'')+'>due '+esc(dmyShort(due))+(nn?' \u00b7 Not needed':'')+'</span>':(x.length?' <span class="mut" data-due="none">\u00b7 next due not entered</span>':''))+'</span>'
   +'</summary><div class="dcs-bd">'
   +x.slice().reverse().map(function(v){ return '<div class="dcs-row"><span class="mut">'+esc(dmyShort(v.on))+'</span><b>'+esc(v.product||v.kind||'\u2014')+'</b>'
     +(v.covers?'<span class="mut" data-k="covers">'+esc(vaxWords(v.covers))+'</span>':'')
@@ -3786,6 +3794,8 @@ function vaccRow(d){ var x=d.vacc||[], ax=(CD.vaxArch||{})[d.id]||[];
   +(ax.length?'<details class="dcs" data-k="vax-arch"><summary>Archived ('+ax.length+')</summary><div class="dcs-bd">'
     +ax.slice().reverse().map(function(v){ return '<div class="dcs-row" data-vax-arch="'+esc(v.id)+'"><span class="mut">'+esc(dmyShort(v.on))+'</span><b>'+esc(v.product||v.kind||'\u2014')+'</b>'+vaxBtns(v,d,true)+'</div>'; }).join('')
     +'</div></details>':'')
+  +(due&&window.NN_ON?'<p class="dcs-row" data-k="vax-nn">'+(nn?'Next dose: Not needed \u00b7 '+esc([nn.by,dmyShort(nn.on)].filter(Boolean).join(' \u00b7 '))+' <button type="button" class="cb" data-vax-nn-undo="'+esc(nn.id)+'" data-dog="'+esc(d.id)+'">Undo</button>'
+    :'<button type="button" class="cb" data-vax-nn="'+esc(d.id)+'" data-nn-due="'+esc(due)+'">Next dose not needed</button>')+'</p>':'')
   +vaxForm(d)
   +'<p class="mut" data-vax-msg role="status"></p>'
   +'</div></details>'; }
@@ -5197,6 +5207,8 @@ document.addEventListener('click',async function(ev){
 function weighReopen(id,text){ var c=document.querySelector('#rows article.dc[data-dog="'+id+'"]'); if(!c) return;
  var w=c.querySelector('details.wtc'); if(w) w.open=true;
  var m=w&&w.querySelector('[data-weigh-msg]'); if(m) showSave(m,text); }
+/* Not needed (the owner 17 Dec 2026): shown once the save script takes it (1.5.89); its code loads on first use */
+document.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('[data-vax-nn],[data-vax-nn-undo]'); if(b) BLDLazy.load(['not-needed.js']).then(function(){ BLDNotNeeded.vax(b); },function(){ b.textContent='Could not load: select again'; }); });
 function vaxReopen(id,text){ var c=document.querySelector('#rows article.dc[data-dog="'+id+'"]'); if(!c) return;
  var more=c.querySelector('details[data-k="more"]'), v=c.querySelector('details.vacc'); if(more) more.open=true; if(v) v.open=true;
  var m=c.querySelector('[data-vax-msg]'); if(m) showSave(m,text); }

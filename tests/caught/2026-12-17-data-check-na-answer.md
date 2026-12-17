@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Not applicable on a data check had no answer check: waiting or refused must leave the list as it was | "data checks: Not applicable waiting for approval or refused leaves the list" (tests/mocked/owner-data-check-na.spec.js) |

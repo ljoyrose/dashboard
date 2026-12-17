@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Not needed on a vaccination had no answer check: waiting or refused must leave the card as it was | "vaccinations: Not needed waiting for approval or refused leaves the card" (tests/mocked/owner-vax-not-needed.spec.js) |
