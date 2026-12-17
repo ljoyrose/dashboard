@@ -26,3 +26,10 @@ test('hover check: a control it cannot hover comes back with the reason, for the
   const r = await hoverRead(page, '[data-hl="0"]', read, { kind: 'BUTTON.', controls: 'button' });
   expect(r).toEqual({ skip: 'hover' });
 });
+
+test('hover check: a control re-made by the hover itself is swapped for a fresh one of its kind, not skipped', async ({ page }) => {
+  await page.setContent(`<!doctype html><div id="b2"><button class="fold" data-hl="0" data-first style="height:44px">Fold Next</button></div>
+    <script>document.addEventListener('mouseover', (e) => { if (e.target.matches('.fold[data-first]')) document.getElementById('b2').innerHTML = '<button class="fold" style="height:44px">Fold Next</button>'; });</script>`);
+  const r = await hoverRead(page, '[data-hl="0"]', read, { kind: 'BUTTON.fold', controls: 'button' });
+  expect(r.now).toBe('BUTTON Fold Next (fresh)');
+});

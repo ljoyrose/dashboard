@@ -11,14 +11,16 @@ async function hoverRead(page, sel, read, { kind, controls, budget = 3000 } = {}
   for (let i = 0; i < 2; i++) {
     const el = page.locator(sel);
     await page.mouse.move(1, 1);
-    let rest;
-    try { await el.scrollIntoViewIfNeeded({ timeout: 1000 }); rest = await el.evaluate(read, null, { timeout: budget }); } catch (e) { return { skip: 'rest read' }; }
-    try { await el.hover({ timeout: 1000 }); } catch (e) { return { skip: 'hover' }; }
+    let rest, stage = 'rest read';
     try {
-      await settle(el, budget);
+      await el.scrollIntoViewIfNeeded({ timeout: 1000 }); rest = await el.evaluate(read, null, { timeout: budget });
+      stage = 'hover'; await el.hover({ timeout: 1000 });
+      stage = 'after hover'; await settle(el, budget);
       return { rest, now: await el.evaluate(read, null, { timeout: budget }) };
     } catch (e) {
-      if (i || !kind || !controls) return { skip: i ? 're-made twice' : 're-made' };
+      // Still there: a real "could not check it" at this stage. Gone (re-made at any stage): try a fresh one of its kind, once.
+      if (await el.count()) return { skip: stage };
+      if (i || !kind || !controls) return { skip: 're-made twice' };
       const again = await page.evaluate(([k, c, s, kindSrc]) => {
         const kindIs = new Function('return ' + kindSrc)(), mark = /\[data-hl="([^"]*)"\]/.exec(s);
         for (const e of document.querySelectorAll(c)) {
