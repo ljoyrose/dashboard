@@ -28,9 +28,11 @@ test('Control: Files and statements, Checks and jobs, Connections', async ({ pag
   await expect(page.locator('#view .sm-g').nth(0).locator('h3', { hasText: 'Statements to drop' })).toHaveCount(1);
 });
 
-test('if section-menu.js cannot load, the company page still shows every group with a counted heading', async ({ page }) => {
+test('if section-menu.js cannot load, the company page still shows every group with a counted heading', async ({ page, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource/);
   await page.route(/section-menu\.js$/, (r) => r.abort());
-  await page.evaluate(() => { location.hash = '#/e/TESTCO'; });
+  await page.goto('money/#/e/TESTCO');
+  await page.reload(); // a hash change keeps the page, and section-menu.js, that the sign-in already loaded
   await expect(page.locator('#view h2').first()).toBeVisible();
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
   const heads = await page.locator('#view h2').allTextContents();
