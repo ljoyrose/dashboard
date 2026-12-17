@@ -159,7 +159,21 @@
     var id = f && G.dogPhotoId ? G.dogPhotoId(f.drive_file_id) : '';
     if (!id) { d.insertAdjacentHTML('beforeend', '<p class="mut">The photo shows after Refresh.</p>'); return; }
     var img = document.createElement('img'); img.className = 'galph'; img.alt = 'Photo of this reading'; img.setAttribute('data-gal-id', id);
-    d.appendChild(img); if (G.loadGalleryThumb) G.loadGalleryThumb(img);
+    /* selecting it opens the full picture with what it proves underneath (photo-view.js, the owner 17 Dec 2026) */
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'pvthumb'; b.setAttribute('aria-label', 'Enlarge the photo');
+    b.style.cssText = 'border:0;padding:0;background:none;cursor:zoom-in'; b.setAttribute('data-pv', id); b.setAttribute('data-pv-say', keptSay(d));
+    b.appendChild(img); d.appendChild(b); if (G.loadGalleryThumb) G.loadGalleryThumb(img);
   }
-  return { kept: kept, notRead: notRead, KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
+  /** What a Round photo proves: area, thermometer (when the room has two), half day, date, and the saved numbers. */
+  function keptSay(d) {
+    var G = self, p = d.closest ? d.closest('.tphoto') : null; if (!p) return '';
+    var area = p.getAttribute('data-area'), slot = p.getAttribute('data-slot'), th = p.getAttribute('data-th') || '';
+    var date = (G.CD && G.CD._roundDate) || (G.todayISO ? G.todayISO() : ''), a = ((G.CD && G.CD.areas) || []).filter(function (x) { return x.id === area; })[0];
+    var tm = th && G.roundThermos ? G.roundThermos(area, date).filter(function (x) { return x.id === th; })[0] : null;
+    var v = (G.roundSlotSaved && G.roundSlotSaved(area, slot, th, date)) || {};
+    var nums = 'Min ' + (v.min || '\u2013') + ' \u00b7 Max ' + (v.max || '\u2013') + (v.spot ? ' \u00b7 Bed spot ' + v.spot : '') + ' \u00b0C';
+    return [(a && (a.name || a.code)) || area, th ? 'Thermometer ' + ((tm && tm.name) || th) : '',
+      (slot === 'pm' ? 'PM' : 'AM') + ' \u00b7 ' + (G.dmy ? G.dmy(date) : date), nums].filter(Boolean).join('\n');
+  }
+  return { kept: kept, keptSay: keptSay, notRead: notRead, KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
 }));

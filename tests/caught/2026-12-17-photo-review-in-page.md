@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Temperature photos for review opened in a Drive tab, which needs a Drive sign-in, so staff and the owner on another device could not see them | "selecting a kept photo opens it full size on the page with its reading underneath, not a Drive tab" (tests/mocked/cdhub-photo-review.spec.js) |

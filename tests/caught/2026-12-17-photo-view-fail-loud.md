@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A photo that could not be loaded would have left a blank space with no word | "a picture that cannot be loaded says so in the viewer, never a blank" (tests/mocked/cdhub-photo-view.spec.js) |

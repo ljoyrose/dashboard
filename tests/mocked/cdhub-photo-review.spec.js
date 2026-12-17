@@ -87,3 +87,21 @@ test('without an owner sign-in the photos are listed with their state but no but
   await expect(box.locator('[data-pr-item] button')).toHaveCount(0);
   expect(sent).toHaveLength(0);
 });
+
+test('selecting a kept photo opens it full size on the page with its reading underneath, not a Drive tab @regression', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard);
+  await page.evaluate(() => {   // the full picture, drawn in the page (the pretend Drive file is empty)
+    window.photoFull = function () { const c = document.createElement('canvas'); c.width = 800; c.height = 600; return Promise.resolve(c.toDataURL('image/png')); };
+  });
+  const tabs = [];
+  page.context().on('page', (p) => tabs.push(p));
+  await box.locator('[data-pr-item="rdg-1|fil-1"] a.evph').click();
+  const pv = page.locator('.pv');
+  await expect(pv.locator('[data-pv-img]')).toBeVisible();
+  expect(await pv.locator('[data-pv-img]').evaluate((i) => i.naturalWidth)).toBe(800);
+  await expect(pv.locator('[data-pv-say]')).toContainText('Min 17.5 \u00b7 Max 23.9 \u00b0C');
+  await expect(pv.locator('[data-pv-say]')).toContainText('29 Nov 2026');
+  expect(tabs.length).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(pv).toHaveCount(0);
+});

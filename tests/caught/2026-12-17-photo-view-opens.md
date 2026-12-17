@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A kept proof photo showed only a small thumb with no way to enlarge it, so the digits could not be read or checked against the record | "selecting a kept Round photo opens the full picture with what it proves; zoom, Close, Esc and Back" (tests/mocked/cdhub-photo-view.spec.js) |
