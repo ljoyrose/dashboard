@@ -973,6 +973,8 @@ var LATER={};
  'deviation','finding','governed_by','inspection','microchip_registration','outcome','reminder','verification','visit','fit_to_breed'
 ].forEach(function(t){ LATER['BLD-'+t+'.csv']=1; });
 function wantLater(f){ if(WANT.indexOf(f)<0){ WANT.push(f); LATER[f]=1; } OPTIONAL_FILES[f]=1; }
+/* later tables Compliance does not read (17 Dec 2026): it draws without them */
+var COMP_SKIP={};'household household_member subject_owner sale match_candidate score_band score_criterion score_point score_enrolment score_judgement score_assessment grade_band viewer_level audience code_register retention_setting grant_type qr_tag delegation person_role grant_right prospect_set'.split(' ').forEach(function(t){ COMP_SKIP['BLD-'+t+'.csv']=1; });
 /* LAZY: heavier parts load the first time a page that uses them opens, not on first open (OV11, 15 Nov 2026).
    files = the tables each part reads; they must match the part's own FILES (tests/mocked/cdhub-lazy-load.spec.js checks). */
 var LAZY={
@@ -1602,7 +1604,8 @@ async function load(){
   READING=ticket;
   var slot=readQueue(readAtOnce());   /* one queue: the later files start as soon as a first-screen read finishes, not after all of them */
   var prevT=showing?T:{};
-  var p1=readSet(first,byTitle,live,slot,prevT), p2=readSet(later,byTitle,live,slot,prevT,true);
+  var cl=later.filter(function(t){ return !COMP_SKIP[t]; }), bOk=0, p1=readSet(first,byTitle,live,slot,prevT), pc=readSet(cl,byTitle,live,slot,prevT,1),
+   p2=Promise.all([pc,readSet(later.filter(function(t){ return COMP_SKIP[t]; }),byTitle,live,slot,prevT,1).then(function(b){ bOk=1; return b; })]).then(function(r){ var a=r[0], b=r[1]; return !a||!b?null:a.fail?a:b.fail?b:{tables:Object.assign(a.tables,b.tables),soft:a.soft.concat(b.soft),why:Object.assign(a.why,b.why)}; });
   var r1=await p1;
   if(!r1){ return; }
   if(r1.fail){ failed(r1.fail,r1.e,'files',r1.what); return; }
@@ -1618,6 +1621,8 @@ async function load(){
   LOAD.softList=softItems(soft1,why1); LOAD.soft=softNote(LOAD.softList); if(LOAD.soft) LOAD.notes.push(LOAD.soft);
   clearInterval(agoTimer);
   showTables(); redrawAfterRead();
+  pc.then(function(a){ if(!a||a.fail||bOk||!live()||LOAD.later!=='wait') return;
+   cl.forEach(function(t){ T[t]=a.tables[t]; }); LOAD.compOk=1; showTables(); if(SHOWN==='compliance') redrawAfterRead(); });
   var r2=await p2;
   if(!r2) return;
   fin();
@@ -2305,7 +2310,8 @@ function checks(){
    msg:rl.over.length? rl.over.length+' room'+(rl.over.length===1?' is':'s are')+' over: '+rl.over.slice(0,5).map(function(x){ return x.label+' ('+x.mix+', takes '+x.alternatives+')'; }).join(', ')+(rl.over.length>5?' \u2026':'')
      :rl.unknown.length? rl.unknown.length+' occupied room'+(rl.unknown.length===1?'':'s')+' cannot be checked: '+rl.unknown.slice(0,5).map(function(x){ return x.label+(x.message?' ('+x.message+')':''); }).join(', ')+(rl.unknown.length>5?' \u2026':'')
      :'every occupied room is within its limit'});
- var rc=refAudit();
+ if(LOAD.later!=='ok') ['joins','dates','rule changes'].forEach(function(k){ out.push({k:k,ok:true,wait:true,msg:'Checking tables\u2026'}); });
+ else{ var rc=refAudit();
  out.push({k:'joins',ok:!rc.bad.length,
    msg:rc.bad.length? plural(rc.n,'reference')+(rc.n===1?' does':' do')+' not resolve: '+rc.bad.slice(0,5).join(', ')+(rc.bad.length>5?' \u2026':'')
      :plural(rc.checked,'reference')+' checked, all resolve'+(rc.archived?' ('+rc.archived+' point at archived records, kept as history)':'')});
@@ -2316,7 +2322,7 @@ function checks(){
  var ra=ruleAudit();
  out.push({k:'rule changes',ok:!ra.bad.length,
    msg:ra.bad.length? ra.bad.slice(0,4).join('; ')+(ra.bad.length>4?' \u2026':'')
-     :plural(ra.keys,'rule')+' change cleanly over time; '+plural(ra.checked,'record')+' still match the rule in force on their own date'});
+     :plural(ra.keys,'rule')+' change cleanly over time; '+plural(ra.checked,'record')+' still match the rule in force on their own date'}); }
  /* Time zone (STAFF, 14 Nov 2026): a BLD-locale row for this tenant with a time_zone in force today. Without one the save
     script falls back to its own setting, so the owner sees the gap here. */
  var tzDay=todayISO(), tzTen=CD.tenant&&CD.tenant.id, tz=(T['BLD-locale.csv']||[]).filter(function(r){
@@ -3589,7 +3595,6 @@ function medBanner(){
   +'</tbody></table></div></section>';
  return h;
 }
-/* One dog picked from the medicine table: its card is kept in the list whatever the filters say, its medicines are opened and the page moves to it. */
 function openMedDog(id){
  if(!CD._byId||!CD._byId[id]) return;
  MEDDOG=id; drawDogs();
@@ -3739,7 +3744,6 @@ var dogShown=300, unplacedShown=40, DOGFOCUS='', AREAFOCUS='', MEDDOG='', DOGQ='
 var SIZE_WORD={small:'Small',medium:'Medium',large:'Large'};   /* only when the owner has no size_label.* rows */
 /* the one place size is worked out: the dog's latest weight against the owner's cut-off rows. Run again after a new weight. */
 function sizeOverrideOf(d){ return BLDCapacity.sizeOverride(T['BLD-breeding_rule.csv']||[], d.id, todayISO()); }
-/* size: the one shared rule (staff/lib/capacity.js sizeForDog), also used by the print cards: override, latest weight, kg-range middle */
 function sizeFromWeight(d){ var lw=d.weights.length?d.weights[d.weights.length-1]:null;
  var by=BLDCapacity.sizeForDog({id:d.id,kg:lw?lw.kg:null,sizeText:d.size,rules:T['BLD-breeding_rule.csv']||[],today:todayISO(),cut:CD.sizeCut});
  d.sizeWord=by.size; d.sizeFrom=by.from;
@@ -4017,7 +4021,6 @@ function recPhotos(table,id){ return BLDPhotos.forRecord(T['BLD-links.csv']||[],
 function dogPhotos(d){ return recPhotos(GAL_DOG,d.id); }
 /* the file the gallery marks Main: the open main link on a dog; on other records the main, else the latest gallery photo */
 function galMainId(ph,table){ return BLDGallery.mainId(ph,galIsDog(table)); }
-/* The card shows the open main link. The old photo cell is used only when there is no open main, and never when that file has ended. */
 function cardPhotoId(d,ph){
  var main=ph&&ph.main&&dogPhotoId(ph.main.drive_file_id);
  if(main) return main;
@@ -4088,7 +4091,6 @@ function friendsHtml(d){
   +'<div class="dcs-row">'+FRIEND_KINDS.map(function(k){ return '<button type="button" class="btn" data-friend-add="'+k[0]+'" data-dog="'+esc(d.id)+'">'+esc(k[2])+'</button>'; }).join(' ')+'</div>'
   +'<p class="mut" data-friend-msg role="status"></p></div></details>';
 }
-/* The dog list is built only when the section opens: every card holding every dog's name made the page heavy and put one dog's name on all cards. */
 function friendFill(box){ var sel=box&&box.querySelector('[data-friend-pick]'); if(!sel||sel.options.length>1) return; var id=sel.getAttribute('data-friend-pick');
  /* the owner 4 Dec 2026: only dogs on site today (the round's rule: status and dated stays), never the dog itself. A friend
     already recorded who has left stays shown on the card; they are just not offered again. */
@@ -4281,7 +4283,6 @@ function galleryBulkRemove(dog){
    .then(function(){ say('\u2713 Removed '+ends.length); });
  });
 }
-/* Take a removed photo off the dog card: end any other open link to the same file, and clear the old photo cell when it is that file. */
 async function clearCardPhoto(dog, fileRowId, table){
  var files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=(galIsDog(table)&&CD._byId[dog])||{}, day=todayLondon();
  var file=fileRowId?files.filter(function(f){ return f.id===fileRowId; })[0]:null;
@@ -4900,7 +4901,6 @@ function photoSquareB64(draw){
  for(var q=0.8;q>0.05;q=Math.round((q-0.1)*10)/10){ var u=c.toDataURL('image/jpeg',q); b=u.slice(u.indexOf(',')+1); if(b.length<=PHOTO_MAX_B64) return b; }
  return b.length<=PHOTO_MAX_B64?b:'';
 }
-/* The crop step. Resolves {mime,b64} on Save (and on Skip when opts.skip, uncropped), null on Cancel. Drag to move, pinch / wheel / slider to zoom, Rotate 90. */
 function photoCrop(src,was,opts){
  opts=opts||{};
  return new Promise(function(resolve){
@@ -6805,9 +6805,7 @@ function hubAnswer(id,j){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
  return it&&it.unsure?{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:new Date().toISOString()}}:j; }
 function hubDrop(id){ var a=hubList(HUB_BOX), b=a.filter(function(x){ return x.id!==id; }); if(b.length!==a.length) hubPut(HUB_BOX,b); }
-/* After an answer: saved (or already saved) and refused leave the box; 'not this time' (or no answer) keeps it. true = settled. */
 function hubHasFields(j){ var f=j&&j.fields; return !!(f&&typeof f==='object'&&!Array.isArray(f)&&Object.keys(f).length); }
-/* A check that failed is finished: no code, a validation code, or any reply that names a field. Sending it again fails the same way. */
 function hubTerminal(j){ if(!j||j.ok) return false; if(hubHasFields(j)||!j.code||HUB_TERMINAL[j.code]) return true; return false; }
 function hubRefuse(id,j){
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
@@ -7979,7 +7977,6 @@ function sopCardHtml(r){
   return '<details class="sopsec"><summary>'+esc(s.h)+' <span class="n">'+n+'</span></summary>'+sopBlocks(s.blocks)+'</details>';
  }).join('')+extra;
 }
-/* One check_log save, the same fields as a tap on The Board → Jobs. The queue keeps the request id, so a retry does not save twice. */
 var SAVE_MEM={};
 function saveMem(key,sig){ var m=SAVE_MEM[key]; if(!m||m.sig!==sig) m=SAVE_MEM[key]={sig:sig,rids:[],from:0}; return m; }
 function pushCheckLog(logs, fields, res){ var n0=logs.length; pushCheckLog0(logs, fields, res);
@@ -8023,7 +8020,6 @@ function readExtra(root, prefix){
  if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(root,extra.note); if(sn) extra.note=sn; }
  return extra;
 }
-/* Record a due or never-recorded SOP check. Same payload as The Board → Jobs, on the chosen day (today is the real time). */
 async function sopRecord(btn){
  var key=btn.getAttribute('data-sop-save'), box=btn.closest('[data-sop-record]'); if(!box) return;
  var msg=box.querySelector('[data-sop-msg]'), picked=[];
@@ -9528,9 +9524,10 @@ function goBody(id,push){
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.open(sub||'home');
  /* A read up to COMP_FRESH_MS old is shown at once with its time; an older one is read again first. */
  if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ navPatch(); load(); return; }
- var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'?LOAD.later:'');
+ var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'&&!(LOAD.compOk&&id==='compliance'&&LOAD.later==='wait')?LOAD.later:'');
  var lzErr='';
- if(!wait){ var lz=lazyWait(id); if(lz&&lz.err){ wait='err'; lzErr='This page could not load: '+lz.err; } else if(lz) wait='loading'; }
+ if(wait==='wait'&&!LAZY_ERR) lazyWait(id);   /* parts load while tables read */
+ else if(!wait){ var lz=lazyWait(id); if(lz&&lz.err){ wait='err'; lzErr='This page could not load: '+lz.err; } else if(lz) wait='loading'; }
  if(wait){
   main.innerHTML='<div class="card" id="cdWait" style="margin-top:24px"><h2 class="hx4">'+esc(label(id))+'</h2>'
    +(wait==='err'?'<p>'+(lzErr?esc(lzErr):'These records could not be read. '+esc(LOAD.laterErr||''))+'.</p><p class="cd-retry"><button data-reload="1">Try again</button></p>'
