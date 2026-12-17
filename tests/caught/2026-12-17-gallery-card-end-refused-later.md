@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A card link end kept with no signal and later refused still let the queued card change clear the card photo | "Remove selected with no signal: a card link end later refused never clears" (tests/mocked/owner-gallery-remove-confirm.spec.js) |

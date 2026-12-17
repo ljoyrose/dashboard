@@ -4138,7 +4138,8 @@ function galWithMain(ph){ return BLDGallery.withMain(ph); }
 /* keep: the gallery stays with no photos, so Take and Choose are there (BB's animal view) */
 function galleryHtml(d,ph,table,open,keep){
  var tb=galTable(table), dates=photoDatesOn(todayISO());
- return BLDGallery.html({id:d.id,table:tb},ph,galA(dates),{dog:galIsDog(tb),open:open,keep:keep||GAL_KEEP[galKey(d.id,tb)],msg:GAL_MSG[galKey(d.id,tb)]||''});
+ var h=BLDGallery.html({id:d.id,table:tb},ph,galA(dates),{dog:galIsDog(tb),open:open,keep:keep||GAL_KEEP[galKey(d.id,tb)],msg:GAL_MSG[galKey(d.id,tb)]||''});
+ return keep?h:h.replace(' data-gal-keep','');   /* GAL_KEEP alone decides how long a kept box stays, never a stamped attribute */
 }
 /* Take photo / Choose photo inside Photos (the owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, out of
    sight when Photos is open lower down). The picture is cropped and shrunk as for the card photo (800 x 800 JPEG, at most
@@ -4240,8 +4241,19 @@ document.addEventListener('click',function(ev){
    end reason marks it removed and photos.js treats it as ended straight away. */
 var GAL_REMOVED='Removed from gallery', GAL_EDIT='Removed in gallery edit', GAL_PICK={};
 /* Take a removed photo off the dog card: end any other open link to the same file, and clear the old photo cell when it is that file. */
+/* A card photo change waiting for its kept link ends (17 Dec 2026): sent once every one of them is saved, never if one is refused.
+   Kept on this device (CARD_AFTER) so a reload does not lose it. */
+var CARD_AFTER='cdhub.card.after';
+function cardAfter(dog,o){ var m; try{ m=JSON.parse(localStorage.getItem(CARD_AFTER)||'{}'); if(dog) m[dog]=o; localStorage.setItem(CARD_AFTER,JSON.stringify(m)); }catch(e){ m={}; } return m; }
+function cardAfterDelivered(rid,j){ var m=cardAfter(), hit=false;
+ Object.keys(m).forEach(function(dog){ var o=m[dog], i=(o.rids||[]).indexOf(rid); if(i<0) return; hit=true;
+  if(saveState(j)!=='saved'){ delete m[dog]; return; }
+  o.rids.splice(i,1); if(o.rids.length) return; delete m[dog];
+  var d=CD._byId&&CD._byId[dog];
+  if(d&&dogPhotoId(d.photo)===o.drive) sinkAct('dog_photo',{subject_id:dog,remove:'yes'}).then(function(k){ if(saveState(k)==='saved'){ d.photo=''; drawDogs(); } }); });
+ if(hit) try{ localStorage.setItem(CARD_AFTER,JSON.stringify(m)); }catch(e){} }
 async function clearCardPhoto(dog, fileRowId, table){
- var out={ok:true}, files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=(galIsDog(table)&&CD._byId[dog])||{}, day=todayLondon();
+ var out={ok:true}, wait=[], files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=(galIsDog(table)&&CD._byId[dog])||{}, day=todayLondon();
  var file=fileRowId?files.filter(function(f){ return f.id===fileRowId; })[0]:null;
  var drive=file?dogPhotoId(file.drive_file_id):dogPhotoId(d.photo);
  var more=links.filter(function(l){
@@ -4250,9 +4262,10 @@ async function clearCardPhoto(dog, fileRowId, table){
  for(var i=0;i<more.length;i++){
   var l=more[i], to=galEndDate(l), j=await sinkAct('link_end',{id:l.id,to_date:to,reason:GAL_REMOVED}), st=saveState(j);
   if(st==='saved'){ l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,to,GAL_REMOVED); }
-  else if(st==='kept') out=out.ok?j:out; else { linkEndsApply(); return j||{}; }   /* refused: stop, the card photo stays */
+  else if(st==='kept'){ out=out.ok?j:out; if(j.requestId) wait.push(j.requestId); } else { linkEndsApply(); return j||{}; }   /* refused: stop, the card photo stays */
  }
  linkEndsApply();
+ if(wait.length&&galIsDog(table)&&drive&&dogPhotoId(d.photo)===drive){ cardAfter(dog,{rids:wait,drive:drive}); return out; }   /* the card change goes only once those ends are saved */
  if(galIsDog(table)&&drive&&dogPhotoId(d.photo)===drive){
   var k=await sinkAct('dog_photo',{subject_id:dog,remove:'yes'});   /* through the outbox; the cell clears only when saved */
   var ks=saveState(k); if(ks==='saved'){ d.photo=''; var sub=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===dog; })[0]; if(sub) sub.photo=''; } else out=ks==='refused'||out.ok?k||{}:out;   /* the worst step wins */
@@ -6818,7 +6831,7 @@ function hubStopSending(why){ hubStop=true; hubChipOpen=false; hubStopSave(why==
 function hubDelivered(item,j){
  var f=item.body.fields||{};
  if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
- medsImportDelivered(item,j);
+ medsImportDelivered(item,j); cardAfterDelivered(item.id,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
   var date=String(f.period_start).slice(0,10), slot=String(f.period_start).slice(11,13)==='12'?'pm':'am', th=f.thermometer_id||'';
