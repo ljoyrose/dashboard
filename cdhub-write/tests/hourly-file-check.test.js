@@ -60,9 +60,9 @@ test('one run renews every file a save finds, and renews only the file trust @re
   assert.equal(env.cache['trustrenew:run'], undefined, 'the run flag is cleared');
 });
 
-test('it skips when the warm-up ran under 55 minutes ago, and when another run is going', () => {
+test('it skips only when the warm-up ran under 5 minutes ago, and when another run is going', () => {
   const env = envH();
-  env.cache['save:warm'] = JSON.stringify({ at: ago(env, 20) });
+  env.cache['save:warm'] = JSON.stringify({ at: ago(env, 3) });
   let asks = 0; const g = env.ctx.DriveApp.getFileById; env.ctx.DriveApp.getFileById = (id) => { asks++; return g(id); };
   let out = env.ctx.adminTrustRenew();
   assert.equal(out.skipped, 'warm'); assert.equal(out.renewed, 0); assert.equal(asks, 0);
@@ -142,4 +142,14 @@ test('the row words follow the house rules: no device words, no in-house names',
   const row = env.ctx.trustRenewRow_();
   const text = row.label + ' ' + row.hint;
   assert.doesNotMatch(text, /\b(tap|phone|mobile|tablet|laptop|trigger|adminInstall|adminRemove|BLD|hub)\b/i);
+});
+
+// NO GAP AFTER A WARM-UP (1.5.97, 17 Dec 2026, overseer yes; live: the 16:03 warm-up's trust ran to about 17:08, the
+// 16:28 hourly run skipped as "warm" and the next was about 17:28, so a first save in that gap found its files again).
+test('a run 25 minutes after the warm-up still renews every file, so no gap opens before the next run @regression', () => {
+  const env = envH();
+  env.cache['save:warm'] = JSON.stringify({ at: ago(env, 25) });
+  const out = env.ctx.adminTrustRenew();
+  assert.equal(out.skipped, '');
+  assert.ok(out.renewed > 0, 'it renewed the files');
 });

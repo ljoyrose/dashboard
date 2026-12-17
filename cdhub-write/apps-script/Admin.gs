@@ -399,13 +399,15 @@ function adminRemoveSaveWarmup() {
  * in_find_file, because a checked file is trusted 65 min (Store.gs FIND_TRUST_S_) but the warm-up runs every 4 hours).
  * Every hour this asks Drive once for each file a save finds (lists, settings, tables, approvals queue) and renews its
  * trusted window. Nothing else: no list is read, no kept copy is written, no record is touched, no script lock is taken.
- * It skips when the warm-up ran under 55 minutes ago (that run already renewed every file), and a cache flag stops two
+ * It skips when the warm-up ran under 5 minutes ago (that run already renewed every file), and a cache flag stops two
  * runs overlapping. ?status=1 lastTrustRenew: at, ms, listed, renewed, fallback, missing, failed, skipped ('' | 'warm' | 'busy').
+ * 1.5.97 (17 Dec 2026, overseer yes): the skip was 55 minutes; a file is trusted 65, so after each warm-up a run skipped
+ * and the next came about 85 minutes after the warm-up, leaving about 20 minutes when a first save found its files again.
  * 1.5.60: one Drive listing for every file, not one check each (Store.gs ONE LISTING RENEWS EVERY TRUST).
  * The owner turns it on or off on the owner page (Features on/off); adminInstallTrustRenew / adminRemoveTrustRenew are the
  * same from the editor (docs/SETUP.md). Either way it never touches the warm-up's or the backup's schedule.
  */
-var TRUST_RENEW_FN_ = 'adminTrustRenew', TRUST_RENEW_KEY_ = 'save:trustrenew', TRUST_RENEW_RUN_ = 'trustrenew:run', TRUST_RENEW_SKIP_MS_ = 55 * 60000;
+var TRUST_RENEW_FN_ = 'adminTrustRenew', TRUST_RENEW_KEY_ = 'save:trustrenew', TRUST_RENEW_RUN_ = 'trustrenew:run', TRUST_RENEW_SKIP_MS_ = 5 * 60000;
 /** Every file title a save may find, once each: the lists, the settings tables, each table's own file, the queue. */
 function trustTitles_() {
   var seen = {}, out = [];
