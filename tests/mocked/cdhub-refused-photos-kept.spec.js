@@ -119,6 +119,39 @@ test('a save that cannot be stored on this device on Send again keeps its Not sa
   expect(sent.filter((b) => b.table === 'check_log')).toHaveLength(0);
 });
 
+test('Not stored on this device is shown on the redrawn button, after a first save was kept and a second was not @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await expect.poll(() => page.evaluate(() => !!PQ[0].refused)).toBe(true);
+  await page.evaluate(() => { const real = hubKeep; let n = 0; window.hubKeep = (b) => (n++ === 0 ? real(b) : false); });   // full after one
+  await page.evaluate(() => { const rf = JSON.parse(localStorage.getItem('cdhub.outbox.refused')); const x = JSON.parse(JSON.stringify(rf[0]));
+    x.id = 'rid-present-past-2'; x.fields.happened_at = x.fields.happened_at.replace(/^(\d{4}-\d{2}-)(\d{2})/, (m, a, d) => a + String(+d - 1).padStart(2, '0'));
+    rf.push(x); localStorage.setItem('cdhub.outbox.refused', JSON.stringify(rf)); hubBoxDraw(); });
+  await page.locator('#hub-outbox [data-outbox-again]').first().click();
+  await expect(page.locator('#hub-outbox')).toContainText('Not stored on this device: try again');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(0);
+});
+
+test('a second press of Send again while the first is still storing does nothing @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await expect.poll(() => page.evaluate(() => !!PQ[0].refused)).toBe(true);
+  await page.evaluate(() => { window.__keeps = 0; const real = hubKeep; window.hubKeep = (b) => { window.__keeps++; return real(b); };
+    const put = pqPut; window.pqPut = (j) => new Promise((r) => setTimeout(r, 300)).then(() => put(j)); });
+  await page.evaluate(() => BLDLazy.load(['outbox-again.js']));
+  await page.evaluate(() => { const b = document.querySelector('#hub-outbox [data-outbox-again]'); b.click(); b.click(); });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox.refused') || '[]').length)).toBe(0);
+  expect(await page.evaluate(() => window.__keeps)).toBe(1);
+});
+
+test('a photo added while Send again stores its photos is kept when a photo cannot be stored @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await expect.poll(() => page.evaluate(() => !!PQ[0].refused)).toBe(true);
+  await page.evaluate(() => { window.pqPut = (j) => new Promise((r) => setTimeout(r, 200)).then(() => { if (j.id === 'pqtestjob1' && j.rids && j.rids.length) j.mem = true; });
+    setTimeout(() => PQ.push({ id: 'pqnewjob2', at: new Date().toISOString(), fromTable: 'check_log', rids: ['rid-other'], ids: [], linked: [], file: { kind: 'photo', data_base64: 'AAAA' } }), 50); });
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect(page.locator('#hub-outbox')).toContainText('Photo not stored: try again');
+  expect(await page.evaluate(() => PQ.map((j) => j.id).sort())).toEqual(['pqnewjob2', 'pqtestjob1']);
+});
+
 test('a kept-aside photo named on the Not saved line is not named again on its own line @regression', async ({ page, guard }) => {
   await open(page, guard);
   await expect(page.locator('#hub-outbox [data-outbox-refused]')).toContainText('1 photo(s) kept aside');

@@ -7139,14 +7139,8 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
  else if(t.hasAttribute('data-outbox-aside-close')){ hubAsideClose(); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
- else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
-  BLDLazy.load(['outbox-again.js']).then(function(){ PQ_HOLD=1; return Promise.resolve(PQ_BUSY).then(function(){   /* photos held still while they are pointed at the save */
-   var rfa=hubList(HUB_REFUSED), r=BLDOutboxAgain.pick(rfa,aid), was=JSON.stringify(PQ), js=BLDOutboxAgain.photos(rfa,r,PQ), go=rfa.filter(function(x){ return r.keep.indexOf(x)<0; }).map(function(x){ return x.id; });
-   return Promise.all(js.map(pqPut)).then(function(){ PQ_HOLD=0;
-    if(js.some(function(j){ return j.mem; })){ PQ=JSON.parse(was); t.textContent='Photo not stored: try again'; return; }
-    var ok=r.send.filter(hubKeep);   /* not stored on this device (full): the refusal and its photos stay as they were */
-    if(ok.length<r.send.length){ ok.forEach(function(b){ hubDrop(b.request_id); }); PQ=JSON.parse(was); t.textContent='Not stored on this device: try again'; return Promise.all(PQ.map(pqPut)); }
-    hubPut(HUB_REFUSED,hubList(HUB_REFUSED).filter(function(x){ return go.indexOf(x.id)<0; })); hubStop=false; hubFlush(); pqRun(); }); }); },function(){ PQ_HOLD=0; t.textContent='Could not load: select again'; }); }
+ else if(t.hasAttribute('data-outbox-again')){ if(AGAIN_ON) return; AGAIN_ON=1; var key=t.getAttribute('data-outbox-again')||'';   /* one press at a time; the code loads on first use */
+  BLDLazy.load(['outbox-again.js']).then(function(){ return BLDOutboxAgain.run(key); },function(){ BLDOutboxAgain0(key,'Could not load: select again'); }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
@@ -7440,6 +7434,7 @@ function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
 function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.thumb||'',at:new Date().toISOString(),fromTable:o.fromTable||'area_reading',area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:o.fileId||'',err:'',file:o.file,ids:o.ids||null,rids:o.rids||null,awaits:o.awaits&&o.awaits.length?o.awaits.slice():null,linked:[]};   /* fileId: a file already kept (one file linked to many records) */
  PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
+var AGAIN_ON=0; function BLDOutboxAgain0(key,m){ AGAIN_ON=0; PQ_HOLD=0; hubBoxDraw(); var b=document.querySelector('#hub-outbox [data-outbox-again="'+key.replace(/["\\]/g,'\\$&')+'"]'); if(b) b.textContent=m; }   /* its line, after the redraw */
 var PQ_HOLD=0;
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY; if(PQ_HOLD) return Promise.resolve();
  PQ_BUSY=(async function(){

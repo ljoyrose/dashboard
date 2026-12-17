@@ -52,5 +52,31 @@
     });
     return out;
   }
-  return { pick: pick, merge: merge, photos: photos };
+  /* 17 Dec 2026 (Bugbot on #1434): the press itself, on the page's outbox. The saves are stored first, so a device that
+     cannot store them (full) changes nothing else; if a photo cannot be stored, only the photos this press changed go
+     back, and a save a photo still points at is kept. The page lets one press run at a time (AGAIN_ON). */
+  function run(key) {
+    var w = self, say = function (m) { w.BLDOutboxAgain0(key, m); };
+    w.PQ_HOLD = 1;
+    return Promise.resolve(w.PQ_BUSY).then(function () {
+      var rfa = w.hubList(w.HUB_REFUSED), r = pick(rfa, key.split('|')), go = rfa.filter(function (x) { return r.keep.indexOf(x) < 0; }).map(function (x) { return x.id; });
+      var ok = r.send.filter(function (b) { return w.hubKeep(b); });
+      if (ok.length < r.send.length) { ok.forEach(function (b) { w.hubDrop(b.request_id); }); say('Not stored on this device: try again'); return; }
+      var was = {}; w.PQ.forEach(function (j) { was[j.id] = JSON.stringify(j); });
+      var js = photos(rfa, r, w.PQ);
+      return Promise.all(js.map(function (j) { return w.pqPut(j); })).then(function () {
+        if (js.some(function (j) { return j.mem; })) {
+          var back = js.map(function (j) { var o = JSON.parse(was[j.id]), n = w.PQ.indexOf(j); if (n >= 0) w.PQ[n] = o; return o; });
+          return Promise.all(back.map(function (j) { return w.pqPut(j); })).then(function () {
+            if (!back.some(function (j) { return j.mem; })) ok.forEach(function (b) { w.hubDrop(b.request_id); });
+            say('Photo not stored: try again');
+          });
+        }
+        w.AGAIN_ON = 0; w.PQ_HOLD = 0;
+        w.hubPut(w.HUB_REFUSED, w.hubList(w.HUB_REFUSED).filter(function (x) { return go.indexOf(x.id) < 0; }));
+        w.hubStop = false; w.hubFlush(); w.pqRun();
+      });
+    }, function () { say('Photo not stored: try again'); });
+  }
+  return { pick: pick, merge: merge, photos: photos, run: run };
 }));
