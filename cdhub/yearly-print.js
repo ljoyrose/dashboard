@@ -303,10 +303,24 @@
     str(row.exceptions).split('|').forEach(function (p) { var bits = p.split(':'); if (str(bits[0]) && str(bits[1]).toLowerCase() === 'concern') out[str(bits[0])] = 1; });
     return out;
   }
+  /* SPEED's profile (17 Dec 2026): every job and month read ALL the check records again (88 passes for 22 jobs over four
+     months). Now once per ctx: the records with corrections applied, then one list per job. The page builds a new ctx for
+     each print, so a print never sees an older read. Output unchanged (byte-identical test, tests/yearly-print-speed). */
+  var LOGS_MEMO = typeof WeakMap === 'function' ? new WeakMap() : null;
   function logsFor(source, ctx) {
+    var memo = LOGS_MEMO && ctx && typeof ctx === 'object' ? LOGS_MEMO.get(ctx) : null;
+    if (LOGS_MEMO && ctx && typeof ctx === 'object' && !memo) { memo = { all: null, by: {} }; LOGS_MEMO.set(ctx, memo); }
+    var key = (source.typeIds || []).join('|');
+    if (memo && memo.by[key]) return memo.by[key];
+    var out = logsForOnce(source, ctx, memo);
+    if (memo) memo.by[key] = out;
+    return out;
+  }
+  function logsForOnce(source, ctx, memo) {
     var ids = {}, later = {};
     (source.typeIds || []).forEach(function (id) { ids[id] = 1; });
-    var rows = standing(allLogs(ctx)).filter(function (r) { return ids[str(r.check_type_id)]; });
+    var base = memo ? (memo.all || (memo.all = standing(allLogs(ctx)))) : standing(allLogs(ctx));
+    var rows = base.filter(function (r) { return ids[str(r.check_type_id)]; });
     rows.forEach(function (r) { if (isNoteFor(r)) (later[str(r.note_for_id)] = later[str(r.note_for_id)] || []).push(r); });
     return rows.filter(function (r) { return !isNoteFor(r); }).map(function (r) {
       var extra = (later[str(r.id)] || []).map(function (n) { return clean(n.note); }).filter(Boolean);
@@ -503,12 +517,12 @@
       add('site', 'Whole site', true, '');
     }
     order.sort(function (a, b) { return byId[a].name < byId[b].name ? -1 : byId[a].name > byId[b].name ? 1 : 0; });
-    var first = trackedFrom(all.map(function (l) { return l.date; })), marks = {}, notes = [], entries = [];
+    var first = trackedFrom(all.map(function (l) { return l.date; })), marks = {}, notes = [], entries = [], onDay = {};
+    mine.forEach(function (l) { (onDay[l.date] = onDay[l.date] || []).push(l); });   // each day's records, in their order: a box looks up its day
     order.forEach(function (id) {
       marks[id] = {};
       days.forEach(function (iso) {
-        var hit = mine.filter(function (l) {
-          if (l.date !== iso) return false;
+        var hit = (onDay[iso] || []).filter(function (l) {
           if (axis === 'dogs') return (l.dogs || []).indexOf(id) >= 0;
           if (axis === 'areas') return str(l.row.area_id) === id;
           if (axis === 'items') return str(l.row.item_id) === id;

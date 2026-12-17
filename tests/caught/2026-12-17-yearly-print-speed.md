@@ -1,0 +1,1 @@
+| 17 Dec 2026 | SPEED's profile via the overseer: missed days over 90 days read every check record again for each job and month (88 passes, about 3.5 s for 58,000 records); now once per print, and a month's grid looks up each day's records. Print, CSV, gap list and missed days byte-identical | tests/yearly-print-speed.test.js (fails on main: 88 reads, 3,225 ms) |
