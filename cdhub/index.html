@@ -7704,14 +7704,12 @@ function sinkCard(){
 function pageDecide(){
  var n=needsToday().filter(function(x){ return x.kind==='record'; });
  var h='<h2>Decide</h2>';
- h+=decGaps();   /* register gaps (the owner 17 Dec 2026): loaded when Decide opens */
+ h+='<div data-gaps-slot><p class="mut">Register gaps: loading\u2026</p></div>'; ypOpen();   /* register gaps (the owner 17 Dec 2026): decide-gaps.js, loaded when Decide opens */
  if(!(CD.work||[]).length) return h+'<div class="card acc2"><h4>The work list did not load</h4></div>';
  if(!n.length) return h+'<section class="mcard" id="decideCard"><p class="mut">Nothing is waiting on you.</p></section>';
  return h+'<section class="mcard need-card" id="decideCard" style="--hc:var(--ljr-1-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-list-check"/></svg>Waiting on you'+cntPill(n.length,'')+'</h3>'
   +n.map(function(x){ return needRow(x,false); }).join('')+'</section>';
 }
-function decGaps(){ gapsLoad('decide-gaps.js','BLDDecideGaps').then(function(G){ var s=document.querySelector('[data-gaps-slot]'); if(G&&s&&!s.__gapsOn) G.mount(s,{T:T,animal:spW('common_name','animal'),today:todayLondon(),esc:esc,ypCtx:ypCtx,regDog:regDog,named:medsNamed,ckrSubject:ckrSubject,ckrPart:ckrPart,load:gapsLoad,sinkPost:sinkPost,bbSaved:bbSaved,go:go,dog:function(id){ return CD._byId[id]; }}); });
- return '<div data-gaps-slot><p class="mut">Register gaps: loading\u2026</p></div>'; }
 function pageWork(){
  var W=CD.work||[];
  if(!W.length) return '<h2>Outstanding</h2>'+needsCard()+'<div class="card acc2"><h4>The work list did not load</h4></div>';
@@ -9047,10 +9045,9 @@ function kennelNow(){
  for(i=0;i<cols.length;i++){ v=ok(t[cols[i]]); if(v) return v; }
  return '';
 }
-/* a record marked not needed on Decide is not listed as a gap here either (the owner 17 Dec 2026: never counts as missing) */
-function ypOpen(g){ YP.gaps=g=g||[]; var G=window.BLDDecideGaps;
- if(!G){ gapsLoad('decide-gaps.js','BLDDecideGaps').then(function(M){ if(M) document.querySelectorAll('[data-yp-gaps]').forEach(function(el){ el.outerHTML=BLDYearlyPrint.gapsHtml(ypOpen(YP.gaps)); }); }); return g; }
- var m=G.marks(T['BLD-requirement.csv']||[],todayLondon()); return g.filter(function(x){ return !m[x.table+':'+x.id]; }); }
+/* a record marked not needed on Decide is not listed as a gap here either (the owner 17 Dec 2026); decide-gaps.js draws Decide's list */
+function ypOpen(g){ if(g) YP.gaps=g; var G=window.BLDDecideGaps; if(G) return G.hub(g);
+ gapsLoad('decide-gaps.js','BLDDecideGaps').then(function(M){ if(M) M.hub(); }); return g||[]; }
 function ypCtx(R){
  var dogs=[], seen={};
  function addDog(id,name,dob,area,on,kind,litter){ if(!id) return;

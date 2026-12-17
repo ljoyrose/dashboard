@@ -104,3 +104,13 @@ test('Decide register gaps: the list file loads only when Decide opens @regressi
   await expect(gaps(page)).toBeVisible();
   expect(asked.length).toBe(1);
 });
+
+test('Decide register gaps: open Decide, leave, come back: the list draws again (file already loaded) @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await expect(gaps(page).locator('h3 .cnt')).toHaveText('2');
+  await page.evaluate(() => go('today'));
+  await page.evaluate(() => go('decide'));
+  await expect(gaps(page).locator('h3 .cnt')).toHaveText('2');
+  await item(page, 'microchip:mc-1').getByRole('button', { name: 'Not needed' }).click();
+  await expect(gaps(page).locator('h3 .cnt')).toHaveText('1');
+});

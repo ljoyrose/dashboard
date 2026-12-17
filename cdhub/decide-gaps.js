@@ -194,5 +194,24 @@
     });
   }
 
-  return { NN: NN, UNDO: UNDO, collect: collect, marks: marks, split: split, removeFields: removeFields, undoFields: undoFields, html: html, mount: mount, fill: fill, _inputFrom: inputFrom };
+  /* The CD Hub's own names (all page globals), so the page needs only a stub: a slot on Decide and ypOpen. */
+  function hubV() {
+    var w = self;
+    return { T: w.T, animal: w.spW('common_name', 'animal'), today: w.todayLondon(), esc: w.esc, ypCtx: w.ypCtx, regDog: w.regDog, named: w.medsNamed,
+      ckrSubject: w.ckrSubject, ckrPart: w.ckrPart, load: w.gapsLoad, sinkPost: w.sinkPost, bbSaved: w.bbSaved, go: w.go, dog: function (id) { return (w.CD._byId || {})[id]; } };
+  }
+  /** On the CD Hub: with g (the yearly print's undated list) -> g without the records marked not needed. Always: draws
+      Decide's list into its slot if it is on screen, and redraws a yearly list already shown. */
+  function hub(g) {
+    var w = self, m = marks((w.T || {})['BLD-requirement.csv'] || [], w.todayLondon());
+    var open = function (x) { return (x || []).filter(function (y) { return !m[y.table + ':' + y.id]; }); };
+    setTimeout(function () {   // after the page has drawn (Decide calls this while it builds)
+      var s = document.querySelector('[data-gaps-slot]');
+      if (s && !s.__gapsOn) mount(s, hubV());
+    }, 0);
+    if (!g && w.YP && w.YP.gaps && w.BLDYearlyPrint) document.querySelectorAll('[data-yp-gaps]').forEach(function (el) { el.outerHTML = w.BLDYearlyPrint.gapsHtml(open(w.YP.gaps)); });
+    return open(g);
+  }
+
+  return { hub: hub, NN: NN, UNDO: UNDO, collect: collect, marks: marks, split: split, removeFields: removeFields, undoFields: undoFields, html: html, mount: mount, fill: fill, _inputFrom: inputFrom };
 }));
