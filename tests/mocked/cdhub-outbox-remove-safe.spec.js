@@ -89,3 +89,18 @@ test('a save kept aside longer than 8 days is never dropped: a new removal and U
   expect((await store(page, 'cdhub.outbox')).map((x) => x.id)).toEqual(['rid-ftb-1']);
   expect((await store(page, 'cdhub.outbox.aside')).map((x) => x.id)).toEqual(['rid-long-1']);   // Undo leaves the old one kept
 });
+
+test('Close hides the removed line on the Hub and deletes nothing; it stays closed after a refresh @regression', async ({ page }) => {
+  const at = old(), box = [ftb(1, at), chk(1, at)];
+  const bar = await open(page, box);
+  await bar.locator('[data-outbox-remove-old]').click();
+  await bar.locator('[data-outbox-ask]').getByRole('button', { name: 'Remove' }).click();
+  await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
+  await bar.locator('[data-outbox-aside-close]').click();
+  await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
+  expect((await store(page, 'cdhub.outbox.aside')).map((x) => x.id).sort()).toEqual(['rid-chk-1', 'rid-ftb-1']);   // still kept aside
+  expect(await store(page, 'cdhub.outbox')).toEqual([]);   // and not put back to send
+  await page.reload();
+  await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);
+  expect(await store(page, 'cdhub.outbox.aside')).toHaveLength(2);
+});
