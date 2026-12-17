@@ -44,9 +44,9 @@ test('Remove keeps a waiting photo aside: the slot saves without it, nothing is 
   expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
 });
 
-// The owner 17 Dec 2026: the "2 removed" line could not be cleared. Hide hides the line only: the entries stay kept aside
-// (nothing is dropped), the line stays hidden after a reload, and a NEW kept-aside entry shows it again.
-test('Hide on the removed line hides it, keeps every entry aside, stays hidden after a reload, and a new entry shows it again @regression', async ({ page, guard }) => {
+// The owner 17 Dec 2026: the "2 removed" line could not be cleared. Close (main, #1461) hides the line only: the entries stay
+// kept aside (nothing is dropped), the line stays hidden after a reload, and a NEW kept-aside entry shows it again.
+test('Close on the removed line hides it, keeps every entry aside, stays hidden after a reload, and a new entry shows it again', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   const put = (ids) => page.evaluate((list) => {
     const at = new Date().toISOString();
@@ -56,12 +56,13 @@ test('Hide on the removed line hides it, keeps every entry aside, stays hidden a
   await put(['rq-aside-1', 'rq-aside-2']);
   const bar = page.locator('#hub-outbox');
   await expect(bar.locator('[data-outbox-aside="2"]')).toContainText('2 removed: kept aside on this device, not sent.');
-  await bar.getByRole('button', { name: 'Hide' }).click();
+  await bar.locator('[data-outbox-aside-close]').click();
   await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox.aside')).length)).toBe(2);   // nothing dropped
   await page.reload();
   await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);   // still hidden
-  await put(['rq-aside-1', 'rq-aside-2', 'rq-aside-3']);   // a new entry is kept aside
+  await page.waitForTimeout(5);
+  await put(['rq-aside-1', 'rq-aside-2', 'rq-aside-3']);   // a new entry is kept aside (a later asideAt)
   await expect(page.locator('#hub-outbox [data-outbox-aside="3"]')).toContainText('3 removed');
 });
 
@@ -114,4 +115,26 @@ test('after Clear and 10 s: the bar is gone completely, the photo is off the dev
   await page.reload();
   await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);
   expect(sent.filter((b) => b.action === 'file_add')).toEqual([]);
+});
+
+test('a photo removed after Close shows the removed line again, with Undo, Clear and Close @regression', async ({ page, guard }) => {
+  const sent = [];
+  await twoRemoved(page, guard, sent);
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
+  await bar.locator('[data-outbox-aside-close]').click();
+  await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
+  expect(await page.evaluate(() => PQ.filter((j) => j.aside).length)).toBe(1);   // Close drops nothing
+  await page.waitForTimeout(5);
+  await page.evaluate((png) => {   // a photo removed now (as Remove does it: hold, aside, asideAt), never sent
+    const j = { id: pqId(), area: 'area-1', slot: 'am', th: '', date: '2026-11-11', fromId: '', hold: true, aside: true, asideAt: new Date().toISOString(),
+      file: { kind: 'photo', mime: 'image/png', data_base64: png, name: 'b.png', taken_on: '2026-11-11', source: 'Round reading' } };
+    PQ.push(j); return pqPut(j).then(() => hubBoxDraw());
+  }, PNG);
+  const row = bar.locator('[data-outbox-aside="3"]');
+  await expect(row).toBeVisible();
+  await expect(bar.locator('[data-outbox-undo]')).toBeVisible();
+  await expect(bar.locator('[data-outbox-aside-clear]')).toBeVisible();
+  await expect(bar.locator('[data-outbox-aside-close]')).toBeVisible();
+  await expect(bar.locator('[data-outbox-aside-hide]')).toHaveCount(0);   // one button per job: Close, not Hide
 });

@@ -1,0 +1,1 @@
+| 17 Dec 2026 | With removed photos in the removed line, Close stored "undefined" as its time and the line never showed again, even for a new removal | "a photo removed after Close shows the removed line again, with Undo, Clear and Close" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |

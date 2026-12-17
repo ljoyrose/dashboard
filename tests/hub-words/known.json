@@ -371,7 +371,7 @@
    "The save address is already on this phone: type your staff code and tap Use these.",
    "held on this phone, not sent. Press Send now when ready.",
    "is switched off on the save script: saves are kept on this phone and go when it\\u2019s on",
-   "kept on this phone:"
+    "kept on this phone:"
   ],
   "cdhub/jobs-view.js": [
    "whole-site tap"

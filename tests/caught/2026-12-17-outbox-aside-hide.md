@@ -1,1 +1,0 @@
-| 17 Dec 2026 | The removed line on the outbox bar could not be cleared | "Hide on the removed line hides it, keeps every entry aside, stays hidden after a reload, and a new entry shows it again" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |

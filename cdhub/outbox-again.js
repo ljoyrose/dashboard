@@ -74,7 +74,7 @@
     var rm = b.getAttribute('data-pq-rm'), id = rm || b.getAttribute('data-pq-undo');
     var j = (G.PQ || []).filter(function (x) { return x.id === id; })[0]; if (!j) return;
     if (rm && !G.confirm('Remove this photo from ' + place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date) + '? It will not be sent. It stays on this device; Undo puts it back.')) return;
-    j.hold = j.aside = !!rm;
+    j.hold = j.aside = !!rm; j.asideAt = rm ? new Date().toISOString() : '';   // asideAt: a removal after Close shows the line again
     G.pqPut(j).then(function () { G.pqRedraw(j); if (!rm) G.pqRun(); });
   }
   /* The removed row's buttons. Undo: every removed save and photo goes back. Clear (the owner 17 Dec 2026: "still no clear";
