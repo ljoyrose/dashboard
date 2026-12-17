@@ -7496,7 +7496,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
       already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
       (a job for several dogs: one row each); the first link keeps its old request id. */
-   var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
+   var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[]; j.sending=1;   /* Remove waits while a link sends */
    for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue; if(j.aside){ failed=true; break; }
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
     var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')});
@@ -7504,6 +7504,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
     if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); failed=true; break; }
     if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
+   delete j.sending;
    if(failed||j.aside||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join, or removed meanwhile: the photo stays kept */
    PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
@@ -7519,7 +7520,7 @@ function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now();
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
  if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) pqRun(); }
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
- (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
+ (all||[]).forEach(function(j){ delete j.sending; if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&PQ.length) pqRun(); });   /* back to the app: send what waits now, not in a minute */
 if(window.indexedDB) pqLoad();

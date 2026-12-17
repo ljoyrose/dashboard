@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Every waiting photo that was not a Round reading was called "Job photo", so a dose photo with no saved dose said "no saved job to go with" | "@regression a waiting photo is named by its record: a dose photo says Dose photo, never Job photo" (tests/mocked/cdhub-outbox-photo-safety.spec.js) |
