@@ -670,7 +670,7 @@
           c.save.submit('dispense', f, { requestId: card.rid }).then(function (r) {
             if (!r.ok) { btn.disabled = false; if (r.code !== 'NETWORK') card.rid = null; BLDDone.fail(card, 'Not saved: ' + ((r.fields && r.fields[Object.keys(r.fields)[0]]) || r.message || 'try again.')); return; }
             doseRows = { ok: true, rows: (doseRows.rows || []).concat([Object.assign({ id: r.id || ('kept-' + card.rid) }, f)]) };
-            say((outcome === 'not_given' ? 'Not given: ' : 'Given: ') + m.c.product + ' for ' + name + (r.status === 'queued' ? ' (waiting for signal)' : ''));
+            say((r.status === 'queued' ? 'Sent, waiting for approval: ' : '') + (outcome === 'not_given' ? 'Not given: ' : 'Given: ') + m.c.product + ' for ' + name);   // queued = the approvals queue, not the signal (17 Dec 2026)
             draw();
           });
         }

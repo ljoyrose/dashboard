@@ -51,8 +51,8 @@ async function dietSend(f,fields){
  var rid=f.getAttribute('data-diet-rid')||sinkRid(); f.setAttribute('data-diet-rid',rid);
  showSave(msg,SAVING_MSG); btn.disabled=true;
  var r=await sinkSend({table:'diet',action:'add',fields:fields,request_id:rid});
- if(r&&r.ok&&r.result&&r.result.id){ f.removeAttribute('data-diet-rid'); btn.disabled=false; return r.result.id; }
- showSave(msg,sinkMsg(r)); if(!(r&&r.kept)){ btn.disabled=false; f.removeAttribute('data-diet-rid'); }
+ if(sinkSaved(r)){ f.removeAttribute('data-diet-rid'); btn.disabled=false; return r.result.id; }
+ showSave(msg,sinkMsg(r)); if(!(r&&r.kept)&&!sinkQueued(r)){ btn.disabled=false; f.removeAttribute('data-diet-rid'); }
  return null;
 }
 function dietSaved(dogId,row,note){
