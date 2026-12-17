@@ -284,17 +284,20 @@ export async function rollback({ env, fetchFn, version, log = () => {} }) {
  */
 // 1.5.91 (WARM AFTER A PUBLISH, Admin.gs): ask the live script to warm up once, so no staff save pays the first cold
 // read. One try, 30 s at most; whatever it answers, or if it fails, the publish result is unchanged.
-export async function warmAfterDeploy(fetchFn, url, log) {
+export async function warmAfterDeploy(fetchFn, url, log, ms = 30000) {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer;
+  const slow = new Promise((_, no) => { timer = setTimeout(() => { if (ac) ac.abort(); no(new Error('slow')); }, ms); });
+  slow.catch(() => {});   // never an unhandled rejection after the answer has come
   try {
     const u = String(url).split('?')[0] + '?warm=deploy';
-    let timer;
-    const slow = new Promise((_, no) => { timer = setTimeout(() => no(new Error('slow')), 30000); });
-    slow.catch(() => {});   // never an unhandled rejection after the answer has come
-    let r;
-    try { r = await Promise.race([fetchFn(u, { redirect: 'follow' }), slow]); } finally { clearTimeout(timer); }
-    const j = r && r.ok ? JSON.parse(await r.text()) : null;
+    // the whole ask, the answer's body included, is inside the 30 s; a slow one is aborted
+    const ask = (async () => { const r = await fetchFn(u, ac ? { redirect: 'follow', signal: ac.signal } : { redirect: 'follow' }); return r && r.ok ? JSON.parse(await r.text()) : null; })();
+    ask.catch(() => {});
+    const j = await Promise.race([ask, slow]);
     log('Warm-up after publish: ' + (j && j.warm ? j.warm : 'no answer') + '.');
   } catch (e) { log('Warm-up after publish: not asked (' + (e && e.message === 'slow' ? 'slow' : 'no answer') + '). The publish stands.'); }
+  finally { clearTimeout(timer); }
 }
 
 async function statusVersion(fetchFn, url, tries, wait, want) {

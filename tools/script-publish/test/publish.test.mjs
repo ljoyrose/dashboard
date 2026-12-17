@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote, commitOf } from '../publish.mjs';
+import { warmAfterDeploy, publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote, commitOf } from '../publish.mjs';
 
 const ENV = { GAS_CLIENT_ID: 'cid', GAS_CLIENT_SECRET: 'csec', GAS_REFRESH_TOKEN: 'rtok', GAS_SCRIPT_ID: 'SCRIPT1', GAS_DEPLOYMENT_ID: 'DEP1', GAS_STATUS_URL: 'https://example.test/exec' };
 
@@ -391,4 +391,14 @@ test('no warm-up ask when nothing was published, or the publish was rolled back'
   const g = google({ served: () => '1.3.0' });
   await run(g).catch(() => {});
   assert.equal(g.calls.filter((c) => c.includes('warm=deploy')).length, 0);
+});
+
+test('@regression the warm-up ask gives up at its limit even when the answer starts and then stalls, and aborts the request', async () => {
+  let signal = null; const lines = [];
+  const fetchFn = async (u, o) => { signal = o && o.signal; return { ok: true, text: () => new Promise(() => {}) }; };   // headers, then nothing
+  const t0 = Date.now();
+  await warmAfterDeploy(fetchFn, 'https://example.test/exec', (l) => lines.push(l), 50);
+  assert.ok(Date.now() - t0 < 2000, 'it did not wait for the stalled body');
+  assert.ok(lines.some((l) => /not asked \(slow\)/.test(l)), lines.join(' | '));
+  assert.equal(signal && signal.aborted, true, 'the request was aborted');
 });
