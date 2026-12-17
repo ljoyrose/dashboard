@@ -135,6 +135,20 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('21.4');
   });
 
+  // 17 Dec 2026: when this browser cannot store the photo, the photo's own line by the reading says at once to keep the
+  // page open (before any send is tried), and the not-read line points there.
+  test('a photo not read and not storable says at once on its reading line to keep the page open @regression', async ({ page, guard }) => {
+    await open(page, guard, [RULE]);
+    await page.evaluate(() => { go('round', false); window.pqTx = () => Promise.reject(new Error('store full')); });
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await expect(box.locator('[data-rread-msg]')).toContainText('If the line by the reading says to keep this page open, closing it loses the photo too.');
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('keep this page open');
+  });
+
   // The owner 2 Dec 2026 (room H6): the reader failed, the screen filled with its log, and the photo was lost when she typed
   // the numbers. Now: one plain line, the log in a closed fold, and the photo kept and linked when the typed reading saves.
   test('a photo that cannot be read is kept and linked automatically when the typed reading saves; one plain line, the log closed @regression @live', async ({ page, guard }) => {
@@ -146,7 +160,13 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
     const msg = box.locator('[data-rread-msg]');
-    await expect(msg).toContainText('Couldn\u2019t read the numbers. Type min and max below; your photo is kept.');
+    // 17 Dec 2026: says what to do, for which half day, and where the photo is (kept by this page, not the gallery); the boxes are above
+    await expect(msg).toContainText('Couldn\u2019t read this photo. Type the morning min and max above to send it with the photo. The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it.');
+    const said = await page.evaluate(() => [BLDTempEvidence.notRead('pm'), BLDTempEvidence.notRead('am')]);
+    expect(said[0]).toContain('Type the evening min and max above to send it with the photo (from 12:00).');   // names its own half day
+    expect(said[1]).toContain('If the line by the reading says to keep this page open, closing it loses the photo too.');   // memory-only: the reading line says so at once
+    const minBox = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`).first();
+    expect((await minBox.boundingBox()).y).toBeLessThan((await msg.boundingBox()).y);
     await expect(msg).not.toContainText('could not be read');
     const why = box.locator('[data-rread-why]');
     await expect(why.locator('summary')).toHaveText('Details for support');
