@@ -297,3 +297,23 @@ test('a parenthesised authorship suffix is left off the checks print and CSV', (
   expect(html).not.toMatch(/entered by|\(via /);
   expect(R.toCsv(head, [l], [])).not.toMatch(/entered by|\(via /);
 });
+
+// PRINT RULE 1 (#1368, the owner's standing print rules): a register that runs onto a second page repeats its title at the
+// top of every page. The title and its details sit in the table's heading rows, which the browser repeats on each page.
+test('@regression a long checks register repeats its title and details at the top of every printed page', () => {
+  const rows = Array.from({ length: 80 }, (_, i) => ({ id: 'cl-p' + i, check_type_id: 'ct-feed', subject_id: 'sub-test-dog-1', outcome: 'ok', happened_at: '2026-02-03T08:00:00Z', taken_by: 'Staff' }));
+  const lines = R.build(rows, { month: '2026-02', types, subject });
+  const html = R.reportHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' }, lines, []);
+  const head = /<thead>([\s\S]*?)<\/thead>/.exec(html)[1];
+  expect(head).toContain('Checks register · February 2026');
+  expect(head).toContain('<b>Kennel:</b> Sample Kennel');
+  expect(head).toContain('<b>Entries:</b> 80');
+  expect(html.split('Checks register · February 2026')).toHaveLength(2);   // once, inside the repeating heading: never twice on page one
+  expect(R.CSS).toContain('#ckrReport thead{display:table-header-group}');
+});
+
+test('the checks register with no entries, only checks not done, prints exactly as before (print rule 1 leaves it alone)', () => {
+  expect(R.reportHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' }, [], [{ check: 'Feed', subject: 'Dog A', when: '3 Feb', count: 1 }])).toBe(
+    '<h1>Checks register · February 2026</h1><p class="meta"><span><b>Kennel:</b> Sample Kennel</span><span><b>Checks:</b> All checks</span><span><b>Printed:</b> 2 Dec 2026</span><span><b>Entries:</b> 0</span></p>'
+    + '<h2 data-ckr-missed>Not done: no record</h2><table><thead><tr><th scope="col">Check</th><th scope="col">Dog / area</th><th scope="col">Days</th><th scope="col">How many</th></tr></thead><tbody><tr><td>Feed</td><td>Dog A</td><td>3 Feb</td><td>1</td></tr></tbody></table>');
+});

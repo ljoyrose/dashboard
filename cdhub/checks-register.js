@@ -232,18 +232,20 @@
     + 'body.ckr-printing{background:#FFFFFF!important}body.ckr-printing #ckrReport{display:block;color:#111111;font:10px/1.3 system-ui,sans-serif}'
     + '#ckrReport h1{font-size:15px;margin:0 0 4px}#ckrReport .meta{margin:0 0 8px}#ckrReport .meta span{margin-right:14px}'
     + '#ckrReport table{border-collapse:collapse;width:100%}#ckrReport th,#ckrReport td{border:1px solid #595959;padding:2px 4px;text-align:left;vertical-align:top}'
-    + '#ckrReport th{background:#ECEAE6}#ckrReport thead{display:table-header-group}#ckrReport tr{break-inside:avoid}#ckrReport .nr{font-style:italic}}';
+    + '#ckrReport th{background:#ECEAE6}#ckrReport thead{display:table-header-group}#ckrReport tr{break-inside:avoid}#ckrReport .nr{font-style:italic}#ckrReport tr.cap th{background:none;border:0;padding:0;font-weight:normal}}';
 
   /** The report's inner HTML (put inside #ckrReport). */
   function reportHtml(head, lines, missed) {
     lines = lines || [];
     if (!lines.length && !(missed && missed.length)) return '';
     var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
-    return '<h1>Checks register · ' + esc(monthWords(head.month)) + '</h1>'
-      + '<p class="meta">' + (str(head.kennel) ? '<span><b>Kennel:</b> ' + esc(str(head.kennel)) + '</span>' : '') + '<span><b>Checks:</b> ' + esc(str(head.which) || 'All checks') + '</span>'
-      + '<span><b>Printed:</b> ' + esc(head.printed) + '</span><span><b>Entries:</b> ' + lines.length + '</span></p>'
+    var title = 'Checks register · ' + esc(monthWords(head.month)),
+      meta = (str(head.kennel) ? '<span><b>Kennel:</b> ' + esc(str(head.kennel)) + '</span>' : '') + '<span><b>Checks:</b> ' + esc(str(head.which) || 'All checks') + '</span>'
+        + '<span><b>Printed:</b> ' + esc(head.printed) + '</span><span><b>Entries:</b> ' + lines.length + '</span>';
+    /* PRINT RULE 1 (#1368): with entries, the title and details are the table's first heading row, repeated on every page. */
+    return (lines.length ? '' : '<h1>' + title + '</h1><p class="meta">' + meta + '</p>')
       + (lines.length
-        ? '<table><thead><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
+        ? '<table><thead><tr class="cap"><th colspan="' + cols.length + '"><h1>' + title + '</h1><p class="meta">' + meta + '</p></th></tr><tr>' + cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
           + lines.map(function (l) {
             return '<tr>' + cols.map(function (c) { var v = cell(l, c[0], false, true); return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>';
           }).join('') + '</tbody></table>'

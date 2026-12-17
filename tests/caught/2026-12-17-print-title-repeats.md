@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A checks register longer than one page printed its title only on page one; later pages began with bare columns (print rule 1, #1368) | "@regression a long checks register repeats its title and details at the top of every printed page" (tests/mocked/cdhub-checks-register.spec.js) |
