@@ -1,0 +1,95 @@
+'use strict';
+/**
+ * THE FILE MADE BEFORE THE LOCK (1.5.88, overseer; live 17 Dec 2026: drive_create 2.6 s of a 9.2 s file_add, all inside the
+ * save lock, so every other save waited). The file is checked against the last rows and made in Drive before the lock;
+ * inside the lock the duplicate check runs again, and a file that turns out to be a repeat (another save kept the same
+ * picture meanwhile) is trashed, never deleted. A lock that cannot be had trashes it too. Invented rows, one pixel.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { standardEnv } = require('./harness');
+
+const T = 'BLD-files.csv';
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+const SHA = crypto.createHash('sha256').update(Buffer.from(PNG, 'base64')).digest('hex');
+const H = 'id,tenant_id,kind,drive_file_id,url,mime,name,size_bytes,taken_on,sha256,source,set_by,set_on,created_at,updated_at'.split(',');
+const RULE_H = 'id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by,to_date';
+const N = 600;   // more than SAVE_TAIL_ROWS (200), so a read of every row shows
+let n = 0;
+
+// same: the row number (0-based) whose sha256 is this picture's, or whose url is the link's; -1 for none
+function env(same) {
+  const e = standardEnv({ props: { TABLE_ON_files: 'true', FILES_FOLDER_ID: 'FOLDER-FILES' } });
+  const t = e.props.TENANT_ID;
+  const f = e.addFile(T, H.join(',') + '\r\n');
+  f.sheet = [H.slice()];
+  for (let i = 0; i < N; i++) {
+    const r = H.map(() => ''); r[H.indexOf('id')] = 'fil-' + String(i).padStart(4, '0'); r[H.indexOf('tenant_id')] = t;
+    r[H.indexOf('kind')] = i % 2 ? 'photo' : 'link'; r[H.indexOf('url')] = i % 2 ? '' : 'https://example.org/p' + i;
+    r[H.indexOf('sha256')] = i === same ? SHA : crypto.createHash('sha256').update('row' + i).digest('hex');
+    r[H.indexOf('created_at')] = '2026-01-01T00:00:00Z';
+    f.sheet.push(r);
+  }
+  f.fmt = {}; f.cfmt = {}; f.maxRows = N + 50; delete f.content;
+  const rules = [RULE_H, `r1,${t},file.types,image/png|image/jpeg,2026-01-01,test,,,,`, `r2,${t},file.max_bytes,5000,2026-01-01,test,,,,`].join('\r\n') + '\r\n';
+  const br = e.file('BLD-breeding_rule.csv');
+  if (br.length) { br[0].content = rules; br[0].sheet = undefined; } else e.addFile('BLD-breeding_rule.csv', rules);
+  e.ranges.length = 0;
+  return e;
+}
+function post(e, fields) {
+  n += 1;
+  const body = { v: 1, request_id: 'req-fdbl-' + String(n).padStart(4, '0'), code: e.codes.owner, action: 'file_add', fields };
+  return JSON.parse(e.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+}
+const photo = { kind: 'photo', mime: 'image/png', data_base64: PNG, taken_on: '2026-10-01' };
+const sheet = (e) => e.file(T)[0].sheet;
+function lockSpy(e, inside) {
+  const real = e.ctx.withLock_, seen = { storedAtLock: -1 };
+  e.ctx.withLock_ = function (fn, k) { seen.storedAtLock = (e.stored || []).length; if (inside) inside(); return real(fn, k); };
+  return seen;
+}
+
+test('a new photo is made in Drive before the save lock is taken, and its row is added @regression', () => {
+  const e = env(-1), seen = lockSpy(e);
+  const r = post(e, photo);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(seen.storedAtLock, 1, 'the file was made before the lock');
+  assert.equal(sheet(e).length, N + 2);
+  assert.equal(sheet(e)[N + 1][H.indexOf('drive_file_id')], r.result.drive_file_id);
+  assert.ok(!e.stored[0].trashed);
+});
+
+test('the same picture kept by another save while this one waited for the lock: this file is trashed and the kept row is the answer @regression', () => {
+  const e = env(-1);
+  lockSpy(e, () => {   // another save lands between the check and the lock
+    const row = H.map(() => ''); row[H.indexOf('id')] = 'fil-race'; row[H.indexOf('tenant_id')] = e.props.TENANT_ID; row[H.indexOf('kind')] = 'photo'; row[H.indexOf('sha256')] = SHA;
+    sheet(e).push(row);
+  });
+  const r = post(e, photo);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.already, true);
+  assert.equal(r.result.id, 'fil-race');
+  assert.equal(e.stored.length, 1);
+  assert.equal(e.stored[0].trashed, true, 'the repeat file is trashed, never deleted');
+  assert.equal(sheet(e).length, N + 2);   // no second row
+});
+
+test('a lock that cannot be had trashes the file made before it @regression', () => {
+  const e = env(-1);
+  e.ctx.withLock_ = function () { throw e.ctx.err_('BUSY', 'busy'); };
+  const r = post(e, photo);
+  assert.equal(r.code, 'BUSY', JSON.stringify(r));
+  assert.equal(e.stored.length, 1);
+  assert.equal(e.stored[0].trashed, true);
+});
+
+test('the same picture already in the records is answered before the lock, with no Drive file made @regression', () => {
+  const e = env(7), seen = lockSpy(e);
+  const r = post(e, photo);
+  assert.equal(r.result.already, true);
+  assert.equal(r.result.id, 'fil-0007');
+  assert.equal((e.stored || []).length, 0);
+  assert.equal(seen.storedAtLock, -1, 'no lock taken');
+});
