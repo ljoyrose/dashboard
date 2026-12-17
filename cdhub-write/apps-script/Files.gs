@@ -114,16 +114,26 @@ function sinkFileAdd_(req) {
     }
     if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
 
+    // 1.5.86 (live 17 Dec 2026: files_read 2.2 s of a 9.2 s file_add, every column of every row, inside the lock): the
+    // last rows in full, and for every row only the columns the duplicate and id checks need. Same answers.
     var tRead = Date.now();
-    var read = store_read_(spec.file, true);
+    var read = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, bytes ? ['id', 'tenant_id', 'sha256'] : ['id', 'tenant_id', 'kind', 'url']);
     dogcardHeader_(read, spec.need, spec.file);
     timing_('files_read', Date.now() - tRead);
     var tenant = prop_(BLD.PROP.TENANT_ID);
     var sha = bytes ? hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)) : '';
-    var same = read.records.filter(function (r) {
+    var mine = function (r) {
       if (tenant && r.tenant_id && r.tenant_id !== tenant) return false;
       return sha ? r.sha256 === sha : (r.kind === 'link' && r.url === url);
-    })[0];
+    };
+    var same = read.records.filter(mine)[0];
+    if (!same && read.tail && !read.complete) {
+      var F = read.full, ids = F.id || [];
+      for (var i = 0; i < ids.length && !same; i++) {
+        var r = { id: ids[i], tenant_id: (F.tenant_id || [])[i] || '', sha256: (F.sha256 || [])[i] || '', kind: (F.kind || [])[i] || '', url: (F.url || [])[i] || '' };
+        if (r.id && mine(r)) same = r;
+      }
+    }
     if (same) return { status: 'saved', id: same.id, already: true };
 
     var driveId = '';

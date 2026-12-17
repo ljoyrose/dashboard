@@ -136,8 +136,8 @@ test('Remove selected of every photo: an emptied box with an answer not done sta
   await expect(gal.locator('[data-gal-msg]')).toContainText('Not taken off the card');
   await page.evaluate(() => gallerySync('sub-g1'));
   await expect(gal).toHaveCount(1);   // the answer stays in view
-  await gal.locator('> summary').click();   // closed: it is not kept any more
-  await page.evaluate(() => { CD._byId['sub-g1'].photo = ''; gallerySync('sub-g1'); });
+  await page.evaluate(() => { CD._byId['sub-g1'].photo = ''; });
+  await gal.locator('> summary').click();   // closed: it is not kept any more, and the emptied box goes at once
   await expect(page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"]')).toHaveCount(0);
 });
 
@@ -182,9 +182,10 @@ test('Remove selected: a card link already ended counts as done and the card pho
 
 test('Remove selected of every photo: a dog card redraw before the answer keeps the Photos box for it @regression', async ({ page, guard }) => {
   let release; const gate = new Promise((r) => { release = r; });
-  await setUp(page, guard, async (b) => { if (b.action === 'link_end') await gate; return b.action === 'dog_photo' ? { ok: false, code: 'VALIDATION', message: 'Pretend refusal' } : saved(b); }, '', true);
+  const sent = await setUp(page, guard, async (b) => { if (b.action === 'link_end') await gate; return b.action === 'dog_photo' ? { ok: false, code: 'VALIDATION', message: 'Pretend refusal' } : saved(b); }, '', true);
   const gal = await openGallery(page);
   await bulk(page, gal, ['fil-1', 'fil-2', 'fil-3']);
+  await expect.poll(() => sent.some((b) => b.action === 'link_end')).toBe(true);   // the removal is on its way (its code loads first)
   await page.evaluate(() => drawDogs());
   release();
   await expect(msgOf(page)).toContainText('Not taken off the card');
