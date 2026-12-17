@@ -116,9 +116,7 @@ test('the owner 11 Nov: an earlier reading outside the limit asks "What was done
   await page.getByLabel('MAX').fill('14.0');
   await page.getByLabel('MIN').fill('8.5');
   await expect(page.getByText('Below the limit.')).toBeVisible();
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Say what was done.')).toBeVisible();
-  expect(sent).toHaveLength(0);
+  await expect(page.getByLabel('What was done')).toBeVisible();   // asked; optional since 17 Dec 2026
   await page.getByLabel('What was done').fill('Heater on, rechecked at 12:00');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => sent.length).toBe(1);

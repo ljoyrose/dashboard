@@ -433,7 +433,8 @@
       if (sp === null) { setMsg(msg, 'Bed spot: one decimal place, or leave it empty.', 'bad'); return; }
       if (!none && window.BLDTempPair && window.BLDTempPair.swapped(mn, mx)) { setMsg(msg, window.BLDTempPair.message, 'bad'); return; }
       var b = empty ? null : breach(lim, num(mn), num(mx), sp ? num(sp) : null);
-      if (b && !noteIn.value.trim()) { setMsg(msg, 'Say what was done.', 'bad'); noteIn.focus(); return; }
+      // Outside the limit: "What was done?" stays open as a prompt, never a block (the owner 17 Dec 2026: "all reasons are
+      // optional and the save does not fail if not entered"). The save script treats the note as optional too.
       var f = { area_id: o.area.id, period_start: slot.periodStart };
       if (o.area.thermometerId && table === 'area_reading') f.thermometer_id = o.area.thermometerId;
       // An earlier reading is typed from a photo: saved as 'photo', never shown.
