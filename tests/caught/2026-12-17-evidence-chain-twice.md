@@ -1,1 +1,1 @@
-| 17 Dec 2026 | A reading amended twice would have lost the first reading's photo | "@regression a reading amended twice still shows the first reading's photo, along the chain" (tests/mocked/cdhub-round-evidence-correction.spec.js) |
+| 17 Dec 2026 | A reading amended twice, with every step still in the sheet (from 1.5.98 nothing is deleted), would have lost the first photo | "@regression a reading amended twice, every step still in the sheet, still shows the first photo along the chain" (tests/mocked/cdhub-round-evidence-correction.spec.js) |
