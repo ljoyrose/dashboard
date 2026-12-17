@@ -51,6 +51,7 @@
     v.logs.forEach(function (l) {
       var k = keyOf[l.check_type_id], d = Due.londonDate(l.happened_at || l.taken_at);
       if (!k || !d || d > v.today || l.outcome === 'note' || l.outcome === 'not_done' || l.outcome === 'part_done') return;
+      if (String(l.item || '').indexOf('[activity] ') === 0) return;   // a plan activity is not the job's own tick (as in due.js)
       if (!lastOf[k] || d > lastOf[k]) lastOf[k] = d;
     });
     function ownLast(t) {
@@ -527,6 +528,7 @@
     }
     return plan;
   }
+  function socBox(e, t) { return typeof BLDSocPlan !== 'undefined' ? BLDSocPlan.optionalHtml(e, t.type_key) : ''; }   // '' for any other job
   function recordFields(e, t, prefix, noAmount) {
     prefix = prefix || 'sop';
     var h = '';
@@ -561,7 +563,7 @@
     if (items.length || asks) {
       var pre = !Due.perDogSite(t);
       var perAmt = yes(t.asks_amount) && items.length > 1 ? { attr: 'data-job-amount-for', unit: t.amount_unit || '' } : null;
-      pick = '<div data-job-pick="' + e(row.key) + '" hidden>' + choiceHtml(e, 'data-job-tick', 'data-job-all', row.key, items, function (p) { return pre && p.due; }, perAmt) + recordFields(e, t, 'job', !!perAmt) + '</div>';
+      pick = '<div data-job-pick="' + e(row.key) + '" hidden>' + choiceHtml(e, 'data-job-tick', 'data-job-all', row.key, items, function (p) { return pre && p.due; }, perAmt) + recordFields(e, t, 'job', !!perAmt) + socBox(e, t) + '</div>';
     }
     var flash = v.doneNote && v.doneNote.key === row.key ? (v.doneNote.html || '') : '';
     var ev = v.evPick ? v.evPick(row.key) : '';   // inline: + Photo sits on the same row as the day and Done (job cards)
@@ -603,7 +605,7 @@
     var own = {};
     if (done.length) {
       var ids = {}; (v.types || []).forEach(function (x) { if (x.type_key === t.type_key) ids[x.id] = 1; });
-      (v.logs || []).forEach(function (l) { if (ids[l.check_type_id]) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
+      (v.logs || []).forEach(function (l) { if (ids[l.check_type_id] && String(l.item || '').indexOf('[activity] ') !== 0) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
     }
     var doneRows = done.map(function (p) {
       var how = own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
@@ -619,7 +621,7 @@
     if (many) ticks = bar + '<div class="sop-ticks" data-sop-ticks="' + e(row.key) + '">' + ticks + doneRows + '</div>';
     var one = many ? '' : ' data-one-kind="' + e(items[0].kind) + '" data-one-id="' + e(items[0].id || '') + '"' + (items[0].area_id ? ' data-one-area="' + e(items[0].area_id) + '"' : '');
     var who = (!many && items[0].kind !== 'site') ? '<span class="mut">' + e(items[0].label) + '</span>' : '';
-    return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t, 'sop', !!perAmt)
+    return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t, 'sop', !!perAmt) + socBox(e, t)
       + '<div class="frow">' + day + '<button type="button" class="btn" data-sop-save="' + e(row.key) + '">' + e(text) + '</button>'
       + '<span class="mut sop-msg" data-sop-msg="' + e(row.key) + '" role="status"></span></div>'
       + (v.evPick ? v.evPick(row.key) : '') + (v.sopPics ? picsHtml(v, row.key) : '') + '</div>';
