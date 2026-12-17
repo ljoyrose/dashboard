@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Save audit H8: a Round reading answered DUPLICATE (its slot already had a reading) was shown as saved with this device's numbers, even when the record held another device's different numbers | "a reading answered already saved, where the record holds other numbers, says Not saved: already recorded as x–y" (tests/mocked/cdhub-duplicate-shows-record.spec.js) |

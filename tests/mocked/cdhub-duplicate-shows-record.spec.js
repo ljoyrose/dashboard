@@ -1,0 +1,43 @@
+// DUPLICATE IS THE RECORD'S, NOT THIS DEVICE'S (17 Dec 2026, overseer save audit H8; the owner: never show Saved unless
+// the records hold it). A Round reading answered "already saved" for its slot was shown as saved with this device's
+// numbers, even when another device's reading, with other numbers, was the one in the records. Now it is compared with
+// the record: same numbers = saved; other numbers = Not saved, already recorded as x–y. Invented rooms; pretend script.
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { SINK } = require('../support/dog-photo-world');
+
+async function open(page, guard, rec) {
+  await HUBS.cdhub.open(page, guard);
+  const sent = [];
+  await page.route(SINK, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved (ar-other).', duplicate_of: 'ar-other' }) });
+  });
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  await page.evaluate(() => go('round'));
+  await page.locator('#rdate').fill('2026-11-11');
+  await page.locator('#rdate').dispatchEvent('change');
+  const area = await page.locator('.tmin[data-slot="am"]').first().getAttribute('data-area');
+  await page.evaluate(([a, r]) => { (T['BLD-area_reading.csv'] = T['BLD-area_reading.csv'] || []).push(Object.assign({ id: 'ar-other', area_id: a, period_start: '2026-11-11T00:00:00Z', taken_at: '2026-11-11T08:00:00Z' }, r)); }, [area, rec]);
+  return { sent, area };
+}
+async function typeReading(page, area) {
+  const mn = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`).first(), mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).first();
+  await mn.fill('11.2'); await mn.blur(); await mx.fill('21.5'); await mx.blur();
+}
+const msg = (page, area) => page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`).first();
+
+test('a reading answered already saved, where the record holds other numbers, says Not saved: already recorded as x–y @regression', async ({ page, guard }) => {
+  const { sent, area } = await open(page, guard, { min_c: '9.0', max_c: '19.5' });
+  await typeReading(page, area);
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(msg(page, area)).toContainText('Not saved: already recorded as 9.0\u201319.5');
+  await expect(msg(page, area)).not.toContainText('Saved (already');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox.refused') || '[]').length)).toBe(1);   // listed as Not saved
+});
+
+test('a reading answered already saved, where the record holds the same numbers, is saved @live', async ({ page, guard }) => {
+  const { area } = await open(page, guard, { min_c: '11.2', max_c: '21.5' });
+  await typeReading(page, area);
+  await expect(msg(page, area)).toContainText('Saved');
+  await expect(msg(page, area)).not.toContainText('Not saved');
+});

@@ -6573,10 +6573,8 @@ function askStaffCode(force){
    that this account is not an owner (or that route is off), this device goes back to asking for the code. */
 var SINK_GOOGLE_NO=false;
 function sinkGoogle(){ return !SINK_GOOGLE_NO&&!offHere()&&TOKEN&&Date.now()<TOKEN_EXP?TOKEN:''; }   /* Switch off here wins */
-/* NEVER SAVE AS A REMEMBERED CODE ON THE OWNER'S DEVICE (owner 2 Dec 2026): a device the script accepted as the owner
-   (or signed in with Google now) never sends a remembered code once that sign-in has ended; saves are kept and it asks
-   to sign in again, then they go as the owner. A code typed in this tab still works, and a remembered code no longer
-   stops the quiet renewal. A staff device (no Google sign-in, or not an owner's) keeps its remembered code. */
+/* NEVER SAVE AS A REMEMBERED CODE ON THE OWNER'S DEVICE (2 Dec 2026): once an owner sign-in ends, saves are kept and it
+   asks to sign in again; a code typed in this tab still works. A staff device keeps its remembered code. */
 function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!!TOKEN); }
 /* Who this device saves as, on one line under the header of every signed-in page (the owner 2 Dec 2026: "always show WHO
    the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
@@ -6792,7 +6790,14 @@ function hubUnsure(id,j){ if(!(j&&!j.ok&&(j.code==='NETWORK'||j.code==='BAD_ANSW
  var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id&&!x.unsure){ x.unsure=true; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } }
 function hubAnswer(id,j){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
+ if(it&&it.body.table==='area_reading') return tempDupAnswer(it.body.fields||{},j);
  return it&&it.unsure?{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:new Date().toISOString()}}:j; }
+/* DUPLICATE IS THE RECORD'S, NOT THIS DEVICE'S (17 Dec 2026, save audit H8): a reading answered "already saved" for its slot
+   is compared with the record. Same numbers: saved. Other numbers, or not on this page: Not saved, with what is recorded. */
+function tempDupAnswer(f,j){ var id=j.duplicate_of||'', rec=(T['BLD-area_reading.csv']||[]).filter(function(r){ return id?r.id===id:r.area_id===f.area_id&&String(r.period_start).slice(0,13)===String(f.period_start).slice(0,13)&&(r.thermometer_id||'')===(f.thermometer_id||''); })[0];
+ var n=function(v){ return v===''||v==null?'':(+v).toFixed(1); };
+ if(rec&&n(rec.min_c)===n(f.min_c)&&n(rec.max_c)===n(f.max_c)&&(rec.room_empty||'')===(f.room_empty||'')) return {ok:true,result:{status:'saved',id:rec.id||id,at:rec.taken_at||'',repeat:true}};
+ return {ok:false,code:'DUPLICATE_DIFF',duplicate_of:id,message:rec?'already recorded as '+(rec.room_empty==='yes'?'room empty':n(rec.min_c)+'\u2013'+n(rec.max_c)):'this slot already has a reading in the records. Refresh to see it.'}; }
 function hubDrop(id){ var a=hubList(HUB_BOX), b=a.filter(function(x){ return x.id!==id; }); if(b.length!==a.length) hubPut(HUB_BOX,b); }
 /* After an answer: saved (or already saved) and refused leave the box; 'not this time' (or no answer) keeps it. true = settled. */
 function hubHasFields(j){ var f=j&&j.fields; return !!(f&&typeof f==='object'&&!Array.isArray(f)&&Object.keys(f).length); }
@@ -8195,10 +8200,8 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
-   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
-   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
-   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
+/* Compliance: room temperatures for the last N days (compliance.look_back_days; no row = not run, said), best to worst.
+   A thermometer_id reading is its own line; linked rooms (BLDAreaLink.expand) count, never averaged. */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
@@ -8268,10 +8271,8 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-/* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
-   reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
-   ends the approval. The rules live in photo-review.js; the gate kinds are the owner's rule rows link_kind.evidence_checked
-   and link_kind.inspector_view, and the script refuses either save until they exist. */
+/* Kept temperature photos for an inspector (30 Nov 2026): shown only once confirmed as matching AND approved by the owner
+   (link rows; Withdraw ends it). Rules in photo-review.js. */
 function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
 function prWhen(at){ var d=String(at||'').slice(0,10); return d?dmy(d)+(/T(\d{2}):/.test(at)?(+RegExp.$1<12?' AM':' PM'):''):''; }
 function prItem(x,owner){
@@ -8655,10 +8656,8 @@ function donePhotoHub(key,res){
  var card=[].slice.call(document.querySelectorAll('[data-jcal]')).filter(function(x){return x.getAttribute('data-jcal')===key;})[0];
  hubDonePhoto(card,key,ids,todayISO(),'check_log',key);
 }
-/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): from the job's check_type row in force, evidence optional or required. Done shows
-   "+ Photo" (many, each removable); required: Done waits for one. Each photo is held in the photo outbox at once (pqRun
-   skips it), keyed id|day, so a refresh brings today's back (evBack). Done releases them: file_add, then a link per saved
-   row, role evidence; a kept save: they wait for its request id; a save not kept leaves them held. Remove drops one. */
+/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): "+ Photo" by Done (required: Done waits). Held in the photo outbox (key id|day,
+   evBack after a refresh); Done releases them to the saved rows, or to a kept save's request id. */
 var EV_PICK={};
 function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO();
  if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
@@ -8806,10 +8805,8 @@ function pageCompliance(){
  h+=compRehearsalHtml()+compAccessHtml()+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
  return h;
 }
-/* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
-   "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
-   with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
-   BLD-credential exists. The SOP colour comes from sop-index.json by the SOP name a row carries; none = grey. */
+/* URGENT WARNINGS (H-06): SOP colour in a red ring, an icon and the word Urgent; never stops work. Sources: a closed room
+   with a dog, a room over its limit, a temperature out of range today. */
 function sopSlot(name){ var r=(SOP.rows||[]).filter(function(x){ return x.short_name===name; })[0]; var i=r?SOP_COLOURS.indexOf(r.colour):-1; return i<0?0:i+1; }
 function compUrgent(iso){ var out=[];
  closedAudit(iso).forEach(function(x){ if(x.dogs) out.push({k:'closed',icon:'i-building-cottage',title:x.label+' is closed but in use',sub:x.message,area:x.areaId,sop:''}); });
@@ -8823,10 +8820,8 @@ function compUrgentHtml(iso){ var u=compUrgent(iso); if(!SOP.rows&&!SOP.err) sop
  return compFold('compUrgent','urgent','Urgent'+cntPill(u.length,u.length?'need':''),u.length
   ?'<ul class="urgl" id="urgList">'+u.map(function(x){ return '<li data-k="'+x.k+'"><span class="urg"><span class="urg-ring" aria-hidden="true"><i style="--c:var(--ljr-'+sopSlot(x.sop)+')"></i></span><svg aria-hidden="true"><use href="#'+x.icon+'"/></svg>Urgent</span> <b>'+(x.area?roomLink(x.area,x.title):esc(x.title))+'</b><br><span class="mut">'+esc(x.sub)+(x.sop?' · '+esc(x.sop):'')+'</span></li>'; }).join('')+'</ul><p class="mut help">A warning never stops anyone working.</p>'
   :'<p class="mut">Nothing urgent.</p>'); }
-/* EXTERNAL REQUIREMENTS STATE (mock-up 7 Nov, H-07): BLD-credential is the thing (label, area_id, sop, crucial, issuer,
-   source); BLD-credential_version a dated link row (credential_id, from_date, to_date, source); in force at a date = latest
-   from_date on or before it. Blank to_date = "Expiry not stated", never guessed. Due soon = to_date within
-   compliance.due_soon_days (no row = not set: nothing due soon, and the page says so). No version = No record. */
+/* EXTERNAL REQUIREMENTS STATE (H-07): BLD-credential + dated credential_version rows; in force = latest from_date on or
+   before the day. Blank to_date = "Expiry not stated"; due soon from compliance.due_soon_days; no version = No record. */
 /* an optional table is "set up" when its file is in the folder (an absent one still reads as no rows) */
 function hasTable(name){ return !!(window._driveIds&&window._driveIds[name]); }
 var DUE_SOON_KEY='compliance.due_soon_days';
@@ -8861,10 +8856,8 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
      +(x.sop?'<br><span class="mut">'+esc(x.sop)+'</span>':'')+(x.src&&hideSource(x.src)?'<br><span class="mut">'+esc(hideSource(x.src))+'</span>':'')+'</li>'; }).join('')+'</ul>'; }).join('')
    +compCredAddHtml();
  return compFold('compState','state','Requirements'+cntPill(n.late,n.late?'need':''),body); }
-/* ADD FORMS (29 Nov 2026): an inspection, a finding, a requirement (licence, certificate, service) and a renewal are
-   added here as new rows (the save script's inspection, finding, credential and credential_version specs, owner only, each
-   off until its switch is on). After a save the shared proof offer (Take photo / Choose photo or PDF / Skip) keeps the
-   report or certificate with the new row. Nothing is changed or removed here: a new row only. */
+/* ADD FORMS (29 Nov 2026): inspection, finding, requirement and renewal, each a new row (owner only, behind its switch),
+   then the shared proof offer. Nothing is changed or removed here. */
 var COMP_ADD={
  inspection:{file:'BLD-inspection.csv',word:'inspections',proof:{title:'Add report',hint:'A photo or PDF of the inspection report, or skip.',name:'inspection-report.jpg'},
   check:function(f){ if(!f.inspection_date) return 'Choose the inspection date.'; if(f.kind==='external'&&!f.authority) return 'Say who inspected, e.g. the council.'; if(f.kind!=='internal') delete f.visibility; return ''; }},
