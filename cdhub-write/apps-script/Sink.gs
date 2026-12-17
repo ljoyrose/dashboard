@@ -417,6 +417,7 @@ function sinkHandle_(req) {
   sinkPrefetch_(spec, req, nowMs);
   // 17 Nov 2026: live saves took 17-127 s. Each save logs where its time went (no data, no names): before the lock,
   // waiting for the lock, and the work inside it, so a slow save can be traced in Executions.
+  if (SAVE_TIMING_) SAVE_TIMING_.table = spec.key;   // 1.5.97: named before the lock, so the save takes its timing place inside it
   var tLock = Date.now(), tIn = 0;
   var result = withLock_(function () {
     tIn = Date.now();
@@ -514,6 +515,7 @@ function sinkHandleMany_(req, now, nowMs) {
     try { var one = { v: 1, action: it.action === 'add_site' ? 'add_site' : 'add', table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
           sinkPrefetch_(sinkSpecFor_(one, who), one, nowMs); } catch (e) { /* the locked save says what is wrong */ }
   });
+  if (SAVE_TIMING_) SAVE_TIMING_.table = 'add_many';   // 1.5.97: as above
   var tLock = Date.now(), tIn = 0;
   if (todo.length) withLock_(function () {
     tIn = Date.now();

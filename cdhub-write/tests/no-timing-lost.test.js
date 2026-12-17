@@ -30,7 +30,7 @@ test('two saves that finish back to back both keep their timing entry, even when
   assert.ok(st.lastSaveTimings.every((t) => t.ms_at === undefined));
 });
 
-test('a save that takes the lock gets its timing place before the lock is let go', () => {
+test('a save that takes the lock gets its timing place before the lock is let go @regression', () => {
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
   const order = [];
   const lk = env.ctx.LockService.getScriptLock;
@@ -41,5 +41,6 @@ test('a save that takes the lock gets its timing place before the lock is let go
   const r = JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(req(env, { fields: { area_id: 'area-t2', min_c: '11.0', max_c: '14.0' } })) } }).getContent());
   assert.equal(r.ok, true, JSON.stringify(r));
   const i = order.indexOf('index');
-  assert.ok(i >= 0 && i < order.lastIndexOf('release'), order.join(','));
+  // Bugbot 17 Dec: a plain add named its table only after the lock, so its place was taken after the release
+  assert.ok(i >= 0 && i < order.indexOf('release'), order.join(','));
 });
