@@ -35,3 +35,21 @@ test('Compliance groups: Show jumps to Inspector & access, Who has access first 
   await show.selectOption({ label: 'Inspector & access' });
   await expect(access).toBeInViewport();
 });
+
+// Overseer 17 Dec 2026 (Bugbot on the layout PRs): the menu file must load once however often the page draws before it
+// arrives. Every lazy file shares one load: a second call while the first is on its way gets the same promise, not a
+// second <script> (which ran the file twice and drew the page twice).
+test('CD Hub lazy files: two loads of the same file at once share one script and one promise @regression', async ({ page, guard }) => {
+  let n = 0;
+  await page.route('**/section-menu.js', async (r) => { n++; await new Promise((ok) => setTimeout(ok, 500)); await r.continue(); });
+  await HUBS.cdhub.open(page, guard);
+  const r = await page.evaluate(async () => {
+    delete window.SectionMenu;
+    const a = gapsLoad('../section-menu.js', 'SectionMenu'), b = gapsLoad('../section-menu.js', 'SectionMenu');
+    const same = a === b, tags = document.querySelectorAll('script[src$="section-menu.js"]').length;
+    const [x, y] = await Promise.all([a, b]);
+    return { same, tags, both: !!x && x === y };
+  });
+  expect(r).toEqual({ same: true, tags: 1, both: true });
+  expect(n).toBe(1);
+});
