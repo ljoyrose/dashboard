@@ -8783,8 +8783,10 @@ function pageCompliance(){
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
  return h+compGroups([['Needs you',need],['Records',rec],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
-/* grouped, with counts; Show jumps (17 Dec 2026) */
-function compGroups(G){var n=function(x){var t=0;x.replace(/"cnt[^"]*">(\d+)</g,function(m,d){t+=+d});return t};return'<div class="frow"><label for="cgSel">Show</label> <select id="cgSel" onchange="if(this.value){document.getElementById(\'cg\'+this.value).scrollIntoView();this.value=\'\'}"><option value="">a group…'+G.map(function(g,i){return'<option value="'+(i+1)+'">'+g[0]}).join('')+'</select></div>'+G.map(function(g,i){return'<h3 class="cg" id="cg'+(i+1)+'">'+g[0]+' <span class="cnt">'+n(g[1])+'</span></h3>'+g[1]+'<button type="button" class="btn quiet" onclick="cgSel.scrollIntoView()">Back to menu</button>'}).join('')}
+/* grouped, with counts; Show jumps (../section-menu.js, loaded on first need; 17 Dec 2026) */
+function compGroups(G){ if(window.SectionMenu) return SectionMenu.html(G,{id:'cg'});
+ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M&&SHOWN==='compliance') go('compliance',false); });
+ return G.map(function(g){ return g[1]; }).join(''); }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
    "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
    with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
