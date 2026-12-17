@@ -278,8 +278,8 @@
         return v.sink.send({ request_id: rid, table: p.key, action: 'add', fields: Object.assign({}, x.fields) }).then(function (r) {
           delete v.sink.bulk[rid];
           var k = outcome(r);
-          if (k === 'bad') { bad.push('row ' + x.line + ' (' + v.sink.fail(r || {}) + ')'); return; }
-          n[k]++; x.state = k === 'kept' ? 'kept' : k === 'dup' ? 'have' : 'saved';
+          if (k === 'bad') { var why = v.sink.fail(r || {}); bad.push('row ' + x.line + ' (' + why + ')'); x.state = 'bad'; x.why = 'not saved: ' + why; return; }
+          n[k]++; x.state = { kept: 'kept', dup: 'have', waits: 'waits' }[k] || 'saved';
           if (k === 'saved') have.push(Object.assign({ id: r.result.id || '' }, x.fields));
         });
       }));

@@ -453,21 +453,26 @@ test('Import a file: rows queued for approval, already on file and refused are e
   await expect(msg).toContainText('Saved 0, waiting for your approval 2, already on file 1, not saved 1.');
   await expect(msg).toContainText('row 5 (');
   await expect(msg).not.toContainText('phone');
+  await expect(page.locator('[data-imp-bad]')).toContainText('Row 5: not saved');   // the refused row is listed, not left as ready
 });
 
 test('Import missing records: a row the script calls a duplicate is "already on file" and a refused row is "not saved", not Saved @regression', async ({ page, guard }) => {
   await openGaps(page, guard);
-  await answerEach(page, [SAVED, DUP, REFUSED]);
+  await answerEach(page, [SAVED, DUP, REFUSED, QUEUED]);
   await choose(page, 'daily.csv', [
     'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id',
     `${day(2)},Pretend room cleaned,Room 1,,,done,,,,,`,
     `${day(3)},Pretend room cleaned,Room 1,,,done,,,,,`,
-    `${day(4)},Pretend room cleaned,Room 1,,,done,,,,,`
+    `${day(4)},Pretend room cleaned,Room 1,,,done,,,,,`,
+    `${day(5)},Pretend room cleaned,Room 1,,,done,,,,,`
   ].join('\n') + '\n');
-  expect(await counts(page)).toEqual({ ready: 3, have: 0, blank: 0, bad: 0 });
+  expect(await counts(page)).toEqual({ ready: 4, have: 0, blank: 0, bad: 0 });
   await page.locator('[data-gaps-go]').click();
   const msg = page.locator('[data-gaps-msg]');
   await expect(msg).toHaveAttribute('data-gaps-done', '');
-  await expect(msg).toContainText('Saved 1, already on file 1, not saved 1.');
+  await expect(msg).toContainText('Saved 1, waiting for your approval 1, already on file 1, not saved 1.');
   await expect(msg).toContainText('row ');
+  await expect(msg.locator('[data-saved]')).toHaveAttribute('data-saved', 'bad');   // not the success tick
+  await expect(page.locator('[data-gaps-preview] tr[data-state="waits"]')).toContainText('waiting for your approval');
+  await expect(page.locator('[data-gaps-preview] tr[data-state="saved"]')).toHaveCount(1);
 });

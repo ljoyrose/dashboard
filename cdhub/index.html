@@ -7311,8 +7311,8 @@ function hhmmOf(iso){ try{ return new Intl.DateTimeFormat('en-GB',{timeZone:'Eur
 function hhmmNow(){ return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit'}).format(new Date()); }
 var SV_TICK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
     SV_CLOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
-function saveHtml(text){ text=String(text||''); if(!text) return '';
- var k=/^(Saved|Corrected|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
+function saveHtml(text,k0){ text=String(text||''); if(!text) return '';
+ var k=k0!=null?k0:/^(Saved|Corrected|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
  if(!k) return esc(text);
  return '<span class="sv-line '+k+'" data-saved="'+k+'"><span class="sv-ic">'+(k==='good'?SV_TICK:k==='wait'?SV_CLOCK:'')+'</span><span>'+esc(text)+'</span></span>'; }
 function showSave(el,text){ if(el) el.innerHTML=saveHtml(text); }
@@ -8615,20 +8615,20 @@ document.addEventListener('click',async function(ev){
     /* 17 Dec 2026 (owner rule): Saved only when the script said saved; queued = waits for approval; DUPLICATE = already on file */
     var st=r&&r.ok&&r.result&&r.result.status;
     if(r&&r.kept){ kept++; x.state='kept'; }
-    else if(r&&r.code==='DUPLICATE'){ dup++; x.state='have'; }
-    else if(st==='queued'||st==='pending'){ waits++; x.state='saved'; }
+    else if(r&&r.code==='DUPLICATE'){ dup++; x.state='have'; x.why='already on file'; }
+    else if(st==='queued'||st==='pending'){ waits++; x.state='waits'; }
     else if(st==='saved'){ saved++; x.state='saved';
      { if(x.table==='check_log') pushCheckLog(logs,x.fields,r.result);
       else if(x.table==='occupancy'){ occ.push({id:r.result.id||'',subject_id:x.fields.subject_id,area_id:x.fields.area_id,moved_in:x.fields.moved_in,moved_out:x.fields.moved_out||'',classification:'',off_site_kind:''});
        var d=!x.fields.moved_out&&CD._byId&&CD._byId[x.fields.subject_id]; if(d) d.area_id=x.fields.area_id; }   /* a move is the dog's room now; a past stay changes nothing */
       else rd.push(Object.assign({id:r.result.id||'',taken_at:r.result.at||new Date().toISOString()},x.fields)); } }
-    else bad.push('row '+x.line+' ('+importFailText(r||{})+')');
+    else { var why=importFailText(r||{}); bad.push('row '+x.line+' ('+why+')'); x.state='bad'; x.why='not saved: '+why; }
    }); }));
  }
  var left=ready.length-saved-waits-dup-kept-bad.length;
  var text='Saved '+saved+(waits?', waiting for your approval '+waits:'')+(dup?', already on file '+dup:'')+', not saved '+bad.length
   +(kept?', not sent yet '+kept+' (kept on this device, sent by itself)':'')+(left>0?'. Stopped: '+left+' not sent':'')+'.'+(bad.length?' '+bad.slice(0,20).join('; ')+(bad.length>20?'; and '+(bad.length-20)+' more':'')+'.':'');
- GAPS.busy=false; GAPS.stop=false; GAPS.msg=saveHtml(text); gapsDraw();
+ GAPS.busy=false; GAPS.stop=false; GAPS.msg=saveHtml(text,bad.length?'bad':waits||kept||left>0?'wait':saved?'good':''); gapsDraw();   /* the style follows the counts, not the first word */
  if(m){ m.innerHTML=GAPS.msg; m.setAttribute('data-gaps-done',''); }
  var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml();
 });
