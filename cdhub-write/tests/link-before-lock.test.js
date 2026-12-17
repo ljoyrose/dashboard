@@ -128,3 +128,34 @@ test('with record edits on, every table\'s record is asked again inside the lock
   assert.equal(link(e, 'rdg-0590').ok, true);
   assert.ok(seen.inLock.some((x) => x.includes('BLD-files.csv')), JSON.stringify(seen.inLock));
 });
+
+test('@regression a vaccination deleted (vaccination_delete) while the link waited for the lock is refused NOT_FOUND, no link written', () => {
+  const e = env();
+  const VH = 'id,tenant_id,subject_id,given_on,product';
+  e.addFile('BLD-vaccination.csv', VH + '\r\nvax-1,' + e.props.TENANT_ID + ',sub-test-a,2026-01-02,Shot\r\n');
+  const lock = e.ctx.withLock_;
+  e.ctx.withLock_ = (fn, k) => lock(() => {   // the owner deleted that vaccination meanwhile
+    const v = e.file('BLD-vaccination.csv')[0]; v.content = VH + '\r\n';
+    try { e.ctx.store_forget_('BLD-vaccination.csv'); } catch (x) { /* nothing kept */ }
+    return fn();
+  }, k);
+  n += 1;
+  const body = { v: 1, request_id: 'req-lbv-' + String(n).padStart(4, '0'), code: e.codes.staff, action: 'link_add',
+    fields: { from_table: 'vaccination', from_id: 'vax-1', role: 'evidence', to_table: 'files', to_id: 'fil-1', from_date: '2026-11-11' } };
+  const r = JSON.parse(e.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+  assert.equal(r.code, 'NOT_FOUND', JSON.stringify(r));
+  const lf = e.file('BLD-links.csv')[0];
+  assert.equal(lf.sheet ? lf.sheet.length - 1 : e.ctx.csvParse_(lf.content).length - 1, 0, 'no orphan link');
+});
+
+test('every save path that deletes a row is known to the link check (a new one must be added to LINK_DELETABLE_ or deleteOnCorrect)', () => {
+  const fs = require('node:fs'), path = require('node:path'), dir = path.join(__dirname, '..', 'apps-script');
+  const callers = [];
+  fs.readdirSync(dir).filter((f) => f.endsWith('.gs')).forEach((f) => {
+    fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
+      if (/store_(deleteRow|removeRow|deleteRowById)_\(/.test(l) && !/function store_/.test(l)) callers.push(f + ':' + (i + 1));
+    });
+  });
+  // Dogcard.gs vaccination_delete; Edit.gs record_delete (RECORD_EDIT_ON); Sink.gs deleteCorrected_ (two); Store.gs (the CSV way inside deleteRowById)
+  assert.deepEqual(callers.map((c) => c.split(':')[0]).sort(), ['Dogcard.gs', 'Edit.gs', 'Sink.gs', 'Sink.gs', 'Store.gs'], callers.join(', '));
+});
