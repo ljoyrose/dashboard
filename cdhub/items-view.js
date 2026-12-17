@@ -619,7 +619,7 @@
   }
   /* the save line; one that names what was not saved is in the warning colour */
   /* a save's line is never hidden: shown on another item or the list, it starts with the name of the item it was for */
-  function stat(e) { var p = S.msgOf && S.msgOf !== S.open && S.msgName ? S.msgName + ': ' : ''; return S.msg ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(p + S.msg) + '</p>' : ''; }
+  function stat(e) { var p = S.msgOf && S.open && S.msgOf !== S.open && S.msgName ? S.msgName + ': ' : ''; return S.msg ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(p + S.msg) + '</p>' : ''; }
   function nameOf(v, id) { var x = id && list(v.T, v.today).filter(function (z) { return z.it.id === id; })[0]; return x ? (String(x.it.item_no || '') + ' ' + String(x.it.name || '')).trim() : ''; }
   function why(r) { if (!r) return 'Not saved.'; if (r instanceof Error) return r.message; if (r.fields) return Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' '); return r.message || 'Not saved.'; }
   /** After the main row saved: run the follow-on saves. Any that failed are named as not saved, and the item gets no tick
@@ -661,7 +661,7 @@
   function onSave(v, form) {
     var kind = form.getAttribute('data-itm-save'), d = {}, it = S.open;   // the item saved, even if another is open when it lands
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) d[el.name] = t(el.value); });
-    var done = function (id, msg) { S.busy = false; if (S.open === it) S.form = ''; S.msg = msg; S.msgOf = it; if (id) S.ticks[id] = !/^Not saved/.test(msg); v.redraw(); };
+    var done = function (id, msg) { S.busy = false; if (S.open === it) S.form = ''; S.msg = msg; S.msgOf = tie; if (id) S.ticks[id] = !/^Not saved/.test(msg); v.redraw(); };
     var hadFile = !!chosenFile(form);
     // a refused save keeps what was typed (the page redraws from rows, so the answers are put back); a chosen file
     // cannot be put back by a page, so it says so
@@ -671,7 +671,8 @@
       if (nf) Array.prototype.forEach.call(nf.elements, function (el) { if (el.name && el.type !== 'file' && Object.prototype.hasOwnProperty.call(d, el.name)) el.value = d[el.name]; });
     };
     if (S.busy) return;
-    S.busy = true; S.msg = 'Saving…'; S.msgOf = it; S.msgName = nameOf(v, it); v.redraw();
+    var tie = it || (kind === 'add' ? '+' : '');   // an add is tied to the new item by the name typed
+    S.busy = true; S.msg = 'Saving…'; S.msgOf = tie; S.msgName = it ? nameOf(v, it) : (String(d.item_no || '') + ' ' + String(d.name || '')).trim(); v.redraw();
     var ITEM = ['item_no', 'name', 'kind_key', 'make', 'model', 'serial_no', 'size', 'made_on', 'expires_on', 'note'];
     var pick = function () { var f = {}; ITEM.forEach(function (k) { if (d[k]) f[k] = d[k]; }); return f; };
     var place = function (id, area, from, why2) { return linkAdd(v, { from_table: 'items', from_id: id, to_table: 'area', to_id: area, role: PLACE, from_date: from, source: why2 }); };
