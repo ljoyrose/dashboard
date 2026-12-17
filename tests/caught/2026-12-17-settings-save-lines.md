@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Check settings: Save stayed live while saving (a double press sent twice), a refused times rule did not say the setting had saved, and every result was a small grey line | "Check settings: one press sends once; a refused times rule names it and what was saved, in the warning colour" (tests/mocked/cdhub-admin.spec.js) |
