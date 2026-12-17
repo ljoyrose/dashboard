@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A dose added while it waited for approval showed Saved and joined the card | "a dose added while it waits for approval is not shown as saved on the card @regression" (tests/mocked/cdhub-save-queued.spec.js) |

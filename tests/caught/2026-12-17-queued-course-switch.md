@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Switching back to a course start or amend waiting for approval released its hold, and the other job showed its waiting line | "switching between Start and Amend course keeps each waiting job held with its own message, so neither is sent twice @regression" (tests/mocked/cdhub-save-queued.spec.js) |
