@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The photo saves file loaded on first use was not in the kept copy, so offline Remove selected stopped at Could not load | "the CD Hub photo saves file loaded on first use is on the service worker list" (tests/mocked/pwa-and-keys.spec.js) |
