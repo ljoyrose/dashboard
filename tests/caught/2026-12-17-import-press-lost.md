@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Medicines import: typing a fix into a problem row and pressing Import straight away lost the press (leaving the field redrew the panel between press and release) | "a dose typed into a problem row and Import pressed straight away: the press is not lost and the fixed row imports too @regression" (tests/mocked/cdhub-meds-import.spec.js) |

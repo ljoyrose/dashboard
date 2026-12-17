@@ -179,3 +179,12 @@ test('after Import the button counts what happened: imported, waiting and not im
   await expect(p.locator('[data-mip-go]')).toBeDisabled();
   expect(doses(sent)).toHaveLength(2);
 });
+
+test('a dose typed into a problem row and Import pressed straight away: the press is not lost and the fixed row imports too @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('.mip-row[data-n="5"] input[data-mip-fix="dose"]').fill('2 ml');   // typed, still in the field
+  await p.locator('[data-mip-go]').click({ delay: 120 });                           // a real press: down, a moment, up
+  await expect(p.locator('[data-mip-msg]')).toHaveText('3 saved, 0 waiting.');
+  expect(doses(sent).map((x) => x.fields.dose_volume)).toEqual(['1', '2 ml', '2 ml']);
+});
