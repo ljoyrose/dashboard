@@ -4256,23 +4256,9 @@ var GAL_REMOVED='Removed from gallery', GAL_EDIT='Removed in gallery edit', GAL_
    Kept on this device (CARD_AFTER) so a reload does not lose it. */
 var CARD_AFTER='cdhub.card.after';
 function cardAfter(dog,o){ var m; try{ m=JSON.parse(localStorage.getItem(CARD_AFTER)||'{}'); if(dog) m[dog]=o; localStorage.setItem(CARD_AFTER,JSON.stringify(m)); }catch(e){ m={}; } return m; }
-/* Called for every settled answer (saved, already there, already ended or refused), not only a saved one (17 Dec Bugbot).
-   Each saved link end is applied to this page's copy too; once all are saved the card change goes, and a card change that is
-   itself only kept waits the same way (o.clear: nothing more to send, the cell clears when it is saved). */
-function cardAfterDelivered(rid,j){ var m=cardAfter(), hit=false;
- Object.keys(m).forEach(function(dog){ var o=m[dog], i=(o.rids||[]).indexOf(rid); if(i<0) return; hit=true;
-  if(saveState(j)!=='saved'){ delete m[dog]; gallerySay(dog,'Not taken off the card: '+notSavedMsg(j||{}).replace(/^Not saved: /,'')); return; }
-  var e=(o.ends||{})[rid], l=e&&(T['BLD-links.csv']||[]).filter(function(x){ return x.id===e.id; })[0];
-  if(l){ l.to_date=e.to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,e.to,GAL_REMOVED); }
-  o.rids.splice(i,1); if(o.rids.length) return; delete m[dog];
-  var d=CD._byId&&CD._byId[dog];
-  if(d&&dogPhotoId(d.photo)===o.drive) (o.clear?Promise.resolve(j):sinkAct('dog_photo',{subject_id:dog,remove:'yes'})).then(function(k){ cardCleared(dog,o.drive,k); }); });
- if(hit) try{ localStorage.setItem(CARD_AFTER,JSON.stringify(m)); }catch(e){} }
-function cardCleared(dog,drive,k){ var st=saveState(k), d=CD._byId&&CD._byId[dog];
- if(st==='kept'&&k.requestId){ cardAfter(dog,{rids:[k.requestId],drive:drive,clear:1}); return; }
- if(st!=='saved'){ gallerySay(dog,'Not taken off the card: '+notSavedMsg(k||{}).replace(/^Not saved: /,'')); return; }
- if(d) d.photo=''; var sub=(T['BLD-subject.csv']||[]).filter(function(x){ return x.id===dog; })[0]; if(sub) sub.photo='';
- drawDogs(); if(galBox(dog)) gallerySync(dog); }
+/* every settled answer may free a waiting card change (17 Dec Bugbot); its code is in photo-saves.js, loaded only when one waits */
+function cardAfterHook(id,j){ try{ if(!/rids/.test(localStorage.getItem(CARD_AFTER)||'')) return; }catch(e){ return; }
+ BLDLazy.load(['photo-saves.js']).then(function(){ cardAfterDelivered(id,j); },function(){}); }
 async function clearCardPhoto(dog, fileRowId, table, after){   /* after: request ids of the removal itself, still only kept */
  var out=after&&after.length?{ok:false,kept:true}:{ok:true}, wait=(after||[]).slice(), ends={}, files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=(galIsDog(table)&&CD._byId[dog])||{}, day=todayLondon();
  var file=fileRowId?files.filter(function(f){ return f.id===fileRowId; })[0]:null;
@@ -6834,7 +6820,7 @@ function hubNote(id,j){ var a=hubList(HUB_BOX), why=hubWhyOf(j), n=0;
  try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){}
  return n; }
 function hubSettle(id,j,auth){
- var done=hubSettle0(id,j,auth); if(done) cardAfterDelivered(id,j);   /* a card change waiting for this one, whatever the answer */
+ var done=hubSettle0(id,j,auth); if(done) cardAfterHook(id,j);   /* a card change waiting for this one, whatever the answer */
  if(!done&&hubList(HUB_BOX).some(function(x){ return x.id===id; })){
   if(hubNote(id,j)>=HUB_BUSY_STOP&&!hubStop) hubStopSending('busy'); else hubBoxDraw(); }
  return done; }
@@ -6853,7 +6839,7 @@ function hubDelivered(item,j){
  var f=item.body.fields||{};
  if(item.body.table==='area_reading') hubAsideCover(f,j);
  if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
- medsImportDelivered(item,j); cardAfterDelivered(item.id,j);
+ medsImportDelivered(item,j); cardAfterHook(item.id,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
   var date=String(f.period_start).slice(0,10), slot=String(f.period_start).slice(11,13)==='12'?'pm':'am', th=f.thermometer_id||'';

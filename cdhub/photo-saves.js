@@ -4,7 +4,7 @@
  * Removed only when the save script said so (the owner 17 Dec 2026); a refused one comes back, named; a card change is
  * confirmed step by step (clearCardPhoto) and said as it stands: removed, waiting to send, or not taken off the card.
  */
-/* exported galleryBulkRemove, galPhotoName */
+/* exported galleryBulkRemove, galPhotoName, cardAfterDelivered, cardCleared */
 function galleryBulkRemove(dog){
  var g=galBox(dog); if(!g) return;
  var picks=g.querySelectorAll('.gpick[aria-pressed="true"]'), n=picks.length; if(!n) return;
@@ -42,3 +42,20 @@ function galleryBulkRemove(dog){
  });
 }
 function galPhotoName(fid){ var f=(T['BLD-files.csv']||[]).filter(function(x){ return x.id===fid; })[0], d=f&&String(f.taken_on||f.set_on||'').slice(0,10); return (d?dmyShort(d)+' ':'')+'photo'; }
+/* Called for every settled answer (saved, already there, already ended or refused), not only a saved one (17 Dec Bugbot).
+   Each saved link end is applied to this page's copy too; once all are saved the card change goes, and a card change that is
+   itself only kept waits the same way (o.clear: nothing more to send, the cell clears when it is saved). */
+function cardAfterDelivered(rid,j){ var m=cardAfter(), hit=false;
+ Object.keys(m).forEach(function(dog){ var o=m[dog], i=(o.rids||[]).indexOf(rid); if(i<0) return; hit=true;
+  if(saveState(j)!=='saved'){ delete m[dog]; gallerySay(dog,'Not taken off the card: '+notSavedMsg(j||{}).replace(/^Not saved: /,'')); return; }
+  var e=(o.ends||{})[rid], l=e&&(T['BLD-links.csv']||[]).filter(function(x){ return x.id===e.id; })[0];
+  if(l){ l.to_date=e.to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,e.to,GAL_REMOVED); }
+  o.rids.splice(i,1); if(o.rids.length) return; delete m[dog];
+  var d=CD._byId&&CD._byId[dog];
+  if(d&&dogPhotoId(d.photo)===o.drive) (o.clear?Promise.resolve(j):sinkAct('dog_photo',{subject_id:dog,remove:'yes'})).then(function(k){ cardCleared(dog,o.drive,k); }); });
+ if(hit) try{ localStorage.setItem(CARD_AFTER,JSON.stringify(m)); }catch(e){} }
+function cardCleared(dog,drive,k){ var st=saveState(k), d=CD._byId&&CD._byId[dog];
+ if(st==='kept'&&k.requestId){ cardAfter(dog,{rids:[k.requestId],drive:drive,clear:1}); return; }
+ if(st!=='saved'){ gallerySay(dog,'Not taken off the card: '+notSavedMsg(k||{}).replace(/^Not saved: /,'')); return; }
+ if(d) d.photo=''; var sub=(T['BLD-subject.csv']||[]).filter(function(x){ return x.id===dog; })[0]; if(sub) sub.photo='';
+ drawDogs(); if(galBox(dog)) gallerySync(dog); }
