@@ -1,0 +1,51 @@
+// A REFUSED SAVE'S PHOTOS ARE KEPT ASIDE, NEVER DELETED (17 Dec 2026, overseer save audit H9; the owner: nothing lost
+// silently). A job photo waiting for a kept save whose save was then refused used to be deleted from the photo outbox.
+// Now it is kept on this device, named on the Not saved line, and Send again takes it with the save. Invented rows;
+// pretend save script.
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { SINK } = require('../support/dog-photo-world');
+
+const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+const TODAY = london(new Date());
+const day = (n) => { const t = new Date(TODAY + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const PAST = day(-9);
+const RID = 'rid-present-past-1';
+const REFUSED = [{ id: RID, at: new Date().toISOString(), table: 'check_log', action: 'add_session',
+  fields: { check_type_id: 'cty-round_presence-1', dog_ids: 'sub-test-dog-1', exceptions: '', outcome: 'recorded', happened_at: PAST + 'T12:00:00Z' },
+  errors: { happened_at: 'That is more than 7 days ago. Check the date, or save anyway.', confirm_unusual: 'Save anyway?' }, code: 'INVALID', message: 'Some fields need fixing.' }];
+
+async function open(page, guard) {
+  await HUBS.cdhub.open(page, guard);
+  const sent = [];
+  await page.route(SINK, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    const res = b.action === 'file_add' ? { status: 'saved', id: 'fil-1' } : b.action === 'link_add' ? { status: 'saved', id: 'lnk-1' }
+      : b.fields && b.fields.confirm_unusual === 'yes' ? { status: 'saved', id: 'clg-9', ids: ['clg-9'] } : null;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(res ? { ok: true, result: res } : { ok: false, code: 'INVALID', message: 'Some fields need fixing.' }) });
+  });
+  await page.evaluate(([url, rf, rid, d]) => {
+    localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); localStorage.setItem('cdhub.outbox.refused', JSON.stringify(rf));
+    PQ.push({ id: 'pqtestjob1', at: new Date().toISOString(), fromTable: 'check_log', area: '', slot: '', th: '', date: d, fromId: '', fileId: '', err: '', ids: [], rids: [rid], awaits: null, linked: [],
+      file: { kind: 'photo', mime: 'image/jpeg', data_base64: 'AAAA', name: 'job.jpg', taken_on: d, source: 'Job' } });
+    hubBoxDraw();
+  }, [SINK, REFUSED, RID, PAST]);
+  await page.evaluate(() => pqRun());
+  return sent;
+}
+
+test('a photo whose save was refused is kept aside on this device and named on the Not saved line @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  expect(await page.evaluate(() => PQ.length)).toBe(1);   // never deleted
+  await expect(page.locator('#hub-outbox [data-outbox-refused]')).toContainText('1 photo(s) kept aside on this device.');
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(0);
+  await page.locator('#hub-outbox [data-outbox-ok]').click();   // the refusal dismissed: the photo is still said
+  await expect(page.locator('#hub-outbox [data-outbox-photos-aside]')).toContainText('1 photo(s) not sent: the record was not saved');
+});
+
+test('Send again on a refused save takes its kept-aside photo with it and joins the saved row @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['check_log', 'file_add', 'link_add']);
+  expect(sent[2].fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-9', role: 'evidence', to_id: 'fil-1' });
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+});

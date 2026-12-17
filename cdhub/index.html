@@ -7036,7 +7036,8 @@ function hubSpan(items){
 }
 /* PHOTOS WAITING SHOW IN THE OUTBOX LINE (2 Dec 2026): a photo kept on this phone (the photo outbox) counts there too, so
    nobody clears the phone or leaves thinking all is sent. A photo whose reading is not typed yet says so. */
-function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
+function hubPhotoRow(){ var q=pqLive(), off=pqAside().length;
+ if(!q.length) return off?'<div class="hob-row"><span data-outbox-photos-aside="'+off+'">'+off+' photo(s) not sent: the record was not saved. Kept aside on this device.</span></div>':'';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !roundSlotSaved(j.area,j.slot,j.th,j.date); }catch(e){ return true; } }).length, n=q.length;
  return '<div class="hob-row"><span data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':'')+'>'+n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
@@ -7087,13 +7088,14 @@ function hubBoxDraw(){
   +(hubAsk==='old'?hubAskRow(oldItems,'not sent'):'');
  if(old) h+=hubOldKinds(oldItems);
  hubGroups(rf).forEach(function(g){
-  var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
+  var ph, names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|');
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
   var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+hhmmOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
   var again=/^(confirm_unusual,)?happened_at$/.test(Object.keys(g.errors).sort().join())&&g.items.every(function(x){ return /round[._]presence/.test(String((x.fields||{}).check_type_id||'')); });   /* 14 Dec 2026 */
   h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(days.length?' for '+esc(days.join(', ')):'')+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')
-   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))+'</span>'
+   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))
+   +((ph=pqAside(ids.split('|')).length)?' <span data-outbox-refused-photos>'+ph+' photo(s) kept aside on this device.</span>':'')+'</span>'
    +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
    +'<button type="button" class="btn quiet" data-outbox-why>Show what\u2019s wrong</button>'
    +'<button type="button" class="btn quiet" data-outbox-ok="'+esc(ids)+'">OK</button></div>'
@@ -7135,7 +7137,7 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
-  BLDLazy.load(['outbox-again.js']).then(function(){ var r=BLDOutboxAgain.pick(hubList(HUB_REFUSED),aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }
+  BLDLazy.load(['outbox-again.js']).then(function(){ var rfa=hubList(HUB_REFUSED), r=BLDOutboxAgain.pick(rfa,aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); BLDOutboxAgain.photos(rfa,r,pqAside).forEach(pqPut); pqRun(); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
@@ -7433,12 +7435,8 @@ var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
-/* PHOTO OUTBOX (the owner 1 Dec 2026: "Saving is more important with photo"). A proof photo for a Round reading is put in
-   this phone's IndexedDB first, then sent: file_add, then link_add evidence to the reading. It is never held in memory
-   only, so an app close or a reload does not lose it; it is retried every minute and when the signal returns, and the
-   line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
-   photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
-   the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
+/* PHOTO OUTBOX (the owner 1 Dec 2026): a photo is kept in IndexedDB first, then file_add, then link_add evidence; retried
+   each minute and when the signal returns, same request ids each time. The reading never waits for its photo. */
 var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0;
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
@@ -7447,7 +7445,9 @@ function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(func
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
 function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return (j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
-function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold; }):[]; }
+function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold&&!j.refused; }):[]; }
+/* the owner 17 Dec 2026: a refused save's photos are kept aside, never deleted */
+function pqAside(ids){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return j.refused&&(!ids||(j.lost||[]).some(function(r){ return ids.indexOf(r)>=0; })); }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
@@ -7455,27 +7455,22 @@ function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.th
  PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
-  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold) continue;
-   /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
-      is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
+  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold||j.refused) continue;
+   /* JOB EVIDENCE (4 Dec 2026): a kept save is waited for by request id (pqRidSaved); a refused one: the photo is kept aside */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
-    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
+    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else (j.lost=j.lost||[]).push(r); });
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
-   /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
-      photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,
-      and a fresh read replaces it). A rejected save never gets its row: its photo stays here, waiting, never deleted. */
+   /* WAITING FOR APPROVAL (4 Dec 2026): a "queued" save's photo waits for its row in the records (not _queued); never deleted */
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
-   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
+   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; j.refused=1; await pqPut(j); pqRedraw(j); continue; } }   /* every save refused: kept aside, never deleted */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    else if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
-   /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
-      already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
-      (a job for several dogs: one row each); the first link keeps its old request id. */
+   /* ONE LINK (2 Dec 2026): a link already there, or DUPLICATE, counts as done; one file, one link per row */
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
    for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue;
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};

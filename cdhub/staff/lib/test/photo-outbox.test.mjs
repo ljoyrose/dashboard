@@ -49,11 +49,18 @@ test('no answer keeps the photo; the next try re-uses the kept file and the same
   assert.equal(box.count(), 0);
 });
 
-test('a save that left the box with no row (refused) lets its photo go', async () => {
-  const s = sender({});
-  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: () => false });
+test('a photo whose save was refused is kept aside, never deleted, and joins the save when it is sent again @regression', async () => {
+  const s = sender({}), kept = new Set();
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: (r) => kept.has(r) });
   await box.add({ rids: ['rid-gone'], file: {} });
+  await box.run(); await box.run();
   assert.equal(s.calls.length, 0);
+  assert.equal(box.count(), 1); assert.equal(box.aside(), 1);   // the owner 17 Dec 2026: nothing lost silently
+  assert.match(box.jobs()[0].err, /not saved/);
+  kept.add('rid-again'); await box.again(['rid-gone'], 'rid-again');
+  assert.equal(box.aside(), 0);
+  kept.delete('rid-again'); box.ridSaved('rid-again', ['chk-5']); await box.run();
+  assert.deepEqual(s.calls.map((c) => c.slice(0, 2)), [['file', s.calls[0][1]], ['link', 'chk-5']]);
   assert.equal(box.count(), 0);
 });
 

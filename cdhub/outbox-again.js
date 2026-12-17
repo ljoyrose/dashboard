@@ -36,5 +36,15 @@
     var go = rf.filter(function (x) { return keys.indexOf(dayKey(x)) >= 0 && dateOnly(x); });
     return { send: merge(go), keep: rf.filter(function (x) { return go.indexOf(x) < 0; }) };
   }
-  return { pick: pick, merge: merge };
+  /* 17 Dec 2026 (the owner: nothing lost silently): photos kept aside for a refused entry go with its day's send.
+     photos(refused, picked, aside) -> the photo jobs given a request id again (aside(ids) -> kept-aside jobs for those ids) */
+  function photos(refused, picked, aside) {
+    var out = [];
+    (refused || []).filter(function (x) { return picked.keep.indexOf(x) < 0; }).forEach(function (x) {
+      var b = picked.send.filter(function (y) { return dayKey({ fields: y.fields }) === dayKey(x); })[0];
+      if (b) aside([x.id]).forEach(function (j) { j.refused = 0; j.lost = []; j.err = ''; j.rids = [b.request_id]; out.push(j); });
+    });
+    return out;
+  }
+  return { pick: pick, merge: merge, photos: photos };
 }));

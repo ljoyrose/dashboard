@@ -4,7 +4,9 @@
  * The owner 4 Dec 2026 ("never lose the tap"): a photo taken at a job's Done is stored in this phone's IndexedDB first,
  * then sent through the save script: file_add (one file), then link_add from each saved row (role evidence). A photo whose
  * save is still kept on this phone (no signal) waits for it by request id; once that save is delivered (ridSaved) the photo
- * joins the rows it made. A save that left the box without a row (refused) lets its photos go. Every send uses the same
+ * joins the rows it made. A save that left the box without a row (refused) keeps its photos aside, never deleted (the owner
+ * 17 Dec 2026: nothing lost silently): marked refused, named on the page, and box.again(rids, rid) gives them the save sent
+ * again. Every send uses the same
  * request ids each time, so a repeat after a lost answer is answered from the script's cache.
  * A photo is too big for the save outbox (one localStorage value), which is why it has its own store.
  *
@@ -77,10 +79,11 @@
     function ok(r) { return !!(r && (r.ok || r.code === 'DUPLICATE')); }
     function why(r) { return r && !r.kept && r.code !== 'NETWORK' && r.code !== 'NO_CODE' ? String(r.message || '') : ''; }
     async function one(j) {
-      if (j.hold) return false;   // picked before Done: waits for release()
+      if (j.hold || j.refused) return false;   // picked before Done: waits for release(); refused: kept aside for again()
       if (j.rids.length) {
         var m = ridMap(), left = [];
-        j.rids.forEach(function (r) { var s = m[r]; if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); }); else if (!o.inBox || o.inBox(r)) left.push(r); });
+        j.lost = j.lost || [];
+        j.rids.forEach(function (r) { var s = m[r]; if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); }); else if (!o.inBox || o.inBox(r)) left.push(r); else j.lost.push(r); });
         if (left.length !== j.rids.length) { j.rids = left; await put(j); }
       }
       j.awaits = j.awaits || [];
@@ -92,7 +95,10 @@
         }
         j.awaits = still; await put(j);
       }
-      if (!j.ids.length) return !j.rids.length && !j.awaits.length;   // nothing to join yet (waiting), or never (every save refused: let it go)
+      if (!j.ids.length) {   // nothing to join yet (waiting), or never: every save refused, so the photo is kept aside
+        if (!j.rids.length && !j.awaits.length) { j.refused = true; j.err = 'its save was not saved, so the photo is kept aside on this device'; await put(j); changed(); }
+        return false;
+      }
       if (!j.fileId) {
         var f = await o.send.fileAdd(j.file, j.id + '-f');
         if (!(f && f.ok && f.id)) { j.err = why(f); changed(); return false; }
@@ -116,7 +122,7 @@
         }
       })().catch(function () {}).then(function () {
         busy = null;
-        if (jobs.some(function (j) { return !j.hold; }) && !timer && typeof setTimeout === 'function') { timer = setTimeout(function () { timer = 0; run(); }, 60000); if (timer && timer.unref) timer.unref(); }
+        if (jobs.some(function (j) { return !j.hold && !j.refused; }) && !timer && typeof setTimeout === 'function') { timer = setTimeout(function () { timer = 0; run(); }, 60000); if (timer && timer.unref) timer.unref(); }
       });
       return busy;
     }
@@ -127,8 +133,17 @@
       }, function () {});
     }
     /** photos kept for saves still waiting for the owner's approval (a rejected save's photos stay counted here) */
+    /** a refused save sent again under rid: its kept-aside photos wait for that save */
+    function again(rids, rid) {
+      jobs.forEach(function (j) {
+        if (!j.refused || !(j.lost || []).some(function (r) { return rids.indexOf(r) >= 0; })) return;
+        j.refused = false; j.err = ''; j.lost = []; j.rids = [rid]; put(j);
+      });
+      changed(); return run();
+    }
+    function aside() { return jobs.filter(function (j) { return j.refused; }).length; }
     function awaiting() { return jobs.filter(function (j) { return (j.awaits || []).length; }).length; }
-    return { add: add, release: release, drop: drop, ridSaved: ridSaved, run: run, load: load, awaiting: awaiting, count: function () { return jobs.length; }, jobs: function () { return jobs.slice(); } };
+    return { add: add, release: release, drop: drop, again: again, aside: aside, ridSaved: ridSaved, run: run, load: load, awaiting: awaiting, count: function () { return jobs.length; }, jobs: function () { return jobs.slice(); } };
   }
   return { create: create };
 }));
