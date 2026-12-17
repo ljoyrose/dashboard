@@ -7386,7 +7386,8 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return; t.busy=true;
- var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
+ var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}, rr=RREAD[k+'__'+slot+(th?'@'+th:'')]; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
+ if(rr){ f.read_method=rr.s=='take'?'camera':'photo'; if(rr.s=='take') f.camera_value_changed=''+!(+rr.mn==+t.min&&+rr.mx==+t.max); }   /* as staff */
  var rid=sinkRid(),eb=tGo(msgEl,rid);   /* a kept reading delivered later updates this line */
  var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
@@ -7436,7 +7437,7 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
    photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
    numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
    Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
-var ROUND_HELD={};
+var ROUND_HELD={}, RREAD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
@@ -7571,7 +7572,7 @@ document.addEventListener('click',function(ev){
 document.addEventListener('change',function(ev){
  var inp=ev.target; if(!inp||!inp.matches||!inp.matches('[data-rread]')) return;
  var box=inp.closest('[data-round-read]'), parts=box.getAttribute('data-round-read').split('|'), area=parts[0], slot=parts[1], th=parts[2]||'';
- var f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
+ var f=inp.files&&inp.files[0], src=inp.getAttribute('data-rread'); inp.value=''; if(!f) return;
  var msg=box.querySelector('[data-rread-msg]'), date=(CD._roundDate||todayISO()), multi=roundThermos(area,date).length>1;
  var thSel=th?'[data-th="'+th+'"]':'', hk=roundKey(date,area)+'__'+slot+(th?'@'+th:'');
  var proof=box.hasAttribute('data-proof')||!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
@@ -7596,7 +7597,7 @@ document.addEventListener('change',function(ev){
     if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }
     if(res.why){ var wd=document.createElement('details'); wd.setAttribute('data-rread-why',''); wd.innerHTML='<summary>Details for support</summary>'; var wp=document.createElement('p'); wp.className='mut'; wp.textContent=res.why; wd.appendChild(wp); msg.appendChild(wd); if(window.console) console.info('Round photo not read: '+res.why); }
     if(mn) mn.focus(); return; }
-   if(mn) mn.value=res.read.min; if(mx) mx.value=res.read.max;
+   if(mn) mn.value=res.read.min; if(mx) mx.value=res.read.max; RREAD[hk]={s:src,mn:res.read.min,mx:res.read.max};
    msg.textContent='Photo read min '+res.read.min+', max '+res.read.max+'. Check them against the photo. ';
    var save=document.createElement('button'); save.type='button'; save.className='btn'; save.textContent='Save'; save.setAttribute('data-rread-save','');
    msg.appendChild(save);
@@ -8337,7 +8338,7 @@ function prAmend(li,x,msg){
   if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ msg.textContent=window.BLDTempPair.message; return; }
   go.disabled=true; msg.textContent='Saving…';
   var old=(T['BLD-area_reading.csv']||[]).filter(function(r){ return r.id===x.reading; })[0]||{};
-  var fl={area_id:x.area,min_c:a.val,max_c:z.val,period_start:old.period_start||x.at}; if(old.thermometer_id) fl.thermometer_id=old.thermometer_id;
+  var fl={area_id:x.area,min_c:a.val,max_c:z.val,period_start:old.period_start||x.at,read_method:'photo'}; if(old.thermometer_id) fl.thermometer_id=old.thermometer_id;
   var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:x.reading,reason:why,fields:fl,request_id:sinkRid()});
   if(!(r&&r.ok&&r.result&&r.result.status==='saved')){ msg.textContent=sinkMsg(r||{}); go.disabled=false; return; }
   var nid=r.result.id||''; (T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[])).push(Object.assign({id:nid,corrects_id:x.reading,taken_at:r.result.at||new Date().toISOString()},fl));
