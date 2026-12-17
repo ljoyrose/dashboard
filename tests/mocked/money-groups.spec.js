@@ -26,7 +26,7 @@ test('if section-menu.js cannot load, the company page still shows every group u
   await page.route(/section-menu\.js$/, (r) => r.abort());
   await page.goto('money/#/e/TESTCO');
   await page.reload(); // a hash change keeps the page, and section-menu.js, that the sign-in already loaded
-  await expect(page.locator('#view h2').first()).toBeVisible();
+  await expect(page.locator('#view h3', { hasText: 'Tax and debts' })).toBeVisible();
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
   for (const n of ['Accounts', 'Cash ahead', 'Tax and dates', 'To-dos']) await expect(page.locator('#view h3').filter({ hasText: new RegExp('^' + n + '$') })).toHaveCount(1); // plain titles until the menu loads
 });
