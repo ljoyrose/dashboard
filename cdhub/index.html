@@ -1303,8 +1303,10 @@ async function listFolder(){
   }while(pt);
   return files;
 }
-/* TOO BIG TO EXPORT (29 Nov 2026): Drive exports a Sheet as CSV only up to 10 MB (about 50,000 job log rows). A Sheet too
-   big to export is read through the Sheets API in blocks of SHEET_BLOCK rows, straight into rows. */
+/* TOO BIG TO EXPORT (the owner 29 Nov 2026: "if I import more than a month, BLD-check_log gets bigger and Chrome can't
+   load"). Google Drive exports a Google Sheet as CSV only up to 10 MB (about 50,000 rows of the job log); past that the
+   export is refused and, the log being needed for the first screen, the whole hub stopped. A Sheet that is too big to
+   export is now read through the Sheets API in blocks of SHEET_BLOCK rows, straight into rows, with no CSV text kept. */
 var SHEET_BLOCK=10000;
 function exportTooBig(e){ return !!(e&&e.status===403&&(/exportSizeLimitExceeded/i.test(e.reason||'')||/too large to be exported/i.test(e.message||''))); }
 async function readSheetRows(f){
@@ -2346,13 +2348,20 @@ var CHECKNAME={'time zone':'Time zone','room temps':'Room temperatures','litter 
  'placed in an area':'Placed in a cabin','joins':'Links between records','dates':'Date formats','rule changes':'Rule history','saving off':'Saving'};
 function capFirst(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(1); }
 function dmyShort(iso){ return BLDDates.long(iso||''); }
-/* DAILY RECORDS ON THE DOG CARD (1 Dec 2026): one line per daily job: today, the last 30 days, the last miss. A concern
-   counts as done; not here is not a miss. A tap opens that dog's month calendar for the job (BLDJobCal). Recent notes: last 5. */
+/* DAILY RECORDS ON THE DOG CARD (the owner 1 Dec 2026: "If a dog is 6 years old there will be 365 x 6 Present lines, and the
+   same for health checks. Need a better idea."). One line per daily job: today, the last 30 days, the last miss (orange).
+   A concern counts as done; a not here day is not a miss, shown apart; a dog note is not a daily job (2 Dec 2026).
+   A tap opens that dog's month calendar for the job (BLDJobCal: the Compliance look, < > months, a year jump, each day
+   with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
 var DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''};   /* the open calendar: one dog, one job, a month or a year */
 function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],records:{dispense:T['BLD-dispense.csv']||[]},today:todayISO(),esc:esc,dmy:ukDate}; }   /* doses count for the parasites and medicine jobs (3 Dec 2026) */
-/* THE DOG CARD'S JOBS, GROUPED (approved 2 Dec 2026): Grouped (default) or One by one, kept on this device per person.
-   Grouped: "Every day" with a 14-day strip per job, then "Repeating jobs" by check_type.group, each folded to one line that
-   shows anything late or due. As-needed jobs show their last date. Done saves as Compliance does (ddueDone). Drawn by BLDDogJobs. */
+/* THE DOG CARD'S JOBS, GROUPED (the owner approved the design 2 Dec 2026, artifact "Dog Card Jobs"): one section with a
+   Grouped / One by one switch. Grouped is the default: "Every day" groups with a 14-day strip per job (done, concern, not
+   here, missed), its latest concern, and Year view / Month; then "Repeating jobs" grouped by check_type.group, each group
+   folded to one line that always shows anything late or due, open by itself when it has one. As-needed jobs (blank
+   every_days) show their last date, never "not yet today". One by one lists every job: needs doing, up to date, as needed.
+   The switch is kept on this device for the person signed in (a staff code or the owner), never on the shared sheets.
+   Done saves the same check_log add as Compliance (ddueDone). Drawing is BLDDogJobs (dog-jobs.js). */
 var DJ={open:{}};   /* dog id -> {group name: open?}: a person's taps, kept while the page is open */
 /* "forget the folds" (the house fold memory, DashKit.fold, the storage event on dash-fold): the groups go back to their
    default (open when late or due) and an open calendar shuts, like every other fold on the hub */
@@ -6649,16 +6658,20 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
 var sinkWaiting=0, sinkNoMany=false;
-/* LIST SAVES (30 Nov 2026): the script writes a list about 8 s a row, so a list is at most SINK_MANY_MAX rows and the wait
-   is 150 s plus SINK_WAIT_PER_ROW a row (a list of 20 once outlasted the wait though saved). */
+/* LIST SAVES THE PHONE OUTLASTS (the owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet). The live
+   script writes a list one row at a time, about 8 s a row, so a list of 20 took about 3 minutes while the phone waited
+   2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
+   SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 /* A FILE WAITS LONGER (4 Dec 2026: a PDF's file_add took 15 s and its link 10 s on the script, plus the upload on 4G):
    a body carrying file bytes waits 40 ms more for each KB sent (about 25 KB/s up). */
 var SINK_WAIT_PER_KB=40;
 function sinkWaitMs(body){ var d=body&&body.fields&&body.fields.data_base64;
  return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0)+(typeof d==='string'?Math.ceil(d.length/1024)*SINK_WAIT_PER_KB:0); }
-/* TWO LANES (30 Nov 2026): temperatures in one lane, everything else in the other, each one request at a time, so neither
-   holds up the other. A save that meets the other lane's write is answered BUSY and sent again (sinkFetchBusy). */
+/* TWO LANES (the owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save").
+   Temperature readings go in one lane, everything else (a Present row, a job, a move) in the other. Each lane sends one
+   request at a time and waits only for its own, so a slow round of temperatures never holds up a presence tap, nor the
+   reverse. A save that meets the other lane's write is answered BUSY and is sent again by itself (sinkFetchBusy). */
 var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false},bulk:{q:[],line:[],sending:[],pumping:false}};
 /* IMPORT NEVER HOLDS TODAY UP (1 Dec 2026: a Daily records import of past days, about 20-70 s a day, kept the owner's taps
    waiting). Saves the Import marks (SINK_BULK, by request id; nothing extra is sent) go in their own lane, and that lane
@@ -6886,8 +6899,10 @@ setInterval(hubQuietRenew,60000);
 /* One read through the save script for the check before a resend: {ok, rows, truncated}. Reads never wait for saves. */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
  return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
-/* OLD ENTRIES CHECKED, NOT SENT (30 Nov 2026): an entry kept over 5 hours is not sent by itself; on the automatic sends (at
-   most every 10 minutes) one that can be looked up is looked for in the records: found leaves the box as saved, else only Send sends it. */
+/* OLD ENTRIES CHECKED, NOT SENT (the owner 30 Nov 2026: "11 not confirmed" although every reading was on the sheet). An
+   entry kept over 5 hours is never sent by itself; now, on the automatic sends (at most every 10 minutes), each one that
+   can be looked up (a temperature, a daily check) is looked for in the records. Found = it was saved: it leaves the box
+   as saved. Not found, or could not check = it stays, and only Send (which checks again first) can send it. */
 var HUB_OLD_EVERY=10*60000, hubOldAt=0;
 /* SEND ON OLD ENTRIES SAYS WHAT HAPPENED (the owner 4 Dec 2026, 04:08: a correction kept from the day before, "1 not
    confirmed", Send pressed and nothing visible happened; it had never reached the records). Each press now ends in words:
@@ -7252,8 +7267,10 @@ async function sinkSend(body){
  }catch(e){ if(!held) return hubNotKept({code:'NETWORK',requestId:rid}); hubRetry(60000); return {ok:false,code:'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; }
  finally{ delete hubInFlight[rid]; }
 }
-/* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept on this device first, then sent as add_many lists of
-   at most SINK_MANY_MAX, one after another; each item keeps its request id and answer. Returns one answer per item. */
+/* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept on this phone first, then they go as add_many lists of at
+   most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
+   limit); lists of 6 answer well inside it, and what one list saves stays saved if a later one has no answer. Each item
+   keeps its own request id and answer; returns one answer per item. */
 /* A fixed request id for one All done today item: day, action, job and dog or room (8-64 letters, digits, - or _). */
 function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
@@ -7413,9 +7430,12 @@ var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
-/* PHOTO OUTBOX (1 Dec 2026): a Round proof photo is put in IndexedDB first, then sent (file_add, then link_add evidence),
-   retried every minute and when the signal returns; "Photo waiting to send" until linked. The reading never waits for it.
-   Each job keeps its request ids, so a repeat is answered from the script's cache (6 h). */
+/* PHOTO OUTBOX (the owner 1 Dec 2026: "Saving is more important with photo"). A proof photo for a Round reading is put in
+   this phone's IndexedDB first, then sent: file_add, then link_add evidence to the reading. It is never held in memory
+   only, so an app close or a reload does not lose it; it is retried every minute and when the signal returns, and the
+   line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
+   photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
+   the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
 var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0;
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
