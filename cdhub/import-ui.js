@@ -246,9 +246,29 @@
     }).catch(function () { say('The file could not be checked. Check the connection and try again.'); });
   }
 
+  /** What the save script said about one row (17 Dec 2026, owner rule: "Saved" only when the script confirmed it).
+   *  saved: status saved; waits: queued for approval ('pending' kept for older scripts); dup: the script found it already
+   *  on file (DUPLICATE); kept: not sent yet, waiting on this device; bad: refused, or an answer that says neither. */
+  function outcome(r) {
+    if (r && r.kept) return 'kept';
+    if (r && r.code === 'DUPLICATE') return 'dup';
+    var st = r && r.ok && r.result && r.result.status;
+    if (st === 'saved') return 'saved';
+    if (st === 'queued' || st === 'pending') return 'waits';
+    return 'bad';
+  }
+  /** One line, every count named, refused rows listed by row. */
+  function summary(n, bad, total) {
+    var left = total - n.saved - n.waits - n.dup - n.kept - bad.length;
+    return 'Saved ' + n.saved + (n.waits ? ', waiting for your approval ' + n.waits : '') + (n.dup ? ', already on file ' + n.dup : '')
+      + ', not saved ' + bad.length + (n.kept ? ', not sent yet ' + n.kept + ' (kept on this device, sent by itself)' : '')
+      + (left > 0 ? '. Stopped: ' + left + ' not sent' : '') + '.'
+      + (bad.length ? ' ' + bad.slice(0, 20).join('; ') + (bad.length > 20 ? '; and ' + (bad.length - 20) + ' more' : '') + '.' : '');
+  }
+
   async function save(main, v) {
     var p = RUN.plan, m = main.querySelector('[data-imp-run-msg]'); if (!p || RUN.busy || p.error || p.off) return;
-    var ready = p.rows.filter(function (x) { return x.state === 'ready'; }), sent = 0, waits = 0, kept = 0, bad = [], file = (SPEC.tables[p.key] || {}).file, have = v.T[file] || (v.T[file] = []);
+    var ready = p.rows.filter(function (x) { return x.state === 'ready'; }), n = { saved: 0, waits: 0, dup: 0, kept: 0 }, bad = [], file = (SPEC.tables[p.key] || {}).file, have = v.T[file] || (v.T[file] = []);
     RUN.busy = true; RUN.stop = false; draw(main, v);
     for (var i = 0; i < ready.length && !RUN.stop; i += v.sink.many) {
       var part = ready.slice(i, i + v.sink.many);
@@ -257,22 +277,17 @@
         var rid = v.sink.rid(); v.sink.bulk[rid] = 1;
         return v.sink.send({ request_id: rid, table: p.key, action: 'add', fields: Object.assign({}, x.fields) }).then(function (r) {
           delete v.sink.bulk[rid];
-          if (r && (r.ok || r.code === 'DUPLICATE')) {
-            x.state = 'saved'; sent++;
-            if (r.ok && r.result && r.result.status === 'pending') waits++;
-            else if (r.ok && r.result && r.result.status === 'saved') have.push(Object.assign({ id: r.result.id || '' }, x.fields));
-          } else if (r && r.kept) { kept++; x.state = 'kept'; }
-          else bad.push('row ' + x.line + ' (' + v.sink.fail(r || {}) + ')');
+          var k = outcome(r);
+          if (k === 'bad') { bad.push('row ' + x.line + ' (' + v.sink.fail(r || {}) + ')'); return; }
+          n[k]++; x.state = k === 'kept' ? 'kept' : k === 'dup' ? 'have' : 'saved';
+          if (k === 'saved') have.push(Object.assign({ id: r.result.id || '' }, x.fields));
         });
       }));
     }
-    var left = ready.length - sent - kept - bad.length;
     RUN.busy = false; RUN.stop = false; p.done = true;
-    RUN.msg = (waits ? 'Sent ' + sent + ': ' + waits + ' wait for your approval' : 'Saved ' + sent) + ', not saved ' + bad.length
-      + (kept ? ', not sent yet ' + kept + ' (kept on this phone, sent by itself)' : '') + (left ? '. Stopped: ' + left + ' not sent' : '') + '.'
-      + (bad.length ? ' ' + bad.slice(0, 20).join('; ') + (bad.length > 20 ? '; and ' + (bad.length - 20) + ' more' : '') + '.' : '');
+    RUN.msg = summary(n, bad, ready.length);
     draw(main, v); if (m) { m.textContent = RUN.msg; m.setAttribute('data-imp-done', ''); }
   }
 
-  root.CDImports = { page: page, bind: bind, jobs: jobs, jobOpts: jobOpts, finders: finders, LABELS: LABELS };
+  root.CDImports = { page: page, bind: bind, jobs: jobs, jobOpts: jobOpts, finders: finders, LABELS: LABELS, outcome: outcome, summary: summary };
 }(typeof self !== 'undefined' ? self : this));
