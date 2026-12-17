@@ -120,7 +120,22 @@
   }
 
   /** The page's opener: el.dataset.pv is the Drive file id (the hub's photoFull: the photo cache first, else Drive); data-pv-say the proof. */
-  function from(el) { return open({ load: function () { return window.photoFull ? window.photoFull(el.dataset.pv) : ''; }, say: el.dataset.pvSay, from: el }); }
-  var api = { open: open, from: from, held: 0 };   /* held: a Back step is the viewer's own (the page's popstate handler skips it) */
+  function from(el) { return open({ load: function () { return window.photoFull ? window.photoFull(el.dataset.pv) : ''; }, say: el.dataset.pvSay || reviewSay(el), from: el }); }
+  /** A photo in the temperature photo review list: its reading's room, when, and numbers, from the reading row itself. */
+  function reviewSay(el) {
+    var li = el.closest && el.closest('[data-pr-item]'), G = window; if (!li || !G.T) return '';
+    var id = li.getAttribute('data-pr-item').split('|')[0], r = (G.T['BLD-area_reading.csv'] || []).filter(function (x) { return x.id === id; })[0];
+    if (!r) return '';
+    var area = G.prOpts ? G.prOpts().areaName(r.area_id) : r.area_id, when = G.prWhen ? G.prWhen(r.taken_at) : r.taken_at;
+    return [area, when, 'Min ' + (r.min_c || '\u2013') + ' \u00b7 Max ' + (r.max_c || '\u2013') + (r.spot_c ? ' \u00b7 Bed spot ' + r.spot_c : '') + ' \u00b0C'].join('\n');
+  }
+  /* held: a Back step is the viewer's own, so the page's Back handler (it calls followHash) must not redraw for it.
+     While held, followHash does nothing; it is put back once that Back has passed. */
+  var api = { open: open, from: from }, held = 0, keep = null;
+  Object.defineProperty(api, 'held', { get: function () { return held; }, set: function (v) {
+    v = v ? 1 : 0; if (v === held) return; held = v;
+    if (v) { keep = window.followHash; if (typeof keep === 'function') window.followHash = function () {}; }
+    else if (keep) { window.followHash = keep; keep = null; }
+  } });   /* held: a Back step is the viewer's own (the page's popstate handler skips it) */
   window.BLDPhotoView = api;
 }());
