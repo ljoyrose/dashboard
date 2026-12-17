@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The BFFs file loaded on first use must be in the kept copy, or offline it cannot load | "the CD Hub BFFs file loaded on first use is on the service worker list" (tests/mocked/pwa-and-keys.spec.js) |

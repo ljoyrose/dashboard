@@ -4069,9 +4069,11 @@ function videoHtml(d){
   +'<button type="submit">Add video</button><p class="mut" data-video-msg role="status"></p></form>'
   +'</div></details>';
 }
-/* BFFs and frienemies (the owner: "who they like to run with"). Always on the card, even with none: Add BFF / Add frienemy
-   (pick a dog) and End on each. One BLD-subject_link row per pair, read both ways (owner-only saves subject_link /
-   subject_link_end, behind TABLE_ON_subject_link). The words come from the owner's link_kind.bff / link_kind.not_with rows. */
+/* BFFs and frienemies (the owner: "who they like to run with"). Always on the card, even with none: choose BFF or frienemy
+   first, then the dog, then one button naming it ("Add Dog A as BFF"; the owner 17 Dec 2026: "make process clearer and cant
+   be both"), and End on each. One BLD-subject_link row per pair, read both ways (owner-only saves subject_link /
+   subject_link_end, behind TABLE_ON_subject_link). The words come from the owner's link_kind.bff / link_kind.not_with rows.
+   Choosing and saving (friends.js) load when the section opens. */
 var FRIEND_KINDS=[['bff','BFFs','Add BFF'],['not_with','Frienemies','Add frienemy']], FRIEND_OPEN={};
 function friendWord(kind,dflt){ var w=dflt; (typeof BLDLinks!=='undefined'?BLDLinks.kinds(T['BLD-breeding_rule.csv']||[],todayISO()):[]).forEach(function(k){ if(k.kind===kind&&k.label) w=k.label; }); return w; }
 function friendRows(id){ var day=todayISO();
@@ -4084,18 +4086,17 @@ function friendsHtml(d){
    return '<span data-friend="'+esc(r.id)+'"><a href="#/dogs/'+esc(oid)+'">'+esc(o&&o.name||oid)+'</a> <button type="button" class="cb" data-friend-end="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">End</button></span>'; }).join(' '):'<span class="mut">none</span>')+'</div>'; }).join('');
  return '<details class="dcs friends" data-k="friends" data-dog="'+esc(d.id)+'"'+(FRIEND_OPEN[d.id]?' open':'')+'><summary><span class="dcs-label" data-k="friends-n">BFFs / Frienemies'+(n?' ('+n+')':'')+'</span></summary><div class="dcs-bd">'
   +lists
-  +'<div class="dcs-row frow"><label>Dog <select data-friend-pick="'+esc(d.id)+'"><option value="">Choose a dog</option></select></label></div>'
-  +'<div class="dcs-row">'+FRIEND_KINDS.map(function(k){ return '<button type="button" class="btn" data-friend-add="'+k[0]+'" data-dog="'+esc(d.id)+'">'+esc(k[2])+'</button>'; }).join(' ')+'</div>'
+  +'<div class="dcs-row frow"><label>Kind <select data-friend-type><option value="">Choose BFF or frienemy</option>'+FRIEND_KINDS.map(function(k){ return '<option value="'+k[0]+'">'+k[2].slice(4)+'</option>'; }).join('')+'</select></label>'
+  +'<label>Dog <select data-friend-pick="'+esc(d.id)+'"><option value="">Choose a dog</option></select></label></div>'
+  +'<div class="dcs-row"><button type="button" class="btn" data-friend-add data-dog="'+esc(d.id)+'">Add</button></div>'
   +'<p class="mut" data-friend-msg role="status"></p></div></details>';
 }
-/* The dog list is built only when the section opens: every card holding every dog's name made the page heavy and put one dog's name on all cards. */
-function friendFill(box){ var sel=box&&box.querySelector('[data-friend-pick]'); if(!sel||sel.options.length>1) return; var id=sel.getAttribute('data-friend-pick');
- /* the owner 4 Dec 2026: only dogs on site today (the round's rule: status and dated stays), never the dog itself. A friend
-    already recorded who has left stays shown on the card; they are just not offered again. */
- var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], rules=T['BLD-breeding_rule.csv']||[];
- (CD.dogs||[]).filter(function(o){ return o.id!==id&&(typeof BLDDue==='undefined'||!BLDDue.onSite||BLDDue.onSite(o,occ,st,day,rules)); }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
-document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendFill(t); },true);
-function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.innerHTML=saveHtml(text); }
+document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendsLazy(t,function(F,x){ F.fill(x); }); },true);
+/* the box, button and message are found again once friends.js is in: a redraw while it loads replaces them */
+function friendBox(dog){ return document.querySelector('details.friends[data-dog="'+CSS.escape(dog)+'"]'); }
+function friendsLazy(el,fn){ var box=el.closest('details.friends'), dog=box.getAttribute('data-dog'), end=el.getAttribute('data-friend-end');
+ BLDLazy.load(['friends.js']).then(function(){ var b=friendBox(dog); el.disabled=false; if(!el.isConnected&&b) el=el===box?b:b.querySelector(end?'[data-friend-end="'+CSS.escape(end)+'"]':'[data-friend-add]')||el; fn(BLDFriends,el); },
+  function(){ el.disabled=false; var b=friendBox(dog), m=b&&b.querySelector('[data-friend-msg]'); if(m) m.textContent='Could not load: try again'; }); }
 /* Play groups (the owner 29 Nov 2026, from her whiteboard: who plays together). A group is a BLD-group row; a dog is in it
    through an open BLD-links row, role member_of, subject -> group (the same rows dog jobs read for only_groups). A dog can be
    in several groups. The card says "Play groups: 2, 6"; the Dogs page lists each group, and the owner's Set members ticks
@@ -4651,24 +4652,8 @@ document.addEventListener('click',async function(ev){
   if(bb) bb.textContent='Remove selected'+(nb?' ('+nb+')':''); return; }
  var bulk=ev.target&&ev.target.closest?ev.target.closest('[data-gal-bulk]'):null;
  if(bulk){ ev.preventDefault(); galleryBulkRemove(bulk.getAttribute('data-gal-bulk')); return; }
- var fb=ev.target&&ev.target.closest?ev.target.closest('[data-friend-add],[data-friend-end]'):null;
- if(fb){ ev.preventDefault();
-  var fdog=fb.getAttribute('data-dog'), fbox=fb.closest('details.friends'), fmsg=fbox&&fbox.querySelector('[data-friend-msg]'), flist=T['BLD-subject_link.csv']=T['BLD-subject_link.csv']||[], fj;
-  if(fb.hasAttribute('data-friend-add')){
-   var fkind=fb.getAttribute('data-friend-add'), fsel=fbox&&fbox.querySelector('[data-friend-pick]'), fother=fsel?fsel.value:'';
-   if(!fother){ if(fmsg) fmsg.textContent='Choose a dog first.'; return; }
-   fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
-   fj=await sinkAct('subject_link',{subject_id:fdog,other_subject_id:fother,kind:fkind});
-   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; showSave(fmsg,notSavedMsg(fj||{})); return; }
-   flist.push({id:fj.result.id||'',subject_id:fdog,other_subject_id:fother,kind:fkind,from_date:todayISO(),to_date:''});
-  } else {
-   var fid=fb.getAttribute('data-friend-end');
-   fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
-   fj=await sinkAct('subject_link_end',{id:fid});
-   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; showSave(fmsg,notSavedMsg(fj||{})); return; }
-   flist.forEach(function(r){ if(r.id===fid){ r.to_date=fj.result.ended||todayISO(); r._ended=1; } });   /* ends today: gone from the card at once */
-  }
-  friendReopen(fdog,'✓ Saved'); return; }
+ var fb=ev.target.closest&&ev.target.closest('[data-friend-add],[data-friend-end]');
+ if(fb){ ev.preventDefault(); if(fb.disabled) return; fb.disabled=true; friendsLazy(fb,function(F,x){ F.click(x); }); return; }   /* one press, one save */
  var pgb=ev.target&&ev.target.closest?ev.target.closest('[data-pg-open],[data-pg-save]'):null;
  if(pgb){ ev.preventDefault();
   if(pgb.hasAttribute('data-pg-open')){ PG.open=pgb.getAttribute('data-pg-open'); PG.msg=''; go(SHOWN,false); return; }

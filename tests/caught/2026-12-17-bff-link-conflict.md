@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The save script refusing a pair linked the opposite way had no way to end the old link | "BFFs / Frienemies: the save script refusing a pair (LINK_CONFLICT)" (tests/mocked/owner-bff-one-kind.spec.js) |
