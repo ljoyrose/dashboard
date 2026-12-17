@@ -448,6 +448,15 @@ function sinkSubjectLink_(req) {
       return pair && r.kind === kind && (!String(r.to_date || '') || String(r.to_date) >= from);
     })[0];
     if (clash) throw err_('DUPLICATE', 'These two dogs already have that link.', { duplicate_of: clash.id });
+    // 1.5.89 (the owner's bug, 17 Dec 2026: a pair saved as both BFFs and Fren.): an open link of the opposite kind, either
+    // way round, is refused; end that one first
+    var opposite = { bff: 'not_with', not_with: 'bff' }[kind];
+    var against = opposite && read.records.filter(function (r) {
+      if (tenant && r.tenant_id && r.tenant_id !== tenant) return false;
+      var pair = (r.subject_id === a && r.other_subject_id === b) || (r.subject_id === b && r.other_subject_id === a);
+      return pair && r.kind === opposite && (!String(r.to_date || '') || String(r.to_date) >= from);
+    })[0];
+    if (against) throw err_('LINK_CONFLICT', 'These two dogs are already linked the opposite way. End that link first.', { conflicts_with: against.id, kind: opposite });
     var id = dogcardAppend_(spec, { subject_id: a, other_subject_id: b, kind: kind, from_date: from, to_date: '',
       source: source || ('App, ' + who.who + ', ' + today), note: note,
       set_at: Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"), set_by: who.who });

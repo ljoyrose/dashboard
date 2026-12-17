@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A pair of dogs was saved as both BFFs and Fren. at the same time | node test in cdhub-write/tests/dogcard.test.js: @regression subject_link: BFFs and Fren. for the same pair are refused LINK_CONFLICT while the other is open, either way round; after it ends, fine |
