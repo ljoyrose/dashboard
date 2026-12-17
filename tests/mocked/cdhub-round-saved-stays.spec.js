@@ -43,3 +43,21 @@ test('after a save, a box typed over shows the saved number again and says Not s
   await expect(msg).toContainText('Not saved: 19.3.');
   expect(sent).toHaveLength(1);
 });
+
+test('a saved box blurred unchanged stays quiet, a cleared box gets its number back, and 0.0 over a blank side is not kept @regression', async ({ page, guard }) => {
+  const { sent, min, max, msg } = await open(page, guard);
+  await page.evaluate(() => {   // a saved reading as the records hold it: whole and two-place numbers, and a blank side
+    const area = document.querySelector('.tmin[data-slot="am"]').dataset.area, rk = roundKey('2026-11-11', area);
+    ROUND[rk] = Object.assign(ROUND[rk] || { areaId: area, date: '2026-11-11', access: '' }, { t_am: { min: '11', max: '', at: '2026-11-11T09:00:00Z', id: 'ar-old' } });
+    go('round', false);
+  });
+  await min.focus(); await min.blur();
+  await expect(msg).not.toContainText('Not saved');   // "11" as saved: nothing changed
+  await min.fill(''); await min.blur();
+  await expect(min).toHaveValue('11');   // cleared: the saved number comes back
+  await expect(msg).toContainText('Not saved: blank.');
+  await max.fill('0.0'); await max.blur();
+  await expect(max).toHaveValue('');   // a blank saved side is not 0.0
+  await expect(msg).toContainText('Not saved: 0.0.');
+  expect(sent).toEqual([]);
+});
