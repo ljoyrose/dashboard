@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A dose amend with no reason was refused; the owner's rule is that a save never needs a reason | node test in cdhub-write/tests/dispense.test.js: 1.5.87: a dose amended with no reason saves a new row with corrects_id; the first row stays; a staff amend with no reason saves too @regression |

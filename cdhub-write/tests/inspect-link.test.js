@@ -108,8 +108,7 @@ test('the link ends by itself at the end of its last day; Stop ends it at once; 
   assert.equal(r.message, 'This link has ended.');
 
   env.nowMs = Date.UTC(2026, 9, 16, 10, 0, 0);
-  assert.equal(ok(() => env.ctx.sinkInspectStop_(b.result.link_id, 'owner@example.test')).code, 'INVALID');   // a reason is needed
-  assert.equal(ok(() => env.ctx.sinkInspectStop_(b.result.link_id, 'owner@example.test', 'visit finished')).ok, true);
+  assert.equal(ok(() => env.ctx.sinkInspectStop_(b.result.link_id, 'owner@example.test')).ok, true);   // 1.5.87: Stop needs no reason
   assert.equal(read(env, b.result.code, 'subject').code, 'BAD_CODE');
   const list = JSON.parse(JSON.stringify(env.ctx.sinkInspectLinks_()));
   assert.deepEqual(list.map((x) => [x.label, x.state, x.dogs, x.fields]), [['Second visit', 'stopped', 1, 7], ['Council visit', 'active', 1, 7]]);
