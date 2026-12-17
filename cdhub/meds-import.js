@@ -139,24 +139,26 @@
     disp.forEach(function (r) {
       if (skip ? skip(r) : (replaced[str(r.id)] || str(r.outcome) === 'not_given')) return;
       if (str(r.corrects_id) && str(r.end_reason)) return;   // a Remove row is not a dose
-      var k = keyOf(str(r.subject_id), str(r.given_on).slice(0, 10), r.product, '');
-      if (k) (counts[k] || (counts[k] = [])).push({ at: str(r.planned_at), used: false });
+      var k = keyOf(str(r.subject_id), str(r.given_on).slice(0, 10), r.product, ''), t = /^Imported from .*?, row \d+\. Time (\d\d:\d\d)/.exec(str(r.note));
+      if (k) (counts[k] || (counts[k] = [])).push({ at: str(r.planned_at) || (t ? str(r.given_on).slice(0, 10) + 'T' + t[1] : ''), used: false });
     });
     return counts;
   }
-  /* 17 Dec 2026: a dose saved by hand or by an earlier import has no planned time (an imported time goes in the note), so a
-     file row with a time matched nothing and was imported twice. Each dose on file is used once: a row with a time takes a
-     dose with that same time, then one with no time; a row with no time takes one with no time, then any. With the old
-     3-argument doseKey the time is not compared at all. */
-  function takeOnFile(list, at) {
-    if (!list) return false;
-    var timed = typeof MedRows.doseKey === 'function' && MedRows.doseKey.length >= 4, pick = null;
-    var tests = !timed ? [function () { return true; }]
-      : at ? [function (d) { return d.at === at; }, function (d) { return !d.at; }]
-      : [function (d) { return !d.at; }, function () { return true; }];
-    tests.some(function (t) { pick = list.filter(function (d) { return !d.used && t(d); })[0] || null; return !!pick; });
-    if (pick) pick.used = true;
-    return !!pick;
+  /* 17 Dec 2026: a dose saved by hand has no planned time (an earlier import's time is read back from its note), so a file
+     row with a time matched nothing and was imported twice. Each dose on file is used once, best match first across all
+     rows: a row takes a dose with its own time (or no time for a row with none); then a row with a time takes one with no
+     time; then a row with no time takes any. With the old 3-argument doseKey the time is not compared at all. */
+  function takeOnFile(cands) {
+    var timed = typeof MedRows.doseKey === 'function' && MedRows.doseKey.length >= 4;
+    var tiers = !timed ? [function () { return true; }]
+      : [function (d, at) { return d.at === at; }, function (d, at) { return at && !d.at; }, function (d, at) { return !at; }];
+    tiers.forEach(function (t) {
+      cands.forEach(function (c) {
+        if (c.hit || !c.list) return;
+        var pick = c.list.filter(function (d) { return !d.used && t(d, c.at); })[0];
+        if (pick) { pick.used = true; c.hit = true; }
+      });
+    });
   }
 
   /* ---- preview --------------------------------------------------------------------------------------------------- */
@@ -169,7 +171,7 @@
    */
   function preview(rows, mapping, T, opts) {
     opts = opts || {};
-    var map = (mapping && mapping.map) || mapping || {}, dogs = dogIndex(T), have = onFile(T), seen = {}, items = [];
+    var map = (mapping && mapping.map) || mapping || {}, dogs = dogIndex(T), have = onFile(T), seen = {}, items = [], cands = [];
     var today = str(opts.today), from = str(opts.from), to = str(opts.to);
     var parsed = (rows || []).map(function (r) {
       var cells = r.cells || r, v = {};
@@ -216,11 +218,12 @@
       var status = 'new';
       if (reasons.length) status = 'problem';
       else if ((from && day < from) || (to && day > to)) { status = 'out_of_range'; reasons.push('Date ' + day + ' is outside ' + (from || '…') + ' to ' + (to || '…')); }
-      else {
-        if (takeOnFile(have[keyOf(sid, day, v.product, '')], fields.planned_at)) { status = 'on_file'; reasons.push('Already on file for ' + dog + ' on ' + day); }
-      }
-      items.push({ n: p.n, status: status, ticked: status === 'new', reasons: reasons, warnings: warnings, subject_id: sid, dog: dog, fields: fields });
+      var it = { n: p.n, status: status, ticked: status === 'new', reasons: reasons, warnings: warnings, subject_id: sid, dog: dog, fields: fields };
+      if (status === 'new') cands.push({ it: it, list: have[keyOf(sid, day, v.product, '')], at: fields.planned_at });
+      items.push(it);
     });
+    takeOnFile(cands);
+    cands.forEach(function (c) { if (c.hit) { c.it.status = 'on_file'; c.it.ticked = false; c.it.reasons.push('Already on file for ' + c.it.dog + ' on ' + c.it.fields.given_on); } });
     return items;
   }
 

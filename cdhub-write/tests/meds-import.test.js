@@ -121,6 +121,22 @@ test('a file row with a time matches a dose on file with no time, so it is not i
   assert.deepEqual(both.map((i) => i.status), ['on_file', 'on_file', 'new']);
 });
 
+test('a dose on file goes to the file row that matches it best, whatever the row order, and an earlier import\'s time counts @regression', () => {
+  // an earlier import keeps its time only in the note: the 20:00 row is that dose, the 08:00 row before it is new
+  const T = T0();
+  T['BLD-dispense.csv'].push({ id: 'dsp-8', subject_id: 'sub-a', given_on: '2026-03-12', product: 'Pretend tab', dose_volume: '1', source: 'import: paper.csv', note: 'Imported from paper.csv, row 3. Time 20:00' });
+  const imp = run('Date,Dog,Medicine,Dose,Time\n12/03/2026,Dog A,Pretend tab,1,08:00\n12/03/2026,Dog A,Pretend tab,1,20:00\n', T);
+  assert.deepEqual(imp.map((i) => [i.status, i.ticked]), [['new', true], ['on_file', false]]);
+  // a dose on file with no time goes to the row with no time, not to an earlier row with a time
+  const U = T0();
+  U['BLD-dispense.csv'].push({ id: 'dsp-9', subject_id: 'sub-a', given_on: '2026-03-13', product: 'Pretend tab', dose_volume: '1' });
+  assert.deepEqual(run('Date,Dog,Medicine,Dose,Time\n13/03/2026,Dog A,Pretend tab,1,08:00\n13/03/2026,Dog A,Pretend tab,1,\n', U).map((i) => i.status), ['new', 'on_file']);
+  // a dose on file at 20:00 goes to the 20:00 row, not to an earlier row with no time
+  const V = T0();
+  V['BLD-dispense.csv'].push({ id: 'dsp-10', subject_id: 'sub-a', given_on: '2026-03-14', product: 'Pretend tab', dose_volume: '1', planned_at: '2026-03-14T20:00' });
+  assert.deepEqual(run('Date,Dog,Medicine,Dose,Time\n14/03/2026,Dog A,Pretend tab,1,\n14/03/2026,Dog A,Pretend tab,1,20:00\n', V).map((i) => i.status), ['new', 'on_file']);
+});
+
 test('notDoses, when meds-rows.js has it, decides which doses are current', () => {
   const T = T0();
   const had = MedRows.notDoses;
