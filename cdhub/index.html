@@ -8575,7 +8575,9 @@ function gapsStatus(){
   return fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){ return j||{}; }).catch(function(){ return {}; }); };
  var wait=new Promise(function(ok){ setTimeout(function(){ ok({}); },15000); });
  return Promise.race([(SINK_RE.test(sinkGet(SINK_URL_KEY))?Promise.resolve():Promise.resolve(saveUrlLoad()).catch(function(){})).then(ask),wait]); }
-function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ ok(window[name]||null); }; s.onerror=function(){ ok(null); }; document.head.appendChild(s); }); }
+/* one load per file: a call while it is on its way shares that promise (Bugbot via the overseer 17 Dec 2026); a failed load can be tried again */
+var GL={};
+function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):GL[src]||(GL[src]=new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ if(!window[name]) delete GL[src]; ok(window[name]||null); }; s.onerror=function(){ delete GL[src]; ok(null); }; document.head.appendChild(s); })); }
 function gapsV(){ var v=jobsV();
  v.rooms=CD.allAreas||[]; v.subjects=CD.dogs||[]; v.litterList=(CD.litters||[]).map(function(l){ return {id:l.id,name:litName(l)}; });
  v.presenceType=presenceType; v.presenceOn=function(d,sid){ return !!presenceForDog(d,sid); };
