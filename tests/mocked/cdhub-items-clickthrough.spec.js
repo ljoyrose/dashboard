@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
+const { waitLaterLoaded } = require('../support/later');
 
 const SINK = 'https://script.google.com/macros/s/PRETENDSCRIPT/exec';
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
@@ -67,6 +68,7 @@ async function open(page, guard, opts) {
     return ok({ status: 'saved', id: (b.table || 'x').slice(0, 3) + '-new-' + sent.length });
   });
   await HUBS.cdhub.open(page, guard);
+  await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.evaluate(() => { location.hash = '#/items'; });
   await expect(page.locator('#itmPage .itm-row')).toHaveCount(3);

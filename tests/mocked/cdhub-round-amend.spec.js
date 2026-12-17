@@ -4,6 +4,7 @@
 // original, max under min is refused in plain words. Invented rooms and readings; the save script is pretend.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { waitLaterLoaded, boxesAtOnce } = require('../support/later');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_amend/exec';
 const DAY = '2026-11-11';   // a past day: am and pm can both be saved
@@ -19,6 +20,7 @@ async function openRound(page, guard, width, signedIn = true) {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rd-' + sent.length, at: '2026-11-11T13:00:00Z' } }) });
   });
   await HUBS.cdhub.open(page, guard);
+  await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
   if (!signedIn) await page.evaluate(() => { window.TOKEN = ''; });
   await tabClick(page, '#nav button[data-go="round"]');
   await page.locator('#rdate').fill(DAY);
@@ -48,20 +50,19 @@ for (const width of [360, 412, 600, 768, 860, 1440]) {
       await r.mx.fill('12.5'); await r.mx.blur();
       await expect(r.msg).toContainText('Saved');
       const saved = sent.find((b) => b.table === 'area_reading' && b.action === 'add');
-      const before = { mn: await r.mn.boundingBox(), mx: await r.mx.boundingBox() };
+      const [bmn, bmx] = await boxesAtOnce(page, [r.mn, r.mx]), before = { mn: bmn, mx: bmx };
       await r.mx.fill('13.0'); await r.mx.blur();
       await r.msg.getByRole('button', { name: 'Amend' }).click();
       const fmn = r.msg.locator('.tc-min'), fmx = r.msg.locator('.tc-max');
       await expect(fmn).toBeEditable(); await expect(fmx).toBeEditable();
-      const card = await r.msg.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," tmp ")][1]').boundingBox();
-      const a = await fmn.boundingBox(), z = await fmx.boundingBox();
+      const [card, a, z] = await boxesAtOnce(page, [r.msg.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," tmp ")][1]'), fmn, fmx]);
       for (const b of [a, z]) {
         expect(b.width, 'a box wide enough to type in').toBeGreaterThanOrEqual(Math.min(120, card.width * 0.4));
         expect(b.x).toBeGreaterThanOrEqual(card.x - 1);
         expect(b.x + b.width, 'inside the card').toBeLessThanOrEqual(card.x + card.width + 1);
       }
       expect(z.x, 'max sits beside min, not on top of it').toBeGreaterThanOrEqual(a.x + a.width);
-      const after = { mn: await r.mn.boundingBox(), mx: await r.mx.boundingBox() };
+      const [amn, amx] = await boxesAtOnce(page, [r.mn, r.mx]), after = { mn: amn, mx: amx };
       expect([after.mn.x, after.mn.width, after.mx.x, after.mx.width]).toEqual([before.mn.x, before.mn.width, before.mx.x, before.mx.width]);
       await fmx.fill('14.5');
       await r.msg.locator('.tc-why').fill('misread the dial');

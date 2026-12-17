@@ -1,5 +1,6 @@
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
+const { waitLaterLoaded, boxesAtOnce } = require('../support/later');
 
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 function put(world, name, content) {
@@ -40,6 +41,7 @@ async function setUp(page, guard, { fileRows, linkRows, reply, subjects } = {}) 
   drives.push('DRIVEeditedNew9');
   for (const id of drives) { w.file(id, id + '.png', '', { mimeType: 'image/png' }); w.byId(id).thumbnailLink = 'https://example.com/pretend-' + id + '.png'; }
   await HUBS.cdhub.open(page, guard);
+  await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
   await page.evaluate(() => go('dogs'));
   return sent;
 }
@@ -205,8 +207,7 @@ test('crop close does nothing and remove asks before it drops the photo', async 
   const close = dlg.getByRole('button', { name: 'Close' });
   await expect(close).toHaveAttribute('type', 'button');
   expect(await close.evaluate((el) => !!el.closest('form'))).toBe(false);
-  const box = await dlg.locator('.pcrop-in').boundingBox();
-  const xb = await close.boundingBox();
+  const [box, xb] = await boxesAtOnce(page, [dlg.locator('.pcrop-in'), close]);
   expect(xb.x).toBeGreaterThan(box.x + box.width - 64);
   expect(xb.y).toBeLessThan(box.y + 56);
   await close.click();

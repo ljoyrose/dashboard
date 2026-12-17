@@ -4,6 +4,7 @@
 // date, never "not yet today". Invented dogs and rows only.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { openCard, day, TODAY, SINK } = require('../support/dog-jobs-world');
+const { waitLaterLoaded } = require('../support/later');
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const words = (iso) => (+iso.slice(8)) + ' ' + MON[+iso.slice(5, 7) - 1] + (iso.slice(0, 4) !== TODAY.slice(0, 4) ? ' ' + iso.slice(0, 4) : '');
@@ -126,6 +127,7 @@ test('Done in a group sends one check_log add; the group stays as the person lef
 test('the switch, the group lines and Done are 44px taps on a phone, with no sideways scroll', async ({ page, guard }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   const c = await openCard(page, HUBS, guard);
+  await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
   for (const b of [c.getByRole('button', { name: 'Grouped' }), c.getByRole('button', { name: 'One by one' }), c.locator('details.dj-grp[data-dj-grp="Grooming"] summary'), c.getByRole('button', { name: 'Done: Brush, bath, clip' }), c.getByRole('button', { name: 'Year view' })]) {
     const r = await b.boundingBox();
     expect(r.height).toBeGreaterThanOrEqual(44);
@@ -137,6 +139,7 @@ test('the switch, the group lines and Done are 44px taps on a phone, with no sid
 test('another screen can add a button under a daily line through window.BLDDogJobsExtra @regression', async ({ page, guard }) => {
   await page.addInitScript(() => { window.BLDDogJobsExtra = (dog, key) => (key === 'healthcheckall' ? '<button type="button" class="dj-extra-btn" data-hc-open="' + dog + '">Check this dog</button>' : ''); });
   const c = await openCard(page, HUBS, guard);
+  await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
   const line = c.locator('[data-dj-daily="healthcheckall"]');
   await expect(line.getByRole('button', { name: 'Check this dog' })).toHaveAttribute('data-hc-open', 'sub-g1');
   await expect(c.locator('[data-dj-extra]')).toHaveCount(1);

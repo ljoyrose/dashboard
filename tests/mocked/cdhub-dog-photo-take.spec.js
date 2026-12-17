@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const { test, expect } = require('../fixtures/job34/load');
 const { openOneDog, recordSaves, bigPhoto, jpegSize } = require('../support/dog-photo-world');
+const { waitLaterLoaded } = require('../support/later');
 
 /** A flat mid-grey JPEG (invented), so a brightness change shows plainly in the saved pixels. */
 async function greyPhoto(page, w = 1200, h = 900) {
@@ -47,6 +48,7 @@ const photos = (all) => all.filter((b) => b.action === 'file_add');
 test.describe('CD Hub dog card photo: bigger, edit before save', () => {
   test('the photo on the dog card is at least 120 x 120 on a laptop', async ({ page, guard }) => {
     await openOneDog(page, guard);
+    await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
     const box = await page.locator('#rows article.dc .ph').boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(120);
     expect(Math.abs(box.width - box.height)).toBeLessThan(1);

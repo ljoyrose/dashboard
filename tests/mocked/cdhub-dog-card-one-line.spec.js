@@ -2,12 +2,14 @@
 // a phone and a tablet (under 1024px; a computer's photo sits beside the name); the colour is on the age and DOB line; the room link and Move share one
 // line; Amend and Move stay 44px tall on a phone. Invented dogs only (tests/fixtures/bld).
 const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { waitLaterLoaded, boxesAtOnce } = require('../support/later');
 
 const top = (l) => l.evaluate((e) => e.getBoundingClientRect().top);
 const mid = (l) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
 
 test('Dog card: Amend on the name row, the colour on the age line, the room and Move on one line, on a phone and a tablet @regression @live', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
+  await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
   await page.evaluate(() => go('dogs'));
   for (const width of [412, 600, 840, 1023]) {
     await page.setViewportSize({ width, height: 900 });
@@ -15,7 +17,7 @@ test('Dog card: Amend on the name row, the colour on the age line, the room and 
     await expect(card).toBeVisible();
     const nm = card.locator('.nmrow > .nm'), ed = card.locator('.nmrow > .dedit');
     expect(Math.abs((await top(ed)) - (await top(nm))), width + 'px: Amend on the name row').toBeLessThan(12);
-    const row = await card.locator('.nmrow').boundingBox(), eb = await ed.boundingBox();
+    const [row, eb] = await boxesAtOnce(page, [card.locator('.nmrow'), ed]);
     expect(row.x + row.width - (eb.x + eb.width), width + 'px: Amend at the right').toBeLessThan(2);
     const room = card.locator('.meta a[data-room-open]'), mv = card.locator('.meta [data-cabin-move]');
     expect(Math.abs((await mid(mv)) - (await mid(room))), width + 'px: room and Move on one line').toBeLessThan(12);

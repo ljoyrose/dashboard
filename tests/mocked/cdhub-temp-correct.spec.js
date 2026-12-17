@@ -3,6 +3,7 @@
 // approval. Invented rooms and readings; the save script is pretend.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { waitLaterLoaded } = require('../support/later');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_correct/exec';
 
@@ -21,6 +22,7 @@ async function openRound(page, guard, sent, signedIn, correctAnswer = 'queued') 
       : { ok: true, result: { status: 'saved', id: 'rd-' + sent.length, at: new Date().toISOString() } }) });
   });
   await HUBS.cdhub.open(page, guard);
+  await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
   if (!signedIn) await page.evaluate(() => { window.TOKEN = ''; });
   await tabClick(page, '#nav button[data-go="round"]');
   const mn = page.locator('.tmin[data-slot="am"]').first();

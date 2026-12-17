@@ -7,6 +7,7 @@ const path = require('path');
 const { test: base, expect } = require('../support/test');
 const { buildWorld, IDS } = require('../support/world');
 const { tabClick } = require('../support/tabs');
+const { waitLaterLoaded, boxesAtOnce } = require('../support/later');
 
 const BB = path.resolve(__dirname, '..', 'fixtures', 'breed-better');
 const readBB = (f) => fs.readFileSync(path.join(BB, f), 'utf8');
@@ -36,6 +37,7 @@ async function openDogs(page) {
   await page.locator('#signinbtn').click();
   await tabClick(page, '#nav button[data-go="dogs"]');
   await expect(page.locator('#main')).toContainText('Test Dog One');
+  await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
 }
 
 test.describe('CD Hub dog card: Breed Better section', () => {
@@ -152,7 +154,7 @@ test.describe('CD Hub dog card: Breed Better section', () => {
     await sec.locator('.bb-misshd').click();
     // nothing in the section overlaps: each must-pass line sits inside the card, word clear of the edge
     for (const li of await sec.locator('.bb-gates li').all()) {
-      const lb = await li.boundingBox(), wb = await li.locator('.bb-gw').boundingBox();
+      const [lb, wb] = await boxesAtOnce(page, [li, li.locator('.bb-gw')]);
       expect(lb.x + lb.width).toBeLessThanOrEqual(b.x + b.width + 1);
       expect(wb.x + wb.width).toBeLessThanOrEqual(lb.x + lb.width + 1);
     }

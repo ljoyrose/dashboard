@@ -3,10 +3,12 @@
 // Invented rows only (tests/fixtures/bld).
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
+const { waitLaterLoaded } = require('../support/later');
 
 test('a dog card: the room name opens the room; Move is its own button; a pup links to its dam and sire @regression @live', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await HUBS.cdhub.open(page, guard);
+  await waitLaterLoaded(page);   // the second batch of records is in (tests/support/later.js)
   await page.evaluate(() => go('dogs/sub-test-pup-1'));
   const pup = page.locator('article.dc[data-dog="sub-test-pup-1"]');
   const parents = pup.locator('[data-k="parents"]');
