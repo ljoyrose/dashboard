@@ -75,3 +75,52 @@ test('BFFs / Frienemies: the save script refusing a pair (LINK_CONFLICT) says so
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toMatchObject({ action: 'subject_link_end', fields: { id: 'slk-9' } });
 });
+
+// Bugbot on #1466: the saves load on first use, so the first press waits for friends.js.
+test('BFFs / Frienemies: End pressed twice while its code loads sends one end @regression', async ({ page, guard }) => {
+  let release; const gate = new Promise((r) => { release = r; });
+  await page.route(/\/cdhub\/friends\.js(\?|$)/, async (route) => { await gate; await route.continue(); });
+  const w = guard.world;
+  put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS); put(w, 'BLD-subject_link.csv', LINKS); put(w, 'BLD-occupancy.csv', STAYS);
+  await HUBS.cdhub.open(page, guard);
+  const sent = [];
+  await page.route(SINK, async (route) => { const b = JSON.parse(route.request().postData() || '{}'); sent.push(b); await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(saved(b)) }); });
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  await page.evaluate(() => { FRIEND_OPEN['sub-f1'] = 1; go('dogs/sub-f1'); });
+  const end = page.locator('details[data-k="friends"][data-dog="sub-f1"] [data-friend-end="slk-1"]');
+  await end.click(); await end.click({ force: true });
+  release();
+  await expect.poll(() => sent.filter((b) => b.action === 'subject_link_end').length).toBe(1);
+  await page.waitForTimeout(400);
+  expect(sent.filter((b) => b.action === 'subject_link_end')).toHaveLength(1);
+});
+
+test('BFFs / Frienemies: a card drawn again while the code loads still shows the answer of End @regression', async ({ page, guard }) => {
+  let release; const gate = new Promise((r) => { release = r; });
+  await page.route(/\/cdhub\/friends\.js(\?|$)/, async (route) => { await gate; await route.continue(); });
+  const w = guard.world;
+  put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS); put(w, 'BLD-subject_link.csv', LINKS); put(w, 'BLD-occupancy.csv', STAYS);
+  await HUBS.cdhub.open(page, guard);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'VALIDATION', message: 'Pretend refusal' }) }));
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  await page.evaluate(() => { FRIEND_OPEN['sub-f1'] = 1; go('dogs/sub-f1'); });
+  await page.locator('details[data-k="friends"][data-dog="sub-f1"] [data-friend-end="slk-1"]').click();
+  await page.evaluate(() => drawDogs());   // a read lands: the card is drawn again
+  release();
+  await expect(page.locator('details[data-k="friends"][data-dog="sub-f1"] [data-friend-msg]')).toContainText('Pretend refusal');
+});
+
+test('BFFs / Frienemies: a failed load is said on the dog whose section was opened @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource|ERR_FAILED|friends\.js/);
+  await page.route(/\/cdhub\/friends\.js(\?|$)/, (route) => route.abort('failed'));
+  const w = guard.world;
+  put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS); put(w, 'BLD-subject_link.csv', LINKS); put(w, 'BLD-occupancy.csv', STAYS);
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => { FRIEND_OPEN['sub-f1'] = 1; go('dogs'); });
+  const a = page.locator('details[data-k="friends"][data-dog="sub-f1"]'), c = page.locator('details[data-k="friends"][data-dog="sub-f3"]');
+  await expect(a).toHaveAttribute('open', '');
+  await page.evaluate(() => { document.querySelector('details[data-k="friends"][data-dog="sub-f1"] [data-friend-msg]').textContent = ''; });
+  await c.locator('> summary').click();
+  await expect(c.locator('[data-friend-msg]')).toHaveText('Could not load: try again');
+  await expect(a.locator('[data-friend-msg]')).toHaveText('');
+});

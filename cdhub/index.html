@@ -4080,8 +4080,12 @@ function friendsHtml(d){
   +'<div class="dcs-row"><button type="button" class="btn" data-friend-add data-dog="'+esc(d.id)+'">Add</button></div>'
   +'<p class="mut" data-friend-msg role="status"></p></div></details>';
 }
-document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendsLazy(function(F){ F.fill(t); }); },true);
-function friendsLazy(fn){ BLDLazy.load(['friends.js']).then(function(){ fn(BLDFriends); },function(){ var m=document.querySelector('details.friends[open] [data-friend-msg]'); if(m) m.textContent='Could not load: try again'; }); }
+document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendsLazy(t,function(F,x){ F.fill(x); }); },true);
+/* the box, button and message are found again once friends.js is in: a redraw while it loads replaces them */
+function friendBox(dog){ return document.querySelector('details.friends[data-dog="'+CSS.escape(dog)+'"]'); }
+function friendsLazy(el,fn){ var box=el.closest('details.friends'), dog=box.getAttribute('data-dog'), end=el.getAttribute('data-friend-end');
+ BLDLazy.load(['friends.js']).then(function(){ var b=friendBox(dog); el.disabled=false; if(!el.isConnected&&b) el=el===box?b:b.querySelector(end?'[data-friend-end="'+CSS.escape(end)+'"]':'[data-friend-add]')||el; fn(BLDFriends,el); },
+  function(){ el.disabled=false; var b=friendBox(dog), m=b&&b.querySelector('[data-friend-msg]'); if(m) m.textContent='Could not load: try again'; }); }
 /* Play groups (the owner 29 Nov 2026, from her whiteboard: who plays together). A group is a BLD-group row; a dog is in it
    through an open BLD-links row, role member_of, subject -> group (the same rows dog jobs read for only_groups). A dog can be
    in several groups. The card says "Play groups: 2, 6"; the Dogs page lists each group, and the owner's Set members ticks
@@ -4638,7 +4642,7 @@ document.addEventListener('click',async function(ev){
  var bulk=ev.target&&ev.target.closest?ev.target.closest('[data-gal-bulk]'):null;
  if(bulk){ ev.preventDefault(); galleryBulkRemove(bulk.getAttribute('data-gal-bulk')); return; }
  var fb=ev.target.closest&&ev.target.closest('[data-friend-add],[data-friend-end]');
- if(fb){ ev.preventDefault(); friendsLazy(function(F){ F.click(fb); }); return; }
+ if(fb){ ev.preventDefault(); if(fb.disabled) return; fb.disabled=true; friendsLazy(fb,function(F,x){ F.click(x); }); return; }   /* one press, one save */
  var pgb=ev.target&&ev.target.closest?ev.target.closest('[data-pg-open],[data-pg-save]'):null;
  if(pgb){ ev.preventDefault();
   if(pgb.hasAttribute('data-pg-open')){ PG.open=pgb.getAttribute('data-pg-open'); PG.msg=''; go(SHOWN,false); return; }

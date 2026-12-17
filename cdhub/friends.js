@@ -36,6 +36,8 @@
     var box = document.querySelector('details.friends[data-dog="' + CSS.escape(id) + '"]'), m = box && box.querySelector('[data-friend-msg]');
     fill(box); if (m && html) m.innerHTML = html;
   }
+  /* the dog's message line as the card is now (a redraw during a save replaces it) */
+  function msgOf(dog, old) { var b = document.querySelector('details.friends[data-dog="' + CSS.escape(dog) + '"]'); return (b && b.querySelector('[data-friend-msg]')) || old; }
   function endBtn(linkId, dog) { return ' <button type="button" class="cb" data-friend-end="' + esc(linkId) + '" data-dog="' + esc(dog) + '">End that link</button>'; }
   async function click(fb) {
     var dog = fb.getAttribute('data-dog'), box = fb.closest('details.friends'), msg = box && box.querySelector('[data-friend-msg]'), list = T['BLD-subject_link.csv'] = T['BLD-subject_link.csv'] || [], j;
@@ -50,14 +52,14 @@
         return;
       }
       fb.disabled = true; msg.textContent = 'Saving\u2026';
-      j = await sinkAct('subject_link', { subject_id: dog, other_subject_id: oth, kind: kind });
+      j = await sinkAct('subject_link', { subject_id: dog, other_subject_id: oth, kind: kind }); msg = msgOf(dog, msg);
       if (j && j.code === 'LINK_CONFLICT') { fb.disabled = false; msg.innerHTML = esc(j.message || 'These two are already linked the opposite way. End that link first.') + (j.conflicts_with ? endBtn(j.conflicts_with, dog) : ''); return; }
       if (!(j.ok && j.result && j.result.status === 'saved')) { fb.disabled = false; showSave(msg, notSavedMsg(j || {})); return; }
       list.push({ id: j.result.id || '', subject_id: dog, other_subject_id: oth, kind: kind, from_date: todayISO(), to_date: '' });
     } else {
       var id = fb.getAttribute('data-friend-end');
       fb.disabled = true; msg.textContent = 'Saving\u2026';
-      j = await sinkAct('subject_link_end', { id: id });
+      j = await sinkAct('subject_link_end', { id: id }); msg = msgOf(dog, msg);
       if (!(j.ok && j.result && j.result.status === 'saved')) { fb.disabled = false; showSave(msg, notSavedMsg(j || {})); return; }
       list.forEach(function (r) { if (r.id === id) { r.to_date = j.result.ended || todayISO(); r._ended = 1; } });   /* ends today: gone from the card at once */
     }
