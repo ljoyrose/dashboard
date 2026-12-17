@@ -207,6 +207,25 @@ test('year report: an empty room\'s outside reading is flagged "Room empty" but 
   } finally { TABLES.area_reading = []; }
 });
 
+test('year report: a breach saved with no note (a puppy bed spot outside its row) is still counted and marked, from the save script verdict @regression', async ({ page }) => {
+  TABLES.area_reading = [
+    { id: 'r1', area_id: 'area-new', period_start: '2026-11-12T00:00:00+00:00', min_c: '14.0', max_c: '19.0', spot_c: '24.0', in_range: 'N', compliant: 'N', mitigation_required: 'Y' },
+    { id: 'r2', area_id: 'area-new', period_start: '2026-11-12T12:00:00+00:00', min_c: '14.0', max_c: '19.0', in_range: 'Y', compliant: 'Y', mitigation_required: 'N' }
+  ];
+  try {
+    await setup(page);
+    await page.goto('cdhub/staff/#m/temperature');
+    await page.locator('.tg-row').getByRole('button', { name: 'Report', exact: true }).click();
+    await page.getByLabel('Room').selectOption('area-new');
+    await page.getByRole('button', { name: 'Open report' }).click();
+    const month = page.locator('.tg-tab').first().locator('tbody tr').first();
+    await expect(month.locator('td')).toHaveText(['Nov 2026', '2', '14.0', '19.0', '1']);
+    const rows = page.locator('.tg-tab').nth(1).locator('tbody tr');
+    await expect(rows.nth(0)).toHaveClass(/tg-br/);
+    await expect(rows.nth(1)).not.toHaveClass(/tg-br/);
+  } finally { TABLES.area_reading = []; }
+});
+
 // Links (the owner 12 Nov 2026): the year report for a new room includes the old room linked into it, each such row
 // marked "From <old room>"; the old room's own report is unchanged.
 test('year report: a new room includes readings from the old room linked into it, marked "From"', async ({ page }) => {
