@@ -4137,7 +4137,7 @@ function galWithMain(ph){ return BLDGallery.withMain(ph); }
 /* keep: the gallery stays with no photos, so Take and Choose are there (BB's animal view) */
 function galleryHtml(d,ph,table,open,keep){
  var tb=galTable(table), dates=photoDatesOn(todayISO());
- return BLDGallery.html({id:d.id,table:tb},ph,galA(dates),{dog:galIsDog(tb),open:open,keep:keep,msg:GAL_MSG[galKey(d.id,tb)]||''});
+ return BLDGallery.html({id:d.id,table:tb},ph,galA(dates),{dog:galIsDog(tb),open:open,keep:keep||GAL_KEEP[galKey(d.id,tb)],msg:GAL_MSG[galKey(d.id,tb)]||''});
 }
 /* Take photo / Choose photo inside Photos (the owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, out of
    sight when Photos is open lower down). The picture is cropped and shrunk as for the card photo (800 x 800 JPEG, at most
@@ -4238,43 +4238,6 @@ document.addEventListener('click',function(ev){
    with the gallery still open. A photo added today can only end today (an end date cannot be before its start), so the
    end reason marks it removed and photos.js treats it as ended straight away. */
 var GAL_REMOVED='Removed from gallery', GAL_EDIT='Removed in gallery edit', GAL_PICK={};
-function galleryBulkRemove(dog){
- var g=galBox(dog); if(!g) return;
- var picks=g.querySelectorAll('.gpick[aria-pressed="true"]'), n=picks.length; if(!n) return;
- if(!window.confirm('Remove '+n+' photo'+(n===1?'':'s')+' from the gallery? The files are kept.')) return;
- var links=T['BLD-links.csv']||[], ends=[], by={};
- Array.prototype.forEach.call(picks, function(btn){
-  var li=btn.closest('.gi'), id=li&&li.getAttribute('data-link');
-  var row=links.filter(function(l){ return l.id===id; })[0];
-  if(!row||String(row.to_date||'').trim()) return;
-  var to=galEndDate(row);
-  row.to_date=to; row.end_reason=GAL_EDIT; row._local=1; linkEndKeep(id,to,GAL_EDIT);
-  ends.push({id:id, to_date:to}); by[id]={row:row,file:li&&li.getAttribute('data-file')};
- });
- delete GAL_PICK[dog];
- var sel=g.querySelector('[data-gal-select]'); if(sel) sel.textContent='Select';
- g.removeAttribute('data-select'); g.setAttribute('data-gal-keep','');   /* stays open for the answer, even with none left */
- gallerySync(dog);
- var msg=g.querySelector('[data-gal-msg]'); if(msg) msg.textContent=ends.length+' saving';
- function say(t){ var box=galBox(dog), m=box&&box.querySelector('[data-gal-msg]'); if(m) m.textContent=t; GAL_MSG[dog]=t; }
- /* the owner 17 Dec 2026: Removed only when the save script said so; a refused one comes back, named */
- function done(res){ var ok=0, wait=0, no=[], card=[];
-  ends.forEach(function(e,i){ var j=res[i], b=by[e.id];
-   if(j&&((j.ok&&j.result&&j.result.status==='saved')||j.code==='DUPLICATE')) ok++;
-   else if(j&&j.kept) wait++;
-   else { no.push(galPhotoName(b.file)+(j&&j.message?' ('+j.message+')':'')); linkEndDrop(e.id); b.row.to_date=''; b.row.end_reason=''; delete b.row._local; return; }
-   if(b.file) card.push(b.file); });   /* a kept one too: its card change queues behind it */
-  Promise.all(card.map(function(f){ return clearCardPhoto(dog,f); })).then(function(cr){
-   var off=cr.filter(function(c){ return !c.ok&&!c.kept; });
-   gallerySync(dog); var bx=galBox(dog); if(bx) bx.removeAttribute('data-gal-keep');
-   say([ok?'\u2713 Removed '+ok:'',wait?'Waiting to send: '+wait:'',no.length?'Not removed: '+no.join(', '):'',off.length?'Not taken off the card: '+notSavedMsg(off[0]).replace(/^Not saved: /,''):''].filter(Boolean).join(' \u00b7 ')); }); }
- sinkSend({action:'link_end', fields:{reason:GAL_EDIT, ends:ends}, request_id:sinkRid()}).then(function(j){
-  if((j&&j.ok&&j.result&&j.result.status==='saved')||(j&&j.kept)){ done(ends.map(function(){ return j; })); return; }
-  var res=[]; ends.reduce(function(p,e){ return p.then(function(){ return sinkSend({action:'link_end', fields:{id:e.id, to_date:e.to_date, reason:GAL_EDIT}, request_id:sinkRid()}).then(function(k){ res.push(k); },function(){ res.push(null); }); }); }, Promise.resolve())
-   .then(function(){ done(res); });
- });
-}
-function galPhotoName(fid){ var f=(T['BLD-files.csv']||[]).filter(function(x){ return x.id===fid; })[0], d=f&&String(f.taken_on||f.set_on||'').slice(0,10); return (d?dmyShort(d)+' ':'')+'photo'; }
 /* Take a removed photo off the dog card: end any other open link to the same file, and clear the old photo cell when it is that file. */
 async function clearCardPhoto(dog, fileRowId, table){
  var out={ok:true}, files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=(galIsDog(table)&&CD._byId[dog])||{}, day=todayLondon();
@@ -4284,19 +4247,21 @@ async function clearCardPhoto(dog, fileRowId, table){
   return l&&BLDPhotos.sameTable(l.from_table,galTable(table))&&l.from_id===dog&&l.to_table==='files'&&l.to_id===fileRowId&&fileRowId&&!String(l.to_date||'').trim()&&(l.role==='main'||l.role==='gallery');
  });
  for(var i=0;i<more.length;i++){
-  var l=more[i], y=dayMinus(day,1), to=String(l.from_date||'').slice(0,10)<=y?y:day;
-  var j=await sinkAct('link_end',{id:l.id,to_date:to,reason:GAL_REMOVED});
-  if(j&&j.ok&&j.result&&j.result.status==='saved'){ l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,to,GAL_REMOVED); }
-  else if(j&&j.kept) out=out.ok?j:out; else { linkEndsApply(); return j||{}; }   /* refused: stop, the card photo stays */
+  var l=more[i], to=galEndDate(l), j=await sinkAct('link_end',{id:l.id,to_date:to,reason:GAL_REMOVED}), st=saveState(j);
+  if(st==='saved'){ l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,to,GAL_REMOVED); }
+  else if(st==='kept') out=out.ok?j:out; else { linkEndsApply(); return j||{}; }   /* refused: stop, the card photo stays */
  }
  linkEndsApply();
  if(galIsDog(table)&&drive&&dogPhotoId(d.photo)===drive){
   var k=await sinkAct('dog_photo',{subject_id:dog,remove:'yes'});   /* through the outbox; the cell clears only when saved */
-  if(k&&k.ok&&k.result&&k.result.status==='saved'){ d.photo=''; var sub=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===dog; })[0]; if(sub) sub.photo=''; } else out=out.ok?k:out;
+  var ks=saveState(k); if(ks==='saved'){ d.photo=''; var sub=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===dog; })[0]; if(sub) sub.photo=''; } else out=ks==='refused'||out.ok?k||{}:out;   /* the worst step wins */
  }
  return out;
 }
-var GAL_MSG={};   /* each dog's last gallery message, drawn back in on a redraw so a read landing late cannot wipe it */
+var GAL_MSG={}, GAL_KEEP={};   /* each dog's last gallery message, drawn back in on a redraw so a read landing late cannot wipe it;
+   GAL_KEEP: a Photos box kept, even empty, from a Remove until closed, unless all was done, so its answer is seen */
+/* one save answer: saved (or already in the records, or that link already ended), kept on this device, or refused */
+function saveState(j){ return j&&((j.ok&&j.result&&j.result.status==='saved')||j.code==='DUPLICATE'||hubAlreadyEnded(j))?'saved':j&&j.kept?'kept':'refused'; }
 /* the owner 22 Nov 2026 (a removed photo came back): a read that started before a save could land after it and put the old
    link row back. A saved removal is kept on this phone and laid over every read until a live read shows the row ended (two
    days at most). Only this page's copy changes; a refused removal is not kept (17 Dec 2026). */
@@ -4533,7 +4498,7 @@ function gallerySay(dog,text,table){
  GAL_MSG[galKey(dog,table)]=text; var g=galBox(dog,table); if(g){ g.open=true; var m=g.querySelector('[data-gal-msg]'); if(m) m.innerHTML=saveHtml(text); }
 }
 async function galleryEnd(dog, id, table){
- var tb=galTable(table);
+ var tb=galTable(table); GAL_KEEP[galKey(dog,tb)]=1;
  var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), day=todayLondon(), j;
  var row=links.filter(function(l){ return l.id===id; })[0]||{};
  var ph=recPhotos(tb,dog);
@@ -4553,8 +4518,7 @@ async function galleryEnd(dog, id, table){
  }
  gallerySync(dog,tb);
  j=await sinkAct('link_end',{id:id,to_date:to,reason:GAL_REMOVED});
- if(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')) j={ok:true,result:{status:'saved',id:id,already:true}};
- if(!(j&&j.ok&&j.result&&j.result.status==='saved')){
+ if(saveState(j)!=='saved'){
   linkEndDrop(id);
   var back=(T['BLD-links.csv']||[]).filter(function(l){ return l.id===id; })[0];
   if(back){ back.to_date=wasTo; back.end_reason=wasWhy; delete back._local; }
@@ -4569,6 +4533,7 @@ async function galleryEnd(dog, id, table){
   var made=links.filter(function(l){ return l.id===local; })[0]; if(made&&a.result.id) made.id=a.result.id;
  }
  var cr=await clearCardPhoto(dog, row.to_id, tb);
+ if(cr.ok) delete GAL_KEEP[galKey(dog,tb)];   /* all done: an emptied box may go */
  gallerySync(dog,tb);
  if(!cr.ok){ gallerySay(dog,cr.kept?'Removed from Photos. Waiting to send: taking it off the card.':'Removed from Photos. Not taken off the card: '+notSavedMsg(cr).replace(/^Not saved: /,''),tb); return false; }
  return true;
@@ -4578,7 +4543,7 @@ function gallerySync(dog,table){
  if(isDog) cardPhotoSync(dog,ph); else recThumbSync(tb,dog,ph);
  if(isDog) ph=galWithMain(ph);
  var g=galBox(dog,tb); if(!g) return;
- if(!ph.gallery.length&&isDog&&!g.hasAttribute('data-gal-keep')){ g.remove(); return; }
+ if(!ph.gallery.length&&isDog&&!g.hasAttribute('data-gal-keep')&&!GAL_KEEP[galKey(dog,tb)]){ g.remove(); return; }
  var label=g.querySelector(':scope > summary .dcs-label'); if(label) label.textContent=word+' ('+ph.gallery.length+')';
  var bd=g.querySelector(':scope > .dcs-bd'); if(!bd) return;
  var open=bd.querySelector(':scope > ul.glist');
@@ -4658,7 +4623,7 @@ document.addEventListener('click',async function(ev){
   var nb=tg.querySelectorAll('.gpick[aria-pressed="true"]').length, bb=tg.querySelector('[data-gal-bulk]');
   if(bb) bb.textContent='Remove selected'+(nb?' ('+nb+')':''); return; }
  var bulk=ev.target&&ev.target.closest?ev.target.closest('[data-gal-bulk]'):null;
- if(bulk){ ev.preventDefault(); galleryBulkRemove(bulk.getAttribute('data-gal-bulk')); return; }
+ if(bulk){ ev.preventDefault(); var bd=bulk.getAttribute('data-gal-bulk'); BLDLazy.load(['photo-saves.js']).then(function(){ galleryBulkRemove(bd); },function(){ gallerySay(bd,'Could not load: select again'); }); return; }   /* loaded on first use */
  var fb=ev.target&&ev.target.closest?ev.target.closest('[data-friend-add],[data-friend-end]'):null;
  if(fb){ ev.preventDefault();
   var fdog=fb.getAttribute('data-dog'), fbox=fb.closest('details.friends'), fmsg=fbox&&fbox.querySelector('[data-friend-msg]'), flist=T['BLD-subject_link.csv']=T['BLD-subject_link.csv']||[], fj;
@@ -4835,7 +4800,7 @@ document.addEventListener('click',async function(ev){
 /* which dogs' Photos are open, so a redraw (a save, or a read landing behind the copy) does not shut them (22 Nov 2026) */
 var GAL_OPEN={};
 document.addEventListener('toggle',function(e){ var el=e.target;
- if(el&&el.matches&&el.matches('details.gal')&&el.isConnected){ var k=galKey(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); if(el.open) GAL_OPEN[k]=1; else delete GAL_OPEN[k]; } },true);
+ if(el&&el.matches&&el.matches('details.gal')&&el.isConnected){ var k=galKey(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); if(el.open) GAL_OPEN[k]=1; else{ delete GAL_OPEN[k]; delete GAL_KEEP[k]; } } },true);
 /* gallery pictures load only when that gallery is opened (one Drive call each) */
 document.addEventListener('toggle',function(e){
  var el=e.target; if(!el||!el.open||!el.querySelectorAll||!el.matches('details.gal,details.gal-ended')) return;

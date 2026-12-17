@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Remove selected said Removed while taking the photo off the card was only waiting to send | "Remove selected: a card change only waiting to send is said" (tests/mocked/owner-gallery-remove-confirm.spec.js) |
