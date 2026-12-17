@@ -329,6 +329,8 @@
   }
   /* a long name steps down a size so it stays on two lines at most */
   function nameFit(name) { var n = String(name).length; return n > 28 ? ' n3' : n > 16 ? ' n2' : ''; }
+  /* PRINT RULE 4 (#1368): a card name stays on one line, smaller when long, never cut: --n (its length) and the name's own width set the size (print.css .name>span). */
+  function nameEl(name, fit) { name = String(name); return h('h2', { class: 'name' + (fit ? nameFit(name) : ''), style: '--n:' + name.length }, [h('span', { text: name })]); }
   function cardName(s) {
     var n = s.name || s.id;
     if (typeof BLDDisplay === 'undefined' || !BLDDisplay.marblePupName) return n;
@@ -358,7 +360,7 @@
     if (f || m) facts.push(h('div', { 'data-k': 'sex' }, [h('dt', { text: 'Sex' }), h('dd', {}, [sexIcon(s.sex), f ? 'Female' : 'Male'])]));
     if (s.dob) facts.push(h('div', { 'data-k': 'dob' }, [h('dt', { text: 'Date of birth' }), h('dd', { text: dmy(s.dob) })]));
     return h('article', { class: 'dcard vcard', 'data-dog': s.id, style: col ? '--c:' + col : '' }, [
-      h('h2', { class: 'name' + nameFit(nm), text: nm }),
+      nameEl(nm, true),
       h('dl', { class: 'facts' }, facts),
       photoBox(s),
       (function (w) { return w ? h('div', { class: 'szb', 'data-size': sz || 'puppy', 'data-k': 'size' }, [h('span', { class: 'lab', text: 'Size' }), h('b', { text: w })]) : null; })(tileWord(s, sz)),
@@ -405,7 +407,7 @@
     var r = it.r, cols = itemPick || itemFields(r.kind_key), facts = [];
     cols.forEach(function (c) { var v = itemValue(c, r); if (v) facts.push(h('div', { 'data-k': c }, [h('dt', { text: itemLabel(c) }), h('dd', { text: v })])); });
     return h('article', { class: 'dcard vcard icard', 'data-item': it.id }, [
-      h('h2', { class: 'name' + nameFit(it.label), text: it.label }),
+      nameEl(it.label, true),
       h('dl', { class: 'facts' }, facts),
       photoBox({ id: it.id, photo: r.photo }, 'items'),
       qrBox(qrBase() + '#s/' + tag, 'QR code for ' + it.label)]);
@@ -522,7 +524,7 @@
         : h('div', { class: 'szrow none', 'data-size': k, style: c ? '--c:' + c : '' }, [h('b', { text: word }), h('small', { text: 'No ' + word.toLowerCase() + ' dogs' })]);
     }) : [h('p', { class: 'nolim', 'data-k': 'no-limits', text: 'No limits set for ' + (acc ? acc + ' access' : 'this room') + '. Ask.' })];
     return h('article', { class: 'rcard', 'data-room': it.id }, [
-      h('h2', { class: 'name', text: it.label }), h('div', { class: 'rainbow' }),
+      nameEl(it.label), h('div', { class: 'rainbow' }),
       h('dl', { class: 'facts' }, [
         fact('access', 'Access', acc ? acc.charAt(0).toUpperCase() + acc.slice(1) + ' access' : 'Not set'),
         fact('area', 'Room size', roomSize(a) || '–'),

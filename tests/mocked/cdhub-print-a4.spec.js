@@ -42,6 +42,45 @@ test.describe('CD Hub print on A4', () => {
     expect(pdf.count, '32 dogs, 2 a row, 3 rows a page').toBeLessThanOrEqual(6);
   });
 
+  // PRINT RULE 4 (#1368, the owner's standing print rules): a card name stays on one line on paper. A long name is printed
+  // smaller to fit its card, never wrapped and never cut to "…".
+  test('@regression on the printed Dogs page every dog name stays on one line, whole, inside its card', async ({ page, guard }) => {
+    await P.openHub(page, guard);
+    await page.evaluate(() => go('dogs'));
+    await expect(page.locator('#rows > article.dc')).toHaveCount(P.DOGS);
+    await page.addStyleTag({ content: '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}' });   // the worst case: a wide fallback font
+    await page.setViewportSize(P.PAPER.portrait);
+    await page.emulateMedia({ media: 'print' });
+    const names = await page.evaluate(() => Array.from(document.querySelectorAll('#rows > .dc .nm')).map((nm) => {
+      const r = document.createRange(); r.selectNodeContents(nm);
+      return { name: nm.getAttribute('title'), text: nm.textContent.replace(/\s+/g, ' ').trim(), lines: new Set(Array.from(r.getClientRects()).map((x) => Math.round(x.top))).size, fits: nm.scrollWidth <= nm.clientWidth + 1, px: parseFloat(getComputedStyle(nm.querySelector('.nmw')).fontSize) };
+    }));
+    expect(names.length).toBe(P.DOGS);
+    names.forEach((n) => {
+      expect({ name: n.name, text: n.text, lines: n.lines, fits: n.fits }, 'one line, whole, inside the card').toEqual({ name: n.name, text: n.name, lines: 1, fits: true });
+      expect(n.px, n.name + ': still easy to read').toBeGreaterThanOrEqual(9);
+    });
+  });
+
+  // PRINT RULE 4 (#1368): on the printed QR kennel cards a dog name stays on one line, smaller when long, never wrapped or cut.
+  for (const per of [1, 2, 4]) {
+    test('@regression on printed kennel cards every dog name stays on one line, whole, inside the card: ' + P.PER_LABEL[per], async ({ page }) => {
+      await P.openCards(page);
+      await page.addStyleTag({ content: '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}' });   // the worst case: a wide fallback font
+      await page.getByRole('button', { name: P.PER_LABEL[per] }).click();
+      await expect(page.locator('.sheet')).toHaveClass(new RegExp('\\bper' + per + '\\b'));
+      await page.setViewportSize(P.PAPER.portrait);
+      await page.emulateMedia({ media: 'print' });
+      const names = await page.evaluate(() => Array.from(document.querySelectorAll('.dcard .name')).map((n) => {
+        const r = document.createRange(); r.selectNodeContents(n);
+        return { text: n.textContent, lines: new Set(Array.from(r.getClientRects()).map((x) => Math.round(x.top))).size, fits: n.scrollWidth <= n.clientWidth + 1 };
+      }));
+      expect(names.length).toBeGreaterThan(0);
+      names.forEach((n) => expect({ text: n.text, lines: n.lines, fits: n.fits }, 'one line, whole, inside the card').toEqual({ text: n.text, lines: 1, fits: true }));
+      expect(names.some((n) => n.text.length > 28), 'a long name is among them').toBe(true);
+    });
+  }
+
   for (const per of [1, 2, 4]) {
     test('kennel cards print whole, nothing clipped, status line off the paper: ' + P.PER_LABEL[per] + ' @regression', async ({ page }) => {
       await P.openCards(page);

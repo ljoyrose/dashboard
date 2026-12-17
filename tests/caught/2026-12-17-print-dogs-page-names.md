@@ -1,0 +1,1 @@
+| 17 Dec 2026 | On the printed Dogs page a long dog name wrapped onto two lines (owner print rule 4: a card name stays on one line, smaller when long, never cut) | "@regression on the printed Dogs page every dog name stays on one line, whole, inside its card" (tests/mocked/cdhub-print-a4.spec.js) |

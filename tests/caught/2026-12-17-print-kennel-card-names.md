@@ -1,0 +1,1 @@
+| 17 Dec 2026 | On printed QR kennel cards (Full A4 and 4 per A4) a long dog name wrapped onto two or three lines (owner print rule 4) | "@regression on printed kennel cards every dog name stays on one line, whole, inside the card" (tests/mocked/cdhub-print-a4.spec.js) |
