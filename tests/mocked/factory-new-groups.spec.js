@@ -17,13 +17,14 @@ test('New idea: four counted groups, the Show menu jumps and resets', async ({ p
   await open(page, guard);
   const pick = page.locator('#view select[data-sm]');
   await expect(pick).toBeVisible();
-  const heads = page.locator('#view .sm-g > h3');
+  const heads = page.locator('#view h3.cg');
   await expect(heads).toHaveCount(4);
   await expect(heads.nth(0)).toContainText('About the idea');
-  await expect(heads.nth(3)).toContainText('Money and launch');
+  await expect(heads.nth(3)).toContainText('Sharing and money');
   for (const t of await heads.allTextContents()) expect(t).toMatch(/\d+\s*$/);
-  // Every question is still on the page once: nothing lost by grouping.
-  await expect(page.locator('#view .fq')).toHaveCount(await page.locator('#view .sm-g .fq').count());
+  // The heading counts add up to every question on the form: nothing lost by grouping.
+  const sum = (await heads.allTextContents()).reduce((a, t) => a + +t.match(/(\d+)\s*$/)[1], 0);
+  await expect(page.locator('#view .fq')).toHaveCount(sum);
   await pick.selectOption({ label: 'People and access' });
   await expect(pick).toHaveValue('');
   await expect(page.locator('#q-ROLE')).toBeInViewport();
@@ -49,7 +50,7 @@ test('New idea: if section-menu.js cannot load, all four groups still show with 
   await open(page, guard);
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
   const heads = await page.locator('#view h3').allTextContents();
-  expect(heads.map((t) => t.replace(/\s+\d+\s*$/, ''))).toEqual(['About the idea', 'Who and reach', 'People and access', 'Money and launch']);
+  expect(heads.map((t) => t.replace(/\s+\d+\s*$/, ''))).toEqual(['About the idea', 'Who and reach', 'People and access', 'Sharing and money']);
   for (const t of heads) expect(t).toMatch(/\d+\s*$/);
   await expect(page.locator('#q-PAY')).toHaveCount(1);
 });
