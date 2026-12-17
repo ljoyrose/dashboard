@@ -83,7 +83,7 @@ function editFind_(s) {
 function editReason_(req, need, errors) {
   var reason = String(req.reason || '').trim();
   if (!reason && !need) return '';
-  if (reason.length < 3 || reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason)) errors.reason = 'Say briefly why (3 to 500 characters, one line).';
+  if ((need && reason.length < 3) || reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason)) errors.reason = 'Say briefly why (3 to 500 characters, one line).';
   return reason;
 }
 function editStop_(errors) { if (Object.keys(errors).length) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: errors }); }

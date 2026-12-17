@@ -56,7 +56,7 @@ test('points, target, ranking, notes and programme answers are never shared; onl
   }
   assert.ok(errs(owner(env, row({ field_name: 'anything' }))).field_name);
   for (const ok of ['records', 'grades', 'due_dates', 'must_pass']) assert.equal(owner(env, row({ field_name: ok, from_date: '2026-12-0' + (5 + ['records', 'grades', 'due_dates', 'must_pass'].indexOf(ok)) })).ok, true, ok);
-  assert.ok(errs(owner(env, row({ to_date: '2026-12-31' }))).reason);   // an end needs its reason
+  assert.equal(errs(owner(env, row({ to_date: '2026-12-31' }))).reason, undefined);   // 1.5.87: an end needs no reason
 });
 
 test('the switch is OFF until set', () => {

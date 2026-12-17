@@ -662,7 +662,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That dose was not found.';
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That dose is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That dose has already been amended or removed. Change the newer one.';
-      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it needs amending.';
     },
     // Optional 23rd column 'request_id' (after end_reason): once the owner adds that header, every row keeps the request
     // id it was saved with and a resend of any age is answered as saved, not written twice (Sink.gs, requestIdCol).
@@ -756,7 +755,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That course was not found.';
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That course is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That course has already been changed. Change the newer one.';
-      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why the course changes.';
     }
   },
 
@@ -809,7 +807,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That prescription was not found.';
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That prescription is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That prescription has already been changed. Change the newer one.';
-      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it changes.';
     }
   },
 
@@ -867,7 +864,6 @@ var TABLES = {
       var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
       if (!orig) errors.corrects_id = 'That batch was not found.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That batch has already been changed. Change the newer one.';
-      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it changes.';
     }
   },
 
@@ -921,7 +917,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That diet row was not found.';
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That diet row is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That row has already been amended. Amend the newer one.';
-      if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
     }
   },
 
@@ -1060,7 +1055,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That line was not found.';
       else if (hidden[row.corrects_id]) errors.corrects_id = 'That line has already been amended. Amend the newer one.';
       else if (orig.feeding_plan_id !== row.feeding_plan_id) errors.corrects_id = 'That line is on another plan.';
-      if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
     }
   },
 
@@ -1301,7 +1295,6 @@ var TABLES = {
       if (!errors.audience_id && VIS_NEVER_AUDIENCE_.indexOf(row.audience_id) >= 0) errors.audience_id = 'Only an outside viewer can be set here. Staff and owner access is not changed from ' + BLD.PRODUCT_SCORES_NAME + '.';
       if (!errors.field_name && VIS_NEVER_SHARED_.indexOf(row.field_name) >= 0) errors.field_name = 'Points, the target, ranking, notes and programme answers are never shown outside.';
       else if (!errors.field_name && VIS_SHAREABLE_.indexOf(row.field_name) < 0) errors.field_name = 'Only records, grades, due dates and must-pass results can be shared.';
-      if (!errors.to_date && row.to_date && !row.reason) errors.reason = 'Say why it ends.';
     }
   },
 
@@ -1334,7 +1327,6 @@ var TABLES = {
     stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       setupDates_(row, errors, 'from_date');
-      if (!errors.to_date && row.to_date && !row.end_reason) errors.end_reason = 'Say why it ends.';
     },
     checkAgainst: function (row, records, errors) {
       var words = {};
@@ -2774,7 +2766,6 @@ function setupAgainst_(row, records, errors, what, keyCol) {
   if (!orig) errors.corrects_id = 'That ' + what + ' row was not found.';
   else if (hidden[row.corrects_id]) errors.corrects_id = 'That row has already been amended. Amend the newer one.';
   else if (keyCol && orig[keyCol] && row[keyCol] && orig[keyCol] !== row[keyCol]) errors.corrects_id = 'That row is for another ' + what + '.';
-  if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
 }
 function checkKindKey_(row, errors, col, eg) {
   if (!errors[col] && row[col] !== '' && !/^[a-z][a-z0-9_]{1,39}$/.test(row[col])) errors[col] = 'Use lower-case letters, numbers and underscores, e.g. ' + eg + '.';
