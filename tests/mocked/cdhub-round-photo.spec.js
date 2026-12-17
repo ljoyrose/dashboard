@@ -150,6 +150,26 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     expect(f).toMatchObject({ read_method: 'camera', camera_value_changed: 'false' });
   });
 
+  // Review 17 Dec: a redraw drops the unsaved photo numbers, so a later typed save of that line is typed.
+  test('a photo read that a redraw dropped does not mark a later typed save @regression', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    await page.locator(`[data-round-read^="${area}|am"] input[data-rread="take"]`).setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+    await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('11.3');
+    await page.evaluate(() => go('round', false));
+    const mn = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
+    await expect(mn).toHaveValue('');
+    await mn.fill('12.0'); await mn.blur(); await mx.fill('14.0'); await mx.blur();
+    await expect.poll(() => sent.filter((b) => b.table === 'area_reading').length).toBe(1);
+    const f = sent.filter((b) => b.table === 'area_reading')[0].fields;
+    expect(f).toMatchObject({ min_c: '12.0', max_c: '14.0' });
+    expect(f.read_method).toBeUndefined();
+    expect(f.camera_value_changed).toBeUndefined();
+  });
+
   test('a display held off to one side of the photo is still read (off-centre windows) @regression', async ({ page, guard }) => {
     test.setTimeout(60_000);
     await open(page, guard, [RULE]);

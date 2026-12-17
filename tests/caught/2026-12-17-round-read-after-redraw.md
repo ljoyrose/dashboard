@@ -1,0 +1,1 @@
+| 17 Dec 2026 | After a Round redraw dropped unsaved photo numbers, a later typed save of that line was still marked as a camera or photo read | "a photo read that a redraw dropped does not mark a later typed save" | cdhub-round-photo.spec.js | Review finding on the read_method change, before merge |
