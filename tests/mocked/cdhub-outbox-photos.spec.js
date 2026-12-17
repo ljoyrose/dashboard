@@ -46,3 +46,24 @@ test('a photo that could not be sent counts in the outbox line; Send now sends i
   expect(sent.map((b) => b.action)).toEqual(['file_add', 'link_add']);
   expect(sent[1].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
 });
+
+test('each waiting photo is named by room, morning or evening and day; Open goes to that room on the Round; Remove keeps it aside and Undo brings it back @regression @live', async ({ page, guard }) => {
+  await open(page, guard, {});
+  const room = await page.evaluate(() => (CD.allAreas || [])[0]);
+  await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'pm', th: '', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
+  const one = page.locator('#hub-outbox [data-outbox-photo]');
+  await expect(one).toHaveCount(1);
+  await expect(one.locator('span')).toHaveText(room.code + ' \u00b7 evening \u00b7 ' + await page.evaluate(() => dmyShort('2026-11-11')));
+  await page.evaluate(() => go('areas'));
+  await one.getByRole('button', { name: 'Open' }).click();
+  await expect.poll(() => page.evaluate(() => [SHOWN, CD._roundDate])).toEqual(['round', '2026-11-11']);
+  await one.getByRole('button', { name: 'Remove' }).click();
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-photos]')).toHaveCount(0);
+  await expect(bar.locator('[data-outbox-aside="1"]')).toBeVisible();
+  await expect(bar.locator('[data-outbox-aside-what]')).toHaveText('1 photo');
+  await page.reload();
+  await expect(page.locator('#hub-outbox [data-outbox-aside="1"]')).toBeVisible();   // kept on this phone, not dropped
+  await page.locator('#hub-outbox [data-outbox-undo]').click();
+  await expect(page.locator('#hub-outbox [data-outbox-photos="1"]')).toBeVisible();
+});

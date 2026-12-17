@@ -49,7 +49,7 @@ test('removed saves are kept aside on this phone, never sent from there, and Und
   const aside = await store(page, 'cdhub.outbox.aside');
   expect(aside.map((x) => x.id).sort()).toEqual(['rid-chk-1', 'rid-ftb-1']);
   expect(aside.every((x) => x.asideFrom === 'box' && x.body && x.asideAt)).toBe(true);   // kept whole, with when
-  await expect(bar.locator('[data-outbox-aside="2"]')).toContainText('2 removed: kept aside on this phone, not sent.');
+  await expect(bar.locator('[data-outbox-aside="2"]')).toContainText('2 removed: kept aside on this device, not sent.');
   await page.evaluate(() => hubFlush({ ask: true, old: true }));
   await expect.poll(() => sent.join('\n')).toContain('"subject_id":"sub-9"');   // Send now sends what is in the outbox...
   expect(sent.filter((b) => /"action":"(add|add_session)"/.test(b) && (b.includes('"sub-1"') || b.includes('"ct-1"')))).toEqual([]);   // ...and nothing kept aside
@@ -103,4 +103,21 @@ test('Close hides the removed line on the Hub and deletes nothing; it stays clos
   await page.reload();
   await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);
   expect(await store(page, 'cdhub.outbox.aside')).toHaveLength(2);
+});
+
+test('after Close, one new removal says 1 removed and names it; Undo puts back only that one @regression', async ({ page }) => {
+  const at = old();
+  const bar = await open(page, [], [{ id: 'rid-rf-1', at, job: 'Room move', message: 'That room is full.', body: { table: 'occupancy', action: 'add', fields: {} } },
+    { id: 'rid-rf-2', at, job: 'Fit to Breed', message: 'A detail needs fixing.', body: { table: 'fit_to_breed', action: 'add', fields: {} } }]);
+  await bar.locator('[data-outbox-ok]').first().click();
+  await expect(bar.locator('[data-outbox-aside="1"]')).toBeVisible();
+  await bar.locator('[data-outbox-aside-close]').click();
+  await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
+  await page.waitForTimeout(5);   // the next removal is stamped after the Close mark
+  await bar.locator('[data-outbox-ok]').first().click();
+  await expect(bar.locator('[data-outbox-aside]')).toHaveAttribute('data-outbox-aside', '1');   // was "2 removed": the closed one counted again
+  await expect(bar.locator('[data-outbox-aside-what]')).toHaveText('1 Fit to Breed');
+  await bar.locator('[data-outbox-undo]').click();
+  expect((await store(page, 'cdhub.outbox.refused')).map((x) => x.id)).toEqual(['rid-rf-2']);   // only the one named
+  expect((await store(page, 'cdhub.outbox.aside')).map((x) => x.id)).toEqual(['rid-rf-1']);   // the closed one stays kept aside
 });
