@@ -104,7 +104,7 @@ async function setup(browser, want, throttle) {
       if (!fs.existsSync(file)) return deliver(route, 200, STATIC_SERVER_MS, () => route.fulfill({ status: 404, body: 'nf' }), rel);
       let buf = fs.readFileSync(file);
       if (process.env.PATCH && rel === 'cdhub/staff/lib/due.js') { buf = Buffer.from(buf.toString('utf8').replace('function londonDate(value) {', 'var LD_MEMO = new Map();\n  function londonDate(value) { var k = String(value); var hit = LD_MEMO.get(k); if (hit !== undefined) return hit; var out = londonDate0(value); if (LD_MEMO.size > 50000) LD_MEMO.clear(); LD_MEMO.set(k, out); return out; }\n  function londonDate0(value) {')); }
-      if (rel === 'cdhub/index.html') { const lines = buf.toString('utf8').split('\n'); lines.splice(9831, 0, INSTR); buf = Buffer.from(lines.join('\n')); }
+      if (rel === 'cdhub/index.html') { const html = buf.toString('utf8'), at = html.lastIndexOf('</body>'); if (at < 0) throw new Error('no </body> in index.html'); buf = Buffer.from(html.slice(0, at) + INSTR + '\n' + html.slice(at)); }   // the probe after every page script (a fixed line broke when the page grew)
       const bytes = /\.(png|jpg)$/.test(rel) ? buf.length : gzLen(rel, fs.readFileSync(file));
       return deliver(route, bytes, STATIC_SERVER_MS, () => route.fulfill({ status: 200, contentType: TYPES[path.extname(rel)] || 'application/octet-stream', body: buf, headers: { 'last-modified': new Date(Date.now() - 864e5).toUTCString() } }), rel);
     }
