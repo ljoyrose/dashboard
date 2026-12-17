@@ -317,3 +317,28 @@ test('the checks register with no entries, only checks not done, prints exactly 
     '<h1>Checks register · February 2026</h1><p class="meta"><span><b>Kennel:</b> Sample Kennel</span><span><b>Checks:</b> All checks</span><span><b>Printed:</b> 2 Dec 2026</span><span><b>Entries:</b> 0</span></p>'
     + '<h2 data-ckr-missed>Not done: no record</h2><table><thead><tr><th scope="col">Check</th><th scope="col">Dog / area</th><th scope="col">Days</th><th scope="col">How many</th></tr></thead><tbody><tr><td>Feed</td><td>Dog A</td><td>3 Feb</td><td>1</td></tr></tbody></table>');
 });
+
+// PRINT RULE (#1368, the owner's standing print rules): names stay on one line. A long dog or room name and the name of
+// who did it never wrap on the printed checks register (and the date stays whole); notes may still wrap. Nothing is cut.
+test('@regression on the printed checks register a long dog name, who did it and the date each stay on one line, never cut', async ({ page }) => {
+  const rows = Array.from({ length: 6 }, (_, i) => ({ id: 'cl-n' + i, check_type_id: 'ct-feed', subject_id: 'sub-test-dog-1', outcome: 'ok', happened_at: '2026-02-03T08:00:00Z', taken_by: 'Sample Staff Member Number ' + i, note: 'Left a little of the evening meal, weighed and checked again later, all fine' }));
+  const lines = R.build(rows, { month: '2026-02', types, subject: () => 'Pretend Bartholomew-Fitzgerald, Test Cabin C' });
+  await page.setContent('<style>' + R.CSS + '</style><body class="ckr-printing"><section id="ckrReport">' + R.reportHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' }, lines, []) + '</section></body>');
+  await page.setViewportSize({ width: Math.round(277 * 96 / 25.4), height: 800 });   // A4 landscape less its 10 mm margins
+  await page.addScriptTag({ content: fs.readFileSync(require.resolve('../../cdhub/checks-register.js'), 'utf8') });
+  const zoom = await page.evaluate(() => { BLDChecksRegister.fit(document.getElementById('ckrReport')); return +document.querySelector('#ckrReport table').style.zoom || 1; });   // as Print does
+  expect(zoom).toBeGreaterThan(0.8);   // shrunk a little to fit, still easy to read
+  await page.emulateMedia({ media: 'print' });
+  const lineCount = await page.evaluate(() => {
+    const heads = [...document.querySelectorAll('#ckrReport thead tr:last-child th')].map((th) => th.textContent);
+    const out = {};
+    ['Date', 'Dog / area', 'Done by'].forEach((h) => {
+      const i = heads.indexOf(h);
+      out[h] = Math.max(...[...document.querySelectorAll('#ckrReport tbody tr')].map((tr) => { const r = document.createRange(); r.selectNodeContents(tr.children[i]); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; }));
+      out[h + ' text'] = document.querySelector('#ckrReport tbody tr').children[i].textContent;
+    });
+    return out;
+  });
+  expect(lineCount).toEqual({ Date: 1, 'Date text': '3 Feb 2026', 'Dog / area': 1, 'Dog / area text': 'Pretend Bartholomew-Fitzgerald, Test Cabin C', 'Done by': 1, 'Done by text': 'Sample Staff Member Number 0' });
+  expect(await page.evaluate(() => document.querySelector('#ckrReport table').getBoundingClientRect().right <= document.querySelector('#ckrReport').getBoundingClientRect().right + 0.5)).toBe(true);   // inside the page
+});

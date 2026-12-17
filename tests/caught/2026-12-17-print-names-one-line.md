@@ -1,0 +1,1 @@
+| 17 Dec 2026 | On the printed checks register a long dog or room name, the name of who did it and the date wrapped onto two lines (owner print rule: names stay on one line) | "@regression on the printed checks register a long dog name, who did it and the date each stay on one line, never cut" (tests/mocked/cdhub-checks-register.spec.js) |

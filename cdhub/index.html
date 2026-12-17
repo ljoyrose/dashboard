@@ -8782,7 +8782,7 @@ function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.
  p.addEventListener('click',function(){ ckrLib().then(function(R){
    if(!document.getElementById('ckrCss')){ var st=document.createElement('style'); st.id='ckrCss'; st.textContent=R.CSS; document.head.appendChild(st); }
    var x=ckrMake(R), box=document.getElementById('ckrReport'); if(!box){ box=document.createElement('section'); box.id='ckrReport'; document.body.appendChild(box); }
-   box.innerHTML=R.reportHtml(x.head,x.lines,x.missed); document.body.classList.add('ckr-printing'); say('Printing '+n(x)+'. Choose “Save as PDF” to keep a copy.');
+   box.innerHTML=R.reportHtml(x.head,x.lines,x.missed); R.fit(box); document.body.classList.add('ckr-printing'); say('Printing '+n(x)+'. Choose “Save as PDF” to keep a copy.');
    window.print(); })
   .catch(function(){ say('Not printed: the register could not load. Try again.'); }); });
  c.addEventListener('click',function(){ ckrLib().then(function(R){ var x=ckrMake(R);
