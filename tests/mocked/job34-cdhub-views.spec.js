@@ -146,7 +146,7 @@ test.describe('CD Hub: entry boxes on The round and Areas (saving not set up, so
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="${slot}"]`);
     await box.fill('12.34');
     await box.blur();
-    await expect(msg.locator('.tsay')).toHaveText('1 decimal place only, e.g. 18.5');
+    await expect(msg.locator('.tsay')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
     await expect(box).toHaveClass(/\bbad\b/);
     await box.fill('12.5');
     await box.blur();

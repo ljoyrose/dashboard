@@ -7334,10 +7334,10 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
  var have=(ROUND[k]&&ROUND[k][sk])||{}, thSel=multi&&th?'[data-th="'+th+'"]':'';
  /* saved: shows what is saved (17 Dec) */
- if(have.at){ var hv=String(have[which]||''), rv=String(raw).trim(), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df) el.value=hv;
+ if(have.at){ var hv=String(have[which]||''), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df) el.value=hv;
   if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
    if(df||msgEl.textContent.indexOf('Not saved')) msgEl.textContent=(df?'Not saved: '+(rv||'blank')+'. ':'')+(sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'); } return; }
- if(!c.ok){ if(el) el.classList.add('bad'); tSay(msgEl,c.nan?'Not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5'); return; }
+ if(!c.ok){ if(el) el.classList.add('bad'); tSay(msgEl,(which=='min'?'Min':'Max')+': '+(c.nan?'not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5')); return; }
  if(el) el.classList.remove('bad');
  var t=TYPED[tk]||(TYPED[tk]={min:'',max:''});
  t[which]=c.val; if(el) el.value=c.val;
@@ -7376,37 +7376,7 @@ function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
  b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
  msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
 }
-function tempCorrectForm(msgEl,areaId,slot,th,have,date){
- var box=document.createElement('span'); box.className='tcorr-form'; msgEl.classList.add('tmsg-amend');
- var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
- var mn=mk('tc-min','Amended lowest',have.min), mx=mk('tc-max','Amended highest',have.max), why=mk('tc-why','Why it is wrong','');
- why.placeholder='Why it is wrong';
- var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send amendment';
- var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
- var lab=function(text,inp,cls){ var l=document.createElement('label'); if(cls) l.className=cls; var t=document.createElement('span'); t.className='mut'; t.textContent=text; l.appendChild(t); l.appendChild(inp); return l; };
- [lab('Min',mn),lab('Max',mx),lab('Why',why,'tc-why-l'),go,out].forEach(function(x){ box.appendChild(x); box.appendChild(document.createTextNode(' ')); });
- msgEl.textContent=''; msgEl.appendChild(box); mn.focus();
- go.addEventListener('click',async function(){
-  var a=temp1dp(mn.value), z=temp1dp(mx.value), reason=why.value.trim();
-  if(!a.ok||!z.ok||a.val===''||z.val===''){ out.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
-  if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ out.textContent=window.BLDTempPair.message; return; }
-  if(!reason){ out.textContent='Say why it is wrong'; return; }
-  go.disabled=true; out.textContent='sending\u2026';
-  var f={area_id:areaId,min_c:a.val,max_c:z.val,period_start:isoAt(date,slot==='am'?'00':'12')}; if(th) f.thermometer_id=th;
-  var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:have.id,reason:reason,fields:f,request_id:sinkRid()});
-  if(r.ok&&r.result&&r.result.status==='saved'){   /* the owner's own correction saves direct (owner 29 Nov 2026): replace it in place */
-   var multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), thSel=multi&&th?'[data-th="'+th+'"]':'';
-   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''}), nv={min:a.val,max:z.val,at:r.result.at||new Date().toISOString(),id:r.result.id||''};
-   cur['t_'+slot]=nv; if(multi) cur[sk]=nv;
-   keptRow(areaId,f.period_start,th?{min_c:a.val,max_c:z.val,thermometer_id:th,corrects_id:have.id}:{min_c:a.val,max_c:z.val,corrects_id:have.id},r);
-   Array.prototype.forEach.call(document.querySelectorAll('.tmin[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=a.val; });
-   Array.prototype.forEach.call(document.querySelectorAll('.tmax[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=z.val; });
-   showSave(out,'Amended '+hhmmNow()); roundRefresh(date); return;
-  }
-  showSave(out,sinkMsg(r));
-  if(!(r.ok||r.kept)) go.disabled=false;
- });
-}
+function tempCorrectForm(m,a,s,t,h,d){ BLDLazy.load(['temp-amend.js']).then(function(){ BLDTempAmend(m,a,s,t,h,d); },function(){ if(m) m.textContent='Amend could not load. Check the connection, then select Amend again.'; }); }   /* the form is in temp-amend.js, loaded on first use */
 /* After a save (the owner 12 Nov 2026: "0 with a temperature" and "No readings" right after an H1 reading that HAD saved):
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
 function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
@@ -8329,7 +8299,6 @@ function prAmend(li,x,msg){
   var a=temp1dp(f.querySelector('.pr-min').value), z=temp1dp(f.querySelector('.pr-max').value), why=f.querySelector('.pr-why').value.trim(), go=this;
   if(!a.ok||!z.ok||a.val===''||z.val===''){ msg.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
   if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ msg.textContent=window.BLDTempPair.message; return; }
-  if(!why){ msg.textContent='Say why it is wrong'; return; }
   go.disabled=true; msg.textContent='Saving…';
   var old=(T['BLD-area_reading.csv']||[]).filter(function(r){ return r.id===x.reading; })[0]||{};
   var fl={area_id:x.area,min_c:a.val,max_c:z.val,period_start:old.period_start||x.at}; if(old.thermometer_id) fl.thermometer_id=old.thermometer_id;

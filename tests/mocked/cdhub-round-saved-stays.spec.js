@@ -25,7 +25,7 @@ test('typing 19 then .3 saves 19.3, never 19.0: a whole number is not saved, it 
   const { sent, min, max, msg } = await open(page, guard);
   await min.fill('16.8'); await min.blur();
   await max.fill('19'); await max.blur();   // a pause mid-typing: the box loses focus at "19"
-  await expect(msg.locator('.tsay')).toHaveText('1 decimal place only, e.g. 18.5');
+  await expect(msg.locator('.tsay')).toHaveText('Max: 1 decimal place only, e.g. 18.5');   // names the box
   expect(sent).toEqual([]);   // nothing saved at "19"
   await max.fill('19.3'); await max.blur();
   await expect.poll(() => sent.length).toBe(1);
@@ -60,4 +60,12 @@ test('a saved box blurred unchanged stays quiet, a cleared box gets its number b
   await expect(max).toHaveValue('');   // a blank saved side is not 0.0
   await expect(msg).toContainText('Not saved: 0.0.');
   expect(sent).toEqual([]);
+});
+
+test('19.0 and -1.5 are one decimal place and save @regression', async ({ page, guard }) => {
+  const { sent, min, max } = await open(page, guard);
+  await min.fill('-1.5'); await min.blur();
+  await max.fill('19.0'); await max.blur();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].fields).toMatchObject({ min_c: '-1.5', max_c: '19.0' });
 });
