@@ -1,0 +1,1 @@
+| 17 Dec 2026 | After removing saves, the "removed: kept aside" line stayed for 8 days with Undo its only button; refresh did not clear it | "Close hides the removed line on the Hub and deletes nothing" (tests/mocked/cdhub-outbox-remove-safe.spec.js) |
