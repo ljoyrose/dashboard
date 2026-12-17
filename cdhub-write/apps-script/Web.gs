@@ -13,6 +13,7 @@ function errorBody_(ex) {
     var b = { ok: false, code: ex.code, message: ex.userMessage || ex.message };
     if (ex.fields) b.fields = ex.fields;
     if (ex.duplicate_of) b.duplicate_of = ex.duplicate_of;
+    if (ex.conflicts_with) { b.conflicts_with = ex.conflicts_with; b.kind = ex.kind; }   // 1.5.90 LINK_CONFLICT: the open row to end first
     return b;
   }
   Logger.log('Unexpected error: ' + (ex && ex.stack ? ex.stack : ex));
@@ -123,6 +124,7 @@ function doGet(e) {
   if (p.page === 'approve') return approvePage_();
   if (p.probe === 'change_search') return jsonOut_(probeChangeSearch_());   // TEST copy only: refused on live (Store.gs CHANGE SEARCH PROBE)
   if (p.probe === 'add_fields') return jsonOut_(probeAddFields_(p.key));   // TEST copy only: refused on live (Switches.gs ADD NEW FIELDS DRILL)
+  if (p.warm === 'deploy') return jsonOut_(warmAfterDeploy_());   // 1.5.91: the publish tool's ask (Admin.gs WARM AFTER A PUBLISH)
   if (p.status === '1') {
     var body = statusBody_();
     body.sideEffectFree = true;
