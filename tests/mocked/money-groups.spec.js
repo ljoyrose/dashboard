@@ -28,5 +28,6 @@ test('if section-menu.js cannot load, the company page still shows every group u
   await page.reload(); // a hash change keeps the page, and section-menu.js, that the sign-in already loaded
   await expect(page.locator('#view h3', { hasText: 'Tax and debts' })).toBeVisible();
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
-  for (const n of ['Balances', 'Cash ahead', 'Tax and dates', 'To-dos']) await expect(page.locator('#view h3').filter({ hasText: new RegExp('^' + n + '$') })).toHaveCount(1); // plain titles until the menu loads
+  // Plain titles until the menu loads (To-dos is also its one card's title, so that one shows twice).
+  for (const [n, c] of [['Balances', 1], ['Cash ahead', 1], ['Tax and dates', 1], ['To-dos', 2]]) await expect(page.locator('#view h3').filter({ hasText: new RegExp('^' + n + '$') })).toHaveCount(c);
 });
