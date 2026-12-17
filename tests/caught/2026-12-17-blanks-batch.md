@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Medicines: a batch closed with no reason (no dog) is listed from Stock and batches, and Fill saves the reason as a new correcting batch row | "a batch closed with no reason is listed from Stock and batches (no dog), and Fill saves the reason on a new batch row @regression" |

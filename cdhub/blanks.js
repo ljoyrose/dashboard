@@ -3,7 +3,8 @@
    LOADS ON DEMAND: index.html fetches this file the first time "No reason given (N)" is tapped on a dog's Medicines, and
    the staff app's jobs screen the first time it is tapped on a dog scan (its own tables and save line, passed as api);
    never on first open. Listed: a dose not given with no reason, and a Remove / Stop / off-file row whose reason is "No reason
-   given". An Amend with no reason is not listed. Nothing is edited or deleted: Fill, Remove and Undo are each a NEW row that
+   given". An Amend with no reason is not listed. A batch closed with no reason belongs to no dog: it is listed from the
+   stock list (dogId '' lists med_batch only). Nothing is edited or deleted: Fill, Remove and Undo are each a NEW row that
    corrects the one before (corrects_id), as every other medicines change. "Saved" shows only when the save script says
    saved; a save waiting for approval says so; a refusal says why, loudly.
    Remove (a dose not given only; the others have already ended) ends the record with a quick reason or none. A record
@@ -17,7 +18,7 @@
   var SRC = 'App, no reason list';   // marks a Remove made here, so the ended dose does not come back as a blank
   var PICKS = ['Not needed', 'Not given', 'Entered by mistake'];
   var TABLES = ['dispense', 'med_course', 'prescription'];
-  var KIND = { dispense: 'Dose removed', med_course: 'Course stopped', prescription: 'Prescription off file' };
+  var KIND = { dispense: 'Dose removed', med_course: 'Course stopped', prescription: 'Prescription off file', med_batch: 'Batch closed' };
   var DROP = ['id', 'tenant_id', 'request_id', 'saved_by', 'set_by', 'set_at', 'change_reason', '_queued'];
   function str(v) { return v == null ? '' : String(v).trim(); }
 
@@ -27,18 +28,18 @@
     rows.forEach(function (r) { if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
     return rows.filter(function (r) { return r && str(r.id) && !gone[str(r.id)] && str(r.subject_id) === dogId && !r._queued; });
   }
-  /** Each blank as {table, row, kind: 'not_given' | 'ended', what}. T is the hub's tables by file name. */
+  /** Each blank as {table, row, kind: 'not_given' | 'ended', what}. T is the hub's tables by file name; dogId '' = batches. */
   function list(T, dogId) {
     var out = [];
-    TABLES.forEach(function (t) {
+    (dogId ? TABLES : ['med_batch']).forEach(function (t) {
       current((T && T['BLD-' + t + '.csv']) || [], dogId).forEach(function (r) {
         if (t === 'dispense' && str(r.outcome) === 'not_given' && !str(r.end_reason) && !str(r.outcome_reason)) out.push({ table: t, row: r, kind: 'not_given', what: 'Not given' });
-        else if (str(r.end_reason) === NO_WHY && str(r.source) !== SRC) out.push({ table: t, row: r, kind: 'ended', what: KIND[t] });
+        else if (str(r.end_reason) === NO_WHY && str(r.source) !== SRC) out.push({ table: t, row: r, kind: 'ended', what: KIND[t] + (t === 'med_batch' ? ': batch ' + str(r.batch) : '') });
       });
     });
     return out.sort(function (a, b) { return (dateOf(b.row) > dateOf(a.row)) - (dateOf(b.row) < dateOf(a.row)); });
   }
-  function dateOf(r) { return str(r.planned_at) || str(r.given_on) || str(r.end_on) || str(r.issued_on) || str(r.start_on); }
+  function dateOf(r) { return str(r.planned_at) || str(r.given_on) || str(r.end_on) || str(r.issued_on) || str(r.start_on) || str(r.received_on); }
   function copy(r) { var f = {}; Object.keys(r).forEach(function (k) { if (DROP.indexOf(k) < 0 && str(r[k]) !== '') f[k] = r[k]; }); return f; }
 
   /** Fill: the same record, with the reason. */

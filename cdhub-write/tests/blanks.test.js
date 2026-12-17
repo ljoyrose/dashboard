@@ -54,3 +54,16 @@ test('the answer: Saved only when the script says saved; waiting for approval an
   assert.equal(B.answer({ ok: false, message: 'That dose has already been amended or removed.' }).text, 'Not saved: That dose has already been amended or removed.');
   assert.equal(B.answer({ ok: false, code: 'X' }, (r) => 'Not saved: ' + r.code).text, 'Not saved: X');
 });
+
+test('list with no dog id gives batches closed with no reason only (a batch belongs to no dog)', () => {
+  const T = {
+    'BLD-med_batch.csv': [
+      { id: 'mbt-1', product: 'Pretend drops', batch: 'B2', received_on: '2026-10-01' },
+      { id: 'mbt-2', product: 'Pretend drops', batch: 'B2', received_on: '2026-10-01', corrects_id: 'mbt-1', end_reason: 'No reason given' },
+      { id: 'mbt-3', product: 'Pretend paste', batch: 'B3', corrects_id: 'mbt-9', end_reason: 'Used up' }],
+    'BLD-dispense.csv': [{ id: 'd1', subject_id: 'sub-1', outcome: 'not_given' }]
+  };
+  const out = B.list(T, '');
+  assert.deepEqual(out.map((b) => [b.table, b.row.id, b.kind, b.what]), [['med_batch', 'mbt-2', 'ended', 'Batch closed: batch B2']]);
+  assert.equal(B.list(T, 'sub-1').some((b) => b.table === 'med_batch'), false);
+});

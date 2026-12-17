@@ -3046,7 +3046,7 @@ function medsBody(d){
  var since=new Date(Date.now()-30*864e5).toISOString().slice(0,10), recent={}, order=[];
  all.forEach(function(t){ if(String(t.on||'')<since) return; var k=medName(t); if(!recent[k]){ recent[k]=t; order.push(k); } });
  var h='<div class="med-bar"><button type="button" class="btn med-add" data-med-act="add">+ Add dose</button><button type="button" class="btn" data-med-act="course" aria-expanded="false">Start a course</button><button type="button" class="btn" data-med-act="rx" aria-expanded="false">+ Prescription</button><button type="button" class="btn" data-med-act="batch" aria-expanded="false">+ Batch received</button>'
-  +'<span class="mut" data-k="med-sum">'+(all.length?'Last given '+esc(dmyShort(all[0].on))+' · '+thisMonth+' this month':'Nothing given yet')+'</span></div>'+medBlanksLine(d);
+  +'<span class="mut" data-k="med-sum">'+(all.length?'Last given '+esc(dmyShort(all[0].on))+' · '+thisMonth+' this month':'Nothing given yet')+'</span></div>'+medBlanksLine(d.id);
  h+='<form class="dcs-form med-form" onsubmit="return saveMed(event,\''+esc(d.id)+'\',\''+esc(d.id.replace(/^sub-/,''))+'\',this)">'
   +'<div class="dcs-row">'
    +'<label>Date<input type="date" name="on" value="'+today+'" max="'+today+'"></label>'
@@ -3221,9 +3221,9 @@ async function medSend(table,fields,btn,msg){
 }
 function medMsg(host){ var m=host.querySelector(':scope > [data-med-msg]'); if(!m){ m=document.createElement('span'); m.className='mut'; m.setAttribute('data-med-msg',''); m.setAttribute('role','status'); host.appendChild(m); } return m; }
 /* blanks (the owner, 17 Dec 2026): blanks.js lists them on tap */
-function medBlanksLine(d){ var n=0; ['dispense','med_course','prescription'].forEach(function(t){ var rs=T['BLD-'+t+'.csv']||[], g={}; rs.forEach(function(r){ g[r.corrects_id]=1; });
- rs.forEach(function(r){ n+=r.subject_id==d.id&&!g[r.id]&&(r.end_reason==NO_WHY?r.source!='App, no reason list':r.outcome=='not_given'&&!r.end_reason&&!r.outcome_reason); }); });
- return n?'<button type="button" class="btn quiet" data-med-act="blanks" data-k="med-blanks">'+NO_WHY+' ('+n+')</button>':''; }
+function medBlanksLine(id){ var n=0; (id?['dispense','med_course','prescription']:['med_batch']).forEach(function(t){ var rs=T['BLD-'+t+'.csv']||[], g={}; rs.forEach(function(r){ g[r.corrects_id]=1; });
+ rs.forEach(function(r){ n+=(r.subject_id||'')==id&&!g[r.id]&&!r._queued&&(r.end_reason==NO_WHY?r.source!='App, no reason list':r.outcome=='not_given'&&!r.end_reason&&!r.outcome_reason); }); });
+ return n?'<button type="button" class="btn quiet" data-med-act="blanks" data-id="'+esc(id)+'" data-k="med-blanks">'+NO_WHY+' ('+n+')</button>':''; }
 function medRedraw(box,dogId,note){ var d=CD._byId[dogId], bd=box&&box.querySelector('.dcs-bd'); if(!d||!bd) return;
  bd.innerHTML=medsBody(d); if(note){ var s=document.createElement('p'); s.className='med-saved'; s.setAttribute('role','status'); s.setAttribute('data-k','med-saved'); s.textContent=note; var bar=bd.querySelector('.med-bar'); if(bar) bar.insertAdjacentElement('afterend',s); } }
 function medCourseRow(id){ return (T['BLD-med_course.csv']||[]).filter(function(r){ return r.id===id; })[0]; }
@@ -3231,7 +3231,7 @@ document.addEventListener('click',async function(e){
  var b=e.target.closest&&e.target.closest('[data-med-slot],[data-med-act="course"],[data-med-act="camend"],[data-med-act="cstop"],[data-med-act="blanks"]'); if(!b) return;
  var box=b.closest('details.meds'), slotEl=b.closest('.med-slot'), dogId=(slotEl&&slotEl.getAttribute('data-dog'))||(box&&box.getAttribute('data-dog')); if(!dogId) return;
  var act=b.getAttribute('data-med-act');
- if(act==='blanks'){ b.disabled=true; try{ await BLDLazy.load(['blanks.js']); }catch(err){ return b.disabled=false; } return BLDBlanks.open(b,dogId); }
+ if(act==='blanks'){ b.disabled=true; try{ await BLDLazy.load(['blanks.js']); }catch(err){ return b.disabled=false; } return BLDBlanks.open(b,b.getAttribute('data-id')); }
  if(act==='course'||act==='camend'){   /* the form (med-course-form.js) loads on the first tap, never on first open */
   if(typeof medCourseOpen!=='function'){ b.disabled=true; try{ await BLDLazy.load(['med-course-form.js']); }catch(err){ b.disabled=false; showSave(medMsg(b.parentNode),'Could not open: try again'); return; } b.disabled=false; }
   medCourseOpen(act,b,box,dogId); return; }
@@ -3359,12 +3359,12 @@ function medStockRow(x){ var b=x.b;
   +'<div class="mut med-sub" data-k="med-left">'+x.left+' of '+esc(b.quantity)+(b.unit?' '+esc(b.unit):'')+' left'+(b.received_on?' · received '+esc(dmyShort(b.received_on)):'')+(b.supplier?' · '+esc(b.supplier):'')+'</div>'
   +'<div class="med-acts"><button type="button" class="cb med-rm" data-med-act="bend">Close batch</button></div></div>'; }
 function medStockHtml(d){
- var all=medStock(); if(!all.length) return '';
+ var all=medStock(), nb=medBlanksLine(''); if(!all.length&&!nb) return '';
  var mine={}, since=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
  (d.treats||[]).forEach(function(t){ if(String(t.on||'')>=since) mine[String(t.product||'').toLowerCase()]=1; });
  medCoursesFor(d.id).forEach(function(x){ if(!x.stopped) mine[String(x.c.product||'').toLowerCase()]=1; });
  var shown=all.filter(function(x){ return mine[String(x.b.product).toLowerCase()]; }), warn=all.filter(function(x){ return x.st==='expired'||x.st==='soon'; }).length;
- return '<div class="med-stock" data-k="med-stock"><div class="dcs-row"><b>Stock and batches</b>'+(warn?'<span class="pill med-chip-warn" data-k="med-stock-warn">'+warn+' near or past use-by</span>':'')+'</div>'
+ return '<div class="med-stock" data-k="med-stock"><div class="dcs-row"><b>Stock and batches</b>'+(warn?'<span class="pill med-chip-warn" data-k="med-stock-warn">'+warn+' near or past use-by</span>':'')+'</div>'+nb
   +(shown.length?shown.map(medStockRow).join(''):'<p class="mut" data-k="med-stock-none">No batches of this dog’s medicines on the stock list.</p>')
   +(all.length>shown.length?'<details class="med-mon" data-k="med-stock-all"><summary><span>Show all stock</span><span class="mut">'+all.length+' batches</span></summary>'+all.map(medStockRow).join('')+'</details>':'')+'</div>';
 }
