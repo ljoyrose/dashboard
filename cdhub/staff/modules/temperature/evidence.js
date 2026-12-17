@@ -146,11 +146,11 @@
 
   /* The line when a photo is not read (17 Dec 2026, the owner: the screen said it was reading the photo, then asked for
      typing, and the photo was not in her gallery, so she feared it was lost). Says what to do and where the photo is.
-     Names the half day (both rows sit above the line), and says when the photo could only be held in memory. */
-  function notRead(slot, mem) {
+     Names the half day (both rows sit above the line). Where the photo is: kept by this page, and if this browser could
+     not store it, the photo's own line by the reading says so at once (keep this page open), so this line points there. */
+  function notRead(slot) {
     return 'Couldn\u2019t read this photo. Type the ' + (slot === 'pm' ? 'evening' : 'morning') + ' min and max above to send it with the photo' + (slot === 'pm' ? ' (from 12:00)' : '') + '. '
-      + (mem ? 'Keep this page open until it sends: this browser could not store the photo, so closing or reloading the page loses it.'
-        : 'The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it.');
+      + 'The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it. If the line by the reading says to keep this page open, closing it loses the photo too.';
   }
   return { notRead: notRead, KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
 }));

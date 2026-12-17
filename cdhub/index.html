@@ -7042,7 +7042,7 @@ function hr(x){ return '<div class="hob-row">'+x+'</div>'; }
 function hb(a,t,q){ return '<button type="button" class="btn'+(q||'')+'" data-outbox-'+a+'>'+t+'</button>'; }
 function hq(a,t){ return hb(a,t,' quiet'); }
 function hubFold(k,a,t){ return '<details data-ob-fold="'+k+'"'+(HUB_FOLD[k]?' open':'')+'><summary '+a+'>'+t+'</summary><ul data-ob-list></ul></details>'; }
-function hubFill(d){ var k=d.dataset.obFold; BLDLazy.load(['outbox-again.js']).then(function(){ d.lastChild.innerHTML=BLDOutboxAgain.list(k); },function(){}); }
+function hubFill(d){ BLDLazy.load(['outbox-again.js']).then(function(){ d.lastChild.innerHTML=BLDOutboxAgain.list(d.dataset.obFold); },function(){}); }
 document.addEventListener('toggle',function(e){ var d=e.target, k=d.dataset&&d.dataset.obFold; if(k&&(HUB_FOLD[k]=d.open)) hubFill(d); },true);
 function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !roundSlotSaved(j.area,j.slot,j.th,j.date); }catch(e){ return true; } }).length, n=q.length;
@@ -7590,7 +7590,7 @@ document.addEventListener('change',function(ev){
       line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
    if(!res.read){
     delete ROUND_HELD[hk];
-    pqAdd({area:area,slot:slot,th:th,date:date,fromId:'',file:{kind:'photo',mime:'image/jpeg',data_base64:res.photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}}).then(function(j){ if(j.mem) msg.firstChild.data=t.E.notRead(slot,1); });
+    pqAdd({area:area,slot:slot,th:th,date:date,fromId:'',file:{kind:'photo',mime:'image/jpeg',data_base64:res.photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
     msg.textContent=t.E.notRead(slot);
     var tips=roundReadTips(res.why||'');
     if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }

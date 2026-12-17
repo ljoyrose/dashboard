@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A Round photo that could not be read or stored said it was kept on this device, with no word that closing the page would lose it | "a photo not read and not storable says at once on its reading line to keep the page open" (tests/mocked/cdhub-round-photo.spec.js) |
