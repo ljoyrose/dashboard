@@ -8336,7 +8336,7 @@ function bindPhotoReview(){
   if(b.hasAttribute('data-pr-amend')){ prAmend(li,x,msg); return; }
   b.disabled=true; msg.textContent='Saving…';
   var r;
-  if(b.hasAttribute('data-pr-check')) r=await prLinkAdd(x,'evidence_checked');
+  if(b.hasAttribute('data-pr-check')){ r=x.via?await prLinkAdd(x,'evidence'):{ok:true}; if(r.ok) r=await prLinkAdd(x,'evidence_checked'); }   /* via: its reading was removed, so link it first */
   else if(b.hasAttribute('data-pr-show')) r=await prLinkAdd(x,'inspector_view');
   else { var k=await sinkSend({action:'link_end',fields:{id:x.shown.id,to_date:todayISO(),reason:'Withdrawn from inspectors'},request_id:sinkRid()});
    r=k&&k.ok&&k.result&&k.result.status==='saved'?{ok:true}:{ok:false,msg:sinkMsg(k||{})};
