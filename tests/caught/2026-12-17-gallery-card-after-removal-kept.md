@@ -1,0 +1,1 @@
+| 17 Dec 2026 | With the gallery removal itself only kept, the card change waited only for the card link ends, so it could clear the card while the removal was later refused | tests/mocked/owner-gallery-remove-confirm.spec.js: Remove selected with the removal itself only kept: the card change waits for it as well, and never goes if it is later refused @regression |

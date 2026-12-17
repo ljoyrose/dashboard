@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A kept card link end later answered as already there never sent the waiting card change, because only a saved answer reached it, so the card kept the removed photo | tests/mocked/owner-gallery-remove-confirm.spec.js: Remove selected with no signal: a card link end later answered as already there still clears the card, and this page's copy too @regression |

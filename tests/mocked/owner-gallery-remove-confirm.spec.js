@@ -222,3 +222,35 @@ test('Remove selected of every photo: a dog card redraw before the answer keeps 
   release();
   await expect(msgOf(page)).toContainText('Not taken off the card');
 });
+
+test('Remove selected with no signal: a card link end later answered as already there still clears the card, and this page\'s copy too @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
+  const net = { down: true };
+  const sent = await setUp(page, guard, (x) => (net.down ? null
+    : x.action === 'link_end' && x.fields && x.fields.id === 'm1' ? { ok: false, code: 'DUPLICATE', message: 'Pretend: that link has already ended' } : saved(x)), '', true);
+  const gal = await openGallery(page);
+  await bulk(page, gal, ['fil-1']);
+  await expect.poll(() => sent.some((b) => b.action === 'link_end' && b.fields && b.fields.id === 'm1')).toBe(true);
+  net.down = false; await page.evaluate(() => hubFlush());
+  await expect.poll(() => sent.some((b) => b.action === 'dog_photo'), { timeout: 15000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => CD._byId['sub-g1'].photo)).toBe('');
+  expect(await page.evaluate(() => ((T['BLD-subject.csv'] || []).filter((s) => s.id === 'sub-g1')[0] || {}).photo)).toBe('');
+  expect(await page.evaluate(() => !!String(((T['BLD-links.csv'] || []).filter((l) => l.id === 'm1')[0] || {}).to_date || '').trim())).toBe(true);   // the card link shows ended here too
+});
+
+test('Remove selected with the removal itself only kept: the card change waits for it as well, and never goes if it is later refused @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
+  const net = { down: true };
+  const sent = await setUp(page, guard, (x) => (x.fields && x.fields.ends ? (net.down ? null : { ok: false, code: 'VALIDATION', message: 'Pretend refusal' })
+    : x.action === 'link_end' && x.fields && x.fields.id === 'l1' ? { ok: false, code: 'VALIDATION', message: 'Pretend refusal' } : saved(x)), '', true);
+  const gal = await openGallery(page);
+  await bulk(page, gal, ['fil-1']);
+  await expect.poll(() => sent.some((b) => b.action === 'link_end' && b.fields && b.fields.id === 'm1')).toBe(true);   // the card link end saved at once
+  await page.waitForTimeout(300);
+  expect(sent.filter((b) => b.action === 'dog_photo')).toHaveLength(0);   // the gallery removal is not confirmed yet
+  net.down = false; await page.evaluate(() => hubFlush());
+  await expect.poll(() => sent.filter((b) => b.fields && b.fields.ends).length, { timeout: 15000 }).toBeGreaterThan(1);
+  await page.waitForTimeout(500);
+  expect(sent.filter((b) => b.action === 'dog_photo')).toHaveLength(0);   // refused: the card photo stays
+  expect(await page.evaluate(() => CD._byId['sub-g1'].photo)).toBe('DRIVEfakePhoto01');
+});
