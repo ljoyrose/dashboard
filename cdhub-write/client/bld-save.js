@@ -341,9 +341,22 @@
       var at = new Date().toISOString();
       put(local, ASIDE_KEY, JSON.stringify(jsonList(ASIDE_KEY).concat(list.map(function (x) { var y = JSON.parse(JSON.stringify(x)); y.asideAt = at; y.asideFrom = from; return y; }))));
     }
-    function asideRecent() { var now = Date.now(); return jsonList(ASIDE_KEY).filter(function (x) { return now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; }); }
+    function asideRecent() { var now = Date.now(); return jsonList(ASIDE_KEY).filter(function (x) { return !x.coveredAt && now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; }); }
+    /* RESENT AND SAVED (the owner 17 Dec 2026): once the same reading (room, thermometer, day and half day) is saved again,
+       its removed copy is marked covered: it leaves the line and Undo (Undo would send it twice) and stays kept, never dropped. */
+    function slotKey(f) { f = f || {}; return f.area_id && f.period_start ? f.area_id + '|' + (f.thermometer_id || '') + '|' + String(f.period_start).slice(0, 13) : ''; }
+    function coverAside(body) {
+      var k = body && body.table === 'area_reading' ? slotKey(body.fields) : '';
+      if (!k) return;
+      var all = jsonList(ASIDE_KEY), at = new Date().toISOString(), hit = false;
+      all.forEach(function (x) {
+        var t = x.body ? x.body.table : x.table, f = x.body ? x.body.fields : x.fields;
+        if (!x.coveredAt && t === 'area_reading' && slotKey(f) === k) { x.coveredAt = at; hit = true; }
+      });
+      if (hit) { put(local, ASIDE_KEY, JSON.stringify(all)); outboxNotify(); }
+    }
     function undoAside() {
-      var all = jsonList(ASIDE_KEY), now = Date.now(), back = all.filter(function (x) { return now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; });
+      var all = jsonList(ASIDE_KEY), now = Date.now(), back = all.filter(function (x) { return !x.coveredAt && now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; });
       [[OUTBOX_KEY, 'box'], [REFUSED_KEY, 'refused']].forEach(function (p) {
         var have = {}, cur = jsonList(p[0]); cur.forEach(function (x) { have[x.id] = 1; });
         var add = back.filter(function (x) { return x.asideFrom === p[1] && !have[x.id]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); delete y.asideAt; delete y.asideFrom; return y; });
@@ -377,7 +390,11 @@
       return n;
     }
     function settle(id, j, auth) {
-      if (j && (j.ok || j.code === 'DUPLICATE' || alreadyEnded(j))) { authWait = null; dropEntry(id); return true; }
+      if (j && (j.ok || j.code === 'DUPLICATE' || alreadyEnded(j))) {
+        authWait = null;
+        if (j.ok || j.code === 'DUPLICATE') coverAside((outboxRead().filter(function (x) { return x.id === id; })[0] || {}).body);
+        dropEntry(id); return true;
+      }
       if (j && !j.ok && busyCount(id, j) >= BUSY_STOP) { setStopped('busy'); if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } outboxNotify(); return false; }
       if (j && !j.ok && j.code === 'UNEXPECTED') { markCheckFirst(id); scheduleRetry(60000); return false; }
       if (refused(j)) { refuseEntry(id, j); dropEntry(id); return true; }

@@ -104,3 +104,20 @@ test('Close hides the removed line on the Hub and deletes nothing; it stays clos
   await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);
   expect(await store(page, 'cdhub.outbox.aside')).toHaveLength(2);
 });
+
+test('a removed reading leaves the Hub line and Undo once the same reading is saved again, and stays kept @regression', async ({ page }) => {
+  const at = new Date().toISOString(), ps = '2026-12-16T12:00:00+00:00';
+  const rd = (n, area, th) => ({ id: 'rid-rd-' + n, at, asideAt: at, asideFrom: 'box', body: { table: 'area_reading', action: 'add', fields: Object.assign({ area_id: area, min_c: '15', max_c: '16', period_start: ps }, th ? { thermometer_id: th } : {}) } });
+  await page.addInitScript((a) => { if (!sessionStorage.getItem('seeded-aside')) { localStorage.setItem('cdhub.outbox.aside', JSON.stringify(a)); sessionStorage.setItem('seeded-aside', '1'); } }, [rd(1, 'area-h5', 'th-1'), rd(2, 'area-h6')]);
+  const bar = await open(page, []);
+  await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
+  await page.evaluate((p) => keptRow('area-h5', p, { min_c: '15.5', max_c: '16.5', thermometer_id: 'th-1' }, { ok: true, result: { status: 'saved', id: 'x' } }), ps);   // H5 resent and saved
+  await expect(bar.locator('[data-outbox-aside="1"]')).toBeVisible();   // only H6 is left
+  await page.evaluate((p) => keptRow('area-h6', p, { min_c: '15.5', max_c: '16.5' }, { ok: true, result: { status: 'saved', id: 'y' } }), ps);
+  await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
+  const kept = await store(page, 'cdhub.outbox.aside');
+  expect(kept.map((x) => x.id)).toEqual(['rid-rd-1', 'rid-rd-2']);   // still kept, never dropped
+  expect(kept.every((x) => x.coveredAt)).toBe(true);
+  await page.evaluate(() => hubUndoAside());
+  expect(await store(page, 'cdhub.outbox')).toEqual([]);   // Undo never puts back a reading already saved again
+});
