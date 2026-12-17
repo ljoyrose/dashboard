@@ -132,9 +132,9 @@ test('record edit: rule rows decide logging and reasons; unlogged needs edit_unl
   assert.equal(call(quiet, 'sinkRecordEdit_', { code: quiet.codes.owner, fields: { source: 'q' } }).result.logged, false);
   assert.equal(audit(quiet).length, 0);
   const why = envE({ rules: [['edit.reason_required', 'yes']] });
-  assert.equal(call(why, 'sinkRecordEdit_', { code: why.codes.owner, fields: { source: 'w' } }).fields.reason.length > 0, true);
+  assert.equal(call(why, 'sinkRecordEdit_', { code: why.codes.owner, fields: { source: 'w0' } }).ok, true);   // 1.5.87: the switch no longer refuses a blank
   assert.equal(call(why, 'sinkRecordEdit_', { code: why.codes.owner, fields: { source: 'w' }, reason: 'paper record says so' }).ok, true);
-  assert.equal(audit(why)[0].reason, 'paper record says so');
+  assert.equal(audit(why).pop().reason, 'paper record says so');
   const un = envE();
   assert.equal(call(un, 'sinkRecordEdit_', { code: un.codes.owner, fields: { source: 'u' }, unlogged: true }).code, 'NOT_ALLOWED');
   const un2 = envE({ perm: ['OWNER,,*,edit_unlogged,yes,,,t,'] });
@@ -174,8 +174,7 @@ test('record delete: nobody by default, the owner included; with a row it remove
   { const f = d.file('BLD-area_link.csv')[0]; f.content = f.content.replace(',2026-11-12,', ',2024-01-01,'); }
   link(d, d.codes.owner, { to_area_id: 'area-t3-1', source: 'second' });
   const id = recs(d)[0].id;
-  assert.equal(call(d, 'sinkRecordDelete_', { code: d.codes.owner }).fields.reason.length > 0, true);
-  const r = call(d, 'sinkRecordDelete_', { code: d.codes.owner, reason: 'made in error' });
+  const r = call(d, 'sinkRecordDelete_', { code: d.codes.owner });   // 1.5.87: no reason needed
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(recs(d).map((x) => x.source), ['second']);
   const [a] = audit(d);
