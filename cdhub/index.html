@@ -6640,20 +6640,14 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
 var sinkWaiting=0, sinkNoMany=false;
-/* LIST SAVES THE PHONE OUTLASTS (the owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet). The live
-   script writes a list one row at a time, about 8 s a row, so a list of 20 took about 3 minutes while the phone waited
-   2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
-   SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
+/* LIST SAVES (30 Nov 2026): a list is at most SINK_MANY_MAX rows; the wait is 150 s plus SINK_WAIT_PER_ROW a row. */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 /* A FILE WAITS LONGER (4 Dec 2026: a PDF's file_add took 15 s and its link 10 s on the script, plus the upload on 4G):
    a body carrying file bytes waits 40 ms more for each KB sent (about 25 KB/s up). */
 var SINK_WAIT_PER_KB=40;
 function sinkWaitMs(body){ var d=body&&body.fields&&body.fields.data_base64;
  return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0)+(typeof d==='string'?Math.ceil(d.length/1024)*SINK_WAIT_PER_KB:0); }
-/* TWO LANES (the owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save").
-   Temperature readings go in one lane, everything else (a Present row, a job, a move) in the other. Each lane sends one
-   request at a time and waits only for its own, so a slow round of temperatures never holds up a presence tap, nor the
-   reverse. A save that meets the other lane's write is answered BUSY and is sent again by itself (sinkFetchBusy). */
+/* TWO LANES (the owner 30 Nov 2026): temperatures in one lane, all else in the other, one request at a time each; BUSY is sent again (sinkFetchBusy). */
 var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false},bulk:{q:[],line:[],sending:[],pumping:false}};
 /* IMPORT NEVER HOLDS TODAY UP (1 Dec 2026: a Daily records import of past days, about 20-70 s a day, kept the owner's taps
    waiting). Saves the Import marks (SINK_BULK, by request id; nothing extra is sent) go in their own lane, and that lane
@@ -6733,10 +6727,8 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
-/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
-   only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
-   soon after opening, every minute while anything waits, when the signal returns or the page is shown, and on Send now.
-   After 5 hours it is no longer sent by itself. A refusal leaves the box as Not saved. Code and token are never kept. */
+/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept here (cdhub.outbox) until the script answers, and sent again with
+   the SAME request id; after 5 hours only on Send. A refusal leaves as Not saved. Code and token are never kept. */
 var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3600000,
     HUB_RETRY={NETWORK:1,UNREACHABLE:1,BAD_ANSWER:1,TIMEOUT:1,BUSY:1,CHANGED_DURING_WRITE:1,LOG_FAILED:1,SAVE_OFF:1,TABLE_OFF:1,NOT_CONFIGURED:1,NOT_SET_UP:1,GOOGLE_UNREACHABLE:1,FOLDER_UNREACHABLE:1,NO_CODE:1},   /* 'not this time': kept and tried again; any other answered error is a refusal */
     HUB_KEPT_MSG='Not sent yet, will retry. Kept on this phone: do not type it again.', hubInFlight={}, hubTimer=null, hubFlushing=null,
@@ -6748,10 +6740,8 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
     HUB_TERMINAL={INVALID:1,BAD_REQUEST:1,NOT_ALLOWED:1,HEADER_MISMATCH:1,FILE_NOT_ALLOWED:1},
     HUB_SIGNIN_MSG='Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.',
     hubStop=false, hubWhy=false;
-/* STOPPED STAYS STOPPED (R4, 3 Dec 2026: an entry was sent again after Stop sending, because the stop lived only in this
-   page; a reload or a second tab started again and kept the save script busy). The stop is kept on this phone until
-   Send now. After HUB_BUSY_STOP "busy" answers in a row for one entry the phone stops by itself, so it never keeps the
-   script's lock busy. 'you' = stopped by a tap, 'busy' = stopped after busy answers. */
+/* STOPPED STAYS STOPPED (R4, 3 Dec 2026): the stop is kept until Send now; HUB_BUSY_STOP busy answers in a row stop it too.
+   'you' = stopped by a tap, 'busy' = after busy answers. */
 var HUB_STOP_KEY='cdhub.outbox.stopped', HUB_BUSY_STOP=3, hubChipOpen=false;
 function hubHidden(v){ try{ if(v===undefined) return sessionStorage.getItem('cdhub.outbox.hidden')==='1'; if(v) sessionStorage.setItem('cdhub.outbox.hidden','1'); else sessionStorage.removeItem('cdhub.outbox.hidden'); }catch(e){} return !!v; }
 function hubStopRead(){ try{ return localStorage.getItem(HUB_STOP_KEY)||''; }catch(e){ return ''; } }
@@ -6869,10 +6859,8 @@ function hubDelivered(item,j){
 /* Send every kept entry again, oldest first. They are all queued first, so Send now is lists of up to SINK_MANY_MAX (6) rather than
    one request per row. A script that has no list save yet (before v24) still answers once and they go one by one.
    {old:true} also sends those past 5 hours. Resolves to how many are still kept. */
-/* QUIET RENEWAL: a Google sign-in lasts about an hour. While this page is open and the owner saves with Google (no
-   staff code), it is renewed quietly from 5 minutes before it ends, and as soon as a kept save waits for it, so the save
-   goes within about a minute without a reload. At most one try every 5 minutes. If Google cannot renew it quietly, the
-   outbox line keeps asking to sign in again and nothing on screen changes. */
+/* QUIET RENEWAL: an owner Google sign-in is renewed quietly from 5 minutes before it ends, or when a kept save waits (at most
+   every 5 minutes); otherwise the outbox line asks to sign in again. */
 var hubRenewAt=0, hubRenewing=false, HUB_RENEW_EARLY=5*60000, HUB_RENEW_GAP=5*60000;
 function hubQuietRenew(){
  if(hubRenewing||!TOKEN||codeForSave()||offHere()) return false;   /* 2 Dec 2026: a remembered code no longer stops the owner's renewal */
@@ -6884,10 +6872,8 @@ setInterval(hubQuietRenew,60000);
 /* One read through the save script for the check before a resend: {ok, rows, truncated}. Reads never wait for saves. */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
  return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
-/* OLD ENTRIES CHECKED, NOT SENT (the owner 30 Nov 2026: "11 not confirmed" although every reading was on the sheet). An
-   entry kept over 5 hours is never sent by itself; now, on the automatic sends (at most every 10 minutes), each one that
-   can be looked up (a temperature, a daily check) is looked for in the records. Found = it was saved: it leaves the box
-   as saved. Not found, or could not check = it stays, and only Send (which checks again first) can send it. */
+/* OLD ENTRIES CHECKED, NOT SENT (the owner 30 Nov 2026): an entry over 5 hours old is looked for in the records (at most every
+   10 minutes); found = saved, it leaves; not found = it stays, and only Send (which checks again) sends it. */
 var HUB_OLD_EVERY=10*60000, hubOldAt=0;
 /* SEND ON OLD ENTRIES SAYS WHAT HAPPENED (the owner 4 Dec 2026, 04:08: a correction kept from the day before, "1 not
    confirmed", Send pressed and nothing visible happened; it had never reached the records). Each press now ends in words:
@@ -7244,10 +7230,7 @@ async function sinkSend(body){
  }catch(e){ if(!held) return hubNotKept({code:'NETWORK',requestId:rid}); hubRetry(60000); return {ok:false,code:'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; }
  finally{ delete hubInFlight[rid]; }
 }
-/* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept on this phone first, then they go as add_many lists of at
-   most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
-   limit); lists of 6 answer well inside it, and what one list saves stays saved if a later one has no answer. Each item
-   keeps its own request id and answer; returns one answer per item. */
+/* ONE TAP, LISTS OF 6 (3 Dec 2026): each item kept here first, then sent as add_many lists of SINK_MANY_MAX; one answer per item. */
 /* A fixed request id for one All done today item: day, action, job and dog or room (8-64 letters, digits, - or _). */
 function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
@@ -7634,10 +7617,12 @@ async function roundAddLitter(areaId,litterId,msgEl){
  if(l.dam_subject_id) ids.unshift(l.dam_subject_id);
  ids=ids.filter(function(id){ return here.indexOf(id)<0; });
  if(!ids.length){ tSay(msgEl,'They are all here already.'); return; }
- var ok=0, bad='';
+ var ok=0, bad='', rids=ids.map(function(){ return sinkRid(); });
+ sinkKeepAll(ids.map(function(id,i){ return {table:'occupancy',action:'add',fields:{subject_id:id,area_id:areaId},request_id:rids[i]}; }));   /* H6: all kept first */
  for(var i=0;i<ids.length;i++){ tSay(msgEl,'saving '+(i+1)+' of '+ids.length+'\u2026');
-  var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId});
-  if(r.ok&&r.result&&r.result.status==='saved'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; } else { bad=sinkMsg(r); break; } }
+  var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId},rids[i]);
+  if(r.ok&&r.result&&r.result.status==='saved'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; }
+  else { bad=sinkMsg(r)+(r.kept&&ids.length-i>1?' ('+(ids.length-i)+' kept here, each sent when it can)':''); if(!r.kept) sinkUnkeep(rids.slice(i+1)); break; } }
  var date=(CD._roundDate||todayISO()), k=roundKey(date,areaId), cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
  cur.subjects=CD.dogs.filter(function(x){ return x.area_id===areaId; }).map(function(x){ return x.id; });
  CD._roundMsg={area:areaId,text:ok+' moved'+(bad?'; stopped: '+bad:' \u2713')};
@@ -7959,6 +7944,10 @@ function sopCardHtml(r){
 /* One check_log save, the same fields as a tap on The Board → Jobs. The queue keeps the request id, so a retry does not save twice. */
 var SAVE_MEM={};
 function saveMem(key,sig){ var m=SAVE_MEM[key]; if(!m||m.sig!==sig) m=SAVE_MEM[key]={sig:sig,rids:[],from:0}; return m; }
+/* ALL PARTS KEPT FIRST (17 Dec 2026, save audit H6): every part of a save of several goes into the outbox before the first
+   is sent, so a part kept for no signal never strands the rest. A refused part stops it: the parts not sent leave the box. */
+function sinkKeepAll(bodies){ bodies.forEach(function(b){ b.v=1; hubKeep(b); }); }
+function sinkUnkeep(rids){ rids.forEach(function(r){ if(r&&!hubInFlight[r]) hubDrop(r); }); }
 function pushCheckLog(logs, fields, res){ var n0=logs.length; pushCheckLog0(logs, fields, res);
  if(res&&res.status==='queued') for(var i=n0;i<logs.length;i++) logs[i]._queued=1; }   /* waiting for the owner's approval: shown here, not yet in the records (job evidence waits for the real row) */
 function pushCheckLog0(logs, fields, res){
@@ -7971,12 +7960,16 @@ async function sendPlans(memKey, plans, msg){
  var sig=JSON.stringify(plans.map(function(p){ return {a:p.action,f:p.fields}; }));
  var mem=saveMem(memKey, sig), logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), bad='', last=null, added=0, dupN=0, ids=[], kept=[], queued=[];
  for(var i=mem.from;i<plans.length;i++){
+  if(i===mem.from&&plans.length>1) sinkKeepAll(plans.slice(i).map(function(p,k){ var r0=mem.rids[i+k]=mem.rids[i+k]||sinkRid(); return {table:'check_log',action:p.action,fields:p.fields,request_id:r0}; }));
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
   if(msg){ msg.removeAttribute('data-saved'); msg.textContent=plans.length>1?('Saving '+(i+1)+' of '+plans.length+'\u2026'):SAVING_MSG; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:'check_log',action:plans[i].action,fields:plans[i].fields,request_id:rid});
   last=r;
   if(r&&r.ok===false&&r.code==='DUPLICATE'){ pushCheckLog(logs,plans[i].fields,{id:r.duplicate_of||''}); added++; dupN++; mem.from=i+1; continue; }
-  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(r&&r.kept) kept.push(rid); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
+  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
+   if(r&&r.kept){ kept=kept.concat(mem.rids.slice(i,plans.length)); if(plans.length-i>1) bad+=' ('+(plans.length-i)+' of '+plans.length+' parts kept here, each sent when it can)'; }
+   else sinkUnkeep(mem.rids.slice(i+1));
+   if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   pushCheckLog(logs, plans[i].fields, r.result||{}); added++; mem.from=i+1;
   if(r.result.status==='saved') ids=ids.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
   else if(r.result.status==='queued') queued=queued.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
@@ -8035,10 +8028,15 @@ async function sopChecked(btn){
  for(var i=mem.from;i<plan.steps.length;i++){
   var step=plan.steps[i], fields={}; Object.keys(step.fields).forEach(function(k){ fields[k]=step.fields[k]; });
   if(step.needsType) fields.check_type_id=typeId;
+  if(i===mem.from&&plan.steps.length>1) sinkKeepAll(plan.steps.slice(i).filter(function(x,k){ return !k||!x.needsType||typeId; }).map(function(x){ var k=plan.steps.indexOf(x), f=k===i?fields:Object.assign({},x.fields,x.needsType?{check_type_id:typeId}:{});
+   return {table:x.table,action:x.action,fields:f,request_id:mem.rids[k]=mem.rids[k]||sinkRid()}; }));   /* H6: parts that can go are kept first */
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
   if(msg){ msg.textContent='Saving '+(i+1)+' of '+plan.steps.length+'\u2026'; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:step.table,action:step.action,fields:fields,request_id:rid});
-  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
+  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
+   var wait=r&&r.kept?plan.steps.slice(i+1).filter(function(x){ return x.needsType&&!typeId; }).length:0;
+   if(wait) bad+='. Part '+(i+2)+' of '+plan.steps.length+' is not kept yet: press Checked again once this has sent.'; else if(!(r&&r.kept)) sinkUnkeep(mem.rids.slice(i+1));
+   if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   var res=r.result||{};
   if(step.table==='check_type'){ typeId=res.id||typeId; (T['BLD-check_type.csv']||(T['BLD-check_type.csv']=[])).push(Object.assign({id:typeId}, fields)); }
   else (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push({id:res.id||'',check_type_id:fields.check_type_id,outcome:fields.outcome,how_recorded:fields.how_recorded,happened_at:fields.happened_at,note:fields.note||'',taken_at:res.at||fields.happened_at,taken_by:res.who||''});

@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Save audit H6: a save of several parts (a job for several dogs, a litter moved in, a SOP Checked) stopped at the first part kept for no signal, so the other parts never reached the outbox and were lost on reload | "a job for three dogs with no signal keeps all three parts on this device, not just the first" (tests/mocked/cdhub-multipart-all-kept.spec.js) |
