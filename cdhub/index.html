@@ -6850,6 +6850,7 @@ function hubStopSending(why){ hubStop=true; hubChipOpen=false; hubStopSave(why==
 /* A kept entry was delivered later: the round shows it as saved without a reload. */
 function hubDelivered(item,j){
  var f=item.body.fields||{};
+ if(item.body.table==='area_reading') hubAsideCover(f,j);
  if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
  medsImportDelivered(item,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
@@ -6984,10 +6985,14 @@ function hubKinds(list){ var by={}, order=[];
  return order.map(function(k){ return by[k]+' '+k; }).join(', '); }
 function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return !x.coveredAt&&now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
 /* RESENT AND SAVED (the owner 17 Dec 2026): once the same reading (room, thermometer, day and half day) is saved again, its
-   removed copy is marked covered: it leaves the line and Undo (Undo would send it twice) and stays kept, never dropped. */
-function hubSlotKey(f){ f=f||{}; return f.area_id&&f.period_start?f.area_id+'|'+(f.thermometer_id||'')+'|'+String(f.period_start).slice(0,13):''; }
-function hubAsideCover(f){ var k=hubSlotKey(f); if(!k) return; var all=hubList(HUB_ASIDE), at=new Date().toISOString(), hit=false;
- all.forEach(function(x){ var t=x.body?x.body.table:x.table, xf=x.body?x.body.fields:x.fields; if(!x.coveredAt&&t==='area_reading'&&hubSlotKey(xf)===k){ x.coveredAt=at; hit=true; } });
+   removed copy is marked covered: it leaves the line and Undo (Undo would send it twice) and stays kept, never dropped.
+   A blank thermometer matches any (older and one-thermometer readings leave it out). Only a reading in the records counts:
+   saved, or DUPLICATE (already there); a queued one waits for approval and covers nothing. */
+function hubSameSlot(a,b){ a=a||{}; b=b||{}; return !!(a.area_id&&a.period_start&&a.area_id===b.area_id&&String(a.period_start).slice(0,13)===String(b.period_start||'').slice(0,13)
+ &&(!a.thermometer_id||!b.thermometer_id||a.thermometer_id===b.thermometer_id)); }
+function hubAsideCover(f,r){ if(!(r&&((r.ok&&r.result&&r.result.status==='saved')||r.code==='DUPLICATE'))) return;
+ var all=hubList(HUB_ASIDE), at=new Date().toISOString(), hit=false;
+ all.forEach(function(x){ var t=x.body?x.body.table:x.table, xf=x.body?x.body.fields:x.fields; if(!x.coveredAt&&t==='area_reading'&&hubSameSlot(f,xf)){ x.coveredAt=at; hit=true; } });
  if(hit) hubPut(HUB_ASIDE,all); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
@@ -7369,7 +7374,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(t.busy) return; t.busy=true;
  var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
  var rid=sinkRid(),eb=tGo(msgEl,rid);   /* a kept reading delivered later updates this line */
- var r=await sinkPost('area_reading',f,rid);
+ var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
  if(tDone(msgEl,eb,r)){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
@@ -7395,7 +7400,7 @@ function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
 function tempCorrectForm(m,a,s,t,h,d){ BLDLazy.load(['temp-amend.js']).then(function(){ BLDTempAmend(m,a,s,t,h,d); },function(){ if(m) m.textContent='Amend could not load. Check the connection, then select Amend again.'; }); }   /* the form is in temp-amend.js, loaded on first use */
 /* After a save (the owner 12 Nov 2026: "0 with a temperature" and "No readings" right after an H1 reading that HAD saved):
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
-function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]); hubAsideCover({area_id:areaId,period_start:ps,thermometer_id:f&&f.thermometer_id});
+function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
  rows.push(Object.assign({id:(r.result&&r.result.id)||'',area_id:areaId,period_start:ps,taken_at:(r.result&&r.result.at)||new Date().toISOString()},f)); }
 /* After a Round reading or Empty mark is saved, offer a photo of it (shared helper staff/lib/evidence-photo.js). The reading
    is already saved; the photo joins it as evidence. Same switch as staff Temps: rule row job.temps_keep_photo = yes (no row = off). */
@@ -7607,7 +7612,7 @@ async function roomEmptySave(areaId,slot,msgEl,th){
  if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon can be marked from 12:00':'That time has not arrived yet.'); return; }
  var f={area_id:areaId,room_empty:'yes',period_start:ps}; if(th) f.thermometer_id=th;
  var rid=sinkRid(),eb=tGo(msgEl,rid);
- var r=await sinkPost('area_reading',f,rid);
+ var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  if(tDone(msgEl,eb,r)){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
   var ev={min:'',max:'',at:r.result.at||new Date().toISOString(),empty:true,id:r.result.status==='saved'?(r.result.id||''):''};

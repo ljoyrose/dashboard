@@ -1756,3 +1756,18 @@ test('outbox: a removed reading leaves the line and Undo once the same reading i
   assert.deepEqual(s.outbox.items().map((x) => x.id), ['r-h6-00002'], 'Undo never puts back a reading already saved again');
   assert.ok(!posts.includes('r-h5-00001'));
 });
+
+test('outbox: a queued resend covers nothing; a saved one with a thermometer covers a removed copy that named none @regression', async () => {
+  const local = memStore(), at = new Date().toISOString(), ps = '2026-12-16T00:00:00+00:00';
+  local.setItem('bld.outbox.aside', JSON.stringify([{ id: 'r-h6-00003', at, asideAt: at, asideFrom: 'refused', table: 'area_reading', action: 'add', fields: { area_id: 'area-h6', min_c: '15', max_c: '16', period_start: ps } }]));
+  let status = 'queued';
+  const f = async (url, init = {}) => { if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, version: '1.0.0', saveEnabled: true, tables: [{ key: 'area_reading', file: 'BLD-area_reading.csv', on: true, mode: 'direct' }], proposed: [] }) }; return { json: async () => ({ ok: true, result: { status, id: 'x' } }) }; };
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setLookups({ area: [{ id: 'area-h6' }] }); s.setCode('ABC');
+  const fields = { area_id: 'area-h6', thermometer_id: 'th-2', min_c: '15.5', max_c: '16.5', period_start: ps };
+  await s.submit('area_reading', fields);
+  assert.equal(s.outbox.aside().length, 1, 'queued for approval: not in the records yet');
+  status = 'saved';
+  await s.submit('area_reading', fields);
+  assert.equal(s.outbox.aside().length, 0);
+});

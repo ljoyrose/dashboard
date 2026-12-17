@@ -111,9 +111,11 @@ test('a removed reading leaves the Hub line and Undo once the same reading is sa
   await page.addInitScript((a) => { if (!sessionStorage.getItem('seeded-aside')) { localStorage.setItem('cdhub.outbox.aside', JSON.stringify(a)); sessionStorage.setItem('seeded-aside', '1'); } }, [rd(1, 'area-h5', 'th-1'), rd(2, 'area-h6')]);
   const bar = await open(page, []);
   await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
-  await page.evaluate((p) => keptRow('area-h5', p, { min_c: '15.5', max_c: '16.5', thermometer_id: 'th-1' }, { ok: true, result: { status: 'saved', id: 'x' } }), ps);   // H5 resent and saved
+  await page.evaluate((p) => hubAsideCover({ area_id: 'area-h5', period_start: p, thermometer_id: 'th-1' }, { ok: true, result: { status: 'queued' } }), ps);   // queued: not in the records yet
+  await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
+  await page.evaluate((p) => hubAsideCover({ area_id: 'area-h5', period_start: p, thermometer_id: 'th-1' }, { ok: true, result: { status: 'saved', id: 'x' } }), ps);   // H5 resent and saved
   await expect(bar.locator('[data-outbox-aside="1"]')).toBeVisible();   // only H6 is left
-  await page.evaluate((p) => keptRow('area-h6', p, { min_c: '15.5', max_c: '16.5' }, { ok: true, result: { status: 'saved', id: 'y' } }), ps);
+  await page.evaluate((p) => hubAsideCover({ area_id: 'area-h6', period_start: p, thermometer_id: 'th-9' }, { ok: false, code: 'DUPLICATE' }), ps);   // already in the records; a blank thermometer matches
   await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
   const kept = await store(page, 'cdhub.outbox.aside');
   expect(kept.map((x) => x.id)).toEqual(['rid-rd-1', 'rid-rd-2']);   // still kept, never dropped
