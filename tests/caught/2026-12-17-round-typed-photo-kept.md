@@ -1,0 +1,1 @@
+| 17 Dec 2026 | After a photo was not read and the reading was typed, Photo kept could not be opened to see the photo | "not read: type min and max, the reading saves, the photo follows by itself, and Photo kept opens to it" (tests/mocked/cdhub-round-evidence-e2e.spec.js) |

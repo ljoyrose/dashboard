@@ -7043,7 +7043,7 @@ function hb(a,t,q){ return '<button type="button" class="btn'+(q||'')+'" data-ou
 function hq(a,t){ return hb(a,t,' quiet'); }
 function hubFold(k,a,t){ return '<details data-ob-fold="'+k+'"'+(HUB_FOLD[k]?' open':'')+'><summary '+a+'>'+t+'</summary><ul data-ob-list></ul></details>'; }
 function hubFill(d){ BLDLazy.load(['outbox-again.js']).then(function(){ d.lastChild.innerHTML=BLDOutboxAgain.list(d.dataset.obFold); },function(){}); }
-document.addEventListener('toggle',function(e){ var d=e.target, k=d.dataset&&d.dataset.obFold; if(k&&(HUB_FOLD[k]=d.open)) hubFill(d); },true);
+document.addEventListener('toggle',function(e){ var d=e.target, k=d.dataset&&d.dataset.obFold; if(d.open&&d.className=='rkept'&&!d.children[1]) roundReadTools().then(function(t){ t.E.kept(d); }); if(k&&(HUB_FOLD[k]=d.open)) hubFill(d); },true);
 function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !roundSlotSaved(j.area,j.slot,j.th,j.date); }catch(e){ return true; } }).length, n=q.length;
  return '<div class="hob-row">'+hubFold('photo','data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':''),n+' photo'+(n>1?'s':'')+' waiting'
@@ -7515,15 +7515,15 @@ function roundQueuedSender(area,slot,th,date,fromId){
  return {fileAdd:function(f){ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:fromId,file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
 }
-function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO();
- return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&l.from_id===id&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
+function roundProofKept(id,date){ if(!id) return null; var day=date||todayISO();
+ return (T['BLD-links.csv']||[]).filter(function(l){ return l.from_table==='area_reading'&&l.from_id===id&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); })[0]||null; }
 function roundPhotoCtl(aid,slot,th,date,t){
  if(!roundKeepOn(date)) return '';
  var thA=th?' data-th="'+esc(th)+'"':'', at=' data-area="'+aid+'" data-slot="'+slot+'"'+thA;
- var job=pqFor(aid,slot,th,date);
+ var job=pqFor(aid,slot,th,date), kl;
  var inner=job?'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):job.mem?' (keep this page open: the phone could not store it)':'')+'</span>'
   :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
-  :roundProofKept(t.id,date)?'<span class="mut" data-photo-kept>\u2713 Photo kept</span>'
+  :(kl=roundProofKept(t.id,date))?'<details class="rkept" data-photo-kept data-to="'+esc(kl.to_id)+'"><summary>\u2713 Photo kept</summary></details>'
   :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){

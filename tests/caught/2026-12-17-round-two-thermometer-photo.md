@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Guard: in a room with two thermometers a photo must join its own thermometer's reading (the owner's H5/H6 question) | "a room with two thermometers: a photo on the second thermometer is linked to its own reading, and the first stays as it was" (tests/mocked/cdhub-round-evidence-e2e.spec.js) |

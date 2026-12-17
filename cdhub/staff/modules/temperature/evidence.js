@@ -152,5 +152,14 @@
     return 'Couldn\u2019t read this photo. Type the ' + (slot === 'pm' ? 'evening' : 'morning') + ' min and max above to send it with the photo' + (slot === 'pm' ? ' (from 12:00)' : '') + '. '
       + 'The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it. If the line by the reading says to keep this page open, closing it loses the photo too.';
   }
-  return { notRead: notRead, KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
+  /* The hub Round's "\u2713 Photo kept" fold (17 Dec 2026): on opening, the photo itself, from the evidence link's file row.
+     A photo sent from this page a moment ago has no file row here yet: it shows after Refresh. */
+  function kept(d) {
+    var G = self, f = ((G.T || {})['BLD-files.csv'] || []).filter(function (x) { return x.id === d.getAttribute('data-to'); })[0];
+    var id = f && G.dogPhotoId ? G.dogPhotoId(f.drive_file_id) : '';
+    if (!id) { d.insertAdjacentHTML('beforeend', '<p class="mut">The photo shows after Refresh.</p>'); return; }
+    var img = document.createElement('img'); img.className = 'galph'; img.alt = 'Photo of this reading'; img.setAttribute('data-gal-id', id);
+    d.appendChild(img); if (G.loadGalleryThumb) G.loadGalleryThumb(img);
+  }
+  return { kept: kept, notRead: notRead, KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
 }));

@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Photo kept on the Round was plain text: the photo could not be seen from the card, before or after a fresh read | "read from the photo, Save, then Keep photo: the card shows the numbers saved and Photo kept, which opens to the photo after a fresh read" (tests/mocked/cdhub-round-evidence-e2e.spec.js) |
