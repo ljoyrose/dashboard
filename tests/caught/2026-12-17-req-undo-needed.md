@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A requirement "not needed" could only be undone by archiving it, against the owner's no-archive rule | node test in cdhub-write/tests/not-needed.test.js: @regression requirement Undo: staff add <thing>.needed naming the not_needed row (note_for_id); nothing is archived |

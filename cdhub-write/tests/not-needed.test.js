@@ -183,3 +183,35 @@ test('@regression the withdrawn date (the day before the start) is only for an o
   assert.equal(arch(nn, '2026-11-20').ok, true);       // ended on a later day
   assert.equal(arch(nn, '2026-11-10').ok, false);      // already ended: cannot be moved back to "withdrawn"
 });
+
+// Undo of a requirement "not needed" with nothing archived (overseer 17 Dec 2026; the owner: "do not archive any data unless
+// confirmed as duplicate"): a later <thing>.needed row whose note_for_id is the <thing>.not_needed row. Staff may add it.
+test('@regression requirement Undo: staff add <thing>.needed naming the not_needed row (note_for_id); nothing is archived', () => {
+  const env = standardEnv({ props: { TABLE_ON_requirement: 'true' } });
+  env.addFile('BLD-requirement.csv', fx.headerOnly(REQ_H.concat(['note_for_id'])));
+  const add = (code, f) => save(env, req(env, { code, table: 'requirement', fields: Object.assign({ target_table: 'check_type', target_id: 'cty-x', from_date: '2026-11-11' }, f) }));
+  const nn = add(env.codes.staff, { need_type: 'work.not_needed' });
+  assert.equal(nn.ok, true, JSON.stringify(nn));
+  const undo = add(env.codes.staff, { need_type: 'work.needed', note_for_id: nn.result.id, from_date: '2026-11-12' });
+  assert.equal(undo.ok, true, JSON.stringify(undo));
+  const rows = recs(env, 'BLD-requirement.csv');
+  assert.equal(JSON.stringify(rows.map((r) => [r.need_type, r.note_for_id, r.to_date])), JSON.stringify([['work.not_needed', '', ''], ['work.needed', nn.result.id, '']]));
+  // refused: no pointer; a pointer at a row that is not a not_needed of the same kind; a pointer on any other row
+  assert.match(add(env.codes.staff, { need_type: 'work.needed', from_date: '2026-11-13' }).fields.note_for_id, /which "not needed"/);
+  const other = add(env.codes.staff, { need_type: 'test.not_needed', from_date: '2026-11-13' });
+  assert.match(add(env.codes.staff, { need_type: 'work.needed', note_for_id: other.result.id, from_date: '2026-11-14' }).fields.note_for_id, /same kind/);
+  assert.match(add(env.codes.owner, { need_type: 'room.in_use', note_for_id: nn.result.id, from_date: '2026-11-14' }).fields.note_for_id, /Only an Undo/);
+  // staff still may not add an ordinary need row
+  assert.equal(add(env.codes.staff, { need_type: 'room.in_use', from_date: '2026-11-15' }).ok, false);
+});
+
+test('@regression requirement: a live header without note_for_id still saves not_needed rows; an Undo there names the missing column', () => {
+  const env = standardEnv({ props: { TABLE_ON_requirement: 'true' } });
+  env.addFile('BLD-requirement.csv', fx.headerOnly(REQ_H));
+  const add = (code, f) => save(env, req(env, { code, table: 'requirement', fields: Object.assign({ target_table: 'check_type', target_id: 'cty-x', from_date: '2026-11-11' }, f) }));
+  const nn = add(env.codes.staff, { need_type: 'work.not_needed' });
+  assert.equal(nn.ok, true, JSON.stringify(nn));
+  const undo = add(env.codes.staff, { need_type: 'work.needed', note_for_id: nn.result.id, from_date: '2026-11-12' });
+  assert.equal(undo.ok, false);
+  assert.match(JSON.stringify(undo), /note_for_id/);
+});
