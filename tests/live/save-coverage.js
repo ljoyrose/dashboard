@@ -70,6 +70,7 @@ const actions = {
   subject_video: 'cdhub-dog-videos › Add video:',
   dog_photo: 'cdhub-dog-photos › a successful upload sends the picture for that dog',
   file_add: 'cdhub-dog-gallery-edit › gallery: × and ✎ sit on each photo',
+  file_add_link: { none: 'no page sends it yet: the photo outbox moves to it in the next page change, once the script answers 1.5.93 (one call for file_add then link_add)', owner: 'save-speed helper' },
   link_add: 'cdhub-gallery-remove-inplace › make main still sets the card photo',
   link_end: 'cdhub-gallery-remove-inplace › remove one photo in place',
   code_check: 'code-vault-page › add an existing code: checked by the script first',

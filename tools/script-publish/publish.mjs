@@ -189,6 +189,7 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   const seen = await statusVersion(fetchFn, env.GAS_STATUS_URL, statusTries, wait, want);
   if (seen === want) {
     log('?status=1 says VERSION ' + seen + ': published.');
+    await warmAfterDeploy(fetchFn, env.GAS_STATUS_URL, log);
     if (owner) await moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, sha, log, { cfg, previous });
     hashTable(repo, versionNumber).forEach(log);
     return { status: 'published', version: want, versionNumber, previous };
@@ -281,6 +282,21 @@ export async function rollback({ env, fetchFn, version, log = () => {} }) {
  * while (4 Dec 2026: 1.5.17 read once, then rolled back, though 1.5.18 was live moments later). 10 tries 12 s apart = about
  * 108 s. Without `want` (the unchanged check), the first readable version.
  */
+// 1.5.91 (WARM AFTER A PUBLISH, Admin.gs): ask the live script to warm up once, so no staff save pays the first cold
+// read. One try, 30 s at most; whatever it answers, or if it fails, the publish result is unchanged.
+export async function warmAfterDeploy(fetchFn, url, log) {
+  try {
+    const u = String(url).split('?')[0] + '?warm=deploy';
+    let timer;
+    const slow = new Promise((_, no) => { timer = setTimeout(() => no(new Error('slow')), 30000); });
+    slow.catch(() => {});   // never an unhandled rejection after the answer has come
+    let r;
+    try { r = await Promise.race([fetchFn(u, { redirect: 'follow' }), slow]); } finally { clearTimeout(timer); }
+    const j = r && r.ok ? JSON.parse(await r.text()) : null;
+    log('Warm-up after publish: ' + (j && j.warm ? j.warm : 'no answer') + '.');
+  } catch (e) { log('Warm-up after publish: not asked (' + (e && e.message === 'slow' ? 'slow' : 'no answer') + '). The publish stands.'); }
+}
+
 async function statusVersion(fetchFn, url, tries, wait, want) {
   const u = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'status=1';
   let last = '';
