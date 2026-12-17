@@ -1,0 +1,31 @@
+// The owner 17 Dec 2026: "that screen needs reorganising with sub menu ... difficult to locate who has access". Compliance is
+// in five groups, each headed with its count; Show (under the page chips) jumps to one, and Who has access leads its group.
+// Phone width; invented rows only.
+const { tabClick } = require('../support/tabs');
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+test.use({ viewport: { width: 390, height: 844 } });
+
+test('Compliance groups: Show jumps to Inspector & access, Who has access first and on screen; each group heading counts its sections @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  const show = page.locator('#cgSel');
+  await expect(show).toBeVisible();
+  const heads = page.locator('h3.cg');
+  await expect(heads).toHaveCount(5);
+  expect(await heads.evaluateAll((h) => h.map((x) => x.firstChild.textContent.trim()))).toEqual(['Needs you', 'Records', 'Registers', 'Rules', 'Inspector & access']);
+  // each heading's count is the sum of the count pills of the sections under it, never blank (0 when nothing)
+  const sums = await page.evaluate(() => [...document.querySelectorAll('h3.cg')].map((h) => {
+    let t = 0, n = h.nextElementSibling;
+    while (n && !n.matches('h3.cg')) { n.querySelectorAll('.cnt').forEach((c) => { t += +c.textContent || 0; }); n = n.nextElementSibling; }
+    return [+h.querySelector('.cnt').textContent, t, h.querySelector('.cnt').textContent];
+  }));
+  for (const [shown, sum, text] of sums) { expect(shown).toBe(sum); expect(text).not.toBe(''); }
+  await show.selectOption({ label: 'Inspector & access' });
+  const access = page.locator('#compAccess');
+  await expect(access).toBeInViewport();
+  expect(await page.evaluate(() => document.getElementById('cg4').nextElementSibling.id)).toBe('compAccess');
+  await expect(access).toContainText('Who has access');
+  // Back to menu returns to Show
+  await page.locator('#cg4 ~ button.btn.quiet').first().click();
+  await expect(show).toBeInViewport();
+});

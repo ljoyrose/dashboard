@@ -8177,10 +8177,10 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
-   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
-   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
-   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
+/* Room temperatures, last N days (compliance.look_back_days; no row: not run, said so), best to worst: in range, Room empty
+   (never counted), out of range, missing (only on days a thermometer's need rows cover). A thermometer_id reading is its own line.
+   Linked rooms (BLDAreaLink.expand): an old room's reading counts for the new one in the link's dates; the room's own wins;
+   never averaged (lowest MIN, highest MAX). */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
@@ -8250,10 +8250,8 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-/* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
-   reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
-   ends the approval. The rules live in photo-review.js; the gate kinds are the owner's rule rows link_kind.evidence_checked
-   and link_kind.inspector_view, and the script refuses either save until they exist. */
+/* Temperature photos for an inspector (30 Nov 2026): shown once the reading is confirmed as matching AND the owner approves
+   (link rows; Withdraw ends it). Rules: photo-review.js; gates link_kind.evidence_checked, link_kind.inspector_view. */
 function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
 function prWhen(at){ var d=String(at||'').slice(0,10); return d?dmy(d)+(/T(\d{2}):/.test(at)?(+RegExp.$1<12?' AM':' PM'):''):''; }
 function prItem(x,owner){
@@ -8538,10 +8536,9 @@ document.addEventListener('click',async function(ev){
   donePhotoHub(key,res);
  } else { b.disabled=false; b.textContent='Done today'; var kept=r&&r.kept?evAfter(key,v.today,[],[r.requestId]):''; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},'')+kept; b.closest('.jcal').appendChild(p); }
 });
-/* Import missing records (Compliance): one tab of the template sheet as CSV. gaps-import.js sorts every row (to import,
-   already on file, not filled in, problem); nothing is saved before the press. Saves go through the outbox in the Import
-   lane (SINK_BULK), up to SINK_MANY_MAX at a time, so plain adds go as one list save. A row not saved stays ready, and the
-   checked file stays, so Import can be pressed again. */
+/* Import missing records (Compliance): one template tab as CSV, sorted by gaps-import.js (to import, on file, not filled in,
+   problem); nothing saves before the press. Saves go through the outbox Import lane (SINK_BULK), SINK_MANY_MAX at a time; a row
+   not saved stays ready with the checked file, so Import can be pressed again. */
 var GAPS={plan:null,busy:false,stop:false,msg:'',version:''};
 /* The save script's status (?status=1: no code, no data); {} = no answer, so nothing is imported. Location reads its
    version (gaps-import.js LOCATION_MIN), import-ui.js its table switches. */
@@ -8636,10 +8633,9 @@ function donePhotoHub(key,res){
  var card=[].slice.call(document.querySelectorAll('[data-jcal]')).filter(function(x){return x.getAttribute('data-jcal')===key;})[0];
  hubDonePhoto(card,key,ids,todayISO(),'check_log',key);
 }
-/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): from the job's check_type row in force, evidence optional or required. Done shows
-   "+ Photo" (many, each removable); required: Done waits for one. Each photo is held in the photo outbox at once (pqRun
-   skips it), keyed id|day, so a refresh brings today's back (evBack). Done releases them: file_add, then a link per saved
-   row, role evidence; a kept save: they wait for its request id; a save not kept leaves them held. Remove drops one. */
+/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): optional or required per check_type. Done shows "+ Photo" (many, removable; required:
+   Done waits for one). Each is held in the photo outbox (pqRun skips it), keyed id|day, so a refresh brings today's back (evBack).
+   Done releases them: file_add, then an evidence link per saved row; a kept save waits for its request id; not kept: still held. */
 var EV_PICK={};
 function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO();
  if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
@@ -8755,42 +8751,40 @@ function pageCompliance(){
  da.forEach(function(x){ probs.push({who:x.dam,t:'Mated too young',s:'Mated '+dmy(x.on)+(x.est?spT(' (estimated from the {g}, no mating row)'):'')+', born '+dmy(x.dob)+'. Your rule: '+x.months+' months.'}); });
  lc.forEach(function(x){ probs.push({who:x.dam,t:spT('Too many {g}s'),s:capFirst(spT('{g} '))+x.n+' ('+litName(x.litter)+', '+dmy(litDob(x.litter))+'). Your rule: '+x.max+'.'}); });
  var h='<h2>Compliance</h2><p class="sub help">Data checks, your rules and room limits.</p>';
- h+=jobCalHtml();
  var asAt=/^\d{4}-\d{2}-\d{2}$/.test(COMP.asAt)&&COMP.asAt<=today?COMP.asAt:today, past=asAt!==today;
  h+='<div class="frow" id="asAtRow"><label for="compAsAt">What was true on</label> <input id="compAsAt" type="date" max="'+today+'" value="'+asAt+'">'
   +(past?' <button type="button" class="btn" id="compAsAtToday">Back to today</button>':'')+'</div>'
   +(past?'<p class="mut" id="asAtNote">Showing '+esc(dmy(asAt))+'.</p>':'');
- h+=compUrgentHtml(today)+compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt);
- h+=checksCard();
+ var rec=compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt)+checksCard(), need=compUrgentHtml(today);
  var pb='';
  if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+spT(' {g}')+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
  pb+=probs.length?'<ul class="notes" data-calm="off">'+probs.map(function(p){ return '<li><b><a href="#/dogs/'+esc(p.who)+'" data-dog-link>'+esc(nameOf(p.who)||p.who)+'</a></b> — '+esc(p.t)+'<br><span class="mut">'+esc(p.s)+'</span></li>'; }).join('')+'</ul>'
    :(BREED_RULES.some(function(b){ return breedRuleRows(b[0]).length; })?'<p class="mut">Nothing breaks the rules you have set.</p>':'');
- h+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
+ need+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
  var rl=roomAudit(today), cl=closedAudit(today), clBad=cl.filter(function(x){ return x.dogs; });
- h+=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
+ var rooms=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
   +(rl.over.length?'<ul class="notes" data-calm="off">'+rl.over.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+(x.reasons.length?'<br><span class="mut">Reason given: '+esc(x.reasons.join('; '))+'</span>':'<br><span class="mut">No reason recorded</span>')+'</li>'; }).join('')+'</ul>':'<p class="mut">No room is over its limit.</p>')
   +(rl.unknown.length?'<p><span class="pill w">'+rl.unknown.length+' cannot be checked</span></p><ul class="notes" data-calm="off">'+rl.unknown.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'</li>'; }).join('')+'</ul>':'')
   +(cl.length?'<ul class="ctl" data-k="closed">'+cl.map(function(x){ return '<li data-room="'+esc(x.areaId)+'" data-state="'+(x.dogs?'bad':(x.shut?'shut':'open'))+'">'+(x.dogs?'<span class="pill no">in use</span> ':'')+'<b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'<br><span class="mut">Rule: closed while '+esc(x.whenLabel)+' is in use, from '+esc(dmy(x.from))+(x.src&&hideSource(x.src)?' ('+esc(hideSource(x.src))+')':'')+'</span></li>'; }).join('')+'</ul>':'')
   +'<p><a href="#/areas">Open Areas</a></p>');
- h+=BLDJobsView.complianceHtml(compJobsV(),cntPill);
- h+=compTempsHtml()+compPhotosHtml()+compMedsHtml()+compChecksRegHtml();
- if(typeof CDItems!=='undefined') h+=CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO());   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
- h+=compRulesHtml(today);
- h+=compFold('compAdd','add','Add a rule or a change',''
+ need+=BLDJobsView.complianceHtml(compJobsV(),cntPill)+rooms+jobCalHtml();
+ rec+=compTempsHtml()+compPhotosHtml();
+ var regs=compMedsHtml()+compChecksRegHtml();
+ if(typeof CDItems!=='undefined') rec+=CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO());   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
+ var rules=compRulesHtml(today)+compFold('compAdd','add','Add a rule or a change',''
   +'<p class="mut help">A change starts after the last version\u2019s date. Only the owner can save.</p>'
   +'<div class="frow"><select id="brKey"><option value="">choose a rule…</option>'+BREED_RULES.concat(SETTING_RULES).map(function(b){ return '<option value="'+b[0]+'">'+esc(spT(b[1]+' ('+b[2]+')'))+'</option>'; }).join('')+'</select> '
   +'<input id="brVal" type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="number" aria-label="number" style="width:7em"> '
   +'<input id="brFrom" type="date" value="'+today+'" aria-label="in force from"> '
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
- h+=compRehearsalHtml()+compAccessHtml()+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
- return h;
+ return h+compGroups([['Needs you',need],['Records',rec],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
-/* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
-   "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
-   with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
-   BLD-credential exists. The SOP colour comes from sop-index.json by the SOP name a row carries; none = grey. */
+/* grouped, with counts; Show jumps (17 Dec 2026) */
+function compGroups(G){var n=function(x){var t=0;x.replace(/"cnt[^"]*">(\d+)</g,function(m,d){t+=+d});return t};return'<div class="frow"><label for="cgSel">Show</label> <select id="cgSel" onchange="document.getElementById(\'cg\'+this.value).scrollIntoView()">'+G.map(function(g,i){return'<option value="'+i+'">'+g[0]}).join('')+'</select></div>'+G.map(function(g,i){return'<h3 class="cg" id="cg'+i+'">'+g[0]+' <span class="cnt">'+n(g[1])+'</span></h3>'+g[1]+'<button type="button" class="btn quiet" onclick="cgSel.scrollIntoView()">Back to menu</button>'}).join('')}
+/* URGENT WARNINGS (mock-up 7 Nov, H-06): SOP colour in a red ring, an icon and the word "Urgent" (colour never the only signal);
+   never stops anyone working. Sources: a closed room in use, a room over its limit, a temperature out today; overdue crucial
+   requirements once BLD-credential exists. SOP colour from sop-index.json by the row's SOP name; none = grey. */
 function sopSlot(name){ var r=(SOP.rows||[]).filter(function(x){ return x.short_name===name; })[0]; var i=r?SOP_COLOURS.indexOf(r.colour):-1; return i<0?0:i+1; }
 function compUrgent(iso){ var out=[];
  closedAudit(iso).forEach(function(x){ if(x.dogs) out.push({k:'closed',icon:'i-building-cottage',title:x.label+' is closed but in use',sub:x.message,area:x.areaId,sop:''}); });
@@ -8842,10 +8836,9 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
      +(x.sop?'<br><span class="mut">'+esc(x.sop)+'</span>':'')+(x.src&&hideSource(x.src)?'<br><span class="mut">'+esc(hideSource(x.src))+'</span>':'')+'</li>'; }).join('')+'</ul>'; }).join('')
    +compCredAddHtml();
  return compFold('compState','state','Requirements'+cntPill(n.late,n.late?'need':''),body); }
-/* ADD FORMS (29 Nov 2026): an inspection, a finding, a requirement (licence, certificate, service) and a renewal are
-   added here as new rows (the save script's inspection, finding, credential and credential_version specs, owner only, each
-   off until its switch is on). After a save the shared proof offer (Take photo / Choose photo or PDF / Skip) keeps the
-   report or certificate with the new row. Nothing is changed or removed here: a new row only. */
+/* ADD FORMS (29 Nov 2026): an inspection, finding, requirement or renewal adds a new row (the script's inspection, finding,
+   credential, credential_version specs; owner only; each off until its switch is on). After a save the shared proof offer (Take
+   photo / Choose / Skip) keeps the report or certificate with it. New rows only: nothing changed or removed. */
 var COMP_ADD={
  inspection:{file:'BLD-inspection.csv',word:'inspections',proof:{title:'Add report',hint:'A photo or PDF of the inspection report, or skip.',name:'inspection-report.jpg'},
   check:function(f){ if(!f.inspection_date) return 'Choose the inspection date.'; if(f.kind==='external'&&!f.authority) return 'Say who inspected, e.g. the council.'; if(f.kind!=='internal') delete f.visibility; return ''; }},
@@ -9194,9 +9187,8 @@ function bbSaveFtb(f){
   (T['BLD-fit_to_breed.csv']=T['BLD-fit_to_breed.csv']||[]).push(Object.assign({id:r.id},f)); }); }
 /* BB certificates (29 Nov 2026): the files linked to one record (role certificate or evidence, link still open),
    newest first, each with a Drive View address; and the add offer (shared helper staff/lib/evidence-photo.js, photo or PDF). */
-/* The certificates kept with a record (links role certificate or evidence). o {subject, date}: when the record itself has none,
-   the latest certificate kept with the same dog's Fit to Breed record (a cty-fit_to_breed check or a fit_to_breed row) dated
-   on or before that date, marked other (4 Dec 2026: the vet certificates sit on the check records, the grades on new rows). */
+/* Certificates kept with a record (links role certificate or evidence). o {subject, date}: with none on the record, the dog's
+   latest Fit to Breed certificate (cty-fit_to_breed check or fit_to_breed row) on or before that date, marked other (4 Dec 2026). */
 function bbCertFiles(table,id,o){ var day=todayISO(), files={};
  (T['BLD-files.csv']||[]).forEach(function(f){ files[f.id]=f; });
  function kept(tb,rid,when){ return (T['BLD-links.csv']||[]).filter(function(l){ return l.from_table===tb&&l.from_id===rid&&(l.role==='certificate'||l.role==='evidence')&&l.to_table==='files'&&!(l.to_date&&String(l.to_date).slice(0,10)<=day); })
