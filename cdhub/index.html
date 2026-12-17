@@ -5802,7 +5802,7 @@ var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
  card.scrollIntoView({block:'start'});
- var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
+ var el=f.what==='add'?card.querySelector('.radd'):(f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')))||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
@@ -7076,9 +7076,11 @@ function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
   +(window.BLDOutboxPhotos?BLDOutboxPhotos.rows(q):(BLDLazy.load(['outbox-photos.js']).then(hubBoxDraw,function(){}),'')); }   /* 17 Dec: one row each, with a way to it and out of it */
 /* A photo read before its reading was typed joins the saved reading of its own day, room, slot and thermometer: the Round's
    copy, else the records' row itself, so a two-thermometer room never puts one thermometer's photo on the other's reading. */
-function pqSaved(j){ var r=(T['BLD-area_reading.csv']||[]).filter(function(r){ var at=String(r.period_start||r.taken_at||'');
-  return r.id&&r.area_id===j.area&&at.slice(0,10)===j.date&&((parseInt(at.slice(11,13),10)||0)<12?'am':'pm')===j.slot&&(r.thermometer_id||'')===(j.th||''); }).pop();
- return r?{id:r.id,at:r.taken_at||''}:roundSlotSaved(j.area,j.slot,j.th,j.date); }
+function pqRows(){ var rows=T['BLD-area_reading.csv']||[]; return window.BLDAreaTempLine&&BLDAreaTempLine.inForce?BLDAreaTempLine.inForce(rows):rows; }   /* a corrected reading is replaced */
+function pqSlotOf(r){ var at=String(r.period_start||r.taken_at||''); return {day:at.slice(0,10),slot:(parseInt(at.slice(11,13),10)||0)<12?'am':'pm'}; }
+function pqSaved(j){ var r=pqRows().filter(function(r){ var s=pqSlotOf(r);
+  return r.id&&r.area_id===j.area&&s.day===j.date&&s.slot===j.slot&&(r.thermometer_id||'')===(j.th||''); }).pop();
+ return r?{id:r.id,at:r.taken_at||''}:!j.th||roundThermos(j.area,j.date).length>1?roundSlotSaved(j.area,j.slot,j.th,j.date):null; }   /* the Round's copy only where it keeps thermometers apart */
 /* HIDE MEANS SMALL (the owner 4 Dec 2026, 06:06: "Hide is not really doing much": with older entries or refusals waiting the
    whole bar stayed up). Hidden, the line is ONE small chip at the foot that still says what is held and why, e.g.
    "42 held · 30 switched off · 11 daily checks". Hiding never removes anything; Remove stays its own button. */
@@ -7463,7 +7465,7 @@ function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(func
  tx.oncomplete=function(){ db.close(); res(q&&'result' in q?q.result:undefined); }; tx.onerror=tx.onabort=function(){ db.close(); rej(tx.error); }; }); }); }
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
-function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return (j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
+function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return !j.aside&&(j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
 function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold&&!j.aside; }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
@@ -7490,18 +7492,19 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
+   if(j.aside) continue;   /* removed while sending (17 Dec): no link, kept aside; Undo sends it on */
    /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
       already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
       (a job for several dogs: one row each); the first link keeps its old request id. */
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
-   for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue;
+   for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue; if(j.aside){ failed=true; break; }
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
     var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')});
     if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
     if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); failed=true; break; }
     if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
-   if(failed||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join: the photo stays kept */
+   if(failed||j.aside||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join, or removed meanwhile: the photo stays kept */
    PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }

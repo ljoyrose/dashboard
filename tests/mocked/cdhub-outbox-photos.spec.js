@@ -71,7 +71,7 @@ test('each waiting photo is named by room, morning or evening and day; Open goes
 test('a photo queued on one day with its reading saved the next day is offered to keep with that reading; one select sends it there; a reading that already has a photo is not offered @regression', async ({ page, guard }) => {
   const sent = await open(page, guard, {});
   const room = await page.evaluate(() => (CD.allAreas || [])[0]);
-  await page.evaluate((id) => { ROUND[roundKey('2026-11-12', id)] = { areaId: id, date: '2026-11-12', t_am: { min: '19.0', max: '22.0', at: '2026-11-12T08:00:00Z', id: 'ar-next' } }; }, room.id);
+  await page.evaluate((id) => { T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([{ id: 'ar-next', area_id: id, period_start: '2026-11-12T00:00:00+00:00', taken_at: '2026-11-12T08:00:00Z', min_c: '19.0', max_c: '22.0' }]); }, room.id);
   await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: '', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
   const one = page.locator('#hub-outbox [data-outbox-photo]');
   const join = one.locator('[data-outbox-photo-join]');
@@ -94,16 +94,17 @@ test('a room with two thermometers: each photo goes with its own thermometer\'s 
   await page.evaluate((id) => {
     window.roundThermos = () => [{ id: 'th-a' }, { id: 'th-b' }];   // two thermometers needed in this room
     T['BLD-thermometer.csv'] = [{ id: 'th-a', name: 'Left', area_id: id }, { id: 'th-b', name: 'Right', area_id: id }];
-    const a = { min: '19.0', max: '22.0', at: '2026-11-11T08:00:00Z', id: 'ar-a' }, b = { min: '18.0', max: '21.0', at: '2026-11-11T08:05:00Z', id: 'ar-b' };
-    ROUND[roundKey('2026-11-11', id)] = { areaId: id, date: '2026-11-11', t_am: b, 't_am@th-a': a, 't_am@th-b': b };
+    const ps = '2026-11-11T00:00:00+00:00';
+    T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([
+      { id: 'ar-a', area_id: id, thermometer_id: 'th-a', period_start: ps, taken_at: '2026-11-11T08:00:00Z', min_c: '19.0', max_c: '22.0' },
+      { id: 'ar-b', area_id: id, thermometer_id: 'th-b', period_start: ps, taken_at: '2026-11-11T08:05:00Z', min_c: '18.0', max_c: '21.0' }]);
   }, room.id);
   await page.evaluate(([r, f]) => Promise.all([pqAdd({ area: r.id, slot: 'am', th: 'th-a', date: '2026-11-11', fromId: '', file: f }), pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-11', fromId: '', file: f })]), [room, FILE]);
   await expect(page.locator('#hub-outbox [data-outbox-photos]')).toHaveCount(0);
   const links = sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort();
   expect(links).toEqual(['ar-a', 'ar-b']);   // each with its own thermometer's reading, never both on one
   // the second thermometer's reading saved with no thermometer: its photo waits, named by thermometer, with a one-select join
-  await page.evaluate((id) => { const c = { min: '18.5', max: '21.5', at: '2026-11-12T08:05:00Z', id: 'ar-c' };
-    ROUND[roundKey('2026-11-12', id)] = { areaId: id, date: '2026-11-12', t_am: c }; }, room.id);
+  await page.evaluate((id) => { T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([{ id: 'ar-c', area_id: id, period_start: '2026-11-12T00:00:00+00:00', taken_at: '2026-11-12T08:05:00Z', min_c: '18.5', max_c: '21.5' }]); }, room.id);   // saved with no thermometer
   await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-12', fromId: '', file: f }), [room, FILE]);
   const one = page.locator('#hub-outbox [data-outbox-photo]');
   await expect(one.locator('span')).toContainText(room.code + ' Right \u00b7 morning');
@@ -128,4 +129,57 @@ test('the second thermometer\'s reading typed first, then its photo queued: it s
   await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
   await expect(page.locator('#hub-outbox [data-outbox-photos]')).toHaveCount(0);   // sent with no select
   expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['ar-right']);
+});
+
+const rd = (id, area, day, th, extra) => Object.assign({ id, area_id: area, period_start: day + 'T00:00:00+00:00', taken_at: day + 'T08:00:00Z', min_c: '19.0', max_c: '22.0' }, th ? { thermometer_id: th } : {}, extra || {});
+
+test('the nearby offer is never another thermometer\'s reading, nor one another waiting photo has taken @regression', async ({ page, guard }) => {
+  await open(page, guard, {});
+  const room = await page.evaluate(() => (CD.allAreas || [])[0]);
+  await page.evaluate(([id, rows]) => { T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat(rows); }, [room.id, [rd('ar-left', room.id, '2026-11-12', 'th-a'), rd('ar-free', room.id, '2026-11-13', '')]]);
+  await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-12', fromId: '', file: f }), [room, FILE]);
+  const one = page.locator('#hub-outbox [data-outbox-photo]');
+  await expect(one).toHaveCount(1);
+  await expect(one.locator('[data-outbox-photo-join]')).toHaveText('Keep with the ' + await page.evaluate(() => dmyShort('2026-11-13')) + ' reading');   // not the other thermometer's 12 Nov reading
+  // another photo already waits to go with that reading: it is not offered twice
+  await page.evaluate(([r, f]) => { const j = PQ[0]; j.fromId = 'ar-free'; j.date = '2026-11-13'; j.err = 'pretend: waiting'; return pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-12', fromId: '', file: f, hold: false }); }, [room, FILE]);
+  await expect(page.locator('#hub-outbox [data-outbox-photo] [data-outbox-photo-join]')).toHaveCount(0);
+});
+
+test('a corrected reading: the photo goes with the correction, never the replaced row @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, {});
+  const room = await page.evaluate(() => (CD.allAreas || [])[0]);
+  await page.evaluate(([id, rows]) => { T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat(rows); }, [room.id, [{ id: 'ar-fixed', area_id: room.id, corrects_id: 'ar-old', taken_at: '2026-11-11T09:00:00Z', min_c: '18.0', max_c: '22.0' }, rd('ar-old', room.id, '2026-11-11', '')]]);   // the correction read first
+  await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: '', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
+  await expect(page.locator('#hub-outbox [data-outbox-photos]')).toHaveCount(0);
+  expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['ar-fixed']);
+});
+
+test('Remove while a photo is sending: no link goes, it stays kept aside and its Round slot is free; Undo sends it on @regression', async ({ page, guard }) => {
+  const state = {};
+  const sent = await open(page, guard, state);
+  const room = await page.evaluate(() => (CD.allAreas || [])[0]);
+  let release; const gate = new Promise((r) => { release = r; });
+  await page.route(/script\.google\.com/, async (route) => { const b = JSON.parse(route.request().postData() || '{}'); if (b.action === 'file_add') await gate; return route.fallback(); });
+  await page.evaluate(([r, f]) => { pqAdd({ area: r.id, slot: 'pm', th: '', date: '2026-11-11', fromId: 'ar-1', file: f }); }, [room, FILE]);
+  const one = page.locator('#hub-outbox [data-outbox-photo]');
+  await one.getByRole('button', { name: 'Remove' }).click();
+  expect(await page.evaluate((id) => !!pqFor(id, 'pm', '', '2026-11-11'), room.id)).toBe(false);   // the slot no longer shows a photo waiting
+  release();
+  await expect.poll(() => sent.filter((b) => b.action === 'file_add').length).toBe(1);
+  await page.waitForTimeout(300);
+  expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(0);
+  expect(await page.evaluate(() => PQ.length)).toBe(1);   // kept, never dropped
+  await page.locator('#hub-outbox [data-outbox-undo]').click();
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+});
+
+test('Open lands on the photo\'s own slot: an evening photo focuses the evening box @regression', async ({ page, guard }) => {
+  await open(page, guard, {});
+  const [area, day] = await page.evaluate(() => [(document.querySelector('#main .card[data-area] .tmin') || {}).getAttribute ? document.querySelector('#main .card[data-area] .tmin').getAttribute('data-area') : '', CD._roundDate || todayISO()]);
+  expect(area).not.toBe('');
+  await page.evaluate(([a, d, f]) => pqAdd({ area: a, slot: 'pm', th: '', date: d, fromId: '', file: f }), [area, day, FILE]);
+  await page.evaluate(() => go('areas'));
+  await page.locator('#hub-outbox [data-outbox-photo]').getByRole('button', { name: 'Open' }).click();
+  await expect.poll(() => page.evaluate(() => { const e = document.activeElement; return e && e.classList.contains('tmin') ? e.getAttribute('data-slot') : ''; })).toBe('pm');
 });
