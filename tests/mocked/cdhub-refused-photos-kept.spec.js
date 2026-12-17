@@ -64,3 +64,17 @@ test('a photo kept aside is still named while another photo waits to send @regre
   await expect(page.locator('#hub-outbox [data-outbox-photos-aside]')).toContainText('1 photo(s) not sent');
   await expect(page.locator('#hub-outbox [data-outbox-photos]')).toContainText('1 photo waiting');
 });
+
+test('a photo that already has a saved row is not named as kept aside, even if one of its saves was refused @regression', async ({ page, guard }) => {
+  await open(page, guard, false);
+  await page.evaluate(() => { PQ[0].ids = ['clg-1']; hubBoxDraw(); });
+  await expect(page.locator('#hub-outbox [data-outbox-refused]')).toBeVisible();
+  await expect(page.locator('#hub-outbox [data-outbox-refused]')).not.toContainText('kept aside');
+});
+
+test('Send again for one of two refused saves still lets the photo go with that save @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.evaluate(() => { PQ[0].lost.push('rid-other-refused'); pqPut(PQ[0]); });
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['check_log', 'file_add', 'link_add']);
+});

@@ -45,7 +45,7 @@
       if (b) aside([x.id]).forEach(function (j) {   // marked aside (lost) or not yet (still holding the refused id)
         j.lost = (j.lost || []).filter(function (r) { return r !== x.id; });
         j.rids = (j.rids || []).filter(function (r) { return r !== x.id && r !== b.request_id; }).concat([b.request_id]);
-        if (!j.lost.length) { j.refused = 0; j.err = ''; }
+        j.refused = 0; j.err = '';   // it waits for the save sent again; another refused id stays in lost
         if (out.indexOf(j) < 0) out.push(j);
       });
     });

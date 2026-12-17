@@ -7138,7 +7138,8 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
   BLDLazy.load(['outbox-again.js']).then(function(){ var rfa=hubList(HUB_REFUSED), r=BLDOutboxAgain.pick(rfa,aid);
-   return Promise.all(BLDOutboxAgain.photos(rfa,r,pqAside).map(pqPut)).then(function(){ r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); pqRun(); }); },function(){ t.textContent='Could not load: select again'; }); }
+   r.send.forEach(hubKeep);   /* the save is back in the box first, so the photo never points at a missing id */
+   return Promise.all(BLDOutboxAgain.photos(rfa,r,pqAside).map(pqPut)).then(function(){ hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); pqRun(); }); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
@@ -7448,7 +7449,7 @@ function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catc
 function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return (j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
 function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold&&!j.refused; }):[]; }
 /* the owner 17 Dec 2026: a refused save's photos are kept aside, never deleted */
-function pqAside(ids){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return ids?(j.lost||[]).concat(j.rids||[]).some(function(r){ return ids.indexOf(r)>=0; }):j.refused; }):[]; }
+function pqAside(ids){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return ids?(j.refused?j.lost||[]:j.ids&&j.ids.length?[]:j.rids||[]).some(function(r){ return ids.indexOf(r)>=0; }):j.refused; }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
