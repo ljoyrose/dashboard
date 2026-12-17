@@ -427,3 +427,14 @@ test('Home late jobs: repeating jobs only, late targets only, most late first (2
   const fresh = Object.assign({}, v, { logs: [], types: [types[1], types[3]] });
   assert.deepEqual(V.lateJobs(fresh), []);
 });
+
+test('atLeast: the live save script is that version or later; unknown is false (Not needed is never offered to an older script) @regression', () => {
+  const at = V.atLeast;
+  assert.equal(at('1.5.89', '1.5.89'), true);
+  assert.equal(at('1.5.90', '1.5.89'), true);
+  assert.equal(at('1.6.0', '1.5.89'), true);
+  assert.equal(at('1.5.88', '1.5.89'), false);
+  assert.equal(at('1.5.9', '1.5.89'), false);
+  assert.equal(at('', '1.5.89'), false);
+  assert.equal(at(undefined, '1.5.89'), false);
+});

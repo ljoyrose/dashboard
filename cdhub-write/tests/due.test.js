@@ -200,6 +200,30 @@ test('part done is never counted as done', () => {
   assert.equal(D.forTarget(types, logs, {}, '2026-03-02')[0].status, 'never');
 });
 
+// Owner 17 Dec 2026: a missed or due job can be marked Not needed (check_log outcome not_needed). It never counts as
+// late or missing, and it is kept out of "last done". Undo is a needed row with note_for_id: due again.
+test('not needed: the job is not late and last done stays empty; the needed undo makes it due again @regression', () => {
+  const types = [T('bowls', 'none', '1')];
+  const nn = { id: 'n1', check_type_id: 'cty-bowls-1', outcome: 'not_needed', taken_at: '2026-03-02T09:00:00Z' };
+  let r = D.forTarget(types, [nn], {}, '2026-03-02')[0];
+  assert.notEqual(r.status, 'late');
+  assert.notEqual(r.status, 'never');
+  assert.equal(r.last_done, '');
+  // Undo: a needed row with note_for_id = the marker (not corrects_id: staff corrections go to approval)
+  const undo = { id: 'n2', note_for_id: 'n1', check_type_id: 'cty-bowls-1', outcome: 'needed', taken_at: '2026-03-02T09:05:00Z' };
+  r = D.forTarget(types, [nn, undo], {}, '2026-03-02')[0];
+  assert.equal(r.status, 'never');
+  assert.equal(r.last_done, '');
+  // undone after a real done: the day is not covered, so the job is late again
+  r = D.forTarget(types, [{ id: 'd0', check_type_id: 'cty-bowls-1', outcome: 'ok', taken_at: '2026-03-01T09:00:00Z' }, nn, undo], {}, '2026-03-03')[0];
+  assert.equal(r.status, 'late');
+  assert.equal(r.last_done, '2026-03-01');
+  // an earlier real done stays the last done under a later Not needed
+  r = D.forTarget(types, [{ id: 'd1', check_type_id: 'cty-bowls-1', outcome: 'ok', taken_at: '2026-03-01T09:00:00Z' }, nn], {}, '2026-03-02')[0];
+  assert.equal(r.last_done, '2026-03-01');
+  assert.notEqual(r.status, 'late');
+});
+
 test('a later copy with another type key is the same check: saves stay on the original and its rows count', () => {
   const types = [
     T('water_bowls', 'none', '1', { id: 'cty-water_bowls-1', label: 'Water bowls washed' }),
@@ -674,4 +698,16 @@ test('a plan activity does not count as the daily socialisation tick', () => {
 test('the two copies of due.js stay the same', () => {
   const fs = require('fs'), path = require('path');
   assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));
+});
+
+test('not needed never takes the place of a real session row, and an undone one leaves the real cover standing @regression', () => {
+  const types = [T('ears', 'dog', '1')];
+  const s1 = { id: 's1', check_type_id: 'cty-ears-1', outcome: 'ok', covered_ids: 'D1', taken_at: '2026-03-02T09:00:00Z' };
+  const nn = { id: 'n1', check_type_id: 'cty-ears-1', outcome: 'not_needed', covered_ids: 'D1', taken_at: '2026-03-02T10:00:00Z' };
+  const undo = { id: 'u1', note_for_id: 'n1', check_type_id: 'cty-ears-1', outcome: 'needed', taken_at: '2026-03-02T10:05:00Z' };
+  for (const logs of [[s1, nn], [s1, nn, undo]]) {
+    const r = D.forTarget(types, logs, { subject_id: 'D1' }, '2026-03-02')[0];
+    assert.equal(r.last_done, '2026-03-02');
+    assert.notEqual(r.status, 'never');
+  }
 });

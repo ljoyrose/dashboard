@@ -24,7 +24,13 @@
   var STARTER = ['health_check_all', 'food_bowls', 'water_bowls', 'whole_site_clean', 'bedding', 'toys'];
   var ALWAYS = ['bedding', 'toys'];
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var SKIP = { not_done: 1, note: 1, part_done: 1 };
+  /* rows out of force: corrected ones, and a Not needed taken back by a standing needed row (note_for_id) */
+  function gone(logs, out) {
+    logs.forEach(function (l) { if (l.corrects_id) out[l.corrects_id] = 1; });
+    logs.forEach(function (l) { if (l.outcome === 'needed' && l.note_for_id && !out[l.id]) out[l.note_for_id] = 1; });
+    return out;
+  }
+  var SKIP = { not_done: 1, note: 1, part_done: 1, needed: 1 };   // needed: the undo of a Not needed, never a done
 
   function inForce(r, day) { return r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day); }
 
@@ -92,7 +98,7 @@
     var ids = {}, replaced = {}, out = {}, logs = withDoses(v);
     var group = familyFor(v, key);
     (group.length ? group : (v.types || []).filter(function (r) { return r.type_key === key; })).forEach(function (r) { ids[r.id] = 1; });
-    logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
+    gone(logs, replaced);
     logs.forEach(function (l) {
       if (!ids[l.check_type_id] || replaced[l.id] || SKIP[l.outcome] || String(l.how_recorded || '') === 'owner_note') return;
       var d = Due.londonDate(l.happened_at || l.taken_at); if (!d) return;
@@ -507,10 +513,10 @@
       if (!since[k] || String(t.effective_from || '') >= since[k]) { since[k] = String(t.effective_from || ''); label[k] = t.label || t.type_key || 'Check'; every[k] = Due.everyDays(t.every_days); group[k] = String(t.group || '').trim();
         tgt[k] = String(t.target || ''); incl[k] = String(t.includes || '').split('|').map(function (x) { return Due.canonKey(x.trim()); }).filter(Boolean); }
     });
-    logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
+    gone(logs, replaced);
     logs.forEach(function (l) {
       var k = keyOf[l.check_type_id];
-      if (!k || replaced[l.id] || l.outcome === 'note' || String(l.how_recorded || '') === 'owner_note') return;
+      if (!k || replaced[l.id] || /^(note|needed|not_needed)$/.test(l.outcome) || String(l.how_recorded || '') === 'owner_note') return;
       var d = Due.londonDate(l.happened_at || l.taken_at); if (!d) return;
       (any[k] = any[k] || {})[d] = 1;
       /* 3 Dec 2026 (the owner: one site tap covers the jobs it includes): the keys this row also covers that day */

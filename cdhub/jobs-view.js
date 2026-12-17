@@ -50,7 +50,7 @@
     v.types.forEach(function (t) { if (!keyOf[t.id]) keyOf[t.id] = t.type_key; });
     v.logs.forEach(function (l) {
       var k = keyOf[l.check_type_id], d = Due.londonDate(l.happened_at || l.taken_at);
-      if (!k || !d || d > v.today || l.outcome === 'note' || l.outcome === 'not_done' || l.outcome === 'part_done') return;
+      if (!k || !d || d > v.today || /^(note|not_done|part_done|needed|not_needed)$/.test(l.outcome)) return;   // Not needed is never the last done
       if (String(l.item || '').indexOf('[activity] ') === 0) return;   // a plan activity is not the job's own tick (as in due.js)
       if (!lastOf[k] || d > lastOf[k]) lastOf[k] = d;
     });
@@ -674,5 +674,12 @@
       }).join('') : '<span class="mut">No records</span>') + '</div></details>';
   }
 
-  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
+  /* Owner 17 Dec 2026: never show a button the save script could refuse. atLeast(SW.ver, '1.5.89'): the live script's
+     version (SW.ver, from the hub's ?status=1 switches answer) is that or later; unknown ('' or not asked) is false. */
+  function atLeast(ver, min) {
+    var f = function (x) { return String(x).replace(/\d+/g, function (n) { return ('00' + n).slice(-3); }); };
+    return !!ver && f(ver) >= f(min);
+  }
+
+  return { atLeast: atLeast, _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));

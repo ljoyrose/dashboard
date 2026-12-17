@@ -1,0 +1,1 @@
+| 17 Dec 2026 | No shared check said whether the live save script can take a new kind of save, so a Not needed button could show where an older script refuses it | "save script version: kept from the switches answer; Not needed is offered only from 1.5.89" (tests/mocked/cdhub-script-at-least.spec.js) |
