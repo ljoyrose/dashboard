@@ -130,7 +130,7 @@ function sinkLinkAdd_(req) {
   return linksEntry_(req, function (f, who, now, c) {
     var today = c.today, tenant = c.tenant, ft = c.ft, fid = c.fid, tt = c.tt, tid = c.tid, key = c.key, from = c.from;
     var sort = c.sort, kind = c.kind, note = c.note, source = c.source;
-    if (c.recheck && !(linkRecordExists_(ft, fid) && linkRecordExists_(tt, tid))) throw err_('NOT_FOUND', 'That record was not found, so nothing was saved.');
+    if ((c.reFrom && !linkRecordExists_(ft, fid)) || (c.reTo && !linkRecordExists_(tt, tid))) throw err_('NOT_FOUND', 'That record was not found, so nothing was saved.');
     var read = linksRead_(), mine = function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; };
     var open = read.records.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) {
       return mine(x.r) && x.r.from_table === ft && x.r.from_id === fid && x.r.role === key && linkOpen_(x.r, from);
@@ -165,6 +165,12 @@ function sinkLinkAdd_(req) {
     return { status: 'saved', id: id, role: key, ended: ended };
   }, linkAddCheck_);
 }
+/** True when a row of this table can be deleted after it was found: deleted on correction, or any table while record edits are on. */
+function linkMayVanish_(table) {
+  if (typeof editOn_ === 'function' && editOn_()) return true;
+  var t = String(table || ''), spec = TABLES[t === 'subjects' ? 'subject' : t === 'file' ? 'files' : t];
+  return !!(spec && spec.deleteOnCorrect);
+}
 /** link_add's checks before the lock (1.5.92): the fields, the kind in force and who may, and that both records exist. */
 function linkAddCheck_(f, who, now) {
   var errors = {}, today = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
@@ -187,10 +193,11 @@ function linkAddCheck_(f, who, now) {
   var fts = linkPipes_(kind.from_tables), tts = linkPipes_(kind.to_tables);
   if (fts.length && !linkTableAllowed_(fts, ft)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { from_table: 'This kind of link cannot start from ' + ft + '.' } });
   if (tts.length && !linkTableAllowed_(tts, tt)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_table: 'This kind of link cannot go to ' + tt + '.' } });
-  // Found now = still there inside the lock (never deleted). Not found now: asked again inside the lock, as before 1.5.92,
-  // so a record whose own save holds the lock this moment is found once that save has written it.
-  var found = linkRecordExists_(ft, fid) && linkRecordExists_(tt, tid);
-  return { recheck: !found, today: today, tenant: tenant, ft: ft, fid: fid, tt: tt, tid: tid, key: key, from: from, sort: sort, kind: kind, note: note, source: source };
+  // Asked again inside the lock, as before 1.5.92: a record NOT found now (its own save may hold the lock this moment), and
+  // any record of a table whose rows can be deleted (overseer 17 Dec: a correction deletes the reading it corrects,
+  // deleteOnCorrect; record_delete when RECORD_EDIT_ON), so no link is written to a row deleted while it waited.
+  var reFrom = !linkRecordExists_(ft, fid) || linkMayVanish_(ft), reTo = !linkRecordExists_(tt, tid) || linkMayVanish_(tt);
+  return { reFrom: reFrom, reTo: reTo, today: today, tenant: tenant, ft: ft, fid: fid, tt: tt, tid: tid, key: key, from: from, sort: sort, kind: kind, note: note, source: source };
 }
 
 function linkEndOne_(read, rec, idx, to, reason, stamp) {

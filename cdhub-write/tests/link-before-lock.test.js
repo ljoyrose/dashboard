@@ -56,11 +56,13 @@ function watch(e) {
   return seen;
 }
 
-test('@regression a link takes its kinds and both record checks before the lock; inside it only the links list is read', () => {
+test('@regression a link takes its kinds and both record checks before the lock; inside it only the links list and the last rows of a deletable table', () => {
   const e = env(); const seen = watch(e);
   const r = link(e, 'rdg-0590');
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual(seen.inLock.filter((x) => !/BLD-links\.csv$/.test(x)), [], 'inside the lock: ' + JSON.stringify(seen.inLock));
+  // the temperatures delete a corrected reading (deleteOnCorrect), so that one record is looked for again: last rows only
+  assert.deepEqual(seen.inLock.filter((x) => !/BLD-links\.csv$/.test(x)), ['store_readTail_:' + T], 'inside the lock: ' + JSON.stringify(seen.inLock));
+  assert.ok(!seen.inLock.some((x) => x.includes('BLD-files.csv') || x.includes('breeding_rule')), 'no files list or settings inside the lock');
   assert.ok(seen.before.some((x) => x.endsWith(T)), 'the reading was looked for before the lock');
   assert.ok(seen.before.some((x) => x === 'store_readSmall_:BLD-breeding_rule.csv'), 'kinds from the kept copy');
 });
@@ -103,4 +105,26 @@ test('a wrong field is refused without waiting for the lock', () => {
     fields: { from_table: 'area_reading', from_id: 'rdg-0590', role: 'nothing_like_it', to_table: 'files', to_id: 'fil-1' } };
   const r = JSON.parse(e.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
   assert.equal(r.code, 'INVALID', JSON.stringify(r));
+});
+
+test('a reading deleted by a correction while the link waited for the lock is refused NOT_FOUND, no link written', () => {
+  const e = env();
+  const f = e.file(T)[0];
+  const lock = e.ctx.withLock_;
+  e.ctx.withLock_ = (fn) => lock(() => {   // an owner correction held the lock and deleted the reading (deleteOnCorrect)
+    const at = f.sheet.findIndex((row, i) => i > 0 && row[f.sheet[0].indexOf('id')] === 'rdg-0590');
+    f.sheet.splice(at, 1);
+    try { e.ctx.store_forget_(T); } catch (x) { /* nothing kept */ }
+    return fn();
+  });
+  const r = link(e, 'rdg-0590');
+  assert.equal(r.code, 'NOT_FOUND', JSON.stringify(r));
+  const lf = e.file('BLD-links.csv')[0];
+  assert.equal(lf.sheet ? lf.sheet.length - 1 : e.ctx.csvParse_(lf.content).length - 1, 0, 'no orphan link');
+});
+
+test('with record edits on, every table\'s record is asked again inside the lock', () => {
+  const e = env(); e.props.RECORD_EDIT_ON = 'true'; const seen = watch(e);
+  assert.equal(link(e, 'rdg-0590').ok, true);
+  assert.ok(seen.inLock.some((x) => x.includes('BLD-files.csv')), JSON.stringify(seen.inLock));
 });
