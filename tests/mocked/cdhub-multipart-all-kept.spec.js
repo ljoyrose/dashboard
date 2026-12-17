@@ -1,7 +1,7 @@
 // THE REST KEPT TOO (17 Dec 2026, overseer save audit H6; the owner: nothing lost silently). A save of several parts (a
-// job for several dogs, a litter moved into a room) stopped at the first part kept for no signal: the other parts never
+// job for several dogs, a SOP Checked) stopped at the first part kept for no signal: the other parts never
 // reached the outbox and were gone after a reload. Now the parts after it are kept as well, and the line says how many.
-// A refused part still stops the rest; a demo or switched-off save keeps nothing. Invented rows; pretend save script.
+// A refused part still stops the rest; a demo or switched-off save keeps nothing. A litter move is never queued. Invented rows; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 

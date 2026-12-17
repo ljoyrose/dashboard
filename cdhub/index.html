@@ -7621,7 +7621,7 @@ async function roundAddLitter(areaId,litterId,msgEl){
  for(var i=0;i<ids.length;i++){ tSay(msgEl,'saving '+(i+1)+' of '+ids.length+'\u2026');
   var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId});
   if(r.ok&&r.result&&r.result.status==='saved'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; }
-  else { bad=sinkMsg(r); if(r.kept&&ids.length-i>1) bad+=' ('+(1+sinkKeepRest(ids.slice(i+1).map(function(id){ return {table:'occupancy',action:'add',fields:{subject_id:id,area_id:areaId}}; })))+' kept here, each sent when it can)'; break; } }
+  else { bad=sinkMsg(r); if(r.kept&&ids.length-i>1) bad+='; '+(ids.length-i-1)+' not moved: move them again once this has sent'; break; } }   /* H6: a move is never queued behind another (it could undo a later move) */
  var date=(CD._roundDate||todayISO()), k=roundKey(date,areaId), cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
  cur.subjects=CD.dogs.filter(function(x){ return x.area_id===areaId; }).map(function(x){ return x.id; });
  CD._roundMsg={area:areaId,text:ok+' moved'+(bad?'; stopped: '+bad:' \u2713')};
