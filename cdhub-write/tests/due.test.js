@@ -687,3 +687,15 @@ test('the two copies of due.js stay the same', () => {
   const fs = require('fs'), path = require('path');
   assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));
 });
+
+test('not needed never takes the place of a real session row, and an undone one leaves the real cover standing @regression', () => {
+  const types = [T('ears', 'dog', '1')];
+  const s1 = { id: 's1', check_type_id: 'cty-ears-1', outcome: 'ok', covered_ids: 'D1', taken_at: '2026-03-02T09:00:00Z' };
+  const nn = { id: 'n1', check_type_id: 'cty-ears-1', outcome: 'not_needed', covered_ids: 'D1', taken_at: '2026-03-02T10:00:00Z' };
+  const undo = { id: 'u1', note_for_id: 'n1', check_type_id: 'cty-ears-1', outcome: 'needed', taken_at: '2026-03-02T10:05:00Z' };
+  for (const logs of [[s1, nn], [s1, nn, undo]]) {
+    const r = D.forTarget(types, logs, { subject_id: 'D1' }, '2026-03-02')[0];
+    assert.equal(r.last_done, '2026-03-02');
+    assert.notEqual(r.status, 'never');
+  }
+});

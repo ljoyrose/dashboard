@@ -647,6 +647,7 @@
     var no = {}, sessionUse = {}, sessionAt = {}, away = notHereDays(standing(logs), target.subject_id), since = realDay(target.since || '');
     standing(logs).forEach(function (log) {
       if (log.outcome == 'needed') no[log.note_for_id] = no[log.id] = 1;
+      if (/needed$/.test(log.outcome)) return;
       if (!String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
       var date = londonDate(log.happened_at || log.taken_at);
       if (!date) return;
@@ -674,6 +675,7 @@
       var date = londonDate(log.happened_at || log.taken_at);
       if (!date || date > today) return;
       var cov = coveredOf(log), exm = exceptionIds(log), slot = log.check_type_id + '|' + date + '|' + (log.area_id || ''), key = asKey(log.check_type_id);
+      if (log.outcome == 'not_needed') return sameTarget(log, target, version) && mark(key, date, '', 1);
       if ((cov.length || String(log.exceptions || '').trim()) && sessionUse[slot] === log.id) {
         if (perDogSite(version) && target.dogs) {
           var sm = dogDone[key] = dogDone[key] || {};
@@ -706,7 +708,6 @@
           c[log.subject_id] = (c[log.subject_id] || 0) + 1;
         }
       }
-      if (log.outcome == 'not_needed') return mark(key, date, '', 1);
       mark(key, date, '');
       includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });   // the row in force when the job was done
     });
@@ -803,7 +804,7 @@
         every = null;
         status = !last ? 'ok' : d && d.date >= last ? 'ok' : last === today ? 'today' : 'late';
         next = status === 'ok' ? coming : last;
-        return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d ? d.date : '', next_due: next,
+        return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d && (d.nn ? d.real : d.date) || '', next_due: next,
           days_late: status === 'late' ? daysBetween(last, today) : 0, status: status, reset_by: d ? d.by : '', times_per_day: 1, done_today: doneToday, by_age: true, never: !d };
       }
       return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d && (d.nn ? d.real : d.date) || '',
