@@ -56,3 +56,18 @@ test('@regression a reading kept on this device and then refused frees its boxes
   await r.mx.fill('19.1'); await r.mx.blur();   // typing again sends again: the slot is not stuck busy
   await expect.poll(() => r.sent.filter((b) => b.table === 'area_reading' && b.fields && b.fields.max_c === '19.1').length).toBe(1);
 });
+
+// OV13 17 Dec 2026: a room marked empty for a slot is not due, so it counts as covered in Today's "Temps t of N" (room_empty
+// = yes on area_reading; no new "not needed" marker for temperatures). Guards index.html's "an empty mark with no reading
+// counts as covered".
+test('@regression a room marked empty with no reading counts as covered in the Today Temps count', async ({ page, guard }) => {
+  await openRound(page, guard);
+  const got = await page.evaluate(() => {
+    const day = todayISO(), a = liveCabins(day)[0];
+    CD._roundDate = day; foldAreaReadings([]); const before = mainNums(true)[0].value;
+    foldAreaReadings([{ id: 'rd-empty', area_id: a.id, room_empty: 'yes', min_c: '', max_c: '', period_start: day + 'T00:00:00Z', taken_at: day + 'T08:00:00Z' }]);
+    CD._roundDate = day;
+    return { before, tile: mainNums(true)[0].value, n: liveCabins(day).length };
+  });
+  expect([got.before, got.tile]).toEqual(['0 of ' + got.n, '1 of ' + got.n]);   // the empty mark is what moves it
+});

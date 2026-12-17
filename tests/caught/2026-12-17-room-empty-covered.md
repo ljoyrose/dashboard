@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Guard (OV13 17 Dec): a room marked empty with no reading must count as covered in Today's Temps t of N (room_empty = yes; no new temperature Not needed marker) | "@regression a room marked empty with no reading counts as covered in the Today Temps count" (tests/mocked/cdhub-round-save-busy.spec.js) |

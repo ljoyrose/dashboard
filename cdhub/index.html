@@ -7399,9 +7399,9 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var ps=isoAt(date,slot==='am'?'00':'12');
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
- if(t.busy) return; t.busy=true; var sent={min:t.min,max:t.max};   /* H2: shown saved = sent */
+ if(t.busy) return; t.busy=true; var sent={min:t.min,max:t.max};
  var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
- var rid=sinkRid(),eb=tGo(msgEl,rid); t.rid=rid;   /* a kept reading delivered later updates this line; M11 refused frees it */
+ var rid=sinkRid(),eb=tGo(msgEl,rid); t.rid=rid;   /* a kept reading delivered later updates this line */
  var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
  if(tDone(msgEl,eb,r)){
