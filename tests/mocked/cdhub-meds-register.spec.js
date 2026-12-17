@@ -522,3 +522,24 @@ test('medicines and checks registers on paper show only what is recorded: a gap 
   expect(ckHtml).not.toMatch(/not recorded|class="nr"/);
   expect(ckHtml).not.toContain('Kennel:');
 });
+
+// Names stay on one line (the owner's print rules, #1368; OV13 17 Dec): on the printed medicines sheet the date, the dog
+// and who gave it never wrap and are never cut; a sheet too wide for A4 landscape is shrunk whole, as it is for height.
+test('@regression on the printed medicines sheet the date, a long dog name and who gave it each stay on one line, inside the sheet', async ({ page }) => {
+  const R2 = require('../../cdhub/meds-register.js');
+  const lines = Array.from({ length: 12 }, (_, i) => ({ date: '2026-02-03', time: '08:00', dog: i % 3 ? 'Dog A' : 'Pretend Bartholomew-Fitzgerald the Second', product: 'Pretend medicine 1.5 mg/ml oral suspension', dose: '0.4 ml', batch: 'B12345', expiry: '2027-01', route: 'oral', reason: 'Lameness, left fore, after exercise', vet: 'Twice daily with food for 5 days then review', given_by: i % 2 ? 'Staff A' : 'Sample Staff Member Number ' + i, note: '' }));
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.setContent(R2.toHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' }, lines));
+  await page.waitForTimeout(400);   // the sheet's own fit runs on load
+  await page.emulateMedia({ media: 'print' });
+  const got = await page.evaluate(() => {
+    const heads = [...document.querySelectorAll('thead tr:last-child th')].map((t) => t.textContent), out = {};
+    ['Date', 'Dog', 'Given by'].forEach((h) => { const i = heads.indexOf(h); out[h] = Math.max(...[...document.querySelectorAll('tbody tr')].map((tr) => { const r = document.createRange(); r.selectNodeContents(tr.children[i]); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; })); });
+    const s = document.querySelector('.meds-sheet'), t = s.querySelector('table');
+    out.inside = t.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5;
+    out.dog = document.querySelector('tbody tr').children[heads.indexOf('Dog')].textContent;
+    return out;
+  });
+  expect(got).toEqual({ Date: 1, Dog: 1, 'Given by': 1, inside: true, dog: 'Pretend Bartholomew-Fitzgerald the Second' });
+});

@@ -1,0 +1,1 @@
+| 17 Dec 2026 | On the printed medicines sheet the date, a long dog name and who gave it wrapped onto two lines (owner print rule: names stay on one line) | "@regression on the printed medicines sheet the date, a long dog name and who gave it each stay on one line, inside the sheet" (tests/mocked/cdhub-meds-register.spec.js) |

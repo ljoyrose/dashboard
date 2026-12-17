@@ -232,6 +232,9 @@
   function esc(s) { return String(Plain.plain(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   /* One month is one A4 landscape sheet, shrunk to fit (the temperature history rule). A year is one sheet per month. */
+  /* Names stay on one line on paper (the owner's print rules, #1368), and so do the date and time; never cut to "…": the
+     sheet's own fit (SHEET_FIT) shrinks the whole sheet when they make it wider than A4 landscape, as it does for height. */
+  var ONE_LINE = { date: 1, time: 1, dog: 1, given_by: 1 };
   function sheetHtml(head, lines, ym) {
     if (!lines || !lines.length) return '';
     var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
@@ -240,7 +243,7 @@
       + lines.map(function (l) {
         return '<tr>' + cols.map(function (c) {
           var v = cell(l, c[0], false, true);
-          return '<td>' + esc(v) + '</td>';
+          return '<td' + (ONE_LINE[c[0]] ? ' class="one"' : '') + '>' + esc(v) + '</td>';
         }).join('') + '</tr>';
       }).join('') + '</tbody></table>';
     var kennel = str(head.kennel);
@@ -255,10 +258,10 @@
     + 'body{font:11px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#111;background:#fff;margin:16px}'
     + 'h1{font-size:16px;margin:0 0 4px}.meta{margin:0 0 10px}.meta span{margin-right:16px}'
     + 'table{border-collapse:collapse;width:100%}th,td{border:1px solid #595959;padding:3px 5px;text-align:left;vertical-align:top}'
-    + 'th{background:#ECEAE6}thead{display:table-header-group}tr{break-inside:avoid}.nr{font-style:italic;color:#555}'
+    + 'th{background:#ECEAE6}thead{display:table-header-group}tr{break-inside:avoid}.nr{font-style:italic;color:#555}.one{white-space:nowrap}'
     + '.meds-sheet{width:281mm;box-sizing:border-box}'
     + '@media print{.noprint{display:none}body{margin:0}.meds-sheet{height:194mm;overflow:hidden;page-break-after:always;break-after:page}.meds-sheet:last-child{page-break-after:auto;break-after:auto}}';
-  var SHEET_FIT = '<script>(function(){var done=0;function fit(){var max=194*96/25.4,nodes=document.querySelectorAll(".meds-sheet"),i,h;for(i=0;i<nodes.length;i++){nodes[i].style.zoom="";h=nodes[i].scrollHeight;if(h>max)nodes[i].style.zoom=String(Math.floor(max/h*1000)/1000);}}'
+  var SHEET_FIT = '<script>(function(){var done=0;function fit(){var max=194*96/25.4,maxW=281*96/25.4-2,nodes=document.querySelectorAll(".meds-sheet"),i,z;for(i=0;i<nodes.length;i++){nodes[i].style.zoom="";z=Math.min(max/nodes[i].scrollHeight,maxW/nodes[i].scrollWidth);if(z<1)nodes[i].style.zoom=String(Math.floor(z*1000)/1000);}}'
     + 'function go(){if(done)return;done=1;fit();setTimeout(function(){window.print();},300);}'
     + 'if(document.readyState==="complete")go();else window.addEventListener("load",go);}());<\/script>';
 
