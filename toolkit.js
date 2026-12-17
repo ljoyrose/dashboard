@@ -764,18 +764,6 @@
     return '<div class="hm" data-hub-main="' + escHtml(spec.hub || '') + '">' + h + '</div>';
   }
 
-  // ---- Long pages in groups (the owner, 17 Dec 2026: "apply throughout anywhere there are long pages needing sub menu or organisation").
-  // groups and opts as SectionMenu.html (section-menu.js). That file loads on first need, then redraw() runs; until then each
-  // group shows under its counted heading.
-  var smLoad;
-  function sections(groups, opts, redraw) {
-    if (root.SectionMenu) return root.SectionMenu.html(groups, opts);
-    if (!smLoad) { smLoad = root.document.createElement('script'); smLoad.src = SITE + 'section-menu.js'; smLoad.onload = function () { if (redraw) redraw(); }; root.document.head.appendChild(smLoad); }
-    var h = (opts && opts.head) || 'h3';
-    return groups.map(function (g) {
-      var n = g[2]; if (n == null) { n = 0; String(g[1]).replace(/class="cnt[^"]*"[^>]*>(\d+)</g, function (m, d) { n += +d; return m; }); }
-      return '<' + h + '>' + escHtml(g[0]) + ' <span class="cnt' + (g[3] ? ' ' + String(g[3]).trim() : '') + '">' + n + '</span></' + h + '>' + g[1];
-    }).join('');
-  }
-  root.DashKit = { applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY }, sections: sections };
+  // Long pages in groups (the owner, 17 Dec 2026): section-menu.js loads once (f.l), then f(); until then plain titles.
+  root.DashKit = { applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY }, sections: function (g, o, f) { return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: SITE + 'section-menu.js', onload: f })), g.map(function (x) { return '<h3>' + escHtml(x[0]) + '</h3>' + x[1]; }).join('')); } };
 })(typeof window !== 'undefined' ? window : this);

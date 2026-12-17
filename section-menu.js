@@ -15,6 +15,9 @@
 //     opts    { id: 'sm' (id prefix: select <id>Sel, headings <id>1..<id>N), label: 'Show', pick: 'a group…',
 //               back: 'Back to menu', head: 'h3' }
 //   SectionMenu.count(html) -> number   the sum of the numbers in the .cnt counts inside html
+//   SectionMenu.jump(items, opts) -> string   a select only, for a page whose parts are already drawn (a list of cards,
+//     folds): items [[label, cssSelector], ...]; choosing one scrolls to the first match, opening it if it is a <details>,
+//     then the select resets. opts { id: 'smj' (select id), label: 'Show', pick: 'a group…' }
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.SectionMenu = factory();
@@ -38,11 +41,18 @@
           + '<button type="button" class="btn quiet" data-sm-back="' + esc(id) + '">' + esc(o.back || 'Back to menu') + '</button>';
       }).join('');
   }
+  function jump(items, opts) {
+    var o = opts || {}, id = o.id || 'smj';
+    return '<div class="frow" data-section-menu><label for="' + esc(id) + '">' + esc(o.label || 'Show') + '</label> '
+      + '<select id="' + esc(id) + '" data-smj style="min-height:44px;font-size:16px"><option value="">' + esc(o.pick || 'a group\u2026') + '</option>'
+      + items.map(function (x) { return '<option value="' + esc(x[1]) + '">' + esc(x[0]) + '</option>'; }).join('') + '</select></div>';
+  }
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('change', function (e) {
-      var s = e.target, id = s && s.getAttribute && s.getAttribute('data-sm');
-      if (!id || !s.value) return;
-      var t = document.getElementById(id + s.value);
+      var s = e.target, id = s && s.getAttribute && s.getAttribute('data-sm'), t = null;
+      if (!s || !s.value || !(id || s.hasAttribute('data-smj'))) return;
+      try { t = id ? document.getElementById(id + s.value) : document.querySelector(s.value); } catch (err) { t = null; }
+      if (t && t.tagName === 'DETAILS') t.open = true;
       if (t) t.scrollIntoView();
       s.value = '';
     });
@@ -52,5 +62,5 @@
       if (s) s.scrollIntoView();
     });
   }
-  return { html: html, count: count };
+  return { html: html, count: count, jump: jump };
 }));
