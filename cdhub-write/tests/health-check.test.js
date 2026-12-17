@@ -96,8 +96,8 @@ test('the exception passes the save script check (Specs.gs checkExceptions_) and
   const back = Rules.exceptions({ exceptions: out });
   assert.deepEqual(back, [{ id: 'sub-test-a', kind: 'concern', word: 'concern', text: 'Not normal: Ears. Shaking head: ear drops started' }]);
   assert.equal(H.summary({ exceptions: out }, 'sub-test-a'), '1 not normal: Ears');
-  // the rules it relies on: a concern needs words, one exception per dog
-  const e1 = {}; env.ctx.checkExceptions_('sub-test-a:concern', e1, null); assert.ok(e1.exceptions);
+  // the rules it relies on: one exception per dog (words are optional since 1.5.87, the owner 17 Dec 2026)
+  const e1 = {}; assert.equal(env.ctx.checkExceptions_('sub-test-a:concern|sub-test-b:note', e1, null), 'sub-test-a:concern|sub-test-b:note'); assert.equal(e1.exceptions, undefined);
   const e2 = {}; env.ctx.checkExceptions_(s.fields.exceptions + '|' + s.fields.exceptions, e2, null); assert.ok(e2.exceptions);
 });
 
