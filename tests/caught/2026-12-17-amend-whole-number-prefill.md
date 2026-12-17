@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Review of #1433: Amend on an older reading stored as 16 and 19 refused its own unchanged side under the 1 decimal place rule | "Amend on an older reading stored as whole numbers shows them with 1 decimal place, so changing one side sends" (tests/mocked/cdhub-temp-correct.spec.js) |
