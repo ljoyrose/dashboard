@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Medicines: "No reason given (N)" lists the blanks only when tapped (no fetch on first open) and Fill saves the reason as a new correcting row | "No reason given (N) counts the dose not given with no reason; the list loads only when tapped; Fill saves the reason on a new row @regression @live" |

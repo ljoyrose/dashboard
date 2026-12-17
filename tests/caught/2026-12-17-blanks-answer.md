@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Medicines no-reason list: only a save the script says is saved may read Saved; waiting for approval, kept on this device and refused each say so | node test in cdhub-write/tests/blanks.test.js: the answer: Saved only when the script says saved; waiting for approval and kept on this device are not Saved; a refusal is said @regression |

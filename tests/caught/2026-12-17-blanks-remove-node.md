@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Medicines no-reason list: a dose removed from the list with no reason picked must not come back as a new blank (it would never leave the list) | node test in cdhub-write/tests/blanks.test.js: Remove ends a dose not given (no delete); with no reason picked it says "No reason given" and does not come back to the list @regression |

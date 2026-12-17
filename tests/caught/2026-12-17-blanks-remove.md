@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Medicines no-reason list: Remove with no reason ends the dose with a new row (nothing deleted), it leaves the list, and Undo restores it | "Remove with no reason picked ends the dose (a new row, nothing deleted), it leaves the list, and Undo sends a row restoring it @regression" |
