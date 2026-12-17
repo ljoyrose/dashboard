@@ -678,6 +678,17 @@
       var date = londonDate(log.happened_at || log.taken_at);
       if (!date || date > today) return;
       var cov = coveredOf(log), exm = exceptionIds(log), slot = log.check_type_id + '|' + date + '|' + (log.area_id || ''), key = asKey(log.check_type_id);
+      if (log.outcome === 'not_needed') {   // covers its own job only: never restarts what a done includes, never covers other dogs
+        if (perDogSite(version) && target.dogs) {
+          var nm = dogDone[key] = dogDone[key] || {};
+          if (log.subject_id && (!nm[log.subject_id] || date > nm[log.subject_id])) nm[log.subject_id] = date;
+          return;
+        }
+        if (!sameTarget(log, target, version)) return;
+        if (date === today) todayCount[key] = (todayCount[key] || 0) + 1;
+        mark(key, date, '');
+        return;
+      }
       if ((cov.length || String(log.exceptions || '').trim()) && sessionUse[slot] === log.id) {
         if (perDogSite(version) && target.dogs) {
           var sm = dogDone[key] = dogDone[key] || {};

@@ -1322,3 +1322,20 @@ test('Earlier, several days: an isolation job with no room list lists only the i
   await page.getByRole('button', { name: 'Show' }).click();
   await expect(rows).toHaveCount(2);
 });
+
+/* 1.5.89: a Not needed and its Undo (a later row, outcome needed, note_for_id the marker) both drop out of today's
+   lines, so the card is back to not done and a tap saves again. Not needed alone shows "Not needed", never Done. */
+test('@regression a Not needed undone today leaves the job card not done, and Done saves again', async ({ page }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const nn = { id: 'clg-nn', check_type_id: 'cty-nails', subject_id: 'dog-1', outcome: 'not_needed', taken_at: today + 'T09:00:00Z' };
+  const undo = { id: 'clg-undo', check_type_id: 'cty-nails', subject_id: 'dog-1', outcome: 'needed', note_for_id: 'clg-nn', taken_at: today + 'T09:05:00Z' };
+  const sent = await setup(page, { check_log: [nn, undo] });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.locator('[data-group="Grooming"]').click();
+  const card = page.locator('[data-job="nails"]');
+  await expect(page.getByRole('button', { name: 'Done: Nails' })).not.toHaveClass(/is-done/);
+  await expect(card.locator('.done-line')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Done: Nails' }).click();
+  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  expect(sent.filter((b) => b.table === 'check_log')).toHaveLength(1);
+});

@@ -675,3 +675,16 @@ test('@regression a not needed job is not late; undone by a needed row, it is la
   const undo = L('walk', '2026-10-02', { outcome: 'needed', note_for_id: nn.id });
   assert.equal(one(D.forTarget(types, [done, nn, undo], dog, '2026-10-02'), 'walk').status, 'late');
 });
+
+// Not needed covers only its own job: it never restarts the jobs a done includes, and a whole-site Not needed never covers a room job.
+test('@regression a not needed full groom covers the full groom only, never the ears and nails it includes', () => {
+  const r = D.forTarget(TYPES, [L('ears', '2026-05-01'), L('full', '2026-10-01', { outcome: 'not_needed' })], dog, '2026-10-02');
+  assert.equal(one(r, 'full').status, 'ok');
+  assert.equal(one(r, 'ears').last_done, '2026-05-01');
+  assert.equal(one(r, 'ears').reset_by, '');
+  assert.equal(one(r, 'ears').status, 'late');
+  const types = [T('site_clean', 'none', '1', { includes: 'daily_clean' }), T('daily_clean', 'area', '1')];
+  const site = [L('site_clean', '2026-03-02', { subject_id: '', how_recorded: 'site_tap', outcome: 'not_needed' })];
+  assert.equal(one(D.forTarget(types, site, { area_id: 'r1' }, '2026-03-02'), 'daily_clean').status, 'never');
+  assert.equal(one(D.forTarget(types, site, {}, '2026-03-02'), 'site_clean').status, 'ok');
+});
