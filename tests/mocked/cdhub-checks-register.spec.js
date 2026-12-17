@@ -323,7 +323,7 @@ test('the checks register with no entries, only checks not done, prints exactly 
 test('@regression on the printed checks register a long dog name, who did it and the date each stay on one line, never cut', async ({ page }) => {
   const rows = Array.from({ length: 6 }, (_, i) => ({ id: 'cl-n' + i, check_type_id: 'ct-feed', subject_id: 'sub-test-dog-1', outcome: 'ok', happened_at: '2026-02-03T08:00:00Z', taken_by: 'Sample Staff Member Number ' + i, note: 'Left a little of the evening meal, weighed and checked again later, all fine' }));
   const lines = R.build(rows, { month: '2026-02', types, subject: () => 'Pretend Bartholomew-Fitzgerald, Test Cabin C' });
-  await page.setContent('<style>' + R.CSS + '</style><body class="ckr-printing"><section id="ckrReport">' + R.reportHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' }, lines, []) + '</section></body>');
+  await page.setContent('<!doctype html><style>' + R.CSS + '</style><body class="ckr-printing"><section id="ckrReport">' + R.reportHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' }, lines, []) + '</section></body>');
   await page.setViewportSize({ width: Math.round(277 * 96 / 25.4), height: 800 });   // A4 landscape less its 10 mm margins
   await page.addScriptTag({ content: fs.readFileSync(require('path').join(__dirname, '../../cdhub/print-fit.js'), 'utf8') });
   const zoom = await page.evaluate(() => { BLDPrintFit.fit(document.getElementById('ckrReport'), 277); return +document.querySelector('#ckrReport table').style.zoom || 1; });   // as Print does

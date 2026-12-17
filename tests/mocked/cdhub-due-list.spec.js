@@ -146,7 +146,7 @@ test('@regression a printed due list numbers its pages: Page 1 of 3, Page 2 of 3
   const groups = Array.from({ length: 8 }, (_, g) => ({ key: 'j' + g, label: 'Job ' + (g + 1), every_days: 7, unit: 'dog', column: null,
     rows: Array.from({ length: 6 }, (_, i) => ({ kind: 'dog', id: 'd' + g + i, name: 'Dog ' + String.fromCharCode(65 + i), room: 'Room 1', state: 'Due today', late: false })) }));
   const list = { span: 'today', from: TODAY, to: TODAY, groups, coming: [], late: 0, due: 48, words: { animal: ['Dog', 'dog', 'dogs'], group: ['Litter', 'litter', 'litters'] } };
-  await page.setContent('<style>:root{--ink:#111;--line:#999;--card:#eee;--paper:#fff}' + J.DUE_LIST_CSS + '</style><body class="dl-printing"><section id="dlReport">'
+  await page.setContent('<!doctype html><style>:root{--ink:#111;--line:#999;--card:#eee;--paper:#fff}' + J.DUE_LIST_CSS + '</style><body class="dl-printing"><section id="dlReport">'
     + J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, list) + '</section></body>');
   const pages = pdfPageText(await page.pdf({ preferCSSPageSize: true }));
   expect(pages).toHaveLength(3);
@@ -162,7 +162,7 @@ test('@regression on the printed due list a long name and room stay on one line,
     rows: [0, 1, 2].map((i) => ({ kind: 'dog', id: 'd' + i, name: 'Pretend Bartholomew-Fitzgerald the Second ' + i, room: 'Test Cabin C, East Block', state: 'Late since 20 Jul 2026', late: true })) }];
   const list = { span: 'today', from: TODAY, to: TODAY, groups, coming: [], late: 3, due: 0, words: { animal: ['Dog', 'dog', 'dogs'], group: ['Litter', 'litter', 'litters'] } };
   await page.setViewportSize({ width: Math.round(186 * 96 / 25.4), height: 800 });   // A4 portrait less its 12 mm margins
-  await page.setContent('<style>:root{--ink:#111;--line:#999;--card:#eee;--paper:#fff}' + J.DUE_LIST_CSS + '</style><body class="dl-printing"><section id="dlReport">'
+  await page.setContent('<!doctype html><style>:root{--ink:#111;--line:#999;--card:#eee;--paper:#fff}' + J.DUE_LIST_CSS + '</style><body class="dl-printing"><section id="dlReport">'
     + J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, list) + '</section></body>');
   const fit = require('path').join(__dirname, '../../cdhub/print-fit.js');
   if (fs.existsSync(fit)) { await page.addScriptTag({ content: fs.readFileSync(fit, 'utf8') }); await page.evaluate(() => BLDPrintFit.fit(document.getElementById('dlReport'), 186)); }   // as Print does
@@ -172,4 +172,18 @@ test('@regression on the printed due list a long name and room stay on one line,
     return { text: td.textContent, lines: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, inside: td.getBoundingClientRect().right <= document.getElementById('dlReport').getBoundingClientRect().right + 0.5 };
   }));
   expect(got).toEqual([0, 1, 2].map((i) => ({ text: 'Pretend Bartholomew-Fitzgerald the Second ' + i + ' · Test Cabin C, East Block', lines: 1, inside: true })));
+});
+
+// OV13 17 Dec: the Dog column was widened (Due 40 -> 30 mm, Name 32 -> 30 mm) so a realistic long name, two words and a
+// room, stays on one line at a readable size: never below 9 px, even beside the kg column.
+test('@regression on the printed due list a realistic long name and room keep at least 9 px on one line, beside the kg column', async ({ page }) => {
+  const fs = require('fs');
+  const groups = [{ key: 'j0', label: 'Weight and condition', every_days: 30, unit: 'dog', column: { label: 'kg' },
+    rows: [{ kind: 'dog', id: 'd0', name: 'Pretend Bartholomew', room: 'Test Cabin C, East Block', state: 'Late since 20 Jul 2026', late: true }] }];
+  const list = { span: 'today', from: TODAY, to: TODAY, groups, coming: [], late: 1, due: 0, words: { animal: ['Dog', 'dog', 'dogs'], group: ['Litter', 'litter', 'litters'] } };
+  await page.setContent('<!doctype html><style>:root{--ink:#111;--line:#999;--card:#eee;--paper:#fff}' + J.DUE_LIST_CSS + '</style><body class="dl-printing"><section id="dlReport">'
+    + J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, list) + '</section></body>');
+  await page.addScriptTag({ content: fs.readFileSync(require('path').join(__dirname, '../../cdhub/print-fit.js'), 'utf8') });
+  const px = await page.evaluate(() => { BLDPrintFit.fit(document.getElementById('dlReport'), 186); return parseFloat(getComputedStyle(document.querySelector('#dlReport .one')).fontSize); });
+  expect(px).toBeGreaterThanOrEqual(9);
 });

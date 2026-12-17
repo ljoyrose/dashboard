@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Guard (OV13 17 Dec): with the kg column a realistic long name and room had only 9.2 px to stay on one line; the Dog column was widened (Due 40 to 30 mm, Name 32 to 30 mm) so it keeps 11.2 px | "@regression on the printed due list a realistic long name and room keep at least 9 px on one line, beside the kg column" (tests/mocked/cdhub-due-list.spec.js) |
