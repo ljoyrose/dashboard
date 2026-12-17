@@ -5673,14 +5673,15 @@ function presentWaiting(d){ return Object.keys(d.seen).length; }
    the noted taps and sent in the same one row (exceptions "dog:not_here:reason"). All present marks every dog in one
    room in one tap; nothing is sent per room, the day's one row still goes as above. */
 function presentReason(t){ return String(t||'').replace(/[|\r\n]+/g,' ').replace(/\s+/g,' ').trim().slice(0,200); }
-function presentWhySet(date,sid,text){ var d=presentGet(date); if(d.seen[sid]!=='not') return; d.why[sid]=presentReason(text); presentPut(date,d); }
+function presentWhySet(date,sid,text){ var d=presentGet(date); if(d.seen[sid]!=='not') return; d.why[sid]=presentReason(text); presentPut(date,d); presentWait(date); }   /* H3: typing restarts the wait */
+function presentWait(date){ if(presentTimer) clearTimeout(presentTimer); presentTimer=setTimeout(function(){ presentTimer=null; presentSend(date); },PRESENT_IDLE_MS); }
 function presentWhyBoxes(date){ var d=presentGet(date);
  document.querySelectorAll('[data-pwhy]').forEach(function(el){ var sid=el.getAttribute('data-pwhy'), on=d.seen[sid]==='not';
   el.hidden=!on; el.style.display=on?'':'none'; if(on&&document.activeElement!==el) el.value=d.why[sid]||''; });
  var all=document.querySelector('[data-present-panel]'); if(all){ var n=Object.keys(d.seen).filter(function(id){ return d.seen[id]==='not'; }).length;
   all.hidden=!n; all.style.display=n?'':'none'; } }
 function presentWhyAll(date,text){ var d=presentGet(date), w=presentReason(text);
- Object.keys(d.seen).forEach(function(id){ if(d.seen[id]==='not') d.why[id]=w; }); presentPut(date,d); presentWhyBoxes(date); }
+ Object.keys(d.seen).forEach(function(id){ if(d.seen[id]==='not') d.why[id]=w; }); presentPut(date,d); presentWhyBoxes(date); presentWait(date); }
 function presentAllHere(areaId){ var date=CD._roundDate||todayISO(), d=presentGet(date);
  inCabin(areaId,date).forEach(function(sid){ if(d.sent[sid]||d.seen[sid]==='not'||presenceForDog(date,sid)) return; markSeen(areaId,sid,'here'); }); }
 /* ALL PRESENT, NO MOVES (the owner 30 Nov 2026: "presence and temperatures are different jobs"; presence is one tap).
@@ -5701,9 +5702,7 @@ function presentNote(date,areaId,sid,state,fixId,m){
   else if(prev&&prev.subject_id&&!d.seen[prev.subject_id]) d.seen[prev.subject_id]=prev.item==='not here'?'not':'here';
   d.fix=fixId; }
  d.seen[sid]=state; if(!d.first&&date===todayISO()) d.first=new Date().toISOString();   /* the round's time is its first tap, not when the row is sent */
- presentPut(date,d);
- if(presentTimer) clearTimeout(presentTimer);
- presentTimer=setTimeout(function(){ presentTimer=null; presentSend(date); },PRESENT_IDLE_MS);
+ presentPut(date,d); presentWait(date);
  presentLines(date);
  var cur=ROUND[roundKey(date,areaId)]; if(cur&&cur.fix) delete cur.fix[sid];
 }
@@ -5723,7 +5722,7 @@ async function presentSend(date){
  var why=d.why||{}, fields={check_type_id:pt.id,dog_ids:here.concat(not).join('|'),exceptions:not.map(function(id){ var w=presentReason(why[id]); return id+':not_here'+(w?':'+w:''); }).join('|'),outcome:'recorded',happened_at:at,how_recorded:'tapped'};
  if(d.fix) fields.corrects_id=d.fix;
  if(date!==todayISO()) fields.confirm_unusual='yes';   /* a round day picked on purpose (14 Dec 2026) */
- ids.forEach(function(id){ d.sent[id]=1; delete d.why[id]; }); d.seen={}; d.fix=''; d.first=''; presentPut(date,d);   /* handed to the outbox below, which keeps it until saved */
+ ids.forEach(function(id){ d.sent[id]=1; delete d.why[id]; }); d.seen={}; d.fix=''; d.first=''; presentPut(date,d); presentWhyBoxes(date);   /* handed to the outbox below; its reason boxes close (H3) */
  var r=await sinkSend({table:'check_log',action:'add_session',fields:fields});
  if(r.ok&&r.result&&r.result.status==='saved') (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push({id:r.result.id||'',check_type_id:pt.id,area_id:'',covered_ids:here.join('|'),exceptions:fields.exceptions,outcome:'recorded',happened_at:at,taken_at:new Date().toISOString(),how_recorded:'tapped',corrects_id:fields.corrects_id||''});
  var ok=r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued');

@@ -567,6 +567,29 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(ex).toEqual([dogs[0] + ':not_here:At the vet', dogs[1] + ':not_here:Out on a walk with staff'].sort());
   });
 
+  // Save audit H3 (17 Dec 2026): typing a Not here reason never loses words. Typing restarts the wait before the round's row
+  // is sent (it used to go mid-typing), and once the row has gone its reason boxes close, so no text is typed into nothing.
+  test('@regression typing a Not here reason restarts the wait, the whole reason is sent, and the box closes once the row has gone', async ({ page, guard }) => {
+    await open(page, guard);
+    const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
+    await page.evaluate(() => {
+      T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]);
+      PRESENT_IDLE_MS = 600;   // the 2-minute wait, shortened for the test
+      go('round');
+    });
+    const area = await page.locator('[data-pall]').first().getAttribute('data-pall');
+    const sid = (await page.evaluate((a) => inCabin(a, CD._roundDate || todayISO()), area))[0];
+    await page.locator(`button[data-nothere="${sid}"][data-area="${area}"]`).click();
+    const box = page.locator(`[data-pwhy="${sid}"]`);
+    await page.waitForTimeout(400);
+    await box.pressSequentially('At the vet', { delay: 60 });   // typing goes on past the first wait
+    await page.waitForTimeout(250);
+    expect(bodies, 'not sent mid-typing').toEqual([]);
+    await expect.poll(() => bodies.length, { timeout: 5000 }).toBe(1);
+    expect(bodies[0].fields.exceptions).toBe(sid + ':not_here:At the vet');
+    await expect(box).toBeHidden();   // the row has gone: no box left to type into
+  });
+
   // the owner 30 Nov 2026: "presence is one tap". All present, no moves marks every dog in every room present and sends
   // the day's ONE presence row at once (before: a tap per room, and the row went only after a 2-minute wait or on leaving).
   test('All present, no moves: one tap marks every dog in every room and saves one presence row at once @regression @live', async ({ page, guard }) => {
