@@ -618,7 +618,9 @@
     }).then(function (r) { return join(r, fkind); });
   }
   /* the save line; one that names what was not saved is in the warning colour */
-  function stat(e) { return S.msg && (S.msgOf == null || S.msgOf === S.open) ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(S.msg) + '</p>' : ''; }
+  /* a save's line is never hidden: shown on another item or the list, it starts with the name of the item it was for */
+  function stat(e) { var p = S.msgOf && S.msgOf !== S.open && S.msgName ? S.msgName + ': ' : ''; return S.msg ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(p + S.msg) + '</p>' : ''; }
+  function nameOf(v, id) { var x = id && list(v.T, v.today).filter(function (z) { return z.it.id === id; })[0]; return x ? (String(x.it.item_no || '') + ' ' + String(x.it.name || '')).trim() : ''; }
   function why(r) { if (!r) return 'Not saved.'; if (r instanceof Error) return r.message; if (r.fields) return Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' '); return r.message || 'Not saved.'; }
   /** After the main row saved: run the follow-on saves. Any that failed are named as not saved, and the item gets no tick
       (17 Dec 2026, owner: never "Saved" unless all of it was). */
@@ -669,7 +671,7 @@
       if (nf) Array.prototype.forEach.call(nf.elements, function (el) { if (el.name && el.type !== 'file' && Object.prototype.hasOwnProperty.call(d, el.name)) el.value = d[el.name]; });
     };
     if (S.busy) return;
-    S.busy = true; S.msg = 'Saving…'; S.msgOf = it; v.redraw();
+    S.busy = true; S.msg = 'Saving…'; S.msgOf = it; S.msgName = nameOf(v, it); v.redraw();
     var ITEM = ['item_no', 'name', 'kind_key', 'make', 'model', 'serial_no', 'size', 'made_on', 'expires_on', 'note'];
     var pick = function () { var f = {}; ITEM.forEach(function (k) { if (d[k]) f[k] = d[k]; }); return f; };
     var place = function (id, area, from, why2) { return linkAdd(v, { from_table: 'items', from_id: id, to_table: 'area', to_id: area, role: PLACE, from_date: from, source: why2 }); };
@@ -792,7 +794,7 @@
       return;
     }
     var e = v.esc, xs = filtered(list(v.T, on)), w = window.open('', '_blank');
-    if (!w) { S.msg = 'Allow pop-ups to print the report.'; v.redraw(); return; }
+    if (!w) { S.msg = 'Allow pop-ups to print the report.'; S.msgOf = ''; v.redraw(); return; }
     var body = (typeof self !== 'undefined' && self.CD_DEMO ? '<p style="background:#AF2420;color:#FFFFFF;font-weight:600;padding:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact">DEMO: pretend data, not real records</p>' : '') + '<h1>Items</h1><p>As at ' + e(v.dmy(on)) + '. Printed ' + e(new Date().toLocaleString('en-GB')) + '. Filter: ' + e(S.filter) + (S.q ? ', search "' + e(S.q) + '"' : '') + '.</p>'
       + '<table><thead><tr><th>No.</th><th>Photo</th><th>Item</th><th>Kind</th><th>Room</th><th>Expiry</th><th>Test</th><th>Last</th><th>Next</th><th>Status</th><th>Readings</th><th>Evidence</th></tr></thead><tbody>'
       + xs.map(function (x) {
@@ -826,7 +828,7 @@
       else if (b.hasAttribute('data-itm-retry')) {
         var logId = b.getAttribute('data-itm-retry');
         if (S.busy || !S.retry[logId]) return;
-        S.busy = true; S.msg = 'Saving…'; S.msgOf = S.open; v.redraw();
+        S.busy = true; S.msg = 'Saving…'; S.msgOf = S.open; S.msgName = nameOf(v, S.open); v.redraw();
         var it = S.open;
         sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; var f = S.fileNo[logId]; S.msg = left ? 'Not saved: the values (Retry below).' : f ? 'Not saved: the file. Choose it again. The values are saved.' : 'Saved.'; S.msgOf = it; S.ticks[it] = !left && !f; v.redraw(); });
         return;
