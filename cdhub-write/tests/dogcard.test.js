@@ -251,6 +251,8 @@ test('@regression subject_link: BFFs and Fren. for the same pair are refused LIN
   assert.equal(bff.ok, true);
   const c1 = post(e, 'subject_link', { subject_id: 'sub-test-b', other_subject_id: 'sub-test-a', kind: 'not_with', from_date: '2026-11-05' }, e.codes.owner);
   assert.equal(c1.code, 'LINK_CONFLICT');
+  assert.equal(c1.conflicts_with, bff.result.id);
+  assert.equal(c1.kind, 'bff');
   assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'not_with', from_date: '2026-11-05' }, e.codes.owner).code, 'LINK_CONFLICT');
   assert.equal(linkRows(e).length, 1);
   assert.equal(post(e, 'subject_link_end', { id: bff.result.id, to_date: '2026-11-04' }, e.codes.owner).ok, true);

@@ -456,7 +456,7 @@ function sinkSubjectLink_(req) {
       var pair = (r.subject_id === a && r.other_subject_id === b) || (r.subject_id === b && r.other_subject_id === a);
       return pair && r.kind === opposite && (!String(r.to_date || '') || String(r.to_date) >= from);
     })[0];
-    if (against) throw err_('LINK_CONFLICT', 'These two dogs are already linked the opposite way. End that link first.', { conflicts_with: against.id, kind: opposite });
+    if (against) throw err_('LINK_CONFLICT', 'These two are already linked the opposite way. End that link first.', { conflicts_with: against.id, kind: opposite });
     var id = dogcardAppend_(spec, { subject_id: a, other_subject_id: b, kind: kind, from_date: from, to_date: '',
       source: source || ('App, ' + who.who + ', ' + today), note: note,
       set_at: Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"), set_by: who.who });
