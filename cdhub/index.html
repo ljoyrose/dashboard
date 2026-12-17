@@ -1687,7 +1687,7 @@ function build(){
   CD.dna=DNA;
   var VAC={}, VACA={}, VNN={}; (T['BLD-vaccination.csv']||[]).forEach(function(r){ if(!r.subject_id) return;
     var arch=!!String(r.voided_on||'').trim();   /* Archive (owner, 17 Nov 2026): the row stays in the sheet, marked voided_on, shown under Archived */
-    if(r.event_kind==='next_dose_not_needed'){ if(!arch) (VNN[r.subject_id]=VNN[r.subject_id]||[]).push({id:r.id,due:r.next_due_on_card,on:r.given_on,by:r.recorded_by}); return; }   /* a Not needed marker */
+    if(r.event_kind==='next_dose_not_needed'){ if(!arch) (VNN[r.subject_id]=VNN[r.subject_id]||[]).push({id:r.id,due:r.next_due_on_card,on:r.given_on,by:String(r.source||'').replace(/^App, /,'')}); return; }   /* a Not needed marker */
     ((arch?VACA:VAC)[r.subject_id]=(arch?VACA:VAC)[r.subject_id]||[]).push({id:r.id||'',vet:r.practice||r.administered_by||'',card:r.certificate_media_id||'',on:r.given_on||'',kind:r.event_kind||'',product:r.product_shorthand||r.product||'',
       covers:r.diseases_covered||'',titre:r.titre_result||'',protective:r.titre_protective||'',due:r.next_due_on_card||'',dueSrc:r.next_due_source||''}); });
   [VAC,VACA].forEach(function(M){ Object.keys(M).forEach(function(k){ M[k].sort(function(a,b){return a.on<b.on?-1:(a.on>b.on?1:0);}); }); });
@@ -1930,9 +1930,9 @@ async function fileAddSure(fields){
 }
 function tile(c,n,k,s){ return '<div class="tile '+c+'"><div class="n">'+n+'</div><div class="k">'+k+'</div>'+(s?'<div class="src">'+s+'</div>':'')+'</div>'; }
 /* data checks a dog is marked Not applicable for (the owner 17 Dec 2026): check_log data_check rows, outcome not_needed,
-   not corrected since. A dog marked is never counted as missing. */
+   with no Undo since. A dog marked is never counted as missing. */
 function dcNA(){ var L=T['BLD-check_log.csv']||[], fix={}, o={date_of_birth:{},microchip:{},placed_in_area:{}};
- L.forEach(function(r){ if(r.corrects_id) fix[r.corrects_id]=1; });
+ L.forEach(function(r){ if(r.outcome==='needed'&&r.note_for_id) fix[r.note_for_id]=1; });   /* Undo: a 'needed' row for the marker */
  L.forEach(function(r){ if(r.check_type_id==='data_check'&&r.outcome==='not_needed'&&o[r.item]&&!fix[r.id]) o[r.item][r.subject_id]=r; }); return o; }
 var DC_ITEM={nodob:'date_of_birth',nochip:'microchip',noarea:'placed_in_area'};
 function counts(){
@@ -5167,22 +5167,7 @@ document.addEventListener('submit',async function(ev){
   if(inCard){ weighReopen(id,sinkMsg(r)); window.scrollTo(0,keepY); }   /* the redraw leaves the page where it was */
   else { showWeights(id); var m2=document.querySelector('#wpanel [data-weigh-msg]'); if(m2) showSave(m2,sinkMsg(r)); }
   return; }
- if(f.matches('[data-vax-form]')){ ev.preventDefault();
-  var vid=f.getAttribute('data-vax-form'), vmsg=f.parentNode.querySelector('[data-vax-msg]'), vb=f.querySelector('button[type=submit]');
-  var covers=Array.prototype.filter.call(f.querySelectorAll('input[name=covers]'),function(x){return x.checked;}).map(function(x){return x.value;}).join(';');
-  var card=String(f.card.value||'').trim();
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(f.on.value)||f.on.value>todayLondon()){ vmsg.textContent='Choose a date, today or earlier.'; return; }
-  if(!String(f.product.value||'').trim()){ vmsg.textContent='Say which vaccine.'; return; }
-  if(card&&!/^https:\/\//i.test(card)){ vmsg.textContent='The card link must start with https://'; return; }
-  vb.disabled=true; vmsg.textContent='Saving\u2026';
-  var vr=await sinkAct('vaccination',{subject_id:vid,given_on:f.on.value,product:String(f.product.value).trim(),diseases_covered:covers,practice:String(f.vet.value||'').trim(),certificate_link:card});
-  vb.disabled=false;
-  if(!vr.ok){ showSave(vmsg,sinkMsg(vr)); return; }
-  var vd=CD._byId[vid]; if(vd){ vd.vacc.push({id:(vr.result&&vr.result.id)||'',on:f.on.value,kind:'vaccination',product:String(f.product.value).trim(),covers:covers,vet:String(f.vet.value||'').trim(),card:card,titre:'',protective:'',due:'',dueSrc:''});
-   vd.vacc.sort(function(a,b){return a.on<b.on?-1:(a.on>b.on?1:0);}); }
-  drawDogs(); vaxReopen(vid,sinkMsg(vr));
-  var vm=document.querySelector('#rows article.dc[data-dog="'+vid+'"] [data-vax-msg]'), vrid=vr.result&&vr.result.id;
-  if(vm&&vrid&&vr.result.status!=='queued') hubProofOffer(vm,'vaccination',vrid,'vaccination-card.jpg','Vaccination: '+String(f.product.value||'').trim()); }
+ if(f.matches('[data-vax-form]')){ ev.preventDefault(); vaxLazy(function(V){ V.add(f); },f.parentNode.querySelector('[data-vax-msg]')); }
 });
 document.addEventListener('click',async function(ev){
  var eb=ev.target&&ev.target.closest?ev.target.closest('[data-dog-edit],[data-dog-edit-at],[data-dedit-cancel]'):null;
@@ -5190,25 +5175,14 @@ document.addEventListener('click',async function(ev){
   var open=(eb.hasAttribute('data-dog-edit')||eb.hasAttribute('data-dog-edit-at'))&&host.hidden; host.innerHTML=open?dEditForm(ed)+dietFormSlot(ed):''; host.hidden=!open; if(open) colMount(host,ed);
   var tb=art.querySelector('[data-dog-edit]'); if(tb) tb.setAttribute('aria-expanded',open?'true':'false');
   if(open){ var nm=host.querySelector('input[name="'+(eb.getAttribute('data-focus')||'name')+'"]')||host.querySelector('input[name=name]'); if(nm) nm.focus(); } return; }
- var b=ev.target&&ev.target.closest?ev.target.closest('[data-vax-void],[data-vax-del]'):null; if(!b) return;
- ev.preventDefault(); ev.stopPropagation();
- var del=b.hasAttribute('data-vax-del'), id=b.getAttribute('data-dog'), rid=b.getAttribute(del?'data-vax-del':'data-vax-void'), d=CD._byId[id]; if(!d) return;
- var live=d.vacc||[], arch=(CD.vaxArch=CD.vaxArch||{})[id]=(CD.vaxArch[id]||[]);
- var v=live.filter(function(x){return x.id===rid;})[0]||arch.filter(function(x){return x.id===rid;})[0]; if(!v) return;
- var what=dmy(v.on)+' '+(v.product||'vaccination');
- if(!window.confirm(del?'Delete the '+what+' forever? This cannot be undone.':'Archive the '+what+'? It is hidden from the card and kept.')) return;
- b.disabled=true;
- var r=await sinkAct(del?'vaccination_delete':'vaccination_void',{subject_id:id,id:rid});
- if(!r.ok){ b.disabled=false; var m=b.closest('details.vacc'); m=m&&m.querySelector('[data-vax-msg]'); if(m) showSave(m,sinkMsg(r)); return; }
- d.vacc=live.filter(function(x){return x!==v;}); CD.vaxArch[id]=arch.filter(function(x){return x!==v;});
- if(!del){ CD.vaxArch[id].push(v); CD.vaxArch[id].sort(function(a,b){return a.on<b.on?-1:(a.on>b.on?1:0);}); }
- drawDogs(); vaxReopen(id,(del?'Deleted ':'Archived ')+hhmmNow());
+ var b=ev.target.closest&&ev.target.closest('[data-vax-void],[data-vax-del],[data-vax-nn],[data-vax-nn-undo]'); if(!b) return;
+ ev.preventDefault(); ev.stopPropagation(); vaxLazy(function(V){ V.click(b); },b);
 },true);
 function weighReopen(id,text){ var c=document.querySelector('#rows article.dc[data-dog="'+id+'"]'); if(!c) return;
  var w=c.querySelector('details.wtc'); if(w) w.open=true;
  var m=w&&w.querySelector('[data-weigh-msg]'); if(m) showSave(m,text); }
-/* Not needed (the owner 17 Dec 2026): shown once the save script takes it (1.5.89); its code loads on first use */
-document.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('[data-vax-nn],[data-vax-nn-undo]'); if(b) BLDLazy.load(['not-needed.js']).then(function(){ BLDNotNeeded.vax(b); },function(){ b.textContent='Could not load: select again'; }); });
+/* vaccination saves (Add, Archive, Delete forever, Next dose not needed) load on first use (17 Dec 2026) */
+function vaxLazy(fn,m){ BLDLazy.load(['vax-saves.js']).then(function(){ fn(BLDVaxSaves); },function(){ if(m) m.textContent='Could not load: try again'; }); }
 function vaxReopen(id,text){ var c=document.querySelector('#rows article.dc[data-dog="'+id+'"]'); if(!c) return;
  var more=c.querySelector('details[data-k="more"]'), v=c.querySelector('details.vacc'); if(more) more.open=true; if(v) v.open=true;
  var m=c.querySelector('[data-vax-msg]'); if(m) showSave(m,text); }

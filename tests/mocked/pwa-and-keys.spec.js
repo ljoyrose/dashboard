@@ -52,7 +52,7 @@ test.describe('Install on your phone', () => {
         return out.sort();
       });
       expect(kept.length).toBeGreaterThan(5);
-      for (const p of kept) expect(p, 'kept: ' + p).toMatch(new RegExp('^' + esc(BASE) + /(|index\.html|auth\.js|config\.js|toolkit\.js|tokens\.css|house\.css|manifest\.webmanifest|sw\.js|icons\/icon[-\w]*\.(svg|png)|money\/|money\/index\.html|money\/core\.js|cdhub\/|cdhub\/index\.html|cdhub\/hub-nav\.js|cdhub\/sop-index\.json|cdhub\/asset-types\.json|cdhub\/asset-type-icons\.svg|cdhub\/not-needed\.js|studio\/|studio\/index\.html|factory\/|factory\/index\.html|food\/|food\/index\.html|marketplace\/|marketplace\/index\.html)$/.source));
+      for (const p of kept) expect(p, 'kept: ' + p).toMatch(new RegExp('^' + esc(BASE) + /(|index\.html|auth\.js|config\.js|toolkit\.js|tokens\.css|house\.css|manifest\.webmanifest|sw\.js|icons\/icon[-\w]*\.(svg|png)|money\/|money\/index\.html|money\/core\.js|cdhub\/|cdhub\/index\.html|cdhub\/hub-nav\.js|cdhub\/sop-index\.json|cdhub\/asset-types\.json|cdhub\/asset-type-icons\.svg|cdhub\/not-needed\.js|cdhub\/vax-saves\.js|studio\/|studio\/index\.html|factory\/|factory\/index\.html|food\/|food\/index\.html|marketplace\/|marketplace\/index\.html)$/.source));
     });
   });
 });
@@ -111,6 +111,8 @@ test('@regression every published hub page is on the service worker list', () =>
 // 17 Dec 2026 @regression: Not needed (cdhub/not-needed.js) is loaded on first use and saves: it must be in the kept copy.
 test('@regression the CD Hub Not needed file loaded on first use is on the service worker list', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  expect(sw).toContain("'cdhub/not-needed.js'");
-  expect(fs.existsSync(path.join(ROOT, 'cdhub/not-needed.js'))).toBe(true);
+  for (const f of ['cdhub/not-needed.js', 'cdhub/vax-saves.js']) {   // both save, both load on first use
+    expect(sw).toContain("'" + f + "'");
+    expect(fs.existsSync(path.join(ROOT, f))).toBe(true);
+  }
 });

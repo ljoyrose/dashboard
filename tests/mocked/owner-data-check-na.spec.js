@@ -1,7 +1,7 @@
 // Data checks: Not applicable per dog (the owner 17 Dec 2026: every missed item gets Complete and Not needed; Not needed never
 // counts as missing; who and when are kept; nothing is deleted). Only per-dog checks (microchip, date of birth, placed in an
 // area) offer it. A check_log row (data_check, item, outcome not_needed) marks it; Undo is a new row (outcome needed,
-// corrects_id). Invented rows only; pretend save script.
+// note_for_id = the marker). Invented rows only; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 
@@ -12,7 +12,7 @@ function put(world, name, content) {
   const like = world.files.find((x) => x.name === 'BLD-area.csv' && !x.trashed);
   world.file('fx-' + name, name, content, { parents: like.parents, driveId: like.driveId, mimeType: like.mimeType });
 }
-const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded';
+const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded,note_for_id';
 
 async function open(page, guard, logRows, answer, on = true) {
   const w = guard.world;
@@ -52,11 +52,17 @@ test('data checks: Not applicable takes a dog off the microchip list, with who, 
 });
 
 test('data checks: a marker in the records keeps the dog off the list; Undo sends a correcting row and the dog is back @regression', async ({ page, guard }) => {
-  const { sent, panel } = await open(page, guard, ['na-7,t,data_check,,sub-b,microchip,,not_needed,2026-12-10T09:00:00Z,,2026-12-10T09:00:00Z,Staff,,,'], saved);
+  const { sent, panel } = await open(page, guard, ['na-7,t,data_check,,sub-b,microchip,,not_needed,2026-12-10T09:00:00Z,,2026-12-10T09:00:00Z,Staff,,,,'], saved);
   expect(await nochip(page)).toEqual(['sub-a']);
   await panel.locator('[data-na-undo="na-7"]').click();
   await expect(page.locator('#tpanel [data-na-msg]')).toContainText('Undone');
-  expect(sent[0].fields).toMatchObject({ check_type_id: 'data_check', subject_id: 'sub-b', item: 'microchip', outcome: 'needed', corrects_id: 'na-7' });
+  expect(sent[0].fields).toMatchObject({ check_type_id: 'data_check', subject_id: 'sub-b', item: 'microchip', outcome: 'needed', note_for_id: 'na-7' });
+  expect(await nochip(page)).toEqual(['sub-a', 'sub-b']);
+});
+
+test('data checks: an Undo row in the records (outcome needed, note_for_id) puts the marked dog back on the list', async ({ page, guard }) => {
+  await open(page, guard, ['na-7,t,data_check,,sub-b,microchip,,not_needed,2026-12-10T09:00:00Z,,2026-12-10T09:00:00Z,Staff,,,,',
+    'na-8,t,data_check,,sub-b,microchip,,needed,2026-12-11T09:00:00Z,,2026-12-11T09:00:00Z,Owner,,,,na-7'], saved);
   expect(await nochip(page)).toEqual(['sub-a', 'sub-b']);
 });
 

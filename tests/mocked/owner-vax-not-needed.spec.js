@@ -11,7 +11,7 @@ function put(world, name, content) {
   const like = world.files.find((x) => x.name === 'BLD-area.csv' && !x.trashed);
   world.file('fx-' + name, name, content, { parents: like.parents, driveId: like.driveId, mimeType: like.mimeType });
 }
-const VH = 'id,tenant_id,subject_id,event_kind,product,product_shorthand,diseases_covered,given_on,next_due_on_card,next_due_source,voided_on,recorded_by';
+const VH = 'id,tenant_id,subject_id,event_kind,product,product_shorthand,diseases_covered,given_on,next_due_on_card,next_due_source,voided_on,source';
 
 async function open(page, guard, rows, answer, on = true) {
   const w = guard.world;
@@ -49,7 +49,7 @@ test('vaccinations: Next dose not needed closes the late due date, with who and 
 });
 
 test('vaccinations: a marker in the records shows Not needed; Undo voids it and the due date is late again @regression', async ({ page, guard }) => {
-  const { sent, box, label } = await open(page, guard, ['m1,t,sub-a,next_dose_not_needed,,,,2026-03-01,2026-02-03,,,Staff'], saved);
+  const { sent, box, label } = await open(page, guard, ['m1,t,sub-a,next_dose_not_needed,,,,2026-03-01,2026-02-03,,,"App, Staff"'], saved);
   await expect(label.locator('[data-due]')).toHaveAttribute('data-due', 'not-needed');
   await expect(label).toContainText('1 vaccination');
   await box.locator('[data-vax-nn-undo]').click();
@@ -58,7 +58,7 @@ test('vaccinations: a marker in the records shows Not needed; Undo voids it and 
 });
 
 test('vaccinations: a marker for an older due date never hides a newer due date @regression', async ({ page, guard }) => {
-  const { label } = await open(page, guard, ['m1,t,sub-a,next_dose_not_needed,,,,2025-01-10,2025-02-01,,,Staff'], saved);
+  const { label } = await open(page, guard, ['m1,t,sub-a,next_dose_not_needed,,,,2025-01-10,2025-02-01,,,"App, Staff"'], saved);
   await expect(label.locator('[data-due]')).toHaveAttribute('data-due', 'late');
   await expect(label).toHaveText(/^1 vaccination /);   // the marker is never counted as a vaccination
 });

@@ -1,38 +1,17 @@
 /*!
  * BLDNotNeeded - "Not needed" on a due item (the owner 17 Dec 2026: every missed or due item gets Complete and Not needed;
  * Not needed never counts as missing). Loaded on first use. Uses the hub page's own helpers (CD, sinkAct, drawDogs, vaxReopen).
- * Vaccinations: the next dose due is marked by a vaccination row, event_kind next_dose_not_needed, next_due_on_card = the due
- * date it covers; Undo voids that marker row (vaccination_void, no confirm; the row stays). Nothing is ever deleted.
+ * (Vaccinations' Next dose not needed is in vax-saves.js, with the other vaccination saves.) Nothing is ever deleted.
  * The card changes only when the save script said saved; waiting for approval or kept says so and leaves the card as it was.
  * No names in here.
  */
-(function (root) {
-  'use strict';
-  function state(j) { return j && j.ok && j.result && j.result.status === 'saved' ? 'saved' : j && j.ok && j.result && j.result.status === 'queued' ? 'queued' : j && j.kept ? 'kept' : 'refused'; }
-  function say(b, dog, t) { var c = document.querySelector('#rows article.dc[data-dog="' + dog + '"] [data-vax-msg]'); if (c) c.textContent = t; else if (b) b.textContent = t; }
-  function told(st, j) { return st === 'queued' ? 'Sent, waiting for approval' : st === 'kept' ? 'Waiting to send: the card changes once it is saved' : 'Not saved: ' + ((j && j.message) || 'try again'); }
-  /** The vaccinations "Next dose not needed" button, or its Undo. */
-  async function vax(b) {
-    var undo = b.hasAttribute('data-vax-nn-undo'), dog = undo ? b.getAttribute('data-dog') : b.getAttribute('data-vax-nn'), d = CD._byId[dog]; if (!d) return;
-    b.disabled = true;
-    var due = b.getAttribute('data-nn-due'), id = b.getAttribute('data-vax-nn-undo'), day = todayLondon();
-    var j = undo ? await sinkAct('vaccination_void', { subject_id: dog, id: id })
-      : await sinkAct('vaccination', { subject_id: dog, event_kind: 'next_dose_not_needed', given_on: day, next_due_on_card: due });
-    var st = state(j);
-    if (st !== 'saved') { b.disabled = false; say(b, dog, told(st, j)); return; }
-    var nn = d.vaxNN = d.vaxNN || [];
-    if (undo) d.vaxNN = nn.filter(function (m) { return m.id !== id; });
-    else nn.push({ id: j.result.id || '', due: due, on: day, by: j.result.who || '' });
-    drawDogs(); vaxReopen(dog, (undo ? 'Undone ' : 'Not needed: saved ') + hhmmNow());
-  }
-  root.BLDNotNeeded = { vax: vax };
-}(typeof self !== 'undefined' ? self : this));
 /* Data checks: "Not applicable" per dog (microchip, date of birth, placed in an area; whole-list system checks have none,
    so a real fault is never hidden). A check_log row, check_type_id data_check, item, subject_id, outcome not_needed;
-   Undo is a NEW row, outcome needed, corrects_id = the marker. Who and when come from the row (taken_by, taken_at). */
+   Undo is a NEW row, outcome needed, note_for_id = the marker (never a correction, which goes to approval for staff).
+   Who and when come from the row (taken_by, taken_at). */
 (function (root) {
   'use strict';
-  var N = root.BLDNotNeeded;
+  var N = root.BLDNotNeeded = {};
   function state(j) { return j && j.ok && j.result && j.result.status === 'saved' ? 'saved' : j && j.ok && j.result && j.result.status === 'queued' ? 'queued' : j && j.kept ? 'kept' : 'refused'; }
   function told(st, j) { return st === 'queued' ? 'Sent, waiting for approval' : st === 'kept' ? 'Waiting to send: the list changes once it is saved' : 'Not saved: ' + ((j && j.message) || 'try again'); }
   function dataList(el, key, item) {
@@ -52,8 +31,8 @@
       var b = ev.target.closest && ev.target.closest('[data-na-mark],[data-na-undo]'); if (!b || b.disabled) return;
       var undo = b.hasAttribute('data-na-undo'), dog = undo ? b.getAttribute('data-dog') : b.getAttribute('data-na-mark');
       var note = undo ? '' : String((b.parentNode.querySelector('[data-na-note]') || {}).value || '').trim();
-      var f = { check_type_id: 'data_check', subject_id: dog, item: item, outcome: undo ? 'needed' : 'not_needed', happened_at: new Date().toISOString() };
-      if (undo) f.corrects_id = b.getAttribute('data-na-undo'); if (note) f.note = note;
+      var f = { check_type_id: 'data_check', subject_id: dog, item: item, outcome: undo ? 'needed' : 'not_needed', happened_at: new Date().toISOString().slice(0, 19) + '+00:00' };
+      if (undo) f.note_for_id = b.getAttribute('data-na-undo'); if (note) f.note = note;
       b.disabled = true;
       sinkSend({ table: 'check_log', action: 'add', fields: f, request_id: sinkRid() }).then(function (j) {
         var st = state(j), m = box.querySelector('[data-na-msg]');
