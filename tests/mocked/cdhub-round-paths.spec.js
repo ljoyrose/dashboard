@@ -174,7 +174,7 @@ test.describe('CD Hub: The round controls', () => {
     const amMsg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await amMin.fill('12.34');
     await amMin.blur();
-    await expect(amMsg.locator('.tsay')).toHaveText('1 decimal place only, e.g. 18.5');
+    await expect(amMsg.locator('.tsay')).toHaveText('Min: 1 decimal place only, e.g. 18.5');   // names its box (17 Dec 2026)
     await amMin.fill('18.2');
     await amMin.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12.4');
