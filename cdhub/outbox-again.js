@@ -47,15 +47,20 @@
   /** One entry in words: a reading by its place, thermometer, half day and day; anything else by its kind and day. */
   function name(b) {
     var f = (b && b.fields) || {}, at = String(f.period_start || f.happened_at || '');
-    if (b.table === 'area_reading' && f.area_id) return place(f.area_id, f.thermometer_id, half(f.period_start), at.slice(0, 10));
+    // a correction says so (Bugbot on #1429: it read the same as the reading it corrects)
+    var fix = b.action === 'correct' || f.corrects_id || b.corrects_id ? 'Correction: ' : '';
+    if (b.table === 'area_reading' && f.area_id) return fix + place(f.area_id, f.thermometer_id, half(f.period_start), at.slice(0, 10));
     return G.hubWhatOf(b) + (at ? ', ' + G.dmyShort(at.slice(0, 10)) : '');
   }
   function list(kind, items) {
     var e = G.esc;
     items = items || (kind === 'photo' ? G.pqLive() : G.hubAsideList());
     if (kind === 'photo') return (items || []).map(function (j) {
-      var p = e(place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date));
-      return '<li>' + (j.fromId || (j.fromTable || 'area_reading') !== 'area_reading' ? p
+      // a photo for anything but a Round reading (a dose, a prescription …) is named by what it is for, never as a morning reading
+      var round = (j.fromTable || 'area_reading') === 'area_reading' && j.area;
+      var p = e(round ? place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date)
+        : [String((j.file && j.file.source) || 'Photo'), j.date ? G.dmyShort(j.date) : ''].filter(Boolean).join(', '));
+      return '<li>' + (j.fromId || !round ? p
         : '<a class="cb" href="#/round" data-round-focus="' + e(j.area) + '" data-round-what="temp" data-round-day="' + e(j.date) + '" data-round-slot="' + e(j.slot) + '" data-round-th="' + e(j.th || '') + '">' + p + '</a>') + '</li>';
     }).join('');
     var refused = (items || []).some(function (x) { return x.asideFrom === 'refused'; });

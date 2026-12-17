@@ -75,3 +75,23 @@ test('the waiting photo count opens to its place, and the place opens The round 
   await expect(page.locator('#rdate')).toHaveValue(w.day);
   await expect(page.locator(`.tmin[data-area="area-1"][data-slot="pm"]`).first()).toBeFocused();
 });
+
+// Bugbot on #1429: a correction read the same as the reading it corrects, and a dose photo read as a morning reading.
+test('a kept-aside correction says Correction, and a waiting photo for a dose is named by what it is for, not as a reading @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const w = await page.evaluate(() => {
+    const at = new Date().toISOString(), day = dayMinus(todayISO(), 1);
+    localStorage.setItem('cdhub.outbox.aside', JSON.stringify([{ id: 'rq-fix-1', at, asideAt: at, asideFrom: 'box',
+      body: { table: 'area_reading', action: 'correct', corrects_id: 'ar-1', fields: { area_id: 'area-1', period_start: day + 'T00:00:00Z', min_c: '11.0', max_c: '13.0' } } }]));
+    PQ.push({ id: 'pq-dose-1', hold: false, area: '', slot: '', th: '', date: day, fromTable: 'dispense', fromId: 'dsp-1', at, file: { source: 'Dose photo' } });
+    hubBoxDraw();
+    return { room: hubRoomCode('area-1'), dmy: dmyShort(day) };
+  });
+  const bar = page.locator('#hub-outbox');
+  await bar.locator('[data-outbox-aside]').click();
+  await expect(bar.locator('[data-ob-fold="aside"] li').first()).toHaveText(new RegExp('^Correction: ' + w.room));
+  await bar.locator('[data-outbox-photos]').click();
+  const item = bar.locator('[data-ob-fold="photo"] li').first();
+  await expect(item).toHaveText('Dose photo, ' + w.dmy);
+  await expect(item).not.toContainText('morning');
+});
