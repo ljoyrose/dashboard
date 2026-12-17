@@ -200,6 +200,25 @@ test('part done is never counted as done', () => {
   assert.equal(D.forTarget(types, logs, {}, '2026-03-02')[0].status, 'never');
 });
 
+// Owner 17 Dec 2026: a missed or due job can be marked Not needed (check_log outcome not_needed). It never counts as
+// late or missing, and it is kept out of "last done". Undo is a correction row with outcome needed: due again.
+test('not needed: the job is not late and last done stays empty; the needed correction makes it due again @regression', () => {
+  const types = [T('bowls', 'none', '1')];
+  const nn = { id: 'n1', check_type_id: 'cty-bowls-1', outcome: 'not_needed', taken_at: '2026-03-02T09:00:00Z' };
+  let r = D.forTarget(types, [nn], {}, '2026-03-02')[0];
+  assert.notEqual(r.status, 'late');
+  assert.notEqual(r.status, 'never');
+  assert.equal(r.last_done, '');
+  assert.equal(r.not_needed, true);
+  r = D.forTarget(types, [nn, { id: 'n2', corrects_id: 'n1', check_type_id: 'cty-bowls-1', outcome: 'needed', taken_at: '2026-03-02T09:05:00Z' }], {}, '2026-03-02')[0];
+  assert.equal(r.status, 'never');
+  assert.equal(r.last_done, '');
+  // an earlier real done stays the last done under a later Not needed
+  r = D.forTarget(types, [{ id: 'd1', check_type_id: 'cty-bowls-1', outcome: 'ok', taken_at: '2026-03-01T09:00:00Z' }, nn], {}, '2026-03-02')[0];
+  assert.equal(r.last_done, '2026-03-01');
+  assert.notEqual(r.status, 'late');
+});
+
 test('a later copy with another type key is the same check: saves stay on the original and its rows count', () => {
   const types = [
     T('water_bowls', 'none', '1', { id: 'cty-water_bowls-1', label: 'Water bowls washed' }),

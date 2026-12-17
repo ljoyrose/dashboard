@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A job marked Not needed would have counted as done and shown as the last done date, and its undo (outcome needed) as a done too | node test in cdhub-write/tests/due.test.js: not needed: the job is not late and last done stays empty; the needed correction makes it due again @regression |

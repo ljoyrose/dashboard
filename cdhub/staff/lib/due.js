@@ -641,7 +641,7 @@
     }
     var done = {};              // type_key -> { date, by }
     var dogDone = {};           // per-dog whole-site job: type_key -> { dog id -> last date }
-    function mark(key, date, by) { if (!done[key] || date > done[key].date) done[key] = { date: date, by: by }; else if (date === done[key].date && !by) done[key].by = ''; }
+    function mark(key, date, by, nn) { var c = done[key] = done[key] || { date: '', real: '' }; if (!nn && date > c.real) c.real = date; if (date > c.date) { c.date = date; c.by = by; c.nn = nn; } else if (date === c.date) { if (!by) c.by = ''; if (!nn) c.nn = 0; } }
     function coveredOf(log) { return String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean); }
     function exceptionIds(log) { var m = {}; String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) m[id] = 1; }); return m; }
     var sessionUse = {}, sessionAt = {}, away = notHereDays(standing(logs), target.subject_id), since = realDay(target.since || '');
@@ -667,7 +667,7 @@
     }
     standing(logs).forEach(function (log) {
       var version = byId[log.check_type_id];
-      if (!version || log.outcome === 'not_done' || log.outcome === 'note' || log.outcome === 'part_done') return;   // a note, or part done, is never a done
+      if (!version || /^(not_done|note|part_done|needed)$/.test(log.outcome)) return;   // a note, or part done, is never a done
       version = scoped(version);
       if (!counts(log, version, vm)) return;
       var date = londonDate(log.happened_at || log.taken_at);
@@ -705,6 +705,7 @@
           c[log.subject_id] = (c[log.subject_id] || 0) + 1;
         }
       }
+      if (log.outcome === 'not_needed') return mark(key, date, '', 1);   // Not needed: covers the day, never a done
       mark(key, date, '');
       includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });   // the row in force when the job was done
     });
@@ -804,7 +805,7 @@
         return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d ? d.date : '', next_due: next,
           days_late: status === 'late' ? daysBetween(last, today) : 0, status: status, reset_by: d ? d.by : '', times_per_day: 1, done_today: doneToday, by_age: true, never: !d };
       }
-      return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d ? d.date : '',
+      return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d ? (d.nn ? d.real : d.date) : '', not_needed: !!(d && d.nn),
         next_due: status === 'today' && times > 1 ? today : next, days_late: status === 'late' ? daysBetween(next, today) : 0, status: status, reset_by: d ? d.by : '',
         times_per_day: times, done_today: doneToday, never: never };
     });

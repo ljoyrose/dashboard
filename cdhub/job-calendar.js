@@ -24,7 +24,7 @@
   var STARTER = ['health_check_all', 'food_bowls', 'water_bowls', 'whole_site_clean', 'bedding', 'toys'];
   var ALWAYS = ['bedding', 'toys'];
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var SKIP = { not_done: 1, note: 1, part_done: 1 };
+  var SKIP = { not_done: 1, note: 1, part_done: 1, needed: 1 };   // needed: the undo of a Not needed, never a done
 
   function inForce(r, day) { return r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day); }
 

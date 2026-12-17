@@ -50,7 +50,7 @@
     v.types.forEach(function (t) { if (!keyOf[t.id]) keyOf[t.id] = t.type_key; });
     v.logs.forEach(function (l) {
       var k = keyOf[l.check_type_id], d = Due.londonDate(l.happened_at || l.taken_at);
-      if (!k || !d || d > v.today || l.outcome === 'note' || l.outcome === 'not_done' || l.outcome === 'part_done') return;
+      if (!k || !d || d > v.today || /^(note|not_done|part_done|needed|not_needed)$/.test(l.outcome)) return;   // Not needed is never the last done
       if (!lastOf[k] || d > lastOf[k]) lastOf[k] = d;
     });
     function ownLast(t) {
