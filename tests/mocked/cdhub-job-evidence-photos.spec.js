@@ -168,3 +168,24 @@ test('Job evidence: photos picked before Done are kept on the phone: after a rel
   flat(sent).filter((x) => x.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: savedId, role: 'evidence' }));
   await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
 });
+
+test('Job evidence: a Done kept with no signal that comes back waiting for approval holds its photos for the approved record @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource|net::ERR_FAILED/);   // the pretend save script is unreachable on purpose, then back
+  const net = { down: true };
+  const sent = await open(page, guard, net);
+  const c = card(page, 'food_bowls');
+  await c.locator('[data-ev-file]').setInputFiles([pic(1)]);
+  await c.locator('[data-jcal-done]').click();
+  await expect(c.locator('[data-jcal-msg]')).toContainText('kept on this phone');
+  net.down = false; net.queued = true;   // the signal comes back, and the save waits for the owner's approval
+  await page.evaluate(() => hubFlush());
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(0);
+  await page.evaluate(() => pqRun());
+  await page.waitForTimeout(500);
+  expect(flat(sent).filter((x) => x.action === 'link_add' || x.action === 'file_add')).toHaveLength(0);   // no link to a row not yet in the records
+  const rowId = await page.evaluate(() => (PQ[0].awaits || [])[0]);
+  expect(rowId).toBeTruthy();
+  await page.evaluate((id) => { T['BLD-check_log.csv'] = [{ id, check_type_id: 'j1', outcome: 'ok', how_recorded: 'site_tap' }]; return pqRun(); }, rowId);   // approved
+  await expect.poll(() => flat(sent).filter((x) => x.action === 'link_add').length).toBe(1);
+  expect(flat(sent).find((x) => x.action === 'link_add').fields).toMatchObject({ from_table: 'check_log', from_id: rowId, role: 'evidence' });
+});
