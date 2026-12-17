@@ -99,3 +99,12 @@ test('the same picture already in the records is answered before the lock, with 
   assert.equal((e.stored || []).length, 0);
   assert.equal(seen.storedAtLock, -1, 'no lock taken');
 });
+
+test('an error after the row is written (the lock failing to let go) never renames the linked file @regression', () => {
+  const e = env(-1), real = e.ctx.withLock_;
+  e.ctx.withLock_ = function (fn, k) { real(fn, k); throw new Error('Lock release failed'); };
+  post(e, photo);
+  assert.equal(e.stored.length, 1);
+  assert.doesNotMatch(e.stored[0].title, /^ZZ_DUP_/);
+  assert.equal(sheet(e)[N + 1][H.indexOf('drive_file_id')], e.stored[0].id);
+});

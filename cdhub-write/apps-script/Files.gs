@@ -100,6 +100,7 @@ function sinkFileAdd_(req) {
       size_bytes: c.bytes ? String(c.bytes.length) : '', taken_on: c.takenOn, sha256: c.sha,
       source: c.source || ('App, ' + who.who + ', ' + c.today), set_by: who.id || who.who, set_on: c.today,
       created_at: createdAt, updated_at: '' }, read);
+    c.linked = true;   // from here the row points at the file: it is never renamed
     timing_('write', Date.now() - tWrite);
     return { status: 'saved', id: id, drive_file_id: c.driveId };
   }, function (spec, f, who, now) {
@@ -108,7 +109,7 @@ function sinkFileAdd_(req) {
     timing_('pre_check', Date.now() - tPre);
     if (same) return { done: { status: 'saved', id: same.id, already: true } };
     c.driveId = '';
-    c.onFail = function () { if (c.driveId) { try { var d = DriveApp.getFileById(c.driveId); d.setName('ZZ_DUP_' + d.getName()); } catch (x) { /* the file stays under its own name */ } } };
+    c.onFail = function () { if (c.driveId && !c.linked) { try { var d = DriveApp.getFileById(c.driveId); d.setName('ZZ_DUP_' + d.getName()); } catch (x) { /* the file stays under its own name */ } } };
     if (c.bytes) {
       var ext = (c.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || (c.mime.split('/')[1] || 'bin').replace(/[^a-z0-9]/g, '');
       var stored = 'file-' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd-HHmmss') + '-' + c.sha.slice(0, 8) + '.' + ext;   // never a dog's name
