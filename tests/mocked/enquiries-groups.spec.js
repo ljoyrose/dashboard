@@ -30,16 +30,14 @@ test('Results: one group per month with data; the no-data months fold into one l
   await expect(page.locator('#view [data-results-month="2026-06"]')).toBeHidden();
 });
 
-test('if section-menu.js cannot load, Home and Results still show every group with a counted heading', async ({ page, allowedConsole }) => {
+test('if section-menu.js cannot load, Home and Results still show every group under its title', async ({ page, allowedConsole }) => {
   allowedConsole.push(/Failed to load resource/);
   await page.route(/section-menu\.js$/, (r) => r.abort());
   await page.goto('enquiries/#/home');
   await page.reload(); // a hash change keeps the page, and section-menu.js, that the sign-in already loaded
   await expect(page.locator('[data-card="hot"]')).toBeVisible();
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
-  const heads = await page.locator('#view > h3, #view h3').allTextContents();
-  expect(heads.map((t) => t.replace(/\s+\d+\s*$/, ''))).toEqual(['Act now', 'Pipeline', 'Results and litters']);
-  for (const t of heads) expect(t).toMatch(/\d+\s*$/);
+  for (const n of ['Act now', 'Pipeline', 'Results and litters']) await expect(page.locator('#view h3').filter({ hasText: new RegExp('^' + n + '$') })).toHaveCount(1); // plain titles until the menu loads
   await page.evaluate(() => { location.hash = '#/results'; });
   await expect(page.locator('#view [data-results-month="2026-03"]')).toBeVisible();
   await expect(page.locator('#view h3', { hasText: /^No data/ })).toHaveCount(1);
