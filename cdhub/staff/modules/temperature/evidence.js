@@ -144,5 +144,8 @@
     rd.readAsDataURL(f);
   }
 
-  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
+  /* The line when a photo is not read (17 Dec 2026, the owner: the screen said it was reading the photo, then asked for
+     typing, and the photo was not in her gallery, so she feared it was lost). Says what to do and where the photo is. */
+  var NOT_READ = 'Couldn\u2019t read this photo. Type min and max in the boxes above to send it with the photo. The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it.';
+  return { NOT_READ: NOT_READ, KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
 }));

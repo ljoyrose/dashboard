@@ -146,7 +146,10 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
     const msg = box.locator('[data-rread-msg]');
-    await expect(msg).toContainText('Couldn\u2019t read the numbers. Type min and max below; your photo is kept.');
+    // 17 Dec 2026: says what to do, and where the photo is (kept by this page, not the gallery); the boxes are above the line
+    await expect(msg).toContainText('Couldn\u2019t read this photo. Type min and max in the boxes above to send it with the photo. The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it.');
+    const minBox = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`).first();
+    expect((await minBox.boundingBox()).y).toBeLessThan((await msg.boundingBox()).y);
     await expect(msg).not.toContainText('could not be read');
     const why = box.locator('[data-rread-why]');
     await expect(why.locator('summary')).toHaveText('Details for support');
