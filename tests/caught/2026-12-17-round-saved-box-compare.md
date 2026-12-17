@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Review of the saved-box fix: a saved 11 said Not saved on a plain blur, a cleared saved box stayed blank, and 0.0 matched a blank saved side | "a saved box blurred unchanged stays quiet, a cleared box gets its number back, and 0.0 over a blank side is not kept" (tests/mocked/cdhub-round-saved-stays.spec.js) |
