@@ -1,0 +1,1 @@
+| 17 Dec 2026 | In the outbox lists a kept-aside correction read like the reading it corrects, and a dose photo read as a morning reading | "a kept-aside correction says Correction, and a waiting photo for a dose is named by what it is for, not as a reading" (tests/mocked/cdhub-outbox-name-items.spec.js) |

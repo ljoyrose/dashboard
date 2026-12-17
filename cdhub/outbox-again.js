@@ -47,17 +47,24 @@
   /** One entry in words: a reading by its place, thermometer, half day and day; anything else by its kind and day. */
   function name(b) {
     var f = (b && b.fields) || {}, at = String(f.period_start || f.happened_at || '');
-    if (b.table === 'area_reading' && f.area_id) return place(f.area_id, f.thermometer_id, half(f.period_start), at.slice(0, 10));
+    // a correction says so (Bugbot on #1429: it read the same as the reading it corrects)
+    var fix = b.action === 'correct' || f.corrects_id || b.corrects_id ? 'Correction: ' : '';
+    if (b.table === 'area_reading' && f.area_id) return fix + place(f.area_id, f.thermometer_id, half(f.period_start), at.slice(0, 10));
     return G.hubWhatOf(b) + (at ? ', ' + G.dmyShort(at.slice(0, 10)) : '');
+  }
+  /* a photo for anything but a Round reading (a dose, a prescription …) is named by what it is for, never as a morning reading */
+  function photoName(j) {
+    return (j.fromTable || 'area_reading') === 'area_reading' && j.area ? place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date)
+      : [String((j.file && j.file.source) || 'Photo'), j.date ? G.dmyShort(j.date) : ''].filter(Boolean).join(', ');
   }
   function list(kind, items) {
     var e = G.esc;
     var ph = (G.PQ || []).filter(function (j) { return j.aside; });
     items = items || (kind === 'photo' ? (G.PQ || []).filter(function (j) { return !j.hold; }) : G.hubAsideList());
     if (kind === 'photo') return (items || []).map(function (j) {
-      var p = e(place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date)), round = !j.fromId && (j.fromTable || 'area_reading') === 'area_reading';
+      var round = (j.fromTable || 'area_reading') === 'area_reading' && j.area, p = e(photoName(j));
       if (j.aside) return '<li data-pq-aside>' + p + ': removed, kept on this device, not sent <button type="button" class="btn quiet" data-pq-undo="' + e(j.id) + '">Undo</button></li>';
-      return '<li>' + (!round ? p
+      return '<li>' + (j.fromId || !round ? p
         : '<a class="cb" href="#/round" data-round-focus="' + e(j.area) + '" data-round-what="temp" data-round-day="' + e(j.date) + '" data-round-slot="' + e(j.slot) + '" data-round-th="' + e(j.th || '') + '">' + p + '</a>')
           + ' <button type="button" class="btn quiet" data-pq-rm="' + e(j.id) + '">Remove</button></li>';   /* every waiting photo (17 Dec) */
     }).join('');
@@ -73,7 +80,7 @@
     var b = ev && ev.target && ev.target.closest ? ev.target.closest('[data-pq-rm],[data-pq-undo]') : null; if (!b) return;
     var rm = b.getAttribute('data-pq-rm'), id = rm || b.getAttribute('data-pq-undo');
     var j = (G.PQ || []).filter(function (x) { return x.id === id; })[0]; if (!j) return;
-    if (rm && !G.confirm('Remove this photo from ' + place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date) + '? It will not be sent. It stays on this device; Undo puts it back.')) return;
+    if (rm && !G.confirm('Remove this photo from ' + photoName(j) + '? It will not be sent. It stays on this device; Undo puts it back.')) return;
     j.hold = j.aside = !!rm; j.asideAt = rm ? new Date().toISOString() : '';   // asideAt: a removal after Close shows the line again
     G.pqPut(j).then(function () { G.pqRedraw(j); if (!rm) G.pqRun(); });
   }
