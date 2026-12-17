@@ -447,7 +447,10 @@ function sinkSpecFor_(req, who) {
   }
   // One permission check. A correction sent as an add_session (correctSession) needs the correct permission, not add.
   var permAction = req.correctSession ? 'correct' : (req.action === 'add_site' || req.action === 'add_session') ? 'add' : req.action;
-  if (!spec.perms[permAction] || spec.perms[permAction].indexOf(who.role) < 0) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask ' + ownerName_() + '.');
+  var may = spec.perms[permAction] && spec.perms[permAction].indexOf(who.role) >= 0;
+  // a table may let another role add some rows only (requirement: staff add *.not_needed rows, 1.5.89)
+  if (!may && permAction === 'add' && spec.mayAdd && spec.mayAdd(who.role, req.fields || {})) may = true;
+  if (!may) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask ' + ownerName_() + '.');
   return spec;
 }
 

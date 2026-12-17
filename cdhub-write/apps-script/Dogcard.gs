@@ -142,9 +142,15 @@ function sinkVaccination_(req) {
     var card = String(f.certificate_link || '').trim();
     if (card && !(/^https:\/\/\S{4,500}$/.test(card) || /^[A-Za-z0-9_-]{20,}$/.test(card))) errors.certificate_link = 'The card link must start with https://';
     if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
+    // 1.5.89 (the owner 17 Dec 2026): "next dose not needed" is its own dated row, event_kind next_dose_not_needed, for
+    // this product from given_on (the day it was marked). The dose rows stay as they are; nothing is hidden.
+    var kind = String(f.event_kind || '').trim() || 'vaccination';
+    if (kind !== 'vaccination' && kind !== 'next_dose_not_needed') throw err_('INVALID', 'Please check the highlighted fields.', { fields: { event_kind: 'A dose given, or next dose not needed.' } });
     dogcardSubject_(subjectId);
-    var id = dogcardAppend_(spec, { subject_id: subjectId, event_kind: 'vaccination', product: product, product_shorthand: product,
-      diseases_covered: covers, given_on: on, practice: vet, certificate_media_id: card, source: 'App, ' + who.who });
+    var rd = store_read_(spec.file, true);
+    dogcardHeader_(rd, spec.need.concat(kind === 'vaccination' ? [] : ['event_kind']), spec.file);   // never dropped silently
+    var id = dogcardAppend_(spec, { subject_id: subjectId, event_kind: kind, product: product, product_shorthand: product,
+      diseases_covered: covers, given_on: on, practice: vet, certificate_media_id: card, source: 'App, ' + who.who }, rd);
     return { status: 'saved', id: id, subject_id: subjectId };
   });
 }

@@ -239,12 +239,17 @@ var TABLES = {
     computedColumns: [],
     lookups: [],
     perms: { add: ['OWNER'], correct: [] },
+    // 1.5.89 (the owner 17 Dec 2026): anything due can be marked "not needed, so not done" by the owner AND staff. A need_type
+    // ending .not_needed (work.not_needed, test.not_needed) means not needed for target_table/target_id over
+    // from_date..to_date (credential.not_needed: a licence or certificate no longer needed). Staff may add only those;
+    // every other need row stays owner only.
+    mayAdd: function (role, f) { return role === 'STAFF' && /^[a-z0-9_\-]{1,40}\.not_needed$/i.test(String((f && f.need_type) || '').trim()); },
     noCorrect: true,
     ownerEditable: true,
     alwaysPending: false,
     defaultMode: 'direct',
     input: {
-      need_type:    { type: 'text', required: true },   // e.g. reading.temperature, room.in_use
+      need_type:    { type: 'text', required: true },   // e.g. reading.temperature, room.in_use, work.not_needed
       target_table: { type: 'text', required: true },   // e.g. thermometer, area
       target_id:    { type: 'text', required: true },
       from_date:    { type: 'date', required: true },
@@ -521,7 +526,7 @@ var TABLES = {
       subject_id:    { type: 'ref', lookup: 'subject' },
       item:          { type: 'text' },
       amount:        { type: 'text' },
-      outcome:       { type: 'enum', values: ['ok', 'concern', 'not_done', 'recorded', 'note', 'part_done'], required: true },   // recorded = a report, such as an incident, with no pass or fail; note = a note added to a record already saved (13 Nov 2026), never counted as done; part_done = started, not finished (note required), not counted as done
+      outcome:       { type: 'enum', values: ['ok', 'concern', 'not_done', 'recorded', 'note', 'part_done', 'not_needed'], required: true },   // not_needed = not needed, so not done (the owner 17 Dec 2026, 1.5.89): owner and staff, note optional; never missing, late or non-compliant, never done; recorded = a report, such as an incident, with no pass or fail; note = a note added to a record already saved (13 Nov 2026), never counted as done; part_done = started, not finished (note required), not counted as done
       happened_at:   { type: 'datetime' },
       note:          { type: 'text' },
       photo:         { type: 'text' },                                              // where the photo is kept; a saved photo is evidence, a scan is not
@@ -2166,7 +2171,7 @@ var TABLES = {
     file: 'BLD-credential.csv',
     idPrefix: 'crd',
     columns: ['id', 'tenant_id', 'label', 'area_id', 'sop', 'crucial', 'issuer', 'source'],
-    proposedColumns: [],
+    proposedColumns: [],   // not needed any more (1.5.89): a BLD-requirement row credential.not_needed, never a new column here
     computedColumns: [],
     lookups: [{ name: 'area', file: 'BLD-area.csv', idCol: 'id' }],
     perms: { add: ['OWNER'], correct: [] },
