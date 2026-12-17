@@ -33,3 +33,11 @@ test('jump: a select only, each option carries its target selector; placeholder 
   assert.match(h, /<option value="details\[data-group=&#34;Red&#34;\]">Red \(9\)<\/option>/);
   assert.match(h, /<option value="#rows article\.dc:nth-of-type\(2\)">Rex<\/option>/);
 });
+
+test('html: a count of 100 or more gets the wide chip, so 3+ digits are never clipped; 99 stays the fixed chip @regression', () => {
+  // Bugbot on #1492 via the overseer, 17 Dec 2026: the house chip is a fixed width unless it is .wide
+  const h = M.html([['Big', '<p>x</p>', 123], ['Small', '<p>y</p>', 99], ['Late', '<p>z</p>', 1000, ' need']], { id: 'w' });
+  assert.match(h, /<span class="cnt wide">123<\/span>/);
+  assert.match(h, /<span class="cnt">99<\/span>/);
+  assert.match(h, /<span class="cnt wide need">1000<\/span>/);
+});

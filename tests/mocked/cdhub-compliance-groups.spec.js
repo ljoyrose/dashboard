@@ -53,3 +53,13 @@ test('CD Hub lazy files: two loads of the same file at once share one script and
   expect(r).toEqual({ same: true, tags: 1, both: true });
   expect(n).toBe(1);
 });
+
+test('Compliance groups: a group count of 100 or more is a wide chip and is not clipped @regression', async ({ page, guard }) => {
+  // Bugbot on #1492 via the overseer, 17 Dec 2026
+  await HUBS.cdhub.open(page, guard);
+  const r = await page.evaluate(() => {
+    const d = document.createElement('div'); d.innerHTML = compGroups([['Big', '<p>x</p>', 1234], ['Small', '<p>y</p>', 7]], 'zz'); document.getElementById('main').appendChild(d);
+    return [...d.querySelectorAll('h3.cg .cnt')].map((c) => [c.textContent, c.classList.contains('wide'), c.scrollWidth <= c.clientWidth + 1]);
+  });
+  expect(r).toEqual([['1234', true, true], ['7', false, true]]);
+});
