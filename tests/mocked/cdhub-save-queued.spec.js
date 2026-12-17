@@ -14,12 +14,15 @@ const DIET = csv('id,tenant_id,subject_id,food,grams,meals,note,effective_from,c
   ['dt1,t,sub-x1,Pretend kibble,120,2,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z']);
 const TYPES = csv('id,tenant_id,type_key,label,target,active,effective_from,every_days', ['cty-dn,t,dog_note,Dog note,dog,true,2026-01-01,']);
 const WAITING = 'Sent, waiting for approval';
+const COURSE = csv('id,tenant_id,subject_id,product,dose_volume,route,times,start_on,days,end_on,prescription_id,note,corrects_id,change_reason,end_reason,set_by,set_at',
+  ['mcr-1,t,sub-x1,Pretend tablet,1 tablet,Oral,08:00|18:00,2026-12-15,7,,,,,,,Staff A,2026-12-15T07:00:00Z']);
 
-async function open(page, guard) {
+async function open(page, guard, withCourse) {
   await page.clock.setFixedTime(new Date('2026-12-17T09:30:00Z'));
   const w = guard.world;
   put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS);
   put(w, 'BLD-dispense.csv', DOSES); put(w, 'BLD-diet.csv', DIET); put(w, 'BLD-check_type.csv', TYPES);
+  if (withCourse) put(w, 'BLD-med_course.csv', COURSE);
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   const st = { bodies: [] };
@@ -104,4 +107,37 @@ test('a dog note waiting for approval is listed as waiting, not as a saved note 
   await expect(li.locator('i')).toHaveText('waiting for approval');
   await expect(notes.locator('[data-note-msg]')).toContainText(WAITING);
   await expect(card.locator('[data-note-print]')).toHaveCount(0);   // print shows written notes only
+});
+
+test('a diet change waiting for approval holds Remove diet too, so the removal is not sent under the waiting request @regression', async ({ page, guard }) => {
+  const { st, card } = await open(page, guard);
+  await card.locator('[data-dog-edit]').click();
+  const f = card.locator('form.diet-form');
+  await f.locator('input[name=grams]').fill('130');
+  await f.locator('button[type=submit]').click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  await expect(f.locator('[data-diet-msg]')).toContainText(WAITING);
+  await expect(f.getByRole('button', { name: 'Remove diet' })).toBeDisabled();
+});
+
+test('a course start waiting for approval still lets Amend course send its own change with a new request @regression', async ({ page, guard }) => {
+  const { st, card } = await open(page, guard, true);
+  const meds = card.locator('details.meds');
+  await meds.locator('> summary').click();
+  await meds.getByRole('button', { name: 'Start a course' }).click();
+  const f = meds.locator('form.med-cform');
+  await f.locator('input[name=product]').fill('Pretend drops');
+  await f.locator('input[name=dose]').fill('1 drop');
+  await f.locator('select[name=route]').selectOption('Oral');
+  await f.locator('button[type=submit]').click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  await expect(f.locator('button[type=submit]')).toBeDisabled();   // the waiting start is not sent twice
+  await meds.getByRole('button', { name: 'Amend course' }).click();
+  await f.locator('input[name=days]').fill('10');
+  await f.locator('input[name=why]').fill('vet extended it');
+  await expect(f.getByRole('button', { name: 'Save change' })).toBeEnabled();
+  await f.getByRole('button', { name: 'Save change' }).click();
+  await expect.poll(() => st.bodies.length).toBe(2);
+  expect(st.bodies[1].fields).toMatchObject({ corrects_id: 'mcr-1', days: '10' });
+  expect(st.bodies[1].request_id).not.toBe(st.bodies[0].request_id);
 });

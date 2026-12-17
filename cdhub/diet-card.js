@@ -45,14 +45,14 @@ function dietFormFull(d){
   +'</form>';
 }
 async function dietSend(f,fields){
- var btn=f.querySelector('button[type=submit]'), msg=f.querySelector('[data-diet-msg]');
+ var msg=f.querySelector('[data-diet-msg]'), bs=[].slice.call(f.querySelectorAll('button')), on=function(v){ bs.forEach(function(b){ b.disabled=!v; }); };   /* Save and Remove share one request id: both wait while one is sent */
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))){ showSave(msg,'Not saved: the diet needs the save script on this device'); return null; }
  var rid=f.getAttribute('data-diet-rid')||sinkRid(); f.setAttribute('data-diet-rid',rid);
- showSave(msg,SAVING_MSG); btn.disabled=true;
+ showSave(msg,SAVING_MSG); on(0);
  var r=await sinkSend({table:'diet',action:'add',fields:fields,request_id:rid});
- if(sinkSaved(r)){ f.removeAttribute('data-diet-rid'); btn.disabled=false; return r.result.id; }
- showSave(msg,sinkMsg(r)); if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; f.removeAttribute('data-diet-rid'); }
+ if(sinkSaved(r)){ f.removeAttribute('data-diet-rid'); on(1); return r.result.id; }
+ showSave(msg,sinkMsg(r)); if(!(r&&r.kept||sinkQueued(r))){ on(1); f.removeAttribute('data-diet-rid'); }
  return null;
 }
 function dietSaved(dogId,row,note){
