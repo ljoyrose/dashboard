@@ -153,8 +153,9 @@
   /* SAVE AUDIT H1 (17 Dec 2026): a table whose script key is its id alone (medicines given, courses, batches,
      prescriptions, diets, feeding) has no repeat guard, so a re-imported row is matched on every template column. */
   function whole(t) { return !t.dupKey.length || (t.dupKey.length === 1 && t.dupKey[0] === 'id'); }
+  var STAMPED = { given_by: 1 };   // the script may write its own value over these (Specs.gs stamp), so a file's never matches
   function dupCols(t) {
-    if (whole(t)) return fields(t).map(function (f) { return f.name; });
+    if (whole(t)) return fields(t).filter(function (f) { return !STAMPED[f.name]; }).map(function (f) { return f.name; });
     var k = t.dupKey.filter(function (c) { return c !== 'id'; }), dated = function (c) { return t.input[c] && /date/.test(t.input[c].type); };
     if (!k.some(dated)) { var d = Object.keys(t.input).filter(dated)[0]; if (d) k.push(d); }
     return k;
