@@ -313,7 +313,7 @@
       '.itm-proof{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.itm-proof legend{padding:0;margin-bottom:2px;font-size:var(--fs-small);color:var(--muted)}',
       '.itm-li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-left:6px}.itm-li .itm-row{border-bottom:0;flex:1 1 auto;min-width:0}',
       '.itm-gal{padding:0 10px 8px}.itm-head{display:flex;gap:10px;align-items:center}',
-      '.itm-form .itm-proof label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink);cursor:pointer}.itm-proof label.btn:focus-within{outline:2px solid var(--sel-bd)}'
+      '.itm-form .itm-proof label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink);cursor:pointer}.itm-proof label.btn:focus-within{outline:2px solid var(--ink)}'
     ].join('\n');
     document.head.appendChild(st);
   }());
