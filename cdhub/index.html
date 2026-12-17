@@ -6851,7 +6851,7 @@ function hubStopSending(why){ hubStop=true; hubChipOpen=false; hubStopSave(why==
 function hubDelivered(item,j){
  var f=item.body.fields||{};
  if(item.body.table==='area_reading') hubAsideCover(f,j);
- if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
+ if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id],j.result.status==='queued');   /* job evidence waiting for this save */
  medsImportDelivered(item,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
@@ -7419,9 +7419,9 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
   onKept:function(){ if(!pqFor(areaId,slot,th||'',date)) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } }});
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
-   photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
-   numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
-   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
+   photo (camera) or Choose photo (gallery). The picture is read for MIN and MAX (staff Temps' reader), the
+   numbers go in the boxes to check; Save sends the reading; the same picture is then offered with Keep photo
+   (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
 var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
@@ -7449,14 +7449,15 @@ function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.th
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
   for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold) continue;
-   /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
-      is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
+   /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept here is waited for; once it
+      is delivered its row ids are here (pqRidSaved; delivered queued: they wait for approval, below); a save that left the
+      box with no row (refused) is let go. */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
-    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
+    j.rids.forEach(function(r){ var sr=rm[r], to; if(sr&&sr.ids){ to=sr.q?(j.awaits=j.awaits||[]):(j.ids=j.ids||[]); sr.ids.forEach(function(x){ if(x&&to.indexOf(x)<0) to.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
-   /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
-      photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,
-      and a fresh read replaces it). A rejected save never gets its row: its photo stays here, waiting, never deleted. */
+   /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" has its row's id already; the
+      photo waits until a read from Drive has that row (a row added here for a queued save is marked _queued until a fresh
+      read replaces it). A rejected save never gets its row: its photo stays here, never deleted. */
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
@@ -7467,8 +7468,8 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
    /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
-      already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
-      (a job for several dogs: one row each); the first link keeps its old request id. */
+      already there"), is done: the photo leaves the outbox and the line says Photo kept. One file, one link per row (a job
+      for several dogs: one row each); the first link keeps its old request id. */
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
    for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue;
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
@@ -7483,11 +7484,10 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  return PQ_BUSY; }
 /* The open link already in the records for this photo (same from, to and role), or null. */
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
-/* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
-   Small (ids only), kept 14 days. */
+/* request id -> row ids (q: queued) of saves kept here and delivered later, for a photo waiting on one. Ids only, 14 days. */
 var PQ_RID_KEY='cdhub.pq.rids';
 function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}'); return m&&typeof m==='object'?m:{}; }catch(e){ return {}; } }
-function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
+function pqRidSaved(rid,ids,q){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now,q:!!q};
  Object.keys(m).forEach(function(k){ if(now-(m[k].at||0)>14*864e5) delete m[k]; });
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
  if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) pqRun(); }
@@ -7496,7 +7496,7 @@ function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).t
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&PQ.length) pqRun(); });   /* back to the app: send what waits now, not in a minute */
 if(window.indexedDB) pqLoad();
-/* The Round's keep offer sends through the photo outbox too: the file is stored, then sent and linked by pqRun. */
+/* The Round's keep offer goes through the photo outbox too: stored, then sent and linked by pqRun. */
 function roundQueuedSender(area,slot,th,date,fromId){
  return {fileAdd:function(f){ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:fromId,file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
