@@ -4783,7 +4783,7 @@ document.addEventListener('click',async function(ev){
 /* which dogs' Photos are open, so a redraw (a save, or a read landing behind the copy) does not shut them (22 Nov 2026) */
 var GAL_OPEN={};
 document.addEventListener('toggle',function(e){ var el=e.target;
- if(el&&el.matches&&el.matches('details.gal')&&el.isConnected){ var k=galKey(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); if(el.open) GAL_OPEN[k]=1; else{ delete GAL_OPEN[k]; delete GAL_KEEP[k]; } } },true);
+ if(el&&el.matches&&el.matches('details.gal')&&el.isConnected){ var k=galKey(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); if(el.open) GAL_OPEN[k]=1; else if(GAL_KEEP[k]){ delete GAL_OPEN[k]; delete GAL_KEEP[k]; gallerySync(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); } else delete GAL_OPEN[k]; } },true);
 /* gallery pictures load only when that gallery is opened (one Drive call each) */
 document.addEventListener('toggle',function(e){
  var el=e.target; if(!el||!el.open||!el.querySelectorAll||!el.matches('details.gal,details.gal-ended')) return;
