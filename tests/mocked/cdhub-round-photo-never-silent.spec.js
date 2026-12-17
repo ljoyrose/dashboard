@@ -78,6 +78,37 @@ test.describe('CD Hub Round: a photo never waits or vanishes silently', () => {
     expect(await page.evaluate(() => PQ.length)).toBe(1);   // kept on this device
   });
 
+  test('a picture that cannot be opened, then one that reads, drops the Photo not kept line @regression', async ({ page, guard }) => {
+    const { area } = await open(page, guard, { mode: 'ok' });
+    await choose(page, area, 'thm-a', { name: 'broken.png', mimeType: 'image/png', buffer: NOT_A_PICTURE });
+    await expect(line(page, area, 'am', 'thm-a')).toContainText('Photo not kept: the picture could not be opened.');
+    await page.evaluate(() => { window.BLDTempEvidence.readFile = (f, R, cb) => cb({ photo: 'AAAA', read: { min: '11.0', max: '20.0' } }); });
+    await page.locator(`[data-round-read="${area}|am|thm-a"] input[data-rread="choose"]`).setInputFiles(png);
+    await expect(line(page, area, 'am', 'thm-a')).not.toContainText('not kept');
+  });
+
+  test('a photo reader that cannot load says so, not that the picture could not be opened @regression', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/ERR_FAILED|reader\.js|evidence\.js|Failed to load/);
+    const { area } = await open(page, guard, { mode: 'ok' });
+    await page.route(/staff\/modules\/temperature\/(reader|evidence)\.js/, (r) => r.abort('failed'));
+    await choose(page, area, 'thm-a', png);
+    await expect(line(page, area, 'am', 'thm-a')).toContainText('Photo not kept: the photo reader could not load.');
+  });
+
+  test('a photo waiting for a reading kept on this device still says it goes once the reading is saved, and a send failure keeps the keep this page open note @regression', async ({ page, guard }) => {
+    const { area } = await open(page, guard, { mode: 'ok' });
+    await choose(page, area, 'thm-a', png);
+    await expect(line(page, area, 'am', 'thm-a')).toContainText('it goes once this reading is saved');
+    await page.evaluate(([a]) => {   // the reading is kept on this device: it has a time but no saved id yet; the photo store failed too
+      const k = roundKey('2026-11-11', a); ROUND[k] = ROUND[k] || { areaId: a, date: '2026-11-11', access: '' };
+      ROUND[k]['t_am@thm-a'] = { min: '11.2', max: '21.5', at: '2026-11-11T09:00:00Z', id: '' };
+      roundPhotoCtlRedraw(a, 'am', 'thm-a', '2026-11-11');
+    }, [area]);
+    await expect(line(page, area, 'am', 'thm-a')).toContainText('Photo waiting to send: it goes once this reading is saved');
+    await page.evaluate(([a]) => { PQ[0].mem = true; PQ[0].err = 'no answer'; roundPhotoCtlRedraw(a, 'am', 'thm-a', '2026-11-11'); }, [area]);
+    await expect(line(page, area, 'am', 'thm-a')).toContainText('no answer (keep this page open');
+  });
+
   test('two thermometers in one room: a failed read waits on A, B is typed and its proof photo goes at once and links to B @live', async ({ page, guard }) => {
     const { sent, area } = await open(page, guard, { mode: 'ok' });
     await choose(page, area, 'thm-a', png);   // A am: not read, waits for its reading
