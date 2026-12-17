@@ -7051,9 +7051,18 @@ function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  return '<div class="hob-row"><span data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':'')+'>'+n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
   +' Kept on this phone.</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'
-  +q.map(function(j){ var rd=(j.fromTable||'area_reading')==='area_reading', a=rd&&(CD.allAreas||[]).filter(function(x){ return x.id===j.area; })[0];   /* 17 Dec: each one named, with a way to it and out of it */
-   return '<div class="hob-row" data-outbox-photo="'+esc(j.id)+'"><span class="mut">'+esc(rd?(a?a.code:'A room')+' · '+(j.slot>'am'?'evening':'morning')+' · '+dmyShort(j.date):'Job photo · '+dmyShort(String(j.at).slice(0,10)))+'</span>'
+  +q.map(function(j){ var rd=(j.fromTable||'area_reading')==='area_reading', a=rd&&(CD.allAreas||[]).filter(function(x){ return x.id===j.area; })[0],   /* 17 Dec: each one named, with a way to it and out of it */
+    tm=j.th&&(T['BLD-thermometer.csv']||[]).filter(function(x){ return x.id===j.th; })[0], nr=rd&&!j.fromId&&pqNear(j), lost=!rd&&!j.fromId&&!j.ids&&!(j.rids||[]).length&&!(j.awaits||[]).length;
+   return '<div class="hob-row" data-outbox-photo="'+esc(j.id)+'"><span class="mut">'+esc(rd?(a?a.code:'A room')+(tm?' '+(tm.name||''):'')+' \u00b7 '+(j.slot>'am'?'evening':'morning')+' \u00b7 '+dmyShort(j.date):'Job photo \u00b7 '+dmyShort(String(j.at).slice(0,10))+(lost?': it has no saved job to go with, so it cannot send':''))+'</span>'
+    +(nr?'<button type="button" class="btn" data-outbox-photo-join>Keep with the '+esc(dmyShort(nr.date))+' reading</button>':'')
     +(rd?'<button type="button" class="btn quiet" data-outbox-photo-open>Open</button>':'')+'<button type="button" class="btn quiet" data-outbox-photo-aside>Remove</button></div>'; }).join(''); }
+/* A photo read before its reading was typed sends only with a reading of the same day, room, slot and thermometer. When
+   there is none, a saved reading of the same room and slot on that day (another thermometer) or the day before or after,
+   with no photo of its own yet, is offered: one select keeps the photo with it (17 Dec, the owner: no way forward). */
+function pqNear(j){ var best=null;
+ [0,-1,1].forEach(function(o){ var d=new Date(Date.parse(j.date+'T12:00:00Z')+o*864e5).toISOString().slice(0,10), x=ROUND[roundKey(d,j.area)]||{};
+  Object.keys(x).forEach(function(k){ var v=x[k]; if(best||!v||!v.id||!(k==='t_'+j.slot||k.indexOf('t_'+j.slot+'@')===0)||roundProofKept(v.id,d)) return; best={id:v.id,date:d,th:k.split('@')[1]||''}; }); });
+ return best; }
 /* HIDE MEANS SMALL (the owner 4 Dec 2026, 06:06: "Hide is not really doing much": with older entries or refusals waiting the
    whole bar stayed up). Hidden, the line is ONE small chip at the foot that still says what is held and why, e.g.
    "42 held · 30 switched off · 11 daily checks". Hiding never removes anything; Remove stays its own button. */
@@ -7149,6 +7158,7 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-aside-close')){ hubAsideClose(); }
  else if(t.closest('[data-outbox-photo]')){ var pj=PQ.filter(function(j){ return j.id===t.closest('[data-outbox-photo]').getAttribute('data-outbox-photo'); })[0]; if(!pj) return;
   if(t.hasAttribute('data-outbox-photo-open')){ ROUND_FOCUS={area:pj.area,what:'temp'}; CD._roundDate=pj.date; go('round'); }
+  else if(t.hasAttribute('data-outbox-photo-join')){ var nr=pqNear(pj); if(nr){ pj.fromId=nr.id; pj.date=nr.date; pj.th=nr.th; pqPut(pj).then(pqRun); hubBoxDraw(); } }
   else{ pj.aside=new Date().toISOString(); pqPut(pj); hubBoxDraw(); } }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */

@@ -67,3 +67,23 @@ test('each waiting photo is named by room, morning or evening and day; Open goes
   await page.locator('#hub-outbox [data-outbox-undo]').click();
   await expect(page.locator('#hub-outbox [data-outbox-photos="1"]')).toBeVisible();
 });
+
+test('a photo queued on one day with its reading saved the next day is offered to keep with that reading; one select sends it there; a reading that already has a photo is not offered @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, {});
+  const room = await page.evaluate(() => (CD.allAreas || [])[0]);
+  await page.evaluate((id) => { ROUND[roundKey('2026-11-12', id)] = { areaId: id, date: '2026-11-12', t_am: { min: '19.0', max: '22.0', at: '2026-11-12T08:00:00Z', id: 'ar-next' } }; }, room.id);
+  await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: '', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
+  const one = page.locator('#hub-outbox [data-outbox-photo]');
+  const join = one.locator('[data-outbox-photo-join]');
+  await expect(join).toHaveText('Keep with the ' + await page.evaluate(() => dmyShort('2026-11-12')) + ' reading');
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(0);   // never joined without the select
+  await join.click();
+  await expect(page.locator('#hub-outbox [data-outbox-photos]')).toHaveCount(0);
+  expect(sent.map((b) => b.action)).toEqual(['file_add', 'link_add']);
+  expect(sent[1].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-next', role: 'evidence', to_id: 'fil-1', from_date: '2026-11-12' });
+  // a second photo for the same day: that reading now has its photo, so no join is offered, only Open and Remove
+  await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: '', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
+  await expect(one).toHaveCount(1);
+  await expect(one.locator('[data-outbox-photo-join]')).toHaveCount(0);
+  await expect(one.getByRole('button', { name: 'Remove' })).toBeVisible();
+});
