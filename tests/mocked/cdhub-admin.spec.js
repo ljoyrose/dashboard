@@ -445,16 +445,17 @@ asChecks('Check settings: a save waiting for approval says so and is not added t
 
 // Bugbot on #1448: a redraw while saving (the future list loading) gave back an enabled Save and lost the line, and a save
 // the page keeps to send later was called "Not saved".
-asChecks('Check settings: a redraw while saving keeps Save off and the line; a save kept to send later says not sent yet @regression', async ({ page, allowedConsole }) => {
+asChecks('Check settings: a redraw while saving keeps Save off and the line; a save kept to send later says not sent yet and the parts after it wait @regression', async ({ page, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the browser logs the request that could not go; that is the point
   const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
   const sent = [];
   let release, mode = 'hold';
+  const tried = [];
   const hold = new Promise((r) => { release = r; });
   await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, url);
   await page.route(url, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}');
-    if (mode === 'down' && b.table) return route.abort('internetdisconnected');
+    if (mode === 'down' && b.table) { tried.push(b.table); return route.abort('internetdisconnected'); }
     sent.push(b);
     if (b.table === 'check_setting') await hold;
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'row-test-' + sent.length } }) });
@@ -472,8 +473,10 @@ asChecks('Check settings: a redraw while saving keeps Save off and the line; a s
   await expect(feed.locator('[data-ck-save]')).toBeEnabled();
   expect(sent.filter((b) => b.table === 'check_setting')).toHaveLength(1);
   mode = 'down';
+  await feed.locator('[data-ck-times]').fill('2');   // a times rule follows the setting: it must wait for the kept setting
   await feed.locator('[data-ck-save]').click();
-  const line = feed.locator('[data-ck-msg] [data-saved="wait"]');
-  await expect(line).toContainText(/^Not sent yet/);
-  await expect(feed.locator('[data-ck-msg]')).not.toContainText('Not saved');
+  await expect(feed.locator('[data-ck-msg]')).toContainText('Not sent yet, kept here: the setting.');
+  await expect(feed.locator('[data-ck-msg] [data-saved="bad"]')).toContainText(/^Not saved: the other parts/);
+  await page.waitForTimeout(300);
+  expect(tried.filter((t) => t !== 'check_setting')).toEqual([]);   // nothing after the kept part was tried
 });

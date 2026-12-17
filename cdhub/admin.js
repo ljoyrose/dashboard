@@ -593,10 +593,14 @@ var AdminView = (function () {
       if (n === 1) return say(L.saved.length ? 'Saved.' : L.wait.length ? 'Sent, waiting for approval.' : keptMsg);
       say((seg('kept', 'Not sent yet, kept here') + seg('wait', 'Sent, waiting for approval') + seg('saved', 'Saved')).slice(1));
     };
+    /* a part kept here to send later stops the save: the parts after it are not sent until it has gone */
+    var adultsWanted = function () { var sel = box.querySelector('[data-ck-adults]'); return !!(sel && type && (sel.value === 'true') !== flagOn(type.adults_only)); };
+    var stop = function (more) { if (!more) return end(); say('Not saved: the other parts. They go only after the kept part is sent; select Save again then.' + rest()); };
     var part = function (what, rr) { say('Not saved: ' + what + ': ' + why(rr).replace(/\.$/, '') + '.' + rest()); };
     v.save('check_setting', fields).then(function (r) {
       var h = note('the setting', r);
       if (!h) return say('Not saved: ' + why(r));
+      if (h === 'kept') return stop(built.rules.length > 0 || adultsWanted());
       if (h === 'saved') (v.T['BLD-check_setting.csv'] = v.T['BLD-check_setting.csv'] || []).push(fields);
       var from = fields.from_date, source = fields.source;
       function next(i) {
@@ -606,6 +610,7 @@ var AdminView = (function () {
         v.save('breeding_rule', row).then(function (rr) {
           var hh = note(what, rr);
           if (!hh) return part(what, rr);
+          if (hh === 'kept') return stop(i + 1 < built.rules.length || adultsWanted());
           if (hh === 'saved') (v.T['BLD-breeding_rule.csv'] = v.T['BLD-breeding_rule.csv'] || []).push(row);
           next(i + 1);
         });
