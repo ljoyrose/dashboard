@@ -6573,8 +6573,10 @@ function askStaffCode(force){
    that this account is not an owner (or that route is off), this device goes back to asking for the code. */
 var SINK_GOOGLE_NO=false;
 function sinkGoogle(){ return !SINK_GOOGLE_NO&&!offHere()&&TOKEN&&Date.now()<TOKEN_EXP?TOKEN:''; }   /* Switch off here wins */
-/* NEVER SAVE AS A REMEMBERED CODE ON THE OWNER'S DEVICE (2 Dec 2026): once an owner sign-in ends, saves are kept and it
-   asks to sign in again; a code typed in this tab still works. A staff device keeps its remembered code. */
+/* NEVER SAVE AS A REMEMBERED CODE ON THE OWNER'S DEVICE (owner 2 Dec 2026): a device the script accepted as the owner
+   (or signed in with Google now) never sends a remembered code once that sign-in has ended; saves are kept and it asks
+   to sign in again, then they go as the owner. A code typed in this tab still works, and a remembered code no longer
+   stops the quiet renewal. A staff device (no Google sign-in, or not an owner's) keeps its remembered code. */
 function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!!TOKEN); }
 /* Who this device saves as, on one line under the header of every signed-in page (the owner 2 Dec 2026: "always show WHO
    the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
@@ -8255,8 +8257,10 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-/* Kept temperature photos for an inspector (30 Nov 2026): shown only once confirmed as matching AND approved by the owner
-   (link rows; Withdraw ends it). Rules in photo-review.js. */
+/* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
+   reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
+   ends the approval. The rules live in photo-review.js; the gate kinds are the owner's rule rows link_kind.evidence_checked
+   and link_kind.inspector_view, and the script refuses either save until they exist. */
 function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
 function prWhen(at){ var d=String(at||'').slice(0,10); return d?dmy(d)+(/T(\d{2}):/.test(at)?(+RegExp.$1<12?' AM':' PM'):''):''; }
 function prItem(x,owner){
@@ -8639,8 +8643,10 @@ function donePhotoHub(key,res){
  var card=[].slice.call(document.querySelectorAll('[data-jcal]')).filter(function(x){return x.getAttribute('data-jcal')===key;})[0];
  hubDonePhoto(card,key,ids,todayISO(),'check_log',key);
 }
-/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): "+ Photo" by Done (required: Done waits). Held in the photo outbox (key id|day,
-   evBack after a refresh); Done releases them to the saved rows, or to a kept save's request id. */
+/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): from the job's check_type row in force, evidence optional or required. Done shows
+   "+ Photo" (many, each removable); required: Done waits for one. Each photo is held in the photo outbox at once (pqRun
+   skips it), keyed id|day, so a refresh brings today's back (evBack). Done releases them: file_add, then a link per saved
+   row, role evidence; a kept save: they wait for its request id; a save not kept leaves them held. Remove drops one. */
 var EV_PICK={};
 function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO();
  if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
