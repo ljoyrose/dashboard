@@ -5646,8 +5646,10 @@ function markSeen(areaId, sid, state){
  if(presenceSessionOn(pt,date)) presentNote(date,areaId,sid,now,fixing&&already?already.id:'',m);
  else presenceSave(areaId,sid,now,date,pt,m,fixing&&already?already.id:'');
 }
-/* PRESENT ONCE A DAY (the owner 28 Nov 2026): Presents are noted here and ONE site row goes for the day (2 minutes after
-   the last, or when the page is left or opened with notes kept); a later one adds one more row; Correct corrects today's. */
+/* PRESENT ONCE A DAY (the owner 28 Nov 2026): a Present is noted on this device, and ONE row for the whole site goes for the day
+   (2 minutes after the last, when the round page is left or hidden, or when the page opens with notes still kept). It lists
+   every one seen, not here as exceptions; one seen later goes in one more row; Correct corrects today's row. Notes stay on
+   the device until handed to the save outbox. */
 var PRESENT_IDLE_MS=120000, presentTimer=null;
 function presentKey(date){ return 'cdhub.present.'+date; }
 function presentGet(date){ var d=null; try{ d=JSON.parse(localStorage.getItem(presentKey(date))||'null'); }catch(e){ d=null; }
@@ -7414,8 +7416,12 @@ var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
-/* PHOTO OUTBOX (the owner 1 Dec 2026): a photo is kept in IndexedDB first, then file_add, then link_add evidence; retried
-   each minute and when the signal returns, same request ids each time. The reading never waits for its photo. */
+/* PHOTO OUTBOX (the owner 1 Dec 2026: "Saving is more important with photo"). A proof photo for a Round reading is put in
+   this phone's IndexedDB first, then sent: file_add, then link_add evidence to the reading. It is never held in memory
+   only, so an app close or a reload does not lose it; it is retried every minute and when the signal returns, and the
+   line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
+   photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
+   the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
 var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0;
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
@@ -7440,7 +7446,9 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY; if(PQ_HOLD) return Promise.resolve
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
     j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else (j.lost=j.lost||[]).push(r); });
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
-   /* WAITING FOR APPROVAL (4 Dec 2026): a "queued" save's photo waits for its row in the records (not _queued); never deleted */
+   /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
+      photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,
+      and a fresh read replaces it). A rejected save never gets its row: its photo stays here, waiting, never deleted. */
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
