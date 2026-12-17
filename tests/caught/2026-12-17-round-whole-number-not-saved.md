@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Typing 19 on the way to 19.3 saved 19.0 the moment the box lost focus; the box then showed 19.3 under Saved | "typing 19 then .3 saves 19.3, never 19.0: a whole number is not saved, it asks for 1 decimal place" (tests/mocked/cdhub-round-saved-stays.spec.js) |

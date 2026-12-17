@@ -393,7 +393,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     const area = await min.getAttribute('data-area');
     const max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await min.fill('abc'); await min.blur();
-    await expect(page.locator('.tmp').first()).toContainText('Not a number. Type e.g. 18.5');
+    await expect(page.locator('.tmp').first()).toContainText('Min: not a number. Type e.g. 18.5');
     await expect(min).toHaveClass(/bad/);
     await min.fill('11,3'); await min.blur();
     await expect(min).toHaveValue('11.3');
