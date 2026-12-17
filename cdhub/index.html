@@ -7617,12 +7617,11 @@ async function roundAddLitter(areaId,litterId,msgEl){
  if(l.dam_subject_id) ids.unshift(l.dam_subject_id);
  ids=ids.filter(function(id){ return here.indexOf(id)<0; });
  if(!ids.length){ tSay(msgEl,'They are all here already.'); return; }
- var ok=0, bad='', rids=ids.map(function(){ return sinkRid(); });
- sinkKeepAll(ids.map(function(id,i){ return {table:'occupancy',action:'add',fields:{subject_id:id,area_id:areaId},request_id:rids[i]}; }));   /* H6: all kept first */
+ var ok=0, bad='';
  for(var i=0;i<ids.length;i++){ tSay(msgEl,'saving '+(i+1)+' of '+ids.length+'\u2026');
-  var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId},rids[i]);
+  var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId});
   if(r.ok&&r.result&&r.result.status==='saved'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; }
-  else { bad=sinkMsg(r)+(r.kept&&ids.length-i>1?' ('+(ids.length-i)+' kept here, each sent when it can)':''); if(!r.kept) sinkUnkeep(rids.slice(i+1)); break; } }
+  else { bad=sinkMsg(r); if(r.kept&&ids.length-i>1) bad+=' ('+(1+sinkKeepRest(ids.slice(i+1).map(function(id){ return {table:'occupancy',action:'add',fields:{subject_id:id,area_id:areaId}}; })))+' kept here, each sent when it can)'; break; } }
  var date=(CD._roundDate||todayISO()), k=roundKey(date,areaId), cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
  cur.subjects=CD.dogs.filter(function(x){ return x.area_id===areaId; }).map(function(x){ return x.id; });
  CD._roundMsg={area:areaId,text:ok+' moved'+(bad?'; stopped: '+bad:' \u2713')};
@@ -7944,10 +7943,9 @@ function sopCardHtml(r){
 /* One check_log save, the same fields as a tap on The Board → Jobs. The queue keeps the request id, so a retry does not save twice. */
 var SAVE_MEM={};
 function saveMem(key,sig){ var m=SAVE_MEM[key]; if(!m||m.sig!==sig) m=SAVE_MEM[key]={sig:sig,rids:[],from:0}; return m; }
-/* ALL PARTS KEPT FIRST (17 Dec 2026, save audit H6): every part of a save of several goes into the outbox before the first
-   is sent, so a part kept for no signal never strands the rest. A refused part stops it: the parts not sent leave the box. */
-function sinkKeepAll(bodies){ bodies.forEach(function(b){ b.v=1; hubKeep(b); }); }
-function sinkUnkeep(rids){ rids.forEach(function(r){ if(r&&!hubInFlight[r]) hubDrop(r); }); }
+/* THE REST KEPT TOO (17 Dec 2026, save audit H6): once a part of a save of several is kept for no signal, the parts after it
+   are kept in the outbox as well (each its own request id), never left behind. A refused part still stops the rest. */
+function sinkKeepRest(bodies){ var n=0; bodies.forEach(function(b){ b.v=1; b.request_id=b.request_id||sinkRid(); if(!sinkOffAnswer(b)&&hubKeep(b)) n++; }); hubRetry(60000); return n; }
 function pushCheckLog(logs, fields, res){ var n0=logs.length; pushCheckLog0(logs, fields, res);
  if(res&&res.status==='queued') for(var i=n0;i<logs.length;i++) logs[i]._queued=1; }   /* waiting for the owner's approval: shown here, not yet in the records (job evidence waits for the real row) */
 function pushCheckLog0(logs, fields, res){
@@ -7960,15 +7958,15 @@ async function sendPlans(memKey, plans, msg){
  var sig=JSON.stringify(plans.map(function(p){ return {a:p.action,f:p.fields}; }));
  var mem=saveMem(memKey, sig), logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), bad='', last=null, added=0, dupN=0, ids=[], kept=[], queued=[];
  for(var i=mem.from;i<plans.length;i++){
-  if(i===mem.from&&plans.length>1) sinkKeepAll(plans.slice(i).map(function(p,k){ var r0=mem.rids[i+k]=mem.rids[i+k]||sinkRid(); return {table:'check_log',action:p.action,fields:p.fields,request_id:r0}; }));
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
   if(msg){ msg.removeAttribute('data-saved'); msg.textContent=plans.length>1?('Saving '+(i+1)+' of '+plans.length+'\u2026'):SAVING_MSG; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:'check_log',action:plans[i].action,fields:plans[i].fields,request_id:rid});
   last=r;
   if(r&&r.ok===false&&r.code==='DUPLICATE'){ pushCheckLog(logs,plans[i].fields,{id:r.duplicate_of||''}); added++; dupN++; mem.from=i+1; continue; }
   if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
-   if(r&&r.kept){ kept=kept.concat(mem.rids.slice(i,plans.length)); if(plans.length-i>1) bad+=' ('+(plans.length-i)+' of '+plans.length+' parts kept here, each sent when it can)'; }
-   else sinkUnkeep(mem.rids.slice(i+1));
+   if(r&&r.kept&&plans.length-i>1){ sinkKeepRest(plans.slice(i+1).map(function(p,k){ return {table:'check_log',action:p.action,fields:p.fields,request_id:mem.rids[i+1+k]=mem.rids[i+1+k]||sinkRid()}; }));
+    kept=kept.concat(mem.rids.slice(i,plans.length)); bad+=' ('+(plans.length-i)+' of '+plans.length+' parts kept here, each sent when it can)'; }
+   else if(r&&r.kept) kept.push(rid);
    if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   pushCheckLog(logs, plans[i].fields, r.result||{}); added++; mem.from=i+1;
   if(r.result.status==='saved') ids=ids.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
@@ -8028,14 +8026,13 @@ async function sopChecked(btn){
  for(var i=mem.from;i<plan.steps.length;i++){
   var step=plan.steps[i], fields={}; Object.keys(step.fields).forEach(function(k){ fields[k]=step.fields[k]; });
   if(step.needsType) fields.check_type_id=typeId;
-  if(i===mem.from&&plan.steps.length>1) sinkKeepAll(plan.steps.slice(i).filter(function(x,k){ return !k||!x.needsType||typeId; }).map(function(x){ var k=plan.steps.indexOf(x), f=k===i?fields:Object.assign({},x.fields,x.needsType?{check_type_id:typeId}:{});
-   return {table:x.table,action:x.action,fields:f,request_id:mem.rids[k]=mem.rids[k]||sinkRid()}; }));   /* H6: parts that can go are kept first */
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
   if(msg){ msg.textContent='Saving '+(i+1)+' of '+plan.steps.length+'\u2026'; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:step.table,action:step.action,fields:fields,request_id:rid});
   if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
-   var wait=r&&r.kept?plan.steps.slice(i+1).filter(function(x){ return x.needsType&&!typeId; }).length:0;
-   if(wait) bad+='. Part '+(i+2)+' of '+plan.steps.length+' is not kept yet: press Checked again once this has sent.'; else if(!(r&&r.kept)) sinkUnkeep(mem.rids.slice(i+1));
+   var rest=r&&r.kept?plan.steps.slice(i+1):[], wait=rest.filter(function(x){ return x.needsType&&!typeId; }).length;   /* H6 */
+   if(wait) bad+='. Part '+(i+2)+' of '+plan.steps.length+' is not kept yet: press Checked again once this has sent.';
+   else if(rest.length){ sinkKeepRest(rest.map(function(x,k){ return {table:x.table,action:x.action,fields:Object.assign({},x.fields,x.needsType?{check_type_id:typeId}:{}),request_id:mem.rids[i+1+k]=mem.rids[i+1+k]||sinkRid()}; })); }
    if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   var res=r.result||{};
   if(step.table==='check_type'){ typeId=res.id||typeId; (T['BLD-check_type.csv']||(T['BLD-check_type.csv']=[])).push(Object.assign({id:typeId}, fields)); }

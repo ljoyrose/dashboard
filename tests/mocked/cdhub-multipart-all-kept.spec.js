@@ -1,7 +1,7 @@
-// ALL PARTS KEPT FIRST (17 Dec 2026, overseer save audit H6; the owner: nothing lost silently). A save of several parts
-// (a job for several dogs, a litter moved into a room) stopped at the first part kept for no signal: the other parts
-// never reached the outbox and were gone after a reload. Now every part is in the outbox before the first is sent, and
-// the line says how many are kept. A refused part still stops the rest. Invented rows; pretend save script.
+// THE REST KEPT TOO (17 Dec 2026, overseer save audit H6; the owner: nothing lost silently). A save of several parts (a
+// job for several dogs, a litter moved into a room) stopped at the first part kept for no signal: the other parts never
+// reached the outbox and were gone after a reload. Now the parts after it are kept as well, and the line says how many.
+// A refused part still stops the rest; a demo or switched-off save keeps nothing. Invented rows; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 
@@ -35,4 +35,13 @@ test('a refused first part still stops the rest: nothing else is kept or sent @l
   expect(r.ok).toBe(false);
   expect(sent.filter((b) => b.table === 'check_log')).toHaveLength(1);
   expect(await box(page)).toEqual([]);
+});
+
+test('the parts kept after one is kept each have their own request id, the same ones the save remembers @live', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED/);
+  await open(page, guard, 'none');
+  const r = await page.evaluate((p) => sendPlans('test:h6b', p, null), PLANS);
+  const ids = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id));
+  expect(new Set(ids).size).toBe(3);
+  expect(ids.sort()).toEqual(r.kept.slice().sort());
 });
