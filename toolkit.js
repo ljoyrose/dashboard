@@ -376,7 +376,8 @@
 
   // ---- Phone install (service worker keeps page files only, never Drive data or the token), once idle ----
   if (root.navigator && 'serviceWorker' in root.navigator && root.isSecureContext) {
-    root.addEventListener('load', function () { (root.requestIdleCallback || root.setTimeout).call(root, function () { root.navigator.serviceWorker.register(SITE + 'sw.js').catch(function () { /* install is optional */ }); }, { timeout: 15000 }); });
+    var go = function () { root.navigator.serviceWorker.register(SITE + 'sw.js').catch(function () { /* install is optional */ }); };
+    root.addEventListener('load', function () { if (root.requestIdleCallback) root.requestIdleCallback(go, { timeout: 15000 }); else root.setTimeout(go, 3000); });
   }
 
   // ---- "Dashboard" button (top right of every page that is not the home page) ----
@@ -402,8 +403,8 @@
     if (b && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) backHome(e);
   });
 
-  // ---- Icon-font fallback: a few pages draw icons with the Tabler icon font from a CDN. If that font does not arrive, a button with
-  // only an icon would show nothing, so it shows its name (from aria-label or title) as a word instead. Never runs when icons draw.
+  // ---- Icon-font fallback: a few pages draw icons with the Tabler icon font from a CDN. If it does not arrive, an icon-only button
+  // shows its name (aria-label or title) as a word instead. Never runs when icons draw.
   function iconFontMissing() {
     var d = root.document, p = d.createElement('i'); p.className = 'ti ti-check'; p.style.cssText = 'position:absolute;left:-99px;top:0';
     d.body.appendChild(p); var c = root.getComputedStyle(p, '::before').content, w = p.getBoundingClientRect().width; d.body.removeChild(p);
