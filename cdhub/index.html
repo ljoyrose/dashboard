@@ -8817,9 +8817,10 @@ var SMW={};
 function secSlot(id,L,o){ SMW[id]=[L,o]; if(window.SectionMenu) return SectionMenu.jump(L,Object.assign({id:id+'Sel'},o));
  gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M) Object.keys(SMW).forEach(function(k){ var s=document.querySelector('[data-sm-slot="'+k+'"]'); if(s&&!s.firstChild) s.innerHTML=M.jump(SMW[k][0],Object.assign({id:k+'Sel'},SMW[k][1])); }); });
  return ''; }
+function cntPill0(c){ return '<span class="cnt'+(String(c).length>2?' wide':'')+'">'+c+'</span>'; }   /* a group count, 0 shown; 3+ digits wide */
 function compGroups(G,id){ id=id||'cg'; var n=function(x){ var t=0; String(x).replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ t+=+d; }); return t; };
  return '<div data-sm-slot="'+id+'">'+secSlot(id,G.map(function(g,i){ return [g[0],'#'+id+(i+1)]; }))+'</div>'
-  +G.map(function(g,i){ return '<h3 class="cg" id="'+id+(i+1)+'">'+esc(g[0])+' <span class="cnt">'+(g[2]!=null?g[2]:n(g[1]))+'</span></h3>'+g[1]+'<button type="button" class="btn quiet" data-sm-back="'+id+'">Back to menu</button>'; }).join(''); }
+  +G.map(function(g,i){ return '<h3 class="cg" id="'+id+(i+1)+'">'+esc(g[0])+' '+cntPill0(g[2]!=null?g[2]:n(g[1]))+'</h3>'+g[1]+'<button type="button" class="btn quiet" data-sm-back="'+id+'">Back to menu</button>'; }).join(''); }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
    "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
    with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when

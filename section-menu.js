@@ -12,6 +12,7 @@
 //     groups  [[title, html, count?, cls?], ...]
 //             count: a number; left out = the sum of the numbers in the .cnt counts inside html
 //             cls:   extra class for the count, e.g. ' need' (rose LATE ring, DashKit.countCls); left out = plain count
+//             (3+ digits get the house .wide chip on their own, never clipped)
 //     opts    { id: 'sm' (id prefix: select <id>Sel, headings <id>1..<id>N), label: 'Show', pick: 'a group…',
 //               back: 'Back to menu', head: 'h3' }
 //   SectionMenu.count(html) -> number   the sum of the numbers in the .cnt counts inside html
@@ -37,7 +38,7 @@
       + groups.map(function (g, i) { return '<option value="' + (i + 1) + '">' + esc(g[0]) + '</option>'; }).join('') + '</select></div>'
       + groups.map(function (g, i) {
         var n = g[2] != null ? g[2] : count(g[1]);
-        return '<' + head + ' class="cg" id="' + id + (i + 1) + '">' + esc(g[0]) + ' <span class="cnt' + (g[3] ? ' ' + String(g[3]).trim() : '') + '">' + n + '</span></' + head + '>' + g[1]
+        return '<' + head + ' class="cg" id="' + id + (i + 1) + '">' + esc(g[0]) + ' <span class="cnt' + (String(n).length > 2 ? ' wide' : '') + (g[3] ? ' ' + String(g[3]).trim() : '') + '">' + n + '</span></' + head + '>' + g[1]
           + '<button type="button" class="btn quiet" data-sm-back="' + esc(id) + '">' + esc(o.back || 'Back to menu') + '</button>';
       }).join('');
   }
