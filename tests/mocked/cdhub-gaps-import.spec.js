@@ -126,6 +126,27 @@ test('Import missing records, Presence: present and not here with a note are sav
   ]);
 });
 
+test('Import missing records (owner only): a Daily jobs row and a Present row dated before the job started are taken on its earliest row; the Round keeps refusing that day @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard, [], [], undefined, [`j5,t,late_room,Pretend late room job,area,true,${day(5)},,1,,,Cleaning,`]);
+  const start = day(5);
+  await page.evaluate((d) => { T['BLD-check_type.csv'].forEach((r) => { if (r.id === 'cty-round_presence-1') r.effective_from = d; }); }, start);
+  await choose(page, 'daily.csv', ['date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id', `${day(20)},Pretend late room job,Room 1,,,done,,,,,`].join('\n') + '\n');
+  expect(await counts(page)).toEqual({ ready: 1, have: 0, blank: 0, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await choose(page, 'presence.csv', ['date,room,dog,present,note,dog_id,room_id', `${day(20)},Room 1,Dog A,present,,,`].join('\n') + '\n');
+  expect(await counts(page)).toEqual({ ready: 1, have: 0, blank: 0, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  expect(sent(bodies).map((x) => x.fields)).toEqual([
+    { check_type_id: 'j5', outcome: 'ok', how_recorded: 'import', happened_at: day(20) + 'T12:00:00Z', area_id: 'area-1', confirm_unusual: 'yes' },
+    { check_type_id: 'cty-round_presence-1', subject_id: 'sub-a', item: 'present', outcome: 'recorded', happened_at: day(20) + 'T12:00:00Z', how_recorded: 'import', area_id: 'area-1', confirm_unusual: 'yes' }
+  ]);
+  // the day-to-day reading is unchanged: no Present row is in force that day, and the job row still starts on its own date
+  expect(await page.evaluate((d) => presenceType(d), day(20))).toBeNull();
+  expect(await page.evaluate(() => T['BLD-check_type.csv'].find((r) => r.id === 'j5').effective_from)).toBe(start);
+});
+
 test('Import missing records, Temperatures: readings go through the readings import, a slot already read is skipped, ids win over names @regression @live', async ({ page, guard }) => {
   const bodies = await openGaps(page, guard, [], [`rdg-1,t,area-1,thm-1,temperature,14.0,19.0,${day(3)}T00:00:00+00:00,${day(3)}T08:00:00Z,Staff,`]);
   await choose(page, 'temps.csv', [
