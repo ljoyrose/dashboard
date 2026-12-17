@@ -3193,7 +3193,7 @@ function medDueHtml(dogIds,o){
 }
 /* "N missed" opens its doses; the squares open a key (14 Dec 2026) */
 function medMissedHtml(plan,n){ if(!n) return '';
- return '<details class="med-missd" data-k="med-missed"><summary class="med-miss">'+n+' missed</summary><ul>'+plan.filter(function(s){ return s.st==='missed'||s.st==='not_given'; }).map(function(s){ return '<li>'+esc(dmyShort(s.at.slice(0,10))+' '+s.at.slice(11,16))+(s.st==='not_given'?' · not given':'')+'</li>'; }).join('')+'</ul></details>'; }
+ return '<details class="med-missd" data-k="med-missed"><summary class="med-miss">'+n+' missed</summary><ul>'+plan.filter(function(s){ return s.st==='missed'; }).map(function(s){ return '<li>'+esc(dmyShort(s.at.slice(0,10))+' '+s.at.slice(11,16))+'</li>'; }).join('')+'</ul></details>'; }
 function medKeyHtml(plan,sq){ var seen={}, k=plan.filter(function(s){ return !seen[s.st]&&(seen[s.st]=1); }).map(function(s){ return '<span><i class="mk mk-'+s.st+'"></i> '+esc(({late:'given late',later:'to come'})[s.st]||MED_ST_WORDS[s.st]||s.st.replace('_',' '))+'</span>'; }).join('');
  return '<details class="mqd" data-k="med-key"><summary aria-label="Key to the dose squares"><span class="mqs" aria-hidden="true">'+sq+'</span></summary><p class="mqs">'+k+'</p></details>'; }
 function medCoursesHtml(d){
