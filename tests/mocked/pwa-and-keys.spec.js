@@ -39,6 +39,25 @@ test.describe('Install on your phone', () => {
 
   test.describe('with the service worker running', () => {
     test.use({ serviceWorkers: 'allow' });
+    // LATER (17 Dec 2026, OV13): a hub part loaded on demand (Compliance's job calendar, an outbox part) is kept when it is
+    // fetched and used only when the network fails, so it still opens offline after one online visit, and a new deploy is
+    // always fetched first when online (never a stale copy).
+    test('@regression a hub part loaded on demand opens offline after one online visit, and a new version is fetched when online', async ({ page, context }) => {
+      let version = 'v1';   // a pretend on-demand part: the "deploy" changes it, no file is written
+      await context.route('**/cdhub/zz-sw-probe.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.SW_PROBE = "' + version + '";' }));
+      await page.goto('./');
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.reload();   // now the service worker answers this page's fetches
+      const get = (p) => page.evaluate((u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : 'status ' + r.status), (e) => 'failed: ' + e.message), p);
+      expect(await get('cdhub/job-calendar.js')).toContain('BLDJobCal');   // online, a real on-demand part
+      expect(await get('cdhub/zz-sw-probe.js')).toContain('v1');
+      version = 'v2';   // a new deploy
+      expect(await get('cdhub/zz-sw-probe.js')).toContain('v2');   // online: the new version, never the kept v1
+      await context.setOffline(true);
+      expect(await get('cdhub/job-calendar.js')).toContain('BLDJobCal');   // offline: the kept copy
+      expect(await get('cdhub/zz-sw-probe.js')).toContain('v2');   // the newest version seen online
+      await context.setOffline(false);
+    });
     test('after signing in and reading, the kept copy holds only the page files @regression', async ({ page }) => {
       await page.goto('./');
       await page.evaluate(() => navigator.serviceWorker.ready);

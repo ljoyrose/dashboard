@@ -1,7 +1,6 @@
 // Phone install support. Keeps ONLY the site's own page files so the dashboard opens fast and opens at all
 // when offline. It never stores Google Drive data, the sign-in token, or anything from another address:
 // Google requests are not touched (no respondWith), so they go straight to the network as before.
-var CACHE = 'ljr-shell-v18'; // v18: Jobs and SOP done tick with a day. v17: yearly print grids, temperatures, medicines and SOP print view. v16: SOP Checked today and Print records, and CD Hub check settings. v15 was used on both. v14: CD Hub demo mode (?demo=1). v13: CD Hub and the staff page share one kept code and address; switch-off kept as cdhub.save.off. v12: CD Hub dog size from the one helper shared with the print cards. v11: CD Hub panel reads the kept code; manifest sent with the sign-in cookie. v10: Dashboard Tech (More > Tech). v9: CD Hub tab list. v8: SOP category and role on the public index. Bump this when the page files change.
 var CACHE = 'ljr-shell-v21'; // v21: CD Hub waiting photos, one row each (outbox-photos.js). v20: parasite doses on the medicines list; adult dogs on exercise; system notes hidden. v19: one calendar rule, exercise year marks, medicines register without the recorded-in column. v18: check alias, Bedding and Toys, Present once a day, on top of the yearly print fixes. v17 was used on both. v16: SOP Checked today and Print records, and CD Hub check settings. v15 was used on both. v14: CD Hub demo mode (?demo=1). v13: CD Hub and the staff page share one kept code and address; switch-off kept as cdhub.save.off. v12: CD Hub dog size from the one helper shared with the print cards. v11: CD Hub panel reads the kept code; manifest sent with the sign-in cookie. v10: Dashboard Tech (More > Tech). v9: CD Hub tab list. v8: SOP category and role on the public index. Bump this when the page files change.
 var SHELL = [
   './', 'index.html', 'auth.js', 'config.js', 'toolkit.js', 'tokens.css', 'house.css', 'manifest.webmanifest',
@@ -11,6 +10,11 @@ var SHELL = [
 ];
 var BASE = self.registration ? new URL(self.registration.scope) : new URL('./', self.location);
 var ALLOWED = SHELL.map(function (p) { return new URL(p, BASE).pathname; });
+// LATER (17 Dec 2026): the parts a page loads on demand, any .js under cdhub/, breed-better/ or enquiries/ (the CD Hub's
+// job calendar, items, prints, outbox parts...). Not stored at install: each is kept when it is fetched and used only when
+// the network fails, so it still opens offline after one online visit and a new deploy is always fetched first.
+var LATER = ['cdhub/', 'breed-better/', 'enquiries/'].map(function (d) { return new URL(d, BASE).pathname; });
+function later(p) { return /\.js$/.test(p) && LATER.some(function (d) { return p.indexOf(d) === 0; }); }
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
@@ -23,7 +27,7 @@ self.addEventListener('activate', function (e) {
 // Network first (so a new version shows at once), the kept copy only when the network fails.
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin || ALLOWED.indexOf(url.pathname) < 0) return;
+  if (req.method !== 'GET' || url.origin !== self.location.origin || (ALLOWED.indexOf(url.pathname) < 0 && !later(url.pathname))) return;
   if (req.headers.get('Authorization')) return;
   e.respondWith(fetch(req).then(function (res) {
     if (res.ok && res.type === 'basic') { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(url.pathname, copy); }); }
