@@ -344,35 +344,10 @@
    "not sent yet (kept on this phone)"
   ],
   "cdhub/health-check-ui.js": [
-   "The photo could not be kept on this phone; add it again once it is saved.",
-   "Waiting on this phone: it is sent when there is signal."
+   "The photo could not be kept on this phone; add it again once it is saved."
   ],
   "cdhub/import-ui.js": [
    "(kept on this phone, sent by itself)"
-  ],
-  "cdhub/index.html": [
-   "(keep this page open: the phone could not store it)",
-   "(kept on this phone, sent by itself)",
-   "(kept on this phone, sent by itself), saved",
-   ", and it is too big to keep on this phone, so nothing will be sent later. Try again.",
-   ". Kept on this phone.",
-   "Already kept on this phone and sending: nothing new to send.",
-   "Hold the phone a little further back.",
-   "Hold the phone straight on to the display.",
-   "Kept on this phone.",
-   "Kept on this phone:",
-   "Kept on this phone: do not type again.",
-   "Kept on this phone: switched off on the save script",
-   "Not saved: the phone closed this page while the camera or photo picker was open, so the photo did not arrive. Try Upload and pick the photo, or set the camera to a lower resolution.",
-   "Not sent yet, will retry. Kept on this phone: do not type it again.",
-   "Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.",
-   "Photo waiting to send. It is kept on this phone and sent when there is signal.",
-   "Tap present or not here to amend today",
-   "The save address is already on this phone: type your staff code and tap Use these.",
-   "held on this phone, not sent. Press Send now when ready.",
-   "is switched off on the save script: saves are kept on this phone and go when it\\u2019s on",
-   "kept on this phone:",
-   "removed: kept aside on this phone, not sent. Undo Close"
   ],
   "cdhub/jobs-view.js": [
    "whole-site tap"

@@ -125,7 +125,7 @@ test('All done today pressed again while the first is still kept on this phone s
   const before = sent.length;
   await page.locator('[data-jcal-all]').click();
   await page.locator('[data-jcal-all-yes]').click();
-  await expect(page.locator('[data-jcal-all-msg]')).toContainText('Already kept on this phone');
+  await expect(page.locator('[data-jcal-all-msg]')).toContainText('Already kept here');
   expect(sent.length).toBe(before);                                                  // nothing new sent
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id).sort());
   expect(after).toEqual(first);                                                      // one of each, same ids
