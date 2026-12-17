@@ -49,63 +49,17 @@ test('the removed count opens to each kept-aside entry by place and half day, an
   expect(sent.filter((b) => b.action === 'add' || b.action === 'add_many')).toEqual([]);   // and not sent again
 });
 
-test('the waiting photo count opens to its place, and the place opens The round on that day, room and half day @regression', async ({ page, guard }) => {
-  await HUBS.cdhub.open(page, guard);
-  const w = await page.evaluate(() => {
-    const day = dayMinus(todayISO(), 1);
-    PQ.push({ id: 'pq-pretend-1', hold: false, area: 'area-1', slot: 'pm', th: '', date: day, fromTable: 'area_reading', fromId: '', at: new Date().toISOString(), file: {} });
-    hubBoxDraw();
-    return { day, room: hubRoomCode('area-1'), dmy: dmyShort(day) };
-  });
-  const head = page.locator('#hub-outbox [data-outbox-photos="1"]');
-  await expect(head).toHaveText('1 photo waiting: type its reading on the Round to send it. Kept on this phone.');
-  await head.click();
-  const link = page.locator('#hub-outbox details[data-ob-fold="photo"] [data-ob-list] a');
-  await expect(link).toHaveText(`${w.room}, evening, ${w.dmy}`);
-  await expect(link).toHaveAttribute('data-round-slot', 'pm');
-  await link.click();
-  await expect(page).toHaveURL(/#\/round/);
-  await expect(page.locator('#rdate')).toHaveValue(w.day);
-  await expect(page.locator(`.tmin[data-area="area-1"][data-slot="pm"]`).first()).toBeFocused();   // the evening box, not the morning one
-  // again while The round is already open on another day: the same link still moves to the photo's day and box
-  await page.evaluate(() => { CD._roundDate = todayISO(); go('round', false); });
-  await expect(page.locator('#rdate')).not.toHaveValue(w.day);
-  await expect(page.locator('#hub-outbox details[data-ob-fold="photo"]')).toHaveAttribute('open', '');   // still open from before
-  await page.locator('#hub-outbox details[data-ob-fold="photo"] [data-ob-list] a').click();
-  await expect(page.locator('#rdate')).toHaveValue(w.day);
-  await expect(page.locator(`.tmin[data-area="area-1"][data-slot="pm"]`).first()).toBeFocused();
-});
-
-// Bugbot on #1429: a correction read the same as the reading it corrects, and a dose photo read as a morning reading.
-test('a kept-aside correction says Correction, and a waiting photo for a dose is named by what it is for, not as a reading @regression', async ({ page, guard }) => {
+// Bugbot on #1429: a correction read the same as the reading it corrects. (Waiting photos: their own rows, #1484.)
+test('a kept-aside correction says Correction, never read as the reading it corrects @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   const w = await page.evaluate(() => {
     const at = new Date().toISOString(), day = dayMinus(todayISO(), 1);
     localStorage.setItem('cdhub.outbox.aside', JSON.stringify([{ id: 'rq-fix-1', at, asideAt: at, asideFrom: 'box',
       body: { table: 'area_reading', action: 'correct', corrects_id: 'ar-1', fields: { area_id: 'area-1', period_start: day + 'T00:00:00Z', min_c: '11.0', max_c: '13.0' } } }]));
-    PQ.push({ id: 'pq-dose-1', hold: false, area: '', slot: '', th: '', date: day, fromTable: 'dispense', fromId: 'dsp-1', at, file: { source: 'Dose photo' } });
     hubBoxDraw();
     return { room: hubRoomCode('area-1'), dmy: dmyShort(day) };
   });
   const bar = page.locator('#hub-outbox');
   await bar.locator('[data-outbox-aside]').click();
   await expect(bar.locator('[data-ob-fold="aside"] li').first()).toHaveText(new RegExp('^Correction: ' + w.room));
-  await bar.locator('[data-outbox-photos]').click();
-  const item = bar.locator('[data-ob-fold="photo"] li').first();
-  await expect(item).toHaveText('Dose photo, ' + w.dmy);
-  await expect(item).not.toContainText('morning');
-});
-
-// Bugbot on #1429: a dose proof queued with only its file id (no file body: medsImportDelivered) showed just "Photo".
-test('@regression a waiting proof with no file body is named by its record kind, never just Photo', async ({ page, guard }) => {
-  await HUBS.cdhub.open(page, guard);
-  const w = await page.evaluate(() => {
-    const day = dayMinus(todayISO(), 1);
-    PQ.push({ id: 'pq-dose-2', hold: false, area: '', slot: '', th: '', date: day, fromTable: 'dispense', fromId: 'dsp-2', fileId: 'fil-1', at: new Date().toISOString() });
-    hubBoxDraw();
-    return { word: tableWord('dispense'), dmy: dmyShort(day) };
-  });
-  const bar = page.locator('#hub-outbox');
-  await bar.locator('[data-outbox-photos]').click();
-  await expect(bar.locator('[data-ob-fold="photo"] li').first()).toHaveText(w.word + ' photo, ' + w.dmy);
 });

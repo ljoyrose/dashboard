@@ -1,1 +1,0 @@
-| 17 Dec 2026 | The outbox bar counted waiting photos but did not say which reading each was for, or lead to it | "the waiting photo count opens to its place, and the place opens The round on that day, room and half day" (tests/mocked/cdhub-outbox-name-items.spec.js) |
