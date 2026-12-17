@@ -662,13 +662,16 @@
     }
     function bucket(m, k, i) { (m[k] = m[k] || []).push(i); }
     function map() { return Object.create(null); }
-    var st = standing(logs), sessionUse = {}, sessionAt = {}, away = map(), rows = [], incMemo = {};
+    var st = standing(logs), sessionUse = {}, sessionAt = {}, away = map(), rows = [], incMemo = {}, no = map();
     var ix = { dogs: [], siteRoom: [], site: [], cov: map(), pdrS: map(), pdrA: map(), lit: map(), sa: map() };
     st.forEach(function (log) {
       String(log.exceptions || '').split('|').forEach(function (p) {
         var b = String(p).split(':'), id = String(b[0] || '').trim();
         if (id && String(b[1] || '').trim() === 'not_here') { var d = londonDate(log.happened_at || log.taken_at); if (d) (away[id] = away[id] || {})[d] = 1; }
       });
+      /* Not needed (1.5.89): Undo is a NEW row, outcome needed, whose note_for_id is the not_needed row; both stop counting */
+      if (log.outcome == 'needed') no[log.note_for_id] = no[log.id] = 1;
+      if (/needed$/.test(log.outcome)) return;
       if (!String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
       var date = londonDate(log.happened_at || log.taken_at);
       if (!date) return;
@@ -680,16 +683,18 @@
       if (!version || log.outcome === 'not_done' || log.outcome === 'note' || log.outcome === 'part_done') return;   // a note, or part done, is never a done
       if (String(log.item || '').indexOf('[activity] ') === 0) return;   // a plan activity is extra detail; the daily or weekly tick is unchanged
       version = sc.scoped(version);
-      if (!counts(log, version, vm)) return;
+      if (!counts(log, version, vm) || no[log.id]) return;
       var date = londonDate(log.happened_at || log.taken_at);
       if (!date || date > today) return;
       var cov = String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean), exm = {};
       String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) exm[id] = 1; });
       var sess = !!(cov.length || String(log.exceptions || '').trim()), chosen = sess && sessionUse[log.check_type_id + '|' + date + '|' + (log.area_id || '')] === log.id;
-      if (sess && !chosen && !log.subject_id) return;   // an older session row for that day
+      var nn = log.outcome === 'not_needed';
+      if (sess && !chosen && !log.subject_id && !nn) return;   // an older session row for that day (a Not needed one is kept: its own dogs)
       var ik = log.check_type_id + '|' + date, inc = incMemo[ik] || (incMemo[ik] = includesOn(types, version, date).map(aliasType));
-      var i = rows.length, e = { log: log, version: version, date: date, cov: cov, exm: exm, chosen: chosen, key: alias[log.check_type_id] || version.type_key || '', inc: inc };
+      var i = rows.length, e = { log: log, version: version, date: date, cov: cov, exm: exm, chosen: chosen, nn: nn, key: alias[log.check_type_id] || version.type_key || '', inc: inc };
       rows.push(e);
+      if (nn && !log.subject_id) cov.forEach(function (id) { if (!exm[id]) bucket(ix.cov, id, i); });
       if (perDogSite(version)) ix.dogs.push(i);
       if (version.target === 'none' && includesOf(version).length) ix.siteRoom.push(i);
       if (chosen) { cov.forEach(function (id) { bucket(ix.cov, id, i); }); return; }
@@ -723,11 +728,34 @@
     var starts = P.starts, sc = scoper(settings, today), settingNow = sc.settingNow, scoped = sc.scoped;
     var done = {};              // type_key -> { date, by }
     var dogDone = {};           // per-dog whole-site job: type_key -> { dog id -> last date }
-    function mark(key, date, by) { if (!done[key] || date > done[key].date) done[key] = { date: date, by: by }; else if (date === done[key].date && !by) done[key].by = ''; }
+    /* nn: a not needed mark. It covers the day (never missing or late) but is never the last done: c.real keeps the last real one */
+    function mark(key, date, by, nn) { var c = done[key] = done[key] || { date: '' }; if (!nn && !(c.real >= date)) c.real = date; if (date > c.date) c.date = date, c.by = by, c.nn = nn; else if (date === c.date) { if (!by) c.by = ''; c.nn = c.nn && nn; } }
     var away = (typeof target.subject_id === 'string' && target.subject_id && P.away[target.subject_id]) || {}, since = realDay(target.since || '');
     (all ? P.rows : rowsFor(P, target)).forEach(function (e) {
       var log = e.log, version = e.version, date = e.date, cov = e.cov, exm = e.exm, key = e.key;
       function incs() { e.inc.forEach(function (k) { mark(k, date, key); }); }
+      if (e.nn) {   // covers its own job only: never restarts what a done includes, never covers other dogs
+        var nids = log.subject_id ? [log.subject_id] : cov.filter(function (id) { return !exm[id]; });   // its dog, or a session's dogs
+        if (perDogSite(version) && target.dogs) {   // a per-dog whole-site job: that dog is covered on that date
+          var nm = dogDone[key] = dogDone[key] || {};
+          nids.forEach(function (id) { if (!nm[id] || date > nm[id]) nm[id] = date; });
+          return;
+        }
+        if (target.subject_id && !log.subject_id && nids.indexOf(target.subject_id) >= 0) {   // a session: each dog in covered_ids minus exceptions
+          if (date === today) todayCount[key] = (todayCount[key] || 0) + 1;
+          mark(key, date, '', 1); return;
+        }
+        if (!sameTarget(log, target, version)) return;
+        if (date === today) {   // counts as one of today's times
+          todayCount[key] = (todayCount[key] || 0) + 1;
+          if (perDogRoom(version) && !target.subject_id && log.subject_id) {   // a room job saved per dog counts per dog, as a done does
+            var nc = dogToday[key] = dogToday[key] || {};
+            nc[log.subject_id] = (nc[log.subject_id] || 0) + 1;
+          }
+        }
+        mark(key, date, '', 1);
+        return;
+      }
       if (e.chosen) {
         if (perDogSite(version) && target.dogs) {
           var sm = dogDone[key] = dogDone[key] || {};
@@ -855,10 +883,10 @@
         every = null;
         status = !last ? 'ok' : d && d.date >= last ? 'ok' : last === today ? 'today' : 'late';
         next = status === 'ok' ? coming : last;
-        return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d ? d.date : '', next_due: next,
+        return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d && (d.nn ? d.real : d.date) || '', next_due: next,
           days_late: status === 'late' ? daysBetween(last, today) : 0, status: status, reset_by: d ? d.by : '', times_per_day: 1, done_today: doneToday, by_age: true, never: !d };
       }
-      return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d ? d.date : '',
+      return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d && (d.nn ? d.real : d.date) || '',
         next_due: status === 'today' && times > 1 ? today : next, days_late: status === 'late' ? daysBetween(next, today) : 0, status: status, reset_by: d ? d.by : '',
         times_per_day: times, done_today: doneToday, never: never };
     });
