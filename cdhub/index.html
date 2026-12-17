@@ -7017,7 +7017,7 @@ function hubAsideShown(ph){ var c=''; try{ c=localStorage.getItem(HUB_ASIDE_CLOS
 function hubAsideClose(){ var last=''; hubAsideList().concat(hubAsideShown(1).map(function(j){ return {asideAt:j.aside}; })).forEach(function(x){ if(String(x.asideAt)>last) last=String(x.asideAt); });
  try{ if(last) localStorage.setItem(HUB_ASIDE_CLOSED,last); }catch(e){} hubBoxDraw(); }
 function hubUndoAside(){ var a=hubAsideShown();
- hubAsideShown(1).forEach(function(j){ delete j.aside; pqPut(j); }); pqRun();
+ hubAsideShown(1).forEach(function(j){ delete j.aside; pqPut(j); pqRedraw(j); }); pqRun();   /* its Round slot shows it waiting again */
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
   var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
@@ -7079,7 +7079,7 @@ function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
 function pqRows(){ var rows=T['BLD-area_reading.csv']||[]; return window.BLDAreaTempLine&&BLDAreaTempLine.inForce?BLDAreaTempLine.inForce(rows):rows; }   /* a corrected reading is replaced */
 function pqSlotOf(r){ var at=String(r.period_start||r.taken_at||''); return {day:at.slice(0,10),slot:(parseInt(at.slice(11,13),10)||0)<12?'am':'pm'}; }
 function pqSaved(j){ var r=pqRows().filter(function(r){ var s=pqSlotOf(r);
-  return r.id&&r.area_id===j.area&&s.day===j.date&&s.slot===j.slot&&(r.thermometer_id||'')===(j.th||''); }).pop();
+  return r.id&&r.area_id===j.area&&s.day===j.date&&s.slot===j.slot&&((r.thermometer_id||'')===(j.th||'')||(!r.thermometer_id&&roundThermos(j.area,j.date).length<2)); }).pop();   /* a reading naming none is the room's only thermometer's */
  return r?{id:r.id,at:r.taken_at||''}:!j.th||roundThermos(j.area,j.date).length>1?roundSlotSaved(j.area,j.slot,j.th,j.date):null; }   /* the Round's copy only where it keeps thermometers apart */
 /* HIDE MEANS SMALL (the owner 4 Dec 2026, 06:06: "Hide is not really doing much": with older entries or refusals waiting the
    whole bar stayed up). Hidden, the line is ONE small chip at the foot that still says what is held and why, e.g.

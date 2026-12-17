@@ -183,3 +183,26 @@ test('Open lands on the photo\'s own slot: an evening photo focuses the evening 
   await page.locator('#hub-outbox [data-outbox-photo]').getByRole('button', { name: 'Open' }).click();
   await expect.poll(() => page.evaluate(() => { const e = document.activeElement; return e && e.classList.contains('tmin') ? e.getAttribute('data-slot') : ''; })).toBe('pm');
 });
+
+test('a room with one thermometer: a reading that names none is that thermometer\'s, and the photo sends with it on its own @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, {});
+  const room = await page.evaluate(() => (CD.allAreas || [])[0]);
+  await page.evaluate((id) => { window.roundThermos = () => [{ id: 'th-only' }]; T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([{ id: 'ar-older', area_id: id, period_start: '2026-11-11T00:00:00+00:00', taken_at: '2026-11-11T08:00:00Z', min_c: '19.0', max_c: '22.0' }]); }, room.id);
+  await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: 'th-only', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
+  await expect(page.locator('#hub-outbox [data-outbox-photos]')).toHaveCount(0);
+  expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['ar-older']);
+});
+
+test('Remove frees the photo\'s Round slot at once, and Undo shows it waiting there again @regression', async ({ page, guard }) => {
+  await open(page, guard, {});
+  const [area, day] = await page.evaluate(() => { T['BLD-breeding_rule.csv'] = (T['BLD-breeding_rule.csv'] || []).concat([{ id: 'r-keep', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' }]); go('round');
+    const i = document.querySelector('#main .card[data-area] .tmin[data-slot="am"]'); return [i ? i.getAttribute('data-area') : '', CD._roundDate || todayISO()]; });
+  expect(area).not.toBe('');
+  await page.evaluate(([a, d, f]) => pqAdd({ area: a, slot: 'am', th: '', date: d, fromId: '', file: f }), [area, day, FILE]);
+  const slot = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+  await expect(slot.locator('[data-photo-waiting]')).toHaveCount(1);
+  await page.locator('#hub-outbox [data-outbox-photo]').getByRole('button', { name: 'Remove' }).click();
+  await expect(slot.locator('[data-photo-waiting]')).toHaveCount(0);   // Photo is offered again, nothing waits here
+  await page.locator('#hub-outbox [data-outbox-undo]').click();
+  await expect(slot.locator('[data-photo-waiting]')).toHaveCount(1);
+});
