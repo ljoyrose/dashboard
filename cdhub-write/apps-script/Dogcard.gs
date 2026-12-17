@@ -64,7 +64,9 @@ function dogcardSubject_(subjectId) {
 }
 
 /** Shared entry: switches, code, repeat-tap guard, one lock. */
-function sinkDogcard_(req, kind, fn) {
+/** pre(spec, f, who, now) runs before the lock (1.5.88): it returns {done} to answer at once, or a ctx handed to fn as its
+ *  5th argument; ctx.onFail() runs when the locked step throws (BUSY too), so nothing made before the lock is left. */
+function sinkDogcard_(req, kind, fn, pre) {
   if (!saveEnabled_()) throw err_('SAVE_OFF', 'Saving is switched off.');
   if (!req || typeof req !== 'object') throw err_('BAD_REQUEST', 'That request was not understood.');
   var spec = DOGCARD_[kind];
@@ -78,8 +80,11 @@ function sinkDogcard_(req, kind, fn) {
   var cache = CacheService.getScriptCache(), cached = cache.get('rid:' + rid);
   if (cached) { var again = JSON.parse(cached); again.repeat = true; return again; }
   var f = req.fields && typeof req.fields === 'object' ? req.fields : {};
-  var tLock = Date.now(), tIn = 0;
-  var result = withLock_(function () { tIn = Date.now(); return fn(spec, f, who, new Date()); }, spec.on);
+  var ctx = pre ? pre(spec, f, who, new Date()) : null;
+  if (ctx && ctx.done) { cache.put('rid:' + rid, JSON.stringify(ctx.done), BLD.LIMITS.REQUEST_CACHE_SEC); return ctx.done; }
+  var tLock = Date.now(), tIn = 0, result;
+  try { result = withLock_(function () { tIn = Date.now(); return fn(spec, f, who, new Date(), ctx); }, spec.on); }
+  catch (e) { if (ctx && ctx.onFail) { try { ctx.onFail(); } catch (x) { /* the first error is the one to report */ } } throw e; }
   timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
   cache.put('rid:' + rid, JSON.stringify(result), BLD.LIMITS.REQUEST_CACHE_SEC);
   return result;
