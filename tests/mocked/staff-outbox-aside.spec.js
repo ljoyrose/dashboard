@@ -29,3 +29,32 @@ test('on the staff page OK on a refused save keeps it aside with Undo, and Undo 
   await expect(line.locator('[data-outbox-refused="r-rf-1"]')).toBeVisible();
   await expect(line.locator('[data-outbox-aside]')).toHaveCount(0);
 });
+
+test('on the staff page Close hides the removed line and deletes nothing; a later removal shows it again @regression', async ({ page }) => {
+  await page.route(SCRIPT, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [] } });
+    const b = JSON.parse(route.request().postData());
+    return route.fulfill({ headers: CORS, json: String(b.action).indexOf('read') === 0 ? { ok: true, result: { rows: [], tables: {}, role: 'STAFF' } } : { ok: true, result: { status: 'saved' } } });
+  });
+  const now = new Date().toISOString();
+  const rf = [{ id: 'r-rf-1', at: now, table: 'area_reading', action: 'add', fields: { area_id: 'area-a' }, code: 'INVALID', message: 'Say which room.' },
+    { id: 'r-rf-2', at: now, table: 'area_reading', action: 'add', fields: { area_id: 'area-b' }, code: 'INVALID', message: 'Say which room.' }];
+  await page.addInitScript(([c, u, r]) => {
+    localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u);
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('bld.outbox.refused', JSON.stringify(r)); sessionStorage.setItem('seeded', '1'); }
+  }, ['FAKE-CODE-1', SCRIPT, rf]);
+  await page.goto('cdhub/staff/');
+  const line = page.locator('#outbox');
+  await expect(line.locator('[data-outbox-refused]')).toHaveCount(2);
+  await line.getByRole('button', { name: 'OK' }).first().click();
+  await expect(line.locator('[data-outbox-aside="1"]')).toBeVisible();
+  await line.locator('[data-outbox-aside-close]').click();
+  await expect(line.locator('[data-outbox-aside]')).toHaveCount(0);
+  const aside = await page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox.aside') || '[]'));
+  expect(aside.map((x) => x.id)).toEqual(['r-rf-1']);   // still kept aside, never deleted
+  await page.reload();
+  await expect(line.locator('[data-outbox-aside]')).toHaveCount(0);   // stays closed after a refresh
+  await page.waitForTimeout(5);
+  await line.getByRole('button', { name: 'OK' }).click();
+  await expect(line.locator('[data-outbox-aside="2"]')).toBeVisible();   // a later removal shows the line again
+});

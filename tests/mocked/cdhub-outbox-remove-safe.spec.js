@@ -89,3 +89,37 @@ test('a save kept aside longer than 8 days is never dropped: a new removal and U
   expect((await store(page, 'cdhub.outbox')).map((x) => x.id)).toEqual(['rid-ftb-1']);
   expect((await store(page, 'cdhub.outbox.aside')).map((x) => x.id)).toEqual(['rid-long-1']);   // Undo leaves the old one kept
 });
+
+test('Close hides the removed line on the Hub and deletes nothing; it stays closed after a refresh @regression', async ({ page }) => {
+  const at = old(), box = [ftb(1, at), chk(1, at)];
+  const bar = await open(page, box);
+  await bar.locator('[data-outbox-remove-old]').click();
+  await bar.locator('[data-outbox-ask]').getByRole('button', { name: 'Remove' }).click();
+  await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
+  await bar.locator('[data-outbox-aside-close]').click();
+  await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
+  expect((await store(page, 'cdhub.outbox.aside')).map((x) => x.id).sort()).toEqual(['rid-chk-1', 'rid-ftb-1']);   // still kept aside
+  expect(await store(page, 'cdhub.outbox')).toEqual([]);   // and not put back to send
+  await page.reload();
+  await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);
+  expect(await store(page, 'cdhub.outbox.aside')).toHaveLength(2);
+});
+
+test('a removed reading leaves the Hub line and Undo once the same reading is saved again, and stays kept @regression', async ({ page }) => {
+  const at = new Date().toISOString(), ps = '2026-12-16T12:00:00+00:00';
+  const rd = (n, area, th) => ({ id: 'rid-rd-' + n, at, asideAt: at, asideFrom: 'box', body: { table: 'area_reading', action: 'add', fields: Object.assign({ area_id: area, min_c: '15', max_c: '16', period_start: ps }, th ? { thermometer_id: th } : {}) } });
+  await page.addInitScript((a) => { if (!sessionStorage.getItem('seeded-aside')) { localStorage.setItem('cdhub.outbox.aside', JSON.stringify(a)); sessionStorage.setItem('seeded-aside', '1'); } }, [rd(1, 'area-h5', 'th-1'), rd(2, 'area-h6')]);
+  const bar = await open(page, []);
+  await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
+  await page.evaluate((p) => hubAsideCover({ area_id: 'area-h5', period_start: p, thermometer_id: 'th-1' }, { ok: true, result: { status: 'queued' } }), ps);   // queued: not in the records yet
+  await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
+  await page.evaluate((p) => hubAsideCover({ area_id: 'area-h5', period_start: p, thermometer_id: 'th-1' }, { ok: true, result: { status: 'saved', id: 'x' } }), ps);   // H5 resent and saved
+  await expect(bar.locator('[data-outbox-aside="1"]')).toBeVisible();   // only H6 is left
+  await page.evaluate((p) => hubAsideCover({ area_id: 'area-h6', period_start: p, thermometer_id: 'th-9' }, { ok: false, code: 'DUPLICATE' }), ps);   // already in the records; a blank thermometer matches
+  await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
+  const kept = await store(page, 'cdhub.outbox.aside');
+  expect(kept.map((x) => x.id)).toEqual(['rid-rd-1', 'rid-rd-2']);   // still kept, never dropped
+  expect(kept.every((x) => x.coveredAt)).toBe(true);
+  await page.evaluate(() => hubUndoAside());
+  expect(await store(page, 'cdhub.outbox')).toEqual([]);   // Undo never puts back a reading already saved again
+});

@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A dose Amend or Remove waiting for the owner's approval showed Amended or Removed on the dog card, because the approval answer also carries an id | "a dose Amend or Remove waiting for approval is not shown as Amended or Removed, and is not sent twice @regression" (tests/mocked/cdhub-save-queued.spec.js) |
