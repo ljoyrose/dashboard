@@ -404,3 +404,26 @@ test('star lines, both kinds from rows alone (9 Nov 2026): "must reach a standar
   assert.equal(missing.gate_result, 'unverified');   // a star missing is Unverified, never Fail
   assert.equal(missing.lines.find((l) => l.criterion_id === 'check').gate_outcome, 'unverified');
 });
+
+test('one visit saved as several rows: each answer is read from the newest row that holds it @regression', () => {
+  const visit = (id, extra) => Object.assign({ id, subject_id: 'a1', on: '2026-05-01' }, extra);
+  const set = {
+    scheme: { id: 's1' },
+    bands: [band('p', 'points')],
+    criteria: [
+      { id: 'handle', band_id: 'p', label: 'handle', evidence_source: 'visit', answer_field: 'handling', date_field: 'on' },
+      { id: 'clin', band_id: 'p', label: 'clin', evidence_source: 'visit', answer_field: 'clinical', date_field: 'on' }
+    ],
+    points: [pt('1', 'handle', 'is:calm', 15), pt('2', 'handle', 'any', 0), pt('3', 'clin', 'is:normal', 10), pt('4', 'clin', 'any', 0)]
+  };
+  /* same day, two rows, each with one finding; and an older row with a different clinical finding */
+  const rows = [visit('v1', { handling: 'calm', clinical: '' }), visit('v2', { handling: '', clinical: 'normal' }),
+    { id: 'v0', subject_id: 'a1', on: '2025-05-01', handling: 'nervous', clinical: 'poor' }];
+  const r = score(Object.assign({}, set, { subject: { id: 'a1' }, evidence: { visit: rows }, asOf: '2026-06-01' }));
+  assert.equal(r.points_earned, 25);
+  assert.equal(r.unknown_count, 0);
+  /* no row holds the answer: unchanged, the newest row is read (blank answer, 'any' rule) */
+  const none = score(Object.assign({}, set, { subject: { id: 'a1' }, asOf: '2026-06-01',
+    evidence: { visit: [visit('v3', { handling: '', clinical: '' })] } }));
+  assert.equal(none.points_earned, 0);
+});
