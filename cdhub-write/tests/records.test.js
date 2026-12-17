@@ -151,12 +151,12 @@ test('checks: a staff record saves against a type, stamped with who and when', (
   assert.equal(row.taken_by, 'Sam Staff');
 });
 
-test('checks: an unknown type is refused; a concern needs a note; a repeat tap is refused', () => {
+test('checks: an unknown type is refused; a concern saves without a note; a repeat tap is refused', () => {
   const env = env0();
   const typeId = addType(env, 'feeding');
   const send = (f) => save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: f }));
   assert.equal(send({ check_type_id: 'cty-nope', outcome: 'ok' }).code, 'INVALID');
-  assert.equal(send({ check_type_id: typeId, outcome: 'concern' }).code, 'INVALID');
+  assert.notEqual(send({ check_type_id: typeId, outcome: 'concern' }).code, 'INVALID');   // 1.5.87: a note is optional
   assert.equal(send({ check_type_id: typeId, subject_id: dog(env), outcome: 'ok' }).ok, true);
   assert.equal(send({ check_type_id: typeId, subject_id: dog(env), outcome: 'ok' }).code, 'DUPLICATE');
 });
