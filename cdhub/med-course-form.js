@@ -57,11 +57,17 @@ document.addEventListener('input',function(e){ var f=e.target.form; if(f&&f.matc
 function medCourseOpen(act,b,box,dogId){
  var cfHost=box.querySelector('[data-k="med-cform-host"]');
  function cform(){ var x=box.querySelector('form.med-cform'); if(x) return x; cfHost.innerHTML=medCourseForm(CD._byId[dogId]); x=cfHost.firstChild; x.hidden=true; return x; }
- if(act==='course'){ var f=cform(); f.removeAttribute('data-corrects'); var w=f.querySelector('[data-k="med-why"]'); if(w) w.remove();
+ /* Start and Amend share one form. Each job (a new course, or the course being amended) has its own button and status line,
+    swapped in when the job changes: a save still sending or waiting for approval stays held on its own job, its answer lands
+    on its own line, and the other job starts clean with a new request */
+ function job(f,k){ var o=f.getAttribute('data-job'); if(o===k) return; var j=f._jobs||(f._jobs={}), s=f.querySelector('button[type=submit]'), m=f.querySelector(':scope > [data-med-msg]');
+  if(o) j[o]={s:s,m:m}; var n=j[k]; if(!n){ n={s:s.cloneNode(true)}; n.s.disabled=false; n.s.removeAttribute('data-med-rid'); }
+  f.setAttribute('data-job',k); s.replaceWith(n.s); if(m) m.remove(); if(n.m) f.appendChild(n.m); }
+ if(act==='course'){ var f=cform(); job(f,'new'); f.removeAttribute('data-corrects'); var w=f.querySelector('[data-k="med-why"]'); if(w) w.remove();
   f.querySelector('b').textContent='Start a course'; f.querySelector('button[type=submit]').textContent='Start course';
   f.hidden=!f.hidden; b.setAttribute('aria-expanded',String(!f.hidden)); if(!f.hidden){ medPlanWords(f); f.product.focus(); } return; }
  var host=b.closest('[data-k="med-course"]'), c=medCourseRow(host.getAttribute('data-cur')), cf=cform(); if(!c) return;
- cf.hidden=false; cf.setAttribute('data-corrects',c.id); cf.querySelector('b').textContent='Amend course'; cf.querySelector('button[type=submit]').textContent='Save change';
+ job(cf,c.id); cf.hidden=false; cf.setAttribute('data-corrects',c.id); cf.querySelector('b').textContent='Amend course'; cf.querySelector('button[type=submit]').textContent='Save change';
  if(cf.rx) cf.rx.value=c.prescription_id||'';
  cf.product.value=c.product||''; cf.dose.value=c.dose_volume||''; cf.route.value=String(c.route||'').toLowerCase(); cf.start.value=c.start_on||''; cf.days.value=c.days||''; cf.end.value=c.end_on||''; cf.doses.value=c.doses||''; cf.note.value=c.note||'';
  cf.repeat.value=c.repeat||''; if(c.repeat==='every_n_days') cf.rn.value=c.repeat_n||''; if(c.repeat==='monthly_nth_weekday'){ cf.rwk.value=c.repeat_n||'1'; cf.rwd.value=c.repeat_weekday||'mon'; }
