@@ -4,7 +4,15 @@ const { test, expect } = require('../support/test');
 
 const G = [['Alpha & <b>', '<p><span class="cnt">2</span><span class="cnt need">3</span></p>'], ['Beta', '<p>b</p>', 0, ' need']];
 // One redraw function per page, as the hubs pass (their render): it carries the once-flag.
-const call = (page) => page.evaluate((g) => { window.__f = window.__f || (() => { window.__redrawn = (window.__redrawn || 0) + 1; }); return DashKit.sections(g, { id: 'tk', head: 'h2' }, window.__f); }, G);
+// The result goes on the page, as a hub's render does: the redraw only runs while the plain titles are still shown.
+const call = (page) => page.evaluate((g) => {
+  window.__f = window.__f || (() => { window.__redrawn = (window.__redrawn || 0) + 1; });
+  const h = DashKit.sections(g, { id: 'tk', head: 'h2' }, window.__f);
+  let box = document.getElementById('tkBox');
+  if (!box) { box = document.createElement('div'); box.id = 'tkBox'; document.body.appendChild(box); }
+  box.innerHTML = h;
+  return h;
+}, G);
 
 test('before it loads: plain titles; loads section-menu.js once, redraws, then gives the menu', async ({ page }) => {
   const asked = [];
@@ -12,7 +20,7 @@ test('before it loads: plain titles; loads section-menu.js once, redraws, then g
   await page.goto('factory/');
   await expect(page.locator('#signInBtn')).toBeEnabled();
   const first = await call(page);
-  expect(first).toBe('<h3>Alpha &amp; &lt;b&gt;</h3>' + G[0][1] + '<h3>Beta</h3>' + G[1][1]);
+  expect(first).toBe('<h3 data-smf>Alpha &amp; &lt;b&gt;</h3>' + G[0][1] + '<h3 data-smf>Beta</h3>' + G[1][1]);
   await call(page);
   await expect.poll(() => page.evaluate(() => window.__redrawn || 0)).toBe(1);
   expect(asked).toHaveLength(1);
@@ -32,6 +40,54 @@ test('if section-menu.js cannot load: no redraw, and every group still shows und
   await call(page);
   await page.waitForTimeout(300);
   const again = await call(page);
-  expect(again).toBe('<h3>Alpha &amp; &lt;b&gt;</h3>' + G[0][1] + '<h3>Beta</h3>' + G[1][1]);
+  expect(again).toBe('<h3 data-smf>Alpha &amp; &lt;b&gt;</h3>' + G[0][1] + '<h3 data-smf>Beta</h3>' + G[1][1]);
+  expect(await page.evaluate(() => window.__redrawn || 0)).toBe(0);
+});
+
+// Bugbot on #1491/#1492/#1490 (17 Dec 2026): the redraw when section-menu.js arrives must not wipe typing, must still happen
+// once the box is left, and must not rebuild a page that no longer shows the plain-title fallback.
+// A bare page on the site with only toolkit.js, so nothing else on the page moves the focus.
+async function bare(page) {
+  await page.goto('marketplace/privacy.html'); // a site page with no scripts of its own
+  await page.setContent('<!doctype html><title>t</title><body></body>');
+  await page.addScriptTag({ url: '../toolkit.js' });
+  await page.waitForFunction(() => !!window.DashKit);
+}
+async function slowMenu(page) {
+  let release; const gate = new Promise((r) => { release = r; });
+  await page.route(/section-menu\.js$/, async (route) => { await gate; await route.fallback(); });
+  return () => release();
+}
+const draw = (page) => page.evaluate((g) => {
+  window.__f = window.__f || (() => { window.__redrawn = (window.__redrawn || 0) + 1; });
+  let box = document.getElementById('tkBox');
+  if (!box) { box = document.createElement('div'); box.id = 'tkBox'; document.body.appendChild(box); }
+  box.innerHTML = DashKit.sections(g, 0, window.__f) + '<input id="tkIn">';
+}, G);
+
+test('typing when the menu arrives: no redraw until the box is left, then one', async ({ page }) => {
+  const release = await slowMenu(page);
+  await bare(page);
+  await draw(page);
+  await page.locator('#tkIn').focus();
+  await page.keyboard.type('half a sentence');
+  expect(await page.evaluate(() => document.activeElement.id)).toBe('tkIn');
+  release();
+  await page.waitForFunction(() => !!window.SectionMenu);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.__redrawn || 0)).toBe(0);
+  await expect(page.locator('#tkIn')).toHaveValue('half a sentence');
+  await page.locator('#tkIn').blur();
+  await expect.poll(() => page.evaluate(() => window.__redrawn || 0)).toBe(1);
+});
+
+test('moved on before the menu arrives (no fallback on screen): no redraw', async ({ page }) => {
+  const release = await slowMenu(page);
+  await bare(page);
+  await draw(page);
+  await page.evaluate(() => { document.getElementById('tkBox').innerHTML = '<p>another view</p>'; });
+  release();
+  await page.waitForFunction(() => !!window.SectionMenu);
+  await page.waitForTimeout(200);
   expect(await page.evaluate(() => window.__redrawn || 0)).toBe(0);
 });
