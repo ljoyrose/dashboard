@@ -28,6 +28,8 @@ test('Compliance groups: Show jumps to Inspector & access, Who has access first 
   // Back to menu returns to Show
   await page.locator('#cg5 ~ button.btn.quiet').first().click();
   await expect(show).toBeInViewport();
+  // never a dead click (every-click guard): it also focuses the menu, even when the menu is already on screen
+  await expect(show).toBeFocused();
   // the select goes back to its placeholder after each jump, so the same group can be chosen again
   await expect(show).toHaveValue('');
   await show.selectOption({ label: 'Inspector & access' });
