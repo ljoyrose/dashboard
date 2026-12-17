@@ -6850,7 +6850,7 @@ function hubStopSending(why){ hubStop=true; hubChipOpen=false; hubStopSave(why==
 /* A kept entry was delivered later: the round shows it as saved without a reload. */
 function hubDelivered(item,j){
  var f=item.body.fields||{};
- if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
+ if(j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id],j.result.status==='queued');   /* photos waiting for it */
  medsImportDelivered(item,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
@@ -7462,12 +7462,12 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
-    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
+    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ var to=sr.q?(j.awaits=j.awaits||[]):(j.ids=j.ids||[]); sr.ids.forEach(function(x){ if(x&&to.indexOf(x)<0) to.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });   /* q: waiting for approval */
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
    /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
       photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,
       and a fresh read replaces it). A rejected save never gets its row: its photo stays here, waiting, never deleted. */
-   if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
+   if(j.awaits&&j.awaits.length){ var lg=T['BLD-'+(j.fromTable||'check_log')+'.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
    if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
@@ -7497,10 +7497,10 @@ function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ retu
    Small (ids only), kept 14 days. */
 var PQ_RID_KEY='cdhub.pq.rids';
 function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}'); return m&&typeof m==='object'?m:{}; }catch(e){ return {}; } }
-function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
+function pqRidSaved(rid,ids,q){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now,q:q?1:0};
  Object.keys(m).forEach(function(k){ if(now-(m[k].at||0)>14*864e5) delete m[k]; });
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
- if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) pqRun(); }
+ if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) Promise.resolve(PQ_BUSY).then(pqRun); }
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
  (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
@@ -8408,8 +8408,7 @@ function medsImportProofs(){ try{ var o=JSON.parse(localStorage.getItem(MEDS_IMP
 function medsImportDelivered(item,j){ if(!item||!item.body||item.body.table!=='dispense'||!j||!j.ok||!j.result||!j.result.id) return;
  var o=medsImportProofs(), p=o[item.id]; if(!p) return; delete o[item.id]; try{ localStorage.setItem(MEDS_IMPORT_PROOF,JSON.stringify(o)); }catch(e){}
  (p.files||[]).forEach(function(fid){ pqAdd({fromTable:'dispense',fromId:j.result.id,area:'',slot:'',th:'',date:p.date,fileId:fid}); }); }
-function medsImportV(){ return {T:T,dogs:CD.dogs||[],today:todayISO(),send:sinkSend,rid:sinkRid,bulk:SINK_BULK,pqAdd:pqAdd,
- keepProof:function(rid,p){ var o=medsImportProofs(); o[rid]=p; try{ localStorage.setItem(MEDS_IMPORT_PROOF,JSON.stringify(o)); }catch(e){} }}; }
+function medsImportV(){ return {T:T,dogs:CD.dogs||[],today:todayISO(),send:sinkSend,rid:sinkRid,bulk:SINK_BULK,pqAdd:pqAdd,pqId:pqId}; }
 function medsImportBtn(){ var c=document.getElementById('medsCsv'); if(!c||!c.parentNode) return;
  var b=c.parentNode.querySelector('[data-med-import]');
  if(!medsImportOwner()){ if(b) b.remove(); return; }

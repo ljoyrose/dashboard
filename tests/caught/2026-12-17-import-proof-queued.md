@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Medicines import: proof for a dose waiting for approval was linked at once to a row not yet written | "proof for imported doses waiting for approval is linked only once their rows are on file, never to a row not yet written @regression" (tests/mocked/cdhub-meds-import.spec.js) |
