@@ -1,7 +1,7 @@
 /*!
- * BLDChecksRegister - the month's checks register for an inspector: print and CSV (OVERSEER 13 for the owner, 21 Nov 2026,
- * priority 2 "legally compliant exports"; stacked on #739's daily records). Read only: it never writes a row.
- * One line per check record (BLD-check_log). Every column an inspector asks for is always printed; a detail the record
+ * BLDChecksRegister - the month's checks register, the owner's own record: print and CSV (OVERSEER 13 for the owner, 21 Nov 2026,
+ * priority 2 register exports; stacked on #739's daily records). Read only: it never writes a row.
+ * One line per check record (BLD-check_log). Every register column is always printed; a detail the record
  * does not hold shows "not recorded", never a guess.
  *  - Action taken: for a concern, not done or part done, the note written at the time plus every note added later
  *    (a check_log row whose note_for_id points at it), each labelled with when and by whom.

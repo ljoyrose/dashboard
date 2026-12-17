@@ -1,8 +1,8 @@
 /*!
- * BLDMedsRegister - the month's medicines register for an inspector: print and CSV (OVERSEER 13 for the owner, 21 Nov 2026,
- * priority 2 "legally compliant exports"). Read only: it never writes a row.
- * One line per medicine given. Every column an inspector asks for is always printed; a detail the record does not hold
- * says "not recorded" only for a legally required detail: the date, the dog, the medicine and the dose.
+ * BLDMedsRegister - the month's medicines register, the owner's own record: print and CSV (OVERSEER 13 for the owner, 21 Nov 2026,
+ * priority 2 register exports). Read only: it never writes a row.
+ * One line per medicine given. Every register column is always printed; a detail the record does not hold
+ * says "not recorded" only for the register's required fields: the date, the dog, the medicine and the dose.
  * A blank name in Given by shows the default name passed in (opts.named / head.named), read by the page from the owner's
  * rule row register.given_by_default. No name is written in this file. With no default set, a blank name stays blank.
  * Time, batch, expiry, route, reason and the vet instruction are left blank when the record does not hold them.
