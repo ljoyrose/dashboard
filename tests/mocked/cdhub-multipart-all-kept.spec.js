@@ -1,7 +1,7 @@
 // THE REST KEPT TOO (17 Dec 2026, overseer save audit H6; the owner: nothing lost silently). A save of several parts (a
 // job for several dogs, a SOP Checked) stopped at the first part kept for no signal: the other parts never
 // reached the outbox and were gone after a reload. Now the parts after it are kept as well, and the line says how many.
-// A refused part still stops the rest; a demo or switched-off save keeps nothing. A litter move is never queued. Invented rows; pretend save script.
+// A refused part still stops the rest; a demo save keeps nothing; switched-off parts are held and the line says so. A litter move is never queued. Invented rows; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 
@@ -63,4 +63,15 @@ test('moving a litter again after a kept move goes past the dogs already moved, 
   }, [area]);
   await page.evaluate(async ([a]) => { await roundAddLitter(a, 'lit-test-1', document.createElement('span')); }, [area]);
   expect(sent.filter((b) => b.table === 'occupancy').map((b) => b.fields.subject_id)).toEqual(['sub-lit-a', 'sub-lit-b']);
+});
+
+test('a save of several parts with its table switched off says the parts are held until switched on, not sent when they can @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, 'none');
+  await page.evaluate(() => { SINK_TABLES.learned.check_log = Date.now(); });
+  const r = await page.evaluate((p) => sendPlans('test:h6off', p, null), PLANS);
+  expect(sent.filter((b) => b.table === 'check_log')).toHaveLength(0);
+  const held = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').filter((x) => x.held === 'off').length);
+  expect(held).toBe(3);
+  expect(r.message).toContain('3 held until switched on');
+  expect(r.message).not.toContain('each sent when it can');
 });

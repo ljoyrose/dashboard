@@ -7926,8 +7926,9 @@ function sopCardHtml(r){
 var SAVE_MEM={};
 function saveMem(key,sig){ var m=SAVE_MEM[key]; if(!m||m.sig!==sig) m=SAVE_MEM[key]={sig:sig,rids:[],from:0}; return m; }
 /* THE REST KEPT TOO (17 Dec 2026, save audit H6): once a part of a save of several is kept for no signal, the parts after it
-   are kept in the outbox as well (each its own request id), never left behind. A refused part still stops the rest. */
-function sinkKeepRest(bodies){ var n=0; bodies.forEach(function(b){ b.v=1; b.request_id=b.request_id||sinkRid(); if(!sinkOffAnswer(b)&&hubKeep(b)) n++; }); hubRetry(60000); return n; }
+   are kept in the outbox as well (each its own request id), never left behind. A refused part still stops the rest.
+   A part whose table is switched off is kept and held (goes on Send now); the count of those is returned so the line says so. */
+function sinkKeepRest(bodies){ var h=0; bodies.forEach(function(b){ b.v=1; b.request_id=b.request_id||sinkRid(); if(sinkOffAnswer(b)) h++; else hubKeep(b); }); hubRetry(60000); return h; }
 function pushCheckLog(logs, fields, res){ var n0=logs.length; pushCheckLog0(logs, fields, res);
  if(res&&res.status==='queued') for(var i=n0;i<logs.length;i++) logs[i]._queued=1; }   /* waiting for the owner's approval: shown here, not yet in the records (job evidence waits for the real row) */
 function pushCheckLog0(logs, fields, res){
@@ -7946,8 +7947,8 @@ async function sendPlans(memKey, plans, msg){
   last=r;
   if(r&&r.ok===false&&r.code==='DUPLICATE'){ pushCheckLog(logs,plans[i].fields,{id:r.duplicate_of||''}); added++; dupN++; mem.from=i+1; continue; }
   if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
-   if(r&&r.kept&&plans.length-i>1){ sinkKeepRest(plans.slice(i+1).map(function(p,k){ return {table:'check_log',action:p.action,fields:p.fields,request_id:mem.rids[i+1+k]=mem.rids[i+1+k]||sinkRid()}; }));
-    kept=kept.concat(mem.rids.slice(i,plans.length)); bad+=' ('+(plans.length-i)+' of '+plans.length+' parts kept here, each sent when it can)'; }
+   if(r&&r.kept&&plans.length-i>1){ var h=(r.off?1:0)+sinkKeepRest(plans.slice(i+1).map(function(p,k){ return {table:'check_log',action:p.action,fields:p.fields,request_id:mem.rids[i+1+k]=mem.rids[i+1+k]||sinkRid()}; }));
+    kept=kept.concat(mem.rids.slice(i,plans.length)); bad+=' ('+(plans.length-i)+' of '+plans.length+' parts kept here, '+(h?h+' held until switched on':'each sent when it can')+')'; }
    else if(r&&r.kept) kept.push(rid);
    if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   pushCheckLog(logs, plans[i].fields, r.result||{}); added++; mem.from=i+1;
@@ -8014,7 +8015,7 @@ async function sopChecked(btn){
   if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
    var rest=r&&r.kept?plan.steps.slice(i+1):[], wait=rest.filter(function(x){ return x.needsType&&!typeId; }).length;   /* H6 */
    if(wait) bad+='. Part '+(i+2)+' of '+plan.steps.length+' is not kept yet: press Checked again once this has sent.';
-   else if(rest.length){ sinkKeepRest(rest.map(function(x,k){ return {table:x.table,action:x.action,fields:Object.assign({},x.fields,x.needsType?{check_type_id:typeId}:{}),request_id:mem.rids[i+1+k]=mem.rids[i+1+k]||sinkRid()}; })); }
+   else if(rest.length){ var h=sinkKeepRest(rest.map(function(x,k){ return {table:x.table,action:x.action,fields:Object.assign({},x.fields,x.needsType?{check_type_id:typeId}:{}),request_id:mem.rids[i+1+k]=mem.rids[i+1+k]||sinkRid()}; })); if(h) bad+=' ('+h+' more held until switched on)'; }
    if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   var res=r.result||{};
   if(step.table==='check_type'){ typeId=res.id||typeId; (T['BLD-check_type.csv']||(T['BLD-check_type.csv']=[])).push(Object.assign({id:typeId}, fields)); }
