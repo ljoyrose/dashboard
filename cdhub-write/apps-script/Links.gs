@@ -304,6 +304,37 @@ function linkInherit_(table, childId, parentIds, day, who, now) {
   return made;
 }
 
+/**
+ * EVIDENCE GOES WITH A CORRECTION (1.5.98, overseer 17 Dec 2026: an amended reading lost its photo, still linked to the
+ * reading it corrects). Called INSIDE the correction's save and lock, after the correction is written: each open link from
+ * the corrected record to a file (a photo, a certificate) is copied, same role, to the correction. Nothing is re-pointed or
+ * ended; a link already there is not copied twice. Best effort: a failure is answered as -1 and the correction stays saved
+ * (the pages also follow corrects_id). Returns how many links were copied.
+ */
+function linkCopyOnCorrect_(table, oldId, newId, who, now) {
+  if (!linksOn_() || !oldId || !newId) return 0;
+  try {
+    var read = linksRead_(), tenant = prop_(BLD.PROP.TENANT_ID), day = todayLondon_(now), stamp = linksUtc_(now), ids = {};
+    var mine = function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; };
+    read.records.forEach(function (r) { ids[r.id] = 1; });
+    var src = read.records.filter(function (r) { return mine(r) && r.from_table === table && r.from_id === oldId && r.to_table === 'files' && linkOpen_(r, day); });
+    var rows = [];
+    src.forEach(function (p) {
+      var has = read.records.some(function (r) { return mine(r) && r.from_table === table && r.from_id === newId && r.role === p.role && r.to_table === p.to_table && r.to_id === p.to_id && linkOpen_(r, day); });
+      if (has) return;
+      var id = newId_(LINKS_.idPrefix, now);
+      while (ids[id]) id = newId_(LINKS_.idPrefix, now);
+      ids[id] = 1;
+      var v = { id: id, tenant_id: tenant, from_table: table, from_id: newId, to_table: p.to_table, to_id: p.to_id, role: p.role,
+        sort: p.sort || '', note: '', end_reason: '', from_date: p.from_date || day, to_date: '', source: 'copied with the correction of ' + oldId,
+        set_by: (who && (who.id || who.who)) || '', set_on: day, created_at: stamp, updated_at: '' };
+      rows.push(read.header.map(function (h) { return v[h] == null ? '' : String(v[h]); }));
+    });
+    if (rows.length) store_appendMany_(LINKS_.file, read.header, rows, read);
+    return rows.length;
+  } catch (e) { return -1; }
+}
+
 /** A pup made from a birth litter inherits its parents' links (the litter's dam and sire), from its dob. */
 function linkInheritAtBirth_(pupId, litterId, dob, who, now) {
   if (!linksOn_() || !litterId || !dob) return [];
