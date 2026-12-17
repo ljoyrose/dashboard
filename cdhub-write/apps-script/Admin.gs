@@ -233,6 +233,7 @@ function warmMissing_(out, title) {
 }
 function adminSaveWarmup() {
   var t0 = Date.now(), out = { at: new Date().toISOString(), kept: 0, read: 0, missing: 0, failed: 0, ms: 0 };
+  if (WARM_DEPLOY_) out.deploy = 1;   // 1.5.91: this run followed a publish (WARM AFTER A PUBLISH)
   var tenant = prop_(BLD.PROP.TENANT_ID), cache = null;
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   if (!tenant || !cache) { out.failed = -1; return out; }
@@ -357,6 +358,29 @@ function warmLookups_() {
 function warmSmallTitles_() {
   return [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_,
     SPECIES_FILE_, TABLES.breeding_rule && TABLES.breeding_rule.file];   // 1.5.70: the staff words read these (Read.gs WORDS FROM KEPT COPIES)
+}
+/**
+ * WARM AFTER A PUBLISH (1.5.91, 17 Dec 2026, overseer; TEST drill on 1.5.86: the first save after the publish took 23.6 s,
+ * find_file 5.7 s and pf_judge 5.0 s, against 4.1-4.3 s warm). The publish tool asks ?warm=deploy once VERSION is live.
+ * The first ask for a VERSION notes it and sets a one-off timer for the same warm-up, run on its own: the ask answers at
+ * once, no save lock is taken, a later ask for the same VERSION starts nothing, and a timer that cannot be set is only
+ * reported ('not_started'). lastWarm then shows deploy: 1. Numbers and a code only.
+ */
+var WARM_DEPLOY_KEY_ = 'WARM_DEPLOY_VERSION', WARM_ONCE_FN_ = 'adminSaveWarmupOnce', WARM_DEPLOY_ = false;
+function warmAfterDeploy_() {
+  var out = { ok: true, version: BLD.VERSION, warm: 'started' };
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (props.getProperty(WARM_DEPLOY_KEY_) === BLD.VERSION) { out.warm = 'done_before'; return out; }
+    props.setProperty(WARM_DEPLOY_KEY_, BLD.VERSION);
+    ScriptApp.newTrigger(WARM_ONCE_FN_).timeBased().after(1000).create();
+  } catch (e) { out.warm = 'not_started'; }
+  return out;
+}
+function adminSaveWarmupOnce() {
+  try { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === WARM_ONCE_FN_) ScriptApp.deleteTrigger(t); }); } catch (e) { /* the next run clears it */ }
+  WARM_DEPLOY_ = true;
+  try { return adminSaveWarmup(); } finally { WARM_DEPLOY_ = false; }
 }
 function adminInstallSaveWarmup() {
   var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });
