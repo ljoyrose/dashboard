@@ -195,7 +195,8 @@ function sinkRecordArchive_(req) {
     if (s.rowOnly && !s.rowOnly(f.cur)) throw err_('NOT_ALLOWED', 'You are not allowed to do this. Ask the owner.');
     if (!isRealDate_(to)) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { to_date: 'Use a real date.' } });
     // Withdrawn (1.5.89, the Undo of a "not needed" row): to_date the day before from_date, so it was never in force
-    var withdrawn = f.cur.from_date && to === addDays_(String(f.cur.from_date), -1);
+    var withdrawn = f.cur.from_date && to === addDays_(String(f.cur.from_date), -1) && !String(f.cur.to_date || '') &&
+      !!(s.spec.notNeededRow && s.spec.notNeededRow(f.cur));   // only a *.not_needed row still open (Bugbot on #1464)
     if (f.cur.from_date && to < String(f.cur.from_date) && !withdrawn) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { to_date: 'The end date cannot be before the start date.' } });
     if (String(f.cur.to_date || '') && String(f.cur.to_date) <= to) throw err_('NOTHING_CHANGED', 'That entry has already ended.');
     var errors = {}, reason = editReason_(req, false, errors), next = {}, k;
