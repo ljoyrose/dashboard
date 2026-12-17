@@ -95,7 +95,7 @@ function fileAddIn_(spec, f, who, now, c) {
     var read = fileRead_(spec, c.bytes);
     timing_('files_read', Date.now() - tRead);
     var same = fileSame_(read, c.sha, c.url);
-    if (same) { c.onFail(); return { status: 'saved', id: same.id, already: true }; }
+    if (same) { c.onFail(); return { status: 'saved', id: same.id, already: true, drive_file_id: same.drive_file_id || '' }; }
     var createdAt = Utilities.formatDate(now, 'UTC', "yyyy-MM-dd'T'HH:mm:ss'Z'");
     var id, tWrite = Date.now();
     // 1 Dec 2026: the table is read once in the lock and that read is used for the append, which still checks nothing changed
@@ -113,7 +113,7 @@ function fileAddPre_(spec, f, who, now, noDrive) {   // noDrive (1.5.93): the fi
     var c = fileCheck_(f, who, now);
     var tPre = Date.now(), same = fileSame_(fileRead_(spec, c.bytes), c.sha, c.url);
     timing_('pre_check', Date.now() - tPre);
-    if (same) return { done: { status: 'saved', id: same.id, already: true } };
+    if (same) return { done: { status: 'saved', id: same.id, already: true, drive_file_id: same.drive_file_id || '' } };
     c.driveId = '';
     c.onFail = function () {
       if (!c.driveId || c.linked || c.renamed) return;
@@ -154,6 +154,10 @@ function sinkFileAddLink_(req) {
       lc.reFrom = false;
     });
     if (c.late && c.bytes) fileMakeDrive_(c, now);   // a record was not there before the lock: the file is made only now
+    // a link from a file to itself is refused before any row is written (only the already-kept file can match a from_id)
+    if (c.found && c.links.some(function (lc) { return (lc.ft === 'files' || lc.ft === 'file') && lc.fid === c.found.id; })) {
+      throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_id: 'Choose a different record.' } });
+    }
     var file = c.found ? { id: c.found.id, drive_file_id: c.found.drive_file_id || '', already: true } : fileAddIn_(spec, f, who, now, c);
     var links = c.links.map(function (lc) {
       lc.tid = file.id;
@@ -211,7 +215,7 @@ function fileCheck_(f, who, now) {
 }
 /** 1.5.86: the last rows in full, and for every row only the columns the duplicate and id checks need. */
 function fileRead_(spec, bytes) {
-  var read = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, bytes ? ['id', 'tenant_id', 'sha256'] : ['id', 'tenant_id', 'kind', 'url']);
+  var read = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, bytes ? ['id', 'tenant_id', 'sha256', 'drive_file_id'] : ['id', 'tenant_id', 'kind', 'url']);   // 1.5.93: drive_file_id so a repeat answers with it
   dogcardHeader_(read, spec.need, spec.file);
   return read;
 }
@@ -226,7 +230,7 @@ function fileSame_(read, sha, url) {
   if (!same && read.tail && !read.complete) {
     var F = read.full, ids = F.id || [];
     for (var i = 0; i < ids.length && !same; i++) {
-      var r = { id: ids[i], tenant_id: (F.tenant_id || [])[i] || '', sha256: (F.sha256 || [])[i] || '', kind: (F.kind || [])[i] || '', url: (F.url || [])[i] || '' };
+      var r = { id: ids[i], tenant_id: (F.tenant_id || [])[i] || '', sha256: (F.sha256 || [])[i] || '', kind: (F.kind || [])[i] || '', url: (F.url || [])[i] || '', drive_file_id: (F.drive_file_id || [])[i] || '' };
       if (r.id && mine(r)) same = r;
     }
   }

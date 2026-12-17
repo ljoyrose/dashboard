@@ -372,8 +372,8 @@ function warmAfterDeploy_() {
   try {
     var props = PropertiesService.getScriptProperties();
     if (props.getProperty(WARM_DEPLOY_KEY_) === BLD.VERSION) { out.warm = 'done_before'; return out; }
-    props.setProperty(WARM_DEPLOY_KEY_, BLD.VERSION);
     ScriptApp.newTrigger(WARM_ONCE_FN_).timeBased().after(1000).create();
+    props.setProperty(WARM_DEPLOY_KEY_, BLD.VERSION);   // only once the timer is set, so a failed start can be asked again
   } catch (e) { out.warm = 'not_started'; }
   return out;
 }
