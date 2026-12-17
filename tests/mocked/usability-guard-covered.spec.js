@@ -15,7 +15,7 @@ const page = (bar) => `<!doctype html><html><body style="margin:0;font:14px sans
 </main></body></html>`;
 const touch = async (p) => (await p.evaluate(`(${U})('#main')`)).filter((o) => o.rule === 'touch').map((o) => o.text + ': ' + o.got);
 
-test('usability guard: a button covered by a fixed bar is not read as touching the bar\'s tab @regression', async ({ page: p }) => {
+test('usability guard: a button covered by a fixed bar is not read as touching the tab beside it @regression', async ({ page: p }) => {
   await p.setViewportSize({ width: 412, height: 800 });
   await p.setContent(page(true));
   expect(await touch(p)).toEqual([]);
