@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A diet change waiting for approval changed the card line as if saved | "a diet change waiting for approval leaves the card line as it was @regression" (tests/mocked/cdhub-save-queued.spec.js) |

@@ -239,6 +239,10 @@
         return (pa ? Number(pa.points) || 0 : -1) - (pb ? Number(pb.points) || 0 : -1);
       })[0];
     } else {
+      /* one visit can be saved as several rows, each holding some of the findings: read this answer from the newest
+         row that holds it, so a same-day row with the field blank does not hide it. No row holds it: as before. */
+      var holding = text(c.answer_field) ? found.filter(function (r) { return text(r[c.answer_field]) !== ''; }) : [];
+      if (holding.length) found = holding;
       chosen = found.slice().sort(function (a, b) {
         var da = recDay(a[dateField]) || text(a[dateField]), db = recDay(b[dateField]) || text(b[dateField]);
         return da === db ? 0 : (da < db ? 1 : -1);
