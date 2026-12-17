@@ -353,8 +353,15 @@
   function checkWantsPups(type) {
     return /pup/i.test(str(type && type.type_key) + ' ' + str(type && type.label) + ' ' + str(type && type.only_groups));
   }
+  function adultsOnlyType(type) {
+    if (Due && Due.adultsOnly) return Due.adultsOnly(type);
+    return ['true', 'yes', 'on', '1'].indexOf(str(type && type.adults_only).toLowerCase()) >= 0;
+  }
+  /** A check for one kind of subject: a puppy check, or adults only. A subject with no kind set is not listed on it. */
+  function kindSpecific(type) { return checkWantsPups(type) || adultsOnlyType(type); }
   function expectedDog(type, dog, today, areas) {
     if (!dog) return false;
+    if (kindSpecific(type) && !str(dog.kind)) return false;
     if (litterPup(dog, today) && !checkWantsPups(type)) return false;
     var never = listOf(type.not_in_areas);
     if (dog.area_id && never.indexOf(dog.area_id) >= 0) return false;
@@ -362,6 +369,37 @@
     if (!only.length && areas && /^iso(lation)?_/.test(str(type.type_key))) only = areas.filter(function (a) { return /^\s*isolation\b/i.test(str(a.use)); }).map(function (a) { return a.id; }).concat('-');   /* as Due inRooms */
     if (only.length && only.indexOf(dog.area_id || '') < 0) return false;
     return true;
+  }
+
+  /** Every check_type row of this check (its versions and copies); the source's own row when the list has none. */
+  function familyRows(source, ctx) {
+    var ids = {};
+    (source.typeIds || []).forEach(function (id) { ids[str(id)] = 1; });
+    var rows = ((ctx && ctx.types) || []).filter(function (t) { return t && ids[str(t.id)]; });
+    return rows.length ? rows : (source.type ? [source.type] : []);
+  }
+  /**
+   * Is this check in force on `iso`? The job calendar's inForce (job-calendar.js): per type_key, the latest row with
+   * effective_from on or before the day and no to_date before it, and that row is not switched off. A row with no
+   * effective_from counts from the start (as Due.mainOf reads it). No rows at all: in force, as before.
+   * A day before the check started is never "missed", on the print or in the Checks register.
+   */
+  function inForceOn(rows, iso) {
+    if (!rows || !rows.length) return true;
+    var best = {};
+    rows.forEach(function (r) {
+      var f = str(r.effective_from).slice(0, 10), t = str(r.to_date).slice(0, 10);
+      if ((f && f > iso) || (t && t < iso)) return;
+      var k = canonKey(r.type_key) || str(r.id), cur = best[k];
+      if (!cur || f >= str(cur.effective_from).slice(0, 10)) best[k] = r;
+    });
+    return Object.keys(best).some(function (k) { return str(best[k].active).toLowerCase() !== 'false'; });
+  }
+  /** A young dog on an adults-only check that day (Due.isJuvenile, as the job calendar's dogsOn): not owed that day. */
+  function youngOn(type, row, iso, ctx) {
+    if (!adultsOnlyType(type) || !Due || !Due.isJuvenile) return false;
+    var rules = (ctx && (ctx.rules || (ctx.tables || {})['BLD-breeding_rule.csv'])) || [];
+    return Due.isJuvenile({ kind: row.kind, dob: row.dob }, iso, rules);
   }
 
   /** The day the daily run starts. A gap of more than 60 days means the earlier entries did not start it. */
@@ -487,16 +525,16 @@
     var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1, n = daysIn(y, m), days = [];
     for (var d = 1; d <= n; d++) days.push(isoDay(y, m, d));
     var axis = source.layout, byId = {}, order = [];
-    function add(id, name, expected, dob) {
+    function add(id, name, expected, dob, kind) {
       if (!id || byId[id]) { if (id && byId[id] && expected) byId[id].expected = true; return; }
-      byId[id] = { id: id, name: name, expected: !!expected, dob: dob || '' };
+      byId[id] = { id: id, name: name, expected: !!expected, dob: dob || '', kind: kind || '' };
       order.push(id);
     }
     var today = str(ctx.today).slice(0, 10);
     if (axis === 'dogs') {
       (ctx.dogs || []).forEach(function (dog) {
         if (!onSiteIn(dog, ym, ctx) || !expectedDog(type, dog, today, ctx.areas)) return;
-        add(dog.id, dog.name || dogName(ctx, dog.id), true, dog.dob);
+        add(dog.id, dog.name || dogName(ctx, dog.id), true, dog.dob, dog.kind);
       });
     } else if (axis === 'areas') {
       activeAreas(ctx, ym).forEach(function (a) { add(a.id, a.name, true, ''); });
@@ -508,6 +546,8 @@
     }
     order.sort(function (a, b) { return byId[a].name < byId[b].name ? -1 : byId[a].name > byId[b].name ? 1 : 0; });
     var first = trackedFrom(all.map(function (l) { return l.date; })), marks = {}, notes = [], entries = [];
+    var fam = familyRows(source, ctx), inForce = {};
+    days.forEach(function (iso) { inForce[iso] = inForceOn(fam, iso); });
     order.forEach(function (id) {
       marks[id] = {};
       days.forEach(function (iso) {
@@ -519,7 +559,8 @@
           return true;
         }).map(function (l) { return axis === 'dogs' && l.concern && l.concern[id] ? Object.assign({}, l, { outcome: 'concern' }) : l; });
         var born = byId[id].dob && iso < String(byId[id].dob).slice(0, 10);
-        var required = byId[id].expected && !born && iso <= today && !!first && iso >= first;
+        var required = byId[id].expected && !born && iso <= today && !!first && iso >= first && inForce[iso]
+          && !(axis === 'dogs' && youngOn(type, byId[id], iso, ctx));
         var mark = markOf(hit, required);
         marks[id][iso] = mark;
         hit.forEach(function (l) {

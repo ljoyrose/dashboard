@@ -396,6 +396,63 @@ test('medicines count skips replaced, removed and not-given doses', () => {
   assert.equal(n.medicines, 2);   // m2 (the amendment) and m6 (given late)
 });
 
+// A day before a check started is never missed, and a subject with no kind is not listed on a check for one kind.
+// The Checks register (missedFor) reads the same grids, so paper and register name the same days.
+test('no missed day before the check started, none for a subject with no kind on a kind check, and the register agrees @regression', () => {
+  const today = '2026-06-15';
+  const types = [
+    { id: 't-late', type_key: 'type_late', label: 'Type late', target: 'none', site_scope: 'per_dog', every_days: '1', effective_from: '2026-05-10' },
+    { id: 't-room', type_key: 'type_room', label: 'Type room', target: 'area', every_days: '1', effective_from: '2026-05-10' },
+    { id: 't-adult', type_key: 'type_adult', label: 'Type adult', target: 'none', site_scope: 'per_dog', every_days: '1', effective_from: '2026-01-01', adults_only: 'true' },
+    { id: 't-norm', type_key: 'type_norm', label: 'Type norm', target: 'none', site_scope: 'per_dog', every_days: '1', effective_from: '2026-01-01' }
+  ];
+  const dogs = [
+    { id: 's-n', name: 'Subject N', kind: 'Adult', dob: '2020-01-01', area_id: 'r1', onSite: true },
+    { id: 's-k', name: 'Subject K', kind: '', dob: '2020-01-01', area_id: 'r1', onSite: true }
+  ];
+  const areas = [{ id: 'r1', name: 'Room 1', onSite: true }];
+  // one record of each check on 2 May (a typed-in older record), then nothing until 20 May
+  const logs = [
+    log('l1', 't-late', '2026-05-02', 's-n'), log('l2', 't-room', '2026-05-02'), log('l3', 't-adult', '2026-05-02', 's-n'), log('l4', 't-norm', '2026-05-02', 's-n'),
+    log('l5', 't-late', '2026-05-20', 's-n'), log('l6', 't-adult', '2026-05-20', 's-n'), log('l7', 't-norm', '2026-05-20', 's-n')
+  ];
+  logs[1].area_id = 'r1';
+  const c = ctx({ today: today, types: types, logs: logs, dogs: dogs, areas: areas,
+    dogName: (id) => (dogs.find((d) => d.id === id) || {}).name || '', areaName: (id) => (areas.find((a) => a.id === id) || {}).name || '' });
+  const cat = Y.catalogue(c);
+  const grid = (key) => Y.gridMonth(cat.find((s) => s.typeKey === key), '2026-05', c);
+  const missDays = (g, id) => g.days.filter((d) => g.marks[id][d] === 'miss');
+
+  // a check with effective_from after the month start: nothing missed before it, missed from it on
+  const late = grid('type_late');
+  ['s-n', 's-k'].forEach((id) => assert.deepEqual(missDays(late, id).filter((d) => d < '2026-05-10'), [], id));
+  assert.ok(missDays(late, 's-n').includes('2026-05-12'));
+  const room = grid('type_room');
+  assert.deepEqual(missDays(room, 'r1').filter((d) => d < '2026-05-10'), []);
+  assert.ok(missDays(room, 'r1').includes('2026-05-12'));
+
+  // a subject with a blank kind: no row on a check for one kind, so no missed day
+  const adult = grid('type_adult');
+  assert.deepEqual(adult.rows.map((r) => r.id), ['s-n']);
+  assert.ok(missDays(adult, 's-n').includes('2026-05-03'));
+
+  // a normal check: both subjects listed and missed as before
+  const norm = grid('type_norm');
+  assert.deepEqual(norm.rows.map((r) => r.id).sort(), ['s-k', 's-n']);
+  assert.ok(missDays(norm, 's-k').includes('2026-05-03'));
+
+  // the register names exactly the grids' missed days
+  const fromGrids = [];
+  cat.filter((s) => s.kind === 'check' && ['dogs', 'areas', 'site'].includes(s.layout)).forEach((s) => {
+    const g = Y.gridMonth(s, '2026-05', c);
+    g.rows.forEach((r) => missDays(g, r.id).forEach((d) => fromGrids.push([d, s.label, r.id].join('|'))));
+  });
+  const reg = Y.missedFor(c, '2026-05', today).map((m) => [m.date, m.label, m.sid || m.area_id || 'site'].join('|'));
+  assert.deepEqual(reg.slice().sort(), fromGrids.slice().sort());
+  assert.equal(reg.some((k) => k.startsWith('2026-05-0') && k.includes('Type late') && k < '2026-05-10'), false);
+  assert.equal(reg.some((k) => k.includes('Type adult') && k.endsWith('|s-k')), false);
+});
+
 // 1.5.89 (the owner 17 Dec 2026): "not needed, so not done" is never a miss; its Undo (a later "needed" row pointing at it)
 // puts the day back to missed, as if neither was saved.
 test('@regression a not needed day is marked NN, never missed; undone by a needed row, the day is missed again', () => {
@@ -407,4 +464,21 @@ test('@regression a not needed day is marked NN, never missed; undone by a neede
   const undo = Object.assign(log('l6', 'ct-h', '2026-03-03', 'd-a', 'needed'), { note_for_id: 'l5' });
   const g2 = Y.gridMonth(Y.catalogue(ctx({ logs: logs.concat([undo]) })).find((s) => s.id === 'check:health_check_all'), '2026-03', ctx({ logs: logs.concat([undo]) }));
   assert.equal(g2.marks['d-a']['2026-03-03'], 'miss');
+});
+
+// #1470 ported onto #1459 (17 Dec 2026): "not needed" and "a check's start" together. A day before the check started is
+// never missed (#1459); a not needed day after it is NN, never missed; a day after the start with nothing is still missed.
+test('@regression not needed after a check starts is NN, never missed; nothing before the start is missed, and the count runs on from it', () => {
+  const today = '2026-06-15';
+  const types = [{ id: 't-late', type_key: 'type_late', label: 'Type late', target: 'none', site_scope: 'per_dog', every_days: '1', effective_from: '2026-05-10' }];
+  const dogs = [{ id: 's-n', name: 'Subject N', kind: 'Adult', dob: '2020-01-01', area_id: 'r1', onSite: true }];
+  const logs = [log('l1', 't-late', '2026-05-12', 's-n', 'not_needed'), log('l2', 't-late', '2026-05-14', 's-n')];
+  const c = ctx({ today: today, types: types, logs: logs, dogs: dogs, areas: [{ id: 'r1', name: 'Room 1', onSite: true }], dogName: () => 'Subject N', areaName: () => 'Room 1' });
+  const g = Y.gridMonth(Y.catalogue(c).find((s) => s.typeKey === 'type_late'), '2026-05', c);
+  const m = g.marks['s-n'];
+  assert.deepEqual(g.days.filter((d) => d < '2026-05-10' && m[d] === 'miss'), []);   // before the start: never missed
+  assert.equal(m['2026-05-12'], 'nn');    // not needed: covered, never missed
+  assert.notEqual(m['2026-05-11'], 'miss');   // before this dog's first record, as #1459 has it
+  assert.equal(m['2026-05-13'], 'miss');  // the daily count runs on from the not needed day, as from a done
+  assert.equal(m['2026-05-14'], 'tick');
 });
