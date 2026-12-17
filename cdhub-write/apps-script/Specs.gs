@@ -574,7 +574,7 @@ var TABLES = {
         var wantKind = lookups.check_type_item_kind ? lookups.check_type_item_kind[row.check_type_id] : true;
         var isKind = row.item_id && lookups.items ? lookups.items[row.item_id] : undefined;
         if (!errors.item_id && typeof wantKind === 'string' && typeof isKind === 'string' && wantKind !== isKind) errors.item_id = 'This test is not for that kind of item.';
-      } else if (row.item_id && !errors.item_id && typeof tgt === 'string') {
+      } else if (row.item_id && !errors.item_id && typeof tgt === 'string' && tgt !== 'item') {   // an item test's Undo (needed) may keep its item
         errors.item_id = 'Only an item test names an item.';
       }
       // a room job for some rooms only (check_type.only_in_areas): never saved for another room
