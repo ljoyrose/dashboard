@@ -233,7 +233,7 @@ test('Remove selected with no signal: a card link end later answered as already 
   await expect.poll(() => sent.some((b) => b.action === 'link_end' && b.fields && b.fields.id === 'm1')).toBe(true);
   net.down = false; await page.evaluate(() => hubFlush());
   await expect.poll(() => sent.some((b) => b.action === 'dog_photo'), { timeout: 15000 }).toBe(true);
-  await expect.poll(() => page.evaluate(() => CD._byId['sub-g1'].photo)).toBe('');
+  await expect.poll(() => page.evaluate(() => CD._byId['sub-g1'].photo), { timeout: 15000 }).toBe('');   // the card step's code loads first
   expect(await page.evaluate(() => ((T['BLD-subject.csv'] || []).filter((s) => s.id === 'sub-g1')[0] || {}).photo)).toBe('');
   expect(await page.evaluate(() => !!String(((T['BLD-links.csv'] || []).filter((l) => l.id === 'm1')[0] || {}).to_date || '').trim())).toBe(true);   // the card link shows ended here too
 });
