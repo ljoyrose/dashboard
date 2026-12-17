@@ -18,6 +18,7 @@ var SHELL = [
 // CD Hub files that only read or draw: kept the first time the page uses them, never fetched at install (17 Dec 2026;
 // tests/mocked/pwa-and-keys.spec.js checks both lists cover every script cdhub/index.html loads)
 var LATER = [
+  'section-menu.js',   // the shared read-only section menu (several hubs)
   'breed-better/add-dog.js', 'breed-better/dna-panel.js', 'breed-better/score.js', 'cdhub/check-rules.js',
   'cdhub/docs-view.js', 'cdhub/dog-jobs.js', 'cdhub/gaps-import.js', 'cdhub/import-engine.js', 'cdhub/job-calendar.js',
   'cdhub/jobs-view.js', 'cdhub/med-course-form.js', 'cdhub/med-course.js', 'cdhub/meds-export-ui.js',

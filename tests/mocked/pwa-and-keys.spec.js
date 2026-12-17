@@ -128,7 +128,11 @@ test('@regression every script the CD Hub page loads is kept: saving ones at ins
   const saves = (p) => /sinkSend|sinkAct|sinkPost|pqAdd|hubKeep|\.send\(|saveCheck|link_add|file_add|link_end/.test(fs.readFileSync(path.join(ROOT, p), 'utf8'));
   expect([...want].filter((p) => !shell.includes(p) && !later.includes(p)), 'loaded by the page but not kept').toEqual([]);
   expect([...want].filter((p) => saves(p) && !shell.includes(p)), 'saves or queues but not kept at install').toEqual([]);
-  expect(shell.concat(later).filter((p) => !p.endsWith('/') && !fs.existsSync(path.join(ROOT, p))), 'listed but not in the repository').toEqual([]);
+  // LATER is never fetched at install, so a file still on its way in another pull request may be listed early: name it here
+  const coming = ['section-menu.js'];   // the shared section menu, in its own pull request; drop it here once it is on main
+  expect(shell.filter((p) => !p.endsWith('/') && !fs.existsSync(path.join(ROOT, p))), 'kept at install but not in the repository').toEqual([]);
+  expect(later.filter((p) => !fs.existsSync(path.join(ROOT, p)) && !coming.includes(p)), 'listed but not in the repository').toEqual([]);
+  expect(later).toContain('section-menu.js');
 });
 
 // 17 Dec 2026 @regression: a new kept-copy version fetched every file again. A file the old copy already holds is asked for
