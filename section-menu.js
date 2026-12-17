@@ -59,7 +59,11 @@
     document.addEventListener('click', function (e) {
       var b = e.target && e.target.closest && e.target.closest('[data-sm-back]');
       var s = b && document.getElementById(b.getAttribute('data-sm-back') + 'Sel');
-      if (s) s.scrollIntoView();
+      if (!s) return;
+      // Always visible, even when the menu is already on screen: scroll to it, focus it and ring it for a moment.
+      s.scrollIntoView(); s.focus({ preventScroll: true });
+      s.style.outline = '3px solid currentColor';
+      setTimeout(function () { s.style.outline = ''; }, 1200);
     });
   }
   return { html: html, count: count, jump: jump };

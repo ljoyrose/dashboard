@@ -144,7 +144,7 @@ test.describe('CD Hub: sign-in and reading the BLD tables (mocked)', () => {
     await Promise.all(waiting.splice(0).map((r) => r.fallback().catch(() => {})));
     await expect(page.locator('#livepill')).toContainText('live');
     await expect(page.locator('#boot')).toHaveCount(0);
-    await expect(page.locator('#nav button[data-go]')).toHaveCount(14);   // Yearly print added beside Items; Decide added in Main
+    await expect(page.locator('#nav button[data-go]')).toHaveCount(15);   // Socialisation added under Compliance; Yearly print beside Items; Decide in Main
   });
 
   test('a failed Drive read shows the message @regression', async ({ page, guard, allowedConsole }) => {
@@ -219,7 +219,7 @@ test.describe('CD Hub: navigation', () => {
     const more = page.locator('#nav .house-more > [data-slot]');
     expect(await more.evaluateAll((b) => b.map((x) => x.dataset.slot))).toEqual(await more.evaluateAll((b) => b.map((x) => x.dataset.slot).sort()));   // colour order
     const lit = await page.evaluate(() => HubNav.VIEWS.litters.label);   // the species group word
-    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
+    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Socialisation', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
     await expect(page.locator('#nav .house-more a[href="./history.html"]')).toHaveText('Temps');
     await expect(page.locator('#nav button[data-reload], #nav button[data-signout]')).toHaveCount(0);
     await expect(page.locator('header button[data-reload]')).toHaveCount(1);
@@ -573,15 +573,17 @@ test.describe('CD Hub house look', () => {
     await page.goto('cdhub/');
     await signIn(page);
     // 3 Dec 2026: "Tables read needs a look" (files not in the folder) joins Main once the later reads land: 16 before, 17 after
-    // (the unset-rules row left Needs you, Dec 2026).
+    // (the unset-rules row left Needs you, Dec 2026). The overdue programme line makes that 18.
     // Measuring straight after sign-in raced it (2 of 3 runs failed on main), so wait for the later reads.
     await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+    // the programme line comes with soc-plan.js, fetched 2 s after the page load when a litter is current (16 Dec 2026)
+    await page.waitForFunction(() => [...document.querySelectorAll('.cnt')].some((e) => e.textContent === '18'));
     const measure = () => page.evaluate(() => [...document.querySelectorAll('.cnt')].filter((e) => e.getBoundingClientRect().width > 1).map((e) => {
       const r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.textContent, r.width, r.height, s.borderTopLeftRadius, s.whiteSpace, s.fontVariantNumeric]; }));
     for (const wide of [false, true]) {
       if (wide) await page.addStyleTag({ content: '.cnt{font-family:Verdana,"DejaVu Sans",sans-serif!important;letter-spacing:.12em!important}' });
       const sizes = await measure();
-      expect(sizes.map((x) => x[0]), 'one- and two-digit counts on Main').toEqual(expect.arrayContaining(['17']));
+      expect(sizes.map((x) => x[0]), 'one- and two-digit counts on Main').toEqual(expect.arrayContaining(['18']));   // 17 after the later reads, plus the overdue programme line
       // The tab counts are the corner ring (tab picks, 2 Nov) holding a 14px number (pick A): 24 x 24 whatever the font, the two digits on one line.
       const tc = await page.locator('#nav button[data-section="main"] .n').evaluate((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.textContent, r.width, r.height, s.borderTopLeftRadius, s.whiteSpace, s.fontSize]; });
       expect(tc[0], 'the Main tab count holds Do (12) and Decide').toMatch(/^\d{2}$/);   // menu option A: Do sits inside Main
@@ -643,14 +645,14 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(page.locator('#summary')).toHaveCount(0);   // the On track / Needs you / Overdue trio became the 3 numbers
     await expect(page.locator('[data-hm="next"] .hm-what')).toHaveText('Tables read needs a look');
     await expect(page.locator('[data-hm="needs"] .hm-row')).toHaveCount(5);
-    await expect(page.locator('[data-hm="needs"] .hm-head .cnt')).toHaveText('6');   // unset breeding rules are no longer a row (Dec 2026)
+    await expect(page.locator('[data-hm="needs"] .hm-head .cnt')).toHaveText('7');   // socialisation overdue joins the list; unset breeding rules are no longer a row (Dec 2026)
     await expect(page.locator('[data-hm="nums"] .hm-n[data-k="Temps"] .hm-v')).toHaveText('0 of 2');
-    await expect(page.locator('#nav button[data-section="main"] .n')).toHaveText('6');   // Main holds Decide (6); Do's 1 waiting item is one of those 6, so it is not counted twice (audit 17 Nov 2026)
+    await expect(page.locator('#nav button[data-section="main"] .n')).toHaveText('7');   // Main holds Decide plus the overdue programme line; Do's waiting item is already in that count (audit 17 Nov 2026)
     // Each row carries its action: a failed data check opens Compliance; the waiting item now sits on Do (Outstanding).
     await page.locator('[data-hm="needs"] .hm-row', { hasText: 'Room limits' }).locator('a[data-hm-act]').click();
     await expect(page.locator('#nav button[data-go="compliance"]')).toHaveAttribute('aria-current', 'page');
     await openTab(page, 'work');
-    await expect(page.locator('#needsCard .mrow')).toHaveCount(6);
+    await expect(page.locator('#needsCard .mrow')).toHaveCount(7);
     await expect(page.locator('#needsCard')).toContainText('Sample item waiting on the owner');
     // Rose = late only (the owner's sweep, 3 Nov 2026): the count is rose exactly when one of its rows is late.
     const anyLate = (await page.locator('#needsCard .mrow .ic.late').count()) > 0;
@@ -708,11 +710,12 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await page.goto('cdhub/');
     await signIn(page);
     await expect(page.locator('[data-hm="needs"] .hm-row')).toHaveCount(5);
+    await page.waitForFunction(() => typeof BLDSocPlan !== 'undefined');   // the programme line comes with soc-plan.js, 2 s after the page load (16 Dec 2026)
     await page.locator('[data-hm-more]').click();
     await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(7);
-    await expect(page.locator('#needsCard .mfoot')).toContainText('Showing 7 of 11');
+    await expect(page.locator('#needsCard .mfoot')).toContainText('Showing 7 of 12');
     await page.locator('#needsCard [data-needall]').click();
-    await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(11);
+    await expect(page.locator('#needsCard .mrow:visible')).toHaveCount(12);
   });
 
   test('Temperatures today: no saving-off notice, and Temperature history opens history.html @regression', async ({ page }) => {
