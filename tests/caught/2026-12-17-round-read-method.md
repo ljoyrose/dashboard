@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Every owner Round reading was saved as read_method typed, even when its numbers were read from a photo | "a reading read from a chosen photo is saved as read_method photo"; "a reading read with Take photo and then changed is saved as camera, changed true; unchanged as changed false" (tests/mocked/cdhub-round-photo.spec.js) |
