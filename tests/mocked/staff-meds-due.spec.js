@@ -32,6 +32,7 @@ async function setup(page, net, words, refuse, on) {
     }
     sent.push(b);
     if (net && net.down) { b.noSignal = true; return route.abort('internetdisconnected'); }   // no signal: the save never reaches the script
+    if (net && net.queued) return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'queued', id: 'dsp-q' + sent.length, pending_id: 'pnd-' + sent.length } } });   // the approvals queue
     return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'dsp-' + sent.length } } });
   });
   await page.addInitScript(([c, u, w]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); if (w) localStorage.setItem('bld.words', w); }, ['FAKE-CODE-1', SCRIPT, words ? JSON.stringify(words) : '']);
@@ -116,4 +117,15 @@ test('a list not switched on is not mentioned: a dog scan with nothing due goes 
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await expect(page.getByText('Take this dog out of its room')).toBeVisible();
   await expect(page.getByText(/Not shown here/)).toHaveCount(0);
+});
+
+test('a dose waiting for approval is worded as waiting for approval, never as waiting for signal @regression', async ({ page }) => {
+  const sent = await setup(page, { queued: true });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
+  await card.getByRole('button', { name: /^Given:/ }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  const said = page.locator('.msg').filter({ hasText: 'Pretend tablet for' });
+  await expect(said).toContainText('Sent, waiting for approval: Given: Pretend tablet for');
+  await expect(said).not.toContainText('signal');
 });
