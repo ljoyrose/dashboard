@@ -1,0 +1,1 @@
+| 17 Dec 2026 | In Sort photos a refused Remove stayed hidden (the page kept its own removal) and nothing said it was not saved | "sort mode: a refused Remove puts the photo back and the note names it" (tests/mocked/owner-sort-confirm.spec.js) |

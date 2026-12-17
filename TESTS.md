@@ -727,6 +727,7 @@ Each entity page draws its `FORECAST.csv` as a line, with a dashed £0 line, the
 - The dog card's Amend > Edit details puts one field per line on a narrow screen (each box at least 200px wide and 44px tall) and two columns on a wide one, with Save amendment and Cancel on their own row (`tests/mocked/owner-dedit-form.spec.js`).
 - A medicine course's "N missed" opens exactly those N doses (date and time) and its dose squares open a key a screen reader can reach (`tests/mocked/owner-med-missed.spec.js`).
 - Gallery Remove selected and the photo editor's Remove say Removed only for removals the save script confirmed; a refused one comes back on screen, named by its date (`tests/mocked/owner-gallery-remove-confirm.spec.js`).
+- Sort photos: a refused Remove puts the photo back and a refused Make main puts the old main back, each named in the sort note (`tests/mocked/owner-sort-confirm.spec.js`).
 - Checks that read a value after a hover use one shared helper, `tests/support/settle.js`, which waits for the colour-bar transition to finish instead of a fixed pause.
 - Collected (15 Dec 2026): under Amend, the owner records one dog still here, puppy or adult, with a day (today in London, or earlier). That dog leaves the active Dogs list, The round, Feeding, Exercise and dues; the room stays for temperatures; an earlier day still shows the dog; a litter mate is unchanged (`tests/mocked/owner-collected.spec.js`).
 

@@ -3416,10 +3416,9 @@ async function saveMed(evt,dogId,nameSlug,form){
  if(form.batch&&form.batch.value.trim()) fields.batch=form.batch.value.trim();
  if(form.use_by&&form.use_by.value) fields.batch_use_by=form.use_by.value;
  if(fields.batch_use_by&&fields.given_on&&fields.given_on>fields.batch_use_by){ showSave(msg,'Not saved: that batch was past its use-by on that day. Use another batch.'); return false; }   /* owner decision c: refused, not only warned */
- /* SAME SAVE PATH AS TEMPERATURES (the owner 1 Dec 2026: "saving is more important"). The dose goes to the save script
-    through the hub outbox: kept on the phone, sent again with the same request id until answered, one row appended
-    under the script's lock. While the script's medicines switch (TABLE_ON_dispense) is off, or the script is older
-    than the medicines table, it answers at once and the old direct write below is used instead. */
+ /* SAME SAVE PATH AS TEMPERATURES (owner 1 Dec 2026): a dose goes through the hub outbox (kept on the phone, resent with the same
+    request id until answered, one row under the script's lock). While TABLE_ON_dispense is off, or the script predates the
+    medicines table, it answers at once and the old direct write below is used. */
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))){ btn.disabled=true; return saveMedDirect(form,btn,msg,fields); }   /* no save script on this device: the old write */
  var rid=form.getAttribute('data-med-rid')||sinkRid(); form.setAttribute('data-med-rid',rid);   /* a second tap resends the same request */
@@ -4356,10 +4355,19 @@ function photoSortRemove(){
  var S=PHOTO_SORT; if(!S||!S.list.length) return;
  var item=S.list[S.i], links=T['BLD-links.csv']||[], row=links.filter(function(l){ return l.id===item.link_id; })[0], to=galEndDate(row);
  if(row&&!String(row.to_date||'').trim()){ row.to_date=to; row.end_reason=GAL_REMOVED; row._local=1; linkEndKeep(item.link_id, to, GAL_REMOVED); }
- var q=photoSortQueue('link_end',{id:item.link_id, to_date:to, reason:GAL_REMOVED});
- S.stack.push({type:'remove', item:item, index:S.i, q:q});
+ var q=photoSortQueue('link_end',{id:item.link_id, to_date:to, reason:GAL_REMOVED}), e={type:'remove', item:item, index:S.i, q:q};
+ S.stack.push(e);
  S.list.splice(S.i,1); if(S.i>=S.list.length) S.i=Math.max(0,S.list.length-1); photoSortPaint();
+ q.p.then(function(j){ if(sortOk(j,e,'Not removed')) return;   /* refused: it comes back (17 Dec 2026) */
+  linkEndDrop(item.link_id); if(row){ row.to_date=row.end_reason=''; delete row._local; }
+  if(PHOTO_SORT===S){ S.list.splice(e.index,0,item); photoSortPaint(); } else gallerySync(S.dog); });
 }
+/* sort answer: true when saved or kept; a refusal is named in the note and leaves Undo */
+function sortOk(j,e,what){ var S=PHOTO_SORT, i=S?S.stack.indexOf(e):-1;
+ if(j&&((j.ok&&j.result&&j.result.status==='saved')||j.code==='DUPLICATE')) return true;
+ var n=S&&S.box&&S.box.querySelector('[data-k="sort-note"]'), name=galPhotoName(e.item?e.item.id:e.to)+(j&&j.message?' ('+j.message+')':'');
+ if(j&&j.kept){ if(n) n.textContent='Waiting to send: '+name; return true; }
+ if(i>=0) S.stack.splice(i,1); if(n) n.textContent=what+': '+name; return false; }
 function photoSortMain(){
  var S=PHOTO_SORT; if(!S||!S.list.length||S.list[S.i].id===S.mainId) return;
  var item=S.list[S.i], day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), ended=[], prev=S.mainId, local='local-main-'+sinkRid();
@@ -4367,8 +4375,12 @@ function photoSortMain(){
   ended.push({id:l.id, to_date:l.to_date||'', end_reason:l.end_reason||''}); var to=galEndDate(l); l.to_date=to; l.end_reason='Replaced as main'; l._local=1; } });
  links.push({id:local, from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, to_date:'', set_on:day, created_at:new Date().toISOString(), _local:1});
  S.mainId=item.id;
- var q=photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, source:'App, Make main'});
- S.stack.push({type:'main', prev:prev, localId:local, ended:ended, q:q}); photoSortPaint();
+ var q=photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, source:'App, Make main'}), e={type:'main', prev:prev, localId:local, ended:ended, q:q, to:item.id};
+ S.stack.push(e); photoSortPaint();
+ q.p.then(function(j){ if(sortOk(j,e,'Not made main')) return;
+  var i=links.findIndex(function(l){ return l.id===local; }); if(i>=0) links.splice(i,1);
+  ended.forEach(function(x){ var l=links.filter(function(y){ return y.id===x.id; })[0]; if(l){ l.to_date=x.to_date; l.end_reason=x.end_reason; delete l._local; } });
+  if(PHOTO_SORT===S){ S.mainId=prev; photoSortPaint(); } else gallerySync(S.dog); });
 }
 function photoSortUndo(){
  var S=PHOTO_SORT; if(!S||!S.stack.length) return;
@@ -4695,10 +4707,9 @@ document.addEventListener('click',async function(ev){
  var again=galBox(dog,tb);
  if(again){ again.open=true; var m2=again.querySelector('[data-gal-msg]'); if(m2) m2.textContent='\u2713 Saved'; }
 });
-/* ✎ Crop or adjust a saved photo (owner 17 Nov 2026): the Take/Upload crop tool opens on the saved picture (read from Drive
-   with this sign-in); the edit is saved as a NEW file (file_add), the original never changed or deleted. In the gallery the
-   old link ends ("Replaced by edited copy", in Ended) and the copy takes its place; if it was the main photo, or this is the
-   card's Edit photo, the copy becomes the main photo (link_add main). */
+/* ✎ Crop or adjust a saved photo (owner 17 Nov 2026): the Take/Upload crop tool opens on the saved picture (Drive, this
+   sign-in); the edit is a NEW file (file_add), the original never changed or deleted. In the gallery the old link ends
+   ("Replaced by edited copy") and the copy takes its place; if it was main, or from the card's Edit photo, it becomes main. */
 var GAL_EDITED='Replaced by edited copy';
 async function photoEdit(dog,fileId,msg,table){
  var tb=galTable(table), isDog=galIsDog(tb);
@@ -6638,10 +6649,9 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
 var sinkWaiting=0, sinkNoMany=false;
-/* LIST SAVES THE PHONE OUTLASTS (the owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet). The live
-   script writes a list one row at a time, about 8 s a row, so a list of 20 took about 3 minutes while the phone waited
-   2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
-   SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
+/* LIST SAVES THE PHONE OUTLASTS (owner 30 Nov 2026): the script writes a list about 8 s a row, so a list of 20 outlasted the
+   phone's wait and was kept as "not sent" though saved. A list is at most SINK_MANY_MAX rows; the phone waits 150 s plus
+   SINK_WAIT_PER_ROW a row. */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 /* A FILE WAITS LONGER (4 Dec 2026: a PDF's file_add took 15 s and its link 10 s on the script, plus the upload on 4G):
    a body carrying file bytes waits 40 ms more for each KB sent (about 25 KB/s up). */
@@ -6730,10 +6740,10 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
-/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
-   only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
-   soon after opening, every minute while anything waits, when the signal returns or the page is shown, and on Send now.
-   After 5 hours it is no longer sent by itself. A refusal leaves the box as Not saved. Code and token are never kept. */
+/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) when pressed and leaves only when
+   the script answers; unanswered, it is resent with the SAME request id (ids remembered 6 h): soon after opening, every minute
+   while any wait, when signal returns or the page is shown, and on Send now; after 5 h not by itself. A refusal stays as Not
+   saved. Code and token are never kept. */
 var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3600000,
     HUB_RETRY={NETWORK:1,UNREACHABLE:1,BAD_ANSWER:1,TIMEOUT:1,BUSY:1,CHANGED_DURING_WRITE:1,LOG_FAILED:1,SAVE_OFF:1,TABLE_OFF:1,NOT_CONFIGURED:1,NOT_SET_UP:1,GOOGLE_UNREACHABLE:1,FOLDER_UNREACHABLE:1,NO_CODE:1},   /* 'not this time': kept and tried again; any other answered error is a refusal */
     HUB_KEPT_MSG='Not sent yet, will retry. Kept on this phone: do not type it again.', hubInFlight={}, hubTimer=null, hubFlushing=null,
@@ -7421,10 +7431,9 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'\u2713 Photo kept with the reading.',
   onKept:function(){ if(!pqFor(areaId,slot,th||'',date)) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } }});
 }
-/* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
-   photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
-   numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
-   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
+/* Read and keep on the Round (owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading offers Take or Choose
+   photo; the picture is read for MIN and MAX (staff Temps' reader) into the boxes for the person to check; Save sends the
+   reading, then Keep photo (file_add + link_add evidence) keeps the picture only if selected (spot checks). */
 var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
@@ -8189,10 +8198,10 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
-   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
-   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
-   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
+/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of
+   range, missing only on days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run,
+   and the page says so. A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's
+   reading in the link's dates counts for the new; its own reading wins; never averaged (lowest MIN, highest MAX). */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
@@ -8262,10 +8271,9 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-/* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
-   reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
-   ends the approval. The rules live in photo-review.js; the gate kinds are the owner's rule rows link_kind.evidence_checked
-   and link_kind.inspector_view, and the script refuses either save until they exist. */
+/* Kept temperature photos for an inspector (owner 30 Nov 2026): shown only once the reading is confirmed as matching it AND
+   the owner approves it as viewable; both are link rows (who, when); Withdraw ends the approval. Rules in photo-review.js;
+   gate kinds are rule rows link_kind.evidence_checked and link_kind.inspector_view; the script refuses either save without them. */
 function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
 function prWhen(at){ var d=String(at||'').slice(0,10); return d?dmy(d)+(/T(\d{2}):/.test(at)?(+RegExp.$1<12?' AM':' PM'):''):''; }
 function prItem(x,owner){
@@ -8854,10 +8862,9 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
      +(x.sop?'<br><span class="mut">'+esc(x.sop)+'</span>':'')+(x.src&&hideSource(x.src)?'<br><span class="mut">'+esc(hideSource(x.src))+'</span>':'')+'</li>'; }).join('')+'</ul>'; }).join('')
    +compCredAddHtml();
  return compFold('compState','state','Requirements'+cntPill(n.late,n.late?'need':''),body); }
-/* ADD FORMS (29 Nov 2026): an inspection, a finding, a requirement (licence, certificate, service) and a renewal are
-   added here as new rows (the save script's inspection, finding, credential and credential_version specs, owner only, each
-   off until its switch is on). After a save the shared proof offer (Take photo / Choose photo or PDF / Skip) keeps the
-   report or certificate with the new row. Nothing is changed or removed here: a new row only. */
+/* ADD FORMS (29 Nov 2026): an inspection, a finding, a requirement (licence, certificate, service) and a renewal are new rows
+   (the script's inspection, finding, credential, credential_version specs; owner only, each off until its switch is on). After a
+   save the proof offer (Take / Choose photo or PDF / Skip) keeps the report with the row. Nothing changed or removed here. */
 var COMP_ADD={
  inspection:{file:'BLD-inspection.csv',word:'inspections',proof:{title:'Add report',hint:'A photo or PDF of the inspection report, or skip.',name:'inspection-report.jpg'},
   check:function(f){ if(!f.inspection_date) return 'Choose the inspection date.'; if(f.kind==='external'&&!f.authority) return 'Say who inspected, e.g. the council.'; if(f.kind!=='internal') delete f.visibility; return ''; }},
