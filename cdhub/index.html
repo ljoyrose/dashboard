@@ -984,13 +984,22 @@ var LAZY={
  /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
  items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},
   files:['BLD-items.csv','BLD-item_kinds.csv','BLD-links.csv','BLD-check_field.csv','BLD-check_value.csv','BLD-readings.csv','BLD-reading_kinds.csv','BLD-reading_limits.csv','BLD-files.csv']},
+ /* Socialisation, about 99 KB: for its page, a job box while such a job is set up (socif), Home's lines via socSoon (16 Dec 2026) */
+ soc:{src:['soc-plan.js','soc-page.js'],ready:function(){return typeof BLDSocPlan!=='undefined'&&typeof pageSoc==='function';},files:[]},
+ socif:{src:['soc-plan.js','soc-page.js'],ready:function(){return LAZY.soc.ready()||!socWanted();},files:[]},
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
 var LAZY_ERR='';
+function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
+function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
+ var run=function(){ setTimeout(function(){ BLDLazy.load(z.src).then(function(){ CD._needs=null; if(LOAD.state!=='ok') return;
+  navPatch();
+  var main=function(){ if(SHOWN!=='map') return; if(typing()) addEventListener('focusout',function(){ setTimeout(main,0); },{once:true}); else go('map',false); }; main(); },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
+ if(document.readyState==='complete') run(); else addEventListener('load',run,{once:true}); }
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
 function lazyWait(id){
@@ -1017,7 +1026,7 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={};
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
-var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1};
+var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
@@ -1484,7 +1493,7 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); dietPaint(); return; }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); dietPaint(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
@@ -2418,6 +2427,7 @@ async function ddueDone(btn){
  var msg=row.querySelector('[data-ddue-rmsg]'); if(!msg){ msg=document.createElement('span'); msg.className='ddue-rmsg'; msg.setAttribute('data-ddue-rmsg',''); msg.setAttribute('role','status'); row.appendChild(msg); }
  var it=row.querySelector('[data-ddue-item]'), am=row.querySelector('[data-ddue-amount]'), nt=row.querySelector('[data-ddue-note]');
  if(it) extra.item=it.value.trim(); if(nt) extra.note=nt.value.trim();
+ if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(row,extra.note); if(sn) extra.note=sn; }
  if(am){ var a=am.value.trim().replace(',','.');
   if(!a){ msg.textContent='Type the amount first. Nothing was sent.'; am.focus(); return; }
   if(!/^\d+(\.\d+)?$/.test(a)||!(parseFloat(a)>0)){ msg.textContent='The amount must be a number, like 12.1. Nothing was sent.'; am.focus(); return; }
@@ -2514,6 +2524,7 @@ function needsToday(){
  closedAudit(date).forEach(function(x){ if(x.dogs) out.push({title:x.label+' is closed but in use',sub:x.message,date:date,tone:'late',go:'compliance',kind:'rule'}); });
  /* foundation: repeating job (every_days over 1) with a late dog, room or litter: one line per job, most late first, at most 6 (2 Dec 2026). Opens Compliance > Jobs. */
  lateJobRows().forEach(function(x){ out.push(x); });
+ if(LAZY.soc.ready()){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){ console.warn('Socialisation lines:',e); } }
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
  (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
@@ -3106,7 +3117,7 @@ function medChangeForm(row,dogId,t,kind){
   :'<div class="dcs-row"><label>Date<input type="date" name="on" value="'+esc(t.on)+'" max="'+todayLondon()+'"></label><label style="flex:2">Product<input type="text" name="product" value="'+esc(t.product||'')+'" required></label></div>'
    +'<div class="dcs-row"><label>Dose<input type="text" name="dose" value="'+esc(t.dose||'')+'" required></label><label>Route<input type="text" name="route" value="'+esc(t.route||'')+'"></label></div>'
    +'<div class="dcs-row"><label>Batch<input type="text" name="batch" value="'+esc(t.batch||'')+'"></label><label>Use by<input type="date" name="use_by" value="'+esc(t.useBy||'')+'"></label></div>'
-   +'<label>Why amend it<input type="text" name="why" required minlength="3" placeholder="e.g. wrong dose typed"></label>'
+   +'<label>Why amend it (optional)<input type="text" name="why" placeholder="e.g. wrong dose typed"></label>'
    +'<p class="mut">Saves a new row; the old one is kept on the record.</p><button type="submit">Save amendment</button>';
  f.addEventListener('submit',function(e){ e.preventDefault(); saveMedChange(f,dogId,t,kind); });
  row.appendChild(f); var first=f.querySelector('input,select'); if(first) first.focus();
@@ -3127,7 +3138,7 @@ async function saveMedChange(f,dogId,t,kind){
  var rid=f.getAttribute('data-med-rid')||sinkRid(); f.setAttribute('data-med-rid',rid);
  showSave(msg,SAVING_MSG); btn.disabled=true;
  var r=await sinkSend({table:'dispense',action:'add',fields:fields,request_id:rid});
- if(r&&r.ok&&r.result&&r.result.id){
+ if(sinkSaved(r)){
   var row=Object.assign({id:r.result.id,tenant_id:'',subject_id:dogId},fields); delete row.change_reason;
   (T['BLD-dispense.csv']||(T['BLD-dispense.csv']=[])).push(row);
   var d=CD._byId[dogId], at=hhmmNow(), dose=f.closest('.med-dose');
@@ -3137,7 +3148,7 @@ async function saveMedChange(f,dogId,t,kind){
    if(dose){ dose.outerHTML=medDoseHtml(t).replace('<div class="med-acts">','<div class="mut med-sub" role="status" data-k="med-amended-now">Amended '+esc(at)+'</div><div class="med-acts">'); } }
   return; }
  showSave(msg,sinkMsg(r));
- if(!(r&&r.kept)){ btn.disabled=false; f.removeAttribute('data-med-rid'); }
+ if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; f.removeAttribute('data-med-rid'); }
 }
 document.addEventListener('input',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-q]')) medFilter(box); });
 document.addEventListener('change',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-p]')) medFilter(box); });
@@ -3193,7 +3204,7 @@ function medDueHtml(dogIds,o){
 }
 /* "N missed" opens its doses; the squares open a key (14 Dec 2026) */
 function medMissedHtml(plan,n){ if(!n) return '';
- return '<details class="med-missd" data-k="med-missed"><summary class="med-miss">'+n+' missed</summary><ul>'+plan.filter(function(s){ return s.st==='missed'||s.st==='not_given'; }).map(function(s){ return '<li>'+esc(dmyShort(s.at.slice(0,10))+' '+s.at.slice(11,16))+(s.st==='not_given'?' · not given':'')+'</li>'; }).join('')+'</ul></details>'; }
+ return '<details class="med-missd" data-k="med-missed"><summary class="med-miss">'+n+' missed</summary><ul>'+plan.filter(function(s){ return s.st==='missed'; }).map(function(s){ return '<li>'+esc(dmyShort(s.at.slice(0,10))+' '+s.at.slice(11,16))+'</li>'; }).join('')+'</ul></details>'; }
 function medKeyHtml(plan,sq){ var seen={}, k=plan.filter(function(s){ return !seen[s.st]&&(seen[s.st]=1); }).map(function(s){ return '<span><i class="mk mk-'+s.st+'"></i> '+esc(({late:'given late',later:'to come'})[s.st]||MED_ST_WORDS[s.st]||s.st.replace('_',' '))+'</span>'; }).join('');
  return '<details class="mqd" data-k="med-key"><summary aria-label="Key to the dose squares"><span class="mqs" aria-hidden="true">'+sq+'</span></summary><p class="mqs">'+k+'</p></details>'; }
 function medCoursesHtml(d){
@@ -3214,8 +3225,8 @@ async function medSend(table,fields,btn,msg){
  var rid=btn.getAttribute('data-med-rid')||sinkRid(); btn.setAttribute('data-med-rid',rid);
  showSave(msg,SAVING_MSG); btn.disabled=true;
  var r=await sinkSend({table:table,action:'add',fields:fields,request_id:rid});
- if(r&&r.ok&&r.result&&r.result.id){ btn.removeAttribute('data-med-rid'); return r.result.id; }
- showSave(msg,sinkMsg(r)); if(!(r&&r.kept)){ btn.disabled=false; btn.removeAttribute('data-med-rid'); }
+ if(sinkSaved(r)){ btn.removeAttribute('data-med-rid'); return r.result.id; }
+ showSave(msg,sinkMsg(r)); if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; btn.removeAttribute('data-med-rid'); }
  return null;
 }
 function medMsg(host){ var m=host.querySelector(':scope > [data-med-msg]'); if(!m){ m=document.createElement('span'); m.className='mut'; m.setAttribute('data-med-msg',''); m.setAttribute('role','status'); host.appendChild(m); } return m; }
@@ -3428,10 +3439,10 @@ async function saveMed(evt,dogId,nameSlug,form){
  var rid=form.getAttribute('data-med-rid')||sinkRid(); form.setAttribute('data-med-rid',rid);   /* a second tap resends the same request */
  showSave(msg,SAVING_MSG); btn.disabled=true; msg.setAttribute('data-rid',rid);
  var r=await sinkSend({table:'dispense',action:'add',fields:fields,request_id:rid});
- if(r&&r.ok&&r.result&&r.result.id){ form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); showSave(msg,'Saved '+hhmmNow()); medAddedNow(form,r.result.id,fields); medProof(form,r.result.id,fields); return false; }
+ if(sinkSaved(r)){ form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); showSave(msg,'Saved '+hhmmNow()); medAddedNow(form,r.result.id,fields); medProof(form,r.result.id,fields); return false; }
  if(r&&!r.ok&&(r.code==='TABLE_OFF'||r.code==='FILE_NOT_ALLOWED')){ medUnkeep(rid); form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); return saveMedDirect(form,btn,msg,fields); }
  showSave(msg,sinkMsg(r));
- if(!(r&&r.kept)){ btn.disabled=false; form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); }   /* refused: fix and save again (a new request) */
+ if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); }   /* refused: fix and save again (a new request) */
  return false;
 }
 /* 2 Dec 2026 (owner found it live): a dose added here saved, but the card kept "Nothing given yet" and Export left it out
@@ -5954,15 +5965,15 @@ function notesOf(kind,id){ var key=kind==='litter'?'litter_note':'dog_note', ids
  (T['BLD-check_type.csv']||[]).forEach(function(r){ if(r.type_key===key) ids[r.id]=1; });
  return (T['BLD-check_log.csv']||[]).filter(function(r){ return ids[r.check_type_id]&&r[col]===id&&r.note; })
   .sort(function(a,b){ var x=String(a.happened_at||a.taken_at||''), y=String(b.happened_at||b.taken_at||''); return x<y?1:x>y?-1:0; }); }
-function notesHtml(kind,id){ var k=kind+':'+id, t=noteType(kind), list=notesOf(kind,id), when=function(r){ var w=String(r.happened_at||r.taken_at||''); if(!w) return ''; if(w.length<=10) return dmy(w); var d=w.slice(0,10); try{ d=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(w)); }catch(e){} return dmy(d)+' '+hhmmOf(w); };   /* London day and time */
+function notesHtml(kind,id){ var k=kind+':'+id, t=noteType(kind), list=notesOf(kind,id), p0=list.filter(function(r){return!r._queued})[0], when=function(r){ var w=String(r.happened_at||r.taken_at||''); if(!w) return ''; if(w.length<=10) return dmy(w); var d=w.slice(0,10); try{ d=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(w)); }catch(e){} return dmy(d)+' '+hhmmOf(w); };   /* London day and time */
  return '<details class="dcs notes" data-k="notes" data-note-for="'+esc(k)+'"'+(NOTE_MSG[k]||NOTE_DRAFT[k]?' open':'')+'><summary><span class="dcs-label">Notes'+(list.length?' ('+list.length+')':'')+'</span></summary><div class="dcs-bd">'
-  +(list.length?'<ul class="ctl" data-note-list>'+list.map(function(r){ return '<li><b>'+esc(when(r))+'</b> '+esc(r.note)+(r.taken_by?' <span class="mut">by '+esc(String(r.taken_by).replace(/@.*/,''))+'</span>':'')+'</li>'; }).join('')+'</ul>'
+  +(list.length?'<ul class="ctl" data-note-list>'+list.map(function(r){ return '<li><b>'+esc(when(r))+'</b> '+esc(r.note)+(r._queued?' <i>waiting for approval</i>':'')+(r.taken_by?' <span class="mut">by '+esc(String(r.taken_by).replace(/@.*/,''))+'</span>':'')+'</li>'; }).join('')+'</ul>'
    :'<p class="mut" data-note-empty>No notes yet. Add the first one below.</p>')
   +(t?'<form class="dcs-form" novalidate data-note-form="'+esc(k)+'"><label>Note <textarea name="note" rows="3" data-note-text>'+esc(NOTE_DRAFT[k]||'')+'</textarea></label>'
     +'<button type="submit" class="btn">Save note</button><p class="mut" data-note-msg role="status">'+(NOTE_MSG[k]?saveHtml(NOTE_MSG[k]):'')+'</p></form>'
    :'<p class="mut" data-note-off>Notes are not set up yet.</p>')
   +'</div></details>'
-  +(list.length?'<p class="note-print" data-note-print>Latest note, '+esc(when(list[0]))+': '+esc(list[0].note)+'</p>':''); }   /* print only: the latest note on one line (1 Dec 2026, print audit) */
+  +(p0?'<p class="note-print" data-note-print>Latest note, '+esc(when(p0))+': '+esc(p0.note)+'</p>':''); }   /* print only: the latest note on one line (1 Dec 2026, print audit) */
 function notesRedraw(kind,id){ if(kind==='litter'){ if(typeof showLitterCard==='function'&&document.querySelector('.litcard[data-litter="'+CSS.escape(id)+'"]')) showLitterCard(id); }
  else { var y=window.scrollY; drawDogs(); window.scrollTo(0,y); } }
 document.addEventListener('input',function(e){ var el=e.target; if(!el||!el.hasAttribute||!el.hasAttribute('data-note-text')) return; var f=el.closest('[data-note-form]'); if(f) NOTE_DRAFT[f.getAttribute('data-note-form')]=el.value; });
@@ -5976,7 +5987,7 @@ document.addEventListener('submit',async function(ev){ var f=ev.target&&ev.targe
  var r=await sinkPost('check_log',fields), ok=r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued');
  btn.disabled=false;
  if(ok||r.kept){ delete NOTE_DRAFT[k]; }
- if(ok){ var row={id:(r.result&&r.result.id)||'',check_type_id:t.id,outcome:'recorded',note:text,happened_at:at,taken_at:at,taken_by:''}; row[kind==='litter'?'litter_id':'subject_id']=id; (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push(row); }
+ if(ok){ var row={id:(r.result&&r.result.id)||'',check_type_id:t.id,outcome:'recorded',note:text,happened_at:at,taken_at:at,taken_by:''}; row[kind==='litter'?'litter_id':'subject_id']=id; row._queued=sinkQueued(r); (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push(row); }
  NOTE_MSG[k]=ok?sinkMsg(r):notSavedMsg(r);
  notesRedraw(kind,id);
  var m2=document.querySelector('[data-note-form="'+CSS.escape(k)+'"] [data-note-msg]'); if(m2) showSave(m2,NOTE_MSG[k]); else showSave(msg,NOTE_MSG[k]);
@@ -6835,6 +6846,7 @@ function hubStopSending(why){ hubStop=true; hubChipOpen=false; hubStopSave(why==
 /* A kept entry was delivered later: the round shows it as saved without a reload. */
 function hubDelivered(item,j){
  var f=item.body.fields||{};
+ if(item.body.table==='area_reading') hubAsideCover(f,j);
  if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
  medsImportDelivered(item,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
@@ -6967,7 +6979,17 @@ var HUB_ASIDE='cdhub.outbox.aside', HUB_ASIDE_MS=8*86400000, hubAsk='';
 function hubKinds(list){ var by={}, order=[];
  list.forEach(function(x){ var b=x.body||{}, k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table):(b.action||'other')); if(!by[k]){ by[k]=0; order.push(k); } by[k]++; });
  return order.map(function(k){ return by[k]+' '+k; }).join(', '); }
-function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
+function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return !x.coveredAt&&now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
+/* RESENT AND SAVED (the owner 17 Dec 2026): once the same reading (room, thermometer, day and half day) is saved again, its
+   removed copy is marked covered: it leaves the line and Undo (Undo would send it twice) and stays kept, never dropped.
+   A blank thermometer matches any (older and one-thermometer readings leave it out). Only a reading in the records counts:
+   saved, or DUPLICATE (already there); a queued one waits for approval and covers nothing. */
+function hubSameSlot(a,b){ a=a||{}; b=b||{}; return !!(a.area_id&&a.period_start&&a.area_id===b.area_id&&String(a.period_start).slice(0,13)===String(b.period_start||'').slice(0,13)
+ &&(!a.thermometer_id||!b.thermometer_id||a.thermometer_id===b.thermometer_id)); }
+function hubAsideCover(f,r){ if(!(r&&((r.ok&&r.result&&r.result.status==='saved')||r.code==='DUPLICATE'))) return;
+ var all=hubList(HUB_ASIDE), at=new Date().toISOString(), hit=false;
+ all.forEach(function(x){ var t=x.body?x.body.table:x.table, xf=x.body?x.body.fields:x.fields; if(!x.coveredAt&&t==='area_reading'&&hubSameSlot(f,xf)){ x.coveredAt=at; hit=true; } });
+ if(hit) hubPut(HUB_ASIDE,all); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
 /* CLOSE (the owner 17 Dec 2026: after resending, the "2 removed" line stayed with Undo its only button, for 8 days).
@@ -7285,6 +7307,9 @@ async function sinkPost(table,fields,rid){
 /* 29 Nov 2026: a save on its way says so; an answer that the entry is already in the records is a save (9 Dec 2026:
    in a job's list too, and the rest still go). */
 var SAVING_MSG='Saving\u2026 (can take up to a minute)';
+/* queued = approvals, not saved */
+function sinkQueued(r,s){ r=r&&r.ok&&r.result; return !!r&&r.status===(s||'queued'); }
+function sinkSaved(r){ return sinkQueued(r,'saved')&&r.result.id; }
 function sinkMsg(r,kind){
  if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
  if(r&&r.off) return r.message;
@@ -7348,7 +7373,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(t.busy) return; t.busy=true;
  var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
  var rid=sinkRid(),eb=tGo(msgEl,rid);   /* a kept reading delivered later updates this line */
- var r=await sinkPost('area_reading',f,rid);
+ var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
  if(tDone(msgEl,eb,r)){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
@@ -7586,7 +7611,7 @@ async function roomEmptySave(areaId,slot,msgEl,th){
  if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon can be marked from 12:00':'That time has not arrived yet.'); return; }
  var f={area_id:areaId,room_empty:'yes',period_start:ps}; if(th) f.thermometer_id=th;
  var rid=sinkRid(),eb=tGo(msgEl,rid);
- var r=await sinkPost('area_reading',f,rid);
+ var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  if(tDone(msgEl,eb,r)){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
   var ev={min:'',max:'',at:r.result.at||new Date().toISOString(),empty:true,id:r.result.status==='saved'?(r.result.id||''):''};
@@ -7964,6 +7989,7 @@ function skippedWords(root, ids){
 function readExtra(root, prefix){
  var extra={}, item=root.querySelector('[data-'+prefix+'-item]'), amount=root.querySelector('[data-'+prefix+'-amount]'), note=root.querySelector('[data-'+prefix+'-note]');
  if(item) extra.item=item.value.trim(); if(amount) extra.amount=amount.value.trim(); if(note) extra.note=note.value.trim();
+ if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(root,extra.note); if(sn) extra.note=sn; }
  return extra;
 }
 /* Record a due or never-recorded SOP check. Same payload as The Board → Jobs, on the chosen day (today is the real time). */
@@ -9138,8 +9164,8 @@ document.addEventListener('change',function(ev){
  if(id==='ypPeriod'||id==='ypMonth'||id==='ypYear') ypApplyCounts();
 });
 window.addEventListener('afterprint',function(){ document.body.classList.remove('yp-printing'); });
-var PAGES={decide:pageDecide,work:pageWork,shape:pageShape,map:pageMap,round:pageRound,today:pageToday,dogs:pageDogs,areas:pageAreas,litters:pageLitters,buyers:pageBuyers,sops:pageSops,compliance:pageCompliance,yearly:pageYearly};
-var SECTIONS=[['map','Live feed'],['decide','Decide'],['work','Outstanding'],['shape','Table map'],['today','Today'],['round','The round'],['dogs','Dogs'],['areas','Areas'],['litters','Litters'],['buyers','Assocs'],['sops','SOPs'],['compliance','Compliance'],['yearly','Yearly print']];
+var PAGES={decide:pageDecide,work:pageWork,shape:pageShape,map:pageMap,round:pageRound,today:pageToday,dogs:pageDogs,areas:pageAreas,litters:pageLitters,buyers:pageBuyers,sops:pageSops,compliance:pageCompliance,yearly:pageYearly,soc:function(){ return pageSoc(); }};
+var SECTIONS=[['map','Live feed'],['decide','Decide'],['work','Outstanding'],['shape','Table map'],['today','Today'],['round','The round'],['dogs','Dogs'],['areas','Areas'],['litters','Litters'],['buyers','Assocs'],['sops','SOPs'],['compliance','Compliance'],['yearly','Yearly print'],['soc','Socialisation']];
 function label(id){ for(var i=0;i<SECTIONS.length;i++) if(SECTIONS[i][0]===id) return SECTIONS[i][1]; return id; }
 
 function cntPill(n,cls){ return '<span class="cnt'+(String(n).length>2?' wide':'')+(cls?' '+cls:'')+'">'+(n===0||n==='0'?'':n)+'</span>'; }
@@ -9404,6 +9430,12 @@ function focusView(){
 
 function cdIn(on){ document.documentElement.classList.toggle('cd-in',on); actingDraw(on); ['cdRefresh','cdSignout'].forEach(function(id){ document.getElementById(id).classList.toggle('hidden',!on); }); }
 /* Marks the open view in More and its section's tab on the bar. */
+/* Redraws only tabs whose drawn markup changed (words, counts, late marks): a tab under the pointer keeps its hover. */
+function navPatch(){ var nav=document.getElementById('nav'), t=document.createElement('div'); t.innerHTML=navHtml();
+ var old=nav.children, neu=Array.prototype.slice.call(t.children), put=function(n,o){ n._src=n.outerHTML; if(o) nav.replaceChild(n,o); else nav.appendChild(n); };
+ if(old.length!==neu.length){ nav.innerHTML=''; neu.forEach(function(n){ put(n); }); }
+ else neu.forEach(function(n,i){ if(old[i]._src!==n.outerHTML) put(n,old[i]); });
+ navCurrent(SHOWN); }
 function navCurrent(id){
  var sec=HubNav.sectionOf(id);
  Array.prototype.forEach.call(document.querySelectorAll('#nav [data-go]'),function(b){
@@ -9461,7 +9493,7 @@ function goBody(id,push){
  if(medGo) CD._medGo={month:{jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,med:0}[sub], token:sub};
  else if(id==='dogs') CD._medGo=null;
  cdIn(true);
- document.getElementById('nav').innerHTML=navHtml();
+ navPatch();
  if(id==='breed'&&sub&&typeof BBHubView!=='undefined') BBHubView.open(sub);   /* #/breed/<dog id> opens that dog */
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.open(sub||'home');
  /* A read up to COMP_FRESH_MS old is shown at once with its time; an older one is read again first. */

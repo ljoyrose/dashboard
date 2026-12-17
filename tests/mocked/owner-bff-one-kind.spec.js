@@ -119,6 +119,7 @@ test('BFFs / Frienemies: a failed load is said on the dog whose section was open
   await page.evaluate(() => { FRIEND_OPEN['sub-f1'] = 1; go('dogs'); });
   const a = page.locator('details[data-k="friends"][data-dog="sub-f1"]'), c = page.locator('details[data-k="friends"][data-dog="sub-f3"]');
   await expect(a).toHaveAttribute('open', '');
+  await expect(a.locator('[data-friend-msg]')).toHaveText('Could not load: try again');   // its own load has failed first
   await page.evaluate(() => { document.querySelector('details[data-k="friends"][data-dog="sub-f1"] [data-friend-msg]').textContent = ''; });
   await c.locator('> summary').click();
   await expect(c.locator('[data-friend-msg]')).toHaveText('Could not load: try again');
