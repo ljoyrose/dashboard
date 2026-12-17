@@ -43,12 +43,13 @@ test('New idea: Back to menu is a plain button and never sends the form', async 
   expect(writes).toEqual([]);
 });
 
-test('New idea: if section-menu.js cannot load, all four groups still show with counted headings', async ({ page, guard }) => {
+test('New idea: if section-menu.js cannot load, all four groups still show with counted headings', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource/);
   await page.route(/section-menu\.js$/, (r) => r.abort());
   await open(page, guard);
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
   const heads = await page.locator('#view h3').allTextContents();
   expect(heads.map((t) => t.replace(/\s+\d+\s*$/, ''))).toEqual(['About the idea', 'Who and reach', 'People and access', 'Money and launch']);
   for (const t of heads) expect(t).toMatch(/\d+\s*$/);
-  await expect(page.locator('#q-NOHOOK')).toHaveCount(1);
+  await expect(page.locator('#q-PAY')).toHaveCount(1);
 });
