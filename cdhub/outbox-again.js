@@ -42,7 +42,12 @@
     var out = [];
     (refused || []).filter(function (x) { return picked.keep.indexOf(x) < 0; }).forEach(function (x) {
       var b = picked.send.filter(function (y) { return dayKey({ fields: y.fields }) === dayKey(x); })[0];
-      if (b) aside([x.id]).forEach(function (j) { j.refused = 0; j.lost = []; j.err = ''; j.rids = [b.request_id]; out.push(j); });
+      if (b) aside([x.id]).forEach(function (j) {   // marked aside (lost) or not yet (still holding the refused id)
+        j.lost = (j.lost || []).filter(function (r) { return r !== x.id; });
+        j.rids = (j.rids || []).filter(function (r) { return r !== x.id && r !== b.request_id; }).concat([b.request_id]);
+        if (!j.lost.length) { j.refused = 0; j.err = ''; }
+        if (out.indexOf(j) < 0) out.push(j);
+      });
     });
     return out;
   }

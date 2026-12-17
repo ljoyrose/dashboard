@@ -14,7 +14,7 @@ const REFUSED = [{ id: RID, at: new Date().toISOString(), table: 'check_log', ac
   fields: { check_type_id: 'cty-round_presence-1', dog_ids: 'sub-test-dog-1', exceptions: '', outcome: 'recorded', happened_at: PAST + 'T12:00:00Z' },
   errors: { happened_at: 'That is more than 7 days ago. Check the date, or save anyway.', confirm_unusual: 'Save anyway?' }, code: 'INVALID', message: 'Some fields need fixing.' }];
 
-async function open(page, guard) {
+async function open(page, guard, run = true) {
   await HUBS.cdhub.open(page, guard);
   const sent = [];
   await page.route(SINK, (route) => {
@@ -29,7 +29,7 @@ async function open(page, guard) {
       file: { kind: 'photo', mime: 'image/jpeg', data_base64: 'AAAA', name: 'job.jpg', taken_on: d, source: 'Job' } });
     hubBoxDraw();
   }, [SINK, REFUSED, RID, PAST]);
-  await page.evaluate(() => pqRun());
+  if (run) await page.evaluate(() => pqRun());
   return sent;
 }
 
@@ -48,4 +48,19 @@ test('Send again on a refused save takes its kept-aside photo with it and joins 
   await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['check_log', 'file_add', 'link_add']);
   expect(sent[2].fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-9', role: 'evidence', to_id: 'fil-1' });
   await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+});
+
+test('Send again pressed before the photo was marked aside still takes the photo with the save @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, false);   // the refusal is drawn; the photo outbox has not run since
+  await expect(page.locator('#hub-outbox [data-outbox-refused]')).toContainText('1 photo(s) kept aside on this device.');
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['check_log', 'file_add', 'link_add']);
+});
+
+test('a photo kept aside is still named while another photo waits to send @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.locator('#hub-outbox [data-outbox-ok]').click();
+  await page.evaluate(() => { PQ.push({ id: 'pqtestjob2', at: new Date().toISOString(), fromTable: 'check_log', date: '2026-12-01', fromId: '', fileId: '', err: '', ids: [], rids: ['rid-still-kept'], linked: [], file: {} }); hubBoxDraw(); });
+  await expect(page.locator('#hub-outbox [data-outbox-photos-aside]')).toContainText('1 photo(s) not sent');
+  await expect(page.locator('#hub-outbox [data-outbox-photos]')).toContainText('1 photo waiting');
 });

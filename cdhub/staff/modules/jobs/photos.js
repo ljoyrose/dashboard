@@ -17,10 +17,15 @@
       var po = E.po(), k = key(t), pend = po ? po.jobs().filter(function (j) { return !j.hold && j.key === k; }) : [], n = pend.length || sent[k] || 0;
       if (!n) return '';
       if (!pend.length) return many(n) + ' saved.';
-      var off = pend.filter(function (j) { return j.refused; }).length;   // 17 Dec 2026: a refused save's photos are kept aside, never silent
-      if (off) return many(off) + ' not sent: the record was not saved. Kept aside on this device.';
-      if (pend.some(function (j) { return (j.awaits || []).length; })) return many(n) + ' kept on this phone: joined once the owner approves the record.';
-      return tried[k] || !sent[k] ? many(n) + ' kept on this phone, sending when there is signal.' : many(n) + ' saving...';
+      var off = pend.filter(function (j) { return j.refused; }).length, w = '';   // 17 Dec 2026: a refused save's photos are kept aside, never silent
+      if (off) {
+        w = many(off) + ' not sent: the record was not saved. Kept aside on this device.';
+        pend = pend.filter(function (j) { return !j.refused; }); n = pend.length;
+        if (!n) return w;
+        w += ' ';
+      }
+      if (pend.some(function (j) { return (j.awaits || []).length; })) return w + many(n) + ' kept on this phone: joined once the owner approves the record.';
+      return w + (tried[k] || !sent[k] ? many(n) + ' kept on this phone, sending when there is signal.' : many(n) + ' saving...');
     }
     function hold(t, p, i) {
       var po = E.po(); if (!po) return;
