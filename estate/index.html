@@ -529,7 +529,7 @@
   function tabLine(name) {
     var t = mailTabs[name];
     if (t.state === 'ok') return '';
-    var w = t.state === 'missing' ? 'not set up yet: Lisa OKs it first' : t.state === 'bad-header' ? t.problem : t.state === 'error' ? 'could not be read: ' + t.problem : 'not yet read';
+    var w = t.state === 'missing' ? 'not set up yet: the owner OKs it first' : t.state === 'bad-header' ? t.problem : t.state === 'error' ? 'could not be read: ' + t.problem : 'not yet read';
     return '<p class="hint" data-mail-tab="' + esc(name) + '" data-state="' + t.state + '">' + esc(name) + ' tab: ' + esc(w) + '.</p>';
   }
   function mailCards(list) { return M && M.domainCards ? M.domainCards(list, mailTabs['Mail map'].rows, mailTabs['Mail switch'].rows, today()) : []; }
@@ -537,7 +537,7 @@
     var cards = mailCards(list), one = domOf(), all = esc(E.filterHash('mail', filters));
     if (one) cards = cards.filter(function (c) { return c.domain === one; });
     var bad = cards.filter(function (c) { return c.faults.length; }).length;
-    var h = '<p class="needs">DNS &amp; Email</p><p class="hint">' + (one ? 'One domain. <a href="' + all + '">Show all</a>' : 'Read only. Every fix here is a Lisa-only DNS change, made by hand.') + '</p>' +
+    var h = '<p class="needs">DNS &amp; Email</p><p class="hint">' + (one ? 'One domain. <a href="' + all + '">Show all</a>' : 'Read only. Every fix here is an owner-only DNS change, made by hand.') + '</p>' +
       tabLine('Mail map') + tabLine('Mail switch') + filterRow();
     if (!cards.length) return h + '<div class="card" data-empty-one><p class="empty">' + (one ? 'Nothing here' : 'No mail domains yet.') + '</p></div>';
     h += '<p class="grp">Domains<span class="sr"> · </span><span class="cnt" data-mail-faulty="' + bad + '">' + cards.length + '</span></p>';
@@ -549,7 +549,7 @@
         '<div class="badges">' + c.checks.map(function (k) { return '<span class="badge' + lv[k.level] + '" data-check="' + k.id + '" data-level="' + k.level + '"><b>' + k.name + '</b>' + esc(k.value) + '</span>'; }).join('') + '</div>' +
         '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>' +
         (c.faults.length ? '<ul class="mfaults">' + c.faults.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '') +
-        (c.fix ? '<div class="mfix" data-fix><b>Lisa-only DNS change</b>' + c.fix.split('\n').map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' : '') +
+        (c.fix ? '<div class="mfix" data-fix><b>Owner-only DNS change</b>' + c.fix.split('\n').map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' : '') +
         (c.chains.length ? '<div class="mmap"><b>Mail map</b>' + c.chains.map(function (x) { return '<p class="' + (x.flag ? 'flag' : '') + '" data-hop="' + esc(x.address) + '">' + esc(x.text) + '</p>'; }).join('') + '</div>' : '') +
         '</div>';
     }).join('');

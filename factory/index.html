@@ -672,8 +672,8 @@
   function overdue(t) { return t.due && t.due < dayStart(0) && isOpen(t); }
   function soon(t) { return t.due && t.due >= dayStart(0) && t.due < dayStart(3) && isOpen(t); }   // due today or in the next 2 days: amber ring
   function whoOf(t) {
-    var w = t.tags.filter(function (g) { return /^who-/.test(g); }).map(function (g) { return { lisa: 'Lisa', grok: 'Grok', claude: 'Claude' }[g.slice(4)] || g.slice(4); });
-    (t.who || []).forEach(function (u) { var n = /grok/i.test(u) ? 'Grok' : /lisa|joyaa/i.test(u) ? 'Lisa' : /ukdoodles|claude/i.test(u) ? 'Claude' : u; if (w.indexOf(n) < 0) w.push(n); });
+    var w = t.tags.filter(function (g) { return /^who-/.test(g); }).map(function (g) { return { lisa: 'Owner', grok: 'Grok', claude: 'Claude' }[g.slice(4)] || g.slice(4); });
+    (t.who || []).forEach(function (u) { var n = /grok/i.test(u) ? 'Grok' : /lisa|joyaa/i.test(u) ? 'Owner' : /ukdoodles|claude/i.test(u) ? 'Claude' : u; if (w.indexOf(n) < 0) w.push(n); });
     return w;
   }
   function typeIcon(t) {
@@ -766,7 +766,7 @@
    *   #/do?app=links&kind=send   #/me   #/app/links   #/item/<ClickUp task id>
    */
   var KINDS = [['send', 'send', 'Send'], ['decide', 'scale', 'Decide'], ['do', 'square-check', 'Do'], ['test', 'flask', 'Test'], ['research', 'search', 'Research'], ['fix', 'tool', 'Fix']];
-  var WHO = [['me', 'Lisa', 'Me'], ['claude', 'Claude', 'Claude'], ['grok', 'Grok', 'Grok']];
+  var WHO = [['me', 'Owner', 'Me'], ['claude', 'Claude', 'Claude'], ['grok', 'Grok', 'Grok']];
   var FLAGS = [['unanswered', '<i class="ti ti-hourglass"></i> Unanswered'], ['overdue', '<i class="ti ti-alert-triangle"></i> Overdue'], ['urgent', 'URGENT Urgent'], ['unflagged', 'NOFLAG Unflagged']];
   var SORTS = [['flag', 'URGENT Flag'], ['date', '<i class="ti ti-calendar"></i> Date'], ['age', '<i class="ti ti-clock"></i> Oldest'], ['new', '<i class="ti ti-sparkles"></i> Newest']];
   var BAR_TABS = /^(me|rooms|decide|do|docs|today|queue)$/;
@@ -977,7 +977,7 @@
   // Everyone who has open work (assigned or tagged in ClickUp), except the owner: a new person gets a pill by themselves.
   function people() {
     var seen = ['Claude', 'Grok'];
-    allTasks().forEach(function (t) { if (isOpen(t) && t._k !== 'apps') whoOf(t).forEach(function (w) { if (w && w !== 'Lisa' && seen.indexOf(w) < 0) seen.push(w); }); });
+    allTasks().forEach(function (t) { if (isOpen(t) && t._k !== 'apps') whoOf(t).forEach(function (w) { if (w && w !== 'Owner' && seen.indexOf(w) < 0) seen.push(w); }); });
     return seen;
   }
   function queue(who) {
