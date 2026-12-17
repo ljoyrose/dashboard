@@ -38,7 +38,7 @@ test.describe('Fold runs once per frame, not once per change', () => {
     await setUp(page, guard);
     await page.evaluate(() => { window.__foldRuns = 0; });
     await addOneByOne(page, 'img');
-    const runs = await page.evaluate(() => window.__foldRuns); 
+    const runs = await page.evaluate(() => window.__foldRuns);
     expect(runs, 'fold runs for 100 photos').toBeLessThanOrEqual(2);
     await expect(page.locator('#foldLight button.house-fold')).toHaveAttribute('aria-expanded', 'true');
   });
@@ -47,7 +47,7 @@ test.describe('Fold runs once per frame, not once per change', () => {
     await setUp(page, guard);
     await page.evaluate(() => { window.__foldRuns = 0; });
     const frames = await addOneByOne(page, 'div');
-    const runs = await page.evaluate(() => window.__foldRuns); 
+    const runs = await page.evaluate(() => window.__foldRuns);
     expect(runs, 'fold runs for 100 lines, in ' + frames + ' frames').toBeLessThanOrEqual(Math.min(frames + 1, 50));
     expect(runs, 'the fold still ran').toBeGreaterThan(0);
   });
@@ -59,8 +59,9 @@ test.describe('Fold runs once per frame, not once per change', () => {
       const host = document.querySelector('[data-hub-main]');
       host.insertAdjacentHTML('beforeend', '<section class="card" id="foldNew1"><h3>Invented new A</h3><p>Invented</p></section>'
         + '<div class="card" id="foldNew2"><div class="row"><h3>Invented new B</h3></div><ul><li>One</li><li>Two</li></ul></div>');
-      requestAnimationFrame(() => done(['foldNew1', 'foldNew2'].map((id) => { const c = document.getElementById(id), b = c.querySelector('.house-fold');
-        return !!c.getAttribute('data-fold-box') && !!b && b.getAttribute('aria-expanded') === 'true' && (b.getAttribute('aria-controls') || '').split(' ').length === 1; })));
+      // checked once the next frame's callbacks have run (this one was asked for first, so it runs first: the check waits a task)
+      requestAnimationFrame(() => setTimeout(() => done(['foldNew1', 'foldNew2'].map((id) => { const c = document.getElementById(id), b = c.querySelector('.house-fold');
+        return !!c.getAttribute('data-fold-box') && !!b && b.getAttribute('aria-expanded') === 'true' && (b.getAttribute('aria-controls') || '').split(' ').length === 1; })), 0));
     }));
     expect(within).toEqual([true, true]);
     // a redraw, then at once a tap on its heading row (before any frame): the fold waiting runs first, so the tap folds
