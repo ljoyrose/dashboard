@@ -65,3 +65,16 @@ test('a family whose rows are all switched off is still refused in the owner imp
   const p = G.plan(Object.assign(v(true), { types: off }), DAILY + daily);
   assert.deepEqual(sum(p), ['bad that job was not in force on that day']);
 });
+
+test('the owner import still refuses a Present day after its row ended, or in a gap between rows @regression', () => {
+  const ended = [{ id: 'TEST-P1', type_key: 'round.presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-09-01', to_date: '2026-09-30' },
+    { id: 'TEST-P2', type_key: 'round.presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-11-01' }];
+  const vv = Object.assign(v(true), {
+    presenceType: (iso) => ended.filter((r) => r.effective_from <= iso && (!r.to_date || r.to_date >= iso)).pop() || null,
+    presenceFirst: () => ended[0]
+  });
+  assert.deepEqual(sum(G.plan(vv, PRESENCE + present)), ['bad Present is not set up for that day']);   // 15 Oct: in the gap
+  const early = G.plan(vv, PRESENCE + '2026-08-15,R1,TEST subject one,present,,,\r\n');
+  assert.deepEqual(sum(early), ['ready']);   // before the first row: taken on it
+  assert.equal(early.rows[0].fields.check_type_id, 'TEST-P1');
+});

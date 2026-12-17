@@ -108,6 +108,8 @@
     live.sort(function (a, b) { return String(a.effective_from || '').localeCompare(String(b.effective_from || '')); });
     return live[0] || null;
   }
+  /** That row, only for a day before it starts: a day after an end date, or in a gap between rows, is still refused. */
+  function beforeStart(r, iso) { return r && String(r.effective_from || '').slice(0, 10) > iso ? r : null; }
   /* The owner's historical import (v.ownerImport, set by the More > Import and export page only): a day before the job's
      first row is filled from the family's earliest row, so records older than the job's start can be imported. The rows
      and their effective_from are not changed. Anywhere else, such a day is still refused. */
@@ -124,7 +126,7 @@
       var g = key ? byKey[Due.canonKey(key)] : null;
       if (!g && label) { var m = byLabel[low(label)] || byKey[Due.canonKey(label)] && [byKey[Due.canonKey(label)]] || []; if (m.length > 1) return { why: 'two jobs have that name: fill in job_key' }; g = m[0]; }
       if (!g) return { why: 'job not found: use its name or key' };
-      var t = Due.mainOf(g, iso) || (v.ownerImport ? earliest(g) : null);
+      var t = Due.mainOf(g, iso) || (v.ownerImport ? beforeStart(earliest(g), iso) : null);
       return t ? { t: t } : { why: 'that job was not in force on that day' };
     } };
   }
@@ -214,7 +216,7 @@
       if (dog.why || room.why) { x.why = dog.why || room.why; return; }
       if (!dog.hit) { x.why = 'say which ' + sp().one; return; }
       x.who = dog.hit.name || dog.hit.id;
-      var pt = v.presenceType(iso) || (v.ownerImport && v.presenceFirst ? v.presenceFirst() : null);
+      var pt = v.presenceType(iso) || (v.ownerImport && v.presenceFirst ? beforeStart(v.presenceFirst(), iso) : null);
       if (!pt) { x.why = 'Present is not set up for that day'; return; }
       var f = { check_type_id: pt.id, subject_id: dog.hit.id, item: w, outcome: 'recorded', happened_at: iso + 'T12:00:00Z', how_recorded: 'import' };
       if (room.hit) f.area_id = room.hit.id;
