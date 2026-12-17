@@ -49,18 +49,21 @@ function lockHeld_() {
   } catch (e) { return null; }
 }
 
+var LOCK_DEPTH_ = 0;
 function withLock_(fn, noteAs) {
   var lock = LockService.getScriptLock();
   try { lock.waitLock(BLD.LIMITS.LOCK_WAIT_MS); }
   catch (e) { throw err_('BUSY', 'Someone else is saving right now. Wait a moment and press save again.'); }
   // 1.5.69 (WRITE MARKS ON KEPT COPIES, Store.gs): the files written inside are marked again before the lock is released
-  var wrote = WROTE_, puts = LOCK_PUTS_, t0 = LOCK_T0_, noted = LOCK_NOTED_;
+  var wrote = WROTE_, puts = LOCK_PUTS_, t0 = LOCK_T0_, noted = LOCK_NOTED_, outer = !LOCK_DEPTH_++;
   WROTE_ = {}; LOCK_PUTS_ = {}; LOCK_T0_ = Date.now(); LOCK_NOTED_ = false;
   if (noteAs) lockNote_(noteAs, 0);
   try { return fn(); } finally {
     try { store_marksAfterWrite_(); } catch (e) { /* the before-write mark stands */ }
     if (LOCK_NOTED_) { try { CacheService.getScriptCache().remove(LOCK_HELD_KEY_); } catch (e) { /* only a help */ } }
     WROTE_ = wrote; LOCK_PUTS_ = puts; LOCK_T0_ = t0; LOCK_NOTED_ = noted;
+    if (outer) timingInLock_();   // 1.5.97 (Web.gs NO TIMING LOST): this save's timing place, while the lock is still held
+    LOCK_DEPTH_--;
     lock.releaseLock();
   }
 }

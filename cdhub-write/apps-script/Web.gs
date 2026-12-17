@@ -25,7 +25,7 @@ function errorBody_(ex) {
 
 /** POST = a save request or a read request (JSON body, sent as text/plain so the browser needs no pre-flight). */
 function doPost(e) {
-  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {}; AUTH_VIA_CODE_ = false;   // each request checks each table it opens for a filter once (Store.gs)
+  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {}; AUTH_VIA_CODE_ = false; TIMING_T0_ = Date.now(); TIMING_KEY_ = null;   // each request checks each table it opens for a filter once (Store.gs)
   try {
     var body = (e && e.postData && e.postData.contents) || '';
     if (body.length > BLD.LIMITS.MAX_PHOTO_CHARS) throw err_('BAD_REQUEST', 'That request was too large.');
@@ -40,7 +40,7 @@ function doPost(e) {
     // before sinkHandle_, is timed too, under table 'action:<name>' (numbers and the action name only).
     var tEarly = 0;
     if (req && typeof req === 'object' && 'string' === typeof req.action && SINK_ACTIONS_.indexOf(req.action) < 0) {
-      tEarly = Date.now(); SAVE_TIMING_.table = 'action:' + String(req.action).slice(0, 40);
+      tEarly = TIMING_T0_ = Date.now(); SAVE_TIMING_.table = 'action:' + String(req.action).slice(0, 40);
     }
     try {
     if (req && typeof req === 'object' && req.action === 'dog_photo') return jsonOut_({ ok: true, result: sinkDogPhoto_(req) });
@@ -95,7 +95,7 @@ function doPost(e) {
       if (movesCache && movesOut && movesOut.waiting === 0) { try { movesCache.put(MOVES_NONE_KEY_, '1', MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
       timing_('room_moves', Date.now() - tMoves);
     }
-    var tSave = Date.now();
+    var tSave = TIMING_T0_ = Date.now();
     try {
       READ_ONCE_ = {};   // lists the save only reads are opened once (Store.gs READ ONCE PER SAVE)
       PROP_MEMO_ = {};   // script properties asked once in this save (Auth.gs SCRIPT PROPERTIES READ ONCE PER SAVE)
@@ -159,6 +159,8 @@ function lastTiming_(t0) {
     var c = CacheService.getScriptCache();
     var t = {}; for (var k in SAVE_TIMING_) if (Object.prototype.hasOwnProperty.call(SAVE_TIMING_, k)) t[k] = SAVE_TIMING_[k];
     t.total = Date.now() - t0; t.at = Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19);
+    t.ms_at = Date.now();
+    if (key === 'save:timings' && TIMING_KEY_) { c.put(TIMING_KEY_, JSON.stringify(t), 21600); return; }   // its place was taken inside the lock
     if (key !== 'save:timings') {
       var rl = JSON.parse(c.get(key) || '[]'); rl.unshift(t); c.put(key, JSON.stringify(rl.slice(0, 10)), 21600);
       return;
@@ -167,13 +169,14 @@ function lastTiming_(t0) {
     // before anyone read it). Beside the last ten, the slowest save of the last 6 hours is kept: the same timing keys
     // and numbers as a list entry, nothing else. It rides the same cache trip as the list (one getAll, one putAll in
     // place of one get and one put), so a save makes no extra trip.
-    var got = c.getAll([key, SLOWEST_KEY_]) || {}, list = JSON.parse(got[key] || '[]');
+    key = TIMINGS_FREE_KEY_;   // never took the lock (refused before it, or BUSY): kept apart from the locked saves' entries
+    var got = c.getAll([key, SLOWEST_FREE_KEY_]) || {}, list = JSON.parse(got[key] || '[]');
     var nowMs = Date.now(), entry = {};
     for (var k2 in t) if (Object.prototype.hasOwnProperty.call(t, k2)) entry[k2] = t[k2];
     entry.ms_at = nowMs;
-    var slow = slowestAdd_(slowestKept_(got[SLOWEST_KEY_], nowMs), entry);
+    var slow = slowestAdd_(slowestKept_(got[SLOWEST_FREE_KEY_], nowMs), entry);
     list.unshift(t);
-    var o = {}; o[key] = JSON.stringify(list.slice(0, 10)); o[SLOWEST_KEY_] = JSON.stringify(slow);
+    var o = {}; o[key] = JSON.stringify(list.slice(0, 10)); o[SLOWEST_FREE_KEY_] = JSON.stringify(slow);
     c.putAll(o, 21600);
   } catch (e) { /* timings are only a help */ }
 }
@@ -182,11 +185,35 @@ function lastTiming_(t0) {
  *  Numbers and the table name only. The finished save's own entry follows it as usual. */
 function sinkLockedNote_(spec, req, lockWaitMs) {
   try {
-    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:timings') || '[]');
-    list.unshift({ table: spec.key, action: 'correct', started: 'lock taken', lock_wait: lockWaitMs,
-      at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19) });
-    c.put('save:timings', JSON.stringify(list.slice(0, 10)), 21600);
+    var c = CacheService.getScriptCache(), k = timingSlot_(c);   // inside the lock: the index is never written by two at once
+    c.put(k, JSON.stringify({ table: spec.key, action: 'correct', started: 'lock taken', lock_wait: lockWaitMs, ms_at: Date.now(),
+      at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19) }), 21600);
   } catch (e) { /* timings are only a help */ }
+}
+/* NO TIMING LOST (1.5.97, 17 Dec 2026, overseer; live 1.5.88 18:20Z: an owner correction and its resend finished 0.1 s
+ * apart and the second's write of the ten-entry list replaced the first's entry, so the 23 s correction left no numbers).
+ * A save that takes the lock gets its own cache key, named in an index that is only written INSIDE the lock, so two saves
+ * never write it at once; the save then writes its numbers to its own key after the lock (no read-modify-write). Its
+ * slowest-save check runs inside the lock too, on the time so far. Saves that never take the lock (refused before it, or
+ * BUSY) keep the old list and slowest under their own keys. ?status=1 shows the newest ten of both, by time. */
+var TIMINGS_IDX_KEY_ = 'save:timings_idx', TIMINGS_FREE_KEY_ = 'save:timings', SLOWEST_FREE_KEY_ = 'save:slowest_free', TIMING_T0_ = 0, TIMING_KEY_ = null;
+function timingSlot_(c) {
+  var k = 'save:tm:' + Date.now() + '-' + Math.floor(Math.random() * 1e6), idx = JSON.parse(c.get(TIMINGS_IDX_KEY_) || '[]');
+  idx.unshift(k); c.put(TIMINGS_IDX_KEY_, JSON.stringify(idx.slice(0, 10)), 21600);
+  return k;
+}
+/** Inside the lock, just before it is let go: this save's own key, and the slowest-save check on its time so far. */
+function timingInLock_() {
+  try {
+    if (!SAVE_TIMING_ || !SAVE_TIMING_.table || !TIMING_T0_ || TIMING_KEY_ || READ_ONLY_TIMED_.indexOf(SAVE_TIMING_.table) >= 0) return;
+    var c = CacheService.getScriptCache(), nowMs = Date.now(), entry = {}, got = c.getAll([TIMINGS_IDX_KEY_, SLOWEST_KEY_]) || {}, o = {};
+    var key = 'save:tm:' + nowMs + '-' + Math.floor(Math.random() * 1e6), idx = JSON.parse(got[TIMINGS_IDX_KEY_] || '[]');
+    for (var k in SAVE_TIMING_) if (Object.prototype.hasOwnProperty.call(SAVE_TIMING_, k)) entry[k] = SAVE_TIMING_[k];
+    entry.total = nowMs - TIMING_T0_; entry.ms_at = nowMs;
+    idx.unshift(key); o[TIMINGS_IDX_KEY_] = JSON.stringify(idx.slice(0, 10));
+    o[SLOWEST_KEY_] = JSON.stringify(slowestAdd_(slowestKept_(got[SLOWEST_KEY_], nowMs), entry));
+    c.putAll(o, 21600); TIMING_KEY_ = key;   // one cache read and one write inside the lock, as the list cost before
+  } catch (e) { TIMING_KEY_ = null; /* timings are only a help */ }
 }
 var SLOWEST_KEY_ = 'save:slowest', SLOWEST_KEEP_MS_ = 6 * 3600000, SLOWEST_MAX_ = 4;
 /* SLOWEST, THEN THE SLOWEST SINCE (1.5.76, overseer; LIVECHECK 14 Dec 00:10Z: the kept 9.3 s save passed 6 hours with no
@@ -210,7 +237,8 @@ function slowestAdd_(kept, entry) {
 /** The slowest save of the last 6 hours (?status=1 slowestSave), or null. Numbers and the table key only. */
 function slowestSave_() {
   try {
-    var nowMs = Date.now(), s = slowestKept_(CacheService.getScriptCache().get(SLOWEST_KEY_), nowMs)[0];
+    var nowMs = Date.now(), c = CacheService.getScriptCache(), s = slowestKept_(c.get(SLOWEST_KEY_), nowMs).concat(slowestKept_(c.get(SLOWEST_FREE_KEY_), nowMs))
+      .sort(function (x, y) { return (y.total || 0) - (x.total || 0); })[0];
     if (!s) return null;
     var out = {}; for (var k in s) if (Object.prototype.hasOwnProperty.call(s, k) && k !== 'ms_at') out[k] = s[k];
     out.age_min = Math.round((nowMs - s.ms_at) / 60000);
@@ -218,7 +246,14 @@ function slowestSave_() {
   } catch (e) { return null; }
 }
 function lastTimings_(key) {
-  try { return JSON.parse(CacheService.getScriptCache().get(key || 'save:timings') || '[]'); } catch (e) { return []; }
+  try {
+    var c = CacheService.getScriptCache();
+    if (key) return JSON.parse(c.get(key) || '[]');
+    var idx = JSON.parse(c.get(TIMINGS_IDX_KEY_) || '[]'), got = idx.length ? (c.getAll(idx) || {}) : {}, all = JSON.parse(c.get(TIMINGS_FREE_KEY_) || '[]');
+    idx.forEach(function (k) { try { if (got[k]) all.push(JSON.parse(got[k])); } catch (e) { /* skip */ } });
+    return all.sort(function (x, y) { return (y.ms_at || 0) - (x.ms_at || 0); }).slice(0, 10).map(function (t) {
+      var o = {}; for (var k2 in t) if (Object.prototype.hasOwnProperty.call(t, k2) && k2 !== 'ms_at') o[k2] = t[k2]; return o; });
+  } catch (e) { return []; }
 }
 /** Actions that only read: timed in their own list (lastReadTimings), never in place of a save's timing. */
 var READ_ONLY_TIMED_ = ['action:read', 'action:inspect_photo', 'action:code_check'];
