@@ -52,16 +52,28 @@
   }
   function list(kind, items) {
     var e = G.esc;
-    items = items || (kind === 'photo' ? G.pqLive() : G.hubAsideList());
+    items = items || (kind === 'photo' ? (G.PQ || []).filter(function (j) { return !j.hold || j.aside; }) : G.hubAsideList());
     if (kind === 'photo') return (items || []).map(function (j) {
-      var p = e(place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date));
-      return '<li>' + (j.fromId || (j.fromTable || 'area_reading') !== 'area_reading' ? p
-        : '<a class="cb" href="#/round" data-round-focus="' + e(j.area) + '" data-round-what="temp" data-round-day="' + e(j.date) + '" data-round-slot="' + e(j.slot) + '" data-round-th="' + e(j.th || '') + '">' + p + '</a>') + '</li>';
+      var p = e(place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date)), round = !j.fromId && (j.fromTable || 'area_reading') === 'area_reading';
+      if (j.aside) return '<li data-pq-aside>' + p + ': removed, kept on this device, not sent <button type="button" class="btn quiet" data-pq-undo="' + e(j.id) + '">Undo</button></li>';
+      return '<li>' + (!round ? p
+        : '<a class="cb" href="#/round" data-round-focus="' + e(j.area) + '" data-round-what="temp" data-round-day="' + e(j.date) + '" data-round-slot="' + e(j.slot) + '" data-round-th="' + e(j.th || '') + '">' + p + '</a>'
+          + ' <button type="button" class="btn quiet" data-pq-rm="' + e(j.id) + '">Remove</button>') + '</li>';
     }).join('');
     var refused = (items || []).some(function (x) { return x.asideFrom === 'refused'; });
     return (items || []).map(function (x) { return '<li>' + e(name(x.body || x)) + '</li>'; }).join('')
       + '<li class="mut" data-ob-undo-says>Undo puts these back. Not sent ones go to send: any over 5 hours old wait for Send. For temperatures and daily checks, Send checks the records first, so those are not saved twice.'
       + (refused ? ' Not saved ones go back to Not saved.' : '') + '</li>';
   }
-  return { pick: pick, merge: merge, list: list, name: name };
+  /* Remove / Undo a waiting Round photo (the owner 17 Dec 2026: an H6 picture was waiting under H5 pm). Removed means kept
+     aside on this device (hold + aside): never sent, never deleted; Undo puts it back to wait and send as before. */
+  function photo(ev) {
+    var b = ev && ev.target && ev.target.closest ? ev.target.closest('[data-pq-rm],[data-pq-undo]') : null; if (!b) return;
+    var rm = b.getAttribute('data-pq-rm'), id = rm || b.getAttribute('data-pq-undo');
+    var j = (G.PQ || []).filter(function (x) { return x.id === id; })[0]; if (!j) return;
+    if (rm && !G.confirm('Remove this photo from ' + place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date) + '? It will not be sent. It stays on this device; Undo puts it back.')) return;
+    j.hold = j.aside = !!rm;
+    G.pqPut(j).then(function () { G.pqRedraw(j); if (!rm) G.pqRun(); });
+  }
+  return { pick: pick, merge: merge, list: list, name: name, photo: photo };
 }));

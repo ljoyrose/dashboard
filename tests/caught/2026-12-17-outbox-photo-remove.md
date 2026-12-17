@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A waiting Round photo could not be taken back: a picture meant for H6 was waiting under H5 pm and would have been sent as its evidence | "Remove keeps a waiting photo aside: the slot saves without it, nothing is deleted, and Undo sends it" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |
