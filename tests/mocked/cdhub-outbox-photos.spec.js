@@ -87,3 +87,27 @@ test('a photo queued on one day with its reading saved the next day is offered t
   await expect(one.locator('[data-outbox-photo-join]')).toHaveCount(0);
   await expect(one.getByRole('button', { name: 'Remove' })).toBeVisible();
 });
+
+test('a room with two thermometers: each photo goes with its own thermometer\'s reading, both sent and linked; one saved without its thermometer is offered by name @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, {});
+  const room = await page.evaluate(() => (CD.allAreas || [])[0]);
+  await page.evaluate((id) => {
+    window.roundThermos = () => [{ id: 'th-a' }, { id: 'th-b' }];   // two thermometers needed in this room
+    T['BLD-thermometer.csv'] = [{ id: 'th-a', name: 'Left', area_id: id }, { id: 'th-b', name: 'Right', area_id: id }];
+    const a = { min: '19.0', max: '22.0', at: '2026-11-11T08:00:00Z', id: 'ar-a' }, b = { min: '18.0', max: '21.0', at: '2026-11-11T08:05:00Z', id: 'ar-b' };
+    ROUND[roundKey('2026-11-11', id)] = { areaId: id, date: '2026-11-11', t_am: b, 't_am@th-a': a, 't_am@th-b': b };
+  }, room.id);
+  await page.evaluate(([r, f]) => Promise.all([pqAdd({ area: r.id, slot: 'am', th: 'th-a', date: '2026-11-11', fromId: '', file: f }), pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-11', fromId: '', file: f })]), [room, FILE]);
+  await expect(page.locator('#hub-outbox [data-outbox-photos]')).toHaveCount(0);
+  const links = sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort();
+  expect(links).toEqual(['ar-a', 'ar-b']);   // each with its own thermometer's reading, never both on one
+  // the second thermometer's reading saved with no thermometer: its photo waits, named by thermometer, with a one-select join
+  await page.evaluate((id) => { const c = { min: '18.5', max: '21.5', at: '2026-11-12T08:05:00Z', id: 'ar-c' };
+    ROUND[roundKey('2026-11-12', id)] = { areaId: id, date: '2026-11-12', t_am: c }; }, room.id);
+  await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-12', fromId: '', file: f }), [room, FILE]);
+  const one = page.locator('#hub-outbox [data-outbox-photo]');
+  await expect(one.locator('span')).toContainText(room.code + ' Right \u00b7 morning');
+  await one.locator('[data-outbox-photo-join]').click();
+  await expect(one).toHaveCount(0);
+  expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toContain('ar-c');
+});
