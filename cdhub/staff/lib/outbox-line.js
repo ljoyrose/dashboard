@@ -32,7 +32,7 @@
     if (!doc.getElementById('outbox-css')) { var st = el(doc, 'style'); st.id = 'outbox-css'; st.textContent = CSS; doc.head.appendChild(st); }
     var box = el(doc, 'div', 'outbox'); box.id = 'outbox'; box.hidden = true; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite');
     beforeEl.parentNode.insertBefore(box, beforeEl);
-    var busy = false, room = 0;
+    var busy = false, room = 0, rowsP = 0;
     /* CLOSE (the owner 17 Dec 2026: the "removed" line stayed 8 days with Undo its only button). Close hides it on this
        phone and deletes nothing: the entries stay kept aside. A later removal shows it again. */
     var CLOSED_KEY = 'bld.outbox.aside.closed', ls = null;
@@ -61,7 +61,10 @@
       var items = save.outbox.items(), rf = save.outbox.refused();
       var fresh = items.filter(function (x) { return !x.old; }), old = items.filter(function (x) { return x.old; });
       var asideList = save.outbox.aside ? save.outbox.aside() : [], asideN = asideShown(asideList) ? asideList.length : 0;
-      box.textContent = ''; box.hidden = !items.length && !rf.length && !asideN;
+      /* photos waiting on this phone or set aside (17 Dec 2026, M16): their rows are in lib/photo-rows.js, loaded when needed */
+      var po = opts.photos && opts.photos(), pn = po ? po.jobs().filter(function (j) { return !j.hold; }).length : 0;
+      if (po && !po.seen) { po.seen = 1; po.listen(draw); }
+      box.textContent = ''; box.hidden = !items.length && !rf.length && !asideN && !pn;
       if (fresh.length) {
         var signIn = !!(save.outbox.needsSignIn && save.outbox.needsSignIn());   // 22 Nov 2026: the sign-in has ended
         var stopped = !!(save.outbox.stopped && save.outbox.stopped());   // 3 Dec 2026: busy 3 times, so it stopped trying
@@ -100,6 +103,9 @@
         close.setAttribute('data-outbox-aside-close', '');
         var r3 = el(doc, 'div', 'row'); r3.appendChild(p3); r3.appendChild(undo); r3.appendChild(close); box.appendChild(r3);
       }
+      if (pn) { var R = doc.defaultView.BLDPhotoRows;
+        if (R) R.draw(doc, box, po, el, btn);
+        else if (!rowsP) { rowsP = 1; var sc = el(doc, 'script'); sc.src = 'lib/photo-rows.js'; sc.onload = draw; sc.onerror = function () { rowsP = 0; }; doc.head.appendChild(sc); } }
       place();
     }
     save.outbox.onChange(draw); draw();
