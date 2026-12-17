@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Remove while a photo was sending still linked it and dropped it, and a removed photo kept its Round slot blocked | tests/mocked/cdhub-outbox-photos.spec.js: Remove while a photo is sending: no link goes, it stays kept aside and its Round slot is free; Undo sends it on @regression |
