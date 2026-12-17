@@ -1,0 +1,4 @@
+fixtures/
+results-*.json
+*.log
+*.cpuprofile
