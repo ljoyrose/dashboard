@@ -571,12 +571,10 @@
     var c = b.closest('[data-fold-box]'); if (!c) return;
     foldSet(c, b.getAttribute('aria-expanded') === 'true');
   }
-  // After a redraw the fold runs once before the next frame (photos arriving one by one cost one run, not one each); a timer
-  // covers a hidden tab, which draws no frames. A tap or key first runs a fold still waiting.
+  // one fold per frame (timer: hidden tab); input runs a waiting fold first
   function foldSoon() { if (foldPend) return; foldPend = 1; if (root.requestAnimationFrame) root.requestAnimationFrame(foldNow); root.setTimeout(foldNow, 200); }
   function foldNow() { if (foldPend) foldAll(); }
-  // A change that cannot move a fold: only pictures or words, inside a folding card's parts (or no card), never in a heading
-  // or its row, a card's own children or a list's rows.
+  // pictures or words only, outside headings, card children and list rows: no refold
   function foldSame(r) {
     var t = r.target, c, k, i, ns = Array.prototype.slice.call(r.addedNodes).concat(Array.prototype.slice.call(r.removedNodes));
     for (i = 0; i < ns.length; i++) if (ns[i].nodeType === 1 ? ns[i].tagName !== 'IMG' : ns[i].nodeType !== 3) return false;
