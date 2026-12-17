@@ -52,7 +52,7 @@ async function dietSend(f,fields){
  showSave(msg,SAVING_MSG); btn.disabled=true;
  var r=await sinkSend({table:'diet',action:'add',fields:fields,request_id:rid});
  if(sinkSaved(r)){ f.removeAttribute('data-diet-rid'); btn.disabled=false; return r.result.id; }
- showSave(msg,sinkMsg(r)); if(!(r&&r.kept)&&!sinkQueued(r)){ btn.disabled=false; f.removeAttribute('data-diet-rid'); }
+ showSave(msg,sinkMsg(r)); if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; f.removeAttribute('data-diet-rid'); }
  return null;
 }
 function dietSaved(dogId,row,note){

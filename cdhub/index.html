@@ -3137,7 +3137,7 @@ async function saveMedChange(f,dogId,t,kind){
    if(dose){ dose.outerHTML=medDoseHtml(t).replace('<div class="med-acts">','<div class="mut med-sub" role="status" data-k="med-amended-now">Amended '+esc(at)+'</div><div class="med-acts">'); } }
   return; }
  showSave(msg,sinkMsg(r));
- if(!(r&&r.kept)&&!sinkQueued(r)){ btn.disabled=false; f.removeAttribute('data-med-rid'); }
+ if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; f.removeAttribute('data-med-rid'); }
 }
 document.addEventListener('input',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-q]')) medFilter(box); });
 document.addEventListener('change',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-p]')) medFilter(box); });
@@ -3215,7 +3215,7 @@ async function medSend(table,fields,btn,msg){
  showSave(msg,SAVING_MSG); btn.disabled=true;
  var r=await sinkSend({table:table,action:'add',fields:fields,request_id:rid});
  if(sinkSaved(r)){ btn.removeAttribute('data-med-rid'); return r.result.id; }
- showSave(msg,sinkMsg(r)); if(!(r&&r.kept)&&!sinkQueued(r)){ btn.disabled=false; btn.removeAttribute('data-med-rid'); }
+ showSave(msg,sinkMsg(r)); if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; btn.removeAttribute('data-med-rid'); }
  return null;
 }
 function medMsg(host){ var m=host.querySelector(':scope > [data-med-msg]'); if(!m){ m=document.createElement('span'); m.className='mut'; m.setAttribute('data-med-msg',''); m.setAttribute('role','status'); host.appendChild(m); } return m; }
@@ -3431,7 +3431,7 @@ async function saveMed(evt,dogId,nameSlug,form){
  if(sinkSaved(r)){ form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); showSave(msg,'Saved '+hhmmNow()); medAddedNow(form,r.result.id,fields); medProof(form,r.result.id,fields); return false; }
  if(r&&!r.ok&&(r.code==='TABLE_OFF'||r.code==='FILE_NOT_ALLOWED')){ medUnkeep(rid); form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); return saveMedDirect(form,btn,msg,fields); }
  showSave(msg,sinkMsg(r));
- if(!(r&&r.kept)&&!sinkQueued(r)){ btn.disabled=false; form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); }   /* refused: fix and save again (a new request) */
+ if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); }   /* refused: fix and save again (a new request) */
  return false;
 }
 /* 2 Dec 2026 (owner found it live): a dose added here saved, but the card kept "Nothing given yet" and Export left it out
@@ -5969,15 +5969,15 @@ function notesOf(kind,id){ var key=kind==='litter'?'litter_note':'dog_note', ids
  (T['BLD-check_type.csv']||[]).forEach(function(r){ if(r.type_key===key) ids[r.id]=1; });
  return (T['BLD-check_log.csv']||[]).filter(function(r){ return ids[r.check_type_id]&&r[col]===id&&r.note; })
   .sort(function(a,b){ var x=String(a.happened_at||a.taken_at||''), y=String(b.happened_at||b.taken_at||''); return x<y?1:x>y?-1:0; }); }
-function notesHtml(kind,id){ var k=kind+':'+id, t=noteType(kind), list=notesOf(kind,id), when=function(r){ var w=String(r.happened_at||r.taken_at||''); if(!w) return ''; if(w.length<=10) return dmy(w); var d=w.slice(0,10); try{ d=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(w)); }catch(e){} return dmy(d)+' '+hhmmOf(w); };   /* London day and time */
+function notesHtml(kind,id){ var k=kind+':'+id, t=noteType(kind), list=notesOf(kind,id), p0=list.filter(function(r){return!r._queued})[0], when=function(r){ var w=String(r.happened_at||r.taken_at||''); if(!w) return ''; if(w.length<=10) return dmy(w); var d=w.slice(0,10); try{ d=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(w)); }catch(e){} return dmy(d)+' '+hhmmOf(w); };   /* London day and time */
  return '<details class="dcs notes" data-k="notes" data-note-for="'+esc(k)+'"'+(NOTE_MSG[k]||NOTE_DRAFT[k]?' open':'')+'><summary><span class="dcs-label">Notes'+(list.length?' ('+list.length+')':'')+'</span></summary><div class="dcs-bd">'
-  +(list.length?'<ul class="ctl" data-note-list>'+list.map(function(r){ return '<li><b>'+esc(when(r))+'</b> '+esc(r.note)+(r._queued?' <span class="mut" data-k="note-waiting">waiting for approval</span>':'')+(r.taken_by?' <span class="mut">by '+esc(String(r.taken_by).replace(/@.*/,''))+'</span>':'')+'</li>'; }).join('')+'</ul>'
+  +(list.length?'<ul class="ctl" data-note-list>'+list.map(function(r){ return '<li><b>'+esc(when(r))+'</b> '+esc(r.note)+(r._queued?' <i>waiting for approval</i>':'')+(r.taken_by?' <span class="mut">by '+esc(String(r.taken_by).replace(/@.*/,''))+'</span>':'')+'</li>'; }).join('')+'</ul>'
    :'<p class="mut" data-note-empty>No notes yet. Add the first one below.</p>')
   +(t?'<form class="dcs-form" novalidate data-note-form="'+esc(k)+'"><label>Note <textarea name="note" rows="3" data-note-text>'+esc(NOTE_DRAFT[k]||'')+'</textarea></label>'
     +'<button type="submit" class="btn">Save note</button><p class="mut" data-note-msg role="status">'+(NOTE_MSG[k]?saveHtml(NOTE_MSG[k]):'')+'</p></form>'
    :'<p class="mut" data-note-off>Notes are not set up yet.</p>')
   +'</div></details>'
-  +(function(p){ return p?'<p class="note-print" data-note-print>Latest note, '+esc(when(p))+': '+esc(p.note)+'</p>':''; })(list.filter(function(r){ return !r._queued; })[0]); }   /* print only: the latest note on one line (1 Dec 2026, print audit) */
+  +(p0?'<p class="note-print" data-note-print>Latest note, '+esc(when(p0))+': '+esc(p0.note)+'</p>':''); }   /* print only: the latest note on one line (1 Dec 2026, print audit) */
 function notesRedraw(kind,id){ if(kind==='litter'){ if(typeof showLitterCard==='function'&&document.querySelector('.litcard[data-litter="'+CSS.escape(id)+'"]')) showLitterCard(id); }
  else { var y=window.scrollY; drawDogs(); window.scrollTo(0,y); } }
 document.addEventListener('input',function(e){ var el=e.target; if(!el||!el.hasAttribute||!el.hasAttribute('data-note-text')) return; var f=el.closest('[data-note-form]'); if(f) NOTE_DRAFT[f.getAttribute('data-note-form')]=el.value; });
@@ -5991,7 +5991,7 @@ document.addEventListener('submit',async function(ev){ var f=ev.target&&ev.targe
  var r=await sinkPost('check_log',fields), ok=r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued');
  btn.disabled=false;
  if(ok||r.kept){ delete NOTE_DRAFT[k]; }
- if(ok){ var row={id:(r.result&&r.result.id)||'',check_type_id:t.id,outcome:'recorded',note:text,happened_at:at,taken_at:at,taken_by:''}; row[kind==='litter'?'litter_id':'subject_id']=id; if(sinkQueued(r)) row._queued=1; (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push(row); }
+ if(ok){ var row={id:(r.result&&r.result.id)||'',check_type_id:t.id,outcome:'recorded',note:text,happened_at:at,taken_at:at,taken_by:''}; row[kind==='litter'?'litter_id':'subject_id']=id; row._queued=sinkQueued(r); (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push(row); }
  NOTE_MSG[k]=ok?sinkMsg(r):notSavedMsg(r);
  notesRedraw(kind,id);
  var m2=document.querySelector('[data-note-form="'+CSS.escape(k)+'"] [data-note-msg]'); if(m2) showSave(m2,NOTE_MSG[k]); else showSave(msg,NOTE_MSG[k]);
@@ -7292,9 +7292,9 @@ async function sinkPost(table,fields,rid){
 /* 29 Nov 2026: a save on its way says so; an answer that the entry is already in the records is a save (9 Dec 2026:
    in a job's list too, and the rest still go). */
 var SAVING_MSG='Saving\u2026 (can take up to a minute)';
-/* An approval-queue answer carries an id too: not Saved until written (the owner, 17 Dec 2026) */
-function sinkSaved(r){ return !!(r&&r.ok&&r.result&&r.result.status==='saved'&&r.result.id); }
-function sinkQueued(r){ return !!(r&&r.ok&&r.result&&r.result.status==='queued'); }
+/* queued = approvals, not saved */
+function sinkQueued(r,s){ r=r&&r.ok&&r.result; return !!r&&r.status===(s||'queued'); }
+function sinkSaved(r){ return sinkQueued(r,'saved')&&r.result.id; }
 function sinkMsg(r,kind){
  if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
  if(r&&r.off) return r.message;

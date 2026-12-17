@@ -101,7 +101,7 @@ test('a dog note waiting for approval is listed as waiting, not as a saved note 
   await notes.getByRole('button', { name: 'Save note' }).click();
   await expect.poll(() => st.bodies.length).toBe(1);
   const li = notes.locator('[data-note-list] li').filter({ hasText: 'Pretend note for approval' });
-  await expect(li.locator('[data-k="note-waiting"]')).toHaveText('waiting for approval');
+  await expect(li.locator('i')).toHaveText('waiting for approval');
   await expect(notes.locator('[data-note-msg]')).toContainText(WAITING);
   await expect(card.locator('[data-note-print]')).toHaveCount(0);   // print shows written notes only
 });
