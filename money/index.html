@@ -572,10 +572,10 @@
   }
   // ../section-menu.js loads lazily; until then the groups show one after another with a counted heading.
   var smLoad;
-  function sections(groups, o) {
-    if (window.SectionMenu) return SectionMenu.html(groups, o);
-    if (!smLoad) { smLoad = document.createElement('script'); smLoad.src = '../section-menu.js'; smLoad.onload = function () { var a = document.activeElement; if (!(a && a.matches('input, textarea'))) render(); }; document.head.appendChild(smLoad); }
-    return groups.map(function (g) { return '<' + o.head + '>' + esc(g[0]) + ' ' + cnt(g[2] || 0) + '</' + o.head + '>' + g[1]; }).join('');
+  function sections(g, o) {
+    if (window.SectionMenu) return SectionMenu.html(g, o);
+    smLoad = smLoad || document.head.appendChild(Object.assign(document.createElement('script'), { src: '../section-menu.js', onload: render }));
+    return g.map(function (x) { return '<' + o.head + '>' + esc(x[0]) + ' ' + cnt(x[2]) + '</' + o.head + '>' + x[1]; }).join('');
   }
   function xeroCards(code, m) {
     var h = '', pay = efile(code, 'pay'), recv = efile(code, 'recv'), pnl = efile(code, 'pnl'), inc = efile(code, 'income'), un = efile(code, 'unrec');

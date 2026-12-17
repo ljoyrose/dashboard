@@ -27,3 +27,13 @@ test('Control: Files and statements, Checks and jobs, Connections', async ({ pag
   expect(await names(page)).toEqual(['Files and statements', 'Checks and jobs', 'Connections']);
   await expect(page.locator('#view .sm-g').nth(0).locator('h3', { hasText: 'Statements to drop' })).toHaveCount(1);
 });
+
+test('if section-menu.js cannot load, the company page still shows every group with a counted heading', async ({ page }) => {
+  await page.route(/section-menu\.js$/, (r) => r.abort());
+  await page.evaluate(() => { location.hash = '#/e/TESTCO'; });
+  await expect(page.locator('#view h2').first()).toBeVisible();
+  await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
+  const heads = await page.locator('#view h2').allTextContents();
+  expect(heads.map((t) => t.replace(/\s+\d+\s*$/, ''))).toEqual(['Accounts', 'Cash ahead', 'Tax and dates', 'To-dos']);
+  for (const t of heads) expect(t).toMatch(/\d+\s*$/);
+});
