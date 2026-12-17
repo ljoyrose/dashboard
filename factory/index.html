@@ -1237,10 +1237,10 @@
   // New idea in four groups with a Show menu (the owner, 17 Dec 2026: long pages get a group menu, as on CD Hub's Compliance page).
   // Each heading counts its questions. ../section-menu.js loads lazily; until then the groups show one after another.
   var NEW_REACH = ['TEN', 'PARENTS', 'DOWN', 'MEET', 'POOL', 'EXIT'], NEW_PEOPLE = ['ROLE', 'BELONG', 'GUEST', 'HELP', 'JOIN', 'CUST', 'SHARE', 'SEN', 'VIEW', 'POST'], smLoad;
-  function sections(groups, o) {
-    if (window.SectionMenu) return SectionMenu.html(groups, o);
-    if (!smLoad) { smLoad = document.createElement('script'); smLoad.src = '../section-menu.js'; smLoad.onload = function () { var a = document.activeElement; if (!(a && a.matches('input, textarea'))) render(); }; document.head.appendChild(smLoad); }
-    return groups.map(function (g) { return '<h3>' + esc(g[0]) + ' <span class="cnt">' + (g[2] || 0) + '</span></h3>' + g[1]; }).join('');
+  function sections(g, o) {
+    if (window.SectionMenu) return SectionMenu.html(g, o);
+    smLoad = smLoad || document.head.appendChild(Object.assign(document.createElement('script'), { src: '../section-menu.js', onload: function () { var a = document.activeElement; if (!(a && a.matches('input, textarea'))) render(); } }));
+    return g.map(function (x) { return '<h3>' + esc(x[0]) + ' ' + '<span class="cnt">' + x[2] + '</span>' + '</h3>' + x[1]; }).join('');
   }
   function vNew() {
     idea.a = idea.a || {};
