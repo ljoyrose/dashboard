@@ -2811,11 +2811,9 @@ function pageToday(){
  var cabins=cabinRows.length;
  var unplaced=c.here.filter(function(d){ return !placed[d.id] && !d.area_id; });
  var sr=staffRule(date);
- var h='<h2>Today: '+esc(dmy(date))+'</h2>'
- +todayChecklist(date,unplaced.length)
+ var ck=todayChecklist(date,unplaced.length), ckm=/(\d+) of (\d+) done/.exec(ck), h=''
  +medDueHtml(c.here.map(function(d){ return d.id; }),{k:'today-med',title:'Medicines due today',names:true})
- +'<div class="mecards">'+onSiteCard()+tempsCard()+'</div>'
- +'<div class="tiles">'
+, site='<div class="mecards">'+onSiteCard()+tempsCard()+'</div>', n='<div class="tiles">'
  +tileGo('b'+(temps.length>=cabins?'5':'2'),temps.length+' of '+cabins,'cabins with a temperature','enter on The round','round')
  +tileC('b'+(unplaced.length?'2':'5'),unplaced.length,dogWord(unplaced.length)+' not yet placed','','unplaced')
  +tileC('b6',c.here.length,spMany().toLowerCase()+' here','','here')
@@ -2837,7 +2835,7 @@ function pageToday(){
     +'</div>'; })()
  +'<div id="tpanel"></div>'
  +'<h3>The licence counts</h3>'+licenceBar(c);
- return h;
+ return '<h2>Today: '+esc(dmy(date))+'</h2>'+secMenu([['Checklist',ck+h,ckm?ckm[2]-ckm[1]:0],['On site',site],['Numbers',n]],'tg');
 }
 /* Licence counts: one bar of the adults here; a tick when law and list agree, else the difference */
 function licenceBar(c){
@@ -5414,6 +5412,7 @@ function drawDogs(){
  if(dogN<list.length) h+='<div class="filt" data-show-bar="dogs"><p class="mut">Showing '+dogN+' of '+list.length+'.</p>'
   +'<button type="button" class="cb" data-dogshow="more">Show more</button>'
   +'<button type="button" class="cb" data-dogshow="all">Show all</button></div>';
+ if(dogN>1) h=secJump(list.slice(0,dogN).map(function(d,i){ return [shownDogName(d),'#rows article.dc:nth-of-type('+(i+1)+')']; }),{id:'dgSel',label:'Go to',pick:'a dog\u2026'})+h;
  if(DOGFOCUS) h='<p class="filt" data-focus="dog">'+(list.length?'One dog.':'Dog not found.')+' <a href="#/dogs">All dogs</a></p>'+h;
  var rowsEl=document.getElementById('rows');
  rowsEl.innerHTML=h;
@@ -8158,15 +8157,16 @@ function drawSopsBody(){
    +(isOpen?'<div class="sopbody" id="'+pid+'" style="--hc:var('+sopDot(r.colour)+')" data-sop-body="'+esc(r.short_name)+'">'+sopCardHtml(r)+'</div>':'');
  });
  if(grouped){
-  var out='', i=0;
+  var out='', i=0, jump=[];
   while(i<list.length){
    var c=list[i].colour, j=i; while(j<list.length&&list[j].colour===c) j++;
    var shut=!!SOP.shut[c] && !list.slice(i,j).some(function(r){ return r.short_name===SOP.open; });
+   jump.push([c+' ('+(j-i)+')','details.sopgrp[data-group="'+c+'"]']);
    out+='<details class="sopgrp" data-group="'+esc(c)+'"'+(shut?'':' open')+'><summary class="house-lbar" style="--sc:var('+sopDot(c)+')"><span class="g">'+esc(c)+(SOP_MEANING[c]?' \u2013 '+esc(SOP_MEANING[c]):'')+'</span> <span class="n">'+(j-i)+'</span></summary>'
      +html.slice(i,j).join('')+'</details>';
    i=j;
   }
-  el.innerHTML=out;
+  el.innerHTML=(jump.length>1?secJump(jump,{id:'sgSel'}):'')+out;
   Array.prototype.forEach.call(el.querySelectorAll('details.sopgrp'),function(d){ d.addEventListener('toggle',function(){ SOP.shut[d.dataset.group]=!d.open; }); });
  } else el.innerHTML=html.join('');
  var empty=document.getElementById('sopempty');
@@ -8781,11 +8781,12 @@ function pageCompliance(){
   +'<input id="brFrom" type="date" value="'+today+'" aria-label="in force from"> '
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
- return h+compGroups([['Needs you',need],['Records',rec],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
+ return h+secMenu([['Needs you',need],['Records',rec],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]],'cg')+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
-/* grouped, with counts; Show jumps (../section-menu.js, loaded on first need; 17 Dec 2026) */
-function compGroups(G){ if(window.SectionMenu) return SectionMenu.html(G,{id:'cg'});
- gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M&&SHOWN==='compliance') go('compliance',false); });
+/* a long page in groups with counts, Show jumps (../section-menu.js, loaded on first need; the owner 17 Dec 2026) */
+function secJump(L,o){ if(window.SectionMenu) return SectionMenu.jump(L,o); secMenu([],''); return ''; }
+function secMenu(G,id){ if(window.SectionMenu) return SectionMenu.html(G,{id:id});
+ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M&&SHOWN&&!secMenu.done){ secMenu.done=1; go(SHOWN,false); } });
  return G.map(function(g){ return g[1]; }).join(''); }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
    "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room

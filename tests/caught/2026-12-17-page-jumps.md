@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Today, Dogs and SOPs ran to 2.7, 3.9 and 5.1 phone screens with no way to jump; now Today is in counted groups and Dogs / SOPs have a jump select | "long pages: Today groups with counts, Dogs Go to a dog, SOPs Show a colour group" (tests/mocked/cdhub-page-jumps.spec.js) |
