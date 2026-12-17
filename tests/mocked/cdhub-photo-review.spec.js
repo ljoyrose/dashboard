@@ -101,3 +101,15 @@ test('@regression a photo kept with a reading a correction removed shows under t
   expect(sent.map((b) => [b.action, b.fields.from_id, b.fields.role, b.fields.to_id])).toEqual([['link_add', 'rdg-1b', 'evidence', 'fil-1'], ['link_add', 'rdg-1b', 'evidence_checked', 'fil-1']]);
   await expect(box.locator('[data-pr-item$="|fil-1"]')).toHaveCount(1);   // listed once, under the reading in force
 });
+
+// 17 Dec 2026 (OV13): photo-review.js loads with Compliance, not on the hub's first open (the first load may not grow).
+test('@regression photo-review.js is not fetched until Compliance opens, and Temperature photos still shows', async ({ page, guard }) => {
+  const got = [];
+  page.on('request', (r) => { if (/\/photo-review\.js(\?|$)/.test(r.url())) got.push(r.url()); });
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForLoadState('load');
+  expect(got, 'not on first open').toEqual([]);
+  await page.evaluate(() => go('compliance'));
+  await expect(page.locator('#compPhotos')).toBeVisible();
+  expect(got.length).toBe(1);
+});
