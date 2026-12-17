@@ -47,7 +47,7 @@ test('stop early and change are new rows with corrects_id; the first row stays',
   assert.ok(again.fields && again.fields.corrects_id);
 });
 
-test('a dose under a course names the course and slot; the same slot twice is refused; not given needs a reason @regression', () => {
+test('a dose under a course names the course and slot; the same slot twice is refused; not given saves with or without a reason @regression', () => {
   const env = world();
   const c = save(env, req(env, { table: 'med_course', fields: plan() })).result.id;
   const g = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T08:00', outcome: 'given' }) }));
@@ -57,8 +57,9 @@ test('a dose under a course names the course and slot; the same slot twice is re
   const twice = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T08:00', outcome: 'given' }) }));
   assert.ok(twice.fields && twice.fields.planned_at, JSON.stringify(twice));
   const ng = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T18:00', outcome: 'not_given' }) }));
-  assert.ok(ng.fields && ng.fields.outcome_reason);
-  const ok = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog refused' }) }));
+  assert.equal(ng.ok, true, JSON.stringify(ng));   // 1.5.87 (the owner 17 Dec 2026): a reason is optional
+  assert.equal(rows(env, 'BLD-dispense.csv')[1].outcome_reason, '');
+  const ok = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T20:00', outcome: 'not_given', outcome_reason: 'Dog refused' }) }));
   assert.equal(ok.ok, true, JSON.stringify(ok));
   const loose = save(env, req(env, { table: 'dispense', fields: dose({ planned_at: '2026-12-02T08:00' }) }));
   assert.ok(loose.fields && loose.fields.course_id);

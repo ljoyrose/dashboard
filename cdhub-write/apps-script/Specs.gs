@@ -649,7 +649,6 @@ var TABLES = {
       if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
       if (row.planned_at && !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(row.planned_at)) errors.planned_at = 'Use the planned time as YYYY-MM-DDTHH:MM.';
       if ((row.planned_at || row.outcome) && !row.course_id) errors.course_id = 'Say which course this dose belongs to.';
-      if (row.outcome === 'not_given' && String(row.outcome_reason || '').length < 3) errors.outcome_reason = 'Say why it was not given.';
       if (row.course_id && row.planned_at && !row.corrects_id && !errors.planned_at) {
         var gone = {};
         records.forEach(function (r) { if (r.corrects_id) gone[r.corrects_id] = 1; });
