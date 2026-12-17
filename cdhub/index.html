@@ -8177,10 +8177,10 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
-   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
-   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
-   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
+/* Room temperatures, last N days (compliance.look_back_days; no row: not run, said so), best to worst: in range, Room empty
+   (never counted), out of range, missing (only on days a thermometer's need rows cover). A thermometer_id reading is its own line.
+   Linked rooms (BLDAreaLink.expand): an old room's reading counts for the new one in the link's dates; the room's own wins;
+   never averaged (lowest MIN, highest MAX). */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
@@ -8538,10 +8538,9 @@ document.addEventListener('click',async function(ev){
   donePhotoHub(key,res);
  } else { b.disabled=false; b.textContent='Done today'; var kept=r&&r.kept?evAfter(key,v.today,[],[r.requestId]):''; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},'')+kept; b.closest('.jcal').appendChild(p); }
 });
-/* Import missing records (Compliance): one tab of the template sheet as CSV. gaps-import.js sorts every row (to import,
-   already on file, not filled in, problem); nothing is saved before the press. Saves go through the outbox in the Import
-   lane (SINK_BULK), up to SINK_MANY_MAX at a time, so plain adds go as one list save. A row not saved stays ready, and the
-   checked file stays, so Import can be pressed again. */
+/* Import missing records (Compliance): one template tab as CSV, sorted by gaps-import.js (to import, on file, not filled in,
+   problem); nothing saves before the press. Saves go through the outbox Import lane (SINK_BULK), SINK_MANY_MAX at a time; a row
+   not saved stays ready with the checked file, so Import can be pressed again. */
 var GAPS={plan:null,busy:false,stop:false,msg:'',version:''};
 /* The save script's status (?status=1: no code, no data); {} = no answer, so nothing is imported. Location reads its
    version (gaps-import.js LOCATION_MIN), import-ui.js its table switches. */
@@ -8755,38 +8754,39 @@ function pageCompliance(){
  da.forEach(function(x){ probs.push({who:x.dam,t:'Mated too young',s:'Mated '+dmy(x.on)+(x.est?spT(' (estimated from the {g}, no mating row)'):'')+', born '+dmy(x.dob)+'. Your rule: '+x.months+' months.'}); });
  lc.forEach(function(x){ probs.push({who:x.dam,t:spT('Too many {g}s'),s:capFirst(spT('{g} '))+x.n+' ('+litName(x.litter)+', '+dmy(litDob(x.litter))+'). Your rule: '+x.max+'.'}); });
  var h='<h2>Compliance</h2><p class="sub help">Data checks, your rules and room limits.</p>';
- h+=jobCalHtml();
  var asAt=/^\d{4}-\d{2}-\d{2}$/.test(COMP.asAt)&&COMP.asAt<=today?COMP.asAt:today, past=asAt!==today;
  h+='<div class="frow" id="asAtRow"><label for="compAsAt">What was true on</label> <input id="compAsAt" type="date" max="'+today+'" value="'+asAt+'">'
   +(past?' <button type="button" class="btn" id="compAsAtToday">Back to today</button>':'')+'</div>'
   +(past?'<p class="mut" id="asAtNote">Showing '+esc(dmy(asAt))+'.</p>':'');
- h+=compUrgentHtml(today)+compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt);
- h+=checksCard();
+ var rec=compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt)+checksCard(), need=compUrgentHtml(today);
  var pb='';
  if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+spT(' {g}')+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
  pb+=probs.length?'<ul class="notes" data-calm="off">'+probs.map(function(p){ return '<li><b><a href="#/dogs/'+esc(p.who)+'" data-dog-link>'+esc(nameOf(p.who)||p.who)+'</a></b> — '+esc(p.t)+'<br><span class="mut">'+esc(p.s)+'</span></li>'; }).join('')+'</ul>'
    :(BREED_RULES.some(function(b){ return breedRuleRows(b[0]).length; })?'<p class="mut">Nothing breaks the rules you have set.</p>':'');
- h+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
+ need+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
  var rl=roomAudit(today), cl=closedAudit(today), clBad=cl.filter(function(x){ return x.dogs; });
- h+=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
+ var rooms=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
   +(rl.over.length?'<ul class="notes" data-calm="off">'+rl.over.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+(x.reasons.length?'<br><span class="mut">Reason given: '+esc(x.reasons.join('; '))+'</span>':'<br><span class="mut">No reason recorded</span>')+'</li>'; }).join('')+'</ul>':'<p class="mut">No room is over its limit.</p>')
   +(rl.unknown.length?'<p><span class="pill w">'+rl.unknown.length+' cannot be checked</span></p><ul class="notes" data-calm="off">'+rl.unknown.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'</li>'; }).join('')+'</ul>':'')
   +(cl.length?'<ul class="ctl" data-k="closed">'+cl.map(function(x){ return '<li data-room="'+esc(x.areaId)+'" data-state="'+(x.dogs?'bad':(x.shut?'shut':'open'))+'">'+(x.dogs?'<span class="pill no">in use</span> ':'')+'<b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'<br><span class="mut">Rule: closed while '+esc(x.whenLabel)+' is in use, from '+esc(dmy(x.from))+(x.src&&hideSource(x.src)?' ('+esc(hideSource(x.src))+')':'')+'</span></li>'; }).join('')+'</ul>':'')
   +'<p><a href="#/areas">Open Areas</a></p>');
- h+=BLDJobsView.complianceHtml(compJobsV(),cntPill);
- h+=compTempsHtml()+compPhotosHtml()+compMedsHtml()+compChecksRegHtml();
- if(typeof CDItems!=='undefined') h+=CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO());   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
- h+=compRulesHtml(today);
- h+=compFold('compAdd','add','Add a rule or a change',''
+ need+=BLDJobsView.complianceHtml(compJobsV(),cntPill)+rooms+jobCalHtml();
+ rec+=compTempsHtml()+compPhotosHtml();
+ var regs=compMedsHtml()+compChecksRegHtml();
+ if(typeof CDItems!=='undefined') rec+=CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO());   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
+ var rules=compRulesHtml(today)+compFold('compAdd','add','Add a rule or a change',''
   +'<p class="mut help">A change starts after the last version\u2019s date. Only the owner can save.</p>'
   +'<div class="frow"><select id="brKey"><option value="">choose a rule…</option>'+BREED_RULES.concat(SETTING_RULES).map(function(b){ return '<option value="'+b[0]+'">'+esc(spT(b[1]+' ('+b[2]+')'))+'</option>'; }).join('')+'</select> '
   +'<input id="brVal" type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="number" aria-label="number" style="width:7em"> '
   +'<input id="brFrom" type="date" value="'+today+'" aria-label="in force from"> '
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
- h+=compRehearsalHtml()+compAccessHtml()+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
- return h;
+ return h+compGroups([['Needs you',need],['Records',rec],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
+/* grouped, with counts; Show jumps (../section-menu.js, loaded on first need; 17 Dec 2026) */
+function compGroups(G){ if(window.SectionMenu) return SectionMenu.html(G,{id:'cg'});
+ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M&&SHOWN==='compliance') go('compliance',false); });
+ return G.map(function(g){ return g[1]; }).join(''); }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
    "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
    with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
