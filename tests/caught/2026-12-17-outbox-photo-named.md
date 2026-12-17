@@ -1,0 +1,1 @@
+| 17 Dec 2026 | "1 photo waiting" did not say which room or half day, so the owner could not tell which photo it was without opening the list | "a photo whose reading is not typed yet counts in the outbox line and says to type the reading; it stays after a reload" (tests/mocked/cdhub-outbox-photos.spec.js) |

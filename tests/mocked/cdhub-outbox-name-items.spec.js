@@ -58,7 +58,7 @@ test('the waiting photo count opens to its place, and the place opens The round 
     return { day, room: hubRoomCode('area-1'), dmy: dmyShort(day) };
   });
   const head = page.locator('#hub-outbox [data-outbox-photos="1"]');
-  await expect(head).toHaveText('1 photo waiting: type its reading on the Round to send it. Kept on this phone.');
+  await expect(head).toHaveText(`1 photo waiting (${w.room} PM): type its reading on the Round to send it. Kept on this phone.`);   // names its room and half day
   await head.click();
   const link = page.locator('#hub-outbox details[data-ob-fold="photo"] [data-ob-list] a');
   await expect(link).toHaveText(`${w.room}, evening, ${w.dmy}`);

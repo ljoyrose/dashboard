@@ -92,6 +92,7 @@
       var a = G.hubAsideList(), ph = PQ.filter(function (j) { return j.aside; });
       for (var i = PQ.length - 1; i >= 0; i--) if (PQ[i].aside) PQ.splice(i, 1);
       G.HUB_CLR = { aside: a, photos: ph, n: a.length + ph.length, t: setTimeout(end, CLR_MS) };
+      G.HUB_EXTRA = cleared;
       G.hubPut(G.HUB_ASIDE, G.hubList(G.HUB_ASIDE).filter(function (x) { return !a.some(function (y) { return y.id === x.id && y.asideAt === x.asideAt; }); }));
       return;
     }
@@ -99,6 +100,11 @@
     clearTimeout(c.t); G.HUB_CLR = null;
     c.photos.forEach(function (j) { PQ.push(j); });
     G.hubPut(G.HUB_ASIDE, G.hubList(G.HUB_ASIDE).concat(c.aside));
+  }
+  /** The "Cleared N" row the page draws while Undo is offered (the page calls HUB_EXTRA; the words live here, lazily). */
+  function cleared() {
+    var c = G.HUB_CLR; if (!c) return '';
+    return '<div class="hob-row"><span data-outbox-cleared>Cleared ' + c.n + '.</span><button type="button" class="btn quiet" data-outbox-cleared-undo data-ob-lazy>Undo</button></div>';
   }
   function end() {
     var c = G.HUB_CLR; if (!c) return;
