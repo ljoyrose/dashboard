@@ -9186,7 +9186,7 @@ function sinkSwitches(){
  var u=sinkGet(SINK_URL_KEY);
  if(!SINK_RE.test(u)) return Promise.resolve(null);   /* no save address yet: not asked, not an error */
  var ask=fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){
-   if(!j||!Array.isArray(j.switches)) throw new Error('no switches'); SW.list=j.switches; SW.at=Date.now(); SW.err=false; return SW.list; });
+   if(!j||!Array.isArray(j.switches)) throw new Error('no switches'); SW.list=j.switches; SW.ver=String(j.version||''); SW.at=Date.now(); SW.err=false; return SW.list; });
  var wait=new Promise(function(ok,no){ setTimeout(function(){ no(new Error('timeout')); },15000); });
  SW.busy=Promise.race([ask,wait]).catch(function(){ SW.err=true; return null; }).then(function(x){ SW.busy=null; return x; });
  return SW.busy; }
@@ -9194,6 +9194,10 @@ function switchOn(name){
  if(SW.list&&Date.now()-SW.at<300000){ return SW.list.some(function(s){ return s&&s.name===name&&s.on===true; }); }
  if(SW.err&&!SW.busy) return 'error';
  return null; }
+/* save script at least version m? Unknown is false: never show a button it could refuse */
+function scriptAtLeast(m){ var a=String(SW.ver||'').split('.'),b=String(m).split('.'),i,d;
+ if(!SW.ver||switchOn('')===null||SW.err) return false;
+ for(i=0;i<3;i++){ d=(+a[i]||0)-(+b[i]||0); if(d) return d>0; } return true; }
 function bbScoreOn(){
  var on=switchOn('TABLE_ON_score_assessment');
  if(on===null&&!SW.busy&&SINK_RE.test(sinkGet(SINK_URL_KEY))) sinkSwitches().then(function(){ if(String(SHOWN||'').split('/')[0]==='breed') go(SHOWN,false); });
