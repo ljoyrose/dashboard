@@ -71,10 +71,23 @@ function linkTableFile_(table) {
   return 'BLD-' + t + '.csv';
 }
 
+// LAST ROWS FIRST (1.5.85, overseer; live 17 Dec 10:35Z: an evidence link_add took 24.4 s, about 18 s of it untimed, reading
+// all 31,600 rows of every column of the temperatures, inside the save lock, to see that its reading exists). The record a
+// link joins is nearly always fresh: the last rows are read first; only when it is not there are the id and tenant columns
+// of every row read (no other column). A CSV list is read whole, as before. Same answer, same NOT_FOUND. timing: link_exists.
 function linkRecordExists_(table, id) {
-  var read = store_read_(linkTableFile_(table), false), tenant = prop_(BLD.PROP.TENANT_ID);
-  if (!read) return false;
-  return read.records.some(function (r) { return r.id === id && (!tenant || !r.tenant_id || r.tenant_id === tenant); });
+  var title = linkTableFile_(table), tenant = prop_(BLD.PROP.TENANT_ID), t0 = Date.now();
+  var mine = function (r) { return !!r && r.id === id && (!tenant || !r.tenant_id || r.tenant_id === tenant); };
+  try {
+    var last = store_readTail_(title, BLD.LIMITS.SAVE_TAIL_ROWS, []);
+    if (!last) return false;
+    if (last.records.some(mine)) return true;
+    if (!last.tail || last.complete) return false;   // the whole list was read
+    var cols = store_readTail_(title, BLD.LIMITS.SAVE_TAIL_ROWS, ['id', 'tenant_id']), ids = cols.full.id || [], ten = cols.full.tenant_id || [];
+    for (var i = 0; i < ids.length; i++) if (mine({ id: ids[i], tenant_id: ten[i] || '' })) return true;
+    return false;
+  } catch (e) { if (e && e.code === 'FILE_MISSING') return false; throw e; }   // no list yet: NOT_FOUND, as before
+  finally { timing_('link_exists', Date.now() - t0); }
 }
 
 function linksEntry_(req, fn) {
