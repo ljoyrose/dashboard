@@ -202,17 +202,18 @@
       var evCards = {}, JP = null;
       function evShow() { Object.keys(evCards).forEach(function (k) { evCards[k].draw(); }); }
       function jp() {
-        return lazy('photos.js', 'BLDJobsPhotos').then(function (L) {
+        return (window.BLDStaffPhotoBox ? BLDStaffPhotoBox() : Promise.resolve()).then(function () { return lazy('photos.js', 'BLDJobsPhotos'); }).then(function (L) {
           return JP = JP || (L ? L.screen({ c: c, today: today, target: target, EVP: EVP, cards: evCards, show: evShow, say: say, rules: rules, list: list, photoBox: photoBox, dmy: dmy,
             po: function () { return photoOutbox(c); }, evidence: function () { return lazy('../temperature/evidence.js', 'BLDTempEvidence'); },
             todays: todays, doneToday: doneToday, coveredBy: coveredBy, here: here }) : null);
         });
       }
-      var po0 = photoOutbox(c);
+      /* photos waiting on this device load the box at page start (shell.js): this screen waits for it, never loads it itself */
+      Promise.resolve(window.BLDStaffPhotoBox && BLDStaffPhotoBox.p).then(function () { var po0 = photoOutbox(c);
       if (po0) { poSeen = evShow; po0.ready.then(function () {
         var tail = '|' + [target.subject_id, target.area_id, target.litter_id].join('/') + '|' + today;
         if (po0.jobs().some(function (j) { return j.key.slice(-tail.length) === tail; })) jp().then(function (J) { if (J) J.restore(); });
-      }); }
+      }); } });
       var kept = {}, paperDone = {};   // paperDone: type_key -> the last row saved from paper on this screen (an earlier day still gets its tick)
       function here(l) {
         if (target.litter_id) return l.litter_id === target.litter_id;

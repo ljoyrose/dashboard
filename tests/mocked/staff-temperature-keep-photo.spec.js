@@ -275,3 +275,34 @@ test('a waiting photo: Remove keeps it aside and sends nothing; Undo puts it bac
   await page.locator('#outbox [data-outbox-photo-aside]').locator('xpath=..').getByRole('button', { name: 'Undo' }).click();
   await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['add', 'file_add', 'link_add']);
 });
+
+// The photo outbox loads only when needed (17 Dec 2026, M16): a page with nothing waiting never fetches it; a photo already
+// waiting on this device loads it at page start and is sent from any screen, not only Jobs.
+test('nothing waiting on this device: the page never loads the photo outbox @regression', async ({ page }) => {
+  const asked = [];
+  page.on('request', (r) => { if (/photo-outbox\.js/.test(r.url())) asked.push(r.url()); });
+  await setupWith(page, () => ({ ok: true, result: { status: 'saved', id: 'rdg-1' } }));
+  await page.goto('cdhub/staff/#m/temperature');
+  await expect(page.locator('.cards .card').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(asked).toEqual([]);
+});
+
+test('a job photo already waiting on this device is sent while the staff page shows Temps, not only Jobs @regression', async ({ page }) => {
+  const { sent } = await setupWith(page, () => ({ ok: true, result: { status: 'saved', id: 'rdg-1' } }));
+  await page.goto('cdhub/staff/#m/temperature');
+  await expect(page.locator('.cards .card').first()).toBeVisible();
+  await page.evaluate((png) => new Promise((ok, no) => {   // a job photo left waiting by an earlier visit
+    const r = indexedDB.open('staff-photo-outbox', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('jobs', { keyPath: 'id' }); };
+    r.onsuccess = () => { const db = r.result, t = db.transaction('jobs', 'readwrite');
+      t.objectStore('jobs').put({ id: 'po-test-1', at: '2026-11-16T08:00:00Z', fromTable: 'check_log', ids: ['chk-1'], rids: [], awaits: [], date: '2026-11-16',
+        file: { kind: 'photo', mime: 'image/png', data_base64: png, name: 'job.png', taken_on: '2026-11-16' }, fileId: '', linked: [], err: '', checkedAt: 0, key: '', hold: false, thumb: '', label: 'Brush' });
+      t.oncomplete = () => { db.close(); ok(); }; t.onerror = () => no(t.error); };
+    r.onerror = () => no(r.error);
+  }), PNG);
+  await page.reload();
+  await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['file_add', 'link_add']);
+  expect(sent[1].fields).toMatchObject({ from_table: 'check_log', from_id: 'chk-1', role: 'evidence', to_id: 'fil-1' });
+  await expect(page).toHaveURL(/#m\/temperature/);
+});

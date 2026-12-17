@@ -449,11 +449,11 @@
        page's photo outbox (lib/photo-outbox.js) with the save's request id (how.rids) or the row it will be (how.awaits),
        and is sent and joined once that row is in the records. Never said as kept in the records before then. */
     function keepLater(how) {
-      if (table !== 'area_reading' || none || !keepRule(o.rules) || !window.BLDPhotoOutbox || !BLDPhotoOutbox.shared) return;
-      var PO = BLDPhotoOutbox.shared(o.save); if (!PO) return;
+      if (table !== 'area_reading' || none || !keepRule(o.rules) || !window.BLDStaffPhotoBox) return;
       var evBox = h('div'); host.appendChild(evBox);
-      loadEvidence().then(function (E) {
-        if (!E || !E.on(o.rules, slot.date)) return;
+      Promise.all([loadEvidence(), BLDStaffPhotoBox()]).then(function (v) {
+        var E = v[0], PO = v[1];   // the photo outbox loads now, the first time a reading needs it
+        if (!E || !PO || !E.on(o.rules, slot.date)) return;
         stopEv = E.offer(evBox, { save: o.save, fromIds: ['waiting'], day: slot.date, areaLabel: o.area.label, past: past, photo: held,
           keptText: 'Photo kept on this device: it is sent with the reading once that is in the records.',
           send: { fileAdd: function (f) { return PO.add({ fromTable: 'area_reading', rids: how.rids, awaits: how.awaits, date: slot.date, file: f,

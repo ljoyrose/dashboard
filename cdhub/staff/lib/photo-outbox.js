@@ -58,7 +58,7 @@
     function add(a) {
       var j = { id: a.id || newId(), at: new Date().toISOString(), fromTable: a.fromTable || 'check_log', ids: (a.ids || []).filter(Boolean), rids: (a.rids || []).filter(Boolean),
         awaits: (a.awaits || []).filter(function (w) { return w && w.id; }), date: a.date || '', file: a.file, fileId: '', linked: [], err: '', checkedAt: 0,
-        key: a.key || '', hold: !!a.hold, thumb: a.thumb || '', label: a.label || '' };
+        key: a.key || '', hold: !!a.hold, thumb: a.thumb || '' };
       jobs.push(j); changed();
       return put(j).then(function () { return run(); }).then(function () { return j; });
     }
@@ -66,10 +66,6 @@
       jobs.forEach(function (j) { if (j.hold && j.key === key) { j.hold = false; ['ids', 'rids', 'awaits'].forEach(function (f) { j[f] = (a[f] || []).filter(Boolean); }); put(j); } });
       return run();
     }
-    /* Remove / Undo (M16, 17 Dec 2026): set aside on this phone, never dropped or sent; Undo (last 8 days) sends on */
-    function aside(id) { jobs.forEach(function (j) { if (j.id === id) { j.aside = new Date().toISOString(); put(j); } }); changed(); }
-    function asideList() { var now = Date.now(); return jobs.filter(function (j) { return j.aside && now - Date.parse(j.aside) < 8 * 864e5; }); }
-    function undoAside() { asideList().forEach(function (j) { delete j.aside; put(j); }); changed(); return run(); }
     function drop(id) { for (var i = jobs.length - 1; i >= 0; i--) if (jobs[i].id === id) jobs.splice(i, 1); changed(); return del(id); }
     function ridSaved(rid, ids) {
       if (!rid) return;
@@ -81,7 +77,7 @@
     function ok(r) { return !!(r && (r.ok || r.code === 'DUPLICATE')); }
     function why(r) { return r && !r.kept && r.code !== 'NETWORK' && r.code !== 'NO_CODE' ? String(r.message || '') : ''; }
     async function one(j) {
-      if (j.hold || j.aside) return false;   // picked before Done: waits for release(); removed: kept aside
+      if (j.hold) return false;   // picked before Done: waits for release()
       if (j.rids.length) {
         var m = ridMap(), left = [];
         j.rids.forEach(function (r) { var s = m[r]; if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); }); else if (!o.inBox || o.inBox(r)) left.push(r); });
@@ -102,10 +98,8 @@
         if (!(f && f.ok && f.id)) { j.err = why(f); changed(); return false; }
         j.fileId = f.id; j.err = ''; await put(j);
       }
-      if (j.aside) return false;   // removed while sending: no link, kept aside
       for (var k = 0; k < j.ids.length; k++) {
         if (j.linked.indexOf(j.ids[k]) >= 0) continue;
-        if (j.aside) return false;
         var l = await o.send.linkAdd({ from_table: j.fromTable, from_id: j.ids[k], role: 'evidence', to_table: 'files', to_id: j.fileId, from_date: j.date }, j.id + '-l' + (k || ''));
         if (!ok(l)) { j.err = why(l); changed(); return false; }
         j.linked.push(j.ids[k]); await put(j);
@@ -122,7 +116,7 @@
         }
       })().catch(function () {}).then(function () {
         busy = null;
-        if (jobs.some(function (j) { return !j.hold && !j.aside; }) && !timer && typeof setTimeout === 'function') { timer = setTimeout(function () { timer = 0; run(); }, 60000); if (timer && timer.unref) timer.unref(); }
+        if (jobs.some(function (j) { return !j.hold; }) && !timer && typeof setTimeout === 'function') { timer = setTimeout(function () { timer = 0; run(); }, 60000); if (timer && timer.unref) timer.unref(); }
       });
       return busy;
     }
@@ -134,31 +128,7 @@
     }
     /** photos kept for saves still waiting for the owner's approval (a rejected save's photos stay counted here) */
     function awaiting() { return jobs.filter(function (j) { return (j.awaits || []).length; }).length; }
-    return { add: add, release: release, drop: drop, ridSaved: ridSaved, run: run, load: load, awaiting: awaiting, aside: aside, asideList: asideList, undoAside: undoAside,
-      count: function () { return jobs.length; }, jobs: function () { return jobs.slice(); } };
+    return { add: add, release: release, drop: drop, ridSaved: ridSaved, run: run, load: load, awaiting: awaiting, count: function () { return jobs.length; }, jobs: function () { return jobs.slice(); } };
   }
-  /* One box per page (M16): Jobs, Temps and the outbox line share it, so a photo is never sent by two. listen(fn) redraws */
-  var one1 = null;
-  function shared(save) {
-    if (one1 || !save || !save.outbox) return one1;
-    var fns = [];
-    one1 = create({ db: 'staff-photo-outbox',
-      send: { fileAdd: function (f, rid) { return save.act('file_add', f, rid); }, linkAdd: function (f, rid) { return save.linkAdd(f, rid); } },
-      inBox: function (rid) { return save.outbox.has ? save.outbox.has(rid) : true; },
-      onChange: function (n) { fns.forEach(function (fn) { try { fn(n); } catch (e) { /* a screen's redraw never stops sending */ } }); },
-      // a save waiting for approval: is its row in the records yet?
-      rowThere: function (table, id, day) {
-        return save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) { return r && r.ok ? (r.rows || []).some(function (x) { return x.id === id; }) : null; }, function () { return null; });
-      } });
-    one1.listen = function (fn) { fns.push(fn); };
-    if (save.outbox.onDelivered) save.outbox.onDelivered(function (item, j) {
-      if (!item || !item.body) return;
-      var waited = one1.jobs().some(function (x) { return (x.rids || []).indexOf(item.id) >= 0; });
-      if (item.body.table !== 'check_log' && !waited) return;
-      var r = (j && j.result) || {}; one1.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
-    });
-    one1.ready = one1.load();
-    return one1;
-  }
-  return { create: create, shared: shared };
+  return { create: create };
 }));
