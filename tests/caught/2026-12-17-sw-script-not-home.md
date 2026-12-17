@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Offline, a script not kept yet came back as the home page (status 200), so its loader took it as loaded and the view stayed broken | "offline, a script not kept yet fails instead of coming back as the home page" (tests/mocked/pwa-and-keys.spec.js) |

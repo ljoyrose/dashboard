@@ -8,21 +8,23 @@ var SHELL = [
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',
   'money/', 'money/index.html', 'money/core.js', 'cdhub/', 'cdhub/index.html', 'cdhub/hub-nav.js', 'cdhub/sop-index.json', 'cdhub/asset-types.json', 'cdhub/asset-type-icons.svg', 'studio/', 'studio/index.html',
   'factory/', 'factory/index.html', 'food/', 'food/index.html', 'marketplace/', 'marketplace/index.html',
-  // CD Hub files that save or queue, loaded at start or on first use: kept at install so a save works offline (17 Dec 2026)
-  'breed-better/hub-view.js', 'cdhub/admin.js', 'cdhub/bb-host.js', 'cdhub/collected.js', 'cdhub/diet-card.js',
-  'cdhub/enquiries-view.js', 'cdhub/health-check-ui.js', 'cdhub/import-ui.js', 'cdhub/items-view.js',
-  'cdhub/meds-import-ui.js', 'cdhub/outbox-again.js', 'cdhub/photo-review.js', 'cdhub/staff/lib/evidence-photo.js',
-  'cdhub/staff/lib/photos.js', 'cdhub/staff/modules/temperature/evidence.js', 'cdhub/temp-amend.js',
-  'cdhub/work-actions.js'
+  // CD Hub files that save or queue, and what they load, kept at install so a save works offline (17 Dec 2026)
+  'breed-better/hub-view.js', 'cdhub/admin-future.json', 'cdhub/admin.js', 'cdhub/bb-host.js', 'cdhub/collected.js',
+  'cdhub/diet-card.js', 'cdhub/enquiries-view.js', 'cdhub/health-check-ui.js', 'cdhub/health-check.js',
+  'cdhub/import-specs.json', 'cdhub/import-ui.js', 'cdhub/items-view.js', 'cdhub/med-course-form.js',
+  'cdhub/meds-import-ui.js', 'cdhub/meds-import.js', 'cdhub/meds-pdf.js', 'cdhub/outbox-again.js',
+  'cdhub/photo-review.js', 'cdhub/staff/lib/evidence-photo.js', 'cdhub/staff/lib/photos.js', 'cdhub/staff/lib/qr.js',
+  'cdhub/staff/modules/temperature/evidence.js', 'cdhub/temp-amend.js', 'cdhub/visits.js', 'cdhub/work-actions.js'
 ];
 // CD Hub files that only read or draw: kept the first time the page uses them, never fetched at install (17 Dec 2026;
 // tests/mocked/pwa-and-keys.spec.js checks both lists cover every script cdhub/index.html loads)
 var LATER = [
   'section-menu.js',   // the shared read-only section menu (several hubs)
   'breed-better/add-dog.js', 'breed-better/dna-panel.js', 'breed-better/score.js', 'cdhub/check-rules.js',
-  'cdhub/docs-view.js', 'cdhub/dog-jobs.js', 'cdhub/gaps-import.js', 'cdhub/import-engine.js', 'cdhub/job-calendar.js',
-  'cdhub/jobs-view.js', 'cdhub/med-course-form.js', 'cdhub/med-course.js', 'cdhub/meds-export-ui.js',
-  'cdhub/meds-rows.js', 'cdhub/sop-records.js', 'cdhub/staff/lib/area-link.js', 'cdhub/staff/lib/area-temp-line.js',
+  'cdhub/checks-register.js', 'cdhub/docs-view.js', 'cdhub/dog-jobs.js', 'cdhub/gaps-import.js',
+  'cdhub/import-engine.js', 'cdhub/job-calendar.js', 'cdhub/jobs-view.js', 'cdhub/med-course.js',
+  'cdhub/meds-export-ui.js', 'cdhub/meds-export.js', 'cdhub/meds-register.js', 'cdhub/meds-rows.js',
+  'cdhub/sop-records.js', 'cdhub/staff/lib/area-link.js', 'cdhub/staff/lib/area-temp-line.js',
   'cdhub/staff/lib/capacity.js', 'cdhub/staff/lib/date-words.js', 'cdhub/staff/lib/detail-head.js',
   'cdhub/staff/lib/diet.js', 'cdhub/staff/lib/display.js', 'cdhub/staff/lib/due.js', 'cdhub/staff/lib/file-name.js',
   'cdhub/staff/lib/gallery.js', 'cdhub/staff/lib/kept-check.js', 'cdhub/staff/lib/lazy.js', 'cdhub/staff/lib/links.js',
@@ -30,8 +32,8 @@ var LATER = [
   'cdhub/staff/lib/photo-load.js', 'cdhub/staff/lib/plain.js', 'cdhub/staff/lib/show-note.js',
   'cdhub/staff/lib/tables.js', 'cdhub/staff/lib/temp-judge.js', 'cdhub/staff/lib/temp-pair.js',
   'cdhub/staff/lib/thermometer.js', 'cdhub/staff/lib/viewer-levels.js', 'cdhub/staff/modules/temperature/reader.js',
-  'cdhub/staff/modules/temperature/readings-import.js', 'cdhub/staff/print/due-list.js', 'enquiries/core.js',
-  'enquiries/examples.js', 'enquiries/reader.js', 'enquiries/requests.js'
+  'cdhub/staff/modules/temperature/readings-import.js', 'cdhub/staff/print/due-list.js', 'cdhub/yearly-print.js',
+  'enquiries/core.js', 'enquiries/examples.js', 'enquiries/reader.js', 'enquiries/requests.js'
 ];
 var BASE = self.registration ? new URL(self.registration.scope) : new URL('./', self.location);
 var ALLOWED = SHELL.concat(LATER).map(function (p) { return new URL(p, BASE).pathname; });
@@ -66,6 +68,7 @@ self.addEventListener('fetch', function (e) {
     if (res.ok && res.type === 'basic') { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(url.pathname, copy); }); }
     return res;
   }, function () {
-    return caches.match(url.pathname).then(function (hit) { return hit || caches.match(new URL('index.html', BASE).pathname); });
+    /* only a page falls back to the home page: a script or data file not kept yet fails, so its loader can say so and try again */
+    return caches.match(url.pathname).then(function (hit) { return hit || (req.mode === 'navigate' ? caches.match(new URL('index.html', BASE).pathname) : Response.error()); });
   }));
 });

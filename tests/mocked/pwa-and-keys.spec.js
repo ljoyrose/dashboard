@@ -112,27 +112,58 @@ test('@regression every published hub page is on the service worker list', () =>
 });
 
 // 17 Dec 2026 @regression: offline, the CD Hub page loaded but its scripts (and the ones it loads on first use, which save
-// and queue) were not in the kept copy, so it stopped at "Could not load". The rule: every script cdhub/index.html loads that
-// saves or queues is kept at install (SHELL); every other one is kept on first use (LATER); every listed file exists (one
-// missing file fails the whole install).
+// and queue) were not in the kept copy, so it stopped at "Could not load". The rule: every file the page reaches (its own
+// script tags and every quoted .js / .json name, followed through the files they name in turn) is kept; a file that saves or
+// queues, and every file it reaches, at install (SHELL); the rest on first use (LATER); every listed file exists (one missing
+// file fails the whole install). Bugbot on #1467: a file loaded by a lazy file (health-check.js, meds-import.js, visits.js,
+// import-specs.json ...) was missed when only the page itself was read.
 const swList = (sw, name) => { const a = sw.indexOf('var ' + name + ' = ['), b = sw.indexOf('];', a); return a < 0 ? [] : (sw.slice(a, b).match(/'[^']+'/g) || []).map((x) => x.slice(1, -1)); };
-test('@regression every script the CD Hub page loads is kept: saving ones at install, the rest on first use; every listed file exists', () => {
+function cdhubReach() {
+  const named = (p) => { if (/^(https?:|\/)/.test(p)) return null; const r = path.posix.normalize(path.posix.join('cdhub', p));
+    return r.startsWith('..') || r.startsWith('cdhub-write/') || r === 'sw.js' || !fs.existsSync(path.join(ROOT, r)) || !fs.statSync(path.join(ROOT, r)).isFile() ? null : r; };
+  const refs = {}, todo = ['cdhub/index.html'];
+  while (todo.length) {
+    const f = todo.pop(); if (refs[f]) continue; refs[f] = new Set();
+    for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(require\(\s*)?['"]([A-Za-z0-9_./-]+\.(?:js|json))['"]/g)) {
+      const r = !m[1] && named(m[2]); if (!r) continue; refs[f].add(r); if (r.endsWith('.js') && !refs[r]) todo.push(r);
+    }
+  }
+  return refs;
+}
+test('@regression every file the CD Hub page reaches is kept: saving ones and what they load at install, the rest on first use; every listed file exists', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), shell = swList(sw, 'SHELL'), later = swList(sw, 'LATER');
-  const ix = fs.readFileSync(path.join(ROOT, 'cdhub/index.html'), 'utf8'), want = new Set();
-  const add = (p) => { if (!/^https?:/.test(p)) want.add(path.posix.normalize(path.posix.join('cdhub', p))); };
-  for (const m of ix.matchAll(/<script src="([^"]+)"/g)) add(m[1]);
-  for (const m of ix.matchAll(/BLDLazy\.load\(\[([^\]]*)\]/g)) for (const q of m[1].matchAll(/'([^']+)'/g)) add(q[1]);
-  for (const m of ix.matchAll(/src:\[('[^\]]*)\]/g)) for (const q of m[1].matchAll(/'([^']+)'/g)) add(q[1]);
-  for (const m of ix.matchAll(/gapsLoad\('([^']+)'/g)) add(m[1]);
-  expect(want.size).toBeGreaterThan(40);
-  const saves = (p) => /sinkSend|sinkAct|sinkPost|pqAdd|hubKeep|\.send\(|saveCheck|link_add|file_add|link_end/.test(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-  expect([...want].filter((p) => !shell.includes(p) && !later.includes(p)), 'loaded by the page but not kept').toEqual([]);
-  expect([...want].filter((p) => saves(p) && !shell.includes(p)), 'saves or queues but not kept at install').toEqual([]);
+  const refs = cdhubReach(), want = new Set([].concat(...Object.values(refs).map((x) => [...x])));
+  expect(want.size).toBeGreaterThan(60);
+  const saves = (p) => p.endsWith('.js') && /sinkSend|sinkAct|sinkPost|pqAdd|hubKeep|\.send\(|saveCheck|link_add|file_add|link_end|medSend/.test(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+  const atInstall = new Set([...want].filter(saves)), stack = [...atInstall];
+  while (stack.length) for (const r of refs[stack.pop()] || []) if (!atInstall.has(r)) { atInstall.add(r); stack.push(r); }
+  expect([...want].filter((p) => !shell.includes(p) && !later.includes(p)), 'reached by the page but not kept').toEqual([]);
+  expect([...atInstall].filter((p) => !shell.includes(p)), 'saves or queues (or is loaded by one that does) but not kept at install').toEqual([]);
   // LATER is never fetched at install, so a file still on its way in another pull request may be listed early: name it here
   const coming = ['section-menu.js'];   // the shared section menu, in its own pull request; drop it here once it is on main
   expect(shell.filter((p) => !p.endsWith('/') && !fs.existsSync(path.join(ROOT, p))), 'kept at install but not in the repository').toEqual([]);
   expect(later.filter((p) => !fs.existsSync(path.join(ROOT, p)) && !coming.includes(p)), 'listed but not in the repository').toEqual([]);
   expect(later).toContain('section-menu.js');
+});
+
+// Bugbot on #1467 @regression: offline, a script not kept yet was answered with the home page (status 200), so its loader
+// took it as loaded and the view stayed broken. Only a page falls back to the home page; a script or data file fails.
+test('@regression offline, a script not kept yet fails instead of coming back as the home page', async () => {
+  const vm = require('vm');
+  const src = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  let onFetch = null;
+  const home = { home: true };
+  const box = {
+    self: { location: new URL('https://example.test/dashboard/sw.js'), addEventListener: (k, f) => { if (k === 'fetch') onFetch = f; } },
+    URL, Promise,
+    Response: { error: () => ({ error: true }) },
+    caches: { match: async (p) => (String(p).endsWith('/dashboard/index.html') ? home : undefined), open: async () => ({ put: async () => {} }) },
+    fetch: async () => { throw new TypeError('offline'); }
+  };
+  vm.createContext(box); vm.runInContext(src, box);
+  const ask = async (p, mode) => { let out; onFetch({ request: { method: 'GET', url: 'https://example.test/dashboard/' + p, mode, headers: { get: () => null } }, respondWith: (pr) => { out = pr; } }); return out; };
+  expect(await ask('cdhub/meds-export.js', 'no-cors')).toEqual({ error: true });
+  expect(await ask('cdhub/', 'navigate')).toBe(home);
 });
 
 // 17 Dec 2026 @regression: a new kept-copy version fetched every file again. A file the old copy already holds is asked for

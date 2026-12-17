@@ -376,8 +376,8 @@
 
   // ---- Phone install (service worker keeps page files only, never Drive data or the token), once idle ----
   if (root.navigator && 'serviceWorker' in root.navigator && root.isSecureContext) {
-    var go = function () { root.navigator.serviceWorker.register(SITE + 'sw.js').catch(function () { /* install is optional */ }); };
-    root.addEventListener('load', function () { if (root.requestIdleCallback) root.requestIdleCallback(go, { timeout: 15000 }); else root.setTimeout(go, 3000); });
+    var swGo = function () { root.navigator.serviceWorker.register(SITE + 'sw.js').catch(function () { /* install is optional */ }); };
+    root.addEventListener('load', function () { if (root.requestIdleCallback) root.requestIdleCallback(swGo, { timeout: 15000 }); else root.setTimeout(swGo, 3000); });
   }
 
   // ---- "Dashboard" button (top right of every page that is not the home page) ----
