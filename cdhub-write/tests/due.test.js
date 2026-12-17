@@ -688,3 +688,26 @@ test('@regression a not needed full groom covers the full groom only, never the 
   assert.equal(one(D.forTarget(types, site, { area_id: 'r1' }, '2026-03-02'), 'daily_clean').status, 'never');
   assert.equal(one(D.forTarget(types, site, {}, '2026-03-02'), 'site_clean').status, 'ok');
 });
+
+// Bugbot on #1470: a whole-site dog job (health) is usually saved as one session row (blank subject_id, dogs in covered_ids).
+test('@regression a Not needed session row covers the dogs it lists, and never hides a real session saved that day', () => {
+  const types = [T('health', 'none', '1', { site_scope: 'per_dog' })];
+  const dogs = [{ id: 'd1', area_id: 'r1' }, { id: 'd2', area_id: 'r1' }];
+  const S = (id, outcome, cov, at) => ({ id, check_type_id: 'cty-health-1', subject_id: '', covered_ids: cov, outcome, how_recorded: 'site_tap', taken_at: at, happened_at: at });
+  const one = (target, logs) => D.forTarget(types, logs, target, '2026-03-02')[0];
+  const nn = S('s-nn', 'not_needed', 'd1|d2', '2026-03-02T09:00:00Z');
+  assert.equal(one({ dogs }, [nn]).status, 'ok');
+  assert.equal(one({ subject_id: 'd1', dogs: [dogs[0]] }, [nn]).status, 'ok');
+  const real = S('s-ok', 'ok', 'd1', '2026-03-02T08:00:00Z'), later = S('s-nn2', 'not_needed', 'd2', '2026-03-02T10:00:00Z');
+  assert.equal(one({ dogs }, [real, later]).status, 'ok');   // d1 by the real session, d2 by the later Not needed
+});
+
+test('@regression a room job saved per dog: a dog marked Not needed counts for the room as a done does', () => {
+  const types = [T('run', 'area', '1', { site_scope: 'per_dog' })];
+  const R = (k, v) => ({ rule_key: k, value: v, effective_from: '2026-01-01', to_date: '', source: 'test' });
+  const L2 = (dog, outcome, at) => ({ id: 'r' + (++n), check_type_id: 'cty-run-1', area_id: 'r1', subject_id: dog, outcome, taken_at: at, happened_at: at });
+  const logs = [L2('d1', 'ok', '2026-03-02T08:00:00Z'), L2('d1', 'ok', '2026-03-02T15:00:00Z'), L2('d2', 'not_needed', '2026-03-02T08:00:00Z')];
+  const r = D.forTarget(types, logs, { area_id: 'r1', roomDogIds: ['d1', 'd2'] }, '2026-03-02', null, { rules: [R('job.times_per_day.run', '2')] })[0];
+  assert.equal(r.done_today, 1);
+  assert.equal(r.status, 'ok');
+});
