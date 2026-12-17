@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Gallery Remove selected said "✓ Removed N" without reading the answers, so refused removals were hidden by the page's own copy | "Remove selected: only confirmed removals are counted; a refused photo comes back, named, after a redraw" (tests/mocked/owner-gallery-remove-confirm.spec.js) |

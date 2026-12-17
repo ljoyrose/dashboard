@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The photo editor's Remove said "Photo removed" whether or not the save script took it, and cleared the card photo on a refused removal | "photo editor Remove: a refused removal never says Photo removed, and the photo stays" (tests/mocked/owner-gallery-remove-confirm.spec.js) |
