@@ -7,7 +7,7 @@ const { test, expect } = require('../support/test');
 
 const HUB = fs.readFileSync(path.resolve(__dirname, '..', '..', 'cdhub', 'index.html'), 'utf8');
 const TEXTS = [
-  'No checks recorded this month. Checks are done in the staff app, or with Done today on the calendars at the top of this page.',
+  'No checks recorded this month. Checks are done in the staff app, or with Done today on the calendars under Needs you.',
   'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.',
   'Select a status to filter, All to clear. Collected and deceased are hidden until you select them.',
 ];
