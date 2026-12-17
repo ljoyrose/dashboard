@@ -457,7 +457,7 @@ function sinkSubjectLink_(req) {
       else if (opposite && r.kind === opposite) conflict = conflict || r;
     });
     if (clash) throw err_('DUPLICATE', 'These two dogs already have that link.', { duplicate_of: clash.id });
-    if (conflict) throw err_('LINK_CONFLICT', 'These two dogs are already linked the opposite way. End that link first.', { conflicts_with: conflict.id, kind: opposite });
+    if (conflict) throw err_('LINK_CONFLICT', 'These two are already linked the opposite way. End that link first.', { conflicts_with: conflict.id, kind: opposite });
     var id = dogcardAppend_(spec, { subject_id: a, other_subject_id: b, kind: kind, from_date: from, to_date: '',
       source: source || ('App, ' + who.who + ', ' + today), note: note,
       set_at: Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"), set_by: who.who }, read);   // 1.5.90: the read above, not a second one
