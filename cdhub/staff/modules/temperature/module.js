@@ -456,7 +456,7 @@
         if (!E || !PO || !E.on(o.rules, slot.date)) return;
         stopEv = E.offer(evBox, { save: o.save, fromIds: ['waiting'], day: slot.date, areaLabel: o.area.label, past: past, photo: held,
           keptText: 'Photo waiting to send (kept on this device)',
-          send: { fileAdd: function (f) { return PO.add({ fromTable: 'area_reading', rids: how.rids, awaits: how.awaits, date: slot.date, file: f,
+          send: { fileAdd: function (f) { return PO.add({ fromTable: 'area_reading', rids: how.rids, awaits: how.awaits, match: how.match, date: slot.date, file: f,
             label: o.area.label + ' \u00b7 ' + slot.label }).then(function (j) { return { ok: true, id: j.fileId || 'waiting' }; }); },
             linkAdd: function () { return Promise.resolve({ ok: true }); } } });
         held = '';
@@ -467,37 +467,51 @@
        tap. The line says what is true: saving, waiting to send, or saved only once its link_add answered saved. The reading's
        own "Saved" never covers the photo. Remove sets it aside on this device (never deleted); Undo sends it on. */
     function autoKeep(how) {
-      var pic = held, j = null, PO = null; held = '';
+      var pic = held, PO = null, jid = 'po' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), retry = false, first = true; held = '';
       var line = say('Photo saving\u2026'), rm = h('button', { class: 'btn quiet', type: 'button', text: 'Remove' });
       line.setAttribute('data-photo-status', '');
       host.appendChild(h('div', { class: 'tg-evidence' }, [line, rm]));
+      function job() { return PO ? PO.jobs().filter(function (x) { return x.id === jid; })[0] : null; }
+      var last = null;
       function show() {
+        var j = job() || last;
         if (!j) return;
+        last = j;
         if (j.aside) { setMsg(line, 'Photo removed. It stays on this device for 8 days.'); rm.textContent = 'Undo'; return; }
         rm.textContent = 'Remove';
-        if (PO.jobs().indexOf(j) >= 0) { setMsg(line, 'Photo waiting to send (kept on this device)', 'warn'); return; }
+        if (job()) { if (first) setMsg(line, 'Photo saving\u2026'); else setMsg(line, 'Photo waiting to send (kept on this device)', 'warn'); return; }
         rm.hidden = true;
         setMsg(line, j.linked.length ? '\u2713 Photo saved' : 'Photo not saved: the reading was not saved.', j.linked.length ? 'good' : 'bad');
       }
       rm.addEventListener('click', function () {
+        if (retry) { start(); return; }
+        var j = job();   // set aside at once, even while its first send is under way (Bugbot, PR 1499)
         if (!j) return;
-        if (j.aside) PO.undoAside(j.id).then(show); else PO.aside(j.id);
+        if (j.aside) PO.undoAside(jid).then(show); else PO.aside(jid);
         show();
       });
-      BLDStaffPhotoBox().then(function (box) {
-        PO = box;
-        if (!PO) { setMsg(line, 'Photo not saved: this device cannot keep it.', 'bad'); rm.hidden = true; return; }
-        PO.listen(show);
-        return PO.add({ fromTable: 'area_reading', ids: how.ids, rids: how.rids, awaits: how.awaits, date: slot.date, label: o.area.label + ' \u00b7 ' + slot.label,
-          file: { kind: 'photo', mime: 'image/jpeg', data_base64: pic, name: 'thermometer.jpg', taken_on: slot.date, source: 'Temperature reading, ' + o.area.label } })
-          .then(function (x) { j = x; show(); });
-      });
+      /* the picture stays in this screen until the outbox holds it: if its code cannot load, Try again (Bugbot, PR 1499) */
+      function start() {
+        retry = false; rm.textContent = 'Remove'; setMsg(line, 'Photo saving\u2026');
+        BLDStaffPhotoBox().then(function (box) {
+          PO = box;
+          if (!PO) { retry = true; setMsg(line, 'Photo not sent yet: it is still on this screen. Select Try again.', 'bad'); rm.textContent = 'Try again'; return; }
+          PO.listen(show);
+          var p = PO.add({ id: jid, fromTable: 'area_reading', ids: how.ids, rids: how.rids, awaits: how.awaits, match: how.match, date: slot.date, label: o.area.label + ' \u00b7 ' + slot.label,
+            file: { kind: 'photo', mime: 'image/jpeg', data_base64: pic, name: 'thermometer.jpg', taken_on: slot.date, source: 'Temperature reading, ' + o.area.label } });
+          show();
+          return p.then(function () { first = false; show(); });
+        });
+      }
+      start();
     }
     function keepOrOffer(how) { if (held && table === 'area_reading' && !none && window.BLDStaffPhotoBox) autoKeep(how); else keepLater(how); }
     // One save. The script may answer an unusual value (a temperature outside its range, a day long ago) with
     // fields.confirm_unusual = 'Save anyway?' and the reason in another field: show both and a "Save anyway" button,
     // which sends the same entry again with confirm_unusual: 'yes' (never stored; STAFF PR 458, 12 Nov 2026).
     function go(f) {
+      var mt = { area_id: f.area_id, period_start: f.period_start };   // the row's fields, for a photo whose save leaves with no row id
+      if (f.thermometer_id) mt.thermometer_id = f.thermometer_id;
       if (anyway) { anyway.remove(); anyway = null; }
       saveBtn.disabled = true; setMsg(msg, 'Saving...');
       // (OV12, STAFF PR 731): while saves queue on this device the line says "Waiting, 2 ahead", then "Saving...".
@@ -518,7 +532,7 @@
         if (!r.ok) {
           var extra = r.fields ? ' ' + Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
           setMsg(msg, r.message + extra, r.kept ? 'warn' : 'bad');
-          if (r.kept && r.requestId) keepOrOffer({ rids: [r.requestId] });   // kept on this phone: the photo waits with it
+          if (r.kept && r.requestId) keepOrOffer({ rids: [r.requestId], match: mt });   // kept on this phone: the photo waits with it
           return;
         }
         form.hidden = true; camBox.textContent = ''; camMsg.textContent = '';
@@ -530,9 +544,9 @@
         ]));
         // Keep a photo with the reading only while the owner's dated setting is on (evidence.js). A reading waiting for
         // the owner's approval: its photo waits on this phone for that row (17 Dec 2026, M16; it was dropped before).
-        if (r.status === 'queued' && r.id) { keepOrOffer({ awaits: [{ table: 'area_reading', id: r.id, day: slot.date }] }); }
+        if (r.status === 'queued' && r.id) { keepOrOffer({ awaits: [{ table: 'area_reading', id: r.id, day: slot.date }], match: mt }); }
         var auto = !!held && table === 'area_reading' && !none && r.id && r.status !== 'queued' && !!window.BLDStaffPhotoBox;
-        if (auto) autoKeep({ ids: [r.id] });
+        if (auto) autoKeep({ ids: [r.id], match: mt });
         var evBox = h('div'); host.appendChild(evBox);
         if (!auto && table === 'area_reading' && !none && r.id && r.status !== 'queued' && keepRule(o.rules)) {
           loadEvidence().then(function (E) {

@@ -2,7 +2,7 @@
 // row job.temps_keep_photo = yes is in force. Off by default. Pretend room; fake code, fake save address, fake picture.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // one pattern: a second array item would be read as fixture options
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED|ERR_FAILED/] });   // one pattern: a second array item would be read as fixture options
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -335,4 +335,22 @@ test('no signal: the photo the reading came from is never shown saved until it i
   await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['add', 'file_add', 'link_add']);
   expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-k', role: 'evidence', to_id: 'fil-1' });
   await expect(line).toHaveText('✓ Photo saved');
+});
+
+// Bugbot on PR 1499: the picture was cleared before the photo outbox code had loaded; if that load failed it was lost.
+test('the photo outbox code cannot load: the picture stays on the screen with Try again, and is kept once it loads @regression', async ({ page }) => {
+  const sent = await setup(page, ON);
+  let block = true;
+  await page.route(/staff\/lib\/photo-outbox\.js/, (route) => (block ? route.abort('failed') : route.fallback()));
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(page.getByLabel('MAX')).toHaveValue('18.9');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const line = page.locator('[data-photo-status]');
+  await expect(line).toHaveText('Photo not sent yet: it is still on this screen. Select Try again.');
+  block = false;
+  await line.locator('xpath=..').getByRole('button', { name: 'Try again' }).click();
+  await expect(line).toHaveText('✓ Photo saved');
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
 });

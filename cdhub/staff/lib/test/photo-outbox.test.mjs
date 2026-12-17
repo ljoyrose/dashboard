@@ -127,3 +127,29 @@ test('one shared box per page: Jobs, Temps and the outbox line get the same box,
   assert.equal(a, b);                          // the same box for Jobs, Temps and the outbox line
   assert.equal(delivered.length, 1);
 });
+
+// Bugbot on PR 1499: a reading's save can leave the box with no row id known to the photo (delivered before the photo was
+// added, found in the records, a duplicate, or an answer with no id). A photo that knows its row's fields finds the row.
+test('a reading photo whose save left the box with no row id finds its row by the fields and is joined, not let go @regression', async () => {
+  const s = sender({}), asked = [];
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: () => false,
+    findRow: async (t, m, d) => { asked.push([t, m.area_id, d]); return 'rdg-9'; } });
+  await box.add({ fromTable: 'area_reading', rids: ['rid-1'], match: { area_id: 'area-1', period_start: '2026-12-17T00:00:00Z' }, date: '2026-12-17', file: {} });
+  assert.deepEqual(asked, [['area_reading', 'area-1', '2026-12-17']]);
+  assert.deepEqual(s.calls.map((c) => c.slice(0, 2)), [['file', s.calls[0][1]], ['link', 'rdg-9']]);
+  assert.equal(box.count(), 0);
+});
+
+test('a delivered reading answer with no row id never lets its waiting photo go; it stays until its row is found @regression', async () => {
+  const s = sender({}), kept = new Set(['rid-1']);
+  let row = null;
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: (r) => kept.has(r), awaitMs: 0, findRow: async () => row });
+  await box.add({ fromTable: 'area_reading', rids: ['rid-1'], match: { area_id: 'area-1' }, date: '2026-12-17', file: {} });
+  kept.delete('rid-1'); box.ridSaved('rid-1', []);
+  await box.run();
+  assert.equal(s.calls.length, 0);
+  assert.equal(box.count(), 1);              // not found yet: kept, never let go
+  row = 'rdg-3'; await box.run();
+  assert.deepEqual(s.calls.map((c) => c.slice(0, 2)), [['file', s.calls[0][1]], ['link', 'rdg-3']]);
+  assert.equal(box.count(), 0);
+});

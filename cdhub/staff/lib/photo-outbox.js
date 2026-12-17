@@ -58,7 +58,7 @@
     function add(a) {
       var j = { id: a.id || newId(), at: new Date().toISOString(), fromTable: a.fromTable || 'check_log', ids: (a.ids || []).filter(Boolean), rids: (a.rids || []).filter(Boolean),
         awaits: (a.awaits || []).filter(function (w) { return w && w.id; }), date: a.date || '', file: a.file, fileId: '', linked: [], err: '', checkedAt: 0,
-        key: a.key || '', hold: !!a.hold, thumb: a.thumb || '', label: a.label || '' };
+        key: a.key || '', hold: !!a.hold, thumb: a.thumb || '', label: a.label || '', match: a.match || null };
       jobs.push(j); changed();
       return put(j).then(function () { return run(); }).then(function () { return j; });
     }
@@ -73,7 +73,9 @@
     function drop(id) { for (var i = jobs.length - 1; i >= 0; i--) if (jobs[i].id === id) jobs.splice(i, 1); changed(); return del(id); }
     function ridSaved(rid, ids) {
       if (!rid) return;
-      var m = ridMap(), now = Date.now(); m[rid] = { ids: (ids || []).filter(Boolean), at: now };
+      var m = ridMap(), now = Date.now(); ids = (ids || []).filter(Boolean);
+      if (!ids.length) { if (jobs.some(function (j) { return j.rids.indexOf(rid) >= 0; })) run(); return; }   // no row id in the answer: a photo with a match finds its row
+      m[rid] = { ids: ids, at: now };
       Object.keys(m).forEach(function (k) { if (now - (m[k].at || 0) > 14 * 864e5) delete m[k]; });
       try { if (store) store.setItem(RID_KEY, JSON.stringify(m)); } catch (e) { /* the photo keeps waiting; the next delivery tries again */ }
       if (jobs.some(function (j) { return j.rids.indexOf(rid) >= 0; })) run();
@@ -84,15 +86,24 @@
       if (j.hold || j.aside) return false;   // picked before Done: waits for release(); removed: kept aside
       if (j.rids.length) {
         var m = ridMap(), left = [];
-        j.rids.forEach(function (r) { var s = m[r]; if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); }); else if (!o.inBox || o.inBox(r)) left.push(r); });
+        j.rids.forEach(function (r) {
+          var s = m[r];
+          if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); });
+          else if (!o.inBox || o.inBox(r)) left.push(r);
+          /* left the box with no row id known (saved before this photo was added, found in the records, a duplicate): a photo
+             that knows its row's fields (match) looks the row up instead of being let go (Bugbot, PR 1499) */
+          else if (j.match) { j.awaits = (j.awaits || []).concat([{ table: j.fromTable, match: j.match, day: j.date }]); j.checkedAt = 0; }
+        });
         if (left.length !== j.rids.length) { j.rids = left; await put(j); }
       }
       j.awaits = j.awaits || [];
-      if (j.awaits.length && o.rowThere && Date.now() - (j.checkedAt || 0) >= AWAIT_MS) {   // rows waiting for the owner's approval
+      if (j.awaits.length && (o.rowThere || o.findRow) && Date.now() - (j.checkedAt || 0) >= AWAIT_MS) {   // rows waiting for the owner's approval
         j.checkedAt = Date.now(); var still = [];
         for (var w = 0; w < j.awaits.length; w++) {
-          var there = null; try { there = await o.rowThere(j.awaits[w].table || j.fromTable, j.awaits[w].id, j.awaits[w].day || j.date); } catch (e) { there = null; }
-          if (there === true) { if (j.ids.indexOf(j.awaits[w].id) < 0) j.ids.push(j.awaits[w].id); } else still.push(j.awaits[w]);
+          var aw = j.awaits[w], there = null;
+          try { there = aw.match ? (o.findRow ? await o.findRow(aw.table || j.fromTable, aw.match, aw.day || j.date) : null) : await o.rowThere(aw.table || j.fromTable, aw.id, aw.day || j.date); } catch (e) { there = null; }
+          var rowId = aw.match ? there : (there === true ? aw.id : '');
+          if (rowId && typeof rowId === 'string') { if (j.ids.indexOf(rowId) < 0) j.ids.push(rowId); } else still.push(aw);
         }
         j.awaits = still; await put(j);
       }
@@ -149,12 +160,20 @@
       // a save waiting for approval: is its row in the records yet?
       rowThere: function (table, id, day) {
         return save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) { return r && r.ok ? (r.rows || []).some(function (x) { return x.id === id; }) : null; }, function () { return null; });
+      },
+      // a kept save that left with no row id: its row by the fields it saved (a period start compared as a time)
+      findRow: function (table, match, day) {
+        return save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) {
+          var hit = r && r.ok ? (r.rows || []).filter(function (x) { return Object.keys(match).every(function (k) {
+            return k === 'period_start' ? Date.parse(x[k]) === Date.parse(match[k]) : String(x[k] == null ? '' : x[k]) === String(match[k]); }); }).pop() : null;
+          return hit ? hit.id : null;
+        }, function () { return null; });
       } });
     one1.listen = function (fn) { fns.push(fn); };
     if (save.outbox.onDelivered) save.outbox.onDelivered(function (item, j) {
       if (!item || !item.body) return;
       var waited = one1.jobs().some(function (x) { return (x.rids || []).indexOf(item.id) >= 0; });
-      if (item.body.table !== 'check_log' && !waited) return;
+      if (item.body.table !== 'check_log' && item.body.table !== 'area_reading' && !waited) return;   // a reading's photo may be added after it is delivered
       var r = (j && j.result) || {}; one1.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
     });
     one1.ready = one1.load();
