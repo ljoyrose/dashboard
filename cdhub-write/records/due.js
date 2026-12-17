@@ -14,17 +14,21 @@
   'use strict';
 
   var DAY = 86400000;
-  var londonFmt = null, londonTz = '';
+  var londonFmt = null, londonTz = '', londonHr = {}, londonHrN = 0;
 
+  /* 17 Dec 2026 (Compliance opened slowly: this ran for every log row of every dog, room and litter, 55% of the jobs-due
+     count). Every time zone is a whole number of quarter hours from UTC, so each quarter hour's date is worked out once. */
   function londonDate(value) {
-    var d = new Date(value);
-    if (isNaN(d.getTime())) return '';
+    var d = new Date(value), t = d.getTime();
+    if (isNaN(t)) return '';
     var tz = (typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London';
     if (!londonFmt || londonTz !== tz) {
-      londonTz = tz;
+      londonTz = tz; londonHr = {}; londonHrN = 0;
       londonFmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
     }
-    return londonFmt.format(d);
+    var h = Math.floor(t / 900000), out = londonHr[h];
+    if (out === undefined) { if (++londonHrN > 40000) { londonHr = {}; londonHrN = 1; } out = londonHr[h] = londonFmt.format(d); }
+    return out;
   }
   function addDays(date, n) { return new Date(Date.parse(date + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10); }
   function daysBetween(from, to) { return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / DAY); }
@@ -627,33 +631,8 @@
     });
     return Object.keys(ages).map(Number).sort(function (x, y) { return x - y; }).map(function (x) { return addDays(born, x); });
   }
-  /* opts.rules: the owner's rule rows (optional), for times_per_day and by-age jobs. A litter target may carry born (its birth date).
-     opts.records: weight, dispense, vaccination, microchip rows, used for those jobs' last date. */
-  function forTarget(types, logs, target, today, visits, opts) {
-    var byId = {}, starts = startsOf(types), vm = visitCounts(visits), rules = (opts && opts.rules) || [], settings = (opts && opts.settings) || [], records = (opts && opts.records) || {}, todayCount = {}, dogToday = {}, iso = isoRooms(opts && opts.areas);
-    (types || []).forEach(function (r) { byId[r.id] = r; });
-    var alias = familyKeyOf(types, today);
-    function asKey(id) { return alias[id] || (byId[id] && byId[id].type_key) || ''; }
-    function aliasType(typeKey) {
-      var found = typeKey;
-      (types || []).some(function (t) { if (t.type_key === typeKey && alias[t.id]) { found = alias[t.id]; return true; } });
-      return found;
-    }
-    var done = {};              // type_key -> { date, by }
-    var dogDone = {};           // per-dog whole-site job: type_key -> { dog id -> last date }
-    function mark(key, date, by, nn) { var c = done[key] = done[key] || { date: '' }; if (!nn && !(c.real >= date)) c.real = date; if (date > c.date) c.date = date, c.by = by, c.nn = nn; else if (date === c.date) { if (!by) c.by = ''; c.nn = c.nn && nn; } }
-    function coveredOf(log) { return String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean); }
-    function exceptionIds(log) { var m = {}; String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) m[id] = 1; }); return m; }
-    var no = {}, sessionUse = {}, sessionAt = {}, away = notHereDays(standing(logs), target.subject_id), since = realDay(target.since || '');
-    standing(logs).forEach(function (log) {
-      if (log.outcome == 'needed') no[log.note_for_id] = no[log.id] = 1;
-      if (/needed$/.test(log.outcome)) return;
-      if (!String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
-      var date = londonDate(log.happened_at || log.taken_at);
-      if (!date) return;
-      var slot = log.check_type_id + '|' + date + '|' + (log.area_id || ''), at = String(log.taken_at || log.happened_at || '');
-      if (!sessionAt[slot] || at >= sessionAt[slot]) { sessionAt[slot] = at; sessionUse[slot] = log.id; }
-    });
+  /* the check_setting row in force today for a job, and the job as one tap is stored today (a blank site_scope keeps its own) */
+  function scoper(settings, today) {
     function settingNow(typeKey) {
       var best = null;
       settings.forEach(function (r) {
@@ -662,38 +641,114 @@
       });
       return best;
     }
-    /* How one tap is stored today. No setting, or a blank choice, keeps the check's own site_scope. */
     function scoped(job) {
       var s = settingNow(job.type_key), scope = s && String(s.site_scope || '').trim();
       return scope ? Object.assign({}, job, { site_scope: scope }) : job;
     }
-    standing(logs).forEach(function (log) {
+    return { settingNow: settingNow, scoped: scoped };
+  }
+  /* 17 Dec 2026 (Compliance opened slowly: forTarget read every log row again for each of about 94 dogs, rooms and litters).
+     prepare() reads the log once for one set of rows: corrections, each row's date, its job, what it includes, the session
+     row in use, the not_here days. It also files each row under what it can change: its dog, its room, its litter, the dogs
+     on a session row, whole-site rows. forTarget with opts.prep then reads only that target's rows, in log order, and judges
+     each exactly as before. A prep made from other arrays (or a log that has grown) is not used: every row is read. */
+  function prepare(types, logs, today, visits, opts) {
+    var settings = (opts && opts.settings) || [], byId = {}, vm = visitCounts(visits), alias = familyKeyOf(types, today), sc = scoper(settings, today);
+    (types || []).forEach(function (r) { byId[r.id] = r; });
+    function aliasType(typeKey) {
+      var found = typeKey;
+      (types || []).some(function (t) { if (t.type_key === typeKey && alias[t.id]) { found = alias[t.id]; return true; } });
+      return found;
+    }
+    function bucket(m, k, i) { (m[k] = m[k] || []).push(i); }
+    function map() { return Object.create(null); }
+    var st = standing(logs), sessionUse = {}, sessionAt = {}, away = map(), rows = [], incMemo = {}, no = map();
+    var ix = { dogs: [], siteRoom: [], site: [], cov: map(), pdrS: map(), pdrA: map(), lit: map(), sa: map() };
+    st.forEach(function (log) {
+      String(log.exceptions || '').split('|').forEach(function (p) {
+        var b = String(p).split(':'), id = String(b[0] || '').trim();
+        if (id && String(b[1] || '').trim() === 'not_here') { var d = londonDate(log.happened_at || log.taken_at); if (d) (away[id] = away[id] || {})[d] = 1; }
+      });
+      /* Not needed (1.5.89): Undo is a NEW row, outcome needed, whose note_for_id is the not_needed row; both stop counting */
+      if (log.outcome == 'needed') no[log.note_for_id] = no[log.id] = 1;
+      if (/needed$/.test(log.outcome)) return;
+      if (!String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
+      var date = londonDate(log.happened_at || log.taken_at);
+      if (!date) return;
+      var slot = log.check_type_id + '|' + date + '|' + (log.area_id || ''), at = String(log.taken_at || log.happened_at || '');
+      if (!sessionAt[slot] || at >= sessionAt[slot]) { sessionAt[slot] = at; sessionUse[slot] = log.id; }
+    });
+    st.forEach(function (log) {
       var version = byId[log.check_type_id];
       if (!version || log.outcome === 'not_done' || log.outcome === 'note' || log.outcome === 'part_done') return;   // a note, or part done, is never a done
       if (String(log.item || '').indexOf('[activity] ') === 0) return;   // a plan activity is extra detail; the daily or weekly tick is unchanged
-      version = scoped(version);
+      version = sc.scoped(version);
       if (!counts(log, version, vm) || no[log.id]) return;
       var date = londonDate(log.happened_at || log.taken_at);
       if (!date || date > today) return;
-      var cov = coveredOf(log), exm = exceptionIds(log), slot = log.check_type_id + '|' + date + '|' + (log.area_id || ''), key = asKey(log.check_type_id);
-      if (log.outcome == 'not_needed') return sameTarget(log, target, version) && mark(key, date, '', 1);
-      if ((cov.length || String(log.exceptions || '').trim()) && sessionUse[slot] === log.id) {
+      var cov = String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean), exm = {};
+      String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) exm[id] = 1; });
+      var sess = !!(cov.length || String(log.exceptions || '').trim()), chosen = sess && sessionUse[log.check_type_id + '|' + date + '|' + (log.area_id || '')] === log.id;
+      if (sess && !chosen && !log.subject_id) return;   // an older session row for that day
+      var ik = log.check_type_id + '|' + date, inc = incMemo[ik] || (incMemo[ik] = includesOn(types, version, date).map(aliasType));
+      var i = rows.length, e = { log: log, version: version, date: date, cov: cov, exm: exm, chosen: chosen, key: alias[log.check_type_id] || version.type_key || '', inc: inc };
+      rows.push(e);
+      if (perDogSite(version)) ix.dogs.push(i);
+      if (version.target === 'none' && includesOf(version).length) ix.siteRoom.push(i);
+      if (chosen) { cov.forEach(function (id) { bucket(ix.cov, id, i); }); return; }
+      if (version.target === 'none' && siteWide(log)) ix.site.push(i);
+      if (perDogRoom(version)) { bucket(ix.pdrS, log.subject_id, i); bucket(ix.pdrA, log.area_id || '', i); }
+      if (version.target === 'litter') bucket(ix.lit, log.litter_id || '', i);
+      bucket(ix.sa, (log.subject_id || '') + '\u0001' + (log.area_id || ''), i);
+    });
+    return { types: types, logs: logs, sig: sigOf(types, logs, visits, settings), today: today, visits: visits, settings: settings, rows: rows, ix: ix, away: away,
+      starts: startsOf(types), jobs: jobsInForce(types, today) };
+  }
+  function sameList(a, b) { return a === b || (!(a && a.length) && !(b && b.length)); }
+  function sigOf(types, logs, visits, settings) { return [types, logs, visits, settings].map(function (a) { return (a || []).length; }).join(); }
+  /* the rows that can change this target, in log order: a superset; each is still judged in full */
+  function rowsFor(P, target) {
+    var ix = P.ix, s = target.subject_id, a = target.area_id, lists = [ix.lit[target.litter_id || ''], ix.sa[(s || '') + '\u0001' + (a || '')]], seen = {}, out = [];
+    if (target.dogs) lists.push(ix.dogs);
+    if (a && !s) lists.push(ix.siteRoom);
+    if (s) lists.push(ix.cov[s], ix.site, ix.pdrS[s]);
+    else lists.push(ix.pdrA[a || '']);
+    lists.forEach(function (l) { (l || []).forEach(function (i) { if (!seen[i]) { seen[i] = 1; out.push(i); } }); });
+    return out.sort(function (x, y) { return x - y; }).map(function (i) { return P.rows[i]; });
+  }
+  /* opts.rules: the owner's rule rows (optional), for times_per_day and by-age jobs. A litter target may carry born (its birth date).
+     opts.records: weight, dispense, vaccination, microchip rows, used for those jobs' last date.
+     opts.prep: prepare() of the same types, logs, today, visits and settings, for many targets in a row. */
+  function forTarget(types, logs, target, today, visits, opts) {
+    var rules = (opts && opts.rules) || [], settings = (opts && opts.settings) || [], records = (opts && opts.records) || {}, todayCount = {}, dogToday = {}, iso = isoRooms(opts && opts.areas);
+    var P = opts && opts.prep, all = !(P && P.types === types && P.logs === logs && P.today === today && P.sig === sigOf(types, logs, visits, settings) && sameList(P.visits, visits) && sameList(P.settings, settings));
+    if (all) P = prepare(types, logs, today, visits, opts);
+    var starts = P.starts, sc = scoper(settings, today), settingNow = sc.settingNow, scoped = sc.scoped;
+    var done = {};              // type_key -> { date, by }
+    var dogDone = {};           // per-dog whole-site job: type_key -> { dog id -> last date }
+    /* nn: a not needed mark. It covers the day (never missing or late) but is never the last done: c.real keeps the last real one */
+    function mark(key, date, by, nn) { var c = done[key] = done[key] || { date: '' }; if (!nn && !(c.real >= date)) c.real = date; if (date > c.date) c.date = date, c.by = by, c.nn = nn; else if (date === c.date) { if (!by) c.by = ''; c.nn = c.nn && nn; } }
+    var away = (typeof target.subject_id === 'string' && target.subject_id && P.away[target.subject_id]) || {}, since = realDay(target.since || '');
+    (all ? P.rows : rowsFor(P, target)).forEach(function (e) {
+      var log = e.log, version = e.version, date = e.date, cov = e.cov, exm = e.exm, key = e.key;
+      if (log.outcome == 'not_needed') { if (sameTarget(log, target, version)) mark(key, date, '', 1); return; }
+      function incs() { e.inc.forEach(function (k) { mark(k, date, key); }); }
+      if (e.chosen) {
         if (perDogSite(version) && target.dogs) {
           var sm = dogDone[key] = dogDone[key] || {};
           cov.forEach(function (id) { if (!exm[id] && (!sm[id] || date > sm[id])) sm[id] = date; });
         }
         if (target.subject_id && cov.indexOf(target.subject_id) >= 0 && !exm[target.subject_id]) {
           mark(key, date, '');
-          includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });
+          incs();
         }
-        if (siteCoversRoom(version, target)) includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });
+        if (siteCoversRoom(version, target)) incs();
         return;   // the dogs are on the list; a blank subject_id is not its own done
       }
-      if ((cov.length || String(log.exceptions || '').trim()) && !log.subject_id) return;   // an older session row for that day
-      if (siteCoversRoom(version, target)) { includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); }); return; }
+      if (siteCoversRoom(version, target)) { incs(); return; }
       /* a whole-site row covers each dog's included jobs that day, unless the dog was not here or had not come yet */
       if (target.subject_id && version.target === 'none' && siteWide(log)) {
-        if (!away[date] && !(since && date < since)) includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });
+        if (!away[date] && !(since && date < since)) incs();
         if (!sameTarget(log, target, version)) return;
       }
       if (perDogSite(version) && target.dogs) {
@@ -710,7 +765,7 @@
         }
       }
       mark(key, date, '');
-      includesOn(types, version, date).forEach(function (k) { mark(aliasType(k), date, key); });   // the row in force when the job was done
+      incs();   // the row in force when the job was done
     });
     function liveDogs(j) {
       var dogs = dogsFor(j, target);
@@ -778,7 +833,7 @@
       if (best && String(best.every_days || '').trim() !== '') return everyDays(best.every_days);
       return everyDays(j.every_days);
     }
-    return jobsInForce(types, today).filter(function (j) {
+    return P.jobs.filter(function (j) {
       var s = scoped(j);
       if (!appliesTo(s, target, iso)) return false;
       if (target.area_id && ruleOn(rules, 'job.when_occupied.' + s.type_key, today) && !occupiedOnly(s) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
@@ -862,6 +917,7 @@
     opts = opts || {};
     targets = targets || {};
     var day = ymd(today), fo = { rules: opts.rules || [], settings: opts.settings || [], records: opts.records || {}, areas: opts.areas || targets.areas || null };
+    fo.prep = prepare(types, logs, day, opts.visits, fo);   // the log read once for every dog, room and litter
     var jobs = {};
     jobsInForce(types, day).forEach(function (j) {
       var s = scopeToday(j, fo.settings, day);
@@ -909,5 +965,5 @@
     });
   }
 
-  return { forTarget: forTarget, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, adultsOnly: adultsOnly, leavePupsOut: leavePupsOut, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
+  return { forTarget: forTarget, prepare: prepare, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, adultsOnly: adultsOnly, leavePupsOut: leavePupsOut, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
 }));
