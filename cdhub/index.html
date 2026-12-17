@@ -7144,7 +7144,9 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
    var rfa=hubList(HUB_REFUSED), r=BLDOutboxAgain.pick(rfa,aid), was=JSON.stringify(PQ), js=BLDOutboxAgain.photos(rfa,r,PQ), go=rfa.filter(function(x){ return r.keep.indexOf(x)<0; }).map(function(x){ return x.id; });
    return Promise.all(js.map(pqPut)).then(function(){ PQ_HOLD=0;
     if(js.some(function(j){ return j.mem; })){ PQ=JSON.parse(was); t.textContent='Photo not stored: try again'; return; }
-    r.send.forEach(hubKeep); hubPut(HUB_REFUSED,hubList(HUB_REFUSED).filter(function(x){ return go.indexOf(x.id)<0; })); hubStop=false; hubFlush(); pqRun(); }); }); },function(){ PQ_HOLD=0; t.textContent='Could not load: select again'; }); }
+    var ok=r.send.filter(hubKeep);   /* not stored on this device (full): the refusal and its photos stay as they were */
+    if(ok.length<r.send.length){ ok.forEach(function(b){ hubDrop(b.request_id); }); PQ=JSON.parse(was); t.textContent='Not stored on this device: try again'; return Promise.all(PQ.map(pqPut)); }
+    hubPut(HUB_REFUSED,hubList(HUB_REFUSED).filter(function(x){ return go.indexOf(x.id)<0; })); hubStop=false; hubFlush(); pqRun(); }); }); },function(){ PQ_HOLD=0; t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */

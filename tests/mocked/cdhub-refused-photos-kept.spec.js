@@ -107,6 +107,18 @@ test('a photo that cannot be stored on Send again leaves the refusal and the pho
   expect(await page.evaluate(() => PQ[0].refused)).toBeTruthy();
 });
 
+test('a save that cannot be stored on this device on Send again keeps its Not saved entry and its photo as they were @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await expect.poll(() => page.evaluate(() => !!PQ[0].refused)).toBe(true);
+  const before = await page.evaluate(() => JSON.stringify({ rids: PQ[0].rids, lost: PQ[0].lost, refused: PQ[0].refused }));
+  await page.evaluate(() => { window.hubKeep = () => false; });   // the device store is full
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect(page.locator('#hub-outbox [data-outbox-again]')).toHaveText('Not stored on this device: try again');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox.refused') || '[]').map((x) => x.id))).toEqual(['rid-present-past-1']);
+  expect(await page.evaluate(() => JSON.stringify({ rids: PQ[0].rids, lost: PQ[0].lost, refused: PQ[0].refused }))).toBe(before);
+  expect(sent.filter((b) => b.table === 'check_log')).toHaveLength(0);
+});
+
 test('a kept-aside photo named on the Not saved line is not named again on its own line @regression', async ({ page, guard }) => {
   await open(page, guard);
   await expect(page.locator('#hub-outbox [data-outbox-refused]')).toContainText('1 photo(s) kept aside');
