@@ -235,15 +235,20 @@ var TABLES = {
     file: 'BLD-requirement.csv',
     idPrefix: 'req',
     columns: ['id', 'tenant_id', 'need_type', 'target_table', 'target_id', 'from_date', 'to_date', 'source', 'set_by', 'set_on'],
-    proposedColumns: ['id', 'tenant_id', 'need_type', 'target_table', 'target_id', 'from_date', 'to_date', 'source', 'set_by', 'set_on'],
+    proposedColumns: ['id', 'tenant_id', 'need_type', 'target_table', 'target_id', 'from_date', 'to_date', 'source', 'set_by', 'set_on', 'note_for_id'],
+    // UNDO OF NOT NEEDED (1.5.89, overseer 17 Dec 2026; the owner: "do not archive any data unless confirmed as duplicate"):
+    // a later row <thing>.needed whose note_for_id is the <thing>.not_needed row it cancels. Nothing is archived or deleted;
+    // of a not_needed row and the needed rows naming it, the latest wins. note_for_id is an optional last column: a live
+    // header without it saves every other row as before ("Add new fields" on the owner page adds it).
+    moreColumns: ['note_for_id'],
     computedColumns: [],
-    lookups: [],
+    lookups: [{ name: 'requirement_need', file: 'BLD-requirement.csv', idCol: 'id', valCol: 'need_type', onlyIfField: 'note_for_id' }],
     perms: { add: ['OWNER'], correct: [] },
     // 1.5.89 (the owner 17 Dec 2026): anything due can be marked "not needed, so not done" by the owner AND staff. A need_type
     // ending .not_needed (work.not_needed, test.not_needed) means not needed for target_table/target_id over
     // from_date..to_date (credential.not_needed: a licence or certificate no longer needed). Staff may add only those;
     // every other need row stays owner only.
-    mayAdd: function (role, f) { return role === 'STAFF' && /^[a-z0-9_\-]{1,40}\.not_needed$/i.test(String((f && f.need_type) || '').trim()); },
+    mayAdd: function (role, f) { return role === 'STAFF' && /^[a-z0-9_\-]{1,40}\.(not_needed|needed)$/i.test(String((f && f.need_type) || '').trim()); },   // and its Undo
     // ...and may end one (record_archive; to_date the day before from_date = withdrawn, the Undo)
     notNeededRow: function (r) { return /\.not_needed$/i.test(String(r.need_type || '')); },
     mayArchiveRow: function (role) { return role === 'STAFF' ? function (r) { return /\.not_needed$/i.test(String(r.need_type || '')); } : null; },
@@ -257,15 +262,22 @@ var TABLES = {
       target_id:    { type: 'text', required: true },
       from_date:    { type: 'date', required: true },
       to_date:      { type: 'date' },                   // blank = no end
-      source:       { type: 'text' }                    // why: a licence condition, a document, the owner's decision
+      source:       { type: 'text' },                   // why: a licence condition, a document, the owner's decision
+      note_for_id:  { type: 'text' }                    // a <thing>.needed row only: the <thing>.not_needed row it cancels
     },
     dupKey: ['need_type', 'target_table', 'target_id', 'from_date'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
-    checkRow: function (row, errors) {
+    checkRow: function (row, errors, lookups) {
       ['need_type', 'target_table', 'target_id'].forEach(function (k) {
         if (!errors[k] && row[k] !== '' && !/^[a-z0-9_.\-]{1,60}$/i.test(row[k])) errors[k] = 'Letters, numbers, dots, dashes or _ only.';
       });
       if (!errors.from_date && !errors.to_date && row.from_date && row.to_date && row.to_date < row.from_date) errors.to_date = 'The end date cannot be before the start date.';
+      var undo = /^([a-z0-9_\-]{1,40})\.needed$/i.exec(String(row.need_type || ''));
+      if (undo) {
+        var was = lookups && lookups.requirement_need ? lookups.requirement_need[row.note_for_id] : undefined;
+        if (!row.note_for_id) errors.note_for_id = 'Say which "not needed" this undoes.';
+        else if (lookups && lookups.requirement_need && String(was || '').toLowerCase() !== undo[1].toLowerCase() + '.not_needed') errors.note_for_id = 'Only a "not needed" of the same kind can be undone this way.';
+      } else if (row.note_for_id && !errors.note_for_id) errors.note_for_id = 'Only an Undo (needed) row points at another row.';
     }
   },
 
