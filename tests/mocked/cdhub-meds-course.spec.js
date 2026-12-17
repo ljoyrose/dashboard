@@ -62,7 +62,7 @@ test('Due today: Given saves a dose on its slot; Not given needs a reason; progr
   const { st, meds } = await open(page, guard, RUNNING, GIVEN);
   const c = meds.locator('[data-k="med-course"]');
   await expect(c.locator('[data-k="med-progress"]')).toContainText('2 of 14 given');
-  await expect(c.locator('[data-k="med-progress"]')).toContainText('2 missed');   // not given on the 30th at 08:00, nothing recorded at 18:00
+  await expect(c.locator('[data-k="med-progress"]')).toContainText('1 missed');   // nothing recorded on the 30th at 18:00; not given at 08:00 is not missed
   await expect(c.locator('.mq-missed')).toHaveCount(1);                           // today's 08:00 is 90 minutes past: not missed yet
   await expect(c.locator('.mq-not_given')).toHaveCount(1);
   const due = meds.locator('[data-k="med-due"] .med-slot');
@@ -103,6 +103,17 @@ test('Due today: Given late asks the time it was given, then saves the dose as l
   await expect(meds.locator('[data-k="med-saved"]')).toContainText('Given late');
   await expect(meds.locator('[data-k="med-course"] [data-k="med-progress"]')).toContainText('3 of 14 given');
   await expect(meds.locator('[data-k="med-due"] .med-slot')).toHaveCount(1);   // the 08:00 dose is off Due today
+});
+
+test('Amend course with no reason typed saves, with a blank change_reason (the save script takes it from 1.5.87) @regression', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard, RUNNING, GIVEN);
+  await meds.getByRole('button', { name: 'Amend course' }).click();
+  const f = meds.locator('form.med-cform');
+  await f.locator('input[name=days]').fill('10');
+  await expect(f.locator('input[name=why]')).toHaveValue('');
+  await f.getByRole('button', { name: 'Save change' }).click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'mcr-1', change_reason: '', days: '10' });
 });
 
 test('Amend course sends a new row with corrects_id and why; Stop early sends end_reason and takes the doses off Due today @regression @live', async ({ page, guard }) => {
