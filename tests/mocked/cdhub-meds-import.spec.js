@@ -28,6 +28,14 @@ async function open(page, guard, { owner = true, queued = false, net = {} } = {}
   await page.route(SINK, async (route) => {
     if (net.down) return route.abort('internetdisconnected');   // no signal: nothing reaches the save script
     const b = JSON.parse(route.request().postData() || '{}');
+    if (net.lose && (b.items || [b]).some((x) => x.table === 'dispense')) {   // the doses save, but the answer never arrives
+      (b.items || [b]).filter((x) => x.table === 'dispense').forEach((x) => { net.saved = net.saved || []; if (!net.saved.includes(x.request_id)) net.saved.push(x.request_id); });
+      return route.abort('failed');
+    }
+    if (net.saved && (b.items || [b]).some((x) => net.saved.includes(x.request_id))) {   // the resend: already saved, no row id given
+      const dup = (x) => { sent.push(x); return { request_id: x.request_id, ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.' }; };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b.action === 'add_many' ? { ok: true, result: { items: b.items.map(dup) } } : dup(b)) });
+    }
     const one = (x) => {   // a list save (add_many, from the outbox) answers each item; each item counts as one save here
       sent.push(x);
       const id = x.action === 'file_add' ? 'fil-src' + (sent.filter((y) => y.action === 'file_add').length > 1 ? '-' + sent.length : '') : x.table === 'dispense' ? 'dsp-new-' + sent.length : 'lnk-' + sent.length;
@@ -168,5 +176,24 @@ test('with no signal, the proof file waits on this phone and joins the imported 
   await page.evaluate(() => pqRun());
   const ids = doses(sent).map((b) => 'dsp-new-' + (sent.indexOf(b) + 1));
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort()).toEqual(ids.slice().sort());
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
+});
+
+test('a dose saved on a try whose answer was lost, then answered already saved with no row id: the proof waits and joins the row found by its request id, never dropped @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED|net::/);   // the lost answer is cut off on purpose
+  const net = { lose: true };
+  const sent = await open(page, guard, { net });
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  await expect.poll(() => (net.saved || []).length).toBe(2);
+  net.lose = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));   // the outbox sends again: answered already saved
+  await expect.poll(() => sent.filter((b) => b.table === 'dispense').length, { timeout: 15000 }).toBe(2);
+  await page.evaluate(() => pqRun());
+  expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(0);                       // no row id yet: nothing to link
+  expect(await page.evaluate(() => PQ.filter((j) => j.fromTable === 'dispense').length)).toBe(1);   // the proof is still kept
+  // the next read brings the saved rows, each with the request id it was sent under
+  await page.evaluate((rids) => { rids.forEach((rid, i) => T['BLD-dispense.csv'].push({ id: 'dsp-r' + i, request_id: rid, subject_id: 'sub-a', given_on: '2026-11-02', product: 'Pretend tab' })); return pqRun(); }, net.saved);
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort()).toEqual(['dsp-r0', 'dsp-r1']);
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
 });

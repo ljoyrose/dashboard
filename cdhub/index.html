@@ -7466,7 +7466,8 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
-    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ var to=sr.q?(j.awaits=j.awaits||[]):(j.ids=j.ids||[]); sr.ids.forEach(function(x){ if(x&&to.indexOf(x)<0) to.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });   /* q: waiting for approval */
+    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&!(sr.ids||[])[0]) sr=(T['BLD-'+(j.fromTable||'check_log')+'.csv']||[]).filter(function(x){ return x.request_id===r&&!x._queued; }).map(function(x){ return {ids:[x.id]}; })[0]||1;
+     if(sr&&sr.ids){ var to=sr.q?(j.awaits=j.awaits||[]):(j.ids=j.ids||[]); sr.ids.forEach(function(x){ if(x&&to.indexOf(x)<0) to.push(x); }); } else if(sr||inBox.some(function(x){ return x.id===r; })) left.push(r); });   /* q: waiting for approval; a repeat (no id): its row by request id */
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
    /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
       photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,

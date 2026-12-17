@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Photo outbox: a save delivered as a repeat (first answer lost, resend answered already saved, no row id) no longer drops the proof; it waits and joins the row with its request id | "a dose saved on a try whose answer was lost, then answered already saved with no row id: the proof waits and joins the row found by its request id, never dropped @regression" |
