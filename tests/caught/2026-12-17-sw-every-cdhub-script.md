@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Offline, the CD Hub page loaded but its scripts and the files it loads on first use were not kept, so saves stopped at Could not load | "every script the CD Hub page loads is on the service worker list" (tests/mocked/pwa-and-keys.spec.js) |

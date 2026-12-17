@@ -52,7 +52,10 @@ test.describe('Install on your phone', () => {
         return out.sort();
       });
       expect(kept.length).toBeGreaterThan(5);
-      for (const p of kept) expect(p, 'kept: ' + p).toMatch(new RegExp('^' + esc(BASE) + /(|index\.html|auth\.js|config\.js|toolkit\.js|tokens\.css|house\.css|manifest\.webmanifest|sw\.js|icons\/icon[-\w]*\.(svg|png)|money\/|money\/index\.html|money\/core\.js|cdhub\/|cdhub\/index\.html|cdhub\/hub-nav\.js|cdhub\/sop-index\.json|cdhub\/asset-types\.json|cdhub\/asset-type-icons\.svg|studio\/|studio\/index\.html|factory\/|factory\/index\.html|food\/|food\/index\.html|marketplace\/|marketplace\/index\.html)$/.source));
+      // only files on the service worker's own list (17 Dec 2026: the list now names every CD Hub script; read it, not a copy)
+      const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+      const list = (sw.slice(sw.indexOf('var SHELL'), sw.indexOf('];')).match(/'[^']+'/g) || []).map((x) => x.slice(1, -1).replace(/^\.\//, '')).concat(['sw.js']);
+      for (const p of kept) expect(p.startsWith(BASE) && list.includes(p.slice(BASE.length)), 'kept: ' + p).toBe(true);
     });
   });
 });
@@ -106,4 +109,21 @@ test('@regression every published hub page is on the service worker list', () =>
   for (const hub of ['money', 'cdhub', 'studio', 'factory', 'food', 'marketplace']) {
     expect(sw, hub).toContain(`'${hub}/', '${hub}/index.html'`);
   }
+});
+
+// 17 Dec 2026 @regression: offline, the CD Hub page loaded but its scripts (and the ones it loads on first use, which save
+// and queue) were not in the kept copy, so it stopped at "Could not load". Every script cdhub/index.html loads must be on
+// the list, and every file on the list must exist (one missing file fails the whole install).
+test('@regression every script the CD Hub page loads is on the service worker list, and every listed file exists', () => {
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const shell = (sw.slice(sw.indexOf('var SHELL'), sw.indexOf('];')).match(/'[^']+'/g) || []).map((x) => x.slice(1, -1));
+  const ix = fs.readFileSync(path.join(ROOT, 'cdhub/index.html'), 'utf8'), want = new Set();
+  const add = (p) => { if (!/^https?:/.test(p)) want.add(path.posix.normalize(path.posix.join('cdhub', p))); };
+  for (const m of ix.matchAll(/<script src="([^"]+)"/g)) add(m[1]);
+  for (const m of ix.matchAll(/BLDLazy\.load\(\[([^\]]*)\]/g)) for (const q of m[1].matchAll(/'([^']+)'/g)) add(q[1]);
+  for (const m of ix.matchAll(/src:\[('[^\]]*)\]/g)) for (const q of m[1].matchAll(/'([^']+)'/g)) add(q[1]);
+  for (const m of ix.matchAll(/gapsLoad\('([^']+)'/g)) add(m[1]);
+  expect(want.size).toBeGreaterThan(40);
+  expect([...want].filter((p) => !shell.includes(p)), 'loaded by the page but not kept for offline').toEqual([]);
+  expect(shell.filter((p) => !p.endsWith('/') && !fs.existsSync(path.join(ROOT, p))), 'listed but not in the repository').toEqual([]);
 });
