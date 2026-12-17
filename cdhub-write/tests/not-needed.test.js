@@ -17,8 +17,8 @@ const REQ_H = ['id', 'tenant_id', 'need_type', 'target_table', 'target_id', 'fro
 const VAX_H = 'id,tenant_id,subject_id,event_kind,product,product_shorthand,diseases_covered,batch,batch_use_by,given_on,route,administered_by,practice,titre_result,titre_lab,titre_protective,next_due_on_card,next_due_source,certificate_media_id,source,ruling_needed,note,voided_on,voided_by';
 
 function recs(env, name) {
-  const t = env.file(name)[0].content.trim().split(/\r?\n/), h = t[0].split(',');
-  return t.slice(1).map((l) => { const v = l.split(','), o = {}; h.forEach((k, i) => { o[k] = v[i] || ''; }); return o; });
+  const [h, ...rows] = env.ctx.csvParse_(env.file(name)[0].content).filter((r) => !(r.length === 1 && r[0] === ''));
+  return rows.map((r) => Object.fromEntries(h.map((k, i) => [k, r[i] || ''])));
 }
 let n = 0;
 function post(env, action, fields, code) {
@@ -80,4 +80,72 @@ test('@regression vaccination: "next dose not needed" is its own dated row (even
   const no = post(old, 'vaccination', { subject_id: 'sub-test-a', given_on: '2025-06-01', product: 'L4', event_kind: 'next_dose_not_needed' });
   assert.equal(no.code, 'HEADER_MISMATCH');
   assert.equal(old.file('BLD-vaccination.csv')[0].content.trim().split(/\r?\n/).length, 1);
+});
+
+const AUDIT_H = ['id', 'tenant_id', 'at', 'person_id', 'sign_in_id', 'device_id', 'action', 'table_name', 'record_id', 'before', 'after', 'reason'];
+const errOf = (env, fn) => { try { return { ok: true, result: fn() }; } catch (e) { return env.ctx.errorBody_(e); } };
+
+test('@regression Undo of not needed on check_log: a new row, outcome needed, pointing at it (note_for_id); staff may; only a not needed can be undone', () => {
+  const env = standardEnv({ nowMs: Date.UTC(2026, 10, 25, 16, 0, 0), props: { TABLE_ON_check_type: 'true', TABLE_ON_check_log: 'true' } });
+  env.addFile('BLD-check_type.csv', fx.headerOnly(TYPE_H));
+  env.addFile('BLD-check_log.csv', fx.headerOnly(LOG_H));
+  const t = save(env, req(env, { code: env.codes.owner, table: 'check_type', fields: { type_key: 'clean_kennel', label: 'Clean', target: 'area', effective_from: '2026-01-01' } }));
+  const area = recs(env, 'BLD-area.csv')[0].id, at = '2026-11-24T09:00:00+00:00';
+  const nn = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: t.result.id, area_id: area, outcome: 'not_needed', happened_at: at } }));
+  const ok = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: t.result.id, area_id: area, outcome: 'ok', happened_at: '2026-11-25T09:00:00+00:00' } }));
+  const undo = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: t.result.id, area_id: area, outcome: 'needed', note_for_id: nn.result.id, happened_at: at } }));
+  assert.equal(undo.ok, true, JSON.stringify(undo));
+  const rows = recs(env, 'BLD-check_log.csv');
+  assert.deepEqual(rows.map((r) => [r.outcome, r.note_for_id]), [['not_needed', ''], ['ok', ''], ['needed', nn.result.id]]);   // nothing deleted or changed
+  const bad = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: t.result.id, area_id: area, outcome: 'needed', note_for_id: ok.result.id, happened_at: at } }));
+  assert.equal(bad.ok, false);
+  assert.ok(bad.fields && bad.fields.note_for_id, JSON.stringify(bad));
+  assert.equal(save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: t.result.id, area_id: area, outcome: 'needed', happened_at: at } })).ok, false);
+});
+
+test('@regression built-in check kinds data_check and bb_check need no check_type row; they take a dog and an item', () => {
+  const env = standardEnv({ nowMs: Date.UTC(2026, 10, 25, 16, 0, 0), props: { TABLE_ON_check_type: 'true', TABLE_ON_check_log: 'true' } });
+  env.addFile('BLD-check_type.csv', fx.headerOnly(TYPE_H));
+  env.addFile('BLD-check_log.csv', fx.headerOnly(LOG_H));
+  const dog = recs(env, 'BLD-subject.csv')[0].id, at = '2026-11-24T09:00:00+00:00';
+  for (const [k, item, outcome] of [['data_check', 'microchip', 'ok'], ['bb_check', 'hips', 'not_needed']]) {
+    const r = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: k, subject_id: dog, item, outcome, happened_at: at } }));
+    assert.equal(r.ok, true, k + ' ' + JSON.stringify(r));
+  }
+  assert.deepEqual(recs(env, 'BLD-check_log.csv').map((r) => [r.check_type_id, r.subject_id, r.item, r.outcome]), [['data_check', dog, 'microchip', 'ok'], ['bb_check', dog, 'hips', 'not_needed']]);
+  assert.equal(save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: 'other_check', subject_id: dog, outcome: 'ok', happened_at: at } })).ok, false);   // any other id still needs its row
+});
+
+test('@regression Undo of next dose not needed: staff archive that row (voided_on); a dose stays owner only', () => {
+  const env = standardEnv({ props: { TABLE_ON_vaccination: 'true' } });
+  const subj = env.file('BLD-subject.csv');
+  const text = 'id,tenant_id,name\r\nsub-test-a,' + env.props.TENANT_ID + ',Test A\r\n';
+  if (subj.length) { subj[0].content = text; subj[0].sheet = undefined; } else env.addFile('BLD-subject.csv', text);
+  env.addFile('BLD-vaccination.csv', VAX_H + '\r\n');
+  const dose = post(env, 'vaccination', { subject_id: 'sub-test-a', given_on: '2025-01-15', product: 'L4' }).result.id;
+  const nn = post(env, 'vaccination', { subject_id: 'sub-test-a', given_on: '2025-06-01', product: 'L4', event_kind: 'next_dose_not_needed' }).result.id;
+  assert.equal(post(env, 'vaccination_void', { subject_id: 'sub-test-a', id: dose }).code, 'NOT_ALLOWED');
+  const u = post(env, 'vaccination_void', { subject_id: 'sub-test-a', id: nn });
+  assert.equal(u.ok, true, JSON.stringify(u));
+  const rows = recs(env, 'BLD-vaccination.csv');
+  assert.equal(rows.length, 2);
+  assert.equal(rows.find((r) => r.id === dose).voided_on, '');
+  assert.ok(rows.find((r) => r.id === nn).voided_on);
+});
+
+test('@regression Undo of a *.not_needed need row: staff archive it; to_date the day before from_date means withdrawn; other need rows stay owner only', () => {
+  const env = standardEnv({ props: { TABLE_ON_requirement: 'true', RECORD_EDIT_ON: 'true' } });
+  env.addFile('BLD-requirement.csv', fx.headerOnly(REQ_H));
+  env.addFile('BLD-audit_log.csv', fx.headerOnly(AUDIT_H));
+  const add = (code, f) => save(env, req(env, { code, table: 'requirement', fields: Object.assign({ target_table: 'check_type', target_id: 'cty-x', from_date: '2026-11-11' }, f) }));
+  const nn = add(env.codes.staff, { need_type: 'work.not_needed' }).result.id;
+  const room = add(env.codes.owner, { need_type: 'room.in_use', target_table: 'area', target_id: 'area-a' }).result.id;
+  const arch = (code, id, to) => errOf(env, () => env.ctx.sinkRecordArchive_({ code, table: 'requirement', record_id: id, to_date: to }));
+  assert.equal(arch(env.codes.staff, room, '2026-11-20').code, 'NOT_ALLOWED');
+  assert.equal(arch(env.codes.staff, nn, '2026-11-09').ok, false);   // further back than the day before: still refused
+  const u = arch(env.codes.staff, nn, '2026-11-10');
+  assert.equal(u.ok, true, JSON.stringify(u));
+  const rows = recs(env, 'BLD-requirement.csv');
+  assert.equal(rows.length, 2);   // nothing deleted
+  assert.deepEqual([rows[0].from_date, rows[0].to_date], ['2026-11-11', '2026-11-10']);
 });

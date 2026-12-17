@@ -1400,6 +1400,9 @@ function sinkOwnerEdit_(tableKey, rowId, fields, adminEmail) {
     if (spec.checkRow) spec.checkRow(next, errors, editLookups);
     if (Object.keys(errors).length) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: errors });
     if (!changed.length) throw err_('NOTHING_CHANGED', 'Nothing was different from what is already there, so nothing was changed.');
+    // a reading edited here is judged again (1.5.89; Bugbot on #1455): in_range / compliant / mitigation_required follow
+    // the new numbers, room, day or Room empty, never the old ones
+    if (spec.judgeRow) spec.judgeRow(next, { tenant: tenant });
     try {
       store_replaceRow_(spec.file, spec.columns, idx, rowValues_(spec.columns, next), t);
     } catch (e) { logWriteFailure_(e, spec, rowId, adminEmail, now); throw e; }

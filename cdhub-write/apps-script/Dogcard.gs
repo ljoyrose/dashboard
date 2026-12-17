@@ -156,8 +156,9 @@ function sinkVaccination_(req) {
 }
 
 /** The row index of one vaccination of one dog (owner only), or a plain refusal. */
-function vaxOwnRow_(spec, f, who, cols) {
-  if (who.role !== 'OWNER') throw err_('NOT_ALLOWED', 'Only the owner can archive or delete a vaccination.');
+function vaxOwnRow_(spec, f, who, cols, staffUndo) {
+  // staffUndo (1.5.89): staff may archive a "next dose not needed" row, which is its Undo; doses stay owner only
+  if (who.role !== 'OWNER' && !(staffUndo && who.role === 'STAFF')) throw err_('NOT_ALLOWED', 'Only the owner can archive or delete a vaccination.');
   var subjectId = String(f.subject_id || '').trim(), rowId = String(f.id || '').trim();
   if (!ID_RE_.test(subjectId) || !ID_RE_.test(rowId)) throw err_('INVALID', 'Say which vaccination this is.');
   var read = store_read_(spec.file, true);
@@ -165,13 +166,14 @@ function vaxOwnRow_(spec, f, who, cols) {
   var at = -1;
   read.records.forEach(function (r, i) { if (r.id === rowId && r.subject_id === subjectId) at = i; });
   if (at < 0) throw err_('NOT_FOUND', 'That vaccination was not found for this dog, so nothing was changed.');
+  if (who.role !== 'OWNER' && String(read.records[at].event_kind || '') !== 'next_dose_not_needed') throw err_('NOT_ALLOWED', 'Only the owner can archive or delete a vaccination.');
   return { read: read, at: at, subjectId: subjectId, rowId: rowId };
 }
 
 /** Archive one vaccination (owner only): fills voided_on and voided_by in that row only. The row stays. */
 function sinkVaccinationVoid_(req) {
   return sinkDogcard_(req, 'vaccination', function (spec, f, who, now) {
-    var x = vaxOwnRow_(spec, f, who, VOID_COLS_), rec = x.read.records[x.at];
+    var x = vaxOwnRow_(spec, f, who, VOID_COLS_, true), rec = x.read.records[x.at];
     if (String(rec.voided_on || '').trim()) return { status: 'saved', id: x.rowId, subject_id: x.subjectId, voided: true };
     var row = x.read.header.map(function (h) {
       if (h === 'voided_on') return Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX");
