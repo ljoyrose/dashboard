@@ -2835,7 +2835,7 @@ function pageToday(){
     +'</div>'; })()
  +'<div id="tpanel"></div>'
  +'<h3>The licence counts</h3>'+licenceBar(c);
- return '<h2>Today: '+esc(dmy(date))+'</h2>'+secMenu([['Checklist',ck+h,ckm?ckm[2]-ckm[1]:0],['On site',site],['Numbers',n]],'tg');
+ return '<h2>Today: '+esc(dmy(date))+'</h2>'+compGroups([['Checklist',ck+h,ckm?ckm[2]-ckm[1]:0],['On site',site],['Numbers',n]],'tg');
 }
 /* Licence counts: one bar of the adults here; a tick when law and list agree, else the difference */
 function licenceBar(c){
@@ -5412,7 +5412,7 @@ function drawDogs(){
  if(dogN<list.length) h+='<div class="filt" data-show-bar="dogs"><p class="mut">Showing '+dogN+' of '+list.length+'.</p>'
   +'<button type="button" class="cb" data-dogshow="more">Show more</button>'
   +'<button type="button" class="cb" data-dogshow="all">Show all</button></div>';
- if(dogN>1) h=secJump(list.slice(0,dogN).map(function(d,i){ return [shownDogName(d),'#rows article.dc:nth-of-type('+(i+1)+')']; }),{id:'dgSel',label:'Go to',pick:'a dog\u2026'})+h;
+ if(dogN>1) h='<div data-sm-slot="dg">'+secSlot('dg',list.slice(0,dogN).map(function(d,i){ return [shownDogName(d),'#rows article.dc:nth-of-type('+(i+1)+')']; }),{label:'Go to',pick:'a dog\u2026'})+'</div>'+h;
  if(DOGFOCUS) h='<p class="filt" data-focus="dog">'+(list.length?'One dog.':'Dog not found.')+' <a href="#/dogs">All dogs</a></p>'+h;
  var rowsEl=document.getElementById('rows');
  rowsEl.innerHTML=h;
@@ -8166,7 +8166,7 @@ function drawSopsBody(){
      +html.slice(i,j).join('')+'</details>';
    i=j;
   }
-  el.innerHTML=(jump.length>1?secJump(jump,{id:'sgSel'}):'')+out;
+  el.innerHTML=(jump.length>1?'<div data-sm-slot="sg">'+secSlot('sg',jump)+'</div>':'')+out;
   Array.prototype.forEach.call(el.querySelectorAll('details.sopgrp'),function(d){ d.addEventListener('toggle',function(){ SOP.shut[d.dataset.group]=!d.open; }); });
  } else el.innerHTML=html.join('');
  var empty=document.getElementById('sopempty');
@@ -8782,14 +8782,16 @@ function pageCompliance(){
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
  var recN=+((/pill no">(\d+)/.exec(itm)||[])[1]||0); rec.replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ recN+=+d; });   /* Items: its summary's overdue pill, once */
- return h+secMenu([['Needs you',need],['Records',rec,recN],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]],'cg')+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
+ return h+compGroups([['Needs you',need],['Records',rec,recN],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]],'cg')+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
-/* a long page in groups with counts, Show jumps (../section-menu.js, loaded on first need; the owner 17 Dec 2026) */
-function secJump(L,o){ if(window.SectionMenu) return SectionMenu.jump(L,o); secMenu([],''); return ''; }
-function secMenu(G,id){ if(window.SectionMenu) return SectionMenu.html(G,{id:id});
- var re=function(){ if(!SHOWN||secMenu.done) return; if(typing()) return setTimeout(re,2000); secMenu.done=1; go(SHOWN,false); };   /* typing: try again shortly */
- gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M) re(); });
- return G.map(function(g){ return g[1]; }).join(''); }
+/* long page in groups (owner 17 Dec 2026): drawn at once; the Show select fills its slot later, no redraw */
+var SMW={};
+function secSlot(id,L,o){ SMW[id]=[L,o]; if(window.SectionMenu) return SectionMenu.jump(L,Object.assign({id:id+'Sel'},o));
+ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M) Object.keys(SMW).forEach(function(k){ var s=document.querySelector('[data-sm-slot="'+k+'"]'); if(s&&!s.firstChild) s.innerHTML=M.jump(SMW[k][0],Object.assign({id:k+'Sel'},SMW[k][1])); }); });
+ return ''; }
+function compGroups(G,id){ id=id||'cg'; var n=function(x){ var t=0; String(x).replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ t+=+d; }); return t; };
+ return '<div data-sm-slot="'+id+'">'+secSlot(id,G.map(function(g,i){ return [g[0],'#'+id+(i+1)]; }))+'</div>'
+  +G.map(function(g,i){ return '<h3 class="cg" id="'+id+(i+1)+'">'+esc(g[0])+' <span class="cnt">'+(g[2]!=null?g[2]:n(g[1]))+'</span></h3>'+g[1]+'<button type="button" class="btn quiet" data-sm-back="'+id+'">Back to menu</button>'; }).join(''); }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
    "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
    with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
