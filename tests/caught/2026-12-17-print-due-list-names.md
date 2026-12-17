@@ -1,0 +1,1 @@
+| 17 Dec 2026 | On the printed due list a long name and room wrapped onto three or four lines (owner print rule: names stay on one line) | "@regression on the printed due list a long name and room stay on one line, never cut, inside the page" (tests/mocked/cdhub-due-list.spec.js) |

@@ -325,8 +325,8 @@ test('@regression on the printed checks register a long dog name, who did it and
   const lines = R.build(rows, { month: '2026-02', types, subject: () => 'Pretend Bartholomew-Fitzgerald, Test Cabin C' });
   await page.setContent('<style>' + R.CSS + '</style><body class="ckr-printing"><section id="ckrReport">' + R.reportHtml({ kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' }, lines, []) + '</section></body>');
   await page.setViewportSize({ width: Math.round(277 * 96 / 25.4), height: 800 });   // A4 landscape less its 10 mm margins
-  await page.addScriptTag({ content: fs.readFileSync(require.resolve('../../cdhub/checks-register.js'), 'utf8') });
-  const zoom = await page.evaluate(() => { BLDChecksRegister.fit(document.getElementById('ckrReport')); return +document.querySelector('#ckrReport table').style.zoom || 1; });   // as Print does
+  await page.addScriptTag({ content: fs.readFileSync(require('path').join(__dirname, '../../cdhub/print-fit.js'), 'utf8') });
+  const zoom = await page.evaluate(() => { BLDPrintFit.fit(document.getElementById('ckrReport'), 277); return +document.querySelector('#ckrReport table').style.zoom || 1; });   // as Print does
   expect(zoom).toBeGreaterThan(0.8);   // shrunk a little to fit, still easy to read
   await page.emulateMedia({ media: 'print' });
   const lineCount = await page.evaluate(() => {

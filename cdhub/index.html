@@ -987,7 +987,7 @@ var LAZY={
  /* Socialisation, about 99 KB: for its page, a job box while such a job is set up (socif), Home's lines via socSoon (16 Dec 2026) */
  soc:{src:['soc-plan.js','soc-page.js'],ready:function(){return typeof BLDSocPlan!=='undefined'&&typeof pageSoc==='function';},files:[]},
  socif:{src:['soc-plan.js','soc-page.js'],ready:function(){return LAZY.soc.ready()||!socWanted();},files:[]},
- dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
+ dl:{src:['staff/print/due-list.js','print-fit.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
@@ -8779,10 +8779,10 @@ function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.
  ['ckrMonth','ckrType'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('change',function(){ if(shown) show(); }); });   /* a shown list follows the month and check picked */
  if(box) box.addEventListener('click',function(e){ if(e.target.closest('[data-ckr-tocal]')){ var w=document.getElementById('jobCals'); if(w) w.scrollIntoView({block:'start'}); } });
  ckrLib().catch(function(){});
- p.addEventListener('click',function(){ ckrLib().then(function(R){
+ p.addEventListener('click',function(){ Promise.all([ckrLib(),BLDLazy.load(['print-fit.js'])]).then(function(a){ var R=a[0];
    if(!document.getElementById('ckrCss')){ var st=document.createElement('style'); st.id='ckrCss'; st.textContent=R.CSS; document.head.appendChild(st); }
    var x=ckrMake(R), box=document.getElementById('ckrReport'); if(!box){ box=document.createElement('section'); box.id='ckrReport'; document.body.appendChild(box); }
-   box.innerHTML=R.reportHtml(x.head,x.lines,x.missed); R.fit(box); document.body.classList.add('ckr-printing'); say('Printing '+n(x)+'. Choose “Save as PDF” to keep a copy.');
+   box.innerHTML=R.reportHtml(x.head,x.lines,x.missed); BLDPrintFit.fit(box,277); document.body.classList.add('ckr-printing'); say('Printing '+n(x)+'. Choose “Save as PDF” to keep a copy.');
    window.print(); })
   .catch(function(){ say('Not printed: the register could not load. Try again.'); }); });
  c.addEventListener('click',function(){ ckrLib().then(function(R){ var x=ckrMake(R);

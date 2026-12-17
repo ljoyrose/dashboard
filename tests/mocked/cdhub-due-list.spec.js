@@ -153,3 +153,23 @@ test('@regression a printed due list numbers its pages: Page 1 of 3, Page 2 of 3
   pages.forEach((t, i) => { expect(t).toContain('Page ' + (i + 1) + ' of 3'); expect(t).toContain('Due list'); });   // and the title on each page (print rule 1)
   expect(pages.join(' ')).not.toContain('Page 0 of 0');
 });
+
+// Names stay on one line (the owner's print rules, #1368; OV13 17 Dec): a long name and room in the due list never wrap
+// and are never cut; a list too wide for the page is shrunk to fit it (BLDPrintFit, shared with the checks register).
+test('@regression on the printed due list a long name and room stay on one line, never cut, inside the page', async ({ page }) => {
+  const fs = require('fs');
+  const groups = [{ key: 'j0', label: 'Weight and condition', every_days: 30, unit: 'dog', column: { label: 'kg' },
+    rows: [0, 1, 2].map((i) => ({ kind: 'dog', id: 'd' + i, name: 'Pretend Bartholomew-Fitzgerald the Second ' + i, room: 'Test Cabin C, East Block', state: 'Late since 20 Jul 2026', late: true })) }];
+  const list = { span: 'today', from: TODAY, to: TODAY, groups, coming: [], late: 3, due: 0, words: { animal: ['Dog', 'dog', 'dogs'], group: ['Litter', 'litter', 'litters'] } };
+  await page.setViewportSize({ width: Math.round(186 * 96 / 25.4), height: 800 });   // A4 portrait less its 12 mm margins
+  await page.setContent('<style>:root{--ink:#111;--line:#999;--card:#eee;--paper:#fff}' + J.DUE_LIST_CSS + '</style><body class="dl-printing"><section id="dlReport">'
+    + J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, list) + '</section></body>');
+  const fit = require('path').join(__dirname, '../../cdhub/print-fit.js');
+  if (fs.existsSync(fit)) { await page.addScriptTag({ content: fs.readFileSync(fit, 'utf8') }); await page.evaluate(() => BLDPrintFit.fit(document.getElementById('dlReport'), 186)); }   // as Print does
+  await page.emulateMedia({ media: 'print' });
+  const got = await page.evaluate(() => [...document.querySelectorAll('#dlReport tr[data-dl-row] td:nth-child(2)')].map((td) => {
+    const r = document.createRange(); r.selectNodeContents(td);
+    return { text: td.textContent, lines: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, inside: td.getBoundingClientRect().right <= document.getElementById('dlReport').getBoundingClientRect().right + 0.5 };
+  }));
+  expect(got).toEqual([0, 1, 2].map((i) => ({ text: 'Pretend Bartholomew-Fitzgerald the Second ' + i + ' · Test Cabin C, East Block', lines: 1, inside: true })));
+});

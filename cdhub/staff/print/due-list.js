@@ -106,7 +106,7 @@
     return '<section class="dl-job" data-dl-job="' + e(g.key) + '"><div class="dl-jh"><b>' + e(g.label) + '</b><span>every ' + g.every_days + ' days · ' + n + ' ' + (n === 1 ? u[1] : u[2]) + '</span></div>'
       + '<table><thead><tr><th class="dl-box">Done</th><th>' + u[0] + '</th><th class="dl-state">Due</th>' + (g.column ? '<th class="dl-x">' + e(g.column.label) + '</th>' : '') + '<th class="dl-who">Name</th></tr></thead><tbody>'
       + g.rows.map(function (r) {
-        return '<tr data-dl-row="' + e(r.kind + ':' + r.id) + '"><td class="dl-box"><span class="dl-tick"></span></td><td>' + e(r.name) + (r.room ? ' · ' + e(r.room) : '') + '</td>'
+        return '<tr data-dl-row="' + e(r.kind + ':' + r.id) + '"><td class="dl-box"><span class="dl-tick"></span></td><td class="one">' + e(r.name) + (r.room ? ' · ' + e(r.room) : '') + '</td>'
           + '<td class="dl-state' + (r.late && !inSoon ? ' dl-late' : '') + '">' + e(r.state) + '</td>' + (g.column ? '<td class="dl-x"></td>' : '') + '<td class="dl-who"></td></tr>';
       }).join('') + '</tbody></table></section>';
   }
@@ -136,9 +136,9 @@
     + '#dlReport .dl-job{break-inside:avoid;margin-bottom:4mm}#dlReport .dl-jh{display:flex;justify-content:space-between;background:var(--card);padding:1.5mm 2mm;border:1px solid var(--line);border-bottom:0}'
     + '#dlReport table{width:100%;border-collapse:collapse;table-layout:fixed}#dlReport th,#dlReport td{border:1px solid var(--line);padding:1.4mm 2mm;text-align:left}'
     + '#dlReport th{font-size:8pt;font-weight:600}#dlReport .dl-sheet,#dlReport .dl-sheet>*>tr>td{border:0;padding:0}#dlReport .dl-box{width:11mm;text-align:center}#dlReport .dl-tick{display:inline-block;width:4.5mm;height:4.5mm;border:1.2px solid var(--ink)}'
-    + '#dlReport .dl-state{width:40mm}#dlReport .dl-x{width:28mm}#dlReport .dl-who{width:32mm}#dlReport .dl-late{font-weight:600}'
+    + '#dlReport .dl-state{width:40mm}#dlReport .dl-x{width:28mm}#dlReport .dl-who{width:32mm}#dlReport .dl-late{font-weight:600}#dlReport .one{white-space:nowrap}'
     + '#dlReport .dl-soon{font-size:11pt;margin:5mm 0 2mm}#dlReport .dl-foot{display:flex;justify-content:space-between;font-size:8pt;border-top:1px solid var(--line);padding-top:2mm;margin-top:4mm}'
-    + '@media print{@page{size:A4 portrait;margin:12mm 12mm 14mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt system-ui,sans-serif}}body.dl-printing>*:not(#dlReport){display:none!important}body.dl-printing #dlReport{display:block}'
+    + '@media print{@page{size:A4 portrait;margin:12mm 12mm 14mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt system-ui,sans-serif}}body.dl-printing{margin:0!important;padding:0!important;zoom:1!important}body.dl-printing>*:not(#dlReport){display:none!important}body.dl-printing #dlReport{display:block}'
     + '#dlReport .dl-foot{position:fixed;bottom:0;left:0;right:0;background:var(--paper)}}';
 
   /* Compliance > Jobs: Today / This week and Print due list (owner 2 Dec 2026). The hub loads this file with Compliance
@@ -158,6 +158,7 @@
     if (!list.groups.length && !list.coming.length) { if (msg) msg.textContent = 'Nothing due or late ' + (list.span === 'week' ? 'this week' : 'today') + '. Nothing printed.'; return; }   /* never an empty sheet (owner print rules) */
     var wd = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short' }).format(new Date());
     box.innerHTML = dueListHtml({ kennel: g.kennelNow(), printed: wd + ' ' + g.dmy(g.todayISO()) + ', ' + g.hhmmNow(), esc: g.esc }, list);
+    if (g.BLDPrintFit) g.BLDPrintFit.fit(box, 186);   /* a name stays on one line, smaller if need be, never cut (A4 portrait less 12 mm a side) */
     doc.body.classList.add('dl-printing'); if (msg) msg.textContent = 'Printing ' + (list.late + list.due) + ' due (' + list.late + ' late). Choose \u201cSave as PDF\u201d to keep a copy.';
     g.print();
   }

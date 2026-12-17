@@ -229,21 +229,15 @@
   /* Print styles, scoped to the report, for printing inside the page (as Temperatures does): everything else is hidden. */
   var CSS = '#ckrReport{display:none;color:#111111;font:10px/1.3 system-ui,sans-serif}'
     + '@media print{@page{size:A4 landscape;margin:10mm}body.ckr-printing>*:not(#ckrReport){display:none!important}'
-    + 'body.ckr-printing{background:#FFFFFF!important;margin:0!important;padding:0!important;zoom:1!important}body.ckr-printing #ckrReport{display:block}}'   // the page area is then exactly 277 mm, as fit() measures
+    + 'body.ckr-printing{background:#FFFFFF!important;margin:0!important;padding:0!important;zoom:1!important}body.ckr-printing #ckrReport{display:block}}'   // the page area is then exactly 277 mm, as BLDPrintFit measures
     + '#ckrReport h1{font-size:15px;margin:0 0 4px}#ckrReport .meta{margin:0 0 8px}#ckrReport .meta span{margin-right:14px}'
     + '#ckrReport table{border-collapse:collapse;width:100%}#ckrReport th,#ckrReport td{border:1px solid #595959;padding:2px 4px;text-align:left;vertical-align:top}'
     + '#ckrReport th{background:#ECEAE6}#ckrReport thead{display:table-header-group}#ckrReport tr{break-inside:avoid}#ckrReport .nr{font-style:italic}#ckrReport tr.cap th{background:none;border:0;padding:0;font-weight:normal}'
-    + '#ckrReport .one{white-space:nowrap}#ckrReport .txt{min-width:40mm}';   /* a note keeps room to read as lines, not a word each */   /* the look is outside @media print so fit() can measure it before printing */
+    + '#ckrReport .one{white-space:nowrap}#ckrReport .txt{min-width:40mm}';   /* a note keeps room to read as lines, not a word each */   /* the look is outside @media print so BLDPrintFit can measure it before printing */
 
   /* NAMES STAY ON ONE LINE (the owner's print rules, #1368), and so do the date and time; notes may wrap. Never cut to "…":
-     when long names make the table wider than the A4 landscape page, fit() shrinks the whole table until it fits. */
+     Print runs BLDPrintFit.fit (print-fit.js), which shrinks the table when long names make it wider than the page. */
   var ONE_LINE = { date: 1, time: 1, subject: 1, by: 1 };
-  function fit(box) {
-    var ts = box.querySelectorAll('table'), keep = box.style.cssText;
-    box.style.cssText = 'display:block;position:absolute;left:-9999px;top:0;width:277mm';   // the page's width, off screen
-    for (var i = 0; i < ts.length; i++) { ts[i].style.zoom = ''; var w = box.clientWidth, s = ts[i].scrollWidth; if (s > w) ts[i].style.zoom = String(Math.floor((w - 2) / s * 1000) / 1000); }   /* 2 px spare for rounding at the borders */
-    box.style.cssText = keep;
-  }
 
   /** The report's inner HTML (put inside #ckrReport). */
   function reportHtml(head, lines, missed) {
@@ -268,5 +262,5 @@
   function fileName(ym) { return 'checks-register-' + (str(ym) || 'month') + '.csv'; }
 
   return { NR: NR, NO_TIME: NO_TIME, COLUMNS: COLUMNS, CSS: CSS, clean: clean, months: months, build: build, missedLines: missedLines, cell: cell, paperCell: function (l, k) { return cell(l, k, false, true); }, gaps: gaps,
-    toCsv: toCsv, reportHtml: reportHtml, fit: fit, fileName: fileName, monthWords: monthWords };
+    toCsv: toCsv, reportHtml: reportHtml, fileName: fileName, monthWords: monthWords };
 }));
