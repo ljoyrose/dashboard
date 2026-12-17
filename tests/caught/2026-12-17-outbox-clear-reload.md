@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A reload in the 10 s after Clear would have lost the cleared saves while their photos came back | "@regression a reload during the 10 s after Clear brings back the removed saves and photos, as removed" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |

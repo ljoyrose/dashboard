@@ -90,7 +90,7 @@ test('Clear takes removed saves and photos off this device; Undo within 10 s put
   await bar.getByRole('button', { name: 'Clear' }).click();   // no confirm step
   await expect(bar.locator('[data-outbox-cleared]')).toHaveText('Cleared 2.');
   await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox.aside'))).toBeNull();
+  expect(await page.evaluate(() => hubAsideList().length)).toBe(0);   // off the list; the stored copy goes when the 10 s end
   expect(await page.evaluate(() => PQ.length)).toBe(0);
   await bar.locator('[data-outbox-cleared-undo]').click();
   await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
@@ -111,6 +111,7 @@ test('after Clear and 10 s: the bar is gone completely, the photo is off the dev
   await expect(bar).toBeHidden({ timeout: 12000 });   // no empty bar left behind
   expect(await page.evaluate(() => document.querySelectorAll('#hub-outbox .hob-row').length)).toBe(0);
   expect(await page.evaluate((id) => pqTx('readonly', (st) => st.get(id)).then((j) => j || null), pid)).toBeNull();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox.aside') || '[]').length)).toBe(0);   // the save is off the device too
   await page.evaluate(() => pqRun());
   await page.reload();
   await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);
@@ -137,4 +138,70 @@ test('a photo removed after Close shows the removed line again, with Undo, Clear
   await expect(bar.locator('[data-outbox-aside-clear]')).toBeVisible();
   await expect(bar.locator('[data-outbox-aside-close]')).toBeVisible();
   await expect(bar.locator('[data-outbox-aside-hide]')).toHaveCount(0);   // one button per job: Close, not Hide
+});
+
+// Bugbot on #1463: a reload during the 10 s Undo lost the cleared saves while the photos came back. Now both stay stored
+// until the 10 s end, so after a reload they are back as removed, together.
+test('@regression a reload during the 10 s after Clear brings back the removed saves and photos, as removed', async ({ page, guard }) => {
+  const sent = [];
+  await twoRemoved(page, guard, sent);
+  const bar = page.locator('#hub-outbox');
+  await bar.getByRole('button', { name: 'Clear' }).click();
+  await expect(bar.locator('[data-outbox-cleared]')).toHaveText('Cleared 2.');
+  await page.reload();
+  await expect(page.locator('#hub-outbox [data-outbox-aside="2"]')).toContainText('2 removed: kept aside on this device, not sent.');
+  expect(sent).toEqual([]);
+});
+
+// Bugbot on #1463: Remove during a send, a second Clear while the code loads, and a removed job photo after a reload.
+test('@regression Remove during a send stops it, keeps the photo, and leaves the other waiting photo in place', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  const sent = []; let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    if (b.action === 'file_add' && sent.filter((x) => x.action === 'file_add').length === 1) await held;   // the first upload is slow
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'x-' + sent.length } }) });
+  });
+  const ids = await page.evaluate((png) => {
+    const f = () => ({ kind: 'photo', mime: 'image/png', data_base64: png, name: 'b.png', taken_on: '2026-11-11', source: 'Dose' });
+    const a = { id: pqId(), hold: true, fromTable: 'dispense', fromId: 'dsp-1', area: '', slot: '', th: '', date: '2026-11-11', file: f(), linked: [] };
+    const b = { id: pqId(), hold: true, fromTable: 'dispense', fromId: '', area: '', slot: '', th: '', date: '2026-11-11', file: f(), linked: [] };   // waits: no row yet
+    PQ.push(a, b); return Promise.all([pqPut(a), pqPut(b)]).then(() => { a.hold = b.hold = false; pqRun(); return [a.id, b.id]; });
+  }, PNG);
+  await expect.poll(() => sent.length).toBe(1);   // the upload is under way
+  await page.evaluate((id) => { const j = PQ.filter((x) => x.id === id)[0]; j.hold = j.aside = true; j.asideAt = new Date().toISOString(); return pqPut(j); }, ids[0]);
+  release();
+  await page.evaluate(() => PQ_BUSY);
+  expect(sent.map((b) => b.action)).toEqual(['file_add']);   // no link: it is not attached
+  expect(await page.evaluate((id) => pqTx('readonly', (st) => st.get(id)).then((j) => !!(j && j.aside)), ids[0])).toBe(true);
+  expect(await page.evaluate(() => PQ.map((j) => j.id))).toEqual(ids);   // both still here
+});
+
+test('@regression a second Clear while the outbox code loads is ignored: the 10 s Undo still stands', async ({ page, guard }) => {
+  const sent = [];
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route('**/outbox-again.js*', async (route) => { await held; await route.continue(); });
+  const pid = await twoRemoved(page, guard, sent);
+  const bar = page.locator('#hub-outbox');
+  const clear = bar.getByRole('button', { name: 'Clear' });
+  await clear.click(); await clear.click();
+  release();
+  await expect(bar.locator('[data-outbox-cleared]')).toHaveText('Cleared 2.');
+  expect(await page.evaluate((id) => pqTx('readonly', (st) => st.get(id)).then((j) => !!j), pid)).toBe(true);   // not ended at once
+  await bar.locator('[data-outbox-cleared-undo]').click();
+  await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
+});
+
+test('@regression a removed job photo is not put back in the photo picker after a reload', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const picked = await page.evaluate((png) => {
+    const t = '|' + todayLondon();
+    const j = { id: pqId(), hold: true, aside: true, asideAt: new Date().toISOString(), key: 'job_a' + t, thumb: '', fromTable: 'check_log', area: '', slot: '', th: '', date: todayLondon(),
+      file: { kind: 'photo', mime: 'image/png', data_base64: png, name: 'b.png', taken_on: todayLondon(), source: 'Job done: job_a' }, linked: [] };
+    PQ.push(j); evBack(); return (EV_PICK.job_a || []).length;
+  }, PNG);
+  expect(picked).toBe(0);
 });

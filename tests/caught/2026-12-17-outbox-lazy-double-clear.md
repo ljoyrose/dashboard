@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A second Clear while the outbox code loaded would have ended the 10 s Undo at once | "@regression a second Clear while the outbox code loads is ignored: the 10 s Undo still stands" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |

@@ -79,7 +79,8 @@
   }
   /* The removed row's buttons. Undo: every removed save and photo goes back. Clear (the owner 17 Dec 2026: "still no clear";
      all live data is test data): what is removed leaves this device; "Cleared N" offers Undo for 10 s, then it is gone.
-     The photos' stored copies go only when the 10 s end, so closing the page sooner loses nothing. */
+     The photos' stored copies, and the saves (marked clearedAt meanwhile), go only when the 10 s end, so closing the page
+     sooner loses nothing: they come back as removed. */
   var CLR_MS = 10000;
   function aside(t) {
     var PQ = G.PQ || [];
@@ -93,13 +94,20 @@
       for (var i = PQ.length - 1; i >= 0; i--) if (PQ[i].aside) PQ.splice(i, 1);
       G.HUB_CLR = { aside: a, photos: ph, n: a.length + ph.length, t: setTimeout(end, CLR_MS) };
       G.HUB_EXTRA = cleared;
-      G.hubPut(G.HUB_ASIDE, G.hubList(G.HUB_ASIDE).filter(function (x) { return !a.some(function (y) { return y.id === x.id && y.asideAt === x.asideAt; }); }));
+      mark(a, new Date().toISOString());
       return;
     }
     var c = G.HUB_CLR; if (!c) return;   // Undo on "Cleared N"
     clearTimeout(c.t); G.HUB_CLR = null;
     c.photos.forEach(function (j) { PQ.push(j); });
-    G.hubPut(G.HUB_ASIDE, G.hubList(G.HUB_ASIDE).concat(c.aside));
+    mark(c.aside, '');
+  }
+  /* clearedAt on the kept-aside saves in a (at: a time) or off them (''); hubAsideList hides them while Cleared N shows */
+  function mark(a, at) {
+    G.hubPut(G.HUB_ASIDE, G.hubList(G.HUB_ASIDE).map(function (x) {
+      if (!a.some(function (y) { return y.id === x.id && y.asideAt === x.asideAt; })) return x;
+      var y = Object.assign({}, x); if (at) y.clearedAt = at; else delete y.clearedAt; return y;
+    }));
   }
   /** The "Cleared N" row the page draws while Undo is offered (the page calls HUB_EXTRA; the words live here, lazily). */
   function cleared() {
@@ -110,6 +118,7 @@
     var c = G.HUB_CLR; if (!c) return;
     clearTimeout(c.t); G.HUB_CLR = null;
     c.photos.forEach(function (j) { G.pqDel(j.id); });
+    G.hubPut(G.HUB_ASIDE, G.hubList(G.HUB_ASIDE).filter(function (x) { return !x.clearedAt; }));
     G.hubBoxDraw();
   }
   return { pick: pick, merge: merge, list: list, name: name, photo: photo, aside: aside, CLR_MS: CLR_MS };

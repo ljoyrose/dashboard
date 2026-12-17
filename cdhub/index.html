@@ -6978,11 +6978,11 @@ var HUB_KIND={area_reading:'temperatures',check_log:'daily checks',occupancy:'ro
    records). Remove and Clear all ask first, with the count and what they are. What is removed is kept aside on this phone
    (HUB_ASIDE), never sent from there and never dropped; Undo puts back what was set aside in the last HUB_ASIDE_MS, and
    only that is shown. Older entries stay kept, out of sight. */
-var HUB_ASIDE='cdhub.outbox.aside', HUB_ASIDE_MS=8*86400000, hubAsk='';
+var HUB_ASIDE='cdhub.outbox.aside', HUB_ASIDE_MS=8*86400000, hubAsk='', hubLz=0;
 function hubKinds(list){ var by={}, order=[];
  list.forEach(function(x){ var b=x.body||{}, k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table):(b.action||'other')); if(!by[k]){ by[k]=0; order.push(k); } by[k]++; });
  return order.map(function(k){ return by[k]+' '+k; }).join(', '); }
-function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
+function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return now-Date.parse(x.asideAt)<HUB_ASIDE_MS&&!(x.clearedAt&&window.HUB_CLR); }); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
 /* CLOSE (the owner 17 Dec 2026: after resending, the "2 removed" line stayed with Undo its only button, for 8 days).
@@ -7148,7 +7148,7 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-ask-yes')){ var now=Date.now(), was=hubAsk; hubAsk='';
   if(was==='old'){ var all=hubList(HUB_BOX), gone=all.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }); hubSetAside(gone,'box'); hubPut(HUB_BOX,all.filter(function(x){ return gone.indexOf(x)<0; })); }
   else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
- else if(t.matches('[data-outbox-undo],[data-ob-lazy]')){ if(t.hasAttribute('data-outbox-undo')) hubUndoAside(); BLDLazy.load(['outbox-again.js']).then(function(){ BLDOutboxAgain.aside(t); }); }
+ else if(t.matches('[data-outbox-undo],[data-ob-lazy]')){ if(hubLz) return; hubLz=1; if(t.hasAttribute('data-outbox-undo')) hubUndoAside(); BLDLazy.load(['outbox-again.js']).then(function(){ hubLz=0; BLDOutboxAgain.aside(t); },function(){ hubLz=0; }); }
  else if(t.hasAttribute('data-outbox-aside-close')){ hubAsideClose(); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
@@ -7446,7 +7446,8 @@ function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.th
  PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
-  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold) continue;
+  function out(j){ var x=PQ.indexOf(j); if(x>=0){ PQ.splice(x,1); if(x<=i) i--; } }   /* Clear may have taken it already */
+  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold||j.aside) continue;
    /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
@@ -7458,25 +7459,25 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
-   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
+   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; out(j); await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    else if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
-    j.fileId=r.result.id; j.err=''; await pqPut(j); }
+    j.fileId=r.result.id; j.err=''; await pqPut(j); if(j.aside) continue; }   /* Removed while sending: nothing more goes */
    /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
       already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
       (a job for several dogs: one row each); the first link keeps its old request id. */
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
-   for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue;
+   for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue; if(j.aside){ failed=true; break; }
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
     var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')});
     if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
     if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); failed=true; break; }
     if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
-   if(failed||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join: the photo stays kept */
-   PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
+   if(failed||j.aside||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join, or Removed: the photo stays kept */
+   out(j); await pqDel(j.id); pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
 /* The open link already in the records for this photo (same from, to and role), or null. */
@@ -8660,7 +8661,7 @@ function evEach(id,fn){ Array.prototype.forEach.call(document.querySelectorAll('
 function evRedraw(key){ evEach(key,function(el){ el.outerHTML=BLDEvidencePhoto.pickHtml(key,EV_PICK[key]||[],el.getAttribute('data-ev-mode')||'optional',esc); }); }
 function evSay(id,w){ evEach(id,function(el){ var say=el.querySelector('[data-ev-say]'); if(say){ say.className='msg bad ev-say'; say.textContent=w; } }); }
 function evJob(p){ return p.poId&&PQ.filter(function(j){ return j.id===p.poId; })[0]; }
-function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||j.key.slice(-t.length)!==t) return; var id=j.key.slice(0,-t.length), a=EV_PICK[id]=EV_PICK[id]||[];
+function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||j.aside||j.key.slice(-t.length)!==t) return; var id=j.key.slice(0,-t.length), a=EV_PICK[id]=EV_PICK[id]||[];
  if(!a.some(function(p){ return p.poId===j.id; })){ a.push({thumb:j.thumb,fields:j.file,poId:j.id}); evRedraw(id); } }); }
 /* Required and none added: say so beside the photo control and do not save. true = stop. */
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;

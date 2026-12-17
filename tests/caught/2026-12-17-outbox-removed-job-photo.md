@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A removed job photo would have gone back into the photo picker after a reload, and could then be sent | "@regression a removed job photo is not put back in the photo picker after a reload" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |

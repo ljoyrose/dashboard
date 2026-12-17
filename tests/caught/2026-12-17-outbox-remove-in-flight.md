@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A photo removed while it was sending would still have been attached, and another waiting photo could have dropped | "@regression Remove during a send stops it, keeps the photo, and leaves the other waiting photo in place" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |
