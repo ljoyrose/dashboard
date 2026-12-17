@@ -55,3 +55,14 @@ test('?status=1 stays side-effect free: it sets no timer', () => {
   assert.equal(env.triggers.length, n);
   assert.equal(env.props.WARM_DEPLOY_VERSION, undefined);
 });
+
+test('@regression a timer that could not be set is tried again on the next ask for the same VERSION', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const real = env.ctx.ScriptApp.newTrigger;
+  env.ctx.ScriptApp.newTrigger = () => { throw new Error('too many triggers'); };
+  assert.equal(ask(env).warm, 'not_started');
+  assert.equal(env.props.WARM_DEPLOY_VERSION, undefined, 'not marked done');
+  env.ctx.ScriptApp.newTrigger = real;
+  assert.equal(ask(env).warm, 'started');
+  assert.equal(onceTimers(env).length, 1);
+});
