@@ -49,7 +49,7 @@ test('due list sheet: title, Name column (no signatures, no notes), Coming up on
   expect(html).not.toContain('Coming up');   // nothing coming up after this week: the section is left out, no "nothing" line
   expect(J.dueListHtml({ printed: 'x' }, J.dueList(V(), { span: 'today' }))).toContain('Coming up (next 7 days, to 9 Dec)');
   expect(html).toContain('Printed Wed 2 Dec 2026, 09:15');
-  expect(html).toContain('class="dl-pages"');
+  expect(J.DUE_LIST_CSS).toContain('@bottom-right{content:"Page " counter(page) " of " counter(pages)');   // in the page margin, where Chrome counts (17 Dec 2026)
   expect(J.DUE_LIST_CSS).toContain('size:A4 portrait');
   expect(J.DUE_LIST_CSS).toMatch(/counter\(page\).*counter\(pages\)/);
   const none = J.dueListHtml({ printed: 'x' }, J.dueList(Object.assign(V(), { logs: [] , types: [] }), { span: 'today' }));
@@ -137,4 +137,19 @@ test('@regression a due list running to several pages repeats its title and deta
   expect(head && head[1]).toMatch(/<h2>Due list · week of [^<]+<\/h2>[\s\S]*Kennel: Site 1/);   // the heading row the browser repeats on each page
   expect(html.split('<h2>Due list')).toHaveLength(2);
   expect(J.DUE_LIST_CSS).toContain('#dlReport .dl-sheet,#dlReport .dl-sheet>*>tr>td{border:0;padding:0}');   // no frame round the sheet
+});
+
+// The page count on paper (17 Dec 2026): it was on a fixed footer, where Chrome counts no pages, so every page said
+// "Page 0 of 0". It is now in the page's own bottom margin, where Chrome numbers each page.
+test('@regression a printed due list numbers its pages: Page 1 of 3, Page 2 of 3, Page 3 of 3, never Page 0 of 0', async ({ page }) => {
+  const { pdfPageText } = require('../support/pdf-text');
+  const groups = Array.from({ length: 8 }, (_, g) => ({ key: 'j' + g, label: 'Job ' + (g + 1), every_days: 7, unit: 'dog', column: null,
+    rows: Array.from({ length: 6 }, (_, i) => ({ kind: 'dog', id: 'd' + g + i, name: 'Dog ' + String.fromCharCode(65 + i), room: 'Room 1', state: 'Due today', late: false })) }));
+  const list = { span: 'today', from: TODAY, to: TODAY, groups, coming: [], late: 0, due: 48, words: { animal: ['Dog', 'dog', 'dogs'], group: ['Litter', 'litter', 'litters'] } };
+  await page.setContent('<style>:root{--ink:#111;--line:#999;--card:#eee;--paper:#fff}' + J.DUE_LIST_CSS + '</style><body class="dl-printing"><section id="dlReport">'
+    + J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, list) + '</section></body>');
+  const pages = pdfPageText(await page.pdf({ preferCSSPageSize: true }));
+  expect(pages).toHaveLength(3);
+  pages.forEach((t, i) => { expect(t).toContain('Page ' + (i + 1) + ' of 3'); expect(t).toContain('Due list'); });   // and the title on each page (print rule 1)
+  expect(pages.join(' ')).not.toContain('Page 0 of 0');
 });

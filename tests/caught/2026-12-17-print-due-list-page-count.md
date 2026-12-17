@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Every page of a printed due list said "Page 0 of 0": the page counter sat on a fixed footer, where Chrome counts no pages | "@regression a printed due list numbers its pages: Page 1 of 3, Page 2 of 3, Page 3 of 3, never Page 0 of 0" (tests/mocked/cdhub-due-list.spec.js) |

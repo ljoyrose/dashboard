@@ -111,8 +111,8 @@
       }).join('') + '</tbody></table></section>';
   }
   /**
-   * The sheet. head: { kennel, printed ('Wed 2 Dec 2026, 09:15'), esc }. Pages are counted by the browser (CSS counters),
-   * so the footer reads "Page 1 of 2" on paper.
+   * The sheet. head: { kennel, printed ('Wed 2 Dec 2026, 09:15'), esc }. Pages are counted by the browser in the page's bottom margin
+   * (17 Dec 2026: a counter on the fixed footer printed "Page 0 of 0"), so each page reads "Page 1 of 2" on paper.
    */
   function dueListHtml(head, list) {
     var e = head.esc || function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -126,10 +126,10 @@
       h += '<h3 class="dl-soon" data-dl-coming>Coming up (next 7 days, to ' + e(dlDay(list.coming_to)) + ')</h3>'
         + list.coming.map(function (g) { return dlGroupHtml(e, g, true, words); }).join('');
     }
-    h += '</td></tr></tbody></table><footer class="dl-foot"><span>Printed ' + e(head.printed || '') + '</span><span class="dl-pages"></span></footer>';   // records only: no legend, no app attribution (owner print rules, 8 Dec 2026)
+    h += '</td></tr></tbody></table><footer class="dl-foot"><span>Printed ' + e(head.printed || '') + '</span></footer>';   // records only: no legend, no app attribution (owner print rules, 8 Dec 2026)
     return h;
   }
-  /* Print look: A4 portrait, one sheet per page where it fits; the footer page count comes from CSS counters. */
+  /* Print look: A4 portrait, one sheet per page where it fits; the page count is in the page's bottom margin. */
   var DUE_LIST_CSS = '#dlReport{display:none;font:9.5pt/1.3 system-ui,sans-serif;color:var(--ink)}'
     + '#dlReport .dl-top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:3mm;margin-bottom:4mm}'
     + '#dlReport h2{font-size:15pt;margin:0}#dlReport .dl-meta{text-align:right;font-size:9pt}'
@@ -138,8 +138,8 @@
     + '#dlReport th{font-size:8pt;font-weight:600}#dlReport .dl-sheet,#dlReport .dl-sheet>*>tr>td{border:0;padding:0}#dlReport .dl-box{width:11mm;text-align:center}#dlReport .dl-tick{display:inline-block;width:4.5mm;height:4.5mm;border:1.2px solid var(--ink)}'
     + '#dlReport .dl-state{width:40mm}#dlReport .dl-x{width:28mm}#dlReport .dl-who{width:32mm}#dlReport .dl-late{font-weight:600}'
     + '#dlReport .dl-soon{font-size:11pt;margin:5mm 0 2mm}#dlReport .dl-foot{display:flex;justify-content:space-between;font-size:8pt;border-top:1px solid var(--line);padding-top:2mm;margin-top:4mm}'
-    + '@media print{@page{size:A4 portrait;margin:12mm 12mm 14mm}body.dl-printing>*:not(#dlReport){display:none!important}body.dl-printing #dlReport{display:block}'
-    + '#dlReport .dl-foot{position:fixed;bottom:0;left:0;right:0;background:var(--paper)}#dlReport .dl-pages:after{content:"Page " counter(page) " of " counter(pages)}}';
+    + '@media print{@page{size:A4 portrait;margin:12mm 12mm 14mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt system-ui,sans-serif}}body.dl-printing>*:not(#dlReport){display:none!important}body.dl-printing #dlReport{display:block}'
+    + '#dlReport .dl-foot{position:fixed;bottom:0;left:0;right:0;background:var(--paper)}}';
 
   /* Compliance > Jobs: Today / This week and Print due list (owner 2 Dec 2026). The hub loads this file with Compliance
      (LAZY.dl) and the Jobs card draws the row from here, so none of it is on the first load. */
