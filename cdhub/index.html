@@ -1017,7 +1017,7 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={};
  return v; }
 var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1};
 /* OWN TABLES (17 Dec 2026): a page here opens once every later table but these (it does not read them) is in; PEND: not in yet */
-var PAGE_SKIP={compliance:/^BLD-(association|prospect\w*|export_route|breeder_category|household\w*|subject_owner|match_candidate|score_\w+|grade_band|viewer_level|field_visibility|audience|retention_setting|code_register|grant_\w+|qr_tag|delegation|person_role)\./},PEND={'*':1};
+var PAGE_SKIP={compliance:/^BLD-(association|prospect\w*|export_route|breeder_category|household\w*|subject_owner|match_candidate|score_\w+|grade_band|viewer_level|audience|retention_setting|code_register|grant_\w+|qr_tag|delegation|person_role)\./},PEND={'*':1};
 function pageReady(id){ var s=PAGE_SKIP[id]; return !!s&&Object.keys(PEND).every(function(t){ return s.test(t); }); }
 function pageFirst(id){ if(PAGE_SKIP[id]) BLDLazy.load(['read-first.js']).then(function(){ readFirst(id); },function(){}); }
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
@@ -9482,7 +9482,7 @@ function goBody(id,push){
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.open(sub||'home');
  /* A read up to COMP_FRESH_MS old is shown at once with its time; an older one is read again first. */
  if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ load(); return; }
- var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'&&!pageReady(id)?LOAD.later:'');
+ var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'&&!(LOAD.later==='wait'&&pageReady(id))?LOAD.later:'');
  if(wait==='wait') pageFirst(id);
  var lzErr='';
  if(!wait){ var lz=lazyWait(id); if(lz&&lz.err){ wait='err'; lzErr='This page could not load: '+lz.err; } else if(lz) wait='loading'; }

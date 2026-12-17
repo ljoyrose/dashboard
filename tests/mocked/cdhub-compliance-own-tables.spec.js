@@ -8,7 +8,7 @@ const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
 
 // later tables Compliance does not read (the same list as PAGE_SKIP.compliance in the page)
-const UNRELATED = /^BLD-(association|prospect|prospect_set|export_route|breeder_category|household|household_member|subject_owner|match_candidate|score_\w+|grade_band|viewer_level|field_visibility|audience|retention_setting|code_register|grant_\w+|qr_tag|delegation|person_role)\.csv$/;
+const UNRELATED = /^BLD-(association|prospect|prospect_set|export_route|breeder_category|household|household_member|subject_owner|match_candidate|score_\w+|grade_band|viewer_level|audience|retention_setting|code_register|grant_\w+|qr_tag|delegation|person_role)\.csv$/;
 const SLOW = { 'BLD-area_reading.csv': 3000, 'BLD-check_log.csv': 2000 };
 const MID = ['BLD-checklist_instance.csv', 'BLD-verification.csv', 'BLD-finding.csv', 'BLD-prospect.csv', 'BLD-subject-Archive.csv', 'BLD-match_candidate.csv'];
 const fourG = (name) => SLOW[name] || (MID.includes(name) ? 600 : 150 + (name.length * 7) % 150);
@@ -103,6 +103,29 @@ test.describe('CD Hub: Compliance waits only for its own tables', () => {
     expect(order.filter((u) => !u).length).toBeGreaterThan(5);
     expect(order.indexOf(true)).toBeGreaterThan(order.lastIndexOf(false));
     await expect(page.locator('#compAsOf')).toBeVisible();
+  });
+
+  test('Settings rows it reads (field_visibility, for the owner page button) are its own: it waits for them @regression', async ({ page, guard }) => {
+    const w = await watchReads(page, guard.world, 0, (n) => n === 'BLD-field_visibility.csv');
+    await start(page, guard.world, '#/compliance');
+    await expect(page.locator('#cdWait')).toContainText('Getting these records ready');
+    await page.waitForTimeout(300);
+    await expect(page.locator('#compAsOf')).toHaveCount(0);
+    w.release('BLD-field_visibility.csv');
+    await ready(page);
+  });
+
+  test('an unrelated later table that fails after Compliance opened still shows the read error and Try again @regression', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/status of 403/);
+    const w = await watchReads(page, guard.world, 0, (n) => n === 'BLD-prospect.csv');
+    await start(page, guard.world, '#/compliance');
+    await ready(page);   /* opened from its own tables; the unrelated one is still held */
+    guard.world.failFor = guard.world.files.find((x) => x.name === 'BLD-prospect.csv').id;
+    guard.world.failWith = { status: 403, reason: 'forbidden', message: 'Sample refusal' };
+    w.release('BLD-prospect.csv');
+    await expect.poll(() => page.evaluate(() => LOAD.later), { timeout: 15000 }).toBe('err');
+    await expect(page.locator('#cdWait')).toContainText('These records could not be read');
+    await expect(page.locator('#cdWait').getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
   test('simulated slow 4G: Compliance is ready before the unrelated later tables finish @regression', async ({ page, guard }) => {
