@@ -36,3 +36,26 @@ test('two thermometers in one room: each block starts with the line and then its
   await expect(block('thm-a').locator('.tphoto[data-slot="pm"]')).toContainText('Photo waiting to send \u00b7 Pretend A pm');
   await expect(block('thm-b').locator('[data-photo-waiting]')).toHaveCount(0);
 });
+
+test('a long thermometer name (even one long word) wraps inside the Photo button and never runs off the room card, wide or on a device', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('round'));
+  await page.locator('#rdate').fill('2026-11-11');
+  await page.locator('#rdate').dispatchEvent('change');
+  const area = await page.locator('.tmin[data-slot="am"]').first().getAttribute('data-area');
+  await page.evaluate(([a, r]) => {
+    T['BLD-breeding_rule.csv'] = r;
+    T['BLD-thermometer.csv'] = [{ id: 'thm-a', name: 'Pretend-thermometer-far-wall-north', area_id: a }, { id: 'thm-b', name: 'Pretend B', area_id: a }];
+    go('round', false);
+  }, [area, [RULE]]);
+  for (const width of [1280, 760, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const over = await page.locator('.tmp[data-th="thm-a"]').evaluate((b) => {
+      const card = b.getBoundingClientRect().right;
+      // the button, and the words inside it, end inside the card
+      return Array.from(b.querySelectorAll('.rphoto')).map((x) => Math.round(Math.max(x.getBoundingClientRect().right, x.getBoundingClientRect().left + x.scrollWidth) - card));
+    });
+    expect(over.length, 'width ' + width).toBe(2);
+    for (const o of over) expect(o, 'width ' + width).toBeLessThanOrEqual(0);
+  }
+});
