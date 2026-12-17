@@ -165,11 +165,13 @@ function sinkLinkAdd_(req) {
     return { status: 'saved', id: id, role: key, ended: ended };
   }, linkAddCheck_);
 }
-/** True when a row of this table can be deleted after it was found: deleted on correction, or any table while record edits are on. */
+/** True when a row of this table can be deleted after it was found: deleted on correction, a table with its own delete
+ *  action (LINK_DELETABLE_: vaccination_delete, Dogcard.gs), or any table while record edits are on (record_delete). */
+var LINK_DELETABLE_ = { vaccination: 1 };
 function linkMayVanish_(table) {
   if (typeof editOn_ === 'function' && editOn_()) return true;
   var t = String(table || ''), spec = TABLES[t === 'subjects' ? 'subject' : t === 'file' ? 'files' : t];
-  return !!(spec && spec.deleteOnCorrect);
+  return !!(LINK_DELETABLE_[t] || (spec && spec.deleteOnCorrect));
 }
 /** link_add's checks before the lock (1.5.92): the fields, the kind in force and who may, and that both records exist. */
 function linkAddCheck_(f, who, now) {
