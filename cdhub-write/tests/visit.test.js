@@ -202,6 +202,18 @@ test('grant_end: a reason is optional; kills a link code at once; a NEW row revo
   assert.equal(post(e, 'grant_end', { grant_id: 'ilk-nope', reason: 'x' }).code, 'NOT_FOUND');
 });
 
+test('@regression grant_end with no reason: saves, and the code switch-off is logged as a visit end, never as a staff code', () => {
+  const e = benv();
+  const r = give(e, { grant_type_id: typeId(e) });
+  const end = post(e, 'grant_end', { grant_id: r.result.grant_id });
+  assert.equal(end.ok, true, JSON.stringify(end));
+  assert.equal(current(e, r.result.grant_id).end_reason, '');
+  const ev = rows(e, 'BLD-_pending.csv').filter((l) => l.includes(',code_revoke,')).pop();
+  assert.ok(ev, 'the switch-off is logged');
+  assert.match(ev, /ended now: visit ended/);
+  assert.doesNotMatch(ev, /staff code switched off/);
+});
+
 test('grant_extend: moves the end on the row and the code; capped by the type; not after it ended', () => {
   const e = benv();
   const r = give(e, { grant_type_id: typeId(e) });

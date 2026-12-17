@@ -2819,7 +2819,7 @@ var RETIRED_TABLES = {
   }
 };
 
-/** dogId:not_here | dogId:concern:words | dogId:note:words. Concern and note need a few words. Returns the cleaned text. */
+/** dogId:not_here | dogId:concern[:words] | dogId:note[:words]. Words are optional (the owner 17 Dec 2026). Returns the cleaned text. */
 function checkExceptions_(raw, errors, lookups) {
   var parts = String(raw || '').split('|'), out = [], seen = {}, i;
   for (i = 0; i < parts.length; i++) {
@@ -2828,7 +2828,6 @@ function checkExceptions_(raw, errors, lookups) {
     var bits = bit.split(':'), id = bits[0].trim(), kind = String(bits[1] || '').trim(), text = bits.slice(2).join(':').trim();
     if (!ID_RE_.test(id)) { errors.exceptions = 'Each exception starts with the dog\'s id.'; return raw; }
     if (kind !== 'not_here' && kind !== 'concern' && kind !== 'note') { errors.exceptions = 'An exception is not here, a concern, or a note.'; return raw; }
-    if ((kind === 'concern' || kind === 'note') && !text) { errors.exceptions = 'Say briefly what the concern or note is.'; return raw; }
     if (seen[id]) { errors.exceptions = 'A dog can only have one exception on a round.'; return raw; }
     if (lookups && lookups.subject && !lookups.subject[id]) { errors.exceptions = 'That dog was not found.'; return raw; }
     seen[id] = 1;

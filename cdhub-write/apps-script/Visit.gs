@@ -463,7 +463,7 @@ function sinkVisitEnd_(req) {
     if (visitState_(g.cur, now.getTime()) === 'ended') throw err_('ALREADY_ENDED', 'That visit has already ended.');
     if (deleg && g.root.issued_by !== who.id && !deleg.limits.end_others) throw err_('NOT_ALLOWED', 'You can only end visits you gave.');
     if (g.root.code_id) {
-      try { revokeCodeCore_(g.root.code_id, who.who, reason); }
+      try { revokeCodeCore_(g.root.code_id, who.who, reason || 'visit ended'); }
       catch (e) { if (!e || e.code !== 'ALREADY_REVOKED') throw e; }
     }
     var at = utcIso_(now);
