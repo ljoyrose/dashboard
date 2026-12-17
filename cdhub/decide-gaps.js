@@ -3,8 +3,8 @@
  * register records with no date or missing a required detail, each named, with Fill (the record's own editor) and Not
  * needed (the owner's hub-wide rule). A record marked not needed never counts as missing.
  *  - What a gap is comes from the registers themselves, so the list and the print never disagree: a record the yearly
- *    print leaves out for having no date (BLDYearlyPrint build().gaps, with its table and id); a medicine missing a legally
- *    required detail (BLDMedsRegister line.missing: date, dog, medicine, dose); a check whose owed column says "not
+ *    print leaves out for having no date (BLDYearlyPrint build().gaps, with its table and id); a medicine missing one of
+ *    the register's required fields (BLDMedsRegister line.missing: date, animal, medicine, dose); a check whose owed column says "not
  *    recorded" (BLDChecksRegister). A time the owner's default filled in ("time not recorded") is the owner's own choice, not
  *    a gap.
  *  - Not needed is a BLD-requirement row, need_type work.not_needed for target_table/target_id. Undo is a NEW row,
