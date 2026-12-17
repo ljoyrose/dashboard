@@ -44,4 +44,11 @@
     });
   }
   N.dataList = dataList;
+  /* Breed Better (hub-view.js calendar): save one bb_check row; the page's copy gets it once saved. Returns the answer. */
+  N.bb = function (f) {
+    return sinkSend({ table: 'check_log', action: 'add', fields: f, request_id: sinkRid() }).then(function (j) {
+      if (state(j) === 'saved') (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push(Object.assign({ id: j.result.id || '', taken_by: j.result.who || '', taken_at: j.result.at || new Date().toISOString() }, f));
+      return j;
+    });
+  };
 }(typeof self !== 'undefined' ? self : this));

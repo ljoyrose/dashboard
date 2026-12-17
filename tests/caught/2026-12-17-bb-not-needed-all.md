@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A Breed Better check that does not apply to an animal stayed under No record for ever | node test in tests/breed-better/not-needed.test.js: does not apply to this animal (criterion:all) closes a never-recorded line @regression |

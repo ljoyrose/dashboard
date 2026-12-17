@@ -977,33 +977,50 @@
   /** The Calendar's items, from the lines the calculator already worked out (no table of its own):
    *  done = a dated record still valid, on its own date; due / overdue = the date each check's rules give for its next record;
    *  missing = no current record at all (no date, listed apart). */
-  function calItems(c, today) {
-    var out = [];
+  /** Not needed (the owner 17 Dec 2026: every missed or due item gets Complete and Not needed; Not needed never counts as
+   *  missing). check_log rows, check_type_id bb_check, outcome not_needed: item '<criterion id>' closes the due date in
+   *  happened_at; item '<criterion id>:all' says the check does not apply to this animal at all. Undo is a later row, outcome needed,
+   *  note_for_id = the marker. Returns {'<subject>|<item>': row} for the markers still in force. */
+  function nnMarks(T) {
+    var L = (T && T['BLD-check_log.csv']) || [], off = {}, out = {};
+    L.forEach(function (r) { if (r.outcome === 'needed' && r.note_for_id) off[r.note_for_id] = 1; });
+    L.forEach(function (r) { if (r.check_type_id === 'bb_check' && r.outcome === 'not_needed' && !off[r.id]) out[r.subject_id + '|' + r.item] = r; });
+    return out;
+  }
+  function calItems(c, today, T) {
+    var out = [], nn = nnMarks(T);
     c.results.forEach(function (r) {
       r.lines.forEach(function (l) {
         if (l.kind === 'status') return;
-        var base = { id: r.subject_id, dog: r.name, check: l.label_then, band: l.band_id };
+        var base = { id: r.subject_id, dog: r.name, check: l.label_then, band: l.band_id, crit: l.criterion_id };
+        var whole = nn[r.subject_id + '|' + l.criterion_id + ':all'], one = nn[r.subject_id + '|' + l.criterion_id];
         if (l.date_then && isDate(l.date_then) && !l.unknown_reason) out.push(Object.assign({ date: l.date_then, kind: 'done' }, base));
-        if (l.due_date && isDate(l.due_date)) out.push(Object.assign({ date: l.due_date, kind: l.due_date < today ? 'overdue' : 'due' }, base));
+        if (whole) out.push(Object.assign({ date: String(whole.happened_at || '').slice(0, 10), kind: 'notneeded', mark: whole }, base));
+        else if (l.due_date && isDate(l.due_date)) out.push(Object.assign(one && String(one.happened_at || '').slice(0, 10) === l.due_date ? { date: l.due_date, kind: 'notneeded', mark: one } : { date: l.due_date, kind: l.due_date < today ? 'overdue' : 'due' }, base));
         else if (MISSING[l.unknown_reason]) out.push(Object.assign({ date: '', kind: 'missing' }, base));
       });
     });
     return out.sort(function (a, b) { return (!a.date - !b.date) || a.date.localeCompare(b.date) || a.dog.localeCompare(b.dog) || a.check.localeCompare(b.check); });
   }
   var CAL_MODES = [['due', 'Due'], ['done', 'Done'], ['all', 'All']];
-  var CAL_IN = { due: { due: 1, overdue: 1, missing: 1 }, done: { done: 1 }, all: { due: 1, overdue: 1, missing: 1, done: 1 } };
-  var CAL_WORD = { done: 'Done', due: 'Due', overdue: 'Overdue', missing: 'Due' };
-  var CAL_COLOUR = { done: VTEXT.pass, due: VTEXT.unverified, overdue: VTEXT.fail, missing: VTEXT.unverified };
+  var nnMsg = '';   /* the last Not needed answer, shown on the calendar */
+  var CAL_IN = { due: { due: 1, overdue: 1, missing: 1 }, done: { done: 1, notneeded: 1 }, all: { due: 1, overdue: 1, missing: 1, done: 1, notneeded: 1 } };
+  var CAL_WORD = { done: 'Done', due: 'Due', overdue: 'Overdue', missing: 'Due', notneeded: 'Not needed' };
+  var CAL_COLOUR = { done: VTEXT.pass, due: VTEXT.unverified, overdue: VTEXT.fail, missing: VTEXT.unverified, notneeded: VTEXT.pass };
   /** Due / Done / All counts: All = Due + Done. */
   function calCounts(items) {
     var n = { due: 0, done: 0, all: 0 };
-    items.forEach(function (x) { if (x.kind === 'done') n.done++; else n.due++; });
+    items.forEach(function (x) { if (x.kind === 'done' || x.kind === 'notneeded') n.done++; else n.due++; });   /* Not needed is never missing */
     n.all = n.due + n.done;
     return n;
   }
   function calHtml(v, c) {
     var esc = v.esc, today = v.today, month = state.month || today.slice(0, 7);
-    var items = calItems(c, today), soon = addDays(today, 30), mode = CAL_IN[state.cal] ? state.cal : 'due';
+    var items = calItems(c, today, v.T), soon = addDays(today, 30), mode = CAL_IN[state.cal] ? state.cal : 'due';
+    /* Not needed: offered once the host can save it (the save script takes it, 1.5.89) */
+    var nnBtn = function (x) { return v.nn ? '<button type="button" class="bb-f" data-bb-nn="' + esc([x.id, x.kind === 'missing' ? x.crit + ':all' : x.crit, x.date].join('|')) + '">Not needed</button>' : ''; };
+    var nnUndo = function (x) { return v.nn && x.mark ? '<button type="button" class="bb-f" data-bb-nn-undo="' + esc([x.id, x.mark.item, x.mark.id].join('|')) + '">Undo</button>' : ''; };
+    var nnSaid = function (x) { var m = x.mark || {}; return [m.taken_by, m.taken_at ? day(String(m.taken_at).slice(0, 10)) : '', m.note].filter(Boolean).join(' \u00b7 '); };
     var n = calCounts(items);
     var mine = items.filter(function (x) { return CAL_IN[mode][x.kind]; });
     var y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
@@ -1017,7 +1034,7 @@
       var cls = 'bb-day' + (iso === today ? ' bb-today' : '');
       if (!xs.length) { cells += '<span class="' + cls + '">' + d + '</span>'; continue; }
       var kinds = {}; xs.forEach(function (x) { kinds[x.kind] = 1; });
-      var dots = ['overdue', 'due', 'done'].filter(function (k) { return kinds[k]; }).map(function (k) { return '<i style="background:var(' + CAL_COLOUR[k] + ')"></i>'; }).join('');
+      var dots = ['overdue', 'due', 'done', 'notneeded'].filter(function (k) { return kinds[k]; }).map(function (k) { return '<i style="background:var(' + CAL_COLOUR[k] + ')"></i>'; }).join('');
       cells += '<button type="button" class="' + cls + '" data-bb-day="' + iso + '" aria-pressed="' + (state.calDay === iso) + '" aria-label="' + day(iso) + ', ' + xs.length + ' ' + (xs.length === 1 ? 'item' : 'items') + '">' + d + '<span class="bb-dots">' + dots + '</span></button>';
     }
     var prev = addDays(month + '-01', -1).slice(0, 7), next = addDays(month + '-28', 7).slice(0, 7);
@@ -1025,7 +1042,7 @@
     var row = function (x) {
       return '<button type="button" class="bb-dog bb-calrow" style="--v:var(' + CAL_COLOUR[x.kind] + ')"' + secAttrs(esc, x.id, x.band) + '><span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.dog) + ', ' + esc(x.check) + '</span>'
         + '<span class="bb-calw" style="color:var(' + CAL_COLOUR[x.kind] + ')">' + CAL_WORD[x.kind] + '</span></span>'
-        + '<span class="bb-l2"><span>' + (x.date ? day(x.date) : 'No record yet') + '</span></span></span></button>';
+        + '<span class="bb-l2"><span>' + (x.date ? day(x.date) : 'No record yet') + (x.kind === 'notneeded' && nnSaid(x) ? ' \u00b7 ' + esc(nnSaid(x)) : '') + '</span></span></span></button>' + nnUndo(x);
     };
     /* DUE FIRST (4 Dec 2026, the owner: "0 due in the next 30 days" while the Due count said 220, and the month had no dots:
        overdue items sat on past months and the never-recorded ones in a fold under the grid). Three counts, each a button to
@@ -1043,7 +1060,7 @@
       return groups.map(function (g) {
         return '<div class="bb-calgrp"><h4 class="bb-caldog">' + esc(g.dog) + '</h4>' + g.xs.map(function (x) {
           return '<button type="button" class="bb-dog bb-calrow" style="--v:var(' + CAL_COLOUR[x.kind] + ')"' + secAttrs(esc, x.id, x.band) + '><span class="bb-info"><span class="bb-l1"><span class="bb-name">' + esc(x.check) + '</span>'
-            + (x.date ? '<span class="bb-calw" style="color:var(' + CAL_COLOUR[x.kind] + ')">' + day(x.date) + '</span>' : '') + '</span></span></button>';
+            + (x.date ? '<span class="bb-calw" style="color:var(' + CAL_COLOUR[x.kind] + ')">' + day(x.date) + '</span>' : '') + '</span></span></button>' + nnBtn(x);
         }).join('') + '</div>';
       }).join('');
     };
@@ -1052,7 +1069,7 @@
       return '<details class="bb-calsec bb-showdone' + (x[0] === 'missing' ? ' bb-calnone' : '') + '" data-bb-band="' + key + '"' + (state.open[key] === false ? '' : ' open') + '><summary>' + x[1] + ' <span class="cnt">' + x[2].length + '</span>' + chev() + '</summary>' + byDog(x[2]) + '</details>';
     }).join('');
     var none = '<p class="mut">' + (state.calDay ? day(state.calDay) : MONTH[m - 1] + ' ' + y) + ': none</p>';
-    return '<h3 class="bb-h">Calendar</h3>' + summary
+    return '<h3 class="bb-h">Calendar</h3>' + (nnMsg ? '<p class="mut" role="status" data-bb-nn-msg>' + esc(nnMsg) + '</p>' : '') + summary
       + '<div class="bb-filt" role="group" aria-label="Show">' + CAL_MODES.map(function (x) {
         return '<button type="button" class="bb-f" data-bb-cal="' + x[0] + '" aria-pressed="' + (mode === x[0]) + '">' + x[1] + ' <span class="cnt">' + n[x[0]] + '</span></button>';
       }).join('') + '</div>' + lists
@@ -2648,6 +2665,22 @@
       }
       if (viaHub) return;
       redraw();
+    }, true);
+    /* Not needed / Undo on a calendar item: the screen changes only when the save script said saved */
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-bb-nn],[data-bb-nn-undo]'), v = last; if (!b || b.disabled || !v || !v.nn) return;
+      e.preventDefault(); e.stopPropagation();
+      var undo = b.hasAttribute('data-bb-nn-undo'), p = b.getAttribute(undo ? 'data-bb-nn-undo' : 'data-bb-nn').split('|');
+      var f = { check_type_id: 'bb_check', subject_id: p[0], item: p[1], outcome: undo ? 'needed' : 'not_needed' };
+      if (undo) f.note_for_id = p[2];
+      else { var all = /:all$/.test(p[1]), on = all || !p[2] ? v.today : p[2]; f.happened_at = on + (all ? new Date().toISOString().slice(10, 19) : 'T12:00:00') + '+00:00';
+        if (Math.abs((Date.parse(on) - Date.parse(v.today)) / 864e5) > 7) f.confirm_unusual = 'yes'; }   /* a due date can be weeks away */
+      b.disabled = true;
+      Promise.resolve(v.nn(f)).then(function (j) {
+        var st = j && j.ok && j.result && j.result.status;
+        nnMsg = st === 'saved' ? (undo ? 'Undone' : 'Not needed: saved') : st === 'queued' ? 'Sent, waiting for approval' : j && j.kept ? 'Waiting to send: the calendar changes once it is saved' : 'Not saved: ' + ((j && j.message) || 'try again');
+        if (st === 'saved') refresh(); else redraw();
+      });
     }, true);
     document.addEventListener('submit', function (e) {
       var f = e.target;
