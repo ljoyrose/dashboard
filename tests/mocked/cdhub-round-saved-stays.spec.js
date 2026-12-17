@@ -69,3 +69,25 @@ test('19.0 and -1.5 are one decimal place and save @regression', async ({ page, 
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].fields).toMatchObject({ min_c: '-1.5', max_c: '19.0' });
 });
+
+test('a box retyped as a whole number drops its earlier number: blurring the other box does not save the old one @regression', async ({ page, guard }) => {
+  const { sent, min, max, msg } = await open(page, guard);
+  await min.fill('16.8'); await min.blur();
+  await min.fill('17'); await min.blur();   // refused: whole number
+  await expect(msg.locator('.tsay')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
+  await max.fill('19.0'); await max.blur();
+  await expect(msg.locator('.tsay')).toHaveText('type min too, then it saves');
+  expect(sent).toEqual([]);   // the refused box's earlier 16.8 was not saved
+});
+
+test('after Not saved, leaving the box unchanged later goes back to the saved line @regression', async ({ page, guard }) => {
+  const { sent, min, max, msg } = await open(page, guard);
+  await min.fill('16.8'); await min.blur();
+  await max.fill('19.0'); await max.blur();
+  await expect.poll(() => sent.length).toBe(1);
+  await max.fill('19.3'); await max.blur();
+  await expect(msg).toContainText('Not saved: 19.3.');
+  await page.waitForTimeout(50);
+  await max.focus(); await max.blur();   // nothing typed this time
+  await expect(msg).not.toContainText('Not saved');
+});

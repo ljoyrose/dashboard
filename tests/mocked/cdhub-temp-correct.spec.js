@@ -154,3 +154,20 @@ test('Amend: a quick reason fills Why, and a refusal for the reason is shown at 
   await expect(msg.getByRole('button', { name: 'Send amendment' })).toBeEnabled();   // the typed numbers stay; try again
   await expect(msg.locator('.tc-max')).toHaveValue('19.3');
 });
+
+test('Amend on an older reading stored as whole numbers shows them with 1 decimal place, so changing one side sends @regression', async ({ page, guard }) => {
+  const sent = [];
+  const { mn, mx, msg } = await openRound(page, guard, sent, true, 'saved');
+  await mn.fill('16.8'); await mn.blur();
+  await mx.fill('19.0'); await mx.blur();
+  await expect(msg).toContainText('Saved');
+  await page.evaluate(() => { Object.values(ROUND).forEach((r) => { Object.keys(r).forEach((k) => { if (/^t_am/.test(k) && r[k] && r[k].at) { r[k].min = '16'; r[k].max = '19'; } }); }); });   // as an older record holds them
+  await mx.focus(); await mx.blur();
+  await msg.getByRole('button', { name: 'Amend' }).click();
+  await expect(msg.locator('.tc-min')).toHaveValue('16.0');
+  await expect(msg.locator('.tc-max')).toHaveValue('19.0');
+  await msg.locator('.tc-max').fill('19.3');
+  await msg.getByRole('button', { name: 'Send amendment' }).click();
+  await expect(msg.locator('.tc-msg')).toContainText('Amended');
+  expect(sent.find((b) => b.action === 'correct').fields).toMatchObject({ min_c: '16.0', max_c: '19.3' });
+});

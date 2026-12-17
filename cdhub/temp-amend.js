@@ -4,11 +4,11 @@
  * (temp1dp, sinkSend, ROUND, keptRow, showSave and the rest) by name. Why is optional; quick reasons fill it; a refusal
  * is shown at the button with the Why box marked; a saved amendment says what changed ("Amended: max 19.0 \u2192 19.3 at 11:20").
  */
-/* global temp1dp, sinkSend, sinkRid, isoAt, roundThermos, tSlotKey, roundKey, ROUND, keptRow, showSave, hhmmNow, roundRefresh, sinkMsg */
+/* global d1, temp1dp, sinkSend, sinkRid, isoAt, roundThermos, tSlotKey, roundKey, ROUND, keptRow, showSave, hhmmNow, roundRefresh, sinkMsg */
 window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
  var box=document.createElement('span'); box.className='tcorr-form'; msgEl.classList.add('tmsg-amend');
  var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
- var mn=mk('tc-min','Amended lowest',have.min), mx=mk('tc-max','Amended highest',have.max), why=mk('tc-why','Why it is wrong','');
+ var mn=mk('tc-min','Amended lowest',d1(have.min)), mx=mk('tc-max','Amended highest',d1(have.max)), why=mk('tc-why','Why it is wrong','');
  why.placeholder='Why it is wrong';
  var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send amendment';
  var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
@@ -22,7 +22,7 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
   var a=temp1dp(mn.value), z=temp1dp(mx.value), reason=why.value.trim();
   if(!a.ok||!z.ok||a.val===''||z.val===''){ out.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
   if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ out.textContent=window.BLDTempPair.message; return; }
-  go.disabled=true; out.textContent='sending\u2026';   /* Why is optional (the owner 17 Dec 2026): nothing is refused here for it */
+  go.disabled=true; why.classList.remove('bad'); out.textContent='sending\u2026';   /* Why is optional (the owner 17 Dec 2026): nothing is refused here for it */
   var f={area_id:areaId,min_c:a.val,max_c:z.val,period_start:isoAt(date,slot==='am'?'00':'12')}; if(th) f.thermometer_id=th;
   var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:have.id,reason:reason,fields:f,request_id:sinkRid()});
   if(r.ok&&r.result&&r.result.status==='saved'){   /* the owner's own correction saves direct (owner 29 Nov 2026): replace it in place */
