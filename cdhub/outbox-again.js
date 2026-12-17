@@ -4,6 +4,10 @@
  * Only an entry refused for its date alone (over a week back) is sent again, as meant (confirm_unusual = yes). The same
  * round day in another row goes too. One round day is one row: same-day entries go as one send with every dog, the
  * newest mark winning, and the newest request id. No names in here.
+ *   BLDOutboxAgain.list(kind, items) -> <li> lines for the outbox bar's folds (17 Dec 2026, the owner rule of 14 Dec: a
+ *   count names its items). kind 'aside': each kept-aside entry by place, thermometer, half day and day, then what Undo
+ *   does. kind 'photo': each waiting photo's place, a link to The round on that day, room and half day.
+ *   Reads the page's own helpers (hubRoomCode, hubWhatOf, dmyShort, esc) and its thermometer rows (T).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -36,5 +40,27 @@
     var go = rf.filter(function (x) { return keys.indexOf(dayKey(x)) >= 0 && dateOnly(x); });
     return { send: merge(go), keep: rf.filter(function (x) { return go.indexOf(x) < 0; }) };
   }
-  return { pick: pick, merge: merge };
+  var G = typeof self !== 'undefined' ? self : {};
+  function half(ps) { var h = /T(\d\d)/.exec(String(ps || '')); return h ? (+h[1] < 12 ? 'morning' : 'evening') : ''; }
+  function thName(id) { var t = ((G.T || {})['BLD-thermometer.csv'] || []).filter(function (r) { return r.id === id; })[0]; return t ? t.name || id : id; }
+  function place(area, th, hf, day) { return [G.hubRoomCode(area) + (th ? ' \u00b7 ' + thName(th) : ''), hf, day ? G.dmyShort(day) : ''].filter(Boolean).join(', '); }
+  /** One entry in words: a reading by its place, thermometer, half day and day; anything else by its kind and day. */
+  function name(b) {
+    var f = (b && b.fields) || {}, at = String(f.period_start || f.happened_at || '');
+    if (b.table === 'area_reading' && f.area_id) return place(f.area_id, f.thermometer_id, half(f.period_start), at.slice(0, 10));
+    return G.hubWhatOf(b) + (at ? ', ' + G.dmyShort(at.slice(0, 10)) : '');
+  }
+  function list(kind, items) {
+    var e = G.esc;
+    if (kind === 'photo') return (items || []).map(function (j) {
+      var p = e(place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date));
+      return '<li>' + (j.fromId || (j.fromTable || 'area_reading') !== 'area_reading' ? p
+        : '<a class="cb" href="#/round" data-round-focus="' + e(j.area) + '" data-round-what="temp" data-round-day="' + e(j.date) + '" data-round-slot="' + e(j.slot) + '">' + p + '</a>') + '</li>';
+    }).join('');
+    var refused = (items || []).some(function (x) { return x.asideFrom === 'refused'; });
+    return (items || []).map(function (x) { return '<li>' + e(name(x.body || x)) + '</li>'; }).join('')
+      + '<li class="mut" data-ob-undo-says>Undo puts these back. Not sent ones go to send: any over 5 hours old wait for Send, which checks the records first, so nothing is saved twice.'
+      + (refused ? ' Not saved ones go back to Not saved.' : '') + '</li>';
+  }
+  return { pick: pick, merge: merge, list: list, name: name };
 }));
