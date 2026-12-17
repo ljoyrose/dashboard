@@ -128,11 +128,12 @@ test('file_add: a photo save reads the files list once and its timing shows each
   e.ctx.store_read_ = (t, m) => { reads.push(t); return real(t, m); };
   const r = post(e, { kind: 'photo', name: 'proof.png', mime: 'image/png', data_base64: PNG, taken_on: '2026-10-01' });
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.equal(reads.filter((t) => t === 'BLD-files.csv').length, 1, 'files list reads: ' + JSON.stringify(reads));
+  // 1.5.88: once before the lock (pre_check) and once inside it (files_read), never more
+  assert.equal(reads.filter((t) => t === 'BLD-files.csv').length, 2, 'files list reads: ' + JSON.stringify(reads));
   assert.ok(reads.filter((t) => t === 'BLD-breeding_rule.csv').length <= 1, 'rules read at most once: ' + JSON.stringify(reads));
   const t = JSON.parse(e.ctx.doGet({ parameter: { status: '1' } }).getContent()).lastSaveTimings[0] || {};
   assert.equal(t.table, 'action:file_add');
-  ['sign_in', 'lock_wait', 'work', 'files_read', 'drive_create', 'write'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' in ' + JSON.stringify(t)));
+  ['sign_in', 'pre_check', 'drive_create', 'lock_wait', 'work', 'files_read', 'write'].forEach((k) => assert.equal(typeof t[k], 'number', k + ' in ' + JSON.stringify(t)));
   assert.equal(rows(e).length, 1);
 });
 
