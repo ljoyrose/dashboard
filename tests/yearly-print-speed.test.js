@@ -64,12 +64,13 @@ test('missed days over 90 days read the check records once, not once per job and
   assert.ok(reads <= MONTHS.length, 'the records were read ' + reads + ' times for ' + MONTHS.length + ' months');
 });
 
-test('missed days over 90 days for 22 daily jobs and 58,000 records stay inside the time budget @regression', () => {
+// The time is logged, never asserted (the overseer: a slow CI runner would make a time budget flaky); the read count above
+// is the guard. For the record: about 3,200 ms on main, about 500 ms with this change, on a fast machine.
+test('missed days over 90 days for 22 daily jobs and 58,000 records: the time, logged only', (t) => {
   const c = site(1);
   const t0 = process.hrtime.bigint();
   MONTHS.forEach((ym) => Y.missedFor(c, ym, TODAY));
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  assert.ok(ms < 1500, 'took ' + ms.toFixed(0) + ' ms (budget 1500 ms; before this change about 3500 ms)');
+  t.diagnostic('missedFor, 4 months: ' + (Number(process.hrtime.bigint() - t0) / 1e6).toFixed(0) + ' ms');
 });
 
 const PINS = {
