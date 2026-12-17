@@ -92,7 +92,7 @@ test.describe('CD Hub Round: a photo never waits or vanishes silently', () => {
     const { area } = await open(page, guard, { mode: 'ok' });
     await page.route(/staff\/modules\/temperature\/(reader|evidence)\.js/, (r) => r.abort('failed'));
     await choose(page, area, 'thm-a', png);
-    await expect(line(page, area, 'am', 'thm-a')).toContainText('Photo not kept: the photo reader could not load.');
+    await expect(line(page, area, 'am', 'thm-a')).toContainText('Photo not kept: the photo tools could not load.');
   });
 
   test('a photo waiting for a reading kept on this device still says it goes once the reading is saved, and a send failure keeps the keep this page open note @regression', async ({ page, guard }) => {
