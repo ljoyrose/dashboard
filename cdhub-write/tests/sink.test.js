@@ -341,11 +341,11 @@ test('owner temp correction (29 Nov 2026): saved at once, the original deleted a
   assert.ok(!env.text('BLD-area_reading.csv').includes(origLine));
   const log = Array.from(rows(env, 'BLD-_pending.csv').filter((e) => e.corrects_id === first.result.id), (e) => e.event);
   assert.deepEqual(log, ['original_copy', 'original_deleted']);
-  // the original is gone, so it cannot be corrected twice; a temp correction still needs a reason
+  // the original is gone, so it cannot be corrected twice; since 1.5.87 a temp correction needs no reason
   const again = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: first.result.id, reason: 'again', fields: { area_id: 'area-t1', min_c: '20', max_c: '21' } }));
   assert.match(again.fields.corrects_id, /not found/);
   const noReason = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: c.result.id, reason: '', fields: { area_id: 'area-t1', min_c: '20', max_c: '21' } }));
-  assert.match(noReason.fields.reason, /why it needs correcting/);
+  assert.equal(noReason.ok, true, JSON.stringify(noReason));
 });
 
 test('owner direct correction deletes only its own original; other rows stay byte-identical @regression', () => {
@@ -390,14 +390,14 @@ test('owner direct correction that fails to save deletes nothing', () => {
   assert.ok(!events.includes('original_copy') && !events.includes('original_deleted'));
 });
 
-test('a correction needs a real target row and a reason', () => {
+test('a correction needs a real target row; a reason is optional', () => {
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
   const f = { area_id: 'area-t1', min_c: '20', max_c: '21' };
   let r = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: 'rdg-nope', reason: 'because', fields: f }));
   assert.match(r.fields.corrects_id, /not found/);
   const ok = save(env, req(env));
-  r = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: ok.result.id, reason: '', fields: f }));
-  assert.match(r.fields.reason, /why it needs correcting/);
+  r = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: '', reason: '', fields: f }));
+  assert.equal(r.fields.reason, undefined);   // 1.5.87: no reason is not an error
   r = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: '', reason: 'abc', fields: f }));
   assert.match(r.fields.corrects_id, /Say which/);
 });
@@ -1260,4 +1260,16 @@ test('the PROPOSED permission rows (docs) give staff exactly the daily-check lis
   assert.equal(f('area_reading'), 'NOT_ALLOWED');                                           // still nothing after they have saved one
   assert.equal(f('area_reading', env.codes.owner).includes('mitigation_note'), true);       // the owner sees the note
   assert.equal(read(env, { table: 'area_reading', code: env.codes.owner }).result.scope, 'all rows');
+});
+
+// 1.5.87 (the owner 17 Dec 2026: "save is done without a reason")
+test('1.5.87: a temperature correction with no reason saves for the owner at once; staff still may not correct @regression', () => {
+  const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
+  const first = save(env, req(env));
+  const c = save(env, req(env, { code: env.codes.owner, action: 'correct', corrects_id: first.result.id, reason: '', fields: { area_id: 'area-t1', min_c: '21.7', max_c: '24.1' } }));
+  assert.equal(c.ok, true, JSON.stringify(c));
+  assert.equal(c.result.status, 'saved');
+  assert.equal(rows(env, 'BLD-area_reading.csv')[0].corrects_id, first.result.id);
+  const s = save(env, req(env, { code: env.codes.staff, action: 'correct', corrects_id: c.result.id, reason: '', fields: { area_id: 'area-t1', min_c: '20.0', max_c: '21.0' } }));
+  assert.equal(s.code, 'NOT_ALLOWED');   // as before: only the owner corrects a temperature
 });
