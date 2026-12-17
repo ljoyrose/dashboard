@@ -1,4 +1,4 @@
-// Medicines register (priority 2, 21 Nov 2026): Compliance prints or downloads one month of medicines for an inspector.
+// Medicines register (priority 2, 21 Nov 2026): Compliance prints or downloads one month of medicines given.
 // Read only. A detail the record does not hold says "not recorded", never a guess. Invented rows only; nothing is posted.
 const fs = require('fs');
 const { test, expect } = require('../support/test');
