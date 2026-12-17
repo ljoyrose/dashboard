@@ -265,7 +265,7 @@ function visitEvent_(now, who, kind, linkId, note) {
 function visitReason_(f, errors, need, name) {
   name = name || 'reason';
   var r = dogcardText_(f[name], name, errors, 200);
-  if (need && !r && !errors[name]) errors[name] = 'Say briefly why.';
+  // optional (the owner 17 Dec 2026: "all reasons are optional and the save does not fail if not entered")
   return r;
 }
 

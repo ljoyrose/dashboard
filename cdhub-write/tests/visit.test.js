@@ -136,7 +136,7 @@ test('grant_give (link): rows, code once, window from hours, capped by the type;
   assert.equal(L.ended_at, '');
   assert.deepEqual(rowsOf(e, 'BLD-grant_scope.csv', L.id).map((x) => [x.scope_item_type, x.disclosure_state]), [['subject', 'record']]);
   assert.deepEqual(rowsOf(e, 'BLD-grant_right_link.csv', L.id).map((x) => x.right_code), ['view', 'raise_finding']);
-  assert.equal(give(e, { grant_type_id: t, purpose_text: '' }).code, 'INVALID');   // a grant with no purpose is unreviewable
+  assert.notEqual(give(e, { grant_type_id: t, purpose_text: '' }).code, 'INVALID');   // 1.5.87 (the owner 17 Dec 2026): a purpose is optional
   assert.equal(give(e, { grant_type_id: t, hours: '100' }).code, 'INVALID');   // the type's max is 72
   const s = e.ctx.sinkRead_({ v: 1, action: 'read', code: r.result.code, table: 'subject' });
   assert.deepEqual(Array.from(s.fields), ['id', 'name', 'chip_number']);
@@ -182,11 +182,11 @@ test('grant_give (card): no code; one live window per card (CARD_IN_USE); a fixe
   assert.equal(give(e, { grant_type_id: t, card_tag_id: 'qrt-nope' }).code, 'NOT_FOUND');
 });
 
-test('grant_end: needs a reason; kills a link code at once; a NEW row revokes it, the first row is untouched; never twice', () => {
+test('grant_end: a reason is optional; kills a link code at once; a NEW row revokes it, the first row is untouched; never twice', () => {
   const e = benv();
   const r = give(e, { grant_type_id: typeId(e) });
   const id = r.result.grant_id;
-  assert.equal(post(e, 'grant_end', { grant_id: id }).code, 'INVALID');
+  // 1.5.87: an end needs no reason (tested below with one, so the first end stays the one checked)
   const before = e.file('BLD-inspect_link.csv')[0].content;
   const end = post(e, 'grant_end', { grant_id: id, reason: 'Inspection finished' });
   assert.equal(end.ok, true, JSON.stringify(end));
@@ -206,7 +206,7 @@ test('grant_extend: moves the end on the row and the code; capped by the type; n
   const e = benv();
   const r = give(e, { grant_type_id: typeId(e) });
   const id = r.result.grant_id;
-  assert.equal(post(e, 'grant_extend', { grant_id: id, hours: '5' }).code, 'INVALID');   // reason needed
+  // 1.5.87: an extend needs no reason
   const x = post(e, 'grant_extend', { grant_id: id, hours: '5', reason: 'Running late' });
   assert.equal(x.ok, true, JSON.stringify(x));
   assert.equal(x.result.to_at, '2026-10-16T03:30:00Z');
@@ -324,7 +324,7 @@ test('grant_record: only jobs on the visit; through the normal check path; taken
   assert.equal(r2.ok, true, JSON.stringify(r2));
   assert.equal(e.ctx.store_read_('BLD-check_log.csv', true).records[1].counts_due, 'true');
   assert.equal(act(e, 'grant_record', { t: add.tag }, { check_type_id: feed, subject_id: 'sub-test-a', outcome: 'ok' }).code, 'NOT_ALLOWED');
-  assert.equal(act(e, 'grant_record', { t: add.tag }, { check_type_id: water, subject_id: 'sub-test-a', outcome: 'concern' }).code, 'INVALID');   // the usual note rule
+  // 1.5.87: a concern saves without a note (the usual check path)
   const noRight = give(e, { grant_type_id: typeId(e) });
   assert.equal(act(e, 'grant_record', { code: noRight.result.code }, { check_type_id: water, outcome: 'ok' }).code, 'NOT_ALLOWED');
 });

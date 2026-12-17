@@ -544,9 +544,7 @@ var TABLES = {
     dupSkip: function (r) { return r.outcome === 'note'; },   // a note is in addition to done: never a duplicate, never blocks one
     stamp: function (row, ctx) { row.taken_at = ctx.nowIso; row.taken_by = ctx.who; },
     checkRow: function (row, errors, lookups) {
-      if ((row.outcome === 'concern' || row.outcome === 'not_done' || row.outcome === 'part_done') && row.note === '' && !errors.note) {
-        errors.note = row.outcome === 'part_done' ? 'Say briefly what is left to do.' : 'Say briefly what the concern is or why it was not done.';
-      }
+      // a concern, not done or part done saves with or without a note (the owner 17 Dec 2026: "all reasons are optional")
       // a note added to a record already saved (13 Nov 2026: "in addition to done rather than instead")
       if (row.outcome === 'note') {
         if (row.note === '' && !errors.note) errors.note = 'Type the note.';

@@ -547,7 +547,7 @@ function sinkInspectStop_(linkId, adminEmail, reason) {
   var link = L.records.filter(function (r) { return r.tenant_id === tenant && r.id === String(linkId || '') && !r.supersedes_id; })[0];
   if (!link) throw err_('NOT_FOUND', 'That link was not found.');
   return withLock_(function () {
-    var out = revokeCodeCore_(link.code_id, adminEmail, reason), now = new Date();
+    var out = revokeCodeCore_(link.code_id, adminEmail, reason || 'inspection link stopped'), now = new Date();   // never logged as a staff code switch-off
     // a V9 file also gets the revoke as a new row (never an edit); an old 7-column file keeps only the code switch-off
     var L2 = inspectRead_(INSPECT.LINK_FILE);
     if (sameHeader_(L2.header, INSPECT.LINK_COLUMNS)) linkSupersede_(L2, link.id, { ended_at: utcIso_(now), ended_by: adminEmail || 'owner', end_reason: reason }, now);
