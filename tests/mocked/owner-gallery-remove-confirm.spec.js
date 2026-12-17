@@ -231,8 +231,9 @@ test('Remove selected with no signal: a card link end later answered as already 
   const gal = await openGallery(page);
   await bulk(page, gal, ['fil-1']);
   await expect.poll(() => sent.some((b) => b.action === 'link_end' && b.fields && b.fields.id === 'm1')).toBe(true);
-  net.down = false; await page.evaluate(() => hubFlush());
-  await expect.poll(() => sent.some((b) => b.action === 'dog_photo'), { timeout: 15000 }).toBe(true);
+  net.down = false;
+  // Send now until it goes: a retry begun with no signal may still be under way and answer this one press
+  await expect.poll(async () => { await page.evaluate(() => hubFlush()); return sent.some((b) => b.action === 'dog_photo'); }, { timeout: 15000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => CD._byId['sub-g1'].photo), { timeout: 15000 }).toBe('');   // the card step's code loads first
   expect(await page.evaluate(() => ((T['BLD-subject.csv'] || []).filter((s) => s.id === 'sub-g1')[0] || {}).photo)).toBe('');
   expect(await page.evaluate(() => !!String(((T['BLD-links.csv'] || []).filter((l) => l.id === 'm1')[0] || {}).to_date || '').trim())).toBe(true);   // the card link shows ended here too
@@ -248,8 +249,8 @@ test('Remove selected with the removal itself only kept: the card change waits f
   await expect.poll(() => sent.some((b) => b.action === 'link_end' && b.fields && b.fields.id === 'm1')).toBe(true);   // the card link end saved at once
   await page.waitForTimeout(300);
   expect(sent.filter((b) => b.action === 'dog_photo')).toHaveLength(0);   // the gallery removal is not confirmed yet
-  net.down = false; await page.evaluate(() => hubFlush());
-  await expect.poll(() => sent.filter((b) => b.fields && b.fields.ends).length, { timeout: 15000 }).toBeGreaterThan(1);
+  net.down = false;
+  await expect.poll(async () => { await page.evaluate(() => hubFlush()); return sent.filter((b) => b.fields && b.fields.ends).length; }, { timeout: 15000 }).toBeGreaterThan(1);   // Send now until it goes
   await page.waitForTimeout(500);
   expect(sent.filter((b) => b.action === 'dog_photo')).toHaveLength(0);   // refused: the card photo stays
   expect(await page.evaluate(() => CD._byId['sub-g1'].photo)).toBe('DRIVEfakePhoto01');
