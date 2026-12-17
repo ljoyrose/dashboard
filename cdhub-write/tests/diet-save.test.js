@@ -38,8 +38,6 @@ test('a change is a new row; removal and hiding a wrong row are new rows; the fi
   const a = save(env, req(env, { table: 'diet', fields: diet() }));
   const b = save(env, req(env, { table: 'diet', fields: diet({ grams: '140', effective_from: '2026-12-10' }) }));
   assert.equal(b.ok, true, JSON.stringify(b));
-  const noWhy = save(env, req(env, { table: 'diet', fields: diet({ corrects_id: b.result.id, grams: '104' }) }));
-  assert.ok(noWhy.fields && noWhy.fields.change_reason, JSON.stringify(noWhy));
   const fix = save(env, req(env, { table: 'diet', fields: diet({ corrects_id: b.result.id, grams: '104', effective_from: '2026-12-10', change_reason: 'typed 140, meant 104' }) }));
   assert.equal(fix.ok, true, JSON.stringify(fix));
   const twice = save(env, req(env, { table: 'diet', fields: diet({ corrects_id: b.result.id, change_reason: 'second fix on the old row' }) }));
@@ -65,4 +63,17 @@ test('the diet table is OFF until its switch is set', () => {
   const r = save(env, req(env, { table: 'diet', fields: diet() }));
   assert.equal(r.ok, false);
   assert.equal(rows(env, 'BLD-diet.csv').length, 0);
+});
+
+// 1.5.87 (the owner 17 Dec 2026: "save is done without a reason")
+test('1.5.87: a diet row amended with no reason saves a new row with corrects_id; the first row stays @regression', () => {
+  const env = world();
+  const b = save(env, req(env, { table: 'diet', fields: diet({ grams: '140', effective_from: '2026-12-10' }) }));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  const before = JSON.stringify(rows(env, 'BLD-diet.csv')[0]);
+  const fix = save(env, req(env, { table: 'diet', fields: diet({ corrects_id: b.result.id, grams: '104', effective_from: '2026-12-10', change_reason: '' }) }));
+  assert.equal(fix.ok, true, JSON.stringify(fix));
+  const all = rows(env, 'BLD-diet.csv');
+  assert.equal(all[1].corrects_id, b.result.id);
+  assert.equal(JSON.stringify(all[0]), before);
 });

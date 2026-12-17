@@ -121,11 +121,9 @@ test('Amend saves a new row pointing at the old dose with why; the old row stays
   const twice = save(env, req(env, { table: 'dispense', fields: dose({ corrects_id: first.result.id, change_reason: 'again' }) }));
   assert.equal(twice.ok, false); assert.ok(twice.fields && twice.fields.corrects_id, JSON.stringify(twice));
 });
-test('Remove saves a new row with corrects_id and end_reason; an Amend with no why, or for another dog, is refused', () => {
+test('Remove saves a new row with corrects_id and end_reason; an Amend for another dog is refused', () => {
   const env = worldWithMore();
   const first = save(env, req(env, { table: 'dispense', fields: dose() }));
-  const noWhy = save(env, req(env, { table: 'dispense', fields: dose({ corrects_id: first.result.id }) }));
-  assert.equal(noWhy.ok, false); assert.ok(noWhy.fields && noWhy.fields.change_reason, JSON.stringify(noWhy));
   const other = save(env, req(env, { table: 'dispense', fields: dose({ subject_id: 'sub-test-d', corrects_id: first.result.id, change_reason: 'other dog' }) }));
   assert.equal(other.ok, false); assert.match(String(other.fields && other.fields.corrects_id), /another dog/);
   const rm = save(env, req(env, { table: 'dispense', fields: dose({ corrects_id: first.result.id, end_reason: 'Entered twice' }) }));
@@ -206,4 +204,19 @@ test('an older header without saved_by still saves (saved_by is left out, nothin
   const env2 = world();
   assert.equal(save(env2, req(env2, { table: 'dispense', fields: dose({ given_by: 'Staff 1' }) })).ok, true);
   assert.equal(env2.rows(FILE)[1][col(env2, 'given_by')], WHO.staff);
+});
+
+// 1.5.87 (the owner 17 Dec 2026: "save is done without a reason")
+test('1.5.87: a dose amended with no reason saves a new row with corrects_id; the first row stays; a staff amend with no reason saves too @regression', () => {
+  const env = worldWithMore();
+  const first = save(env, req(env, { table: 'dispense', code: env.codes.owner, fields: dose() }));
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const before = env.rows(FILE)[1].join('|');
+  const fix = save(env, req(env, { table: 'dispense', code: env.codes.owner, fields: dose({ dose_volume: '2 tablets', corrects_id: first.result.id, change_reason: '' }) }));
+  assert.equal(fix.ok, true, JSON.stringify(fix));
+  const rows = env.rows(FILE), h = rows[0];
+  assert.equal(rows[2][h.indexOf('corrects_id')], first.result.id);
+  assert.equal(rows[1].join('|'), before);
+  const staff = save(env, req(env, { table: 'dispense', code: env.codes.staff, fields: dose({ dose_volume: '3 tablets', corrects_id: fix.result.id, change_reason: '' }) }));
+  assert.equal(staff.ok, true, JSON.stringify(staff));   // staff amend with no reason: saved the same way as one with a reason
 });
