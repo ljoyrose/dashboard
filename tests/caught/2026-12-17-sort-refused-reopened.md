@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A refusal landing after Sort photos was closed and opened again left the open list without the photo | "sort mode: a refusal that lands after Sort photos was closed and opened again" (tests/mocked/owner-sort-confirm.spec.js) |

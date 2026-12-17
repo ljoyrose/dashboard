@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A refused sort Remove left the photo ended when a read had replaced the link rows meanwhile | "sort mode: a refused Remove reopens the photo in link rows a read replaced" (tests/mocked/owner-sort-confirm.spec.js) |
