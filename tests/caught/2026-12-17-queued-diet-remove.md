@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Remove diet stayed on while a diet change waited for approval, and sent the removal under the waiting request | "a diet change waiting for approval holds Remove diet too, so the removal is not sent under the waiting request @regression" (tests/mocked/cdhub-save-queued.spec.js) |

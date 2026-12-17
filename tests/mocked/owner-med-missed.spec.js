@@ -26,18 +26,19 @@ async function open(page, guard) {
 
 test('medicine course: the missed count opens exactly those doses, with their date and time @regression @live', async ({ page, guard }) => {
   const c = await open(page, guard);
-  // missed: 28 Nov 18:00, 29 Nov 18:00, 30 Nov 18:00 (nothing recorded) and 30 Nov 08:00 (not given); today's 08:00 is not missed yet
+  // missed: 28 Nov 18:00, 29 Nov 18:00, 30 Nov 18:00 (nothing recorded); 30 Nov 08:00 was not given, a decision, so it is not
+  // missed (the owner, 17 Dec 2026); today's 08:00 is not missed yet
   const missed = c.locator('[data-k="med-missed"]');
-  await expect(missed.locator('summary')).toHaveText('4 missed');
+  await expect(missed.locator('summary')).toHaveText('3 missed');
   await test.step('live: selecting "N missed" lists exactly N doses, each with its date and time', async () => {
     await missed.locator('summary').click();
     const items = missed.locator('li');
-    await expect(items).toHaveCount(4);
+    await expect(items).toHaveCount(3);
     const n = parseInt(await missed.locator('summary').textContent(), 10);
     expect(await items.count()).toBe(n);
     for (const t of await items.allTextContents()) expect(t).toMatch(/\d{1,2} \w{3}( \d{4})? \d{2}:\d{2}/);
   });
-  await expect(missed.locator('li')).toHaveText([/28 Nov.* 18:00$/, /29 Nov.* 18:00$/, /30 Nov.* 08:00 · not given$/, /30 Nov.* 18:00$/]);
+  await expect(missed.locator('li')).toHaveText([/28 Nov.* 18:00$/, /29 Nov.* 18:00$/, /30 Nov.* 18:00$/]);
   await expect(missed.locator('summary')).not.toContainText('✓');
 });
 

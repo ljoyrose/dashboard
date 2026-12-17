@@ -341,9 +341,28 @@
       var at = new Date().toISOString();
       put(local, ASIDE_KEY, JSON.stringify(jsonList(ASIDE_KEY).concat(list.map(function (x) { var y = JSON.parse(JSON.stringify(x)); y.asideAt = at; y.asideFrom = from; return y; }))));
     }
-    function asideRecent() { var now = Date.now(); return jsonList(ASIDE_KEY).filter(function (x) { return now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; }); }
+    function asideRecent() { var now = Date.now(); return jsonList(ASIDE_KEY).filter(function (x) { return !x.coveredAt && now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; }); }
+    /* RESENT AND SAVED (the owner 17 Dec 2026): once the same reading (room, thermometer, day and half day) is saved again,
+       its removed copy is marked covered: it leaves the line and Undo (Undo would send it twice) and stays kept, never dropped. */
+    /* A blank thermometer matches any (older and one-thermometer readings leave it out). Only a reading in the records
+       counts: saved, DUPLICATE (already there) or found by the records look-up; a queued one waits for approval. */
+    function sameSlot(a, b) {
+      a = a || {}; b = b || {};
+      return !!(a.area_id && a.period_start && a.area_id === b.area_id && String(a.period_start).slice(0, 13) === String(b.period_start || '').slice(0, 13)
+        && (!a.thermometer_id || !b.thermometer_id || a.thermometer_id === b.thermometer_id));
+    }
+    function inRecords(j) { return !!(j && ((j.ok && !(j.result && j.result.status === 'queued')) || j.code === 'DUPLICATE')); }
+    function coverAside(body) {
+      if (!(body && body.table === 'area_reading' && body.fields && body.fields.area_id && body.fields.period_start)) return;
+      var all = jsonList(ASIDE_KEY), at = new Date().toISOString(), hit = false;
+      all.forEach(function (x) {
+        var t = x.body ? x.body.table : x.table, f = x.body ? x.body.fields : x.fields;
+        if (!x.coveredAt && t === 'area_reading' && sameSlot(body.fields, f)) { x.coveredAt = at; hit = true; }
+      });
+      if (hit) { put(local, ASIDE_KEY, JSON.stringify(all)); outboxNotify(); }
+    }
     function undoAside() {
-      var all = jsonList(ASIDE_KEY), now = Date.now(), back = all.filter(function (x) { return now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; });
+      var all = jsonList(ASIDE_KEY), now = Date.now(), back = all.filter(function (x) { return !x.coveredAt && now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; });
       [[OUTBOX_KEY, 'box'], [REFUSED_KEY, 'refused']].forEach(function (p) {
         var have = {}, cur = jsonList(p[0]); cur.forEach(function (x) { have[x.id] = 1; });
         var add = back.filter(function (x) { return x.asideFrom === p[1] && !have[x.id]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); delete y.asideAt; delete y.asideFrom; return y; });
@@ -377,7 +396,11 @@
       return n;
     }
     function settle(id, j, auth) {
-      if (j && (j.ok || j.code === 'DUPLICATE' || alreadyEnded(j))) { authWait = null; dropEntry(id); return true; }
+      if (j && (j.ok || j.code === 'DUPLICATE' || alreadyEnded(j))) {
+        authWait = null;
+        if (inRecords(j)) coverAside((outboxRead().filter(function (x) { return x.id === id; })[0] || {}).body);
+        dropEntry(id); return true;
+      }
       if (j && !j.ok && busyCount(id, j) >= BUSY_STOP) { setStopped('busy'); if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } outboxNotify(); return false; }
       if (j && !j.ok && j.code === 'UNEXPECTED') { markCheckFirst(id); scheduleRetry(60000); return false; }
       if (refused(j)) { refuseEntry(id, j); dropEntry(id); return true; }
@@ -429,7 +452,7 @@
       if (inFlight[item.id]) return inFlight[item.id];
       var K = keptLib(), checkFirst = !!(K && K.needsCheck(item, Date.now()));
       var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }) : Promise.resolve('missing')).then(function (state) {
-        if (state === 'found') { authWait = null; dropEntry(item.id); dropCache(item.body.table); return; }
+        if (state === 'found') { authWait = null; coverAside(item.body); dropEntry(item.id); dropCache(item.body.table); return; }
         if (state === 'unknown') { scheduleRetry(60000); return; }
         var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
         return oneAtATime(function () { return postOnce(body); })
