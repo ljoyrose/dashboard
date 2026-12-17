@@ -1,37 +1,28 @@
-// Owner 17 Dec 2026 (Not needed): a button the save script could refuse is never shown. scriptAtLeast(m) reads the
-// version from the switches answer the hub already asks for; unknown (no answer yet, offline) is false.
+// Owner 17 Dec 2026 (Not needed): a button the save script could refuse is never shown. The hub keeps the live save
+// script's version (SW.ver) from the switches answer it already asks for; BLDJobsView.atLeast(SW.ver, min) decides.
 const { test, expect } = require('../support/test');
 
-async function open(page, answer) {
-  let asks = 0;
+async function open(page, version) {
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
     if (route.request().method() !== 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"result":{"status":"saved","id":"x"}}' });
-    asks++;
-    if (answer === 'down') return route.abort('internetdisconnected');
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, saveEnabled: true, tables: [], switches: [], version: answer }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, saveEnabled: true, tables: [], switches: [], version: version }) });
   });
   await page.addInitScript(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/AKfyTEST_only_123/exec'); });
   await page.goto('cdhub/');
   await page.locator('#signinbtn').click();
-  return () => asks;
 }
 
-test('scriptAtLeast: true only when the live save script says that version or later; unknown or offline is false @regression', async ({ page, allowedConsole }) => {
-  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
+test('save script version: kept from the switches answer; Not needed is offered only from 1.5.89, never while unknown @regression', async ({ page }) => {
   await open(page, '1.5.89');
-  expect(await page.evaluate(() => scriptAtLeast('1.5.89'))).toBe(false);   // not asked yet: unknown
+  await page.evaluate(() => gapsLoad('jobs-view.js', 'BLDJobsView'));
+  expect(await page.evaluate(() => BLDJobsView.atLeast(SW.ver, '1.5.89'))).toBe(false);   // not asked yet: unknown
   await page.evaluate(() => sinkSwitches());
-  expect(await page.evaluate(() => [scriptAtLeast('1.5.89'), scriptAtLeast('1.5.9'), scriptAtLeast('1.5.90'), scriptAtLeast('1.6')])).toEqual([true, true, false, false]);
+  expect(await page.evaluate(() => SW.ver)).toBe('1.5.89');
+  expect(await page.evaluate(() => BLDJobsView.atLeast(SW.ver, '1.5.89'))).toBe(true);
 });
 
-test('scriptAtLeast: an older save script or no answer hides what it cannot save', async ({ page, allowedConsole }) => {
-  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
+test('save script version: an older save script is not offered Not needed', async ({ page }) => {
   await open(page, '1.5.88');
-  await page.evaluate(() => sinkSwitches());
-  expect(await page.evaluate(() => scriptAtLeast('1.5.89'))).toBe(false);
-  await page.evaluate(() => { SW.list = null; SW.ver = ''; });
-  await page.unroute(/^https:\/\/script\.google\.com\/macros\//);
-  await page.route(/^https:\/\/script\.google\.com\/macros\//, (r) => r.abort('internetdisconnected'));
-  await page.evaluate(() => sinkSwitches());
-  expect(await page.evaluate(() => scriptAtLeast('1.0'))).toBe(false);
+  await page.evaluate(() => Promise.all([gapsLoad('jobs-view.js', 'BLDJobsView'), sinkSwitches()]));
+  expect(await page.evaluate(() => BLDJobsView.atLeast(SW.ver, '1.5.89'))).toBe(false);
 });

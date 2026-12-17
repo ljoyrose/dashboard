@@ -672,5 +672,12 @@
       }).join('') : '<span class="mut">No records</span>') + '</div></details>';
   }
 
-  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
+  /* Owner 17 Dec 2026: never show a button the save script could refuse. atLeast(SW.ver, '1.5.89'): the live script's
+     version (SW.ver, from the hub's ?status=1 switches answer) is that or later; unknown ('' or not asked) is false. */
+  function atLeast(ver, min) {
+    var f = function (x) { return String(x).replace(/\d+/g, function (n) { return ('00' + n).slice(-3); }); };
+    return !!ver && f(ver) >= f(min);
+  }
+
+  return { atLeast: atLeast, _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));
