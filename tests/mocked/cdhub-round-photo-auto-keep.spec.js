@@ -1,0 +1,97 @@
+// The owner 17 Dec 2026, on the CD Hub Round: "when you tell it take photo then its not saved in the phone gallery its
+// literally not saved anywhere else - it says saved". A photo read for a reading was kept only if Keep photo was tapped,
+// while the line said Saved. Now: a photo taken or chosen for a reading is always kept with it (photo outbox, file_add,
+// link_add evidence); the photo has its own words, and "✓ Photo saved" only once link_add has answered; selecting it opens
+// the photo beside its reading, with Remove photo (Undo) and Save copy to device.
+// Invented rooms; drawn thermometer screens, never real photos; pretend save script; pretend Google sign-in.
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { SINK } = require('../support/dog-photo-world');
+
+const RULE = { id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' };
+
+function bmp(g, W, H) {
+  const row = Math.ceil(W * 3 / 4) * 4, buf = Buffer.alloc(54 + row * H);
+  buf.write('BM', 0); buf.writeUInt32LE(buf.length, 2); buf.writeUInt32LE(54, 10); buf.writeUInt32LE(40, 14);
+  buf.writeInt32LE(W, 18); buf.writeInt32LE(H, 22); buf.writeUInt16LE(1, 26); buf.writeUInt16LE(24, 28); buf.writeUInt32LE(row * H, 34);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = g[(H - 1 - y) * W + x], o = 54 + y * row + x * 3; buf[o] = v; buf[o + 1] = v; buf[o + 2] = v; }
+  return buf;
+}
+async function thermoPicture() {
+  const { common } = await import('../../cdhub/staff/modules/temperature/test/synth.mjs');
+  const s = common({ max: '13.2', min: '11.3', now: '12.4', seed: 5 });
+  return bmp(s.g, s.W, s.H);
+}
+
+/* hold: link_add answers only when the test lets it go, so the words before the answer can be checked */
+async function open(page, guard, opts = {}) {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  const sent = [];
+  let release; const gate = new Promise((r) => { release = r; });
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    if (b.action === 'link_add' && opts.hold) await gate;
+    const id = b.action === 'file_add' ? 'fil-1' : b.action === 'link_add' ? 'lnk-' + sent.length : b.action === 'link_end' ? 'lnk-1' : 'ar-1';
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id, at: '2026-11-11T09:00:00Z' } }) });
+  });
+  await page.evaluate(() => go('round'));
+  await page.locator('#rdate').fill('2026-11-11');
+  await page.locator('#rdate').dispatchEvent('change');
+  await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; }, [RULE]);
+  await page.evaluate(() => go('round', false));
+  return { sent, release };
+}
+async function readAndSave(page) {
+  const btn = page.locator('.rphoto[data-slot="am"]').first();
+  const area = await btn.getAttribute('data-area');
+  await btn.click();
+  const box = page.locator(`[data-round-read^="${area}|am"]`);
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 11.3, max 13.2.');
+  await box.getByRole('button', { name: 'Save' }).click();
+  return area;
+}
+
+test('@regression a photo read for a reading is kept and linked with no Keep tap @live', async ({ page, guard }) => {
+  const { sent } = await open(page, guard);
+  const area = await readAndSave(page);
+  const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+  await expect(ctl).toContainText('\u2713 Photo saved');
+  await expect(page.getByRole('button', { name: 'Keep photo' })).toHaveCount(0);
+  expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+  expect(sent[1].fields.data_base64.length).toBeGreaterThan(1000);
+  expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_table: 'files', to_id: 'fil-1' });
+});
+
+test('@regression the photo status never says saved before link_add has answered', async ({ page, guard }) => {
+  const { sent, release } = await open(page, guard, { hold: true });
+  const area = await readAndSave(page);
+  const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+  await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+  await expect(ctl).toContainText('Photo saving\u2026');
+  await expect(ctl).not.toContainText(/saved/);
+  await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toContainText(/saved/i);   // the reading itself is saved
+  release();
+  await expect(ctl).toContainText('\u2713 Photo saved');
+});
+
+test('@regression Photo saved opens the photo beside its reading; Remove photo ends the link, and Undo puts it back', async ({ page, guard }) => {
+  const { sent } = await open(page, guard);
+  const area = await readAndSave(page);
+  const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+  await ctl.getByRole('button', { name: /Photo saved/ }).click();
+  const ov = page.getByRole('dialog', { name: 'Photo kept with the reading' });
+  await expect(ov.locator('[data-pe-what]')).toContainText('Morning');
+  await expect(ov.locator('[data-pe-what]')).toContainText('11.3–13.2 °C');
+  await expect(ov.locator('img[data-pe-img]')).toBeVisible();
+  await expect(ov.getByRole('button', { name: 'Save copy to device' })).toBeVisible();
+  await ov.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(ov.locator('[data-pe-msg]')).toContainText('Photo removed from the reading.');
+  const end = sent.find((b) => b.action === 'link_end');
+  expect(end.fields).toMatchObject({ id: 'lnk-3', reason: 'Photo removed from the reading' });
+  await expect(ctl).toContainText('Add photo');   // nothing deleted: the reading is still there, with no photo shown
+  await ov.getByRole('button', { name: 'Undo' }).click();
+  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Photo saved with the reading again.');
+  expect(sent.filter((b) => b.action === 'link_add').pop().fields).toMatchObject({ from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
+  await expect(ctl).toContainText('\u2713 Photo saved');
+});

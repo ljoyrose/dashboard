@@ -27,12 +27,12 @@ async function open(page, guard, rows) {
 
 test('@regression an amended reading still shows the photo kept with the reading it corrects (the original removed)', async ({ page, guard }) => {
   const ctl = await open(page, guard, [{ id: 'rdg-new', corrects_id: 'rdg-old', min_c: '11.4', max_c: '12.6', taken_at: DAY + 'T18:20:00Z' }]);
-  await expect(ctl).toContainText('\u2713 Photo kept');
+  await expect(ctl).toContainText('\u2713 Photo saved');
 });
 
 test("@regression a reading amended twice, every step still in the sheet, still shows the first photo along the chain", async ({ page, guard }) => {
   const ctl = await open(page, guard, [
     { id: 'rdg-mid', corrects_id: 'rdg-old', min_c: '11.3', max_c: '12.6', taken_at: DAY + 'T12:00:00Z' },
     { id: 'rdg-new', corrects_id: 'rdg-mid', min_c: '11.4', max_c: '12.6', taken_at: DAY + 'T18:20:00Z' }]);
-  await expect(ctl).toContainText('\u2713 Photo kept');
+  await expect(ctl).toContainText('\u2713 Photo saved');
 });
