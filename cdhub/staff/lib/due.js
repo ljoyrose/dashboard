@@ -14,17 +14,21 @@
   'use strict';
 
   var DAY = 86400000;
-  var londonFmt = null, londonTz = '';
+  var londonFmt = null, londonTz = '', londonHr = {}, londonHrN = 0;
 
+  /* 17 Dec 2026 (Compliance opened slowly: this ran for every log row of every dog, room and litter, 55% of the jobs-due
+     count). Every time zone is a whole number of quarter hours from UTC, so each quarter hour's date is worked out once. */
   function londonDate(value) {
-    var d = new Date(value);
-    if (isNaN(d.getTime())) return '';
+    var d = new Date(value), t = d.getTime();
+    if (isNaN(t)) return '';
     var tz = (typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London';
     if (!londonFmt || londonTz !== tz) {
-      londonTz = tz;
+      londonTz = tz; londonHr = {}; londonHrN = 0;
       londonFmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
     }
-    return londonFmt.format(d);
+    var h = Math.floor(t / 900000), out = londonHr[h];
+    if (out === undefined) { if (++londonHrN > 40000) { londonHr = {}; londonHrN = 1; } out = londonHr[h] = londonFmt.format(d); }
+    return out;
   }
   function addDays(date, n) { return new Date(Date.parse(date + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10); }
   function daysBetween(from, to) { return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / DAY); }
