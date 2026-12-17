@@ -1,0 +1,1 @@
+| 17 Dec 2026 | On a per-dog whole-site job, Last done would have named a not needed day instead of the last real done | node test in cdhub-write/tests/due.test.js: @regression last done never names a not needed day: one dog, and a per-dog whole-site job across its dogs |

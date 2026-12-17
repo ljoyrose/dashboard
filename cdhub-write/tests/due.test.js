@@ -723,3 +723,20 @@ test('@regression a room job saved per dog: a dog marked Not needed counts for t
   assert.equal(r.done_today, 1);
   assert.equal(r.status, 'ok');
 });
+
+// MASTER ruling 17 Dec 2026, case 3: due dates count from a Not needed day, but Last done always names the last real done,
+// on every target, including a per-dog whole-site job seen across its dogs.
+test('@regression last done never names a not needed day: one dog, and a per-dog whole-site job across its dogs', () => {
+  const walk = [T('walk', 'dog', '7')];
+  const r1 = one(D.forTarget(walk, [L('walk', '2026-10-01'), L('walk', '2026-10-05', { outcome: 'not_needed' })], dog, '2026-10-06'), 'walk');
+  assert.deepEqual([r1.last_done, r1.next_due, r1.status], ['2026-10-01', '2026-10-12', 'ok']);
+  const types = [T('health', 'none', '7', { site_scope: 'per_dog' })];
+  const dogs = { dogs: [{ id: 'd1' }, { id: 'd2' }] };
+  const logs = [L('health', '2026-10-01'), L('health', '2026-10-02', { subject_id: 'd2' }),
+    L('health', '2026-10-05', { outcome: 'not_needed' }), L('health', '2026-10-05', { subject_id: 'd2', outcome: 'not_needed' })];
+  const r2 = one(D.forTarget(types, logs, dogs, '2026-10-06'), 'health');
+  assert.deepEqual([r2.last_done, r2.next_due, r2.status], ['2026-10-01', '2026-10-12', 'ok']);
+  /* a dog with only a not needed has no real done: Last done is blank, never the not needed day */
+  const r3 = one(D.forTarget(types, [L('health', '2026-10-05', { outcome: 'not_needed' }), L('health', '2026-10-05', { subject_id: 'd2' })], dogs, '2026-10-06'), 'health');
+  assert.deepEqual([r3.last_done, r3.status], ['', 'ok']);
+});
