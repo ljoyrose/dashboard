@@ -151,3 +151,22 @@ test('@regression Undo of a *.not_needed need row: staff archive it; to_date the
   assert.equal(rows.length, 2);   // nothing deleted
   assert.deepEqual([rows[0].from_date, rows[0].to_date], ['2026-11-11', '2026-11-10']);
 });
+
+test('@regression with RECORD_EDIT_ON off, only ending a *.not_needed row works (owner or staff); every other archive, edit or delete stays off', () => {
+  const env = standardEnv({ props: { TABLE_ON_requirement: 'true' } });
+  env.addFile('BLD-requirement.csv', fx.headerOnly(REQ_H));
+  env.addFile('BLD-audit_log.csv', fx.headerOnly(AUDIT_H));
+  const add = (code, f) => save(env, req(env, { code, table: 'requirement', fields: Object.assign({ target_table: 'check_type', target_id: 'cty-x', from_date: '2026-11-11' }, f) }));
+  const nn = add(env.codes.staff, { need_type: 'work.not_needed' }).result.id;
+  const nn2 = add(env.codes.owner, { need_type: 'test.not_needed', target_id: 'itm-1' }).result.id;
+  const room = add(env.codes.owner, { need_type: 'room.in_use', target_table: 'area', target_id: 'area-a' }).result.id;
+  const arch = (code, id, to) => errOf(env, () => env.ctx.sinkRecordArchive_({ code, table: 'requirement', record_id: id, to_date: to }));
+  assert.equal(arch(env.codes.owner, room, '2026-11-20').code, 'NOT_ALLOWED');   // not a not-needed row: the switch is off for it
+  assert.equal(errOf(env, () => env.ctx.sinkRecordEdit_({ code: env.codes.owner, table: 'requirement', record_id: nn, fields: { source: 'x' } })).code, 'EDIT_OFF');
+  assert.equal(errOf(env, () => env.ctx.sinkRecordDelete_({ code: env.codes.owner, table: 'requirement', record_id: nn })).code, 'EDIT_OFF');
+  assert.equal(arch(env.codes.staff, nn, '2026-11-10').ok, true);
+  assert.equal(arch(env.codes.owner, nn2, '2026-11-12').ok, true);
+  assert.equal(errOf(env, () => env.ctx.sinkRecordArchive_({ code: env.ctx.adminAddGuestCode(), table: 'requirement', record_id: room })).ok, false);
+  const rows = recs(env, 'BLD-requirement.csv');
+  assert.deepEqual(rows.map((r) => r.to_date), ['2026-11-10', '2026-11-12', '']);
+});

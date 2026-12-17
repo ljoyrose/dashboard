@@ -245,6 +245,7 @@ var TABLES = {
     // every other need row stays owner only.
     mayAdd: function (role, f) { return role === 'STAFF' && /^[a-z0-9_\-]{1,40}\.not_needed$/i.test(String((f && f.need_type) || '').trim()); },
     // ...and may end one (record_archive; to_date the day before from_date = withdrawn, the Undo)
+    notNeededRow: function (r) { return /\.not_needed$/i.test(String(r.need_type || '')); },
     mayArchiveRow: function (role) { return role === 'STAFF' ? function (r) { return /\.not_needed$/i.test(String(r.need_type || '')); } : null; },
     noCorrect: true,
     ownerEditable: true,

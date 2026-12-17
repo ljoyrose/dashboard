@@ -57,7 +57,10 @@ function editRule_(name, table, day) {
 
 /** Common start: switch, code, list, row. Returns {who, spec, tenant, now, day, t, idx, cur}. */
 function editStart_(req, action) {
-  if (!editOn_()) throw err_('EDIT_OFF', 'Changing saved entries is switched off.');
+  // 1.5.89: ending a "not needed" row (its Undo) is a narrow built-in action that works with RECORD_EDIT_ON off, so the
+  // switch, which also allows edits and deletes, never has to be on for it. Everything else still needs the switch.
+  var narrow = !editOn_() && action === 'archive' && !!(specFor_(String(req.table || '')) || {}).notNeededRow;
+  if (!editOn_() && !narrow) throw err_('EDIT_OFF', 'Changing saved entries is switched off.');
   if (!saveEnabled_()) throw err_('SAVE_OFF', 'Saving is switched off.');
   var who = authSaver_(req);
   if (who.role === ROLE_INSPECTOR || who.role === ROLE_GUEST) throw err_('NOT_ALLOWED', 'This code can only look.');
@@ -68,7 +71,10 @@ function editStart_(req, action) {
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
   // rowOnly (1.5.89): a role the table lets archive some rows only (requirement: staff end their own *.not_needed rows)
   var rowOnly = null;
-  if (!editCan_(who, spec.key, action, day)) {
+  if (narrow) {
+    if (who.role !== 'OWNER' && who.role !== 'STAFF') throw err_('NOT_ALLOWED', 'You are not allowed to do this. Ask the owner.');
+    rowOnly = spec.notNeededRow;
+  } else if (!editCan_(who, spec.key, action, day)) {
     if (action === 'archive' && spec.mayArchiveRow && spec.mayArchiveRow(who.role)) rowOnly = spec.mayArchiveRow(who.role);
     else throw err_('NOT_ALLOWED', 'You are not allowed to do this. Ask the owner.');
   }
