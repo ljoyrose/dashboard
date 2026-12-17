@@ -356,10 +356,10 @@
             stopNow(); held = res.photo; fromPhoto = true; form.hidden = false;
             if (res.read) {
               cam = res.read; maxIn.value = res.read.max; minIn.value = res.read.min;
-              setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. After Save you can keep the photo as a spot check.', 'good');
+              setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. The photo is kept with the reading.', 'good');
             } else {
               cam = null;
-              setMsg(camMsg, 'The photo could not be read. Type the numbers. After Save you can keep the photo as a spot check.', 'warn'); minIn.focus();
+              setMsg(camMsg, 'The photo could not be read. Type the numbers. The photo is kept with the reading.', 'warn'); minIn.focus();
             }
             check();
           });
@@ -405,7 +405,7 @@
         stopCam = cameraRead(camBox, R, function (got) {
           stopCam = null; cam = got; fromPhoto = false;
           maxIn.value = got.max; minIn.value = got.min; form.hidden = false;
-          setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.' + (held ? ' After Save you can keep the photo as a spot check.' : ''), 'good');
+          setMsg(camMsg, 'Camera read MAX ' + got.max + ', MIN ' + got.min + '. Check them against the screen.' + (held ? ' The photo is kept with the reading.' : ''), 'good');
           check();
         }, function (why) {
           stopCam = null; setMsg(camMsg, why, 'warn'); form.hidden = false;
@@ -455,13 +455,45 @@
         var E = v[0], PO = v[1];   // the photo outbox loads now, the first time a reading needs it
         if (!E || !PO || !E.on(o.rules, slot.date)) return;
         stopEv = E.offer(evBox, { save: o.save, fromIds: ['waiting'], day: slot.date, areaLabel: o.area.label, past: past, photo: held,
-          keptText: 'Photo kept on this device: it is sent with the reading once that is in the records.',
+          keptText: 'Photo waiting to send (kept on this device)',
           send: { fileAdd: function (f) { return PO.add({ fromTable: 'area_reading', rids: how.rids, awaits: how.awaits, date: slot.date, file: f,
             label: o.area.label + ' \u00b7 ' + slot.label }).then(function (j) { return { ok: true, id: j.fileId || 'waiting' }; }); },
             linkAdd: function () { return Promise.resolve({ ok: true }); } } });
         held = '';
       });
     }
+    /* AUTO-KEEP (the owner 17 Dec 2026: a photo taken for a reading is ALWAYS kept; one kept only on a tap was lost). The photo
+       the numbers came from goes into the photo outbox as soon as the reading is saved, queued or kept on this device: no Keep
+       tap. The line says what is true: saving, waiting to send, or saved only once its link_add answered saved. The reading's
+       own "Saved" never covers the photo. Remove sets it aside on this device (never deleted); Undo sends it on. */
+    function autoKeep(how) {
+      var pic = held, j = null, PO = null; held = '';
+      var line = say('Photo saving\u2026'), rm = h('button', { class: 'btn quiet', type: 'button', text: 'Remove' });
+      line.setAttribute('data-photo-status', '');
+      host.appendChild(h('div', { class: 'tg-evidence' }, [line, rm]));
+      function show() {
+        if (!j) return;
+        if (j.aside) { setMsg(line, 'Photo removed. It stays on this device for 8 days.'); rm.textContent = 'Undo'; return; }
+        rm.textContent = 'Remove';
+        if (PO.jobs().indexOf(j) >= 0) { setMsg(line, 'Photo waiting to send (kept on this device)', 'warn'); return; }
+        rm.hidden = true;
+        setMsg(line, j.linked.length ? '\u2713 Photo saved' : 'Photo not saved: the reading was not saved.', j.linked.length ? 'good' : 'bad');
+      }
+      rm.addEventListener('click', function () {
+        if (!j) return;
+        if (j.aside) PO.undoAside(j.id).then(show); else PO.aside(j.id);
+        show();
+      });
+      BLDStaffPhotoBox().then(function (box) {
+        PO = box;
+        if (!PO) { setMsg(line, 'Photo not saved: this device cannot keep it.', 'bad'); rm.hidden = true; return; }
+        PO.listen(show);
+        return PO.add({ fromTable: 'area_reading', ids: how.ids, rids: how.rids, awaits: how.awaits, date: slot.date, label: o.area.label + ' \u00b7 ' + slot.label,
+          file: { kind: 'photo', mime: 'image/jpeg', data_base64: pic, name: 'thermometer.jpg', taken_on: slot.date, source: 'Temperature reading, ' + o.area.label } })
+          .then(function (x) { j = x; show(); });
+      });
+    }
+    function keepOrOffer(how) { if (held && table === 'area_reading' && !none && window.BLDStaffPhotoBox) autoKeep(how); else keepLater(how); }
     // One save. The script may answer an unusual value (a temperature outside its range, a day long ago) with
     // fields.confirm_unusual = 'Save anyway?' and the reason in another field: show both and a "Save anyway" button,
     // which sends the same entry again with confirm_unusual: 'yes' (never stored; STAFF PR 458, 12 Nov 2026).
@@ -486,7 +518,7 @@
         if (!r.ok) {
           var extra = r.fields ? ' ' + Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
           setMsg(msg, r.message + extra, r.kept ? 'warn' : 'bad');
-          if (r.kept && r.requestId) keepLater({ rids: [r.requestId] });   // kept on this phone: the photo waits with it
+          if (r.kept && r.requestId) keepOrOffer({ rids: [r.requestId] });   // kept on this phone: the photo waits with it
           return;
         }
         form.hidden = true; camBox.textContent = ''; camMsg.textContent = '';
@@ -498,12 +530,14 @@
         ]));
         // Keep a photo with the reading only while the owner's dated setting is on (evidence.js). A reading waiting for
         // the owner's approval: its photo waits on this phone for that row (17 Dec 2026, M16; it was dropped before).
-        if (r.status === 'queued' && r.id) { keepLater({ awaits: [{ table: 'area_reading', id: r.id, day: slot.date }] }); }
+        if (r.status === 'queued' && r.id) { keepOrOffer({ awaits: [{ table: 'area_reading', id: r.id, day: slot.date }] }); }
+        var auto = !!held && table === 'area_reading' && !none && r.id && r.status !== 'queued' && !!window.BLDStaffPhotoBox;
+        if (auto) autoKeep({ ids: [r.id] });
         var evBox = h('div'); host.appendChild(evBox);
-        if (table === 'area_reading' && !none && r.id && r.status !== 'queued' && keepRule(o.rules)) {
+        if (!auto && table === 'area_reading' && !none && r.id && r.status !== 'queued' && keepRule(o.rules)) {
           loadEvidence().then(function (E) {
             if (!E || !E.on(o.rules, slot.date)) return;
-            if (clrHint) clrHint.textContent = held ? 'Keep the photo for a spot check or skip it, then press CLR on the thermometer.' : 'Take the photo first, then press CLR on the thermometer.';
+            if (clrHint) clrHint.textContent = 'Take the photo first, then press CLR on the thermometer.';
             stopEv = E.offer(evBox, { save: o.save, readingId: r.id, day: slot.date, areaLabel: o.area.label, past: past, photo: held });
             held = '';
           });

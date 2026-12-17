@@ -69,7 +69,7 @@
     /* Remove / Undo (M16, 17 Dec 2026): set aside on this phone, never dropped or sent; Undo (last 8 days) sends on */
     function aside(id) { jobs.forEach(function (j) { if (j.id === id) { j.aside = new Date().toISOString(); put(j); } }); changed(); }
     function asideList() { var now = Date.now(); return jobs.filter(function (j) { return j.aside && now - Date.parse(j.aside) < 8 * 864e5; }); }
-    function undoAside() { asideList().forEach(function (j) { delete j.aside; put(j); }); changed(); return run(); }
+    function undoAside(id) { asideList().forEach(function (j) { if (!id || j.id === id) { delete j.aside; put(j); } }); changed(); return run(); }
     function drop(id) { for (var i = jobs.length - 1; i >= 0; i--) if (jobs[i].id === id) jobs.splice(i, 1); changed(); return del(id); }
     function ridSaved(rid, ids) {
       if (!rid) return;
