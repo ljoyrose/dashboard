@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A health check waiting for approval sent its photo link to a row not yet in the records, which the script refuses, and said nothing | "health check: a queued save says the photo was not added" (tests/mocked/owner-health-photos.spec.js) |

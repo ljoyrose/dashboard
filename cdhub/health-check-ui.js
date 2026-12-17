@@ -136,11 +136,11 @@
         h += '<label class="hck-sub" for="hckNote">Notes (needed): what is not normal, what you did, who you told</label>'
           + '<textarea id="hckNote" data-hck-note' + (S.done ? ' disabled' : '') + '>' + esc(S.note) + '</textarea>'
           + '<div class="hck-acts" data-k="hck-photo"><label class="btn">Take photo<input type="file" class="hck-sr" data-hck-file accept="image/*" capture="environment"></label>'
-          + '<label class="btn">Choose file<input type="file" class="hck-sr" data-hck-file accept="image/*,application/pdf"></label></div>'
-          + (S.files.length ? '<div class="hck-files" data-k="hck-files">' + S.files.map(function (f, i) {
-            return '<div class="hck-file"><span>' + esc(f.name) + '</span><button type="button" class="btn" data-hck-rm="' + i + '" aria-label="Remove ' + esc(f.name) + '">Remove</button></div>'; }).join('') + '</div>' : '');
+          + '<label class="btn">Choose file<input type="file" class="hck-sr" data-hck-file accept="image/*,application/pdf"></label></div>';
       }
-      h += '<div class="hck-acts"><button type="button" class="btn" data-hck-back' + (S.busy || S.done ? ' disabled' : '') + '>Back</button>'
+      h += (S.files.length ? '<div class="hck-files" data-k="hck-files">' + S.files.map(function (f, i) {
+            return '<div class="hck-file"><span>' + esc(f.name) + '</span><button type="button" class="btn" data-hck-rm="' + i + '" aria-label="Remove ' + esc(f.name) + '">Remove</button></div>'; }).join('') + '</div>' : '')   /* the photos stay in view, and are sent, even once every point is ticked back */
+        + '<div class="hck-acts"><button type="button" class="btn" data-hck-back' + (S.busy || S.done ? ' disabled' : '') + '>Back</button>'
         + '<button type="button" class="btn" data-hck-save' + (S.busy || S.done ? ' disabled' : '') + '>' + (off.length ? 'Save check' : 'All fine: save') + '</button></div>';
     }
     h += '<p class="hck-msg" role="status" data-hck-msg>' + esc(S.msg) + '</p></div></div>';
@@ -190,7 +190,8 @@
     var built = S.H.buildSave({ dogId: S.dog.id, checkTypeId: type && type.id, notNormal: off, note: S.note, points: S.points, today: S.today });
     if (built.error) { say(built.error); var t = panel && panel.querySelector('[data-hck-note]'); if (t && off.length) t.focus(); return Promise.resolve(); }
     if (typeof c.send !== 'function' || typeof c.rid !== 'function') { say('Saving is not set up on this page.'); return Promise.resolve(); }
-    var files = off.length ? S.files.map(function (f) { return f.fields; }) : [], rid = c.rid();
+    /* the photos go with any save, concern or all fine (17 Dec 2026: ticking back to normal dropped them silently) */
+    var files = S.files.map(function (f) { return f.fields; }), rid = c.rid();
     S.busy = true; draw(); say('Saving… (can take up to a minute)');
     return Promise.resolve(c.send({ table: 'check_log', action: built.action, fields: built.fields, request_id: rid })).then(function (r) {
       S.busy = false;
@@ -199,12 +200,17 @@
         S.done = true;
         if (res.id) (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: res.id, check_type_id: built.fields.check_type_id, subject_id: '', covered_ids: res.covered_ids != null ? res.covered_ids : (built.fields.exceptions ? '' : S.dog.id),
           exceptions: res.exceptions != null ? res.exceptions : (built.fields.exceptions || ''), outcome: built.fields.outcome, how_recorded: built.fields.how_recorded, taken_at: at, taken_by: res.who || '' });
-        if (res.id && files.length) linkFiles(c, res.id, S.today, files);
+        var queued = res.status === 'queued';
+        if (res.id && files.length && !queued) linkFiles(c, res.id, S.today, files);   /* a queued row is not in the records yet: a link to it is refused */
         draw();
-        say(res.status === 'queued' ? 'Sent, waiting for approval.' : 'Saved ' + hhmm(at) + (off.length ? ' · concern: ' + built.labels.join(', ') : ' · all fine') + (files.length && res.id ? '. The photo is on its way.' : '.'));
+        say(queued ? 'Sent, waiting for approval.' + (files.length ? ' The photo was not added: add it to the record once it is approved.' : '') : 'Saved ' + hhmm(at) + (off.length ? ' · concern: ' + built.labels.join(', ') : ' · all fine') + (files.length && res.id ? '. The photo is on its way.' : '.'));
         return;
       }
-      if (r && r.ok === false && r.code === 'DUPLICATE') { S.done = true; draw(); say('Saved (already in the records).'); return; }
+      if (r && r.ok === false && r.code === 'DUPLICATE') {   /* the photos join the record the script named, never a guessed one */
+        S.done = true; if (r.duplicate_of && files.length) linkFiles(c, r.duplicate_of, S.today, files); draw();
+        say('Already in the records.' + (files.length ? (r.duplicate_of ? ' The photo is on its way to that record.' : ' The photo was not added: add it from that record.') : ''));
+        return;
+      }
       if (r && r.kept) {
         S.done = true;
         var kept = !files.length || (c.photoWaits !== false && keepProof(r.requestId || rid, files));
@@ -214,7 +220,7 @@
       }
       draw();
       var f = r && r.fields ? Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
-      say('Not saved: ' + (f || (r && (r.message || r.code)) || 'try again.'));
+      say('Not saved: ' + (f || (r && r.message) || 'try again.'));
     }, function () { S.busy = false; draw(); say('Not saved: try again.'); });
   }
   /** A save that waited on this phone has been sent: the photos kept for it join the saved row. */
