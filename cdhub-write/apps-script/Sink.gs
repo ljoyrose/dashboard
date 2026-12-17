@@ -138,11 +138,21 @@ function loadPending_() {
   return p;
 }
 
+// LAST ROWS FOR AN EVENT (1.5.95, overseer; TEST drill on 1.5.87: an owner correction spent 4.5 s in delete_original,
+// two of its parts reading the WHOLE approvals log, every payload, only to add one event row each, inside the lock). An
+// event is appended through the log's last rows (a Sheet; a CSV log is still read whole), the same append checks as
+// before. Timed: pending_event (every event of the save, summed).
 function appendPendingEvent_(ev) {
-  var p = loadPending_();
+  var t0 = Date.now();
+  try {
+  var p = store_readTail_(BLD.PENDING_FILE, BLD.LIMITS.SAVE_TAIL_ROWS, []);
+  if (!sameHeader_(p.header, BLD.PENDING_COLUMNS)) {
+    throw err_('HEADER_MISMATCH', BLD.PENDING_FILE + ' does not have the columns the save system expects, so nothing was saved.');
+  }
   var full = {};
   BLD.PENDING_COLUMNS.forEach(function (c) { full[c] = ev[c] === undefined ? '' : ev[c]; });
   store_append_(BLD.PENDING_FILE, BLD.PENDING_COLUMNS, rowValues_(BLD.PENDING_COLUMNS, full), p);
+  } finally { timing_('pending_event', Date.now() - t0); }
   // 6 Dec 2026: anything queued, approved or failed for the occupancy file may be a waiting room move, so the next
   // save runs the pass (Web.gs ROOM MOVES ONLY WHEN SOME WAIT). Clearing more often than needed only costs one pass.
   if (TABLES.occupancy && full.target_file === TABLES.occupancy.file && ['queued', 'approved', 'apply_failed'].indexOf(full.event) >= 0) {

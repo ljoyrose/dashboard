@@ -7438,8 +7438,7 @@ function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.th
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
   for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold) continue;
-   /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
-      is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
+   /* JOB EVIDENCE (4 Dec 2026): rows saved by request id; a kept save is waited for, a refused one let go */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
     j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
@@ -7452,12 +7451,17 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    else if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
+   /* ONE CALL when the script is 1.5.93+; else the two calls below */
+   var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
+   if(!j.fileId&&tos0.length&&pqOne()){ var r1=await sinkSend({action:'file_add_link',fields:Object.assign({},j.file,{link:{from_table:j.fromTable||'area_reading',from_ids:tos0,role:'evidence',from_date:j.date}}),request_id:j.id+'-fl'});
+    if(!(r1&&r1.ok&&r1.result&&r1.result.id)){ j.err=r1&&!r1.kept&&r1.code!=='NETWORK'&&r1.code!=='NO_CODE'?String(r1.message||''):''; pqRedraw(j); continue; }
+    j.fileId=r1.result.id; j.err=''; j.linked=(j.linked||[]).concat(tos0);
+    (r1.result.links||[]).forEach(function(x){ var lf={from_table:j.fromTable||'area_reading',from_id:x.from_id,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date}; if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:x.id||''},lf)); });
+    await pqPut(j); }
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
-   /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
-      already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
-      (a job for several dogs: one row each); the first link keeps its old request id. */
+   /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link in the records or a DUPLICATE counts as done */
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
    for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue;
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
@@ -7470,10 +7474,10 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
+function pqOne(){ var v=String(SW.ver||'').split('.').map(Number); return v.length===3&&v[0]*1e6+v[1]*1e3+v[2]>=1005093; }   /* unknown = no */
 /* The open link already in the records for this photo (same from, to and role), or null. */
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
-/* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
-   Small (ids only), kept 14 days. */
+/* Delivered kept saves: request id -> row ids (14 days), so a waiting photo can join them. */
 var PQ_RID_KEY='cdhub.pq.rids';
 function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}'); return m&&typeof m==='object'?m:{}; }catch(e){ return {}; } }
 function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
