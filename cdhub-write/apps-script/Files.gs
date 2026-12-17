@@ -96,6 +96,7 @@ function sinkFileAdd_(req) {
     var createdAt = Utilities.formatDate(now, 'UTC', "yyyy-MM-dd'T'HH:mm:ss'Z'");
     var id, tWrite = Date.now();
     // 1 Dec 2026: the table is read once in the lock and that read is used for the append, which still checks nothing changed
+    c.appending = spec;   // an append can write its row and then throw: onFail looks before renaming
     id = dogcardAppend_(spec, { kind: c.kind, drive_file_id: c.driveId, url: c.url, mime: c.mime, name: c.name,
       size_bytes: c.bytes ? String(c.bytes.length) : '', taken_on: c.takenOn, sha256: c.sha,
       source: c.source || ('App, ' + who.who + ', ' + c.today), set_by: who.id || who.who, set_on: c.today,
@@ -109,7 +110,15 @@ function sinkFileAdd_(req) {
     timing_('pre_check', Date.now() - tPre);
     if (same) return { done: { status: 'saved', id: same.id, already: true } };
     c.driveId = '';
-    c.onFail = function () { if (c.driveId && !c.linked) { try { var d = DriveApp.getFileById(c.driveId); d.setName('ZZ_DUP_' + d.getName()); } catch (x) { /* the file stays under its own name */ } } };
+    c.onFail = function () {
+      if (!c.driveId || c.linked || c.renamed) return;
+      try {
+        if (c.appending && store_readTail_(c.appending.file, BLD.LIMITS.SAVE_TAIL_ROWS, []).records.some(function (r) { return r.drive_file_id === c.driveId; })) return;   // its row is there
+        var d = DriveApp.getFileById(c.driveId);
+        if (!/^ZZ_DUP_/.test(d.getName())) d.setName('ZZ_DUP_' + d.getName());
+        c.renamed = true;
+      } catch (x) { /* the file stays under its own name */ }
+    };
     if (c.bytes) {
       var ext = (c.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || (c.mime.split('/')[1] || 'bin').replace(/[^a-z0-9]/g, '');
       var stored = 'file-' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd-HHmmss') + '-' + c.sha.slice(0, 8) + '.' + ext;   // never a dog's name

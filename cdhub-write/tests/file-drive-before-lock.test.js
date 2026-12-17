@@ -108,3 +108,23 @@ test('an error after the row is written (the lock failing to let go) never renam
   assert.doesNotMatch(e.stored[0].title, /^ZZ_DUP_/);
   assert.equal(sheet(e)[N + 1][H.indexOf('drive_file_id')], e.stored[0].id);
 });
+
+test('an append that writes its row and then fails never renames the file that row points at @regression', () => {
+  const e = env(-1), real = e.ctx.dogcardAppend_;
+  e.ctx.dogcardAppend_ = function () { real.apply(null, arguments); throw new Error('read-back failed'); };
+  post(e, photo);
+  assert.equal(e.stored.length, 1);
+  assert.equal(sheet(e)[N + 1][H.indexOf('drive_file_id')], e.stored[0].id);
+  assert.doesNotMatch(e.stored[0].title, /^ZZ_DUP_/);
+});
+
+test('a repeat found in the lock and a lock that then fails to let go rename the file once, not twice @regression', () => {
+  const e = env(-1), real = e.ctx.withLock_;
+  e.ctx.withLock_ = function (fn, k) {
+    const row = H.map(() => ''); row[H.indexOf('id')] = 'fil-race'; row[H.indexOf('tenant_id')] = e.props.TENANT_ID; row[H.indexOf('kind')] = 'photo'; row[H.indexOf('sha256')] = SHA;
+    sheet(e).push(row); real(fn, k); throw new Error('Lock release failed');
+  };
+  post(e, photo);
+  assert.match(e.stored[0].title, /^ZZ_DUP_file-/);
+  assert.doesNotMatch(e.stored[0].title, /^ZZ_DUP_ZZ_DUP_/);
+});
