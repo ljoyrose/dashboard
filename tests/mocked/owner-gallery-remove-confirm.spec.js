@@ -121,12 +121,44 @@ test('Remove selected with the card photo: a refused card change stops there and
 
 test('Remove selected with no signal: the card photo change waits in line behind the removal @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
-  const sent = await setUp(page, guard, () => null, '', true);
+  const net = { down: true };
+  const sent = await setUp(page, guard, (x) => (net.down ? null : saved(x)), '', true);
   const gal = await openGallery(page);
   await bulk(page, gal, ['fil-1']);
   await expect(page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] [data-gal-msg]')).toContainText('Waiting to send: 1');
   await expect.poll(() => sent.some((b) => b.action === 'link_end' && b.fields && b.fields.id === 'm1')).toBe(true);
-  await expect.poll(() => sent.some((b) => b.action === 'dog_photo')).toBe(true);
+  await page.waitForTimeout(300);
+  expect(sent.filter((b) => b.action === 'dog_photo')).toHaveLength(0);   // not before the card's own link end is saved
+  net.down = false; await page.evaluate(() => hubFlush());
+  await expect.poll(() => sent.some((b) => b.action === 'dog_photo'), { timeout: 15000 }).toBe(true);
+  expect(sent.findIndex((b) => b.action === 'dog_photo')).toBeGreaterThan(sent.map((b) => b.fields && b.fields.id).lastIndexOf('m1'));
+});
+
+test('Remove selected with no signal: a card link end later refused never clears the card photo @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
+  const net = { down: true };
+  const sent = await setUp(page, guard, (x) => (net.down ? null
+    : x.action === 'link_end' && x.fields && x.fields.id === 'm1' ? { ok: false, code: 'VALIDATION', message: 'Pretend refusal' } : saved(x)), '', true);
+  const gal = await openGallery(page);
+  await bulk(page, gal, ['fil-1']);
+  await expect.poll(() => sent.some((b) => b.action === 'link_end' && b.fields && b.fields.id === 'm1')).toBe(true);
+  net.down = false; await page.evaluate(() => hubFlush());
+  await expect.poll(() => sent.filter((b) => b.action === 'link_end' && b.fields && b.fields.id === 'm1').length, { timeout: 15000 }).toBeGreaterThan(1);
+  await page.waitForTimeout(500);
+  expect(sent.filter((b) => b.action === 'dog_photo')).toHaveLength(0);
+  expect(await page.evaluate(() => CD._byId['sub-g1'].photo)).toBe('DRIVEfakePhoto01');
+});
+
+test('Remove selected of every photo: a redraw while it saves does not keep the emptied box once all is done @regression', async ({ page, guard }) => {
+  let release; const gate = new Promise((r) => { release = r; });
+  const sent = await setUp(page, guard, async (b) => { if (b.action === 'link_end') await gate; return saved(b); });
+  const gal = await openGallery(page);
+  await bulk(page, gal, ['fil-1', 'fil-2', 'fil-3']);
+  await expect.poll(() => sent.some((b) => b.action === 'link_end')).toBe(true);
+  await page.evaluate(() => drawDogs());   // drawn again while the answer is pending: the box stays for it
+  await expect(page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"]')).toHaveCount(1);
+  release();
+  await expect(page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"]')).toHaveCount(0);   // all done: it goes
 });
 
 test('Remove selected of every photo: an emptied box with an answer not done stays until closed, then goes @regression', async ({ page, guard }) => {
@@ -159,15 +191,15 @@ test('gallery Remove of the last photo: the card answer still shows in Photos @r
   await expect(msgOf(page)).toContainText('Not taken off the card: Pretend refusal');
 });
 
-test('Remove selected: a waiting card step followed by a refused one is said as not taken off the card @regression', async ({ page, guard, allowedConsole }) => {
+test('Remove selected: a waiting card step holds the card change, said as waiting and never sent early @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
-  await setUp(page, guard, (b) => (b.action === 'link_end' && b.fields && b.fields.id === 'm1' ? null
+  const sent = await setUp(page, guard, (b) => (b.action === 'link_end' && b.fields && b.fields.id === 'm1' ? null
     : b.action === 'dog_photo' ? { ok: false, code: 'VALIDATION', message: 'Pretend refusal' } : saved(b)), '', true);
   const gal = await openGallery(page);
   await bulk(page, gal, ['fil-1']);
-  await expect(msgOf(page)).toContainText('Not taken off the card: Pretend refusal');
-  await expect(msgOf(page)).not.toContainText('off the card ·');
-  await expect(msgOf(page)).not.toContainText('Waiting to send: taking');
+  await expect(msgOf(page)).toContainText('Waiting to send: taking 1 off the card');
+  await expect(msgOf(page)).not.toContainText('Not taken off the card');
+  expect(sent.filter((b) => b.action === 'dog_photo')).toHaveLength(0);   // a later refusal of that end can never leave the card cleared
 });
 
 test('Remove selected: a card link already ended counts as done and the card photo is cleared @regression', async ({ page, guard }) => {
