@@ -1,0 +1,1 @@
+| 17 Dec 2026 | On the staff pages, a fresh save offered Send now at once, so Send looked like a second step after Save | "@regression staff: a fresh save waiting under a minute says only Sending, with no Send now; after a minute Send now comes back" (tests/mocked/staff-outbox-save-only.spec.js) |

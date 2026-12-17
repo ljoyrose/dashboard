@@ -32,7 +32,7 @@
     if (!doc.getElementById('outbox-css')) { var st = el(doc, 'style'); st.id = 'outbox-css'; st.textContent = CSS; doc.head.appendChild(st); }
     var box = el(doc, 'div', 'outbox'); box.id = 'outbox'; box.hidden = true; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite');
     beforeEl.parentNode.insertBefore(box, beforeEl);
-    var busy = false, room = 0;
+    var busy = false, room = 0, quietT = null;
     /* CLOSE (the owner 17 Dec 2026: the "removed" line stayed 8 days with Undo its only button). Close hides it on this
        phone and deletes nothing: the entries stay kept aside. A later removal shows it again. */
     var CLOSED_KEY = 'bld.outbox.aside.closed', ls = null;
@@ -65,6 +65,16 @@
       if (fresh.length) {
         var signIn = !!(save.outbox.needsSignIn && save.outbox.needsSignIn());   // 22 Nov 2026: the sign-in has ended
         var stopped = !!(save.outbox.stopped && save.outbox.stopped());   // 3 Dec 2026: busy 3 times, so it stopped trying
+        /* SAVE IS THE ONLY STEP (the owner 17 Dec 2026: "if I pressed save i shouldn't need send"): a fresh save, under a
+           minute, online, not stopped or signed out, says only Sending; Send now comes after a minute or offline. */
+        var now = Date.now(), first = Math.min.apply(null, fresh.map(function (x) { return Date.parse(x.at) || now; }));
+        var nav = doc.defaultView && doc.defaultView.navigator;
+        if (!busy && !stopped && !signIn && !(nav && nav.onLine === false) && now - first < 60000) {
+          var pq = el(doc, 'p', '', 'Sending\u2026 Kept on this device: do not type again.');
+          pq.setAttribute('data-outbox-waiting', String(fresh.length)); pq.setAttribute('data-outbox-quiet', '');
+          box.appendChild(pq);
+          clearTimeout(quietT); quietT = setTimeout(draw, 60000 - (now - first) + 50);
+        } else {
         var p1 = el(doc, 'p', '', fresh.length + (stopped ? ' held: the records were busy 3 times, so sending stopped. Press Send now when ready. '
           : signIn ? ' waiting: sign in again to send. ' : ' waiting to send. ') + 'Kept on this phone: do not type again.');
         if (stopped) p1.setAttribute('data-outbox-busy-stop', '');
@@ -76,6 +86,7 @@
         });
         go.disabled = busy; go.setAttribute('data-outbox-send', '');
         var r1 = el(doc, 'div', 'row'); r1.appendChild(p1); r1.appendChild(go); box.appendChild(r1);
+        }
       }
       old.forEach(function (x) {
         var p = el(doc, 'p', '', 'Not confirmed: ' + what(x.fields, x.table) + ' (' + hhmm(x.at) + '). Check the records first.');
@@ -103,6 +114,7 @@
       place();
     }
     save.outbox.onChange(draw); draw();
+    if (doc.defaultView) doc.defaultView.addEventListener('offline', function () { draw(); });   // offline: Send now at once
     return { draw: draw, el: box };
   }
 

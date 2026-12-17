@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A fresh staff save on a device that went offline would have hidden Send now until the minute passed | "@regression staff: a fresh save on a device that goes offline shows Send now at once" (tests/mocked/staff-outbox-save-only.spec.js) |
