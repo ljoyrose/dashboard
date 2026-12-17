@@ -82,7 +82,7 @@ test('the crop window scrolls on a short phone screen, so Save can always be rea
 
 test('a page Android closed while the camera was open says the photo did not arrive, instead of nothing @live', async ({ page, guard }) => {
   await setUp(page, guard, 'sub-p1', 'sub-p1');   // the page opens with the note a closed page left behind
-  await expect(page.locator('.dc[data-dog="sub-p1"] [data-photo-msg]')).toContainText('Not saved: the phone closed this page');
+  await expect(page.locator('.dc[data-dog="sub-p1"] [data-photo-msg]')).toContainText('Not saved: the device closed this page');
   expect(await page.evaluate(() => sessionStorage.getItem('cdhub.photo.pending'))).toBeNull();
 });
 

@@ -49,7 +49,7 @@ test('a check that waited for signal: once the hub outbox delivers it, the photo
   await p.locator('[data-k="hck-photo"] input[data-hck-file]').first().setInputFiles({ name: 'leg.png', mimeType: 'image/png', buffer: PNG });
   await expect(p.locator('[data-k="hck-files"]')).toContainText('leg.jpg');
   await p.locator('[data-hck-save]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText('Waiting on this phone: it is sent when there is signal. The photo goes with it.');
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Waiting here: it is sent when there is signal. The photo goes with it.');
   expect(state.sent.filter((b) => b.action === 'file_add')).toEqual([]);
   // signal back: the hub's outbox sends the kept check, and the photo follows it
   state.offline = false; state.sent.length = 0;

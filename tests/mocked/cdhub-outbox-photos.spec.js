@@ -26,7 +26,7 @@ test('a photo whose reading is not typed yet counts in the outbox line and says 
   await page.evaluate((f) => pqAdd({ area: 'ar-none', slot: 'am', th: '', date: '2026-11-11', fromId: '', file: f }), FILE);
   const row = page.locator('#hub-outbox [data-outbox-photos]');
   await expect(row).toHaveAttribute('data-outbox-photos', '1');
-  await expect(row).toHaveText('1 photo waiting: type its reading on the Round to send it. Kept on this phone.');
+  await expect(row).toHaveText('1 photo waiting: type its reading on the Round to send it. Kept here.');
   await expect(page.locator('#hub-outbox [data-outbox-photos-send]')).toHaveCount(0);   // nothing it could send yet
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(0);
   await page.reload();
@@ -39,7 +39,7 @@ test('a photo that could not be sent counts in the outbox line; Send now sends i
   const sent = await open(page, guard, state);
   await page.evaluate((f) => pqAdd({ area: 'ar-x', slot: 'am', th: '', date: '2026-11-11', fromId: 'ar-1', file: f }), FILE);
   const row = page.locator('#hub-outbox [data-outbox-photos]');
-  await expect(row).toHaveText('1 photo waiting to send. Kept on this phone.');
+  await expect(row).toHaveText('1 photo waiting to send. Kept here.');
   state.down = false;
   await page.locator('#hub-outbox [data-outbox-photos-send]').click();
   await expect(row).toHaveCount(0);

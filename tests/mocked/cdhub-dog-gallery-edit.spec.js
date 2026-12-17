@@ -234,8 +234,8 @@ test('a photo with no answer says Not saved and too big to keep; nothing is left
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html>pretend no answer</html>' }));
   const big = await page.evaluate(() => sinkSend({ action: 'file_add', fields: { kind: 'photo', mime: 'image/jpeg', data_base64: 'A'.repeat(200000), name: 'p.jpg', taken_on: '2026-11-29' } }));
   expect(big).toMatchObject({ ok: false, kept: false });
-  expect(big.message).toContain('too big to keep on this phone');
-  expect(big.message).not.toMatch(/Kept on this phone|will retry/);
+  expect(big.message).toContain('too big to keep here');
+  expect(big.message).not.toMatch(/Kept here|will retry/);
   expect(await page.evaluate((r) => sinkMsg(r), big)).toMatch(/^Not saved: no answer .*too big to keep/);
   const box = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]'));
   expect(box.filter((x) => x.body && x.body.action === 'file_add')).toEqual([]);
@@ -254,7 +254,7 @@ test('Photos: Choose photo with no answer says Not saved once, too big to keep',
   await gal.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles(big.file);
   await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
   const msg = page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] [data-gal-msg]');
-  await expect(msg).toContainText('too big to keep on this phone');
+  await expect(msg).toContainText('too big to keep here');
   expect((await msg.textContent()).match(/Not saved/g)).toHaveLength(1);
-  await expect(msg).not.toContainText(/Kept on this phone|will retry/);
+  await expect(msg).not.toContainText(/Kept here|will retry/);
 });

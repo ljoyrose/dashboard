@@ -49,7 +49,7 @@ test('removed saves are kept aside on this phone, never sent from there, and Und
   const aside = await store(page, 'cdhub.outbox.aside');
   expect(aside.map((x) => x.id).sort()).toEqual(['rid-chk-1', 'rid-ftb-1']);
   expect(aside.every((x) => x.asideFrom === 'box' && x.body && x.asideAt)).toBe(true);   // kept whole, with when
-  await expect(bar.locator('[data-outbox-aside="2"]')).toContainText('2 removed: kept aside on this phone, not sent.');
+  await expect(bar.locator('[data-outbox-aside="2"]')).toContainText('2 removed: kept aside here, not sent.');
   await page.evaluate(() => hubFlush({ ask: true, old: true }));
   await expect.poll(() => sent.join('\n')).toContain('"subject_id":"sub-9"');   // Send now sends what is in the outbox...
   expect(sent.filter((b) => /"action":"(add|add_session)"/.test(b) && (b.includes('"sub-1"') || b.includes('"ct-1"')))).toEqual([]);   // ...and nothing kept aside
