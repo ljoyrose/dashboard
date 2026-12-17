@@ -4258,13 +4258,16 @@ function galleryBulkRemove(dog){
  var msg=g.querySelector('[data-gal-msg]'); if(msg) msg.textContent=ends.length+' saving';
  function say(t){ var box=galBox(dog), m=box&&box.querySelector('[data-gal-msg]'); if(m) m.textContent=t; GAL_MSG[dog]=t; }
  /* the owner 17 Dec 2026: Removed only when the save script said so; a refused one comes back, named */
- function done(res){ var ok=0, wait=0, no=[];
+ function done(res){ var ok=0, wait=0, no=[], card=[];
   ends.forEach(function(e,i){ var j=res[i], b=by[e.id];
-   if(j&&((j.ok&&j.result&&j.result.status==='saved')||j.code==='DUPLICATE')){ ok++; if(b.file) clearCardPhoto(dog,b.file); }
+   if(j&&((j.ok&&j.result&&j.result.status==='saved')||j.code==='DUPLICATE')) ok++;
    else if(j&&j.kept) wait++;
-   else { no.push(galPhotoName(b.file)+(j&&j.message?' ('+j.message+')':'')); linkEndDrop(e.id); b.row.to_date=''; b.row.end_reason=''; delete b.row._local; } });
-  if(no.length) gallerySync(dog);
-  say([ok?'\u2713 Removed '+ok:'',wait?'Waiting to send: '+wait:'',no.length?'Not removed: '+no.join(', '):''].filter(Boolean).join(' \u00b7 ')); }
+   else { no.push(galPhotoName(b.file)+(j&&j.message?' ('+j.message+')':'')); linkEndDrop(e.id); b.row.to_date=''; b.row.end_reason=''; delete b.row._local; return; }
+   if(b.file) card.push(b.file); });   /* a kept one too: its card change queues behind it */
+  Promise.all(card.map(function(f){ return clearCardPhoto(dog,f); })).then(function(cr){
+   var off=cr.filter(function(c){ return !c.ok&&!c.kept; });
+   gallerySync(dog); var bx=galBox(dog); if(bx) bx.removeAttribute('data-gal-keep');
+   say([ok?'\u2713 Removed '+ok:'',wait?'Waiting to send: '+wait:'',no.length?'Not removed: '+no.join(', '):'',off.length?'Not taken off the card: '+notSavedMsg(off[0]).replace(/^Not saved: /,''):''].filter(Boolean).join(' \u00b7 ')); }); }
  sinkSend({action:'link_end', fields:{reason:GAL_EDIT, ends:ends}, request_id:sinkRid()}).then(function(j){
   if((j&&j.ok&&j.result&&j.result.status==='saved')||(j&&j.kept)){ done(ends.map(function(){ return j; })); return; }
   var res=[]; ends.reduce(function(p,e){ return p.then(function(){ return sinkSend({action:'link_end', fields:{id:e.id, to_date:e.to_date, reason:GAL_EDIT}, request_id:sinkRid()}).then(function(k){ res.push(k); },function(){ res.push(null); }); }); }, Promise.resolve())
@@ -4283,7 +4286,8 @@ async function clearCardPhoto(dog, fileRowId, table){
  for(var i=0;i<more.length;i++){
   var l=more[i], y=dayMinus(day,1), to=String(l.from_date||'').slice(0,10)<=y?y:day;
   var j=await sinkAct('link_end',{id:l.id,to_date:to,reason:GAL_REMOVED});
-  if(j&&j.ok&&j.result&&j.result.status==='saved'){ l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,to,GAL_REMOVED); } else out=out.ok?j:out;
+  if(j&&j.ok&&j.result&&j.result.status==='saved'){ l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,to,GAL_REMOVED); }
+  else if(j&&j.kept) out=out.ok?j:out; else { linkEndsApply(); return j||{}; }   /* refused: stop, the card photo stays */
  }
  linkEndsApply();
  if(galIsDog(table)&&drive&&dogPhotoId(d.photo)===drive){
@@ -4558,8 +4562,9 @@ async function galleryEnd(dog, id, table){
   if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog,tb); gallerySay(dog,notSavedMsg(a||{}),tb); return false; }
   var made=links.filter(function(l){ return l.id===local; })[0]; if(made&&a.result.id) made.id=a.result.id;
  }
- await clearCardPhoto(dog, row.to_id, tb);
+ var cr=await clearCardPhoto(dog, row.to_id, tb);
  gallerySync(dog,tb);
+ if(!cr.ok){ gallerySay(dog,cr.kept?'Removed from Photos. Waiting to send: taking it off the card.':'Removed from Photos. Not taken off the card: '+notSavedMsg(cr).replace(/^Not saved: /,''),tb); return false; }
  return true;
 }
 function gallerySync(dog,table){
