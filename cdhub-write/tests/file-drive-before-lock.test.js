@@ -3,7 +3,8 @@
  * THE FILE MADE BEFORE THE LOCK (1.5.88, overseer; live 17 Dec 2026: drive_create 2.6 s of a 9.2 s file_add, all inside the
  * save lock, so every other save waited). The file is checked against the last rows and made in Drive before the lock;
  * inside the lock the duplicate check runs again, and a file that turns out to be a repeat (another save kept the same
- * picture meanwhile) is trashed, never deleted. A lock that cannot be had trashes it too. Invented rows, one pixel.
+ * picture meanwhile), or whose lock cannot be had, is renamed ZZ_DUP_<name>: not trashed, not linked (the owner: nothing is
+ * deleted unless the owner says so). Invented rows, one pixel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -59,9 +60,10 @@ test('a new photo is made in Drive before the save lock is taken, and its row is
   assert.equal(sheet(e).length, N + 2);
   assert.equal(sheet(e)[N + 1][H.indexOf('drive_file_id')], r.result.drive_file_id);
   assert.ok(!e.stored[0].trashed);
+  assert.doesNotMatch(e.stored[0].title, /^ZZ_DUP_/);
 });
 
-test('the same picture kept by another save while this one waited for the lock: this file is trashed and the kept row is the answer @regression', () => {
+test('the same picture kept by another save while this one waited for the lock: this file is renamed ZZ_DUP_, not trashed, not linked, and the kept row is the answer @regression', () => {
   const e = env(-1);
   lockSpy(e, () => {   // another save lands between the check and the lock
     const row = H.map(() => ''); row[H.indexOf('id')] = 'fil-race'; row[H.indexOf('tenant_id')] = e.props.TENANT_ID; row[H.indexOf('kind')] = 'photo'; row[H.indexOf('sha256')] = SHA;
@@ -72,17 +74,21 @@ test('the same picture kept by another save while this one waited for the lock: 
   assert.equal(r.result.already, true);
   assert.equal(r.result.id, 'fil-race');
   assert.equal(e.stored.length, 1);
-  assert.equal(e.stored[0].trashed, true, 'the repeat file is trashed, never deleted');
+  assert.ok(!e.stored[0].trashed, 'never trashed');
+  assert.match(e.stored[0].title, /^ZZ_DUP_file-\d{8}-\d{6}-[0-9a-f]{8}\.png$/);
+  assert.ok(!sheet(e).some((row) => row[H.indexOf('drive_file_id')] === e.stored[0].id), 'never linked');
   assert.equal(sheet(e).length, N + 2);   // no second row
 });
 
-test('a lock that cannot be had trashes the file made before it @regression', () => {
+test('a lock that cannot be had leaves the file made before it renamed ZZ_DUP_, not trashed, not linked @regression', () => {
   const e = env(-1);
   e.ctx.withLock_ = function () { throw e.ctx.err_('BUSY', 'busy'); };
   const r = post(e, photo);
   assert.equal(r.code, 'BUSY', JSON.stringify(r));
   assert.equal(e.stored.length, 1);
-  assert.equal(e.stored[0].trashed, true);
+  assert.ok(!e.stored[0].trashed, 'never trashed');
+  assert.match(e.stored[0].title, /^ZZ_DUP_/);
+  assert.equal(sheet(e).length, N + 1, 'never linked');
 });
 
 test('the same picture already in the records is answered before the lock, with no Drive file made @regression', () => {

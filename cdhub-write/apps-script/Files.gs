@@ -85,7 +85,8 @@ function fileBytesMatch_(bytes, mime) {
 function sinkFileAdd_(req) {
   // 1.5.88 (live 17 Dec 2026: drive_create 2.6 s of a 9.2 s file_add, inside the save lock): the file is checked against the
   // last rows and made in Drive BEFORE the lock; inside it the duplicate check runs again on the rows as they are then, and
-  // a file that turns out to be a repeat is trashed (setTrashed, never deleted). Same answers as before.
+  // a file that turns out to be a repeat, or whose lock cannot be had, is renamed ZZ_DUP_<its name> and left in its folder,
+  // never linked and never trashed (the owner 17 Dec 2026: nothing is deleted unless the owner says so). Same answers as before.
   return sinkDogcard_(req, 'files', function (spec, f, who, now, c) {
     var tRead = Date.now();
     var read = fileRead_(spec, c.bytes);
@@ -107,7 +108,7 @@ function sinkFileAdd_(req) {
     timing_('pre_check', Date.now() - tPre);
     if (same) return { done: { status: 'saved', id: same.id, already: true } };
     c.driveId = '';
-    c.onFail = function () { if (c.driveId) { try { DriveApp.getFileById(c.driveId).setTrashed(true); } catch (x) { /* the stored file may stay */ } } };
+    c.onFail = function () { if (c.driveId) { try { var d = DriveApp.getFileById(c.driveId); d.setName('ZZ_DUP_' + d.getName()); } catch (x) { /* the file stays under its own name */ } } };
     if (c.bytes) {
       var ext = (c.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || (c.mime.split('/')[1] || 'bin').replace(/[^a-z0-9]/g, '');
       var stored = 'file-' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd-HHmmss') + '-' + c.sha.slice(0, 8) + '.' + ext;   // never a dog's name
