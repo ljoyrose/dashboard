@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A correction saved with no period_start moved to its own save date in the room temperatures CSV | "the CSV keeps a correction saved with no period_start on its original day" (tests/mocked/cdhub-yearly-print.spec.js) |

@@ -575,9 +575,14 @@
     else if (id === 'deviation') rows = rowsOf(ctx, 'BLD-deviation.csv');
     else if (id === 'verification') rows = rowsOf(ctx, 'BLD-verification.csv');
     else if (id === 'area_reading') {   // a reading a correction replaces is left out; the correction stands for it (17 Dec 2026)
-      var gone = {}, all = rowsOf(ctx, 'BLD-area_reading.csv');
-      all.forEach(function (r) { if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
-      rows = all.filter(function (r) { return !gone[str(r.id)]; });
+      var gone = {}, byId = {}, all = rowsOf(ctx, 'BLD-area_reading.csv');
+      all.forEach(function (r) { byId[str(r.id)] = r; if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
+      rows = all.filter(function (r) { return !gone[str(r.id)]; }).map(function (r) {
+        // a correction with no period_start keeps its original's slot, as on the printed sheet (Bugbot on #1465)
+        var o = r, k = 0;
+        while (!str(o.period_start) && str(o.corrects_id) && byId[str(o.corrects_id)] && k++ < 20) o = byId[str(o.corrects_id)];
+        return o === r || !str(o.period_start) ? r : Object.assign({}, r, { period_start: o.period_start });
+      });
     }
     else if (id === 'outdoor_temp') rows = rowsOf(ctx, 'BLD-outdoor_temp.csv');
     else if (id === 'occupancy') rows = rowsOf(ctx, 'BLD-occupancy.csv');
