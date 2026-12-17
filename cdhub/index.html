@@ -8773,7 +8773,7 @@ function pageCompliance(){
  need+=BLDJobsView.complianceHtml(compJobsV(),cntPill)+rooms+jobCalHtml();
  rec+=compTempsHtml()+compPhotosHtml();
  var regs=compMedsHtml()+compChecksRegHtml();
- if(typeof CDItems!=='undefined') rec+=CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO());   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
+ var itm=typeof CDItems!=='undefined'?CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO()):''; rec+=itm;   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
  var rules=compRulesHtml(today)+compFold('compAdd','add','Add a rule or a change',''
   +'<p class="mut help">A change starts after the last version\u2019s date. Only the owner can save.</p>'
   +'<div class="frow"><select id="brKey"><option value="">choose a rule…</option>'+BREED_RULES.concat(SETTING_RULES).map(function(b){ return '<option value="'+b[0]+'">'+esc(spT(b[1]+' ('+b[2]+')'))+'</option>'; }).join('')+'</select> '
@@ -8781,12 +8781,13 @@ function pageCompliance(){
   +'<input id="brFrom" type="date" value="'+today+'" aria-label="in force from"> '
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
- var recN=0; rec.replace(/class="(?:cnt|pill no)[^"]*">(\d+)</g,function(m,d){ recN+=+d; });   /* Items shows overdue as a pill */
+ var recN=+((/pill no">(\d+)/.exec(itm)||[])[1]||0); rec.replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ recN+=+d; });   /* Items: its summary's overdue pill, once */
  return h+compGroups([['Needs you',need],['Records',rec,recN],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
 /* grouped, with counts; Show jumps (../section-menu.js, loaded on first need; 17 Dec 2026) */
 function compGroups(G){ if(window.SectionMenu) return SectionMenu.html(G,{id:'cg'});
- gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M&&/^compliance/.test(SHOWN)&&!typing()) go(SHOWN,false); });
+ var re=function(){ if(!/^compliance/.test(SHOWN)) return; if(typing()) return setTimeout(re,2000); go(SHOWN,false); };   /* typing: try again shortly */
+ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M) re(); });
  return G.map(function(g){ return g[1]; }).join(''); }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
    "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
