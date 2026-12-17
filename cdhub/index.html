@@ -1018,6 +1018,14 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={};
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
 var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1};
+/* OWN TABLES (17 Dec 2026, Compliance slow on 4G): a page here waits for every later table but these, which it does not
+   read (prospects, enquiries, scores, Settings). While it waits its tables are read next and its lazy parts load. */
+var PAGE_SKIP={compliance:/^BLD-(association|prospect|prospect_set|export_route|breeder_category|household|household_member|subject_owner|match_candidate|score_\w+|grade_band|viewer_level|field_visibility|audience|retention_setting|code_register|grant_\w+|qr_tag|delegation|person_role)\.csv$/};
+var PEND={'*':1};   /* later tables not yet read */
+function pageReady(id){ var s=PAGE_SKIP[id]; return !!s&&!Object.keys(PEND).some(function(t){ return !s.test(t); }); }
+function pageFirst(id){ var s=PAGE_SKIP[id]; if(!s) return;
+ if(QSLOT){ QSLOT.first(function(t){ return !s.test(t); }); QSLOT.first(function(t){ return !LATER[t]; }); }   /* first-screen, its own, the rest */
+ (LAZY_FOR[id]||[]).forEach(function(k){ BLDLazy.load(LAZY[k].src).catch(function(){}); }); }
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
@@ -1295,10 +1303,8 @@ async function listFolder(){
   }while(pt);
   return files;
 }
-/* TOO BIG TO EXPORT (the owner 29 Nov 2026: "if I import more than a month, BLD-check_log gets bigger and Chrome can't
-   load"). Google Drive exports a Google Sheet as CSV only up to 10 MB (about 50,000 rows of the job log); past that the
-   export is refused and, the log being needed for the first screen, the whole hub stopped. A Sheet that is too big to
-   export is now read through the Sheets API in blocks of SHEET_BLOCK rows, straight into rows, with no CSV text kept. */
+/* TOO BIG TO EXPORT (29 Nov 2026): Drive exports a Sheet as CSV only up to 10 MB (about 50,000 job log rows). A Sheet too
+   big to export is read through the Sheets API in blocks of SHEET_BLOCK rows, straight into rows. */
 var SHEET_BLOCK=10000;
 function exportTooBig(e){ return !!(e&&e.status===403&&(/exportSizeLimitExceeded/i.test(e.reason||'')||/too large to be exported/i.test(e.message||''))); }
 async function readSheetRows(f){
@@ -1448,16 +1454,18 @@ function armBootSlow(ticket){
   }, BOOT_SLOW_MS);
 }
 function endBootWait(ticket){ if(ticket===bootTicket) clearTimeout(bootSlowTimer); }
-/* one shared queue: readSlot(fn) runs fn when fewer than `limit` reads are under way, in the order asked */
+/* one shared queue: slot(fn,key) runs fn when fewer than `limit` reads are under way, in the order asked; first(ok) moves keys ok() to the front */
 function readQueue(limit){
   var running=0, q=[];
   function kick(){ while(running<limit&&q.length){ var it=q.shift(); running++;
     Promise.resolve().then(it.fn).then(function(v){ running--; kick(); return v; },function(e){ running--; kick(); throw e; }).then(it.res,it.rej); } }
-  return function(fn){ return new Promise(function(res,rej){ q.push({fn:fn,res:res,rej:rej}); kick(); }); };
+  var slot=function(fn,key){ return new Promise(function(res,rej){ q.push({fn:fn,res:res,rej:rej,key:key}); kick(); }); };
+  slot.first=function(ok){ q=q.filter(function(it){ return ok(it.key); }).concat(q.filter(function(it){ return !ok(it.key); })); };
+  return slot;
 }
 function readPool(items,limit,fn,slot){
   slot=slot||readQueue(limit);
-  return Promise.all(items.map(function(item){ return slot(function(){ return fn(item); }).catch(function(){}); })).then(function(){});
+  return Promise.all(items.map(function(item){ return slot(function(){ return fn(item); },item).catch(function(){}); })).then(function(){});
 }
 /* Device copy (owner 13 Nov 2026): the last full read is kept on this device (IndexedDB) and shown at once next time,
    "updated x min ago", while the live read runs. Wiped on Sign out, "Signed out in another tab" and when Google refuses
@@ -1488,21 +1496,24 @@ function redrawAfterRead(){ if(LOAD.state!=='ok') return; if(typing()){ document
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
-var READ_MOD={}, READ_TXT={}, READING=0;   /* READING: the load() ticket still reading, 0 = none */
+var READ_MOD={}, READ_TXT={}, READING=0, QSLOT=null;   /* READING: the load() ticket still reading, 0 = none */
 function fileStamp(f){ return f&&f.id&&f.modifiedTime?f.id+'|'+f.modifiedTime:''; }
 /* BIG LOGS (29 Nov 2026): the job log and the room temperatures grow every day. Their CSV text is not kept or stored as
    well as their rows (that doubled the phone's copy); an unchanged one reuses the rows already on screen. If one of them
    cannot be read, the hub still opens: the rows on screen stay (or the list is empty) and a line says so. */
 var BIG_LOG={'BLD-check_log.csv':1,'BLD-area_reading.csv':1};
-function readSet(titles,byTitle,live,slot,prev,softLater){
+function readSet(titles,byTitle,live,slot,prev,softLater,land){
   var got={};
-  return readPool(titles, readAtOnce(), function(title){
+  return readPool(titles, readAtOnce(), function(title){ return Promise.resolve(get(title)).then(function(){ var g=got[title];
+    if(land&&g.ok) land(title,g.p=g.rows||parseCSV(String(g.txt||'').replace(/^\uFEFF/,''))); }); },slot).then(fin);
+  function get(title){
     var f=byTitle[title][0], st=fileStamp(f);
     var fresh=freshNeeded(title)||freshNeeded('*');   /* saved from here lately: Drive's modifiedTime may lag, read it anyway */
     if(!fresh&&BIG_LOG[title]&&st&&READ_MOD[title]===st&&prev&&Array.isArray(prev[title])&&prev[title].length){ got[title]={ok:true,rows:prev[title],kept:true}; return; }
     if(!fresh&&!BIG_LOG[title]&&st&&READ_MOD[title]===st&&typeof READ_TXT[title]==='string'){ got[title]={ok:true,txt:READ_TXT[title],kept:true}; return; }
     return readOnceMore(function(){ return readDriveFile(f); }).then(function(txt){ got[title]=txt&&typeof txt==='object'&&Array.isArray(txt.rows)?{ok:true,rows:txt.rows,st:st}:{ok:true,txt:txt,st:st}; }, function(e){ got[title]={ok:false,e:e}; });
-  },slot).then(function(){
+  }
+  function fin(){
     if(!live()) return null;
     var fail=null, failE=null, failT='', soft=[], why={};
     /* soft: a big log, or (softLater) a table the first screen does not need that is already on screen from the copy */
@@ -1519,10 +1530,10 @@ function readSet(titles,byTitle,live,slot,prev,softLater){
       else if(g.kept) kept++; else { READ_TXT[title]=String(g.txt||''); if(g.st) READ_MOD[title]=g.st; else delete READ_MOD[title]; }
       var txt=String(g.txt||'').replace(/^﻿/,'');
       if(title==='BLD-_MANIFEST.csv' && !/^"?file,/i.test(txt)){ var nl=txt.indexOf('\n'); LOAD.manifestLine=txt.slice(0,nl<0?txt.length:nl).replace(/^"|"\s*$/g,'').trim(); txt=nl<0?'':txt.slice(nl+1); }
-      out[title]=parseCSV(txt);
+      out[title]=g.p||parseCSV(txt);
     });
     return {tables:out,kept:kept,soft:soft,why:why};
-  });
+  }
 }
 /* ONE SHORT LINE (OV13, 3 Dec 2026: on weak 4G the note listed ~25 tables one by one and filled the phone screen).
    One table: named with its reason. More: "25 tables could not be read (22 connection failed, 3 timed out)". The list
@@ -1543,7 +1554,7 @@ async function load(){
   var ticket=++bootTicket;
   function live(){ return ticket===bootTicket; }
   function fin(){ if(READING===ticket) READING=0; }
-  READING=ticket;
+  READING=ticket; PEND={'*':1};
   var showing=LOAD.state==='ok';   /* Refresh keeps what is on screen and reads behind it */
   if(!showing){
     var c=await copyGet();
@@ -1591,9 +1602,14 @@ async function load(){
   if(missing.length) notes.push(plural(missing.length,'file')+' not in the folder: '+missing.join(', '));
   var first=bigLast(WANT.filter(function(t){ return byTitle[t] && !LATER[t]; })), later=WANT.filter(function(t){ return byTitle[t] && LATER[t]; });
   READING=ticket;
-  var slot=readQueue(readAtOnce());   /* one queue: the later files start as soon as a first-screen read finishes, not after all of them */
-  var prevT=showing?T:{};
-  var p1=readSet(first,byTitle,live,slot,prevT), p2=readSet(later,byTitle,live,slot,prevT,true);
+  var slot=QSLOT=readQueue(readAtOnce());   /* one queue: the later files start as soon as a first-screen read finishes, not after all of them */
+  var prevT=showing?T:{}, landed={};
+  PEND={}; later.forEach(function(t){ PEND[t]=1; });
+  /* no copy on screen: a later table is used as it lands */
+  var p1=readSet(first,byTitle,live,slot,prevT), p2=readSet(later,byTitle,live,slot,prevT,true,showing?null:function(t,rows){
+    if(!live()) return; landed[t]=rows; delete PEND[t];
+    if(LOAD.state==='ok'){ T[t]=rows; if(LOAD.later==='wait'&&pageReady(SHOWN.split('/')[0])&&document.getElementById('cdWait')){ showTables(); redrawAfterRead(); } } });
+  pageFirst(location.hash.replace(/^#\//,'').split(/[/?]/)[0]);
   var r1=await p1;
   if(!r1){ return; }
   if(r1.fail){ failed(r1.fail,r1.e,'files',r1.what); return; }
@@ -1601,7 +1617,7 @@ async function load(){
   var keep=showing?T:{};   /* the copy's later tables stay until the live ones land */
   var soft1=r1.soft||[], why1=r1.why||{};
   var nt={};
-  WANT.forEach(function(t){ nt[t]=byTitle[t]?(LATER[t]?(keep[t]||[]):r1.tables[t]):[]; });
+  WANT.forEach(function(t){ nt[t]=byTitle[t]?(LATER[t]?(landed[t]||keep[t]||[]):r1.tables[t]):[]; });
   T=nt;
   LOAD={state:'ok',err:null,errKind:'',storedAt:storedAt,notes:notes,copy:false,stale:'',later:(showing&&LOAD.later==='ok')?'ok':'wait',
     files:first.length,manifestLine:LOAD.manifestLine,copyAt:showing?LOAD.storedAt:null};   /* copyAt: when the later tables still on screen were read */
@@ -2330,20 +2346,13 @@ var CHECKNAME={'time zone':'Time zone','room temps':'Room temperatures','litter 
  'placed in an area':'Placed in a cabin','joins':'Links between records','dates':'Date formats','rule changes':'Rule history','saving off':'Saving'};
 function capFirst(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(1); }
 function dmyShort(iso){ return BLDDates.long(iso||''); }
-/* DAILY RECORDS ON THE DOG CARD (the owner 1 Dec 2026: "If a dog is 6 years old there will be 365 x 6 Present lines, and the
-   same for health checks. Need a better idea."). One line per daily job: today, the last 30 days, the last miss (orange).
-   A concern counts as done; a not here day is not a miss, shown apart; a dog note is not a daily job (2 Dec 2026).
-   A tap opens that dog's month calendar for the job (BLDJobCal: the Compliance look, < > months, a year jump, each day
-   with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
+/* DAILY RECORDS ON THE DOG CARD (1 Dec 2026): one line per daily job: today, the last 30 days, the last miss. A concern
+   counts as done; not here is not a miss. A tap opens that dog's month calendar for the job (BLDJobCal). Recent notes: last 5. */
 var DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''};   /* the open calendar: one dog, one job, a month or a year */
 function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],records:{dispense:T['BLD-dispense.csv']||[]},today:todayISO(),esc:esc,dmy:ukDate}; }   /* doses count for the parasites and medicine jobs (3 Dec 2026) */
-/* THE DOG CARD'S JOBS, GROUPED (the owner approved the design 2 Dec 2026, artifact "Dog Card Jobs"): one section with a
-   Grouped / One by one switch. Grouped is the default: "Every day" groups with a 14-day strip per job (done, concern, not
-   here, missed), its latest concern, and Year view / Month; then "Repeating jobs" grouped by check_type.group, each group
-   folded to one line that always shows anything late or due, open by itself when it has one. As-needed jobs (blank
-   every_days) show their last date, never "not yet today". One by one lists every job: needs doing, up to date, as needed.
-   The switch is kept on this device for the person signed in (a staff code or the owner), never on the shared sheets.
-   Done saves the same check_log add as Compliance (ddueDone). Drawing is BLDDogJobs (dog-jobs.js). */
+/* THE DOG CARD'S JOBS, GROUPED (approved 2 Dec 2026): Grouped (default) or One by one, kept on this device per person.
+   Grouped: "Every day" with a 14-day strip per job, then "Repeating jobs" by check_type.group, each folded to one line that
+   shows anything late or due. As-needed jobs show their last date. Done saves as Compliance does (ddueDone). Drawn by BLDDogJobs. */
 var DJ={open:{}};   /* dog id -> {group name: open?}: a person's taps, kept while the page is open */
 /* "forget the folds" (the house fold memory, DashKit.fold, the storage event on dash-fold): the groups go back to their
    default (open when late or due) and an open calendar shuts, like every other fold on the hub */
@@ -6640,20 +6649,16 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
 var sinkWaiting=0, sinkNoMany=false;
-/* LIST SAVES THE PHONE OUTLASTS (the owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet). The live
-   script writes a list one row at a time, about 8 s a row, so a list of 20 took about 3 minutes while the phone waited
-   2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
-   SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
+/* LIST SAVES (30 Nov 2026): the script writes a list about 8 s a row, so a list is at most SINK_MANY_MAX rows and the wait
+   is 150 s plus SINK_WAIT_PER_ROW a row (a list of 20 once outlasted the wait though saved). */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 /* A FILE WAITS LONGER (4 Dec 2026: a PDF's file_add took 15 s and its link 10 s on the script, plus the upload on 4G):
    a body carrying file bytes waits 40 ms more for each KB sent (about 25 KB/s up). */
 var SINK_WAIT_PER_KB=40;
 function sinkWaitMs(body){ var d=body&&body.fields&&body.fields.data_base64;
  return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0)+(typeof d==='string'?Math.ceil(d.length/1024)*SINK_WAIT_PER_KB:0); }
-/* TWO LANES (the owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save").
-   Temperature readings go in one lane, everything else (a Present row, a job, a move) in the other. Each lane sends one
-   request at a time and waits only for its own, so a slow round of temperatures never holds up a presence tap, nor the
-   reverse. A save that meets the other lane's write is answered BUSY and is sent again by itself (sinkFetchBusy). */
+/* TWO LANES (30 Nov 2026): temperatures in one lane, everything else in the other, each one request at a time, so neither
+   holds up the other. A save that meets the other lane's write is answered BUSY and sent again (sinkFetchBusy). */
 var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false},bulk:{q:[],line:[],sending:[],pumping:false}};
 /* IMPORT NEVER HOLDS TODAY UP (1 Dec 2026: a Daily records import of past days, about 20-70 s a day, kept the owner's taps
    waiting). Saves the Import marks (SINK_BULK, by request id; nothing extra is sent) go in their own lane, and that lane
@@ -6733,10 +6738,9 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
-/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
-   only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
-   soon after opening, every minute while anything waits, when the signal returns or the page is shown, and on Send now.
-   After 5 hours it is no longer sent by itself. A refusal leaves the box as Not saved. Code and token are never kept. */
+/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) until the script answers, and sent
+   again with the SAME request id (kept 6 hours by the script) on open, every minute, on signal and on Send now; not by itself
+   after 5 hours. A refusal shows Not saved. Code and token are never kept. */
 var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3600000,
     HUB_RETRY={NETWORK:1,UNREACHABLE:1,BAD_ANSWER:1,TIMEOUT:1,BUSY:1,CHANGED_DURING_WRITE:1,LOG_FAILED:1,SAVE_OFF:1,TABLE_OFF:1,NOT_CONFIGURED:1,NOT_SET_UP:1,GOOGLE_UNREACHABLE:1,FOLDER_UNREACHABLE:1,NO_CODE:1},   /* 'not this time': kept and tried again; any other answered error is a refusal */
     HUB_KEPT_MSG='Not sent yet, will retry. Kept on this phone: do not type it again.', hubInFlight={}, hubTimer=null, hubFlushing=null,
@@ -6748,10 +6752,8 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
     HUB_TERMINAL={INVALID:1,BAD_REQUEST:1,NOT_ALLOWED:1,HEADER_MISMATCH:1,FILE_NOT_ALLOWED:1},
     HUB_SIGNIN_MSG='Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.',
     hubStop=false, hubWhy=false;
-/* STOPPED STAYS STOPPED (R4, 3 Dec 2026: an entry was sent again after Stop sending, because the stop lived only in this
-   page; a reload or a second tab started again and kept the save script busy). The stop is kept on this phone until
-   Send now. After HUB_BUSY_STOP "busy" answers in a row for one entry the phone stops by itself, so it never keeps the
-   script's lock busy. 'you' = stopped by a tap, 'busy' = stopped after busy answers. */
+/* STOPPED STAYS STOPPED (R4, 3 Dec 2026): the stop is kept on this device until Send now. After HUB_BUSY_STOP "busy" answers
+   in a row for one entry it stops by itself. 'you' = stopped by a tap, 'busy' = stopped after busy answers. */
 var HUB_STOP_KEY='cdhub.outbox.stopped', HUB_BUSY_STOP=3, hubChipOpen=false;
 function hubHidden(v){ try{ if(v===undefined) return sessionStorage.getItem('cdhub.outbox.hidden')==='1'; if(v) sessionStorage.setItem('cdhub.outbox.hidden','1'); else sessionStorage.removeItem('cdhub.outbox.hidden'); }catch(e){} return !!v; }
 function hubStopRead(){ try{ return localStorage.getItem(HUB_STOP_KEY)||''; }catch(e){ return ''; } }
@@ -6884,10 +6886,8 @@ setInterval(hubQuietRenew,60000);
 /* One read through the save script for the check before a resend: {ok, rows, truncated}. Reads never wait for saves. */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
  return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
-/* OLD ENTRIES CHECKED, NOT SENT (the owner 30 Nov 2026: "11 not confirmed" although every reading was on the sheet). An
-   entry kept over 5 hours is never sent by itself; now, on the automatic sends (at most every 10 minutes), each one that
-   can be looked up (a temperature, a daily check) is looked for in the records. Found = it was saved: it leaves the box
-   as saved. Not found, or could not check = it stays, and only Send (which checks again first) can send it. */
+/* OLD ENTRIES CHECKED, NOT SENT (30 Nov 2026): an entry kept over 5 hours is not sent by itself; on the automatic sends (at
+   most every 10 minutes) one that can be looked up is looked for in the records: found leaves the box as saved, else only Send sends it. */
 var HUB_OLD_EVERY=10*60000, hubOldAt=0;
 /* SEND ON OLD ENTRIES SAYS WHAT HAPPENED (the owner 4 Dec 2026, 04:08: a correction kept from the day before, "1 not
    confirmed", Send pressed and nothing visible happened; it had never reached the records). Each press now ends in words:
@@ -7252,10 +7252,8 @@ async function sinkSend(body){
  }catch(e){ if(!held) return hubNotKept({code:'NETWORK',requestId:rid}); hubRetry(60000); return {ok:false,code:'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; }
  finally{ delete hubInFlight[rid]; }
 }
-/* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept on this phone first, then they go as add_many lists of at
-   most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
-   limit); lists of 6 answer well inside it, and what one list saves stays saved if a later one has no answer. Each item
-   keeps its own request id and answer; returns one answer per item. */
+/* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept on this device first, then sent as add_many lists of
+   at most SINK_MANY_MAX, one after another; each item keeps its request id and answer. Returns one answer per item. */
 /* A fixed request id for one All done today item: day, action, job and dog or room (8-64 letters, digits, - or _). */
 function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
@@ -7415,12 +7413,9 @@ var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
-/* PHOTO OUTBOX (the owner 1 Dec 2026: "Saving is more important with photo"). A proof photo for a Round reading is put in
-   this phone's IndexedDB first, then sent: file_add, then link_add evidence to the reading. It is never held in memory
-   only, so an app close or a reload does not lose it; it is retried every minute and when the signal returns, and the
-   line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
-   photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
-   the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
+/* PHOTO OUTBOX (1 Dec 2026): a Round proof photo is put in IndexedDB first, then sent (file_add, then link_add evidence),
+   retried every minute and when the signal returns; "Photo waiting to send" until linked. The reading never waits for it.
+   Each job keeps its request ids, so a repeat is answered from the script's cache (6 h). */
 var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0;
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
@@ -9481,7 +9476,8 @@ function goBody(id,push){
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.open(sub||'home');
  /* A read up to COMP_FRESH_MS old is shown at once with its time; an older one is read again first. */
  if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ load(); return; }
- var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'?LOAD.later:'');
+ var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'&&!(LOAD.later==='wait'&&pageReady(id))?LOAD.later:'');
+ if(wait==='wait') pageFirst(id);
  var lzErr='';
  if(!wait){ var lz=lazyWait(id); if(lz&&lz.err){ wait='err'; lzErr='This page could not load: '+lz.err; } else if(lz) wait='loading'; }
  if(wait){
