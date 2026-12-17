@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Save audit H7: a staff Temps reading answered DUPLICATE showed the numbers just typed (and stored them on the card), not the record's; a different record looked like the typed one was saved | "@regression a duplicate reading shows the saved record, and says Not saved when the typed numbers differ" (tests/mocked/staff-temperature.spec.js) |

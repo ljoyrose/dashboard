@@ -439,3 +439,27 @@ test('a reading already in the records says so in the saved style and ticks the 
   await expect(said).toBeVisible();
   await expect(said).not.toHaveClass(/\bbad\b/);
 });
+
+// Save audit H7 (17 Dec 2026): a reading answered DUPLICATE showed the numbers just typed, not the record's. The card and
+// the words now show what is in the records; when it differs from what was typed, it says so and that nothing was saved.
+test('@regression a duplicate reading shows the saved record, and says Not saved when the typed numbers differ', async ({ page }) => {
+  await setup(page);
+  let saved = false;
+  const rec = { id: 'rdg-earlier', area_id: 'area-new', thermometer_id: 'thm-new', period_start: '2026-11-12 00:00', taken_at: '2026-11-12 08:15', min_c: '19.0', max_c: '21.0' };
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (String(b.action || '').indexOf('read') === 0 && b.table === 'area_reading' && saved) return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: [rec], tables: {}, role: 'OWNER' } } });
+    if (!b.action || String(b.action).indexOf('read') === 0 || b.action === 'add_many') return route.fallback();
+    saved = true;
+    return route.fulfill({ headers: CORS, json: { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved (rdg-earlier). If that one is wrong, tell the owner.', duplicate_of: 'rdg-earlier' } });
+  });
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card', { hasText: '3A.1/2' }).click();
+  await page.getByLabel('MAX').fill('18.5');
+  await page.getByLabel('MIN').fill('12.0');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/^Not saved: a reading for this .+ was saved at 08:15 \(19\.0–21\.0\)\. Amend to change it\.$/)).toBeVisible();
+  await page.getByRole('button', { name: '← Rooms' }).click();
+  await expect(page.locator('.cards .card', { hasText: '3A.1/2' })).toContainText('19.0–21.0');   // the record, never 12.0–18.5
+  await expect(page.locator('.cards .card', { hasText: '3A.1/2' })).not.toContainText('12.0–18.5');
+});

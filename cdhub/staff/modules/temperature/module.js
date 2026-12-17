@@ -453,6 +453,19 @@
       saveBtn.disabled = true; setMsg(msg, 'Saving...');
       // (OV12, STAFF PR 731): while saves queue on this device the line says "Waiting, 2 ahead", then "Saving...".
       var onTurn = function (n) { var D = window.BLDDone; setMsg(msg, D && D.turn ? D.turn(n) : 'Saving...'); };
+      /* Save audit H7 (17 Dec 2026): a duplicate shows the record's numbers, never the ones just typed. When they differ it
+         says so: nothing was saved, Amend changes the record. Without the record to hand the card says Done, no numbers. */
+      function dupSaved(r, f) {
+        var say0 = 'Already saved for this ' + slot.label.toLowerCase() + ', so not saved twice.';
+        setMsg(msg, 'Checking what is already saved...');
+        (o.findSaved ? o.findSaved(r.duplicate_of, f) : Promise.resolve(null)).then(null, function () { return null; }).then(function (rec) {
+          if (o.onSaved) o.onSaved(rec || {});
+          var same = !rec || (num(rec.min_c) === num(f.min_c) && num(rec.max_c) === num(f.max_c));
+          if (same) { setMsg(msg, say0, 'good'); return; }
+          var t = /(\d{2}:\d{2})/.exec(String(rec.taken_at || '')), fx = function (v) { var n = num(v); return n === null ? '–' : n.toFixed(1); };
+          setMsg(msg, 'Not saved: a reading for this ' + slot.label.toLowerCase() + ' was saved' + (t ? ' at ' + t[1] : '') + ' (' + fx(rec.min_c) + '–' + fx(rec.max_c) + '). Amend to change it.', 'warn');
+        });
+      }
       o.save.submit(table, f, { requestId: requestId, onTurn: onTurn }).then(function (r) {
         saveBtn.disabled = false;
         if (!r.ok && r.fields && r.fields.confirm_unusual && f.confirm_unusual !== 'yes') {
@@ -465,7 +478,7 @@
           msg.parentNode.insertBefore(anyway, msg.nextSibling);
           return;
         }
-        if (!r.ok && r.code === 'DUPLICATE') { if (o.onSaved) o.onSaved(f); setMsg(msg, 'Already saved for this ' + slot.label.toLowerCase() + ', so not saved twice.', 'good'); return; }
+        if (!r.ok && r.code === 'DUPLICATE') { dupSaved(r, f); return; }
         if (!r.ok) {
           var extra = r.fields ? ' ' + Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
           setMsg(msg, r.message + extra, 'bad'); return;
@@ -563,7 +576,7 @@
       host.appendChild(h('button', { class: 'back', type: 'button', text: '← Rooms', onclick: list }));
       host.appendChild(box);
       stop = entry(box, { save: o.save, table: o.guest ? 'guest_reading' : 'area_reading', area: a, limit: limit(a.id), guest: o.guest, rules: o.guest ? [] : o.rules,
-        dogsHere: (o.dogs || []).filter(function (d) { return d.areaId === a.id && !d.away; }).length, onSaved: function (f) { if (!o.guest) { var g = {}; Object.keys(f || {}).forEach(function (k) { if (k !== 'confirm_unusual') g[k] = f[k]; }); g._saved_at = new Date().toISOString(); (o.done = o.done || {})[itemKey(a)] = g; } }, onDone: function () { list(); } });
+        findSaved: o.findSaved, dogsHere: (o.dogs || []).filter(function (d) { return d.areaId === a.id && !d.away; }).length, onSaved: function (f) { if (!o.guest) { var g = {}; Object.keys(f || {}).forEach(function (k) { if (k !== 'confirm_unusual') g[k] = f[k]; }); g._saved_at = new Date().toISOString(); (o.done = o.done || {})[itemKey(a)] = g; } }, onDone: function () { list(); } });
     }
     /* Each card says Due, the reading ("12.0–15.0"), Outside, or Room empty. */
     function cardState(a, d) {
@@ -1090,7 +1103,9 @@
         host.textContent = ''; sub = h('div'); host.appendChild(sub);
         if (!v[1].ok) sub.appendChild(say('Room limits are not loaded, so no limit is checked: ' + (v[1].message || ''), 'warn'));
         var inner = h('div'); sub.appendChild(inner);
-        stop = rooms(inner, { save: c.save, areas: round, dogs: dogs, bands: bands, done: done, tools: tools, autoOpen: true, rules: rules });
+        stop = rooms(inner, { save: c.save, areas: round, dogs: dogs, bands: bands, done: done, tools: tools, autoOpen: true, rules: rules,
+          findSaved: function (id, f) { return readSince(slot.date).then(function (r) { var rows = r.ok ? r.rows : [];   // the record a duplicate points at, else this slot's own
+            return rows.filter(function (x) { return id && x.id === id; })[0] || rows.filter(function (x) { return x.area_id === f.area_id && String(x.thermometer_id || '') === String(f.thermometer_id || '') && slotId(x.period_start) === slotId(f.period_start); }).pop() || null; }); } });
         var ao = asOf(); if (ao) sub.appendChild(ao);   /* a side note: after the rooms */
       }
       start();
