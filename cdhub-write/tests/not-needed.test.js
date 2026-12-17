@@ -60,7 +60,7 @@ test('@regression requirement: staff may add only *.not_needed rows (work, test,
   assert.deepEqual(recs(env, 'BLD-requirement.csv').map((r) => r.need_type), ['work.not_needed', 'test.not_needed', 'credential.not_needed', 'room.in_use']);
 });
 
-test('@regression vaccination: "next dose not needed" is its own dated row (event_kind next_dose_not_needed); the doses stay as they were', () => {
+test('@regression vaccination: next dose not needed is its own dated row (event_kind next_dose_not_needed); the doses stay as they were', () => {
   const env = standardEnv({ props: { TABLE_ON_vaccination: 'true' } });
   const subj = env.file('BLD-subject.csv');
   const text = 'id,tenant_id,name\r\nsub-test-a,' + env.props.TENANT_ID + ',Test A\r\n';
