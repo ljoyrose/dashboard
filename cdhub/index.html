@@ -4359,19 +4359,23 @@ function photoSortRemove(){
  var S=PHOTO_SORT; if(!S||!S.list.length) return;
  var item=S.list[S.i], links=T['BLD-links.csv']||[], row=links.filter(function(l){ return l.id===item.link_id; })[0], to=galEndDate(row);
  if(row&&!String(row.to_date||'').trim()){ row.to_date=to; row.end_reason=GAL_REMOVED; row._local=1; linkEndKeep(item.link_id, to, GAL_REMOVED); }
- var q=photoSortQueue('link_end',{id:item.link_id, to_date:to, reason:GAL_REMOVED}), e={type:'remove', item:item, index:S.i, q:q};
+ var q=photoSortQueue('link_end',{id:item.link_id, to_date:to, reason:GAL_REMOVED}), e={type:'remove', item:item, index:S.i, q:q, S:S};
  S.stack.push(e);
  S.list.splice(S.i,1); if(S.i>=S.list.length) S.i=Math.max(0,S.list.length-1); photoSortPaint();
  q.p.then(function(j){ if(sortOk(j,e,'Not removed')) return;   /* refused: it comes back (17 Dec 2026) */
-  linkEndDrop(item.link_id); if(row){ row.to_date=row.end_reason=''; delete row._local; }
-  if(PHOTO_SORT===S){ S.list.splice(e.index,0,item); photoSortPaint(); } else gallerySync(S.dog); });
+  linkEndDrop(item.link_id); var r=sortRow(item.link_id); if(r&&r._local){ r.to_date=r.end_reason=''; delete r._local; }
+  var C=sortNow(S.dog); if(!C) return gallerySync(S.dog);
+  if(!C.list.some(function(x){ return x.id===item.id; })) C.list.splice(Math.min(e.index,C.list.length),0,item); photoSortPaint(); });
 }
-/* sort answer: true when saved or kept; a refusal is named in the note and leaves Undo */
-function sortOk(j,e,what){ var S=PHOTO_SORT, i=S?S.stack.indexOf(e):-1;
+/* sort answer: true when saved, kept, or already undone; a refusal is named in the note of the sort open now for that dog.
+   A rollback works by id on the link rows as they are now (a read may have replaced them) and never undoes a later choice. */
+function sortNow(dog){ return PHOTO_SORT&&PHOTO_SORT.dog===dog?PHOTO_SORT:null; }
+function sortRow(id){ return (T['BLD-links.csv']||[]).filter(function(l){ return l.id===id; })[0]; }
+function sortOk(j,e,what){ var i=e.S.stack.indexOf(e), C=sortNow(e.S.dog);
  if(j&&((j.ok&&j.result&&j.result.status==='saved')||j.code==='DUPLICATE')) return true;
- var n=S&&S.box&&S.box.querySelector('[data-k="sort-note"]'), name=galPhotoName(e.item?e.item.id:e.to)+(j&&j.message?' ('+j.message+')':'');
+ var n=C&&C.box&&C.box.querySelector('[data-k="sort-note"]'), name=galPhotoName(e.item?e.item.id:e.to)+(j&&j.message?' ('+j.message+')':'');
  if(j&&j.kept){ if(n) n.textContent='Waiting to send: '+name; return true; }
- if(i>=0) S.stack.splice(i,1); if(n) n.textContent=what+': '+name; return false; }
+ if(i<0) return true; e.S.stack.splice(i,1); if(n) n.textContent=what+': '+name; return false; }
 function photoSortMain(){
  var S=PHOTO_SORT; if(!S||!S.list.length||S.list[S.i].id===S.mainId) return;
  var item=S.list[S.i], day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), ended=[], prev=S.mainId, local='local-main-'+sinkRid();
@@ -4379,12 +4383,14 @@ function photoSortMain(){
   ended.push({id:l.id, to_date:l.to_date||'', end_reason:l.end_reason||''}); var to=galEndDate(l); l.to_date=to; l.end_reason='Replaced as main'; l._local=1; } });
  links.push({id:local, from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, to_date:'', set_on:day, created_at:new Date().toISOString(), _local:1});
  S.mainId=item.id;
- var q=photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, source:'App, Make main'}), e={type:'main', prev:prev, localId:local, ended:ended, q:q, to:item.id};
+ var q=photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, source:'App, Make main'}), e={type:'main', prev:prev, localId:local, ended:ended, q:q, to:item.id, S:S};
  S.stack.push(e); photoSortPaint();
  q.p.then(function(j){ if(sortOk(j,e,'Not made main')) return;
-  var i=links.findIndex(function(l){ return l.id===local; }); if(i>=0) links.splice(i,1);
-  ended.forEach(function(x){ var l=links.filter(function(y){ return y.id===x.id; })[0]; if(l){ l.to_date=x.to_date; l.end_reason=x.end_reason; delete l._local; } });
-  if(PHOTO_SORT===S){ S.mainId=prev; photoSortPaint(); } else gallerySync(S.dog); });
+  var L=T['BLD-links.csv']||[], ids=ended.map(function(x){ return x.id; }), i=L.findIndex(function(l){ return l.id===local; });
+  var later=L.some(function(l){ return l.role==='main'&&l.from_id===S.dog&&l.id!==local&&ids.indexOf(l.id)<0&&!String(l.to_date||'').trim(); });
+  if(i>=0) L.splice(i,1); if(later) return;   /* a later Make main stands */
+  ended.forEach(function(x){ var l=sortRow(x.id); if(l&&l._local){ l.to_date=x.to_date; l.end_reason=x.end_reason; delete l._local; } });
+  var C=sortNow(S.dog); if(!C) return gallerySync(S.dog); if(C.mainId===item.id) C.mainId=prev; photoSortPaint(); });
 }
 function photoSortUndo(){
  var S=PHOTO_SORT; if(!S||!S.stack.length) return;

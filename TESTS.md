@@ -729,6 +729,7 @@ Each entity page draws its `FORECAST.csv` as a line, with a dashed £0 line, the
 - Gallery Remove selected and the photo editor's Remove say Removed only for removals the save script confirmed; a refused one comes back on screen, named by its date (`tests/mocked/owner-gallery-remove-confirm.spec.js`).
 - Sort photos: a refused Remove puts the photo back and a refused Make main puts the old main back, each named in the sort note (`tests/mocked/owner-sort-confirm.spec.js`).
 - Removing the card photo from Photos takes it off the card only step by step: a refused step stops there and is named ("Not taken off the card"), a removal waiting to send queues the card change behind it, and an emptied Photos box goes on the next redraw (`tests/mocked/owner-gallery-remove-confirm.spec.js`).
+- A refused Sort photos Remove or Make main is rolled back by id on the link rows as they are now, never over an Undo or a later Make main, and shows in the Sort photos open now (`tests/mocked/owner-sort-confirm.spec.js`).
 - Checks that read a value after a hover use one shared helper, `tests/support/settle.js`, which waits for the colour-bar transition to finish instead of a fixed pause.
 - Collected (15 Dec 2026): under Amend, the owner records one dog still here, puppy or adult, with a day (today in London, or earlier). That dog leaves the active Dogs list, The round, Feeding, Exercise and dues; the room stays for temperatures; an earlier day still shows the dog; a litter mate is unchanged (`tests/mocked/owner-collected.spec.js`).
 
