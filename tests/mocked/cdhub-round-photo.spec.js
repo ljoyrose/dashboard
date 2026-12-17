@@ -146,8 +146,11 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
     const msg = box.locator('[data-rread-msg]');
-    // 17 Dec 2026: says what to do, and where the photo is (kept by this page, not the gallery); the boxes are above the line
-    await expect(msg).toContainText('Couldn\u2019t read this photo. Type min and max in the boxes above to send it with the photo. The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it.');
+    // 17 Dec 2026: says what to do, for which half day, and where the photo is (kept by this page, not the gallery); the boxes are above
+    await expect(msg).toContainText('Couldn\u2019t read this photo. Type the morning min and max above to send it with the photo. The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it.');
+    const said = await page.evaluate(() => [BLDTempEvidence.notRead('pm'), BLDTempEvidence.notRead('am', true)]);
+    expect(said[0]).toContain('Type the evening min and max above to send it with the photo (from 12:00).');   // names its own half day
+    expect(said[1]).toContain('Keep this page open until it sends: this browser could not store the photo');   // held in memory only: says so
     const minBox = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`).first();
     expect((await minBox.boundingBox()).y).toBeLessThan((await msg.boundingBox()).y);
     await expect(msg).not.toContainText('could not be read');

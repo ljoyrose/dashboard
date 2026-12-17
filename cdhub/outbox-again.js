@@ -52,6 +52,7 @@
   }
   function list(kind, items) {
     var e = G.esc;
+    items = items || (kind === 'photo' ? G.pqLive() : G.hubAsideList());
     if (kind === 'photo') return (items || []).map(function (j) {
       var p = e(place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date));
       return '<li>' + (j.fromId || (j.fromTable || 'area_reading') !== 'area_reading' ? p
