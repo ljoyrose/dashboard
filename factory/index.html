@@ -1235,7 +1235,7 @@
     }).join('') + '</div>';
   }
   // New idea in four counted groups, in PARTS order (the owner, 17 Dec 2026: long pages get a group menu). No redraw while typing.
-  function redrawIdle() { var a = document.activeElement; if (!(a && a.matches('input, textarea'))) render(); }
+  function redrawIdle() { if (!document.activeElement.matches('input, textarea')) render(); }
   function vNew() {
     idea.a = idea.a || {};
     PARTS.forEach(function (p) { if (!p[1] && !idea.a[p[0]]) idea.a[p[0]] = '? not yet known'; });
