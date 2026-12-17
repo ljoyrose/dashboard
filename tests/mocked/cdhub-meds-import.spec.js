@@ -14,7 +14,7 @@ const FILE = [
   '03/11/2026,,Dog B,Pretend drops,,ear,Staff 1,',                    // row 5: no dose
   '03/11/2026,900000000000999,,Pretend tab,1,oral,Staff 1,'].join('\r\n') + '\r\n';   // row 6: unknown microchip
 
-async function open(page, guard, { owner = true } = {}) {
+async function open(page, guard, { owner = true, queued = false } = {}) {
   const w = guard.world;
   put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-a,t,Dog A,Female,2021-01-01,Breeding Female,entire', 'sub-b,t,Dog B,Male,2021-01-01,Stud,entire']));
   put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-a,Active', 's2,t,sub-b,Active']));
@@ -28,7 +28,7 @@ async function open(page, guard, { owner = true } = {}) {
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
     const id = b.action === 'file_add' ? 'fil-src' + (sent.filter((x) => x.action === 'file_add').length > 1 ? '-' + sent.length : '') : b.table === 'dispense' ? 'dsp-new-' + sent.length : 'lnk-' + sent.length;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id } }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: queued && b.table === 'dispense' ? 'queued' : 'saved', id } }) });
   });
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
@@ -125,4 +125,11 @@ test('the Import button is not shown on a staff device; it is for the owner @liv
   await open(page, guard, { owner: false });
   await expect(page.locator('#compMeds #medsCsv')).toBeVisible();
   await expect(page.locator('#compMeds [data-med-import]')).toHaveCount(0);
+});
+
+test('an imported dose waiting for approval is counted as waiting for approval, not as saved @regression', async ({ page, guard }) => {
+  await open(page, guard, { queued: true });
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  await expect(p.locator('[data-mip-msg]')).toHaveText('0 saved, 0 waiting, 2 sent, waiting for approval.');
 });
