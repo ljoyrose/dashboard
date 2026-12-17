@@ -63,3 +63,15 @@ test('Compliance groups: a group count of 100 or more is a wide chip and is not 
   });
   expect(r).toEqual([['1234', true, true], ['7', false, true]]);
 });
+
+// SPEED's Compliance profile via the overseer, 17 Dec 2026: the menu file arriving must never build Compliance a second
+// time (on real data one build is about 10 s, 61–73 s at 4x CPU). One build per open; the Show select fills its own slot.
+test('Compliance groups: one Compliance build per open, also after the menu file arrives @regression', async ({ page, guard }) => {
+  await page.route('**/section-menu.js', async (r) => { await new Promise((ok) => setTimeout(ok, 600)); await r.continue(); });
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => { window.__builds = 0; const f = PAGES.compliance; PAGES.compliance = function () { window.__builds++; return f.apply(this, arguments); }; });
+  await page.evaluate(() => go('compliance'));
+  await expect(page.locator('#cgSel')).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__builds)).toBe(1);
+});
