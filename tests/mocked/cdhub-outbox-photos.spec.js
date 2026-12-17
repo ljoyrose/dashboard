@@ -206,3 +206,14 @@ test('Remove frees the photo\'s Round slot at once, and Undo shows it waiting th
   await page.locator('#hub-outbox [data-outbox-undo]').click();
   await expect(slot.locator('[data-photo-waiting]')).toHaveCount(1);
 });
+
+test('a photo waiting for another day never changes the slot of the day the Round shows @regression', async ({ page, guard }) => {
+  await open(page, guard, {});
+  const [area, day] = await page.evaluate(() => { T['BLD-breeding_rule.csv'] = (T['BLD-breeding_rule.csv'] || []).concat([{ id: 'r-keep', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' }]); go('round');
+    const i = document.querySelector('#main .card[data-area] .tmin[data-slot="am"]'); return [i ? i.getAttribute('data-area') : '', CD._roundDate || todayISO()]; });
+  expect(area).not.toBe('');
+  const other = await page.evaluate((d) => new Date(Date.parse(d + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10), day);
+  await page.evaluate(([a, d, f]) => pqAdd({ area: a, slot: 'am', th: '', date: d, fromId: '', file: f }), [area, other, FILE]);
+  await expect(page.locator('#hub-outbox [data-outbox-photo]')).toHaveCount(1);
+  await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"] [data-photo-waiting]`)).toHaveCount(0);   // the day on screen has nothing waiting
+});

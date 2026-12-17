@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A photo waiting for another day redrew the Round slot of the day on screen, showing it as waiting there | tests/mocked/cdhub-outbox-photos.spec.js: a photo waiting for another day never changes the slot of the day the Round shows @regression |

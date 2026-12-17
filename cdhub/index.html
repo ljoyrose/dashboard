@@ -5802,7 +5802,7 @@ var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
  card.scrollIntoView({block:'start'});
- var el=f.what==='add'?card.querySelector('.radd'):(f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')))||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
+ var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
@@ -7073,14 +7073,13 @@ function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  return '<div class="hob-row"><span data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':'')+'>'+n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
   +' Kept on this phone.</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'
-  +(window.BLDOutboxPhotos?BLDOutboxPhotos.rows(q):(BLDLazy.load(['outbox-photos.js']).then(hubBoxDraw,function(){}),'')); }   /* 17 Dec: one row each, with a way to it and out of it */
-/* A photo read before its reading was typed joins the saved reading of its own day, room, slot and thermometer: the Round's
-   copy, else the records' row itself, so a two-thermometer room never puts one thermometer's photo on the other's reading. */
-function pqRows(){ var rows=T['BLD-area_reading.csv']||[]; return window.BLDAreaTempLine&&BLDAreaTempLine.inForce?BLDAreaTempLine.inForce(rows):rows; }   /* a corrected reading is replaced */
-function pqSlotOf(r){ var at=String(r.period_start||r.taken_at||''); return {day:at.slice(0,10),slot:(parseInt(at.slice(11,13),10)||0)<12?'am':'pm'}; }
-function pqSaved(j){ var r=pqRows().filter(function(r){ var s=pqSlotOf(r);
-  return r.id&&r.area_id===j.area&&s.day===j.date&&s.slot===j.slot&&((r.thermometer_id||'')===(j.th||'')||(!r.thermometer_id&&roundThermos(j.area,j.date).length<2)); }).pop();   /* a reading naming none is the room's only thermometer's */
- return r?{id:r.id,at:r.taken_at||''}:!j.th||roundThermos(j.area,j.date).length>1?roundSlotSaved(j.area,j.slot,j.th,j.date):null; }   /* the Round's copy only where it keeps thermometers apart */
+  +(window.BLDOutboxPhotos?BLDOutboxPhotos.rows(q):(BLDLazy.load(['outbox-photos.js']).then(hubBoxDraw,function(){}),'')); }
+/* A photo joins the reading in force of its own day, room, slot and thermometer (one naming none in a one-thermometer room);
+   the Round's copy only where it keeps thermometers apart (17 Dec: an H6 photo never sent) */
+function pqRows(){ var r=T['BLD-area_reading.csv']||[], L=window.BLDAreaTempLine; return L&&L.inForce?L.inForce(r):r; }
+function pqSaved(j){ var m=roundThermos(j.area,j.date).length>1, r=pqRows().filter(function(r){ var at=String(r.period_start||r.taken_at||'');
+  return r.id&&r.area_id===j.area&&at.slice(0,10)===j.date&&((+at.slice(11,13)||0)<12?'am':'pm')===j.slot&&((r.thermometer_id||'')===(j.th||'')||!r.thermometer_id&&!m); }).pop();
+ return r?{id:r.id,at:r.taken_at||''}:!j.th||m?roundSlotSaved(j.area,j.slot,j.th,j.date):null; }
 /* HIDE MEANS SMALL (the owner 4 Dec 2026, 06:06: "Hide is not really doing much": with older entries or refusals waiting the
    whole bar stayed up). Hidden, the line is ONE small chip at the foot that still says what is held and why, e.g.
    "42 held · 30 switched off · 11 daily checks". Hiding never removes anything; Remove stays its own button. */
@@ -7539,7 +7538,7 @@ function roundPhotoCtl(aid,slot,th,date,t){
   :roundProofKept(t.id,date)?'<span class="mut" data-photo-kept>\u2713 Photo kept</span>'
   :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
-function roundPhotoCtlRedraw(area,slot,th,date){
+function roundPhotoCtlRedraw(area,slot,th,date){ if((CD._roundDate||todayISO())!==date) return;   /* only the day the Round shows */
  var thSel=th?'[data-th="'+th+'"]':'', el=document.querySelector('.tphoto[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); if(!el) return;
  var multi=roundThermos(area,date).length>1, t=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,multi)]||{};
  if(el.querySelector('.rphoto')&&!t.at&&!pqFor(area,slot,th,date)) return;   /* still saving: the button stays as it is */

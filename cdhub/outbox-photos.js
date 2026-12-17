@@ -11,13 +11,14 @@
  */
 (function (root) {
   'use strict';
+  function slotOf(r) { var at = String(r.period_start || r.taken_at || ''); return { day: at.slice(0, 10), slot: (+at.slice(11, 13) || 0) < 12 ? 'am' : 'pm' }; }
   function near(j) {
     var rows = pqRows(), best = null;
     [0, -1, 1].forEach(function (o) {
       if (best) return;
       var d = new Date(Date.parse(j.date + 'T12:00:00Z') + o * 864e5).toISOString().slice(0, 10);
       rows.forEach(function (r) {
-        var s = pqSlotOf(r), th = r.thermometer_id || '';
+        var s = slotOf(r), th = r.thermometer_id || '';
         if (best || !r.id || r.area_id !== j.area || s.day !== d || s.slot !== j.slot) return;
         if (th && th !== (j.th || '')) return;   // never another thermometer's reading (17 Dec Bugbot)
         if (roundProofKept(r.id, d) || PQ.some(function (x) { return x !== j && x.fromId === r.id; })) return;   // a photo of its own, kept or on its way
@@ -42,7 +43,13 @@
   function click(t) {
     var id = t.closest('[data-outbox-photo]').getAttribute('data-outbox-photo'), pj = PQ.filter(function (j) { return j.id === id; })[0];
     if (!pj) return;
-    if (t.hasAttribute('data-outbox-photo-open')) { ROUND_FOCUS = { area: pj.area, what: 'temp', slot: pj.slot, th: pj.th || '' }; CD._roundDate = pj.date; go('round'); return; }
+    if (t.hasAttribute('data-outbox-photo-open')) {
+      ROUND_FOCUS = { area: pj.area, what: 'temp' }; CD._roundDate = pj.date; go('round');
+      setTimeout(function () {   // then its own slot and thermometer, after the Round's own focus
+        var c = document.querySelector('#main [data-area="' + CSS.escape(pj.area) + '"].card'), e = c && c.querySelector('.tmin[data-slot="' + pj.slot + '"]' + (pj.th ? '[data-th="' + CSS.escape(pj.th) + '"]' : ''));
+        if (e) try { e.focus({ preventScroll: true }); } catch (x) {}
+      }, 120);
+      return; }
     if (t.hasAttribute('data-outbox-photo-join')) { var nr = near(pj); if (nr) { pj.fromId = nr.id; pj.date = nr.date; pj.th = nr.th; pqPut(pj); Promise.resolve(PQ_BUSY).then(pqRun); hubBoxDraw(); } return; }   // stored at once (a send under way may finish it first); sent after that send, never a minute later
     if (t.hasAttribute('data-outbox-photo-aside')) { pj.aside = new Date().toISOString(); pqPut(pj); pqRedraw(pj); }   // the Round slot is free again too
   }
