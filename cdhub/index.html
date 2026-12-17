@@ -6784,7 +6784,7 @@ function hubPut(k,a){ var ok=true; try{ if(a.length) localStorage.setItem(k,JSON
    "Not saved", never "kept" (29 Nov 2026: a photo that got no answer said it was kept, and was lost). */
 function hubKeep(body){ var b; try{ b=JSON.parse(JSON.stringify(body)); }catch(e){ return false; } delete b.code; delete b.google_token;
  if(JSON.stringify(b).length>60000) return false;
- if(/^pq[a-z0-9]+-(f|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
+ if(/^pq[a-z0-9]+-(f|fl|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
  var all=hubList(HUB_BOX), was=all.filter(function(x){ return x.id===b.request_id; })[0], a=all.filter(function(x){ return x.id!==b.request_id; });
  var item={id:b.request_id,body:b,at:new Date().toISOString()}; if(was&&was.unsure) item.unsure=true; a.push(item); return hubPut(HUB_BOX,a); }
 /* SAVED, NOT "NOT SAVED" (22 Nov 2026): a try with no answer may have saved; a resend answered DUPLICATE means it did. */
@@ -7453,10 +7453,10 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    else if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
    /* ONE CALL when the script is 1.5.93+; else the two calls below */
    var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
-   if(!j.fileId&&tos0.length&&pqOne()){ var r1=await sinkSend({action:'file_add_link',fields:Object.assign({},j.file,{link:{from_table:j.fromTable||'area_reading',from_ids:tos0,role:'evidence',from_date:j.date}}),request_id:j.id+'-fl'});
+   if(!j.fileId&&tos0.length&&tos0.length<21&&pqOne()){ var r1=await sinkSend({action:'file_add_link',fields:Object.assign({},j.file,{link:{from_table:j.fromTable||'area_reading',from_ids:tos0,role:'evidence',from_date:j.date}}),request_id:j.id+'-fl'});
     if(!(r1&&r1.ok&&r1.result&&r1.result.id)){ j.err=r1&&!r1.kept&&r1.code!=='NETWORK'&&r1.code!=='NO_CODE'?String(r1.message||''):''; pqRedraw(j); continue; }
-    j.fileId=r1.result.id; j.err=''; j.linked=(j.linked||[]).concat(tos0);
-    (r1.result.links||[]).forEach(function(x){ var lf={from_table:j.fromTable||'area_reading',from_id:x.from_id,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date}; if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:x.id||''},lf)); });
+    j.fileId=r1.result.id; j.err=''; j.linked=j.linked||[];
+    (r1.result.links||[]).forEach(function(x){ if(tos0.indexOf(x.from_id)>=0&&j.linked.indexOf(x.from_id)<0) j.linked.push(x.from_id); var lf={from_table:j.fromTable||'area_reading',from_id:x.from_id,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date}; if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:x.id||''},lf)); });
     await pqPut(j); }
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
