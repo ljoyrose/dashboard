@@ -619,7 +619,9 @@
   }
   /* the save line; one that names what was not saved is in the warning colour */
   /* a save's line is never hidden: shown on another item or the list, it starts with the name of the item it was for */
-  function stat(e) { var p = S.msgOf && S.open && S.msgOf !== S.open && S.msgName ? S.msgName + ': ' : ''; return S.msg ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(p + S.msg) + '</p>' : ''; }
+  /* (also when it finishes after going back to the list, Bugbot on #1447; an add's own line on the list needs no name, its
+     form is there; away from its item, the Retry button is on the item, so the line says so) */
+  function stat(e) { var away = S.msgOf && S.msgOf !== S.open && !(S.msgOf === '+' && !S.open) && S.msgName, m = away ? S.msgName + ': ' + S.msg.replace('Retry below', 'open the item to retry') : S.msg; return S.msg ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(m) + '</p>' : ''; }
   function nameOf(v, id) { var x = id && list(v.T, v.today).filter(function (z) { return z.it.id === id; })[0]; return x ? (String(x.it.item_no || '') + ' ' + String(x.it.name || '')).trim() : ''; }
   function why(r) { if (!r) return 'Not saved.'; if (r instanceof Error) return r.message; if (r.fields) return Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' '); return r.message || 'Not saved.'; }
   /** After the main row saved: run the follow-on saves. Any that failed are named as not saved, and the item gets no tick
