@@ -566,7 +566,7 @@
     cut.push(h.length);
     if (turn.length) h += '<section class="card c-ops"><h3>To-dos</h3>' + listWithMore(turn, 5, turnLi, 'ent-turn-' + code) + src('MON-REGISTER.csv', meta('register')) + '</section>';
     // Long pages in counted groups (the owner, 17 Dec 2026).
-    return DashKit.sections([['Accounts', h.slice(0, cut[0]), (m.accounts || []).length], ['Cash ahead', h.slice(cut[0], cut[1]), (due || []).length],
+    return DashKit.sections([['Balances', h.slice(0, cut[0]), (m.accounts || []).length], ['Cash ahead', h.slice(cut[0], cut[1]), (due || []).length],
       ['Tax and dates', h.slice(cut[1], cut[2]), (m.liab ? m.liab.rows.length : 0) + dts.length + rules.length], ['To-dos', h.slice(cut[2]), turn.length]]
       .filter(function (g) { return g[1]; }), { head: 'h2' }, render);
   }
