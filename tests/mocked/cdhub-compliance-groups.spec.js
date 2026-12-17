@@ -23,9 +23,13 @@ test('Compliance groups: Show jumps to Inspector & access, Who has access first 
   await show.selectOption({ label: 'Inspector & access' });
   const access = page.locator('#compAccess');
   await expect(access).toBeInViewport();
-  expect(await page.evaluate(() => document.getElementById('cg4').nextElementSibling.id)).toBe('compAccess');
+  expect(await page.evaluate(() => document.getElementById('cg5').nextElementSibling.id)).toBe('compAccess');
   await expect(access).toContainText('Who has access');
   // Back to menu returns to Show
-  await page.locator('#cg4 ~ button.btn.quiet').first().click();
+  await page.locator('#cg5 ~ button.btn.quiet').first().click();
   await expect(show).toBeInViewport();
+  // the select goes back to its placeholder after each jump, so the same group can be chosen again
+  await expect(show).toHaveValue('');
+  await show.selectOption({ label: 'Inspector & access' });
+  await expect(access).toBeInViewport();
 });

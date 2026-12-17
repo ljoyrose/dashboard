@@ -8250,8 +8250,10 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-/* Temperature photos for an inspector (30 Nov 2026): shown once the reading is confirmed as matching AND the owner approves
-   (link rows; Withdraw ends it). Rules: photo-review.js; gates link_kind.evidence_checked, link_kind.inspector_view. */
+/* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
+   reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
+   ends the approval. The rules live in photo-review.js; the gate kinds are the owner's rule rows link_kind.evidence_checked
+   and link_kind.inspector_view, and the script refuses either save until they exist. */
 function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
 function prWhen(at){ var d=String(at||'').slice(0,10); return d?dmy(d)+(/T(\d{2}):/.test(at)?(+RegExp.$1<12?' AM':' PM'):''):''; }
 function prItem(x,owner){
@@ -8633,9 +8635,10 @@ function donePhotoHub(key,res){
  var card=[].slice.call(document.querySelectorAll('[data-jcal]')).filter(function(x){return x.getAttribute('data-jcal')===key;})[0];
  hubDonePhoto(card,key,ids,todayISO(),'check_log',key);
 }
-/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): optional or required per check_type. Done shows "+ Photo" (many, removable; required:
-   Done waits for one). Each is held in the photo outbox (pqRun skips it), keyed id|day, so a refresh brings today's back (evBack).
-   Done releases them: file_add, then an evidence link per saved row; a kept save waits for its request id; not kept: still held. */
+/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): from the job's check_type row in force, evidence optional or required. Done shows
+   "+ Photo" (many, each removable); required: Done waits for one. Each photo is held in the photo outbox at once (pqRun
+   skips it), keyed id|day, so a refresh brings today's back (evBack). Done releases them: file_add, then a link per saved
+   row, role evidence; a kept save: they wait for its request id; a save not kept leaves them held. Remove drops one. */
 var EV_PICK={};
 function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO();
  if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
@@ -8781,10 +8784,11 @@ function pageCompliance(){
  return h+compGroups([['Needs you',need],['Records',rec],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
 /* grouped, with counts; Show jumps (17 Dec 2026) */
-function compGroups(G){var n=function(x){var t=0;x.replace(/"cnt[^"]*">(\d+)</g,function(m,d){t+=+d});return t};return'<div class="frow"><label for="cgSel">Show</label> <select id="cgSel" onchange="document.getElementById(\'cg\'+this.value).scrollIntoView()">'+G.map(function(g,i){return'<option value="'+i+'">'+g[0]}).join('')+'</select></div>'+G.map(function(g,i){return'<h3 class="cg" id="cg'+i+'">'+g[0]+' <span class="cnt">'+n(g[1])+'</span></h3>'+g[1]+'<button type="button" class="btn quiet" onclick="cgSel.scrollIntoView()">Back to menu</button>'}).join('')}
-/* URGENT WARNINGS (mock-up 7 Nov, H-06): SOP colour in a red ring, an icon and the word "Urgent" (colour never the only signal);
-   never stops anyone working. Sources: a closed room in use, a room over its limit, a temperature out today; overdue crucial
-   requirements once BLD-credential exists. SOP colour from sop-index.json by the row's SOP name; none = grey. */
+function compGroups(G){var n=function(x){var t=0;x.replace(/"cnt[^"]*">(\d+)</g,function(m,d){t+=+d});return t};return'<div class="frow"><label for="cgSel">Show</label> <select id="cgSel" onchange="if(this.value){document.getElementById(\'cg\'+this.value).scrollIntoView();this.value=\'\'}"><option value="">a group…'+G.map(function(g,i){return'<option value="'+(i+1)+'">'+g[0]}).join('')+'</select></div>'+G.map(function(g,i){return'<h3 class="cg" id="cg'+(i+1)+'">'+g[0]+' <span class="cnt">'+n(g[1])+'</span></h3>'+g[1]+'<button type="button" class="btn quiet" onclick="cgSel.scrollIntoView()">Back to menu</button>'}).join('')}
+/* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
+   "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
+   with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
+   BLD-credential exists. The SOP colour comes from sop-index.json by the SOP name a row carries; none = grey. */
 function sopSlot(name){ var r=(SOP.rows||[]).filter(function(x){ return x.short_name===name; })[0]; var i=r?SOP_COLOURS.indexOf(r.colour):-1; return i<0?0:i+1; }
 function compUrgent(iso){ var out=[];
  closedAudit(iso).forEach(function(x){ if(x.dogs) out.push({k:'closed',icon:'i-building-cottage',title:x.label+' is closed but in use',sub:x.message,area:x.areaId,sop:''}); });
@@ -8836,9 +8840,10 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
      +(x.sop?'<br><span class="mut">'+esc(x.sop)+'</span>':'')+(x.src&&hideSource(x.src)?'<br><span class="mut">'+esc(hideSource(x.src))+'</span>':'')+'</li>'; }).join('')+'</ul>'; }).join('')
    +compCredAddHtml();
  return compFold('compState','state','Requirements'+cntPill(n.late,n.late?'need':''),body); }
-/* ADD FORMS (29 Nov 2026): an inspection, finding, requirement or renewal adds a new row (the script's inspection, finding,
-   credential, credential_version specs; owner only; each off until its switch is on). After a save the shared proof offer (Take
-   photo / Choose / Skip) keeps the report or certificate with it. New rows only: nothing changed or removed. */
+/* ADD FORMS (29 Nov 2026): an inspection, a finding, a requirement (licence, certificate, service) and a renewal are
+   added here as new rows (the save script's inspection, finding, credential and credential_version specs, owner only, each
+   off until its switch is on). After a save the shared proof offer (Take photo / Choose photo or PDF / Skip) keeps the
+   report or certificate with the new row. Nothing is changed or removed here: a new row only. */
 var COMP_ADD={
  inspection:{file:'BLD-inspection.csv',word:'inspections',proof:{title:'Add report',hint:'A photo or PDF of the inspection report, or skip.',name:'inspection-report.jpg'},
   check:function(f){ if(!f.inspection_date) return 'Choose the inspection date.'; if(f.kind==='external'&&!f.authority) return 'Say who inspected, e.g. the council.'; if(f.kind!=='internal') delete f.visibility; return ''; }},
@@ -9187,8 +9192,9 @@ function bbSaveFtb(f){
   (T['BLD-fit_to_breed.csv']=T['BLD-fit_to_breed.csv']||[]).push(Object.assign({id:r.id},f)); }); }
 /* BB certificates (29 Nov 2026): the files linked to one record (role certificate or evidence, link still open),
    newest first, each with a Drive View address; and the add offer (shared helper staff/lib/evidence-photo.js, photo or PDF). */
-/* Certificates kept with a record (links role certificate or evidence). o {subject, date}: with none on the record, the dog's
-   latest Fit to Breed certificate (cty-fit_to_breed check or fit_to_breed row) on or before that date, marked other (4 Dec 2026). */
+/* The certificates kept with a record (links role certificate or evidence). o {subject, date}: when the record itself has none,
+   the latest certificate kept with the same dog's Fit to Breed record (a cty-fit_to_breed check or a fit_to_breed row) dated
+   on or before that date, marked other (4 Dec 2026: the vet certificates sit on the check records, the grades on new rows). */
 function bbCertFiles(table,id,o){ var day=todayISO(), files={};
  (T['BLD-files.csv']||[]).forEach(function(f){ files[f.id]=f; });
  function kept(tb,rid,when){ return (T['BLD-links.csv']||[]).filter(function(l){ return l.from_table===tb&&l.from_id===rid&&(l.role==='certificate'||l.role==='evidence')&&l.to_table==='files'&&!(l.to_date&&String(l.to_date).slice(0,10)<=day); })
