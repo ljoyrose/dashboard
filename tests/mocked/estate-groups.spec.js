@@ -1,0 +1,37 @@
+// Web Estate All: grouped by state, Needs a look first then OK, with a Show menu (the owner, 17 Dec 2026: long pages get a group
+// menu, as on CD Hub's Compliance page). Company and client cards stay inside each state. Invented rows only.
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('../support/test');
+const F = require('../fixtures/estate/rows.js');
+const CONFIG = fs.readFileSync(path.join(__dirname, '..', '..', 'config.js'), 'utf8');
+
+async function open(page, hash) {
+  await page.route(/\/config\.js$/, (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: CONFIG.replace(/estate: \{\s*sheetId: ''/, "estate: {\n      sheetId: 'SHEET_TEST'") }));
+  await page.route(/^https:\/\/sheets\.googleapis\.com\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ values: F.values() }) }));
+  await page.goto('estate/' + hash);
+  await page.locator('#view [data-action="signin"]').click();
+  await expect(page.locator('#view .prop').first()).toBeVisible();
+}
+
+test('All: Needs a look then OK, counted; every row kept; Show jumps and resets', async ({ page }) => {
+  await open(page, '#/all');
+  const heads = page.locator('#view .sm-g > h3');
+  await expect(heads).toHaveCount(2);
+  const t = await heads.allTextContents();
+  expect(t[0]).toMatch(/^Needs a look\s+\d+\s*$/);
+  expect(t[1]).toMatch(/^OK\s+\d+\s*$/);
+  const n = t.map((x) => +x.match(/(\d+)\s*$/)[1]);
+  expect(n[0] + n[1]).toBe(F.ROWS.length);
+  await expect(page.locator('#view .sm-g').nth(0).locator('.prop[data-status="down"]').first()).toBeVisible();
+  await expect(page.locator('#view .sm-g .card[data-group]').first()).toBeVisible();
+  const pick = page.locator('#view select[data-sm]');
+  await pick.selectOption({ label: 'OK' });
+  await expect(pick).toHaveValue('');
+  await expect(heads.nth(1)).toBeInViewport();
+});
+
+test('Needs a look: one state only, so no menu', async ({ page }) => {
+  await open(page, '#/look');
+  await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
+});

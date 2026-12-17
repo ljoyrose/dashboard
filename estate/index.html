@@ -517,10 +517,21 @@
     var al = view === 'look' && !sk && !kk ? alertsCard(list) : '';
     var h = '<p class="needs">' + title + '</p>' + (hint ? '<p class="hint">' + hint + '</p>' : '') + (view === 'all' ? addBox() : '') + tiles(list) + filterRow() + al;
     if (!shown.length) return h + (al ? '' : '<div class="card" data-empty-one><p class="empty">' + (sk || kk || Object.keys(filters).length ? 'Nothing here' : view === 'look' ? 'Nothing needs you' : rows.length ? 'Nothing here' : 'No properties yet.') + '</p></div>');
-    E.groupRows(shown, today()).forEach(function (g) {
-      h += '<p class="grp">' + esc(g.name) + '<span class="sr"> · </span><span class="cnt">' + g.rows.length + '</span></p><div class="card" data-group="' + esc(g.name) + '">' + g.rows.map(prop).join('') + '</div>';
-    });
-    return h;
+    // By state, Needs a look first, then OK, with a Show menu (the owner, 17 Dec 2026: long pages get a group menu, as on CD Hub's
+    // Compliance page). Inside each state the company and client cards stay. One state only: no menu.
+    var byCo = function (list) { return E.groupRows(list, today()).map(function (g) {
+      return '<p class="grp">' + esc(g.name) + '<span class="sr"> · </span><span class="cnt">' + g.rows.length + '</span></p><div class="card" data-group="' + esc(g.name) + '">' + g.rows.map(prop).join('') + '</div>';
+    }).join(''); };
+    var look = shown.filter(needsLook), ok = shown.filter(function (r) { return !needsLook(r); });
+    var groups = [['Needs a look', look], ['OK', ok]].filter(function (g) { return g[1].length; });
+    return h + (groups.length > 1 ? sections(groups.map(function (g) { return [g[0], byCo(g[1]), g[1].length]; }), { id: 'state' }) : byCo(shown));
+  }
+  // ../section-menu.js loads lazily; until then the groups show one after another with a counted heading.
+  var smLoad;
+  function sections(groups, o) {
+    if (window.SectionMenu) return SectionMenu.html(groups, o);
+    if (!smLoad) { smLoad = document.createElement('script'); smLoad.src = '../section-menu.js'; smLoad.onload = function () { var a = document.activeElement; if (!(a && a.matches('input, textarea, select'))) render(); }; document.head.appendChild(smLoad); }
+    return groups.map(function (g) { return '<h3>' + esc(g[0]) + ' <span class="cnt">' + (g[2] || 0) + '</span></h3>' + g[1]; }).join('');
   }
   // DNS & Email (#/mail): one card per mail domain, faults first. Read only: the fix lines are the owner-only DNS changes.
   // #/mail?d=<domain> shows one domain, so the back button returns to the full list.
