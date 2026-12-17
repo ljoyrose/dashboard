@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A gallery Remove of the card photo said Removed when the card change was refused, and the card kept the photo | "gallery Remove of the card photo: a refused card change is never reported" (tests/mocked/owner-gallery-remove-confirm.spec.js) |

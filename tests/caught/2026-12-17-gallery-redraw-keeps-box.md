@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A dog card redraw before the answer dropped the kept Photos box and its message | "Remove selected of every photo: a dog card redraw before the answer keeps" (tests/mocked/owner-gallery-remove-confirm.spec.js) |

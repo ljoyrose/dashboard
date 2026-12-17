@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A redraw while removing every photo stamped the keep flag, so the emptied Photos box stayed after all was done | "Remove selected of every photo: a redraw while it saves does not keep" (tests/mocked/owner-gallery-remove-confirm.spec.js) |

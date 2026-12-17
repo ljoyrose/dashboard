@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Removing the last photo dropped the Photos box, so the card answer had nowhere to show | "gallery Remove of the last photo: the card answer still shows in Photos" (tests/mocked/owner-gallery-remove-confirm.spec.js) |
