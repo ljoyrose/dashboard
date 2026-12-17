@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A pair already linked as BFF could also be added as frienemy | "BFFs / Frienemies: a pair already linked the other way is refused on the page" (tests/mocked/owner-bff-one-kind.spec.js) |

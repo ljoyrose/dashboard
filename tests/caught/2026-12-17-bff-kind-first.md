@@ -1,0 +1,1 @@
+| 17 Dec 2026 | One dog box with two Add buttons made it easy to add the wrong kind, and the box kept its choice after a save | "BFFs / Frienemies: choose the kind first, then the dog; one button names it" (tests/mocked/owner-bff-one-kind.spec.js) |
