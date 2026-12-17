@@ -87,7 +87,10 @@ function sinkFileAdd_(req) {
   // last rows and made in Drive BEFORE the lock; inside it the duplicate check runs again on the rows as they are then, and
   // a file that turns out to be a repeat, or whose lock cannot be had, is renamed ZZ_DUP_<its name> and left in its folder,
   // never linked and never trashed (the owner 17 Dec 2026: nothing is deleted unless the owner says so). Same answers as before.
-  return sinkDogcard_(req, 'files', function (spec, f, who, now, c) {
+  return sinkDogcard_(req, 'files', fileAddIn_, fileAddPre_);
+}
+/** file_add inside the lock (1.5.88; 1.5.93: shared with file_add_link): the duplicate check again on the rows as they are now, then the row. */
+function fileAddIn_(spec, f, who, now, c) {
     var tRead = Date.now();
     var read = fileRead_(spec, c.bytes);
     timing_('files_read', Date.now() - tRead);
@@ -104,7 +107,9 @@ function sinkFileAdd_(req) {
     c.linked = true;   // from here the row points at the file: it is never renamed
     timing_('write', Date.now() - tWrite);
     return { status: 'saved', id: id, drive_file_id: c.driveId };
-  }, function (spec, f, who, now) {
+}
+/** file_add before the lock (1.5.88; 1.5.93: shared with file_add_link): the checks, the last rows, and the file made in Drive. */
+function fileAddPre_(spec, f, who, now, noDrive) {   // noDrive (1.5.93): the file is made inside the lock instead (fileMakeDrive_)
     var c = fileCheck_(f, who, now);
     var tPre = Date.now(), same = fileSame_(fileRead_(spec, c.bytes), c.sha, c.url);
     timing_('pre_check', Date.now() - tPre);
@@ -119,13 +124,53 @@ function sinkFileAdd_(req) {
         c.renamed = true;
       } catch (x) { /* the file stays under its own name */ }
     };
-    if (c.bytes) {
-      var ext = (c.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || (c.mime.split('/')[1] || 'bin').replace(/[^a-z0-9]/g, '');
-      var stored = 'file-' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd-HHmmss') + '-' + c.sha.slice(0, 8) + '.' + ext;   // never a dog's name
-      var tDrive = Date.now();
-      c.driveId = filesFolder_().createFile(Utilities.newBlob(c.bytes, c.mime, stored)).getId();
-      timing_('drive_create', Date.now() - tDrive);
-    }
+    if (c.bytes && !noDrive) fileMakeDrive_(c, now);
+    return c;
+}
+function fileMakeDrive_(c, now) {
+  var ext = (c.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || (c.mime.split('/')[1] || 'bin').replace(/[^a-z0-9]/g, '');
+  var stored = 'file-' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd-HHmmss') + '-' + c.sha.slice(0, 8) + '.' + ext;   // never a dog's name
+  var tDrive = Date.now();
+  c.driveId = filesFolder_().createFile(Utilities.newBlob(c.bytes, c.mime, stored)).getId();
+  timing_('drive_create', Date.now() - tDrive);
+}
+
+/**
+ * PHOTO KEPT AND LINKED IN ONE CALL (1.5.93, overseer; TEST drill on 1.5.86: a proof photo took 18.4 s from file_add to link,
+ * two round trips of about 2-3 s each on top of the work, two sign-ins, the settings read twice).
+ *   action 'file_add_link'  fields: the file_add fields, plus link: {from_table, from_ids: [1-20 ids], role, from_date}.
+ * Before the lock: the links are checked first (kind in force, who may, each record there), then the file as file_add does
+ * (made in Drive). One lock: the file row (or the row already holding the same bytes), then one link per from_id; a link
+ * already there counts as done. Same refusals as the two calls; a link refused leaves nothing in Drive. Answer:
+ * {status:'saved', id, drive_file_id, already, links:[{from_id, id, already}]}. Repeats are answered from the request id.
+ */
+var FILE_LINK_MAX_ = 20;
+function sinkFileAddLink_(req) {
+  if (!linksOn_()) throw err_('TABLE_OFF', 'Saving to ' + LINKS_.file + ' is switched off.');
+  return sinkDogcard_(req, 'files', function (spec, f, who, now, c) {
+    // every record not certain to be there is looked for first, so a refused link leaves no file row (and, made late, no file)
+    c.links.forEach(function (lc) {
+      if (lc.reFrom && !linkRecordExists_(lc.ft, lc.fid)) throw err_('NOT_FOUND', 'That record was not found, so nothing was saved.');
+      lc.reFrom = false;
+    });
+    if (c.late && c.bytes) fileMakeDrive_(c, now);   // a record was not there before the lock: the file is made only now
+    var file = c.found ? { id: c.found.id, drive_file_id: c.found.drive_file_id || '', already: true } : fileAddIn_(spec, f, who, now, c);
+    var links = c.links.map(function (lc) {
+      lc.tid = file.id;
+      try { var r = linkAddIn_(lc, who, now); return { from_id: lc.fid, id: r.id, already: false }; }
+      catch (e) { if (e && e.code === 'DUPLICATE') return { from_id: lc.fid, id: e.duplicate_of || '', already: true }; throw e; }
+    });
+    return { status: 'saved', id: file.id, drive_file_id: file.drive_file_id || '', already: !!file.already, links: links };
+  }, function (spec, f, who, now) {
+    var l = f.link && typeof f.link === 'object' ? f.link : {}, ids = Array.isArray(l.from_ids) ? l.from_ids : [];
+    if (!ids.length || ids.length > FILE_LINK_MAX_) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { from_id: 'Say which record this is from.' } });
+    var links = ids.map(function (fid) {
+      return linkAddCheck_({ from_table: l.from_table, from_id: fid, role: l.role, to_table: 'files', from_date: l.from_date, note: l.note, source: l.source || f.source }, who, now, true);
+    });
+    var late = links.some(function (lc) { return lc.missing; });   // e.g. the reading's own save holds the lock this moment
+    var c = fileAddPre_(spec, f, who, now, late);
+    if (c.done) return { found: c.done, links: links };   // the same bytes are kept already: link to that row
+    c.links = links; c.late = late;
     return c;
   });
 }

@@ -127,7 +127,10 @@ function linkOpen_(r, day) { return !String(r.to_date || '') || String(r.to_date
 function sinkLinkAdd_(req) {
   // 1.5.92: everything up to and including the record checks runs before the lock (linkAddCheck_); inside it, only the
   // links list is read, checked for the same open link and appended to. Same refusals, same order.
-  return linksEntry_(req, function (f, who, now, c) {
+  return linksEntry_(req, function (f, who, now, c) { return linkAddIn_(c, who, now); }, linkAddCheck_);
+}
+/** link_add inside the lock (1.5.92; 1.5.93: shared with file_add_link): a record that may have gone is asked again, then the links list. */
+function linkAddIn_(c, who, now) {
     var today = c.today, tenant = c.tenant, ft = c.ft, fid = c.fid, tt = c.tt, tid = c.tid, key = c.key, from = c.from;
     var sort = c.sort, kind = c.kind, note = c.note, source = c.source;
     if ((c.reFrom && !linkRecordExists_(ft, fid)) || (c.reTo && !linkRecordExists_(tt, tid))) throw err_('NOT_FOUND', 'That record was not found, so nothing was saved.');
@@ -163,7 +166,6 @@ function sinkLinkAdd_(req) {
       set_by: who.id || who.who, set_on: today, created_at: stamp, updated_at: '' };
     store_append_(LINKS_.file, read.header, read.header.map(function (h) { return v[h] == null ? '' : String(v[h]); }), read);
     return { status: 'saved', id: id, role: key, ended: ended };
-  }, linkAddCheck_);
 }
 /** True when a row of this table can be deleted after it was found: deleted on correction, or any table while record edits are on. */
 function linkMayVanish_(table) {
@@ -172,7 +174,7 @@ function linkMayVanish_(table) {
   return !!(spec && spec.deleteOnCorrect);
 }
 /** link_add's checks before the lock (1.5.92): the fields, the kind in force and who may, and that both records exist. */
-function linkAddCheck_(f, who, now) {
+function linkAddCheck_(f, who, now, toNew) {   // toNew (1.5.93): the link goes to the file this same call keeps; its id comes inside the lock
   var errors = {}, today = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
   var ft = String(f.from_table || '').trim(), fid = String(f.from_id || '').trim();
   var tt = String(f.to_table || '').trim(), tid = String(f.to_id || '').trim();
@@ -181,8 +183,8 @@ function linkAddCheck_(f, who, now) {
   if (!LINK_TABLE_RE_.test(ft)) errors.from_table = 'Say which list this is from.';
   if (!LINK_TABLE_RE_.test(tt)) errors.to_table = 'Say which list this links to.';
   if (!ID_RE_.test(fid)) errors.from_id = 'Say which record this is from.';
-  if (!ID_RE_.test(tid)) errors.to_id = 'Say which record this links to.';
-  if (ft === tt && fid === tid) errors.to_id = 'Choose a different record.';
+  if (!toNew && !ID_RE_.test(tid)) errors.to_id = 'Say which record this links to.';
+  if (!toNew && ft === tt && fid === tid) errors.to_id = 'Choose a different record.';
   if (!isRealDate_(from)) errors.from_date = 'Use a real date as YYYY-MM-DD.';
   if (sort && !/^\d{1,6}$/.test(sort)) errors.sort = 'Use a whole number.';
   var kinds = linkKindsInForce_(today), kind = kinds[key];
@@ -196,8 +198,9 @@ function linkAddCheck_(f, who, now) {
   // Asked again inside the lock, as before 1.5.92: a record NOT found now (its own save may hold the lock this moment), and
   // any record of a table whose rows can be deleted (overseer 17 Dec: a correction deletes the reading it corrects,
   // deleteOnCorrect; record_delete when RECORD_EDIT_ON), so no link is written to a row deleted while it waited.
-  var reFrom = !linkRecordExists_(ft, fid) || linkMayVanish_(ft), reTo = !linkRecordExists_(tt, tid) || linkMayVanish_(tt);
-  return { reFrom: reFrom, reTo: reTo, today: today, tenant: tenant, ft: ft, fid: fid, tt: tt, tid: tid, key: key, from: from, sort: sort, kind: kind, note: note, source: source };
+  var fromHere = linkRecordExists_(ft, fid), toHere = toNew || linkRecordExists_(tt, tid);
+  var reFrom = !fromHere || linkMayVanish_(ft), reTo = toNew ? false : (!toHere || linkMayVanish_(tt));
+  return { missing: !fromHere || !toHere, reFrom: reFrom, reTo: reTo, today: today, tenant: tenant, ft: ft, fid: fid, tt: tt, tid: tid, key: key, from: from, sort: sort, kind: kind, note: note, source: source };
 }
 
 function linkEndOne_(read, rec, idx, to, reason, stamp) {
