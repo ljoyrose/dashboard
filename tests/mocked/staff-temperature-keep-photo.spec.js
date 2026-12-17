@@ -2,7 +2,7 @@
 // row job.temps_keep_photo = yes is in force. Off by default. Pretend room; fake code, fake save address, fake picture.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404/] });
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // one pattern: a second array item would be read as fixture options
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -194,4 +194,84 @@ test('spot checks: the photo the numbers came from is kept only when Keep photo 
   await expect(page.getByRole('button', { name: 'Keep photo' })).toHaveCount(0);
   await page.waitForTimeout(300);
   expect(sent.map((b) => b.action)).toEqual(['add']);   // the reading only: no picture stored
+});
+
+// M16 (17 Dec 2026): a reading kept on this phone (no signal) or waiting for the owner's approval has no record yet; its
+// photo was dropped. It now waits in the page's photo outbox and is sent once the row is in the records.
+const KEEP = [{ rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-11-16', to_date: '' }];
+async function setupWith(page, answerAdd) {
+  const sent = [], T = tables(KEEP), net = { down: false };
+  await page.route(SCRIPT, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }] } });
+    const b = JSON.parse(route.request().postData());
+    if (String(b.action).indexOf('read') === 0) {
+      if (b.table && !T[b.table]) return route.fulfill({ headers: CORS, json: { ok: false, code: 'NOT_ALLOWED', message: 'off' } });
+      return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: T[b.table] || [], tables: T, role: 'STAFF' } } });
+    }
+    if (net.down) return route.abort('internetdisconnected');
+    sent.push(b);
+    if (b.action === 'file_add') return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'fil-1' } } });
+    if (b.action === 'link_add') return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'lnk-1' } } });
+    return route.fulfill({ headers: CORS, json: answerAdd(b) });
+  });
+  await page.addInitScript(([c, u]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKE-CODE-1', SCRIPT]);
+  await page.clock.setFixedTime(new Date('2026-11-16T09:00:00Z'));
+  return { sent, T, net };
+}
+async function typeAndSave(page) {
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.getByLabel('MAX').fill('18.5');
+  await page.getByLabel('MIN').fill('12.0');
+  await page.getByRole('button', { name: 'Save' }).click();
+}
+const pick = (page) => page.locator('.tg-evidence input[type=file]').last().setInputFiles({ name: 'thermo.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+
+test('a reading kept on this phone (no signal): its photo waits with it, named in the outbox line, and joins the reading once it is saved @regression', async ({ page }) => {
+  const { sent, net } = await setupWith(page, () => ({ ok: true, result: { status: 'saved', id: 'rdg-k' } }));
+  net.down = true;
+  await typeAndSave(page);
+  await expect(page.getByText('Photo for the records')).toBeVisible();
+  await pick(page);
+  await expect(page.getByText('Photo kept on this device: it is sent with the reading once that is in the records.')).toBeVisible();
+  await expect(page.locator('#outbox [data-outbox-photo]')).toHaveCount(1);
+  await expect(page.locator('#outbox [data-outbox-photo]')).toContainText('H1');
+  expect(sent).toEqual([]);
+  net.down = false;
+  await page.locator('#outbox [data-outbox-send]').click();
+  await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-k', role: 'evidence', to_id: 'fil-1' });
+  await expect(page.locator('#outbox [data-outbox-photo]')).toHaveCount(0);
+});
+
+test('a reading waiting for the owner\'s approval: its photo is kept and sent once that row is in the records @regression', async ({ page }) => {
+  const { sent, T } = await setupWith(page, () => ({ ok: true, result: { status: 'queued', id: 'rdg-q', pending_id: 'pnd-1' } }));
+  await typeAndSave(page);
+  await expect(page.getByText('Photo for the records')).toBeVisible();
+  await pick(page);
+  await expect(page.getByText('Photo kept on this device: it is sent with the reading once that is in the records.')).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add']);   // nothing sent for a row not in the records yet
+  T.area_reading.push({ id: 'rdg-q', area_id: 'area-1', period_start: '2026-11-16T00:00:00+00:00', min_c: '12.0', max_c: '18.5' });   // the owner approves
+  await page.evaluate(() => { const b = BLDPhotoOutbox.shared(); b.jobs().forEach((j) => { j.checkedAt = 0; }); return b.run(); });
+  await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-q', role: 'evidence' });
+});
+
+test('a waiting photo: Remove keeps it aside and sends nothing; Undo puts it back and it is sent @regression', async ({ page }) => {
+  const { sent, net } = await setupWith(page, () => ({ ok: true, result: { status: 'saved', id: 'rdg-k' } }));
+  net.down = true;
+  await typeAndSave(page);
+  await pick(page);
+  const row = page.locator('#outbox [data-outbox-photo]');
+  await expect(row).toHaveCount(1);
+  await page.locator('#outbox [data-outbox-photo]').locator('xpath=..').getByRole('button', { name: 'Remove' }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.locator('#outbox [data-outbox-photo-aside="1"]')).toBeVisible();
+  net.down = false;
+  await page.locator('#outbox [data-outbox-send]').click();
+  await expect.poll(() => sent.map((b) => b.action)).toEqual(['add']);
+  await page.waitForTimeout(500);
+  expect(sent.map((b) => b.action)).toEqual(['add']);   // the photo stays aside: never sent
+  await page.locator('#outbox [data-outbox-photo-aside]').locator('xpath=..').getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['add', 'file_add', 'link_add']);
 });

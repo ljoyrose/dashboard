@@ -445,6 +445,23 @@
       requestId = requestId || o.save.newRequestId();
       go(f);
     }
+    /* A reading kept on this phone (no signal) or waiting for the owner's approval has no record yet: its photo goes into the
+       page's photo outbox (lib/photo-outbox.js) with the save's request id (how.rids) or the row it will be (how.awaits),
+       and is sent and joined once that row is in the records. Never said as kept in the records before then. */
+    function keepLater(how) {
+      if (table !== 'area_reading' || none || !keepRule(o.rules) || !window.BLDPhotoOutbox || !BLDPhotoOutbox.shared) return;
+      var PO = BLDPhotoOutbox.shared(o.save); if (!PO) return;
+      var evBox = h('div'); host.appendChild(evBox);
+      loadEvidence().then(function (E) {
+        if (!E || !E.on(o.rules, slot.date)) return;
+        stopEv = E.offer(evBox, { save: o.save, fromIds: ['waiting'], day: slot.date, areaLabel: o.area.label, past: past, photo: held,
+          keptText: 'Photo kept on this device: it is sent with the reading once that is in the records.',
+          send: { fileAdd: function (f) { return PO.add({ fromTable: 'area_reading', rids: how.rids, awaits: how.awaits, date: slot.date, file: f,
+            label: o.area.label + ' \u00b7 ' + slot.label }).then(function (j) { return { ok: true, id: j.fileId || 'waiting' }; }); },
+            linkAdd: function () { return Promise.resolve({ ok: true }); } } });
+        held = '';
+      });
+    }
     // One save. The script may answer an unusual value (a temperature outside its range, a day long ago) with
     // fields.confirm_unusual = 'Save anyway?' and the reason in another field: show both and a "Save anyway" button,
     // which sends the same entry again with confirm_unusual: 'yes' (never stored; STAFF PR 458, 12 Nov 2026).
@@ -468,7 +485,9 @@
         if (!r.ok && r.code === 'DUPLICATE') { if (o.onSaved) o.onSaved(f); setMsg(msg, 'Already saved for this ' + slot.label.toLowerCase() + ', so not saved twice.', 'good'); return; }
         if (!r.ok) {
           var extra = r.fields ? ' ' + Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
-          setMsg(msg, r.message + extra, 'bad'); return;
+          setMsg(msg, r.message + extra, r.kept ? 'warn' : 'bad');
+          if (r.kept && r.requestId) keepLater({ rids: [r.requestId] });   // kept on this phone: the photo waits with it
+          return;
         }
         form.hidden = true; camBox.textContent = ''; camMsg.textContent = '';
         // the item shows its tick as soon as the save reply is OK, even if CLR pressed / Done is never tapped
@@ -477,8 +496,9 @@
         host.appendChild(h('div', { class: 'card tg-clr', role: 'alert' }, [
           h('div', { class: 'nm', text: '✓ ' + (r.status === 'queued' ? 'Sent' : 'Saved') + whoWhen(r) }), clrHint
         ]));
-        // Keep a photo with the reading only while the owner's dated setting is on (evidence.js). A queued reading
-        // has no record id yet, so no photo is offered for it.
+        // Keep a photo with the reading only while the owner's dated setting is on (evidence.js). A reading waiting for
+        // the owner's approval: its photo waits on this phone for that row (17 Dec 2026, M16; it was dropped before).
+        if (r.status === 'queued' && r.id) { keepLater({ awaits: [{ table: 'area_reading', id: r.id, day: slot.date }] }); }
         var evBox = h('div'); host.appendChild(evBox);
         if (table === 'area_reading' && !none && r.id && r.status !== 'queued' && keepRule(o.rules)) {
           loadEvidence().then(function (E) {

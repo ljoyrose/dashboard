@@ -88,3 +88,42 @@ test('a photo picked before Done is held: nothing sent, never let go; release gi
   assert.equal(box.count(), 1);              // job-b's photo still held
   assert.ok(box.jobs()[0].hold);
 });
+
+// Remove / Undo (17 Dec 2026, M16): set aside on this phone, never sent and never dropped; Undo sends it on.
+test('a photo set aside is kept and never sent; Undo puts it back and it is sent @regression', async () => {
+  const s = sender({}), kept = new Set(['rid-9']);
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: (r) => kept.has(r) });
+  const j = await box.add({ rids: ['rid-9'], date: '2026-12-17', file: { kind: 'photo' }, label: 'H1 · Morning' });
+  assert.equal(j.label, 'H1 · Morning');
+  box.aside(j.id);
+  assert.equal(box.asideList().length, 1);
+  kept.delete('rid-9'); box.ridSaved('rid-9', ['rdg-9']);
+  await box.run();
+  assert.equal(s.calls.length, 0);            // set aside: nothing sent
+  assert.equal(box.count(), 1);               // and kept
+  await box.undoAside();
+  assert.deepEqual(s.calls.map((c) => c[0]), ['file', 'link']);
+  assert.equal(s.calls[1][1], 'rdg-9');
+  assert.equal(box.count(), 0);
+});
+
+test('Remove while a photo is sending: its link is not sent and it stays kept aside @regression', async () => {
+  let box;
+  const s = sender({ file: () => { box.jobs()[0] && box.aside(box.jobs()[0].id); return { ok: true, id: 'file-1' }; } });
+  box = B.create({ indexedDB: null, localStorage: store(), send: s.send });
+  await box.add({ ids: ['rdg-1'], date: '2026-12-17', file: { kind: 'photo' } });
+  assert.deepEqual(s.calls.map((c) => c[0]), ['file']);   // the file went; no link after Remove
+  assert.equal(box.count(), 1);
+  assert.equal(box.asideList().length, 1);
+});
+
+test('one shared box per page: Jobs, Temps and the outbox line get the same box, with one delivery listener @regression', async () => {
+  const delivered = [], has = new Set(['rid-t']);
+  const save = { outbox: { has: (r) => has.has(r), onDelivered: (fn) => delivered.push(fn) }, act: async () => ({ ok: true, id: 'file-1' }), linkAdd: async () => ({ ok: true, id: 'lnk' }), read: async () => ({ ok: true, rows: [] }) };
+  const fresh = createRequire(import.meta.url);
+  delete fresh.cache[fresh.resolve('../photo-outbox.js')];
+  const C = fresh('../photo-outbox.js');
+  const a = C.shared(save), b = C.shared(save);
+  assert.equal(a, b);                          // the same box for Jobs, Temps and the outbox line
+  assert.equal(delivered.length, 1);
+});
