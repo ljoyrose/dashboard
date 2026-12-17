@@ -256,6 +256,42 @@ test('a litter code opens that litter\'s jobs and saves against the litter', asy
   await expect(page.locator('[data-job="socialise"]')).toHaveCount(0);
 });
 
+test('a socialisation job still gets its goal chips: soc-plan.js is fetched for it, not with the page (16 Dec 2026)', async ({ page }) => {
+  const asked = [];
+  page.on('request', (r) => { if (/\/soc-plan\.js(\?|$)/.test(r.url())) asked.push(r.url()); });
+  await setup(page, {
+    check_type: TYPES.concat([J('socialisation', 'Socialisation', 'litter', { every_days: '1' })]),
+    litter: [{ id: 'lit-1', dam_subject_id: 'dog-1' }],
+    qr_tag: TABLES.qr_tag.concat([{ tag: 'LITTAG22', kind: 'litter', ref_id: 'lit-1', active: 'true' }])
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.locator('[data-job]').first()).toBeVisible();
+  expect(asked, 'no socialisation job on this list: not fetched').toEqual([]);
+  await page.goto('cdhub/staff/#s/LITTAG22');
+  const what = page.getByRole('button', { name: 'What we did: Socialisation' });
+  await expect(what).toBeVisible();
+  expect(asked).toHaveLength(1);
+  await what.click();
+  const chips = page.locator('[data-job="socialisation"] [data-soc-goal]');
+  await expect(chips).toHaveCount(8);
+  await chips.first().click();
+  await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a plan activity saved today does not show the socialisation card as done @regression', async ({ page }) => {
+  const now = new Date().toISOString();
+  await setup(page, {
+    check_type: TYPES.concat([J('socialisation', 'Socialisation', 'litter', { every_days: '1' })]),
+    check_log: [{ id: 'clg-act', check_type_id: 'cty-socialisation', litter_id: 'lit-1', item: '[activity] Car ride', outcome: 'ok', happened_at: now, taken_at: now, taken_by: 'Staff' }],
+    litter: [{ id: 'lit-1', dam_subject_id: 'dog-1' }],
+    qr_tag: TABLES.qr_tag.concat([{ tag: 'LITTAG22', kind: 'litter', ref_id: 'lit-1', active: 'true' }])
+  });
+  await page.goto('cdhub/staff/#s/LITTAG22');
+  const card = page.locator('[data-job="socialisation"]');
+  await expect(card.getByRole('button', { name: 'Done: Socialisation' })).toBeVisible();
+  await expect(card.locator(':scope > .done-line')).toHaveCount(0);   // the activity is extra detail; today's tick is still to do
+});
+
 test('puppy weights are due by the litter\'s age from the owner\'s by-age row', async ({ page }) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
   const ago = (n) => new Date(Date.parse(today + 'T00:00:00Z') - n * 86400000).toISOString().slice(0, 10);

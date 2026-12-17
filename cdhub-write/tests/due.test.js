@@ -659,6 +659,18 @@ test('lateText says Late by 12 days at 12, Late since 4 Aug 2026 at 120, and Nev
   assert.deepEqual([j.days_late, D.lateText(j)], [120, 'Late since 4 Aug 2026']);
 });
 
+test('a plan activity does not count as the daily socialisation tick', () => {
+  const types = [T('socialisation', 'litter', '1')];
+  const day = '2026-03-10';
+  const target = { litter_id: 'lit-1', born: '2026-03-01' };
+  const act = L('socialisation', day, { litter_id: 'lit-1', subject_id: '', item: '[activity] Gentle handling', outcome: 'ok' });
+  const only = D.forTarget(types, [act], target, day)[0];
+  assert.notEqual(only.status, 'ok');
+  assert.equal(only.last_done, '');
+  const tick = L('socialisation', day, { litter_id: 'lit-1', subject_id: '', outcome: 'ok' });
+  assert.equal(D.forTarget(types, [tick], target, day)[0].status, 'ok');
+});
+
 test('the two copies of due.js stay the same', () => {
   const fs = require('fs'), path = require('path');
   assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));
