@@ -17,9 +17,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR
 async function setUp(page, guard, answer, photoCell, card) {   // card: fil-1 is also the card photo (cell and main link)
   await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) {} }, URL_);
   const sent = [];
-  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
-    const a = answer(b); if (a === null) return route.abort('internetdisconnected');   // no signal: the save is kept
+    const a = await answer(b); if (a === null) return route.abort('internetdisconnected');   // no signal: the save is kept
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(a) });
   });
   await page.route(/googleapis\.com\/drive\/v3\/files\/DRIVE[^?]*\?alt=media/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
@@ -32,9 +32,9 @@ async function setUp(page, guard, answer, photoCell, card) {   // card: fil-1 is
       'fil-2,t,photo,DRIVEfakePhoto02,,image/jpeg,,,2026-06-02,,camera,owner,2026-06-02T10:00:00Z',
       'fil-3,t,photo,DRIVEfakePhoto03,,image/jpeg,,,2026-06-03,,camera,owner,2026-06-03T10:00:00Z']));
     put(w, 'BLD-links.csv', csv('id,tenant_id,from_table,from_id,to_table,to_id,role,sort,note,from_date,to_date,source,set_by,set_on,end_reason', [
-      'l1,t,subjects,sub-g1,files,fil-1,gallery,,,2026-06-01,,dog card,owner,2026-06-01T10:00:00Z,',
-      'l2,t,subjects,sub-g1,files,fil-2,gallery,,,2026-06-02,,dog card,owner,2026-06-02T10:00:00Z,',
-      'l3,t,subjects,sub-g1,files,fil-3,gallery,,,2026-06-03,,dog card,owner,2026-06-03T10:00:00Z,']
+      'l1,t,subjects,sub-g1,files,fil-1,gallery,,,2026-06-01,,dog card,owner,2026-06-01T10:00:00Z,']
+      .concat(card === 'only' ? [] : ['l2,t,subjects,sub-g1,files,fil-2,gallery,,,2026-06-02,,dog card,owner,2026-06-02T10:00:00Z,',
+        'l3,t,subjects,sub-g1,files,fil-3,gallery,,,2026-06-03,,dog card,owner,2026-06-03T10:00:00Z,'])
       .concat(card ? ['m1,t,subjects,sub-g1,files,fil-1,main,,,2026-06-01,,dog card,owner,2026-06-01T10:00:00Z,'] : [])));
   }
   for (const id of ['DRIVEfakePhoto01', 'DRIVEfakePhoto02', 'DRIVEfakePhoto03', 'DRIVEfakeCell01']) { w.file(id, id + '.png', '', { mimeType: 'image/png' }); w.byId(id).thumbnailLink = 'https://example.com/pretend-' + id + '.png'; }
@@ -129,11 +129,63 @@ test('Remove selected with no signal: the card photo change waits in line behind
   await expect.poll(() => sent.some((b) => b.action === 'dog_photo')).toBe(true);
 });
 
-test('Remove selected of every photo: once answered, the next redraw drops the empty Photos box @regression', async ({ page, guard }) => {
-  await setUp(page, guard, saved);
+test('Remove selected of every photo: an emptied box with an answer not done stays until closed, then goes @regression', async ({ page, guard }) => {
+  await setUp(page, guard, (b) => (b.action === 'dog_photo' ? { ok: false, code: 'VALIDATION', message: 'Pretend refusal' } : saved(b)), '', true);
   const gal = await openGallery(page);
   await bulk(page, gal, ['fil-1', 'fil-2', 'fil-3']);
-  await expect(gal.locator('[data-gal-msg]')).toContainText('✓ Removed 3');
+  await expect(gal.locator('[data-gal-msg]')).toContainText('Not taken off the card');
   await page.evaluate(() => gallerySync('sub-g1'));
+  await expect(gal).toHaveCount(1);   // the answer stays in view
+  await gal.locator('> summary').click();   // closed: it is not kept any more
+  await page.evaluate(() => { CD._byId['sub-g1'].photo = ''; gallerySync('sub-g1'); });
   await expect(page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"]')).toHaveCount(0);
+});
+
+const msgOf = (page) => page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] [data-gal-msg]');
+
+test('Remove selected: a card change only waiting to send is said, never just Removed @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
+  await setUp(page, guard, (b) => (b.action === 'link_end' && b.fields && b.fields.id === 'm1' ? null : saved(b)), '', true);
+  const gal = await openGallery(page);
+  await bulk(page, gal, ['fil-1']);
+  await expect(msgOf(page)).toContainText('✓ Removed 1');
+  await expect(msgOf(page)).toContainText('Waiting to send: taking 1 off the card');
+});
+
+test('gallery Remove of the last photo: the card answer still shows in Photos @regression', async ({ page, guard }) => {
+  await setUp(page, guard, (x) => (x.action === 'dog_photo' ? { ok: false, code: 'VALIDATION', message: 'Pretend refusal' } : saved(x)), '', 'only');
+  const gal = await openGallery(page);
+  await gal.locator('.gi[data-file="fil-1"] [data-gal-end]').first().click();
+  await expect(msgOf(page)).toContainText('Not taken off the card: Pretend refusal');
+});
+
+test('Remove selected: a waiting card step followed by a refused one is said as not taken off the card @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
+  await setUp(page, guard, (b) => (b.action === 'link_end' && b.fields && b.fields.id === 'm1' ? null
+    : b.action === 'dog_photo' ? { ok: false, code: 'VALIDATION', message: 'Pretend refusal' } : saved(b)), '', true);
+  const gal = await openGallery(page);
+  await bulk(page, gal, ['fil-1']);
+  await expect(msgOf(page)).toContainText('Not taken off the card: Pretend refusal');
+  await expect(msgOf(page)).not.toContainText('off the card ·');
+  await expect(msgOf(page)).not.toContainText('Waiting to send: taking');
+});
+
+test('Remove selected: a card link already ended counts as done and the card photo is cleared @regression', async ({ page, guard }) => {
+  const sent = await setUp(page, guard, (b) => (b.action === 'link_end' && b.fields && b.fields.id === 'm1' ? { ok: false, code: 'NOT_ALLOWED', message: 'That link has already ended.' } : saved(b)), '', true);
+  const gal = await openGallery(page);
+  await bulk(page, gal, ['fil-1']);
+  await expect(msgOf(page)).toContainText('✓ Removed 1');
+  await expect.poll(() => sent.some((b) => b.action === 'dog_photo')).toBe(true);
+  await expect.poll(() => page.evaluate(() => CD._byId['sub-g1'].photo)).toBe('');
+  await expect(msgOf(page)).not.toContainText('Not taken off the card');
+});
+
+test('Remove selected of every photo: a dog card redraw before the answer keeps the Photos box for it @regression', async ({ page, guard }) => {
+  let release; const gate = new Promise((r) => { release = r; });
+  await setUp(page, guard, async (b) => { if (b.action === 'link_end') await gate; return b.action === 'dog_photo' ? { ok: false, code: 'VALIDATION', message: 'Pretend refusal' } : saved(b); }, '', true);
+  const gal = await openGallery(page);
+  await bulk(page, gal, ['fil-1', 'fil-2', 'fil-3']);
+  await page.evaluate(() => drawDogs());
+  release();
+  await expect(msgOf(page)).toContainText('Not taken off the card');
 });
