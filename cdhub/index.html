@@ -8014,7 +8014,7 @@ async function sopRecord(btn){
  if(evStop(key,day)) return;
  btn.disabled=true;
  var sent=await sendPlans('sop:'+key, plan.plans, msg);
- var evSaid=evAfter(key,day,sent.ids,sent.kept);
+ var evSaid=evAfter(key,day,sent.ids,sent.kept,null,sent.queued);
  drawSops();
  /* the card is drawn again: the result goes beside the new button, a good save too (4 Dec 2026: "Saving…" with no ✓ after) */
  var again=document.querySelector('[data-sop-record="'+CSS.escape(key)+'"] [data-sop-msg]');
