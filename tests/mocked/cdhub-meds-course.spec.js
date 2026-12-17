@@ -196,3 +196,19 @@ test('Stop early with no reason picked saves No reason given, and the course sti
   await expect(meds.locator('[data-k="med-due"]')).toHaveCount(0);
   await expect(meds.locator('[data-k="med-course"]')).toContainText('stopped: No reason given');
 });
+
+test('Not given with no reason picked is refused loudly: warning line, the reason box marked and focused, nothing sent @regression', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard, RUNNING, GIVEN);
+  const slot = meds.locator('[data-k="med-due"] .med-slot').nth(0);
+  await slot.getByRole('button', { name: 'Not given' }).click();
+  const f = slot.locator('form.med-sform');
+  await f.locator('button[type=submit]').click();
+  await expect(slot.locator('.sv-line.bad')).toContainText('Not saved: pick why it was not given');
+  await expect(f.locator('select[name=why]')).toBeFocused();
+  await expect(f.locator('select[name=why]')).toHaveAttribute('aria-invalid', 'true');
+  expect(st.bodies.length).toBe(0);
+  await f.locator('select[name=why]').selectOption('Dog was sick');
+  await f.locator('button[type=submit]').click();
+  await expect.poll(() => st.bodies.length).toBe(1);   // the form stayed open with its choice, and now saves
+  expect(st.bodies[0].fields).toMatchObject({ outcome: 'not_given', outcome_reason: 'Dog was sick' });
+});

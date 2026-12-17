@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Not given with no reason picked was stopped by a quiet browser bubble, not a warning line with the reason box marked | "Not given with no reason picked is refused loudly: warning line, the reason box marked and focused, nothing sent @regression" (tests/mocked/cdhub-meds-course.spec.js) |

@@ -65,6 +65,18 @@ test('Not given needs a reason and saves it on the slot @regression @live', asyn
   expect(sent[0].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog refused' });
 });
 
+test('Not given with no reason picked is refused loudly in the staff app: warning line and the reason box focused @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
+  await card.getByRole('button', { name: 'Not given' }).click();
+  await card.getByRole('button', { name: 'Save not given' }).click();
+  await expect(card).toContainText('Not saved: pick why it was not given.');
+  await expect(card.getByLabel('Why not given')).toBeFocused();
+  await expect(card.getByLabel('Why not given')).toHaveAttribute('aria-invalid', 'true');
+  expect(sent.length).toBe(0);
+});
+
 test('Not given with species words stored: the reason shows in the words but saves the same value as before @regression', async ({ page }) => {
   const sent = await setup(page, null, { n: 'Wordx', p: 'wordys' });
   await page.goto('cdhub/staff/#s/DOG2TAG2');

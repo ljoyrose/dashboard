@@ -679,7 +679,7 @@
         var whySel = h('select', { 'aria-label': 'Why not given' }, [h('option', { value: '', text: 'Why not given?' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: w.replace(/^Dog\b/, spCap(sp1)) }); })));
         var notBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Save not given' });
         var notBox = h('div', { class: 'job-panel', hidden: true }, [whySel, notBtn]);
-        notBtn.onclick = function () { if (!whySel.value) { BLDDone.fail(card, 'Pick why it was not given.'); return; } save('not_given', whySel.value, notBtn); };
+        notBtn.onclick = function () { whySel.setAttribute('aria-invalid', !whySel.value); if (!whySel.value) { BLDDone.fail(card, 'Not saved: pick why it was not given.'); whySel.focus(); return; } save('not_given', whySel.value, notBtn); };   // loud, and the reason stays required (server rule)
         var notOpen = h('button', { class: 'job-prob', type: 'button', text: 'Not given' });
         notOpen.onclick = function () { notBox.hidden = !notBox.hidden; if (!notBox.hidden) whySel.focus(); };
         card.appendChild(h('div', { class: 'job-head' }, [h('div', { class: 'job-txt' }, [
