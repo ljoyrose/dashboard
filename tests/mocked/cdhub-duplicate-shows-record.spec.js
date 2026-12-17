@@ -5,11 +5,12 @@
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 
-async function open(page, guard, rec) {
+async function open(page, guard, rec, firstNone) {
   await HUBS.cdhub.open(page, guard);
   const sent = [];
   await page.route(SINK, (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    if (firstNone && sent.length === 1) return route.abort('failed');
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved (ar-other).', duplicate_of: 'ar-other' }) });
   });
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
@@ -40,4 +41,20 @@ test('a reading answered already saved, where the record holds the same numbers,
   await typeReading(page, area);
   await expect(msg(page, area)).toContainText('Saved');
   await expect(msg(page, area)).not.toContainText('Not saved');
+});
+
+test('a kept reading answered later with other recorded numbers says Not saved on its line, not will retry @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED/);   // the first try has no answer, on purpose
+  const { sent, area } = await open(page, guard, { min_c: '9.0', max_c: '19.5' }, true);
+  await typeReading(page, area);
+  await expect(msg(page, area)).toContainText('Not sent yet');
+  await page.evaluate(() => hubFlush());
+  await expect.poll(() => sent.length).toBe(2);
+  await expect(msg(page, area)).toContainText('Not saved: already recorded as 9.0\u201319.5');
+});
+
+test('a reading shown as Room empty by a rule is never taken as the same numbers or other numbers @regression', async ({ page, guard }) => {
+  const { area } = await open(page, guard, { min_c: '', max_c: '', room_empty: 'yes', empty_by_rule: 'yes' });
+  await typeReading(page, area);
+  await expect(msg(page, area)).toContainText('Not saved: this slot already has a reading in the records. Refresh to see it.');
 });

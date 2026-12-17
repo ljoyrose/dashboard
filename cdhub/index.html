@@ -6795,6 +6795,7 @@ function hubAnswer(id,j){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
 /* DUPLICATE IS THE RECORD'S, NOT THIS DEVICE'S (17 Dec 2026, save audit H8): a reading answered "already saved" for its slot
    is compared with the record. Same numbers: saved. Other numbers, or not on this page: Not saved, with what is recorded. */
 function tempDupAnswer(f,j){ var id=j.duplicate_of||'', rec=(T['BLD-area_reading.csv']||[]).filter(function(r){ return id?r.id===id:r.area_id===f.area_id&&String(r.period_start).slice(0,13)===String(f.period_start).slice(0,13)&&(r.thermometer_id||'')===(f.thermometer_id||''); })[0];
+ if(rec&&rec.empty_by_rule) rec=null;   /* shown as Room empty by a rule: its numbers are not on the page */
  var n=function(v){ return v===''||v==null?'':(+v).toFixed(1); };
  if(rec&&n(rec.min_c)===n(f.min_c)&&n(rec.max_c)===n(f.max_c)&&(rec.room_empty||'')===(f.room_empty||'')) return {ok:true,result:{status:'saved',id:rec.id||id,at:rec.taken_at||'',repeat:true}};
  return {ok:false,code:'DUPLICATE_DIFF',duplicate_of:id,message:rec?'already recorded as '+(rec.room_empty==='yes'?'room empty':n(rec.min_c)+'\u2013'+n(rec.max_c)):'this slot already has a reading in the records. Refresh to see it.'}; }
@@ -6809,6 +6810,7 @@ function hubRefuse(id,j){
   if(hubHasFields(j)) Object.keys(j.fields).forEach(function(k){ errs[k]=j.fields[k]; });
   rf.push({id:id,at:it.at,table:it.body.table||'',action:it.body.action||'',fields:it.body.fields||{},errors:errs,code:(j&&j.code)||'',message:(j&&(j.message||j.code))||''});
   hubPut(HUB_REFUSED,rf.slice(-50)); }
+ var el=document.querySelector('[data-rid="'+id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,sinkMsg(j||{})); }   /* its line says Not saved, not "will retry" */
  hubDrop(id);
 }
 function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')); }
