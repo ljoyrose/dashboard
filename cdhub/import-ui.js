@@ -236,15 +236,19 @@
     if (file.size > 5 * 1024 * 1024) return say('That file is too big (5 MB at most).');
     say('Reading the file…');
     Promise.all([specs(), file.text(), v.status()]).then(function (a) {   // a table this page does not load is read now (H1: never save unchecked)
-      var t0 = a[0].tables[keyOf(a[1], (main.querySelector('[data-imp-kind]') || {}).value)];
-      return t0 && !v.T[t0.file] && v.read ? v.read(t0.file).then(function (rows) { v.T[t0.file] = rows || []; return a; }, function () { return a; }) : a;
+      // the table and each table it looks names up in; no folder list yet (or a failed read) is "could not read", never "no records"
+      var t0 = a[0].tables[keyOf(a[1], (main.querySelector('[data-imp-kind]') || {}).value)], L = t0 && t0.lookups || {};
+      var need = t0 ? [t0.file].concat(Object.keys(L).map(function (n) { return L[n].file; })).filter(function (f, i, all) { return f && !v.T[f] && all.indexOf(f) === i; }) : [];
+      if (!need.length) return a;
+      if (!v.read || !(root._driveFiles || []).length) { a.unread = 1; return a; }
+      return Promise.all(need.map(function (f) { return v.read(f); })).then(function (got) { need.forEach(function (f, i) { v.T[f] = got[i] || []; }); return a; }, function () { a.unread = 1; return a; });
     }).then(function (a) {
       var S = a[0], text = a[1], st = a[2] || {}, key = keyOf(text, (main.querySelector('[data-imp-kind]') || {}).value), t = S.tables[key];
       var on = {}; (st.tables || []).forEach(function (x) { on[x.key] = !!x.on; });
       var ctx = { today: v.today, find: t ? finders(t, v.T) : {}, existing: t ? onFile(v.T, t, key) || [] : [],
         isOn: function (k) { return st.tables ? !!on[k] : false; } };   // no answer from the save script: nothing is saved
       RUN.plan = E.check(S, key, text, ctx);
-      if (t && !v.T[t.file] && !RUN.plan.error) RUN.plan.off = 'The records on file for these could not be read, so the file cannot be checked against them: nothing will be saved. Check the connection and try again.';   // H1: never save unchecked
+      if ((a.unread || t && !v.T[t.file]) && !RUN.plan.error) RUN.plan.off = 'The records on file for these could not be read, so the file cannot be checked against them: nothing will be saved. Check the connection and try again.';   // H1: never save unchecked
       else if (!st.tables && !RUN.plan.error) RUN.plan.off = 'The save script did not answer: nothing will be saved. Check the connection and try again.';
       else if (NEEDS[key] && !RUN.plan.error && !RUN.plan.off && older(st.version, NEEDS[key])) RUN.plan.off = 'The save script needs updating (to ' + NEEDS[key] + ') before these can be saved with their own dates: nothing will be saved.';
       say(''); draw(main, v);
