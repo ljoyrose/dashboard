@@ -1000,8 +1000,9 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
         errors.corrects_id = 'That row already has a correction saved or waiting. Correct the newer one instead.';
       }
     }
-    if (!(spec.correctReasonOptional && reason === '') && (reason.length < 3 || reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason))) {
-      errors.reason = 'Say briefly why it needs correcting (3 to 500 characters, one line).';
+    // A reason is optional on every correction (the owner 17 Dec 2026: "save is done without a reason"); one given is checked.
+    if (reason !== '' && (reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason))) {
+      errors.reason = 'Keep the reason to one line of at most 500 characters.';
     }
   }
 
