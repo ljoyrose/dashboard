@@ -66,6 +66,6 @@ function medCourseOpen(act,b,box,dogId){
  cf.product.value=c.product||''; cf.dose.value=c.dose_volume||''; cf.route.value=String(c.route||'').toLowerCase(); cf.start.value=c.start_on||''; cf.days.value=c.days||''; cf.end.value=c.end_on||''; cf.doses.value=c.doses||''; cf.note.value=c.note||'';
  cf.repeat.value=c.repeat||''; if(c.repeat==='every_n_days') cf.rn.value=c.repeat_n||''; if(c.repeat==='monthly_nth_weekday'){ cf.rwk.value=c.repeat_n||'1'; cf.rwd.value=c.repeat_weekday||'mon'; }
  var ts=String(c.times||'').split('|'); cf.tpd.value=String(Math.min(4,ts.length)); ts.forEach(function(t,i){ if(cf['t'+i]) cf['t'+i].value=t; });
- if(!cf.querySelector('[data-k="med-why"]')) cf.querySelector('button[type=submit]').insertAdjacentHTML('beforebegin','<label data-k="med-why">Why change it<input type="text" name="why" required minlength="3" placeholder="e.g. vet extended it to 10 days"></label>');
+ if(!cf.querySelector('[data-k="med-why"]')) cf.querySelector('button[type=submit]').insertAdjacentHTML('beforebegin','<label data-k="med-why">Why change it (optional)<input type="text" name="why" placeholder="e.g. vet extended it to 10 days"></label>');
  medPlanWords(cf); cf.scrollIntoView({block:'start'}); cf.product.focus({preventScroll:true});
 }

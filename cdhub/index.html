@@ -3106,7 +3106,7 @@ function medChangeForm(row,dogId,t,kind){
   :'<div class="dcs-row"><label>Date<input type="date" name="on" value="'+esc(t.on)+'" max="'+todayLondon()+'"></label><label style="flex:2">Product<input type="text" name="product" value="'+esc(t.product||'')+'" required></label></div>'
    +'<div class="dcs-row"><label>Dose<input type="text" name="dose" value="'+esc(t.dose||'')+'" required></label><label>Route<input type="text" name="route" value="'+esc(t.route||'')+'"></label></div>'
    +'<div class="dcs-row"><label>Batch<input type="text" name="batch" value="'+esc(t.batch||'')+'"></label><label>Use by<input type="date" name="use_by" value="'+esc(t.useBy||'')+'"></label></div>'
-   +'<label>Why amend it<input type="text" name="why" required minlength="3" placeholder="e.g. wrong dose typed"></label>'
+   +'<label>Why amend it (optional)<input type="text" name="why" placeholder="e.g. wrong dose typed"></label>'
    +'<p class="mut">Saves a new row; the old one is kept on the record.</p><button type="submit">Save amendment</button>';
  f.addEventListener('submit',function(e){ e.preventDefault(); saveMedChange(f,dogId,t,kind); });
  row.appendChild(f); var first=f.querySelector('input,select'); if(first) first.focus();
