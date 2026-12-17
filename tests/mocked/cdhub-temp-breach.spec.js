@@ -101,3 +101,15 @@ test('typed on the round: kept with What was done? it is not left open; kept wit
   await expect(page.locator('#needsCard .mrow', { hasText: 'below band' })).toHaveCount(1);
   await expect(page.locator('#needsCard .mrow', { hasText: r[1].code + ' below band 2.0 °C – act or correct' })).toHaveCount(1);
 });
+
+test('the second daily reading is called Evening on Decide, the same word as Today', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  await reading(page, { id: 'rd-pm', area_id: r[0].id, min_c: '1.0', max_c: '1.0', period_start: (await page.evaluate(() => todayISO())) + 'T12:00:00+00:00', taken_at: (await page.evaluate(() => todayISO())) + 'T13:00:00Z' });
+  await page.evaluate(() => go('decide', false));
+  const item = page.locator('#decideCard .mrow', { hasText: r[0].code + ' below band 1.0 °C – act or correct' });
+  await expect(item).toContainText('Evening reading');
+  await expect(item).not.toContainText('Afternoon');
+  await page.evaluate(() => go('today', false));
+  await expect(page.locator('#todayChecklist .mrow', { hasText: 'Evening temperature in every cabin' })).toHaveCount(1);
+});

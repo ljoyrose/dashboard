@@ -2555,7 +2555,7 @@ function needsToday(){
  lateJobRows().forEach(function(x){ out.push(x); });
  /* a saved reading outside its room's band, not yet acted on or amended (3 Dec 2026): waits on the owner, so Decide shows it too */
  tempBreaches().forEach(function(b){ out.push({title:b.code+' '+(b.dir==='below'?'below band':'above band')+' '+b.val+' \u00b0C \u2013 act or correct',
-  sub:(b.slot==='am'?'Morning':'Afternoon')+' reading, '+dmy(b.day),date:b.day,tone:'late',kind:'record',go:'round',focus:{area:b.area,slot:b.slot,day:b.day}}); });
+  sub:(b.slot==='am'?'Morning':'Evening')+' reading, '+dmy(b.day),date:b.day,tone:'late',kind:'record',go:'round',focus:{area:b.area,slot:b.slot,day:b.day}}); });
  if(LAZY.soc.ready()){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){ console.warn('Socialisation lines:',e); } }
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
@@ -7449,7 +7449,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(msgEl){ msgEl.classList.toggle('swapalert',sw); if(sw) msgEl.setAttribute('role','alert'); else msgEl.removeAttribute('role'); }
  if(sw){ tSay(msgEl,window.BLDTempPair.message); return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
- if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
+ if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the evening reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return;
  /* a reading worth a second look (the owner 3 Dec 2026: 1.0 typed for 10.0): outside the usual range, or far from this room's
@@ -7702,7 +7702,7 @@ document.addEventListener('change',function(ev){
 /* SAVED, COUNTED (the owner 30 Nov 2026: "show a line like 18 of 23 saved"). Rooms whose reading (or Empty mark) the
    records have confirmed, for the morning and the afternoon slot. A reading still waiting on the phone is not counted. */
 function roundSavedText(date){ var rows=liveCabins(), n=rows.length, c=function(slot){ return rows.filter(function(a){ var x=ROUND[roundKey(date,a.id)]||{}; return !!x['t_'+slot]; }).length; };
- return 'Temperatures saved: '+c('am')+' of '+n+' rooms this morning \u00b7 '+c('pm')+' of '+n+' this afternoon'; }
+ return 'Temperatures saved: '+c('am')+' of '+n+' rooms this morning \u00b7 '+c('pm')+' of '+n+' this evening'; }
 function roundRefresh(date){
  var st=document.getElementById('rstat'); if(st) st.textContent=roundSavedText(date);
  var kr=document.getElementById('kept-readings'); if(kr) kr.outerHTML=keptReadings(date); }
@@ -7712,7 +7712,7 @@ async function roomEmptySave(areaId,slot,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), have=(ROUND[k]&&ROUND[k][sk])||{};
  if(have.at){ if(msgEl) msgEl.textContent='already saved'; return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
- if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon can be marked from 12:00':'That time has not arrived yet.'); return; }
+ if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the evening can be marked from 12:00':'That time has not arrived yet.'); return; }
  var f={area_id:areaId,room_empty:'yes',period_start:ps}; if(th) f.thermometer_id=th;
  var rid=sinkRid(),eb=tGo(msgEl,rid);
  var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);

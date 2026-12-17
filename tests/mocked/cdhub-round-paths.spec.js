@@ -190,7 +190,7 @@ test.describe('CD Hub: The round controls', () => {
     await pmMin.blur();
     await pmMax.fill('16.0');
     await pmMax.blur();
-    await expect(pmMsg.locator('.tsay')).toHaveText('the afternoon reading can be saved from 12:00');
+    await expect(pmMsg.locator('.tsay')).toHaveText('the evening reading can be saved from 12:00');
     expect(sent).toHaveLength(0);
 
     const flap = page.locator('.racc[data-area="area-1"]');
