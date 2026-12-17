@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A long thermometer name ran its Photo button 13px off the room card on wide screens (CI fonts) | "a long thermometer name (even one long word) wraps inside the Photo button and never runs off the room card, wide or on a device @regression" (tests/mocked/cdhub-round-thermo-heading.spec.js) |
