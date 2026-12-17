@@ -7325,27 +7325,29 @@ function tDone(m,b,r){showSave(m,sinkMsg(r));var k=r.ok&&r.result&&/^(saved|queu
 function tSay(m,s){if(!m)return;var b=m.querySelector('.rempty'),x=document.createElement('span');x.className='tsay';x.textContent=s;m.textContent='';if(b)m.append(b,' ');if(s)m.append(x)}
 function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) return {ok:true,val:''};   /* "25,3" = 25.3 (OV11 15 Nov 2026) */
  if(!/^-?\d+(\.\d+)?$/.test(v)) return {ok:false,nan:true};
- if(!/^-?\d{1,2}(\.\d)?$/.test(v)) return {ok:false};
+ if(!/^-?\d{1,2}\.\d$/.test(v)) return {ok:false};   /* 1 dp: "19" is not 19.0 (17 Dec) */
  var n=parseFloat(v); if(n<-30||n>60) return {ok:false};
  return {ok:true,val:n.toFixed(1)}; }
 var TYPED={};   /* min/max typed on this page but not yet saved as a pair: TYPED[date__area__slot]={min,max} */
 async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var c=temp1dp(raw);
- if(!c.ok){ if(el) el.classList.add('bad'); tSay(msgEl,c.nan?'Not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5'); return; }
- if(el) el.classList.remove('bad');
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
  var have=(ROUND[k]&&ROUND[k][sk])||{}, thSel=multi&&th?'[data-th="'+th+'"]':'';
+ /* saved: shows what is saved (17 Dec) */
+ if(have.at){ var hv=have[which]||'', df=el&&String(raw).trim()&&!(c.ok&&+c.val===+hv); if(df) el.value=hv;
+  if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
+   if(df||msgEl.textContent.indexOf('Not saved')) msgEl.textContent=(df?'Not saved: '+String(raw).trim()+'. ':'')+(sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'); } return; }
+ if(!c.ok){ if(el) el.classList.add('bad'); tSay(msgEl,c.nan?'Not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5'); return; }
+ if(el) el.classList.remove('bad');
  var t=TYPED[tk]||(TYPED[tk]={min:'',max:''});
- if(!have.at){ t[which]=c.val; if(el) el.value=c.val; }
+ t[which]=c.val; if(el) el.value=c.val;
  /* max lower than min = typed the wrong way round: say so loudly, mark both boxes, save nothing (the owner, 7 Nov 2026) */
- var pair=document.querySelectorAll('.tmin[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel+', .tmax[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel);
- var sw=!have.at&&window.BLDTempPair&&window.BLDTempPair.swapped(t.min,t.max);
+ var pq='[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel, pair=document.querySelectorAll('.tmin'+pq+',.tmax'+pq);
+ var sw=window.BLDTempPair&&window.BLDTempPair.swapped(t.min,t.max);
  Array.prototype.forEach.call(pair,function(b){ if(!sw&&b.classList.contains('swap')) b.classList.remove('bad'); b.classList.toggle('swap',sw); if(sw) b.classList.add('bad'); });
  if(msgEl){ msgEl.classList.toggle('swapalert',sw); if(sw) msgEl.setAttribute('role','alert'); else msgEl.removeAttribute('role'); }
  if(sw){ tSay(msgEl,window.BLDTempPair.message); return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
- if(have.at&&msgEl) Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
- if(have.at){ if(msgEl) msgEl.textContent=sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'; return; }
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return; t.busy=true;
@@ -9660,9 +9662,9 @@ function goBody(id,push){
   var sFc=document.getElementById('sinkforgetcode');
   if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); go('round',false); actingNote('The staff code was removed from this device. Saving stays on.'); });
   Array.prototype.forEach.call(document.querySelectorAll('.tmin, .tmax'),function(el){
-   var which=(el.className.indexOf('tmin')>=0)?'min':'max';
-   var msg=document.querySelector('.tmsg[data-area="'+el.dataset.area+'"][data-slot="'+el.dataset.slot+'"]'+(el.dataset.th?'[data-th="'+el.dataset.th+'"]':''));
-   var h=function(){ tempSave(el.dataset.area,el.dataset.slot,which,el.value,el,msg,el.dataset.th||''); };
+   var d=el.dataset, which=(el.className.indexOf('tmin')>=0)?'min':'max';
+   var msg=document.querySelector('.tmsg[data-area="'+d.area+'"][data-slot="'+d.slot+'"]'+(d.th?'[data-th="'+d.th+'"]':''));
+   var h=function(){ tempSave(d.area,d.slot,which,el.value,el,msg,d.th||''); };
    el.addEventListener('change',h); el.addEventListener('blur',h); });
   Array.prototype.forEach.call(document.querySelectorAll('.rdel'),function(el){
    el.addEventListener('click',function(){
