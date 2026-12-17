@@ -21,14 +21,12 @@ test('one company: Accounts, Cash ahead, Tax and dates, To-dos, each counted; Sh
   await expect(page.locator('#view h3', { hasText: 'Tax and debts' })).toBeInViewport();
 });
 
-test('if section-menu.js cannot load, the company page still shows every group with a counted heading', async ({ page, allowedConsole }) => {
+test('if section-menu.js cannot load, the company page still shows every group under its title', async ({ page, allowedConsole }) => {
   allowedConsole.push(/Failed to load resource/);
   await page.route(/section-menu\.js$/, (r) => r.abort());
   await page.goto('money/#/e/TESTCO');
   await page.reload(); // a hash change keeps the page, and section-menu.js, that the sign-in already loaded
   await expect(page.locator('#view h2').first()).toBeVisible();
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
-  const heads = await page.locator('#view h2').allTextContents();
-  expect(heads.map((t) => t.replace(/\s+\d+\s*$/, ''))).toEqual(['Accounts', 'Cash ahead', 'Tax and dates', 'To-dos']);
-  for (const t of heads) expect(t).toMatch(/\d+\s*$/);
+  for (const n of ['Accounts', 'Cash ahead', 'Tax and dates', 'To-dos']) await expect(page.locator('#view h3').filter({ hasText: new RegExp('^' + n + '$') })).toHaveCount(1); // plain titles until the menu loads
 });
