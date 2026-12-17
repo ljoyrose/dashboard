@@ -7426,6 +7426,7 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  if(pqFor(areaId,slot,th||'',date)){ pqRun(); return; }   /* a proof photo is already on its way for this slot */
  var hk0=roundKey(date,areaId)+'__'+slot+(th?'@'+th:'');
  if(!ROUND_HELD[hk0]&&document.querySelector('[data-round-read="'+pk+'"][data-proof]')) return;   /* a proof box still waiting for its picture is the one photo block */
+ if(ROUND_HELD[hk0]){ var hp=ROUND_HELD[hk0]; delete ROUND_HELD[hk0]; return roundProof(areaId,slot,th||'',date,hp); }
  roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
  var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];

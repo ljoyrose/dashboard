@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The staff round never said whether a reading's photo was kept | "a done room on the staff round shows Photo kept once its evidence link is read, and the round never waits for the links" (tests/mocked/staff-temperature-photo-kept.spec.js) |

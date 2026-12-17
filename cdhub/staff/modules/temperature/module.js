@@ -566,6 +566,13 @@
         dogsHere: (o.dogs || []).filter(function (d) { return d.areaId === a.id && !d.away; }).length, onSaved: function (f) { if (!o.guest) { var g = {}; Object.keys(f || {}).forEach(function (k) { if (k !== 'confirm_unusual') g[k] = f[k]; }); g._saved_at = new Date().toISOString(); (o.done = o.done || {})[itemKey(a)] = g; } }, onDone: function () { list(); } });
     }
     /* Each card says Due, the reading ("12.0–15.0"), Outside, or Room empty. */
+    /* "\u2713 Photo kept" on a done card whose reading has an open evidence link (17 Dec 2026). The links are read after
+       the round is drawn (never holding it up); o.ev = {reading id: true} fills in then, and every redraw uses it. */
+    function keptTag(card, ev) {
+      if (!ev || !ev[card.getAttribute('data-rid')] || card.querySelector('[data-photo-kept]')) return;
+      card.appendChild(h('div', { class: 'ds', 'data-photo-kept': '', text: '\u2713 Photo kept' }));
+    }
+    o.keptTag = keptTag;
     function cardState(a, d) {
       if (!d) return { text: 'Due' };
       if (d === true) return { text: 'Done' };
@@ -595,6 +602,7 @@
         // every save shows the shared tick (BLDDone, staff/lib/done-state.js): "Done 09:14 · 12.0–15.0".
         // An outside reading is flagged (the shared "concern" look), never a plain green tick.
         if (shared) D.mark(card, { outcome: st && st.out ? 'concern' : 'ok', at: done.taken_at || done._saved_at || '', extra: st ? st.text : '' });
+        if (done && done.id) { card.setAttribute('data-rid', done.id); keptTag(card, o.ev); }
         cards.appendChild(card);
       });
       host.appendChild(cards);
@@ -1090,7 +1098,13 @@
         host.textContent = ''; sub = h('div'); host.appendChild(sub);
         if (!v[1].ok) sub.appendChild(say('Room limits are not loaded, so no limit is checked: ' + (v[1].message || ''), 'warn'));
         var inner = h('div'); sub.appendChild(inner);
-        stop = rooms(inner, { save: c.save, areas: round, dogs: dogs, bands: bands, done: done, tools: tools, autoOpen: true, rules: rules });
+        var ro = { save: c.save, areas: round, dogs: dogs, bands: bands, done: done, tools: tools, autoOpen: true, rules: rules, ev: {} };
+        stop = rooms(inner, ro);
+        c.readOptional('links').then(function (r) {   // after the round is drawn: Photo kept tags, never a wait
+          if (!r || !r.ok) return;
+          (r.rows || []).forEach(function (l) { if (l.from_table === 'area_reading' && l.role === 'evidence' && (!l.to_date || String(l.to_date).slice(0, 10) > slotNow().date)) ro.ev[l.from_id] = true; });
+          Array.prototype.forEach.call(inner.querySelectorAll('[data-rid]'), function (b) { if (ro.keptTag) ro.keptTag(b, ro.ev); });
+        }, function () {});
         var ao = asOf(); if (ao) sub.appendChild(ao);   /* a side note: after the rooms */
       }
       start();

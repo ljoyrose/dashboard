@@ -109,12 +109,9 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('13.2');
     expect(sent).toHaveLength(0);   // nothing is sent until Save
     await box.getByRole('button', { name: 'Save' }).click();
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await expect(offer.getByRole('button', { name: 'Keep photo' })).toBeVisible();
-    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading']);   // kept only when Keep photo is tapped
-    await offer.getByRole('button', { name: 'Keep photo' }).click();
-    await expect(offer).toContainText('Photo kept with the reading');
-    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    // 17 Dec 2026 (the owner): the photo the numbers were read from is kept at Save, with no second step
+    await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"] [data-photo-kept]`)).toContainText('\u2713 Photo kept');
     expect(sent[0].fields).toMatchObject({ area_id: area, min_c: '11.3', max_c: '13.2' });
     expect(sent[1].fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-11' });
     expect(sent[1].fields.data_base64.length).toBeGreaterThan(1000);

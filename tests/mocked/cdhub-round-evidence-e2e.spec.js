@@ -54,17 +54,15 @@ async function freshRead(page, fileId) {
 const kinds = (sent) => sent.map((b) => b.table || b.action);
 
 test.describe('CD Hub Round: reading, photo and evidence, end to end', () => {
-  test('read from the photo, Save, then Keep photo: the card shows the numbers saved and Photo kept, which opens to the photo after a fresh read @regression @live', async ({ page, guard }) => {
+  test('read from the photo, then Save: the photo is kept at once, and the card shows the numbers saved and Photo kept, which opens to the photo after a fresh read @regression @live', async ({ page, guard }) => {
     const { sent, area } = await open(page, guard);
     await page.locator(`.rphoto[data-area="${area}"][data-slot="am"]`).click();
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'screen.bmp', mimeType: 'image/bmp', buffer: await screen() });
     await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 11.3, max 13.2.');
     await box.getByRole('button', { name: 'Save' }).click();
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await offer.getByRole('button', { name: 'Keep photo' }).click();
-    await expect(offer).toContainText('Photo kept with the reading');
-    expect(kinds(sent)).toEqual(['area_reading', 'file_add', 'link_add']);
+    await expect.poll(() => kinds(sent)).toEqual(['area_reading', 'file_add', 'link_add']);   // no Keep photo step
+    await expect(page.locator('[data-ev-photo]')).toHaveCount(0);
     const fileId = sent[2].fields.to_id;
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_table: 'files' });
     await freshRead(page, fileId);
