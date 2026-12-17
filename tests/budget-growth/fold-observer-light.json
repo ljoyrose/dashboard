@@ -1,2 +1,0 @@
-{"home": 1150, "cdhub": 1150, "factory": 1150, "food": 1150, "marketplace": 1150, "money": 1150, "studio": 1150,
- "why": "Fold runs once per frame (17 Dec 2026), branch claude/fold-observer-light: toolkit.js grew 1102 bytes (60835 to 61937) for the once-a-frame fold, the change filter and the run-before-a-tap. Measured 17 Dec: marketplace 312619, money 290814."}

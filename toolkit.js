@@ -1,6 +1,4 @@
-// Small shared helpers used by all three pages.
-// Google reads retry by themselves when Google says "too many requests" or has a hiccup:
-// up to 4 tries, waiting about 1s, 2s, then 4s (plus a little random extra so tabs do not retry in step).
+// Shared helpers. Google reads retry on 'too many requests' or a hiccup: 4 tries, ~1s/2s/4s plus jitter.
 (function (root) {
   'use strict';
   var TRIES = 4;
@@ -38,8 +36,7 @@
     }, function () { return false; });
   }
 
-  // fetch() for Google reads. Resolves with the last response (good or bad); never retries a write.
-  // init.fetchOnce (optional): sends one attempt instead of fetch (CD Hub gives each attempt its own clock).
+  // fetch() for Google reads: resolves with the last response; never retries a write. init.fetchOnce: one attempt.
   function googleFetch(url, init) {
     var method = String((init && init.method) || 'GET').toUpperCase();
     var attempt = 0;
@@ -61,9 +58,7 @@
     return status === 429 || (status === 403 && /rateLimit|userRateLimit/i.test(String(reason || '')));
   }
 
-  // ---- House look: follow the Look saved in Studio (localStorage 'dash-look', read only here; Studio's Look menu writes it) ----
-  // { bg: warm|cool, sel: line|soft, mode: device|light|dark } -> html.look-cool, html.sel-soft, [data-theme]. tokens.css and
-  // house.css do the rest, so every hub follows one setting. Runs at once (this file loads in <head>) and when another tab changes it.
+  // ---- House look: the Look saved in Studio ('dash-look') sets html classes and [data-theme]; also on another tab's change ----
   function applyLook() {
     var doc = root.document; if (!doc) return;
     var o = {}; try { o = JSON.parse(root.localStorage.getItem('dash-look') || '{}') || {}; } catch (e) { o = {}; }
@@ -283,7 +278,7 @@
     if (root.addEventListener) root.addEventListener('hashchange', function () { shutMores(null); });
   }
 
-  // ---- Tab names say the count, visible words first ("Do 3 waiting" / "Do 1 late" / "Do 1 down": the count's data-why, see DashKit.count; a phone shows only a dot), and --house-tab-fit = the longest word's room, so every phone tab is one size (house.css).
+  // ---- Tab names: the count's words first (data-why, DashKit.count; a dot on a device), --house-tab-fit sizes every tab alike ----
   function nameTabs(nav) {
     var fit = 0;
     Array.prototype.forEach.call(nav.querySelectorAll(':scope > .ht, :scope > .ht-more > .ht'), function (t) {
@@ -308,9 +303,7 @@
   }
   if (root.document) { if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', watchTabs); else watchTabs(); }
 
-  // ---- Phone filters: one calm row. Filter groups (.house-filters, each with an id) fold behind ONE Filter button
-  // (.house-fbtn, data-house-filter="<id> [<id>...]") on a phone; on a desktop the button is hidden and the chips show inline (house.css).
-  // The open / shut state survives the page redrawing its chips (pages redraw on every tap).
+  // ---- Device filters: .house-filters groups fold behind one Filter button (data-house-filter ids); state survives redraws ----
   var openFilters = {};
   function syncFilters() {
     var doc = root.document; if (!doc) return;
@@ -342,9 +335,7 @@
     var s = root.document && root.document.currentScript;
     try { return new URL('./', s && s.src ? s.src : root.location.href).href; } catch (e) { return './'; }
   })();
-  // An address that belongs to this site, as a path on the current copy. The old pages host and a /dashboard/
-  // prefix are rewritten so a tap stays here. A hash on this document stays a hash (a full load of index.html
-  // plus a hash re-parses every icon and can recurse until the tab runs out of memory).
+  // A site address as a path on this copy (old host and /dashboard/ rewritten); a hash here stays a hash (a reload can run out of memory).
   var OLD_HOST = 'ljoyrose.github.io';
   function localHref(href) {
     var h = String(href == null ? '' : href).trim();
@@ -379,9 +370,7 @@
     root.addEventListener('load', function () { root.navigator.serviceWorker.register(SITE + 'sw.js').catch(function () { /* install is optional */ }); });
   }
 
-  // ---- "Dashboard" button (top right of every page that is not the home page) ----
-  // Hub pages open in their own tab. If this tab was opened from the dashboard (same site), bring that tab
-  // to the front and close this one. Otherwise just go to the dashboard in this tab.
+  // ---- "Dashboard" button: bring an opener dashboard tab to the front and close this one, else go there ----
   function backHome(e) {
     var o = null;
     try { o = root.opener; } catch (x) { o = null; }
@@ -402,8 +391,7 @@
     if (b && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) backHome(e);
   });
 
-  // ---- Icon-font fallback: a few pages draw icons with the Tabler icon font from a CDN. If that font does not arrive, a button with
-  // only an icon would show nothing, so it shows its name (from aria-label or title) as a word instead. Never runs when icons draw.
+  // ---- Icon-font fallback: when the icon font does not arrive, an icon-only button shows its name as a word ----
   function iconFontMissing() {
     var d = root.document, p = d.createElement('i'); p.className = 'ti ti-check'; p.style.cssText = 'position:absolute;left:-99px;top:0';
     d.body.appendChild(p); var c = root.getComputedStyle(p, '::before').content, w = p.getBoundingClientRect().width; d.body.removeChild(p);
@@ -471,8 +459,7 @@
     (function walk(n) { for (var x = n.firstChild; x; x = x.nextSibling) { if (x.nodeType === 3) s += x.nodeValue; else if (x.nodeType === 1 && !x.matches(FOLD_NOTNAME)) walk(x); } })(h);
     return s.replace(/\s+/g, ' ').trim();
   }
-  // The heading row: one of the card's first two parts (our own button aside) that is an h2 / h3 / h4 or holds one as its own child.
-  // A short line before it (a label line, a mark) stays in view with it.
+  // The heading row: h2/h3/h4 (or a part holding one) among the card's first two parts; a short line before it stays too.
   function foldHead(c) {
     for (var k = c.firstElementChild, n = 0; k && n < 2; k = k.nextElementSibling) {
       if (k.classList.contains('house-fold') || k.getAttribute('aria-hidden') === 'true') continue;
@@ -659,9 +646,7 @@
     hit[2]();
   });
 
-  // ---- One search box (press /). Each page registers what it can search; results are grouped. ----
-  // A provider is function (query) -> Promise of [{ group, slot (0-8), title, sub, href | act }].
-  // Read-only: providers only read (Drive file names on home, tables already in memory elsewhere).
+  // ---- One search box (/): providers (query) -> Promise of [{ group, slot, title, sub, href | act }], read-only ----
   var PROVIDERS = [], searchGen = 0, searchTimer = null;
   /** Adds a search provider: fn(query) returns result items or a Promise of them. */
   function registerSearch(fn) { PROVIDERS.push(fn); }
