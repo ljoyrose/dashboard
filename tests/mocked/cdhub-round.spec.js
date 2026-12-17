@@ -38,7 +38,7 @@ const EARLIER = /^(Earlier|Add earlier reading)$/, REPORT = /^(Report|Year repor
 test.describe('The Round: the room list', () => {
   test('starts on this morning, lists every thermometer needed today, and says what each one still needs', async ({ page }) => {
     const { errors } = await round(page);
-    await expect(page.locator('#screen .sub').first()).toContainText('Morning');
+    await expect(page.locator('#screen .sub').first()).toContainText('AM');
     const names = (await page.locator('.cards .card .nm').allTextContents()).map((t) => t.replace(/^✓ /, ''));
     expect(names).toEqual(['Room 1 · Room 1 door', 'Room 1 · Room 1 window', 'Room 2', 'Room 3', 'Room 4', 'Room 5', 'Room 6']);
     const lines = await page.locator('.cards .card').allTextContents();   // the whole card: its name and its state line
@@ -60,7 +60,7 @@ test.describe('The Round: the room list', () => {
     for (let i = 0; i < names.length; i++) {
       await page.locator('.cards .card').nth(i).click();
       await expect(page.locator('#screen h2')).toHaveText(names[i].replace(/^✓ /, ''));
-      await expect(page.locator('#screen .sub').first()).toContainText('Morning reading');
+      await expect(page.locator('#screen .sub').first()).toContainText('AM reading');
       await page.getByRole('button', { name: '← Rooms' }).click();
       await expect(page.getByRole('heading', { name: 'Room temperatures' })).toBeVisible();
     }
@@ -263,7 +263,7 @@ test.describe('The Round: the buttons under the list', () => {
     await page.getByLabel('Day').dispatchEvent('change');
     await expect(page.locator('.cards .card .nm').first()).toBeVisible();
     await card(page, 'Room 5').click();
-    await expect(page.locator('#screen .sub').filter({ hasText: /Earlier reading/ })).toContainText('Morning');
+    await expect(page.locator('#screen .sub').filter({ hasText: /Earlier reading/ })).toContainText('AM');
     await expect(page.getByRole('button', { name: 'Read with camera' })).toHaveCount(0);   // an earlier day is typed, never read by camera
     await page.getByLabel('MAX').fill('18.0');
     await page.getByLabel('MIN').fill('11.5');
@@ -277,7 +277,7 @@ test.describe('The Round: the buttons under the list', () => {
     expect(script.sent[script.sent.length - 1].fields).toMatchObject({ area_id: 'ar-5', period_start: '2026-03-08T00:00:00+00:00', read_method: 'photo' });
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(card(page, 'Room 5')).toHaveClass(DONE);
-    await page.getByLabel('Morning or afternoon').selectOption('pm');                     // the other half of the day is its own list
+    await page.getByLabel('AM or PM').selectOption('pm');                     // the other half of the day is its own list
     await expect(card(page, 'Room 5')).not.toHaveClass(DONE);
     await page.getByRole('button', { name: '← Rooms' }).click();
     await expect(page.getByRole('heading', { name: 'Room temperatures' })).toBeVisible();
@@ -348,7 +348,7 @@ test.describe('The Round: scan and move', () => {
     await scan(page, 'ROOMAAAF');
     await page.getByRole('button', { name: 'Temperature' }).click();
     await expect(page.locator('#screen h2')).toHaveText('Room 6');
-    await expect(page.locator('#screen .sub').first()).toContainText('Morning reading');
+    await expect(page.locator('#screen .sub').first()).toContainText('AM reading');
     expect(errors).toEqual([]);
   });
 

@@ -784,8 +784,8 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(cells).toHaveCount(6);
     await expect(card.locator('.mrow')).toHaveCount(3);
     await expect(card.locator('.mrow', { hasText: 'Outside' })).toContainText('invented long phrase for outside only');
-    await expect(card.locator('.mrow', { hasText: 'Morning' })).toBeVisible();
-    await expect(card.locator('.mrow', { hasText: 'Evening' })).toBeVisible();
+    await expect(card.locator('.mrow', { hasText: 'AM' })).toBeVisible();
+    await expect(card.locator('.mrow', { hasText: 'PM' })).toBeVisible();
     const wd = (days) => new Date(`${iso(days)}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' });
     await expect(cells.nth(0)).toContainText(wd(1));
     await expect(cells.nth(0)).toContainText('20–29°');
@@ -868,8 +868,8 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(card).toContainText('2 of 7 done');   // 3 Dec 2026: + No temperature out of band (none open here)
     await expect(card.locator('.mrow', { hasText: 'No temperature out of band' }).locator('.mk')).toHaveText('✓');
     await expect(card.locator('.mrow', { hasText: 'No cabin over its headcount' }).locator('.mk')).toHaveText('✓');
-    await expect(card.locator('.mrow', { hasText: 'Morning temperature in every cabin' }).locator('.mk')).toHaveText('✗');
-    await expect(card.locator('.mrow', { hasText: 'Morning temperature' })).toContainText('0 of 2 cabins');
+    await expect(card.locator('.mrow', { hasText: 'AM temperature in every cabin' }).locator('.mk')).toHaveText('✗');
+    await expect(card.locator('.mrow', { hasText: 'AM temperature' })).toContainText('0 of 2 cabins');
   });
 
   test('The round names each place "Step N: name" in words', async ({ page }) => {

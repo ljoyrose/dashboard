@@ -2555,7 +2555,7 @@ function needsToday(){
  lateJobRows().forEach(function(x){ out.push(x); });
  /* a saved reading outside its room's band, not yet acted on or amended (3 Dec 2026): waits on the owner, so Decide shows it too */
  tempBreaches().forEach(function(b){ out.push({title:b.code+' '+(b.dir==='below'?'below band':'above band')+' '+b.val+' \u00b0C \u2013 act or correct',
-  sub:(b.slot==='am'?'Morning':'Evening')+' reading, '+dmy(b.day),date:b.day,tone:'late',kind:'record',go:'round',focus:{area:b.area,slot:b.slot,day:b.day}}); });
+  sub:(b.slot==='am'?'AM':'PM')+' reading, '+dmy(b.day),date:b.day,tone:'late',kind:'record',go:'round',focus:{area:b.area,slot:b.slot,day:b.day}}); });
  if(LAZY.soc.ready()){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){ console.warn('Socialisation lines:',e); } }
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
@@ -2750,7 +2750,7 @@ function tempsCard(){
    ['am','pm'].forEach(function(s){ var t=r['t_'+s], st=t&&(t.min||t.max)?tempState(t.min,t.max,bd,t.spot,date):''; if(t&&t.empty&&st&&st!=='ok'&&st!=='unknown'&&st!=='warm'&&st!=='nospot'){ mt++; return; } if(st==='cold') cold++; if(st==='hot') hot++; if(st==='warm') warm++; if(st==='swap'||st==='unread') swap++; if(st==='unknown') unk++; }); });
  var inState=(am||pm)?(swap||hot?'hot':cold?'cold':unk?'':'ok'):'';
  return '<section class="mcard" id="tempsCard" data-open-row style="--hc:var(--ljr-4-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-thermometer"/></svg>Temperatures today</h3>'
-  +row('Morning',am+' of '+N,'',N&&am===N)+row('Evening',pm+' of '+N,'',N&&pm===N)
+  +row('AM',am+' of '+N,'',N&&am===N)+row('PM',pm+' of '+N,'',N&&pm===N)
   +((am||pm)?row('Rooms',swap?swap+' max lower than min':(hot?hot+' too hot':cold?cold+' too cold':unk?unk+' with no limit set':'all in range'),swap?'typed the wrong way round? check and correct':(hot&&cold?cold+' too cold too':'')+(mt?((hot&&cold)||swap?' \u00b7 ':'')+mt+' in an empty room, not counted':'')+(warm?((hot||cold||swap||mt)?' \u00b7 ':'')+warm+' warm: cooling action':''),inState):'')
   +(out?row('Outside',esc(outdoorBit(out.min)+'\u2013'+outdoorBit(out.max))+' °C',esc(out.phrase||''),outState(out))
        :'<div class="mrow"><span class="ic" aria-hidden="true"></span><span class="t">Outside<small>No reading today</small></span></div>')
@@ -2949,8 +2949,8 @@ function todayChecklist(date,unplacedN){
  var c=counts();
  var L=[
   [!unplacedN,'All on site are in a cabin',unplacedN?unplacedN+' not yet placed':'all placed','today/unplaced','Show them'],
-  [N>0&&am===N,'Morning temperature in every cabin',am+' of '+N+' cabins'+gap('am'),'round','The round',miss.am.length?{area:miss.am[0].area.id,slot:'am'}:null],
-  [N>0&&pm===N,'Evening temperature in every cabin',pm+' of '+N+' cabins'+gap('pm'),'round','The round',miss.pm.length?{area:miss.pm[0].area.id,slot:'pm'}:null],
+  [N>0&&am===N,'AM temperature in every cabin',am+' of '+N+' cabins'+gap('am'),'round','The round',miss.am.length?{area:miss.am[0].area.id,slot:'am'}:null],
+  [N>0&&pm===N,'PM temperature in every cabin',pm+' of '+N+' cabins'+gap('pm'),'round','The round',miss.pm.length?{area:miss.pm[0].area.id,slot:'pm'}:null],
   [!br.length,'No temperature out of band',br.length?plural(br.length,'reading')+' to act on or correct':'none open','round','The round',br.length?br[0]:null],
   [N>0&&modes===N,'Every cabin has its flap mode',modes+' of '+N+' chosen','round','The round'],
   [!over,'No cabin over its headcount',over?over+' over':'all within','compliance','Compliance'],
@@ -7449,7 +7449,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(msgEl){ msgEl.classList.toggle('swapalert',sw); if(sw) msgEl.setAttribute('role','alert'); else msgEl.removeAttribute('role'); }
  if(sw){ tSay(msgEl,window.BLDTempPair.message); return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
- if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the evening reading can be saved from 12:00':'That time has not arrived yet.'); return; }
+ if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the PM reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return;
  /* a reading worth a second look (the owner 3 Dec 2026: 1.0 typed for 10.0): outside the usual range, or far from this room's
@@ -7702,7 +7702,7 @@ document.addEventListener('change',function(ev){
 /* SAVED, COUNTED (the owner 30 Nov 2026: "show a line like 18 of 23 saved"). Rooms whose reading (or Empty mark) the
    records have confirmed, for the morning and the afternoon slot. A reading still waiting on the phone is not counted. */
 function roundSavedText(date){ var rows=liveCabins(), n=rows.length, c=function(slot){ return rows.filter(function(a){ var x=ROUND[roundKey(date,a.id)]||{}; return !!x['t_'+slot]; }).length; };
- return 'Temperatures saved: '+c('am')+' of '+n+' rooms this morning \u00b7 '+c('pm')+' of '+n+' this evening'; }
+ return 'Temperatures saved: '+c('am')+' of '+n+' rooms AM \u00b7 '+c('pm')+' of '+n+' PM'; }
 function roundRefresh(date){
  var st=document.getElementById('rstat'); if(st) st.textContent=roundSavedText(date);
  var kr=document.getElementById('kept-readings'); if(kr) kr.outerHTML=keptReadings(date); }
@@ -7712,7 +7712,7 @@ async function roomEmptySave(areaId,slot,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), have=(ROUND[k]&&ROUND[k][sk])||{};
  if(have.at){ if(msgEl) msgEl.textContent='already saved'; return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
- if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the evening can be marked from 12:00':'That time has not arrived yet.'); return; }
+ if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'PM can be marked from 12:00':'That time has not arrived yet.'); return; }
  var f={area_id:areaId,room_empty:'yes',period_start:ps}; if(th) f.thermometer_id=th;
  var rid=sinkRid(),eb=tGo(msgEl,rid);
  var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
@@ -8330,7 +8330,7 @@ function compTemps(win){   /* win: {n,set}; Urgent passes one day (today) so it 
 function compTempsHtml(){
  var c=compTemps(), n=c.bad.length+c.miss.length, foot='<p><a href="#/round">Open The round</a> \u00b7 <a href="./history.html">Temperature history</a> \u00b7 <a href="./history.html#report">Month report (PDF)</a></p>';
  var word={cold:'too cold',hot:'too hot',swap:'max lower than min',unread:'not a number'};
- var li=function(x,extra){ return '<li data-day="'+esc(x.day)+'"><b>'+roomLink(x.area,x.label)+'</b> '+(x.th?esc(x.th)+' ':'')+esc(dmyShort(x.day))+' '+(x.slot>'am'?'evening':'morning')+' \u2014 '+esc((x.min||'?')+'\u2013'+(x.max||'?'))+' \u00b0C, '+esc(word[x.st]||x.st)+(x.from&&x.from.length?'<span class="mut" data-from> \u2014 from '+esc(x.from.join(', '))+'</span>':'')+(extra||'')+'</li>'; };
+ var li=function(x,extra){ return '<li data-day="'+esc(x.day)+'"><b>'+roomLink(x.area,x.label)+'</b> '+(x.th?esc(x.th)+' ':'')+esc(dmyShort(x.day))+' '+(x.slot>'am'?'PM':'AM')+' \u2014 '+esc((x.min||'?')+'\u2013'+(x.max||'?'))+' \u00b0C, '+esc(word[x.st]||x.st)+(x.from&&x.from.length?'<span class="mut" data-from> \u2014 from '+esc(x.from.join(', '))+'</span>':'')+(extra||'')+'</li>'; };
  if(!c.win.set) return compFold('compTemps','temps','Room temperatures','<p class="mut" data-window="unset" id="tempsUnset"><span class="pill w">not set</span> Days Compliance looks back \u00b7 <a href="#/compliance" data-change-window="compliance.look_back_days">set it</a>. Readings are not checked here until it is set.</p>'
   +foot);
  return compFold('compTemps','temps','Room temperatures'+cntPill(n),'<p class="mut" data-window="'+c.win.n+'">Last '+c.win.n+' days \u00b7 <a href="#/compliance" data-change-window="compliance.look_back_days">change</a></p>'
@@ -8339,7 +8339,7 @@ function compTempsHtml(){
   +'<li data-k="empty">'+jumpPill('w',c.empty.length,'#compTemps [data-k=empty] .ctl','in an empty room')+' in an empty room, not counted'+(c.empty.length?'<ul class="ctl">'+c.empty.map(function(x){ return li(x,' \u2014 Room empty'); }).join('')+'</ul>':'')+'</li>'
   +'<li data-k="bad">'+jumpPill('no',c.bad.length,'#compTemps [data-k=bad] .ctl','out of range')+' out of range'+(c.bad.length?'<ul class="ctl">'+c.bad.map(function(x){ return li(x); }).join('')+'</ul>':'')+'</li>'
   +'<li data-k="miss">'+jumpPill('no',c.miss.length,'#compTemps [data-k=miss] .ctl','missing')+' missing'+(c.on?'':' <span class="mut">(the thermometer list is not switched on yet)</span>')
-   +(c.miss.length?'<ul class="ctl">'+c.miss.map(function(x){ return '<li data-day="'+esc(x.day)+'"><b>'+roomLink(x.area,x.label)+'</b> '+esc(dmyShort(x.day))+' '+(x.slot>'am'?'evening':'morning')+' \u2014 '+esc(x.name)+', no reading <a class="cb" href="#/round" data-round-focus="'+esc(x.area)+'" data-round-what="temp" data-round-day="'+esc(x.day)+'" data-round-slot="'+x.slot+'">Add reading</a></li>'; }).join('')+'</ul>':'')+'</li>'
+   +(c.miss.length?'<ul class="ctl">'+c.miss.map(function(x){ return '<li data-day="'+esc(x.day)+'"><b>'+roomLink(x.area,x.label)+'</b> '+esc(dmyShort(x.day))+' '+(x.slot>'am'?'PM':'AM')+' \u2014 '+esc(x.name)+', no reading <a class="cb" href="#/round" data-round-focus="'+esc(x.area)+'" data-round-what="temp" data-round-day="'+esc(x.day)+'" data-round-slot="'+x.slot+'">Add reading</a></li>'; }).join('')+'</ul>':'')+'</li>'
   +'</ul>'+foot);
 }
 /* Medicines register (priority 2, 21 Nov 2026): print or CSV of one month's medicines for an inspector. Read only.
@@ -8926,7 +8926,7 @@ function compUrgent(iso){ var out=[];
  closedAudit(iso).forEach(function(x){ if(x.dogs) out.push({k:'closed',icon:'i-building-cottage',title:x.label+' is closed but in use',sub:x.message,area:x.areaId,sop:''}); });
  roomAudit(iso).over.forEach(function(x){ out.push({k:'over',icon:'i-building-cottage',title:x.label+' is over its limit',sub:x.message,area:x.areaId,sop:''}); });
  if(iso===todayISO()) compTemps({n:1,set:true,src:''}).bad.filter(function(x){ return x.day===iso; }).forEach(function(x){
-  out.push({k:'temp',icon:'i-thermometer',title:x.label+' is outside its temperature band',sub:(x.slot==='pm'?'Evening':'Morning')+' reading '+(x.min||'?')+'–'+(x.max||'?')+' °C',area:x.area,sop:''}); });
+  out.push({k:'temp',icon:'i-thermometer',title:x.label+' is outside its temperature band',sub:(x.slot==='pm'?'PM':'AM')+' reading '+(x.min||'?')+'–'+(x.max||'?')+' °C',area:x.area,sop:''}); });
  (typeof compCredentials==='function'?compCredentials(iso).items:[]).forEach(function(x){ if(x.crucial&&x.state==='late')
   out.push({k:'cred',icon:'i-clipboard',title:x.label+' is overdue',sub:x.missing?'No record':'Ran out '+dmyShort(x.to),area:x.area,sop:x.sop}); });
  return out; }

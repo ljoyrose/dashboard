@@ -11,7 +11,7 @@ test('Today checklist: on a phone every line shows its title and detail whole, o
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.state === 'ok' && LOAD.later !== 'wait');
   await page.evaluate(() => go('today', false));
-  const row = page.locator('#todayChecklist .ckrow', { hasText: 'Morning temperature in every cabin' });
+  const row = page.locator('#todayChecklist .ckrow', { hasText: 'AM temperature in every cabin' });
   const detail = row.locator('small');
   await expect(detail).toContainText('missing ');
   expect(await cut(page)).toEqual([]);

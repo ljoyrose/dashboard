@@ -29,11 +29,11 @@ test('Today names the rooms still missing a reading, by room code, at most 3 the
   expect(r.length).toBe(2);
   await page.evaluate((id) => { ROUND[roundKey(todayISO(), id)] = Object.assign(ROUND[roundKey(todayISO(), id)] || {}, { t_am: { min: '18.0', max: '20.0', at: new Date().toISOString(), id: 'rd-x' } }); go('today', false); }, r[0].id);
   const card = page.locator('#todayChecklist');
-  await expect(card.locator('.mrow', { hasText: 'Morning temperature in every cabin' }).locator('small')).toHaveText('1 of 2 cabins · missing ' + r[1].code);
-  await expect(card.locator('.mrow', { hasText: 'Evening temperature in every cabin' }).locator('small')).toHaveText('0 of 2 cabins · missing ' + r[0].code + ', ' + r[1].code);
+  await expect(card.locator('.mrow', { hasText: 'AM temperature in every cabin' }).locator('small')).toHaveText('1 of 2 cabins · missing ' + r[1].code);
+  await expect(card.locator('.mrow', { hasText: 'PM temperature in every cabin' }).locator('small')).toHaveText('0 of 2 cabins · missing ' + r[0].code + ', ' + r[1].code);
   // five rooms without a reading: three codes, then +2
   await page.evaluate(() => { ['X1', 'X2', 'X3'].forEach((c, i) => CD.areas.push({ id: 'area-x' + i, code: 'Pretend ' + c, cabin: 'Pretend ' + c, group_sort: '9' })); go('today', false); });
-  await expect(card.locator('.mrow', { hasText: 'Evening temperature in every cabin' }).locator('small')).toHaveText(/^0 of 5 cabins · missing [^,]+, [^,]+, [^,]+ \+2$/);
+  await expect(card.locator('.mrow', { hasText: 'PM temperature in every cabin' }).locator('small')).toHaveText(/^0 of 5 cabins · missing [^,]+, [^,]+, [^,]+ \+2$/);
 });
 
 test('its The round opens the round at the first room missing that reading, the card outlined and its box ready @live', async ({ page, guard }) => {
@@ -41,8 +41,8 @@ test('its The round opens the round at the first room missing that reading, the 
   await open(page, guard);
   const r = await rooms(page);
   await page.evaluate((id) => { ROUND[roundKey(todayISO(), id)] = Object.assign(ROUND[roundKey(todayISO(), id)] || {}, { t_am: { min: '18.0', max: '20.0', at: new Date().toISOString(), id: 'rd-x' } }); go('today', false); }, r[0].id);
-  const row = page.locator('#todayChecklist .mrow', { hasText: 'Morning temperature in every cabin' });
-  await row.getByRole('link', { name: 'The round: Morning temperature in every cabin' }).click();
+  const row = page.locator('#todayChecklist .mrow', { hasText: 'AM temperature in every cabin' });
+  await row.getByRole('link', { name: 'The round: AM temperature in every cabin' }).click();
   const card = page.locator(`#main .card[data-area="${r[1].id}"]`);
   await expect(card).toHaveClass(/\brfocus\b/);
   await expect(page.locator(`#main .card[data-area="${r[0].id}"]`)).not.toHaveClass(/\brfocus\b/);

@@ -25,7 +25,7 @@ test('the round keeps Health check on each dog line and No reading yet on a due 
   // Today: the open breaches line sits with the two temperature lines
   await tabClick(page, '#nav button[data-go="today"]');
   await expect(page.locator('#todayChecklist .mrow', { hasText: 'No temperature out of band' })).toHaveCount(1);
-  await expect(page.locator('#todayChecklist .mrow', { hasText: 'Morning temperature in every cabin' }).locator('small')).toContainText('missing ');
+  await expect(page.locator('#todayChecklist .mrow', { hasText: 'AM temperature in every cabin' }).locator('small')).toContainText('missing ');
 
   // The round: both controls on screen at once (morning is due all day)
   await tabClick(page, '#nav button[data-go="round"]');
