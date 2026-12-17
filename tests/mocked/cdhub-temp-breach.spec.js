@@ -113,3 +113,14 @@ test('the two daily readings are called AM and PM on Decide, the same words as T
   await page.evaluate(() => go('today', false));
   await expect(page.locator('#todayChecklist .mrow', { hasText: 'PM temperature in every cabin' })).toHaveCount(1);
 });
+
+test('the round Readings table heads its two reading columns AM and PM, the same words as Today', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => go('round', false));
+  await page.locator('#rdate').fill('2026-01-15');   // the fixture day with kept readings, as the Readings card test in cdhub.spec uses
+  await page.locator('#rdate').dispatchEvent('change');
+  const kept = page.locator('#kept-readings');
+  await expect(kept.locator('tbody tr').first()).toBeVisible();
+  await expect(kept.locator('thead th')).toHaveText(['Room', 'AM', 'PM']);
+  await expect(kept).not.toContainText(/Morning|Afternoon|Evening/);
+});
