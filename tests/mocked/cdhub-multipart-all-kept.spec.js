@@ -45,3 +45,22 @@ test('the parts kept after one is kept each have their own request id, the same 
   expect(new Set(ids).size).toBe(3);
   expect(ids.sort()).toEqual(r.kept.slice().sort());
 });
+
+test('moving a litter again after a kept move goes past the dogs already moved, not stopping at the first @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const sent = [];
+  await page.route(SINK, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    const dup = b.fields && b.fields.subject_id === 'sub-lit-a';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dup ? { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.' } : { ok: true, result: { status: 'saved', id: 'occ-' + sent.length } }) });
+  });
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  const area = await page.evaluate(() => (CD.areas || [])[0] && CD.areas[0].id);
+  await page.evaluate(([a]) => {
+    const born = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    CD.litters = (CD.litters || []).concat([{ id: 'lit-test-1', dam_subject_id: '' }]);
+    ['sub-lit-a', 'sub-lit-b'].forEach((id) => { const d = { id, birthLitter: 'lit-test-1', dob: born, off: false, area_id: '' }; CD.dogs.push(d); CD._byId[id] = d; });
+  }, [area]);
+  await page.evaluate(async ([a]) => { await roundAddLitter(a, 'lit-test-1', document.createElement('span')); }, [area]);
+  expect(sent.filter((b) => b.table === 'occupancy').map((b) => b.fields.subject_id)).toEqual(['sub-lit-a', 'sub-lit-b']);
+});
