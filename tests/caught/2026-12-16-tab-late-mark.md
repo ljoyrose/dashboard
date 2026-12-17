@@ -1,0 +1,1 @@
+| 16 Dec 2026 | The tab patch compared only words and chip counts, so a tab whose late mark alone changed (same number) kept the old mark | "a tab redraw keeps an unchanged tab and redraws one whose late mark alone changed @regression" (tests/mocked/cdhub-soc-lazy.spec.js) |
