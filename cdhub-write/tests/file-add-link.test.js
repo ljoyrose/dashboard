@@ -127,3 +127,21 @@ test('a reading deleted (corrected) while the photo call waited: NOT_FOUND, no f
   assert.equal(rows(e, T).length, 0); assert.equal(rows(e, L).length, 0);
   assert.equal(e.stored.length, 1); assert.match(e.stored[0].title, /^ZZ_DUP_/, 'the file made before the lock is set aside as ZZ_DUP_, never linked');
 });
+
+test('@regression the same picture already kept answers with its Drive id, in one call and in file_add', () => {
+  const e = env({ kept: true });
+  const r = call(e, ['rdg-a']);
+  assert.equal(r.result.already, true); assert.equal(r.result.drive_file_id, 'drv-old');
+  n += 1;
+  const body = { v: 1, request_id: 'req-fal-fa-' + n, code: e.codes.owner, action: 'file_add',
+    fields: { kind: 'photo', mime: 'image/png', data_base64: PNG, name: 'reading.png', taken_on: '2026-01-05' } };
+  const f = JSON.parse(e.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+  assert.equal(f.result.already, true); assert.equal(f.result.drive_file_id, 'drv-old');
+});
+
+test('a link from the already-kept file to itself is refused INVALID, nothing written', () => {
+  const e = env({ kept: true });
+  const r = call(e, ['fil-old'], { link: { from_table: 'files', from_ids: ['fil-old'], role: 'evidence', from_date: '2026-01-05' } });
+  assert.equal(r.code, 'INVALID', JSON.stringify(r));
+  assert.equal(rows(e, L).length, 0);
+});

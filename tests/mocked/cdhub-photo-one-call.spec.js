@@ -88,4 +88,41 @@ test.describe('CD Hub Round: a proof photo in one call', () => {
     await page.evaluate(() => go('round', false));
     await expect(ctl).toContainText('Photo kept');
   });
+
+  // Review fixes (Bugbot on #1476). A job for several rows, put in the photo outbox directly (as job evidence does).
+  async function jobFor(page, ids) {
+    await page.evaluate((ids) => pqAdd({ fromTable: 'check_log', ids, date: '2026-11-11',
+      file: { kind: 'photo', mime: 'image/jpeg', data_base64: '/9j/' + 'A'.repeat(200), name: 'job.jpg', taken_on: '2026-11-11', source: 'Job' } }), ids);
+  }
+
+  test('@regression a one-call photo that cannot be sent stays in the photo outbox only, never also in the save outbox', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
+    const sent = await open(page, guard, '1.5.93', (route) => route.abort('failed'));   // no signal
+    await jobFor(page, ['clg-1']);
+    await expect.poll(() => sent.filter((b) => b.action === 'file_add_link').length).toBeGreaterThan(0);
+    expect(await page.evaluate(() => PQ.length)).toBe(1);   // the photo outbox keeps it
+    const box = await page.evaluate(() => hubList(HUB_BOX).map((x) => x.id));
+    expect(box.filter((id) => /-fl$/.test(id))).toEqual([]);   // and the save outbox does not
+  });
+
+  test('rows the answer does not name are linked one by one afterwards (a repeat answered for fewer rows)', async ({ page, guard }) => {
+    const sent = await open(page, guard, '1.5.93', (route, b) => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'fil-1', repeat: true, links: [{ from_id: 'clg-1', id: 'lnk-1' }] } }) }));
+    await jobFor(page, ['clg-1', 'clg-2']);
+    await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+    const links = sent.filter((b) => b.action === 'link_add');
+    expect(links.map((b) => b.fields.from_id)).toEqual(['clg-2']);
+    expect(links[0].fields.to_id).toBe('fil-1');
+  });
+
+  test('more than 20 rows: file_add then one link_add each, never a one-call the script refuses', async ({ page, guard }) => {
+    const sent = await open(page, guard, '1.5.93');
+    const ids = Array.from({ length: 21 }, (_, i) => 'clg-' + (i + 1));
+    await jobFor(page, ids);
+    await expect.poll(() => page.evaluate(() => PQ.length), { timeout: 20000 }).toBe(0);
+    expect(sent.some((b) => b.action === 'file_add_link')).toBe(false);
+    expect(sent.filter((b) => b.action === 'file_add').length).toBe(1);
+    expect(sent.filter((b) => b.action === 'link_add').length).toBe(21);
+  });
 });
+
