@@ -105,6 +105,17 @@ test('Due today: Given late asks the time it was given, then saves the dose as l
   await expect(meds.locator('[data-k="med-due"] .med-slot')).toHaveCount(1);   // the 08:00 dose is off Due today
 });
 
+test('Amend course with no reason typed saves, with a blank change_reason (the save script takes it from 1.5.87) @regression', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard, RUNNING, GIVEN);
+  await meds.getByRole('button', { name: 'Amend course' }).click();
+  const f = meds.locator('form.med-cform');
+  await f.locator('input[name=days]').fill('10');
+  await expect(f.locator('input[name=why]')).toHaveValue('');
+  await f.getByRole('button', { name: 'Save change' }).click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'mcr-1', change_reason: '', days: '10' });
+});
+
 test('Amend course sends a new row with corrects_id and why; Stop early sends end_reason and takes the doses off Due today @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard, RUNNING, GIVEN);
   await meds.getByRole('button', { name: 'Amend course' }).click();

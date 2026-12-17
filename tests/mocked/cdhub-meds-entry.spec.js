@@ -51,6 +51,20 @@ test('a dose added on the dog card saves its route in lowercase, as imported row
   expect(st.bodies[1].fields).toMatchObject({ corrects_id: 'dsp-old', route: 'oral' });
 });
 
+test('Amend a dose with no reason typed saves, with a blank change_reason (the save script takes it from 1.5.87) @regression', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard, { doses: ['dsp-old,t,sub-x1,2026-11-01,Pretend drops,2 ml,oral,Staff 1,dashboard'] });
+  const month = meds.locator('[data-k="med-month"]', { has: page.locator('[data-id="dsp-old"]') });
+  if (!(await month.evaluate((d) => d.open))) await month.locator('summary').click();
+  const old = meds.locator('[data-k="dose"][data-id="dsp-old"]');
+  await old.getByRole('button', { name: 'Amend' }).click();
+  const af = old.locator('form.med-change');
+  await expect(af.locator('input[name=why]')).toHaveValue('');
+  await af.locator('input[name=route]').fill('Oral');
+  await af.locator('button[type=submit]').click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'dsp-old', route: 'oral', change_reason: '' });
+});
+
 test('a wormer fills the reason "routine parasite control", and the weight used comes from the latest weighing; both editable @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard, { weights: ['w1,t,sub-x1,2026-10-01,13.9,kg', 'w2,t,sub-x1,2026-11-20,14.6,kg'] });
   const f = meds.locator('form.med-form');
