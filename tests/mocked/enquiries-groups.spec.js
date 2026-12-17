@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Home: three counted groups; the Show menu jumps and resets', async ({ page }) => {
-  const heads = page.locator('#view .sm-g > h3');
+  const heads = page.locator('#view h3.cg');
   await expect(heads).toHaveCount(3);
   expect((await heads.allTextContents()).map((t) => t.replace(/\s+\d+\s*$/, ''))).toEqual(['Act now', 'Pipeline', 'Results and litters']);
   for (const t of await heads.allTextContents()) expect(t).toMatch(/\d+\s*$/);
@@ -20,7 +20,7 @@ test('Home: three counted groups; the Show menu jumps and resets', async ({ page
 
 test('Results: one group per month with data; the no-data months fold into one line', async ({ page }) => {
   await page.goto('enquiries/#/results');
-  const heads = await page.locator('#view .sm-g > h3').allTextContents();
+  const heads = await page.locator('#view h3.cg').allTextContents();
   expect(heads.at(-1)).toMatch(/^No data\s+\d+\s*$/);
   const fold = page.locator('#view details[data-nodata]');
   await expect(fold).toHaveCount(1);
