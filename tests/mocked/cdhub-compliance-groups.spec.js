@@ -5,14 +5,14 @@ const { tabClick } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 test.use({ viewport: { width: 390, height: 844 } });
 
-test('Compliance groups: Show jumps to Inspector & access, Who has access first and on screen; each group heading counts its sections @regression', async ({ page, guard }) => {
+test('Compliance groups: Show jumps to Visits & access, Who has access first and on screen; each group heading counts its sections @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
   const show = page.locator('#cgSel');
   await expect(show).toBeVisible();
   const heads = page.locator('h3.cg');
   await expect(heads).toHaveCount(5);
-  expect(await heads.evaluateAll((h) => h.map((x) => x.firstChild.textContent.trim()))).toEqual(['Needs you', 'Records', 'Registers', 'Rules', 'Inspector & access']);
+  expect(await heads.evaluateAll((h) => h.map((x) => x.firstChild.textContent.trim()))).toEqual(['Needs you', 'Records', 'Registers', 'Rules', 'Visits & access']);
   // each heading's count is the sum of the count pills of the sections under it, never blank (0 when nothing)
   const sums = await page.evaluate(() => [...document.querySelectorAll('h3.cg')].map((h) => {
     let t = 0, n = h.nextElementSibling;
@@ -20,7 +20,7 @@ test('Compliance groups: Show jumps to Inspector & access, Who has access first 
     return [+h.querySelector('.cnt').textContent, t, h.querySelector('.cnt').textContent];
   }));
   for (const [shown, sum, text] of sums) { expect(shown).toBe(sum); expect(text).not.toBe(''); }
-  await show.selectOption({ label: 'Inspector & access' });
+  await show.selectOption({ label: 'Visits & access' });
   const access = page.locator('#compAccess');
   await expect(access).toBeInViewport();
   expect(await page.evaluate(() => document.getElementById('cg5').nextElementSibling.id)).toBe('compAccess');
@@ -32,7 +32,7 @@ test('Compliance groups: Show jumps to Inspector & access, Who has access first 
   await expect(show).toBeFocused();
   // the select goes back to its placeholder after each jump, so the same group can be chosen again
   await expect(show).toHaveValue('');
-  await show.selectOption({ label: 'Inspector & access' });
+  await show.selectOption({ label: 'Visits & access' });
   await expect(access).toBeInViewport();
 });
 

@@ -8810,7 +8810,7 @@ function pageCompliance(){
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
  var recN=+((/pill no">(\d+)/.exec(itm)||[])[1]||0); rec.replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ recN+=+d; });   /* Items: its summary's overdue pill, once */
- return h+compGroups([['Needs you',need],['Records',rec,recN],['Registers',regs],['Rules',rules],['Inspector & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
+ return h+compGroups([['Needs you',need],['Records',rec,recN],['Registers',regs],['Rules',rules],['Visits & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
 /* long page in groups (owner 17 Dec 2026): drawn at once; the Show select fills its slot later, no redraw */
 var SMW={};
