@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A "not printed, no date" gap named only its register and text, so nothing could open that record or mark it not needed. Each gap now carries its table and id; the print and the CSV stay byte-identical (Steward hold) | "each not-printed gap names its record" and "yearly print and CSV are byte-identical" (tests/yearly-print.test.js) |

@@ -533,7 +533,7 @@
     var r = l.row;
     var what = [r.subject_id ? dogName(ctx, r.subject_id) : '', r.area_id ? areaName(ctx, r.area_id) : '', r.litter_id ? litterName(ctx, r.litter_id) : '', r.item_id ? itemName(ctx, r.item_id) : '', clean(r.item), clean(r.amount)].filter(Boolean).join(', ');
     if (!r.subject_id && (l.dogs || []).length) what = [l.dogs.map(function (id) { return dogName(ctx, id); }).join(', ')].concat(what ? [what] : []).join(', ');   // a round row names its dogs
-    return { date: l.date, time: l.time, what: what || 'Whole site', who: who(r.taken_by), outcome: RESULT[l.outcome] || l.outcome || '', note: l.note };
+    return { date: l.date, time: l.time, what: what || 'Whole site', who: who(r.taken_by), outcome: RESULT[l.outcome] || l.outcome || '', note: l.note, _t: 'check_log', _id: str(r.id) };
   }
 
   /* ---- other tables ---------------------------------------------------- */
@@ -579,8 +579,11 @@
     else if (id === 'occupancy') rows = rowsOf(ctx, 'BLD-occupancy.csv');
     else if (id === 'stock_level') rows = rowsOf(ctx, 'BLD-stock_level.csv');
     else if (id === 'checklist_instance') rows = rowsOf(ctx, 'BLD-checklist_instance.csv');
-    return rows.map(function (r) { return shaped(id, r, ctx); });
+    return rows.map(function (r) { return tagged(shaped(id, r, ctx), id, r); });
   }
+
+  /* the record a line came from (table, id), never printed: a gap names it so it can be opened or marked (overseer 17 Dec 2026) */
+  function tagged(line, table, r) { line._t = table; line._id = str(r.id); return line; }
 
   function shaped(id, r, ctx) {
     var base = looseLine(r, ctx);
@@ -689,10 +692,10 @@
     var cred = {};
     rowsOf(ctx, 'BLD-credential.csv').forEach(function (r) { if (!secretKey('label')) cred[str(r.id)] = r; });
     var vers = rowsOf(ctx, 'BLD-credential_version.csv');
-    if (!vers.length) return rowsOf(ctx, 'BLD-credential.csv').map(function (r) { return looseLine(r, ctx); });
+    if (!vers.length) return rowsOf(ctx, 'BLD-credential.csv').map(function (r) { return tagged(looseLine(r, ctx), 'credential', r); });
     return vers.map(function (r) {
       var c = cred[str(r.credential_id)] || {};
-      var line = looseLine(r, ctx);
+      var line = tagged(looseLine(r, ctx), 'credential_version', r);
       var w = london(r.from_date);
       line.date = w.date; line._undated = !w.date;
       line.what = [clean(c.label), r.area_id ? areaName(ctx, c.area_id || r.area_id) : ''].filter(Boolean).join(', ');
@@ -977,7 +980,7 @@
       });
       /* a record with no date is a data fault for the owner, never a print section (Steward, 9 Dec 2026): listed on screen by gapsHtml */
       var ucols = printCols(source, ctx).filter(function (c) { return !noteCol(c); });
-      undated.map(showLine).filter(filled(ucols, null)).forEach(function (l) { gaps.push({ label: source.label, fields: [l.what, l.who, l.outcome].filter(Boolean) }); });
+      undated.forEach(function (u) { var l = showLine(u); if (filled(ucols, null)(l)) gaps.push({ label: source.label, fields: [l.what, l.who, l.outcome].filter(Boolean), table: u._t || '', id: u._id || '' }); });
     });
     var out = pack(pages);
     out.gaps = gaps;
