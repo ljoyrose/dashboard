@@ -170,3 +170,16 @@ test('@regression with RECORD_EDIT_ON off, only ending a *.not_needed row works 
   const rows = recs(env, 'BLD-requirement.csv');
   assert.deepEqual(rows.map((r) => r.to_date), ['2026-11-10', '2026-11-12', '']);
 });
+
+test('@regression the withdrawn date (the day before the start) is only for an open *.not_needed row; any other archive still refuses an end before the start', () => {
+  const env = standardEnv({ props: { TABLE_ON_requirement: 'true', RECORD_EDIT_ON: 'true' } });
+  env.addFile('BLD-requirement.csv', fx.headerOnly(REQ_H));
+  env.addFile('BLD-audit_log.csv', fx.headerOnly(AUDIT_H));
+  const add = (code, f) => save(env, req(env, { code, table: 'requirement', fields: Object.assign({ target_table: 'area', target_id: 'area-a', from_date: '2026-11-11' }, f) }));
+  const room = add(env.codes.owner, { need_type: 'room.in_use' }).result.id;
+  const nn = add(env.codes.owner, { need_type: 'work.not_needed', target_table: 'check_type', target_id: 'cty-x' }).result.id;
+  const arch = (id, to) => errOf(env, () => env.ctx.sinkRecordArchive_({ code: env.codes.owner, table: 'requirement', record_id: id, to_date: to }));
+  assert.equal(arch(room, '2026-11-10').ok, false);   // an ordinary row: an end before the start is still refused
+  assert.equal(arch(nn, '2026-11-20').ok, true);       // ended on a later day
+  assert.equal(arch(nn, '2026-11-10').ok, false);      // already ended: cannot be moved back to "withdrawn"
+});

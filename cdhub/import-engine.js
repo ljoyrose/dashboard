@@ -198,6 +198,7 @@
         if (f.def.type === 'ref') {   // the id wins; a name is looked up only when there is no id
           if (!v && !nm) continue;
           if (v && !ID_RE.test(v)) { x.why = f.name + ': not a valid id'; return; }
+          if (v && f.def.builtIn && f.def.builtIn.indexOf(v) >= 0) { x.fields[f.name] = v; continue; }   // built in: no row to find (as the save script)
           if (!look) { x.why = 'cannot check ' + (f.nameCol || f.name) + ' yet: nothing was saved'; return; }
           var res = look(v, v ? '' : nm) || {};
           if (res.why) { x.why = res.why; return; }

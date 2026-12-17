@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Any dated row could be archived with an end before its start | node test in cdhub-write/tests/not-needed.test.js: @regression the withdrawn date (the day before the start) is only for an open *.not_needed row; any other archive still refuses an end before the start |
