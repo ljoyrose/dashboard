@@ -102,13 +102,14 @@
 
   function minutes(at) { var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(str(at)); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60000 : 0; }
 
-  /** "7 of 14 given", the next slot not yet recorded, and how many were missed or not given. */
+  /** "7 of 14 given", the next slot not yet recorded, and how many were missed. Not given is a decision, not a miss (the owner,
+      17 Dec 2026): it shows as not given, never in the missed count. */
   function progress(p) {
     var given = 0, missed = 0, next = null, live = 0;
     p.forEach(function (s) {
       if (s.st !== 'stopped' && s.st !== 'history') live++;
       if (s.st === 'given' || s.st === 'late') given++;
-      if (s.st === 'missed' || s.st === 'not_given') missed++;
+      if (s.st === 'missed') missed++;
       if (!next && (s.st === 'due' || s.st === 'later')) next = s.at;
     });
     return { given: given, total: live, missed: missed, next: next };
