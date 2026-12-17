@@ -95,3 +95,17 @@ test('a kept-aside correction says Correction, and a waiting photo for a dose is
   await expect(item).toHaveText('Dose photo, ' + w.dmy + ' Remove');   // its name, then its Remove button (#1463)
   await expect(item).not.toContainText('morning');
 });
+
+// Bugbot on #1429: a dose proof queued with only its file id (no file body: medsImportDelivered) showed just "Photo".
+test('@regression a waiting proof with no file body is named by its record kind, never just Photo', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const w = await page.evaluate(() => {
+    const day = dayMinus(todayISO(), 1);
+    PQ.push({ id: 'pq-dose-2', hold: false, area: '', slot: '', th: '', date: day, fromTable: 'dispense', fromId: 'dsp-2', fileId: 'fil-1', at: new Date().toISOString() });
+    hubBoxDraw();
+    return { word: tableWord('dispense'), dmy: dmyShort(day) };
+  });
+  const bar = page.locator('#hub-outbox');
+  await bar.locator('[data-outbox-photos]').click();
+  await expect(bar.locator('[data-ob-fold="photo"] li').first()).toHaveText(w.word + ' photo, ' + w.dmy + ' Remove');   // then its Remove button (#1463)
+});

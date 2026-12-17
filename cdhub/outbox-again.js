@@ -55,7 +55,7 @@
   /* a photo for anything but a Round reading (a dose, a prescription …) is named by what it is for, never as a morning reading */
   function photoName(j) {
     return (j.fromTable || 'area_reading') === 'area_reading' && j.area ? place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date)
-      : [String((j.file && j.file.source) || 'Photo'), j.date ? G.dmyShort(j.date) : ''].filter(Boolean).join(', ');
+      : [String((j.file && j.file.source) || G.tableWord(j.fromTable) + ' photo'), j.date ? G.dmyShort(j.date) : ''].filter(Boolean).join(', ');
   }
   function list(kind, items) {
     var e = G.esc;
