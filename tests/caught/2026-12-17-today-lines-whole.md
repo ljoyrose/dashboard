@@ -1,0 +1,1 @@
+| 17 Dec 2026 | On a phone a Today checklist line kept to 2 lines, so a two-line title cut its detail (the rooms still missing a reading) to "…", on screen and in print | "Today checklist: on a phone every line shows its title and detail whole" (tests/mocked/cdhub-today-lines-whole.spec.js) |
