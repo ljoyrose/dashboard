@@ -33,7 +33,11 @@ function linksUtc_(d) { return new Date(d.getTime()).toISOString().replace(/\.\d
 
 /** The roles in force on `day` from link_kind.<role>[.<setting>] rule rows: { role: {label, from_tables, ...} }. */
 function linkKindsInForce_(day) {
-  var out = {}, best = {}, rules = store_read_('BLD-breeding_rule.csv', false), tenant = prop_(BLD.PROP.TENANT_ID);
+  // 1.5.92 (TEST drill on 1.5.86: link_add opened 4 sheets, about 1.5-2 s untimed): the kept small-list copy under its
+  // change time, as file_add's rules and the dog links, not a whole read of the settings each time. Timed: lk_rules.
+  var t0 = Date.now(), rules;
+  try { rules = store_readSmall_('BLD-breeding_rule.csv'); } finally { timing_('lk_rules', Date.now() - t0); }
+  var out = {}, best = {}, tenant = prop_(BLD.PROP.TENANT_ID);
   if (!rules) return out;
   rules.records.forEach(function (r) {
     var m = /^link_kind\.([a-z][a-z0-9_]{0,39})(?:\.(from_tables|to_tables|max_per_from|who_may|inherit_at_birth))?$/.exec(String(r.rule_key || ''));
@@ -90,7 +94,9 @@ function linkRecordExists_(table, id) {
   finally { timing_('link_exists', Date.now() - t0); }
 }
 
-function linksEntry_(req, fn) {
+// CHECKS BEFORE THE LOCK (1.5.92): `pre` (optional) runs before the save lock and its answer is handed to `fn` inside it.
+// Only checks whose answer cannot change while waiting go there: a record that exists stays (records are never deleted).
+function linksEntry_(req, fn, pre) {
   if (!saveEnabled_()) throw err_('SAVE_OFF', 'Saving is switched off.');
   if (!req || typeof req !== 'object') throw err_('BAD_REQUEST', 'That request was not understood.');
   if (!linksOn_()) throw err_('TABLE_OFF', 'Saving to ' + LINKS_.file + ' is switched off.');
@@ -102,8 +108,9 @@ function linksEntry_(req, fn) {
   var cache = CacheService.getScriptCache(), cached = cache.get('rid:' + rid);
   if (cached) { var again = JSON.parse(cached); again.repeat = true; return again; }
   var f = req.fields && typeof req.fields === 'object' ? req.fields : {};
+  var ctx = pre ? pre(f, who, new Date()) : null;
   var tLock = Date.now(), tIn = 0;
-  var result = withLock_(function () { tIn = Date.now(); return fn(f, who, new Date()); });
+  var result = withLock_(function () { tIn = Date.now(); return fn(f, who, new Date(), ctx); });
   timing_('lock_wait', tIn - tLock); timing_('work', Date.now() - tIn);
   cache.put('rid:' + rid, JSON.stringify(result), BLD.LIMITS.REQUEST_CACHE_SEC);
   return result;
@@ -118,29 +125,12 @@ function linksRead_() {
 function linkOpen_(r, day) { return !String(r.to_date || '') || String(r.to_date) >= day; }
 
 function sinkLinkAdd_(req) {
-  return linksEntry_(req, function (f, who, now) {
-    var errors = {}, today = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
-    var ft = String(f.from_table || '').trim(), fid = String(f.from_id || '').trim();
-    var tt = String(f.to_table || '').trim(), tid = String(f.to_id || '').trim();
-    var key = String(f.role || '').trim(), from = String(f.from_date || '').trim() || today;
-    var sort = String(f.sort == null ? '' : f.sort).trim();
-    if (!LINK_TABLE_RE_.test(ft)) errors.from_table = 'Say which list this is from.';
-    if (!LINK_TABLE_RE_.test(tt)) errors.to_table = 'Say which list this links to.';
-    if (!ID_RE_.test(fid)) errors.from_id = 'Say which record this is from.';
-    if (!ID_RE_.test(tid)) errors.to_id = 'Say which record this links to.';
-    if (ft === tt && fid === tid) errors.to_id = 'Choose a different record.';
-    if (!isRealDate_(from)) errors.from_date = 'Use a real date as YYYY-MM-DD.';
-    if (sort && !/^\d{1,6}$/.test(sort)) errors.sort = 'Use a whole number.';
-    var kinds = linkKindsInForce_(today), kind = kinds[key];
-    if (!kind) errors.role = Object.keys(kinds).length ? 'Choose a kind of link on the list.' : 'No kinds of link are set up yet (link_kind rows).';
-    var note = dogcardText_(f.note, 'note', errors, 500), source = dogcardText_(f.source, 'source', errors, 200);
-    if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
-    if (!linkMay_(kind, who)) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask the owner.');
-    var fts = linkPipes_(kind.from_tables), tts = linkPipes_(kind.to_tables);
-    if (fts.length && !linkTableAllowed_(fts, ft)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { from_table: 'This kind of link cannot start from ' + ft + '.' } });
-    if (tts.length && !linkTableAllowed_(tts, tt)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_table: 'This kind of link cannot go to ' + tt + '.' } });
-    if (!linkRecordExists_(ft, fid) || !linkRecordExists_(tt, tid)) throw err_('NOT_FOUND', 'That record was not found, so nothing was saved.');
-
+  // 1.5.92: everything up to and including the record checks runs before the lock (linkAddCheck_); inside it, only the
+  // links list is read, checked for the same open link and appended to. Same refusals, same order.
+  return linksEntry_(req, function (f, who, now, c) {
+    var today = c.today, tenant = c.tenant, ft = c.ft, fid = c.fid, tt = c.tt, tid = c.tid, key = c.key, from = c.from;
+    var sort = c.sort, kind = c.kind, note = c.note, source = c.source;
+    if ((c.reFrom && !linkRecordExists_(ft, fid)) || (c.reTo && !linkRecordExists_(tt, tid))) throw err_('NOT_FOUND', 'That record was not found, so nothing was saved.');
     var read = linksRead_(), mine = function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; };
     var open = read.records.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) {
       return mine(x.r) && x.r.from_table === ft && x.r.from_id === fid && x.r.role === key && linkOpen_(x.r, from);
@@ -173,7 +163,41 @@ function sinkLinkAdd_(req) {
       set_by: who.id || who.who, set_on: today, created_at: stamp, updated_at: '' };
     store_append_(LINKS_.file, read.header, read.header.map(function (h) { return v[h] == null ? '' : String(v[h]); }), read);
     return { status: 'saved', id: id, role: key, ended: ended };
-  });
+  }, linkAddCheck_);
+}
+/** True when a row of this table can be deleted after it was found: deleted on correction, or any table while record edits are on. */
+function linkMayVanish_(table) {
+  if (typeof editOn_ === 'function' && editOn_()) return true;
+  var t = String(table || ''), spec = TABLES[t === 'subjects' ? 'subject' : t === 'file' ? 'files' : t];
+  return !!(spec && spec.deleteOnCorrect);
+}
+/** link_add's checks before the lock (1.5.92): the fields, the kind in force and who may, and that both records exist. */
+function linkAddCheck_(f, who, now) {
+  var errors = {}, today = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
+  var ft = String(f.from_table || '').trim(), fid = String(f.from_id || '').trim();
+  var tt = String(f.to_table || '').trim(), tid = String(f.to_id || '').trim();
+  var key = String(f.role || '').trim(), from = String(f.from_date || '').trim() || today;
+  var sort = String(f.sort == null ? '' : f.sort).trim();
+  if (!LINK_TABLE_RE_.test(ft)) errors.from_table = 'Say which list this is from.';
+  if (!LINK_TABLE_RE_.test(tt)) errors.to_table = 'Say which list this links to.';
+  if (!ID_RE_.test(fid)) errors.from_id = 'Say which record this is from.';
+  if (!ID_RE_.test(tid)) errors.to_id = 'Say which record this links to.';
+  if (ft === tt && fid === tid) errors.to_id = 'Choose a different record.';
+  if (!isRealDate_(from)) errors.from_date = 'Use a real date as YYYY-MM-DD.';
+  if (sort && !/^\d{1,6}$/.test(sort)) errors.sort = 'Use a whole number.';
+  var kinds = linkKindsInForce_(today), kind = kinds[key];
+  if (!kind) errors.role = Object.keys(kinds).length ? 'Choose a kind of link on the list.' : 'No kinds of link are set up yet (link_kind rows).';
+  var note = dogcardText_(f.note, 'note', errors, 500), source = dogcardText_(f.source, 'source', errors, 200);
+  if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
+  if (!linkMay_(kind, who)) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask the owner.');
+  var fts = linkPipes_(kind.from_tables), tts = linkPipes_(kind.to_tables);
+  if (fts.length && !linkTableAllowed_(fts, ft)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { from_table: 'This kind of link cannot start from ' + ft + '.' } });
+  if (tts.length && !linkTableAllowed_(tts, tt)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_table: 'This kind of link cannot go to ' + tt + '.' } });
+  // Asked again inside the lock, as before 1.5.92: a record NOT found now (its own save may hold the lock this moment), and
+  // any record of a table whose rows can be deleted (overseer 17 Dec: a correction deletes the reading it corrects,
+  // deleteOnCorrect; record_delete when RECORD_EDIT_ON), so no link is written to a row deleted while it waited.
+  var reFrom = !linkRecordExists_(ft, fid) || linkMayVanish_(ft), reTo = !linkRecordExists_(tt, tid) || linkMayVanish_(tt);
+  return { reFrom: reFrom, reTo: reTo, today: today, tenant: tenant, ft: ft, fid: fid, tt: tt, tid: tid, key: key, from: from, sort: sort, kind: kind, note: note, source: source };
 }
 
 function linkEndOne_(read, rec, idx, to, reason, stamp) {
