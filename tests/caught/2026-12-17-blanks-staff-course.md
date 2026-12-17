@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Staff app: Fill on a course stopped with no reason saves the reason as end_reason on a new course row | "staff: Fill on a stopped course saves the reason as end_reason on the course list @regression" |

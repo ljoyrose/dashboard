@@ -96,6 +96,8 @@
       product: { type: 'text', required: true, label: 'Medicine' }, dose_volume: { type: 'text', required: true, label: 'Dose' }, route: { type: 'text', label: 'Route' },
       source: { type: 'text', label: 'Source' }, note: { type: 'text', label: 'Note' }, course_id: { type: 'text', label: 'Course' }, planned_at: { type: 'text', label: 'Planned' },
       outcome: { type: 'enum', values: ['given', 'late', 'not_given'], label: 'Outcome' }, outcome_reason: { type: 'text', label: 'Why not given' }, prescription_id: { type: 'text', label: 'Prescription' } } });
+    if (c.addTable) c.addTable('med_course', { label: 'Medicine courses', file: 'BLD-med_course.csv', fields: {
+      subject_id: { type: 'ref', lookup: 'subject', required: true, label: 'Dog' }, product: { type: 'text', required: true, label: 'Medicine' } } });
     // the lists are shared for the session (save library), the job records are always read fresh, and the
     // whole wait gives up after 45 s with Try again (shell limit).
     (c.limit || function (p) { return p; })(Promise.all([c.data(), c.readOptional('check_type'), c.readOptional('check_log'), tag ? c.readOptional('qr_tag') : { ok: true, rows: [] }, c.readOptional('litter'), c.readOptional('check_field'), c.readOptional('breeding_rule'), c.readOptional('check_setting'),
@@ -669,7 +671,7 @@
           btn.disabled = true; BLDDone.saving(card);
           c.save.submit('dispense', f, { requestId: card.rid }).then(function (r) {
             if (!r.ok) { btn.disabled = false; if (r.code !== 'NETWORK') card.rid = null; BLDDone.fail(card, 'Not saved: ' + ((r.fields && r.fields[Object.keys(r.fields)[0]]) || r.message || 'try again.')); return; }
-            doseRows = { ok: true, rows: (doseRows.rows || []).concat([Object.assign({ id: r.id || ('kept-' + card.rid) }, f)]) };
+            doseRows = { ok: true, rows: (doseRows.rows || []).concat([Object.assign({ id: r.id || ('kept-' + card.rid), _queued: r.status === 'queued' }, f)]) };
             say((outcome === 'not_given' ? 'Not given: ' : 'Given: ') + m.c.product + ' for ' + name + (r.status === 'queued' ? ' (waiting for signal)' : ''));
             draw();
           });
@@ -689,9 +691,33 @@
         return card;
       }
       function medBlock() {
-        var due = medDue(); if (!due.length) return;
-        list.appendChild(h('h3', { class: 'med-due-h', text: 'Medicines due' }));
+        var due = medDue(), n = medBlankCount(); if (!due.length && !n) return;
+        list.appendChild(h('h3', { class: 'med-due-h', text: due.length ? 'Medicines due' : 'Medicines' }));
         due.forEach(function (m) { list.appendChild(medCard(m)); });
+        if (n) list.appendChild(medBlanksBtn(n));
+      }
+      /* blanks (the owner, 17 Dec 2026): on a dog scan, "No reason given (N)" lists this dog's doses not given and stopped
+         courses saved with no reason, to fill in or remove. The count uses the rows already read; the list (../blanks.js,
+         shared with the owner page) loads on the first tap. Its saves go through this phone's save line and outbox. */
+      function medBlankCount() {
+        var dog = target.subject_id, n = 0; if (!dog) return 0;
+        [doseRows, medRows].forEach(function (x) { var rs = x.rows || [], g = {}; rs.forEach(function (r) { g[r.corrects_id] = 1; });
+          rs.forEach(function (r) { n += r.subject_id === dog && !g[r.id] && !r._queued && (r.end_reason === 'No reason given' ? r.source !== 'App, no reason list' : r.outcome === 'not_given' && !r.end_reason && !r.outcome_reason); }); });
+        return n;
+      }
+      function medBlanksBtn(n) {
+        var b = h('button', { class: 'btn quiet', type: 'button', 'data-k': 'med-blanks', text: 'No reason given (' + n + ')' }), dog = target.subject_id;
+        b.onclick = function () {
+          b.disabled = true;
+          lazy('../../../blanks.js', 'BLDBlanks').then(function (B) {
+            if (!B) { b.disabled = false; say('Could not open the list. Check signal and try again.'); return; }
+            B.open(b, dog, { T: { 'BLD-dispense.csv': doseRows.rows || (doseRows.rows = []), 'BLD-med_course.csv': medRows.rows || (medRows.rows = []) }, dmy: dmy, rid: c.save.newRequestId,
+              esc: function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (ch) { return '&#' + ch.charCodeAt(0) + ';'; }); },
+              msg: function (r) { return r.kept ? r.message : 'Not saved: ' + ((r.fields && r.fields[Object.keys(r.fields)[0]]) || r.message || 'try again.'); },
+              send: function (p) { return c.save.submit(p.table, p.fields, { requestId: p.request_id }).then(function (r) { return r.ok ? { ok: true, result: r } : r; }); } });
+          });
+        };
+        return b;
       }
       function draw() {
         var jobs = BLDDue.forTarget(types, logs, target, today, null, dueOpts), freq = byFrequency(jobs);

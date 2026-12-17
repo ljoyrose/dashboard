@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Staff app: a dog scan shows "No reason given (N)" from the rows already read; the list loads only when tapped and Fill saves the reason as a new correcting row | "staff dog scan: No reason given (2) with no fetch on open; Fill sends a correction with the reason and the count drops @regression @live" |

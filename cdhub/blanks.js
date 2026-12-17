@@ -1,7 +1,8 @@
 /* CD Hub: records saved with no reason, to fill in or remove (the owner, 17 Dec 2026: every reason is optional, so the
    ones left blank are listed where they can be filled in later).
-   LOADS ON DEMAND: index.html fetches this file the first time "No reason given (N)" is tapped on a dog's Medicines, never
-   on first open. Listed: a dose not given with no reason, and a Remove / Stop / off-file row whose reason is "No reason
+   LOADS ON DEMAND: index.html fetches this file the first time "No reason given (N)" is tapped on a dog's Medicines, and
+   the staff app's jobs screen the first time it is tapped on a dog scan (its own tables and save line, passed as api);
+   never on first open. Listed: a dose not given with no reason, and a Remove / Stop / off-file row whose reason is "No reason
    given". An Amend with no reason is not listed. Nothing is edited or deleted: Fill, Remove and Undo are each a NEW row that
    corrects the one before (corrects_id), as every other medicines change. "Saved" shows only when the save script says
    saved; a save waiting for approval says so; a refusal says why, loudly.

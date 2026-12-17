@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Staff app: Remove ends a dose not given with the quick reason (no delete), and Undo sends a new row restoring it | "staff: Remove ends the dose with the quick reason, and Undo sends a new row restoring it @regression" |
