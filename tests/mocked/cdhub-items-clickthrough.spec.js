@@ -55,7 +55,7 @@ async function open(page, guard, opts) {
   world(guard.world);
   if (opts && opts.before) opts.before(guard.world);
   const sent = [];
-  let readingFails = (opts && opts.readingFails) || 0;
+  const fails = opts || {};   // the test may re-arm fails.readingFails later
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}');
     sent.push(b);
@@ -63,7 +63,7 @@ async function open(page, guard, opts) {
     if (b.action === 'file_add') return ok({ status: 'saved', id: 'fil-new', drive_file_id: 'drvfilenewpretend000000001' });
     if (b.action === 'link_add') return ok({ status: 'saved', id: 'lnk-new-' + sent.length, role: b.fields.role, ended: (b.fields.role === 'placed_in' && opts && opts.ended) || [] });
     // 16 Nov 2026: BUSY is now retried by the hub on its own, so the failed save here is one the person must retry.
-    if (b.table === 'readings' && readingFails > 0) { readingFails--; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'CHANGED_DURING_WRITE', message: 'Try again.' }) }); }
+    if (b.table === 'readings' && fails.readingFails > 0) { fails.readingFails--; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'CHANGED_DURING_WRITE', message: 'Try again.' }) }); }
     return ok({ status: 'saved', id: (b.table || 'x').slice(0, 3) + '-new-' + sent.length });
   });
   await HUBS.cdhub.open(page, guard);
@@ -205,8 +205,9 @@ test.describe('CD Hub: items, click by click', () => {
     expect(sent.find((b) => b.table === 'check_log').fields.note).toBe('by GA Fire');
   });
 
-  test('café, Europe: a fridge probe typed with a decimal comma; a failed reading save gets no tick, says not saved, and Retry saves it @regression', async ({ page, guard }) => {
-    const sent = await open(page, guard, { readingFails: 1 });
+  test('café, Europe: a fridge probe typed with a decimal comma; a failed reading save gets no tick, says not saved, and Retry saves it; a later failed save takes the tick away @regression', async ({ page, guard }) => {
+    const fails = { readingFails: 1 };
+    const sent = await open(page, guard, fails);
     await page.locator('#itmPage .itm-row', { hasText: 'Pretend chiller' }).click();
     await expect(card(page)).toContainText('120 L');
     await page.locator('[data-itm-form="test:pretend_probe"]').click();
@@ -239,6 +240,13 @@ test.describe('CD Hub: items, click by click', () => {
     expect(rs[1].request_id).toBe(rs[0].request_id);
     await expect(card(page)).toContainText('3.5 °C');
     await shot(page, 'cafe-saved');
+    // a later save with a part not saved takes the earlier tick away
+    fails.readingFails = 1;
+    await page.locator('[data-itm-form="test:pretend_probe"]').click();
+    await page.locator('[name="r_r2"]').fill('4');
+    await page.locator('form[data-itm-save="test"] button[type="submit"]').click();
+    await expect(card(page).locator('[role="status"]')).toHaveText('Not saved: the values (Retry below). The test is saved.');
+    await expect(card(page).locator('.itm-tick')).toHaveCount(0);
   });
 
   test('add an item with room, start date and photo link @live', async ({ page, guard }) => {

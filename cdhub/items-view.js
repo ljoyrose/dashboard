@@ -659,7 +659,7 @@
   function onSave(v, form) {
     var kind = form.getAttribute('data-itm-save'), d = {};
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) d[el.name] = t(el.value); });
-    var done = function (id, msg) { S.busy = false; S.form = ''; S.msg = msg; if (id && !/^Not saved/.test(msg)) S.ticks[id] = true; v.redraw(); };
+    var done = function (id, msg) { S.busy = false; S.form = ''; S.msg = msg; if (id) S.ticks[id] = !/^Not saved/.test(msg); v.redraw(); };
     var hadFile = !!chosenFile(form);
     // a refused save keeps what was typed (the page redraws from rows, so the answers are put back); a chosen file
     // cannot be put back by a page, so it says so
@@ -758,7 +758,8 @@
         S.testOn = '';
         return sendReads(v, logId, reads).then(function (left) {
           return fileAdd(v, form, d, 'check_log', logId, d.file_kind === 'certificate' ? 'certificate' : 'evidence').then(function (r3) { return r3; }, function (x) { return x; }).then(function (r3) {
-            var no = (left ? ['the values (Retry below)'] : []).concat(r3 && (r3 instanceof Error || r3.ok === false) ? ['the file: ' + why(r3)] : []);
+            var fNo = r3 && (r3 instanceof Error || r3.ok === false), no = (left ? ['the values (Retry below)'] : []).concat(fNo ? ['the file: ' + why(r3)] : []);
+            if (left && fNo) S.fileNo = logId;
             done(S.open, no.length ? 'Not saved: ' + no.join('; ') + '. The test is saved.' : 'Saved.');
           });
         });
@@ -826,7 +827,7 @@
         var logId = b.getAttribute('data-itm-retry');
         if (S.busy || !S.retry[logId]) return;
         S.busy = true; S.msg = 'Saving…'; v.redraw();
-        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; S.msg = left ? 'Not saved: the values (Retry below).' : 'Saved.'; if (!left) S.ticks[S.open] = true; v.redraw(); });
+        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; var f = S.fileNo === logId; if (!left) S.fileNo = ''; S.msg = left ? 'Not saved: the values (Retry below).' : f ? 'Not saved: the file. Choose it again. The values are saved.' : 'Saved.'; S.ticks[S.open] = !left && !f; v.redraw(); });
         return;
       }
       v.redraw();
