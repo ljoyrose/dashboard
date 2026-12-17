@@ -29,8 +29,8 @@ function galleryBulkRemove(dog){
   ends.forEach(function(e,i){ var j=res[i], b=by[e.id];
    var st=saveState(j); if(st==='saved') ok++; else if(st==='kept') wait++;
    else { no.push(galPhotoName(b.file)+(j&&j.message?' ('+j.message+')':'')); linkEndDrop(e.id); b.row.to_date=''; b.row.end_reason=''; delete b.row._local; return; }
-   if(b.file) card.push(b.file); });   /* a kept one too: its card change queues behind it */
-  Promise.all(card.map(function(f){ return clearCardPhoto(dog,f); })).then(function(cr){
+   if(b.file) card.push({f:b.file,rid:st==='kept'&&j&&j.requestId}); });   /* a kept one too: its card change waits for it as well */
+  Promise.all(card.map(function(c){ return clearCardPhoto(dog,c.f,undefined,c.rid?[c.rid]:[]); })).then(function(cr){
    var off=cr.filter(function(c){ return !c.ok&&!c.kept; }), cw=cr.filter(function(c){ return c.kept; }).length;
    if(!wait&&!no.length&&!cw&&!off.length) delete GAL_KEEP[galKey(dog)];   /* all done: an emptied box may go */
    gallerySync(dog);
