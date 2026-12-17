@@ -170,3 +170,12 @@ test('with no signal, the proof file waits on this phone and joins the imported 
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort()).toEqual(ids.slice().sort());
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
 });
+
+test('after Import the button counts what happened: imported, waiting and not imported, never just Imported @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, { queued: true });
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  await expect(p.locator('[data-mip-go]')).toHaveText('Imported 0 · Waiting 2');   // waiting for approval is not imported yet
+  await expect(p.locator('[data-mip-go]')).toBeDisabled();
+  expect(doses(sent)).toHaveLength(2);
+});

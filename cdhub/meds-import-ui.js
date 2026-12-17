@@ -218,11 +218,16 @@
       h += '<div class="mip-box" data-k="mip-proof"><b>Proof for these doses</b><span class="mip-sub">' + esc(S.name) + ' will be kept as proof on each imported dose. Add the vet letter or label photo too:</span>'
         + (S.proof.length ? '<span class="mip-sub" data-k="mip-proof-list">' + S.proof.map(function (p) { return esc(p.name); }).join(', ') + '</span>' : '')
         + '<label class="btn">Add file or photo<input type="file" class="sr" data-mip-proof accept="image/*,application/pdf"></label></div>';
-      h += '<button type="button" class="btn mip-go" data-mip-go' + (ticked && !S.busy && !S.done ? '' : ' disabled') + '>' + (S.done ? 'Imported' : 'Import ' + ticked + ' dose' + (ticked === 1 ? '' : 's')) + '</button>'
+      h += '<button type="button" class="btn mip-go" data-mip-go' + (ticked && !S.busy && !S.done ? '' : ' disabled') + '>' + (S.done ? doneWords(S.done) : 'Import ' + ticked + ' dose' + (ticked === 1 ? '' : 's')) + '</button>'
         + '<p class="mip-msg" role="status" aria-live="polite" data-mip-msg>' + esc(S.msg) + '</p>'
         + '<span class="mip-sub">Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\'s back.</span>';
     }
     panel.innerHTML = h + '</div></div>';
+  }
+  /* The button after Import says what happened (17 Dec 2026): Imported counts only the doses the save script wrote; doses
+     still waiting (on this device or for approval) and doses not imported are counted apart, never as imported. */
+  function doneWords(d) {
+    return 'Imported ' + d.saved + (d.waiting ? ' · Waiting ' + d.waiting : '') + (d.not ? ' · Not imported ' + d.not : '');
   }
   function rowHtml(it) {
     var f = it.fields, dogs = (ctx().dogs || []).slice().sort(function (a, b) { return str(a.name).localeCompare(str(b.name)); });
@@ -341,7 +346,7 @@
           if (bad.length) t += ' Proof not kept: ' + bad.map(function (k) { return k.name; }).join(', ') + ' could not be read; add it again.';
           if (lost.length) t += ' Proof not kept yet: ' + lost.map(function (k) { return k.name + (k.why ? ' (' + k.why + ')' : ''); }).join('; ') + (first ? '; it waits on this device and sends with the doses.' : '.');
           if (linked.length && (rids.length || awaits.length)) t += ' The proof joins ' + (rids.length ? 'doses waiting on this device when they send' : '') + (rids.length && awaits.length ? ', and ' : '') + (awaits.length ? 'doses waiting for approval once approved' : '') + '.';
-          S.done = true; S.msg = t; draw();
+          S.done = { saved: saved, waiting: waiting + approval, not: refused.length }; S.msg = t; draw();
         });
       });
   }
