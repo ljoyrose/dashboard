@@ -221,6 +221,7 @@
       + (n.held ? ' · <span data-n="held"><b>' + n.held + '</b> held</span>' : '') + '</p>'
       + (stop ? '<p class="pill w" data-imp-stop>' + esc(stop) + '</p>' : '')
       + (p.note && !stop ? '<p data-imp-note>' + esc(p.note) + '</p>' : '')
+      + (p.same && !stop ? '<p class="pill w" data-imp-same>' + p.same + (p.same === 1 ? ' row is' : ' rows are') + ' the same as an earlier row in this file (' + p.rows.filter(function (x) { return x.same; }).slice(0, 10).map(function (x) { return 'row ' + x.line + ' = row ' + x.same; }).join(', ') + '). Each is saved as its own record: remove a copy before importing.</p>' : '')
       + (old && !stop ? '<p data-imp-old>' + (old === 1 ? '1 row is' : old + ' rows are') + ' dated more than 7 days ago; saving confirms ' + (old === 1 ? 'it' : 'them') + '</p>' : '')
       + (bad.length ? '<ul data-imp-bad>' + bad.slice(0, 50).map(function (x) { return '<li>Row ' + x.line + ': ' + esc(x.why) + '</li>'; }).join('') + (bad.length > 50 ? '<li>and ' + (bad.length - 50) + ' more</li>' : '') + '</ul>' : '')
       + '<p>' + (go ? '<button type="button" class="btn primary" data-imp-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')
@@ -240,7 +241,8 @@
       var ctx = { today: v.today, find: t ? finders(t, v.T) : {}, existing: t ? onFile(v.T, t, key) || [] : [],
         isOn: function (k) { return st.tables ? !!on[k] : false; } };   // no answer from the save script: nothing is saved
       RUN.plan = E.check(S, key, text, ctx);
-      if (!st.tables && !RUN.plan.error) RUN.plan.off = 'The save script did not answer: nothing will be saved. Check the connection and try again.';
+      if (t && !v.T[t.file] && !RUN.plan.error) RUN.plan.off = 'The records on file for these have not loaded on this page, so the file cannot be checked against them: nothing will be saved.';   // H1: never save unchecked
+      else if (!st.tables && !RUN.plan.error) RUN.plan.off = 'The save script did not answer: nothing will be saved. Check the connection and try again.';
       else if (NEEDS[key] && !RUN.plan.error && !RUN.plan.off && older(st.version, NEEDS[key])) RUN.plan.off = 'The save script needs updating (to ' + NEEDS[key] + ') before these can be saved with their own dates: nothing will be saved.';
       say(''); draw(main, v);
     }).catch(function () { say('The file could not be checked. Check the connection and try again.'); });

@@ -423,3 +423,28 @@ test('Import & export, Export: moves off site and room moves share a file, but e
   expect(lines.filter((l) => l.includes('sub-a'))).toHaveLength(1);
 });
 
+
+test('Import a file: medicines given, matched on every column, read back from their export as already on file, a same row twice is flagged, and feeding plans not loaded are not saved unchecked @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-dispense.csv', csv('id,tenant_id,subject_id,given_on,product,dose_volume,note,corrects_id,how_recorded',
+    [`dsp-1,t,sub-a,${day(3)},Pretend drops,1 ml,,,tapped`, `dsp-2,t,sub-b,${day(3)},Pretend drops,2 ml,with food,,tapped`, `dsp-0,t,sub-b,${day(3)},Pretend drops,9 ml,,,tapped`, `dsp-3,t,sub-b,${day(3)},Pretend drops,3 ml,corrected,dsp-0,tapped`]));
+  put(guard.world, 'BLD-feeding_plans.csv', csv('id,tenant_id,subject_id,feeds_per_day,from_date', [`fpl-1,t,sub-a,2,${day(9)}`]));
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { dispense: true, feeding_plans: true });
+  for (const [kind, n] of [['dispense', '3']]) {
+    await page.locator('[data-exp-kind]').selectOption(kind);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
+    const text = require('fs').readFileSync(await dl.path(), 'utf8');
+    await importFile(page, kind, 'back-' + kind + '.csv', text);
+    await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('0');
+    await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText(n);
+  }
+  // the feeding tables are not loaded on this page: nothing can be checked against them, so nothing is saved
+  await importFile(page, 'feeding_plans', 'plans.csv', '"Feeding plans: one row per record."\nsubject,subject_id,feeds_per_day,from_date\n,sub-a,2,' + day(9) + '\n');
+  await expect(page.locator('[data-imp-stop]')).toHaveText('The records on file for these have not loaded on this page, so the file cannot be checked against them: nothing will be saved.');
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  const H = '"Medicines given: one row per record."\nsubject,subject_id,given_on,product,dose_volume,note\n';
+  await importFile(page, 'dispense', 'twice.csv', H + `,sub-a,${day(2)},Pretend drops,1 ml,\n,sub-a,${day(2)},Pretend drops,1 ml,\n,sub-a,${day(3)},Pretend drops,1 ml,second dose\n`);
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('3');
+  await expect(page.locator('[data-imp-same]')).toHaveText('1 row is the same as an earlier row in this file (row 4 = row 3). Each is saved as its own record: remove a copy before importing.');
+  expect(bodies).toEqual([]);
+});
