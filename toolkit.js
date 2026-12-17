@@ -451,7 +451,7 @@
   var FOLD_SKIP = 'header, nav, dialog, details, summary, [role="dialog"], .house-menu, .house-more, a, button, [data-no-fold]';
   var FOLD_HOT = 'a, button, input, select, textarea, label, summary, [tabindex], [contenteditable="true"], [data-action], [data-go], [role="button"], [onclick]';
   var FOLD_NOTNAME = '.cnt, .n, .ct, .count, .badge, .dpill, .tag, .chip, .mtag, .state, .pill, svg, .ti, .sr, [aria-hidden="true"], .house-fold';
-  var foldMem = null, foldSeq = 0;
+  var foldMem = null, foldSeq = 0, foldPend = 0;
   function foldStore() {
     if (foldMem) return foldMem;
     try { foldMem = JSON.parse(root.localStorage.getItem(FOLD_KEY) || '{}'); } catch (e) { foldMem = {}; }
@@ -552,7 +552,7 @@
     });
   }
   function foldAll() {
-    var doc = root.document; if (!doc || !doc.body) return;
+    var doc = root.document; foldPend = 0; if (!doc || !doc.body) return;
     var page = foldPage(), phone = foldPhone(), seen = {};
     Array.prototype.forEach.call(doc.querySelectorAll('.card, section'), function (c) {
       if (c.closest(FOLD_SKIP)) { if (c.hasAttribute('data-fold-box')) foldUndo(c); return; }
@@ -571,7 +571,22 @@
     var c = b.closest('[data-fold-box]'); if (!c) return;
     foldSet(c, b.getAttribute('aria-expanded') === 'true');
   }
+  // After a redraw the fold runs once before the next frame (photos arriving one by one cost one run, not one each); a timer
+  // covers a hidden tab, which draws no frames. A tap or key first runs a fold still waiting.
+  function foldSoon() { if (foldPend) return; foldPend = 1; if (root.requestAnimationFrame) root.requestAnimationFrame(foldNow); root.setTimeout(foldNow, 200); }
+  function foldNow() { if (foldPend) foldAll(); }
+  // A change that cannot move a fold: only pictures or words, inside a folding card's parts (or no card), never in a heading
+  // or its row, a card's own children or a list's rows.
+  function foldSame(r) {
+    var t = r.target, c, k, i, ns = Array.prototype.slice.call(r.addedNodes).concat(Array.prototype.slice.call(r.removedNodes));
+    for (i = 0; i < ns.length; i++) if (ns[i].nodeType === 1 ? ns[i].tagName !== 'IMG' : ns[i].nodeType !== 3) return false;
+    if (!t.closest || t.matches('.card, section, ul, ol') || t.closest('h2, h3, h4, [data-fold-row]')) return false;
+    c = t.closest('[data-fold-box]'); if (!c) return true;
+    for (k = t; k.parentNode !== c; k = k.parentNode);
+    return k.hasAttribute('data-fold-part');
+  }
   if (root.document) {
+    ['pointerdown', 'keydown', 'click'].forEach(function (n) { root.document.addEventListener(n, foldNow, true); });
     // Capture, so a page's own click handlers on the card never also act on a fold.
     root.document.addEventListener('click', function (e) {
       var t = e.target; if (!t || !t.closest) return;
@@ -596,7 +611,7 @@
       foldAll();
       if (root.MutationObserver) new root.MutationObserver(function (recs) {
         // Our own changes settle in one more pass (foldAll only writes what differs), so this never loops.
-        for (var i = 0; i < recs.length; i++) { var t = recs[i].target; if (!(t.closest && t.closest('header, nav.house-tabs'))) { foldAll(); return; } }
+        for (var i = 0; i < recs.length; i++) { var t = recs[i].target; if (!(t.closest && t.closest('header, nav.house-tabs')) && !foldSame(recs[i])) { foldSoon(); return; } }
       }).observe(root.document.body, { childList: true, subtree: true });
       root.addEventListener('hashchange', foldAll);
       if (root.matchMedia) { var mq = root.matchMedia('(max-width: 767.98px)'); if (mq.addEventListener) mq.addEventListener('change', foldAll); }
