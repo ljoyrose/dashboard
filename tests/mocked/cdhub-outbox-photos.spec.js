@@ -123,6 +123,8 @@ test('the second thermometer\'s reading typed first, then its photo queued: it s
       { id: 'ar-left', area_id: id, thermometer_id: 'th-a', period_start: ps, taken_at: '2026-11-11T10:30:00Z', min_c: '12.0', max_c: '20.0' }]);
     ROUND = {}; foldAreaReadings(T['BLD-area_reading.csv']);
   }, room.id);
+  // the records read back keep both thermometers' rows: each has its own key, nothing in force drops one
+  expect(await page.evaluate((id) => { const x = ROUND[roundKey('2026-11-11', id)]; return [x['t_am@th-a'].id, x['t_am@th-b'].id]; }, room.id)).toEqual(['ar-left', 'ar-right']);
   await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
   await expect(page.locator('#hub-outbox [data-outbox-photos]')).toHaveCount(0);   // sent with no select
   expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['ar-right']);
