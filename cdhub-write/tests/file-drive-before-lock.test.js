@@ -128,3 +128,20 @@ test('a repeat found in the lock and a lock that then fails to let go rename the
   assert.match(e.stored[0].title, /^ZZ_DUP_file-/);
   assert.doesNotMatch(e.stored[0].title, /^ZZ_DUP_ZZ_DUP_/);
 });
+
+// The owner 17 Dec 2026: nothing is deleted unless the owner says so; the Drive bin empties after 30 days, so a move to the
+// bin counts as deleting. The file_add path renames ZZ_DUP_ only: no setTrashed and no removeFile, in the code or at run time.
+test('@regression the file_add path never moves a Drive file to the bin or removes it: ZZ_DUP_ rename only', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'apps-script', 'Files.gs'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');   // code only, not comments
+  assert.doesNotMatch(src, /setTrashed|removeFile|Drive\.Files\.remove/);
+  for (const at of [3, -1]) {   // a repeat found inside the lock, and a lock that cannot be had
+    const e = env(-1);
+    if (at < 0) e.lockBusy = true;
+    else { const lock = e.ctx.withLock_; e.ctx.withLock_ = (fn, k) => lock(() => { const f = e.file(T)[0]; f.sheet[at + 1][H.indexOf('sha256')] = SHA; return fn(); }, k); }
+    post(e, { kind: 'photo', mime: 'image/png', data_base64: PNG, name: 'a.png' });
+    assert.ok((e.stored || []).length >= 1, 'a file was made before the lock');
+    assert.ok(e.stored.every((x) => !x.trashed), 'nothing moved to the bin');
+    assert.ok(e.stored.every((x) => /^ZZ_DUP_/.test(x.title)), 'set aside as ZZ_DUP_');
+  }
+});
