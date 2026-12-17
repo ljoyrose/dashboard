@@ -7528,8 +7528,11 @@ function roundQueuedSender(area,slot,th,date,fromId){
  return {fileAdd:function(f){ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:fromId,file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
 }
-function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO();
- return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&l.from_id===id&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
+/* EVIDENCE FOLLOWS A CORRECTION (17 Dec 2026: an amended reading lost its photo, linked to the reading it corrects):
+   a link from the reading or from any reading it corrects, along the chain, counts. */
+function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO(), ids=[id], rs=T['BLD-area_reading.csv']||[];
+ for(var k=0;k<20;k++){ var r=rs.filter(function(x){ return x.id===ids[ids.length-1]; })[0]; if(!r||!r.corrects_id||ids.indexOf(r.corrects_id)>=0) break; ids.push(r.corrects_id); }
+ return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&ids.indexOf(l.from_id)>=0&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
 function roundPhotoCtl(aid,slot,th,date,t){
  if(!roundKeepOn(date)) return '';
  var thA=th?' data-th="'+esc(th)+'"':'', at=' data-area="'+aid+'" data-slot="'+slot+'"'+thA;
