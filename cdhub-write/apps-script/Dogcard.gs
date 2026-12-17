@@ -395,7 +395,8 @@ function sinkSubjectCreate_(req) {
  *                              (blank = today), source, note. One row per pair, read both ways.
  *   action 'subject_link_end'  OWNER ONLY. Ends one link by filling its to_date (blank = today). Never deletes.
  * kind is a link_kind.<kind> row in BLD-breeding_rule in force today (e.g. link_kind.bff = BFFs), never a list here.
- * A second open link of the same kind for the same pair (either way round) is refused as DUPLICATE.
+ * A second open link of the same kind for the same pair (either way round) is refused as DUPLICATE;
+ * an open bff/not_with link for the pair blocks the opposite kind (LINK_CONFLICT).
  * Switch: TABLE_ON_subject_link, OFF by default.
  * --------------------------------------------------------------------------------------------------------------- */
 DOGCARD_.subject_link = { file: 'BLD-subject_link.csv', on: 'subject_link', idPrefix: 'slk', owner: true,
@@ -446,12 +447,17 @@ function sinkSubjectLink_(req) {
     dogcardHeader_(read, spec.need, spec.file);
     timing_('slk_read', Date.now() - tRead);
     var tenant = prop_(BLD.PROP.TENANT_ID);
-    var clash = read.records.filter(function (r) {
-      if (tenant && r.tenant_id && r.tenant_id !== tenant) return false;
+    // one pass over the same read: an open row for the pair of the same kind (DUPLICATE) or the opposite kind (LINK_CONFLICT)
+    var opposite = { bff: 'not_with', not_with: 'bff' }[kind], clash = null, conflict = null;
+    read.records.forEach(function (r) {
+      if (tenant && r.tenant_id && r.tenant_id !== tenant) return;
       var pair = (r.subject_id === a && r.other_subject_id === b) || (r.subject_id === b && r.other_subject_id === a);
-      return pair && r.kind === kind && (!String(r.to_date || '') || String(r.to_date) >= from);
-    })[0];
+      if (!pair || !(!String(r.to_date || '') || String(r.to_date) >= from)) return;
+      if (r.kind === kind) clash = clash || r;
+      else if (opposite && r.kind === opposite) conflict = conflict || r;
+    });
     if (clash) throw err_('DUPLICATE', 'These two dogs already have that link.', { duplicate_of: clash.id });
+    if (conflict) throw err_('LINK_CONFLICT', 'These two dogs are already linked the opposite way. End that link first.', { conflicts_with: conflict.id, kind: opposite });
     var id = dogcardAppend_(spec, { subject_id: a, other_subject_id: b, kind: kind, from_date: from, to_date: '',
       source: source || ('App, ' + who.who + ', ' + today), note: note,
       set_at: Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"), set_by: who.who }, read);   // 1.5.90: the read above, not a second one
