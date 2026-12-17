@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Save audit M11: a Round reading kept on the device and then refused left its slot stuck busy (retyping silent) and its line still saying it would retry | "@regression a reading kept on this device and then refused frees its boxes and says Not saved on its line" (tests/mocked/cdhub-round-save-busy.spec.js) |

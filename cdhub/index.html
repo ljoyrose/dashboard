@@ -6816,6 +6816,8 @@ function hubRefuse(id,j){
   rf.push({id:id,at:it.at,table:it.body.table||'',action:it.body.action||'',fields:it.body.fields||{},errors:errs,code:(j&&j.code)||'',message:(j&&(j.message||j.code))||''});
   hubPut(HUB_REFUSED,rf.slice(-50)); }
  hubDrop(id);
+ if(typeof TYPED!=='undefined') Object.keys(TYPED).forEach(function(k){ if(TYPED[k].rid===id) TYPED[k].busy=false; });
+ Array.prototype.forEach.call(document.querySelectorAll('.tmsg[data-rid="'+id+'"]'),function(m){ m.textContent='Not saved: '+((j&&(j.message||j.code))||'refused')+' Type it again.'; });
 }
 function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')); }
 /* A save the script does not know yet ("Unknown action": the Present row before the next script update) is kept, not
@@ -7397,16 +7399,17 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var ps=isoAt(date,slot==='am'?'00':'12');
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
- if(t.busy) return; t.busy=true;
+ if(t.busy) return; t.busy=true; var sent={min:t.min,max:t.max};   /* H2: shown saved = sent */
  var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
- var rid=sinkRid(),eb=tGo(msgEl,rid);   /* a kept reading delivered later updates this line */
+ var rid=sinkRid(),eb=tGo(msgEl,rid); t.rid=rid;   /* a kept reading delivered later updates this line; M11 refused frees it */
  var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
  if(tDone(msgEl,eb,r)){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
-  var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
+  var nv={min:sent.min,max:sent.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''}, moved=t.min!==sent.min||t.max!==sent.max;
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
-  keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+  keptRow(areaId,ps,th?{min_c:sent.min,max_c:sent.max,thermometer_id:th}:{min_c:sent.min,max_c:sent.max},r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl);
+  if(moved&&msgEl){ var nb=document.createElement('span'); nb.textContent=' Not saved: '+t.min+'\u2013'+t.max+', typed while it was saving. Amend to change it.'; msgEl.appendChild(nb); } }
 }
 /* Correct a saved reading (owner only: an owner Google sign-in on this browser). The reading is never edited: a correction
    row (action correct, corrects_id = the saved row) is sent and waits for approval on the owner page; once approved it

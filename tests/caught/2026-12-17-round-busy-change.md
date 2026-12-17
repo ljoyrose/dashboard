@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Save audit H2: a Round max changed while the first reading was saving was shown as saved (screen 19.3, record 19.0) | "@regression a max changed while the reading is still saving is never shown as saved: the line keeps what was sent and says the change was not saved" (tests/mocked/cdhub-round-save-busy.spec.js) |
