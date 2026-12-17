@@ -62,7 +62,7 @@ test('Due today: Given saves a dose on its slot; Not given needs a reason; progr
   const { st, meds } = await open(page, guard, RUNNING, GIVEN);
   const c = meds.locator('[data-k="med-course"]');
   await expect(c.locator('[data-k="med-progress"]')).toContainText('2 of 14 given');
-  await expect(c.locator('[data-k="med-progress"]')).toContainText('2 missed');   // not given on the 30th at 08:00, nothing recorded at 18:00
+  await expect(c.locator('[data-k="med-progress"]')).toContainText('1 missed');   // nothing recorded on the 30th at 18:00; not given at 08:00 is not missed
   await expect(c.locator('.mq-missed')).toHaveCount(1);                           // today's 08:00 is 90 minutes past: not missed yet
   await expect(c.locator('.mq-not_given')).toHaveCount(1);
   const due = meds.locator('[data-k="med-due"] .med-slot');
