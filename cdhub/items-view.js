@@ -27,7 +27,7 @@
   var RANK = { ok: 0, none: 1, soon: 2, due: 3, fail: 4, expired: 5 };
   var WORD = { ok: 'In date', none: 'No test set', soon: 'Due soon', due: 'Overdue', fail: 'Failed', expired: 'Expired' };
   var PILL = { ok: 'itm-g', none: '', soon: 'w', due: 'no', fail: 'no', expired: 'no' };
-  var S = { filter: 'all', q: '', open: '', form: '', msg: '', busy: false, ticks: {}, retry: {}, gal: '' };
+  var S = { filter: 'all', q: '', open: '', form: '', msg: '', busy: false, ticks: {}, retry: {}, fileNo: {}, gal: '' };
 
   function rows(T, f) { return (T && T[f]) || []; }
   function t(x) { return String(x == null ? '' : x).trim(); }
@@ -657,7 +657,7 @@
   }
 
   function onSave(v, form) {
-    var kind = form.getAttribute('data-itm-save'), d = {};
+    var kind = form.getAttribute('data-itm-save'), d = {}, it = S.open;   // the item saved, even if another is open when it lands
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) d[el.name] = t(el.value); });
     var done = function (id, msg) { S.busy = false; S.form = ''; S.msg = msg; if (id) S.ticks[id] = !/^Not saved/.test(msg); v.redraw(); };
     var hadFile = !!chosenFile(form);
@@ -695,33 +695,33 @@
         return after(steps, id, done);
       }, fail);
     } else if (kind === 'edit') {
-      var g = pick(); g.corrects_id = S.open;
-      post(v, 'items', g).then(function (r) { if (!r || !r.ok) return fail(r); return after([fileAdd(v, form, d, 'items', S.open, 'main')], S.open, done); }, fail);
+      var g = pick(); g.corrects_id = it;
+      post(v, 'items', g).then(function (r) { if (!r || !r.ok) return fail(r); return after([fileAdd(v, form, d, 'items', it, 'main')], it, done); }, fail);
     } else if (kind === 'move') {
-      var old = placeOn(v.T, S.open, v.today);
+      var old = placeOn(v.T, it, v.today);
       if (old && d.from_date <= t(old.from_date)) return fail({ message: 'Pick a day after ' + v.dmy(old.from_date) + ', when it went to its current room.' });
       // one link_add: placed_in allows one at a time, so the save ends the old room the day before (STAFF, PR 563)
-      place(S.open, d.area_id, d.from_date, 'Moved on the Items page').then(function (r2) {
+      place(it, d.area_id, d.from_date, 'Moved on the Items page').then(function (r2) {
         if (!r2 || !r2.ok) return fail(r2);
         var ended = (r2.result && r2.result.ended) || (old ? [old.id] : []);
         rows(v.T, LINKS).forEach(function (l) { if (ended.indexOf(l.id) >= 0 && !t(l.to_date)) l.to_date = addDays(d.from_date, -1); });
-        done(S.open, 'Saved.');
+        done(it, 'Saved.');
       }, fail);
     } else if (kind === 'photo') {
       if (!hadFile) return fail({ message: 'Take a photo or choose one first.' });
-      fileAdd(v, form, d, 'items', S.open, 'main').then(function (r) { if (!r || !r.ok) return fail(r); done(S.open, 'Saved.'); }, fail);
+      fileAdd(v, form, d, 'items', it, 'main').then(function (r) { if (!r || !r.ok) return fail(r); done(it, 'Saved.'); }, fail);
     } else if (kind === 'archive') {
-      var y = list(v.T, v.today).filter(function (z) { return z.it.id === S.open; })[0];
+      var y = list(v.T, v.today).filter(function (z) { return z.it.id === it; })[0];
       var toDate = addDays(d.out_on, -1);   // the last day in use is the day before (dates are inclusive), so it leaves the list now
       var from = (y && y.useRow && y.useRow.from_date) || day(y && y.it.first_at) || toDate;
       if (from > toDate) from = toDate;
-      post(v, 'requirement', { need_type: NEED, target_table: 'items', target_id: S.open, from_date: from, to_date: toDate, source: d.why + (d.note ? ': ' + d.note : '') })
+      post(v, 'requirement', { need_type: NEED, target_table: 'items', target_id: it, from_date: from, to_date: toDate, source: d.why + (d.note ? ': ' + d.note : '') })
         .then(function (r) {
           if (!r || !r.ok) return fail(r);
           // proof of why (the owner 29 Nov 2026), joined to the archive row as evidence; the archive stands either way
           var rid = r.result && r.result.id;
-          if (!rid || !hadFile) return done(S.open, 'Archived.');
-          after([fileAdd(v, form, d, 'requirement', rid, 'evidence')], S.open, function (id, msg) { done(id, msg.replace(/^Saved\./, 'Archived.')); });
+          if (!rid || !hadFile) return done(it, 'Archived.');
+          after([fileAdd(v, form, d, 'requirement', rid, 'evidence')], it, function (id, msg) { done(id, msg.replace(/^Saved\./, 'Archived.')); });
         }, fail);
     } else if (kind === 'test') {
       var key = form.getAttribute('data-key'), ty = typeOn(v.T, key, d.on), values = {}, reads = [];
@@ -736,7 +736,7 @@
       });
       if (Object.keys(d).some(function (k) { return k.indexOf('r_') === 0 && d[k] !== '' && num(d[k]) === ''; })) return fail({ message: 'Type each reading as a number, e.g. 0.09.' });
       var when = testAt(d.on, v.today), at = when.at;
-      var lf = { check_type_id: ty.id, item_id: S.open, outcome: d.outcome, happened_at: at, how_recorded: 'typed' };
+      var lf = { check_type_id: ty.id, item_id: it, outcome: d.outcome, happened_at: at, how_recorded: 'typed' };
       if (d.note || d.by) lf.note = [d.by ? 'by ' + d.by : '', d.note].filter(Boolean).join('. ');
       if (when.earlier) lf.confirm_unusual = 'yes';   // an Earlier entry: the owner chose the date
       if (d.outcome === 'concern' && !d.note) return fail({ message: 'Say briefly what failed.' });
@@ -746,11 +746,11 @@
         var logId = r.result.id;
         Object.keys(values).forEach(function (k) { (v.T['BLD-check_value.csv'] = v.T['BLD-check_value.csv'] || []).push({ check_log_id: logId, field_key: k, value: values[k] }); });
         var rk = {}; rows(v.T, 'BLD-reading_kinds.csv').forEach(function (k) { rk[k.id] = k; });
-        var itm = (list(v.T, v.today).filter(function (z) { return z.it.id === S.open; })[0] || {}).it || { id: S.open };
+        var itm = (list(v.T, v.today).filter(function (z) { return z.it.id === it; })[0] || {}).it || { id: it };
         reads.forEach(function (x, n) {
           var k = rk[x.kind_id] || {}, L = limitOn(v.T, x.kind_id, itm, d.on), inr = inLimit(L, x.value);
           x.rid = rid + '-r' + (n + 1);
-          x.fields = { kind_id: x.kind_id, item_id: S.open, check_log_id: logId, value: x.value, unit_id: k.unit_id || '', precision_dp: k.precision_dp || '',
+          x.fields = { kind_id: x.kind_id, item_id: it, check_log_id: logId, value: x.value, unit_id: k.unit_id || '', precision_dp: k.precision_dp || '',
             limit_id: (L && L.id) || '', in_range: inr === null ? '' : String(inr), taken_at: at, how_entered: 'typed', source: 'staff' };
           if (when.earlier) x.fields.confirm_unusual = 'yes';
           if (v.who) x.fields.taken_by = v.who;
@@ -759,8 +759,8 @@
         return sendReads(v, logId, reads).then(function (left) {
           return fileAdd(v, form, d, 'check_log', logId, d.file_kind === 'certificate' ? 'certificate' : 'evidence').then(function (r3) { return r3; }, function (x) { return x; }).then(function (r3) {
             var fNo = r3 && (r3 instanceof Error || r3.ok === false), no = (left ? ['the values (Retry below)'] : []).concat(fNo ? ['the file: ' + why(r3)] : []);
-            if (left && fNo) S.fileNo = logId;
-            done(S.open, no.length ? 'Not saved: ' + no.join('; ') + '. The test is saved.' : 'Saved.');
+            if (left && fNo) S.fileNo[logId] = true;
+            done(it, no.length ? 'Not saved: ' + no.join('; ') + '. The test is saved.' : 'Saved.');
           });
         });
       }, fail);
@@ -827,7 +827,8 @@
         var logId = b.getAttribute('data-itm-retry');
         if (S.busy || !S.retry[logId]) return;
         S.busy = true; S.msg = 'Saving…'; v.redraw();
-        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; var f = S.fileNo === logId; if (!left) S.fileNo = ''; S.msg = left ? 'Not saved: the values (Retry below).' : f ? 'Not saved: the file. Choose it again. The values are saved.' : 'Saved.'; S.ticks[S.open] = !left && !f; v.redraw(); });
+        var it = S.open;
+        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; var f = S.fileNo[logId]; S.msg = left ? 'Not saved: the values (Retry below).' : f ? 'Not saved: the file. Choose it again. The values are saved.' : 'Saved.'; S.ticks[it] = !left && !f; v.redraw(); });
         return;
       }
       v.redraw();
