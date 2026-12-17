@@ -344,8 +344,7 @@
    "not sent yet (kept on this phone)"
   ],
   "cdhub/health-check-ui.js": [
-   "The photo could not be kept on this phone; add it again once it is saved.",
-   "Waiting on this phone: it is sent when there is signal."
+   "The photo could not be kept on this phone; add it again once it is saved."
   ],
   "cdhub/import-ui.js": [
    "(kept on this phone, sent by itself)"
