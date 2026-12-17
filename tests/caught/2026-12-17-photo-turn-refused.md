@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A photo turn the save script refused stayed turned on screen, looking saved | "photo turn: a refused Save puts the picture back to the turn in force" (tests/mocked/owner-photo-turn-refused.spec.js) |

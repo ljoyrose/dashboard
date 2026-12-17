@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A photo turned twice in a day said Already turned but stayed turned on screen | "photo turn: already turned today puts the picture back" (tests/mocked/owner-photo-turn-refused.spec.js) |
