@@ -8786,7 +8786,8 @@ function pageCompliance(){
 }
 /* grouped, with counts; Show jumps (../section-menu.js, loaded on first need; 17 Dec 2026) */
 function compGroups(G){ if(window.SectionMenu) return SectionMenu.html(G,{id:'cg'});
- gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M&&/^compliance/.test(SHOWN)&&!typing()) go(SHOWN,false); });
+ var re=function(){ if(!/^compliance/.test(SHOWN)) return; if(typing()) return setTimeout(re,2000); go(SHOWN,false); };   /* typing: try again shortly */
+ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M) re(); });
  return G.map(function(g){ return g[1]; }).join(''); }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
    "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
