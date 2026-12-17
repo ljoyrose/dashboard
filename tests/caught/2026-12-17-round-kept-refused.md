@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A Round reading kept on the device and refused later left its line unchanged and the slot stuck, so typing again did nothing | "a kept reading refused later says Not saved on its line, and typing it again saves" (tests/mocked/cdhub-round-temp-busy.spec.js) |

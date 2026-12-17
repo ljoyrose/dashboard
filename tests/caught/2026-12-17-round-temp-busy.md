@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A number changed while a Round reading was saving was dropped silently, and the screen kept the new number while the record had the one sent | "a number changed while the save is on the way is not dropped silently, and the boxes end on what was saved" (tests/mocked/cdhub-round-temp-busy.spec.js) |
