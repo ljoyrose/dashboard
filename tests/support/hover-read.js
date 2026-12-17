@@ -23,7 +23,7 @@ async function hoverRead(page, sel, read, { kind, controls, budget = 3000 } = {}
         const kindIs = new Function('return ' + kindSrc)(), mark = /\[data-hl="([^"]*)"\]/.exec(s);
         for (const e of document.querySelectorAll(c)) {
           const r = e.getBoundingClientRect();
-          if (!(r.width > 0 && r.height > 0) || e.disabled || getComputedStyle(e).visibility !== 'visible' || kindIs(e) !== k) continue;
+          if (!(r.width > 0 && r.height > 0) || e.disabled || getComputedStyle(e).visibility !== 'visible' || e.closest('details:not([open]) > :not(summary)') || kindIs(e) !== k) continue;
           e.setAttribute('data-hl', mark[1]); return true;
         }
         return false;
