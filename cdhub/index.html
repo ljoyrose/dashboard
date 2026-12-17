@@ -3954,7 +3954,7 @@ function applyTurn(img,deg){
  var box=img.parentNode, w=box&&box.clientWidth||0, h=box&&box.clientHeight||0;
  img.style.cssText=BLDPhotos.turnStyle(deg,w,h);
 }
-/* Which element is the card's own main photo (never a gallery thumbnail that borrowed the id). */
+/* the card's own main photo, never a gallery thumbnail sharing its id */
 function isMainPhoto(img){
  return !!(img&&img.classList&&img.classList.contains('dogphoto'));
 }
@@ -4791,8 +4791,8 @@ document.addEventListener('click',async function(ev){
  if(document.getElementById('adm-display')){ go('admin',false); var m3=document.querySelector('#adm-display [data-photo-dates-msg]'); if(m3) m3.textContent='\u2713 Saved'; return; }
  drawDogs();
 });
-/* Turn the main photo (owner): the arrows turn the picture on screen; Save keeps it as the owner setting row
-   photo.rotate.<file> from today. The rule list keeps one row per setting per day, so a second save today is refused. */
+/* Owner turns the main photo: arrows turn it on screen; Save keeps owner setting row photo.rotate.<file> from today (one
+   row per setting per day: a second save today is refused). A refused save puts back the turn in force (17 Dec 2026). */
 document.addEventListener('click',async function(ev){
  var t=ev.target&&ev.target.closest?ev.target.closest('[data-turn],[data-turn-save]'):null; if(!t) return;
  var wrap=t.closest('[data-turn-file]'), card=t.closest('article.dc'), img=card&&card.querySelector('img.dogphoto');
@@ -4807,12 +4807,13 @@ document.addEventListener('click',async function(ev){
  save.disabled=true; if(msg) msg.textContent='Saving\u2026';
  var r=await sinkPost('breeding_rule',{rule_key:key,value:String(want),effective_from:day,source:'Turned on the dog card'});
  save.disabled=false;
- if(!(r.ok&&r.result&&r.result.status==='saved')){ if(msg) msg.textContent=(r.fields&&r.fields.effective_from)?'Already turned today. Try again tomorrow.':sinkMsg(r); return; }
+ if(!(r.ok&&r.result&&r.result.status==='saved')){ if(!r.ok&&!r.kept&&r.code!=='DUPLICATE'){ applyTurn(img,now); save.hidden=true; }
+  if(msg) msg.textContent=(r.fields&&r.fields.effective_from)?'Not turned: already turned today. Try again tomorrow.':sinkMsg(r); return; }
  (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:(r.result&&r.result.id)||'',rule_key:key,value:String(want),effective_from:day,source:'Turned on the dog card',note:'',set_at:(r.result&&r.result.at)||new Date().toISOString()});
  save.hidden=true; if(msg) msg.textContent='\u2713 Saved';
  photoImgs(img.getAttribute('data-photo-id'),card).forEach(function(x){ applyTurn(x); });
 });
-/* which dogs' Photos are open, so a redraw (a save, or a read landing behind the copy) does not shut them (22 Nov 2026) */
+/* each dog's open Photos, so a redraw (a save or a late read) never shuts them (22 Nov 2026) */
 var GAL_OPEN={};
 document.addEventListener('toggle',function(e){ var el=e.target;
  if(el&&el.matches&&el.matches('details.gal')&&el.isConnected){ var k=galKey(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); if(el.open) GAL_OPEN[k]=1; else delete GAL_OPEN[k]; } },true);
@@ -5305,8 +5306,8 @@ function drawDogs(){
     +'<label class="btn" data-photo-upload>Upload'
       +'<input type="file" accept="image/*" multiple class="sr" aria-label="Upload a photo" data-dog-photo="'+esc(d.id)+'" data-photo-src="upload">'
     +'</label>'
-    /* Remove (29 Nov 2026: a card photo added by Upload had no way off it). Nothing is deleted: the photo cell is emptied
-       and any main or gallery link to that file is ended; the file stays in Drive. */
+    /* Remove (29 Nov 2026): nothing is deleted; the photo cell is emptied, any main or gallery link to the file ends,
+       the file stays in Drive. */
     +(pic?'<button type="button" class="btn quiet" data-photo-remove="'+esc(d.id)+'">Remove</button>':'')
     +(ph.main&&pic?'<div class="dogphoto-turn" data-turn-file="'+esc(ph.main.id)+'">'
       +'<button type="button" class="btn quiet" data-turn="-1" aria-label="Turn left">\u21ba</button>'
