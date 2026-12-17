@@ -36,9 +36,10 @@
     var go = rf.filter(function (x) { return keys.indexOf(dayKey(x)) >= 0 && dateOnly(x); });
     return { send: merge(go), keep: rf.filter(function (x) { return go.indexOf(x) < 0; }) };
   }
-  /* 17 Dec 2026 (the owner: nothing lost silently): photos kept aside for a refused entry go with its day's send.
-     photos(refused, picked, aside) -> the photo jobs given a request id again (aside(ids) -> kept-aside jobs for those ids) */
-  function photos(refused, picked, aside) {
+  /* 17 Dec 2026 (the owner: nothing lost silently): every photo that waited on a refused entry (kept aside, or still holding
+     its request id, with or without other rows) goes with its day's send. photos(refused, picked, jobs) -> the jobs changed */
+  function photos(refused, picked, jobs) {
+    var aside = function (ids) { return (jobs || []).filter(function (j) { return (j.lost || []).concat(j.rids || []).some(function (r) { return ids.indexOf(r) >= 0; }); }); };
     var out = [];
     (refused || []).filter(function (x) { return picked.keep.indexOf(x) < 0; }).forEach(function (x) {
       var b = picked.send.filter(function (y) { return dayKey({ fields: y.fields }) === dayKey(x); })[0];

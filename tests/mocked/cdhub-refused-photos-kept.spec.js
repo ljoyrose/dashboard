@@ -78,3 +78,37 @@ test('Send again for one of two refused saves still lets the photo go with that 
   await page.locator('#hub-outbox [data-outbox-again]').click();
   await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['check_log', 'file_add', 'link_add']);
 });
+
+test('a photo already joined to another row stays kept aside for its refused save and joins it on Send again @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, false);
+  await page.evaluate(() => { Object.assign(PQ[0], { ids: ['clg-1'], linked: ['clg-1'], fileId: 'fil-0' }); });
+  await page.evaluate(() => pqRun());
+  expect(await page.evaluate(() => PQ.length)).toBe(1);   // not finished while one save is refused
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['check_log', 'link_add']);
+  expect(sent[1].fields).toMatchObject({ from_id: 'clg-9', to_id: 'fil-0' });
+});
+
+test('a refusal that arrives while Send again stores its photos is kept on the Not saved list @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => { const put = pqPut; window.pqPut = (j) => { const rf = JSON.parse(localStorage.getItem('cdhub.outbox.refused') || '[]');
+    rf.push({ id: 'rid-arrived-meanwhile', at: new Date().toISOString(), table: 'check_log', action: 'add', fields: { check_type_id: 'cty-other-1' }, errors: {}, code: 'INVALID', message: 'Some fields need fixing.' });
+    localStorage.setItem('cdhub.outbox.refused', JSON.stringify(rf)); window.pqPut = put; return put(j); }; });
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox.refused') || '[]').map((x) => x.id))).toEqual(['rid-arrived-meanwhile']);
+});
+
+test('a photo that cannot be stored on Send again leaves the refusal and the photo as they were, and says so @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.evaluate(() => { window.pqPut = (j) => { j.mem = true; return Promise.resolve(); }; });
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect(page.locator('#hub-outbox [data-outbox-again]')).toHaveText('Photo not stored: try again');
+  expect(sent.filter((b) => b.table === 'check_log')).toHaveLength(0);
+  expect(await page.evaluate(() => PQ[0].refused)).toBeTruthy();
+});
+
+test('a kept-aside photo named on the Not saved line is not named again on its own line @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await expect(page.locator('#hub-outbox [data-outbox-refused]')).toContainText('1 photo(s) kept aside');
+  await expect(page.locator('#hub-outbox [data-outbox-photos-aside]')).toHaveCount(0);
+});
