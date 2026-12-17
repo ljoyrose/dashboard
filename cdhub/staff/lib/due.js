@@ -689,10 +689,12 @@
       var cov = String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean), exm = {};
       String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) exm[id] = 1; });
       var sess = !!(cov.length || String(log.exceptions || '').trim()), chosen = sess && sessionUse[log.check_type_id + '|' + date + '|' + (log.area_id || '')] === log.id;
-      if (sess && !chosen && !log.subject_id) return;   // an older session row for that day
+      var nn = log.outcome === 'not_needed';
+      if (sess && !chosen && !log.subject_id && !nn) return;   // an older session row for that day (a Not needed one is kept: its own dogs)
       var ik = log.check_type_id + '|' + date, inc = incMemo[ik] || (incMemo[ik] = includesOn(types, version, date).map(aliasType));
-      var i = rows.length, e = { log: log, version: version, date: date, cov: cov, exm: exm, chosen: chosen, key: alias[log.check_type_id] || version.type_key || '', inc: inc };
+      var i = rows.length, e = { log: log, version: version, date: date, cov: cov, exm: exm, chosen: chosen, nn: nn, key: alias[log.check_type_id] || version.type_key || '', inc: inc };
       rows.push(e);
+      if (nn && !log.subject_id) cov.forEach(function (id) { if (!exm[id]) bucket(ix.cov, id, i); });
       if (perDogSite(version)) ix.dogs.push(i);
       if (version.target === 'none' && includesOf(version).length) ix.siteRoom.push(i);
       if (chosen) { cov.forEach(function (id) { bucket(ix.cov, id, i); }); return; }
@@ -726,17 +728,40 @@
     var starts = P.starts, sc = scoper(settings, today), settingNow = sc.settingNow, scoped = sc.scoped;
     var done = {};              // type_key -> { date, by }
     var dogDone = {};           // per-dog whole-site job: type_key -> { dog id -> last date }
+    var dogReal = {};           // the same, real dones only: a not needed day is never the last done
+    function realDog(key, id, date) { var r = dogReal[key] = dogReal[key] || {}; if (!r[id] || date > r[id]) r[id] = date; }
     /* nn: a not needed mark. It covers the day (never missing or late) but is never the last done: c.real keeps the last real one */
     function mark(key, date, by, nn) { var c = done[key] = done[key] || { date: '' }; if (!nn && !(c.real >= date)) c.real = date; if (date > c.date) c.date = date, c.by = by, c.nn = nn; else if (date === c.date) { if (!by) c.by = ''; c.nn = c.nn && nn; } }
     var away = (typeof target.subject_id === 'string' && target.subject_id && P.away[target.subject_id]) || {}, since = realDay(target.since || '');
     (all ? P.rows : rowsFor(P, target)).forEach(function (e) {
       var log = e.log, version = e.version, date = e.date, cov = e.cov, exm = e.exm, key = e.key;
-      if (log.outcome == 'not_needed') { if (sameTarget(log, target, version)) mark(key, date, '', 1); return; }
       function incs() { e.inc.forEach(function (k) { mark(k, date, key); }); }
+      if (e.nn) {   // covers its own job only: never restarts what a done includes, never covers other dogs
+        var nids = log.subject_id ? [log.subject_id] : cov.filter(function (id) { return !exm[id]; });   // its dog, or a session's dogs
+        if (perDogSite(version) && target.dogs) {   // a per-dog whole-site job: that dog is covered on that date
+          var nm = dogDone[key] = dogDone[key] || {};
+          nids.forEach(function (id) { if (!nm[id] || date > nm[id]) nm[id] = date; });
+          return;
+        }
+        if (target.subject_id && !log.subject_id && nids.indexOf(target.subject_id) >= 0) {   // a session: each dog in covered_ids minus exceptions
+          if (date === today) todayCount[key] = (todayCount[key] || 0) + 1;
+          mark(key, date, '', 1); return;
+        }
+        if (!sameTarget(log, target, version)) return;
+        if (date === today) {   // counts as one of today's times
+          todayCount[key] = (todayCount[key] || 0) + 1;
+          if (perDogRoom(version) && !target.subject_id && log.subject_id) {   // a room job saved per dog counts per dog, as a done does
+            var nc = dogToday[key] = dogToday[key] || {};
+            nc[log.subject_id] = (nc[log.subject_id] || 0) + 1;
+          }
+        }
+        mark(key, date, '', 1);
+        return;
+      }
       if (e.chosen) {
         if (perDogSite(version) && target.dogs) {
           var sm = dogDone[key] = dogDone[key] || {};
-          cov.forEach(function (id) { if (!exm[id] && (!sm[id] || date > sm[id])) sm[id] = date; });
+          cov.forEach(function (id) { if (!exm[id]) realDog(key, id, date); if (!exm[id] && (!sm[id] || date > sm[id])) sm[id] = date; });
         }
         if (target.subject_id && cov.indexOf(target.subject_id) >= 0 && !exm[target.subject_id]) {
           mark(key, date, '');
@@ -753,6 +778,7 @@
       }
       if (perDogSite(version) && target.dogs) {
         var m = dogDone[key] = dogDone[key] || {};
+        if (log.subject_id) realDog(key, log.subject_id, date);
         if (log.subject_id && (!m[log.subject_id] || date > m[log.subject_id])) m[log.subject_id] = date;
         return;
       }
@@ -774,9 +800,13 @@
     }
     /* done once every subject it covers here has a line: the date is the oldest one's last line */
     function allDogs(j) {
-      var m = dogDone[j.type_key] || {}, dogs = liveDogs(j), date = '';
-      for (var i = 0; i < dogs.length; i++) { var x = m[dogs[i].id]; if (!x) return undefined; if (!date || x < date) date = x; }
-      return date ? { date: date, by: '' } : undefined;
+      var m = dogDone[j.type_key] || {}, r = dogReal[j.type_key] || {}, dogs = liveDogs(j), date = '', real = '', some = 1;
+      for (var i = 0; i < dogs.length; i++) {
+        var x = m[dogs[i].id], y = r[dogs[i].id]; if (!x) return undefined; if (!date || x < date) date = x;
+        if (!y) some = 0; else if (!real || y < real) real = y;
+      }
+      real = some ? real : '';   // last done: the oldest dog's last real done; a dog with only a not needed has none
+      return date ? { date: date, by: '', nn: real !== date, real: real } : undefined;
     }
     /* never recorded: the day the count starts. A whole-site job about dogs: the oldest of each dog's last line or start.
        The owner rule site.on_site_from is the floor: no count starts before it (no arrival and no dob: it starts there),
@@ -807,6 +837,7 @@
             if (r.subject_id !== one.id) return;
             var date = ownDate(table, r);
             if (!date || date > today) return;
+            realDog(j.type_key, one.id, date);
             if (!m[one.id] || date > m[one.id]) m[one.id] = date;
             if (date === today) n++;
           });
