@@ -787,7 +787,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 @media (hover:hover){.dc a.roomlink:hover{background:var(--hov)}}
 @media print{#main .dc [data-cabin-move]{display:none!important}.dc a.roomlink,.dc a.parentlink{min-height:0!important}.dc .parents{display:none!important}.dc details.notes,.litcard details.notes{display:none!important}.note-print{display:block!important;margin:2px 0;font-size:var(--fs-small)}}
 .note-print{display:none}   /* the notes box is on screen only; the latest note prints on one line (1 Dec 2026) */
-.litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}.med-sform [aria-invalid=true]{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
+.litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}
 .litpups{list-style:none;padding:0;margin:0}.litpups li{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dcs-link{display:flex;align-items:center;gap:8px;padding:0 12px;font-size:var(--fs-small);color:var(--muted);text-decoration:none;min-width:0;height:var(--house-btn);border-top:1px solid var(--press);box-sizing:border-box}
 .dcs-link svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -3248,11 +3248,11 @@ document.addEventListener('click',async function(e){
  if(kind==='given'){ var id1=await medSend('dispense',Object.assign({outcome:'given'},base),b,medMsg(slot)); if(id1) medDoseSaved(box,dogId,id1,Object.assign({outcome:'given'},base),'Given '+hhmmNow()); return; }
  if(slot.querySelector('form')) return;
  slot.insertAdjacentHTML('beforeend',kind==='not_given'
-  ?'<form class="dcs-form med-sform" novalidate><label>Why not given<select name="why" required><option value="">Pick a reason</option>'+MED_NOT_GIVEN.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><button type="submit">Save not given</button></form>'
+  ?'<form class="dcs-form med-sform"><label>Why not given<select name="why"><option value="">'+NO_WHY+'</option>'+MED_NOT_GIVEN.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><button type="submit">Save not given</button></form>'
   :'<form class="dcs-form med-sform"><label>Given at<input type="time" name="at" value="'+esc(hhmmNow())+'" required></label><button type="submit">Save given late</button></form>');
  var sf2=slot.querySelector('form.med-sform');
  sf2.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(sf2), fl=Object.assign({},base);
-  if(kind==='not_given'){ var w=sf2.why; w.setAttribute('aria-invalid',!w.value); if(!w.value){ showSave(m,'Not saved: pick why it was not given'); w.focus(); return; }   /* a reason stays required here (server rule) */ fl.outcome='not_given'; fl.outcome_reason=sf2.why.value; }
+  if(kind==='not_given'){ fl.outcome='not_given'; fl.outcome_reason=sf2.why.value; }   /* why is optional (the owner, 17 Dec 2026): blank saves blank */
   else{ fl.outcome='late'; fl.note='Given at '+sf2.at.value; }
   var id2=await medSend('dispense',fl,sf2.querySelector('button[type=submit]'),m); if(id2) medDoseSaved(box,dogId,id2,fl,(kind==='late'?'Given late ':'Not given ')+hhmmNow()); });
  sf2.querySelector('select,input').focus();

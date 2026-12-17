@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Not given with no reason picked was refused; the owner made the reason optional | "Not given with no reason picked saves with a blank reason, and the slot leaves Due today @regression" (tests/mocked/cdhub-meds-course.spec.js) |

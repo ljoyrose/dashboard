@@ -52,29 +52,26 @@ test('a dog scan shows its course doses due today; Given after the missed time s
   await expect(page.locator('[data-med-slot]')).toHaveCount(1);
 });
 
-test('Not given needs a reason and saves it on the slot @regression @live', async ({ page }) => {
+test('Not given saves its reason on the slot @regression @live', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
   await card.getByRole('button', { name: 'Not given' }).click();
-  await card.getByRole('button', { name: 'Save not given' }).click();
-  expect(sent.length).toBe(0);
   await card.getByLabel('Why not given').selectOption('Dog refused');
   await card.getByRole('button', { name: 'Save not given' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog refused' });
 });
 
-test('Not given with no reason picked is refused loudly in the staff app: warning line and the reason box focused @regression', async ({ page }) => {
+test('Not given with no reason picked saves in the staff app, with no reason sent @regression', async ({ page }) => {
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
   await card.getByRole('button', { name: 'Not given' }).click();
   await card.getByRole('button', { name: 'Save not given' }).click();
-  await expect(card).toContainText('Not saved: pick why it was not given.');
-  await expect(card.getByLabel('Why not given')).toBeFocused();
-  await expect(card.getByLabel('Why not given')).toHaveAttribute('aria-invalid', 'true');
-  expect(sent.length).toBe(0);
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given' });
+  expect(sent[0].fields.outcome_reason || '').toBe('');
 });
 
 test('Not given with species words stored: the reason shows in the words but saves the same value as before @regression', async ({ page }) => {

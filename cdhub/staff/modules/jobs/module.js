@@ -676,10 +676,10 @@
         }
         var given = h('button', { class: 'btn', type: 'button', text: 'Given', 'aria-label': 'Given: ' + m.c.product + ' for ' + name + ' ' + m.s.at.slice(11) });
         given.onclick = function () { save(m.s.st === 'missed' ? 'late' : 'given', '', given); };
-        var whySel = h('select', { 'aria-label': 'Why not given' }, [h('option', { value: '', text: 'Why not given?' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: w.replace(/^Dog\b/, spCap(sp1)) }); })));
+        var whySel = h('select', { 'aria-label': 'Why not given' }, [h('option', { value: '', text: 'Why not given? (optional)' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: w.replace(/^Dog\b/, spCap(sp1)) }); })));
         var notBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Save not given' });
         var notBox = h('div', { class: 'job-panel', hidden: true }, [whySel, notBtn]);
-        notBtn.onclick = function () { whySel.setAttribute('aria-invalid', !whySel.value); if (!whySel.value) { BLDDone.fail(card, 'Not saved: pick why it was not given.'); whySel.focus(); return; } save('not_given', whySel.value, notBtn); };   // loud, and the reason stays required (server rule)
+        notBtn.onclick = function () { save('not_given', whySel.value, notBtn); };   // why is optional (the owner, 17 Dec 2026): blank saves blank
         var notOpen = h('button', { class: 'job-prob', type: 'button', text: 'Not given' });
         notOpen.onclick = function () { notBox.hidden = !notBox.hidden; if (!notBox.hidden) whySel.focus(); };
         card.appendChild(h('div', { class: 'job-head' }, [h('div', { class: 'job-txt' }, [

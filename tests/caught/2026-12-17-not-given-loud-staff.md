@@ -1,1 +1,0 @@
-| 17 Dec 2026 | Not given with no reason picked in the staff app gave a quiet line and left the reason box unfocused | "Not given with no reason picked is refused loudly in the staff app: warning line and the reason box focused @regression" (tests/mocked/staff-meds-due.spec.js) |
