@@ -20,3 +20,9 @@ test('hover check: a control re-made just after its hover is read again, inside 
   expect(Date.now() - t).toBeLessThan(10_000);
   expect(r && r.now).toBe('BUTTON Fold Next (fresh)');
 });
+
+test('hover check: a control it cannot hover comes back with the reason, for the report', async ({ page }) => {
+  await page.setContent('<!doctype html><button data-hl="0" style="position:fixed;top:0;left:0;height:44px">Under</button><div style="position:fixed;inset:0;background:#fff"></div>');
+  const r = await hoverRead(page, '[data-hl="0"]', read, { kind: 'BUTTON.', controls: 'button' });
+  expect(r).toEqual({ skip: 'hover' });
+});
