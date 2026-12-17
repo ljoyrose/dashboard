@@ -594,7 +594,7 @@ var AdminView = (function () {
       say((seg('kept', 'Not sent yet, kept here') + seg('wait', 'Sent, waiting for approval') + seg('saved', 'Saved')).slice(1));
     };
     /* a part kept here to send later stops the save: the parts after it are not sent until it has gone */
-    var adultsWanted = function () { var sel = box.querySelector('[data-ck-adults]'); return !!(sel && type && (sel.value === 'true') !== flagOn(type.adults_only)); };
+    var adultsWanted = function () { var sel = box.querySelector('[data-ck-adults]'); return !!(sel && type && (sel.value === 'true') !== flagOn(type.adults_only) && String(type.effective_from || '') !== fields.from_date); };
     var stop = function (more) { if (!more) return end(); say('Not saved: the other parts. They go only after the kept part is sent; select Save again then.' + rest()); };
     var part = function (what, rr) { say('Not saved: ' + what + ': ' + why(rr).replace(/\.$/, '') + '.' + rest()); };
     v.save('check_setting', fields).then(function (r) {
