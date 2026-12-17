@@ -668,6 +668,7 @@
     standing(logs).forEach(function (log) {
       var version = byId[log.check_type_id];
       if (!version || log.outcome === 'not_done' || log.outcome === 'note' || log.outcome === 'part_done') return;   // a note, or part done, is never a done
+      if (String(log.item || '').indexOf('[activity] ') === 0) return;   // a plan activity is extra detail; the daily or weekly tick is unchanged
       version = scoped(version);
       if (!counts(log, version, vm)) return;
       var date = londonDate(log.happened_at || log.taken_at);

@@ -55,12 +55,12 @@ test('Collected is allowed the first time, and her own spelling is kept when a r
   assert.equal(save(off, req(off, { table: 'subject_status', fields: { subject_id: 'sub-a', state: 'Collected', from_date: '2026-12-03' } })).code, 'TABLE_OFF');
 });
 
-test('only her own status words; an end needs its reason; staff and a switched-off table are refused @regression', () => {
+test('only her own status words; an end needs no reason; staff and a switched-off table are refused @regression', () => {
   const env = world();
   assert.match(errs(owner(env, { subject_id: 'sub-a', state: 'Lost', from_date: '2026-12-03' })).state || '', /from the list/);
-  assert.ok(errs(owner(env, { subject_id: 'sub-a', state: 'Active', from_date: '2026-12-03', to_date: '2026-12-31' })).end_reason);
+  assert.equal(errs(owner(env, { subject_id: 'sub-a', state: 'Active', from_date: '2026-12-03', to_date: '2026-12-31' })).end_reason, undefined);   // 1.5.87: an end needs no reason
   assert.equal(save(env, req(env, { table: 'subject_status', fields: { subject_id: 'sub-a', state: 'Active', from_date: '2026-12-03' } })).ok, false);   // a staff code
-  assert.equal(rows(env).length, 2);
+  assert.equal(rows(env).length, 3);   // 1.5.87: the end with no reason saved
   const off = world({});
   assert.equal(owner(off, { subject_id: 'sub-a', state: 'Sold', from_date: '2026-12-03' }).code, 'TABLE_OFF');
 });
