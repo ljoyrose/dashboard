@@ -186,3 +186,13 @@ test('an imported course: a dose from before it was added is not missed and not 
   await expect(c.locator('[data-k="med-progress"]')).toContainText('1 of 3 given');
   await expect(c).toContainText('1st Saturday of the month');
 });
+
+test('Stop early with no reason picked saves No reason given, and the course still stops @regression', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard, RUNNING, GIVEN);
+  await meds.getByRole('button', { name: 'Stop early' }).click();
+  await meds.locator('form.med-stop').getByRole('button', { name: 'Stop course' }).click();
+  await expect.poll(() => st.bodies.length).toBe(1);
+  expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'mcr-1', end_reason: 'No reason given' });
+  await expect(meds.locator('[data-k="med-due"]')).toHaveCount(0);
+  await expect(meds.locator('[data-k="med-course"]')).toContainText('stopped: No reason given');
+});

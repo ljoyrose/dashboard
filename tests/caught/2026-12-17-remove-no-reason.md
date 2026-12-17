@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Reasons became optional (the owner): a Remove with no reason picked must still leave the card, as the hub tells a Remove by its end_reason | "a Remove saved with no reason picked takes the dose off the card and lists it under Removed @regression" (tests/mocked/cdhub-meds-card-layout.spec.js) |
