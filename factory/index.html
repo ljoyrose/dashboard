@@ -1234,23 +1234,34 @@
       return '<button class="ch' + ((idea.a || {})[key] === o ? ' on' : '') + '" type="button" data-pick="' + esc(key) + '" data-val="' + esc(o) + '"><b>' + esc(isCode ? key + ':' + m[1] : /\d/.test(m[1]) ? m[1] : cap(m[1])) + '</b>' + esc(cap(m[2])) + '</button>';
     }).join('') + '</div>';
   }
+  // New idea in four groups with a Show menu (the owner, 17 Dec 2026: long pages get a group menu, as on CD Hub's Compliance page).
+  // Each heading counts its questions. ../section-menu.js loads lazily; until then the groups show one after another.
+  var NEW_REACH = ['TEN', 'PARENTS', 'DOWN', 'MEET', 'POOL', 'EXIT'], NEW_PEOPLE = ['ROLE', 'BELONG', 'GUEST', 'HELP', 'JOIN', 'CUST', 'SHARE', 'SEN', 'VIEW', 'POST'], smLoad;
+  function sections(groups, o) {
+    if (window.SectionMenu) return SectionMenu.html(groups, o);
+    if (!smLoad) { smLoad = document.createElement('script'); smLoad.src = '../section-menu.js'; smLoad.onload = function () { var a = document.activeElement; if (!(a && a.matches('input, textarea'))) render(); }; document.head.appendChild(smLoad); }
+    return groups.map(function (g) { return '<h3>' + esc(g[0]) + ' <span class="cnt">' + (g[2] || 0) + '</span></h3>' + g[1]; }).join('');
+  }
   function vNew() {
     idea.a = idea.a || {};
     PARTS.forEach(function (p) { if (!p[1] && !idea.a[p[0]]) idea.a[p[0]] = '? not yet known'; });
     KILLS.forEach(function (k) { if (!idea.a[k[0]]) idea.a[k[0]] = 'no'; });
     var er = function (k) { return formErr[k] ? '<div class="ferr">' + esc(formErr[k]) + '</div>' : ''; };
-    return '<div class="card"><div class="grp" style="margin:0 0 8px"><span class="dot" style="background:var(--ljr-7)"></span>New idea</div>' +
+    var part = function (p) {
+      var opts = p[3].slice(); if (!p[1]) opts.push('? not yet known');
+      return '<div class="fq" id="q-' + p[0] + '"><p class="qt"><span class="code">' + p[0] + '</span>' + esc(p[2]) + info(p[4]) + (p[1] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + chipsFor(p[0], opts) + er(p[0]) + '</div>';
+    };
+    var parts = function (codes) { var ps = PARTS.filter(function (p) { return codes.indexOf(p[0]) >= 0; }); return [ps.map(part).join(''), ps.length]; };
+    var reach = parts(NEW_REACH), people = parts(NEW_PEOPLE), money = PARTS.filter(function (p) { return NEW_REACH.indexOf(p[0]) < 0 && NEW_PEOPLE.indexOf(p[0]) < 0; });
+    return '<div class="card"><div class="grp" style="margin:0 0 8px"><span class="dot" style="background:var(--ljr-7)"></span>New idea</div>' + sections([['About the idea',
       '<div class="fq"><p class="qt">Name<span class="req" title="Must answer">★</span></p><input class="fin" data-f="name" value="' + esc(idea.name || '') + '" aria-label="Name" maxlength="60">' + er('name') + '</div>' +
       BRIEF.map(function (b) {
         var input = b[3] ? chipsFor(b[0], b[3]) : '<textarea class="fin" data-f="' + b[0] + '" aria-label="' + esc(b[1]) + '" rows="2">' + esc(idea[b[0]] || '') + '</textarea>';
         return '<div class="fq"><p class="qt">' + esc(b[1]) + info(b[2]) + (b[4] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + input + er(b[0]) + '</div>';
-      }).join('') +
-      PARTS.map(function (p) {
-        var opts = p[3].slice(); if (!p[1]) opts.push('? not yet known');
-        return '<div class="fq" id="q-' + p[0] + '"><p class="qt"><span class="code">' + p[0] + '</span>' + esc(p[2]) + info(p[4]) + (p[1] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + chipsFor(p[0], opts) + er(p[0]) + '</div>';
-      }).join('') +
+      }).join(''), BRIEF.length + 1], ['Who and reach'].concat(reach), ['People and access'].concat(people), ['Money and launch',
+      money.map(part).join('') +
       KILLS.map(function (k) { return '<div class="fq"><p class="qt"><span class="code">' + k[0] + '</span>' + esc(k[1]) + '</p>' + chipsFor(k[0], ['no', 'yes']) + '</div>'; }).join('') +
-      '<div class="fq"><p class="qt"><i class="ti ti-pencil" aria-hidden="true"></i></p><textarea class="fin" data-f="note" aria-label="Note">' + esc(idea.note || '') + '</textarea></div>' +
+      '<div class="fq"><p class="qt"><i class="ti ti-pencil" aria-hidden="true"></i></p><textarea class="fin" data-f="note" aria-label="Note">' + esc(idea.note || '') + '</textarea></div>', money.length + KILLS.length + 1]], { id: 'newidea' }) +
       '<div class="frow"><span class="muted">' + esc(formNote) + '</span><button class="btn yes" type="button" data-action="sendidea" aria-label="Send"><i class="ti ti-check"></i></button></div></div>';
   }
   function sendIdea() {
