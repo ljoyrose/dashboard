@@ -7523,7 +7523,7 @@ function roundPhotoCtlRedraw(area,slot,th,date){
  if(el.querySelector('.rphoto')&&!t.at&&!pqFor(area,slot,th,date)&&!ROUND_PHOTO_BAD[area+'|'+slot+'|'+(th||'')+'|'+date]&&!el.querySelector('[data-photo-bad]')) return;   /* still saving: the button stays */
  el.outerHTML=roundPhotoCtl(area,slot,th,date,t); }
 /* 17 Dec 2026 (H6): a picture that could not be opened is not kept; its line says so */
-var ROUND_PHOTO_BAD={};
+var ROUND_PHOTO_BAD={}, ROUND_PHOTO_SEQ={};
 function roundPhotoBad(area,slot,th,date,why){ var k=area+'|'+slot+'|'+(th||'')+'|'+date; if(why) ROUND_PHOTO_BAD[k]=why; else delete ROUND_PHOTO_BAD[k];
  if(date===(CD._roundDate||todayISO())) roundPhotoCtlRedraw(area,slot,th,date); }
 function roundCssKey(k){ return window.CSS&&CSS.escape?CSS.escape(k):k; }
@@ -7532,9 +7532,8 @@ function roundPhotoClear(area,slot,th){
   Array.prototype.forEach.call(document.querySelectorAll(q),function(x){ x.remove(); }); }); }
 /* The slot's saved reading (id and at), or null. */
 function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).length>1, x=ROUND[roundKey(date,area)], v=x&&x[tSlotKey(slot,th,multi)]; return v&&v.at&&v.id?v:null; }
-/* PROOF, NOT A READ (the owner 1 Dec 2026): once min and max are typed or saved for a slot, Photo keeps the picture as proof
-   of that reading. The reader never runs and never says "could not be read". Saved: offered at once with Keep photo, linked
-   to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
+/* PROOF, NOT A READ (the owner 1 Dec 2026): once min and max are typed or saved, Photo keeps the picture as proof; the
+   reader never runs. Saved: offered at once and linked; still saving: held in ROUND_HELD until the save lands. */
 function roundProof(area,slot,th,date,photo){
  var saved=roundSlotSaved(area,slot,th,date);
  roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
@@ -7571,12 +7570,13 @@ document.addEventListener('change',function(ev){
  var thSel=th?'[data-th="'+th+'"]':'', hk=roundKey(date,area)+'__'+slot+(th?'@'+th:'');
  var proof=box.hasAttribute('data-proof')||!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
  msg.textContent=proof?'Keeping the photo\u2026':'Reading the photo\u2026';
+ var q=area+slot+th, sq=ROUND_PHOTO_SEQ[q]=(ROUND_PHOTO_SEQ[q]||0)+1, bad=function(w){ if(ROUND_PHOTO_SEQ[q]===sq) roundPhotoBad(area,slot,th,date,w); };   /* newest picture wins */
  roundReadTools().then(function(t){
-  if(!t){ msg.textContent=proof?'The photo tools could not load. Try again.':'The photo reader could not load. Type min and max.'; roundPhotoBad(area,slot,th,date,'the photo tools could not load'); return; }
-  if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; roundPhotoBad(area,slot,th,date,'the picture could not be opened'); return; } roundProof(area,slot,th,date,res.photo); }); return; }
+  if(!t){ msg.textContent=proof?'The photo tools could not load. Try again.':'The photo reader could not load. Type min and max.'; bad('the photo tools could not load'); return; }
+  if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; bad('the picture could not be opened'); return; } roundProof(area,slot,th,date,res.photo); }); return; }
   t.E.readFile(f,t.R,function(res){
-   if(res.error){ msg.textContent=res.error+' Type min and max.'; roundPhotoBad(area,slot,th,date,'the picture could not be opened'); return; }
-   roundPhotoBad(area,slot,th,date); ROUND_HELD[hk]=res.photo;
+   if(res.error){ msg.textContent=res.error+' Type min and max.'; bad('the picture could not be opened'); return; }
+   bad(); ROUND_HELD[hk]=res.photo;
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    /* NOT READ, STILL KEPT (the owner 2 Dec 2026, H6): the photo goes into the photo outbox at once and is sent and linked
