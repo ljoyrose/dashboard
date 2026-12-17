@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A course start waiting for approval left the shared course button off, so Amend course could not be sent | "a course start waiting for approval still lets Amend course send its own change with a new request @regression" (tests/mocked/cdhub-save-queued.spec.js) |
