@@ -79,11 +79,12 @@ function editFind_(s) {
   throw err_('NOT_FOUND', 'That entry was not found in ' + s.spec.file + '.');
 }
 
-/** The reason given: '' when none is needed and none given. A bad or missing needed one goes into errors.reason. */
+/** The reason given, or ''. Never required (the owner 17 Dec 2026: "all reasons are optional and the save does not fail if not
+    entered"): edit.reason_required is still read but no longer refuses a blank. A reason given is kept to one line. */
 function editReason_(req, need, errors) {
   var reason = String(req.reason || '').trim();
-  if (!reason && !need) return '';
-  if (reason.length < 3 || reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason)) errors.reason = 'Say briefly why (3 to 500 characters, one line).';
+  if (!reason) return '';
+  if (reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason)) errors.reason = 'Keep the reason to one line of at most 500 characters.';
   return reason;
 }
 function editStop_(errors) { if (Object.keys(errors).length) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: errors }); }
