@@ -26,3 +26,10 @@ test('html: an optional count class rides on the count (e.g. the rose LATE ring)
   assert.match(M.html([['A', '', 2, ' need']]), /<span class="cnt need">2<\/span>/);
   assert.match(M.html([['A', '', 2]]), /<span class="cnt">2<\/span>/);
 });
+
+test('jump: a select only, each option carries its target selector; placeholder first; 44px / 16px', () => {
+  const h = M.jump([['Red (9)', 'details[data-group="Red"]'], ['Rex', '#rows article.dc:nth-of-type(2)']], { id: 'sgSel', pick: 'a group…' });
+  assert.match(h, /<select id="sgSel" data-smj style="min-height:44px;font-size:16px"><option value="">a group…<\/option>/);
+  assert.match(h, /<option value="details\[data-group=&#34;Red&#34;\]">Red \(9\)<\/option>/);
+  assert.match(h, /<option value="#rows article\.dc:nth-of-type\(2\)">Rex<\/option>/);
+});
