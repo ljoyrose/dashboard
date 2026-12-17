@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A gallery removal waiting to send never took the photo off the card, even once sent | "Remove selected with no signal: the card photo change waits in line" (tests/mocked/owner-gallery-remove-confirm.spec.js) |

@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Taking a removed photo off the card carried on after a refused step and could clear the card photo anyway | "Remove selected with the card photo: a refused card change stops there" (tests/mocked/owner-gallery-remove-confirm.spec.js) |

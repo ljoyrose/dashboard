@@ -1,0 +1,1 @@
+| 17 Dec 2026 | An emptied Photos box stayed on the card for good after Remove selected | "Remove selected of every photo: once answered, the next redraw drops" (tests/mocked/owner-gallery-remove-confirm.spec.js) |
