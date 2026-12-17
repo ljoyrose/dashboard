@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A dose proof waiting with only its file id would have been listed as just "Photo" | "@regression a waiting proof with no file body is named by its record kind, never just Photo" (tests/mocked/cdhub-outbox-name-items.spec.js) |

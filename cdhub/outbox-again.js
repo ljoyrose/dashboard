@@ -59,7 +59,7 @@
       // a photo for anything but a Round reading (a dose, a prescription …) is named by what it is for, never as a morning reading
       var round = (j.fromTable || 'area_reading') === 'area_reading' && j.area;
       var p = e(round ? place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date)
-        : [String((j.file && j.file.source) || 'Photo'), j.date ? G.dmyShort(j.date) : ''].filter(Boolean).join(', '));
+        : [String((j.file && j.file.source) || G.tableWord(j.fromTable) + ' photo'), j.date ? G.dmyShort(j.date) : ''].filter(Boolean).join(', '));
       return '<li>' + (j.fromId || !round ? p
         : '<a class="cb" href="#/round" data-round-focus="' + e(j.area) + '" data-round-what="temp" data-round-day="' + e(j.date) + '" data-round-slot="' + e(j.slot) + '" data-round-th="' + e(j.th || '') + '">' + p + '</a>') + '</li>';
     }).join('');
