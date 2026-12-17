@@ -344,9 +344,14 @@
   }
 
   /** Log rows that still stand: a corrected row gives way to the row that corrects it. */
+  /* 1.5.89 (the owner 17 Dec 2026): "not needed, so not done" (outcome not_needed) counts as covered, never missing or late.
+     Its Undo is a later row, outcome needed, whose note_for_id is that row: both then drop out, as if neither was saved. */
   function standing(logs) {
     var replaced = {};
-    (logs || []).forEach(function (r) { if (r.corrects_id) replaced[r.corrects_id] = true; });
+    (logs || []).forEach(function (r) {
+      if (r.corrects_id) replaced[r.corrects_id] = true;
+      if (r.outcome === 'needed') { replaced[r.id] = true; if (r.note_for_id) replaced[r.note_for_id] = true; }
+    });
     return (logs || []).filter(function (r) { return !replaced[r.id]; });
   }
 

@@ -663,3 +663,15 @@ test('the two copies of due.js stay the same', () => {
   const fs = require('fs'), path = require('path');
   assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));
 });
+
+// 1.5.89 (the owner 17 Dec 2026): "not needed, so not done" covers the job (never late); a later "needed" row pointing at it
+// undoes it, and the job is late again as if neither was saved.
+test('@regression a not needed job is not late; undone by a needed row, it is late again', () => {
+  const types = [T('walk', 'dog', '1')];
+  const nn = L('walk', '2026-10-02', { outcome: 'not_needed' });
+  const done = L('walk', '2026-09-20');
+  assert.equal(one(D.forTarget(types, [done], dog, '2026-10-02'), 'walk').status, 'late');
+  assert.equal(one(D.forTarget(types, [done, nn], dog, '2026-10-02'), 'walk').status, 'ok');
+  const undo = L('walk', '2026-10-02', { outcome: 'needed', note_for_id: nn.id });
+  assert.equal(one(D.forTarget(types, [done, nn, undo], dog, '2026-10-02'), 'walk').status, 'late');
+});

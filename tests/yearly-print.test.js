@@ -395,3 +395,16 @@ test('medicines count skips replaced, removed and not-given doses', () => {
   const n = Y.entryCounts(c, { period: 'month', year: 2026, month: 2, today: '2026-03-31' });
   assert.equal(n.medicines, 2);   // m2 (the amendment) and m6 (given late)
 });
+
+// 1.5.89 (the owner 17 Dec 2026): "not needed, so not done" is never a miss; its Undo (a later "needed" row pointing at it)
+// puts the day back to missed, as if neither was saved.
+test('@regression a not needed day is marked NN, never missed; undone by a needed row, the day is missed again', () => {
+  const nn = log('l5', 'ct-h', '2026-03-03', 'd-a', 'not_needed');
+  const logs = [log('l1', 'ct-h', '2026-03-01', 'd-a', 'ok'), nn];
+  const g = Y.gridMonth(Y.catalogue(ctx({ logs })).find((s) => s.id === 'check:health_check_all'), '2026-03', ctx({ logs }));
+  assert.equal(g.marks['d-a']['2026-03-03'], 'nn');
+  assert.equal(Y.MARK.nn, 'NN');
+  const undo = Object.assign(log('l6', 'ct-h', '2026-03-03', 'd-a', 'needed'), { note_for_id: 'l5' });
+  const g2 = Y.gridMonth(Y.catalogue(ctx({ logs: logs.concat([undo]) })).find((s) => s.id === 'check:health_check_all'), '2026-03', ctx({ logs: logs.concat([undo]) }));
+  assert.equal(g2.marks['d-a']['2026-03-03'], 'miss');
+});
