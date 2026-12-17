@@ -146,11 +146,14 @@ function sinkVaccination_(req) {
     // this product from given_on (the day it was marked). The dose rows stay as they are; nothing is hidden.
     var kind = String(f.event_kind || '').trim() || 'vaccination';
     if (kind !== 'vaccination' && kind !== 'next_dose_not_needed') throw err_('INVALID', 'Please check the highlighted fields.', { fields: { event_kind: 'A dose given, or next dose not needed.' } });
+    // the due date a "not needed" covers (optional): next_due_on_card, as a real date
+    var covers_due = kind === 'vaccination' ? '' : String(f.next_due_on_card || '').trim();
+    if (covers_due && !isRealDate_(covers_due)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { next_due_on_card: 'Use a real date as YYYY-MM-DD.' } });
     dogcardSubject_(subjectId);
     var rd = store_read_(spec.file, true);
-    dogcardHeader_(rd, spec.need.concat(kind === 'vaccination' ? [] : ['event_kind']), spec.file);   // never dropped silently
+    dogcardHeader_(rd, spec.need.concat(kind === 'vaccination' ? [] : ['event_kind']).concat(covers_due ? ['next_due_on_card'] : []), spec.file);   // never dropped silently
     var id = dogcardAppend_(spec, { subject_id: subjectId, event_kind: kind, product: product, product_shorthand: product,
-      diseases_covered: covers, given_on: on, practice: vet, certificate_media_id: card, source: 'App, ' + who.who }, rd);
+      diseases_covered: covers, given_on: on, practice: vet, certificate_media_id: card, next_due_on_card: covers_due, source: 'App, ' + who.who }, rd);
     return { status: 'saved', id: id, subject_id: subjectId };
   });
 }

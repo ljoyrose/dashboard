@@ -67,9 +67,11 @@ test('@regression vaccination: "next dose not needed" is its own dated row (even
   if (subj.length) { subj[0].content = text; subj[0].sheet = undefined; } else env.addFile('BLD-subject.csv', text);
   env.addFile('BLD-vaccination.csv', VAX_H + '\r\n');
   assert.equal(post(env, 'vaccination', { subject_id: 'sub-test-a', given_on: '2025-01-15', product: 'L4' }).ok, true);
-  const r = post(env, 'vaccination', { subject_id: 'sub-test-a', given_on: '2025-06-01', product: 'L4', event_kind: 'next_dose_not_needed' });
+  const r = post(env, 'vaccination', { subject_id: 'sub-test-a', given_on: '2025-06-01', product: 'L4', event_kind: 'next_dose_not_needed', next_due_on_card: '2026-01-15' });
   assert.equal(r.ok, true, JSON.stringify(r));
   const rows = recs(env, 'BLD-vaccination.csv');
+  assert.equal(rows[1].next_due_on_card, '2026-01-15');   // the due date it covers
+  assert.equal(post(env, 'vaccination', { subject_id: 'sub-test-a', given_on: '2025-06-01', product: 'L4', event_kind: 'next_dose_not_needed', next_due_on_card: 'soon' }).code, 'INVALID');
   assert.deepEqual(rows.map((x) => [x.event_kind, x.product, x.given_on, x.voided_on]), [['vaccination', 'L4', '2025-01-15', ''], ['next_dose_not_needed', 'L4', '2025-06-01', '']]);
   assert.equal(post(env, 'vaccination', { subject_id: 'sub-test-a', given_on: '2025-06-01', product: 'L4', event_kind: 'skipped' }).code, 'INVALID');
   // a sheet with no event_kind column refuses it plainly: never saved as if it were a dose
