@@ -1,0 +1,56 @@
+// SectionMenu: a long page shown in groups (the owner, 17 Dec 2026: "yes these layouts work - apply throughout anywhere
+// there are long pages needing sub menu or organisation").
+// It builds HTML: a "Show [a group…]" select that jumps to one group, a heading per group with its count, and a Back to
+// menu button (type=button, safe inside a form) at the end of each group. The select goes back to "a group…" after each
+// jump, so the same group can be chosen again. ONE delegated document listener, added when this file loads, does the
+// jumping: the page only inserts the HTML, and re-rendering is safe. No styles of its own beyond the select's 44px / 16px
+// (phone rules): it uses the page's .frow, .cnt and .btn classes. No page assumptions.
+// Load it lazily; until it loads, show each group's HTML one after another.
+//
+// API (frozen; an addition needs the overseer's OK):
+//   SectionMenu.html(groups, opts) -> string
+//     groups  [[title, html, count?, cls?], ...]
+//             count: a number; left out = the sum of the numbers in the .cnt counts inside html
+//             cls:   extra class for the count, e.g. ' need' (rose LATE ring, DashKit.countCls); left out = plain count
+//     opts    { id: 'sm' (id prefix: select <id>Sel, headings <id>1..<id>N), label: 'Show', pick: 'a group…',
+//               back: 'Back to menu', head: 'h3' }
+//   SectionMenu.count(html) -> number   the sum of the numbers in the .cnt counts inside html
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SectionMenu = factory();
+}(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function count(html) {
+    var t = 0;
+    String(html || '').replace(/class="cnt[^"]*"[^>]*>(\d+)</g, function (m, d) { t += +d; return m; });
+    return t;
+  }
+  function html(groups, opts) {
+    var o = opts || {}, id = o.id || 'sm', head = o.head || 'h3', sel = id + 'Sel';
+    return '<div class="frow" data-section-menu><label for="' + sel + '">' + esc(o.label || 'Show') + '</label> '
+      + '<select id="' + sel + '" data-sm="' + esc(id) + '" style="min-height:44px;font-size:16px">'
+      + '<option value="">' + esc(o.pick || 'a group\u2026') + '</option>'
+      + groups.map(function (g, i) { return '<option value="' + (i + 1) + '">' + esc(g[0]) + '</option>'; }).join('') + '</select></div>'
+      + groups.map(function (g, i) {
+        var n = g[2] != null ? g[2] : count(g[1]);
+        return '<' + head + ' class="cg" id="' + id + (i + 1) + '">' + esc(g[0]) + ' <span class="cnt' + (g[3] ? ' ' + String(g[3]).trim() : '') + '">' + n + '</span></' + head + '>' + g[1]
+          + '<button type="button" class="btn quiet" data-sm-back="' + esc(id) + '">' + esc(o.back || 'Back to menu') + '</button>';
+      }).join('');
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('change', function (e) {
+      var s = e.target, id = s && s.getAttribute && s.getAttribute('data-sm');
+      if (!id || !s.value) return;
+      var t = document.getElementById(id + s.value);
+      if (t) t.scrollIntoView();
+      s.value = '';
+    });
+    document.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest && e.target.closest('[data-sm-back]');
+      var s = b && document.getElementById(b.getAttribute('data-sm-back') + 'Sel');
+      if (s) s.scrollIntoView();
+    });
+  }
+  return { html: html, count: count };
+}));
