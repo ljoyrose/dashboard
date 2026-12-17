@@ -168,6 +168,9 @@
     }
     if (h < 0) return { key: key, rows: [], error: 'The heading row was not found. Download the ' + key + ' template and fill that in.' };
     var data = rows.slice(h + 1), out = { key: key, rows: [] }, fixed = {};
+    /* SAVE AUDIT M7 (17 Dec 2026): a column the template does not have is not imported; say which, never drop it silently */
+    var extra = rows[h].map(function (c) { return String(c == null ? '' : c).trim(); }).filter(function (c, i, all) { return c && want.indexOf(low(c)) < 0 && all.indexOf(c) === i; });
+    if (extra.length) out.unmatched = extra;
     rows.slice(0, h).forEach(function (r) {   // [fixed: field=id; ...] from a per-job template's rule line
       var m = /\[fixed: ([^\]]*)\]/.exec(r.join(',')); if (!m) return;
       m[1].split(';').forEach(function (p) { var kv = p.split('='), k = low(kv[0]), v = String(kv[1] || '').trim(); if (t.input[k] && t.input[k].type === 'ref' && ID_RE.test(v)) fixed[k] = v; });
