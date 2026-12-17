@@ -129,3 +129,12 @@ test('due list units use the species words: for dogs the sheet still says Dog, d
   expect(plain).toContain('<th>Animal</th>');
   expect(plain).not.toMatch(/<th>Dog|\d+ dogs?</);   // headers and counts (the printed words), not the data-dl-row ids
 });
+
+// PRINT RULE 1 (#1368): a due list longer than one page repeats its title and details at the top of every printed page.
+test('@regression a due list running to several pages repeats its title and details at the top of every printed page', () => {
+  const html = J.dueListHtml({ kennel: 'Site 1', printed: 'Wed 2 Dec 2026, 09:15' }, J.dueList(V(), { span: 'week' }));
+  const head = /<table class="dl-sheet"><thead>([\s\S]*?)<\/thead>/.exec(html);
+  expect(head && head[1]).toMatch(/<h2>Due list · week of [^<]+<\/h2>[\s\S]*Kennel: Site 1/);   // the heading row the browser repeats on each page
+  expect(html.split('<h2>Due list')).toHaveLength(2);
+  expect(J.DUE_LIST_CSS).toContain('#dlReport .dl-sheet,#dlReport .dl-sheet>*>tr>td{border:0;padding:0}');   // no frame round the sheet
+});

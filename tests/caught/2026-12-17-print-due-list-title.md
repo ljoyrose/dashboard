@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A due list longer than one page printed its title and kennel only on page one; later pages began with a bare job (print rule 1, #1368) | "@regression a due list running to several pages repeats its title and details at the top of every printed page" (tests/mocked/cdhub-due-list.spec.js) |
