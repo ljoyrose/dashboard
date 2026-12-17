@@ -86,7 +86,8 @@ function linkRecordExists_(table, id) {
     var cols = store_readTail_(title, BLD.LIMITS.SAVE_TAIL_ROWS, ['id', 'tenant_id']), ids = cols.full.id || [], ten = cols.full.tenant_id || [];
     for (var i = 0; i < ids.length; i++) if (mine({ id: ids[i], tenant_id: ten[i] || '' })) return true;
     return false;
-  } finally { timing_('link_exists', Date.now() - t0); }
+  } catch (e) { if (e && e.code === 'FILE_MISSING') return false; throw e; }   // no list yet: NOT_FOUND, as before
+  finally { timing_('link_exists', Date.now() - t0); }
 }
 
 function linksEntry_(req, fn) {

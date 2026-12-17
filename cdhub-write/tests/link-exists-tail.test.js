@@ -66,3 +66,10 @@ test('a link from a reading that does not exist is still NOT_FOUND @live', () =>
   const r = link(e, 'rdg-none');
   assert.equal(r.code, 'NOT_FOUND', JSON.stringify(r));
 });
+
+test('a link to a list that does not exist yet is still NOT_FOUND, as before @regression', () => {
+  const e = env();
+  e.drive.splice(e.drive.findIndex((f) => f.title === 'BLD-files.csv'), 1);
+  const r = link(e, 'rdg-0590');
+  assert.equal(r.code, 'NOT_FOUND', JSON.stringify(r));
+});
