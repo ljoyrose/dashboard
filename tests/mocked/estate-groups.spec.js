@@ -36,7 +36,8 @@ test('Needs a look: one state only, so no menu', async ({ page }) => {
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
 });
 
-test('All: if section-menu.js cannot load, both states still show with counted headings and every row', async ({ page }) => {
+test('All: if section-menu.js cannot load, both states still show with counted headings and every row', async ({ page, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource/);
   await page.route(/section-menu\.js$/, (r) => r.abort());
   await open(page, '#/all');
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
