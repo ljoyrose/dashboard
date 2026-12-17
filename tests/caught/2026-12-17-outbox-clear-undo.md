@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The removed line had no way to clear it: removed saves and photos stayed on the device and on screen | "Clear takes removed saves and photos off this device; Undo within 10 s puts them all back" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |

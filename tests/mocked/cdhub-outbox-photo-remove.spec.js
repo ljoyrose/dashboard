@@ -26,7 +26,9 @@ test('Remove keeps a waiting photo aside: the slot saves without it, nothing is 
   await bar.locator('[data-outbox-photos="1"]').click();
   page.once('dialog', (d) => { expect(d.message()).toBe(`Remove this photo from ${words.room}, morning, ${words.day}? It will not be sent. It stays on this device; Undo puts it back.`); d.accept(); });
   await bar.getByRole('button', { name: 'Remove' }).click();
-  await expect(bar.locator('[data-outbox-photos]')).toContainText('1 photo removed: kept on this device, not sent.');
+  await expect(bar.locator('[data-outbox-photos]')).toHaveCount(0);   // no longer waiting
+  await expect(bar.locator('[data-outbox-aside="1"]')).toContainText('1 removed: kept aside on this device, not sent.');
+  await bar.locator('[data-outbox-aside="1"]').click();
   await expect(bar.locator('[data-pq-aside]')).toContainText(`${words.room}, morning, ${words.day}: removed, kept on this device, not sent`);
   // the slot's reading is saved: the removed photo is not sent with it
   const min = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
@@ -37,7 +39,7 @@ test('Remove keeps a waiting photo aside: the slot saves without it, nothing is 
   const stored = await page.evaluate((id) => pqTx('readonly', (st) => st.get(id)), words.id);
   expect(stored).toMatchObject({ id: words.id, aside: true, hold: true });   // still on this device, not deleted
   // Undo: back to waiting, and it goes with the saved reading
-  await bar.getByRole('button', { name: 'Undo' }).last().click();
+  await bar.locator('[data-outbox-undo]').click();
   await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
   expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
 });
@@ -61,4 +63,55 @@ test('Hide on the removed line hides it, keeps every entry aside, stays hidden a
   await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);   // still hidden
   await put(['rq-aside-1', 'rq-aside-2', 'rq-aside-3']);   // a new entry is kept aside
   await expect(page.locator('#hub-outbox [data-outbox-aside="3"]')).toContainText('3 removed');
+});
+
+/** A removed save (kept aside) and a removed Round photo, both on this device. */
+async function twoRemoved(page, guard, sent) {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.route(SINK, async (route) => { sent.push(JSON.parse(route.request().postData() || '{}'));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'x-' + sent.length, at: '2026-11-11T09:00:00Z' } }) }); });
+  return page.evaluate((png) => {
+    const at = new Date().toISOString();
+    localStorage.setItem('cdhub.outbox.aside', JSON.stringify([{ id: 'rq-aside-1', at, asideAt: at, asideFrom: 'box', body: { table: 'area_reading', fields: { area_id: 'area-1', period_start: '2026-11-11T00:00:00Z', min_c: '11.0', max_c: '13.0' } } }]));
+    return pqAdd({ area: 'area-1', slot: 'pm', th: '', date: '2026-11-11', fromId: '', file: { kind: 'photo', mime: 'image/png', data_base64: png, name: 'blank.png', taken_on: '2026-11-11', source: 'Round reading' } })
+      .then((j) => { j.hold = j.aside = true; return pqPut(j).then(() => { hubBoxDraw(); return j.id; }); });
+  }, PNG);
+}
+
+// The owner 17 Dec 2026 12:00: "still no clear in 2 removed on bottom of screen and also 1 photo waiting". Clear takes what was
+// removed off this device (all live data is test data, the owner confirmed); "Cleared N" offers Undo for 10 s, with no ask.
+test('Clear takes removed saves and photos off this device; Undo within 10 s puts them all back @regression', async ({ page, guard }) => {
+  const sent = [];
+  const pid = await twoRemoved(page, guard, sent);
+  const bar = page.locator('#hub-outbox');
+  await expect(bar.locator('[data-outbox-aside="2"]')).toContainText('2 removed: kept aside on this device, not sent.');
+  await bar.getByRole('button', { name: 'Clear' }).click();   // no confirm step
+  await expect(bar.locator('[data-outbox-cleared]')).toHaveText('Cleared 2.');
+  await expect(bar.locator('[data-outbox-aside]')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox.aside'))).toBeNull();
+  expect(await page.evaluate(() => PQ.length)).toBe(0);
+  await bar.locator('[data-outbox-cleared-undo]').click();
+  await expect(bar.locator('[data-outbox-aside="2"]')).toBeVisible();
+  await expect(bar.locator('[data-outbox-cleared]')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox.aside')).map((x) => x.id))).toEqual(['rq-aside-1']);
+  expect(await page.evaluate(() => PQ.map((j) => [j.id, j.aside]))).toEqual([[pid, true]]);
+  await page.waitForTimeout(10500);   // the Undo's 10 s pass: nothing is taken, it was put back
+  expect(await page.evaluate((id) => pqTx('readonly', (st) => st.get(id)).then((j) => !!j), pid)).toBe(true);
+  expect(sent).toEqual([]);
+});
+
+test('after Clear and 10 s: the bar is gone completely, the photo is off the device and is never sent @regression', async ({ page, guard }) => {
+  const sent = [];
+  const pid = await twoRemoved(page, guard, sent);
+  const bar = page.locator('#hub-outbox');
+  await bar.getByRole('button', { name: 'Clear' }).click();
+  await expect(bar.locator('[data-outbox-cleared]')).toHaveText('Cleared 2.');
+  await expect(bar).toBeHidden({ timeout: 12000 });   // no empty bar left behind
+  expect(await page.evaluate(() => document.querySelectorAll('#hub-outbox .hob-row').length)).toBe(0);
+  expect(await page.evaluate((id) => pqTx('readonly', (st) => st.get(id)).then((j) => j || null), pid)).toBeNull();
+  await page.evaluate(() => pqRun());
+  await page.reload();
+  await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);
+  expect(sent.filter((b) => b.action === 'file_add')).toEqual([]);
 });

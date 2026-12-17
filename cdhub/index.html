@@ -7044,11 +7044,11 @@ function hq(a,t){ return hb(a,t,' quiet'); }
 function hubFold(k,a,t){ return '<details data-ob-fold="'+k+'"'+(HUB_FOLD[k]?' open':'')+'><summary '+a+'>'+t+'</summary><ul data-ob-list></ul></details>'; }
 function hubFill(d){ BLDLazy.load(['outbox-again.js']).then(function(){ d.lastChild.innerHTML=BLDOutboxAgain.list(d.dataset.obFold); d.lastChild.onclick=BLDOutboxAgain.photo; },function(){}); }
 document.addEventListener('toggle',function(e){ var d=e.target, k=d.dataset&&d.dataset.obFold; if(k&&(HUB_FOLD[k]=d.open)) hubFill(d); },true);
-function hubPhotoRow(){ var q=pqLive(), ra=PQ.filter(function(j){ return j.aside; }).length; if(!q.length&&!ra) return '';
+function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !roundSlotSaved(j.area,j.slot,j.th,j.date); }catch(e){ return true; } }).length, n=q.length;
  return '<div class="hob-row">'+hubFold('photo','data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':''),(n?n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
-  +' Kept on this phone. ':'')+(ra?ra+' photo'+(ra>1?'s':'')+' removed: kept on this device, not sent.':''))+(n>need?hb('photos-send',PQ_BUSY?'Sending…':'Send now'):'')+'</div>'; }
+  +' Kept on this phone. ':''))+(n>need?hb('photos-send',PQ_BUSY?'Sending…':'Send now'):'')+'</div>'; }
 /* HIDE MEANS SMALL (the owner 4 Dec 2026, 06:06: "Hide is not really doing much": with older entries or refusals waiting the
    whole bar stayed up). Hidden, the line is ONE small chip at the foot that still says what is held and why, e.g.
    "42 held · 30 switched off · 11 daily checks". Hiding never removes anything; Remove stays its own button. */
@@ -7109,8 +7109,10 @@ function hubBoxDraw(){
  });
  h+=hubPhotoRow();
  if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):hr(hq('clear','Clear all'));
- var al=hubAsideList(), aside=al.length, ah=hubList(HUB_ASIDE+'.hidden');   /* Hide: line only (17 Dec) */
- if(aside&&al.some(function(x){ return ah.indexOf(x.id)<0; })) h+=hr(hubFold('aside','data-outbox-aside="'+aside+'"',aside+' removed: kept aside on this device, not sent.')+hq('undo','Undo')+hq('aside-hide','Hide'));
+ /* removed saves and photos: one row; Clear (the owner 17 Dec 2026) takes them off this device, Undo for 10 s */
+ var al=hubAsideList().concat(PQ.filter(function(j){ return j.aside; })), aside=al.length, ah=hubList(HUB_ASIDE+'.hidden');   /* Hide: line only (17 Dec) */
+ if(aside&&al.some(function(x){ return ah.indexOf(x.id)<0; })) h+=hr(hubFold('aside','data-outbox-aside="'+aside+'"',aside+' removed: kept aside on this device, not sent.')+hq('undo','Undo')+hq('aside-clear','Clear')+hq('aside-hide','Hide'));
+ if(window.HUB_CLR) h+=hr('<span data-outbox-cleared>Cleared '+HUB_CLR.n+'.</span>'+hq('cleared-undo','Undo'));
  if(h&&(hubStop?h.indexOf('data-outbox-chip-close')<0:items.length&&!act)) h+=hr(hq(hubStop?'chip-close':'hide','Hide'));   /* stopped: Hide is always there */
  box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); box.querySelectorAll('[open]').forEach(hubFill); hubBoxSpace(box); }
 /* THE OUTBOX LINE NEVER COVERS THE PAGE (the owner 2 Dec 2026: "1 not sent yet…" lay over the end of a card, so the last
@@ -7139,8 +7141,8 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-ask-yes')){ var now=Date.now(), was=hubAsk; hubAsk='';
   if(was==='old'){ var all=hubList(HUB_BOX), gone=all.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }); hubSetAside(gone,'box'); hubPut(HUB_BOX,all.filter(function(x){ return gone.indexOf(x)<0; })); }
   else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
- else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
- else if(t.hasAttribute('data-outbox-aside-hide')) hubPut(HUB_ASIDE+'.hidden',hubAsideList().map(function(x){ return x.id; }));
+ else if(t.matches('[data-outbox-undo],[data-outbox-aside-clear],[data-outbox-cleared-undo]')){ if(t.hasAttribute('data-outbox-undo')) hubUndoAside(); BLDLazy.load(['outbox-again.js']).then(function(){ BLDOutboxAgain.aside(t); }); }
+ else if(t.hasAttribute('data-outbox-aside-hide')) hubPut(HUB_ASIDE+'.hidden',hubAsideList().concat(PQ).map(function(x){ return x.id; }));
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
   BLDLazy.load(['outbox-again.js']).then(function(){ var r=BLDOutboxAgain.pick(hubList(HUB_REFUSED),aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }

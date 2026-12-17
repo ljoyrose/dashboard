@@ -52,16 +52,18 @@
   }
   function list(kind, items) {
     var e = G.esc;
-    items = items || (kind === 'photo' ? (G.PQ || []).filter(function (j) { return !j.hold || j.aside; }) : G.hubAsideList());
+    var ph = (G.PQ || []).filter(function (j) { return j.aside; });
+    items = items || (kind === 'photo' ? (G.PQ || []).filter(function (j) { return !j.hold; }) : G.hubAsideList());
     if (kind === 'photo') return (items || []).map(function (j) {
       var p = e(place(j.area, j.th, j.slot === 'pm' ? 'evening' : 'morning', j.date)), round = !j.fromId && (j.fromTable || 'area_reading') === 'area_reading';
       if (j.aside) return '<li data-pq-aside>' + p + ': removed, kept on this device, not sent <button type="button" class="btn quiet" data-pq-undo="' + e(j.id) + '">Undo</button></li>';
       return '<li>' + (!round ? p
-        : '<a class="cb" href="#/round" data-round-focus="' + e(j.area) + '" data-round-what="temp" data-round-day="' + e(j.date) + '" data-round-slot="' + e(j.slot) + '" data-round-th="' + e(j.th || '') + '">' + p + '</a>'
-          + ' <button type="button" class="btn quiet" data-pq-rm="' + e(j.id) + '">Remove</button>') + '</li>';
+        : '<a class="cb" href="#/round" data-round-focus="' + e(j.area) + '" data-round-what="temp" data-round-day="' + e(j.date) + '" data-round-slot="' + e(j.slot) + '" data-round-th="' + e(j.th || '') + '">' + p + '</a>')
+          + ' <button type="button" class="btn quiet" data-pq-rm="' + e(j.id) + '">Remove</button></li>';   /* every waiting photo (17 Dec) */
     }).join('');
     var refused = (items || []).some(function (x) { return x.asideFrom === 'refused'; });
     return (items || []).map(function (x) { return '<li>' + e(name(x.body || x)) + '</li>'; }).join('')
+      + list('photo', ph)
       + '<li class="mut" data-ob-undo-says>Undo puts these back. Not sent ones go to send: any over 5 hours old wait for Send. For temperatures and daily checks, Send checks the records first, so those are not saved twice.'
       + (refused ? ' Not saved ones go back to Not saved.' : '') + '</li>';
   }
@@ -75,5 +77,34 @@
     j.hold = j.aside = !!rm;
     G.pqPut(j).then(function () { G.pqRedraw(j); if (!rm) G.pqRun(); });
   }
-  return { pick: pick, merge: merge, list: list, name: name, photo: photo };
+  /* The removed row's buttons. Undo: every removed save and photo goes back. Clear (the owner 17 Dec 2026: "still no clear";
+     all live data is test data): what is removed leaves this device; "Cleared N" offers Undo for 10 s, then it is gone.
+     The photos' stored copies go only when the 10 s end, so closing the page sooner loses nothing. */
+  var CLR_MS = 10000;
+  function aside(t) {
+    var PQ = G.PQ || [];
+    if (t.hasAttribute('data-outbox-undo')) {   // the saves are back already (the page's hubUndoAside); now the photos
+      PQ.forEach(function (j) { if (j.aside) { j.hold = j.aside = false; G.pqPut(j); } });
+      G.pqRun(); G.hubBoxDraw(); return;
+    }
+    if (t.hasAttribute('data-outbox-aside-clear')) {
+      if (G.HUB_CLR) end();
+      var a = G.hubAsideList(), ph = PQ.filter(function (j) { return j.aside; });
+      for (var i = PQ.length - 1; i >= 0; i--) if (PQ[i].aside) PQ.splice(i, 1);
+      G.HUB_CLR = { aside: a, photos: ph, n: a.length + ph.length, t: setTimeout(end, CLR_MS) };
+      G.hubPut(G.HUB_ASIDE, G.hubList(G.HUB_ASIDE).filter(function (x) { return !a.some(function (y) { return y.id === x.id && y.asideAt === x.asideAt; }); }));
+      return;
+    }
+    var c = G.HUB_CLR; if (!c) return;   // Undo on "Cleared N"
+    clearTimeout(c.t); G.HUB_CLR = null;
+    c.photos.forEach(function (j) { PQ.push(j); });
+    G.hubPut(G.HUB_ASIDE, G.hubList(G.HUB_ASIDE).concat(c.aside));
+  }
+  function end() {
+    var c = G.HUB_CLR; if (!c) return;
+    clearTimeout(c.t); G.HUB_CLR = null;
+    c.photos.forEach(function (j) { G.pqDel(j.id); });
+    G.hubBoxDraw();
+  }
+  return { pick: pick, merge: merge, list: list, name: name, photo: photo, aside: aside, CLR_MS: CLR_MS };
 }));

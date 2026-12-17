@@ -1,0 +1,1 @@
+| 17 Dec 2026 | After everything removed was dealt with, an empty or stale outbox line could stay at the foot of the screen | "after Clear and 10 s: the bar is gone completely, the photo is off the device and is never sent" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |
