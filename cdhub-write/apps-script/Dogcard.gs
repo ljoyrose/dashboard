@@ -432,12 +432,16 @@ function sinkSubjectLink_(req) {
     var read = store_read_(spec.file, true);
     dogcardHeader_(read, spec.need, spec.file);
     var tenant = prop_(BLD.PROP.TENANT_ID);
-    var clash = read.records.filter(function (r) {
+    var open = read.records.filter(function (r) {
       if (tenant && r.tenant_id && r.tenant_id !== tenant) return false;
       var pair = (r.subject_id === a && r.other_subject_id === b) || (r.subject_id === b && r.other_subject_id === a);
-      return pair && r.kind === kind && (!String(r.to_date || '') || String(r.to_date) >= from);
-    })[0];
+      return pair && (!String(r.to_date || '') || String(r.to_date) >= from);
+    });
+    var clash = open.filter(function (r) { return r.kind === kind; })[0];
     if (clash) throw err_('DUPLICATE', 'These two dogs already have that link.', { duplicate_of: clash.id });
+    // one kind per pair (17 Dec 2026): an open link of another kind, either way round, is refused, so a page
+    // working from an old copy cannot make a pair both; conflicts_with names the link to end first
+    if (open.length) throw err_('LINK_CONFLICT', 'These two are already linked the other way. End that link first.', { conflicts_with: open[0].id });
     var id = dogcardAppend_(spec, { subject_id: a, other_subject_id: b, kind: kind, from_date: from, to_date: '',
       source: source || ('App, ' + who.who + ', ' + today), note: note,
       set_at: Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"), set_by: who.who });

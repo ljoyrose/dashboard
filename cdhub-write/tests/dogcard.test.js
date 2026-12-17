@@ -235,14 +235,28 @@ test('subject_link: owner only, behind its own switch; one row, kind from link_k
   assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-nobody', kind: 'bff' }, e.codes.owner).code, 'NOT_FOUND');
 });
 
-test('subject_link: the same pair and kind either way round is a DUPLICATE while open; a different kind is fine', () => {
+test('subject_link: the same pair and kind either way round is a DUPLICATE while open', () => {
   const e = linkEnv();
   const first = post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-01' }, e.codes.owner);
   const dup = post(e, 'subject_link', { subject_id: 'sub-test-b', other_subject_id: 'sub-test-a', kind: 'bff' }, e.codes.owner);
   assert.equal(dup.code, 'DUPLICATE');
-  assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-b', other_subject_id: 'sub-test-a', kind: 'not_with' }, e.codes.owner).ok, true);
-  assert.equal(linkRows(e).length, 2);
+  assert.equal(linkRows(e).length, 1);
   assert.ok(first.ok);
+});
+
+test('subject_link: an open link of the other kind, either way round, is a LINK_CONFLICT naming it; once ended the other kind saves @regression', () => {
+  const e = linkEnv();
+  const first = post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-01' }, e.codes.owner);
+  assert.ok(first.ok);
+  for (const [a, b] of [['sub-test-a', 'sub-test-b'], ['sub-test-b', 'sub-test-a']]) {
+    const r = post(e, 'subject_link', { subject_id: a, other_subject_id: b, kind: 'not_with' }, e.codes.owner);
+    assert.equal(r.code, 'LINK_CONFLICT', JSON.stringify(r));
+    assert.equal(r.conflicts_with, first.result.id);
+  }
+  assert.equal(linkRows(e).length, 1);
+  assert.equal(post(e, 'subject_link_end', { id: first.result.id, to_date: '2026-11-05' }, e.codes.owner).ok, true);
+  assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-b', other_subject_id: 'sub-test-a', kind: 'not_with', from_date: '2026-11-06' }, e.codes.owner).ok, true);
+  assert.equal(linkRows(e).length, 2);
 });
 
 test('subject_link_end: owner only; fills to_date, never before the start, never twice; nothing deleted', () => {

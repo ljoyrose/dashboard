@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The save script refused only a second link of the same kind, so a page working from an old copy could save the opposite kind and a pair could be both BFF and frienemy | node test in cdhub-write/tests/dogcard.test.js: @regression subject_link: an open link of the other kind, either way round, is a LINK_CONFLICT naming it; once ended the other kind saves |
