@@ -35,3 +35,12 @@ test('Needs a look: one state only, so no menu', async ({ page }) => {
   await open(page, '#/look');
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
 });
+
+test('All: if section-menu.js cannot load, both states still show with counted headings and every row', async ({ page }) => {
+  await page.route(/section-menu\.js$/, (r) => r.abort());
+  await open(page, '#/all');
+  await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
+  const heads = await page.locator('#view h3').allTextContents();
+  expect(heads.map((t) => t.replace(/\s+\d+\s*$/, ''))).toEqual(['Needs a look', 'OK']);
+  await expect(page.locator('#view .prop')).toHaveCount(F.ROWS.length);
+});
