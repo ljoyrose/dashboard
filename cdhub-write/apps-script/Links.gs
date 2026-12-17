@@ -191,6 +191,7 @@ function linkEndMany_(f, who, now) {
   var rerr = {}, reason = dogcardText_(f.reason, 'reason', rerr, 500);
   if (Object.keys(rerr).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: rerr });
   var saved = [], already = [];
+  try {
   for (var n = 0; n < list.length; n++) {
     var one = list[n] || {}, rowId = String(one.id || '').trim(), to = String(one.to_date || '').trim() || today;
     if (!ID_RE_.test(rowId) || !isRealDate_(to)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { id: 'Say which link to end.' } });
@@ -203,6 +204,11 @@ function linkEndMany_(f, who, now) {
     if (to < String(rec.from_date || '')) to = String(rec.from_date || to);
     linkEndOne_(read, rec, idx, to, reason, linksUtc_(now));
     saved.push(rowId);
+  }
+  } catch (e) {
+    // a later item refused: the ends already written are logged before the refusal goes back (Bugbot on #1464)
+    endEventsLog_('link', saved, who, now, reason);
+    throw e;
   }
   return { status: 'saved', ids: saved, already: already, logged: endEventsLog_('link', saved, who, now, reason) };
 }

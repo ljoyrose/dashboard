@@ -167,3 +167,13 @@ test('@regression link_end: who ended it, when and why are logged (one line per 
   assert.equal(end2.result.logged, false);
   assert.equal(rows(e)[1][8], '2026-11-12');
 });
+
+test('@regression link_end many: when a later item is refused, the ends already written are still logged', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-11-01' }), e.codes.owner);
+  const r = post(e, 'link_end', { ends: [{ id: a.result.id, to_date: '2026-11-12' }, { id: 'lnk-nope', to_date: '2026-11-12' }], reason: 'Tidy' }, e.codes.owner);
+  assert.equal(r.code, 'NOT_FOUND');
+  assert.equal(rows(e)[0][8], '2026-11-12');   // the first end was written
+  const ev = pend(e).filter((x) => x.event === 'ended');
+  assert.deepEqual(ev.map((x) => x.row_id), [a.result.id]);   // and it is logged
+});
