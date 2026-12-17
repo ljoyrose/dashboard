@@ -146,3 +146,24 @@ test('inherit at birth: * copies every open scheme; an ended parent link is not 
   const e2 = inheritEnv('*');
   assert.equal(inherit(e2).length, 2);
 });
+
+// Who ended it and when (the owner's rule, 17 Dec 2026): each end is one line in the approvals log. The end never fails
+// because the log did: the reply says logged:false instead.
+const pend = (e) => { const [h, ...r] = e.ctx.csvParse_(e.file('BLD-_pending.csv')[0].content).filter((x) => !(x.length === 1 && x[0] === '')); return r.map((v) => Object.fromEntries(h.map((k, i) => [k, v[i] || '']))); };
+test('@regression link_end: who ended it, when and why are logged (one line per end); a log that fails never stops the end', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-11-01' }), e.codes.owner);
+  const b = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-2'), { from_date: '2026-11-01' }), e.codes.owner);
+  const end = post(e, 'link_end', { id: a.result.id, to_date: '2026-11-12', reason: 'Left the scheme' }, e.codes.owner);
+  assert.equal(end.result.logged, true);
+  const ev = pend(e).filter((x) => x.event === 'ended');
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].row_id, a.result.id); assert.equal(ev[0].kind, 'link'); assert.equal(ev[0].note, 'Left the scheme');
+  assert.ok(ev[0].by && ev[0].at && ev[0].role);
+  // the log cannot be written: the end still saves, and says so
+  e.ctx.store_appendMany_ = () => { throw new Error('pretend log failure'); };
+  const end2 = post(e, 'link_end', { id: b.result.id, to_date: '2026-11-12' }, e.codes.owner);
+  assert.equal(end2.ok, true, JSON.stringify(end2));
+  assert.equal(end2.result.logged, false);
+  assert.equal(rows(e)[1][8], '2026-11-12');
+});

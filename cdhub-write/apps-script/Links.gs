@@ -204,7 +204,7 @@ function linkEndMany_(f, who, now) {
     linkEndOne_(read, rec, idx, to, reason, linksUtc_(now));
     saved.push(rowId);
   }
-  return { status: 'saved', ids: saved, already: already };
+  return { status: 'saved', ids: saved, already: already, logged: endEventsLog_('link', saved, who, now, reason) };
 }
 function sinkLinkEnd_(req) {
   return linksEntry_(req, function (f, who, now) {
@@ -223,7 +223,7 @@ function sinkLinkEnd_(req) {
     if (String(rec.to_date || '')) return { status: 'saved', id: rowId, ended: String(rec.to_date), already: true };
     if (to < String(rec.from_date || '')) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_date: 'The end date cannot be before the start date.' } });
     linkEndOne_(read, rec, idx, to, reason, linksUtc_(now));
-    return { status: 'saved', id: rowId, ended: to };
+    return { status: 'saved', id: rowId, ended: to, logged: endEventsLog_('link', [rowId], who, now, reason) };
   });
 }
 
