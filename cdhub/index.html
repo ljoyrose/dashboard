@@ -6961,7 +6961,8 @@ function hubGateLimited(){ var t; return Promise.race([sinkGate(),new Promise(fu
 /* Kept entries are tried every 30 s while the page is shown, besides on open, signal back and page shown again. */
 /* THE WAIT IS REAL (4 Dec 2026: "waiting under a minute" stayed for 6 minutes while a send was under way: nothing redrew
    the line). Every 30 s the age on the line is worked out again, sending or not; only that text changes. */
-function hubAgeRefresh(){ var el=document.querySelector('#hub-outbox [data-outbox-what]'); if(!el) return; var now=Date.now();
+function hubAgeRefresh(){ var now=Date.now(); if(document.querySelector('#hub-outbox [data-outbox-quiet]')&&hubList(HUB_BOX).some(function(x){ return now-Date.parse(x.at)>=60000; })) return hubBoxDraw();
+ var el=document.querySelector('#hub-outbox [data-outbox-what]'); if(!el) return;
  var fresh=hubList(HUB_BOX).filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; }); if(fresh.length) el.textContent=hubWhatWaits(fresh,now); }
 setInterval(hubAgeRefresh,30000);
 function hubTick(){ hubAgeRefresh(); if(document.hidden||hubStop||!hubList(HUB_BOX).length) return; if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); }
@@ -7081,6 +7082,10 @@ function hubBoxDraw(){
  var hid=!hubStop&&!act&&hubHidden(), chip=(hubStop&&!hubChipOpen||hid)&&(items.length>0||rf.length>0);
  if(chip){ box.innerHTML='<div class="hob-row"><button type="button" class="hob-chip" data-outbox-chip aria-expanded="false" title="Show what is kept">'+esc(hid?items.length+' waiting \u00b7 '+(fresh.length?'sending':'not confirmed'):hubChipText(items,rf.length,pqN)+' \u00b7 paused')+'</button></div>';
   box.hidden=false; box.classList.add('hob-small'); hubBoxSpace(box); return; }
+ /* SAVE IS THE ONLY STEP (the owner 17 Dec 2026: "if I pressed save i shouldn't need send"): a fresh save, under a minute,
+    online, with no reason to wait, says only Sending; Send now and Stop sending come after a minute, offline, or a reason. */
+ var quiet=fresh.length&&!held&&!signIn&&!whys.length&&navigator.onLine!==false&&fresh.every(function(x){ return now-Date.parse(x.at)<60000; });
+ if(quiet) h+='<div class="hob-row" data-outbox-quiet><span data-outbox-waiting="'+fresh.length+'">Sending\u2026 Kept on this device: do not type again.</span></div>';
  else if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+(held?' data-outbox-held':'')+'>'
   +(held?fresh.length+' held on this phone, not sent. Press Send now when ready.'
    :fresh.length+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':''))+'</span>'
@@ -7152,7 +7157,8 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
   BLDLazy.load(['outbox-again.js']).then(function(){ var r=BLDOutboxAgain.pick(hubList(HUB_REFUSED),aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
-window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
+window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });
+window.addEventListener('offline',function(){ hubBoxDraw(); });   /* offline: Send now and Stop sending show at once */   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&!hubStop){ if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); } });
 window.addEventListener('pageshow',function(){ if(!hubStop){ if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); } });

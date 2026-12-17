@@ -1,0 +1,1 @@
+| 17 Dec 2026 | After Save, a fresh save waiting under a minute offered Send now and Stop sending, so it looked as if Send was a second step | "@regression a fresh save waiting under a minute says only Sending, with no Send now or Stop sending; over a minute they come back" (tests/mocked/cdhub-outbox-save-only.spec.js) |

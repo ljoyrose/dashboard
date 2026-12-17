@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A fresh save on a device that went offline would have shown no Send now or Stop sending until the minute passed | "@regression a fresh save on a device that goes offline shows Send now and Stop sending at once" (tests/mocked/cdhub-outbox-save-only.spec.js) |
