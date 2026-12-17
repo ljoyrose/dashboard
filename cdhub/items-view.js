@@ -618,7 +618,7 @@
     }).then(function (r) { return join(r, fkind); });
   }
   /* the save line; one that names what was not saved is in the warning colour */
-  function stat(e) { return S.msg ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(S.msg) + '</p>' : ''; }
+  function stat(e) { return S.msg && (S.msgOf == null || S.msgOf === S.open) ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(S.msg) + '</p>' : ''; }
   function why(r) { if (!r) return 'Not saved.'; if (r instanceof Error) return r.message; if (r.fields) return Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' '); return r.message || 'Not saved.'; }
   /** After the main row saved: run the follow-on saves. Any that failed are named as not saved, and the item gets no tick
       (17 Dec 2026, owner: never "Saved" unless all of it was). */
@@ -659,7 +659,7 @@
   function onSave(v, form) {
     var kind = form.getAttribute('data-itm-save'), d = {}, it = S.open;   // the item saved, even if another is open when it lands
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) d[el.name] = t(el.value); });
-    var done = function (id, msg) { S.busy = false; S.form = ''; S.msg = msg; if (id) S.ticks[id] = !/^Not saved/.test(msg); v.redraw(); };
+    var done = function (id, msg) { S.busy = false; if (S.open === it) S.form = ''; S.msg = msg; S.msgOf = it; if (id) S.ticks[id] = !/^Not saved/.test(msg); v.redraw(); };
     var hadFile = !!chosenFile(form);
     // a refused save keeps what was typed (the page redraws from rows, so the answers are put back); a chosen file
     // cannot be put back by a page, so it says so
@@ -669,7 +669,7 @@
       if (nf) Array.prototype.forEach.call(nf.elements, function (el) { if (el.name && el.type !== 'file' && Object.prototype.hasOwnProperty.call(d, el.name)) el.value = d[el.name]; });
     };
     if (S.busy) return;
-    S.busy = true; S.msg = 'Saving…'; v.redraw();
+    S.busy = true; S.msg = 'Saving…'; S.msgOf = it; v.redraw();
     var ITEM = ['item_no', 'name', 'kind_key', 'make', 'model', 'serial_no', 'size', 'made_on', 'expires_on', 'note'];
     var pick = function () { var f = {}; ITEM.forEach(function (k) { if (d[k]) f[k] = d[k]; }); return f; };
     var place = function (id, area, from, why2) { return linkAdd(v, { from_table: 'items', from_id: id, to_table: 'area', to_id: area, role: PLACE, from_date: from, source: why2 }); };
@@ -826,9 +826,9 @@
       else if (b.hasAttribute('data-itm-retry')) {
         var logId = b.getAttribute('data-itm-retry');
         if (S.busy || !S.retry[logId]) return;
-        S.busy = true; S.msg = 'Saving…'; v.redraw();
+        S.busy = true; S.msg = 'Saving…'; S.msgOf = S.open; v.redraw();
         var it = S.open;
-        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; var f = S.fileNo[logId]; S.msg = left ? 'Not saved: the values (Retry below).' : f ? 'Not saved: the file. Choose it again. The values are saved.' : 'Saved.'; S.ticks[it] = !left && !f; v.redraw(); });
+        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; var f = S.fileNo[logId]; S.msg = left ? 'Not saved: the values (Retry below).' : f ? 'Not saved: the file. Choose it again. The values are saved.' : 'Saved.'; S.msgOf = it; S.ticks[it] = !left && !f; v.redraw(); });
         return;
       }
       v.redraw();
