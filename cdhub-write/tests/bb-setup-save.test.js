@@ -97,7 +97,7 @@ test('a section from another scheme is refused for a check', () => {
   assert.ok(errs(check(env, a, bndB)).band_id);
 });
 
-test('a change is a new version from a later date; the same date twice, a hide without a reason and a second hide are refused', () => {
+test('a change is a new version from a later date; the same date twice and a second hide are refused, a hide needs no reason', () => {
   const env = world();
   const sch = scheme(env), bnd = band(env, sch);
   const v1 = check(env, sch, bnd);
@@ -105,8 +105,7 @@ test('a change is a new version from a later date; the same date twice, a hide w
   assert.ok(errs(check(env, sch, bnd, { label: 'Same date again' })).from_date);
   const v2 = check(env, sch, bnd, { label: 'Pretend check, newer wording', from_date: '2026-12-10' });
   assert.equal(v2.ok, true, JSON.stringify(v2));
-  assert.ok(errs(check(env, sch, bnd, { corrects_id: v2.result.id, label: 'Fixed' })).change_reason);
-  const fix = check(env, sch, bnd, { corrects_id: v2.result.id, label: 'Fixed wording', from_date: '2026-12-10', change_reason: 'typo in the name' });
+  const fix = check(env, sch, bnd, { corrects_id: v2.result.id, label: 'Fixed wording', from_date: '2026-12-10', change_reason: '' });   // 1.5.87: no reason needed
   assert.equal(fix.ok, true, JSON.stringify(fix));
   assert.ok(errs(check(env, sch, bnd, { corrects_id: v2.result.id, label: 'Again', from_date: '2026-12-10', change_reason: 'second fix' })).corrects_id);
   assert.ok(errs(check(env, sch, bnd, { key: 'other_check', corrects_id: v1.result.id, change_reason: 'wrong check' })).corrects_id);

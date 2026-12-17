@@ -33,6 +33,16 @@
     var box = el(doc, 'div', 'outbox'); box.id = 'outbox'; box.hidden = true; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite');
     beforeEl.parentNode.insertBefore(box, beforeEl);
     var busy = false, room = 0;
+    /* CLOSE (the owner 17 Dec 2026: the "removed" line stayed 8 days with Undo its only button). Close hides it on this
+       phone and deletes nothing: the entries stay kept aside. A later removal shows it again. */
+    var CLOSED_KEY = 'bld.outbox.aside.closed', ls = null;
+    try { ls = doc.defaultView && doc.defaultView.localStorage; } catch (e) { ls = null; }
+    function closedAt() { try { return (ls && ls.getItem(CLOSED_KEY)) || ''; } catch (e) { return ''; } }
+    function asideShown(list) { var c = closedAt(); return list.some(function (x) { return !c || String(x.asideAt) > c; }); }
+    function asideClose(list) {
+      var last = ''; list.forEach(function (x) { if (String(x.asideAt) > last) last = String(x.asideAt); });
+      try { if (last && ls) ls.setItem(CLOSED_KEY, last); } catch (e) { /* stays shown */ }
+    }
     /* where the line sits and the room under the page: the bar it sits above (its height already holds the safe area, so
        the line's own safe-area term is taken off again), and the tallest line shown so far, which is never taken back
        while the page is open, so hiding the line never moves the page */
@@ -50,7 +60,7 @@
     function draw() {
       var items = save.outbox.items(), rf = save.outbox.refused();
       var fresh = items.filter(function (x) { return !x.old; }), old = items.filter(function (x) { return x.old; });
-      var asideN = save.outbox.aside ? save.outbox.aside().length : 0;
+      var asideList = save.outbox.aside ? save.outbox.aside() : [], asideN = asideShown(asideList) ? asideList.length : 0;
       box.textContent = ''; box.hidden = !items.length && !rf.length && !asideN;
       if (fresh.length) {
         var signIn = !!(save.outbox.needsSignIn && save.outbox.needsSignIn());   // 22 Nov 2026: the sign-in has ended
@@ -86,7 +96,9 @@
         p3.setAttribute('data-outbox-aside', String(aside));
         var undo = btn(doc, 'Undo', true, function () { save.outbox.undoAside(); });
         undo.setAttribute('data-outbox-undo', '');
-        var r3 = el(doc, 'div', 'row'); r3.appendChild(p3); r3.appendChild(undo); box.appendChild(r3);
+        var close = btn(doc, 'Close', true, function () { asideClose(asideList); draw(); });
+        close.setAttribute('data-outbox-aside-close', '');
+        var r3 = el(doc, 'div', 'row'); r3.appendChild(p3); r3.appendChild(undo); r3.appendChild(close); box.appendChild(r3);
       }
       place();
     }
