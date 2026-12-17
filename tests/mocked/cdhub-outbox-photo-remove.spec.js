@@ -259,3 +259,19 @@ test('@regression a photo Cleared while its upload was under way is not stored a
   await page.evaluate(() => PQ_BUSY);
   expect(await page.evaluate((i) => pqTx('readonly', (st) => st.get(i)).then((j) => j || null), id)).toBeNull();
 });
+
+// Bugbot on #1463: the sending flag was stored with the photo, so after a reload Remove was refused though nothing was sending.
+test('@regression a photo stored mid-send can be removed after a reload: sending never survives a reload', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((png) => {
+    const j = { id: 'pq-stale-1', key: '', hold: true, sending: 1, fromTable: 'dispense', fromId: '', area: '', slot: '', th: '', date: '2026-11-11', file: { kind: 'photo', mime: 'image/png', data_base64: png, name: 'b.png', source: 'Dose' }, linked: [] };
+    return pqTx('readwrite', (st) => { st.put(j); });
+  }, PNG);
+  await page.reload();
+  await page.evaluate(() => { const j = PQ.filter((x) => x.id === 'pq-stale-1')[0]; j.hold = false; hubBoxDraw(); });   // waiting (no row yet), so it is listed
+  const bar = page.locator('#hub-outbox');
+  await bar.locator('[data-outbox-photos]').click();
+  page.once('dialog', (d) => { expect(d.type()).toBe('confirm'); d.accept(); });
+  await bar.getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(() => page.evaluate(() => PQ.filter((x) => x.id === 'pq-stale-1').map((x) => !!x.aside)[0])).toBe(true);
+});

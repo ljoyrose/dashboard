@@ -7493,7 +7493,7 @@ function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now();
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
  if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) pqRun(); }
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
- (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
+ (all||[]).forEach(function(j){ j.sending=0; if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); });   /* sending is never true after a reload */ PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&PQ.length) pqRun(); });   /* back to the app: send what waits now, not in a minute */
 if(window.indexedDB) pqLoad();

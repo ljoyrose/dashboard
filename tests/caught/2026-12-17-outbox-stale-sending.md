@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A photo stored while sending would have refused Remove after a reload, though nothing was sending | "@regression a photo stored mid-send can be removed after a reload: sending never survives a reload" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |
