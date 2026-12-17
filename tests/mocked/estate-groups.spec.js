@@ -46,12 +46,11 @@ test('one property (#/look?key=): one group, so no menu', async ({ page }) => {
   await expect(page.locator('#view .card[data-group] .prop')).toHaveCount(1);
 });
 
-test('All: if section-menu.js cannot load, both states still show with counted headings and every row', async ({ page, allowedConsole }) => {
+test('All: if section-menu.js cannot load, both states still show under their titles and every row', async ({ page, allowedConsole }) => {
   allowedConsole.push(/Failed to load resource/);
   await page.route(/section-menu\.js$/, (r) => r.abort());
   await open(page, '#/all');
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
-  const heads = await page.locator('#view h3').allTextContents();
-  expect(heads.map((t) => t.replace(/\s+\d+\s*$/, ''))).toEqual(['Needs a look', 'OK']);
+  for (const n of ['Needs a look', 'OK']) await expect(page.locator('#view h3').filter({ hasText: new RegExp('^' + n + '$') })).toHaveCount(1); // plain titles until the menu loads
   await expect(page.locator('#view .prop')).toHaveCount(F.ROWS.length);
 });
