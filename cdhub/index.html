@@ -6985,6 +6985,13 @@ function hubKinds(list){ var by={}, order=[];
 function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
+/* CLOSE (the owner 17 Dec 2026: after resending, the "2 removed" line stayed with Undo its only button, for 8 days).
+   Close hides the line here and deletes nothing: the entries stay kept aside. A later removal shows it again. */
+var HUB_ASIDE_CLOSED='cdhub.outbox.aside.closed';
+function hubAsideShown(){ var a=hubAsideList(), c=''; try{ c=localStorage.getItem(HUB_ASIDE_CLOSED)||''; }catch(e){}
+ return a.some(function(x){ return !c||String(x.asideAt)>c; })?a:[]; }
+function hubAsideClose(){ var last=''; hubAsideList().forEach(function(x){ if(String(x.asideAt)>last) last=String(x.asideAt); });
+ try{ if(last) localStorage.setItem(HUB_ASIDE_CLOSED,last); }catch(e){} hubBoxDraw(); }
 function hubUndoAside(){ var a=hubAsideList();
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
   var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
@@ -7101,8 +7108,8 @@ function hubBoxDraw(){
  });
  h+=hubPhotoRow();
  if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):'<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
- var aside=hubAsideList().length;
- if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+aside+' removed: kept aside here, not sent.</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button></div>';
+ var aside=hubAsideShown().length;
+ if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+aside+' removed: kept aside here, not sent.</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button><button type="button" class="btn quiet" data-outbox-aside-close>Close</button></div>';
  if(!hubStop&&h&&items.length&&!act) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-hide>Hide</button></div>';
  if(hubStop&&h&&h.indexOf('data-outbox-chip-close')<0) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-chip-close>Hide</button></div>';   /* stopped: Hide is always there */
  box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); hubBoxSpace(box); }
@@ -7133,6 +7140,7 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
   if(was==='old'){ var all=hubList(HUB_BOX), gone=all.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }); hubSetAside(gone,'box'); hubPut(HUB_BOX,all.filter(function(x){ return gone.indexOf(x)<0; })); }
   else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
  else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
+ else if(t.hasAttribute('data-outbox-aside-close')){ hubAsideClose(); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
   BLDLazy.load(['outbox-again.js']).then(function(){ var r=BLDOutboxAgain.pick(hubList(HUB_REFUSED),aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }
@@ -7323,29 +7331,33 @@ function isoAt(dateISO,hh){ var d=new Date(dateISO+'T'+hh+':00:00'), off=-d.getT
 function tGo(m,rid){var b=m&&m.querySelector('.rempty');if(m){m.textContent=SAVING_MSG;m.setAttribute('data-rid',rid)}return b}
 function tDone(m,b,r){showSave(m,sinkMsg(r));var k=r.ok&&r.result&&/^(saved|queued)$/.test(r.result.status);if(b&&!k&&!r.kept&&r.code!=='DUPLICATE')m.prepend(b,' ');return k}
 function tSay(m,s){if(!m)return;var b=m.querySelector('.rempty'),x=document.createElement('span');x.className='tsay';x.textContent=s;m.textContent='';if(b)m.append(b,' ');if(s)m.append(x)}
+function d1(v){ v=String(v==null?'':v).replace(',','.'); return v===''||isNaN(+v)?v:(+v).toFixed(1); }   /* a stored 11 shows as 11.0, so Amend passes the 1 dp rule */
 function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) return {ok:true,val:''};   /* "25,3" = 25.3 (OV11 15 Nov 2026) */
  if(!/^-?\d+(\.\d+)?$/.test(v)) return {ok:false,nan:true};
- if(!/^-?\d{1,2}(\.\d)?$/.test(v)) return {ok:false};
+ if(!/^-?\d{1,2}\.\d$/.test(v)) return {ok:false};   /* 1 dp: "19" is not 19.0 (17 Dec) */
  var n=parseFloat(v); if(n<-30||n>60) return {ok:false};
  return {ok:true,val:n.toFixed(1)}; }
 var TYPED={};   /* min/max typed on this page but not yet saved as a pair: TYPED[date__area__slot]={min,max} */
 async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var c=temp1dp(raw);
- if(!c.ok){ if(el) el.classList.add('bad'); tSay(msgEl,c.nan?'Not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5'); return; }
- if(el) el.classList.remove('bad');
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
  var have=(ROUND[k]&&ROUND[k][sk])||{}, thSel=multi&&th?'[data-th="'+th+'"]':'';
+ /* saved: shows what is saved (17 Dec) */
+ if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df){ el.value=hv; el._ns=1; setTimeout(function(){ el._ns=0; }); }
+  if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
+   if(df||!(el&&el._ns)) msgEl.textContent=(df?'Not saved: '+(rv||'blank')+'. ':'')+(sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'); } return; }
+ if(!c.ok){ if(TYPED[tk]) TYPED[tk][which]='';   /* refused: an earlier number in this box is not saved by the other box */
+  if(el) el.classList.add('bad'); tSay(msgEl,(which=='min'?'Min':'Max')+': '+(c.nan?'not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5')); return; }
+ if(el) el.classList.remove('bad');
  var t=TYPED[tk]||(TYPED[tk]={min:'',max:''});
- if(!have.at){ t[which]=c.val; if(el) el.value=c.val; }
+ t[which]=c.val; if(el) el.value=c.val;
  /* max lower than min = typed the wrong way round: say so loudly, mark both boxes, save nothing (the owner, 7 Nov 2026) */
- var pair=document.querySelectorAll('.tmin[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel+', .tmax[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel);
- var sw=!have.at&&window.BLDTempPair&&window.BLDTempPair.swapped(t.min,t.max);
+ var pq='[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel, pair=document.querySelectorAll('.tmin'+pq+',.tmax'+pq);
+ var sw=window.BLDTempPair&&window.BLDTempPair.swapped(t.min,t.max);
  Array.prototype.forEach.call(pair,function(b){ if(!sw&&b.classList.contains('swap')) b.classList.remove('bad'); b.classList.toggle('swap',sw); if(sw) b.classList.add('bad'); });
  if(msgEl){ msgEl.classList.toggle('swapalert',sw); if(sw) msgEl.setAttribute('role','alert'); else msgEl.removeAttribute('role'); }
  if(sw){ tSay(msgEl,window.BLDTempPair.message); return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
- if(have.at&&msgEl) Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
- if(have.at){ if(msgEl) msgEl.textContent=sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'; return; }
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return; t.busy=true;
@@ -7374,37 +7386,7 @@ function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
  b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
  msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
 }
-function tempCorrectForm(msgEl,areaId,slot,th,have,date){
- var box=document.createElement('span'); box.className='tcorr-form'; msgEl.classList.add('tmsg-amend');
- var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
- var mn=mk('tc-min','Amended lowest',have.min), mx=mk('tc-max','Amended highest',have.max), why=mk('tc-why','Why it is wrong','');
- why.placeholder='Why it is wrong';
- var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send amendment';
- var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
- var lab=function(text,inp,cls){ var l=document.createElement('label'); if(cls) l.className=cls; var t=document.createElement('span'); t.className='mut'; t.textContent=text; l.appendChild(t); l.appendChild(inp); return l; };
- [lab('Min',mn),lab('Max',mx),lab('Why',why,'tc-why-l'),go,out].forEach(function(x){ box.appendChild(x); box.appendChild(document.createTextNode(' ')); });
- msgEl.textContent=''; msgEl.appendChild(box); mn.focus();
- go.addEventListener('click',async function(){
-  var a=temp1dp(mn.value), z=temp1dp(mx.value), reason=why.value.trim();
-  if(!a.ok||!z.ok||a.val===''||z.val===''){ out.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
-  if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ out.textContent=window.BLDTempPair.message; return; }
-  if(!reason){ out.textContent='Say why it is wrong'; return; }
-  go.disabled=true; out.textContent='sending\u2026';
-  var f={area_id:areaId,min_c:a.val,max_c:z.val,period_start:isoAt(date,slot==='am'?'00':'12')}; if(th) f.thermometer_id=th;
-  var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:have.id,reason:reason,fields:f,request_id:sinkRid()});
-  if(r.ok&&r.result&&r.result.status==='saved'){   /* the owner's own correction saves direct (owner 29 Nov 2026): replace it in place */
-   var multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), thSel=multi&&th?'[data-th="'+th+'"]':'';
-   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''}), nv={min:a.val,max:z.val,at:r.result.at||new Date().toISOString(),id:r.result.id||''};
-   cur['t_'+slot]=nv; if(multi) cur[sk]=nv;
-   keptRow(areaId,f.period_start,th?{min_c:a.val,max_c:z.val,thermometer_id:th,corrects_id:have.id}:{min_c:a.val,max_c:z.val,corrects_id:have.id},r);
-   Array.prototype.forEach.call(document.querySelectorAll('.tmin[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=a.val; });
-   Array.prototype.forEach.call(document.querySelectorAll('.tmax[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=z.val; });
-   showSave(out,'Amended '+hhmmNow()); roundRefresh(date); return;
-  }
-  showSave(out,sinkMsg(r));
-  if(!(r.ok||r.kept)) go.disabled=false;
- });
-}
+function tempCorrectForm(m,a,s,t,h,d){ BLDLazy.load(['temp-amend.js']).then(function(){ BLDTempAmend(m,a,s,t,h,d); },function(){ if(m) m.textContent='Amend could not load. Check the connection, then select Amend again.'; }); }   /* the form is in temp-amend.js, loaded on first use */
 /* After a save (the owner 12 Nov 2026: "0 with a temperature" and "No readings" right after an H1 reading that HAD saved):
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
 function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
@@ -8321,13 +8303,12 @@ function bindPhotoReview(){
 function prAmend(li,x,msg){
  if(li.querySelector('.pr-amend')) return;
  var f=document.createElement('span'); f.className='pr-amend';
- f.innerHTML='<input class="pr-min" aria-label="Lowest on the photo" inputmode="decimal" size="5" value="'+esc(x.min)+'"> <input class="pr-max" aria-label="Highest on the photo" inputmode="decimal" size="5" value="'+esc(x.max)+'"> <input class="pr-why" aria-label="Why it is wrong" placeholder="Why it is wrong"> <button type="button" class="btn" data-pr-send>Save amendment</button>';
+ f.innerHTML='<input class="pr-min" aria-label="Lowest on the photo" inputmode="decimal" size="5" value="'+esc(d1(x.min))+'"> <input class="pr-max" aria-label="Highest on the photo" inputmode="decimal" size="5" value="'+esc(d1(x.max))+'"> <input class="pr-why" aria-label="Why it is wrong" placeholder="Why it is wrong"> <button type="button" class="btn" data-pr-send>Save amendment</button>';
  msg.parentNode.insertBefore(f,msg);
  f.querySelector('[data-pr-send]').addEventListener('click',async function(){
   var a=temp1dp(f.querySelector('.pr-min').value), z=temp1dp(f.querySelector('.pr-max').value), why=f.querySelector('.pr-why').value.trim(), go=this;
   if(!a.ok||!z.ok||a.val===''||z.val===''){ msg.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
   if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ msg.textContent=window.BLDTempPair.message; return; }
-  if(!why){ msg.textContent='Say why it is wrong'; return; }
   go.disabled=true; msg.textContent='Saving…';
   var old=(T['BLD-area_reading.csv']||[]).filter(function(r){ return r.id===x.reading; })[0]||{};
   var fl={area_id:x.area,min_c:a.val,max_c:z.val,period_start:old.period_start||x.at}; if(old.thermometer_id) fl.thermometer_id=old.thermometer_id;
@@ -9660,9 +9641,9 @@ function goBody(id,push){
   var sFc=document.getElementById('sinkforgetcode');
   if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); go('round',false); actingNote('The staff code was removed from this device. Saving stays on.'); });
   Array.prototype.forEach.call(document.querySelectorAll('.tmin, .tmax'),function(el){
-   var which=(el.className.indexOf('tmin')>=0)?'min':'max';
-   var msg=document.querySelector('.tmsg[data-area="'+el.dataset.area+'"][data-slot="'+el.dataset.slot+'"]'+(el.dataset.th?'[data-th="'+el.dataset.th+'"]':''));
-   var h=function(){ tempSave(el.dataset.area,el.dataset.slot,which,el.value,el,msg,el.dataset.th||''); };
+   var d=el.dataset, which=(el.className.indexOf('tmin')>=0)?'min':'max';
+   var msg=document.querySelector('.tmsg[data-area="'+d.area+'"][data-slot="'+d.slot+'"]'+(d.th?'[data-th="'+d.th+'"]':''));
+   var h=function(){ tempSave(d.area,d.slot,which,el.value,el,msg,d.th||''); };
    el.addEventListener('change',h); el.addEventListener('blur',h); });
   Array.prototype.forEach.call(document.querySelectorAll('.rdel'),function(el){
    el.addEventListener('click',function(){

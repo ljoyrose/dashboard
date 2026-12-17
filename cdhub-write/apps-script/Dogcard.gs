@@ -89,6 +89,7 @@ function dogcardAppend_(spec, values, readNow) {
   var read = readNow || store_read_(spec.file, true);   // readNow: the caller's read of this table, taken inside this lock
   if (!readNow) dogcardHeader_(read, spec.need, spec.file);
   var ids = {}; read.records.forEach(function (r) { ids[r.id] = 1; });
+  ((read.full && read.full.id) || []).forEach(function (x) { ids[x] = 1; });   // a tail read: every row's id (1.5.86)
   var now = new Date(), id = newId_(spec.idPrefix, now);
   while (ids[id]) id = newId_(spec.idPrefix, now);
   values.id = id;
