@@ -240,8 +240,12 @@
   var ONE_LINE = { date: 1, time: 1, subject: 1, by: 1 };
 
   /** The report's inner HTML (put inside #ckrReport). */
+  /* PRINT RULE 2 (the owner, 17 Dec 2026): a line with only a date has no mark, so the print and its count leave it off;
+     the CSV keeps it. Later it should show as a Gap to Fill or mark Not needed (the owner's blanks rule). */
+  function dateOnly(l) { return !['check', 'subject', 'result', 'detail', 'note', 'action', 'by', 'correction'].some(function (k) { return str(l[k]); }); }
+  function forPrint(lines) { return (lines || []).filter(function (l) { return !dateOnly(l); }); }
   function reportHtml(head, lines, missed) {
-    lines = lines || [];
+    lines = forPrint(lines);
     if (!lines.length && !(missed && missed.length)) return '';
     var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
     var title = 'Checks register · ' + esc(monthWords(head.month)),
@@ -262,5 +266,5 @@
   function fileName(ym) { return 'checks-register-' + (str(ym) || 'month') + '.csv'; }
 
   return { NR: NR, NO_TIME: NO_TIME, COLUMNS: COLUMNS, CSS: CSS, clean: clean, months: months, build: build, missedLines: missedLines, cell: cell, paperCell: function (l, k) { return cell(l, k, false, true); }, gaps: gaps,
-    toCsv: toCsv, reportHtml: reportHtml, fileName: fileName, monthWords: monthWords };
+    toCsv: toCsv, reportHtml: reportHtml, forPrint: forPrint, fileName: fileName, monthWords: monthWords };
 }));

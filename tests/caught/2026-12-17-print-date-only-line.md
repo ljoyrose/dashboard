@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A checks line holding only a date printed as a row of "not recorded" and counted as an entry (owner print rule 2, approved 17 Dec: a row with no mark is not listed) | "@regression a checks line with only a date is left off the printed register and its count, and kept in the CSV" (tests/mocked/cdhub-checks-register.spec.js) |

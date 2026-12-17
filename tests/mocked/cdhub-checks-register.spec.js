@@ -342,3 +342,20 @@ test('@regression on the printed checks register a long dog name, who did it and
   expect(lineCount).toEqual({ Date: 1, 'Date text': '3 Feb 2026', 'Dog / area': 1, 'Dog / area text': 'Pretend Bartholomew-Fitzgerald, Test Cabin C', 'Done by': 1, 'Done by text': 'Sample Staff Member Number 0' });
   expect(await page.evaluate(() => document.querySelector('#ckrReport table').getBoundingClientRect().right <= document.querySelector('#ckrReport').getBoundingClientRect().right + 0.5)).toBe(true);   // inside the page
 });
+
+// PRINT RULE 2 (#1368; the owner approved 17 Dec 2026: "keep all four"): a row with no mark is not listed. A checks line
+// that holds only a date (no check, no dog or area, no result, no note, no name) is left off the print and the count,
+// and kept in the CSV, so nothing is lost.
+test('@regression a checks line with only a date is left off the printed register and its count, and kept in the CSV', () => {
+  const rows = [{ id: 'cl-blank', check_type_id: '', subject_id: '', outcome: '', happened_at: '2026-02-03T08:00:00Z' },
+    { id: 'cl-real', check_type_id: 'ct-feed', subject_id: 'sub-test-dog-1', outcome: 'ok', happened_at: '2026-02-03T09:00:00Z', taken_by: 'Staff' }];
+  const lines = R.build(rows, { month: '2026-02', types, subject: (r) => (r.subject_id ? 'Dog A' : '') });
+  expect(lines).toHaveLength(2);
+  const head = { kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' };
+  const html = R.reportHtml(head, lines, []);
+  expect((html.match(/<tr><td/g) || []).length).toBe(1);   // only the line with a mark
+  expect(html).toContain('<b>Entries:</b> 1');
+  expect(html).not.toMatch(/08:00/);
+  expect(R.toCsv(head, lines, [])).toContain('08:00');   // still in the CSV
+  expect(R.forPrint(lines)).toHaveLength(1);   // the hub's "Printing 1 entry" counts what prints
+});
