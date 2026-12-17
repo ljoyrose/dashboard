@@ -33,11 +33,9 @@ test('a course is saved as one plan row; bad times, no length or an end before t
   assert.equal(rows(env, 'BLD-med_course.csv').length, 1);
 });
 
-test('stop early and change are new rows with corrects_id and a reason; the first row stays', () => {
+test('stop early and change are new rows with corrects_id; the first row stays', () => {
   const env = world();
   const a = save(env, req(env, { table: 'med_course', fields: plan() }));
-  const noWhy = save(env, req(env, { table: 'med_course', fields: plan({ corrects_id: a.result.id, days: '10' }) }));
-  assert.ok(noWhy.fields && noWhy.fields.change_reason, JSON.stringify(noWhy));
   const ch = save(env, req(env, { table: 'med_course', fields: plan({ corrects_id: a.result.id, days: '10', change_reason: 'vet extended it' }) }));
   assert.equal(ch.ok, true, JSON.stringify(ch));
   const stop = save(env, req(env, { table: 'med_course', fields: plan({ corrects_id: ch.result.id, days: '10', end_on: '2026-12-01', end_reason: 'Vet stopped it' }) }));
@@ -49,7 +47,7 @@ test('stop early and change are new rows with corrects_id and a reason; the firs
   assert.ok(again.fields && again.fields.corrects_id);
 });
 
-test('a dose under a course names the course and slot; the same slot twice is refused; not given needs a reason @regression', () => {
+test('a dose under a course names the course and slot; the same slot twice is refused; not given saves with or without a reason @regression', () => {
   const env = world();
   const c = save(env, req(env, { table: 'med_course', fields: plan() })).result.id;
   const g = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T08:00', outcome: 'given' }) }));
@@ -59,8 +57,9 @@ test('a dose under a course names the course and slot; the same slot twice is re
   const twice = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T08:00', outcome: 'given' }) }));
   assert.ok(twice.fields && twice.fields.planned_at, JSON.stringify(twice));
   const ng = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T18:00', outcome: 'not_given' }) }));
-  assert.ok(ng.fields && ng.fields.outcome_reason);
-  const ok = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog refused' }) }));
+  assert.equal(ng.ok, true, JSON.stringify(ng));   // 1.5.87 (the owner 17 Dec 2026): a reason is optional
+  assert.equal(rows(env, 'BLD-dispense.csv')[1].outcome_reason, '');
+  const ok = save(env, req(env, { table: 'dispense', fields: dose({ course_id: c, planned_at: '2026-12-01T20:00', outcome: 'not_given', outcome_reason: 'Dog refused' }) }));
   assert.equal(ok.ok, true, JSON.stringify(ok));
   const loose = save(env, req(env, { table: 'dispense', fields: dose({ planned_at: '2026-12-02T08:00' }) }));
   assert.ok(loose.fields && loose.fields.course_id);
@@ -119,4 +118,21 @@ test('a dose from a batch past its use-by on that day is refused; a Remove of su
   assert.equal(ok.ok, true, JSON.stringify(ok));
   const rm = save(env, req(env, { table: 'dispense', fields: dose({ given_on: '2026-12-01', batch: 'OLD-1', batch_use_by: '2026-11-30', corrects_id: ok.result.id, end_reason: 'Entered twice' }) }));
   assert.equal(rm.ok, true, JSON.stringify(rm));
+});
+
+// 1.5.87 (the owner 17 Dec 2026: "save is done without a reason"): an amend with an empty change_reason saves as a new row
+// pointing at the old one; the old row stays as it was.
+test('1.5.87: a course, a prescription and a batch amended with no reason each save a new row with corrects_id; the first row stays @regression', () => {
+  const env = world();
+  for (const [table, fields, file] of [['med_course', plan, 'BLD-med_course.csv'], ['prescription', rx, 'BLD-prescription.csv'], ['med_batch', batch, 'BLD-med_batch.csv']]) {
+    const a = save(env, req(env, { table, fields: fields() }));
+    assert.equal(a.ok, true, table + ' ' + JSON.stringify(a));
+    const before = JSON.stringify(rows(env, file)[0]);
+    const ch = save(env, req(env, { table, fields: fields({ corrects_id: a.result.id, change_reason: '' }) }));
+    assert.equal(ch.ok, true, table + ' ' + JSON.stringify(ch));
+    const all = rows(env, file);
+    assert.equal(all[all.length - 1].corrects_id, a.result.id, table);
+    assert.equal(all[all.length - 1].change_reason, '', table);
+    assert.equal(JSON.stringify(all[0]), before, table + ': the first row is untouched');
+  }
 });
