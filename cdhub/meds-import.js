@@ -129,7 +129,8 @@
     if (typeof MedRows.doseKey !== 'function') return sid + '|' + day + '|' + str(product).toLowerCase();
     return MedRows.doseKey.length >= 4 ? MedRows.doseKey(sid, day, product, plannedAt) : MedRows.doseKey(sid, day, product);
   }
-  /** How many current doses are on file per key: a row another row replaces, a Remove row and a dose not given do not count. */
+  /** The current doses on file per dog, day and medicine (keyOf without a time), each as its planned time or '': a row
+      another row replaces, a Remove row and a dose not given do not count. */
   function onFile(T) {
     var disp = rowsOf(T, 'BLD-dispense.csv').filter(function (r) { return r && str(r.id); }), replaced = {}, counts = {};
     var skip = typeof MedRows.notDoses === 'function' ? MedRows.notDoses(disp) : null;
@@ -138,10 +139,24 @@
     disp.forEach(function (r) {
       if (skip ? skip(r) : (replaced[str(r.id)] || str(r.outcome) === 'not_given')) return;
       if (str(r.corrects_id) && str(r.end_reason)) return;   // a Remove row is not a dose
-      var k = keyOf(str(r.subject_id), str(r.given_on).slice(0, 10), r.product, str(r.planned_at));
-      if (k) counts[k] = (counts[k] || 0) + 1;
+      var k = keyOf(str(r.subject_id), str(r.given_on).slice(0, 10), r.product, '');
+      if (k) (counts[k] || (counts[k] = [])).push({ at: str(r.planned_at), used: false });
     });
     return counts;
+  }
+  /* 17 Dec 2026: a dose saved by hand or by an earlier import has no planned time (an imported time goes in the note), so a
+     file row with a time matched nothing and was imported twice. Each dose on file is used once: a row with a time takes a
+     dose with that same time, then one with no time; a row with no time takes one with no time, then any. With the old
+     3-argument doseKey the time is not compared at all. */
+  function takeOnFile(list, at) {
+    if (!list) return false;
+    var timed = typeof MedRows.doseKey === 'function' && MedRows.doseKey.length >= 4, pick = null;
+    var tests = !timed ? [function () { return true; }]
+      : at ? [function (d) { return d.at === at; }, function (d) { return !d.at; }]
+      : [function (d) { return !d.at; }, function () { return true; }];
+    tests.some(function (t) { pick = list.filter(function (d) { return !d.used && t(d); })[0] || null; return !!pick; });
+    if (pick) pick.used = true;
+    return !!pick;
   }
 
   /* ---- preview --------------------------------------------------------------------------------------------------- */
@@ -163,7 +178,6 @@
     });
     // a file that has any date only real month first: its day-first dates with both parts 12 or under cannot be trusted
     var monthFirst = parsed.some(function (p) { return /reads month first/.test(p.d.why || ''); });
-    var used = {};
     parsed.forEach(function (p) {
       var v = p.v, reasons = [], warnings = [], sid = '', dog = '';
       // the dog: microchip first, then the exact stored name; never a near match
@@ -203,8 +217,7 @@
       if (reasons.length) status = 'problem';
       else if ((from && day < from) || (to && day > to)) { status = 'out_of_range'; reasons.push('Date ' + day + ' is outside ' + (from || '…') + ' to ' + (to || '…')); }
       else {
-        var k = keyOf(sid, day, v.product, fields.planned_at);
-        if (k && have[k] && (used[k] || 0) < have[k]) { used[k] = (used[k] || 0) + 1; status = 'on_file'; reasons.push('Already on file for ' + dog + ' on ' + day); }
+        if (takeOnFile(have[keyOf(sid, day, v.product, '')], fields.planned_at)) { status = 'on_file'; reasons.push('Already on file for ' + dog + ' on ' + day); }
       }
       items.push({ n: p.n, status: status, ticked: status === 'new', reasons: reasons, warnings: warnings, subject_id: sid, dog: dog, fields: fields });
     });
