@@ -5788,10 +5788,10 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
   +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="./history.html">Temperature history</a></div></div>'; }
 /* "Add a dog" / "Add reading" on a room (1 Dec 2026, no dead ends): open the round at that room's card, ready to type */
 var ROUND_FOCUS=null;
-document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ var d=a.dataset; ROUND_FOCUS={area:d.roundFocus,what:d.roundWhat,slot:d.roundSlot,th:d.roundTh}; if(d.roundDay) CD._roundDate=d.roundDay; location.hash=='#/round'&&setTimeout(followHash); } },true);   /* a missing day opens The round on that day */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
  card.scrollIntoView({block:'start'});
- var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
+ var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin[data-slot="'+(f.slot||'am')+'"]'+(f.th?'[data-th="'+f.th+'"]':''))||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
@@ -7036,18 +7036,19 @@ function hubSpan(items){
 }
 /* PHOTOS WAITING SHOW IN THE OUTBOX LINE (2 Dec 2026): a photo kept on this phone (the photo outbox) counts there too, so
    nobody clears the phone or leaves thinking all is sent. A photo whose reading is not typed yet says so. */
-/* a count opens to its items (17 Dec 2026), listed by outbox-again.js; an open fold stays open */
+/* counts open to their items (outbox-again.js), and stay open */
 var HUB_FOLD={};
 function hr(x){ return '<div class="hob-row">'+x+'</div>'; }
-function hq(a,t){ return '<button type="button" class="btn quiet" data-outbox-'+a+'>'+t+'</button>'; }
+function hb(a,t,q){ return '<button type="button" class="btn'+(q||'')+'" data-outbox-'+a+'>'+t+'</button>'; }
+function hq(a,t){ return hb(a,t,' quiet'); }
 function hubFold(k,a,t){ return '<details data-ob-fold="'+k+'"'+(HUB_FOLD[k]?' open':'')+'><summary '+a+'>'+t+'</summary><ul data-ob-list></ul></details>'; }
-document.addEventListener('toggle',function(e){ var d=e.target, k=d.dataset&&d.dataset.obFold; if(k&&(HUB_FOLD[k]=d.open)) BLDLazy.load(['outbox-again.js']).then(function(){
- d.lastChild.innerHTML=BLDOutboxAgain.list(k,k>'b'?pqLive():hubAsideList()); },function(){}); },true);
+function hubFill(d){ var k=d.dataset.obFold; BLDLazy.load(['outbox-again.js']).then(function(){ d.lastChild.innerHTML=BLDOutboxAgain.list(k,k>'b'?pqLive():hubAsideList()); },function(){}); }
+document.addEventListener('toggle',function(e){ var d=e.target, k=d.dataset&&d.dataset.obFold; if(k&&(HUB_FOLD[k]=d.open)) hubFill(d); },true);
 function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !roundSlotSaved(j.area,j.slot,j.th,j.date); }catch(e){ return true; } }).length, n=q.length;
  return '<div class="hob-row">'+hubFold('photo','data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':''),n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
-  +' Kept on this phone.')+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'; }
+  +' Kept on this phone.')+(n>need?hb('photos-send',PQ_BUSY?'Sending…':'Send now'):'')+'</div>'; }
 /* HIDE MEANS SMALL (the owner 4 Dec 2026, 06:06: "Hide is not really doing much": with older entries or refusals waiting the
    whole bar stayed up). Hidden, the line is ONE small chip at the foot that still says what is held and why, e.g.
    "42 held · 30 switched off · 11 daily checks". Hiding never removes anything; Remove stays its own button. */
@@ -7078,7 +7079,7 @@ function hubBoxDraw(){
    :fresh.length+(signIn?' not sent yet: sign in again to send.':fresh.length?' not sent yet.':'')+(fresh.length?' Kept on this phone: do not type again.':''))+'</span>'
   +(fresh.length?'<span class="mut" data-outbox-what>'+esc(hubWhatWaits(fresh,now))+'</span>':'')
   +(whys.length?'<span class="mut" data-outbox-why-waits>'+esc(whys.join(' \u00b7 '))+'</span>':'')
-  +(fresh.length?'<button type="button" class="btn" data-outbox-send>'+(hubFlushing&&!hubStop?'Sending…':'Send now')+'</button>':'')
+  +(fresh.length?hb('send',hubFlushing&&!hubStop?'Sending…':'Send now'):'')
   +(hubStop?hq('chip-close','Hide'):hq('stop','Stop sending'))+'</div>';
  if(SINK_URL_STALE) h+=hr('<span data-outbox-url-fixed>This device had an old save address. Saves now go to the address in Drive; anything waiting goes there too.</span>');
  if(hubCodeWho&&hubCodeWhy==='refused') h+=hr('<span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in was not accepted as the owner. Sign out and in again, or tell the owner.</span>');
@@ -7090,7 +7091,7 @@ function hubBoxDraw(){
  var oldBusy=!!hubFlushing&&hubFlushOld;
  if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). '+(oldItems.every(function(x){ return !hubOldCheckable(x.body); })?'Send checks it with the records: a repeat is refused, never saved twice.':'Check the records first.')+'</span>'
   +(hubOldMsg?'<span class="mut" data-outbox-old-msg>'+esc(hubOldMsg)+'</span>':oldWhy.length?'<span class="mut" data-outbox-old-msg>Last try: '+esc(oldWhy.join(' \u00b7 '))+'</span>':'')
-  +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button>'+hq('remove-old','Remove')+'</div>'
+  +hb('send-old'+(oldBusy?' disabled':''),oldBusy?'Sending…':'Send')+hq('remove-old','Remove')+'</div>'
   +(hubAsk==='old'?hubAskRow(oldItems,'not sent'):'');
  if(old) h+=hubOldKinds(oldItems);
  hubGroups(rf).forEach(function(g){
@@ -7101,7 +7102,7 @@ function hubBoxDraw(){
   var again=/^(confirm_unusual,)?happened_at$/.test(Object.keys(g.errors).sort().join())&&g.items.every(function(x){ return /round[._]presence/.test(String((x.fields||{}).check_type_id||'')); });   /* 14 Dec 2026 */
   h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(days.length?' for '+esc(days.join(', ')):'')+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')
    +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))+'</span>'
-   +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
+   +(again?hb('again="'+esc(ids)+'"','Send again'):'')
    +hq('why','Show what\u2019s wrong')
    +'<button type="button" class="btn quiet" data-outbox-ok="'+esc(ids)+'">OK</button></div>'
    +(hubWhy&&detail?'<p class="mut" data-outbox-detail>'+esc(detail)+'</p>':'');
@@ -7111,7 +7112,7 @@ function hubBoxDraw(){
  var aside=hubAsideList().length;
  if(aside) h+=hr(hubFold('aside','data-outbox-aside="'+aside+'"',aside+' removed: kept aside on this device, not sent.')+hq('undo','Undo'));
  if(h&&(hubStop?h.indexOf('data-outbox-chip-close')<0:items.length&&!act)) h+=hr(hq(hubStop?'chip-close':'hide','Hide'));   /* stopped: Hide is always there */
- box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); hubBoxSpace(box); }
+ box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); box.querySelectorAll('[open]').forEach(hubFill); hubBoxSpace(box); }
 /* THE OUTBOX LINE NEVER COVERS THE PAGE (the owner 2 Dec 2026: "1 not sent yet…" lay over the end of a card, so the last
    buttons could not be reached). The page keeps room at its foot as tall as the line (--hub-outbox-h), kept right when the
    line wraps to another height (a turned or unfolded phone). Nothing above moves: the room is only at the end. */

@@ -37,9 +37,10 @@ test('the removed count opens to each kept-aside entry by place and half day, an
   const items = bar.locator('details[data-ob-fold="aside"] [data-ob-list] li');
   await expect(items.nth(0)).toHaveText(`${words.room} · Pretend 1, morning, ${words.day}`);
   await expect(items.nth(1)).toHaveText(`${words.room} · Pretend 2, evening, ${words.day}`);
-  await expect(bar.locator('[data-ob-undo-says]')).toContainText('checks the records first, so nothing is saved twice');
+  await expect(bar.locator('[data-ob-undo-says]')).toContainText('For temperatures and daily checks, Send checks the records first, so those are not saved twice.');
   await page.evaluate(() => hubBoxDraw());   // the bar is drawn again: the open list stays open
   await expect(bar.locator('details[data-ob-fold="aside"]')).toHaveAttribute('open', '');
+  await expect(items.nth(1)).toHaveText(`${words.room} · Pretend 2, evening, ${words.day}`);   // and still lists its items
   await bar.locator('[data-outbox-undo]').click();
   await expect(bar.locator('[data-outbox-old="2"]')).toContainText('not confirmed');   // back, waiting for Send: nothing went by itself
   expect(sent.filter((b) => b.action === 'add' || b.action === 'add_many')).toEqual([]);
@@ -65,4 +66,12 @@ test('the waiting photo count opens to its place, and the place opens The round 
   await link.click();
   await expect(page).toHaveURL(/#\/round/);
   await expect(page.locator('#rdate')).toHaveValue(w.day);
+  await expect(page.locator(`.tmin[data-area="area-1"][data-slot="pm"]`).first()).toBeFocused();   // the evening box, not the morning one
+  // again while The round is already open on another day: the same link still moves to the photo's day and box
+  await page.evaluate(() => { CD._roundDate = todayISO(); go('round', false); });
+  await expect(page.locator('#rdate')).not.toHaveValue(w.day);
+  await expect(page.locator('#hub-outbox details[data-ob-fold="photo"]')).toHaveAttribute('open', '');   // still open from before
+  await page.locator('#hub-outbox details[data-ob-fold="photo"] [data-ob-list] a').click();
+  await expect(page.locator('#rdate')).toHaveValue(w.day);
+  await expect(page.locator(`.tmin[data-area="area-1"][data-slot="pm"]`).first()).toBeFocused();
 });
