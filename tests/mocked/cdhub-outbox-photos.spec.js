@@ -111,3 +111,19 @@ test('a room with two thermometers: each photo goes with its own thermometer\'s 
   await expect(one).toHaveCount(0);
   expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toContain('ar-c');
 });
+
+test('the second thermometer\'s reading typed first, then its photo queued: it sends on its own with that reading, never the other thermometer\'s later one @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, {});
+  const room = await page.evaluate(() => (CD.allAreas || [])[0]);
+  await page.evaluate((id) => {
+    window.roundThermos = () => [];   // the thermometer list not ready on this device: the Round's copy keeps only the latest reading
+    const ps = '2026-11-11T00:00:00+00:00';
+    T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([
+      { id: 'ar-right', area_id: id, thermometer_id: 'th-b', period_start: ps, taken_at: '2026-11-11T09:47:00Z', min_c: '11.2', max_c: '21.5' },
+      { id: 'ar-left', area_id: id, thermometer_id: 'th-a', period_start: ps, taken_at: '2026-11-11T10:30:00Z', min_c: '12.0', max_c: '20.0' }]);
+    ROUND = {}; foldAreaReadings(T['BLD-area_reading.csv']);
+  }, room.id);
+  await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
+  await expect(page.locator('#hub-outbox [data-outbox-photos]')).toHaveCount(0);   // sent with no select
+  expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['ar-right']);
+});
