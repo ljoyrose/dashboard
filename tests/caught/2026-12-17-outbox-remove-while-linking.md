@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Remove on a photo whose link was already being sent would have said removed while it was attached anyway | "@regression Remove while a photo is being linked says it is being sent and changes nothing" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |

@@ -205,3 +205,57 @@ test('@regression a removed job photo is not put back in the photo picker after 
   }, PNG);
   expect(picked).toBe(0);
 });
+
+// Bugbot on #1463 (second round): a link already sent cannot be called back, so Remove waits while one is being sent;
+// and a photo Cleared while its upload was still under way is never stored again when that upload finishes.
+test('@regression Remove while a photo is being linked says it is being sent and changes nothing', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  const sent = []; let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    if (b.action === 'link_add') await held;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'x-' + sent.length } }) });
+  });
+  const id = await page.evaluate((png) => {
+    const j = { id: pqId(), hold: false, fromTable: 'dispense', fromId: 'dsp-1', fileId: 'fil-1', area: '', slot: '', th: '', date: '2026-11-11', file: { kind: 'photo', mime: 'image/png', data_base64: png, name: 'b.png', source: 'Dose' }, linked: [] };
+    PQ.push(j); return pqPut(j).then(() => { pqRun(); hubBoxDraw(); return j.id; });
+  }, PNG);
+  await expect.poll(() => sent.map((b) => b.action)).toEqual(['link_add']);
+  const bar = page.locator('#hub-outbox');
+  await bar.locator('[data-outbox-photos]').click();
+  let said = '';
+  page.once('dialog', (d) => { said = d.message(); d.accept(); });
+  await bar.getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(() => said).toContain('being sent now');
+  expect(await page.evaluate((i) => PQ.filter((x) => x.id === i).map((x) => !!x.aside)[0], id)).toBe(false);
+  release();
+  await page.evaluate(() => PQ_BUSY);
+  expect(await page.evaluate(() => PQ.length)).toBe(0);   // sent and linked, as it said
+});
+
+test('@regression a photo Cleared while its upload was under way is not stored again when the upload finishes', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    if (b.action === 'file_add') await held;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'fil-9' } }) });
+  });
+  const id = await page.evaluate((png) => {
+    const j = { id: pqId(), hold: false, fromTable: 'dispense', fromId: 'dsp-1', area: '', slot: '', th: '', date: '2026-11-11', file: { kind: 'photo', mime: 'image/png', data_base64: png, name: 'b.png', source: 'Dose' }, linked: [] };
+    PQ.push(j); return pqPut(j).then(() => { pqRun(); return j.id; });
+  }, PNG);
+  await page.waitForTimeout(300);   // the upload is under way
+  await page.evaluate((i) => { const j = PQ.filter((x) => x.id === i)[0]; j.hold = j.aside = true; j.asideAt = new Date().toISOString(); return pqPut(j).then(() => hubBoxDraw()); }, id);
+  const bar = page.locator('#hub-outbox');
+  await bar.getByRole('button', { name: 'Clear' }).click();
+  await expect(bar.locator('[data-outbox-cleared]')).toHaveText('Cleared 1.');
+  await expect(bar.locator('[data-outbox-cleared]')).toHaveCount(0, { timeout: 12000 });   // the 10 s end: deleted
+  release();
+  await page.evaluate(() => PQ_BUSY);
+  expect(await page.evaluate((i) => pqTx('readonly', (st) => st.get(i)).then((j) => j || null), id)).toBeNull();
+});

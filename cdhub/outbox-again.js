@@ -80,6 +80,7 @@
     var b = ev && ev.target && ev.target.closest ? ev.target.closest('[data-pq-rm],[data-pq-undo]') : null; if (!b) return;
     var rm = b.getAttribute('data-pq-rm'), id = rm || b.getAttribute('data-pq-undo');
     var j = (G.PQ || []).filter(function (x) { return x.id === id; })[0]; if (!j) return;
+    if (rm && j.sending) { G.alert('This photo is being sent now, so it can\u2019t be removed. Wait for it to finish.'); return; }
     if (rm && !G.confirm('Remove this photo from ' + photoName(j) + '? It will not be sent. It stays on this device; Undo puts it back.')) return;
     j.hold = j.aside = !!rm; j.asideAt = rm ? new Date().toISOString() : '';   // asideAt: a removal after Close shows the line again
     G.pqPut(j).then(function () { G.pqRedraw(j); if (!rm) G.pqRun(); });
@@ -124,7 +125,7 @@
   function end() {
     var c = G.HUB_CLR; if (!c) return;
     clearTimeout(c.t); G.HUB_CLR = null;
-    c.photos.forEach(function (j) { G.pqDel(j.id); });
+    c.photos.forEach(function (j) { j.gone = true; G.pqDel(j.id); });   // gone: a send still finishing never stores it again
     G.hubPut(G.HUB_ASIDE, G.hubList(G.HUB_ASIDE).filter(function (x) { return !x.clearedAt; }));
     G.hubBoxDraw();
   }

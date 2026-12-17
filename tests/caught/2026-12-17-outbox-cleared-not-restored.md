@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A photo Cleared mid-upload could have been stored again when the upload finished, and come back after a reload | "@regression a photo Cleared while its upload was under way is not stored again when the upload finishes" (tests/mocked/cdhub-outbox-photo-remove.spec.js) |
