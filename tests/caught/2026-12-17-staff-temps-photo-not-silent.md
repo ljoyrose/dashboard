@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Save audit M16: on staff Temps a photo read for a reading that then waited for approval (or stayed on the device) was dropped without a word | "@regression a photo read for a reading that waits for approval says it was not kept, never silently dropped" (tests/mocked/staff-temperature-keep-photo.spec.js) |

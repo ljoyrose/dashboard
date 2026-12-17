@@ -325,6 +325,7 @@
     var one = save && save.w ? String(save.w('n', 'dog')).toLowerCase() : '', p = one ? String(save.w('p', one + 's')).toLowerCase() : d;
     return p.charAt(0).toUpperCase() + p.slice(1);
   }
+  var PHOTO_NOT_KEPT = 'The photo was not kept: ';
   function entry(host, o) {
     var stopCam = null, cam = null, stopEv = null;   // cam = {max, min} as the camera read them; stopEv = the keep-photo camera
     var ev = null, held = '', fromPhoto = false;   // ev = evidence.js while the keep-photo setting is on; held = the picture the numbers came from
@@ -468,7 +469,7 @@
         if (!r.ok && r.code === 'DUPLICATE') { if (o.onSaved) o.onSaved(f); setMsg(msg, 'Already saved for this ' + slot.label.toLowerCase() + ', so not saved twice.', 'good'); return; }
         if (!r.ok) {
           var extra = r.fields ? ' ' + Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
-          setMsg(msg, r.message + extra, 'bad'); return;
+          setMsg(msg, r.message + extra + (r.kept && held ? ' ' + PHOTO_NOT_KEPT + 'the reading is not sent yet, and a photo cannot wait on this device yet.' : ''), 'bad'); return;
         }
         form.hidden = true; camBox.textContent = ''; camMsg.textContent = '';
         // the item shows its tick as soon as the save reply is OK, even if CLR pressed / Done is never tapped
@@ -487,6 +488,8 @@
             stopEv = E.offer(evBox, { save: o.save, readingId: r.id, day: slot.date, areaLabel: o.area.label, past: past, photo: held });
             held = '';
           });
+        } else if (held && table === 'area_reading' && (r.status === 'queued' || !r.id)) {   // save audit M16: never dropped without a word
+          evBox.appendChild(h('p', { class: 'msg warn', text: PHOTO_NOT_KEPT + 'this reading waits for approval, so there is no record to keep it with yet.' })); held = '';
         }
         host.appendChild(h('button', { class: 'btn', type: 'button', text: past || none ? 'Done' : 'CLR pressed', onclick: function () { if (o.onDone) o.onDone(f); } }));
       });

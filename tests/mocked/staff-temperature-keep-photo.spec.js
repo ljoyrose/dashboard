@@ -195,3 +195,27 @@ test('spot checks: the photo the numbers came from is kept only when Keep photo 
   await page.waitForTimeout(300);
   expect(sent.map((b) => b.action)).toEqual(['add']);   // the reading only: no picture stored
 });
+
+// Save audit M16 (17 Dec 2026): a photo read for a reading that then waits for approval (queued: no record yet) was
+// dropped without a word. Until the staff page can keep it waiting (the hub's photo outbox), it says plainly that the
+// photo was not kept, never silence.
+test('@regression a photo read for a reading that waits for approval says it was not kept, never silently dropped', async ({ page }) => {
+  const sent = await setup(page, ON);
+  await page.unroute(SCRIPT);
+  const T = tables(ON);
+  await page.route(SCRIPT, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }] } });
+    const b = JSON.parse(route.request().postData());
+    if (String(b.action).indexOf('read') === 0) return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: T[b.table] || [], tables: T, role: 'STAFF' } } });
+    sent.push(b);
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'queued', id: '' } } });   // waits for the owner's approval
+  });
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(page.getByLabel('MAX')).toHaveValue('18.9');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('✓ Sent')).toBeVisible();
+  await expect(page.getByText('The photo was not kept: this reading waits for approval, so there is no record to keep it with yet.')).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add']);
+});
