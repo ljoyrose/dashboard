@@ -31,6 +31,8 @@ test('a photo whose reading is not typed yet counts in the outbox line and says 
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(0);
   await page.reload();
   await expect(page.locator('#hub-outbox [data-outbox-photos="1"]')).toBeVisible();
+  await page.evaluate((f) => pqAdd({ area: 'ar-none', slot: 'am', th: 'thm-h6', date: '2026-11-11', fromId: '', file: f }), FILE);
+  await expect(page.locator('#hub-outbox [data-outbox-photos="2"]')).toContainText(/ar-none am, .*; ar-none h6 am, /);   // two thermometers in one room: each named
 });
 
 test('a photo that could not be sent counts in the outbox line; Send now sends it and the line goes @regression', async ({ page, guard, allowedConsole }) => {

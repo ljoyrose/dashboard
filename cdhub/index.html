@@ -7057,6 +7057,7 @@ function hubSpan(items){
 /* WHICH READING (the owner 17 Dec 2026: "1 photo waiting: type its reading" stayed after an amendment, with no way to tell
    which reading it waits for). The line names the room, half day and day of each photo still waiting for its reading. */
 function hubPhotoSlot(j){ var nm=''; try{ nm=hubRoomCode(j.area); }catch(e){ nm=String(j.area||'').replace(/^area-/,''); }
+ if(j.th){ var tm=(T['BLD-thermometer.csv']||[]).filter(function(x){ return x.id===j.th; })[0]; nm+=' '+((tm&&(tm.name||tm.id))||String(j.th).replace(/^thm-/,'')); }   /* H5/6 has two thermometers */
  var d=''; try{ d=dmyShort(j.date); }catch(e){ d=j.date||''; } return nm+' '+(j.slot||'')+(d?', '+d:''); }
 function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var needJobs=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !roundSlotSaved(j.area,j.slot,j.th,j.date); }catch(e){ return true; } }), need=needJobs.length, n=q.length;
