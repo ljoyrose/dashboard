@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The nearby offer could join a photo to the other thermometer's reading, or to a reading another waiting photo had taken | tests/mocked/cdhub-outbox-photos.spec.js: the nearby offer is never another thermometer's reading, nor one another waiting photo has taken @regression |
