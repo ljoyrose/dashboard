@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Save audit M12: an unusual Round reading got the save script's "Save anyway?" but the round had no button, so it could not be saved | "@regression an unusual Round reading offers Save anyway, which sends it again with confirm_unusual = yes" (tests/mocked/cdhub-round-save-busy.spec.js) |

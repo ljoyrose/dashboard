@@ -71,3 +71,21 @@ test('@regression a room marked empty with no reading counts as covered in the T
   });
   expect([got.before, got.tile]).toEqual(['0 of ' + got.n, '1 of ' + got.n]);   // the empty mark is what moves it
 });
+
+// Save audit M12 (17 Dec 2026): the save script answers an unusual reading (outside its limits) with "Save anyway?"
+// (confirm_unusual). The round must offer Save anyway, which sends the same reading with confirm_unusual = yes.
+test('@regression an unusual Round reading offers Save anyway, which sends it again with confirm_unusual = yes', async ({ page, guard }) => {
+  const r = await openRound(page, guard, async (route, b) => {
+    if (b.table === 'area_reading' && b.fields && b.fields.confirm_unusual !== 'yes') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'INVALID', message: 'Check the entry.', fields: { max_c: 'Unusual: outside -10 to 50 C. Check the number, or save anyway.', confirm_unusual: 'Save anyway?' } }) });
+      return true;
+    }
+    return false;
+  });
+  await r.mn.fill('11.2'); await r.mn.blur();
+  await r.mx.fill('55.0'); await r.mx.blur();
+  await expect(r.msg).toContainText('Unusual');
+  await r.msg.getByRole('button', { name: 'Save anyway' }).click();
+  await expect(r.msg).toContainText('Saved');
+  expect(r.sent.filter((b) => b.table === 'area_reading').map((b) => [b.fields.max_c, b.fields.confirm_unusual || ''])).toEqual([['55.0', ''], ['55.0', 'yes']]);
+});
