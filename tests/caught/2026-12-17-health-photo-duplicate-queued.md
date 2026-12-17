@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A health check already in the records linked its photo to a named record still waiting for approval, a link the script refuses | "health check: already in the records, named, but that record is waiting for approval" (tests/mocked/owner-health-photos.spec.js) |

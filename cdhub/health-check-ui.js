@@ -199,16 +199,17 @@
         var res = r.result, at = res.at || new Date().toISOString();
         S.done = true;
         if (res.id) (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: res.id, check_type_id: built.fields.check_type_id, subject_id: '', covered_ids: res.covered_ids != null ? res.covered_ids : (built.fields.exceptions ? '' : S.dog.id),
-          exceptions: res.exceptions != null ? res.exceptions : (built.fields.exceptions || ''), outcome: built.fields.outcome, how_recorded: built.fields.how_recorded, taken_at: at, taken_by: res.who || '' });
+          exceptions: res.exceptions != null ? res.exceptions : (built.fields.exceptions || ''), outcome: built.fields.outcome, how_recorded: built.fields.how_recorded, taken_at: at, taken_by: res.who || '', _queued: res.status === 'queued' });
         var queued = res.status === 'queued';
         if (res.id && files.length && !queued) linkFiles(c, res.id, S.today, files);   /* a queued row is not in the records yet: a link to it is refused */
         draw();
         say(queued ? 'Sent, waiting for approval.' + (files.length ? ' The photo was not added: add it to the record once it is approved.' : '') : 'Saved ' + hhmm(at) + (off.length ? ' · concern: ' + built.labels.join(', ') : ' · all fine') + (files.length && res.id ? '. The photo is on its way.' : '.'));
         return;
       }
-      if (r && r.ok === false && r.code === 'DUPLICATE') {   /* the photos join the record the script named, never a guessed one */
-        S.done = true; if (r.duplicate_of && files.length) linkFiles(c, r.duplicate_of, S.today, files); draw();
-        say('Already in the records.' + (files.length ? (r.duplicate_of ? ' The photo is on its way to that record.' : ' The photo was not added: add it from that record.') : ''));
+      if (r && r.ok === false && r.code === 'DUPLICATE') {   /* the photos join the record the script named, never a guessed one, nor one waiting for approval */
+        var dup = r.duplicate_of && (T['BLD-check_log.csv'] || []).filter(function (x) { return x.id === r.duplicate_of; })[0], waits = !!(dup && dup._queued);
+        S.done = true; if (r.duplicate_of && !waits && files.length) linkFiles(c, r.duplicate_of, S.today, files); draw();
+        say('Already in the records.' + (files.length ? (waits ? ' That record is waiting for approval: add the photo to it once it is approved.' : r.duplicate_of ? ' The photo is on its way to that record.' : ' The photo was not added: add it from that record.') : ''));
         return;
       }
       if (r && r.kept) {
@@ -229,7 +230,7 @@
     if (!rid || !(j && j.ok && j.result && j.result.id)) return;
     try { all = JSON.parse(localStorage.getItem(PROOF_KEY) || '{}'); } catch (e) { return; }
     var p = all[rid]; if (!p) return;
-    linkFiles(ctx(), j.result.id, p.date, p.files || []);
+    if (j.result.status !== 'queued') linkFiles(ctx(), j.result.id, p.date, p.files || []);   /* a queued row is not in the records yet */
     delete all[rid];
     try { localStorage.setItem(PROOF_KEY, JSON.stringify(all)); } catch (e) { /* kept for the next delivery */ }
   }

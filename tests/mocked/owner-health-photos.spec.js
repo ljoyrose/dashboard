@@ -81,3 +81,24 @@ test('health check: already in the records with no record named never guesses on
   await page.waitForTimeout(500);
   expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);
 });
+
+test('health check: already in the records, named, but that record is waiting for approval: no photo link to it @regression', async ({ page, guard }) => {
+  const { sent, p } = await open(page, guard, () => ({ ok: false, code: 'DUPLICATE', message: 'Already saved.', duplicate_of: 'clg-q' }));
+  await page.evaluate(() => { (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: 'clg-q', _queued: true }); });
+  await addPhoto(p);
+  await p.locator('[data-hck-save]').click();
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Already in the records. That record is waiting for approval: add the photo to it once it is approved.');
+  await page.waitForTimeout(500);
+  expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);
+});
+
+test('health check: a save that waited and then came back queued sends no photo link to the row not yet written @regression', async ({ page, guard }) => {
+  const { sent } = await open(page, guard, saved);
+  await page.evaluate(() => {
+    localStorage.setItem('cdhub.health.proof', JSON.stringify({ 'rq-1': { date: '2026-12-03', files: [{ kind: 'photo', mime: 'image/jpeg', data_base64: 'AAAA', name: 'ear.jpg' }] } }));
+    BLDHealthCheckUI.delivered({ body: { request_id: 'rq-1' } }, { ok: true, result: { status: 'queued', id: 'clg-q' } });
+  });
+  await page.waitForTimeout(500);
+  expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}')['rq-1'])).toBeUndefined();
+});

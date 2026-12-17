@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A health check that waited on the phone linked its kept photo to a row that came back queued, a link the script refuses | "health check: a save that waited and then came back queued sends no photo link" (tests/mocked/owner-health-photos.spec.js) |
