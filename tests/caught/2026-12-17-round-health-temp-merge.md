@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Two open changes added hub CSS at the same place; a merge that kept one block would print the other's controls (Check one dog, or No reading yet) | "the round keeps Health check on each dog line and No reading yet on a due slot" (tests/mocked/cdhub-round-health-temp.spec.js) |
