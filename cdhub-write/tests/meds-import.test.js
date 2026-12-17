@@ -137,6 +137,16 @@ test('a dose on file goes to the file row that matches it best, whatever the row
   assert.deepEqual(run('Date,Dog,Medicine,Dose,Time\n14/03/2026,Dog A,Pretend tab,1,\n14/03/2026,Dog A,Pretend tab,1,20:00\n', V).map((i) => i.status), ['new', 'on_file']);
 });
 
+test('an amended import keeps its time: the time is read from the first row of its amend chain @regression', () => {
+  // Amend saves the note as shown on the card, without "Imported from ..., row N. Time HH:MM"
+  const T = T0();
+  T['BLD-dispense.csv'].push(
+    { id: 'dsp-11', subject_id: 'sub-a', given_on: '2026-03-15', product: 'Pretend tab', dose_volume: '1', source: 'import: paper.csv', note: 'Imported from paper.csv, row 3. Time 20:00' },
+    { id: 'dsp-12', subject_id: 'sub-a', given_on: '2026-03-15', product: 'Pretend tab', dose_volume: '2', source: 'App, Medicines', note: '', corrects_id: 'dsp-11', change_reason: '' });
+  const items = run('Date,Dog,Medicine,Dose,Time\n15/03/2026,Dog A,Pretend tab,1,08:00\n15/03/2026,Dog A,Pretend tab,1,20:00\n', T);
+  assert.deepEqual(items.map((i) => i.status), ['new', 'on_file']);
+});
+
 test('notDoses, when meds-rows.js has it, decides which doses are current', () => {
   const T = T0();
   const had = MedRows.notDoses;

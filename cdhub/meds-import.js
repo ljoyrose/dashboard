@@ -135,12 +135,18 @@
     var disp = rowsOf(T, 'BLD-dispense.csv').filter(function (r) { return r && str(r.id); }), replaced = {}, counts = {};
     var skip = typeof MedRows.notDoses === 'function' ? MedRows.notDoses(disp) : null;
     if (typeof skip !== 'function') skip = null;
-    disp.forEach(function (r) { if (str(r.corrects_id)) replaced[str(r.corrects_id)] = 1; });
+    var byId = {};
+    disp.forEach(function (r) { byId[str(r.id)] = r; if (str(r.corrects_id)) replaced[str(r.corrects_id)] = 1; });
+    /* an import keeps its time in its note; Amend saves the note as shown (without it), so look back along the chain */
+    function noteTime(r) {
+      for (var n = 0; r && n < 50; n++, r = byId[str(r.corrects_id)]) { var t = /^Imported from .*?, row \d+\. Time (\d\d:\d\d)/.exec(str(r.note)); if (t) return t[1]; }
+      return '';
+    }
     disp.forEach(function (r) {
       if (skip ? skip(r) : (replaced[str(r.id)] || str(r.outcome) === 'not_given')) return;
       if (str(r.corrects_id) && str(r.end_reason)) return;   // a Remove row is not a dose
-      var k = keyOf(str(r.subject_id), str(r.given_on).slice(0, 10), r.product, ''), t = /^Imported from .*?, row \d+\. Time (\d\d:\d\d)/.exec(str(r.note));
-      if (k) (counts[k] || (counts[k] = [])).push({ at: str(r.planned_at) || (t ? str(r.given_on).slice(0, 10) + 'T' + t[1] : ''), used: false });
+      var k = keyOf(str(r.subject_id), str(r.given_on).slice(0, 10), r.product, ''), t = str(r.planned_at) ? '' : noteTime(r);
+      if (k) (counts[k] || (counts[k] = [])).push({ at: str(r.planned_at) || (t ? str(r.given_on).slice(0, 10) + 'T' + t : ''), used: false });
     });
     return counts;
   }
