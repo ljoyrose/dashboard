@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A temperature correction deleted the reading it corrected, against the owner's no-delete rule, and with it the photo's link | node test in cdhub-write/tests/correction-keeps-original.test.js: @regression an owner correction keeps the reading it corrects; it cannot be corrected twice |
