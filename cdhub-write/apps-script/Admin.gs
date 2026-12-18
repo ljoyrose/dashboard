@@ -403,6 +403,7 @@ function adminRemoveSaveWarmup() {
  * runs overlapping. ?status=1 lastTrustRenew: at, ms, listed, renewed, fallback, missing, failed, skipped ('' | 'warm' | 'busy').
  * 1.5.97 (17 Dec 2026, overseer yes): the skip was 55 minutes; a file is trusted 65, so after each warm-up a run skipped
  * and the next came about 85 minutes after the warm-up, leaving about 20 minutes when a first save found its files again.
+ * (shipped as 1.5.99)
  * 1.5.60: one Drive listing for every file, not one check each (Store.gs ONE LISTING RENEWS EVERY TRUST).
  * The owner turns it on or off on the owner page (Features on/off); adminInstallTrustRenew / adminRemoveTrustRenew are the
  * same from the editor (docs/SETUP.md). Either way it never touches the warm-up's or the backup's schedule.
