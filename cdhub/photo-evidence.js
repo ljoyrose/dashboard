@@ -3,7 +3,8 @@
  * logical"). Loaded on first use, from "✓ Photo saved" on the Round. Shows the photo with its room, slot, date and min–max.
  *   The picture: the one taken on this device this session if there is one, else the Drive copy (read with the hub's sign-in,
  *   cached), else "Open in Drive". Nothing is fetched until the photo is opened.
- *   Remove photo: ends the evidence link today (link_end). Nothing is deleted. Undo for 10 s puts the link back (link_add).
+ *   No Remove here yet: the save script keeps a link open through its end day, so a photo ended on the day it was kept
+ *   would still show that day, and Undo would be refused as a duplicate. A photo still waiting can be removed in the outbox.
  *   Save copy to device: a web page cannot put a photo in the device's gallery by itself, so this is a button: the device's
  *   share sheet with the file (Save Image is there), or a download where sharing files is not offered. Nothing is automatic.
  */
@@ -43,7 +44,6 @@
   }
   function close() { var o = document.getElementById('pe-ov'); if (o) o.remove(); }
   function say(o, t, cls) { var m = o.querySelector('[data-pe-msg]'); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = t; return m; }
-  function redraw(a, s, th, date) { try { window.roundPhotoCtlRedraw(a, s, th, date); } catch (x) {} }
 
   function show(id, date, area, slot, th) {
     close();
@@ -60,13 +60,12 @@
       + '<p class="mut" data-pe-checked>' + e(l ? checked(id, fid, day) : '') + '</p>'
       + '<p class="pe-acts">' + (view ? '<a class="btn quiet" href="' + e(view) + '" target="_blank" rel="noopener">Open in Drive</a> ' : '')
       + '<button type="button" class="btn quiet" data-pe-copy>Save copy to device</button> '
-      + '<button type="button" class="btn quiet" data-pe-remove>Remove photo</button> '
       + '<button type="button" class="btn" data-pe-close>Close</button></p>'
       + '<p class="msg" role="status" data-pe-msg></p></div>';
     document.body.appendChild(o);
     o.addEventListener('click', function (ev) { if (ev.target === o || ev.target.closest('[data-pe-close]')) close(); });
 
-    var pic = o.querySelector('[data-pe-pic]'), src = (window.PQ_PIC || {})[id] || '';
+    var pic = o.querySelector('[data-pe-pic]'), src = chain(id).map(function (x) { return (window.PQ_PIC || {})[x]; }).filter(Boolean)[0] || '';   // a corrected reading: the photo taken for the one it corrects
     function put(u) {
       if (!u) { pic.innerHTML = '<span class="mut">The photo could not be shown here.' + (view ? ' Open in Drive shows it.' : '') + '</span>'; return; }
       pic.innerHTML = '<img alt="Photo kept with the reading" data-pe-img>'; pic.firstChild.src = u;
@@ -84,30 +83,6 @@
         var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove();
         say(o, 'Copy downloaded to this device.', 'good');
       }).catch(function () { say(o, 'The copy could not be made. ' + (view ? 'Open in Drive, then save it from there.' : ''), 'warn'); });
-    });
-
-    o.querySelector('[data-pe-remove]').addEventListener('click', function () {
-      var b = this;
-      if (!l || !l.id) { say(o, 'Not removed: this photo is still being saved. Reload the page, then try again.', 'warn'); return; }
-      /* ended on the day it was kept for, so no day shows it any more; the row stays, nothing is deleted */
-      var end = String(l.from_date || day).slice(0, 10);
-      b.disabled = true; say(o, 'Removing…');
-      window.sinkSend({ action: 'link_end', fields: { id: l.id, to_date: end, reason: 'Photo removed from the reading' }, request_id: window.sinkRid() }).then(function (j) {
-        if (!(j && j.ok)) { b.disabled = false; say(o, 'Not removed: ' + ((j && j.message) || 'no answer. Try again.'), 'warn'); return; }
-        l.to_date = end; redraw(area || r.area_id, slot, th, day);
-        var m = say(o, 'Photo removed from the reading. ', 'good'), u = document.createElement('button');
-        u.type = 'button'; u.className = 'btn quiet'; u.textContent = 'Undo'; u.setAttribute('data-pe-undo', ''); m.appendChild(u);
-        var gone = setTimeout(function () { u.remove(); }, 10000);
-        u.addEventListener('click', function () {
-          clearTimeout(gone); u.disabled = true;
-          var lf = { from_table: 'area_reading', from_id: l.from_id, role: 'evidence', to_table: 'files', to_id: l.to_id, from_date: end };
-          window.sinkSend({ action: 'link_add', fields: lf, request_id: window.sinkRid() }).then(function (k) {
-            if (!(k && (k.ok || k.code === 'DUPLICATE'))) { u.disabled = false; say(o, 'Not put back: ' + ((k && k.message) || 'no answer. Try again.'), 'warn').appendChild(u); return; }
-            var nl = Object.assign({ id: (k.result && k.result.id) || '' }, lf); rows('links').push(nl); l = nl;
-            b.disabled = false; say(o, '\u2713 Photo saved with the reading again.', 'good'); redraw(area || r.area_id, slot, th, day);
-          });
-        });
-      });
     });
   }
   window.BLDPhotoEvidence = { open: show, linkFor: linkFor };
