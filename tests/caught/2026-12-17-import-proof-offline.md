@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Medicines import: with no signal, a proof file not yet kept never joined the doses waiting on the phone, and the file stayed unlinked | "with no signal, the proof file waits on this phone and joins the imported doses once they send @regression" (tests/mocked/cdhub-meds-import.spec.js) |
