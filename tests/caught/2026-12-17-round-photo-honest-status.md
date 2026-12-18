@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The Round could say the photo was kept before link_add had answered | "@regression the photo status never says saved before link_add has answered" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |

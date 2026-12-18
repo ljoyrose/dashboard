@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Open from a waiting photo focused the first temperature box in the room, not the photo's own slot | tests/mocked/cdhub-outbox-photos.spec.js: Open lands on the photo's own slot: an evening photo focuses the evening box @regression |

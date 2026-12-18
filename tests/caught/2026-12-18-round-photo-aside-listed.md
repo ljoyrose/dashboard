@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A Round photo set aside while its link was on its way was marked aside without a time, so if the link failed the outbox never listed it | "@regression a picture set aside while its link failed is listed in the outbox and can be put back" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |
