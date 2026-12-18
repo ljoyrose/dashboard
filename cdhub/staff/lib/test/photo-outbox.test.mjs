@@ -341,3 +341,35 @@ test('Undo on a no row photo with still no row to join: the next run puts it asi
   assert.equal(box.jobs()[0].why, 'no row');
   assert.equal(box.asideList().length, 1);
 });
+
+test('a photo with a row saved now and a save whose row is not known: joined to its known row, then kept aside as no row with that save; Undo joins its own row once noted, never twice @regression', async () => {
+  const s = sender({}), ls = store();
+  const box = B.create({ indexedDB: null, localStorage: ls, send: s.send, inBox: () => false, notSent: () => false,
+    findRow: async () => 'chk-other', rowThere: async () => true });
+  await box.add({ ids: ['chk-1'], rids: ['rid-lost'], date: '2026-12-18', file: { kind: 'photo' } });
+  await box.run();
+  assert.deepEqual(s.calls.filter((c) => c[0] === 'link').map((c) => c[1]), ['chk-1']);   // its known row, no other
+  assert.equal(box.count(), 1);              // kept, not deleted
+  assert.equal(box.jobs()[0].why, 'no row');
+  assert.deepEqual(box.jobs()[0].lost, ['rid-lost']);
+  await box.undoAside();                     // Undo with still no note: aside again, chk-1 not linked twice
+  await box.run();
+  assert.equal(box.count(), 1);
+  assert.equal(box.jobs()[0].why, 'no row');
+  assert.deepEqual(s.calls.filter((c) => c[0] === 'link').map((c) => c[1]), ['chk-1']);
+  ls.setItem('staff-photo-outbox.rids', JSON.stringify({ 'rid-lost': { ids: ['chk-2'], at: Date.now() } }));   // its save noted now
+  await box.undoAside();
+  assert.deepEqual(s.calls.filter((c) => c[0] === 'link').map((c) => c[1]), ['chk-1', 'chk-2']);
+  assert.equal(s.calls.filter((c) => c[0] === 'file').length, 1);   // the file kept once
+  assert.equal(box.count(), 0);
+});
+
+test('a photo waiting for an approved row and a save whose row is not known: joined once approved, then kept aside as no row, never deleted @regression', async () => {
+  const s = sender({});
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: () => false, awaitMs: 0, rowThere: async () => true });
+  await box.add({ rids: ['rid-lost'], awaits: [{ table: 'check_log', id: 'chk-q', day: '2026-12-18' }], date: '2026-12-18', file: {} });
+  await box.run();
+  assert.deepEqual(s.calls.filter((c) => c[0] === 'link').map((c) => c[1]), ['chk-q']);
+  assert.equal(box.count(), 1);
+  assert.equal(box.jobs()[0].why, 'no row');
+});

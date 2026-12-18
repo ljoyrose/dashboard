@@ -116,6 +116,8 @@
     function why(r) { return r && !r.kept && r.code !== 'NETWORK' && r.code !== 'NO_CODE' ? String(r.message || '') : ''; }
     async function one(j) {
       if (j.hold || j.aside) return false;   // picked before Done: waits for release(); removed: kept aside
+      /* saves of this photo with no row known (lost) are looked at again on each run after an Undo: joined once noted */
+      if ((j.lost || []).length) { j.rids = j.rids.concat(j.lost.filter(function (r) { return j.rids.indexOf(r) < 0; })); j.lost = []; }
       if (j.rids.length) {
         var m = ridMap(), left = [], lost = [];
         j.rids.forEach(function (r) {
@@ -135,6 +137,7 @@
         });
         /* nothing else to join: kept aside with its request ids, so an Undo after that save is noted joins its own row only */
         if (lost.length && !j.ids.length && !left.length && !(j.awaits || []).length) { left = lost; noRow(j); }
+        else if (lost.length) j.lost = lost;   // joined to its known rows first, then kept aside for these (below)
         if (left.length !== j.rids.length || j.why) { j.rids = left; await put(j); }
         if (j.aside) return false;
       }
@@ -166,7 +169,9 @@
         if (!ok(l)) { j.err = why(l); changed(); return false; }
         j.linked.push(j.ids[k]); await put(j);
       }
-      return !j.rids.length && !(j.awaits || []).length;   // rows still to come: the photo stays
+      if (j.rids.length || (j.awaits || []).length) return false;   // rows still to come: the photo stays
+      if ((j.lost || []).length) { noRow(j); await put(j); return false; }   // joined where known; a save with no row known keeps it aside
+      return true;
     }
     function run() {
       if (busy) return busy;
