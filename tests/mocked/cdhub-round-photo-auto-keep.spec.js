@@ -190,3 +190,16 @@ test('@regression a retake after the first picture is uploaded but not yet linke
   expect(links.slice(1).map((b) => b.fields.to_id)).toEqual(['fil-2']);   // only the retake is linked
   expect(await page.evaluate((a) => PQ.filter((j) => j.area === a).length, area)).toBe(0);
 });
+
+// Bugbot on #1502 (High): a retake while the first picture's link was already on its way took the first out of the
+// outbox list; when that link landed, splice(-1) removed the LAST job (the retake) instead. Nothing is dropped now:
+// a picture still sending is set aside, never lost, and the retake is linked.
+test('@regression a retake while the first link is on its way never drops the retake', async ({ page, guard }) => {
+  const { sent, release } = await open(page, guard, { hold: true });
+  const area = await readAndSave(page);
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);   // the first link is on its way
+  await page.evaluate(([a]) => { roundProof(a, 'am', '', document.getElementById('rdate').value, 'AAAA', 1); }, [area]);
+  release();
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.to_id)).toEqual(['fil-1', 'fil-2']);
+  await expect.poll(() => page.evaluate((a) => PQ.filter((j) => j.area === a).length, area)).toBe(0);   // both done, none left behind
+});

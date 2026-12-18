@@ -7492,7 +7492,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
-   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
+   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; pqDrop(j)&&i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    else if(!j.fromId){ var sv=pqSaved(j); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
    PQ_SENDING[j.id]=1; pqRedraw(j);
@@ -7508,17 +7508,20 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
    for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue; if(j.aside){ failed=true; break; }
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
-    var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')});
+    j.linking=1; var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')}); j.linking=0;
     if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
     if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); failed=true; break; }
     if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
+   if(j.aside&&!failed&&j.linked.length>=tos.length) j.aside=0;   /* set aside while its link was already on its way: it is linked, so it is done */
    if(failed||j.aside||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join, or removed meanwhile: the photo stays kept */
    if(j.file&&j.file.data_base64&&j.fromId&&/^image\/(jpeg|png|webp|gif)$/.test(j.file.mime||'image/jpeg')) PQ_PIC[j.fromId]='data:'+(j.file.mime||'image/jpeg')+';base64,'+j.file.data_base64;   /* a PDF or HEIC is not drawn */
-   PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); delete PQ_SENDING[j.id]; pqRedraw(j); }
+   pqDrop(j)&&i--; await pqDel(j.id); delete PQ_SENDING[j.id]; pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; PQ_SENDING={}; PQ.forEach(pqRedraw); if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
 /* The open link already in the records for this photo (same from, to and role), or null. */
+/* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
+function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
 /* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
    Small (ids only), kept 14 days. */
@@ -7569,7 +7572,8 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
 function roundProof(area,slot,th,date,photo,keepBox){
  var saved=roundSlotSaved(area,slot,th,date), old=pqFor(area,slot,th,date);
- if(old&&!(old.linked&&old.linked.length)) PQ.splice(PQ.indexOf(old),1); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
+ if(old&&old.linking){ old.aside=1; pqPut(old); old=null; }   /* still sending: kept aside, never linked after this (Undo in the outbox), never lost */
+ else if(old&&!(old.linked&&old.linked.length)) pqDrop(old); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
  if(keepBox){ var of=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(of) of.remove(); } else roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
  return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}}).then(function(n){ if(old) pqDel(old.id); return n; });
 }
