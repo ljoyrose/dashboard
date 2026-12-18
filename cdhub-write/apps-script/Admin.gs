@@ -439,6 +439,7 @@ function adminTrustRenew() {
       // 1.5.60: one Drive listing renews every file that is where it was; the rest get the full single-file check
       var r = store_trustRenewAll_(trustTitles_());
       out.listed = r.listed; out.renewed = r.renewed; out.fallback = r.fallback; out.missing = r.missing; out.failed = r.failed;
+      out.search_ms = r.search_ms; out.fallback_ms = r.fallback_ms;   // 18 Dec 2026: the listing and the single-file checks apart, numbers only
     } finally {
       FIND_ABSENT_ = wasAbsent;
       try { cache.remove(TRUST_RENEW_RUN_); } catch (e) { /* it lapses in 10 min */ }

@@ -85,8 +85,8 @@ test('?status=1 shows the last run as numbers and a skip code only', () => {
   const env = envH();
   env.ctx.adminTrustRenew();
   const body = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
-  assert.deepEqual(Object.keys(body.lastTrustRenew).sort(), ['at', 'failed', 'fallback', 'listed', 'missing', 'ms', 'renewed', 'skipped']);
-  ['failed', 'fallback', 'listed', 'missing', 'ms', 'renewed'].forEach((k) => assert.equal(typeof body.lastTrustRenew[k], 'number'));
+  assert.deepEqual(Object.keys(body.lastTrustRenew).sort(), ['at', 'failed', 'fallback', 'fallback_ms', 'listed', 'missing', 'ms', 'renewed', 'search_ms', 'skipped']);
+  ['failed', 'fallback', 'fallback_ms', 'listed', 'missing', 'ms', 'renewed', 'search_ms'].forEach((k) => assert.equal(typeof body.lastTrustRenew[k], 'number'));
   assert.ok(['', 'warm', 'busy'].includes(body.lastTrustRenew.skipped));
 });
 
@@ -174,6 +174,7 @@ test('a file the hourly listing finds absent takes no single-file search; it is 
   assert.equal(out.fallback, 0, 'no single-file search for a title the listing found absent: ' + JSON.stringify(out));
   assert.ok(n.c <= 3, 'only the listing searches: ' + n.c);
   assert.equal(env.ctx.FIND_ABSENT_, null, 'the absent list ends with the run');
+  assert.ok(out.search_ms >= 3500 && out.fallback_ms === 0, 'the run says where its time went: ' + JSON.stringify(out));
 });
 test('the absent list is put back even when the listing throws', () => {
   const env = envH();
