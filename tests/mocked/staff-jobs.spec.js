@@ -1358,3 +1358,35 @@ test('Earlier, several days: an isolation job with no room list lists only the i
   await page.getByRole('button', { name: 'Show' }).click();
   await expect(rows).toHaveCount(2);
 });
+
+// Bugbot on PR 1444: on the staff page a health check waiting for approval handed its photo to a sender that linked at once
+// with no row id, while the panel said the photo was kept. The photo now waits in this page's photo outbox for that row.
+test('Check one dog on the staff page: a check waiting for approval keeps its photo waiting and joins the row once approved @regression', async ({ page }) => {
+  const job = J('health_check_all', 'Health check: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+  const logs = [];
+  const sent = await setup(page, { check_type: TYPES.concat([job]), check_log: logs });
+  await page.route(SCRIPT, (route) => {   // the check goes to the owner's approvals
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.table === 'check_log' && b.action === 'add_site') { sent.push(b); return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'queued', id: 'clg-q', pending_id: 'pnd-1' } } }); }
+    return route.fallback();
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="health_check_all"]');
+  await card.getByRole('button', { name: 'Check one dog: health check' }).click();
+  await card.getByRole('combobox', { name: 'Dog to check' }).selectOption('dog-1');
+  await card.getByRole('button', { name: 'Open the check' }).click();
+  const p = page.locator('.hck[data-k="health-check"]');
+  await p.locator('[data-hck-flag]').click();
+  await p.locator('[data-hck-pt="eyes"]').uncheck();
+  await p.locator('[data-hck-note]').fill('Runny left eye.');
+  await p.locator('[data-k="hck-photo"] input[data-hck-file]').first().setInputFiles({ name: 'eye.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await p.locator('[data-hck-save]').click();
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Sent, waiting for approval. Photo waiting to send (kept on this device).');
+  await page.waitForTimeout(500);
+  expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);   // no link to a row not yet in the records
+  logs.push({ id: 'clg-q', check_type_id: 'cty-health_check_all', outcome: 'ok', taken_at: new Date().toISOString() });   // the owner approves
+  await page.evaluate(() => { const b = BLDPhotoOutbox.shared(); b.jobs().forEach((j) => { j.checkedAt = 0; }); return b.run(); });
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length, { timeout: 15000 }).toBe(1);
+  expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-q', role: 'evidence' });
+});

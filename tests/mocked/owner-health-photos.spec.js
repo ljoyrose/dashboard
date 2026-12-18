@@ -120,3 +120,19 @@ test('health check: a save kept on the device and delivered as queued keeps its 
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
   expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_id: 'clg-d' });
 });
+
+// Bugbot on PR 1444: the hub's photo outbox answers even when the device's store fails (the photo then lives in memory only,
+// j.mem). The panel must not say it is kept, and the device's kept copy of a delivered save must stay.
+test('health check: when the device store fails the photo is not said to be kept, and the kept copy of a delivered save stays @regression', async ({ page, guard }) => {
+  const { p } = await open(page, guard, () => ({ ok: true, result: { status: 'queued', id: 'clg-m' } }));
+  await page.evaluate(() => { window.pqTx = () => Promise.reject(new Error('store failed')); });
+  await addPhoto(p);
+  await p.locator('[data-hck-save]').click();
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Sent, waiting for approval. The photo could not be kept on this device: add it to the record once it is approved.');
+  await page.evaluate(() => {
+    localStorage.setItem('cdhub.health.proof', JSON.stringify({ 'rq-2': { date: '2026-12-03', files: [{ kind: 'photo', mime: 'image/jpeg', data_base64: 'AAAA', name: 'ear.jpg' }] } }));
+    BLDHealthCheckUI.delivered({ body: { request_id: 'rq-2' } }, { ok: true, result: { status: 'queued', id: 'clg-m2' } });
+  });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}')['rq-2'])).toBeTruthy();   // never deleted while only in memory
+});

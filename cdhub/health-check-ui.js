@@ -185,12 +185,13 @@
     files.forEach(function (f) { c.pqAdd({ fromTable: 'check_log', fromId: id, area: '', slot: '', th: '', date: date, file: f }); });
   }
   /* A row waiting for the owner's approval is not in the records yet, so a link to it is refused. Its photos wait for it in
-     the hub's photo outbox (awaits) and join it once approved: never dropped (the owner 17 Dec 2026). true once stored. */
-  var WAITS = ' Photo waiting to send (kept on this device).';
+     the page's photo outbox (awaits) and join it once approved: never dropped (the owner 17 Dec 2026). true only once every
+     photo is in the device's store (a job held in memory only, j.mem, or no job back, is not kept: Bugbot, PR 1444). */
+  var WAITS = ' Photo waiting to send (kept on this device).', NOT_KEPT = ' The photo could not be kept on this device: add it to the record once it is approved.';
   function waitFiles(c, id, date, files) {
     if (!c.pqAdd || !id || !files.length) return Promise.resolve(false);
     return Promise.all(files.map(function (f) { return c.pqAdd({ fromTable: 'check_log', awaits: [id], area: '', slot: '', th: '', date: date, file: f }); }))
-      .then(function () { return true; }, function () { return false; });
+      .then(function (js) { return js.every(function (j) { return j && typeof j === 'object' && !j.mem; }); }, function () { return false; });
   }
   function save(fine) {
     var c = ctx(), T = c.T || {}, type = healthType(T, S.today);
@@ -209,15 +210,23 @@
         if (res.id) (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: res.id, check_type_id: built.fields.check_type_id, subject_id: '', covered_ids: res.covered_ids != null ? res.covered_ids : (built.fields.exceptions ? '' : S.dog.id),
           exceptions: res.exceptions != null ? res.exceptions : (built.fields.exceptions || ''), outcome: built.fields.outcome, how_recorded: built.fields.how_recorded, taken_at: at, taken_by: res.who || '', _queued: res.status === 'queued' });
         var queued = res.status === 'queued';
-        if (res.id && files.length) { if (queued) waitFiles(c, res.id, S.today, files); else linkFiles(c, res.id, S.today, files); }
+        if (res.id && files.length && !queued) linkFiles(c, res.id, S.today, files);
         draw();
-        say(queued ? 'Sent, waiting for approval.' + (files.length ? (c.pqAdd && res.id ? WAITS : ' The photo was not added: add it to the record once it is approved.') : '') : 'Saved ' + hhmm(at) + (off.length ? ' · concern: ' + built.labels.join(', ') : ' · all fine') + (files.length && res.id ? '. The photo is on its way.' : '.'));
+        if (queued && files.length) {   // the line says kept only once the photo is in the device's store
+          say('Sent, waiting for approval. Keeping the photo\u2026');
+          return waitFiles(c, res.id, S.today, files).then(function (ok) { say('Sent, waiting for approval.' + (ok ? WAITS : NOT_KEPT)); });
+        }
+        say(queued ? 'Sent, waiting for approval.' : 'Saved ' + hhmm(at) + (off.length ? ' · concern: ' + built.labels.join(', ') : ' · all fine') + (files.length && res.id ? '. The photo is on its way.' : '.'));
         return;
       }
       if (r && r.ok === false && r.code === 'DUPLICATE') {   /* the photos join the record the script named, never a guessed one, nor one waiting for approval */
         var dup = r.duplicate_of && (T['BLD-check_log.csv'] || []).filter(function (x) { return x.id === r.duplicate_of; })[0], waits = !!(dup && dup._queued);
-        S.done = true; if (r.duplicate_of && files.length) { if (waits) waitFiles(c, r.duplicate_of, S.today, files); else linkFiles(c, r.duplicate_of, S.today, files); } draw();
-        say('Already in the records.' + (files.length ? (waits ? (c.pqAdd ? ' That record is waiting for approval.' + WAITS : ' That record is waiting for approval: add the photo to it once it is approved.') : r.duplicate_of ? ' The photo is on its way to that record.' : ' The photo was not added: add it from that record.') : ''));
+        S.done = true; if (r.duplicate_of && files.length && !waits) linkFiles(c, r.duplicate_of, S.today, files); draw();
+        if (waits && files.length) {
+          say('Already in the records. That record is waiting for approval. Keeping the photo\u2026');
+          return waitFiles(c, r.duplicate_of, S.today, files).then(function (ok) { say('Already in the records. That record is waiting for approval.' + (ok ? WAITS : NOT_KEPT)); });
+        }
+        say('Already in the records.' + (files.length ? (waits ? '' : r.duplicate_of ? ' The photo is on its way to that record.' : ' The photo was not added: add it from that record.') : ''));
         return;
       }
       if (r && r.kept) {
