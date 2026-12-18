@@ -90,7 +90,7 @@ function tailCalls(env) {
 }
 const kept = (env) => (env.alive('sheethead:' + LOG) ? env.cache['sheethead:' + LOG] : undefined);
 
-test('a second save\'s tail read uses the kept header: no header read and no column count @regression', () => {
+test('a second save\'s tail read uses the kept header: no header read, one column count @regression', () => {
   const env = build();
   assert.equal(save(env, 'sub-test-a').ok, true);
   const c = tailCalls(env);
@@ -99,7 +99,8 @@ test('a second save\'s tail read uses the kept header: no header read and no col
   const out = save(env, 'sub-test-b');
   assert.equal(out.ok, true, JSON.stringify(out));
   assert.equal(env.rows(LOG).length, before + 1, 'the row was written');
-  assert.deepEqual([c.head, c.lastCol], [0, 0], 'header reads and column counts in the tail read');
+  // overseer 18 Dec 2026 (a column added by hand must be seen at once): the column count is asked again, one call
+  assert.deepEqual([c.head, c.lastCol], [0, 1], 'header reads and column counts in the tail read');
   assert.equal(env.ttl['sheethead:' + LOG], 21600, 'kept 6 hours');
 });
 
@@ -232,4 +233,43 @@ test('HELD: any script write to the queue, not only a room move, makes the next 
   env.nowMs += MIN;
   assert.equal(save(env, 'sub-test-b').ok, true);
   assert.equal(reads.n, 1, 'the queue\'s write mark changed: the next save looked');
+});
+
+// 2a. A COLUMN ADDED BY HAND IS SEEN AT ONCE (1.5.102, overseer 18 Dec 2026: "A silently blank cell is never acceptable").
+// The kept header also holds the sheet's column count when it was kept; each tail read asks the count (one call) and a
+// different count drops the kept header and reads row 1 again before anything is written.
+function saveWith(env, subj, extra) {
+  n += 1;
+  const body = { v: 1, request_id: 'req-fsf-' + String(n).padStart(6, '0'), code: env.codes.staff, table: 'check_log', action: 'add',
+    fields: Object.assign({ check_type_id: 'cty-daily-1', subject_id: subj, outcome: 'ok', how_recorded: 'tapped' }, extra || {}) };
+  return JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+}
+
+test('a column added by hand at the end of the job log gets its cell written on the next save, and the kept header is refreshed @regression', () => {
+  const env = build();
+  const spec = env.ctx.TABLES.check_log;   // pretend this list has one optional column the owner may add by hand
+  spec.moreColumns = ['pretend_extra'];
+  spec.input.pretend_extra = { type: 'text' };
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  assert.ok(kept(env), 'the header is kept after a save');
+  env.rows(LOG)[0].push('pretend_extra');   // added by hand at the end of row 1
+  env.nowMs += MIN;
+  const out = saveWith(env, 'sub-test-b', { pretend_extra: 'pretend value' });
+  assert.equal(out.ok, true, JSON.stringify(out));
+  const rows = env.rows(LOG), last = rows[rows.length - 1];
+  assert.equal(last[LOG_H.length], 'pretend value', 'the new cell is written, never left blank');
+  assert.deepEqual(JSON.parse(kept(env)).h, LOG_H.concat(['pretend_extra']), 'the kept header now has the new column');
+});
+
+test('a column the job log does not know, added by hand, is refused with nothing written (never a row with a blank cell) @regression', () => {
+  const env = build();
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  env.rows(LOG)[0].push('pretend_unknown');
+  const before = env.rows(LOG).length;
+  env.nowMs += MIN;
+  const out = save(env, 'sub-test-b');
+  assert.equal(out.code, 'HEADER_MISMATCH', JSON.stringify(out));
+  assert.equal(env.rows(LOG).length, before, 'nothing written');
+  const k = kept(env);
+  assert.ok(!k || JSON.parse(k).h.includes('pretend_unknown'), 'no stale kept header left');
 });

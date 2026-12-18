@@ -699,8 +699,13 @@ function store_readTail_(title, n, fullCols) {
   // INSIDE read_tail with in_find_file, in_open_sheet, in_filter_check, in_rows, in_dates and in_convert.
   // 1.5.102 HEADER KEPT 6 HOURS (below): a kept header (same file id) stands in for the column count and the header read
   var hk = HEAD_KEEP_ ? store_headKey_(title) : null, kc = hk ? store_cache_() : null, kh = null;
-  if (kc) { try { var kv = JSON.parse(kc.get(hk) || 'null'); if (kv && kv.id === file.getId() && Array.isArray(kv.h) && kv.h.length) kh = kv.h; } catch (e) { kh = null; } }
-  var sh = store_tab_(file), tLast = Date.now(), lr = sh.getLastRow(), lc = kh ? kh.length : sh.getLastColumn();
+  var klc = 0;
+  if (kc) { try { var kv = JSON.parse(kc.get(hk) || 'null'); if (kv && kv.id === file.getId() && Array.isArray(kv.h) && kv.h.length && kv.lc) { kh = kv.h; klc = kv.lc; } } catch (e) { kh = null; } }
+  var sh = store_tab_(file), tLast = Date.now(), lr = sh.getLastRow(), lc = sh.getLastColumn();
+  // 1.5.102 (overseer 18 Dec 2026: a column added by hand must be seen at once, never a blank cell): the column count is
+  // asked on every read; a count other than the one kept with the header drops it and row 1 is read again, here, inside
+  // the save lock and before anything is written
+  if (kh && lc !== klc) { kh = null; try { kc.remove(hk); } catch (e) { /* re-kept below */ } if (SAVE_TIMING_) SAVE_TIMING_.head_stale = 1; }
   timing_('in_last_row', Date.now() - tLast);
   if (!lr || !lc) return store_readSheet_(file);
   var tHead = Date.now(), head = kh ? kh.slice() : sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice();
@@ -709,7 +714,7 @@ function store_readTail_(title, n, fullCols) {
   timing_('in_head', Date.now() - tHead);
   if (!w) return store_readSheet_(file);
   if (kh && SAVE_TIMING_) SAVE_TIMING_.head_kept = 1;
-  if (kc && !kh) { try { var hv = JSON.stringify({ id: file.getId(), h: head }); if (kc.later) kc.later(hk, hv, HEAD_KEEP_S_); else kc.put(hk, hv, HEAD_KEEP_S_); } catch (e) { /* only a speed-up */ } }
+  if (kc && !kh) { try { var hv = JSON.stringify({ id: file.getId(), h: head, lc: lc }); if (kc.later) kc.later(hk, hv, HEAD_KEEP_S_); else kc.put(hk, hv, HEAD_KEEP_S_); } catch (e) { /* only a speed-up */ } }
   var blk = store_readBlock_(sh, head, w, types, from, lr);
   var rows = [head].concat(blk.rows), nums = [1].concat(blk.nums), records = blk.records;
   var full = {}, tFull = Date.now();
@@ -733,11 +738,12 @@ function store_readTail_(title, n, fullCols) {
 /* HEADER KEPT 6 HOURS (1.5.102, 18 Dec 2026; live 1.5.88: the job log's tail read made 6 sheet calls on a cold save, 5
  * warm, two of them the column count and the header row). While HEAD_KEEP_ is set (Sink.gs appendRead_, a job-log add),
  * the tail read keeps the header row 6 hours under 'sheethead:' + title with the file's id, and uses it in place of the
- * column count and the header read while the id matches. The write's pre-check (store_tailSame_) still reads row 1 at the
+ * header read while the id matches. 1.5.102 (overseer 18 Dec 2026): the column count when it was kept is kept with it;
+ * the count is still asked on each read and a different count drops the kept header and reads row 1 again (below). The write's pre-check (store_tailSame_) still reads row 1 at the
  * header's width before any row is written, so a header changed by hand inside that width is refused with nothing
  * written; the refusal drops the kept header (store_headSuspect_), so the next save reads row 1 again and gets the plain
- * HEADER_MISMATCH. Add new fields (store_addColumns_) drops it too. A column added by hand AFTER the last one is not seen
- * by the pre-check: until the kept header lapses (at most 6 hours) rows are written with that new cell blank. */
+ * HEADER_MISMATCH. Add new fields (store_addColumns_) drops it too. A column added by hand AFTER the last one changes the
+ * column count, so it is seen on the very next save (a kept header without its count is not used). */
 var HEAD_KEEP_ = false, HEAD_KEEP_S_ = 21600;
 function store_headKey_(title) { return 'sheethead:' + title; }
 /** The tables whose header the tail read keeps (their keys join the save's opening cache trip). */
