@@ -7009,6 +7009,7 @@ function hubAsideCover(f,r){ if(!(r&&((r.ok&&r.result&&r.result.status==='saved'
  all.forEach(function(x){ var t=x.body?x.body.table:x.table, xf=x.body?x.body.fields:x.fields; if(!x.coveredAt&&t==='area_reading'&&hubSameSlot(f,xf)){ x.coveredAt=at; hit=true; } });
  if(hit) hubPut(HUB_ASIDE,all); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
+ if(from==='refused') pqNs(list.map(function(x){ return x.id; })).forEach(function(j){ j.aside=at; pqPut(j); });   /* 18 Dec: its photos, named on Not saved till now */
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
 /* CLOSE (the owner 17 Dec 2026: after resending, the "2 removed" line stayed with Undo its only button, for 8 days).
    Close hides the line on this phone and deletes nothing: the entries stay kept aside. A later removal shows it again. */
@@ -7016,7 +7017,7 @@ var HUB_ASIDE_CLOSED='cdhub.outbox.aside.closed';
 /* 17 Dec 18:20Z (the owner removed ONE, the line said "2 removed"): only what was set aside after the last Close is shown,
    counted, named and put back by Undo; photos set aside (pqAside) count with it */
 function hubAsideShown(ph){ var c=''; try{ c=localStorage.getItem(HUB_ASIDE_CLOSED)||''; }catch(e){}
- var now=Date.now(), a=ph?(PQ||[]).filter(function(j){ return j.aside&&now-Date.parse(j.aside)<HUB_ASIDE_MS; }):hubAsideList(); return a.filter(function(x){ return !c||String(ph?x.aside:x.asideAt)>c; }); }
+ var now=Date.now(), nm=ph?pqNs(hubList(HUB_REFUSED).map(function(x){ return x.id; })):[], a=ph?(PQ||[]).filter(function(j){ return j.aside&&now-Date.parse(j.aside)<HUB_ASIDE_MS&&nm.indexOf(j)<0; }):hubAsideList(); return a.filter(function(x){ return !c||String(ph?x.aside:x.asideAt)>c; }); }
 function hubAsideClose(){ var last=''; hubAsideList().concat(hubAsideShown(1).map(function(j){ return {asideAt:j.aside}; })).forEach(function(x){ if(String(x.asideAt)>last) last=String(x.asideAt); });
  try{ if(last) localStorage.setItem(HUB_ASIDE_CLOSED,last); }catch(e){} hubBoxDraw(); }
 function hubUndoAside(){ var a=hubAsideShown();
@@ -7077,8 +7078,7 @@ function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
   +' Kept on this phone.</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'
   +(window.BLDOutboxPhotos?BLDOutboxPhotos.rows(q):(BLDLazy.load(['outbox-photos.js']).then(hubBoxDraw,function(){}),'')); }   /* 17 Dec: one row each, with a way to it and out of it */
-/* A photo read before its reading was typed joins the saved reading of its own day, room, slot and thermometer: the Round's
-   copy, else the records' row itself, so a two-thermometer room never puts one thermometer's photo on the other's reading. */
+/* A photo read before its reading was typed joins its own day, room, slot and thermometer's saved reading, never another's. */
 function pqRows(){ var rows=T['BLD-area_reading.csv']||[]; return window.BLDAreaTempLine&&BLDAreaTempLine.inForce?BLDAreaTempLine.inForce(rows):rows; }   /* a corrected reading is replaced */
 function pqSlotOf(r){ var at=String(r.period_start||r.taken_at||''); return {day:at.slice(0,10),slot:(parseInt(at.slice(11,13),10)||0)<12?'am':'pm'}; }
 function pqSaved(j){ var r=pqRows().filter(function(r){ var s=pqSlotOf(r);
@@ -7131,12 +7131,13 @@ function hubBoxDraw(){
  if(old) h+=hubOldKinds(oldItems);
  hubGroups(rf).forEach(function(g){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
-  var ids=g.items.map(function(x){ return x.id; }).join('|');
+  var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
   var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+hhmmOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
   var again=/^(confirm_unusual,)?happened_at$/.test(Object.keys(g.errors).sort().join())&&g.items.every(function(x){ return /round[._]presence/.test(String((x.fields||{}).check_type_id||'')); });   /* 14 Dec 2026 */
   h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(days.length?' for '+esc(days.join(', ')):'')+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')
-   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))+'</span>'
+   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))
+   +(ph?' <span data-outbox-refused-photos>'+ph+' photo(s) kept aside on this device.</span>':'')+'</span>'
    +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
    +'<button type="button" class="btn quiet" data-outbox-why>Show what\u2019s wrong</button>'
    +'<button type="button" class="btn quiet" data-outbox-ok="'+esc(ids)+'">OK</button></div>'
@@ -7180,7 +7181,7 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.closest('[data-outbox-photo]')&&window.BLDOutboxPhotos){ BLDOutboxPhotos.click(t); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
-  BLDLazy.load(['outbox-again.js']).then(function(){ var r=BLDOutboxAgain.pick(hubList(HUB_REFUSED),aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }
+  BLDLazy.load(['outbox-again.js']).then(function(){ return BLDOutboxAgain.again(t,aid); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
@@ -7431,8 +7432,7 @@ function tempCorrectForm(m,a,s,t,h,d){ BLDLazy.load(['temp-amend.js']).then(func
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
 function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
  rows.push(Object.assign({id:(r.result&&r.result.id)||'',area_id:areaId,period_start:ps,taken_at:(r.result&&r.result.at)||new Date().toISOString()},f)); }
-/* After a Round reading or Empty mark is saved, offer a photo of it (shared helper staff/lib/evidence-photo.js). The reading
-   is already saved; the photo joins it as evidence. Same switch as staff Temps: rule row job.temps_keep_photo = yes (no row = off). */
+/* After a Round reading or Empty mark is saved, offer a photo of it as evidence (staff/lib/evidence-photo.js); switch job.temps_keep_photo. */
 function roundPhoto(areaId,slot,th,r,date,msgEl){
  var P=window.BLDEvidencePhoto, id=r&&r.result&&r.result.id;
  if(!P||!id||r.result.status!=='saved'||!msgEl||!P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)) return;
@@ -7534,6 +7534,8 @@ function pqOne(){ var v=String(SW.ver||'').split('.').map(Number); return v.leng
 /* The open link already in the records for this photo (same from, to and role), or null. */
 /* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
 function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
+/* not-sent photos of these refused saves */
+function pqNs(ids){ return PQ.filter(function(j){ return j.aside&&j.why==='not sent'&&(j.lost||[]).some(function(r){ return ids.indexOf(r)>=0; }); }); }
 function pqNoRow(j){ var m=pqRidMap(); if((j.lost||[]).some(function(r){ return m[r]&&m[r].ids&&m[r].ids.length; })) return pqPut(j);   /* row noted mid-send: next pass joins */
  j.aside=new Date().toISOString(); j.why=j.notSent?'not sent':'no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
@@ -7543,7 +7545,7 @@ function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}
 function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
  Object.keys(m).forEach(function(k){ if(now-(m[k].at||0)>14*864e5) delete m[k]; });
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
- var go=0; PQ.forEach(function(j){ if(j.rids&&j.rids.indexOf(rid)>=0) go=1; else if(j.lost&&j.lost.indexOf(rid)>=0){ go=1; if(j.aside&&(j.why==='no row'||j.why==='not sent')){ delete j.aside; delete j.why; pqPut(j); } } }); if(go) pqRun(); }   /* aside for this save: joins now */
+ var go=0; PQ.forEach(function(j){ if(j.rids&&j.rids.indexOf(rid)>=0) go=1; else if(j.lost&&j.lost.indexOf(rid)>=0){ go=1; if(j.aside&&(j.why==='no row'||j.why==='not sent')){ delete j.aside; delete j.why; pqPut(j); } } }); if(go) Promise.resolve(PQ_BUSY).then(pqRun); }   /* aside for this save: joins now */
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
  (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
@@ -8612,10 +8614,7 @@ document.addEventListener('click',async function(ev){
   donePhotoHub(key,res);
  } else { b.disabled=false; b.textContent='Done today'; var kept=r&&r.kept?evAfter(key,v.today,[],[r.requestId]):''; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},'')+kept; b.closest('.jcal').appendChild(p); }
 });
-/* Import missing records (Compliance): one tab of the template sheet as CSV. gaps-import.js sorts every row (to import,
-   already on file, not filled in, problem); nothing is saved before the press. Saves go through the outbox in the Import
-   lane (SINK_BULK), up to SINK_MANY_MAX at a time, so plain adds go as one list save. A row not saved stays ready, and the
-   checked file stays, so Import can be pressed again. */
+/* Import missing records (Compliance): gaps-import.js sorts the CSV; saves go in the Import lane (SINK_BULK); a row not saved stays ready. */
 var GAPS={plan:null,busy:false,stop:false,msg:'',version:''};
 /* The save script's status (?status=1: no code, no data); {} = no answer, so nothing is imported. Location reads its
    version (gaps-import.js LOCATION_MIN), import-ui.js its table switches. */
