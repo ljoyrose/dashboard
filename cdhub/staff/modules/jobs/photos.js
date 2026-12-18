@@ -14,18 +14,20 @@
     function key(t) { return t.type_key + '|' + tgt + '|' + today; }   // the held photos of one job, on this screen, today
     function many(n) { return n + ' photo' + (n === 1 ? '' : 's'); }
     function words(t) {
-      var po = E.po(), k = key(t), pend = po ? po.jobs().filter(function (j) { return !j.hold && j.key === k; }) : [], n = pend.length || sent[k] || 0;
+      var po = E.po(), k = key(t), all = po ? po.jobs().filter(function (j) { return !j.hold && j.key === k; }) : [], said = [];
+      /* kept aside by this device (its record not saved, or not joined to a record): named, never said as sending */
+      [['not sent', ' not sent: the record was not saved. Kept aside on this device.'], ['no row', ' not joined to a record. Kept aside on this device.']].forEach(function (w) {
+        var c = all.filter(function (j) { return j.aside && j.why === w[0]; }).length; if (c) said.push(many(c) + w[1]);
+      });
+      var pend = all.filter(function (j) { return !(j.aside && (j.why === 'not sent' || j.why === 'no row')); }), n = pend.length || (said.length ? 0 : sent[k] || 0);
+      if (said.length) return said.concat(pend.length ? [words1(pend, n, k)] : []).join(' ');
+      return words1(pend, n, k);
+    }
+    function words1(pend, n, k) {
       if (!n) return '';
       if (!pend.length) return many(n) + ' saved.';
-      var off = pend.filter(function (j) { return j.aside && j.why === 'not sent'; }).length, w = '';   // 17 Dec 2026: a refused save's photos are kept aside, never silent (photo-outbox.js: aside, why 'not sent')
-      if (off) {
-        w = many(off) + ' not sent: the record was not saved. Kept aside on this device.';
-        pend = pend.filter(function (j) { return !(j.aside && j.why === 'not sent'); }); n = pend.length;
-        if (!n) return w;
-        w += ' ';
-      }
-      if (pend.some(function (j) { return (j.awaits || []).length; })) return w + many(n) + ' kept on this phone: joined once the owner approves the record.';
-      return w + (tried[k] || !sent[k] ? many(n) + ' kept on this phone, sending when there is signal.' : many(n) + ' saving...');
+      if (pend.some(function (j) { return (j.awaits || []).length; })) return many(n) + ' kept on this device: joined once the owner approves the record.';
+      return tried[k] || !sent[k] ? many(n) + ' kept on this device, sending when there is signal.' : many(n) + ' saving...';
     }
     function hold(t, p, i) {
       var po = E.po(); if (!po) return;
