@@ -1,6 +1,7 @@
 // Health check photos (17 Dec 2026, save audit): a photo is never dropped or claimed without the script saying so.
-// Ticking every point back to normal still sends the photo; a queued answer says the photo was not added (a link to a row not
-// yet in the records is refused); a DUPLICATE answer links the photo only to the record the script names (duplicate_of).
+// Ticking every point back to normal still sends the photo; a row waiting for the owner's approval keeps its photo waiting in
+// the hub's photo outbox and joins it once approved (a link to a row not yet in the records is refused; 18 Dec 2026: never
+// dropped); a DUPLICATE answer links the photo only to the record the script names (duplicate_of).
 // Invented dogs and rows only (Dog A, Room A); pretend save script and Drive.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
@@ -55,15 +56,6 @@ test('health check: a photo taken then every point ticked back to normal is stil
   expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-1', to_id: 'fil-1' });
 });
 
-test('health check: a queued save says the photo was not added and sends no link to the row not yet written @regression', async ({ page, guard }) => {
-  const { sent, p } = await open(page, guard, () => ({ ok: true, result: { status: 'queued', id: 'clg-9' } }));
-  await addPhoto(p);
-  await p.locator('[data-hck-save]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText('Sent, waiting for approval. The photo was not added: add it to the record once it is approved.');
-  await page.waitForTimeout(500);
-  expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);
-});
-
 test('health check: already in the records links the photo only to the record the script names @regression', async ({ page, guard }) => {
   const { sent, p } = await open(page, guard, () => ({ ok: false, code: 'DUPLICATE', message: 'Already saved.', duplicate_of: 'clg-7' }));
   await addPhoto(p);
@@ -82,23 +74,49 @@ test('health check: already in the records with no record named never guesses on
   expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);
 });
 
-test('health check: already in the records, named, but that record is waiting for approval: no photo link to it @regression', async ({ page, guard }) => {
+// 18 Dec 2026 (the owner: a photo is never lost): each answer that leaves the row waiting for approval keeps the photo in the
+// hub's photo outbox, waiting for that row, and joins it once approved. Before, each of these dropped the photo.
+const links = (sent) => sent.filter((b) => b.action === 'link_add' || b.action === 'file_add');
+async function approve(page, id) {   // the owner approves: a fresh read has the row with no _queued mark
+  await page.evaluate((x) => { (T['BLD-check_log.csv'] || []).forEach((r) => { if (r.id === x) delete r._queued; }); return pqRun(); }, id);
+}
+test('health check: a save queued for approval keeps its photo waiting and joins the row once approved @regression', async ({ page, guard }) => {
+  const { sent, p } = await open(page, guard, () => ({ ok: true, result: { status: 'queued', id: 'clg-9' } }));
+  await addPhoto(p);
+  await p.locator('[data-hck-save]').click();
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Sent, waiting for approval. Photo waiting to send (kept on this device).');
+  await page.waitForTimeout(500);
+  expect(links(sent)).toEqual([]);                 // no link to a row not yet in the records
+  expect(await page.evaluate(() => PQ.length)).toBe(1);
+  await approve(page, 'clg-9');
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+  expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-9', to_id: 'fil-1' });
+});
+
+test('health check: already in the records but that record is waiting for approval keeps the photo waiting for it @regression', async ({ page, guard }) => {
   const { sent, p } = await open(page, guard, () => ({ ok: false, code: 'DUPLICATE', message: 'Already saved.', duplicate_of: 'clg-q' }));
   await page.evaluate(() => { (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: 'clg-q', _queued: true }); });
   await addPhoto(p);
   await p.locator('[data-hck-save]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText('Already in the records. That record is waiting for approval: add the photo to it once it is approved.');
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Already in the records. That record is waiting for approval. Photo waiting to send (kept on this device).');
   await page.waitForTimeout(500);
-  expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);
+  expect(links(sent)).toEqual([]);
+  await approve(page, 'clg-q');
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+  expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_id: 'clg-q' });
 });
 
-test('health check: a save that waited and then came back queued sends no photo link to the row not yet written @regression', async ({ page, guard }) => {
+test('health check: a save kept on the device and delivered as queued keeps its photo waiting, and the kept copy goes only once it is stored @regression', async ({ page, guard }) => {
   const { sent } = await open(page, guard, saved);
   await page.evaluate(() => {
     localStorage.setItem('cdhub.health.proof', JSON.stringify({ 'rq-1': { date: '2026-12-03', files: [{ kind: 'photo', mime: 'image/jpeg', data_base64: 'AAAA', name: 'ear.jpg' }] } }));
-    BLDHealthCheckUI.delivered({ body: { request_id: 'rq-1' } }, { ok: true, result: { status: 'queued', id: 'clg-q' } });
+    (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: 'clg-d', _queued: true });
+    BLDHealthCheckUI.delivered({ body: { request_id: 'rq-1' } }, { ok: true, result: { status: 'queued', id: 'clg-d' } });
   });
-  await page.waitForTimeout(500);
-  expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}')['rq-1'])).toBeUndefined();
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(1);   // stored in the photo outbox first
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}')['rq-1'])).toBeUndefined();
+  expect(links(sent)).toEqual([]);
+  await approve(page, 'clg-d');
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+  expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_id: 'clg-d' });
 });
