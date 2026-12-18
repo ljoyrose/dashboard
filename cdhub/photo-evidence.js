@@ -36,8 +36,8 @@
   /* its own look, added on first use: nothing in the hub's first load */
   if (!document.getElementById('pe-css')) {
     var st = document.createElement('style'); st.id = 'pe-css';
-    st.textContent = '.pe-ov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}'
-      + '.pe-box{background:var(--card,#fff);color:var(--ink,#111);border-radius:10px;padding:16px;max-width:min(720px,100%);max-height:100%;overflow:auto}'
+    st.textContent = '.pe-ov{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--ink) 40%,transparent);display:flex;align-items:center;justify-content:center;padding:16px}'
+      + '.pe-box{background:var(--card);color:var(--ink);border-radius:var(--radius);padding:16px;max-width:min(720px,100%);max-height:100%;overflow:auto}'
       + '.pe-pic img{display:block;max-width:100%;max-height:70vh;margin:8px auto;border-radius:6px}.pe-what{font-weight:600;margin:0}.pe-acts{display:flex;flex-wrap:wrap;gap:8px}';
     document.head.appendChild(st);
   }
