@@ -83,82 +83,107 @@ function fileBytesMatch_(bytes, mime) {
 }
 
 function sinkFileAdd_(req) {
-  return sinkDogcard_(req, 'files', function (spec, f, who, now) {
-    var errors = {}, today = todayLondon_(now);
-    if (!fileMayAdd_(who, today)) throw err_('NOT_ALLOWED', 'Your role is not allowed to add files. The owner can change this.');
-    var kind = String(f.kind || '').trim();
-    if (FILE_KINDS_.indexOf(kind) < 0) errors.kind = 'Choose photo, file or link.';
-    var takenOn = String(f.taken_on || '').trim();
-    if (takenOn && !isRealDate_(takenOn)) errors.taken_on = 'Use a real date as YYYY-MM-DD.';
-    else if (takenOn && takenOn > today) errors.taken_on = 'That date is in the future.';
-    var name = dogcardText_(f.name, 'name', errors, 200), source = dogcardText_(f.source, 'source', errors, 200);
-    var url = '', mime = '', bytes = null;
-    if (kind === 'link') {
-      url = String(f.url || '').trim();
-      if (!/^https:\/\/[^\s"'<>]{3,2000}$/i.test(url)) errors.url = 'Paste a web address starting https://';
-    } else if (kind) {
-      mime = String(f.mime || '').toLowerCase().trim();
-      var types = fileRule_('file.types', today).toLowerCase().split('|').map(function (t) { return t.trim(); }).filter(String);
-      if (!types.length) errors.mime = 'No file types are set up yet (file.types row).';
-      else if (types.indexOf(mime) < 0) errors.mime = 'That kind of file is not on the allowed list.';
-      var b64 = String(f.data_base64 || '').replace(/\s/g, '');
-      if (!b64) errors.data_base64 = 'Choose a file.';
-      else if (b64.length > BLD.LIMITS.MAX_FILE_B64) errors.data_base64 = 'That file is too large.';
-      else {
-        try { bytes = Utilities.base64Decode(b64); } catch (e) { errors.data_base64 = 'That file could not be read.'; }
-        var max = +fileRule_('file.max_bytes', today);
-        if (bytes && max > 0 && bytes.length > max) errors.data_base64 = 'That file is too large.';
-        if (bytes && bytes.length < 8) errors.data_base64 = 'That file could not be read.';
-        else if (bytes && !fileBytesMatch_(bytes, mime)) errors.data_base64 = 'That file is not the kind it says it is.';
-      }
-    }
-    if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
-
-    // 1.5.86 (live 17 Dec 2026: files_read 2.2 s of a 9.2 s file_add, every column of every row, inside the lock): the
-    // last rows in full, and for every row only the columns the duplicate and id checks need. Same answers.
+  // 1.5.88 (live 17 Dec 2026: drive_create 2.6 s of a 9.2 s file_add, inside the save lock): the file is checked against the
+  // last rows and made in Drive BEFORE the lock; inside it the duplicate check runs again on the rows as they are then, and
+  // a file that turns out to be a repeat, or whose lock cannot be had, is renamed ZZ_DUP_<its name> and left in its folder,
+  // never linked and never trashed (the owner 17 Dec 2026: nothing is deleted unless the owner says so). Same answers as before.
+  return sinkDogcard_(req, 'files', function (spec, f, who, now, c) {
     var tRead = Date.now();
-    var read = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, bytes ? ['id', 'tenant_id', 'sha256'] : ['id', 'tenant_id', 'kind', 'url']);
-    dogcardHeader_(read, spec.need, spec.file);
+    var read = fileRead_(spec, c.bytes);
     timing_('files_read', Date.now() - tRead);
-    var tenant = prop_(BLD.PROP.TENANT_ID);
-    var sha = bytes ? hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)) : '';
-    var mine = function (r) {
-      if (tenant && r.tenant_id && r.tenant_id !== tenant) return false;
-      return sha ? r.sha256 === sha : (r.kind === 'link' && r.url === url);
-    };
-    var same = read.records.filter(mine)[0];
-    if (!same && read.tail && !read.complete) {
-      var F = read.full, ids = F.id || [];
-      for (var i = 0; i < ids.length && !same; i++) {
-        var r = { id: ids[i], tenant_id: (F.tenant_id || [])[i] || '', sha256: (F.sha256 || [])[i] || '', kind: (F.kind || [])[i] || '', url: (F.url || [])[i] || '' };
-        if (r.id && mine(r)) same = r;
-      }
-    }
-    if (same) return { status: 'saved', id: same.id, already: true };
-
-    var driveId = '';
-    if (bytes) {
-      var ext = (name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || (mime.split('/')[1] || 'bin').replace(/[^a-z0-9]/g, '');
-      var stored = 'file-' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd-HHmmss') + '-' + sha.slice(0, 8) + '.' + ext;   // never a dog's name
-      var tDrive = Date.now();
-      var created = filesFolder_().createFile(Utilities.newBlob(bytes, mime, stored));
-      driveId = created.getId();
-      timing_('drive_create', Date.now() - tDrive);
-    }
+    var same = fileSame_(read, c.sha, c.url);
+    if (same) { c.onFail(); return { status: 'saved', id: same.id, already: true }; }
     var createdAt = Utilities.formatDate(now, 'UTC', "yyyy-MM-dd'T'HH:mm:ss'Z'");
     var id, tWrite = Date.now();
-    try {
-      // 1 Dec 2026: the table was read here a second time (the whole files list, about 2,800 rows); the read above is
-      // used, still inside the same lock, and the append still checks that nothing changed since
-      id = dogcardAppend_(spec, { kind: kind, drive_file_id: driveId, url: url, mime: mime, name: name,
-        size_bytes: bytes ? String(bytes.length) : '', taken_on: takenOn, sha256: sha,
-        source: source || ('App, ' + who.who + ', ' + today), set_by: who.id || who.who, set_on: today,
-        created_at: createdAt, updated_at: '' }, read);
-      timing_('write', Date.now() - tWrite);
-    } catch (err) {
-      if (driveId) { try { DriveApp.getFileById(driveId).setTrashed(true); } catch (x) { /* row not written; the stored file may stay */ } }
-      throw err;
+    // 1 Dec 2026: the table is read once in the lock and that read is used for the append, which still checks nothing changed
+    c.appending = spec;   // an append can write its row and then throw: onFail looks before renaming
+    id = dogcardAppend_(spec, { kind: c.kind, drive_file_id: c.driveId, url: c.url, mime: c.mime, name: c.name,
+      size_bytes: c.bytes ? String(c.bytes.length) : '', taken_on: c.takenOn, sha256: c.sha,
+      source: c.source || ('App, ' + who.who + ', ' + c.today), set_by: who.id || who.who, set_on: c.today,
+      created_at: createdAt, updated_at: '' }, read);
+    c.linked = true;   // from here the row points at the file: it is never renamed
+    timing_('write', Date.now() - tWrite);
+    return { status: 'saved', id: id, drive_file_id: c.driveId };
+  }, function (spec, f, who, now) {
+    var c = fileCheck_(f, who, now);
+    var tPre = Date.now(), same = fileSame_(fileRead_(spec, c.bytes), c.sha, c.url);
+    timing_('pre_check', Date.now() - tPre);
+    if (same) return { done: { status: 'saved', id: same.id, already: true } };
+    c.driveId = '';
+    c.onFail = function () {
+      if (!c.driveId || c.linked || c.renamed) return;
+      try {
+        if (c.appending && store_readTail_(c.appending.file, BLD.LIMITS.SAVE_TAIL_ROWS, []).records.some(function (r) { return r.drive_file_id === c.driveId; })) return;   // its row is there
+        var d = DriveApp.getFileById(c.driveId);
+        if (!/^ZZ_DUP_/.test(d.getName())) d.setName('ZZ_DUP_' + d.getName());
+        c.renamed = true;
+      } catch (x) { /* the file stays under its own name */ }
+    };
+    if (c.bytes) {
+      var ext = (c.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || (c.mime.split('/')[1] || 'bin').replace(/[^a-z0-9]/g, '');
+      var stored = 'file-' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd-HHmmss') + '-' + c.sha.slice(0, 8) + '.' + ext;   // never a dog's name
+      var tDrive = Date.now();
+      c.driveId = filesFolder_().createFile(Utilities.newBlob(c.bytes, c.mime, stored)).getId();
+      timing_('drive_create', Date.now() - tDrive);
     }
-    return { status: 'saved', id: id, drive_file_id: driveId };
+    return c;
   });
+}
+
+/** The checks of a file_add, before the lock: {kind, url, mime, bytes, sha, name, source, takenOn, today} or INVALID. */
+function fileCheck_(f, who, now) {
+  var errors = {}, today = todayLondon_(now);
+  if (!fileMayAdd_(who, today)) throw err_('NOT_ALLOWED', 'Your role is not allowed to add files. The owner can change this.');
+  var kind = String(f.kind || '').trim();
+  if (FILE_KINDS_.indexOf(kind) < 0) errors.kind = 'Choose photo, file or link.';
+  var takenOn = String(f.taken_on || '').trim();
+  if (takenOn && !isRealDate_(takenOn)) errors.taken_on = 'Use a real date as YYYY-MM-DD.';
+  else if (takenOn && takenOn > today) errors.taken_on = 'That date is in the future.';
+  var name = dogcardText_(f.name, 'name', errors, 200), source = dogcardText_(f.source, 'source', errors, 200);
+  var url = '', mime = '', bytes = null;
+  if (kind === 'link') {
+    url = String(f.url || '').trim();
+    if (!/^https:\/\/[^\s"'<>]{3,2000}$/i.test(url)) errors.url = 'Paste a web address starting https://';
+  } else if (kind) {
+    mime = String(f.mime || '').toLowerCase().trim();
+    var types = fileRule_('file.types', today).toLowerCase().split('|').map(function (t) { return t.trim(); }).filter(String);
+    if (!types.length) errors.mime = 'No file types are set up yet (file.types row).';
+    else if (types.indexOf(mime) < 0) errors.mime = 'That kind of file is not on the allowed list.';
+    var b64 = String(f.data_base64 || '').replace(/\s/g, '');
+    if (!b64) errors.data_base64 = 'Choose a file.';
+    else if (b64.length > BLD.LIMITS.MAX_FILE_B64) errors.data_base64 = 'That file is too large.';
+    else {
+      try { bytes = Utilities.base64Decode(b64); } catch (e) { errors.data_base64 = 'That file could not be read.'; }
+      var max = +fileRule_('file.max_bytes', today);
+      if (bytes && max > 0 && bytes.length > max) errors.data_base64 = 'That file is too large.';
+      if (bytes && bytes.length < 8) errors.data_base64 = 'That file could not be read.';
+      else if (bytes && !fileBytesMatch_(bytes, mime)) errors.data_base64 = 'That file is not the kind it says it is.';
+    }
+  }
+  if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
+  var sha = bytes ? hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)) : '';
+  return { kind: kind, url: url, mime: mime, bytes: bytes, sha: sha, name: name, source: source, takenOn: takenOn, today: today };
+}
+/** 1.5.86: the last rows in full, and for every row only the columns the duplicate and id checks need. */
+function fileRead_(spec, bytes) {
+  var read = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, bytes ? ['id', 'tenant_id', 'sha256'] : ['id', 'tenant_id', 'kind', 'url']);
+  dogcardHeader_(read, spec.need, spec.file);
+  return read;
+}
+/** The row already holding this file (same sha256) or this link (same url), or null. */
+function fileSame_(read, sha, url) {
+  var tenant = prop_(BLD.PROP.TENANT_ID);
+  var mine = function (r) {
+    if (tenant && r.tenant_id && r.tenant_id !== tenant) return false;
+    return sha ? r.sha256 === sha : (r.kind === 'link' && r.url === url);
+  };
+  var same = read.records.filter(mine)[0];
+  if (!same && read.tail && !read.complete) {
+    var F = read.full, ids = F.id || [];
+    for (var i = 0; i < ids.length && !same; i++) {
+      var r = { id: ids[i], tenant_id: (F.tenant_id || [])[i] || '', sha256: (F.sha256 || [])[i] || '', kind: (F.kind || [])[i] || '', url: (F.url || [])[i] || '' };
+      if (r.id && mine(r)) same = r;
+    }
+  }
+  return same || null;
 }
