@@ -333,3 +333,17 @@ test('W1: a save that read row 1 itself makes no row-1 read in its pre-check; a 
   assert.equal(env.rows(LOG).length, before, 'nothing written');
 });
 
+test('W2: the pre-check makes one sheet read, and a row added by hand between the read and the write is refused @regression', () => {
+  const env = build();
+  const c = preCheckReads(env);
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  assert.equal(c.list.length, 1, 'one read in the pre-check: ' + JSON.stringify(c.list));
+  // a row appended by hand after the tail read, before the write
+  const realRead = env.ctx.appendRead_;
+  env.ctx.appendRead_ = function () { const r = realRead.apply(this, arguments); env.rows(LOG).push(LOG_H.map((h) => (h === 'id' ? 'clg-byhand1' : h === 'tenant_id' ? fx.TENANT : ''))); return r; };
+  const before = env.rows(LOG).length + 1;
+  env.nowMs += MIN;
+  const r2 = save(env, 'sub-test-b');
+  assert.equal(r2.code, 'CHANGED_DURING_WRITE', JSON.stringify(r2));
+  assert.equal(env.rows(LOG).length, before, 'only the hand row: nothing written by the save');
+});

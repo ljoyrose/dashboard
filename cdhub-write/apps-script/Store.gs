@@ -843,13 +843,20 @@ function store_tailSame_(sh, read) {
  * check after a failed write, which keeps store_tailSame_) does not read row 1 again when this save's own tail read read
  * it, inside the same lock, moments before (headFresh). A save that used the kept header (Store.gs HEADER KEPT 6 HOURS)
  * still reads row 1 here, which is how a header changed by hand is caught. */
+/* ONE READ FOR THE ROW COUNT AND THE LAST ROW (1.5.102 W2, overseer 18 Dec 2026): the row count and the last row as read
+ * are checked in ONE read of rows lastRow..lastRow+1: "same" means row lastRow is exactly as read and row lastRow+1 is
+ * empty across the table's columns (a row added by hand below the last row is refused, CHANGED_DURING_WRITE). A sheet
+ * with no row below its last row in the grid takes the two reads as before. */
 function store_preSame_(sh, read) {
-  if (!read.headFresh) return store_tailSame_(sh, read);
-  if (sh.getLastRow() !== read.lastRow) return false;
-  var w = read.width, shown = read.shown || [];
-  if (shown.length < 2) return true;
-  var lastNum = read.rowNums[read.rowNums.length - 1];
-  return store_rowShown_(sh, lastNum, w) === csvLine_(shown[shown.length - 1]);
+  var w = read.width, shown = read.shown || [], nums = read.rowNums || [];
+  var lastNum = nums[nums.length - 1];
+  if (!shown.length || lastNum !== read.lastRow) return store_tailSame_(sh, read);
+  var v = null;
+  try { v = sh.getRange(lastNum, 1, 2, w).getDisplayValues(); } catch (e) { return store_tailSame_(sh, read); }   // full to the grid's last row
+  if (csvLine_(v[0]) !== csvLine_(shown[shown.length - 1])) return false;
+  if (v[1].some(function (x) { return x !== ''; })) return false;
+  if (!read.headFresh && lastNum !== 1 && store_rowShown_(sh, 1, w) !== csvLine_(shown[0])) return false;   // W1: only when this save did not read row 1
+  return true;
 }
 
 /** Same as the CSV append, for a Sheet. `read` is store_readSheet_ taken inside the same lock.
