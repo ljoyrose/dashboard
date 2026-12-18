@@ -4331,7 +4331,7 @@ function linkEndsApply(){
  if(drop) linkEndsSet(o);
 }
 var PHOTO_SORT=null;
-function galEndDate(row){ var day=todayLondon(), y=dayMinus(day,1); return String((row&&row.from_date)||'').slice(0,10)<=y?y:day; }
+function galEndDate(row){ var y=dayMinus(todayLondon(),1), f=String((row&&row.from_date)||'').slice(0,10), b=f?dayMinus(f,1):''; return b>y?b:y; }   /* 1.5.101: a link started today ends yesterday, never in force */
 function photoGalleryList(dog,table){ var ph=recPhotos(table,dog); return (ph.gallery||[]).filter(function(f){ return f.kind==='photo'&&f.link_id; }); }
 function photoSortPaint(){
  var S=PHOTO_SORT; if(!S||!S.box) return;
@@ -4599,7 +4599,7 @@ function photoSortClose(){
  var again=dog&&galBox(dog); if(again) again.open=true;
 }
 /* a new main photo ends the dog's open main link the day before (or that day, when it began today) */
-function endMains(links,tb,dog,day){ links.forEach(function(l){ if(BLDPhotos.sameTable(l.from_table,tb)&&l.from_id===dog&&l.role==='main'&&!l.to_date) l.to_date=dayMinus(day,1)<String(l.from_date||'')?day:dayMinus(day,1); }); }
+function endMains(links,tb,dog,day){ links.forEach(function(l){ if(BLDPhotos.sameTable(l.from_table,tb)&&l.from_id===dog&&l.role==='main'&&!l.to_date){ var y=dayMinus(day,1), b=dayMinus(String(l.from_date||day).slice(0,10),1); l.to_date=b>y?b:y; } }); }
 function photoSortOpen(dog){
  if(PHOTO_SORT) photoSortClose();
  var list=photoGalleryList(dog); if(!list.length) return;

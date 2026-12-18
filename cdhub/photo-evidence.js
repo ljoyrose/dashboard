@@ -3,8 +3,8 @@
  * logical"). Loaded on first use, from "✓ Photo saved" on the Round. Shows the photo with its room, slot, date and min–max.
  *   The picture: the one taken on this device this session if there is one, else the Drive copy (read with the hub's sign-in,
  *   cached), else "Open in Drive". Nothing is fetched until the photo is opened.
- *   No Remove here yet: the save script keeps a link open through its end day, so a photo ended on the day it was kept
- *   would still show that day, and Undo would be refused as a duplicate. A photo still waiting can be removed in the outbox.
+ *   Remove photo (save script 1.5.101): ends the evidence link the day before it started, so it was never in force and no
+ *   day shows it. Nothing is deleted. Undo for 10 s adds the link again; a DUPLICATE answer is a failure, never a success.
  *   Save copy to device: a web page cannot put a photo in the device's gallery by itself, so this is a button: the device's
  *   share sheet with the file (Save Image is there), or a download where sharing files is not offered. Nothing is automatic.
  */
@@ -60,6 +60,7 @@
       + '<p class="mut" data-pe-checked>' + e(l ? checked(id, fid, day) : '') + '</p>'
       + '<p class="pe-acts">' + (view ? '<a class="btn quiet" href="' + e(view) + '" target="_blank" rel="noopener">Open in Drive</a> ' : '')
       + '<button type="button" class="btn quiet" data-pe-copy>Save copy to device</button> '
+      + (l && l.id ? '<button type="button" class="btn quiet" data-pe-remove>Remove photo</button> ' : '')
       + '<button type="button" class="btn" data-pe-close>Close</button></p>'
       + '<p class="msg" role="status" data-pe-msg></p></div>';
     document.body.appendChild(o);
@@ -84,6 +85,28 @@
         say(o, 'Copy downloaded to this device.', 'good');
       }).catch(function () { say(o, 'The copy could not be made. ' + (view ? 'Open in Drive, then save it from there.' : ''), 'warn'); });
     });
+    var rm = o.querySelector('[data-pe-remove]');
+    if (rm) rm.addEventListener('click', function () {
+      var end = window.dayMinus(String(l.from_date || day).slice(0, 10), 1), a = area || r.area_id;
+      rm.disabled = true; say(o, 'Removing…');
+      window.sinkSend({ action: 'link_end', fields: { id: l.id, to_date: end, reason: 'Photo removed from the reading' }, request_id: window.sinkRid() }).then(function (j) {
+        if (!(j && j.ok)) { rm.disabled = false; say(o, 'Not removed: ' + ((j && j.message) || 'no answer. Try again.'), 'warn'); return; }
+        l.to_date = end; redraw(a, slot, th, day);
+        var m = say(o, 'Photo removed from the reading. ', 'good'), u = document.createElement('button');
+        u.type = 'button'; u.className = 'btn quiet'; u.textContent = 'Undo'; m.appendChild(u);
+        var gone = setTimeout(function () { u.remove(); }, 10000);
+        u.addEventListener('click', function () {
+          clearTimeout(gone); u.disabled = true;
+          var lf = { from_table: 'area_reading', from_id: l.from_id, role: 'evidence', to_table: 'files', to_id: l.to_id, from_date: String(l.from_date || day).slice(0, 10) };
+          window.sinkSend({ action: 'link_add', fields: lf, request_id: window.sinkRid() }).then(function (k) {
+            if (!(k && k.ok)) { u.disabled = false; say(o, 'Not put back: ' + ((k && k.message) || 'no answer. Try again.'), 'warn').appendChild(u); return; }   // DUPLICATE included
+            var nl = Object.assign({ id: (k.result && k.result.id) || '' }, lf); rows('links').push(nl); l = nl;
+            rm.disabled = false; say(o, '\u2713 Photo saved with the reading again.', 'good'); redraw(a, slot, th, day);
+          });
+        });
+      });
+    });
   }
+  function redraw(a, s, th, date) { try { window.roundPhotoCtlRedraw(a, s, th, date); } catch (x) {} }
   window.BLDPhotoEvidence = { open: show, linkFor: linkFor };
 })();

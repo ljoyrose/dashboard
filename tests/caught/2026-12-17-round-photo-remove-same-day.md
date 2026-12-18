@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A Round photo removed on the day it was kept still showed that day, and a refused Undo said it was saved | "@regression Remove photo ends the link the day before it was kept, and Undo puts it back; a DUPLICATE Undo is not put back" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |
