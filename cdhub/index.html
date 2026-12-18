@@ -7602,14 +7602,16 @@ document.addEventListener('change',function(ev){
  var inp=ev.target; if(!inp||!inp.matches||!inp.matches('[data-rread]')) return;
  var box=inp.closest('[data-round-read]'), parts=box.getAttribute('data-round-read').split('|'), area=parts[0], slot=parts[1], th=parts[2]||'';
  var f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
+ var sk='#'+area+'|'+slot+'|'+th, seq=ROUND_HELD[sk]=(ROUND_HELD[sk]||0)+1, old=function(){ return ROUND_HELD[sk]!==seq; };   /* 18 Dec 2026: only the latest picture counts; a slower earlier read is dropped */
  var msg=box.querySelector('[data-rread-msg]'), date=(CD._roundDate||todayISO()), multi=roundThermos(area,date).length>1;
  var thSel=th?'[data-th="'+th+'"]':'', hk=roundKey(date,area)+'__'+slot+(th?'@'+th:'');
  var proof=box.hasAttribute('data-proof')||!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
  msg.textContent=proof?'Keeping the photo\u2026':'Reading the photo\u2026';
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
-  if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
+  if(proof){ t.E.readFile(f,null,function(res){ if(old()) return; if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
   t.E.readFile(f,t.R,function(res){
+   if(old()) return;
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
    roundProof(area,slot,th,date,res.photo,1);   /* kept at once, sent once the reading saves; an offer from a save meanwhile goes */
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);

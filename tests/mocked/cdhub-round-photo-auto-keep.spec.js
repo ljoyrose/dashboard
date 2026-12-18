@@ -139,3 +139,23 @@ test('@regression a reading saved while its picture is still being read leaves n
   await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
   expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(1);
 });
+
+// Bugbot on #1501: the read that finished last won, so a slower earlier picture could replace the newer retake.
+test('@regression a slower earlier picture never replaces the newer one chosen after it', async ({ page, guard }) => {
+  await open(page, guard);
+  const btn = page.locator('.rphoto[data-slot="am"]').first();
+  const area = await btn.getAttribute('data-area');
+  await btn.click();
+  const box = page.locator(`[data-round-read^="${area}|am"]`);
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 11.3, max 13.2.');
+  await page.evaluate(() => {   // the first of the next two pictures takes 1.5 s to open
+    const E = window.BLDTempEvidence, orig = E.readFile; window.__ph = {};
+    E.readFile = function (f, R, cb) { orig.call(E, f, R, function (res) { window.__ph[f.name] = res.photo; setTimeout(function () { cb(res); }, f.name === 'slow.bmp' ? 1500 : 0); }); };
+  });
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'slow.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'fast.bmp', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await page.waitForTimeout(2500);
+  const r = await page.evaluate((a) => { const js = PQ.filter((j) => j.area === a && j.slot === 'am'); return { n: js.length, fast: js[0] && js[0].file.data_base64 === window.__ph['fast.bmp'] }; }, area);
+  expect(r).toEqual({ n: 1, fast: true });
+});
