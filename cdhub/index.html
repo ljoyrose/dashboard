@@ -7021,11 +7021,11 @@ function hubAsideShown(ph){ var c=''; try{ c=localStorage.getItem(HUB_ASIDE_CLOS
 function hubAsideClose(){ var last=''; hubAsideList().concat(hubAsideShown(1).map(function(j){ return {asideAt:j.aside}; })).forEach(function(x){ if(String(x.asideAt)>last) last=String(x.asideAt); });
  try{ if(last) localStorage.setItem(HUB_ASIDE_CLOSED,last); }catch(e){} hubBoxDraw(); }
 function hubUndoAside(){ var a=hubAsideShown();
- hubAsideShown(1).forEach(function(j){ delete j.aside; pqPut(j); pqRedraw(j); }); pqRun();   /* its Round slot shows it waiting again */
+ hubAsideShown(1).forEach(function(j){ delete j.aside; delete j.why; pqPut(j); pqRedraw(j); });   /* its Round slot shows it waiting again */
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
   var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
- hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); }
+ hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); pqRun(); }   /* after the refusals are back */
 function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
  +'<button type="button" class="btn danger" data-outbox-ask-yes>Remove</button><button type="button" class="btn" data-outbox-ask-no>Keep</button></div>'; }
 function hubOldKinds(list){
@@ -7145,8 +7145,8 @@ function hubBoxDraw(){
  });
  h+=hubPhotoRow();
  if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):'<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
- var asl=hubAsideShown(), asp=hubAsideShown(1).length, aside=asl.length+asp;
- if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+aside+' removed: kept aside on this device, not sent.</span><span class="mut" data-outbox-aside-what>'+esc((asl.length?hubKinds(asl):'')+(asl.length&&asp?', ':'')+(asp?asp+' photo'+(asp>1?'s':''):''))+'</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button><button type="button" class="btn quiet" data-outbox-aside-close>Close</button></div>';
+ var asl=hubAsideShown(), asA=hubAsideShown(1), asp=asA.length, nw=function(w){ return asA.filter(function(j){ return j.why===w; }).length; }, anr=nw('no row'), arp=nw('replaced'), ans=nw('not sent'), rm=asl.length+asp-anr-arp-ans, aside=asl.length+asp;
+ if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+[rm||arp?[rm?rm+' removed':'',arp?arp+' replaced by a newer photo':''].filter(Boolean).join('; ')+': kept aside on this device, not sent.':'',anr?anr+' not joined to a record: kept aside on this device.':'',ans?ans+' waiting for a record that was not saved: kept aside on this device.':''].filter(Boolean).join(' ')+'</span><span class="mut" data-outbox-aside-what>'+esc((asl.length?hubKinds(asl):'')+(asl.length&&asp?', ':'')+(asp?asp+' photo'+(asp>1?'s':''):''))+'</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button><button type="button" class="btn quiet" data-outbox-aside-close>Close</button></div>';
  if(!hubStop&&h&&items.length&&!act) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-hide>Hide</button></div>';
  if(hubStop&&h&&h.indexOf('data-outbox-chip-close')<0) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-chip-close>Hide</button></div>';   /* stopped: Hide is always there */
  box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); hubBoxSpace(box); }
@@ -7445,13 +7445,15 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
  var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
- P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'\u2713 Photo kept with the reading.',
-  onKept:function(){ if(!pqFor(areaId,slot,th||'',date)) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } }});
+ /* the owner 17 Dec 2026: a photo taken for a reading is always kept (put in the outbox when read), no Keep tap */
+ P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
+  onKept:function(){ if(!pqFor(areaId,slot,th||'',date)){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
    photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
    numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
-   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
+   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026).
+   Replaced 17 Dec 2026 (the owner): always kept; job.temps_keep_photo only shows the Photo button. */
 var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
@@ -7462,7 +7464,7 @@ var ROUND_HELD={};
    line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
    photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
    the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
-var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0;
+var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0, PQ_SENDING={}, PQ_PIC={};   /* PQ_PIC: reading id -> photo, for the thumbnail */
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
 function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(function(res,rej){ var tx=db.transaction('jobs',mode), q=fn(tx.objectStore('jobs'));
@@ -7481,8 +7483,9 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
   for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold||j.aside) continue;
    /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
-   if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
-    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
+   j.noRow=j.notSent=0; if(j.lost&&j.lost.length){ j.rids=(j.rids||[]).concat(j.lost); j.lost=[]; }   /* re-checked each pass */
+   if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[], nsx=hubList(HUB_REFUSED).concat(hubList(HUB_ASIDE).filter(function(x){ return x.asideFrom==='refused'; }));
+    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); if(!sr.ids.length){ (j.lost=j.lost||[]).push(r); j.noRow=1; } } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else{ (j.lost=j.lost||[]).push(r); if(nsx.some(function(x){ return x.id===r; })) j.notSent=1; else j.noRow=1; } });   /* refused (the owner 17 Dec: nothing lost silently): kept aside, not sent */
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
    /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
       photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,
@@ -7490,29 +7493,41 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
-   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
+   if((j.noRow||j.notSent)&&!(j.ids||[]).length&&!(j.rids||[]).length&&!(j.awaits||[]).length){ await pqNoRow(j); continue; }   /* 18 Dec: gone with no row or refused: kept aside */
+   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; pqDrop(j)&&i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    else if(!j.fromId){ var sv=pqSaved(j); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
+   PQ_SENDING[j.id]=1; pqRedraw(j);
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
+    if(PQ.indexOf(j)<0){ i--; continue; }   /* replaced while sending */
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
    if(j.aside) continue;   /* removed while sending (17 Dec): no link, kept aside; Undo sends it on */
    /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
       already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
       (a job for several dogs: one row each); the first link keeps its old request id. */
+   if(PQ.indexOf(j)<0){ i--; continue; }
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
    for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue; if(j.aside){ failed=true; break; }
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
-    var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')});
+    j.linking=1; var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')}); j.linking=0;
     if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
-    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); failed=true; break; }
+    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; if(j.aside){ j.aside=new Date().toISOString(); await pqPut(j); }
+     pqRedraw(j); failed=true; break; }
     if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
+   if(j.aside&&!failed&&j.linked.length>=tos.length) j.aside=0;
    if(failed||j.aside||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join, or removed meanwhile: the photo stays kept */
-   PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
- })().catch(function(){}).then(function(){ PQ_BUSY=null; if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
+   if(j.noRow||j.notSent){ await pqNoRow(j); continue; }   /* rows found joined; kept aside, never deleted */
+   if(j.file&&j.file.data_base64&&j.fromId&&/^image\/(jpeg|png|webp|gif)$/.test(j.file.mime||'image/jpeg')) PQ_PIC[j.fromId]='data:'+(j.file.mime||'image/jpeg')+';base64,'+j.file.data_base64;   /* a PDF or HEIC is not drawn */
+   pqDrop(j)&&i--; await pqDel(j.id); delete PQ_SENDING[j.id]; pqRedraw(j); }
+ })().catch(function(){}).then(function(){ PQ_BUSY=null; PQ_SENDING={}; PQ.forEach(pqRedraw); if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
 /* The open link already in the records for this photo (same from, to and role), or null. */
+/* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
+function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
+function pqNoRow(j){ var m=pqRidMap(); if((j.lost||[]).some(function(r){ return m[r]&&m[r].ids&&m[r].ids.length; })) return pqPut(j);   /* row noted mid-send: next pass joins */
+ j.aside=new Date().toISOString(); j.why=j.notSent?'not sent':'no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
 /* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
    Small (ids only), kept 14 days. */
@@ -7521,7 +7536,7 @@ function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}
 function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
  Object.keys(m).forEach(function(k){ if(now-(m[k].at||0)>14*864e5) delete m[k]; });
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
- if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) pqRun(); }
+ var go=0; PQ.forEach(function(j){ if(j.rids&&j.rids.indexOf(rid)>=0) go=1; else if(j.lost&&j.lost.indexOf(rid)>=0){ go=1; if(j.aside&&(j.why==='no row'||j.why==='not sent')){ delete j.aside; delete j.why; pqPut(j); } } }); if(go) pqRun(); }   /* aside for this save: joins now */
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
  (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
@@ -7541,9 +7556,10 @@ function roundPhotoCtl(aid,slot,th,date,t){
  if(!roundKeepOn(date)) return '';
  var thA=th?' data-th="'+esc(th)+'"':'', at=' data-area="'+aid+'" data-slot="'+slot+'"'+thA;
  var job=pqFor(aid,slot,th,date);
- var inner=job?'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):job.mem?' (keep this page open: the phone could not store it)':'')+'</span>'
+ /* the owner 17 Dec 2026: the photo has its own words; Photo saved only once link_add answered */
+ var inner=job?(PQ_SENDING[job.id]&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):job.mem?' (keep this page open: the phone could not store it)':' (kept on this device)')+'</span>')
   :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
-  :roundProofKept(t.id,date)?'<span class="mut" data-photo-kept>\u2713 Photo kept</span>'
+  :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="28" height="28" src="'+PQ_PIC[t.id]+'"> ':'')+'\u2713 Photo saved</button>'
   :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){
@@ -7560,10 +7576,12 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
 /* PROOF, NOT A READ (the owner 1 Dec 2026): once min and max are typed or saved for a slot, Photo keeps the picture as proof
    of that reading. The reader never runs and never says "could not be read". Saved: offered at once with Keep photo, linked
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
-function roundProof(area,slot,th,date,photo){
- var saved=roundSlotSaved(area,slot,th,date);
- roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
- return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
+function roundProof(area,slot,th,date,photo,keepBox){
+ var saved=roundSlotSaved(area,slot,th,date), old=pqFor(area,slot,th,date);
+ if(old&&old.linking){ old.aside=new Date().toISOString(); old.why='replaced'; pqPut(old); old=null; }   /* link on its way: aside, not lost */
+ else if(old&&!(old.linked&&old.linked.length)) pqDrop(old); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
+ if(keepBox){ var of=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(of) of.remove(); } else roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
+ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}}).then(function(n){ if(old) pqDel(old.id); return n; });
 }
 function roundTyped(area,slot,th){ var thSel=th?'[data-th="'+th+'"]':'', q=function(c){ var i=document.querySelector('.'+c+'[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); return !!(i&&String(i.value).trim()); };
  return q('tmin')&&q('tmax'); }
@@ -7574,6 +7592,10 @@ function roundReadTips(why){ return ROUND_READ_TIPS.map(function(t){ return {tip
  .sort(function(a,b){ return b.n-a.n; }).slice(0,2).map(function(x){ return x.tip; }); }
 function roundKeepOn(date){ var P=window.BLDEvidencePhoto; return !!(P&&P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)); }
 function roundReadTools(){ return BLDLazy.load(['staff/modules/temperature/reader.js','staff/modules/temperature/evidence.js']).then(function(){ return window.BLDTempEvidence&&window.BLDTempReader?{E:window.BLDTempEvidence,R:window.BLDTempReader}:null; },function(){ return null; }); }
+document.addEventListener('click',function(ev){   /* Photo saved opens it (photo-evidence.js, lazy) */
+ var v=ev.target&&ev.target.closest?ev.target.closest('[data-photo-view]'):null; if(!v) return;
+ BLDLazy.load(['photo-evidence.js']).then(function(){ var c=v.closest('.tphoto')||v; BLDPhotoEvidence.open(v.getAttribute('data-photo-view'),v.getAttribute('data-date'),c.getAttribute('data-area'),c.getAttribute('data-slot'),c.getAttribute('data-th')||''); },function(){ v.title='Could not load. Select it again.'; });
+});
 document.addEventListener('click',function(ev){
  var b=ev.target&&ev.target.closest?ev.target.closest('.rphoto'):null; if(!b) return;
  var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', row=b.closest('.tmp'); if(!row) return;
@@ -7592,16 +7614,18 @@ document.addEventListener('change',function(ev){
  var inp=ev.target; if(!inp||!inp.matches||!inp.matches('[data-rread]')) return;
  var box=inp.closest('[data-round-read]'), parts=box.getAttribute('data-round-read').split('|'), area=parts[0], slot=parts[1], th=parts[2]||'';
  var f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
+ var sk='#'+area+'|'+slot+'|'+th, seq=ROUND_HELD[sk]=(ROUND_HELD[sk]||0)+1, old=function(){ return ROUND_HELD[sk]!==seq; };   /* 18 Dec 2026: only the latest picture counts; a slower earlier read is dropped */
  var msg=box.querySelector('[data-rread-msg]'), date=(CD._roundDate||todayISO()), multi=roundThermos(area,date).length>1;
  var thSel=th?'[data-th="'+th+'"]':'', hk=roundKey(date,area)+'__'+slot+(th?'@'+th:'');
  var proof=box.hasAttribute('data-proof')||!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
  msg.textContent=proof?'Keeping the photo\u2026':'Reading the photo\u2026';
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
-  if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
+  if(proof){ t.E.readFile(f,null,function(res){ if(old()) return; if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
   t.E.readFile(f,t.R,function(res){
+   if(old()) return;
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
-   ROUND_HELD[hk]=res.photo;
+   roundProof(area,slot,th,date,res.photo,1);   /* kept at once, sent once the reading saves; an offer from a save meanwhile goes */
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    /* NOT READ, STILL KEPT (the owner 2 Dec 2026, room H6: the reader failed, the screen filled with its log, and the photo
@@ -7609,8 +7633,6 @@ document.addEventListener('change',function(ev){
       this slot's reading and is sent and linked as proof the moment that reading saves (pqRun), with no extra tap. One plain
       line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
    if(!res.read){
-    delete ROUND_HELD[hk];
-    pqAdd({area:area,slot:slot,th:th,date:date,fromId:'',file:{kind:'photo',mime:'image/jpeg',data_base64:res.photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
     msg.textContent='Couldn\u2019t read the numbers. Type min and max below; your photo is kept.';
     var tips=roundReadTips(res.why||'');
     if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }
