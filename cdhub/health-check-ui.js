@@ -93,6 +93,7 @@
   /** Open the panel for one dog. Resolves the panel element. */
   function open(o) {
     o = o || {};
+    retryProofs();   // photos kept from an earlier visit, waiting for an approved row
     return lib().then(function (H) {
       css();
       var c = ctx(), T = c.T || {}, today = str(c.today), dog = (c.dogs || []).filter(function (d) { return d && d.id === o.dogId; })[0] || { id: str(o.dogId), name: '' };
@@ -200,7 +201,7 @@
     if (built.error) { say(built.error); var t = panel && panel.querySelector('[data-hck-note]'); if (t && off.length) t.focus(); return Promise.resolve(); }
     if (typeof c.send !== 'function' || typeof c.rid !== 'function') { say('Saving is not set up on this page.'); return Promise.resolve(); }
     /* the photos go with any save, concern or all fine (17 Dec 2026: ticking back to normal dropped them silently) */
-    var files = S.files.map(function (f) { return f.fields; }), rid = c.rid();
+    var files = S.files.map(function (f) { return f.fields; }), rid = c.rid(), mine = S;   // a late photo line is written only to this check (Bugbot, PR 1444)
     S.busy = true; draw(); say('Saving… (can take up to a minute)');
     return Promise.resolve(c.send({ table: 'check_log', action: built.action, fields: built.fields, request_id: rid })).then(function (r) {
       S.busy = false;
@@ -214,7 +215,7 @@
         draw();
         if (queued && files.length) {   // the line says kept only once the photo is in the device's store
           say('Sent, waiting for approval. Keeping the photo\u2026');
-          return waitFiles(c, res.id, S.today, files).then(function (ok) { say('Sent, waiting for approval.' + (ok ? WAITS : NOT_KEPT)); });
+          return waitFiles(c, res.id, S.today, files).then(function (ok) { if (S === mine) say('Sent, waiting for approval.' + (ok ? WAITS : NOT_KEPT)); });
         }
         say(queued ? 'Sent, waiting for approval.' : 'Saved ' + hhmm(at) + (off.length ? ' · concern: ' + built.labels.join(', ') : ' · all fine') + (files.length && res.id ? '. The photo is on its way.' : '.'));
         return;
@@ -224,7 +225,7 @@
         S.done = true; if (r.duplicate_of && files.length && !waits) linkFiles(c, r.duplicate_of, S.today, files); draw();
         if (waits && files.length) {
           say('Already in the records. That record is waiting for approval. Keeping the photo\u2026');
-          return waitFiles(c, r.duplicate_of, S.today, files).then(function (ok) { say('Already in the records. That record is waiting for approval.' + (ok ? WAITS : NOT_KEPT)); });
+          return waitFiles(c, r.duplicate_of, S.today, files).then(function (ok) { if (S === mine) say('Already in the records. That record is waiting for approval.' + (ok ? WAITS : NOT_KEPT)); });
         }
         say('Already in the records.' + (files.length ? (waits ? '' : r.duplicate_of ? ' The photo is on its way to that record.' : ' The photo was not added: add it from that record.') : ''));
         return;
@@ -247,11 +248,24 @@
     if (!rid || !(j && j.ok && j.result && j.result.id)) return;
     try { all = JSON.parse(localStorage.getItem(PROOF_KEY) || '{}'); } catch (e) { return; }
     var p = all[rid]; if (!p) return;
-    function done() {   // the kept proof goes only once the photos are stored elsewhere
-      try { all = JSON.parse(localStorage.getItem(PROOF_KEY) || '{}'); delete all[rid]; localStorage.setItem(PROOF_KEY, JSON.stringify(all)); } catch (e) { /* kept for the next delivery */ }
-    }
-    if (j.result.status !== 'queued') { linkFiles(ctx(), j.result.id, p.date, p.files || []); done(); return; }
-    waitFiles(ctx(), j.result.id, p.date, p.files || []).then(function (ok) { if (ok) done(); });   /* queued: the photos wait for that row */
+    if (j.result.status !== 'queued') { linkFiles(ctx(), j.result.id, p.date, p.files || []); proofDone(rid); return; }
+    p.waitFor = j.result.id;   // queued: the photos wait for that row; noted on the kept copy, so a later open can try again
+    try { localStorage.setItem(PROOF_KEY, JSON.stringify(all)); } catch (e) { /* the copy stays as it was */ }
+    keepWaiting(rid, p);
+  }
+  function proofDone(rid) {   // the kept copy goes only once the photos are stored elsewhere
+    try { var all = JSON.parse(localStorage.getItem(PROOF_KEY) || '{}'); delete all[rid]; localStorage.setItem(PROOF_KEY, JSON.stringify(all)); } catch (e) { /* kept for the next try */ }
+  }
+  /* A kept copy whose photos could only be held in memory (the device store failed) is tried again each time the panel opens
+     in a new page visit: handed[] stops a second copy in the same visit, where the memory copy may still send (Bugbot, PR 1444) */
+  var handed = {};
+  function keepWaiting(rid, p) {
+    if (handed[rid]) return; handed[rid] = 1;
+    waitFiles(ctx(), p.waitFor, p.date, p.files || []).then(function (ok) { if (ok) proofDone(rid); });
+  }
+  function retryProofs() {
+    var all; try { all = JSON.parse(localStorage.getItem(PROOF_KEY) || '{}'); } catch (e) { return; }
+    Object.keys(all).forEach(function (rid) { if (all[rid] && all[rid].waitFor) keepWaiting(rid, all[rid]); });
   }
 
   /* ---- events ------------------------------------------------------------------------------------------------------ */

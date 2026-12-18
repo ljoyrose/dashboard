@@ -136,3 +136,44 @@ test('health check: when the device store fails the photo is not said to be kept
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}')['rq-2'])).toBeTruthy();   // never deleted while only in memory
 });
+
+// Bugbot on PR 1444, round 2. (1) A delivered-as-queued save whose photo the store could not keep stayed as a kept copy that
+// nothing read again: it is now tried again when the panel opens in a later visit. (2) The late photo line of one check
+// landed on the next check opened (or threw once the panel was closed): it is written only to its own check.
+async function openAgain(page) {
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.evaluate(() => BLDLazy.load(['health-check-ui.js']).then(() => BLDHealthCheckUI.open({ dogId: 'sub-a' })));
+  const p = page.locator('.hck[data-k="health-check"]');
+  await expect(p.getByRole('heading', { name: 'Dog A: health check' })).toBeVisible();
+  return p;
+}
+test('health check: a kept copy the device store could not hold is tried again when the panel opens on a later visit @regression', async ({ page, guard }) => {
+  const { sent } = await open(page, guard, saved);
+  await page.evaluate(() => {
+    window.pqTx = () => Promise.reject(new Error('store failed'));
+    localStorage.setItem('cdhub.health.proof', JSON.stringify({ 'rq-3': { date: '2026-12-03', files: [{ kind: 'photo', mime: 'image/jpeg', data_base64: 'AAAA', name: 'ear.jpg' }] } }));
+    BLDHealthCheckUI.delivered({ body: { request_id: 'rq-3' } }, { ok: true, result: { status: 'queued', id: 'clg-r' } });
+  });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}')['rq-3'])).toBeTruthy();
+  await page.reload();   // a later visit: the store works again, the memory copy is gone
+  await expect(page.locator('#nav')).toBeVisible();
+  await openAgain(page);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}')['rq-3'])).toBeUndefined();
+  expect(await page.evaluate(() => PQ.filter((j) => (j.awaits || []).indexOf('clg-r') >= 0).length)).toBe(1);
+  await page.evaluate(() => { (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: 'clg-r' }); return pqRun(); });   // approved
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+  expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_id: 'clg-r' });
+});
+
+test('health check: the late photo line of a queued check is never written onto the next check opened @regression', async ({ page, guard }) => {
+  const { p } = await open(page, guard, () => ({ ok: true, result: { status: 'queued', id: 'clg-s' } }));
+  await page.evaluate(() => { const tx = window.pqTx; window.pqTx = function () { const a = arguments; return new Promise((ok) => setTimeout(ok, 1500)).then(() => tx.apply(null, a)); }; });
+  await addPhoto(p);
+  await p.locator('[data-hck-save]').click();
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Sent, waiting for approval. Keeping the photo\u2026');
+  await p.locator('[data-hck-close]').first().click();
+  const p2 = await openAgain(page);
+  await page.waitForTimeout(2500);   // the first check's photo is stored meanwhile
+  await expect(p2.locator('[data-hck-msg]')).toHaveText('');
+});
