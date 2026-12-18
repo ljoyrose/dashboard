@@ -4,8 +4,11 @@
  * The owner 4 Dec 2026 ("never lose the tap"): a photo taken at a job's Done is stored in this phone's IndexedDB first,
  * then sent through the save script: file_add (one file), then link_add from each saved row (role evidence). A photo whose
  * save is still kept on this phone (no signal) waits for it by request id; once that save is delivered (ridSaved) the photo
- * joins the rows it made. A save that left the box without a row (refused) lets its photos go. Every send uses the same
+ * joins the rows it made. A save that left the box without a row (refused) keeps its photos aside, never deleted (the owner
+ * 17 Dec 2026: nothing lost silently): marked refused, named on the page, and box.again(rids, rid) gives them the save sent
+ * again. Every send uses the same
  * request ids each time, so a repeat after a lost answer is answered from the script's cache.
+ * Now done by notSent/aside and unhold (ridSaved, ridQueued), not box.again.
  * A photo is too big for the save outbox (one localStorage value), which is why it has its own store.
  *
  *   var box = BLDPhotoOutbox.create({ db, send: {fileAdd(fields, rid), linkAdd(fields, rid)}, inBox(rid), onChange(n) })
