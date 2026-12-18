@@ -131,3 +131,19 @@ test('adding a column (Add new fields) drops the kept header, so the next tail r
   save(env, 'sub-test-b');
   assert.ok(c.head >= 1, 'row 1 read again');
 });
+
+// 3. THE FILTER ASKED EVERY 6 HOURS (1.5.102). The filter check only feeds the ?status=1 warning, so asking it every 10
+// minutes cost the first save after each quiet 10 minutes one more sheet call.
+test('a save 30 minutes after a filter check makes no filter call @regression', () => {
+  const env = build();
+  let asked = 0; const f = env.file(LOG)[0];
+  Object.defineProperty(f, 'filter', { get() { asked++; return false; }, configurable: true });
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  assert.equal(asked, 1, 'asked on the first save');
+  env.nowMs += 30 * MIN;
+  assert.equal(save(env, 'sub-test-b').ok, true);
+  assert.equal(asked, 1, 'not asked again 30 minutes later');
+  env.nowMs += 6 * 60 * MIN;
+  assert.equal(save(env, 'sub-test-c').ok, true);
+  assert.equal(asked, 2, 'asked again once 6 hours have passed');
+});

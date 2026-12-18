@@ -610,7 +610,10 @@ function store_tab_(file) {
  * 27 s to read 200 rows and 27 s to write one). Each table opened is checked once per request (one cheap call); the
  * tables found with a filter on are kept in the script cache and listed on ?status=1. Nothing is changed in the sheet:
  * taking a filter off is the owner's choice. Only the table name is kept. */
-var STORE_FILTER_SEEN_ = {}, FILTER_SEEN_S_ = 600;
+// 1.5.102 (18 Dec 2026): asked once per table per 6 hours (FILTER_SEEN_S_ 21600), not 10 minutes: the first save after
+// each quiet 10 minutes paid one more sheet call for a warning only. A filter switched on by hand is listed on ?status=1
+// within 6 hours; the 1.5.67 note below is kept as it was.
+var STORE_FILTER_SEEN_ = {}, FILTER_SEEN_S_ = 21600;
 function store_noteFilter_(sh, title) {
   try {
     if (STORE_FILTER_SEEN_[title] || !sh || typeof sh.getFilter !== 'function') return;
