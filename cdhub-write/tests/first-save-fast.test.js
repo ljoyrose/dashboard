@@ -71,3 +71,63 @@ test('a save whose room-moves pass reads the queue reports a total that includes
   assert.ok(t.total >= t.room_moves, 'total ' + t.total + ' includes room_moves ' + t.room_moves);
 });
 
+
+// 2. THE JOB LOG'S HEADER KEPT 6 HOURS (1.5.102). The tail read asked the sheet's column count and read the header row on
+// every save; the write's own pre-check reads row 1 again anyway. The header is now kept (6 h, with the file's id) and
+// the tail read uses it; a refusal that may come from a changed header, and Add new fields, drop it.
+/** Sheets calls on the job log made inside the tail read (appendRead_) of the next save. */
+function tailCalls(env) {
+  const c = { lastCol: 0, head: 0, on: false }, f = env.file(LOG)[0];
+  const realRead = env.ctx.appendRead_;
+  env.ctx.appendRead_ = function () { c.on = true; const r0 = env.ranges.length; try { return realRead.apply(this, arguments); } finally { c.on = false; c.head += env.ranges.slice(r0).filter((x) => x[0] === LOG && x[1] === 1 && x[3] === 1).length; } };
+  const open = env.ctx.SpreadsheetApp.openById;
+  env.ctx.SpreadsheetApp.openById = function (id) {
+    const ss = open.apply(this, arguments), tabs = ss.getSheets();
+    tabs.forEach((t) => { const g = t.getLastColumn; t.getLastColumn = function () { if (id === f.id && c.on) c.lastCol++; return g.apply(this, arguments); }; });
+    return Object.assign({}, ss, { getSheets: () => tabs });
+  };
+  return c;
+}
+const kept = (env) => (env.alive('sheethead:' + LOG) ? env.cache['sheethead:' + LOG] : undefined);
+
+test('a second save\'s tail read uses the kept header: no header read and no column count @regression', () => {
+  const env = build();
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  const c = tailCalls(env);
+  env.nowMs += MIN;
+  const before = env.rows(LOG).length;
+  const out = save(env, 'sub-test-b');
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(env.rows(LOG).length, before + 1, 'the row was written');
+  assert.deepEqual([c.head, c.lastCol], [0, 0], 'header reads and column counts in the tail read');
+  assert.equal(env.ttl['sheethead:' + LOG], 21600, 'kept 6 hours');
+});
+
+test('a header changed by hand is refused with nothing written, the kept header dropped, then refused as a header mismatch @regression', () => {
+  const env = build();
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  assert.ok(kept(env), 'the header is kept after a save');
+  env.rows(LOG)[0][LOG_H.indexOf('note')] = 'notes';   // renamed by hand in the sheet
+  const before = env.rows(LOG).length;
+  env.nowMs += MIN;
+  const r2 = save(env, 'sub-test-b');
+  assert.equal(r2.ok, false, JSON.stringify(r2));
+  assert.equal(env.rows(LOG).length, before, 'nothing written');
+  assert.equal(kept(env), undefined, 'the kept header was dropped');
+  env.nowMs += MIN;
+  const r3 = save(env, 'sub-test-c');
+  assert.equal(r3.code, 'HEADER_MISMATCH', JSON.stringify(r3));
+  assert.equal(env.rows(LOG).length, before, 'still nothing written');
+});
+
+test('adding a column (Add new fields) drops the kept header, so the next tail read reads row 1 again @regression', () => {
+  const env = build();
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  assert.ok(kept(env), 'the header is kept after a save');
+  env.ctx.store_addColumns_(LOG, LOG_H, ['pretend_extra']);
+  assert.equal(kept(env), undefined, 'dropped by the script path that adds columns');
+  const c = tailCalls(env);
+  env.nowMs += MIN;
+  save(env, 'sub-test-b');
+  assert.ok(c.head >= 1, 'row 1 read again');
+});

@@ -155,6 +155,7 @@ function store_cacheStart_() {
   var keys = [];
   titles.forEach(function (t) { keys.push('fileid:' + t, 'filetrust:' + t, 'filetrustlog:' + t, 'lkgen:' + t, 'filterseen:' + t); });
   try { keys.push(store_chgKey_()); } catch (e) { /* no folder: nothing shared */ }   // 1.5.63: the shared change times, same trip
+  try { store_headKeepTitles_().forEach(function (t) { keys.push(store_headKey_(t)); }); } catch (e) { /* asked on its own */ }   // 1.5.102: the kept header, same trip
   keys.push(TRUST_LIST_KEY_);   // 1.5.79: the last listing's speed, same trip (no extra call)
   // 1.5.69: the write marks of the settings files kept as whole-records copies that are not tables (same trip)
   try { SMALL_MARK_TITLES_().forEach(function (t) { if (titles.indexOf(t) < 0) keys.push('lkgen:' + t); }); } catch (e) { /* asked one by one */ }
@@ -693,14 +694,19 @@ function store_readTail_(title, n, fullCols) {
   // add up to, and nothing said where). in_last_row (the row and column counts), in_head (the header row), in_full_cols
   // (the checked columns of every row, only when the repeat window reaches the tail) and in_text (the rows as text) sit
   // INSIDE read_tail with in_find_file, in_open_sheet, in_filter_check, in_rows, in_dates and in_convert.
-  var sh = store_tab_(file), tLast = Date.now(), lr = sh.getLastRow(), lc = sh.getLastColumn();
+  // 1.5.102 HEADER KEPT 6 HOURS (below): a kept header (same file id) stands in for the column count and the header read
+  var hk = HEAD_KEEP_ ? store_headKey_(title) : null, kc = hk ? store_cache_() : null, kh = null;
+  if (kc) { try { var kv = JSON.parse(kc.get(hk) || 'null'); if (kv && kv.id === file.getId() && Array.isArray(kv.h) && kv.h.length) kh = kv.h; } catch (e) { kh = null; } }
+  var sh = store_tab_(file), tLast = Date.now(), lr = sh.getLastRow(), lc = kh ? kh.length : sh.getLastColumn();
   timing_('in_last_row', Date.now() - tLast);
   if (!lr || !lc) return store_readSheet_(file);
-  var tHead = Date.now(), head = sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice();
+  var tHead = Date.now(), head = kh ? kh.slice() : sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice();
   while (head.length && head[head.length - 1] === '') head.pop();
   var w = head.length, from = Math.max(2, lr - n + 1), types = store_typesFor_(file.getName(), head);
   timing_('in_head', Date.now() - tHead);
   if (!w) return store_readSheet_(file);
+  if (kh && SAVE_TIMING_) SAVE_TIMING_.head_kept = 1;
+  if (kc && !kh) { try { var hv = JSON.stringify({ id: file.getId(), h: head }); if (kc.later) kc.later(hk, hv, HEAD_KEEP_S_); else kc.put(hk, hv, HEAD_KEEP_S_); } catch (e) { /* only a speed-up */ } }
   var blk = store_readBlock_(sh, head, w, types, from, lr);
   var rows = [head].concat(blk.rows), nums = [1].concat(blk.nums), records = blk.records;
   var full = {}, tFull = Date.now();
@@ -719,8 +725,23 @@ function store_readTail_(title, n, fullCols) {
   timing_('in_text', Date.now() - tText);
   return { file: file, kind: 'sheet', tab: sh, text: text, size: text.length, header: head, records: records,
            rowNums: nums, width: w, lastRow: lr, shown: rows, types: types,
-           tail: true, tailFrom: from, full: full, complete: from === 2 };
+           tail: true, tailFrom: from, full: full, complete: from === 2, headKey: hk };
 }
+/* HEADER KEPT 6 HOURS (1.5.102, 18 Dec 2026; live 1.5.88: the job log's tail read made 6 sheet calls on a cold save, 5
+ * warm, two of them the column count and the header row). While HEAD_KEEP_ is set (Sink.gs appendRead_, a job-log add),
+ * the tail read keeps the header row 6 hours under 'sheethead:' + title with the file's id, and uses it in place of the
+ * column count and the header read while the id matches. The write's pre-check (store_tailSame_) still reads row 1 at the
+ * header's width before any row is written, so a header changed by hand inside that width is refused with nothing
+ * written; the refusal drops the kept header (store_headSuspect_), so the next save reads row 1 again and gets the plain
+ * HEADER_MISMATCH. Add new fields (store_addColumns_) drops it too. A column added by hand AFTER the last one is not seen
+ * by the pre-check: until the kept header lapses (at most 6 hours) rows are written with that new cell blank. */
+var HEAD_KEEP_ = false, HEAD_KEEP_S_ = 21600;
+function store_headKey_(title) { return 'sheethead:' + title; }
+/** The tables whose header the tail read keeps (their keys join the save's opening cache trip). */
+function store_headKeepTitles_() { return TABLES.check_log ? [TABLES.check_log.file] : []; }
+function store_headDrop_(title) { try { var c = store_cache_(); if (c) c.remove(store_headKey_(title)); } catch (e) { /* it lapses in 6 hours */ } }
+/** A refusal that may come from a changed header: a read that used (or kept) a header drops it. */
+function store_headSuspect_(read) { if (read && read.headKey) store_headDrop_(String(read.headKey).slice('sheethead:'.length)); }
 
 /** Rows from..to of a Sheet tab as records, the same way store_readTail_ reads its tail (blank rows left out; a real date
  *  in a datetime column as London ISO text). Returns {rows, nums, records}. */
@@ -796,6 +817,7 @@ function store_appendSheet_(title, rowValues, read) {
   var same = store_tailSame_(sh, read);
   timing_('in_pre_check', Date.now() - tPre);
   if (!same) {
+    store_headSuspect_(read);   // 1.5.102: row 1 may be what changed
     throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
   }
   var w = read.width, vals = rowValues.slice(0, w).map(function (v) { return v === null || v === undefined ? '' : String(v); });
@@ -964,6 +986,7 @@ function store_appendMany_(title, expectedHeader, rows, read) {
   if (allowed.indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   if (rows && rows.some(function (r) { return visRowRefused_(title, expectedHeader, r); })) throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of ' + BLD.PRODUCT_SCORES_NAME + ' can be set here. Staff and owner access is not changed from the app.');   // hard lock (Specs.gs)
   if (!sameHeader_(read.header, expectedHeader)) {
+    store_headSuspect_(read);   // 1.5.102: a kept header is dropped with the refusal
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
   if (read.kind === 'sheet') return store_rowsWritten_(rows, store_appendManySheet_(title, rows, read));
@@ -984,7 +1007,7 @@ function store_appendManySheet_(title, rows, read) {
   var sh = read.tab, tPre = Date.now();
   var same = store_tailSame_(sh, read);
   timing_('in_pre_check', Date.now() - tPre);
-  if (!same) throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.');
+  if (!same) { store_headSuspect_(read); throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.'); }   // 1.5.102
   var w = read.width, n = rows.length, at = read.lastRow + 1, tSet = Date.now();
   var vals = rows.map(function (r) { var v = r.slice(0, w).map(function (x) { return x === null || x === undefined ? '' : String(x); }); while (v.length < w) v.push(''); return v; });
   var rg = store_rangeGrow_(sh, at, n, w), typed = store_typedRows_(vals, read.types);
@@ -1049,6 +1072,7 @@ function store_append_(title, expectedHeader, rowValues, read) {
     throw err_('NOT_ALLOWED', 'Only what an outside viewer sees of ' + BLD.PRODUCT_SCORES_NAME + ' can be set here. Staff and owner access is not changed from the app.');
   }
   if (!sameHeader_(read.header, expectedHeader)) {
+    store_headSuspect_(read);   // 1.5.102: a kept header is dropped with the refusal
     throw err_('HEADER_MISMATCH', title + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
   if (read.kind === 'sheet') return store_appendSheet_(title, rowValues, read);   // a tail read (store_readTail_) has the same shape
@@ -1262,6 +1286,7 @@ function store_addColumns_(title, header, add) {
   if (allowedFiles_().indexOf(title) < 0) throw err_('FILE_NOT_ALLOWED', 'That file is not one the save system is allowed to change.');
   store_lookupForget_(title);
   store_forget_(title);
+  store_headDrop_(title);   // 1.5.102 HEADER KEPT 6 HOURS: a script path that adds columns drops the kept header first
   var file = store_findOne_(title), want = header.concat(add);
   if (!file) throw err_('FILE_MISSING', title + ' does not exist yet.');
   if (store_isSheet_(file)) {

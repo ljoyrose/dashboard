@@ -723,6 +723,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   if (!session) {
     read = appendRead_(spec, { action: 'add', fields: fields }, nowMs);
     if (!sameHeader_(read.target.header, spec.columns)) {
+      store_headSuspect_(read.target);   // 1.5.102
       throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
     }
     pool = dupRows_(read);
@@ -788,7 +789,13 @@ function optionalCols_(spec) { return (spec.requestIdCol ? [spec.requestIdCol] :
 // save lock, ran for minutes and 13 other saves got BUSY): a correction on a fastAppend table reads the last rows plus
 // only id, tenant_id and corrects_id of every row, which is all its checks need.
 var CORRECT_COLS_ = ['id', 'tenant_id', 'corrects_id'];
+// 1.5.102 (Store.gs HEADER KEPT 6 HOURS): an add to a table whose header is kept reads it from the kept copy
 function appendRead_(spec, req, nowMs) {
+  var was = HEAD_KEEP_;
+  HEAD_KEEP_ = !!(spec && req && req.action === 'add' && store_headKeepTitles_().indexOf(spec.file) >= 0);
+  try { return appendReadParts_(spec, req, nowMs); } finally { HEAD_KEEP_ = was; }
+}
+function appendReadParts_(spec, req, nowMs) {
   if (spec.fastAppend && req && req.action === 'correct' && !spec.checkAgainst) {
     // CORRECTION, LAST ROWS FIRST (1.5.84, overseer; live 16 Dec 14:44-14:48Z: re-ticking a site as dogs came back is a
     // correction of the earlier tick, and each read id, tenant and corrects_id of all 13,700 rows, in_full_cols 4-5.4 s).
@@ -946,6 +953,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   }
   var hasReq = !!spec.requestIdCol && cols.indexOf(spec.requestIdCol) >= 0;
   if (!sameHeader_(target.header, cols)) {
+    store_headSuspect_(target);   // 1.5.102: a kept header is dropped with the refusal
     throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
   var all = target.tail && !tailOnly ? fastRecords_(target) : target.records;   // every row (only the checked columns after a fast read), or the last rows in full
