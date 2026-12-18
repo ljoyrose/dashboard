@@ -7510,7 +7510,8 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
     j.linking=1; var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')}); j.linking=0;
     if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
-    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); failed=true; break; }
+    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; if(j.aside){ j.aside=new Date().toISOString(); await pqPut(j); }   /* set aside while it was linking: listed again as new, never hidden behind an outbox Close */
+     pqRedraw(j); failed=true; break; }
     if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
    if(j.aside&&!failed&&j.linked.length>=tos.length) j.aside=0;   /* set aside while its link was already on its way: it is linked, so it is done */

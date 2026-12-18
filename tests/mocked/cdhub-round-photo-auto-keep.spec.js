@@ -215,3 +215,17 @@ test('@regression a picture set aside while its link failed is listed in the out
   release();
   await expect.poll(() => page.evaluate(() => hubAsideShown(1).length)).toBe(1);   // listed as kept aside, with its time
 });
+
+// Bugbot on #1502: if the outbox was closed while that link was on its way, and the link then failed, the set-aside
+// picture's time was no newer than the close, so it stayed hidden.
+test('@regression a set-aside picture whose link fails after the outbox was closed is listed again', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED/);
+  const { sent, release } = await open(page, guard, { hold: true, failHeld: true });
+  const area = await readAndSave(page);
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+  await page.evaluate(([a]) => { roundProof(a, 'am', '', document.getElementById('rdate').value, 'AAAA', 1); }, [area]);
+  await page.waitForTimeout(20);
+  await page.evaluate(() => hubAsideClose());   // closed while the link is still on its way
+  release();
+  await expect.poll(() => page.evaluate(() => hubAsideShown(1).length)).toBe(1);   // the photo outbox's own list
+});
