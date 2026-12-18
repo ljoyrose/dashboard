@@ -8,6 +8,8 @@
  *      with what was done, and the totals.
  *  Marks (registers audit, 2 Dec 2026): E = room empty (no dog), P = a photo kept with the reading. A day with every slot
  *  empty is E in the summary, never a tick.
+ *  Photo evidence (the owner 17 Dec 2026, optional): P opens the photo from the PDF, and a page lists each kept photo with
+ *  its room, date, slot, reading, and who checked it and when. The photos are fetched only when that page is printed.
  * Uses the Temperatures page's own day rules (dayRooms / slotState), so the paper and the screen always agree.
  * The browser's print makes the PDF (Save as PDF), so nothing is sent anywhere. Every room comes from the records.
  */
@@ -28,7 +30,7 @@
 
   /** One month: {rooms:[{aid, name, days:{iso:{am,pm}}}], totals, outside:[...]}, all from the page's day rules. */
   function monthData(y, m) {
-    var rooms = {}, order = [], t = { read: 0, miss: 0, out: 0, empty: 0 }, outside = [];
+    var rooms = {}, order = [], t = { read: 0, miss: 0, out: 0, empty: 0 }, outside = [], photos = [];
     days(y, m).forEach(function (iso) {
       if (iso > window.TODAY_STR) return;
       window.dayRooms(iso).forEach(function (x) {
@@ -39,11 +41,12 @@
           if (READ[s.k]) t.read++;
           if (s.k === 'miss') t.miss++;
           if (s.k === 'empty' || s.empty) t.empty++;
+          if (s.photo) photos.push({ iso: iso, room: rooms[x.aid].name, slot: p[0], lo: s.lo, hi: s.hi, by: who(s.by), photo: s.photo, rid: s.rid || '' });
           if (s.k === 'out' || s.k === 'swap') { t.out++; outside.push({ iso: iso, room: rooms[x.aid].name, slot: p[0], lo: s.lo, hi: s.hi, note: s.note || '', by: who(s.by), why: s.k === 'swap' ? (s.unread ? 'not a number' : 'max lower than min') : '' }); }
         });
       });
     });
-    return { y: y, m: m, rooms: order.map(function (a) { return rooms[a]; }), totals: t, outside: outside };
+    return { y: y, m: m, rooms: order.map(function (a) { return rooms[a]; }), totals: t, outside: outside, photos: photos };
   }
 
   /* a day for one room, for the summary: done (all read inside), out, miss, part (some read, rest due), none */
@@ -98,7 +101,27 @@
     if (s.k === 'miss') return '<td class="miss">MISS</td>';
     if (s.k === 'empty') return '<td class="empty">empty</td>';
     var bad = s.k === 'out' || s.k === 'swap';
-    return '<td class="' + (bad ? 'out' : 'in') + '"' + (s.photo ? ' data-rp-photo' : '') + '>' + e(s.lo || '–') + '–' + e(s.hi || '–') + (bad ? '!' : '') + (s.empty ? ' E' : '') + (s.photo ? ' P' : '') + '</td>';
+    return '<td class="' + (bad ? 'out' : 'in') + '"' + (s.photo ? ' data-rp-photo' : '') + '>' + e(s.lo || '–') + '–' + e(s.hi || '–') + (bad ? '!' : '') + (s.empty ? ' E' : '') + (s.photo ? ' ' + photoLink(s.photo, 'P') : '') + '</td>';
+  }
+
+  function photoId(id) { return /^[A-Za-z0-9_-]{10,}$/.test(String(id || '')) ? String(id) : ''; }
+  function photoLink(id, text) { var d = photoId(id); return d ? '<a href="https://drive.google.com/file/d/' + d + '/view">' + text + '</a>' : text; }
+
+  /** C: the kept photos, 8 to a sheet, each with its reading and who checked it. */
+  function photoPages(md) {
+    var h = '', per = 8, chk = window.EVCHK || {};
+    for (var i = 0; i < md.photos.length; i += per) {
+      h += '<section class="rp-page" data-rp="photos" data-month="' + md.y + '-' + (md.m < 9 ? '0' : '') + (md.m + 1) + '">'
+        + head('Room temperatures: photo evidence', MON[md.m] + ' ' + md.y) + '<div class="rp-phs">';
+      md.photos.slice(i, i + per).forEach(function (x) {
+        var c = chk[x.rid + '|' + x.photo], d = photoId(x.photo), cb = c ? who(c.by) : '';   // a check is one reading's; an id is never printed
+        h += '<div class="rp-ph">' + (d ? '<a href="https://drive.google.com/file/d/' + d + '/view" data-ev-photo="' + d + '"><img alt="Photo" width="150" height="110"></a>' : '')
+          + '<p><b>' + e(+x.iso.slice(8) + ' ' + MON[md.m].slice(0, 3)) + ' · ' + e(x.room) + ' · ' + x.slot + '</b><br>' + e((x.lo || '–') + '–' + (x.hi || '–')) + ' °C'
+          + (x.by ? '<br>Taken by ' + e(x.by) : '') + '<br>' + (c ? 'Checked' + (cb ? ' by ' + e(cb) : '') + (c.on ? ', ' + e(+c.on.slice(8, 10) + ' ' + MON[+c.on.slice(5, 7) - 1].slice(0, 3) + ' ' + c.on.slice(0, 4)) : '') : 'Not checked yet') + '</p></div>';
+      });
+      h += '</div><p class="rp-tot">Photos kept: <b>' + md.photos.length + '</b></p>' + foot() + '</section>';
+    }
+    return h;
   }
 
   /** A: rooms down the side, days across, AM and PM rows. */
@@ -132,7 +155,7 @@
       + (t.empty ? ' · room empty: <b>' + t.empty + '</b>' : '') + '</p>';
   }
 
-  /** The report for the choice: {period:'month'|'year', year, month (0-11), summary:bool, table:bool}. */
+  /** The report for the choice: {period:'month'|'year', year, month (0-11), summary:bool, table:bool, photos:bool}. */
   function build(o) {
     var months = o.period === 'year' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [o.month];
     var h = '';
@@ -142,6 +165,7 @@
       if (!md.rooms.length) return;   // no empty months: a month with no room readings prints no sheet (owner print rules)
       if (o.summary) h += summaryPage(md);
       if (o.table) h += tablePage(md);
+      if (o.photos) h += photoPages(md);
     });
     return h || '<section class="rp-page"><p>Nothing to print for that choice.</p></section>';
   }
@@ -158,6 +182,7 @@
     + '#report .rp-t th,#report .rp-t td{border:0.5px solid var(--line);padding:0;text-align:center;font-size:var(--fs,6.5px);line-height:1.2;height:var(--rh,auto);white-space:nowrap;overflow:hidden}'
     + '#report .rp-t thead th{font-weight:700}#report .rp-t tbody th{text-align:left;padding-left:1mm}#report .rp-t th:first-child{width:24mm}#report .rp-t .sl{width:6mm}'
     + '#report .rp-t td.in{background:var(--ljr-5-tint)}#report .rp-t td.out{background:var(--ljr-3);color:var(--ink);font-weight:700}#report .rp-t td.miss{outline:1.5px solid var(--ljr-3);outline-offset:-1.5px;font-weight:700}#report .rp-t td.empty{color:var(--muted)}'
+    + '#report .rp-phs{display:grid;grid-template-columns:1fr 1fr;gap:3mm 6mm}#report .rp-ph{display:flex;gap:3mm;break-inside:avoid;font-size:9px}#report .rp-ph img{width:52mm;height:38mm;object-fit:contain;border:0.5px solid var(--line)}#report .rp-ph p{margin:0}'
     + '#report .rp-out ul{margin:2px 0 0 14px;padding:0}'
     + '#report .rp-cals{display:grid;gap:3mm 4mm;align-items:start;justify-content:space-between}#report .rp-cal b{display:block;font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '#report .rp-g{display:grid;grid-template-columns:repeat(7,var(--c));gap:0.3mm}#report .rp-g span{height:var(--c);display:flex;align-items:center;justify-content:center;font-size:calc(var(--c) * 0.55)}'
@@ -179,7 +204,8 @@
       + '<select id="rpMonth" aria-label="Month">' + MON.map(function (n, i) { return '<option value="' + i + '"' + (i === m ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>'
       + '<select id="rpYear" aria-label="Year">' + years + '</select></fieldset>'
       + '<fieldset><legend>Include</legend><label><input type="checkbox" id="rpSummary" checked> Summary calendars</label>'
-      + '<label><input type="checkbox" id="rpTable" checked> Room tables with readings</label></fieldset>'
+      + '<label><input type="checkbox" id="rpTable" checked> Room tables with readings</label>'
+      + '<label><input type="checkbox" id="rpPhotos"> Photo evidence</label></fieldset>'
       + '<p class="mut" id="rpMsg">In the print window choose "Save as PDF" to keep a copy.</p>'
       + '<div class="row"><button type="button" class="btn" id="rpGo">Print / Save as PDF</button><button type="button" class="btn quiet" id="rpClose">Close</button></div>';
     document.body.appendChild(p);
@@ -188,11 +214,18 @@
     p.querySelector('#rpClose').onclick = function () { p.hidden = true; };
     p.querySelector('#rpGo').onclick = function () {
       var o = choice();
-      if (!o.summary && !o.table) { p.querySelector('#rpMsg').textContent = 'Tick at least one: summary calendars or room tables.'; return; }
+      if (!o.summary && !o.table && !o.photos) { p.querySelector('#rpMsg').textContent = 'Tick at least one: summary calendars, room tables or photo evidence.'; return; }
       rep.innerHTML = build(o);
-      fit(rep);
-      document.body.classList.add('rp-printing');
-      window.print();
+      var go = function () { fit(rep); document.body.classList.add('rp-printing'); window.print(); };
+      if (!o.photos || !window.evLoad || !rep.querySelector('[data-ev-photo]')) { go(); return; }
+      /* the photos are fetched now, only for the print; a photo that cannot load prints as the word Photo */
+      var go1 = p.querySelector('#rpGo'); go1.disabled = true;   // one print at a time while photos load
+      p.querySelector('#rpMsg').textContent = 'Loading the photos…';
+      window.evLoad(rep);
+      var wait = Array.prototype.map.call(rep.querySelectorAll('[data-ev-photo] img'), function (img) {
+        return new Promise(function (res) { var n = 0, t = setInterval(function () { if (!img.isConnected || img.complete && img.src || ++n > 100) { clearInterval(t); res(); } }, 200); });
+      });
+      Promise.all(wait).then(function () { go1.disabled = false; p.querySelector('#rpMsg').textContent = 'In the print window choose "Save as PDF" to keep a copy.'; go(); });
     };
     window.addEventListener('afterprint', function () { document.body.classList.remove('rp-printing'); });
     return p;
@@ -211,7 +244,7 @@
   function choice() {
     var p = document.getElementById('rpPanel');
     return { period: p.querySelector('input[name="rpPeriod"]:checked').value, year: parseInt(p.querySelector('#rpYear').value, 10),
-      month: parseInt(p.querySelector('#rpMonth').value, 10), summary: p.querySelector('#rpSummary').checked, table: p.querySelector('#rpTable').checked };
+      month: parseInt(p.querySelector('#rpMonth').value, 10), summary: p.querySelector('#rpSummary').checked, table: p.querySelector('#rpTable').checked, photos: p.querySelector('#rpPhotos').checked };
   }
 
   window.TempsReport = { open: function () { var p = panel(); p.hidden = false; p.querySelector('#rpGo').focus(); }, build: build, monthData: monthData, fit: fit };
