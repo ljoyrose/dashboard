@@ -354,3 +354,28 @@ test('the photo outbox code cannot load: the picture stays on the screen with Tr
   await expect(line).toHaveText('✓ Photo saved');
   expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
 });
+
+// Bugbot on PR 1499: Remove pressed while the photo's last link is already on its way. The link saves, so the photo IS in
+// the records: the line says so, not "removed".
+test('Remove pressed while the photo is already being linked: the line says it was saved, not removed @regression', async ({ page }) => {
+  const sent = await setup(page, ON);
+  let release, linking;
+  const gate = new Promise((r) => { release = r; }), asked = new Promise((r) => { linking = r; });
+  await page.route(SCRIPT, async (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action === 'link_add') { linking(); await gate; }
+    return route.fallback();
+  });
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(page.getByLabel('MAX')).toHaveValue('18.9');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await asked;
+  const line = page.locator('[data-photo-status]');
+  await line.locator('xpath=..').getByRole('button', { name: 'Remove' }).click();
+  release();
+  await expect(line).toHaveText('✓ Photo saved: it was already sent before Remove.');
+  await expect(line.locator('xpath=..').getByRole('button', { name: 'Undo' })).toBeHidden();
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
+});
