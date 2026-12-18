@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The yearly print and Checks register marked days before a daily check started, and a subject with no kind on a kind check, as missed | tests/yearly-print.test.js no missed day before the check started, none for a subject with no kind on a kind check, and the register agrees |

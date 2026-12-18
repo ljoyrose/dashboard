@@ -37,9 +37,15 @@ test('given, late, not given, missed after 2 hours, due today and later; progres
   assert.equal(st['2026-12-02T08:00'], 'later');
   const g = C.progress(p);
   assert.equal(g.given, 2); assert.equal(g.total, 14); assert.equal(g.next, '2026-12-01T08:00');
-  assert.equal(g.missed, 4);   // not given 29th 08:00; missed 29th 18:00 and both on the 30th
+  assert.equal(g.missed, 3);   // missed 29th 18:00 and both on the 30th; not given (29th 08:00) is not missed
   assert.equal(C.plan(course, doses, '2026-12-01T10:01', 120).find((x) => x.at === '2026-12-01T08:00').st, 'missed');
   assert.equal(C.plan(course, doses, '2026-12-01T10:01', 240).find((x) => x.at === '2026-12-01T08:00').st, 'due');
+});
+
+test('a dose recorded as not given was decided, so it is not counted as missed; only a slot with no record is @regression', () => {
+  const doses = [{ course_id: 'crs-1', planned_at: '2026-11-29T08:00', outcome: 'not_given', outcome_reason: '' }];
+  const g = C.progress(C.plan(course, doses, '2026-12-01T09:30', 120));
+  assert.equal(g.missed, 5);   // nothing recorded: 28th 08:00 and 18:00, 29th 18:00, both on the 30th; the 29th 08:00 not given is not missed
 });
 
 test('a stopped course takes the slots not yet given off the list; the owner rule sets the missed time', () => {
