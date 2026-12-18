@@ -208,8 +208,9 @@
             todays: todays, doneToday: doneToday, coveredBy: coveredBy, here: here }) : null);
         });
       }
-      /* photos waiting on this device load the box at page start (shell.js): this screen waits for it, never loads it itself */
-      Promise.resolve(window.BLDStaffPhotoBox && BLDStaffPhotoBox.p).then(function () { var po0 = photoOutbox(c);
+      /* photos waiting on this device load the box at page start (shell.js): this screen waits for that check to end (.start),
+         even when it opens first, and never loads the box itself */
+      Promise.resolve(window.BLDStaffPhotoBox && (BLDStaffPhotoBox.start || BLDStaffPhotoBox.p)).then(function () { var po0 = photoOutbox(c);
       if (po0) { poSeen = evShow; po0.ready.then(function () {
         var tail = '|' + [target.subject_id, target.area_id, target.litter_id].join('/') + '|' + today;
         if (po0.jobs().some(function (j) { return j.key.slice(-tail.length) === tail; })) jp().then(function (J) { if (J) J.restore(); });
@@ -572,6 +573,11 @@
           roomName: function (r) { return r.code; }, rid: c.save.newRequestId,
           send: function (b) { return c.save.submit('check_log', b.fields, { action: b.action, requestId: b.request_id }).then(function (r) { return r && r.ok ? { ok: true, result: r } : r; }); },
           pqAdd: function (o) {
+            /* a row waiting for approval: the photo waits for it in this page's photo outbox, which joins it once approved
+               (Bugbot, PR 1444: this sender linked at once with no row id); resolves the box's job (j.mem: memory only) */
+            if (o.awaits && o.awaits.length) return window.BLDStaffPhotoBox ? BLDStaffPhotoBox().then(function (PO) {
+              return PO ? PO.add({ fromTable: o.fromTable, awaits: o.awaits.map(function (id) { return { table: o.fromTable, id: id, day: o.date }; }), date: o.date, file: o.file, label: 'Health check' }) : null;
+            }) : Promise.resolve(null);
             if (!send) return;
             send.fileAdd(o.file).then(function (f) { if (f && f.ok && f.id) send.linkAdd({ from_table: o.fromTable, from_id: o.fromId, role: 'evidence', to_table: 'files', to_id: f.id, from_date: o.date }); });
           } };
