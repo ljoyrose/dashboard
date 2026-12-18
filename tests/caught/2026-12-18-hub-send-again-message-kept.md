@@ -1,0 +1,1 @@
+| 18 Dec 2026 | The Send again storage message was lost the next time the outbox was drawn (Bugbot, PR 1507) | "the Send again storage message stays on its button when the outbox is drawn again later" (tests/mocked/cdhub-send-again-photo.spec.js) |
