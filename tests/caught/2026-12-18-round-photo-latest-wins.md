@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A slower earlier Round picture could replace the newer retake chosen after it | "@regression a slower earlier picture never replaces the newer one chosen after it" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |

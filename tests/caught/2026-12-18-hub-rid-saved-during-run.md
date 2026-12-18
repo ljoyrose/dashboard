@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A save delivered while a photo run was already going left its kept-aside photo waiting up to a minute for the next run (Send again for one of two refused saves failed about 4 in 10 runs) | "Send again for one of two refused saves lets the photo go with that save" (tests/mocked/cdhub-send-again-photo.spec.js) |

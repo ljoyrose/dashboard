@@ -256,6 +256,42 @@ test('a litter code opens that litter\'s jobs and saves against the litter', asy
   await expect(page.locator('[data-job="socialise"]')).toHaveCount(0);
 });
 
+test('a socialisation job still gets its goal chips: soc-plan.js is fetched for it, not with the page (16 Dec 2026)', async ({ page }) => {
+  const asked = [];
+  page.on('request', (r) => { if (/\/soc-plan\.js(\?|$)/.test(r.url())) asked.push(r.url()); });
+  await setup(page, {
+    check_type: TYPES.concat([J('socialisation', 'Socialisation', 'litter', { every_days: '1' })]),
+    litter: [{ id: 'lit-1', dam_subject_id: 'dog-1' }],
+    qr_tag: TABLES.qr_tag.concat([{ tag: 'LITTAG22', kind: 'litter', ref_id: 'lit-1', active: 'true' }])
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.locator('[data-job]').first()).toBeVisible();
+  expect(asked, 'no socialisation job on this list: not fetched').toEqual([]);
+  await page.goto('cdhub/staff/#s/LITTAG22');
+  const what = page.getByRole('button', { name: 'What we did: Socialisation' });
+  await expect(what).toBeVisible();
+  expect(asked).toHaveLength(1);
+  await what.click();
+  const chips = page.locator('[data-job="socialisation"] [data-soc-goal]');
+  await expect(chips).toHaveCount(8);
+  await chips.first().click();
+  await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a plan activity saved today does not show the socialisation card as done @regression', async ({ page }) => {
+  const now = new Date().toISOString();
+  await setup(page, {
+    check_type: TYPES.concat([J('socialisation', 'Socialisation', 'litter', { every_days: '1' })]),
+    check_log: [{ id: 'clg-act', check_type_id: 'cty-socialisation', litter_id: 'lit-1', item: '[activity] Car ride', outcome: 'ok', happened_at: now, taken_at: now, taken_by: 'Staff' }],
+    litter: [{ id: 'lit-1', dam_subject_id: 'dog-1' }],
+    qr_tag: TABLES.qr_tag.concat([{ tag: 'LITTAG22', kind: 'litter', ref_id: 'lit-1', active: 'true' }])
+  });
+  await page.goto('cdhub/staff/#s/LITTAG22');
+  const card = page.locator('[data-job="socialisation"]');
+  await expect(card.getByRole('button', { name: 'Done: Socialisation' })).toBeVisible();
+  await expect(card.locator(':scope > .done-line')).toHaveCount(0);   // the activity is extra detail; today's tick is still to do
+});
+
 test('puppy weights are due by the litter\'s age from the owner\'s by-age row', async ({ page }) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
   const ago = (n) => new Date(Date.parse(today + 'T00:00:00Z') - n * 86400000).toISOString().slice(0, 10);
@@ -1321,4 +1357,36 @@ test('Earlier, several days: an isolation job with no room list lists only the i
   await page.getByLabel('Job').selectOption('clean');   // a room job with no isolation key: every room, as before
   await page.getByRole('button', { name: 'Show' }).click();
   await expect(rows).toHaveCount(2);
+});
+
+// Bugbot on PR 1444: on the staff page a health check waiting for approval handed its photo to a sender that linked at once
+// with no row id, while the panel said the photo was kept. The photo now waits in this page's photo outbox for that row.
+test('Check one dog on the staff page: a check waiting for approval keeps its photo waiting and joins the row once approved @regression', async ({ page }) => {
+  const job = J('health_check_all', 'Health check: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+  const logs = [];
+  const sent = await setup(page, { check_type: TYPES.concat([job]), check_log: logs });
+  await page.route(SCRIPT, (route) => {   // the check goes to the owner's approvals
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.table === 'check_log' && b.action === 'add_site') { sent.push(b); return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'queued', id: 'clg-q', pending_id: 'pnd-1' } } }); }
+    return route.fallback();
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="health_check_all"]');
+  await card.getByRole('button', { name: 'Check one dog: health check' }).click();
+  await card.getByRole('combobox', { name: 'Dog to check' }).selectOption('dog-1');
+  await card.getByRole('button', { name: 'Open the check' }).click();
+  const p = page.locator('.hck[data-k="health-check"]');
+  await p.locator('[data-hck-flag]').click();
+  await p.locator('[data-hck-pt="eyes"]').uncheck();
+  await p.locator('[data-hck-note]').fill('Runny left eye.');
+  await p.locator('[data-k="hck-photo"] input[data-hck-file]').first().setInputFiles({ name: 'eye.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await p.locator('[data-hck-save]').click();
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Sent, waiting for approval. Photo waiting to send (kept on this device).');
+  await page.waitForTimeout(500);
+  expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);   // no link to a row not yet in the records
+  logs.push({ id: 'clg-q', check_type_id: 'cty-health_check_all', outcome: 'ok', taken_at: new Date().toISOString() });   // the owner approves
+  await page.evaluate(() => { const b = BLDPhotoOutbox.shared(); b.jobs().forEach((j) => { j.checkedAt = 0; }); return b.run(); });
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length, { timeout: 15000 }).toBe(1);
+  expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-q', role: 'evidence' });
 });

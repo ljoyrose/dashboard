@@ -137,7 +137,7 @@ test('Staff jobs: Done first, then + Photo: the photos join the row saved today 
   // no signal: a third photo is kept on the phone and said so; a reload keeps it, and it joins the same row
   net.down = true;
   await card().locator('[data-ev-file]').setInputFiles([pic(3)]);
-  await expect(card().locator('[data-ev-sent]')).toHaveText('1 photo kept on this phone, sending when there is signal.');
+  await expect(card().locator('[data-ev-sent]')).toHaveText('1 photo kept on this device, sending when there is signal.');
   net.down = false;
   const before = did(sent, 'link_add').length;
   await page.reload();
@@ -160,4 +160,62 @@ test('Staff jobs: a photo picked before Done is kept on the phone: after a reloa
   expect(did(sent, 'link_add')[0].fields).toMatchObject({ from_id: savedId, role: 'evidence' });
   expect(did(sent, 'file_add')).toHaveLength(1);   // sent once, not again from a copy
   await expect(page.locator('[data-job="groom"] [data-ev-sent]')).toHaveText('1 photo saved.');
+});
+
+// Bugbot on PR 1499: Jobs restored held photos only if the page-start check had already begun loading the photo box. A
+// Jobs screen that opened before that check ended (a slow device store) skipped the restore and never tried again.
+test('Staff jobs: a held photo is back on its card even when the Jobs screen opens before the page-start photo check ends @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.locator('[data-job="groom"] [data-ev-file]').setInputFiles([pic(1)]);
+  await expect(page.locator('[data-job="groom"] .ev-th img')).toHaveCount(1);
+  await page.waitForTimeout(300);   // held in the photo outbox (IndexedDB)
+  await page.addInitScript(() => {   // a slow device store: the page-start check (opened with no version) answers late
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (name, v) {
+      const r = open.apply(this, arguments);
+      if (name === 'staff-photo-outbox' && v === undefined) {
+        let fn = null;
+        r.addEventListener('success', (e) => { e.stopImmediatePropagation(); setTimeout(() => fn && fn.call(r, e), 2500); });
+        Object.defineProperty(r, 'onsuccess', { set(f) { fn = f; }, get() { return fn; } });
+      }
+      return r;
+    };
+  });
+  await page.reload();
+  await expect(page.locator('[data-job="groom"]')).toBeVisible();
+  await expect(page.locator('[data-job="groom"] .ev-th img')).toHaveCount(1, { timeout: 10000 });
+  await expect(page.locator('[data-job="groom"] [data-ev-say]')).toHaveText('1 photo');
+  expect(sent).toHaveLength(0);
+});
+
+/* 18 Dec 2026 ("nothing lost silently", the owner 17 Dec 2026): a photo the device keeps aside is named on its card, never
+   said as sending. A photo whose save is not in the save outbox, not refused or removed, with no row id noted: it used to be
+   deleted; it is now kept aside as not joined. The photo is picked (held), then turned in the device's store into each case. */
+async function keepAs(page, change) {
+  await page.locator('[data-job="groom"] [data-ev-file]').setInputFiles([pic(1)]);
+  await expect(page.locator('[data-job="groom"] .ev-th img')).toHaveCount(1);
+  await page.waitForTimeout(300);   // held in the photo outbox (IndexedDB)
+  await page.evaluate((ch) => new Promise((ok, no) => {
+    const r = indexedDB.open('staff-photo-outbox', 1);
+    r.onerror = no;
+    r.onsuccess = () => { const t = r.result.transaction('jobs', 'readwrite'), st = t.objectStore('jobs'), g = st.getAll();
+      g.onsuccess = () => g.result.forEach((j) => st.put(Object.assign(j, { hold: false, rids: ['rid-gone'] }, ch.aside ? { aside: new Date().toISOString() } : {}, ch.set)));
+      t.oncomplete = () => { r.result.close(); ok(); }; t.onerror = no; };
+  }), change);
+  await page.reload();
+}
+test('Staff jobs: a photo kept aside because its record was not saved is named on its card: kept aside on this device @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await keepAs(page, { aside: true, set: { why: 'not sent', ns: { 'rid-gone': 1 } } });
+  await expect(page.locator('[data-job="groom"] [data-ev-sent]')).toHaveText('1 photo not sent: the record was not saved. Kept aside on this device.');
+  expect(did(sent, 'link_add')).toHaveLength(0);
+});
+test('Staff jobs: a photo whose record came back without an id is kept aside, named on its card, never deleted or joined @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await keepAs(page, { set: {} });
+  await expect(page.locator('[data-job="groom"] [data-ev-sent]')).toHaveText('1 photo not joined to a record. Kept aside on this device.');
+  expect(did(sent, 'link_add')).toHaveLength(0);
+  const left = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('staff-photo-outbox', 1);
+    r.onsuccess = () => { const g = r.result.transaction('jobs').objectStore('jobs').getAll(); g.onsuccess = () => { r.result.close(); ok(g.result.map((j) => j.why)); }; }; }));
+  expect(left).toEqual(['no row']);   // still in the device's store
 });
