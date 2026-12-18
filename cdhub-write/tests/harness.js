@@ -125,6 +125,7 @@ function makeEnv(opts = {}) {
       const bad = hit && (env.breakSetContent === true || (env.breakSetContent === 'once' && !env.brokeOnce && (env.brokeOnce = true)));
       f.content = bad ? s.slice(0, -1) : s;
     },
+    setName(n) { f.title = n; return this; },
     setTrashed(v) { if (f.failTrash) throw new Error('trash failed'); f.trashed = !!v; return this; },
     isTrashed: () => !!f.trashed,
     makeCopy(name, dest) { env.copies.push({ from: f.title, name }); const c = { id: 'copy' + (++idc), title: name, content: f.content }; dest.files.push(c); return wrap(c); }
@@ -169,7 +170,7 @@ function makeEnv(opts = {}) {
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
       deleteTrigger: (t) => { env.triggers.splice(env.triggers.indexOf(t), 1); },
-      newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, everyHours() { return this; }, atHour() { return this; }, create() { const t = { getHandlerFunction: () => fn }; env.triggers.push(t); return t; } })
+      newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, everyHours() { return this; }, atHour() { return this; }, after(ms) { this.ms = ms; return this; }, create() { const t = { getHandlerFunction: () => fn }; env.triggers.push(t); return t; } })
     },
     LockService: { getScriptLock: () => ({ waitLock() { if (env.lockBusy) throw new Error('lock busy'); }, releaseLock() {} }) },
     Session: { getActiveUser: () => ({ getEmail: () => env.email }), getScriptTimeZone: () => 'Europe/London' },   // the project setting

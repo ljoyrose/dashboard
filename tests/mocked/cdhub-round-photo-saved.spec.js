@@ -1,6 +1,6 @@
 // A proof photo added to a reading saved EARLIER (read from the records, not typed on this page): the file is sent, then
 // joined straight to that reading's id. One link only: a link already in the records, or the save script's DUPLICATE
-// ("That link is already there"), counts as done, and the line says Photo kept, never "Photo waiting to send" for ever.
+// ("That link is already there"), counts as done, and the line says Photo saved, never "Photo waiting to send" for ever.
 // Invented rooms, readings and files; pretend save script; pretend Google sign-in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
@@ -46,10 +46,10 @@ async function addPhoto(page, area, slot) {
 }
 
 for (const slot of ['am', 'pm']) {
-  test(`${slot}: a photo added after the reading was saved is sent, then linked straight to that reading; the line says Photo kept @live`, async ({ page, guard }) => {
+  test(`${slot}: a photo added after the reading was saved is sent, then linked straight to that reading; the line says Photo saved @live`, async ({ page, guard }) => {
     const { sent, area } = await open(page, guard, 'ok');
     const ctl = await addPhoto(page, area, slot);
-    await expect(ctl).toContainText('✓ Photo kept');
+    await expect(ctl).toContainText('✓ Photo saved');
     expect(sent.map((b) => b.table || b.action)).toEqual(['file_add', 'link_add']);   // no new reading: the saved one is used
     expect(sent[1].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-' + slot + '1', role: 'evidence', to_table: 'files', to_id: 'fil-1', from_date: DAY });
     expect(await page.evaluate(() => PQ.length)).toBe(0);
@@ -59,7 +59,7 @@ for (const slot of ['am', 'pm']) {
 test('the save script says the link is already there (DUPLICATE): the photo counts as linked, nothing waits @regression', async ({ page, guard }) => {
   const { sent, area } = await open(page, guard, 'duplicate');
   const ctl = await addPhoto(page, area, 'pm');
-  await expect(ctl).toContainText('\u2713 Photo kept');
+  await expect(ctl).toContainText('\u2713 Photo saved');
   await expect(ctl).not.toContainText('waiting');
   expect(await page.evaluate(() => PQ.length)).toBe(0);
   expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(1);
@@ -74,6 +74,6 @@ test('a link already in the records (written by hand) is not sent again: the wai
   const before = sent.filter((b) => b.action === 'link_add').length;
   await page.evaluate(() => pqRun());
   await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
-  await expect(ctl).toContainText('✓ Photo kept');
+  await expect(ctl).toContainText('✓ Photo saved');
   expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(before);   // nothing more sent
 });
