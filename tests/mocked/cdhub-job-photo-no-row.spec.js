@@ -60,6 +60,17 @@ test('@regression a photo kept aside with no row never reads "removed" in the ou
   await expect(line).toHaveText('1 not joined to a record: kept aside on this device.');   // no "removed", no "not sent"
 });
 
+test('@regression a photo kept aside with no row joins its row once it is noted, after Undo, and leaves the outbox', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const id = await add(page, 'rid-late');
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('no row');
+  await page.evaluate(() => localStorage.setItem('cdhub.pq.rids', JSON.stringify({ 'rid-late': { ids: ['row-9'], at: Date.now() } })));   // its delivery is noted later
+  await page.evaluate(() => hubUndoAside());
+  await expect.poll(() => page.evaluate((x) => PQ.some((j) => j.id === x), id)).toBe(false);
+  expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['row-9']);
+  expect(await page.evaluate(() => hubAsideShown(1).length)).toBe(0);
+});
+
 test('a job photo whose save the records refused still lets go, as before', async ({ page, guard }) => {
   await open(page, guard);
   await page.evaluate(() => localStorage.setItem('cdhub.outbox.refused', JSON.stringify([{ id: 'rid-refused', at: new Date().toISOString() }])));
