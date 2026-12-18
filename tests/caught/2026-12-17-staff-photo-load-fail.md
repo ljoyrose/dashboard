@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A staff reading photo was cleared before the photo outbox code loaded, so a failed load lost it (Bugbot, PR 1499) | tests/mocked/staff-temperature-keep-photo.spec.js: the photo outbox code cannot load: the picture stays on the screen with Try again, and is kept once it loads @regression |
