@@ -65,8 +65,7 @@
    Dark frame top and bottom. Greys follow Warm clear (default) or Cool clear, read from Studio's Look ('dash-look', read only).
    Screens are built on generic Bloodline foundation concepts (record, round, check, rule, place, person, document);
    animal-only parts are marked "kit: animal". ==== */
-/* Greys, lines, frame, radius, the control line, counts, date pills, tabs and the hover rule: ../tokens.css through ../house.css,
-   the same on every hub. CD Hub's own names below: the LJR7 slots, the kit (sex) colours and the old short names. */
+/* Shared greys, lines, frame, radius, counts, pills, tabs, hover: ../tokens.css to ../house.css. CD Hub's own names below. */
 :root{--sel-fill:var(--hov);
  --p0:var(--ljr-0);--p2:var(--ljr-2);--p3:var(--ljr-3);--p4:var(--ljr-4);--p5:var(--ljr-5);--p6:var(--ljr-6);--p7:var(--ljr-7);--p8:var(--ljr-8);
  --unk:var(--ljr-0);
@@ -1928,9 +1927,8 @@ async function sinkAct(action,fields){
  if(!j.ok&&/^Unknown action/.test(j.message||'')) j.message='The save script has not been updated for this yet. Nothing was saved.';
  return j;
 }
-/* A file save with no answer (lost signal, or the long wait ran out) may still have saved, and a photo is too big to keep on
-   this phone to send later, so it would sit with no link. It is sent once more: the script finds the same bytes and answers
-   with the same files id (already: true), so the link that follows is still written in the same flow. */
+/* A file save with no answer may have saved; a photo is too big to keep for later, so it is sent once more: the script
+   matches the bytes and answers with the same files id (already: true), so the link still follows. */
 async function fileAddSure(fields){
  var j=await sinkAct('file_add',fields);
  if(j&&!j.ok&&!j.kept&&(j.code==='NETWORK'||j.code==='BAD_ANSWER')) j=await sinkAct('file_add',fields);
@@ -2955,9 +2953,7 @@ function showList(key){
   });
  });
 }
-/* Place a dog : pick a cabin, check the room's limits with the dog's size from its latest weight, then
-   one move row through the save script (the same path as The round). Replaces the old "flag" (it wrote to a database
-   that no longer exists) and the "not in a cabin" Save that wrote the Drive file straight from the browser. */
+/* Place a dog: pick a cabin, check the room's limits by the dog's size, then one move row through the save script. */
 function placeCell(d){
  return '<select class="cb placesel" aria-label="Cabin for '+esc(d.name||'')+'"><option value="">cabin\u2026</option>'
   +CD.areas.filter(isLiveCabin).map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(a.code)+'</option>'; }).join('')
@@ -4492,8 +4488,7 @@ function cardPhotoSync(dog,ph){
  if(memShow(img,id)) return;
  loadGalleryThumb(img);
 }
-/* A record's small main-photo thumbnail off the dog card (items): the main photo (else the latest gallery photo) as a
-   button that opens its gallery, or an "Add photo" button when it has none. data-gal-open names the record. */
+/* A record's main-photo thumbnail (else latest gallery photo) opens its gallery; none = Add photo. data-gal-open names it. */
 function recThumbHtml(table,id){
  var tb=galTable(table), m=BLDPhotos.mainOrLatest(recPhotos(tb,id)), drive=m&&dogPhotoId(m.drive_file_id), q=' data-gal-open="'+esc(id)+'" data-gal-table="'+esc(tb)+'"';
  if(!drive) return '<button type="button" class="btn gthumb-add"'+q+' data-k="add-photo">Add photo</button>';
@@ -4515,10 +4510,8 @@ function recThumbSync(table,id,ph){
  });
  if(m) Array.prototype.forEach.call(document.querySelectorAll('[data-rec-edit="'+q(id)+'"][data-gal-table="'+q(tb)+'"]'),function(b){ b.setAttribute('data-file',m.id); });
 }
-/* Remove one gallery photo in place: the tile goes at once, the dog list is not redrawn (the scroll position stays) and an
-   empty gallery leaves the card. When it was the main photo the next gallery photo becomes main (link_add main; the script
-   ends the old main link); with no next photo the main link ends too and the card shows none. A refused save puts it all
-   back and says why. Resolves true when saved. */
+/* Remove one gallery photo in place (no list redraw). If it was main, the next gallery photo becomes main, else none.
+   A refused save puts it back and says why. Resolves true when saved. */
 function galleryOpenMains(dog,table){
  return (T['BLD-links.csv']||[]).filter(function(l){ return l&&BLDPhotos.sameTable(l.from_table,galTable(table))&&l.from_id===dog&&l.role==='main'&&!String(l.to_date||'').trim(); });
 }
@@ -4988,8 +4981,7 @@ function photoCrop(src,was,opts){
 /* Upload goes through the save script (the same address and staff code as The round), which puts the file in the
    Shared Drive folder named by Script Properties and writes that file id into the photo cell. The page never
    holds the folder id and never changes who can see the file. */
-/* Take photo: on a phone or tablet the input's capture opens the camera app. On a laptop or desktop (no touch pointer) the
-   page opens the camera itself (getUserMedia), so Take photo works on any device. The frame is handled like a picked file. */
+/* Take photo: touch devices open the camera app; others use getUserMedia here. The frame is handled like a picked file. */
 function photoCamera(){
  return new Promise(function(resolve){
   var md=navigator.mediaDevices;
@@ -8453,8 +8445,7 @@ function saveBlob(b,name){ var a=document.createElement('a'); a.href=URL.createO
 function medsExportV(){ return {T:T,dogs:CD.dogs||[],byId:CD._byId||{},kennel:kennelNow(),who:window.TOKEN?'Owner':'Staff',today:todayISO(),saveBlob:saveBlob,
  driveBlob:function(id){ if(!window.TOKEN) return Promise.reject(new Error('not signed in'));
   return driveGet(id).then(function(r){ if(!r.ok) throw new Error('Drive answered '+r.status); return r.blob(); }); }}; }
-/* An Export button in every dog's Medicines bar (added here, so the bar's own code is unchanged), and Export on the register.
-   The panel (meds-export-ui.js) loads on the first press, so the hub's first load is no heavier. */
+/* Export in each dog's Medicines bar and on the register; the panel (meds-export-ui.js) loads on first press. */
 function medsExportBtns(){ Array.prototype.forEach.call(document.querySelectorAll('.meds .med-bar'),function(bar){ if(bar.querySelector('[data-med-act="export"]')) return;
  var b=document.createElement('button'); b.type='button'; b.className='btn'; b.setAttribute('data-med-act','export'); b.textContent='Export\u2026';
  var sum=bar.querySelector('[data-k="med-sum"]'); if(sum) bar.insertBefore(b,sum); else bar.appendChild(b); }); }
@@ -8740,8 +8731,7 @@ function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||
 /* Required and none added: say so beside the photo control and do not save. true = stop. */
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
  evSay(id,'Add a photo first: this job needs one.'); return true; }
-/* After a Done save: ids = the rows saved now, rids = request ids of saves kept on this phone. The photos go to the photo
-   outbox and the picker empties. Returns the words to add to the line ('' when there were none). */
+/* After a Done save: ids = rows saved now, rids = saves kept here. Photos go to the photo outbox; returns words for the line. */
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
  delete EV_PICK[id]; evRedraw(id);
