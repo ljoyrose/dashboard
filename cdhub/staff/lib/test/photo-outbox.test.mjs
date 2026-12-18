@@ -373,3 +373,37 @@ test('a photo waiting for an approved row and a save whose row is not known: joi
   assert.equal(box.count(), 1);
   assert.equal(box.jobs()[0].why, 'no row');
 });
+
+// 18 Dec 2026 (Bugbot, PR 1504): a kept save delivered as queued with no pending id, for a photo with other rows: the photo
+// joined those rows and was deleted, so the queued record never got it. It now keeps that save and is kept aside after joining.
+test('a kept save delivered as queued with no pending id, for a photo with another row: joined to that row, then kept aside as no row, never deleted @regression', async () => {
+  const s = sender({}), kept = new Set(['rid-q']);
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: (r) => kept.has(r) });
+  await box.add({ ids: ['chk-1'], rids: ['rid-q'], file: {} });
+  assert.equal(box.count(), 1);                                      // joined to chk-1, still waits for the kept save
+  kept.delete('rid-q'); await box.ridQueued('rid-q', 'check_log', []);
+  assert.deepEqual(s.calls.filter((c) => c[0] === 'link').map((c) => c[1]), ['chk-1']);
+  assert.equal(box.count(), 1);
+  assert.equal(box.jobs()[0].why, 'no row');
+  assert.ok(box.jobs()[0].aside);
+});
+
+// 18 Dec 2026 (Bugbot, PR 1504): setting a photo aside did not tell the screens, so the Jobs card and the outbox line could
+// keep saying it was sending. Every photo set aside by the box (no row, not sent) now tells them.
+test('a photo the box sets aside (no row, or not sent) tells the screens at once @regression', async () => {
+  let n = 0;
+  const box = B.create({ indexedDB: null, localStorage: store(), send: sender({}).send, inBox: () => false, notSent: (r) => r === 'rid-ns', onChange: () => { n++; } });
+  await box.add({ rids: ['rid-gone'], file: {} });
+  const a = n; await box.run();
+  assert.equal(box.jobs()[0].why, 'no row');
+  const box2 = B.create({ indexedDB: null, localStorage: store(), send: sender({}).send, inBox: () => true, onChange: () => { n++; } });
+  await box2.add({ rids: ['rid-q2'], file: {} });
+  const b = n; await box2.ridQueued('rid-q2', 'check_log', []);
+  assert.equal(box2.jobs()[0].why, 'no row');
+  assert.ok(n > b, 'ridQueued no row told the screens');
+  const box3 = B.create({ indexedDB: null, localStorage: store(), send: sender({}).send, inBox: () => false, notSent: (r) => r === 'rid-ns', onChange: () => { n++; } });
+  let c = n; const p = box3.add({ rids: ['rid-ns'], file: {} }); c = n; await p;
+  assert.equal(box3.jobs()[0].why, 'not sent');
+  assert.ok(n > c, 'not sent told the screens');
+  assert.ok(a > 0);
+});

@@ -72,7 +72,7 @@
     function asideList() { var now = Date.now(); return jobs.filter(function (j) { return j.aside && now - Date.parse(j.aside) < 8 * 864e5; }); }
     function undoAside(id) { asideList().forEach(function (j) { if (!id || j.id === id) { delete j.aside; delete j.why; put(j); } }); changed(); return run(); }
     /** no row to join, nothing waiting and no fields to look it up by: kept aside on this device, never deleted (17 Dec 2026, "nothing lost silently") */
-    function noRow(j) { if (!j.aside && !j.hold) { j.aside = new Date().toISOString(); j.why = 'no row'; } }
+    function noRow(j) { if (!j.aside && !j.hold) { j.aside = new Date().toISOString(); j.why = 'no row'; changed(); } }   // the screens are told at once
     function drop(id) { for (var i = jobs.length - 1; i >= 0; i--) if (jobs[i].id === id) jobs.splice(i, 1); changed(); return del(id); }
     function ridSaved(rid, ids) {
       if (!rid) return;
@@ -104,6 +104,7 @@
           j.rids = j.rids.filter(function (x) { return x !== rid; });
           if (j.match) { j.awaits = (j.awaits || []).concat([{ table: table || j.fromTable, match: j.match, day: j.date }]); j.checkedAt = 0; }
           else if (!j.ids.length && !j.rids.length && !(j.awaits || []).length) { j.rids = [rid]; noRow(j); }   // its save is named with it
+          else if ((j.lost = j.lost || []).indexOf(rid) < 0) j.lost.push(rid);   // other rows to join first: then kept aside for this save, never deleted (Bugbot, PR 1504)
           put(j);
         });
         return run();
@@ -177,8 +178,9 @@
       if (busy) return busy;
       busy = (async function () {
         for (var i = 0; i < jobs.length; i++) {
-          var j = jobs[i], done = false;
+          var j = jobs[i], done = false, was = j.aside;
           try { done = await one(j); } catch (e) { done = false; }
+          if (!done && j.aside !== was) changed();   // set aside by the box (not sent, no row): the screens say so at once (Bugbot, PR 1504)
           if (done) { var at = jobs.indexOf(j); if (at >= 0) { jobs.splice(at, 1); if (at <= i) i--; } await del(j.id); changed(); }
         }
       })().catch(function () {}).then(function () {
