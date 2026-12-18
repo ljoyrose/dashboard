@@ -846,13 +846,19 @@ function store_tailSame_(sh, read) {
 /* ONE READ FOR THE ROW COUNT AND THE LAST ROW (1.5.102 W2, overseer 18 Dec 2026): the row count and the last row as read
  * are checked in ONE read of rows lastRow..lastRow+1: "same" means row lastRow is exactly as read and row lastRow+1 is
  * empty across the table's columns (a row added by hand below the last row is refused, CHANGED_DURING_WRITE). A sheet
- * with no row below its last row in the grid takes the two reads as before. */
+ * with no row below its last row in the grid reads its last row alone (below). */
 function store_preSame_(sh, read) {
   var w = read.width, shown = read.shown || [], nums = read.rowNums || [];
   var lastNum = nums[nums.length - 1];
   if (!shown.length || lastNum !== read.lastRow) return store_tailSame_(sh, read);
   var v = null;
-  try { v = sh.getRange(lastNum, 1, 2, w).getDisplayValues(); } catch (e) { return store_tailSame_(sh, read); }   // full to the grid's last row
+  try { v = sh.getRange(lastNum, 1, 2, w).getDisplayValues(); }
+  catch (e) {
+    // 1.5.102 (model drill 18 Dec 2026: a save grows a full grid by exactly one row, so the job log is usually full to its
+    // grid's last row and the two-row range does not exist). No row below in the grid means none was added below (a row
+    // added by hand grows the grid, and then the two-row read above works): the last row alone is read, one read.
+    try { v = [sh.getRange(lastNum, 1, 1, w).getDisplayValues()[0], []]; } catch (e2) { return false; }   // rows removed by hand: changed
+  }
   if (csvLine_(v[0]) !== csvLine_(shown[shown.length - 1])) return false;
   if (v[1].some(function (x) { return x !== ''; })) return false;
   if (!read.headFresh && lastNum !== 1 && store_rowShown_(sh, 1, w) !== csvLine_(shown[0])) return false;   // W1: only when this save did not read row 1

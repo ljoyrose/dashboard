@@ -347,3 +347,20 @@ test('W2: the pre-check makes one sheet read, and a row added by hand between th
   assert.equal(r2.code, 'CHANGED_DURING_WRITE', JSON.stringify(r2));
   assert.equal(env.rows(LOG).length, before, 'only the hand row: nothing written by the save');
 });
+
+test('W2: a job log full to its grid\'s last row also takes one pre-check read, and a row added by hand there is refused @regression', () => {
+  const env = build();
+  const f = env.file(LOG)[0];
+  f.maxRows = f.sheet.length;   // no spare row below the last (each save grows the grid by exactly one row)
+  const c = preCheckReads(env);
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  assert.deepEqual(c.list, [['cells', f.sheet.length - 1, 1]], 'one read of the last row: ' + JSON.stringify(c.list));
+  f.maxRows = f.sheet.length;
+  const realRead = env.ctx.appendRead_;
+  env.ctx.appendRead_ = function () { const r = realRead.apply(this, arguments); env.rows(LOG).push(LOG_H.map((h) => (h === 'id' ? 'clg-byhand2' : h === 'tenant_id' ? fx.TENANT : ''))); return r; };
+  const before = env.rows(LOG).length + 1;
+  env.nowMs += MIN;
+  const r2 = save(env, 'sub-test-b');
+  assert.equal(r2.code, 'CHANGED_DURING_WRITE', JSON.stringify(r2));
+  assert.equal(env.rows(LOG).length, before, 'only the hand row');
+});
