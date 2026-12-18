@@ -225,16 +225,33 @@ function ringStart(svg, kind, colour) {
   assert.ok(m, kind + ' ' + colour);
   return { x: Number(m[1]), y: Number(m[2]) };
 }
+function ringArc(svg, kind, colour) {
+  const m = svg.match(new RegExp('data-bb-' + kind + '="' + colour + '" d="M([\\d.]+) ([\\d.]+)A[\\d.]+ [\\d.]+ 0 \\d 1 ([\\d.]+) ([\\d.]+)'));
+  assert.ok(m, kind + ' ' + colour);
+  return { x: Number(m[1]), y: Number(m[2]), x2: Number(m[3]), y2: Number(m[4]) };
+}
+/* PPP circle: the middle of a slice is the top, the bottom, or the upper left. The path starts half a slice before that. */
+function straddlesTop(p, what) {
+  assert.ok(p.x < 42 && p.x2 > 42, what + ' crosses 12 o\'clock, got ' + p.x + ' to ' + p.x2);
+  assert.ok(p.y < 16 && p.y2 < 16, what + ' sits across the top, got ' + p.y + ' and ' + p.y2);
+}
+function straddlesBottom(p, what) {
+  assert.ok(p.x > 42 && p.x2 < 42, what + ' crosses 6 o\'clock, got ' + p.x + ' to ' + p.x2);
+  assert.ok(p.y > 68 && p.y2 > 68, what + ' sits across the bottom, got ' + p.y + ' and ' + p.y2);
+}
+function upperLeft(p, what) {
+  assert.ok(p.x < 16 && p.y > 30, what + ' starts on the left, got ' + p.x + ',' + p.y);
+  assert.ok(p.x2 < 36 && p.y2 < 18, what + ' ends towards the top, got ' + p.x2 + ',' + p.y2);
+}
 
 test('the colour ring is the rainbow, red at the top, purple last, each colour a sixth of the circle', () => {
   const all = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
   const svg = ringSvg(all);
   assert.deepEqual([...svg.matchAll(/data-bb-slot="([a-z]+)"/g)].map((m) => m[1]), all);
   assert.deepEqual([...svg.matchAll(/data-bb-fill="([a-z]+)"/g)].map((m) => m[1]), all);
-  const red = ringStart(svg, 'slot', 'red'), green = ringStart(svg, 'slot', 'green'), purple = ringStart(svg, 'slot', 'purple');
-  assert.ok(red.y < 8 && Math.abs(red.x - 42) < 4, 'red starts at 12 o\'clock, got ' + red.x + ',' + red.y);
-  assert.ok(green.y > 75 && Math.abs(green.x - 42) < 4, 'green starts at 6 o\'clock, got ' + green.x + ',' + green.y);
-  assert.ok(purple.y < 24 && purple.x < 30, 'purple is the last sixth, on the way back to the top, got ' + purple.x + ',' + purple.y);
+  straddlesTop(ringArc(svg, 'slot', 'red'), 'red');
+  straddlesBottom(ringArc(svg, 'slot', 'green'), 'green');
+  upperLeft(ringArc(svg, 'slot', 'purple'), 'purple');
   // a half-earned green does not move blue, and an empty colour keeps its slot
   const part = ringSvg(['red', 'orange', 'yellow']);
   assert.deepEqual([...part.matchAll(/data-bb-fill="([a-z]+)"/g)].map((m) => m[1]), ['red', 'orange', 'yellow']);
@@ -267,8 +284,7 @@ test('a hex of a rainbow hue joins that slice, and a blank or pale colour is not
   assert.equal(svg.includes('data-bb-slot="extra"'), false);
   assert.equal(svg.includes('#d9d4e0'), false);
   assert.equal(svg.includes('stroke:var(--line)'), false);
-  const red = ringStart(svg, 'slot', 'red');
-  assert.ok(red.y < 8, 'red stays at the top, got ' + red.y);
+  straddlesTop(ringArc(svg, 'slot', 'red'), 'red');
   assert.match(svg, /<circle[^>]*fill="var\(--card\)"/);
 });
 
@@ -285,10 +301,10 @@ test('a scheme stored only as hex still uses the six rainbow slices, with that h
   const html = View.page({ T: T, today: '2026-11-13', esc, dogs: { f1: { id: 'f1', sex: 'Female' } } });
   const svg = html.match(/<svg class="bb-ring"[\s\S]*?<\/svg>/)[0];
   assert.deepEqual([...svg.matchAll(/data-bb-slot="([a-z]+)"/g)].map((m) => m[1]), ['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
-  assert.deepEqual([...svg.matchAll(/data-bb-fill="([a-z]+)"/g)].map((m) => m[1]), ['blue']);
+  assert.deepEqual([...svg.matchAll(/data-bb-fill="([a-z]+)"/g)].map((m) => m[1]), ['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
   assert.match(svg, /data-bb-fill="blue"[^>]*stroke:#336699/);
-  const red = ringStart(svg, 'slot', 'red');
-  assert.ok(red.y < 8 && Math.abs(red.x - 42) < 4, 'red slice stays at the top, got ' + red.x + ',' + red.y);
+  assert.match(svg, /data-bb-fill="purple"[^>]*stroke:var\(--ljr-7\)/);
+  straddlesTop(ringArc(svg, 'slot', 'red'), 'red');
   assert.equal(svg.includes('data-bb-slot="extra"'), false);
 });
 
@@ -316,7 +332,7 @@ test('a section that does not apply to one animal still keeps its place, so the 
 });
 
 /* The live trial scheme stores hex, not the words red…purple. Pale programme is not a slice.
-   The other five hues fill red through blue. Purple stays the sixth slice with nothing earned. */
+   The other five hues fill red through blue. Purple has no section and is still painted purple. */
 test('the live trial scheme draws six slices, red at the top, pale programme not a slice', () => {
   const bands = [
     ['looks', '#d9d4e0', 'points', '1'],
@@ -342,19 +358,18 @@ test('the live trial scheme draws six slices, red at the top, pale programme not
   const html = View.page({ T: T, today: '2026-11-13', esc, dogs: { f1: { id: 'f1', sex: 'Female' } } });
   const svg = html.match(/<svg class="bb-ring"[\s\S]*?<\/svg>/)[0];
   assert.deepEqual([...svg.matchAll(/data-bb-slot="([a-z]+)"/g)].map((m) => m[1]), ['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
-  assert.deepEqual([...svg.matchAll(/data-bb-fill="([a-z]+)"/g)].map((m) => m[1]), ['red', 'orange', 'yellow', 'green', 'blue']);
+  assert.deepEqual([...svg.matchAll(/data-bb-fill="([a-z]+)"/g)].map((m) => m[1]), ['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
   assert.match(svg, /data-bb-fill="red"[^>]*stroke:#ee4035/);
   assert.match(svg, /data-bb-fill="orange"[^>]*stroke:#f37736/);
   assert.match(svg, /data-bb-fill="yellow"[^>]*stroke:#e7dc44/);
   assert.match(svg, /data-bb-fill="green"[^>]*stroke:#7bc043/);
   assert.match(svg, /data-bb-fill="blue"[^>]*stroke:#0392cf/);
+  assert.match(svg, /data-bb-fill="purple"[^>]*stroke:var\(--ljr-7\)/);
   assert.equal(svg.includes('#d9d4e0'), false);
-  assert.equal(svg.includes('data-bb-fill="purple"'), false);
   assert.equal((svg.match(/data-bb-slot=/g) || []).length, 6);
-  const red = ringStart(svg, 'slot', 'red'), green = ringStart(svg, 'slot', 'green'), purple = ringStart(svg, 'slot', 'purple');
-  assert.ok(red.y < 8 && Math.abs(red.x - 42) < 4, 'red at 12 o\'clock, got ' + red.x + ',' + red.y);
-  assert.ok(green.y > 75 && Math.abs(green.x - 42) < 4, 'green at 6 o\'clock, got ' + green.x + ',' + green.y);
-  assert.ok(purple.y < 24 && purple.x < 30, 'purple is the last sixth, got ' + purple.x + ',' + purple.y);
+  straddlesTop(ringArc(svg, 'fill', 'red'), 'red');
+  straddlesBottom(ringArc(svg, 'fill', 'green'), 'green');
+  upperLeft(ringArc(svg, 'fill', 'purple'), 'purple');
   assert.match(svg, /<circle[^>]*fill="var\(--card\)"/);
   assert.match(View.cssText(), /\.bb-pic\{[^}]*background:var\(--card\)/);
   assert.match(View.cssText(), /\.bb-ph\{[^}]*background:var\(--card\)/);

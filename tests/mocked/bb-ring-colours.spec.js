@@ -45,8 +45,8 @@ async function openList(page) {
 function ringFacts(svg) {
   const fills = [...svg.querySelectorAll('[data-bb-fill]')].map((p) => p.getAttribute('data-bb-fill'));
   const slots = [...svg.querySelectorAll('[data-bb-slot]')].map((p) => {
-    const m = /M([\d.]+) ([\d.]+)/.exec(p.getAttribute('d'));
-    return { colour: p.getAttribute('data-bb-slot'), x: Number(m[1]), y: Number(m[2]) };
+    const m = /M([\d.]+) ([\d.]+)A[\d.]+ [\d.]+ 0 \d 1 ([\d.]+) ([\d.]+)/.exec(p.getAttribute('d'));
+    return { colour: p.getAttribute('data-bb-slot'), x: Number(m[1]), y: Number(m[2]), x2: Number(m[3]), y2: Number(m[4]) };
   });
   return { fills, slots };
 }
@@ -63,10 +63,17 @@ for (const w of [390, 1280]) {
       const half = await part.evaluate(ringFacts);
       expect(got.fills).toEqual(['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
       expect(got.slots.map((s) => s.colour)).toEqual(['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
-      const red = got.slots[0], green = got.slots[3];
-      expect(red.y, 'red at 12 o\'clock').toBeLessThan(8);
-      expect(Math.abs(red.x - 42), 'red centred on the top').toBeLessThan(4);
-      expect(green.y, 'green at 6 o\'clock').toBeGreaterThan(75);
+      const red = got.slots[0], green = got.slots[3], purple = got.slots[5];
+      expect(red.x, 'red starts left of 12 o\'clock').toBeLessThan(42);
+      expect(red.x2, 'red ends right of 12 o\'clock').toBeGreaterThan(42);
+      expect(red.y, 'red sits across the top').toBeLessThan(16);
+      expect(red.y2, 'red sits across the top').toBeLessThan(16);
+      expect(green.y, 'green sits across the bottom').toBeGreaterThan(68);
+      expect(green.y2, 'green sits across the bottom').toBeGreaterThan(68);
+      expect(green.x, 'green starts right of 6 o\'clock').toBeGreaterThan(42);
+      expect(green.x2, 'green ends left of 6 o\'clock').toBeLessThan(42);
+      expect(purple.x, 'purple starts on the left').toBeLessThan(16);
+      expect(purple.y2, 'purple ends towards the top').toBeLessThan(18);
       expect(half.fills, 'a partial ring fills only the colours earned').toEqual(['red', 'orange']);
       expect(half.slots.map((s) => s.y)).toEqual(got.slots.map((s) => s.y));
       if (SHOTS) {

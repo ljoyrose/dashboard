@@ -368,11 +368,12 @@
     function pt(x) { x = x * Math.PI / 180; return (c + rad * Math.sin(x)).toFixed(2) + ' ' + (c - rad * Math.cos(x)).toFixed(2); }
     return 'M' + pt(a) + 'A' + rad + ' ' + rad + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + pt(b);
   }
-  /* The colour circle (tokens.css --ljr-rainbow, LJR slots 2 to 7). Always six equal slices: red at the top,
-     then clockwise, purple last. A section lands on a slice by its colour word, or by the hue of a #hex.
-     Pale, grey, white and black are not slices. White is the middle of the ring and the rim outside the colour.
-     A slice with no section, including purple when the scheme has none, stays put so the others do not move.
-     The colour fills clockwise from the start of its slice as far as that section is earned. Angle 0 is 12 o'clock. */
+  /* The colour circle (tokens.css --ljr-rainbow, LJR slots 2 to 7), set out like the PPP circle.
+     Six equal slices. The middle of red is at 12 o'clock, then clockwise: orange upper right, yellow lower
+     right, green at the bottom, blue lower left, purple upper left. A section lands on a slice by its colour
+     word, or by the hue of a #hex. Pale, grey, white and black are not slices. White is the middle and the
+     rim. A slice with no section is still drawn in that rainbow colour, so purple shows when the scheme has
+     no purple section. A section that does exist fills its slice only as far as it is earned. Angle 0 is 12 o'clock. */
   var RAINBOW = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
   /** Rainbow word, or the hue of a saturated hex. Pale, grey, white, black and anything else are not a slice. */
   function rainbowSlot(colour) {
@@ -437,12 +438,16 @@
     var bands = r.bands || [];
     var placed = bands.some(function (b) { return t(b.kind) !== 'status' && rainbowSlot(b.colour); });
     if (!placed) return '';
-    var slot = 360 / RAINBOW.length;
+    var slot = 360 / RAINBOW.length, shift = slot / 2;
     var out = '<circle cx="42" cy="42" r="42" fill="var(--card)"/>';
     RAINBOW.forEach(function (colour, n) {
       var mine = sortBands(bands).filter(function (b) { return t(b.kind) !== 'status' && rainbowSlot(b.colour) === colour; });
+      var from = n * slot - shift + 1, to = (n + 1) * slot - shift - 1;
       var score = mine.length ? bandScore(r, mine) : null;
-      out += ringSlot(colour, n * slot + 1, (n + 1) * slot - 1, score ? score.ratio : 0, mine.length ? bandColour(mine[0]) : 'var(--hov)');
+      /* No section for this colour: paint the whole slice in the rainbow colour. It is part of the circle, not a missing score. */
+      var ratio = mine.length ? (score ? score.ratio : 0) : 1;
+      var stroke = mine.length ? bandColour(mine[0]) : ('var(' + BANDVAR[colour] + ')');
+      out += ringSlot(colour, from, to, ratio, stroke);
     });
     return '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>';
   }
