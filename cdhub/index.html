@@ -7483,7 +7483,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
   for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold||j.aside) continue;
    /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
-   j.noRow=j.notSent=0; if(j.lost&&j.lost.length){ j.rids=(j.rids||[]).concat(j.lost); j.lost=[]; }   /* a save with no row is looked at again each pass: joined once its row is noted */
+   j.noRow=j.notSent=0; if(j.lost&&j.lost.length){ j.rids=(j.rids||[]).concat(j.lost); j.lost=[]; }   /* re-checked each pass */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[], nsx=hubList(HUB_REFUSED).concat(hubList(HUB_ASIDE).filter(function(x){ return x.asideFrom==='refused'; }));
     j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); if(!sr.ids.length){ (j.lost=j.lost||[]).push(r); j.noRow=1; } } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else{ (j.lost=j.lost||[]).push(r); if(nsx.some(function(x){ return x.id===r; })) j.notSent=1; else j.noRow=1; } });   /* refused (the owner 17 Dec: nothing lost silently): kept aside, not sent */
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
@@ -7518,7 +7518,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
    if(j.aside&&!failed&&j.linked.length>=tos.length) j.aside=0;
    if(failed||j.aside||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join, or removed meanwhile: the photo stays kept */
-   if(j.noRow||j.notSent){ await pqNoRow(j); continue; }   /* joined the rows found; one save has none: kept aside, never deleted */
+   if(j.noRow||j.notSent){ await pqNoRow(j); continue; }   /* rows found joined; kept aside, never deleted */
    if(j.file&&j.file.data_base64&&j.fromId&&/^image\/(jpeg|png|webp|gif)$/.test(j.file.mime||'image/jpeg')) PQ_PIC[j.fromId]='data:'+(j.file.mime||'image/jpeg')+';base64,'+j.file.data_base64;   /* a PDF or HEIC is not drawn */
    pqDrop(j)&&i--; await pqDel(j.id); delete PQ_SENDING[j.id]; pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; PQ_SENDING={}; PQ.forEach(pqRedraw); if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
@@ -7526,7 +7526,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
 /* The open link already in the records for this photo (same from, to and role), or null. */
 /* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
 function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
-function pqNoRow(j){ var m=pqRidMap(); if((j.lost||[]).some(function(r){ return m[r]&&m[r].ids&&m[r].ids.length; })) return pqPut(j);   /* its row was noted while it was sending: the next pass joins it */
+function pqNoRow(j){ var m=pqRidMap(); if((j.lost||[]).some(function(r){ return m[r]&&m[r].ids&&m[r].ids.length; })) return pqPut(j);   /* row noted mid-send: next pass joins */
  j.aside=new Date().toISOString(); j.why=j.notSent?'not sent':'no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
 /* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
@@ -7536,7 +7536,7 @@ function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}
 function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
  Object.keys(m).forEach(function(k){ if(now-(m[k].at||0)>14*864e5) delete m[k]; });
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
- var go=0; PQ.forEach(function(j){ if(j.rids&&j.rids.indexOf(rid)>=0) go=1; else if(j.lost&&j.lost.indexOf(rid)>=0){ go=1; if(j.aside&&(j.why==='no row'||j.why==='not sent')){ delete j.aside; delete j.why; pqPut(j); } } }); if(go) pqRun(); }   /* kept aside for this save: it joins now */
+ var go=0; PQ.forEach(function(j){ if(j.rids&&j.rids.indexOf(rid)>=0) go=1; else if(j.lost&&j.lost.indexOf(rid)>=0){ go=1; if(j.aside&&(j.why==='no row'||j.why==='not sent')){ delete j.aside; delete j.why; pqPut(j); } } }); if(go) pqRun(); }   /* aside for this save: joins now */
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
  (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
