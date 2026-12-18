@@ -174,3 +174,12 @@ test('@regression a main photo replaced on the day it was set ends the day befor
   assert.deepEqual(b.result.ended, [a.result.id]);
   assert.equal(rows(e)[0][8], '2026-12-16');
 });
+
+test('@regression a main photo replaced on a later day ends the day before the new one, never back to the day before it started', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1', 'main'), { from_date: '2026-12-01' }), e.codes.owner);
+  const b = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-2', 'main'), { from_date: '2026-12-17' }), e.codes.owner);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.deepEqual(b.result.ended, [a.result.id]);
+  assert.equal(rows(e)[0][8], '2026-12-16');   // in force 1 to 16 Dec, not ended at 30 Nov
+});
