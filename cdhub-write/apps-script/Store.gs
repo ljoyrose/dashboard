@@ -749,6 +749,27 @@ function store_headKey_(title) { return 'sheethead:' + title; }
 /** The tables whose header the tail read keeps (their keys join the save's opening cache trip). */
 function store_headKeepTitles_() { return TABLES.check_log ? [TABLES.check_log.file] : []; }
 function store_headDrop_(title) { try { var c = store_cache_(); if (c) c.remove(store_headKey_(title)); } catch (e) { /* it lapses in 6 hours */ } }
+/** Warm-up (Admin.gs 9; 1.5.102, overseer 18 Dec 2026): each kept-header table's filter checked under its 6-hour mark
+ *  (store_noteFilter_, asked only when the mark has lapsed) and its header row read and kept again, with the column count,
+ *  so the first save after a quiet night finds both. Adds the parts' times to `out` (filter_ms, head_ms; numbers only). */
+function store_warmHeads_(out) {
+  out.filter_ms = 0; out.head_ms = 0;
+  var seenWas = STORE_FILTER_SEEN_;
+  STORE_FILTER_SEEN_ = {};   // this run asks each table once, like a request
+  try {
+    store_headKeepTitles_().forEach(function (title) {
+      var file = store_findOne_(title);
+      if (!file || !store_isSheet_(file)) return;
+      var sh = SpreadsheetApp.openById(file.getId()).getSheets()[0], tF = Date.now();
+      store_noteFilter_(sh, file.getName());
+      var tH = Date.now(); out.filter_ms += tH - tF;
+      var lc = sh.getLastColumn(), head = lc ? sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice() : [];
+      while (head.length && head[head.length - 1] === '') head.pop();
+      if (head.length) CacheService.getScriptCache().put(store_headKey_(title), JSON.stringify({ id: file.getId(), h: head, lc: lc }), HEAD_KEEP_S_);
+      out.head_ms += Date.now() - tH;
+    });
+  } finally { STORE_FILTER_SEEN_ = seenWas; }
+}
 /** A refusal that may come from a changed header: a read that used (or kept) a header drops it. */
 function store_headSuspect_(read) { if (read && read.headKey) store_headDrop_(String(read.headKey).slice('sheethead:'.length)); }
 

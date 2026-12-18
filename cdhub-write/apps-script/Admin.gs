@@ -332,6 +332,7 @@ function adminSaveWarmup() {
   try { out.words = wordsRefresh_(tenant) ? 1 : 0; }   // STAFF WORDS: kept for every read (Read.gs)
   finally { Object.keys(WORDS_TIMING_).forEach(function (k) { out[k] = WORDS_TIMING_[k]; }); WORDS_TIMING_ = null; }
   out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
+  try { store_warmHeads_(out); } catch (e) { out.failed++; }   // 1.5.102 (overseer 18 Dec 2026): the job log's kept header and filter mark (Store.gs)
   } finally { LKAT_ = wasAt; FIND_ABSENT_ = wasAbsent; }
   out.ms = Date.now() - t0;
   if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));

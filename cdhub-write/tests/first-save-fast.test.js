@@ -273,3 +273,23 @@ test('a column the job log does not know, added by hand, is refused with nothing
   const k = kept(env);
   assert.ok(!k || JSON.parse(k).h.includes('pretend_unknown'), 'no stale kept header left');
 });
+
+// 2b. THE WARM-UP KEEPS THE JOB LOG'S HEADER AND FILTER MARK WARM (1.5.102, overseer 18 Dec 2026). Both last 6 hours,
+// so after a quiet night both had lapsed by the first save; the 4-hourly warm-up now refreshes them.
+test('save 23:38, warm-ups 00:03, 04:03 and 08:03: the job-log save at 11:20 makes no header read and no filter call @regression', () => {
+  const env = build();
+  let asked = 0; const f = env.file(LOG)[0];
+  Object.defineProperty(f, 'filter', { get() { asked++; return false; }, configurable: true });
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  let w = null;
+  [0, 4, 8].forEach((h) => { env.nowMs = Date.UTC(2026, 11, 18, h, 3); w = env.ctx.adminSaveWarmup(); });
+  ['head_ms', 'filter_ms'].forEach((k) => assert.equal(typeof w[k], 'number', k + ' ' + JSON.stringify(w)));
+  const c = tailCalls(env), askedBefore = asked;
+  env.nowMs = Date.UTC(2026, 11, 18, 11, 20);
+  const out = save(env, 'sub-test-b');
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.deepEqual([c.head, c.lastCol], [0, 1], 'header reads and column counts (the one count the hand-added-column check needs)');
+  assert.equal(asked, askedBefore, 'no filter call in the save');
+  const st = status(env).lastWarm;
+  ['head_ms', 'filter_ms'].forEach((k) => assert.equal(typeof st[k], 'number', 'numbers only on ?status=1: ' + k));
+});
