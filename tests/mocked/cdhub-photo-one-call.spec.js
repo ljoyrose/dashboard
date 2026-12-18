@@ -89,6 +89,27 @@ test.describe('CD Hub Round: a proof photo in one call', () => {
     await expect(ctl).toContainText('Photo kept');
   });
 
+  // Merged with #1502 (a retake while a link is on its way is set aside, never dropped): a one call links as it keeps, so a
+  // retake while it is on its way sets the first aside too; once it answers it is linked and done, and the retake goes on.
+  test('@regression a retake while the one call is on its way never drops either picture', async ({ page, guard }) => {
+    let release; const gate = new Promise((r) => { release = r; });
+    const sent = await open(page, guard, '1.5.93', async (route, b) => {
+      if (sent.filter((x) => x.action === 'file_add_link').length === 1) await gate;
+      const id = 'fil-' + sent.filter((x) => x.action === 'file_add_link').length;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true,
+        result: { status: 'saved', id, links: b.fields.link.from_ids.map((f) => ({ from_id: f, id: 'lnk-' + id })) } }) });
+    });
+    const { area } = await readingThenPhoto(page);
+    await expect.poll(() => sent.filter((b) => b.action === 'file_add_link').length).toBe(1);   // the first is on its way
+    expect(await page.evaluate((a) => PQ.filter((j) => j.area === a && j.linking).length, area)).toBe(1);
+    await page.evaluate(([a]) => { roundProof(a, 'am', '', document.getElementById('rdate').value, 'AAAA', 1); }, [area]);
+    expect(await page.evaluate((a) => PQ.filter((j) => j.area === a).length, area)).toBe(2);   // set aside, not dropped
+    release();
+    await expect.poll(() => page.evaluate((a) => PQ.filter((j) => j.area === a).length, area)).toBe(0);   // both linked, none left
+    expect(sent.filter((b) => b.action === 'file_add_link').length).toBe(2);
+    expect(sent.some((b) => b.action === 'file_add' || b.action === 'link_add')).toBe(false);
+  });
+
   // Review fixes (Bugbot on #1476). A job for several rows, put in the photo outbox directly (as job evidence does).
   async function jobFor(page, ids) {
     await page.evaluate((ids) => pqAdd({ fromTable: 'check_log', ids, date: '2026-11-11',

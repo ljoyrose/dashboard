@@ -7498,10 +7498,11 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    PQ_SENDING[j.id]=1; pqRedraw(j);
    /* ONE CALL when the script is 1.5.93+; else the two calls below */
    var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
-   if(!j.fileId&&tos0.length&&tos0.length<21&&pqOne()){ var r1=await sinkSend({action:'file_add_link',fields:Object.assign({},j.file,{link:{from_table:j.fromTable||'area_reading',from_ids:tos0,role:'evidence',from_date:j.date}}),request_id:j.id+'-fl'});
-    if(!(r1&&r1.ok&&r1.result&&r1.result.id)){ j.err=r1&&!r1.kept&&r1.code!=='NETWORK'&&r1.code!=='NO_CODE'?String(r1.message||''):''; pqRedraw(j); continue; }
+   if(!j.fileId&&tos0.length&&tos0.length<21&&pqOne()){ j.linking=1; var r1=await sinkSend({action:'file_add_link',fields:Object.assign({},j.file,{link:{from_table:j.fromTable||'area_reading',from_ids:tos0,role:'evidence',from_date:j.date}}),request_id:j.id+'-fl'}); j.linking=0;   /* it links: a retake meanwhile sets it aside, never drops it */
+    if(!(r1&&r1.ok&&r1.result&&r1.result.id)){ j.err=r1&&!r1.kept&&r1.code!=='NETWORK'&&r1.code!=='NO_CODE'?String(r1.message||''):''; if(j.aside){ j.aside=new Date().toISOString(); await pqPut(j); } pqRedraw(j); continue; }
     j.fileId=r1.result.id; j.err=''; j.linked=j.linked||[];
     (r1.result.links||[]).forEach(function(x){ if(tos0.indexOf(x.from_id)>=0&&j.linked.indexOf(x.from_id)<0) j.linked.push(x.from_id); var lf={from_table:j.fromTable||'area_reading',from_id:x.from_id,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date}; if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:x.id||''},lf)); });
+    if(j.aside&&tos0.every(function(x){ return j.linked.indexOf(x)>=0; })) j.aside=0;   /* set aside while its one call was on its way: it is linked, so it is done */
     await pqPut(j); }
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
