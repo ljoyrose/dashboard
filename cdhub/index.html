@@ -8263,8 +8263,10 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days (compliance.look_back_days; no row = not run, said), best to worst.
-   A thermometer_id reading is its own line; linked rooms (BLDAreaLink.expand) count, never averaged. */
+/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
+   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
+   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
+   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
@@ -8869,8 +8871,10 @@ function pageCompliance(){
  h+=compRehearsalHtml()+compAccessHtml()+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
  return h;
 }
-/* URGENT WARNINGS (H-06): SOP colour in a red ring, an icon and the word Urgent; never stops work. Sources: a closed room
-   with a dog, a room over its limit, a temperature out of range today. */
+/* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
+   "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
+   with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
+   BLD-credential exists. The SOP colour comes from sop-index.json by the SOP name a row carries; none = grey. */
 function sopSlot(name){ var r=(SOP.rows||[]).filter(function(x){ return x.short_name===name; })[0]; var i=r?SOP_COLOURS.indexOf(r.colour):-1; return i<0?0:i+1; }
 function compUrgent(iso){ var out=[];
  closedAudit(iso).forEach(function(x){ if(x.dogs) out.push({k:'closed',icon:'i-building-cottage',title:x.label+' is closed but in use',sub:x.message,area:x.areaId,sop:''}); });
@@ -8884,8 +8888,10 @@ function compUrgentHtml(iso){ var u=compUrgent(iso); if(!SOP.rows&&!SOP.err) sop
  return compFold('compUrgent','urgent','Urgent'+cntPill(u.length,u.length?'need':''),u.length
   ?'<ul class="urgl" id="urgList">'+u.map(function(x){ return '<li data-k="'+x.k+'"><span class="urg"><span class="urg-ring" aria-hidden="true"><i style="--c:var(--ljr-'+sopSlot(x.sop)+')"></i></span><svg aria-hidden="true"><use href="#'+x.icon+'"/></svg>Urgent</span> <b>'+(x.area?roomLink(x.area,x.title):esc(x.title))+'</b><br><span class="mut">'+esc(x.sub)+(x.sop?' · '+esc(x.sop):'')+'</span></li>'; }).join('')+'</ul><p class="mut help">A warning never stops anyone working.</p>'
   :'<p class="mut">Nothing urgent.</p>'); }
-/* EXTERNAL REQUIREMENTS STATE (H-07): BLD-credential + dated credential_version rows; in force = latest from_date on or
-   before the day. Blank to_date = "Expiry not stated"; due soon from compliance.due_soon_days; no version = No record. */
+/* EXTERNAL REQUIREMENTS STATE (mock-up 7 Nov, H-07): BLD-credential is the thing (label, area_id, sop, crucial, issuer,
+   source); BLD-credential_version a dated link row (credential_id, from_date, to_date, source); in force at a date = latest
+   from_date on or before it. Blank to_date = "Expiry not stated", never guessed. Due soon = to_date within
+   compliance.due_soon_days (no row = not set: nothing due soon, and the page says so). No version = No record. */
 /* an optional table is "set up" when its file is in the folder (an absent one still reads as no rows) */
 function hasTable(name){ return !!(window._driveIds&&window._driveIds[name]); }
 var DUE_SOON_KEY='compliance.due_soon_days';
@@ -8920,8 +8926,10 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
      +(x.sop?'<br><span class="mut">'+esc(x.sop)+'</span>':'')+(x.src&&hideSource(x.src)?'<br><span class="mut">'+esc(hideSource(x.src))+'</span>':'')+'</li>'; }).join('')+'</ul>'; }).join('')
    +compCredAddHtml();
  return compFold('compState','state','Requirements'+cntPill(n.late,n.late?'need':''),body); }
-/* ADD FORMS (29 Nov 2026): inspection, finding, requirement and renewal, each a new row (owner only, behind its switch),
-   then the shared proof offer. Nothing is changed or removed here. */
+/* ADD FORMS (29 Nov 2026): an inspection, a finding, a requirement (licence, certificate, service) and a renewal are
+   added here as new rows (the save script's inspection, finding, credential and credential_version specs, owner only, each
+   off until its switch is on). After a save the shared proof offer (Take photo / Choose photo or PDF / Skip) keeps the
+   report or certificate with the new row. Nothing is changed or removed here: a new row only. */
 var COMP_ADD={
  inspection:{file:'BLD-inspection.csv',word:'inspections',proof:{title:'Add report',hint:'A photo or PDF of the inspection report, or skip.',name:'inspection-report.jpg'},
   check:function(f){ if(!f.inspection_date) return 'Choose the inspection date.'; if(f.kind==='external'&&!f.authority) return 'Say who inspected, e.g. the council.'; if(f.kind!=='internal') delete f.visibility; return ''; }},
