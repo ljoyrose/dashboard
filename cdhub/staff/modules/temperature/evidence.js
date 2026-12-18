@@ -69,12 +69,12 @@
     var P = helper(), what = o.what || 'the reading';
     /* o.fromTable / fromIds / title / sub / fileName / source / what: the diary-page photo for job records (PR 755) */
     return P.offer(host, {
-      send: P.staffSender(o.save), fromTable: o.fromTable || 'area_reading', fromIds: o.fromIds || [o.readingId], day: o.day, past: o.past,
+      send: o.send || P.staffSender(o.save), fromTable: o.fromTable || 'area_reading', fromIds: o.fromIds || [o.readingId], day: o.day, past: o.past,
       name: o.fileName || 'thermometer.jpg', source: o.source || ('Temperature reading' + (o.areaLabel ? ', ' + o.areaLabel : '')), cls: 'tg-evidence',
       title: o.title || 'Photo for the records', photo: o.photo || '',
       hint: o.sub || (o.past ? 'Add the photo this reading came from.' : 'Photograph the thermometer screen before pressing CLR.'),
       camHint: 'Fit the whole thermometer in view.',
-      kept: '\u2713 Photo kept with ' + what + '.',
+      kept: o.keptText || '\u2713 Photo kept with ' + what + '.',
       notKept: function (why) { return (what === 'the reading' ? 'The reading is' : 'The record is') + ' saved, but the photo was not kept: ' + (why || 'something went wrong') + ' Try again or skip.'; }
     });
   }
