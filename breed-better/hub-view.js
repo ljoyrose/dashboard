@@ -1769,7 +1769,9 @@
 
   /* The look (owner's design, 13 Nov 2026): house tokens only; Lexend 400, 500 and 600; nothing under 14px; 12px corners;
      1px lines inside; 3px verdict line; no fill at rest, pale grey (--hov) on hover or tap, no outline; the name is 16px and the
-     score 18px (a Breed Better size, --bb-fs-name, so the house body size is unchanged). */
+     score 18px (a Breed Better size, --bb-fs-name, so the house body size is unchanged).
+     The name is a card title, so it is weight 600 (house.css: headings and card titles). Sex, age and the points line are meta:
+     weight 400, 14px, muted (tokens.css --fs-small). A list row keeps --house-pad under its section icons. */
   var STYLE = [
     '#bbRoot,.bb-sec{--bb-fs-name:16px;--bb-tabs-h:64px}',
     '.bb-v{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--radius);border:1px solid;font-size:var(--fs-small);font-weight:500;white-space:nowrap;background:transparent}',
@@ -1783,7 +1785,7 @@
     '.bb-f{min-height:44px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;font-weight:500}.bb-ico{padding:0;width:44px;justify-content:center}',
     '.bb-dog{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;width:100%;min-height:44px;padding:12px 12px 12px 15px;margin:0 0 8px;text-align:left;position:relative;overflow:hidden;box-sizing:border-box}',
     '.bb-dog::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--v,var(--line))}',
-    '.bb-name{font-weight:500;flex:1 1 auto;font-size:var(--bb-fs-name)}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small)}',
+    '.bb-name{font-weight:600;flex:1 1 auto;font-size:var(--bb-fs-name)}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
     '.bb-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
     /* list row: the row is one button; the section icons sit on top of it, in the info column */
     '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative}.bb-ring{position:absolute;inset:0}',
@@ -1791,7 +1793,7 @@
     '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
     '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
     '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
-    '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted)}',
+    '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted);font-weight:400}',
     '.bb-l1 .bb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.bb-sc{white-space:nowrap;font-size:var(--fs-small);color:var(--muted)}',
     '.bb-big{font-weight:600;font-size:var(--fs-figure);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}',
@@ -1800,7 +1802,7 @@
     '.bb-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px}',
     /* dog page */
     '.bb-dhead{display:flex;align-items:center;gap:8px;margin:0 0 12px}.bb-dname{margin:0;font-size:var(--bb-fs-name);font-weight:600;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bb-nof{white-space:nowrap}',
-    '.bb-sub{margin:0}.bb-strong{font-weight:500}',
+    '.bb-sub{margin:0}.bb-strong{font-weight:600}',
     'details.bb-infobox>summary,details.bb-band>summary,details.bb-dna>summary,details.bb-showdone>summary{list-style:none}',
     'details>summary::-webkit-details-marker{display:none}',
     '.bb-infobox summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}',
@@ -1864,7 +1866,7 @@
       '.bb-f:focus-visible,.bb-dog:focus-visible,.bb-src:focus-visible,.bb-chip:focus-visible{border-color:var(--ink);outline:none}',
       '.bb-dog{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0 0 8px;text-align:left}',
       'a.bb-dog,div.bb-dog{box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius,12px);background:var(--card,transparent);color:inherit;text-decoration:none}a.bb-dog:hover,#main #bbRoot a.bb-dog:hover{background:var(--card);outline:1px solid var(--ink);outline-offset:-1px}',
-      '.bb-name{font-weight:500;flex:1 1 auto}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small)}',
+      '.bb-name{font-weight:600;flex:1 1 auto}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
       '.bb-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.bb-head h3{margin:0;font-weight:500}',
       '.bb-band{border-left:3px solid var(--bb,var(--line))}.bb-band summary{cursor:pointer;font-weight:500;display:flex;align-items:center;gap:8px;min-height:44px}',
       '.bb-band{--hc:var(--bb,var(--ink))}.bb-band>summary:hover{outline:1px solid var(--hc);outline-offset:-1px;border-radius:inherit}.bb-band summary .cnt{margin-left:auto}.bb-band summary::-webkit-details-marker{display:none}.bb-band summary{list-style:none}',
@@ -1883,12 +1885,12 @@
       '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
       '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
       '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
-      '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted)}',
+      '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted);font-weight:400}',
       '.bb-l1 .bb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.bb-big{font-weight:600;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}',
       '.bb-vw{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:500;white-space:nowrap}',
       '.bb-star{flex-shrink:0;fill:var(--ljr-2);stroke:var(--ljr-2);stroke-width:1.5;stroke-linejoin:round;vertical-align:-2px;margin-right:4px}',
-      '.bb-infobox summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}.bb-strong{font-weight:500}',
+      '.bb-infobox summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}.bb-strong{font-weight:600}',
       '.bb-infobd{display:flex;gap:12px;align-items:center;margin:8px 0}',
       '.bb-chips{display:flex;flex-wrap:wrap;gap:6px}.bb-tag{border:1px solid var(--line);border-radius:var(--radius);padding:2px 10px;font-size:var(--fs-small)}',
       '.bb-vbox{position:relative;display:flex;flex-direction:column;gap:10px;border-left:3px solid var(--v,var(--line))}',
@@ -1937,7 +1939,7 @@
       + '#main button.bb-dpic,button.bb-dpic{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;cursor:pointer;color:var(--ink);font:inherit;font-size:var(--fs-small);font-weight:500;gap:4px}'
       + '.bb-dtext{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}'
       + '#bbRoot h3.bb-dname,.bb-dname{margin:0;font-size:var(--fs-head);font-weight:600;line-height:1.3;overflow-wrap:anywhere}'
-      + '.bb-dsub{color:var(--muted);font-size:var(--fs-small)}'
+      + '.bb-dsub{color:var(--muted);font-size:var(--fs-small);font-weight:400}'
       + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
       + '.bb-nav .bb-pn{gap:4px}}',
     /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
@@ -1949,7 +1951,14 @@
     '.bb-tabic{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}',
     '.bb-tabw{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.bb-tab[aria-current=page]{background:var(--hov);font-weight:600}.bb-tab[aria-current=page] .bb-tabic{border-color:transparent}',
-    '.bb-tab:focus-visible{border-color:var(--ink)}'
+    '.bb-tab:focus-visible{border-color:var(--ink)}',
+    /* 18 Dec 2026 (owner: Breed 7 icons sat on the row's bottom edge, and sex and age were heavier than the name).
+       CD Hub's "#main button" rule (padding 0 14px, weight 600, cdhub/index.html) outranks a single class, so the row's
+       own 12px pad never applied and sex and age inherited 600 while the name was 500. Two ids sit above that rule.
+       House (tokens.css / house.css): --house-pad inside a card, the name at card-title weight 600, meta at 400.
+       The left pad keeps the 3px colour bar (--house-bar) and then the same 12px. Screen only, every width. */
+    '@media screen{#main #bbRoot button.bb-dog{box-sizing:border-box;display:flex;flex-wrap:nowrap;align-items:center;gap:var(--house-gap);width:100%;min-height:44px;margin:0 0 8px;padding:var(--house-pad) var(--house-pad) var(--house-pad) calc(var(--house-pad) + var(--house-bar));font-weight:400;text-align:left;line-height:1.5}}',
+    '@media screen{#main #rows section.bb-sec button.bb-sechd{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;width:100%;min-height:44px;margin:0;padding:6px 11px;gap:6px 8px;font-weight:400;text-align:left;line-height:1.5}}'
   ];
   function cssText() { return STYLE.join('') + (Dna ? Dna.css() : ''); }
   function css() {
