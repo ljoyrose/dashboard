@@ -47,7 +47,7 @@ test('one run renews every file a save finds, and renews only the file trust @re
   assert.equal(out.failed, 0);
   assert.equal(asks, 0, '1.5.60: no Drive check per file when each is where it was');
   assert.equal(out.listed, present, 'one listing gave every file');
-  assert.equal(out.fallback, out.missing, 'only the files not there took the single-file way');
+  assert.equal(out.fallback, 0, '1.5.99: a file the listing found absent takes no single-file search (was: fallback = missing)');
   assert.deepEqual(calls, [], 'no list, settings, words or rooms read; nothing written');
   assert.equal(JSON.stringify(env.drive), drive0, 'no record or file touched');
   titles.filter((t) => env.file(t).length).forEach((t) => assert.ok(env.cache['filetrust:' + t], 'trust renewed: ' + t));
@@ -60,9 +60,9 @@ test('one run renews every file a save finds, and renews only the file trust @re
   assert.equal(env.cache['trustrenew:run'], undefined, 'the run flag is cleared');
 });
 
-test('it skips when the warm-up ran under 55 minutes ago, and when another run is going', () => {
+test('it skips only when the warm-up ran under 5 minutes ago, and when another run is going', () => {
   const env = envH();
-  env.cache['save:warm'] = JSON.stringify({ at: ago(env, 20) });
+  env.cache['save:warm'] = JSON.stringify({ at: ago(env, 3) });
   let asks = 0; const g = env.ctx.DriveApp.getFileById; env.ctx.DriveApp.getFileById = (id) => { asks++; return g(id); };
   let out = env.ctx.adminTrustRenew();
   assert.equal(out.skipped, 'warm'); assert.equal(out.renewed, 0); assert.equal(asks, 0);
@@ -85,8 +85,8 @@ test('?status=1 shows the last run as numbers and a skip code only', () => {
   const env = envH();
   env.ctx.adminTrustRenew();
   const body = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
-  assert.deepEqual(Object.keys(body.lastTrustRenew).sort(), ['at', 'failed', 'fallback', 'listed', 'missing', 'ms', 'renewed', 'skipped']);
-  ['failed', 'fallback', 'listed', 'missing', 'ms', 'renewed'].forEach((k) => assert.equal(typeof body.lastTrustRenew[k], 'number'));
+  assert.deepEqual(Object.keys(body.lastTrustRenew).sort(), ['at', 'failed', 'fallback', 'fallback_ms', 'listed', 'missing', 'ms', 'renewed', 'search_ms', 'skipped']);
+  ['failed', 'fallback', 'fallback_ms', 'listed', 'missing', 'ms', 'renewed', 'search_ms'].forEach((k) => assert.equal(typeof body.lastTrustRenew[k], 'number'));
   assert.ok(['', 'warm', 'busy'].includes(body.lastTrustRenew.skipped));
 });
 
@@ -142,4 +142,43 @@ test('the row words follow the house rules: no device words, no in-house names',
   const row = env.ctx.trustRenewRow_();
   const text = row.label + ' ' + row.hint;
   assert.doesNotMatch(text, /\b(tap|phone|mobile|tablet|laptop|trigger|adminInstall|adminRemove|BLD|hub)\b/i);
+});
+
+// NO GAP AFTER A WARM-UP (1.5.97, 17 Dec 2026, overseer yes; live: the 16:03 warm-up's trust ran to about 17:08, the
+// 16:28 hourly run skipped as "warm" and the next was about 17:28, so a first save in that gap found its files again).
+test('a run 25 minutes after the warm-up still renews every file, so no gap opens before the next run @regression', () => {
+  const env = envH();
+  env.cache['save:warm'] = JSON.stringify({ at: ago(env, 25) });
+  const out = env.ctx.adminTrustRenew();
+  assert.equal(out.skipped, '');
+  assert.ok(out.renewed > 0, 'it renewed the files');
+});
+
+// 18 Dec 2026 (overseer; live 1.5.88 03:28Z: the hourly check took 20.8 s, fallback 4, missing 4): the warm-up keeps a
+// list of the titles its one listing found absent (1.5.66), the hourly check did not, so every never-made table took a
+// full single-file Drive search each hour. The hourly check now keeps that list for its run too, and puts it back after.
+const slowDrive = (env, ms) => {   // a slow Drive night: every search moves the clock on
+  const s = env.ctx.DriveApp.searchFiles, n = { c: 0 };
+  env.ctx.DriveApp.searchFiles = (q) => { n.c++; env.nowMs += ms; return s(q); };
+  return n;
+};
+test('a file the hourly listing finds absent takes no single-file search; it is still counted missing @regression', () => {
+  const env = envH();
+  env.ctx.adminSaveWarmup();
+  env.cache['save:warm'] = JSON.stringify({ at: ago(env, 66) });
+  const titles = env.ctx.trustTitles_(), absent = titles.filter((t) => !env.file(t).length).length;
+  assert.ok(absent >= 1, 'the pretend folder lacks some tables, as live does');
+  const n = slowDrive(env, 3500);
+  const out = env.ctx.adminTrustRenew();
+  assert.equal(out.missing, absent, JSON.stringify(out));
+  assert.equal(out.fallback, 0, 'no single-file search for a title the listing found absent: ' + JSON.stringify(out));
+  assert.ok(n.c <= 3, 'only the listing searches: ' + n.c);
+  assert.equal(env.ctx.FIND_ABSENT_, null, 'the absent list ends with the run');
+  assert.ok(out.search_ms >= 3500 && out.fallback_ms === 0, 'the run says where its time went: ' + JSON.stringify(out));
+});
+test('the absent list is put back even when the listing throws', () => {
+  const env = envH();
+  env.ctx.store_trustRenewAll_ = () => { throw new Error('pretend Drive failure'); };
+  try { env.ctx.adminTrustRenew(); } catch (e) { /* the run may fail */ }
+  assert.equal(env.ctx.FIND_ABSENT_, null);
 });

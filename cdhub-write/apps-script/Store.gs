@@ -218,7 +218,10 @@ function store_changeTimesFor_(titles) {
 // files whose answer matched the trusted id, each with the table's write mark (lkgen): any write by this script to that
 // table (store_lookupForget_) changes the mark, so its time is never used again. A hand edit is seen at most 60 s later
 // than before; the settings' own 10 minutes and the lookups' "safe on a miss" are unchanged. Too big (90,000): not kept.
-var CHG_KEEP_MS_ = 60000;
+// 1.5.100 (17 Dec 2026, the owner said yes; live: 3 of 10 warm saves spent 377-429 ms on the search because the 60 s
+// share had just run out): kept for 10 minutes, the same as the settings' copies. A hand edit in the sheet may take up to
+// 10 minutes to show. A save by the app is still seen at once: its write mark (6 hours) no longer matches.
+var CHG_KEEP_MS_ = 600000;
 function store_chgKey_() {
   if (CMEMO_ && CMEMO_[' chgkey']) return CMEMO_[' chgkey'];   // the folder asked once per save
   var k = 'chg:' + prop_(BLD.PROP.FOLDER_ID);
@@ -232,7 +235,7 @@ function store_chgShare_(c, stamp, got, ids, now) {
     Object.keys(got).forEach(function (t) { f[t] = { id: ids[t], at: got[t], t: now, g: c.get('lkgen:' + t) || '0' }; });
     var text = JSON.stringify({ f: f });
     if (text.length >= 90000) return;
-    if (c.later) c.later(store_chgKey_(), text, 120); else c.put(store_chgKey_(), text, 120);
+    if (c.later) c.later(store_chgKey_(), text, 660); else c.put(store_chgKey_(), text, 660);   // kept a minute past its use
   } catch (e) { /* sharing is only a speed-up */ }
 }
 // EACH KEPT COPY PARSED ONCE PER SAVE (4 Dec 2026, overseer; drill on 1.5.21: lookups_rules grew 40-90 ms per list item,
