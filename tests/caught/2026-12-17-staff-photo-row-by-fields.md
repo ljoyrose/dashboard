@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A staff reading photo was let go when its kept save left the box with no row id known to it (Bugbot, PR 1499) | cdhub/staff/lib/test/photo-outbox.test.mjs: a reading photo whose save left the box with no row id finds its row by the fields and is joined, not let go @regression |

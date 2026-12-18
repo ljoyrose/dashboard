@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A staff temperature photo for a reading kept on the device with no signal could be lost while the reading showed saved | tests/mocked/staff-temperature-keep-photo.spec.js: no signal: the photo the reading came from is never shown saved until it is; it waits on this device and is sent later @regression |

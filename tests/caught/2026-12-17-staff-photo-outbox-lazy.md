@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Every staff page load fetched the photo outbox even with nothing waiting | tests/mocked/staff-temperature-keep-photo.spec.js: nothing waiting on this device: the page never loads the photo outbox @regression |
