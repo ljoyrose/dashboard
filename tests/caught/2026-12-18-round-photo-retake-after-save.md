@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A Round retake chosen after the reading saved, while the first picture was still sending, was linked beside it: two photos for one reading | "@regression a retake after the reading saved, before the first picture is sent, replaces it: one photo, one link" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |

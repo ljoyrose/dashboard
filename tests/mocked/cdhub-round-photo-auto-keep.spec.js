@@ -31,6 +31,7 @@ async function open(page, guard, opts = {}) {
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
     if (b.action === 'link_add' && opts.hold) await gate;
+    if (b.action === 'file_add' && opts.holdFile && !sent.some((x, i) => x.action === 'file_add' && i < sent.length - 1)) await gate;
     const id = b.action === 'file_add' ? 'fil-1' : b.action === 'link_add' ? 'lnk-' + sent.length : b.action === 'link_end' ? 'lnk-1' : 'ar-1';
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id, at: '2026-11-11T09:00:00Z' } }) });
   });
@@ -158,4 +159,17 @@ test('@regression a slower earlier picture never replaces the newer one chosen a
   await page.waitForTimeout(2500);
   const r = await page.evaluate((a) => { const js = PQ.filter((j) => j.area === a && j.slot === 'am'); return { n: js.length, fast: js[0] && js[0].file.data_base64 === window.__ph['fast.bmp'] }; }, area);
   expect(r).toEqual({ n: 1, fast: true });
+});
+
+// Bugbot on #1501: a retake chosen after the reading had saved, while the first picture was still waiting to send, was
+// queued beside it, so one reading got two evidence photos.
+test('@regression a retake after the reading saved, before the first picture is sent, replaces it: one photo, one link', async ({ page, guard }) => {
+  const { sent, release } = await open(page, guard, { holdFile: true });
+  const area = await readAndSave(page);
+  await expect.poll(() => sent.filter((b) => b.action === 'file_add').length).toBe(1);   // the first picture is still sending
+  await page.evaluate(([a]) => { roundProof(a, 'am', '', document.getElementById('rdate').value, 'AAAA', 1); }, [area]);   // not awaited: the outbox is busy sending the first
+  await expect.poll(() => page.evaluate((a) => PQ.filter((j) => j.area === a && j.slot === 'am').length, area)).toBe(1);
+  release();
+  await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
+  expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(1);
 });

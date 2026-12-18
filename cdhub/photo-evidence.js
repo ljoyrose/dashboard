@@ -78,7 +78,7 @@
       var img = o.querySelector('[data-pe-img]');
       if (!img) { say(o, 'No photo here to save. ' + (view ? 'Open in Drive, then save it from there.' : ''), 'warn'); return; }
       fetch(img.src).then(function (res) { return res.blob(); }).then(function (b) {
-        var name = 'reading-' + (area || r.area_id || '') + '-' + (slot || '') + '-' + day + '.jpg', file = new File([b], name, { type: b.type || 'image/jpeg' });
+        var name = 'reading-' + (area || r.area_id || '') + '-' + (slot || '') + '-' + day + '.' + ((/\/(png|webp|gif|pdf|heic)$/.exec(b.type || '') || [0, 'jpg'])[1]), file = new File([b], name, { type: b.type || 'image/jpeg' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: what }).then(function () { say(o, 'Copy shared.', 'good'); }, function () {});
         var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove();
         say(o, 'Copy downloaded to this device.', 'good');
