@@ -1,5 +1,5 @@
 // BLDPhotoRows (17 Dec 2026, M16): the staff outbox line's photo rows. 18 Dec 2026: a photo kept aside by the device (its record
-// not saved, or came back without an id) is named for what happened, never as removed; Remove and its count stay as they were.
+// not saved, or not joined to a record) is named for what happened, never as removed; Remove and its count stay as they were.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -28,10 +28,11 @@ test('the outbox line names photos kept aside as not sent or not joined, never a
   assert.deepEqual(t, [
     'Photo waiting: H1. Kept on this device.',
     '1 photo not sent: the record was not saved. Kept aside on this device.',
-    '2 photos not joined: its record came back without an id. Kept aside on this device.',
+    '2 photos not joined to a record. Kept aside on this device.',
     '2 photos removed: kept aside on this device, not sent.'
   ]);
   assert.equal(f.lines()[3].attrs['data-outbox-photo-aside'], '2');   // only the person's removals
+  assert.equal(f.box.kids[1].kids.length, 1);                        // not sent: no Try again (it moves on when its save is sent again)
   f.box.kids[2].kids[1].click();                                     // Try again on the not joined ones
   assert.deepEqual(undone, ['d', 'e']);
   f.box.kids[3].kids[1].click();                                     // Undo on the removed line: as before

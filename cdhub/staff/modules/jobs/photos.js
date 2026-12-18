@@ -15,8 +15,8 @@
     function many(n) { return n + ' photo' + (n === 1 ? '' : 's'); }
     function words(t) {
       var po = E.po(), k = key(t), all = po ? po.jobs().filter(function (j) { return !j.hold && j.key === k; }) : [], said = [];
-      /* kept aside by this device (its record not saved, or came back without an id): named, never said as sending */
-      [['not sent', ' not sent: the record was not saved. Kept aside on this device.'], ['no row', ' not joined: its record came back without an id. Kept aside on this device.']].forEach(function (w) {
+      /* kept aside by this device (its record not saved, or not joined to a record): named, never said as sending */
+      [['not sent', ' not sent: the record was not saved. Kept aside on this device.'], ['no row', ' not joined to a record. Kept aside on this device.']].forEach(function (w) {
         var c = all.filter(function (j) { return j.aside && j.why === w[0]; }).length; if (c) said.push(many(c) + w[1]);
       });
       var pend = all.filter(function (j) { return !(j.aside && (j.why === 'not sent' || j.why === 'no row')); }), n = pend.length || (said.length ? 0 : sent[k] || 0);

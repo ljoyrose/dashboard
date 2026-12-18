@@ -187,7 +187,7 @@ test('Staff jobs: a photo kept aside because its record was not saved is named o
 test('Staff jobs: a photo whose record came back without an id is kept aside, named on its card, never deleted or joined @regression', async ({ page }) => {
   const sent = await setup(page);
   await keepAs(page, { set: {} });
-  await expect(page.locator('[data-job="groom"] [data-ev-sent]')).toHaveText('1 photo not joined: its record came back without an id. Kept aside on this device.');
+  await expect(page.locator('[data-job="groom"] [data-ev-sent]')).toHaveText('1 photo not joined to a record. Kept aside on this device.');
   expect(did(sent, 'link_add')).toHaveLength(0);
   const left = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('staff-photo-outbox', 1);
     r.onsuccess = () => { const g = r.result.transaction('jobs').objectStore('jobs').getAll(); g.onsuccess = () => { r.result.close(); ok(g.result.map((j) => j.why)); }; }; }));
