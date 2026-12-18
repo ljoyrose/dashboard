@@ -26,8 +26,8 @@
     function words1(pend, n, k) {
       if (!n) return '';
       if (!pend.length) return many(n) + ' saved.';
-      if (pend.some(function (j) { return (j.awaits || []).length; })) return many(n) + ' kept on this phone: joined once the owner approves the record.';
-      return tried[k] || !sent[k] ? many(n) + ' kept on this phone, sending when there is signal.' : many(n) + ' saving...';
+      if (pend.some(function (j) { return (j.awaits || []).length; })) return many(n) + ' kept on this device: joined once the owner approves the record.';
+      return tried[k] || !sent[k] ? many(n) + ' kept on this device, sending when there is signal.' : many(n) + ' saving...';
     }
     function hold(t, p, i) {
       var po = E.po(); if (!po) return;

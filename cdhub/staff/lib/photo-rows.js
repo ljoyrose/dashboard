@@ -11,7 +11,16 @@
       p.setAttribute('data-outbox-photo', j.id);
       var r = el(doc, 'div', 'row'); r.appendChild(p); r.appendChild(btn(doc, 'Remove', true, function () { po.aside(j.id); })); box.appendChild(r);
     });
-    var pa = po.asideList();
+    /* kept aside by this device, not by the person (18 Dec 2026): named for what happened, never as removed; Try again runs them again */
+    [['not sent', 'not sent: the record was not saved. Kept aside on this device.', 'notsent'], ['no row', 'not joined: its record came back without an id. Kept aside on this device.', 'norow']].forEach(function (w) {
+      var ka = po.jobs().filter(function (j) { return j.aside && j.why === w[0]; });
+      if (!ka.length) return;
+      var k = el(doc, 'p', '', ka.length + ' photo' + (ka.length > 1 ? 's ' : ' ') + w[1]);
+      k.setAttribute('data-outbox-photo-' + w[2], String(ka.length));
+      var r3 = el(doc, 'div', 'row'); r3.appendChild(k);
+      r3.appendChild(btn(doc, 'Try again', true, function () { ka.forEach(function (j) { po.undoAside(j.id); }); })); box.appendChild(r3);
+    });
+    var pa = po.asideList().filter(function (j) { return !j.why || j.why === 'removed'; });   // removed by the person
     if (pa.length) {
       var q = el(doc, 'p', '', pa.length + ' photo' + (pa.length > 1 ? 's' : '') + ' removed: kept aside on this device, not sent.');
       q.setAttribute('data-outbox-photo-aside', String(pa.length));

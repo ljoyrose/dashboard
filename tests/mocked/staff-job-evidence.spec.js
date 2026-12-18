@@ -137,7 +137,7 @@ test('Staff jobs: Done first, then + Photo: the photos join the row saved today 
   // no signal: a third photo is kept on the phone and said so; a reload keeps it, and it joins the same row
   net.down = true;
   await card().locator('[data-ev-file]').setInputFiles([pic(3)]);
-  await expect(card().locator('[data-ev-sent]')).toHaveText('1 photo kept on this phone, sending when there is signal.');
+  await expect(card().locator('[data-ev-sent]')).toHaveText('1 photo kept on this device, sending when there is signal.');
   net.down = false;
   const before = did(sent, 'link_add').length;
   await page.reload();
