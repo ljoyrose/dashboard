@@ -135,6 +135,7 @@ test('@regression an Undo answered DUPLICATE says Not put back, never saved', as
   await ov.getByRole('button', { name: 'Undo' }).click();
   await expect(ov.locator('[data-pe-msg]')).toContainText('Not put back: That link is already there.');
   await expect(ctl).toContainText('Add photo');
+});
 
 // Bugbot on #1501: a second picture chosen before the reading saved joined the reading too (two evidence photos for one
 // reading), and a reading saved while the picture was still being read left an Add photo offer for a second one.
