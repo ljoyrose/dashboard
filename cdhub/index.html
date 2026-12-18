@@ -7504,6 +7504,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
       already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
       (a job for several dogs: one row each); the first link keeps its old request id. */
+   if(PQ.indexOf(j)<0){ i--; continue; }   /* replaced before it was linked: its file stays unlinked */
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
    for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue; if(j.aside){ failed=true; break; }
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
@@ -7568,7 +7569,7 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
 function roundProof(area,slot,th,date,photo,keepBox){
  var saved=roundSlotSaved(area,slot,th,date), old=pqFor(area,slot,th,date);
- if(old&&!old.fileId) PQ.splice(PQ.indexOf(old),1); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
+ if(old&&!(old.linked&&old.linked.length)) PQ.splice(PQ.indexOf(old),1); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
  if(keepBox){ var of=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(of) of.remove(); } else roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
  return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}}).then(function(n){ if(old) pqDel(old.id); return n; });
 }

@@ -41,7 +41,7 @@
           if (READ[s.k]) t.read++;
           if (s.k === 'miss') t.miss++;
           if (s.k === 'empty' || s.empty) t.empty++;
-          if (s.photo) photos.push({ iso: iso, room: rooms[x.aid].name, slot: p[0], lo: s.lo, hi: s.hi, by: who(s.by), photo: s.photo });
+          if (s.photo) photos.push({ iso: iso, room: rooms[x.aid].name, slot: p[0], lo: s.lo, hi: s.hi, by: who(s.by), photo: s.photo, rid: s.rid || '' });
           if (s.k === 'out' || s.k === 'swap') { t.out++; outside.push({ iso: iso, room: rooms[x.aid].name, slot: p[0], lo: s.lo, hi: s.hi, note: s.note || '', by: who(s.by), why: s.k === 'swap' ? (s.unread ? 'not a number' : 'max lower than min') : '' }); }
         });
       });
@@ -114,10 +114,10 @@
       h += '<section class="rp-page" data-rp="photos" data-month="' + md.y + '-' + (md.m < 9 ? '0' : '') + (md.m + 1) + '">'
         + head('Room temperatures: photo evidence', MON[md.m] + ' ' + md.y) + '<div class="rp-phs">';
       md.photos.slice(i, i + per).forEach(function (x) {
-        var c = chk[x.photo], d = photoId(x.photo);
+        var c = chk[x.rid + '|' + x.photo], d = photoId(x.photo), cb = c ? who(c.by) : '';   // a check is one reading's; an id is never printed
         h += '<div class="rp-ph">' + (d ? '<a href="https://drive.google.com/file/d/' + d + '/view" data-ev-photo="' + d + '"><img alt="Photo" width="150" height="110"></a>' : '')
           + '<p><b>' + e(+x.iso.slice(8) + ' ' + MON[md.m].slice(0, 3)) + ' · ' + e(x.room) + ' · ' + x.slot + '</b><br>' + e((x.lo || '–') + '–' + (x.hi || '–')) + ' °C'
-          + (x.by ? '<br>Taken by ' + e(x.by) : '') + '<br>' + (c ? 'Checked' + (c.by ? ' by ' + e(who(c.by) || c.by) : '') + (c.on ? ', ' + e(+c.on.slice(8, 10) + ' ' + MON[+c.on.slice(5, 7) - 1].slice(0, 3) + ' ' + c.on.slice(0, 4)) : '') : 'Not checked yet') + '</p></div>';
+          + (x.by ? '<br>Taken by ' + e(x.by) : '') + '<br>' + (c ? 'Checked' + (cb ? ' by ' + e(cb) : '') + (c.on ? ', ' + e(+c.on.slice(8, 10) + ' ' + MON[+c.on.slice(5, 7) - 1].slice(0, 3) + ' ' + c.on.slice(0, 4)) : '') : 'Not checked yet') + '</p></div>';
       });
       h += '</div><p class="rp-tot">Photos kept: <b>' + md.photos.length + '</b></p>' + foot() + '</section>';
     }
@@ -219,12 +219,13 @@
       var go = function () { fit(rep); document.body.classList.add('rp-printing'); window.print(); };
       if (!o.photos || !window.evLoad || !rep.querySelector('[data-ev-photo]')) { go(); return; }
       /* the photos are fetched now, only for the print; a photo that cannot load prints as the word Photo */
+      var go1 = p.querySelector('#rpGo'); go1.disabled = true;   // one print at a time while photos load
       p.querySelector('#rpMsg').textContent = 'Loading the photos…';
       window.evLoad(rep);
       var wait = Array.prototype.map.call(rep.querySelectorAll('[data-ev-photo] img'), function (img) {
         return new Promise(function (res) { var n = 0, t = setInterval(function () { if (!img.isConnected || img.complete && img.src || ++n > 100) { clearInterval(t); res(); } }, 200); });
       });
-      Promise.all(wait).then(function () { p.querySelector('#rpMsg').textContent = 'In the print window choose "Save as PDF" to keep a copy.'; go(); });
+      Promise.all(wait).then(function () { go1.disabled = false; p.querySelector('#rpMsg').textContent = 'In the print window choose "Save as PDF" to keep a copy.'; go(); });
     };
     window.addEventListener('afterprint', function () { document.body.classList.remove('rp-printing'); });
     return p;

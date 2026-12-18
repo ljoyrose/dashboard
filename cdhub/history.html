@@ -289,7 +289,7 @@ var REQ=[];         /* BLD-requirement rows (room.in_use, reading.temperature); 
 var LINKS=[];      /* BLD-area_link rows: an old room's readings also show for the room it became (the owner 12 Nov 2026); optional */
 var THERMOS=[];     /* BLD-thermometer rows (name, area_id); optional */
 var EVID={};        /* reading id -> Drive file id of the photo kept with it (BLD-links role evidence, area_reading -> files); optional */
-var EVCHK={};       /* Drive file id -> {by, on}: who checked the reading against the photo (evidence_checked), for the print (the owner 17 Dec 2026) */
+var EVCHK={};       /* reading id|Drive file id -> {by, on}: a check belongs to one reading and one photo; who checked the reading against the photo (evidence_checked), for the print (the owner 17 Dec 2026) */
 
 /* ---- helpers ---- */
 var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -500,14 +500,14 @@ async function loadAreaData(){
         if(!AREA_DAYS[date])AREA_DAYS[date]={};
         var u=unitFor(r.area_id,r.thermometer_id);
         if(!AREA_DAYS[date][u])AREA_DAYS[date][u]={};
-        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:r.mitigation_note||'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim(),photo:EVID[r.id]||(r._was||[]).map(function(id){ return EVID[id]; }).filter(Boolean)[0]||''};   /* by: who took it, for the print; photo: the kept spot-check photo */
+        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:r.mitigation_note||'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim(),photo:EVID[r.id]||(r._was||[]).map(function(id){ return EVID[id]; }).filter(Boolean)[0]||'',rid:[r.id].concat(r._was||[]).filter(function(id){ return EVID[id]; })[0]||''};   /* rid: the reading the photo is kept with */   /* by: who took it, for the print; photo: the kept spot-check photo */
         var was=AREA_DAYS[date][u][slot];
         /* A merged room: two old rooms' readings in one slot. Never averaged: the lowest MIN and highest MAX, so a breach stays visible. */
         /* A reading taken in the room itself wins over linked copies (same rule as Compliance, SOPS 12 Nov). */
         if(was&&!was.from.length&&v.from.length) return;
         if(was&&was.from.length&&v.from.length&&window.BLDAreaLink){
           var w=window.BLDAreaLink.widest(was,v);
-          v={min:w.min===null?'':String(w.min),max:w.max===null?'':String(w.max),note:[was.note,v.note].filter(Boolean).join(' · '),empty:was.empty&&v.empty,from:was.from.concat(v.from.filter(function(f){ return was.from.indexOf(f)<0; })),by:was.by,photo:was.photo||v.photo};
+          v={min:w.min===null?'':String(w.min),max:w.max===null?'':String(w.max),note:[was.note,v.note].filter(Boolean).join(' · '),empty:was.empty&&v.empty,from:was.from.concat(v.from.filter(function(f){ return was.from.indexOf(f)<0; })),by:was.by,photo:was.photo||v.photo,rid:was.photo?was.rid:v.rid};
         }
         AREA_DAYS[date][u][slot]=v;
       });
@@ -756,8 +756,8 @@ function slotState(t,aid,day,slot){
   if(t&&(hasVal(t.min)||hasVal(t.max))){
     var cls=tempCls(t.min,t.max,day,unitArea(aid),t.spot), k=cls==='ok'?'in':cls==='unknown'?'nolimit':(cls==='swap'||cls==='unread')?'swap':cls==='warm'?'warm':cls==='nospot'?'nospot':'out';
     if(t.empty&&k==='out') k='eout';
-    if(cls==='unread') return {k:k, unread:true, empty:!!t.empty, lo:String(t.min==null?'':t.min).trim(), hi:String(t.max==null?'':t.max).trim(), note:t.note||'', by:t.by||'', photo:t.photo||''};
-    return {k:k, why:cls, empty:!!t.empty, lo:dpIndoor(t.min), hi:dpIndoor(t.max), spot:hasVal(t.spot)?dpIndoor(t.spot):'', note:t.note||'', by:t.by||'', photo:t.photo||''};
+    if(cls==='unread') return {k:k, unread:true, empty:!!t.empty, lo:String(t.min==null?'':t.min).trim(), hi:String(t.max==null?'':t.max).trim(), note:t.note||'', by:t.by||'', photo:t.photo||'', rid:t.rid||''};
+    return {k:k, why:cls, empty:!!t.empty, lo:dpIndoor(t.min), hi:dpIndoor(t.max), spot:hasVal(t.spot)?dpIndoor(t.spot):'', note:t.note||'', by:t.by||'', photo:t.photo||'', rid:t.rid||''};
   }
   if(t&&t.empty) return {k:'empty'};
   if(!neededOn(aid,day)) return {k:'none'};
@@ -802,7 +802,7 @@ function evidenceMap(links,files){
   files.forEach(function(f){ if(t(f.id)&&t(f.drive_file_id)) byId[t(f.id)]=t(f.drive_file_id); });
   EVCHK={};
   links.forEach(function(l){
-    if(t(l.role)==='evidence_checked'&&!t(l.to_date)&&byId[t(l.to_id)]) EVCHK[byId[t(l.to_id)]]={by:t(l.set_by),on:t(l.from_date)||t(l.set_on).slice(0,10)};
+    if(t(l.role)==='evidence_checked'&&!t(l.to_date)&&byId[t(l.to_id)]) EVCHK[t(l.from_id)+'|'+byId[t(l.to_id)]]={by:t(l.set_by),on:t(l.from_date)||t(l.set_on).slice(0,10)};
     if(t(l.role)!=='evidence'||t(l.from_table).replace(/s$/,'')!=='area_reading'||!/^files?$/.test(t(l.to_table))||t(l.to_date)) return;
     var d=byId[t(l.to_id)]; if(d&&t(l.from_id)) out[t(l.from_id)]=d;
   });

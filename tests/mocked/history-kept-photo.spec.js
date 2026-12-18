@@ -90,3 +90,20 @@ test('@regression the printed report: P opens the kept photo, and Photo evidence
   const none = await page.evaluate(() => TempsReport.build({ period: 'month', year: 2026, month: 0, summary: false, table: true, photos: false }));
   expect(none).not.toContain('data-rp="photos"');
 });
+
+// Bugbot on #1502: the checker is saved as a person's id; the print never shows an id, and a check counts only for the
+// reading it was made on.
+test('@regression Photo evidence never prints a checker id, and a check on another reading does not count', async ({ page, guard }) => {
+  await open(page, guard);
+  const rows = await page.evaluate((ph) => {
+    const k = Object.keys(EVCHK)[0]; EVCHK[k] = { by: 'stf-12', on: '2026-01-06' };
+    const a = TempsReport.build({ period: 'month', year: 2026, month: 0, summary: false, table: false, photos: true });
+    EVCHK = { ['rdg-2|' + ph]: { by: 'Staff', on: '2026-01-06' } };
+    const b = TempsReport.build({ period: 'month', year: 2026, month: 0, summary: false, table: false, photos: true });
+    const t = (h) => { const d = document.createElement('div'); d.innerHTML = h; return Array.from(d.querySelectorAll('.rp-ph')).map((x) => x.textContent)[0]; };
+    return [t(a), t(b)];
+  }, PHOTO);
+  expect(rows[0]).toContain('Checked, 6 Jan 2026');
+  expect(rows[0]).not.toContain('stf-12');
+  expect(rows[1]).toContain('Not checked yet');
+});

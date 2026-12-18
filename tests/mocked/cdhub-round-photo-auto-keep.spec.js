@@ -31,8 +31,9 @@ async function open(page, guard, opts = {}) {
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
     if (b.action === 'link_add' && opts.hold) await gate;
+    if (b.action === 'link_add' && opts.failLink && sent.filter((x) => x.action === 'link_add').length <= opts.failLink) { await route.abort('failed'); return; }
     if (b.action === 'file_add' && opts.holdFile && !sent.some((x, i) => x.action === 'file_add' && i < sent.length - 1)) await gate;
-    const id = b.action === 'file_add' ? 'fil-1' : b.action === 'link_add' ? 'lnk-' + sent.length : b.action === 'link_end' ? 'lnk-1' : 'ar-1';
+    const id = b.action === 'file_add' ? 'fil-' + sent.filter((x) => x.action === 'file_add').length : b.action === 'link_add' ? 'lnk-' + sent.length : b.action === 'link_end' ? 'lnk-1' : 'ar-1';
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id, at: '2026-11-11T09:00:00Z' } }) });
   });
   await page.evaluate(() => go('round'));
@@ -172,4 +173,20 @@ test('@regression a retake after the reading saved, before the first picture is 
   release();
   await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
   expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(1);
+});
+
+// Bugbot on #1502: a retake after the first picture was uploaded, but before it was linked, was linked beside it.
+test('@regression a retake after the first picture is uploaded but not yet linked replaces it: one link', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED/);   // the first link_add finds no signal
+  const { sent } = await open(page, guard, { failLink: 1 });
+  const area = await readAndSave(page);
+  const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+  await expect(ctl).toContainText('Photo waiting to send');   // uploaded, the link not sent yet
+  await expect.poll(() => page.evaluate((a) => PQ.filter((j) => j.area === a && j.fileId).length, area)).toBe(1);
+  await page.evaluate(([a]) => { roundProof(a, 'am', '', document.getElementById('rdate').value, 'AAAA', 1); }, [area]);
+  await expect(ctl).toContainText('\u2713 Photo saved');
+  const links = sent.filter((b) => b.action === 'link_add');
+  expect(links[0].fields.to_id).toBe('fil-1');   // the first try, which found no signal
+  expect(links.slice(1).map((b) => b.fields.to_id)).toEqual(['fil-2']);   // only the retake is linked
+  expect(await page.evaluate((a) => PQ.filter((j) => j.area === a).length, area)).toBe(0);
 });
