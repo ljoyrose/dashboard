@@ -67,9 +67,9 @@
       return run();
     }
     /* Remove / Undo (M16, 17 Dec 2026): set aside on this phone, never dropped or sent; Undo (last 8 days) sends on */
-    function aside(id) { jobs.forEach(function (j) { if (j.id === id) { j.aside = new Date().toISOString(); put(j); } }); changed(); }
+    function aside(id) { jobs.forEach(function (j) { if (j.id === id) { j.aside = new Date().toISOString(); j.why = 'removed'; put(j); } }); changed(); }   // by the person: only Undo brings it back
     function asideList() { var now = Date.now(); return jobs.filter(function (j) { return j.aside && now - Date.parse(j.aside) < 8 * 864e5; }); }
-    function undoAside(id) { asideList().forEach(function (j) { if (!id || j.id === id) { delete j.aside; put(j); } }); changed(); return run(); }
+    function undoAside(id) { asideList().forEach(function (j) { if (!id || j.id === id) { delete j.aside; delete j.why; put(j); } }); changed(); return run(); }
     function drop(id) { for (var i = jobs.length - 1; i >= 0; i--) if (jobs[i].id === id) jobs.splice(i, 1); changed(); return del(id); }
     function ridSaved(rid, ids) {
       if (!rid) return;
@@ -82,7 +82,14 @@
       if (jobs.some(function (j) { return j.rids.indexOf(rid) >= 0; })) run();
     }
     /** a save whose photo was kept aside as not sent was sent again and answered: the photo goes on */
-    function unhold(rid) { jobs.forEach(function (j) { if (j.why === 'not sent' && j.rids.indexOf(rid) >= 0) { delete j.aside; delete j.why; put(j); } }); }
+    function unhold(rid) {
+      jobs.forEach(function (j) {
+        if (j.rids.indexOf(rid) < 0 || !j.ns || !j.ns[rid]) return;
+        delete j.ns[rid];
+        if (j.why === 'not sent') { delete j.aside; delete j.why; }   // never a photo the person removed
+        put(j);
+      });
+    }
     /* a kept save delivered as queued for the owner's approval: its rows are not in the records yet. Noted like a delivered
        save (RID_KEY), as rows to wait for, so a photo added or released later waits for every one of them (Bugbot, PR 1499) */
     function ridQueued(rid, table, ids) {
@@ -114,7 +121,8 @@
           else if (!o.inBox || o.inBox(r)) left.push(r);
           /* refused or removed in the save outbox: never sent, so never joined to another reading of that slot by its fields.
              The photo is kept aside with its request id (Bugbot, PR 1499); if that save is sent again and saved, it goes on. */
-          else if (o.notSent && o.notSent(r)) { left.push(r); if (!j.aside) { j.aside = new Date().toISOString(); j.why = 'not sent'; } }
+          /* remembered on the photo (ns), so it holds after the save outbox's removed list moves on (8 days, or covered) */
+          else if ((j.ns && j.ns[r]) || (o.notSent && o.notSent(r))) { left.push(r); j.ns = j.ns || {}; j.ns[r] = 1; if (!j.aside) { j.aside = new Date().toISOString(); j.why = 'not sent'; } }
           /* left the box with no row id known (saved before this photo was added, found in the records, a duplicate): a photo
              that knows its row's fields (match) looks the row up instead of being let go (Bugbot, PR 1499) */
           else if (j.match) { j.awaits = (j.awaits || []).concat([{ table: j.fromTable, match: j.match, day: j.date }]); j.checkedAt = 0; }

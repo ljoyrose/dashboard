@@ -227,3 +227,27 @@ test('a job photo added after its save was delivered as queued with several rows
   assert.deepEqual(links.sort(), ['chk-a', 'chk-b']);
   assert.equal(box.count(), 0);
 });
+test('a save seen as removed stays not sent for its photo after the save outbox stops listing it, and a photo the person removed stays removed @regression', async () => {
+  let deliver = null;
+  const links = [], removed = [{ id: 'rid-x' }];
+  const save = { outbox: { has: () => false, refused: () => [], aside: () => removed, onDelivered: (fn) => { deliver = fn; } }, act: async () => ({ ok: true, id: 'file-1' }),
+    linkAdd: async (f) => { links.push(f.from_id); return { ok: true, id: 'lnk' }; },
+    read: async () => ({ ok: true, rows: [{ id: 'rdg-later', area_id: 'area-1' }] }) };   // a later reading of that slot
+  const box = freshShared(save);
+  await box.ready;
+  await box.add({ fromTable: 'area_reading', rids: ['rid-x'], match: { area_id: 'area-1' }, date: '2026-11-17', file: {} });
+  await box.run();
+  removed.length = 0;                          // past 8 days, or covered: no longer listed
+  box.undoAside(box.jobs()[0].id);
+  await box.run();
+  assert.deepEqual(links, []);                 // never joined to the later reading
+  assert.equal(box.count(), 1);
+  const id = box.jobs()[0].id;
+  box.undoAside(id); box.aside(id);            // the person removes it themselves
+  deliver({ id: 'rid-x', body: { table: 'area_reading' } }, { ok: true, result: { status: 'saved', id: 'rdg-mine' } });
+  await box.run();
+  assert.deepEqual(links, []);                 // their Remove is kept: only their Undo sends it
+  assert.equal(box.asideList().length, 1);
+  box.undoAside(id); await box.run();
+  assert.deepEqual(links, ['rdg-mine']);
+});
