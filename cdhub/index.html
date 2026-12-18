@@ -1049,11 +1049,14 @@ function currentLitters(){
 }
 function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords!=='undefined') types=BLDSopRecords.withSop(types); return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:(CD.dogs||[]).filter(function(d){return d.area_id&&!d.off;}),areas:CD.areas||[],litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],today:todayISO(),esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref}; }
 /* Compliance folds (the owner: foldable sections). State lasts while the page is open. */
-function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords!=='undefined') types=BLDSopRecords.withSop(types);
+function jobsV1(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords!=='undefined') types=BLDSopRecords.withSop(types);
  var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], req=CD.req||[], subjects=CD.dogs||[];
  var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day, T['BLD-breeding_rule.csv']||[]); });
  var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false}; });
  return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
+/* one Dogs draw: jobsV and the log prep once for all cards (18 Dec 2026); a copy each */
+var DOGDRAW=null;
+function jobsV(){ return DOGDRAW?Object.assign({},DOGDRAW.v||(DOGDRAW.v=jobsV1())):jobsV1(); }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
 var COMP={shut:{},asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
 function compOpen(k){ return COMP.shut[k]?'':' open'; }
@@ -1409,10 +1412,9 @@ if(window.DashAuth) DashAuth.onChange(function(saved){
 });
 (function waitGoogle(n){ if(!initGoogle() && n<100) setTimeout(function(){ waitGoogle(n+1); },100);
   else if(!auth.ready()){ LOAD.err='Google sign-in could not load. Check the connection and reload the page.'; render(); } })(0);
-/* READ_AT_ONCE: present files are read together, this many at a time, after the one folder list (never one-by-one: the
-   mocked boot test fails then). The friendly line shows after BOOT_SLOW_MS; a read is given up after BOOT_READ_MS.
-   First-screen and later files share ONE queue (first-screen first); a file whose Drive modifiedTime is unchanged since the
-   last read on this device is not read again (the folder list is always live). */
+/* READ_AT_ONCE: files read this many at a time after the one folder list (never one-by-one: the mocked boot test fails).
+   Friendly line after BOOT_SLOW_MS; a read given up after BOOT_READ_MS. ONE queue, first-screen files first; a file with an
+   unchanged Drive modifiedTime since this device's last read is not read again (the folder list is always live). */
 var READ_AT_ONCE=10, READ_AT_ONCE_SLOW=3;
 /* WEAK LINK (OV13 follow-up): fewer reads at once when the browser says the link is slow (Network Information API:
    effectiveType slow-2g/2g/3g, or downlink under 1.5 Mbit/s). Browsers without it (Safari) read READ_AT_ONCE. */
@@ -1921,7 +1923,10 @@ function wGraph(h){ if(!h||h.length<2) return '';
   +'<polyline points="'+pts+'" class="wg-line"/>'
   +h.map(function(x,i){ return '<circle cx="'+X(x,i).toFixed(1)+'" cy="'+Y(x).toFixed(1)+'" r="2.5" class="wg-dot"><title>'+esc(dmy(x.on)+' '+x.kg+' kg')+'</title></circle>'; }).join('')
   +'</svg><p class="mut wg-cap"><span>'+esc(dmy(f.on))+' \u00b7 '+f.kg+' kg</span><span>'+mn+'\u2013'+mx+' kg</span><span>'+esc(dmy(l.on))+' \u00b7 '+l.kg+' kg</span></p>'; }
-function todayLondon(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }catch(e){ return new Date().toISOString().slice(0,10); } }
+/* one formatter; the day kept for the same clock second (London midnight is on a whole second) */
+var TL={f:null,s:NaN,v:''};
+function todayLondon(){ var d=new Date(), s=Math.floor(d.getTime()/1000); if(s===TL.s) return TL.v;
+ try{ TL.v=(TL.f=TL.f||new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'})).format(d); TL.s=s; return TL.v; }catch(e){ return d.toISOString().slice(0,10); } }
 /* One dog-card save through the save script. The staff code is checked by the script. Plain answer for an older script. */
 async function sinkAct(action,fields){
  var j=await sinkSend({action:action,fields:fields});
@@ -2369,7 +2374,9 @@ function ddueAll(d){
  var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
  var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''}, since=BLDDue.arrivedOn?BLDDue.arrivedOn(d,v.occupancy||[]):'';
  if(since) target.since=since;   /* counted from the day the dog came, as on the staff Board */
- return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records,areas:v.areas});
+ var o={rules:v.rules,settings:v.settings,records:v.records,areas:v.areas};
+ if(DOGDRAW&&BLDDue.prepare) o.prep=DOGDRAW.prep||(DOGDRAW.prep=BLDDue.prepare(v.types,v.logs,v.today,v.visits,o));
+ return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,o);
 }
 function dogDaysHtml(d){
  if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||typeof BLDDogJobs==='undefined'||!d||!d.id) return '';
@@ -3962,8 +3969,8 @@ function photoTurn(id){ return BLDPhotos.rotation(T['BLD-files.csv']||[],T['BLD-
 function applyTurn(img,deg){
  if(deg==null) deg=photoTurn(img.getAttribute('data-photo-id'));
  img.setAttribute('data-rot',String(deg));
- var box=img.parentNode, w=box&&box.clientWidth||0, h=box&&box.clientHeight||0;
- img.style.cssText=BLDPhotos.turnStyle(deg,w,h);
+ var box=img.parentNode;   /* measured only when turned */
+ img.style.cssText=BLDPhotos.turnStyle(deg,0,0)&&BLDPhotos.turnStyle(deg,box&&box.clientWidth||0,box&&box.clientHeight||0);
 }
 /* Which element is the card's own main photo (never a gallery thumbnail that borrowed the id). */
 function isMainPhoto(img){
@@ -4250,9 +4257,8 @@ document.addEventListener('click',function(ev){
  if(touch||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return;   /* phone / tablet: the camera app opens */
  ev.preventDefault(); galleryAddPhoto(inp,photoCamera,todayLondon(),'','Take photo');
 });
-/* Remove / Make main / Put back on a gallery photo. The page's own copy of the link rows is updated so it redraws at once
-   with the gallery still open. A photo added today can only end today (an end date cannot be before its start), so the
-   end reason marks it removed and photos.js treats it as ended straight away. */
+/* Remove / Make main / Put back on a gallery photo: the page's copy of the link rows changes, so it redraws at once, gallery
+   open. A photo added today can only end today (no end before its start): the end reason marks it removed, ended at once. */
 var GAL_REMOVED='Removed from gallery', GAL_EDIT='Removed in gallery edit', GAL_PICK={};
 function galleryBulkRemove(dog){
  var g=galBox(dog); if(!g) return;
@@ -4515,10 +4521,9 @@ function recThumbSync(table,id,ph){
  });
  if(m) Array.prototype.forEach.call(document.querySelectorAll('[data-rec-edit="'+q(id)+'"][data-gal-table="'+q(tb)+'"]'),function(b){ b.setAttribute('data-file',m.id); });
 }
-/* Remove one gallery photo in place: the tile goes at once, the dog list is not redrawn (the scroll position stays) and an
-   empty gallery leaves the card. When it was the main photo the next gallery photo becomes main (link_add main; the script
-   ends the old main link); with no next photo the main link ends too and the card shows none. A refused save puts it all
-   back and says why. Resolves true when saved. */
+/* Remove one gallery photo in place: the tile goes at once, no list redraw (scroll stays); an empty gallery leaves the card.
+   Was main: the next gallery photo becomes main (link_add main; the script ends the old link); none next: main ends, no photo.
+   A refused save puts it all back and says why. Resolves true when saved. */
 function galleryOpenMains(dog,table){
  return (T['BLD-links.csv']||[]).filter(function(l){ return l&&BLDPhotos.sameTable(l.from_table,galTable(table))&&l.from_id===dog&&l.role==='main'&&!String(l.to_date||'').trim(); });
 }
@@ -4985,9 +4990,8 @@ function photoCrop(src,was,opts){
   fit(); box.querySelector('[data-crop-use]').focus();
  });
 }
-/* Upload goes through the save script (the same address and staff code as The round), which puts the file in the
-   Shared Drive folder named by Script Properties and writes that file id into the photo cell. The page never
-   holds the folder id and never changes who can see the file. */
+/* Upload goes through the save script (address and staff code as The round): it files it in the Shared Drive folder named
+   by Script Properties and writes the file id in the photo cell. The page never holds the folder id or changes who sees it. */
 /* Take photo: on a phone or tablet the input's capture opens the camera app. On a laptop or desktop (no touch pointer) the
    page opens the camera itself (getUserMedia), so Take photo works on any device. The frame is handled like a picked file. */
 function photoCamera(){
@@ -5019,9 +5023,8 @@ function photoBusy(inp,on){
  var card=inp&&inp.closest?inp.closest('article'):null;
  Array.prototype.forEach.call(card?card.querySelectorAll('input[data-dog-photo]'):[inp],function(x){ x.disabled=!!on; });
 }
-/* Dog photos are added to the GALLERY (a file row plus a gallery link), never over the main photo. The first photo
-   becomes main only when the card shows no photo at all, so the card and the print keep matching. Upload takes many
-   pictures at once (shrunk, no crop step); one picture, or Take, still opens the crop step. */
+/* Dog photos go to the GALLERY (file row + gallery link), never over the main photo; the first becomes main only when the
+   card shows none, so card and print match. Upload takes many at once (shrunk, no crop); one picture, or Take, crops. */
 function photoFitB64(canvas){
  var w=canvas.width, h=canvas.height, s=Math.min(1,1000/Math.max(w,h)), c=document.createElement('canvas');
  c.width=Math.max(1,Math.round(w*s)); c.height=Math.max(1,Math.round(h*s));
@@ -5262,7 +5265,8 @@ function bindDogPhotos(){
   });
  });
 }
-function drawDogs(){
+function drawDogs(){ var was=DOGDRAW; DOGDRAW={}; try{ dogsDraw(); } finally { DOGDRAW=was; } }
+function dogsDraw(){
  var v=function(i){var e=document.getElementById(i);return e?(e.value||''):'';};
  var q=v('q').toLowerCase(),fs=v('fs'),fn=v('fn'),fa=v('fa'),fst=v('fst'),fc=v('fc'),ft=v('ft');
  var list=CD.dogs.filter(function(d){
@@ -5585,10 +5589,9 @@ async function applyDogOff(dogId, msgEl){
  var page=(location.hash.replace(/^#\//,'').split('/')[0]||'areas');
  go(page==='dogs'?'dogs':(page==='round'?'round':'areas'), false);
 }
-/* Present / not here is one check_log for the dog for the day, against cty-round_presence-1 when
-   that row is in force, else the original Present row (round.presence or round_presence). A later round the same day,
-   including a thermometer round, does not write another row: the line says Done today. Correct writes one new row
-   that points at today's. No Present row: kept on this page only, and the line says so. */
+/* Present / not here: one check_log per dog per day, against cty-round_presence-1 when in force, else the original Present
+   row (round.presence or round_presence). A later round that day (thermometer rounds too) writes no row: Done today. Correct
+   writes one new row pointing at today's. No Present row: kept on this page only, and said. */
 function isPresenceType(r){ var k=String(r&&r.type_key||'').trim();
  return k==='round.presence'||k==='round_presence'||/^cty-round_presence-\d+$/.test(String(r&&r.id||'')); }
 function presenceType(date){ var rows=(T['BLD-check_type.csv']||[]).filter(isPresenceType);
@@ -6878,9 +6881,9 @@ function hubDelivered(item,j){
  var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el) showSave(el,sinkMsg(j));
  if(item.body.table==='dispense'&&j&&j.ok&&j.result&&j.result.id){ var fm=document.querySelector('form[data-med-rid="'+item.id+'"]'); if(fm){ fm.removeAttribute('data-med-rid'); medProof(fm,j.result.id,item.body.fields||{}); } }   /* a dose confirmed later: its proof can be added now */
 }
-/* Send every kept entry again, oldest first. They are all queued first, so Send now is lists of up to SINK_MANY_MAX (6) rather than
-   one request per row. A script that has no list save yet (before v24) still answers once and they go one by one.
-   {old:true} also sends those past 5 hours. Resolves to how many are still kept. */
+/* Send every kept entry again, oldest first, all queued first: lists of up to SINK_MANY_MAX (6), not one request per row.
+   A script before v24 (no list save) answers once and they go one by one. {old:true} also sends those past 5 hours.
+   Resolves to how many are still kept. */
 /* QUIET RENEWAL: a Google sign-in lasts about an hour. While this page is open and the owner saves with Google (no
    staff code), it is renewed quietly from 5 minutes before it ends, and as soon as a kept save waits for it, so the save
    goes within about a minute without a reload. At most one try every 5 minutes. If Google cannot renew it quietly, the
@@ -7428,8 +7431,8 @@ function tempCorrectForm(m,a,s,t,h,d){ BLDLazy.load(['temp-amend.js']).then(func
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
 function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
  rows.push(Object.assign({id:(r.result&&r.result.id)||'',area_id:areaId,period_start:ps,taken_at:(r.result&&r.result.at)||new Date().toISOString()},f)); }
-/* After a Round reading or Empty mark is saved, offer a photo of it (shared helper staff/lib/evidence-photo.js). The reading
-   is already saved; the photo joins it as evidence. Same switch as staff Temps: rule row job.temps_keep_photo = yes (no row = off). */
+/* After a Round reading or Empty mark is saved, offer a photo as its evidence (staff/lib/evidence-photo.js). Same switch as
+   staff Temps: rule row job.temps_keep_photo = yes (no row = off). */
 function roundPhoto(areaId,slot,th,r,date,msgEl){
  var P=window.BLDEvidencePhoto, id=r&&r.result&&r.result.id;
  if(!P||!id||r.result.status!=='saved'||!msgEl||!P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)) return;
@@ -8219,10 +8222,9 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
-   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
-   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
-   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
+/* Compliance: room temperatures, last N days (compliance.look_back_days today; no row = not run, said), best to worst: in range,
+   Room empty (flagged, never counted), out of range, missing (only on days need rows cover). A thermometer_id reading is its own
+   line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates counts; the room's own wins; never averaged. */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
@@ -8580,10 +8582,9 @@ document.addEventListener('click',async function(ev){
   donePhotoHub(key,res);
  } else { b.disabled=false; b.textContent='Done today'; var kept=r&&r.kept?evAfter(key,v.today,[],[r.requestId]):''; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},'')+kept; b.closest('.jcal').appendChild(p); }
 });
-/* Import missing records (Compliance): one tab of the template sheet as CSV. gaps-import.js sorts every row (to import,
-   already on file, not filled in, problem); nothing is saved before the press. Saves go through the outbox in the Import
-   lane (SINK_BULK), up to SINK_MANY_MAX at a time, so plain adds go as one list save. A row not saved stays ready, and the
-   checked file stays, so Import can be pressed again. */
+/* Import missing records (Compliance): a template tab as CSV, sorted by gaps-import.js (to import, on file, not filled in,
+   problem); nothing saved before the press. Saves: outbox Import lane (SINK_BULK), SINK_MANY_MAX at a time as list saves.
+   A row not saved stays ready with the checked file, so Import can be pressed again. */
 var GAPS={plan:null,busy:false,stop:false,msg:'',version:''};
 /* The save script's status (?status=1: no code, no data); {} = no answer, so nothing is imported. Location reads its
    version (gaps-import.js LOCATION_MIN), import-ui.js its table switches. */
