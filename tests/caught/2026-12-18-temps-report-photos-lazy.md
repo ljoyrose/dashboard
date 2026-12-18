@@ -1,0 +1,1 @@
+| 18 Dec 2026 | The Photo evidence print code was in temps-report.js, which the Temperatures page loads at once: about 3.5 KB on every open | "@regression temps-report-photos.js is not fetched until a print asks for Photo evidence" (tests/mocked/history-kept-photo.spec.js) |

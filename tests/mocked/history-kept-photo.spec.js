@@ -73,6 +73,7 @@ test('kept photo @regression: a photo Drive will not give shows the word Photo, 
 // kept photo with its room, date, slot, reading, and who checked it and when. The photos are fetched only for that page.
 test('@regression the printed report: P opens the kept photo, and Photo evidence lists it with its reading and who checked it', async ({ page, guard }) => {
   await open(page, guard);
+  await page.evaluate(() => TempsReport.photos());   // the Photo evidence pages are their own file, loaded on Print
   const out = await page.evaluate(() => {
     const rep = document.createElement('div'); rep.id = 'report-test'; document.body.appendChild(rep);
     rep.innerHTML = TempsReport.build({ period: 'month', year: 2026, month: 0, summary: false, table: true, photos: true });
@@ -95,6 +96,7 @@ test('@regression the printed report: P opens the kept photo, and Photo evidence
 // reading it was made on.
 test('@regression Photo evidence never prints a checker id, and a check on another reading does not count', async ({ page, guard }) => {
   await open(page, guard);
+  await page.evaluate(() => TempsReport.photos());
   const rows = await page.evaluate((ph) => {
     const k = Object.keys(EVCHK)[0]; EVCHK[k] = { by: 'stf-12', on: '2026-01-06' };
     const a = TempsReport.build({ period: 'month', year: 2026, month: 0, summary: false, table: false, photos: true });
@@ -106,4 +108,25 @@ test('@regression Photo evidence never prints a checker id, and a check on anoth
   expect(rows[0]).toContain('Checked, 6 Jan 2026');
   expect(rows[0]).not.toContain('stf-12');
   expect(rows[1]).toContain('Not checked yet');
+});
+
+// 18 Dec 2026 (OV13, the speed rule): the Photo evidence pages are their own file, fetched only on a print that asks for them.
+test('@regression temps-report-photos.js is not fetched until a print asks for Photo evidence', async ({ page, guard }) => {
+  const asked = [];
+  page.on('request', (r) => { if (/temps-report-photos\.js/.test(r.url())) asked.push(r.url()); });
+  await open(page, guard);
+  await page.evaluate(() => TempsReport.build({ period: 'month', year: 2026, month: 0, summary: true, table: true, photos: false }));
+  expect(asked).toHaveLength(0);
+  /* Print with Photo evidence ticked: the file is fetched, the pages built, the photos loaded, then one print */
+  await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+  await page.locator('[data-rp-open]').click();
+  const panel = page.locator('#rpPanel');
+  await panel.locator('#rpMonth').selectOption('0');
+  await panel.locator('#rpYear').selectOption('2026');
+  await panel.locator('#rpPhotos').check();
+  await panel.locator('#rpGo').click();
+  await expect.poll(() => page.evaluate(() => window.__printed)).toBe(1);
+  expect(asked).toHaveLength(1);
+  await expect(page.locator('#report [data-rp="photos"] .rp-ph')).toHaveCount(1);
+  await expect(panel.locator('#rpGo')).toBeEnabled();
 });

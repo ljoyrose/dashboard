@@ -289,7 +289,7 @@ var REQ=[];         /* BLD-requirement rows (room.in_use, reading.temperature); 
 var LINKS=[];      /* BLD-area_link rows: an old room's readings also show for the room it became (the owner 12 Nov 2026); optional */
 var THERMOS=[];     /* BLD-thermometer rows (name, area_id); optional */
 var EVID={};        /* reading id -> Drive file id of the photo kept with it (BLD-links role evidence, area_reading -> files); optional */
-var EVCHK={};       /* reading id|Drive file id -> {by, on}: a check belongs to one reading and one photo; who checked the reading against the photo (evidence_checked), for the print (the owner 17 Dec 2026) */
+var EVCHK={};       /* reading id|Drive id -> {by, on}: evidence_checked, for the printed Photo evidence (17 Dec 2026) */
 
 /* ---- helpers ---- */
 var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
