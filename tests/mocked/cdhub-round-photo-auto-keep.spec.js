@@ -135,4 +135,40 @@ test('@regression an Undo answered DUPLICATE says Not put back, never saved', as
   await ov.getByRole('button', { name: 'Undo' }).click();
   await expect(ov.locator('[data-pe-msg]')).toContainText('Not put back: That link is already there.');
   await expect(ctl).toContainText('Add photo');
+
+// Bugbot on #1501: a second picture chosen before the reading saved joined the reading too (two evidence photos for one
+// reading), and a reading saved while the picture was still being read left an Add photo offer for a second one.
+test('@regression a second picture before the reading is saved replaces the one waiting: one photo, one link', async ({ page, guard }) => {
+  const { sent } = await open(page, guard);
+  const btn = page.locator('.rphoto[data-slot="am"]').first();
+  const area = await btn.getAttribute('data-area');
+  await btn.click();
+  const box = page.locator(`[data-round-read^="${area}|am"]`);
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 11.3, max 13.2.');
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo2.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect.poll(() => page.evaluate((a) => PQ.filter((j) => j.area === a && j.slot === 'am').length, area)).toBe(1);
+  const min = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
+  await min.fill('11.3'); await min.blur(); await max.fill('13.2'); await max.blur();   // the reading saved by typing
+  await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
+  expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(1);
+});
+
+test('@regression a reading saved while its picture is still being read leaves no second Add photo offer', async ({ page, guard }) => {
+  const { sent } = await open(page, guard);
+  let free; const slow = new Promise((r) => { free = r; });
+  await page.route(/staff\/modules\/temperature\/reader\.js/, async (route) => { await slow; await route.continue(); });
+  const btn = page.locator('.rphoto[data-slot="am"]').first();
+  const area = await btn.getAttribute('data-area');
+  await btn.click();
+  const box = page.locator(`[data-round-read^="${area}|am"]`);
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  const min = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
+  await min.fill('11.3'); await min.blur(); await max.fill('13.2'); await max.blur();
+  await expect(page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`)).toContainText('Add photo');   // the save's offer
+  free();
+  await expect(page.locator(`[data-round-photo^="${area}|am"]`)).toHaveCount(0);   // the read picture is the photo: the offer goes
+  await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
+  expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(1);
 });
