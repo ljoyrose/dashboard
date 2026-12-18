@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A job photo waiting on the device was sent only while the Jobs screen was open | tests/mocked/staff-temperature-keep-photo.spec.js: a job photo already waiting on this device is sent while the staff page shows Temps, not only Jobs @regression |

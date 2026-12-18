@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Import missing records refused a Daily jobs or Present row dated before the job first started, so older records could not be imported | "Import missing records (owner only): a Daily jobs row and a Present row dated before the job started" (tests/mocked/cdhub-gaps-import.spec.js) |
