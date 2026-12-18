@@ -371,7 +371,8 @@ test('the live trial scheme draws six slices, red at the top, pale programme not
   straddlesBottom(ringArc(svg, 'fill', 'green'), 'green');
   upperLeft(ringArc(svg, 'fill', 'purple'), 'purple');
   assert.match(svg, /<circle[^>]*fill="var\(--card\)"/);
-  assert.match(View.cssText(), /\.bb-pic\{[^}]*background:var\(--card\)/);
+  assert.match(View.cssText(), /\.bb-pic\{[^}]*inset:12px[^}]*background:var\(--card\)/);
+  assert.equal((View.cssText().match(/\.bb-pic\{[^}]*inset:12px/g) || []).length, 2);
   assert.match(View.cssText(), /\.bb-ph\{[^}]*background:var\(--card\)/);
 });
 
