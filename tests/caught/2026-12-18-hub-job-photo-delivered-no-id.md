@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A hub job photo whose save was delivered with no row id was deleted (SPEED's review) | "@regression a job photo whose save was delivered with no row id is kept aside, never deleted" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

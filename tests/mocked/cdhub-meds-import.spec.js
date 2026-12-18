@@ -179,7 +179,7 @@ test('with no signal, the proof file waits on this phone and joins the imported 
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
 });
 
-test('a dose saved on a try whose answer was lost, then answered already saved with no row id: the proof waits and joins the row found by its request id, never dropped @regression', async ({ page, guard, allowedConsole }) => {
+test('a dose saved on a try whose answer was lost, then answered already saved with no row id: the proof is kept aside, then after Undo joins the row found by its request id, never dropped @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_FAILED|net::/);   // the lost answer is cut off on purpose
   const net = { lose: true };
   const sent = await open(page, guard, { net });
@@ -191,9 +191,9 @@ test('a dose saved on a try whose answer was lost, then answered already saved w
   await expect.poll(() => sent.filter((b) => b.table === 'dispense').length, { timeout: 15000 }).toBe(2);
   await page.evaluate(() => pqRun());
   expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(0);                       // no row id yet: nothing to link
-  expect(await page.evaluate(() => PQ.filter((j) => j.fromTable === 'dispense').length)).toBe(1);   // the proof is still kept
-  // the next read brings the saved rows, each with the request id it was sent under
-  await page.evaluate((rids) => { rids.forEach((rid, i) => T['BLD-dispense.csv'].push({ id: 'dsp-r' + i, request_id: rid, subject_id: 'sub-a', given_on: '2026-11-02', product: 'Pretend tab' })); return pqRun(); }, net.saved);
+  await expect.poll(() => page.evaluate(() => PQ.filter((j) => j.fromTable === 'dispense').map((j) => j.why))).toEqual(['no row']);   // kept aside, not deleted
+  // the next read brings the saved rows, each with the request id it was sent under; Undo sends the proof on
+  await page.evaluate((rids) => { rids.forEach((rid, i) => T['BLD-dispense.csv'].push({ id: 'dsp-r' + i, request_id: rid, subject_id: 'sub-a', given_on: '2026-11-02', product: 'Pretend tab' })); return hubUndoAside(); }, net.saved);
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort()).toEqual(['dsp-r0', 'dsp-r1']);
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
 });
