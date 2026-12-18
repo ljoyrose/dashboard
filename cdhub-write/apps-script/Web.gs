@@ -13,6 +13,7 @@ function errorBody_(ex) {
     var b = { ok: false, code: ex.code, message: ex.userMessage || ex.message };
     if (ex.fields) b.fields = ex.fields;
     if (ex.duplicate_of) b.duplicate_of = ex.duplicate_of;
+    if (ex.conflicts_with) { b.conflicts_with = ex.conflicts_with; b.kind = ex.kind; }   // LINK_CONFLICT (1.5.89)
     return b;
   }
   Logger.log('Unexpected error: ' + (ex && ex.stack ? ex.stack : ex));

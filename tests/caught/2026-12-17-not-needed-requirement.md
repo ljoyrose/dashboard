@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Staff could not mark a job, a test item or a credential as not needed | node test in cdhub-write/tests/not-needed.test.js: @regression requirement: staff may add only *.not_needed rows (work, test, credential); every other need row stays owner only |

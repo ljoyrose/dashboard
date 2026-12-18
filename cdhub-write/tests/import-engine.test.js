@@ -302,3 +302,25 @@ test('sales export reads back with 0 to save', () => {
   assert.deepEqual(E.counts(back), { ready: 0, have: 1, blank: 0, bad: 0, held: 0 });
 });
 
+
+// 1.5.89 (Bugbot on #1464): data_check and bb_check need no check_type row in the save script; the import check agrees.
+test('@regression import: a built-in check kind (data_check, bb_check) is accepted with no check_type row; any other unknown id is still not found', () => {
+  const p = E.check(S, 'check_log', fill('check_log', [
+    rowOf('check_log', { check_type_id: 'data_check', item: 'microchip', outcome: 'not_needed', happened_at: '2026-12-01' }),
+    rowOf('check_log', { check_type_id: 'bb_check', item: 'scc-a1b2c3d4', outcome: 'ok', happened_at: '2026-12-01' }),
+    rowOf('check_log', { check_type_id: 'other_check', outcome: 'ok', happened_at: '2026-12-01' })
+  ]), CTX);
+  assert.deepEqual(p.rows.map((r) => r.state === 'bad' ? 'bad' : 'ok'), ['ok', 'ok', 'bad']);
+  assert.equal(p.rows[0].fields.check_type_id, 'data_check');
+  assert.match(p.rows[2].why, /not found/);
+});
+
+// Bugbot on #1458: the check_type name column, with the id blank, is the usual way to fill a check_log template.
+test('@regression import: a built-in check kind named in the check_type column (id blank) is accepted as its id', () => {
+  const p = E.check(S, 'check_log', fill('check_log', [
+    rowOf('check_log', { check_type: 'bb_check', item: 'hips', outcome: 'not_needed', happened_at: '2026-12-01' }),
+    rowOf('check_log', { check_type: 'no_such_check', outcome: 'ok', happened_at: '2026-12-01' })
+  ]), CTX);
+  assert.deepEqual(p.rows.map((r) => r.state === 'bad' ? 'bad' : 'ok'), ['ok', 'bad']);
+  assert.equal(p.rows[0].fields.check_type_id, 'bb_check');
+});
