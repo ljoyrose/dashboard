@@ -1,6 +1,7 @@
 /*!
  * BLDOutboxAgain - "Send again" on a Not saved row (14 Dec 2026), loaded the first time it is selected.
  *   BLDOutboxAgain.pick(refused, ids) -> {send: [bodies for the outbox], keep: [the refused list without them]}
+ *   BLDOutboxAgain.again(button, ids) -> the page's Send again, with the photos kept aside for those saves
  * Only an entry refused for its date alone (over a week back) is sent again, as meant (confirm_unusual = yes). The same
  * round day in another row goes too. One round day is one row: same-day entries go as one send with every dog, the
  * newest mark winning, and the newest request id. No names in here.
@@ -36,5 +37,42 @@
     var go = rf.filter(function (x) { return keys.indexOf(dayKey(x)) >= 0 && dateOnly(x); });
     return { send: merge(go), keep: rf.filter(function (x) { return go.indexOf(x) < 0; }) };
   }
-  return { pick: pick, merge: merge };
+  /* PHOTOS GO WITH THE SAVE (18 Dec 2026; the owner 17 Dec: nothing lost silently). photos(refused, picked, jobs) ->
+     [[job, its new copy]]: each request id sent again is carried over to the id of its day's send (a same-day entry goes
+     under the newest id), so the photo still joins the row it makes; a photo kept aside as not sent is no longer aside.
+     Never a photo the person removed, nor one replaced. */
+  function photos(refused, picked, jobs) {
+    var to = {}, out = [];
+    (refused || []).forEach(function (x) {
+      var b = picked.keep.indexOf(x) < 0 && picked.send.filter(function (y) { return dayKey(y) === dayKey(x); })[0];
+      if (b) to[x.id] = b.request_id;
+    });
+    var map = function (a) { var o = []; (a || []).forEach(function (r) { r = to[r] || r; if (o.indexOf(r) < 0) o.push(r); }); return o; };
+    (jobs || []).forEach(function (j) {
+      var hit = (j.lost || []).concat(j.rids || []).filter(function (r) { return to[r]; }), go = hit.length && j.aside && j.why === 'not sent';
+      if (!hit.some(function (r) { return to[r] !== r; }) && !go) return;
+      var c = JSON.parse(JSON.stringify(j));
+      c.lost = map(j.lost); if (j.rids) c.rids = map(j.rids);
+      if (go) { delete c.aside; delete c.why; }
+      out.push([j, c]);
+    });
+    return out;
+  }
+  /* The page's Send again (uses its hub, pq and outbox helpers). The photos are stored first, then the saves, then the
+     refusals leave the list: read again at that moment, so one that came in meanwhile stays. A photo or save that cannot
+     be stored on this device leaves the refusal and the photos as they were, and the button says so. */
+  function again(t, aid) {
+    var rf = hubList(HUB_REFUSED), r = pick(rf, aid), js = photos(rf, r, PQ);
+    var back = function (w) { t.textContent = w; return Promise.all(js.map(function (p) { return pqPut(p[0]); })); };
+    return Promise.all(js.map(function (p) { return pqPut(p[1]); })).then(function () {
+      if (js.some(function (p) { return p[1].mem; })) return back('Photo not stored: try again');
+      var ok = r.send.filter(hubKeep);
+      if (ok.length < r.send.length) { ok.forEach(function (b) { hubDrop(b.request_id); }); return back('Not stored on this device: try again'); }
+      var go = rf.filter(function (x) { return r.keep.indexOf(x) < 0; }).map(function (x) { return x.id; });
+      js.forEach(function (p) { var j = p[0]; delete j.aside; delete j.why; j.lost = p[1].lost; if (p[1].rids) j.rids = p[1].rids; pqRedraw(j); });
+      hubPut(HUB_REFUSED, hubList(HUB_REFUSED).filter(function (x) { return go.indexOf(x.id) < 0; }));
+      hubStop = false; hubFlush(); Promise.resolve(PQ_BUSY).then(pqRun);
+    });
+  }
+  return { pick: pick, merge: merge, photos: photos, again: again };
 }));

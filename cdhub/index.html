@@ -7010,6 +7010,7 @@ function hubAsideCover(f,r){ if(!(r&&((r.ok&&r.result&&r.result.status==='saved'
  all.forEach(function(x){ var t=x.body?x.body.table:x.table, xf=x.body?x.body.fields:x.fields; if(!x.coveredAt&&t==='area_reading'&&hubSameSlot(f,xf)){ x.coveredAt=at; hit=true; } });
  if(hit) hubPut(HUB_ASIDE,all); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
+ if(from==='refused') pqNs(list.map(function(x){ return x.id; })).forEach(function(j){ j.aside=at; pqPut(j); });   /* 18 Dec: its photos, named on Not saved till now */
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
 /* CLOSE (the owner 17 Dec 2026: after resending, the "2 removed" line stayed with Undo its only button, for 8 days).
    Close hides the line on this phone and deletes nothing: the entries stay kept aside. A later removal shows it again. */
@@ -7017,15 +7018,15 @@ var HUB_ASIDE_CLOSED='cdhub.outbox.aside.closed';
 /* 17 Dec 18:20Z (the owner removed ONE, the line said "2 removed"): only what was set aside after the last Close is shown,
    counted, named and put back by Undo; photos set aside (pqAside) count with it */
 function hubAsideShown(ph){ var c=''; try{ c=localStorage.getItem(HUB_ASIDE_CLOSED)||''; }catch(e){}
- var now=Date.now(), a=ph?(PQ||[]).filter(function(j){ return j.aside&&now-Date.parse(j.aside)<HUB_ASIDE_MS; }):hubAsideList(); return a.filter(function(x){ return !c||String(ph?x.aside:x.asideAt)>c; }); }
+ var now=Date.now(), nm=ph?pqNs(hubList(HUB_REFUSED).map(function(x){ return x.id; })):[], a=ph?(PQ||[]).filter(function(j){ return j.aside&&now-Date.parse(j.aside)<HUB_ASIDE_MS&&nm.indexOf(j)<0; }):hubAsideList(); return a.filter(function(x){ return !c||String(ph?x.aside:x.asideAt)>c; }); }
 function hubAsideClose(){ var last=''; hubAsideList().concat(hubAsideShown(1).map(function(j){ return {asideAt:j.aside}; })).forEach(function(x){ if(String(x.asideAt)>last) last=String(x.asideAt); });
  try{ if(last) localStorage.setItem(HUB_ASIDE_CLOSED,last); }catch(e){} hubBoxDraw(); }
 function hubUndoAside(){ var a=hubAsideShown();
- hubAsideShown(1).forEach(function(j){ delete j.aside; pqPut(j); pqRedraw(j); }); pqRun();   /* its Round slot shows it waiting again */
+ hubAsideShown(1).forEach(function(j){ delete j.aside; pqPut(j); pqRedraw(j); });   /* its Round slot shows it waiting again */
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
   var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
- hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); }
+ hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); pqRun(); }
 function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
  +'<button type="button" class="btn danger" data-outbox-ask-yes>Remove</button><button type="button" class="btn" data-outbox-ask-no>Keep</button></div>'; }
 function hubOldKinds(list){
@@ -7132,12 +7133,13 @@ function hubBoxDraw(){
  if(old) h+=hubOldKinds(oldItems);
  hubGroups(rf).forEach(function(g){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
-  var ids=g.items.map(function(x){ return x.id; }).join('|');
+  var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
   var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+hhmmOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
   var again=/^(confirm_unusual,)?happened_at$/.test(Object.keys(g.errors).sort().join())&&g.items.every(function(x){ return /round[._]presence/.test(String((x.fields||{}).check_type_id||'')); });   /* 14 Dec 2026 */
   h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(days.length?' for '+esc(days.join(', ')):'')+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')
-   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))+'</span>'
+   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))
+   +(ph?' <span data-outbox-refused-photos>'+ph+' photo(s) kept aside on this device.</span>':'')+'</span>'
    +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
    +'<button type="button" class="btn quiet" data-outbox-why>Show what\u2019s wrong</button>'
    +'<button type="button" class="btn quiet" data-outbox-ok="'+esc(ids)+'">OK</button></div>'
@@ -7181,7 +7183,7 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.closest('[data-outbox-photo]')&&window.BLDOutboxPhotos){ BLDOutboxPhotos.click(t); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
-  BLDLazy.load(['outbox-again.js']).then(function(){ var r=BLDOutboxAgain.pick(hubList(HUB_REFUSED),aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }
+  BLDLazy.load(['outbox-again.js']).then(function(){ return BLDOutboxAgain.again(t,aid); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
@@ -7526,6 +7528,8 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
 /* The open link already in the records for this photo (same from, to and role), or null. */
 /* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
 function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
+/* photos kept aside as not sent for these refused saves: named on their Not saved entry, taken along by Send again */
+function pqNs(ids){ return PQ.filter(function(j){ return j.aside&&j.why==='not sent'&&(j.lost||[]).some(function(r){ return ids.indexOf(r)>=0; }); }); }
 function pqNoRow(j){ j.aside=new Date().toISOString(); j.why=j.notSent?'not sent':'no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
 /* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
