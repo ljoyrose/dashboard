@@ -7525,8 +7525,8 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  return PQ_BUSY; }
 /* The open link already in the records for this photo (same from, to and role), or null. */
 /* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
-function pqNoRow(j){ j.aside=new Date().toISOString(); j.why='no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
+function pqNoRow(j){ j.aside=new Date().toISOString(); j.why='no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
 /* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
    Small (ids only), kept 14 days. */

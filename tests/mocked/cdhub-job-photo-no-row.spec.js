@@ -51,7 +51,7 @@ test('@regression a job photo with one row found and one save lost joins the row
   expect(await page.evaluate((x) => PQ.some((j) => j.id === x && j.aside), id)).toBe(true);
 });
 
-test('@regression a photo kept aside with no row never reads "removed" in the outbox', async ({ page, guard }) => {
+test('@regression a photo kept aside with no row never reads as removed in the outbox', async ({ page, guard }) => {
   await open(page, guard);
   const id = await add(page, 'rid-gone');
   await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('no row');
