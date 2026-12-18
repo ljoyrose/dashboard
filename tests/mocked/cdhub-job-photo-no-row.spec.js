@@ -105,3 +105,41 @@ test('@regression a job photo with one row found and one save refused joins the 
   expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['row-1']);
   expect(await page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).lost, id)).toEqual(['rid-ref']);
 });
+
+test('@regression Undo clears the reason a photo was kept aside, so a later Remove reads as removed', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => localStorage.setItem('cdhub.outbox', JSON.stringify([{ id: 'rid-wait', body: { table: 'check_log', fields: {} } }])));   // still waiting to send
+  const id = await page.evaluate(() => pqAdd({ fromTable: 'check_log', rids: ['rid-wait'], date: '2026-12-18', file: { kind: 'photo', mime: 'image/png', data_base64: 'AAAA', name: 'p.png' } }).then((j) => j.id));
+  await page.evaluate((x) => { const j = PQ.find((q) => q.id === x); j.aside = new Date().toISOString(); j.why = 'replaced'; }, id);
+  await page.evaluate(() => hubUndoAside());
+  expect(await page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBeUndefined();
+  await page.evaluate((x) => { const j = PQ.find((q) => q.id === x); j.aside = new Date().toISOString(); hubBoxDraw(); }, id);   // the person's Remove
+  await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveText('1 removed: kept aside on this device, not sent.');
+});
+
+test('@regression a refusal the person selected OK on still keeps its photo aside as not sent', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => localStorage.setItem('cdhub.outbox.aside', JSON.stringify([{ id: 'rid-ok-d', asideFrom: 'refused', asideAt: new Date().toISOString() }])));   // OK moved the refusal aside
+  const id = await page.evaluate(() => pqAdd({ fromTable: 'check_log', rids: ['rid-ok-d'], date: '2026-12-18', file: { kind: 'photo', mime: 'image/png', data_base64: 'AAAA', name: 'p.png' } }).then((j) => j.id));
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('not sent');
+});
+
+test('@regression Undo puts a refusal back before the photo is looked at again: it stays not sent', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => localStorage.setItem('cdhub.outbox.refused', JSON.stringify([{ id: 'rid-u', at: new Date().toISOString() }])));
+  const id = await page.evaluate(() => pqAdd({ fromTable: 'check_log', rids: ['rid-u'], date: '2026-12-18', file: { kind: 'photo', mime: 'image/png', data_base64: 'AAAA', name: 'p.png' } }).then((j) => j.id));
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('not sent');
+  await page.evaluate(() => { const rf = JSON.parse(localStorage.getItem('cdhub.outbox.refused')); hubSetAside(rf, 'refused'); localStorage.setItem('cdhub.outbox.refused', '[]'); localStorage.removeItem('cdhub.outbox.aside.closed'); });   // OK
+  const after = await page.evaluate(async (x) => { hubUndoAside(); await PQ_BUSY; const j = PQ.find((q) => q.id === x) || {}; return { aside: !!j.aside, why: j.why }; }, id);
+  expect(after).toEqual({ aside: true, why: 'not sent' });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox.refused')).map((x) => x.id))).toEqual(['rid-u']);
+});
+
+test('@regression a photo kept aside with no row joins its row as soon as the row is noted, with no Undo', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const id = await add(page, 'rid-l');
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('no row');
+  await page.evaluate(() => pqRidSaved('rid-l', ['row-7']));   // its save is delivered later
+  await expect.poll(() => page.evaluate((x) => PQ.some((j) => j.id === x), id)).toBe(false);
+  expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['row-7']);
+});
