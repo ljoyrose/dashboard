@@ -207,6 +207,45 @@ test('a second press on Send again while the first is storing does nothing, and 
   expect(await stored(page, 'pqtestjob1')).toBeNull();
 });
 
+// BUGBOT, PR 1507, second pass (18 Dec 2026): reading the photos from this device before Send again.
+const onDeviceOnly = (page) => page.evaluate(() => { const j = PQ[0]; PQ.splice(0, PQ.length);   // on this device, never yet run in the page
+  j.rids = (j.rids || []).concat(j.lost || []); j.lost = []; delete j.aside; delete j.why; j.notSent = 0; hubBoxDraw(); return pqPut(j); });
+
+test('Send again waits for the photo run that loading starts, so a photo just loaded is not set aside and joins under the send id @regression', async ({ page, guard }) => {
+  const { sent } = await open(page, guard, { rf: sameDay(), rids: ['rid-present-old'] });
+  await onDeviceOnly(page);
+  await page.evaluate(() => { const put = pqPut;   // the run started by loading is slow to store
+    window.pqPut = (j) => (j.id === 'pqtestjob1' && j.notSent && !j.aside ? new Promise((ok) => setTimeout(ok, 300)).then(() => put(j)) : put(j)); });
+  await page.locator('#hub-outbox [data-outbox-again]').first().click();
+  await expect.poll(() => order(sent)).toEqual(['check_log', 'file_add', 'link_add']);
+  expect(sent[0].request_id).toBe('rid-present-new');
+  expect(sent[2].fields).toMatchObject({ from_id: 'clg-9', to_id: 'fil-1' });
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+});
+
+test('Send again that cannot read the photos on this device changes nothing and says Photos not read: try again @regression', async ({ page, guard }) => {
+  const { sent } = await open(page, guard, { rf: sameDay(), rids: ['rid-present-old'] });
+  await onDeviceOnly(page);
+  await page.evaluate(() => { const tx = pqTx; window.pqTx = (m, fn) => (m === 'readonly' ? Promise.reject(new Error('read failed')) : tx(m, fn)); });
+  await page.locator('#hub-outbox [data-outbox-again]').first().click();
+  await expect(page.locator('#hub-outbox [data-outbox-again]').first()).toHaveText('Photos not read: try again');
+  await page.waitForTimeout(300);
+  expect(order(sent)).toEqual([]);
+  expect(await ids(page)).toEqual(['rid-present-old', 'rid-present-new']);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(0);
+  expect(await stored(page, 'pqtestjob1')).toMatchObject({ rids: ['rid-present-old'] });
+});
+
+test('the Send again storage message stays on its button when the outbox is drawn again later @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => { const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'cdhub.outbox') throw new Error('QuotaExceededError'); return set.call(this, k, v); }; });
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect(page.locator('#hub-outbox [data-outbox-again]')).toHaveText('Not stored on this device: try again');
+  await page.evaluate(() => { hubBoxDraw(); pqRedraw(PQ[0]); });   // a later redraw of the outbox
+  await expect(page.locator('#hub-outbox [data-outbox-again]')).toHaveText('Not stored on this device: try again');
+});
+
 test.describe('with the service worker running', () => {
   test.use({ serviceWorkers: 'allow' });
   test('once the page files are kept, Send again works offline: its code comes from the kept copy and the save waits with its photo @regression', async ({ page, guard, allowedConsole }) => {
