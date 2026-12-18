@@ -351,6 +351,7 @@ test('status=1: no side effects (no waiting move applied, no file written) and e
   assert.deepEqual(changed(s1, sums(env)), []); assert.equal(env.writes.length, w1);
   assert.ok(!env.text('BLD-occupancy.csv').includes('occ-test-x'), 'a GET applied nothing');
   delete env.cache['moves:none'];   // a row added by hand waits for the 15-minute mark to run out (Web.gs ROOM MOVES ONLY WHEN SOME WAIT)
+  // 1.5.102 R1 (18 Dec 2026, HELD for the owner): that mark now lives 6 hours; removing it stands for it running out
   post(env, { table: 'occupancy', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-e', area_id: 'area-t1' } });   // any save
   assert.ok(env.text('BLD-occupancy.csv').includes('occ-test-x'), 'the next save applied it');
 });

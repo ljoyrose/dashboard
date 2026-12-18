@@ -147,3 +147,89 @@ test('a save 30 minutes after a filter check makes no filter call @regression', 
   assert.equal(save(env, 'sub-test-c').ok, true);
   assert.equal(asked, 2, 'asked again once 6 hours have passed');
 });
+
+// 4. HELD FOR THE OWNER (1.5.102 R1 + R2): the nothing-waits mark lasts 6 hours and holds the queue's write mark; the
+// warm-up and the hourly file check look at the queue (applying nothing) and set it. Any script write to the queue
+// changes the write mark, so a room move the app queues is applied on the very next save; a row added to the queue BY
+// HAND waits up to 6 hours (was 15 minutes), or until the next save after any script write to the queue.
+/** A room move written into the queue as a queued event (ids with a second hyphen, which newId_ never makes). */
+function queuedMove(rowId) {
+  return { event_id: 'evt-' + rowId, pending_id: 'pnd-' + rowId, event: 'queued', at: '2026-12-18T10:00:00+00:00', by: 'Sam Staff', role: 'STAFF',
+    target_file: 'BLD-occupancy.csv', kind: 'new', row_id: rowId, corrects_id: '', note: '',
+    payload_json: JSON.stringify({ id: rowId, tenant_id: fx.TENANT, subject_id: 'sub-test-b', area_id: 'area-t2', off_site_kind: '', moved_in: '2026-12-18', moved_out: '', classification: '', classification_note: '' }), result: '' };
+}
+const H = 60 * MIN;
+
+test('HELD: saves at 10:00 and 11:00: the second does not read the approvals queue', () => {
+  const env = build({ nowMs: Date.UTC(2026, 11, 18, 10, 0) });
+  const reads = queueReads(env);
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  assert.equal(reads.n, 1, 'the first save looks');
+  env.nowMs = Date.UTC(2026, 11, 18, 11, 0);
+  const out = save(env, 'sub-test-b');
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(reads.n, 1, 'nothing waits and nothing was written to the queue: not read again');
+  assert.equal(out.result.timing.room_moves, undefined);
+});
+
+test('HELD: save 23:38, warm-ups 00:03, 04:03 and 08:03, first save 11:20 reads no queue and times no room moves', () => {
+  const env = build();
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  [0, 4, 8].forEach((h) => { env.nowMs = Date.UTC(2026, 11, 18, h, 3); env.ctx.adminSaveWarmup(); });
+  const reads = queueReads(env);
+  env.nowMs = Date.UTC(2026, 11, 18, 11, 20);
+  const out = save(env, 'sub-test-b');
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(reads.n, 0, 'the 08:03 warm-up looked and left the mark');
+  assert.equal(out.result.timing.room_moves, undefined);
+  assert.equal(status(env).lastSaveTimings[0].room_moves, undefined);
+});
+
+test('a room move the app puts in the queue between saves is applied on the very next save', () => {
+  const env = build({ nowMs: Date.UTC(2026, 11, 18, 10, 0) });
+  assert.equal(save(env, 'sub-test-a').ok, true);   // nothing waits: the mark is left
+  env.nowMs += MIN;
+  env.ctx.appendPendingEvent_(queuedMove('occ-test-q1'));   // the script path that queues
+  env.nowMs += MIN;
+  assert.equal(save(env, 'sub-test-b').ok, true);
+  assert.ok(env.text('BLD-occupancy.csv').includes('occ-test-q1'), 'applied by the next save');
+});
+
+test('HELD: a move the hourly check or the warm-up finds waiting is left for the next save, which applies it', () => {
+  const env = build({ nowMs: Date.UTC(2026, 11, 18, 10, 0) });
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  const pf = env.file(PEND)[0];
+  pf.content += env.ctx.csvLine_(fx.PENDING_HEADER.map((h) => queuedMove('occ-test-w1')[h])) + '\r\n';   // by hand
+  env.nowMs += 6 * H + MIN;   // the 6-hour mark has lapsed
+  const r = env.ctx.adminTrustRenew();
+  assert.equal(r.moves_waiting, 1, JSON.stringify(r));
+  assert.ok(!env.text('BLD-occupancy.csv').includes('occ-test-w1'), 'the check applies nothing');
+  assert.equal(env.alive('moves:none') ? env.cache['moves:none'] : undefined, undefined, 'no mark while a move waits');
+  assert.equal(save(env, 'sub-test-b').ok, true);
+  assert.ok(env.text('BLD-occupancy.csv').includes('occ-test-w1'), 'the next save applied it');
+});
+
+test('a room move added to the queue by hand is applied within 6 hours (the mark\'s life; was 15 minutes)', () => {
+  const env = build({ nowMs: Date.UTC(2026, 11, 18, 10, 0) });
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  const pf = env.file(PEND)[0];
+  pf.content += env.ctx.csvLine_(fx.PENDING_HEADER.map((h) => queuedMove('occ-test-h1')[h])) + '\r\n';   // outside the script: no write mark
+  let applied = false, k = 0;
+  for (let m = 10; m <= 6 * 60 + 10 && !applied; m += 10) {
+    env.nowMs = Date.UTC(2026, 11, 18, 10, 0) + m * MIN;
+    const o = save(env, 'sub-test-' + 'abcde'[k++ % 5]);   // the pass runs before the save, saved or a repeat
+    assert.ok(o.ok || o.code === 'DUPLICATE', JSON.stringify(o));
+    applied = env.text('BLD-occupancy.csv').includes('occ-test-h1');
+  }
+  assert.ok(applied, 'applied within 6 hours and 10 minutes of the last look');
+});
+
+test('HELD: any script write to the queue, not only a room move, makes the next save read it', () => {
+  const env = build({ nowMs: Date.UTC(2026, 11, 18, 10, 0) });
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  const reads = queueReads(env);
+  env.ctx.appendPendingEvent_(Object.assign(queuedMove('per-test-x1'), { target_file: 'BLD-person.csv', payload_json: '{}' }));   // not a room move: the old remove does not fire
+  env.nowMs += MIN;
+  assert.equal(save(env, 'sub-test-b').ok, true);
+  assert.equal(reads.n, 1, 'the queue\'s write mark changed: the next save looked');
+});

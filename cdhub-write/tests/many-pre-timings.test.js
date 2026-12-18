@@ -25,8 +25,10 @@ function counted() {
 // 1.5.67: per save -1 put, -1 remove, +1 putAll (the write mark and cleared copy in one trip).
 // 1.5.69: each list's resend note and the after-write mark go in one putAll before the lock is released (-1 put, +1 putAll).
 // 1.5.74: the timings list and the slowest save in one getAll and one putAll (-1 get, +1 getAll, -1 put, +1 putAll).
-const BASE = [{ drive: 10, sheets: 0, props: 18, get: 7, put: 16, remove: 6, getAll: 5, putAll: 4 },
-  { drive: 14, sheets: 0, props: 28, get: 11, put: 16, remove: 6, getAll: 10, putAll: 8 }];
+// 1.5.102 R1 (HELD for the owner): the room-moves mark and the queue's write mark in one getAll in place of the mark's
+// one get (-1 get, +1 getAll per save: the same number of cache trips).
+const BASE = [{ drive: 10, sheets: 0, props: 18, get: 6, put: 16, remove: 6, getAll: 6, putAll: 4 },
+  { drive: 14, sheets: 0, props: 28, get: 9, put: 16, remove: 6, getAll: 12, putAll: 8 }];
 const TRIPS_1573 = [8 + 17 + 6 + 4 + 3, 13 + 18 + 6 + 8 + 6];   // the cache trips before 1.5.74: unchanged
 const post = (env, b) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(b) } }).getContent());
 const list = (env, tag, areas) => ({ v: 1, request_id: 'r-batch-' + tag, code: env.codes.staff, action: 'add_many', items:

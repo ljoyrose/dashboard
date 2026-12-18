@@ -91,12 +91,15 @@ function doPost(e) {
     // after this pass, so a first save that read the whole queue showed a total without it. It starts here now; the
     // pass keeps its own key (room_moves), and is inside the total.
     var tSave = Date.now();
-    var tMoves = tSave, movesCache = null;
-    try { movesCache = CacheService.getScriptCache(); } catch (ex) { movesCache = null; }
-    if (!movesCache || !movesCache.get(MOVES_NONE_KEY_)) {
+    // 1.5.102 R1 (18 Dec 2026, HELD for the owner; Sink.gs MOVES_NONE_S_): the mark lasts 6 hours and holds the queue's
+    // write mark; both come in ONE getAll (the cost of the one get before), and the pass is skipped only while they
+    // match. The mark left is the write mark read BEFORE the pass, so a write to the queue during or after it is seen.
+    var tMoves = tSave, movesCache = null, movesGot = null, movesGen = null;
+    try { movesCache = CacheService.getScriptCache(); movesGot = movesCache.getAll([MOVES_NONE_KEY_, movesGenKey_()]) || {}; movesGen = movesGot[movesGenKey_()] || '0'; } catch (ex) { movesCache = null; movesGot = null; }
+    if (!movesGot || movesGot[MOVES_NONE_KEY_] == null || movesGot[MOVES_NONE_KEY_] !== movesGen) {
       var movesOut = null;
       try { movesOut = applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
-      if (movesCache && movesOut && movesOut.waiting === 0) { try { movesCache.put(MOVES_NONE_KEY_, '1', MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
+      if (movesCache && movesGot && movesOut && movesOut.waiting === 0) { try { movesCache.put(MOVES_NONE_KEY_, movesGen, MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
       timing_('room_moves', Date.now() - tMoves);
     }
     try {

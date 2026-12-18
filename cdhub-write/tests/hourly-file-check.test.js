@@ -85,8 +85,9 @@ test('?status=1 shows the last run as numbers and a skip code only', () => {
   const env = envH();
   env.ctx.adminTrustRenew();
   const body = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
-  assert.deepEqual(Object.keys(body.lastTrustRenew).sort(), ['at', 'failed', 'fallback', 'fallback_ms', 'listed', 'missing', 'ms', 'renewed', 'search_ms', 'skipped']);
-  ['failed', 'fallback', 'fallback_ms', 'listed', 'missing', 'ms', 'renewed', 'search_ms'].forEach((k) => assert.equal(typeof body.lastTrustRenew[k], 'number'));
+  // 1.5.102 R2 (HELD for the owner): the run's queue look adds moves_waiting, moves_read and moves_ms (numbers only)
+  assert.deepEqual(Object.keys(body.lastTrustRenew).sort(), ['at', 'failed', 'fallback', 'fallback_ms', 'listed', 'missing', 'moves_ms', 'moves_read', 'moves_waiting', 'ms', 'renewed', 'search_ms', 'skipped']);
+  ['failed', 'fallback', 'fallback_ms', 'listed', 'missing', 'moves_ms', 'moves_read', 'moves_waiting', 'ms', 'renewed', 'search_ms'].forEach((k) => assert.equal(typeof body.lastTrustRenew[k], 'number'));
   assert.ok(['', 'warm', 'busy'].includes(body.lastTrustRenew.skipped));
 });
 

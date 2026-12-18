@@ -84,19 +84,21 @@ test('two files with one name are still refused when the folder is searched', ()
   assert.throws(() => env.ctx.store_findOne_(T), (e) => e.code === 'DUPLICATE_TITLE');
 });
 
-test('the waiting-room-moves pass is skipped for 15 minutes once it found nothing waiting', () => {
+// 1.5.102 R1 (18 Dec 2026, HELD for the owner): the mark now lives 6 hours (was 15 minutes) and holds the approvals
+// queue's write mark ('0' when the queue was never written), not '1'. The test keeps its checks under the new rule.
+test('the waiting-room-moves pass is skipped for 6 hours (was 15 minutes) once it found nothing waiting', () => {
   const { req } = require('./harness');
   const env = standardEnv({ props: { MODE_area_reading: 'direct', TABLE_ON_occupancy: 'true' } });
   const got = ttls(env);
   const post = (r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
   const a = post(req(env, {}));
   assert.ok(a.ok || a.code, 'first save answered');
-  assert.equal(env.cache['moves:none'], '1', 'the nothing-waits mark is set by the first save');
-  assert.equal(got['moves:none'], 900);
+  assert.equal(env.cache['moves:none'], env.cache['lkgen:BLD-_pending.csv'] || '0', 'the nothing-waits mark is set by the first save, holding the queue\'s write mark');
+  assert.equal(got['moves:none'], 21600);
   const pendBefore = env.text ? env.text('BLD-_pending.csv') : '';
   const b = post(req(env, {}));
   assert.ok(b.ok || b.code, 'second save answered');
-  assert.equal(env.text ? env.text('BLD-_pending.csv') : '', pendBefore, 'a save inside the 15 minutes leaves the queue alone');
+  assert.equal(env.text ? env.text('BLD-_pending.csv') : '', pendBefore, 'a save inside the 6 hours leaves the queue alone');
 });
 
 test('a save returns how long its steps took (numbers only), and ?status=1 lists the last saves\' timings', () => {
