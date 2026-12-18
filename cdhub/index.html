@@ -6471,9 +6471,7 @@ var SINK_URL_KEY='cdhub.sink.url', SINK_CODE_KEY='cdhub.sink.code', SAVE_KEEP_KE
    and the address kept on this device, and stops the staff page's copy being reused here (15 Nov 2026).
    #join=<code>&url=<address> still fills the card. */
 var SINK_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/, SINK_OFF_KEY='cdhub.save.off', SINK_OFF_OLD='cdhub.sink.off';
-/* Storage tidy, stage 2: "Switch off here" is now kept as cdhub.save.off.
-   A phone switched off before this still has the old cdhub.sink.off, so either one means off. Only the new one is written;
-   switching back on clears both, or the old flag would keep the phone off for good. Old keys are removed in the last stage. */
+/* "Switch off here" is kept as cdhub.save.off; the old cdhub.sink.off still means off. Only the new one is written; on clears both. */
 function offHere(){ return !!(sinkRaw(SINK_OFF_KEY)||sinkRaw(SINK_OFF_OLD)); }
 function setOffHere(on){ if(on) sinkSet(SINK_OFF_KEY,'1'); else { sinkSet(SINK_OFF_KEY,''); if(sinkRaw(SINK_OFF_OLD)) sinkSet(SINK_OFF_OLD,''); } actingDraw(); }
 var STAFF_MEM='', STAFF_REJECTED='', STAFF_ASK=null, STAFF_TYPED='';   /* STAFF_TYPED: a code typed in this tab's code box (never a remembered one) */
@@ -6504,8 +6502,7 @@ function sinkUrlOldLine(){ var o=null; try{ o=JSON.parse(sinkRaw(SINK_URL_OLD_KE
  return '<p class="mut" data-save-url-old>Old save address (no longer used): '+esc(short)+'</p>'; }
 /* The save address is private: after sign-in it is read from BLD-save-webapp.json ({"url":"https://script.google.com/.../exec"})
    in the Drive folder, or from the public config when that is set. Missing file: the address box shows as before.
-   The file may also carry set_at (a date) and set_by (a role, never a name); they are for people reading the file and
-   nothing here depends on them. */
+   Its set_at and set_by (a role, never a name) are for people only. */
 var SAVE_URL_FILE='BLD-save-webapp.json';
 function saveUrlLoad(cachedOnly){   /* cachedOnly: the boot prefetch, which never lists the folder again */
  if(SINK_RE.test(CD.saveUrl||'')) return Promise.resolve(CD.saveUrl);
@@ -7694,7 +7691,8 @@ async function roundAddLitter(areaId,litterId,msgEl){
  var ok=0, bad='';
  for(var i=0;i<ids.length;i++){ tSay(msgEl,'saving '+(i+1)+' of '+ids.length+'\u2026');
   var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId});
-  if(r.ok&&r.result&&r.result.status==='saved'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; } else { bad=sinkMsg(r); break; } }
+  if(r.ok&&r.result&&r.result.status==='saved'||r.code==='DUPLICATE'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; }
+  else { bad=sinkMsg(r); if(r.kept&&ids[i+1]) bad+='; '+(ids.length-i-1)+' not moved: move again once sent'; break; } }   /* H6: never queued behind another move */
  var date=(CD._roundDate||todayISO()), k=roundKey(date,areaId), cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
  cur.subjects=CD.dogs.filter(function(x){ return x.area_id===areaId; }).map(function(x){ return x.id; });
  CD._roundMsg={area:areaId,text:ok+' moved'+(bad?'; stopped: '+bad:' \u2713')};
@@ -8016,6 +8014,7 @@ function sopCardHtml(r){
 /* One check_log save, the same fields as a tap on The Board → Jobs. The queue keeps the request id, so a retry does not save twice. */
 var SAVE_MEM={};
 function saveMem(key,sig){ var m=SAVE_MEM[key]; if(!m||m.sig!==sig) m=SAVE_MEM[key]={sig:sig,rids:[],from:0}; return m; }
+function bldRest(f){ return BLDLazy.load(['keep-rest.js']).then(function(){ return f(BLDKeepRest); },function(){ return '; the rest not kept: try again once sent'; }); }   /* H6 */
 function pushCheckLog(logs, fields, res){ var n0=logs.length; pushCheckLog0(logs, fields, res);
  if(res&&res.status==='queued') for(var i=n0;i<logs.length;i++) logs[i]._queued=1; }   /* waiting for the owner's approval: shown here, not yet in the records (job evidence waits for the real row) */
 function pushCheckLog0(logs, fields, res){
@@ -8033,7 +8032,8 @@ async function sendPlans(memKey, plans, msg){
   var r=await sinkSend({table:'check_log',action:plans[i].action,fields:plans[i].fields,request_id:rid});
   last=r;
   if(r&&r.ok===false&&r.code==='DUPLICATE'){ pushCheckLog(logs,plans[i].fields,{id:r.duplicate_of||''}); added++; dupN++; mem.from=i+1; continue; }
-  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(r&&r.kept) kept.push(rid); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
+  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
+   if(r&&r.kept){ if(plans[i+1]) bad+=await bldRest(function(K){ return K.plans(plans,i,mem,r,kept); }); else kept.push(rid); } if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   pushCheckLog(logs, plans[i].fields, r.result||{}); added++; mem.from=i+1;
   if(r.result.status==='saved') ids=ids.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
   else if(r.result.status==='queued') queued=queued.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
@@ -8096,7 +8096,8 @@ async function sopChecked(btn){
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
   if(msg){ msg.textContent='Saving '+(i+1)+' of '+plan.steps.length+'\u2026'; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:step.table,action:step.action,fields:fields,request_id:rid});
-  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
+  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
+   if(r&&r.kept&&plan.steps[i+1]) bad+=await bldRest(function(K){ return K.sop(plan,i,mem,typeId); }); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   var res=r.result||{};
   if(step.table==='check_type'){ typeId=res.id||typeId; (T['BLD-check_type.csv']||(T['BLD-check_type.csv']=[])).push(Object.assign({id:typeId}, fields)); }
   else (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push({id:res.id||'',check_type_id:fields.check_type_id,outcome:fields.outcome,how_recorded:fields.how_recorded,happened_at:fields.happened_at,note:fields.note||'',taken_at:res.at||fields.happened_at,taken_by:res.who||''});
