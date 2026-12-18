@@ -369,14 +369,16 @@
     return 'M' + pt(a) + 'A' + rad + ' ' + rad + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + pt(b);
   }
   /* The colour circle (tokens.css --ljr-rainbow, LJR slots 2 to 7). Red is at the top and the colours run
-     clockwise, purple last. Each colour owns an equal sixth, so a section with more points cannot push the next
-     colour around the ring. The colour fills clockwise from the start of its sixth as far as that section is earned.
-     A colour with no section stays the quiet track, and the others keep their places. Angle 0 is 12 o'clock. */
+     clockwise, purple last. Each of those six owns an equal share, so a section with more points cannot push the
+     next colour around the ring. A section whose colour is blank, white, black or a #hex is not one of the six:
+     it keeps a share of its own after purple, and the six stay in order with red still at the top. A scheme that
+     uses none of the six falls back to one arc per section, sized by its points, still starting at the top.
+     The colour fills clockwise from the start of its share as far as that section is earned. Angle 0 is 12 o'clock. */
   var RAINBOW = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
-  function ringRatio(r, colour) {
-    var bands = (r.bands || []).filter(function (b) { return t(b.colour).toLowerCase() === colour && t(b.kind) !== 'status'; });
+  function bandScore(r, bands) {
     var max = 0, earned = 0, gates = 0, passed = 0, any = false;
     bands.forEach(function (b) {
+      if (t(b.kind) === 'status') return;
       var lines = r.lines.filter(function (l) { return l.band_id === b.id; });
       if (t(b.kind) === 'gate') {
         if (!lines.length) return;
@@ -396,18 +398,44 @@
     var parts = [];
     if (max > 0) parts.push(earned / max);
     if (gates > 0) parts.push(passed / gates);
-    return Math.max(0, Math.min(1, parts.reduce(function (s, n) { return s + n; }, 0) / parts.length));
+    return { ratio: Math.max(0, Math.min(1, parts.reduce(function (s, n) { return s + n; }, 0) / parts.length)), weight: (max || 0) + gates };
+  }
+  function ringSlot(colour, from, to, ratio, stroke) {
+    var out = '<path data-bb-slot="' + colour + '" d="' + arc(42, 38, from, to) + '" fill="none" stroke-width="6" style="stroke:var(--hov)"/>';
+    if (ratio > 0) out += '<path data-bb-fill="' + colour + '" d="' + arc(42, 38, from, from + (to - from) * ratio) + '" fill="none" stroke-width="6" style="stroke:' + stroke + '"/>';
+    return out;
   }
   /** The score ring round the photo. */
   function ring(r) {
-    var slot = 360 / RAINBOW.length, out = '';
-    RAINBOW.forEach(function (colour, i) {
-      var from = i * slot + 1, to = (i + 1) * slot - 1;
-      out += '<path data-bb-slot="' + colour + '" d="' + arc(42, 38, from, to) + '" fill="none" stroke-width="6" style="stroke:var(--hov)"/>';
-      var got = ringRatio(r, colour);
-      if (got > 0) out += '<path data-bb-fill="' + colour + '" d="' + arc(42, 38, from, from + (to - from) * got) + '" fill="none" stroke-width="6" style="stroke:' + bandColour({ colour: colour }) + '"/>';
+    var bands = r.bands || [], rainbow = bands.some(function (b) {
+      return t(b.kind) !== 'status' && RAINBOW.indexOf(t(b.colour).toLowerCase()) >= 0;
     });
-    return '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>';
+    var extras = sortBands(bands).filter(function (b) {
+      return t(b.kind) !== 'status' && RAINBOW.indexOf(t(b.colour).toLowerCase()) < 0 && bandScore(r, [b]);
+    });
+    var out = '', slot, i;
+    if (!rainbow) {
+      var weights = extras.map(function (b) { return bandScore(r, [b]); });
+      var all = weights.reduce(function (s, o) { return s + (o.weight || 0); }, 0);
+      if (!all) return '';
+      var at = 0;
+      extras.forEach(function (b, n) {
+        var span = 360 * (weights[n].weight || 0) / all;
+        if (span > 2) out += ringSlot('extra', at + 1, at + span - 1, weights[n].ratio, bandColour(b));
+        at += span;
+      });
+    } else {
+      slot = 360 / (RAINBOW.length + extras.length);
+      RAINBOW.forEach(function (colour, n) {
+        var score = bandScore(r, bands.filter(function (b) { return t(b.colour).toLowerCase() === colour; }));
+        out += ringSlot(colour, n * slot + 1, (n + 1) * slot - 1, score ? score.ratio : 0, bandColour({ colour: colour }));
+      });
+      for (i = 0; i < extras.length; i++) {
+        var scoreX = bandScore(r, [extras[i]]);
+        out += ringSlot('extra', (RAINBOW.length + i) * slot + 1, (RAINBOW.length + i + 1) * slot - 1, scoreX.ratio, bandColour(extras[i]));
+      }
+    }
+    return out ? '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>' : '';
   }
   function hubDog(v, id) { return (v.dogs && v.dogs[id]) || null; }
   /** The dog card's own photo (v.photoFor: the open main link, else the old photo cell unless that file ended); the old cell only without it. */

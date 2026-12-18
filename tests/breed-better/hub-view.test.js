@@ -242,6 +242,48 @@ test('the colour ring is the rainbow, red at the top, purple last, each colour a
   assert.equal(part.includes('data-bb-fill="green"'), false);
 });
 
+test('a section coloured with a hex or left blank still fills the ring, after purple, and red stays at the top', () => {
+  const T = rainbowTables(['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
+  T['BLD-score_band.csv'].push(
+    { id: 'hx', scheme_id: 's1', kind: 'points', label: 'Hex', colour: '#336699', sort_order: '8' },
+    { id: 'bl', scheme_id: 's1', kind: 'points', label: 'Plain', colour: '', sort_order: '7' });
+  T['BLD-score_criterion.csv'].push(
+    { id: 'c-hx', scheme_id: 's1', band_id: 'hx', key: 'hx', label: 'Hex', evidence_source: 'judged' },
+    { id: 'c-bl', scheme_id: 's1', band_id: 'bl', key: 'bl', label: 'Plain', evidence_source: 'judged' });
+  T['BLD-score_point.csv'].push(
+    { id: 'p-hx', criterion_id: 'c-hx', answer_match: 'is:Yes', points: '10' },
+    { id: 'p-bl', criterion_id: 'c-bl', answer_match: 'is:Yes', points: '10' });
+  T['BLD-score_judgement.csv'].push(
+    { id: 'j-hx', subject_id: 'f1', criterion_id: 'c-hx', answer: 'Yes', judged_on: '2026-06-01', judged_by: 'Owner' },
+    { id: 'j-bl', subject_id: 'f1', criterion_id: 'c-bl', answer: 'Yes', judged_on: '2026-06-01', judged_by: 'Owner' });
+  const html = View.page({ T: T, today: '2026-11-13', esc, dogs: { f1: { id: 'f1', sex: 'Female' } } });
+  const svg = html.match(/<svg class="bb-ring"[\s\S]*?<\/svg>/)[0];
+  assert.equal((svg.match(/data-bb-fill="extra"/g) || []).length, 2);
+  assert.match(svg, /data-bb-fill="extra"[^>]*stroke:#336699/);
+  assert.match(svg, /data-bb-fill="extra"[^>]*stroke:var\(--line\)/);
+  const red = ringStart(svg, 'slot', 'red');
+  assert.ok(red.y < 10, 'red stays at the top when other colours are added, got ' + red.y);
+  assert.ok(svg.indexOf('data-bb-slot="purple"') < svg.indexOf('data-bb-slot="extra"'));
+});
+
+test('a scheme with no rainbow colour still draws each scored section on the ring', () => {
+  const T = tables({
+    'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01', target_points: '10', target_is: 'points' }],
+    'BLD-score_band.csv': [{ id: 'hx', scheme_id: 's1', kind: 'points', label: 'Hex', colour: '#336699', sort_order: '1' }],
+    'BLD-score_criterion.csv': [{ id: 'c-hx', scheme_id: 's1', band_id: 'hx', key: 'hx', label: 'Hex', evidence_source: 'judged' }],
+    'BLD-score_point.csv': [{ id: 'p-hx', criterion_id: 'c-hx', answer_match: 'is:Yes', points: '10' }],
+    'BLD-score_enrolment.csv': [{ id: 'e1', scheme_id: 's1', subject_id: 'f1' }],
+    'BLD-subject.csv': [{ id: 'f1', name: 'Test Dog A', sex: 'F', dob: '2022-01-01' }],
+    'BLD-score_judgement.csv': [{ id: 'j-hx', subject_id: 'f1', criterion_id: 'c-hx', answer: 'Yes', judged_on: '2026-06-01', judged_by: 'Owner' }]
+  });
+  const html = View.page({ T: T, today: '2026-11-13', esc, dogs: { f1: { id: 'f1', sex: 'Female' } } });
+  const svg = html.match(/<svg class="bb-ring"[\s\S]*?<\/svg>/)[0];
+  assert.match(svg, /data-bb-fill="extra"[^>]*stroke:#336699/);
+  const start = ringStart(svg, 'slot', 'extra');
+  assert.ok(start.y < 8, 'a non-rainbow ring still starts at the top, got ' + start.y);
+  assert.equal(svg.includes('data-bb-slot="red"'), false);
+});
+
 test('the dog page has the Information fold, the verdict box and a star on must-pass lines', () => {
   View.open('a1');
   const v = { T: pointsTables(), today: '2026-08-14', esc, dogs: hubDogs, photoId: (x) => x };
