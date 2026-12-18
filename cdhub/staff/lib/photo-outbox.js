@@ -83,16 +83,23 @@
     }
     /** a save whose photo was kept aside as not sent was sent again and answered: the photo goes on */
     function unhold(rid) { jobs.forEach(function (j) { if (j.why === 'not sent' && j.rids.indexOf(rid) >= 0) { delete j.aside; delete j.why; put(j); } }); }
-    function ridQueued(rid, table, id) {
+    /* a kept save delivered as queued for the owner's approval: its rows are not in the records yet. Noted like a delivered
+       save (RID_KEY), as rows to wait for, so a photo added or released later waits for every one of them (Bugbot, PR 1499) */
+    function ridQueued(rid, table, ids) {
       unhold(rid);
-      jobs.forEach(function (j) {
-        if (j.rids.indexOf(rid) < 0) return;
-        j.rids = j.rids.filter(function (x) { return x !== rid; });
-        if (id) j.awaits = (j.awaits || []).concat([{ table: table || j.fromTable, id: id, day: j.date }]);
-        else if (j.match) j.awaits = (j.awaits || []).concat([{ table: table || j.fromTable, match: j.match, day: j.date }]);
-        j.checkedAt = 0; put(j);
-      });
-      return run();
+      ids = (ids || []).filter(Boolean);
+      if (!ids.length) {   // no pending id: a photo that knows its row's fields finds it once approved; any other goes
+        jobs.forEach(function (j) {
+          if (j.rids.indexOf(rid) < 0) return;
+          j.rids = j.rids.filter(function (x) { return x !== rid; });
+          if (j.match) { j.awaits = (j.awaits || []).concat([{ table: table || j.fromTable, match: j.match, day: j.date }]); j.checkedAt = 0; }
+          put(j);
+        });
+        return run();
+      }
+      var m = ridMap(); m[rid] = { awaits: ids.map(function (id) { return { table: table, id: id }; }), at: Date.now() };
+      try { if (store) store.setItem(RID_KEY, JSON.stringify(m)); } catch (e) { /* the photo keeps waiting */ }
+      return jobs.some(function (j) { return j.rids.indexOf(rid) >= 0; }) ? run() : Promise.resolve();
     }
     function ok(r) { return !!(r && (r.ok || r.code === 'DUPLICATE')); }
     function why(r) { return r && !r.kept && r.code !== 'NETWORK' && r.code !== 'NO_CODE' ? String(r.message || '') : ''; }
@@ -102,7 +109,8 @@
         var m = ridMap(), left = [];
         j.rids.forEach(function (r) {
           var s = m[r];
-          if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); });
+          if (s && s.awaits) { j.awaits = (j.awaits || []).concat(s.awaits.map(function (w) { return { table: w.table || j.fromTable, id: w.id, day: j.date }; })); j.checkedAt = 0; }
+          else if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); });
           else if (!o.inBox || o.inBox(r)) left.push(r);
           /* refused or removed in the save outbox: never sent, so never joined to another reading of that slot by its fields.
              The photo is kept aside with its request id (Bugbot, PR 1499); if that save is sent again and saved, it goes on. */
@@ -200,7 +208,7 @@
       var r = (j && j.result) || {};
       /* queued for the owner's approval: the row is not in the records yet, so its photos wait for that row (awaits); a photo
          added later finds it by its fields once approved (Bugbot, PR 1499) */
-      if (r.status === 'queued') { one1.ridQueued(item.id, item.body.table, r.id); return; }
+      if (r.status === 'queued') { one1.ridQueued(item.id, item.body.table, r.ids && r.ids.length ? r.ids : [r.id]); return; }
       one1.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
     });
     one1.ready = one1.load();

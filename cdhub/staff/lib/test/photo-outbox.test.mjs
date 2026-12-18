@@ -210,3 +210,20 @@ test('a reading save refused or removed in the save outbox: its photo is kept as
   assert.deepEqual(links, ['rdg-mine']);
   assert.equal(box.count(), 0);
 });
+test('a job photo added after its save was delivered as queued with several rows waits for every row and joins each once approved @regression', async () => {
+  let deliver = null, rows = [];
+  const links = [];
+  const save = { outbox: { has: () => false, refused: () => [], aside: () => [], onDelivered: (fn) => { deliver = fn; } }, act: async () => ({ ok: true, id: 'file-1' }),
+    linkAdd: async (f) => { links.push(f.from_id); return { ok: true, id: 'lnk' }; }, read: async () => ({ ok: true, rows }) };
+  const box = freshShared(save);
+  await box.ready;
+  deliver({ id: 'rid-j', body: { table: 'check_log' } }, { ok: true, result: { status: 'queued', id: 'chk-a', ids: ['chk-a', 'chk-b'] } });
+  await box.add({ fromTable: 'check_log', rids: ['rid-j'], date: '2026-11-17', file: {} });   // no match: a job photo
+  assert.deepEqual(links, []);                 // not in the records yet
+  assert.equal(box.count(), 1);                // kept, not let go
+  rows = [{ id: 'chk-a' }, { id: 'chk-b' }];   // the owner approves
+  box.jobs().forEach((j) => { j.checkedAt = 0; });
+  await box.run();
+  assert.deepEqual(links.sort(), ['chk-a', 'chk-b']);
+  assert.equal(box.count(), 0);
+});
