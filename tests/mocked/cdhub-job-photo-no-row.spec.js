@@ -71,6 +71,15 @@ test('@regression a photo kept aside with no row joins its row once it is noted,
   expect(await page.evaluate(() => hubAsideShown(1).length)).toBe(0);
 });
 
+test('@regression a job photo whose one save came back queued with no id, beside a row found, joins that row and stays aside', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.evaluate(() => localStorage.setItem('cdhub.pq.rids', JSON.stringify({ 'rid-ok': { ids: ['row-1'], at: Date.now() }, 'rid-q': { ids: [], at: Date.now() } })));   // rid-q: queued for approval, the answer carried no id
+  const id = await page.evaluate(() => pqAdd({ fromTable: 'check_log', rids: ['rid-ok', 'rid-q'], date: '2026-12-18', file: { kind: 'photo', mime: 'image/png', data_base64: 'AAAA', name: 'p.png' } }).then((j) => j.id));
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('no row');
+  expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['row-1']);
+  expect(await page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).lost, id)).toEqual(['rid-q']);
+});
+
 test('a job photo whose save the records refused still lets go, as before', async ({ page, guard }) => {
   await open(page, guard);
   await page.evaluate(() => localStorage.setItem('cdhub.outbox.refused', JSON.stringify([{ id: 'rid-refused', at: new Date().toISOString() }])));
