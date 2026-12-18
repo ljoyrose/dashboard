@@ -7145,8 +7145,8 @@ function hubBoxDraw(){
  });
  h+=hubPhotoRow();
  if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):'<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
- var asl=hubAsideShown(), asp=hubAsideShown(1).length, aside=asl.length+asp;
- if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+aside+' removed: kept aside on this device, not sent.</span><span class="mut" data-outbox-aside-what>'+esc((asl.length?hubKinds(asl):'')+(asl.length&&asp?', ':'')+(asp?asp+' photo'+(asp>1?'s':''):''))+'</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button><button type="button" class="btn quiet" data-outbox-aside-close>Close</button></div>';
+ var asl=hubAsideShown(), asA=hubAsideShown(1), asp=asA.length, nw=function(w){ return asA.filter(function(j){ return j.why===w; }).length; }, anr=nw('no row'), arp=nw('replaced'), rm=asl.length+asp-anr-arp, aside=asl.length+asp;
+ if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+[rm?rm+' removed':'',anr?anr+' with no record to join':'',arp?arp+' replaced by a newer photo':''].filter(Boolean).join('; ')+': kept aside on this device, not sent.</span><span class="mut" data-outbox-aside-what>'+esc((asl.length?hubKinds(asl):'')+(asl.length&&asp?', ':'')+(asp?asp+' photo'+(asp>1?'s':''):''))+'</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button><button type="button" class="btn quiet" data-outbox-aside-close>Close</button></div>';
  if(!hubStop&&h&&items.length&&!act) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-hide>Hide</button></div>';
  if(hubStop&&h&&h.indexOf('data-outbox-chip-close')<0) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-chip-close>Hide</button></div>';   /* stopped: Hide is always there */
  box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); hubBoxSpace(box); }
@@ -7484,7 +7484,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
-    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else if(!hubList(HUB_REFUSED).some(function(x){ return x.id===r; })) j.noRow=1; });
+    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); if(!sr.ids.length) j.noRow=1; } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else if(!hubList(HUB_REFUSED).some(function(x){ return x.id===r; })) j.noRow=1; });
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
    /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
       photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,
@@ -7492,7 +7492,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
-   if(j.noRow&&!(j.ids||[]).length&&!(j.rids||[]).length&&!(j.awaits||[]).length){ j.aside=new Date().toISOString(); j.why='no row'; await pqPut(j); pqRedraw(j); continue; }   /* 18 Dec: gone with no row, not refused: kept aside */
+   if(j.noRow&&!(j.ids||[]).length&&!(j.rids||[]).length&&!(j.awaits||[]).length){ await pqNoRow(j); continue; }   /* 18 Dec: gone with no row, not refused: kept aside */
    if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; pqDrop(j)&&i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    else if(!j.fromId){ var sv=pqSaved(j); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
@@ -7517,12 +7517,14 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
    if(j.aside&&!failed&&j.linked.length>=tos.length) j.aside=0;
    if(failed||j.aside||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join, or removed meanwhile: the photo stays kept */
+   if(j.noRow){ await pqNoRow(j); continue; }   /* joined the rows found; one save has none: kept aside, never deleted */
    if(j.file&&j.file.data_base64&&j.fromId&&/^image\/(jpeg|png|webp|gif)$/.test(j.file.mime||'image/jpeg')) PQ_PIC[j.fromId]='data:'+(j.file.mime||'image/jpeg')+';base64,'+j.file.data_base64;   /* a PDF or HEIC is not drawn */
    pqDrop(j)&&i--; await pqDel(j.id); delete PQ_SENDING[j.id]; pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; PQ_SENDING={}; PQ.forEach(pqRedraw); if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
 /* The open link already in the records for this photo (same from, to and role), or null. */
-/* only if still listed (splice(-1) took the last job) */
+/* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
+function pqNoRow(j){ j.aside=new Date().toISOString(); j.why='no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
 /* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
@@ -7574,7 +7576,7 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
 function roundProof(area,slot,th,date,photo,keepBox){
  var saved=roundSlotSaved(area,slot,th,date), old=pqFor(area,slot,th,date);
- if(old&&old.linking){ old.aside=new Date().toISOString(); pqPut(old); old=null; }   /* link on its way: aside, not lost */
+ if(old&&old.linking){ old.aside=new Date().toISOString(); old.why='replaced'; pqPut(old); old=null; }   /* link on its way: aside, not lost */
  else if(old&&!(old.linked&&old.linked.length)) pqDrop(old); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
  if(keepBox){ var of=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(of) of.remove(); } else roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
  return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}}).then(function(n){ if(old) pqDel(old.id); return n; });

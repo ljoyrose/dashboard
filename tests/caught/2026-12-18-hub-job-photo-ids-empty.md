@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A hub job photo whose rows were looked up and none came back was deleted | "@regression a job photo whose rows were all looked up and none came back is kept aside, never deleted" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

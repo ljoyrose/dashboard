@@ -23,10 +23,42 @@ test('@regression a job photo whose save is gone with no row and no recorded ref
   expect(sent.filter((b) => b.action === 'file_add' || b.action === 'link_add')).toHaveLength(0);
 });
 
-test('@regression a job photo whose rows were all looked up and none came back is kept aside, never deleted', async ({ page, guard }) => {
-  await open(page, guard);
-  const id = await page.evaluate(() => pqAdd({ fromTable: 'check_log', rids: ['rid-a', 'rid-b'], ids: [], date: '2026-12-18', file: { kind: 'photo', mime: 'image/png', data_base64: 'AAAA', name: 'p.png' } }).then((j) => j.id));
+test('@regression a job photo whose save was delivered with no row id is kept aside, never deleted', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.evaluate(() => localStorage.setItem('cdhub.pq.rids', JSON.stringify({ 'rid-x': { ids: [], at: Date.now() } })));   // delivered, the answer carried no row id
+  const id = await page.evaluate(() => pqAdd({ fromTable: 'check_log', rids: ['rid-x'], date: '2026-12-18', file: { kind: 'photo', mime: 'image/png', data_base64: 'AAAA', name: 'p.png' } }).then((j) => j.id));
   await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('no row');
+  expect(await page.evaluate((x) => PQ.some((j) => j.id === x && j.aside), id)).toBe(true);
+  expect(sent.filter((b) => b.action === 'file_add' || b.action === 'link_add')).toHaveLength(0);
+});
+
+test('@regression Undo on a job photo with no row sets it aside again on the next send, never deletes it', async ({ page, guard }) => {
+  await open(page, guard);
+  const id = await add(page, 'rid-gone');
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('no row');
+  await page.evaluate(() => { hubUndoAside(); return PQ_BUSY; });
+  await page.evaluate(() => pqRun());
+  expect(await page.evaluate((x) => PQ.some((j) => j.id === x && j.aside && j.why === 'no row'), id)).toBe(true);
+  expect(await page.evaluate((x) => new Promise((ok) => { const r = indexedDB.open('cdhub-photo-outbox'); r.onsuccess = () => { const db = r.result; const s = db.transaction(db.objectStoreNames[0]).objectStore(db.objectStoreNames[0]).get(x); s.onsuccess = () => ok(!!s.result); s.onerror = () => ok(false); }; r.onerror = () => ok(false); }), id)).toBe(true);
+});
+
+test('@regression a job photo with one row found and one save lost joins the row found, then stays aside, never deleted', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.evaluate(() => localStorage.setItem('cdhub.pq.rids', JSON.stringify({ 'rid-ok': { ids: ['row-1'], at: Date.now() } })));
+  const id = await page.evaluate(() => pqAdd({ fromTable: 'check_log', rids: ['rid-ok', 'rid-lost'], date: '2026-12-18', file: { kind: 'photo', mime: 'image/png', data_base64: 'AAAA', name: 'p.png' } }).then((j) => j.id));
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('no row');
+  expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['row-1']);
+  expect(await page.evaluate((x) => PQ.some((j) => j.id === x && j.aside), id)).toBe(true);
+});
+
+test('@regression a photo kept aside with no row never reads "removed" in the outbox', async ({ page, guard }) => {
+  await open(page, guard);
+  const id = await add(page, 'rid-gone');
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('no row');
+  await page.evaluate(() => hubBoxDraw());
+  const line = page.locator('#hub-outbox [data-outbox-aside]');
+  await expect(line).toContainText('1 with no record to join: kept aside on this device, not sent.');
+  await expect(line).not.toContainText('removed');
 });
 
 test('a job photo whose save the records refused still lets go, as before', async ({ page, guard }) => {
