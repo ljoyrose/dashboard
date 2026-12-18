@@ -368,14 +368,39 @@
     function pt(x) { x = x * Math.PI / 180; return (c + rad * Math.sin(x)).toFixed(2) + ' ' + (c - rad * Math.cos(x)).toFixed(2); }
     return 'M' + pt(a) + 'A' + rad + ' ' + rad + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + pt(b);
   }
-  /* The colour circle (tokens.css --ljr-rainbow, LJR slots 2 to 7). Red is at the top and the colours run
-     clockwise, purple last. Each of those six owns an equal share, so a section with more points cannot push the
-     next colour around the ring. A section whose colour is blank, white, black or a #hex keeps a share of its own
-     after purple. That share is reserved for every animal on the scheme, even when the section does not apply to
-     one of them, so green does not move between rows. A scheme that uses none of the six gives each scored section
-     an equal share, still starting at the top. The colour fills clockwise from the start of its share as far as
-     that section is earned. Angle 0 is 12 o'clock. */
+  /* The colour circle (tokens.css --ljr-rainbow, LJR slots 2 to 7). Always six equal slices: red at the top,
+     then clockwise, purple last. A section lands on a slice by its colour word, or by the hue of a #hex.
+     Pale, grey, white and black are not slices. White is the middle of the ring and the rim outside the colour.
+     A slice with no section, including purple when the scheme has none, stays put so the others do not move.
+     The colour fills clockwise from the start of its slice as far as that section is earned. Angle 0 is 12 o'clock. */
   var RAINBOW = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
+  /** Rainbow word, or the hue of a saturated hex. Pale, grey, white, black and anything else are not a slice. */
+  function rainbowSlot(colour) {
+    var word = t(colour).toLowerCase();
+    if (RAINBOW.indexOf(word) >= 0) return word;
+    var hex = word.replace(/^#/, '');
+    if (hex.length === 3) hex = hex.replace(/(.)/g, '$1$1');
+    if (!/^[0-9a-f]{6}$/.test(hex)) return '';
+    var ch = function (i) { return parseInt(hex.slice(i, i + 2), 16) / 255; };
+    var r = ch(0), g = ch(2), b = ch(4);
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+    var s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (s < 0.25 || l > 0.82 || l < 0.15) return '';
+    var hue = 0;
+    if (d) {
+      if (max === r) hue = ((g - b) / d) % 6;
+      else if (max === g) hue = (b - r) / d + 2;
+      else hue = (r - g) / d + 4;
+      hue *= 60;
+      if (hue < 0) hue += 360;
+    }
+    if (hue < 15 || hue >= 345) return 'red';
+    if (hue < 45) return 'orange';
+    if (hue < 70) return 'yellow';
+    if (hue < 165) return 'green';
+    if (hue < 255) return 'blue';
+    return 'purple';
+  }
   function bandScore(r, bands) {
     var max = 0, earned = 0, gates = 0, passed = 0, any = false;
     bands.forEach(function (b) {
@@ -402,41 +427,24 @@
     return { ratio: Math.max(0, Math.min(1, parts.reduce(function (s, n) { return s + n; }, 0) / parts.length)), weight: (max || 0) + gates };
   }
   function ringSlot(colour, from, to, ratio, stroke) {
-    var out = '<path data-bb-slot="' + colour + '" d="' + arc(42, 38, from, to) + '" fill="none" stroke-width="6" style="stroke:var(--hov)"/>';
-    if (ratio > 0) out += '<path data-bb-fill="' + colour + '" d="' + arc(42, 38, from, from + (to - from) * ratio) + '" fill="none" stroke-width="6" style="stroke:' + stroke + '"/>';
+    var rad = 36;
+    var out = '<path data-bb-slot="' + colour + '" d="' + arc(42, rad, from, to) + '" fill="none" stroke-width="6" style="stroke:var(--hov)"/>';
+    if (ratio > 0) out += '<path data-bb-fill="' + colour + '" d="' + arc(42, rad, from, from + (to - from) * ratio) + '" fill="none" stroke-width="6" style="stroke:' + stroke + '"/>';
     return out;
   }
-  /** The score ring round the photo. */
+  /** The score ring round the photo. Six slices whenever any section has a rainbow colour. */
   function ring(r) {
-    var bands = r.bands || [], rainbow = bands.some(function (b) {
-      return t(b.kind) !== 'status' && RAINBOW.indexOf(t(b.colour).toLowerCase()) >= 0;
+    var bands = r.bands || [];
+    var placed = bands.some(function (b) { return t(b.kind) !== 'status' && rainbowSlot(b.colour); });
+    if (!placed) return '';
+    var slot = 360 / RAINBOW.length;
+    var out = '<circle cx="42" cy="42" r="42" fill="var(--card)"/>';
+    RAINBOW.forEach(function (colour, n) {
+      var mine = sortBands(bands).filter(function (b) { return t(b.kind) !== 'status' && rainbowSlot(b.colour) === colour; });
+      var score = mine.length ? bandScore(r, mine) : null;
+      out += ringSlot(colour, n * slot + 1, (n + 1) * slot - 1, score ? score.ratio : 0, mine.length ? bandColour(mine[0]) : 'var(--hov)');
     });
-    /* Every points or gate section that is not a rainbow colour, whether or not this animal has lines for it.
-       The slot list is the scheme's, so two animals in one list keep the same places. */
-    var extras = sortBands(bands).filter(function (b) {
-      var kind = t(b.kind);
-      return (kind === 'points' || kind === 'gate') && RAINBOW.indexOf(t(b.colour).toLowerCase()) < 0;
-    });
-    var out = '', slot, i;
-    if (!rainbow) {
-      if (!extras.length) return '';
-      slot = 360 / extras.length;
-      extras.forEach(function (b, n) {
-        var score = bandScore(r, [b]);
-        out += ringSlot('extra', n * slot + 1, (n + 1) * slot - 1, score ? score.ratio : 0, bandColour(b));
-      });
-    } else {
-      slot = 360 / (RAINBOW.length + extras.length);
-      RAINBOW.forEach(function (colour, n) {
-        var score = bandScore(r, bands.filter(function (b) { return t(b.colour).toLowerCase() === colour; }));
-        out += ringSlot(colour, n * slot + 1, (n + 1) * slot - 1, score ? score.ratio : 0, bandColour({ colour: colour }));
-      });
-      for (i = 0; i < extras.length; i++) {
-        var scoreX = bandScore(r, [extras[i]]);
-        out += ringSlot('extra', (RAINBOW.length + i) * slot + 1, (RAINBOW.length + i + 1) * slot - 1, scoreX ? scoreX.ratio : 0, bandColour(extras[i]));
-      }
-    }
-    return out ? '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>' : '';
+    return '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>';
   }
   function hubDog(v, id) { return (v.dogs && v.dogs[id]) || null; }
   /** The dog card's own photo (v.photoFor: the open main link, else the old photo cell unless that file ended); the old cell only without it. */
@@ -1845,8 +1853,8 @@
     '.bb-name{font-weight:600;flex:1 1 auto;font-size:var(--bb-fs-name)}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
     '.bb-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
     /* list row: the row is one button; the section icons sit on top of it, in the info column */
-    '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative}.bb-ring{position:absolute;inset:0}',
-    '.bb-pic{position:absolute;inset:9px;border-radius:50%;background:var(--hov);overflow:hidden;display:block}',
+    '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative;border-radius:50%;background:var(--card)}.bb-ring{position:absolute;inset:0}',
+    '.bb-pic{position:absolute;inset:9px;border-radius:50%;background:var(--card);overflow:hidden;display:block}',
     '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
     '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
     '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
@@ -1919,7 +1927,8 @@
       '.bb-tab[aria-current=page]>span{position:relative}.bb-tab[aria-current=page]>span::after{position:absolute;right:-4px;top:-4px;font-size:var(--fs-small)}',
       '.bb-f:disabled{opacity:.45;cursor:default;outline:none}.bb-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.bb-pn{display:inline-flex;align-items:center;gap:8px}',
       '.bb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bb-top .bb-logo{width:40px;height:40px}',
-      '.bb-rb{height:3px;margin:8px 0 12px;border-radius:2px;background:linear-gradient(90deg,var(--ljr-7) 0 16.66%,var(--ljr-2) 0 33.33%,var(--ljr-3) 0 50%,var(--ljr-4) 0 66.66%,var(--ljr-5) 0 83.33%,var(--ljr-6) 0 100%)}',
+      /* House rainbow (tokens.css --ljr-rainbow): red on the left through to purple on the right. The old bar started at purple. */
+      '.bb-rb{height:3px;margin:8px 0 12px;border-radius:2px;background:var(--ljr-rainbow)}',
       '.bb-f:focus-visible,.bb-dog:focus-visible,.bb-src:focus-visible,.bb-chip:focus-visible{border-color:var(--ink);outline:none}',
       '.bb-dog{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0 0 8px;text-align:left}',
       'a.bb-dog,div.bb-dog{box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius,12px);background:var(--card,transparent);color:inherit;text-decoration:none}a.bb-dog:hover,#main #bbRoot a.bb-dog:hover{background:var(--card);outline:1px solid var(--ink);outline-offset:-1px}',
@@ -1937,8 +1946,8 @@
       /* list row and dog page (mock-up and Style, 12 Nov 2026): colour sits in lines and icons, never a fill at rest */
       '.bb-dog{position:relative;flex-wrap:nowrap;gap:12px;padding:12px 12px 12px 15px;overflow:hidden}',
       '.bb-dog::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--v,var(--line))}',
-      '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative}.bb-ring{position:absolute;inset:0}',
-      '.bb-pic{position:absolute;inset:9px;border-radius:50%;background:var(--hov);overflow:hidden;display:block}',
+      '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative;border-radius:50%;background:var(--card)}.bb-ring{position:absolute;inset:0}',
+      '.bb-pic{position:absolute;inset:9px;border-radius:50%;background:var(--card);overflow:hidden;display:block}',
       '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
       '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
       '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
