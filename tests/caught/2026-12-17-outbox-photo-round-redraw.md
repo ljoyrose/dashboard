@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Remove and Undo on a waiting photo redrew only the outbox line, so its Round slot kept the old state | tests/mocked/cdhub-outbox-photos.spec.js: Remove frees the photo's Round slot at once, and Undo shows it waiting there again @regression |

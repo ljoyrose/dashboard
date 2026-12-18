@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A Round retake after the first picture was uploaded but not yet linked was linked beside it | "@regression a retake after the first picture is uploaded but not yet linked replaces it: one link" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |
