@@ -1,0 +1,1 @@
+| 17 Dec 2026 | An import of a dog card data or Breed Better check was refused though the save accepts it | node test in cdhub-write/tests/import-engine.test.js: @regression import: a built-in check kind (data_check, bb_check) is accepted with no check_type row; any other unknown id is still not found |

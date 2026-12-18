@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A check_log import naming a built-in check kind in the check_type column (id blank) would have been refused as not found | node test in cdhub-write/tests/import-engine.test.js: @regression import: a built-in check kind named in the check_type column (id blank) is accepted as its id |

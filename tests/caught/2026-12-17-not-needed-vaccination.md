@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A next dose that was not needed could only be hidden by archiving the dose itself | node test in cdhub-write/tests/not-needed.test.js: @regression vaccination: next dose not needed is its own dated row (event_kind next_dose_not_needed); the doses stay as they were |
