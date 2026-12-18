@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A visit saved as several rows hid same-day findings: Breed Better read one newest row per animal, so answers on the other rows scored as unknown | one visit saved as several rows (tests/breed-better/score.test.js) |
