@@ -80,6 +80,16 @@
       try { if (store) store.setItem(RID_KEY, JSON.stringify(m)); } catch (e) { /* the photo keeps waiting; the next delivery tries again */ }
       if (jobs.some(function (j) { return j.rids.indexOf(rid) >= 0; })) run();
     }
+    function ridQueued(rid, table, id) {
+      jobs.forEach(function (j) {
+        if (j.rids.indexOf(rid) < 0) return;
+        j.rids = j.rids.filter(function (x) { return x !== rid; });
+        if (id) j.awaits = (j.awaits || []).concat([{ table: table || j.fromTable, id: id, day: j.date }]);
+        else if (j.match) j.awaits = (j.awaits || []).concat([{ table: table || j.fromTable, match: j.match, day: j.date }]);
+        j.checkedAt = 0; put(j);
+      });
+      return run();
+    }
     function ok(r) { return !!(r && (r.ok || r.code === 'DUPLICATE')); }
     function why(r) { return r && !r.kept && r.code !== 'NETWORK' && r.code !== 'NO_CODE' ? String(r.message || '') : ''; }
     async function one(j) {
@@ -145,7 +155,7 @@
     }
     /** photos kept for saves still waiting for the owner's approval (a rejected save's photos stay counted here) */
     function awaiting() { return jobs.filter(function (j) { return (j.awaits || []).length; }).length; }
-    return { add: add, release: release, drop: drop, ridSaved: ridSaved, run: run, load: load, awaiting: awaiting, aside: aside, asideList: asideList, undoAside: undoAside,
+    return { add: add, release: release, drop: drop, ridSaved: ridSaved, ridQueued: ridQueued, run: run, load: load, awaiting: awaiting, aside: aside, asideList: asideList, undoAside: undoAside,
       count: function () { return jobs.length; }, jobs: function () { return jobs.slice(); } };
   }
   /* One box per page (M16): Jobs, Temps and the outbox line share it, so a photo is never sent by two. listen(fn) redraws */
@@ -161,11 +171,12 @@
       rowThere: function (table, id, day) {
         return save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) { return r && r.ok ? (r.rows || []).some(function (x) { return x.id === id; }) : null; }, function () { return null; });
       },
-      // a kept save that left with no row id: its row by the fields it saved (a period start compared as a time)
+      /* a kept save that left with no row id: its row by the fields it saved. A period start is compared by day and hour: the
+         page sends "2026-11-17T12:00:00+00:00", the records read it back as shown, "2026-11-17 12:00" (as Temps' slotId) */
       findRow: function (table, match, day) {
+        function v(k, x) { x = String(x == null ? '' : x); return k === 'period_start' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}/.test(x) ? x.slice(0, 10) + ' ' + x.slice(11, 13) : x; }
         return save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) {
-          var hit = r && r.ok ? (r.rows || []).filter(function (x) { return Object.keys(match).every(function (k) {
-            return k === 'period_start' ? Date.parse(x[k]) === Date.parse(match[k]) : String(x[k] == null ? '' : x[k]) === String(match[k]); }); }).pop() : null;
+          var hit = r && r.ok ? (r.rows || []).filter(function (x) { return Object.keys(match).every(function (k) { return v(k, x[k]) === v(k, match[k]); }); }).pop() : null;
           return hit ? hit.id : null;
         }, function () { return null; });
       } });
@@ -174,7 +185,11 @@
       if (!item || !item.body) return;
       var waited = one1.jobs().some(function (x) { return (x.rids || []).indexOf(item.id) >= 0; });
       if (item.body.table !== 'check_log' && item.body.table !== 'area_reading' && !waited) return;   // a reading's photo may be added after it is delivered
-      var r = (j && j.result) || {}; one1.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
+      var r = (j && j.result) || {};
+      /* queued for the owner's approval: the row is not in the records yet, so its photos wait for that row (awaits); a photo
+         added later finds it by its fields once approved (Bugbot, PR 1499) */
+      if (r.status === 'queued') { one1.ridQueued(item.id, item.body.table, r.id); return; }
+      one1.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
     });
     one1.ready = one1.load();
     return one1;

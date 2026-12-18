@@ -153,3 +153,41 @@ test('a delivered reading answer with no row id never lets its waiting photo go;
   assert.deepEqual(s.calls.map((c) => c.slice(0, 2)), [['file', s.calls[0][1]], ['link', 'rdg-3']]);
   assert.equal(box.count(), 0);
 });
+
+// Bugbot on PR 1499, round 2. A fresh copy of the file per test: shared() keeps one box per page.
+function freshShared(save) {
+  globalThis.localStorage = store();   // the page's own store: where delivered saves are noted for their photos
+  const fresh = createRequire(import.meta.url);
+  delete fresh.cache[fresh.resolve('../photo-outbox.js')];
+  return fresh('../photo-outbox.js').shared(save);
+}
+test('the row lookup matches a period start read back as shown (day and hour), not only the time the page sent @regression', async () => {
+  const links = [];
+  const save = { outbox: { has: () => false, onDelivered: () => {} }, act: async () => ({ ok: true, id: 'file-1' }),
+    linkAdd: async (f) => { links.push(f.from_id); return { ok: true, id: 'lnk' }; },
+    read: async () => ({ ok: true, rows: [{ id: 'rdg-7', area_id: 'area-1', thermometer_id: 'thm-1', period_start: '2026-07-17 12:00' }] }) };   // summer: the page sent +01:00
+  const box = freshShared(save);
+  await box.ready;
+  await box.add({ fromTable: 'area_reading', rids: ['rid-1'], match: { area_id: 'area-1', period_start: '2026-07-17T12:00:00+01:00', thermometer_id: 'thm-1' }, date: '2026-07-17', file: {} });
+  assert.deepEqual(links, ['rdg-7']);
+  assert.equal(box.count(), 0);
+});
+test('a kept reading delivered as queued for approval: its photo waits for that row and is not linked before it is in the records @regression', async () => {
+  let deliver = null, rows = [];
+  const links = [], has = new Set(['rid-q']);
+  const save = { outbox: { has: (r) => has.has(r), onDelivered: (fn) => { deliver = fn; } }, act: async () => ({ ok: true, id: 'file-1' }),
+    linkAdd: async (f) => { links.push(f.from_id); return { ok: true, id: 'lnk' }; }, read: async () => ({ ok: true, rows }) };
+  const box = freshShared(save);
+  await box.ready;
+  await box.add({ fromTable: 'area_reading', rids: ['rid-q'], match: { area_id: 'area-1' }, date: '2026-11-17', file: {} });
+  has.delete('rid-q');
+  deliver({ id: 'rid-q', body: { table: 'area_reading' } }, { ok: true, result: { status: 'queued', id: 'rdg-q' } });
+  await box.run();
+  assert.deepEqual(links, []);                 // not in the records yet: no link
+  assert.equal(box.count(), 1);
+  rows = [{ id: 'rdg-q', area_id: 'area-1' }];   // the owner approves
+  box.jobs().forEach((j) => { j.checkedAt = 0; });
+  await box.run();
+  assert.deepEqual(links, ['rdg-q']);
+  assert.equal(box.count(), 0);
+});
