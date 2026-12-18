@@ -193,6 +193,55 @@ test('a list row shows the photo inside the score ring, sex and age, and the ver
   assert.match(html, /bb-vw[\s\S]*Unverified/);
 });
 
+/* Colour circle: LJR rainbow, red at 12 o'clock, clockwise, purple last. Equal sixths, so sort order and
+   point totals cannot move a colour. Angle 0 is the top. */
+function rainbowTables(answered) {
+  const colours = [['purple', '1', 'points'], ['blue', '2', 'points'], ['green', '3', 'points'], ['yellow', '4', 'points'], ['orange', '5', 'points'], ['red', '6', 'gate']];
+  const bands = colours.map((c) => ({ id: c[0], scheme_id: 's1', kind: c[2], label: c[0], colour: c[0], sort_order: c[1] }));
+  bands.push({ id: 'st', scheme_id: 's1', kind: 'status', label: 'Status', colour: 'black', sort_order: '9' });
+  const criteria = colours.map((c) => ({ id: 'c-' + c[0], scheme_id: 's1', band_id: c[0], key: c[0], label: c[0], evidence_source: 'judged' }));
+  const points = colours.map((c) => c[2] === 'gate'
+    ? { id: 'p-' + c[0], criterion_id: 'c-' + c[0], answer_match: 'is:Yes', gate_outcome: 'pass' }
+    : { id: 'p-' + c[0], criterion_id: 'c-' + c[0], answer_match: 'is:Yes', points: '10' });
+  const judgements = answered.map((c) => ({ id: 'j-' + c, subject_id: 'f1', criterion_id: 'c-' + c, answer: 'Yes', judged_on: '2026-06-01', judged_by: 'Owner' }));
+  return tables({
+    'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01', target_points: '50', target_is: 'percent' }],
+    'BLD-score_band.csv': bands,
+    'BLD-score_criterion.csv': criteria,
+    'BLD-score_point.csv': points,
+    'BLD-score_enrolment.csv': [{ id: 'e1', scheme_id: 's1', subject_id: 'f1' }],
+    'BLD-subject.csv': [{ id: 'f1', name: 'Test Dog A', sex: 'F', dob: '2022-01-01' }],
+    'BLD-score_judgement.csv': judgements
+  });
+}
+function ringSvg(answered) {
+  const html = View.page({ T: rainbowTables(answered), today: '2026-11-13', esc, dogs: { f1: { id: 'f1', sex: 'Female' } } });
+  const svg = html.match(/<svg class="bb-ring"[\s\S]*?<\/svg>/);
+  assert.ok(svg, 'ring');
+  return svg[0];
+}
+function ringStart(svg, kind, colour) {
+  const m = svg.match(new RegExp('data-bb-' + kind + '="' + colour + '" d="M([\\d.]+) ([\\d.]+)'));
+  assert.ok(m, kind + ' ' + colour);
+  return { x: Number(m[1]), y: Number(m[2]) };
+}
+
+test('the colour ring is the rainbow, red at the top, purple last, each colour a sixth of the circle', () => {
+  const all = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
+  const svg = ringSvg(all);
+  assert.deepEqual([...svg.matchAll(/data-bb-slot="([a-z]+)"/g)].map((m) => m[1]), all);
+  assert.deepEqual([...svg.matchAll(/data-bb-fill="([a-z]+)"/g)].map((m) => m[1]), all);
+  const red = ringStart(svg, 'slot', 'red'), green = ringStart(svg, 'slot', 'green'), purple = ringStart(svg, 'slot', 'purple');
+  assert.ok(red.y < 8 && Math.abs(red.x - 42) < 4, 'red starts at 12 o\'clock, got ' + red.x + ',' + red.y);
+  assert.ok(green.y > 75 && Math.abs(green.x - 42) < 4, 'green starts at 6 o\'clock, got ' + green.x + ',' + green.y);
+  assert.ok(purple.y < 24 && purple.x < 30, 'purple is the last sixth, on the way back to the top, got ' + purple.x + ',' + purple.y);
+  // a half-earned green does not move blue, and an empty colour keeps its slot
+  const part = ringSvg(['red', 'orange', 'yellow']);
+  assert.deepEqual([...part.matchAll(/data-bb-fill="([a-z]+)"/g)].map((m) => m[1]), ['red', 'orange', 'yellow']);
+  assert.deepEqual(ringStart(part, 'slot', 'blue'), ringStart(svg, 'slot', 'blue'));
+  assert.equal(part.includes('data-bb-fill="green"'), false);
+});
+
 test('the dog page has the Information fold, the verdict box and a star on must-pass lines', () => {
   View.open('a1');
   const v = { T: pointsTables(), today: '2026-08-14', esc, dogs: hubDogs, photoId: (x) => x };

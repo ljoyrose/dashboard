@@ -368,16 +368,44 @@
     function pt(x) { x = x * Math.PI / 180; return (c + rad * Math.sin(x)).toFixed(2) + ' ' + (c - rad * Math.cos(x)).toFixed(2); }
     return 'M' + pt(a) + 'A' + rad + ' ' + rad + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + pt(b);
   }
-  /** The score ring round the photo: each points band owns an arc sized by its points, filled as far as earned. */
+  /* The colour circle (tokens.css --ljr-rainbow, LJR slots 2 to 7). Red is at the top and the colours run
+     clockwise, purple last. Each colour owns an equal sixth, so a section with more points cannot push the next
+     colour around the ring. The colour fills clockwise from the start of its sixth as far as that section is earned.
+     A colour with no section stays the quiet track, and the others keep their places. Angle 0 is 12 o'clock. */
+  var RAINBOW = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
+  function ringRatio(r, colour) {
+    var bands = (r.bands || []).filter(function (b) { return t(b.colour).toLowerCase() === colour && t(b.kind) !== 'status'; });
+    var max = 0, earned = 0, gates = 0, passed = 0, any = false;
+    bands.forEach(function (b) {
+      var lines = r.lines.filter(function (l) { return l.band_id === b.id; });
+      if (t(b.kind) === 'gate') {
+        if (!lines.length) return;
+        any = true;
+        gates += lines.length;
+        passed += lines.filter(function (l) { return l.gate_outcome === 'pass'; }).length;
+      } else if (t(b.kind) === 'points') {
+        lines.forEach(function (l) {
+          if (l.points_max === '') return;
+          any = true;
+          max += Number(l.points_max) || 0;
+          if (l.points !== '') earned += Number(l.points) || 0;
+        });
+      }
+    });
+    if (!any) return null;
+    var parts = [];
+    if (max > 0) parts.push(earned / max);
+    if (gates > 0) parts.push(passed / gates);
+    return Math.max(0, Math.min(1, parts.reduce(function (s, n) { return s + n; }, 0) / parts.length));
+  }
+  /** The score ring round the photo. */
   function ring(r) {
-    var st = bandStats(r), all = st.reduce(function (s, o) { return s + o.max; }, 0), a = 0, out = '';
-    if (!all) return '';
-    st.forEach(function (o) {
-      var span = 360 * o.max / all, from = a + 1, to = a + span - 1;
-      out += '<path d="' + arc(42, 38, from, to) + '" fill="none" stroke-width="6" style="stroke:var(--hov)"/>';
-      var got = Math.max(0, Math.min(1, o.earned / o.max));
-      if (got > 0) out += '<path d="' + arc(42, 38, from, from + (to - from) * got) + '" fill="none" stroke-width="6" style="stroke:' + bandColour(o.band) + '"/>';
-      a += span;
+    var slot = 360 / RAINBOW.length, out = '';
+    RAINBOW.forEach(function (colour, i) {
+      var from = i * slot + 1, to = (i + 1) * slot - 1;
+      out += '<path data-bb-slot="' + colour + '" d="' + arc(42, 38, from, to) + '" fill="none" stroke-width="6" style="stroke:var(--hov)"/>';
+      var got = ringRatio(r, colour);
+      if (got > 0) out += '<path data-bb-fill="' + colour + '" d="' + arc(42, 38, from, from + (to - from) * got) + '" fill="none" stroke-width="6" style="stroke:' + bandColour({ colour: colour }) + '"/>';
     });
     return '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>';
   }
