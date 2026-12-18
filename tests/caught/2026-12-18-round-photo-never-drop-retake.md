@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A Round retake while the first link was on its way could drop the retake from the outbox (splice of a job no longer listed) | "@regression a retake while the first link is on its way never drops the retake" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |

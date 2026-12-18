@@ -1,0 +1,1 @@
+| 18 Dec 2026 | The Photo evidence print showed a checker id, and counted a check made on another reading | "@regression Photo evidence never prints a checker id, and a check on another reading does not count" (tests/mocked/history-kept-photo.spec.js) |
