@@ -87,7 +87,11 @@ function doPost(e) {
     // in the queue (Sink.gs appendPendingEvent_) removes the mark at once, so it lands on the very next save. A pass
     // that finds any waiting move (applied or not) leaves no mark, so the next save looks again. A lost cache, or a row
     // added to the queue by hand, is picked up within 15 minutes, when the mark runs out.
-    var tMoves = Date.now(), movesCache = null;
+    // TIMED FROM BEFORE THE ROOM MOVES (1.5.102, 18 Dec 2026): the save's clock (tSave, the total on ?status=1) started
+    // after this pass, so a first save that read the whole queue showed a total without it. It starts here now; the
+    // pass keeps its own key (room_moves), and is inside the total.
+    var tSave = Date.now();
+    var tMoves = tSave, movesCache = null;
     try { movesCache = CacheService.getScriptCache(); } catch (ex) { movesCache = null; }
     if (!movesCache || !movesCache.get(MOVES_NONE_KEY_)) {
       var movesOut = null;
@@ -95,7 +99,6 @@ function doPost(e) {
       if (movesCache && movesOut && movesOut.waiting === 0) { try { movesCache.put(MOVES_NONE_KEY_, '1', MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
       timing_('room_moves', Date.now() - tMoves);
     }
-    var tSave = Date.now();
     try {
       READ_ONCE_ = {};   // lists the save only reads are opened once (Store.gs READ ONCE PER SAVE)
       PROP_MEMO_ = {};   // script properties asked once in this save (Auth.gs SCRIPT PROPERTIES READ ONCE PER SAVE)
