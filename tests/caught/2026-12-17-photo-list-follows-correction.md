@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The owner's live H5: a correction removed the reading its photo was kept with, and the photo vanished from Compliance > Temperature photos (the list skipped a link whose reading was gone) | node test in tests/photo-review/photo-review.test.js: @regression a kept photo whose reading was removed by a correction shows under the reading in force, once |
